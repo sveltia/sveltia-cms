@@ -9,9 +9,12 @@ import {
 } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { isRefusedBeforeCommit } from '$lib/services/backends/git/shared/commit-errors';
-import { runSplitCommits, sortAdditions } from '$lib/services/backends/git/shared/commit-split';
 import {
-  assertBranchNotMoved,
+  createCommitTracker,
+  runSplitCommits,
+  sortAdditions,
+} from '$lib/services/backends/git/shared/commit-split';
+import {
   createCommitMessage,
   fetchPerPathCommits,
   MAX_FILE_COMMITS,
@@ -346,17 +349,27 @@ export const commitChanges = async (changes, options) => {
   // Workflow service instead, which checks it for someone else’s commit before the save and reads
   // the blob SHAs at the commit the entry was loaded or saved at
   const expectedHead = options.branch ? undefined : repositoryHead.current;
-  // The commit the branch points at before each commit is made, as far as this save knows. A branch
-  // the first commit is to create has none, and can’t be told apart from a leftover one
-  let previousHead = startBranch ? undefined : expectedHead || options.headOid;
-  /** @type {string | undefined} */
-  let parentSha;
-  /**
-   * Commit the branch was found to point at after the last commit request failed, or `null` if the
-   * branch was gone, or `undefined` if it wasn’t looked up.
-   * @type {string | null | undefined}
-   */
-  let failedCommitHead;
+
+  const tracker = createCommitTracker({
+    expectedHead,
+    // A branch the first commit is to create has no head, and can’t be told apart from a leftover
+    // one
+    startHead: startBranch ? undefined : expectedHead || options.headOid,
+    /**
+     * Look the branch’s head up.
+     * @returns {Promise<string | undefined>} Commit SHA.
+     */
+    fetchBranchHead: async () => (await fetchBranchCommit(branch, target))?.id,
+    fetchLastCommit,
+    /**
+     * Check whether a commit has been refused over a file changed since, which comes with a 409
+     * Conflict on Forgejo and a 422 Unprocessable Entity on Gitea. A file someone else has created
+     * at the same path is refused with a 422 on both.
+     * @param {any} ex Error.
+     * @returns {boolean} Result.
+     */
+    isRefusal: (ex) => [409, 422].includes(ex?.cause?.status),
+  });
 
   const response = await runSplitCommits({
     queue,
@@ -370,7 +383,9 @@ export const commitChanges = async (changes, options) => {
      * @returns {Promise<CommitResponse>} Commit.
      */
     commitGroup: async ({ group, isLast, commitCount }) => {
-      failedCommitHead = undefined;
+      const { previousHead } = tracker;
+
+      tracker.startCommit();
 
       const indexes = [
         ...group.map(({ index }) => index),
@@ -423,8 +438,7 @@ export const commitChanges = async (changes, options) => {
           changes: indexes.map((index) => changes[index]),
         }).catch(() => ({ head: undefined, response: undefined }));
 
-        // The head is kept for the checks that follow a failure, so it isn’t looked up again
-        failedCommitHead = head;
+        tracker.keepFailedHead(head);
 
         if (!landedResponse) {
           throw ex;
@@ -433,16 +447,11 @@ export const commitChanges = async (changes, options) => {
         result = landedResponse;
       }
 
-      const parentId = result.commit.parents?.[0]?.sha;
-
-      // Only the files being changed are checked, so a commit can land on top of someone else’s
-      // commit to another file; the caller tells that from the parent. Only the first commit is
-      // expected to have one this save doesn’t know about
-      if (!commitCount || parentId !== previousHead) {
-        parentSha = parentId;
-      }
-
-      previousHead = result.commit.sha;
+      tracker.recordCommit({
+        sha: result.commit.sha,
+        parentSha: result.commit.parents?.[0]?.sha,
+        commitCount,
+      });
 
       result.files.forEach((file, position) => {
         if (file) {
@@ -458,52 +467,8 @@ export const commitChanges = async (changes, options) => {
 
       return result;
     },
-    /**
-     * Check whether the branch is still where it was before the failed commit, so the commit
-     * hasn’t landed. A branch the first commit was to create is still missing then.
-     * @returns {Promise<boolean>} Result.
-     */
-    isBranchUnmoved: async () =>
-      (failedCommitHead !== undefined
-        ? failedCommitHead
-        : // A lookup that fails tells nothing, which is never taken for an unmoved branch
-          await fetchBranchCommit(branch, target).then(
-            (commit) => commit?.id,
-            () => null,
-          )) === previousHead,
-    /**
-     * Check the branch, and keep track of the commits made, when a commit has failed.
-     * @param {any} ex Error.
-     * @param {{ commitCount: number }} args Number of the commits made.
-     */
-    onFailure: async (ex, { commitCount }) => {
-      // The commit the loaded site data, along with the commits this save has made, reflects: the
-      // last of them, unless one has landed on top of someone else’s commit, which the site data
-      // doesn’t reflect yet. The head is then the one the save started from
-      const knownHead = parentSha === expectedHead ? previousHead : expectedHead;
-      const seenHead = failedCommitHead;
-
-      // A changed file is refused with a 409 Conflict on Forgejo and a 422 Unprocessable Entity on
-      // Gitea, and a file someone else has created at the same path with a 422 on both. The head
-      // found after the failure is used rather than looked up again, and a branch that is gone is
-      // left to the original error
-      if (knownHead && expectedHead && seenHead !== null && [409, 422].includes(ex.cause?.status)) {
-        await assertBranchNotMoved(
-          knownHead,
-          seenHead ? async () => ({ hash: seenHead, message: '' }) : fetchLastCommit,
-        );
-      }
-
-      // Some of the assets have landed on the configured branch, but the entry hasn’t. Take the
-      // last commit made as the known head, so the check before the retry doesn’t load those
-      // assets, which would then be saved again under different names. The retry saves them under
-      // the same paths instead, along with the entry. A commit on top of someone else’s is not
-      // taken, though: their commit would never be fetched, and the retry, checking the files
-      // against a head that includes their change, would overwrite it
-      if (commitCount && !options.branch) {
-        repositoryHead.current = /** @type {string} */ (knownHead);
-      }
-    },
+    isBranchUnmoved: tracker.isBranchUnmoved,
+    onFailure: tracker.onFailure,
   });
 
   landed.clear();
@@ -511,7 +476,7 @@ export const commitChanges = async (changes, options) => {
   return {
     sha: response.commit.sha,
     date: new Date(response.commit.created),
-    parentSha,
+    parentSha: tracker.parentSha,
     files: Object.fromEntries(
       changes.map(({ path }) => [path, { sha: savedShas.get(path) ?? '' }]),
     ),

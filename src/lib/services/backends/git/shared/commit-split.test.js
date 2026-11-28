@@ -2,12 +2,14 @@ import { describe, expect, test, vi } from 'vitest';
 
 import { saveProgress } from '$lib/services/backends/commit-progress';
 import {
+  createCommitTracker,
   estimateRemainingCommits,
   getPayloadSize,
   runSplitCommits,
   sortAdditions,
   takeAdditions,
 } from '$lib/services/backends/git/shared/commit-split';
+import { repositoryHead } from '$lib/services/backends/git/shared/head';
 
 describe('sortAdditions', () => {
   /**
@@ -232,5 +234,120 @@ describe('runSplitCommits', () => {
       }),
     ).rejects.toBe(uploadFailure);
     expect(isBranchUnmoved).toHaveBeenCalledOnce();
+  });
+});
+
+describe('createCommitTracker', () => {
+  const refused = new Error('Server responded with an error', { cause: { status: 409 } });
+  /**
+   * Check whether a commit has been refused over a file changed since.
+   * @param {any} ex Error.
+   * @returns {boolean} Result.
+   */
+  const isConflict = (ex) => ex?.cause?.status === 409;
+
+  /**
+   * Create a tracker for the configured branch.
+   * @param {object} [overrides] Arguments to replace.
+   * @returns {ReturnType<typeof createCommitTracker>} Tracker.
+   */
+  const createTracker = (overrides = {}) =>
+    createCommitTracker({
+      expectedHead: 'head0',
+      startHead: 'head0',
+      fetchBranchHead: vi.fn().mockResolvedValue('head0'),
+      fetchLastCommit: vi.fn().mockResolvedValue({ hash: 'colleague' }),
+      isRefusal: isConflict,
+      ...overrides,
+    });
+
+  test('reports a parent the save doesn’t know about', () => {
+    const tracker = createTracker();
+
+    tracker.recordCommit({ sha: 'c1', parentSha: 'head0', commitCount: 0 });
+    expect(tracker.parentSha).toBe('head0');
+    tracker.recordCommit({ sha: 'c2', parentSha: 'c1', commitCount: 1 });
+    expect(tracker.parentSha).toBe('head0');
+    tracker.recordCommit({ sha: 'c3', parentSha: 'colleague', commitCount: 2 });
+    expect(tracker.parentSha).toBe('colleague');
+    expect(tracker.previousHead).toBe('c3');
+  });
+
+  test('reuses the head found after a failure, and looks it up otherwise', async () => {
+    const fetchBranchHead = vi.fn().mockResolvedValue('head0');
+    const tracker = createTracker({ fetchBranchHead });
+
+    tracker.keepFailedHead('moved');
+    expect(await tracker.isBranchUnmoved()).toBe(false);
+    expect(fetchBranchHead).not.toHaveBeenCalled();
+
+    tracker.startCommit();
+    expect(await tracker.isBranchUnmoved()).toBe(true);
+    expect(fetchBranchHead).toHaveBeenCalledOnce();
+  });
+
+  test('never takes a failed lookup for an unmoved branch', async () => {
+    const tracker = createTracker({
+      startHead: undefined,
+      fetchBranchHead: vi.fn().mockRejectedValue(new Error('offline')),
+    });
+
+    expect(await tracker.isBranchUnmoved()).toBe(false);
+  });
+
+  test('reports a refused commit as a moved branch when a colleague has committed', async () => {
+    const tracker = createTracker();
+
+    tracker.keepFailedHead('colleague');
+    await expect(tracker.onFailure(refused, { commitCount: 0 })).rejects.toThrow(
+      'The branch has moved since the site data was loaded.',
+    );
+  });
+
+  test('looks the head up for the check when it wasn’t found after the failure', async () => {
+    const fetchLastCommit = vi.fn().mockResolvedValue({ hash: 'head0' });
+    const tracker = createTracker({ fetchLastCommit });
+
+    await tracker.onFailure(refused, { commitCount: 0 });
+    expect(fetchLastCommit).toHaveBeenCalledOnce();
+  });
+
+  test('leaves a branch that is gone, or another failure, to the original error', async () => {
+    const fetchLastCommit = vi.fn();
+    const tracker = createTracker({ fetchLastCommit });
+
+    tracker.keepFailedHead(null);
+    await tracker.onFailure(refused, { commitCount: 0 });
+    tracker.keepFailedHead(undefined);
+    await tracker.onFailure(new Error('Server error', { cause: { status: 500 } }), {
+      commitCount: 0,
+    });
+    expect(fetchLastCommit).not.toHaveBeenCalled();
+  });
+
+  test('takes the last commit made as the known head after a partial failure', async () => {
+    const tracker = createTracker();
+
+    repositoryHead.current = 'head0';
+    tracker.recordCommit({ sha: 'c1', parentSha: 'head0', commitCount: 0 });
+    await tracker.onFailure(new Error('Server error'), { commitCount: 1 });
+    expect(repositoryHead.current).toBe('c1');
+
+    // A commit on top of a colleague’s isn’t taken
+    const other = createTracker();
+
+    repositoryHead.current = 'head0';
+    other.recordCommit({ sha: 'c1', parentSha: 'colleague', commitCount: 0 });
+    await other.onFailure(new Error('Server error'), { commitCount: 1 });
+    expect(repositoryHead.current).toBe('head0');
+  });
+
+  test('leaves the known head alone on a workflow branch', async () => {
+    const tracker = createTracker({ expectedHead: undefined, startHead: 'branch-head' });
+
+    repositoryHead.current = 'head0';
+    tracker.recordCommit({ sha: 'c1', parentSha: 'branch-head', commitCount: 0 });
+    await tracker.onFailure(refused, { commitCount: 1 });
+    expect(repositoryHead.current).toBe('head0');
   });
 });

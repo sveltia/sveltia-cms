@@ -1,5 +1,7 @@
 import { clearSaveProgress, reportCommits } from '$lib/services/backends/commit-progress';
 import { isUploadFailure } from '$lib/services/backends/git/shared/commit-errors';
+import { assertBranchNotMoved } from '$lib/services/backends/git/shared/commits';
+import { repositoryHead } from '$lib/services/backends/git/shared/head';
 
 /**
  * @import { FileChange } from '$lib/types/private';
@@ -157,4 +159,142 @@ export const runSplitCommits = async ({
   }
 
   return result;
+};
+
+/**
+ * Keep track of the commits of a split save on a service that makes a commit on whatever the
+ * branch points at, checking only the files being changed, like GitLab and Gitea/Forgejo do: the
+ * commit each one goes on top of, the parent the caller tells a colleague’s commit from, and the
+ * head found after a request has failed. The tracker supplies {@link runSplitCommits} with the
+ * check of the branch after a failure, and with what to do when a commit fails for good.
+ * @param {object} args Arguments.
+ * @param {string | undefined} args.expectedHead Commit the loaded site data reflects, on the
+ * configured branch. `undefined` on a workflow branch, which the Editorial Workflow service guards
+ * instead.
+ * @param {string | undefined} args.startHead Commit the branch points at before the first commit,
+ * or `undefined` for a branch the first commit is to create.
+ * @param {() => Promise<string | undefined>} args.fetchBranchHead Function to look the branch’s
+ * head up, `undefined` if the branch doesn’t exist.
+ * @param {() => Promise<{ hash: string }>} args.fetchLastCommit Function to fetch the configured
+ * branch’s last commit, for a check that has no head to go on.
+ * @param {(ex: any) => boolean} args.isRefusal Function to check whether a commit has been refused
+ * because a file being changed has been changed by someone else, in which case the branch is
+ * checked for a colleague’s commit.
+ * @returns {{
+ * previousHead: string | undefined,
+ * parentSha: string | undefined,
+ * startCommit: () => void,
+ * keepFailedHead: (head: string | null | undefined) => void,
+ * recordCommit: (args: { sha: string, parentSha?: string, commitCount: number }) => void,
+ * isBranchUnmoved: () => Promise<boolean>,
+ * onFailure: (ex: any, args: { commitCount: number }) => Promise<void>,
+ * }} Tracker.
+ */
+export const createCommitTracker = ({
+  expectedHead,
+  startHead,
+  fetchBranchHead,
+  fetchLastCommit,
+  isRefusal,
+}) => {
+  /** @type {string | undefined} */
+  let previousHead = startHead;
+  /** @type {string | undefined} */
+  let parentSha;
+  /**
+   * Commit the branch was found to point at after the last commit request failed, or `null` if the
+   * branch was gone, or `undefined` if it wasn’t looked up.
+   * @type {string | null | undefined}
+   */
+  let failedCommitHead;
+
+  return {
+    /**
+     * Get the commit the branch points at before the next commit is made, as far as the save knows.
+     * @returns {string | undefined} Commit SHA.
+     */
+    get previousHead() {
+      return previousHead;
+    },
+    /**
+     * Get the parent of the commits made, if it’s not one the save knows about.
+     * @returns {string | undefined} Commit SHA.
+     */
+    get parentSha() {
+      return parentSha;
+    },
+    /**
+     * Forget the head found after the previous failure, before a commit is made.
+     */
+    startCommit: () => {
+      failedCommitHead = undefined;
+    },
+    /**
+     * Keep the head found after a commit request has failed, for the checks that follow, so it
+     * isn’t looked up again.
+     * @param {string | null | undefined} head Commit SHA, `null` if the branch is gone, or
+     * `undefined` if it wasn’t looked up.
+     */
+    keepFailedHead: (head) => {
+      failedCommitHead = head;
+    },
+    /**
+     * Record a commit that has been made.
+     * @param {object} args Arguments.
+     * @param {string} args.sha Commit SHA.
+     * @param {string} [args.parentSha] SHA of its parent.
+     * @param {number} args.commitCount Number of the commits made before it.
+     */
+    recordCommit: ({ sha, parentSha: parentId, commitCount }) => {
+      // Only the files being changed are checked, so a commit can land on top of someone else’s
+      // commit to another file; the caller tells that from the parent. Only the first commit is
+      // expected to have one the save doesn’t know about
+      if (!commitCount || parentId !== previousHead) {
+        parentSha = parentId;
+      }
+
+      previousHead = sha;
+    },
+    /**
+     * Check whether the branch is still where it was before the failed commit, so the commit
+     * hasn’t landed. A branch the first commit was to create is still missing then, while a lookup
+     * that fails tells nothing, which is never taken for an unmoved branch.
+     * @returns {Promise<boolean>} Result.
+     */
+    isBranchUnmoved: async () =>
+      (failedCommitHead !== undefined
+        ? failedCommitHead
+        : await fetchBranchHead().catch(() => null)) === previousHead,
+    /**
+     * Check the branch, and keep track of the commits made, when a commit has failed for good.
+     * @param {any} ex Error.
+     * @param {{ commitCount: number }} args Number of the commits made.
+     */
+    onFailure: async (ex, { commitCount }) => {
+      // The commit the loaded site data, along with the commits the save has made, reflects: the
+      // last of them, unless one has landed on top of someone else’s commit, which the site data
+      // doesn’t reflect yet. The head is then the one the save started from
+      const knownHead = parentSha === expectedHead ? previousHead : expectedHead;
+      const seenHead = failedCommitHead;
+
+      // A refusal can mean someone else has committed since. The head found after the failure is
+      // used rather than looked up again, and a branch that is gone is left to the original error
+      if (knownHead && expectedHead && seenHead !== null && isRefusal(ex)) {
+        await assertBranchNotMoved(
+          knownHead,
+          seenHead ? async () => ({ hash: seenHead }) : fetchLastCommit,
+        );
+      }
+
+      // Some of the assets have landed on the configured branch, but the entry hasn’t. Take the
+      // last commit made as the known head, so the check before the retry doesn’t load those
+      // assets, which would then be saved again under different names. The retry saves them under
+      // the same paths instead, along with the entry. A commit on top of someone else’s is not
+      // taken, though: their commit would never be fetched, and the retry, checking the files
+      // against a head that includes their change, would overwrite it
+      if (commitCount && expectedHead) {
+        repositoryHead.current = /** @type {string} */ (knownHead);
+      }
+    },
+  };
 };

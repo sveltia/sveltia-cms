@@ -15,9 +15,12 @@ import {
   isDeadlineExceeded,
   isRefusedBeforeCommit,
 } from '$lib/services/backends/git/shared/commit-errors';
-import { runSplitCommits, sortAdditions } from '$lib/services/backends/git/shared/commit-split';
 import {
-  assertBranchNotMoved,
+  createCommitTracker,
+  runSplitCommits,
+  sortAdditions,
+} from '$lib/services/backends/git/shared/commit-split';
+import {
   createCommitMessage,
   fetchPerPathCommits,
   MAX_FILE_COMMITS,
@@ -522,16 +525,28 @@ export const commitChanges = async (changes, options) => {
   // edited. The project goes by its numeric ID: a path in the request body is taken as is, so the
   // encoded one {@link getProjectId} gives for a request path would name no project at all
   const startProject = fork ? { start_project: projectIds.base } : {};
-  // The commit the branch points at before each commit is made, as far as this save knows
-  let previousHead = expectedHead;
-  /**
-   * Commit the branch was found to point at after the last commit request failed, or `null` if the
-   * branch was gone, or `undefined` if it wasn’t looked up.
-   * @type {string | null | undefined}
-   */
-  let failedCommitHead;
-  /** @type {string | undefined} */
-  let parentSha;
+
+  const tracker = createCommitTracker({
+    // A workflow branch’s head is looked up by the Editorial Workflow service, which knows the
+    // branch
+    expectedHead: options.branch ? undefined : expectedHead,
+    startHead: expectedHead,
+    /**
+     * Look the branch’s head up.
+     * @returns {Promise<string | undefined>} Commit SHA.
+     */
+    fetchBranchHead: () => fetchProjectBranchHead(branch, target),
+    fetchLastCommit,
+    /**
+     * Check whether a commit has been refused over a file changed since. GitLab refuses one with a
+     * 400 Bad Request, like any other invalid request. A deadline isn’t a refusal, though: Gitaly
+     * may still make the commit after the branch has been checked for it, which would then be taken
+     * for a colleague’s change.
+     * @param {any} ex Error.
+     * @returns {boolean} Result.
+     */
+    isRefusal: (ex) => ex?.cause?.status === 400 && !isDeadlineExceeded(ex),
+  });
 
   const response = await runSplitCommits({
     queue,
@@ -545,7 +560,9 @@ export const commitChanges = async (changes, options) => {
      * @returns {Promise<CommitResponse>} Commit.
      */
     commitGroup: async ({ group, isLast, commitCount }) => {
-      failedCommitHead = undefined;
+      const { previousHead } = tracker;
+
+      tracker.startCommit();
 
       const actions = [
         ...group.flatMap(getWriteActions),
@@ -593,8 +610,7 @@ export const commitChanges = async (changes, options) => {
           additions: [...group, ...(isLast ? addedAgain : [])],
         });
 
-        // The head is kept for the checks that follow a failure, so it isn’t looked up again
-        failedCommitHead = head;
+        tracker.keepFailedHead(head);
 
         if (!commit) {
           throw ex;
@@ -603,16 +619,7 @@ export const commitChanges = async (changes, options) => {
         result = commit;
       }
 
-      const parentId = result.parent_ids?.[0];
-
-      // GitLab only checks the files being changed, so a commit can land on top of someone else’s
-      // commit to another file; the caller tells that from the parent. Only the first commit is
-      // expected to have one this save doesn’t know about
-      if (!commitCount || parentId !== previousHead) {
-        parentSha = parentId;
-      }
-
-      previousHead = result.id;
+      tracker.recordCommit({ sha: result.id, parentSha: result.parent_ids?.[0], commitCount });
 
       if (!isLast) {
         group.forEach(({ path }) => landed.add(path));
@@ -620,56 +627,8 @@ export const commitChanges = async (changes, options) => {
 
       return result;
     },
-    /**
-     * Check whether the branch is still where it was before the failed commit, so the commit
-     * hasn’t landed. A branch the first commit was to create is still missing then.
-     * @returns {Promise<boolean>} Result.
-     */
-    isBranchUnmoved: async () =>
-      (failedCommitHead !== undefined
-        ? failedCommitHead
-        : await fetchProjectBranchHead(branch, target).catch(() => null)) === previousHead,
-    /**
-     * Check the branch, and keep track of the commits made, when a commit has failed.
-     * @param {any} ex Error.
-     * @param {{ commitCount: number }} args Number of the commits made.
-     */
-    onFailure: async (ex, { commitCount }) => {
-      // The commit the loaded site data, along with the commits this save has made, reflects: the
-      // last of them, unless one has landed on top of someone else’s commit, which the site data
-      // doesn’t reflect yet. The head is then the one the save started from
-      const knownHead = parentSha === expectedHead ? previousHead : expectedHead;
-      // GitLab refuses a changed file with a 400 Bad Request, like any other invalid request. A
-      // workflow branch’s head is looked up by the Editorial Workflow service, which knows the
-      // branch. A deadline isn’t a refusal, though: Gitaly may still make the commit after the
-      // branch has been checked for it, which would then be taken for a colleague’s change. The
-      // head found after the failure is used rather than looked up again, and a branch that is gone
-      // is left to the original error
-      const seenHead = failedCommitHead;
-
-      if (
-        knownHead &&
-        !options.branch &&
-        ex.cause?.status === 400 &&
-        !isDeadlineExceeded(ex) &&
-        seenHead !== null
-      ) {
-        await assertBranchNotMoved(
-          knownHead,
-          seenHead ? async () => ({ hash: seenHead, message: '' }) : fetchLastCommit,
-        );
-      }
-
-      // Some of the assets have landed on the configured branch, but the entry hasn’t. Take the
-      // last commit made as the known head, so the check before the retry doesn’t load those
-      // assets, which would then be saved again under different names. The retry saves them under
-      // the same paths instead, with the same content, along with the entry. A commit on top of
-      // someone else’s is not taken, though: their commit would never be fetched, and the retry,
-      // checking the files against a head that includes their change, would overwrite it
-      if (commitCount && !options.branch) {
-        repositoryHead.current = /** @type {string} */ (knownHead);
-      }
-    },
+    isBranchUnmoved: tracker.isBranchUnmoved,
+    onFailure: tracker.onFailure,
   });
 
   landed.clear();
@@ -686,7 +645,7 @@ export const commitChanges = async (changes, options) => {
   return {
     sha,
     date: new Date(committedDate),
-    parentSha,
+    parentSha: tracker.parentSha,
     files: Object.fromEntries(entries.filter((entry) => !!entry)),
   };
 };
