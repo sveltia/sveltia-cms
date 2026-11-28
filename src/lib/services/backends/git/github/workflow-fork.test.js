@@ -114,7 +114,16 @@ describe('GitHub Open Authoring workflow', () => {
           updatedDate: new Date('2026-01-03T00:00:00Z'),
           author: { name: 'Me', email: 'me@example.com', id: 123, login: 'contributor' },
           files: [],
+          // Only a maintainer merges, and a contributor is never one
+          canMerge: false,
         });
+      });
+
+      test('never takes a pull request in review as one the contributor can merge', () => {
+        const result = parseForkBranch(createRefNode(), BRANCH, createBranchPullRequest());
+
+        expect(result?.status).toBe('pending_review');
+        expect(result?.canMerge).toBe(false);
       });
 
       test('takes the file list off an open pull request', () => {

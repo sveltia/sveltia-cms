@@ -209,6 +209,8 @@ export const parseForkBranch = (node, branch, pullRequest) => {
     // the paths are already at hand. A closed pull request is left to the comparison as well: its
     // diff is no longer a reliable account of a branch that has moved on since
     files: isOpen ? parseFileNodes(current.files?.nodes ?? []) : [],
+    // Only a maintainer merges, and a contributor is never one
+    canMerge: false,
   };
 };
 
