@@ -9,10 +9,8 @@ import {
   buildCommitActions,
   commitChanges,
   fetchFileCommits,
-  fetchLastCommit,
   fetchMatchingFiles,
   findLandedCommit,
-  isDeadlineExceeded,
   LANDED_COMMIT_RECHECK_INTERVAL,
 } from '$lib/services/backends/git/gitlab/commits';
 import { repository } from '$lib/services/backends/git/gitlab/repository';
@@ -44,10 +42,12 @@ vi.mock('$lib/services/backends/git/gitlab/fork', () => ({
     },
   projectIds: { base: 42 },
 }));
-vi.mock('$lib/services/backends/git/gitlab/repository', () => {
+vi.mock('$lib/services/backends/git/gitlab/repository', async (importOriginal) => {
   const mockRepository = { repo: 'test-repo', branch: 'main', owner: 'test-owner' };
 
   return {
+    // The real module, so the last commit is fetched with its `fetchLastCommit()`
+    .../** @type {any} */ (await importOriginal()),
     repository: mockRepository,
     /**
      * Get the project ID the same way the real module does.
@@ -64,12 +64,12 @@ vi.mock('$lib/services/backends/git/gitlab/repository', () => {
     getBranchPath: (branch, { owner, repo } = mockRepository) =>
       `/projects/${encodeURIComponent(`${owner}/${repo}`)}/repository/branches/${branch}`,
     /**
-     * Fetch the branch head the same way the real module does.
+     * Fetch the branch’s commit the same way the real module does.
      * @param {string} branch Branch name.
      * @param {any} [repoPath] Project holding the branch. Default: the configured project.
-     * @returns {Promise<string | undefined>} Commit SHA.
+     * @returns {Promise<any>} Commit.
      */
-    fetchProjectBranchHead: async (branch, { owner, repo } = mockRepository) => {
+    fetchProjectBranchCommit: async (branch, { owner, repo } = mockRepository) => {
       const { fetchAPIOrUndefined: fetchOptional } =
         await import('$lib/services/backends/git/shared/api-optional');
 
@@ -77,7 +77,19 @@ vi.mock('$lib/services/backends/git/gitlab/repository', () => {
         await fetchOptional(
           `/projects/${encodeURIComponent(`${owner}/${repo}`)}/repository/branches/${branch}`,
         )
-      )?.commit?.id;
+      )?.commit;
+    },
+    /**
+     * Fetch the branch head the same way the real module does.
+     * @param {string} branch Branch name.
+     * @param {any} [repoPath] Project holding the branch. Default: the configured project.
+     * @returns {Promise<string | undefined>} Commit SHA.
+     */
+    fetchProjectBranchHead: async (branch, repoPath) => {
+      const { fetchProjectBranchCommit } =
+        await import('$lib/services/backends/git/gitlab/repository');
+
+      return (await fetchProjectBranchCommit(branch, repoPath))?.id;
     },
   };
 });
@@ -113,69 +125,6 @@ describe('GitLab commits service', () => {
     vi.clearAllMocks();
     _resetAvatarURLCache();
     repositoryHead.current = '';
-  });
-
-  describe('fetchLastCommit', () => {
-    test('returns last commit hash and message successfully', async () => {
-      const mockResponse = {
-        project: {
-          repository: {
-            tree: {
-              lastCommit: {
-                sha: 'abc123',
-                message: 'Test commit message',
-              },
-            },
-          },
-        },
-      };
-
-      vi.mocked(fetchGraphQL).mockResolvedValue(mockResponse);
-
-      const result = await fetchLastCommit();
-
-      expect(fetchGraphQL).toHaveBeenCalledWith(
-        expect.stringContaining('query($fullPath: ID!, $branch: String!)'),
-      );
-      expect(result).toEqual({
-        hash: 'abc123',
-        message: 'Test commit message',
-      });
-    });
-
-    test('throws error when project is not found', async () => {
-      vi.mocked(fetchGraphQL).mockResolvedValue({ project: null });
-
-      await expect(fetchLastCommit()).rejects.toThrow('Failed to retrieve the last commit hash.');
-    });
-
-    test('throws error when branch is not found', async () => {
-      const mockResponse = {
-        project: {
-          repository: {
-            tree: null,
-          },
-        },
-      };
-
-      vi.mocked(fetchGraphQL).mockResolvedValue(mockResponse);
-
-      await expect(fetchLastCommit()).rejects.toThrow('Failed to retrieve the last commit hash.');
-    });
-
-    test('throws error when lastCommit is not found', async () => {
-      const mockResponse = {
-        project: {
-          repository: {
-            tree: {},
-          },
-        },
-      };
-
-      vi.mocked(fetchGraphQL).mockResolvedValue(mockResponse);
-
-      await expect(fetchLastCommit()).rejects.toThrow('Failed to retrieve the last commit hash.');
-    });
   });
 
   describe('commitChanges', () => {
@@ -708,29 +657,58 @@ describe('GitLab commits service', () => {
 
       test('reports a commit refused because the branch has moved', async () => {
         vi.mocked(fetchAPI).mockRejectedValue(changedFileError);
-        vi.mocked(fetchGraphQL).mockResolvedValue(lastCommitResponse('someone-elses-sha'));
+        // The check for a commit that landed finds the branch on a colleague’s commit, which
+        // doesn’t have the files, and the head isn’t looked up again
+        vi.mocked(fetchAPIOrUndefined).mockResolvedValue({ commit: { id: 'someone-elses-sha' } });
+        vi.mocked(fetchGraphQL).mockResolvedValue({
+          project: { repository: { blobs: { nodes: [] } } },
+        });
 
         await expect(
           commitChanges(changes, /** @type {any} */ ({ commitType: 'update' })),
         ).rejects.toThrow('The branch has moved since the site data was loaded.');
+        expect(fetchAPIOrUndefined).toHaveBeenCalledOnce();
+        expect(vi.mocked(fetchGraphQL).mock.calls[0][0]).toContain('blobs(');
+        expect(fetchGraphQL).toHaveBeenCalledOnce();
       });
 
       test('passes the failure on when the head is where it was expected', async () => {
         vi.mocked(fetchAPI).mockRejectedValue(changedFileError);
-        vi.mocked(fetchGraphQL).mockResolvedValue(lastCommitResponse('loaded-head-sha'));
+        vi.mocked(fetchAPIOrUndefined).mockResolvedValue({ commit: { id: 'loaded-head-sha' } });
 
         await expect(
           commitChanges(changes, /** @type {any} */ ({ commitType: 'update' })),
         ).rejects.toBe(changedFileError);
       });
 
+      test('passes the failure on when the branch is gone', async () => {
+        vi.mocked(fetchAPI).mockRejectedValue(changedFileError);
+        vi.mocked(fetchAPIOrUndefined).mockResolvedValue(undefined);
+
+        await expect(
+          commitChanges(changes, /** @type {any} */ ({ commitType: 'update' })),
+        ).rejects.toBe(changedFileError);
+        expect(fetchGraphQL).not.toHaveBeenCalled();
+      });
+
       test('passes the failure on when the head can’t be looked up afterwards', async () => {
         vi.mocked(fetchAPI).mockRejectedValue(changedFileError);
+        vi.mocked(fetchAPIOrUndefined).mockRejectedValue(new Error('Failed to send the request'));
         vi.mocked(fetchGraphQL).mockRejectedValue(new Error('Failed to send the request'));
 
         await expect(
           commitChanges(changes, /** @type {any} */ ({ commitType: 'update' })),
         ).rejects.toBe(changedFileError);
+      });
+
+      test('looks the head up once more when the check for a landed commit couldn’t', async () => {
+        vi.mocked(fetchAPI).mockRejectedValue(changedFileError);
+        vi.mocked(fetchAPIOrUndefined).mockRejectedValue(new Error('Failed to send the request'));
+        vi.mocked(fetchGraphQL).mockResolvedValue(lastCommitResponse('someone-elses-sha'));
+
+        await expect(
+          commitChanges(changes, /** @type {any} */ ({ commitType: 'update' })),
+        ).rejects.toThrow('The branch has moved since the site data was loaded.');
       });
 
       test('passes any other failure on without a head lookup', async () => {
@@ -938,7 +916,9 @@ describe('GitLab commits service', () => {
         /** @type {any} */ ({ commitType: 'uploadMedia' }),
       );
 
-      expect(fetchAPIOrUndefined).toHaveBeenCalledWith(
+      // The branch is looked up once, by the check for a commit that landed, and the head it found
+      // tells the commit hasn’t landed
+      expect(fetchAPIOrUndefined).toHaveBeenCalledExactlyOnceWith(
         '/projects/test-owner%2Ftest-repo/repository/branches/main',
       );
       // The instance takes 30 MB at most, so the following commits aren’t made any larger
@@ -1027,7 +1007,7 @@ describe('GitLab commits service', () => {
 
       expect(fetchGraphQL).toHaveBeenCalledWith(expect.stringContaining('lfsOid'), {
         fullPath: 'test-owner/test-repo',
-        ref: 'c1',
+        branch: 'c1',
         paths: ['gallery/x/001.jpg'],
       });
       // GitLab refuses to create a file that exists, and the file didn’t exist as of the head
@@ -1218,7 +1198,7 @@ describe('GitLab commits service', () => {
       expect(sleep).toHaveBeenCalledWith(LANDED_COMMIT_RECHECK_INTERVAL);
       expect(fetchGraphQL).toHaveBeenCalledWith(expect.stringContaining('lfsOid'), {
         fullPath: 'test-owner/test-repo',
-        ref: 'c2',
+        branch: 'c2',
         paths: ['gallery/x/002.jpg'],
       });
     });
@@ -1497,26 +1477,6 @@ describe('GitLab commits service', () => {
     });
   });
 
-  describe('isDeadlineExceeded', () => {
-    test('detects a Gitaly deadline', () => {
-      expect(
-        isDeadlineExceeded(
-          new Error('x', { cause: { status: 400, message: '4:Deadline Exceeded.' } }),
-        ),
-      ).toBe(true);
-      expect(isDeadlineExceeded(new Error('x', { cause: { status: 400, message: 'Bad' } }))).toBe(
-        false,
-      );
-      expect(isDeadlineExceeded(new Error('x', { cause: { status: 400 } }))).toBe(false);
-      expect(
-        isDeadlineExceeded(
-          new Error('x', { cause: { status: 500, message: 'Deadline Exceeded' } }),
-        ),
-      ).toBe(false);
-      expect(isDeadlineExceeded(undefined)).toBe(false);
-    });
-  });
-
   describe('findLandedCommit', () => {
     test('returns nothing for a commit without actions', async () => {
       expect(
@@ -1527,7 +1487,7 @@ describe('GitLab commits service', () => {
           actions: [],
           additions: [],
         }),
-      ).toBeUndefined();
+      ).toEqual({});
       expect(fetchAPIOrUndefined).not.toHaveBeenCalled();
     });
 
@@ -1542,7 +1502,7 @@ describe('GitLab commits service', () => {
           actions: [{ action: 'delete', file_path: 'a.jpg' }],
           additions: [],
         }),
-      ).toBeUndefined();
+      ).toEqual({ head: null });
     });
   });
 
@@ -1590,7 +1550,7 @@ describe('GitLab commits service', () => {
       expect([...existing]).toEqual(['a.md', 'b.md', 'c.jpg', 'd.jpg', 'e.jpg', 'f.jpg']);
       expect(fetchGraphQL).toHaveBeenCalledWith(expect.any(String), {
         fullPath: 'fork-owner/fork-repo',
-        ref: 'c1',
+        branch: 'c1',
         paths: ['a.md', 'b.md', 'c.jpg', 'd.jpg', 'e.jpg', 'f.jpg', 'g.jpg'],
       });
     });

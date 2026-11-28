@@ -30,6 +30,17 @@ export const createLocalizedError = (message, key, values) =>
   new Error(message, { cause: new LocalizedError(values ? _(key, { values }) : _(key)) });
 
 /**
+ * Create the error to throw when the last commit on the configured branch can’t be retrieved,
+ * because the repository or the branch can’t be found.
+ * @param {'repository_not_found' | 'branch_not_found'} key I18n key of the message to show.
+ * @param {{ repo: string, branch?: string }} values Repository name, and the branch name for a
+ * missing branch, to show in the message.
+ * @returns {Error} Error.
+ */
+export const createLastCommitError = (key, values) =>
+  createLocalizedError('Failed to retrieve the last commit hash.', key, values);
+
+/**
  * Get the message to show the user when something has failed. An error created with
  * {@link createLocalizedError} says what went wrong, which may be something trying again wouldn’t
  * change. An API error’s own message isn’t meant for the user, so any other error gets the generic

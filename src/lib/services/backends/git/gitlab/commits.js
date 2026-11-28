@@ -2,27 +2,30 @@ import { getHash } from '@sveltia/utils/crypto';
 import { encodeBase64 } from '@sveltia/utils/file';
 import { sleep } from '@sveltia/utils/misc';
 
+import { fetchBlobNodes } from '$lib/services/backends/git/gitlab/files';
 import { getBranchRepository, projectIds } from '$lib/services/backends/git/gitlab/fork';
 import {
+  fetchLastCommit,
+  fetchProjectBranchCommit,
   fetchProjectBranchHead,
-  getBranchPath,
   getProjectId,
   repository,
 } from '$lib/services/backends/git/gitlab/repository';
-import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
-import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
+import { fetchAPI } from '$lib/services/backends/git/shared/api';
+import {
+  isDeadlineExceeded,
+  isRefusedBeforeCommit,
+} from '$lib/services/backends/git/shared/commit-errors';
 import { runSplitCommits, sortAdditions } from '$lib/services/backends/git/shared/commit-split';
 import {
   assertBranchNotMoved,
   createCommitMessage,
-  createLastCommitError,
   fetchPerPathCommits,
   MAX_FILE_COMMITS,
   signOffCommitMessage,
 } from '$lib/services/backends/git/shared/commits';
 import { checkDirectCommitAllowed } from '$lib/services/backends/git/shared/fork';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
-import { splitIntoChunks } from '$lib/services/utils/array';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
 import { getGitHash } from '$lib/services/utils/file';
 import { runConcurrently } from '$lib/services/utils/scheduling';
@@ -32,16 +35,7 @@ import { forkedRepository } from '$lib/services/workflow/open-authoring';
  * @import { CommitOptions, CommitResults, FileChange, FileCommit } from '$lib/types/private';
  * @import { RepositoryPath } from '$lib/types/private';
  * @import { FileAddition } from '$lib/services/backends/git/shared/commit-split';
- */
-
-/**
- * @typedef {object} FetchLastCommitResponse
- * @property {object} project Project information.
- * @property {object} project.repository Repository information.
- * @property {object} project.repository.tree Tree information.
- * @property {object} project.repository.tree.lastCommit Last commit information.
- * @property {string} project.repository.tree.lastCommit.sha Commit SHA-1 hash.
- * @property {string} project.repository.tree.lastCommit.message Commit message.
+ * @import { BranchCommit } from '$lib/services/backends/git/gitlab/repository';
  */
 
 /**
@@ -50,49 +44,6 @@ import { forkedRepository } from '$lib/services/workflow/open-authoring';
  * @property {string} committed_date Commit date in ISO 8601 format.
  * @property {string[]} [parent_ids] SHA-1 hashes of the parent commits.
  */
-
-const FETCH_LAST_COMMIT_QUERY = `
-  query($fullPath: ID!, $branch: String!) {
-    project(fullPath: $fullPath) {
-      repository {
-        tree(ref: $branch) {
-          lastCommit {
-            sha
-            message
-          }
-        }
-      }
-    }
-  }
-`;
-
-/**
- * Fetch the last commit on the repository.
- * @returns {Promise<{ hash: string, message: string }>} Commit’s SHA-1 hash and message.
- * @throws {Error} When the branch could not be found.
- * @see https://docs.gitlab.com/api/graphql/reference/#tree
- */
-export const fetchLastCommit = async () => {
-  const { repo, branch } = repository;
-
-  const result = /** @type {FetchLastCommitResponse} */ (
-    await fetchGraphQL(FETCH_LAST_COMMIT_QUERY)
-  );
-
-  if (!result.project) {
-    throw createLastCommitError('repository_not_found', { repo });
-  }
-
-  const { lastCommit } = result.project.repository.tree ?? {};
-
-  if (!lastCommit) {
-    throw createLastCommitError('branch_not_found', { repo, branch });
-  }
-
-  const { sha: hash, message } = lastCommit;
-
-  return { hash, message };
-};
 
 /**
  * Largest size of the encoded file contents sent in a single commit request (64 MB). The request
@@ -132,22 +83,11 @@ const LANDED_COMMIT_RECHECKS = 3;
  */
 export const LANDED_COMMIT_RECHECK_INTERVAL = 2000;
 
-/**
- * HTTP statuses a commit request is refused with before it gets to the repository, so the commit
- * hasn’t been made: 401 Unauthorized, 403 Forbidden, 404 Not Found, 422 Unprocessable Entity and
- * 429 Too Many Requests.
- */
-const REFUSED_STATUSES = [401, 403, 404, 422, 429];
-/**
- * Number of paths looked up in a single GraphQL query when checking the files a commit has made.
- */
-const BLOB_HASH_BATCH_SIZE = 100;
-
 const FETCH_BLOB_HASHES_QUERY = `
-  query($fullPath: ID!, $ref: String!, $paths: [String!]!) {
+  query($fullPath: ID!, $branch: String!, $paths: [String!]!) {
     project(fullPath: $fullPath) {
       repository {
-        blobs(ref: $ref, paths: $paths) {
+        blobs(ref: $branch, paths: $paths) {
           nodes {
             path
             oid
@@ -158,20 +98,6 @@ const FETCH_BLOB_HASHES_QUERY = `
     }
   }
 `;
-
-/**
- * Check if a commit request has failed with `4:Deadline Exceeded`, which GitLab answers with 400
- * Bad Request when Gitaly, its Git storage service, has taken too long over the commit. Unlike
- * other 400 errors, it doesn’t mean the commit has been refused: Gitaly may have made it before or
- * after the deadline, so the commit may well have landed.
- * @param {any} ex Error thrown.
- * @returns {boolean} Result.
- * @see https://docs.gitlab.com/user/project/repository/branches/#error-failed-to-create-branch-4deadline-exceeded
- * @see https://gitlab.com/gitlab-org/gitlab/-/issues/349731
- * @see https://github.com/sveltia/sveltia-cms/issues/1202
- */
-export const isDeadlineExceeded = (ex) =>
-  ex?.cause?.status === 400 && /\bDeadline Exceeded\b/i.test(ex?.cause?.message ?? '');
 
 /**
  * Check if the given file data is binary, which is sent Base64-encoded.
@@ -198,21 +124,14 @@ export const fetchMatchingFiles = async (files, { ref, repoPath }) => {
   const { owner, repo } = repoPath ?? repository;
   const paths = [...new Set(files.map(({ path }) => path))];
 
-  /** @type {{ path: string, oid: string, lfsOid?: string | null }[]} */
-  const blobs = (
-    await Promise.all(
-      splitIntoChunks(paths, BLOB_HASH_BATCH_SIZE).map(
-        async (chunk) =>
-          /** @type {any} */ (
-            await fetchGraphQL(FETCH_BLOB_HASHES_QUERY, {
-              fullPath: `${owner}/${repo}`,
-              ref,
-              paths: chunk,
-            })
-          ).project.repository.blobs.nodes,
-      ),
-    )
-  ).flat();
+  // Looked up in batches like the files on the initial load, which keeps a self-hosted instance
+  // from being sent more than it can take
+  const blobs = /** @type {{ path: string, oid: string, lfsOid?: string | null }[]} */ (
+    await fetchBlobNodes(paths, FETCH_BLOB_HASHES_QUERY, {
+      fullPath: `${owner}/${repo}`,
+      branch: ref,
+    })
+  );
 
   const blobMap = new Map(blobs.map((blob) => [blob.path, blob]));
 
@@ -260,8 +179,9 @@ export const fetchMatchingFiles = async (files, { ref, repoPath }) => {
  * @param {string | undefined} args.previousHead Commit the branch pointed at before the request.
  * @param {Record<string, any>[]} args.actions Commit actions sent.
  * @param {FileAddition[]} args.additions File additions the actions write.
- * @returns {Promise<CommitResponse | undefined>} Commit that has landed with the intended changes,
- * or `undefined` if there is none, or it couldn’t be determined.
+ * @returns {Promise<{ head?: string | null, commit?: CommitResponse }>} Commit the branch points
+ * at, or `null` if the branch is gone, left out if it hasn’t been looked up; and the commit that
+ * has landed with the intended changes, if any.
  * @see https://github.com/sveltia/sveltia-cms/issues/1202
  */
 export const findLandedCommit = async ({
@@ -278,8 +198,8 @@ export const findLandedCommit = async ({
   // refused before it gets to the repository, e.g. with 401 Unauthorized or 404 Not Found, hasn’t
   // made the commit. Anything else, including a server error or a response that can’t be read,
   // may come after the commit has been made
-  if (!previousHead || REFUSED_STATUSES.includes(ex?.cause?.status)) {
-    return undefined;
+  if (!previousHead || isRefusedBeforeCommit(ex, [422])) {
+    return {};
   }
 
   /** @type {Map<string, FileChange['data']>} */
@@ -306,30 +226,25 @@ export const findLandedCommit = async ({
   });
 
   if (!expected.size) {
-    return undefined;
+    return {};
   }
 
+  /** @type {Partial<BranchCommit> | undefined} */
+  let commit;
+
   try {
-    /** @type {{ id?: string, committed_date?: string, parent_ids?: string[] } | undefined} */
-    let commit;
-
     for (let check = 0; ; check += 1) {
-      /** @type {any} */
-      let branchInfo;
-
       try {
         // eslint-disable-next-line no-await-in-loop
-        branchInfo = await fetchAPIOrUndefined(getBranchPath(branch, repoPath));
+        commit = await fetchProjectBranchCommit(branch, repoPath);
       } catch (error) {
         // While Gitaly may still be making the commit, a failed lookup is tried again
         if (!deadline || check === LANDED_COMMIT_RECHECKS) {
           throw error;
         }
 
-        branchInfo = { commit: { id: previousHead } };
+        commit = { id: previousHead };
       }
-
-      commit = branchInfo?.commit;
 
       if (commit?.id !== previousHead || !deadline || check === LANDED_COMMIT_RECHECKS) {
         break;
@@ -338,17 +253,24 @@ export const findLandedCommit = async ({
       // eslint-disable-next-line no-await-in-loop
       await sleep(LANDED_COMMIT_RECHECK_INTERVAL);
     }
+  } catch {
+    // The branch can’t be looked up, so the original error stands
+    return {};
+  }
 
-    if (!commit?.id || commit.id === previousHead) {
-      return undefined;
-    }
+  const head = commit?.id ?? null;
 
+  if (!head || head === previousHead) {
+    return { head };
+  }
+
+  try {
     const { matched, existing } = await fetchMatchingFiles(
       [...expected].map(([path, { state, data }]) => ({
         path,
         data: state === 'written' ? data : undefined,
       })),
-      { ref: commit.id, repoPath },
+      { ref: head, repoPath },
     );
 
     const landed = [...expected].every(([path, { state }]) => {
@@ -360,17 +282,20 @@ export const findLandedCommit = async ({
     });
 
     if (!landed) {
-      return undefined;
+      return { head };
     }
 
     return {
-      id: commit.id,
-      committed_date: /** @type {string} */ (commit.committed_date),
-      parent_ids: commit.parent_ids,
+      head,
+      commit: {
+        id: head,
+        committed_date: /** @type {string} */ (commit?.committed_date),
+        parent_ids: commit?.parent_ids,
+      },
     };
   } catch {
     // The commit can’t be confirmed, so the original error stands
-    return undefined;
+    return { head };
   }
 };
 
@@ -600,6 +525,12 @@ export const commitChanges = async (changes, options) => {
   const startProject = fork ? { start_project: projectIds.base } : {};
   // The commit the branch points at before each commit is made, as far as this save knows
   let previousHead = expectedHead;
+  /**
+   * Commit the branch was found to point at after the last commit request failed, or `null` if the
+   * branch was gone, or `undefined` if it wasn’t looked up.
+   * @type {string | null | undefined}
+   */
+  let failedCommitHead;
   /** @type {string | undefined} */
   let parentSha;
 
@@ -615,6 +546,8 @@ export const commitChanges = async (changes, options) => {
      * @returns {Promise<CommitResponse>} Commit.
      */
     commitGroup: async ({ group, isLast, commitCount }) => {
+      failedCommitHead = undefined;
+
       const actions = [
         ...group.flatMap(getWriteActions),
         ...(isLast ? [...lastActions, ...addedAgain.flatMap(getWriteActions)] : []),
@@ -652,7 +585,7 @@ export const commitChanges = async (changes, options) => {
       } catch (ex) {
         // The commit may have landed even though the request has failed, in which case the save
         // goes on from there rather than taking the commit for a colleague’s change
-        const landedCommit = await findLandedCommit({
+        const { head, commit } = await findLandedCommit({
           ex,
           branch,
           repoPath: target,
@@ -661,11 +594,14 @@ export const commitChanges = async (changes, options) => {
           additions: [...group, ...(isLast ? addedAgain : [])],
         });
 
-        if (!landedCommit) {
+        // The head is kept for the checks that follow a failure, so it isn’t looked up again
+        failedCommitHead = head;
+
+        if (!commit) {
           throw ex;
         }
 
-        result = landedCommit;
+        result = commit;
       }
 
       const parentId = result.parent_ids?.[0];
@@ -691,7 +627,9 @@ export const commitChanges = async (changes, options) => {
      * @returns {Promise<boolean>} Result.
      */
     isBranchUnmoved: async () =>
-      (await fetchProjectBranchHead(branch, target).catch(() => null)) === previousHead,
+      (failedCommitHead !== undefined
+        ? failedCommitHead
+        : await fetchProjectBranchHead(branch, target).catch(() => null)) === previousHead,
     /**
      * Check the branch, and keep track of the commits made, when a commit has failed.
      * @param {any} ex Error.
@@ -702,13 +640,25 @@ export const commitChanges = async (changes, options) => {
       // last of them, unless one has landed on top of someone else’s commit, which the site data
       // doesn’t reflect yet. The head is then the one the save started from
       const knownHead = parentSha === expectedHead ? previousHead : expectedHead;
-
       // GitLab refuses a changed file with a 400 Bad Request, like any other invalid request. A
       // workflow branch’s head is looked up by the Editorial Workflow service, which knows the
       // branch. A deadline isn’t a refusal, though: Gitaly may still make the commit after the
-      // branch has been checked for it, which would then be taken for a colleague’s change
-      if (knownHead && !options.branch && ex.cause?.status === 400 && !isDeadlineExceeded(ex)) {
-        await assertBranchNotMoved(knownHead, fetchLastCommit);
+      // branch has been checked for it, which would then be taken for a colleague’s change. The
+      // head found after the failure is used rather than looked up again, and a branch that is gone
+      // is left to the original error
+      const seenHead = failedCommitHead;
+
+      if (
+        knownHead &&
+        !options.branch &&
+        ex.cause?.status === 400 &&
+        !isDeadlineExceeded(ex) &&
+        seenHead !== null
+      ) {
+        await assertBranchNotMoved(
+          knownHead,
+          seenHead ? async () => ({ hash: seenHead, message: '' }) : fetchLastCommit,
+        );
       }
 
       // Some of the assets have landed on the configured branch, but the entry hasn’t. Take the

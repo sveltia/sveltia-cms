@@ -2,7 +2,6 @@
 
 import { getPathInfo } from '@sveltia/utils/file';
 
-import { fetchLastCommit } from '$lib/services/backends/git/gitlab/commits';
 import {
   getBranchRepository,
   initOpenAuthoring,
@@ -12,6 +11,7 @@ import {
   checkBranchAccess,
   checkRepositoryAccess,
   fetchDefaultBranchName,
+  fetchLastCommit,
   getProjectId,
   repository,
 } from '$lib/services/backends/git/gitlab/repository';

@@ -28,7 +28,9 @@ import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 vi.mock('$lib/services/backends/git/gitea/files');
-vi.mock('$lib/services/backends/git/gitea/repository', () => ({
+vi.mock('$lib/services/backends/git/gitea/repository', async (importOriginal) => ({
+  // The real module, so a branch is looked up with its `fetchBranchCommit()`
+  .../** @type {any} */ (await importOriginal()),
   repository: { owner: 'owner', repo: 'repo', branch: 'main' },
 }));
 vi.mock('$lib/services/backends/git/shared/api');

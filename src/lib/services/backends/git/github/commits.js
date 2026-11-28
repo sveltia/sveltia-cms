@@ -5,17 +5,18 @@ import { createGitDataCommit } from '$lib/services/backends/git/github/git-data'
 import { fetchAliasedBatch } from '$lib/services/backends/git/github/graphql';
 import { repository } from '$lib/services/backends/git/github/repository';
 import { fetchGraphQL } from '$lib/services/backends/git/shared/api';
+import { isRefusedBeforeCommit } from '$lib/services/backends/git/shared/commit-errors';
 import { runSplitCommits, sortAdditions } from '$lib/services/backends/git/shared/commit-split';
 import {
   addCommitTrailer,
   assertBranchNotMoved,
   createCommitMessage,
-  createLastCommitError,
   dedupeFileCommits,
   formatPersonTrailer,
   MAX_FILE_COMMITS,
   signOffCommitMessage,
 } from '$lib/services/backends/git/shared/commits';
+import { createLastCommitError } from '$lib/services/backends/git/shared/errors';
 import { checkDirectCommitAllowed } from '$lib/services/backends/git/shared/fork';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { user } from '$lib/services/user/account.svelte';
@@ -269,9 +270,9 @@ const createGraphQLCommit = async ({
  * @param {FileAddition[]} args.additions File additions.
  * @param {{ path: string }[]} args.deletions File deletions.
  * @param {string} args.message Commit message.
- * @returns {Promise<{ head?: string, commit?: Record<string, any> }>} Commit the branch points at,
- * and the commit that has landed with the intended changes, in the shape
- * {@link createGraphQLCommit} returns, if any.
+ * @returns {Promise<{ head: string | null, commit?: Record<string, any> }>} Commit the branch
+ * points at, or `null` if the branch is gone, and the commit that has landed with the intended
+ * changes, in the shape {@link createGraphQLCommit} returns, if any.
  * @see https://github.com/sveltia/sveltia-cms/issues/1202
  */
 export const findLandedCommit = async ({
@@ -330,7 +331,7 @@ export const findLandedCommit = async ({
   const target = result.repository?.ref?.target;
 
   if (!target?.oid || target.oid === expectedHeadOid) {
-    return { head: target?.oid };
+    return { head: target?.oid ?? null };
   }
 
   const head = target.oid;
@@ -386,29 +387,37 @@ export const findLandedCommit = async ({
  * Additions.
  * @param {AdditionsCommitAuthor} [args.coAuthor] Person to credit in a `Co-authored-by` trailer,
  * since the author is the app whose token makes the commit.
+ * @param {(head: string | null) => void} [args.onBranchHead] Function called with the commit the
+ * branch was found to point at after the request failed, or `null` if the branch is gone, so the
+ * caller doesn’t have to look it up again.
  * @returns {Promise<Record<string, any>>} Commit, including the new file SHAs aliased as
  * `file_{index}`.
  */
-const createCommit = async ({ onWorkflowBranch, author, coAuthor, ...args }) => {
+const createCommit = async ({ onWorkflowBranch, author, coAuthor, onBranchHead, ...args }) => {
   try {
     return author
       ? await createGitDataCommit({ ...args, author })
       : await createGraphQLCommit({ ...args, coAuthor });
   } catch (ex) {
     // The commit may have landed even though the request has failed, in which case the save goes
-    // on from there rather than taking the commit for a colleague’s change
-    const { head, commit } = await findLandedCommit(args).catch(() => ({
-      head: undefined,
-      commit: undefined,
-    }));
+    // on from there rather than taking the commit for a colleague’s change. A request refused
+    // before it got to the repository hasn’t made the commit
+    const { head, commit } = isRefusedBeforeCommit(ex)
+      ? {}
+      : await findLandedCommit(args).catch(() => ({ head: undefined, commit: undefined }));
+
+    if (head !== undefined) {
+      onBranchHead?.(head);
+    }
 
     if (commit) {
       return commit;
     }
 
     // GitHub says so in the error message, but the head is looked up rather than the wording
-    // relied upon. The head has just been looked up, unless the lookup has failed
-    if (!onWorkflowBranch) {
+    // relied upon. The head has just been looked up, unless the lookup has failed. A branch that is
+    // gone is left to the original error
+    if (!onWorkflowBranch && head !== null) {
       await assertBranchNotMoved(
         args.expectedHeadOid,
         head ? async () => ({ hash: head }) : fetchLastCommit,
@@ -469,6 +478,12 @@ export const commitChanges = async (changes, options) => {
 
   const message = signOffCommitMessage(createCommitMessage(changes, options));
   let expectedHeadOid = await getExpectedHeadOid(options);
+  /**
+   * Commit the branch was found to point at after the last commit request failed, or `null` if the
+   * branch was gone, or `undefined` if it wasn’t looked up.
+   * @type {string | null | undefined}
+   */
+  let failedCommitHead;
   /** @type {Record<string, any>} */
   const fileShas = {};
 
@@ -486,6 +501,8 @@ export const commitChanges = async (changes, options) => {
      * @returns {Promise<Record<string, any>>} Commit.
      */
     commitGroup: async ({ group, isLast }) => {
+      failedCommitHead = undefined;
+
       const result = await createCommit({
         owner,
         repo,
@@ -497,6 +514,13 @@ export const commitChanges = async (changes, options) => {
         onWorkflowBranch: !!options.branch,
         author,
         coAuthor: commitAuthor,
+        /**
+         * Keep the head the failed commit found, so it isn’t looked up again.
+         * @param {string | null} head Commit the branch points at, or `null` if it’s gone.
+         */
+        onBranchHead: (head) => {
+          failedCommitHead = head;
+        },
       });
 
       Object.assign(fileShas, result);
@@ -509,7 +533,9 @@ export const commitChanges = async (changes, options) => {
      * @returns {Promise<boolean>} Result.
      */
     isBranchUnmoved: async () =>
-      (await fetchLastCommit(options.branch).catch(() => undefined))?.hash === expectedHeadOid,
+      (failedCommitHead !== undefined
+        ? failedCommitHead
+        : (await fetchLastCommit(options.branch).catch(() => undefined))?.hash) === expectedHeadOid,
     /**
      * Take the last commit made as the known head when some of the assets have landed on the
      * configured branch, but the entry hasn’t, so the check before the retry doesn’t load those

@@ -2,6 +2,7 @@ import { recordBranchAccess } from '$lib/services/backends/branch-access';
 import { fetchAPI, fetchGraphQL, graphqlVars } from '$lib/services/backends/git/shared/api';
 import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import {
+  createLastCommitError,
   createPermissionError,
   toRepositoryAccessError,
 } from '$lib/services/backends/git/shared/errors';
@@ -61,7 +62,29 @@ export const getBranchPath = (branch, repoPath) =>
   `/projects/${getProjectId(repoPath)}/repository/branches/${encodeURIComponent(branch)}`;
 
 /**
- * Fetch the commit the given branch points at.
+ * Commit a branch points at, as the branches API gives it.
+ * @typedef {object} BranchCommit
+ * @property {string} id Commit SHA.
+ * @property {string} committed_date Commit date in ISO 8601 format.
+ * @property {string[]} [parent_ids] SHAs of the parent commits.
+ */
+
+/**
+ * Fetch the commit the given branch points at, along with its date and parents.
+ * @param {string} branch Branch name.
+ * @param {RepositoryPath} [repoPath] Project holding the branch, e.g. the contributor’s fork with
+ * Open Authoring. Default: the configured project.
+ * @returns {Promise<BranchCommit | undefined>} Commit, or `undefined` if the branch doesn’t exist.
+ * @throws {Error} When the request fails for another reason.
+ * @see https://docs.gitlab.com/api/branches/#get-single-repository-branch
+ */
+export const fetchProjectBranchCommit = async (branch, repoPath) =>
+  /** @type {{ commit?: BranchCommit } | undefined} */ (
+    await fetchAPIOrUndefined(getBranchPath(branch, repoPath))
+  )?.commit;
+
+/**
+ * Fetch the SHA of the commit the given branch points at.
  * @param {string} branch Branch name.
  * @param {RepositoryPath} [repoPath] Project holding the branch, e.g. the contributor’s fork with
  * Open Authoring. Default: the configured project.
@@ -70,9 +93,7 @@ export const getBranchPath = (branch, repoPath) =>
  * @see https://docs.gitlab.com/api/branches/#get-single-repository-branch
  */
 export const fetchProjectBranchHead = async (branch, repoPath) =>
-  /** @type {{ commit?: { id?: string } } | undefined} */ (
-    await fetchAPIOrUndefined(getBranchPath(branch, repoPath))
-  )?.commit?.id;
+  (await fetchProjectBranchCommit(branch, repoPath))?.id;
 
 /**
  * Generate base URLs for accessing the repository’s resources.
@@ -189,4 +210,57 @@ export const fetchDefaultBranchName = async () => {
   Object.assign(graphqlVars, { branch });
 
   return branch;
+};
+
+/**
+ * @typedef {object} FetchLastCommitResponse
+ * @property {object} project Project information.
+ * @property {object} project.repository Repository information.
+ * @property {object} project.repository.tree Tree information.
+ * @property {object} project.repository.tree.lastCommit Last commit information.
+ * @property {string} project.repository.tree.lastCommit.sha Commit SHA-1 hash.
+ * @property {string} project.repository.tree.lastCommit.message Commit message.
+ */
+
+const FETCH_LAST_COMMIT_QUERY = `
+  query($fullPath: ID!, $branch: String!) {
+    project(fullPath: $fullPath) {
+      repository {
+        tree(ref: $branch) {
+          lastCommit {
+            sha
+            message
+          }
+        }
+      }
+    }
+  }
+`;
+
+/**
+ * Fetch the last commit on the repository.
+ * @returns {Promise<{ hash: string, message: string }>} Commit’s SHA-1 hash and message.
+ * @throws {Error} When the branch could not be found.
+ * @see https://docs.gitlab.com/api/graphql/reference/#tree
+ */
+export const fetchLastCommit = async () => {
+  const { repo, branch } = repository;
+
+  const result = /** @type {FetchLastCommitResponse} */ (
+    await fetchGraphQL(FETCH_LAST_COMMIT_QUERY)
+  );
+
+  if (!result.project) {
+    throw createLastCommitError('repository_not_found', { repo });
+  }
+
+  const { lastCommit } = result.project.repository.tree ?? {};
+
+  if (!lastCommit) {
+    throw createLastCommitError('branch_not_found', { repo, branch });
+  }
+
+  const { sha: hash, message } = lastCommit;
+
+  return { hash, message };
 };

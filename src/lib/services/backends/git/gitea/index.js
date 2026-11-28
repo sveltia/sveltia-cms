@@ -1,11 +1,7 @@
 import { stripSlashes } from '@sveltia/utils/string';
 
 import { getTokenPageURL, signIn, signOut } from '$lib/services/backends/git/gitea/auth';
-import {
-  commitChanges,
-  fetchFileCommits,
-  fetchLastCommit,
-} from '$lib/services/backends/git/gitea/commits';
+import { commitChanges, fetchFileCommits } from '$lib/services/backends/git/gitea/commits';
 import { getAuthRoot } from '$lib/services/backends/git/gitea/config';
 import {
   BACKEND_LABEL,
@@ -18,7 +14,11 @@ import {
 } from '$lib/services/backends/git/gitea/constants';
 import { fetchBranchHeadSHA, fetchDeployments } from '$lib/services/backends/git/gitea/deployment';
 import { fetchBlob, fetchDirSHA, fetchFiles } from '$lib/services/backends/git/gitea/files';
-import { getBaseURLs, repository } from '$lib/services/backends/git/gitea/repository';
+import {
+  fetchLastCommit,
+  getBaseURLs,
+  repository,
+} from '$lib/services/backends/git/gitea/repository';
 import workflow from '$lib/services/backends/git/gitea/workflow';
 import { initGitBackend } from '$lib/services/backends/git/shared/init';
 import { toRepositoryPath } from '$lib/services/backends/git/shared/repository';

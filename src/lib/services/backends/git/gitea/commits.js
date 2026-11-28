@@ -1,20 +1,23 @@
 import { encodeBase64 } from '@sveltia/utils/file';
 
 import { getBranchRepository } from '$lib/services/backends/git/gitea/fork';
-import { fetchBranch, repository } from '$lib/services/backends/git/gitea/repository';
+import {
+  fetchBranchCommit,
+  fetchLastCommit,
+  repository,
+} from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
-import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
+import { isRefusedBeforeCommit } from '$lib/services/backends/git/shared/commit-errors';
 import {
   assertBranchNotMoved,
   createCommitMessage,
-  createLastCommitError,
   fetchPerPathCommits,
   MAX_FILE_COMMITS,
   signOffCommitMessage,
 } from '$lib/services/backends/git/shared/commits';
 import { checkDirectCommitAllowed } from '$lib/services/backends/git/shared/fork';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
-import { getRepositoryPath, getRestBranchPath } from '$lib/services/backends/git/shared/repository';
+import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { user } from '$lib/services/user/account.svelte';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
@@ -33,32 +36,6 @@ import { encodePathSegments } from '$lib/services/utils/url';
  * @property {({ path: string, sha: string } | null)[]} files List of saved files, each with its
  * path and SHA. It can be `null` if the file was deleted.
  */
-
-/**
- * Fetch the last commit on the repository.
- * @returns {Promise<{ hash: string, message: string }>} Commit’s SHA-1 hash and message.
- * @throws {Error} When the branch could not be found, or the request failed.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetSingleCommit
- */
-export const fetchLastCommit = async () => {
-  const { repo, branch } = repository;
-
-  try {
-    const {
-      commit: { id: hash, message },
-    } = /** @type {{ commit: { id: string, message: string }}} */ (await fetchBranch());
-
-    return { hash, message };
-  } catch (/** @type {any} */ ex) {
-    // Only a 404 means the branch is missing. Anything else, like an expired token or an outage,
-    // would be misreported as a missing branch, so pass it on as is
-    if (ex.cause?.status !== 404) {
-      throw ex;
-    }
-
-    throw createLastCommitError('branch_not_found', { repo, branch });
-  }
-};
 
 /**
  * Get the blob SHA of a file being updated, moved or deleted, as the user knows it. It normally
@@ -99,14 +76,6 @@ const getKnownSha = async ({ action, path, previousPath, previousSha }, workflow
 
   return sha;
 };
-
-/**
- * HTTP statuses a commit request is refused with before it gets to the repository, so the commit
- * hasn’t been made: 401 Unauthorized, 403 Forbidden, 404 Not Found and 429 Too Many Requests. A 409
- * Conflict or a 422 Unprocessable Entity isn’t among them, as a repeat of a commit that has landed
- * is refused with one of those.
- */
-const REFUSED_STATUSES = [401, 403, 404, 429];
 
 /**
  * Fetch the blob SHAs of the given files, other than deleted ones, as of the given commit, by
@@ -165,21 +134,17 @@ const fetchBlobShas = async ({ repoPath, ref, changes }) => {
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetSingleCommit
  */
 export const findLandedCommit = async ({ ex, repoPath, branch, baseHead, message, changes }) => {
-  if (!baseHead || REFUSED_STATUSES.includes(ex?.cause?.status)) {
+  if (!baseHead || isRefusedBeforeCommit(ex)) {
     return {};
   }
 
-  const branchInfo = /** @type {{ commit?: { id?: string } } | undefined} */ (
-    await fetchAPIOrUndefined(getRestBranchPath(repoPath, branch))
-  );
+  const head = (await fetchBranchCommit(branch, repoPath))?.id;
 
-  if (!branchInfo) {
+  if (!head) {
     return { head: null };
   }
 
-  const head = branchInfo.commit?.id;
-
-  if (!head || head === baseHead) {
+  if (head === baseHead) {
     return { head };
   }
 

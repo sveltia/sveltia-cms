@@ -3,7 +3,6 @@
 import { decodeBase64, getPathInfo } from '@sveltia/utils/file';
 
 import { getApiSettings } from '$lib/services/backends/git/gitea/api';
-import { fetchLastCommit } from '$lib/services/backends/git/gitea/commits';
 import {
   getBranchRepository,
   getWorkflowRepository,
@@ -15,6 +14,7 @@ import {
   checkBranchAccess,
   checkRepositoryAccess,
   fetchDefaultBranchName,
+  fetchLastCommit,
   repository,
 } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';

@@ -1,6 +1,8 @@
 import { recordBranchAccess } from '$lib/services/backends/branch-access';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
+import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import {
+  createLastCommitError,
   createPermissionError,
   toRepositoryAccessError,
 } from '$lib/services/backends/git/shared/errors';
@@ -15,7 +17,7 @@ import { user } from '$lib/services/user/account.svelte';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
 
 /**
- * @import { RepositoryBaseURLs, RepositoryInfo } from '$lib/types/private';
+ * @import { RepositoryBaseURLs, RepositoryInfo, RepositoryPath } from '$lib/types/private';
  */
 
 /**
@@ -102,6 +104,47 @@ export const fetchBranch = async () => {
   lastBranchResponse = { branch, userId, result };
 
   return result;
+};
+
+/**
+ * Fetch the commit the given branch points at. Unlike {@link fetchBranch}, the branch can live in
+ * any repository, e.g. the contributor’s fork with Open Authoring, and the response isn’t kept.
+ * @param {string} branch Branch name.
+ * @param {RepositoryPath} [repoPath] Repository holding the branch. Default: the configured one.
+ * @returns {Promise<{ id: string, message?: string } | undefined>} Commit, or `undefined` if the
+ * branch doesn’t exist.
+ * @throws {Error} When the request fails for another reason.
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetBranch
+ */
+export const fetchBranchCommit = async (branch, repoPath = repository) =>
+  /** @type {{ commit?: { id: string, message?: string } } | undefined} */ (
+    await fetchAPIOrUndefined(getRestBranchPath(repoPath, branch))
+  )?.commit;
+
+/**
+ * Fetch the last commit on the repository.
+ * @returns {Promise<{ hash: string, message: string }>} Commit’s SHA-1 hash and message.
+ * @throws {Error} When the branch could not be found, or the request failed.
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetSingleCommit
+ */
+export const fetchLastCommit = async () => {
+  const { repo, branch } = repository;
+
+  try {
+    const {
+      commit: { id: hash, message },
+    } = /** @type {{ commit: { id: string, message: string }}} */ (await fetchBranch());
+
+    return { hash, message };
+  } catch (/** @type {any} */ ex) {
+    // Only a 404 means the branch is missing. Anything else, like an expired token or an outage,
+    // would be misreported as a missing branch, so pass it on as is
+    if (ex.cause?.status !== 404) {
+      throw ex;
+    }
+
+    throw createLastCommitError('branch_not_found', { repo, branch });
+  }
 };
 
 /**

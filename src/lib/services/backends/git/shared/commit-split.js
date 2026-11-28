@@ -1,15 +1,9 @@
 import { clearSaveProgress, reportCommits } from '$lib/services/backends/commit-progress';
+import { isUploadFailure } from '$lib/services/backends/git/shared/commit-errors';
 
 /**
  * @import { FileChange } from '$lib/types/private';
  */
-
-/**
- * HTTP statuses the Git hosting service, or a proxy in front of it, answers a request with when it
- * has taken too long or is too large: 408 Request Timeout, 413 Content Too Large, 499 Client Closed
- * Request, 502 Bad Gateway and 504 Gateway Timeout.
- */
-const UPLOAD_FAILURE_STATUSES = [408, 413, 499, 502, 504];
 
 /**
  * A file addition in a commit, along with the change it comes from.
@@ -79,17 +73,6 @@ export const getPayloadSize = (additions) =>
  */
 export const estimateRemainingCommits = (queue, payloadSize) =>
   Math.max(1, Math.ceil(getPayloadSize(queue) / payloadSize));
-
-/**
- * Check if a commit request has failed because it took too long or was too large, which the
- * browser typically reports as a network error, as the answer of the service, or the proxy in front
- * of it, comes without CORS headers.
- * @param {any} ex Error thrown.
- * @returns {boolean} Result.
- */
-export const isUploadFailure = (ex) =>
-  ex?.message === 'Failed to send the request' ||
-  UPLOAD_FAILURE_STATUSES.includes(ex?.cause?.status);
 
 /**
  * Commit the given file additions in groups, each on top of the previous one, reporting the

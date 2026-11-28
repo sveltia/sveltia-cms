@@ -2,6 +2,7 @@ import { _ } from '@sveltia/i18n';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  createLastCommitError,
   createLocalizedError,
   createNoAccessError,
   createNoWriteAccessError,
@@ -139,5 +140,17 @@ describe('toRepositoryAccessError', () => {
 
     expect(error.message).toBe('Failed to check the repository permission.');
     expect(getCause(error)).toBe('open_authoring.permission_check_failed:{"repo":"owner/repo"}');
+  });
+});
+
+describe('createLastCommitError()', () => {
+  it.each([
+    ['repository_not_found', { repo: 'repo' }],
+    ['branch_not_found', { repo: 'repo', branch: 'main' }],
+  ])('creates an error with the localized %s message', (key, values) => {
+    const error = createLastCommitError(/** @type {any} */ (key), values);
+
+    expect(error.message).toBe('Failed to retrieve the last commit hash.');
+    expect(/** @type {Error} */ (error.cause).message).toBe(_(key, { values }));
   });
 });

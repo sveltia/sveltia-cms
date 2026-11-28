@@ -1,7 +1,6 @@
 import { getPathInfo } from '@sveltia/utils/file';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { fetchLastCommit } from '$lib/services/backends/git/gitlab/commits';
 import {
   _resetDirLookup,
   BLOB_CONCURRENCY,
@@ -30,6 +29,7 @@ import {
   checkBranchAccess,
   checkRepositoryAccess,
   fetchDefaultBranchName,
+  fetchLastCommit,
   getProjectId,
   repository,
 } from '$lib/services/backends/git/gitlab/repository';

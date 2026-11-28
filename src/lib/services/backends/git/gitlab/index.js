@@ -1,11 +1,7 @@
 import { stripSlashes } from '@sveltia/utils/string';
 
 import { getTokenPageURL, signIn, signOut } from '$lib/services/backends/git/gitlab/auth';
-import {
-  commitChanges,
-  fetchFileCommits,
-  fetchLastCommit,
-} from '$lib/services/backends/git/gitlab/commits';
+import { commitChanges, fetchFileCommits } from '$lib/services/backends/git/gitlab/commits';
 import {
   BACKEND_LABEL,
   BACKEND_NAME,
@@ -22,6 +18,7 @@ import {
 } from '$lib/services/backends/git/gitlab/deployment';
 import { fetchBlob, fetchDirSHA, fetchFiles } from '$lib/services/backends/git/gitlab/files';
 import {
+  fetchLastCommit,
   getBaseURLs,
   parseProjectPath,
   repository,

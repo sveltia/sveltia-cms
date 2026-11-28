@@ -5,7 +5,7 @@ import { repository } from '$lib/services/backends/git/gitea/repository';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
-import { commitChanges, fetchFileCommits, fetchLastCommit, findLandedCommit } from './commits.js';
+import { commitChanges, fetchFileCommits, findLandedCommit } from './commits.js';
 
 /**
  * @import { CommitAction, CommitOptions, CommitType, FileChange } from '$lib/types/private';
@@ -86,90 +86,6 @@ describe('Gitea Commits Service', () => {
 
   afterEach(() => {
     vi.resetAllMocks();
-  });
-
-  describe('fetchLastCommit', () => {
-    test('should fetch and return last commit information', async () => {
-      const mockBranchResponse = {
-        commit: {
-          id: 'abc123def456',
-          message: 'Update README.md',
-        },
-      };
-
-      fetchAPIMock.mockResolvedValue(mockBranchResponse);
-
-      const result = await fetchLastCommit();
-
-      expect(result).toEqual({
-        hash: 'abc123def456',
-        message: 'Update README.md',
-      });
-      expect(fetchAPIMock).toHaveBeenCalledWith(
-        `/repos/${mockOwner}/${mockRepo}/branches/${mockBranch}`,
-      );
-    });
-
-    test('should encode the branch name', async () => {
-      fetchAPIMock.mockResolvedValue({ commit: { id: 'abc', message: 'Message' } });
-      repository.branch = 'release#1';
-
-      try {
-        await fetchLastCommit();
-      } finally {
-        repository.branch = 'main';
-      }
-
-      // Left as is, `#` would start a fragment and cut the request URL short
-      expect(fetchAPIMock).toHaveBeenCalledWith(
-        `/repos/${mockOwner}/${mockRepo}/branches/release%231`,
-      );
-    });
-
-    test('should handle branch not found error', async () => {
-      fetchAPIMock.mockRejectedValue(
-        new Error('Server responded with an error', { cause: { status: 404 } }),
-      );
-
-      await expect(fetchLastCommit()).rejects.toMatchObject({
-        message: 'Failed to retrieve the last commit hash.',
-        cause: { message: 'branch_not_found' },
-      });
-    });
-
-    test('should pass on a network error rather than reporting a missing branch', async () => {
-      const error = new Error('Failed to send the request');
-
-      fetchAPIMock.mockRejectedValue(error);
-
-      await expect(fetchLastCommit()).rejects.toBe(error);
-    });
-
-    test.each([401, 500, 503])(
-      'should pass on a %i error rather than reporting a missing branch',
-      async (status) => {
-        const error = new Error('Server responded with an error', { cause: { status } });
-
-        fetchAPIMock.mockRejectedValue(error);
-
-        await expect(fetchLastCommit()).rejects.toBe(error);
-      },
-    );
-
-    test('should handle malformed response', async () => {
-      const malformedResponse = {
-        commit: {}, // Missing id and message
-      };
-
-      fetchAPIMock.mockResolvedValue(malformedResponse);
-
-      const result = await fetchLastCommit();
-
-      expect(result).toEqual({
-        hash: undefined,
-        message: undefined,
-      });
-    });
   });
 
   describe('commitChanges', () => {

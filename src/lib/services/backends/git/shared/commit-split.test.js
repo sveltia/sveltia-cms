@@ -4,7 +4,6 @@ import { saveProgress } from '$lib/services/backends/commit-progress';
 import {
   estimateRemainingCommits,
   getPayloadSize,
-  isUploadFailure,
   runSplitCommits,
   sortAdditions,
   takeAdditions,
@@ -100,24 +99,6 @@ describe('estimateRemainingCommits', () => {
 
   test('counts the last commit even without additions left', () => {
     expect(estimateRemainingCommits([], 100)).toBe(1);
-  });
-});
-
-describe('isUploadFailure', () => {
-  test('tells a request that took too long from other failures', () => {
-    expect(isUploadFailure(new Error('Failed to send the request'))).toBe(true);
-
-    [408, 413, 499, 502, 504].forEach((status) => {
-      expect(
-        isUploadFailure(new Error('Server responded with an error', { cause: { status } })),
-      ).toBe(true);
-    });
-
-    expect(
-      isUploadFailure(new Error('Server responded with an error', { cause: { status: 422 } })),
-    ).toBe(false);
-    expect(isUploadFailure(new Error('Failed to fetch'))).toBe(false);
-    expect(isUploadFailure(undefined)).toBe(false);
   });
 });
 

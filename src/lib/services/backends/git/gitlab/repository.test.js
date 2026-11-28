@@ -5,6 +5,7 @@ import {
   checkBranchAccess,
   checkRepositoryAccess,
   fetchDefaultBranchName,
+  fetchLastCommit,
   fetchProjectBranchHead,
   fetchProjectPermissions,
   getBaseURLs,
@@ -110,6 +111,69 @@ describe('GitLab repository service', () => {
       );
 
       await expect(fetchProjectBranchHead('main')).rejects.toThrow();
+    });
+  });
+
+  describe('fetchLastCommit', () => {
+    test('returns last commit hash and message successfully', async () => {
+      const mockResponse = {
+        project: {
+          repository: {
+            tree: {
+              lastCommit: {
+                sha: 'abc123',
+                message: 'Test commit message',
+              },
+            },
+          },
+        },
+      };
+
+      vi.mocked(fetchGraphQL).mockResolvedValue(mockResponse);
+
+      const result = await fetchLastCommit();
+
+      expect(fetchGraphQL).toHaveBeenCalledWith(
+        expect.stringContaining('query($fullPath: ID!, $branch: String!)'),
+      );
+      expect(result).toEqual({
+        hash: 'abc123',
+        message: 'Test commit message',
+      });
+    });
+
+    test('throws error when project is not found', async () => {
+      vi.mocked(fetchGraphQL).mockResolvedValue({ project: null });
+
+      await expect(fetchLastCommit()).rejects.toThrow('Failed to retrieve the last commit hash.');
+    });
+
+    test('throws error when branch is not found', async () => {
+      const mockResponse = {
+        project: {
+          repository: {
+            tree: null,
+          },
+        },
+      };
+
+      vi.mocked(fetchGraphQL).mockResolvedValue(mockResponse);
+
+      await expect(fetchLastCommit()).rejects.toThrow('Failed to retrieve the last commit hash.');
+    });
+
+    test('throws error when lastCommit is not found', async () => {
+      const mockResponse = {
+        project: {
+          repository: {
+            tree: {},
+          },
+        },
+      };
+
+      vi.mocked(fetchGraphQL).mockResolvedValue(mockResponse);
+
+      await expect(fetchLastCommit()).rejects.toThrow('Failed to retrieve the last commit hash.');
     });
   });
 

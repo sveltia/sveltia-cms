@@ -18,7 +18,6 @@ vi.mock('$lib/services/backends/git/gitea/auth', () => ({
 vi.mock('$lib/services/backends/git/gitea/commits', () => ({
   commitChanges: vi.fn(),
   fetchFileCommits: vi.fn(),
-  fetchLastCommit: vi.fn(),
 }));
 
 vi.mock('$lib/services/backends/git/gitea/constants', async (importOriginal) => ({
@@ -39,6 +38,7 @@ vi.mock('$lib/services/backends/git/gitea/files', () => ({
 
 vi.mock('$lib/services/backends/git/gitea/repository', () => ({
   repository: {},
+  fetchLastCommit: vi.fn(),
   getBaseURLs: vi.fn(() => ({ treeBaseURL: 'tree-url', blobBaseURL: 'blob-url' })),
 }));
 

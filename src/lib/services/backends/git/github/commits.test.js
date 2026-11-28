@@ -359,6 +359,27 @@ describe('GitHub commits service', () => {
       );
     });
 
+    test('doesn’t look for a landed commit after a request refused outright', async () => {
+      repositoryHead.current = 'loaded-head-sha';
+
+      const apiError = new Error('Server responded with an error', { cause: { status: 403 } });
+
+      vi.mocked(fetchGraphQL)
+        .mockRejectedValueOnce(apiError)
+        .mockResolvedValueOnce({
+          repository: {
+            ref: { target: { history: { nodes: [{ oid: 'loaded-head-sha', message: '' }] } } },
+          },
+        });
+
+      await expect(commitChanges([], /** @type {any} */ ({ commitType: 'update' }))).rejects.toBe(
+        apiError,
+      );
+      // Only the head is looked up, for the check for a moved branch
+      expect(fetchGraphQL).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(fetchGraphQL).mock.calls[1][0]).toContain('history(first: 1)');
+    });
+
     test('reports a commit refused because the branch has moved', async () => {
       repositoryHead.current = 'loaded-head-sha';
 
@@ -889,7 +910,7 @@ describe('GitHub commits service', () => {
     test('returns no head when the branch is gone', async () => {
       vi.mocked(fetchGraphQL).mockResolvedValueOnce({ repository: { ref: null } });
 
-      expect(await findLandedCommit(/** @type {any} */ (args))).toEqual({ head: undefined });
+      expect(await findLandedCommit(/** @type {any} */ (args))).toEqual({ head: null });
     });
 
     test('checks a file without data against an empty one', async () => {
@@ -1235,9 +1256,12 @@ describe('GitHub commits service', () => {
 
       vi.mocked(fetchGraphQL).mockImplementation(async (query, variables) => {
         if (!query.includes('createCommitOnBranch')) {
+          const oid = head ?? lastOid;
+
+          // Either the check for a commit that landed, or the last commit lookup
           return {
             repository: {
-              ref: { target: { history: { nodes: [{ oid: head ?? lastOid, message: '' }] } } },
+              ref: { target: { oid, history: { nodes: [{ oid, message: '' }] } } },
             },
           };
         }
@@ -1337,6 +1361,13 @@ describe('GitHub commits service', () => {
         'sha-2',
       ]);
       expect(result.sha).toBe('sha-3');
+      // The branch is looked up once after the failure, by the check for a commit that landed, and
+      // the head it found tells the commit hasn’t landed
+      expect(
+        vi
+          .mocked(fetchGraphQL)
+          .mock.calls.filter(([query]) => !query.includes('createCommitOnBranch')),
+      ).toHaveLength(1);
     });
 
     test('keeps the commits below the size that has timed out for the rest of the save', async () => {

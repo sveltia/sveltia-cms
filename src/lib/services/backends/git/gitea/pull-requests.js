@@ -4,7 +4,7 @@ import { isTextFileType } from '@sveltia/utils/file';
 import { fetchAllPages, fetchPages } from '$lib/services/backends/git/gitea/api';
 import { fetchRawFile } from '$lib/services/backends/git/gitea/files';
 import { getBranchRepository, getWorkflowRepository } from '$lib/services/backends/git/gitea/fork';
-import { repository } from '$lib/services/backends/git/gitea/repository';
+import { fetchBranchCommit, repository } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import { toForkPullRequest } from '$lib/services/backends/git/shared/fork';
@@ -403,11 +403,7 @@ export const fetchPullRequestFileContents = async (pullRequest) => {
 export const fetchBranchHead = async (branch) => {
   const { branch: name, ...repoPath } = getBranchRepository(branch);
 
-  const result = /** @type {{ commit?: { id?: string } } | undefined} */ (
-    await fetchAPIOrUndefined(getRestBranchPath(repoPath, name))
-  );
-
-  return result?.commit?.id;
+  return (await fetchBranchCommit(name, repoPath))?.id;
 };
 
 /**

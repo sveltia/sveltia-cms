@@ -2,15 +2,15 @@ import { stripSlashes } from '@sveltia/utils/string';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { getTokenPageURL, signIn, signOut } from '$lib/services/backends/git/gitlab/auth';
-import {
-  commitChanges,
-  fetchFileCommits,
-  fetchLastCommit,
-} from '$lib/services/backends/git/gitlab/commits';
+import { commitChanges, fetchFileCommits } from '$lib/services/backends/git/gitlab/commits';
 import { BACKEND_LABEL, BACKEND_NAME } from '$lib/services/backends/git/gitlab/constants';
 import { fetchBlob, fetchDirSHA, fetchFiles } from '$lib/services/backends/git/gitlab/files';
 import gitlabBackend, { init } from '$lib/services/backends/git/gitlab/index';
-import { getBaseURLs, repository } from '$lib/services/backends/git/gitlab/repository';
+import {
+  fetchLastCommit,
+  getBaseURLs,
+  repository,
+} from '$lib/services/backends/git/gitlab/repository';
 import { checkStatus, STATUS_DASHBOARD_URL } from '$lib/services/backends/git/gitlab/status';
 import { apiConfig, graphqlVars } from '$lib/services/backends/git/shared/api';
 import { cmsConfig } from '$lib/services/config';
@@ -25,7 +25,6 @@ vi.mock('$lib/services/backends/git/gitlab/auth', () => ({
 vi.mock('$lib/services/backends/git/gitlab/commits', () => ({
   commitChanges: vi.fn(),
   fetchFileCommits: vi.fn(),
-  fetchLastCommit: vi.fn(),
 }));
 vi.mock('$lib/services/backends/git/gitlab/files', () => ({
   fetchBlob: vi.fn(),
@@ -34,6 +33,7 @@ vi.mock('$lib/services/backends/git/gitlab/files', () => ({
 }));
 vi.mock('$lib/services/backends/git/gitlab/repository', () => ({
   repository: {},
+  fetchLastCommit: vi.fn(),
   getBaseURLs: vi.fn(),
   parseProjectPath: vi.fn((path) => {
     const [repo, ...owner] = path.split('/').reverse();

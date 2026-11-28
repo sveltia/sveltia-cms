@@ -4,7 +4,6 @@ import { decodeBase64, getPathInfo } from '@sveltia/utils/file';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { _resetApiSettings } from '$lib/services/backends/git/gitea/api';
-import { fetchLastCommit } from '$lib/services/backends/git/gitea/commits';
 import {
   getWorkflowRepository,
   initOpenAuthoring,
@@ -15,6 +14,7 @@ import {
   checkBranchAccess,
   checkRepositoryAccess,
   fetchDefaultBranchName,
+  fetchLastCommit,
   repository,
 } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
@@ -47,10 +47,6 @@ vi.mock('@sveltia/utils/file', () => ({
   getPathInfo: vi.fn(),
 }));
 
-vi.mock('$lib/services/backends/git/gitea/commits', () => ({
-  fetchLastCommit: vi.fn(),
-}));
-
 vi.mock('$lib/services/backends/git/gitea/fork', async () => {
   const { parseForkBranchName } = await import('$lib/services/workflow/forks');
   const getRepository = vi.fn(() => ({ owner: 'test-owner', repo: 'test-repo' }));
@@ -80,6 +76,7 @@ vi.mock('$lib/services/backends/git/gitea/repository', () => ({
   checkBranchAccess: vi.fn(),
   checkRepositoryAccess: vi.fn(),
   fetchDefaultBranchName: vi.fn(),
+  fetchLastCommit: vi.fn(),
 }));
 
 vi.mock('$lib/services/backends/git/shared/api', () => ({
