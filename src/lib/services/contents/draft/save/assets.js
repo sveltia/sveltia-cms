@@ -388,59 +388,74 @@ export const replaceBlobURL = async ({
      * @returns {boolean} Result.
      */
     const hasName = (names, name) => names.some((n) => foldFileName(n) === foldFileName(name));
+    const plainName = formatFileName(pendingFileName);
 
-    // Only the first of the files with the same name in this save replaces the existing file;
-    // another one gets a name of its own, or it would overwrite the first one. Nor can a file
-    // replace anything but an asset, e.g. an entry file next to it
-    const replacing =
-      ownName !== undefined &&
-      !hasName(namesInSave, ownName) &&
-      (hasName(assetNamesInSameFolder, ownName) || !hasName(takenNamesInSameFolder, ownName));
+    // A file identical to the asset already stored under the name it would get is that asset, e.g.
+    // one an earlier save committed before failing on a later commit, which the site data has been
+    // reloaded with since. It’s referred to as is, rather than saved again under another name
+    // @see https://github.com/sveltia/sveltia-cms/issues/1202
+    const storedAsset = hasName(namesInSave, plainName)
+      ? undefined
+      : getAssetsByDirName(resolvedInternalPath).find(
+          (asset) => asset.sha === sha && foldFileName(asset.name) === foldFileName(plainName),
+        );
 
-    fileName = replacing
-      ? ownName
-      : formatFileName(pendingFileName, {
-          assetNamesInSameFolder: [
-            ...takenNamesInSameFolder,
-            ...assetNamesMovingIn,
-            ...namesInSave,
-          ],
-        });
+    if (storedAsset) {
+      fileName = storedAsset.name;
+    } else {
+      // Only the first of the files with the same name in this save replaces the existing file;
+      // another one gets a name of its own, or it would overwrite the first one. Nor can a file
+      // replace anything but an asset, e.g. an entry file next to it
+      const replacing =
+        ownName !== undefined &&
+        !hasName(namesInSave, ownName) &&
+        (hasName(assetNamesInSameFolder, ownName) || !hasName(takenNamesInSameFolder, ownName));
 
-    // A replacing file overwrites the existing asset whose name only differs in case or in the
-    // Unicode normalization form, e.g. `Photo.jpg` and `photo.jpg`, rather than being added next to
-    // it, as the two would clash on a case-insensitive file system
-    const replacedName = replacing
-      ? assetNamesInSameFolder.find((name) => foldFileName(name) === foldFileName(fileName))
-      : undefined;
+      fileName = replacing
+        ? ownName
+        : formatFileName(pendingFileName, {
+            assetNamesInSameFolder: [
+              ...takenNamesInSameFolder,
+              ...assetNamesMovingIn,
+              ...namesInSave,
+            ],
+          });
 
-    const update = !!replacedName;
+      // A replacing file overwrites the existing asset whose name only differs in case or in the
+      // Unicode normalization form, e.g. `Photo.jpg` and `photo.jpg`, rather than being added next
+      // to it, as the two would clash on a case-insensitive file system
+      const replacedName = replacing
+        ? assetNamesInSameFolder.find((name) => foldFileName(name) === foldFileName(fileName))
+        : undefined;
 
-    if (replacedName) {
-      fileName = replacedName;
+      const update = !!replacedName;
+
+      if (replacedName) {
+        fileName = replacedName;
+      }
+
+      const assetPath = resolvedInternalPath ? `${resolvedInternalPath}/${fileName}` : fileName;
+
+      // A file picked in the editor can go to any subfolder the picker browsed to, but the files in
+      // a folder the CMS itself is served from are read-only, like they are in the Asset Library
+      assertOutsideCmsFolders([assetPath]);
+
+      changes.push({
+        action: update ? 'update' : 'create',
+        path: assetPath,
+        data: file,
+      });
+
+      savingAssets.push({
+        ...savingAssetProps,
+        blobURL,
+        name: fileName,
+        path: assetPath,
+        sha,
+        size: file.size,
+        kind: getAssetKind(fileName),
+      });
     }
-
-    const assetPath = resolvedInternalPath ? `${resolvedInternalPath}/${fileName}` : fileName;
-
-    // A file picked in the editor can go to any subfolder the picker browsed to, but the files in a
-    // folder the CMS itself is served from are read-only, like they are in the Asset Library
-    assertOutsideCmsFolders([assetPath]);
-
-    changes.push({
-      action: update ? 'update' : 'create',
-      path: assetPath,
-      data: file,
-    });
-
-    savingAssets.push({
-      ...savingAssetProps,
-      blobURL,
-      name: fileName,
-      path: assetPath,
-      sha,
-      size: file.size,
-      kind: getAssetKind(fileName),
-    });
   }
 
   let publicURL = createPublicURL(resolvedPublicPath, fileName);

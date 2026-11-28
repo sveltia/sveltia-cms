@@ -2604,6 +2604,85 @@ describe('Test replaceBlobURL()', () => {
     vi.mocked(formatFileName).mockImplementation((name) => name.toLowerCase());
   });
 
+  test('should refer to an identical asset already stored under the same name', async () => {
+    const { getAssetsByDirName } = await import('$lib/services/assets');
+    const { getGitHash } = await import('$lib/services/utils/file');
+    const mockFile = new File(['test content'], 'photo.jpg', { type: 'image/jpeg' });
+    const blobURL = 'blob:http://localhost:5173/stored-123';
+
+    // An earlier save committed the file before failing, and the site data has been reloaded
+    vi.mocked(getGitHash).mockResolvedValue('sha-stored');
+    vi.mocked(getAssetsByDirName).mockReturnValue(
+      /** @type {any} */ ([{ name: 'photo.jpg', sha: 'sha-stored' }]),
+    );
+
+    const content = { image: blobURL };
+    /** @type {any[]} */
+    const changes = [];
+    /** @type {any[]} */
+    const savingAssets = [];
+
+    await replaceBlobURL({
+      file: mockFile,
+      folder: createImagesFolder(),
+      replace: false,
+      blobURL,
+      draft: createPostDraft(),
+      defaultLocaleSlug: 'test-post',
+      keyPath: 'image',
+      content,
+      changes,
+      savingAssets,
+      encodingEnabled: false,
+    });
+
+    // The file isn’t saved again, let alone as `photo-1.jpg`
+    expect(changes).toEqual([]);
+    expect(savingAssets).toEqual([]);
+    expect(content.image).toBe('/images/photo.jpg');
+  });
+
+  test('should save a different file next to an asset stored under the same name', async () => {
+    const { getAssetsByDirName } = await import('$lib/services/assets');
+    const { getGitHash } = await import('$lib/services/utils/file');
+    const { formatFileName } = await import('$lib/services/assets/file-name');
+    const mockFile = new File(['new content'], 'photo.jpg', { type: 'image/jpeg' });
+    const blobURL = 'blob:http://localhost:5173/other-123';
+
+    vi.mocked(getGitHash).mockResolvedValue('sha-new');
+    vi.mocked(getAssetsByDirName).mockReturnValue(
+      /** @type {any} */ ([{ name: 'photo.jpg', sha: 'sha-stored' }]),
+    );
+    vi.mocked(formatFileName).mockImplementation((name, { assetNamesInSameFolder = [] } = {}) =>
+      assetNamesInSameFolder.includes(name) ? 'photo-1.jpg' : name,
+    );
+
+    const content = { image: blobURL };
+    /** @type {any[]} */
+    const changes = [];
+
+    await replaceBlobURL({
+      file: mockFile,
+      folder: createImagesFolder(),
+      replace: false,
+      blobURL,
+      draft: createPostDraft(),
+      defaultLocaleSlug: 'test-post',
+      keyPath: 'image',
+      content,
+      changes,
+      savingAssets: [],
+      encodingEnabled: false,
+    });
+
+    expect(changes).toEqual([
+      expect.objectContaining({ action: 'create', path: 'static/images/photo-1.jpg' }),
+    ]);
+    expect(content.image).toBe('/images/photo-1.jpg');
+
+    vi.mocked(formatFileName).mockImplementation((name) => name.toLowerCase());
+  });
+
   test('should use action "update" when replace is true and file exists in same folder', async () => {
     const { getAssetsByDirName } = await import('$lib/services/assets');
     const mockFile = new File(['test content'], 'photo.jpg', { type: 'image/jpeg' });
