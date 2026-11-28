@@ -1021,8 +1021,15 @@ describe('GitLab commits service', () => {
 
       vi.mocked(fetchAPI).mockReset();
       mockCommits();
+      // The image has been edited since, so it has to be saved again
+      mockGraphQL({ blobs: [{ path: 'gallery/x/001.jpg', oid: 'other' }] });
       await commitChanges(changes, /** @type {any} */ ({ commitType: 'create' }));
 
+      expect(fetchGraphQL).toHaveBeenCalledWith(expect.stringContaining('lfsOid'), {
+        fullPath: 'test-owner/test-repo',
+        ref: 'c1',
+        paths: ['gallery/x/001.jpg'],
+      });
       // GitLab refuses to create a file that exists, and the file didn’t exist as of the head
       expect(getBodies()[0].actions.slice(0, 2)).toEqual([
         { action: 'delete', file_path: 'gallery/x/001.jpg' },
@@ -1034,6 +1041,115 @@ describe('GitLab commits service', () => {
       mockCommits();
       await commitChanges(changes, /** @type {any} */ ({ commitType: 'create' }));
       expect(getActions()[0]).toEqual([['create', 'gallery/x/001.jpg']]);
+    });
+
+    test('does not re-create a file already left by a failed save', async () => {
+      vi.mocked(fetchAPI)
+        .mockResolvedValueOnce({
+          id: 'c1',
+          committed_date: '2026-11-01T12:00:00Z',
+          parent_ids: ['head0'],
+        })
+        .mockRejectedValueOnce(uploadFailure);
+      // The first commit landed, so the branch has moved to it
+      vi.mocked(fetchAPIOrUndefined).mockResolvedValue({ commit: { id: 'c1' } });
+      mockGraphQL({ blobs: [{ path: 'gallery/x/001.jpg', oid: 'hash' }] });
+
+      const changes = /** @type {any} */ ([
+        image('gallery/x/001.jpg', 40 * MB),
+        image('gallery/x/002.jpg', 40 * MB),
+      ]);
+
+      await expect(
+        commitChanges(changes, /** @type {any} */ ({ commitType: 'uploadMedia' })),
+      ).rejects.toThrow('Failed to send the request');
+      expect(repositoryHead.current).toBe('c1');
+
+      vi.mocked(fetchAPI).mockReset();
+      mockCommits({ 1: 'c1' });
+
+      const result = await commitChanges(
+        changes,
+        /** @type {any} */ ({ commitType: 'uploadMedia' }),
+      );
+
+      // Re-creating 001.jpg with the same content produces a commit with no tree diff. The file is
+      // already present, so only 002.jpg still needs to be saved
+      expect(getActions()).toEqual([[['create', 'gallery/x/002.jpg']]]);
+      expect(Object.keys(result.files)).toEqual(['gallery/x/001.jpg', 'gallery/x/002.jpg']);
+    });
+
+    test('doesn’t make an empty commit when every file has landed already', async () => {
+      vi.mocked(fetchAPI)
+        .mockResolvedValueOnce({
+          id: 'c1',
+          committed_date: '2026-11-01T12:00:00Z',
+          parent_ids: ['head0'],
+        })
+        .mockRejectedValueOnce(new Error('Server error', { cause: { status: 500 } }));
+
+      await expect(
+        commitChanges(
+          /** @type {any} */ ([image('a.jpg', 40 * MB), image('b.jpg', 40 * MB)]),
+          /** @type {any} */ ({ commitType: 'uploadMedia' }),
+        ),
+      ).rejects.toThrow('Server error');
+
+      vi.mocked(fetchAPI)
+        .mockReset()
+        .mockResolvedValue({ id: 'c1', committed_date: '2026-11-01T12:00:00Z', parent_ids: ['x'] });
+      mockGraphQL({ blobs: [{ path: 'a.jpg', oid: 'hash' }] });
+
+      // The user has removed the image that failed before retrying
+      const result = await commitChanges(
+        /** @type {any} */ ([image('a.jpg', 40 * MB)]),
+        /** @type {any} */ ({ commitType: 'uploadMedia' }),
+      );
+
+      expect(fetchAPI).toHaveBeenCalledExactlyOnceWith(
+        '/projects/test-owner%2Ftest-repo/repository/commits/c1',
+      );
+      expect(result.sha).toBe('c1');
+      expect(result.date).toEqual(new Date('2026-11-01T12:00:00Z'));
+      expect(result.parentSha).toBeUndefined();
+    });
+
+    test('still creates a branch with a commit that has no changes', async () => {
+      mockCommits();
+
+      const result = await commitChanges(
+        [],
+        /** @type {any} */ ({ commitType: 'create', branch: 'cms/x', startBranch: 'main' }),
+      );
+
+      expect(getBodies()).toEqual([expect.objectContaining({ actions: [], start_branch: 'main' })]);
+      expect(result.sha).toBe('c1');
+    });
+
+    test('saves the files that landed again when they can’t be checked', async () => {
+      vi.mocked(fetchAPI)
+        .mockResolvedValueOnce({
+          id: 'c1',
+          committed_date: '2026-11-01T12:00:00Z',
+          parent_ids: ['head0'],
+        })
+        .mockRejectedValueOnce(new Error('Server error', { cause: { status: 500 } }));
+
+      const changes = /** @type {any} */ ([image('a.jpg', 40 * MB), image('b.jpg', 40 * MB)]);
+
+      await expect(
+        commitChanges(changes, /** @type {any} */ ({ commitType: 'uploadMedia' })),
+      ).rejects.toThrow('Server error');
+
+      vi.mocked(fetchAPI).mockReset();
+      mockCommits({ 1: 'c1' });
+      vi.mocked(fetchGraphQL).mockRejectedValue(new Error('offline'));
+      await commitChanges(changes, /** @type {any} */ ({ commitType: 'uploadMedia' }));
+
+      expect(getActions()[0]).toEqual([
+        ['delete', 'a.jpg'],
+        ['create', 'a.jpg'],
+      ]);
     });
 
     test('keeps the head when a commit landed on top of a colleague’s before a failure', async () => {

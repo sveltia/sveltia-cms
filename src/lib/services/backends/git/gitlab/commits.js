@@ -488,6 +488,54 @@ export const buildCommitActions = async ({ changes, landed, lastCommit }) => {
 };
 
 /**
+ * Get the paths of the files a failed save has left behind on the branch that already have the
+ * content they are to be saved with. The retry doesn’t need to save them again: deleting and
+ * creating a file with the same content, as is done for a file that has landed, would make a commit
+ * with no changes. A file whose content has changed since, e.g. an image edited before the retry,
+ * is still saved again.
+ * @param {object} args Arguments.
+ * @param {FileChange[]} args.changes File changes to be saved.
+ * @param {Set<string>} args.landed Paths of the files a failed save has created already.
+ * @param {string | undefined} args.head Commit the branch is expected to point at, which is the
+ * last commit the failed save has made.
+ * @returns {Promise<Set<string>>} Paths. Empty when the files can’t be checked, so they’re saved
+ * again as before.
+ * @see https://github.com/sveltia/sveltia-cms/issues/1203
+ */
+const getUnchangedLandedPaths = async ({ changes, landed, head }) => {
+  const files = changes.filter(
+    ({ action, path }) => (action === 'create' || action === 'update') && landed.has(path),
+  );
+
+  if (!files.length || !head) {
+    return new Set();
+  }
+
+  try {
+    return (await fetchMatchingFiles(files, { ref: head })).matched;
+  } catch {
+    return new Set();
+  }
+};
+
+/**
+ * Get the given commit in the shape of a commit response, for a save that has nothing left to
+ * commit.
+ * @param {string} sha Commit SHA.
+ * @param {RepositoryPath} [repoPath] Project holding the commit. Default: the configured project.
+ * @returns {Promise<CommitResponse>} Commit. Its parent is left out, as it’s not a commit the save
+ * has made.
+ * @see https://docs.gitlab.com/api/commits/#get-a-single-commit
+ */
+const getHeadCommit = async (sha, repoPath) => {
+  const { id, committed_date: committedDate } = /** @type {CommitResponse} */ (
+    await fetchAPI(`/projects/${getProjectId(repoPath)}/repository/commits/${sha}`)
+  );
+
+  return { id, committed_date: committedDate };
+};
+
+/**
  * Save entries or assets remotely. Note that the `commitCreate` GraphQL mutation is broken and
  * images cannot be uploaded properly, so we use the REST API instead. The changes normally go into
  * a single commit, but a large changeset, typically an entry with many new images, is split into
@@ -532,9 +580,10 @@ export const commitChanges = async (changes, options) => {
   // Files a failed save has left behind, which only the configured branch keeps track of, like the
   // head. A workflow branch is reset from scratch when no merge request comes out of it
   const landed = options.branch ? new Set() : landedPaths;
+  const unchangedPaths = await getUnchangedLandedPaths({ changes, landed, head: expectedHead });
 
   const { queue, addedAgain, getWriteActions, lastActions } = await buildCommitActions({
-    changes,
+    changes: changes.filter(({ path }) => !unchangedPaths.has(path)),
     landed,
     lastCommit,
   });
@@ -570,6 +619,13 @@ export const commitChanges = async (changes, options) => {
         ...group.flatMap(getWriteActions),
         ...(isLast ? [...lastActions, ...addedAgain.flatMap(getWriteActions)] : []),
       ];
+
+      // Every file is on the branch already, as a failed save has left them behind, so there is
+      // nothing to commit. A commit without actions would only add an empty commit to the history.
+      // A branch the commit is to create has no head yet, so it’s still created
+      if (!actions.length && previousHead) {
+        return getHeadCommit(previousHead, target);
+      }
 
       const body = { branch, commit_message: commitMessage, actions };
       /** @type {CommitResponse} */
