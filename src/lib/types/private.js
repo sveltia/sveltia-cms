@@ -442,7 +442,7 @@
  * commitChanges Function to save file changes, including additions and deletions, and return the
  * commit hash and a map of committed files.
  * @property {() => Promise<Response>} [triggerDeployment] Function to manually trigger a new
- * deployment on any connected CI/CD provider. GitHub only.
+ * deployment on any connected CI/CD provider. GitHub and GitLab only.
  * @property {() => Promise<string | undefined>} [fetchBranchHeadSHA] Function to resolve the head
  * commit of the configured branch, which is the production deployment target. Git backends only.
  * @property {(targets: DeployTarget[]) => Promise<Record<string, DeployStatus>>} [fetchDeployments]
