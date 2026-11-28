@@ -92,7 +92,7 @@ export const isSameRepositoryPullRequest = ({ head, base }) =>
  * @param {Record<string, any> | undefined} user User object.
  * @returns {CommitAuthor | undefined} Author, or `undefined` if the user is unknown.
  */
-const parseAuthor = (user) => toCommitAuthor({ ...user, name: user?.full_name });
+export const parseAuthor = (user) => toCommitAuthor({ ...user, name: user?.full_name });
 
 /**
  * Parse a pull request returned by the REST API.

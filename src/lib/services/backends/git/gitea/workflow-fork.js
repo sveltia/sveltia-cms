@@ -7,12 +7,18 @@ import {
   fetchPullRequestFileContents,
   fetchPullRequestFileList,
   fetchPullRequestHeadRef,
+  parseAuthor,
   updateDraftState,
   wipTitle,
 } from '$lib/services/backends/git/gitea/pull-requests';
 import { repository } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
-import { pruneForkBranches, updateForkStatusWith } from '$lib/services/backends/git/shared/fork';
+import {
+  createForkRequestWith,
+  pruneForkBranches,
+  updateForkStatusWith,
+} from '$lib/services/backends/git/shared/fork';
+import { parseRestPullRequest } from '$lib/services/backends/git/shared/pull-requests';
 import {
   getPullRequestPath,
   getRepositoryPath,
@@ -282,6 +288,84 @@ const applyForkStatus = (args) =>
   applyForkPullRequestStatus(args, { repository, updateDraftState });
 
 /**
+ * HTTP status Gitea/Forgejo answers a pull request it won’t create because the head branch already
+ * has one open to the same branch.
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoCreatePullRequest
+ */
+const PULL_REQUEST_EXISTS_STATUS = 409;
+
+/**
+ * Find the pull request open from the contributor’s branch to the configured branch, whoever opened
+ * it. A pull request from another repository can have a head branch of the same name, but it isn’t
+ * from this branch, so it’s left out.
+ * @param {string} branch Branch name.
+ * @returns {Promise<Record<string, any> | undefined>} Pull request returned by the REST API.
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoListPullRequests
+ */
+const fetchOpenForkPullRequest = async (branch) => {
+  const items = await fetchAllPages(
+    `${getRepositoryPath(repository)}/pulls?state=open&sort=recentupdate`,
+  );
+
+  return items.find(
+    (item) =>
+      item.head?.ref === branch &&
+      isSameRepository(item.head?.repo?.full_name, getWorkflowRepository()) &&
+      item.base?.ref === repository.branch,
+  );
+};
+
+/**
+ * Open the pull request that hands an Open Authoring draft over for review, taking over the one
+ * already open from the branch: see {@link createForkRequestWith}. The contributor may have opened
+ * one on the instance since the board was loaded.
+ * @param {object} args Arguments.
+ * @param {string} args.branch Workflow branch name.
+ * @param {string} args.title Pull request title.
+ * @param {WorkflowStatus} args.status Status to open the pull request with.
+ * @param {string} args.description Description to open the pull request with.
+ * @returns {Promise<WorkflowPullRequest>} New or adopted pull request.
+ * @throws {Error} When the pull request could not be created, including when the one standing in
+ * the way is someone else’s.
+ */
+export const createForkPullRequest = async (args) =>
+  createForkRequestWith(args, {
+    createRequest: createPullRequest,
+    existsStatus: PULL_REQUEST_EXISTS_STATUS,
+    fetchOpenRequest: fetchOpenForkPullRequest,
+    isEntryRequest: isForkPullRequest,
+    /**
+     * Get the reference of the pull request to show the contributor.
+     * @param {Record<string, any>} item Pull request.
+     * @returns {string} Reference.
+     */
+    getReference: (item) => `#${item.number}`,
+    inUseMessage: 'The workflow branch is in use by another pull request.',
+    /**
+     * Move the pull request to the stage asked for.
+     * @param {Record<string, any>} item Pull request returned by the REST API.
+     * @returns {Promise<WorkflowPullRequest>} Pull request.
+     */
+    adoptRequest: async (item) => {
+      const { branch, title, status, description } = args;
+
+      // Keep the entry’s title rather than the one the pull request was opened with, which may have
+      // been edited on the instance
+      const pullRequest = parseRestPullRequest(item, {
+        title,
+        branch,
+        status,
+        author: parseAuthor(item.user),
+        description,
+      });
+
+      await applyForkStatus({ pullRequest, status, state: item.state, draft: item.draft });
+
+      return pullRequest;
+    },
+  });
+
+/**
  * Move an Open Authoring entry between the drafting and review stages. A contributor can’t label a
  * pull request on a repository they don’t have access to, so the stage is recorded in the pull
  * request itself: a draft is a branch with no pull request, or one that’s still a work in
@@ -298,7 +382,7 @@ export const updateForkStatus = async (pullRequest, status) =>
     pullRequest,
     status,
     requestKey: 'number',
-    createRequest: createPullRequest,
+    createRequest: createForkPullRequest,
     fetchRequest: fetchForkRequestState,
     applyStatus: applyForkStatus,
     fetchBranchHead,

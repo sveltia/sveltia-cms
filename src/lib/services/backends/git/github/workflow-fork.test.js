@@ -660,6 +660,132 @@ describe('GitHub Open Authoring workflow', () => {
         expect(result).toEqual(expect.objectContaining({ number: 5, status: 'pending_review' }));
       });
 
+      describe('a pull request already open from the branch', () => {
+        const refused = new Error('Server responded with an error', {
+          cause: { status: 422, message: 'A pull request already exists' },
+        });
+
+        /**
+         * Mock the REST API: opening a pull request is refused, and the given ones are open.
+         * @param {any[]} openPullRequests Pull requests open from the branch.
+         */
+        const mockRefusal = (openPullRequests) => {
+          vi.mocked(fetchAPI).mockImplementation(async (path, init) => {
+            if (init?.method === 'POST') {
+              throw refused;
+            }
+
+            return path.includes('/pulls?state=open') ? openPullRequests : {};
+          });
+        };
+
+        /** A pull request open from the contributor’s branch, as the REST API returns it. */
+        const openPullRequest = {
+          number: 7,
+          node_id: 'PR_7',
+          title: 'Old title',
+          html_url: 'https://github.com/owner/repo/pull/7',
+          state: 'open',
+          draft: true,
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-02T00:00:00Z',
+          head: { sha: 'head-sha', repo: { owner: { login: 'contributor' } } },
+          user: { login: 'contributor', id: 1 },
+        };
+
+        beforeEach(() => {
+          mockStores({ fork });
+        });
+
+        test('takes the contributor’s own pull request over', async () => {
+          mockRefusal([openPullRequest]);
+
+          const result = await updateForkStatus(
+            /** @type {any} */ ({ branch: BRANCH, title: 'Entry title' }),
+            'pending_review',
+          );
+
+          expect(fetchAPI).toHaveBeenCalledWith(
+            '/repos/owner/repo/pulls?state=open' +
+              `&head=${encodeURIComponent(`contributor:${BRANCH}`)}&base=main`,
+          );
+          // The open pull request stands in the way however the request is sent, so it isn’t sent
+          // again, and the pull request is looked up once
+          expect(
+            vi.mocked(fetchAPI).mock.calls.filter(([, init]) => init?.method === 'POST'),
+          ).toHaveLength(1);
+          expect(
+            vi.mocked(fetchAPI).mock.calls.filter(([path]) => path.includes('/pulls?state=open')),
+          ).toHaveLength(1);
+          // It’s still a draft, so it’s handed over for review
+          expect(fetchGraphQL).toHaveBeenCalledWith(
+            expect.stringContaining('markPullRequestReadyForReview'),
+            { input: { pullRequestId: 'PR_7' } },
+          );
+          expect(result).toEqual(
+            expect.objectContaining({
+              number: 7,
+              nodeId: 'PR_7',
+              title: 'Entry title',
+              branch: BRANCH,
+              status: 'pending_review',
+            }),
+          );
+        });
+
+        test('refuses to take someone else’s pull request over', async () => {
+          mockRefusal([{ ...openPullRequest, user: { login: 'someone-else', id: 2 } }]);
+
+          await expect(
+            updateForkStatus(
+              /** @type {any} */ ({ branch: BRANCH, title: 'Entry title' }),
+              'pending_review',
+            ),
+          ).rejects.toThrow('The workflow branch is in use by another pull request.');
+          expect(fetchGraphQL).not.toHaveBeenCalled();
+        });
+
+        test('lets the refusal stand when the open pull requests can’t be looked up', async () => {
+          vi.mocked(fetchAPI).mockImplementation(async (path, init) => {
+            if (init?.method === 'POST') {
+              throw refused;
+            }
+
+            throw new Error('Failed to send the request');
+          });
+
+          await expect(
+            updateForkStatus(
+              /** @type {any} */ ({ branch: BRANCH, title: 'Entry title' }),
+              'pending_review',
+            ),
+          ).rejects.toBe(refused);
+          // Without knowing, the request is sent again without the maintainers’ access
+          expect(
+            vi.mocked(fetchAPI).mock.calls.filter(([, init]) => init?.method === 'POST'),
+          ).toHaveLength(2);
+        });
+
+        test('lets the refusal stand when no pull request is open from the branch', async () => {
+          mockRefusal([]);
+
+          await expect(
+            updateForkStatus(
+              /** @type {any} */ ({ branch: BRANCH, title: 'Entry title' }),
+              'pending_review',
+            ),
+          ).rejects.toBe(refused);
+          // The request is sent again without the maintainers’ access, which may be what GitHub
+          // refused, and the open pull requests are only looked up once
+          expect(
+            vi.mocked(fetchAPI).mock.calls.filter(([, init]) => init?.method === 'POST'),
+          ).toHaveLength(2);
+          expect(
+            vi.mocked(fetchAPI).mock.calls.filter(([path]) => path.includes('/pulls?state=open')),
+          ).toHaveLength(1);
+        });
+      });
+
       test('leaves a branch-only draft alone', async () => {
         const pullRequest = /** @type {any} */ ({
           branch: 'cms/contributor/repo/posts/hello',

@@ -642,6 +642,68 @@ export const updateForkStatusWith = async (args) => {
 };
 
 /**
+ * Open the request that hands an Open Authoring draft over for review. A service refuses a second
+ * request from a branch that already has one open to the same branch, which is what happens when
+ * the entry’s own request wasn’t found when the board was loaded — it sat beyond the page the load
+ * read, or the contributor opened it on the service since — and the entry was taken for a draft.
+ * That request is the entry’s, so it’s taken over and moved to the stage asked for, rather than
+ * reported as a conflict the contributor can do nothing about. The steps are the same on every
+ * service, which supplies the requests that differ.
+ * @param {{ branch: string, title: string, status: WorkflowStatus, description: string }} args
+ * Arguments to open the request with.
+ * @param {object} service Service-specific functions and values.
+ * @param {(args: { branch: string, title: string, status: WorkflowStatus, description: string })
+ * => Promise<WorkflowPullRequest>} service.createRequest Function to open the request.
+ * @param {number} service.existsStatus HTTP status the service refuses a second request with.
+ * @param {(branch: string) => Promise<Record<string, any> | undefined>} service.fetchOpenRequest
+ * Function to find the request open from the contributor’s branch to the configured branch.
+ * @param {(item: Record<string, any>) => boolean} service.isEntryRequest Function to check whether
+ * the request is the contributor’s own.
+ * @param {(item: Record<string, any>) => string} service.getReference Function to get the
+ * reference of the request to show the contributor, e.g. `#1`.
+ * @param {string} service.inUseMessage English message of the error thrown when the request is
+ * someone else’s.
+ * @param {(item: Record<string, any>) => Promise<WorkflowPullRequest>} service.adoptRequest
+ * Function to move the request to the stage asked for, and return it.
+ * @returns {Promise<WorkflowPullRequest>} New or adopted request.
+ * @throws {Error} When the request could not be created, including when the one standing in the
+ * way is someone else’s.
+ * @see https://github.com/sveltia/sveltia-cms/security/advisories/GHSA-p8qh-54q9-2qjx
+ */
+export const createForkRequestWith = async (args, service) => {
+  const { createRequest, existsStatus, fetchOpenRequest, isEntryRequest, getReference } = service;
+
+  try {
+    return await createRequest(args);
+  } catch (/** @type {any} */ ex) {
+    if (ex.cause?.status !== existsStatus) {
+      throw ex;
+    }
+
+    // The branch had no request the CMS found, so one open here either wasn’t found on the load, or
+    // isn’t the contributor’s own
+    const item = await fetchOpenRequest(args.branch).catch(() => undefined);
+
+    // Nothing the CMS can make sense of stands in the way, or the lookup failed, so let the
+    // service’s own refusal stand rather than claiming the entry is in review
+    if (!item) {
+      throw ex;
+    }
+
+    // Someone else opened it from the contributor’s branch, which anyone the fork lets push can do.
+    // Taking it over would put their title on the entry and hand their request to the maintainers
+    // in the contributor’s name, so the contributor is told what’s in the way instead
+    if (!isEntryRequest(item)) {
+      throw createLocalizedError(service.inUseMessage, 'workflow.branch_in_use', {
+        number: getReference(item),
+      });
+    }
+
+    return service.adoptRequest(item);
+  }
+};
+
+/**
  * Build the pull request object standing in for an Open Authoring draft, which is nothing but a
  * branch in the contributor’s fork. The pull request is opened when they hand the entry over for
  * review, so maintainers aren’t notified about work that isn’t ready for them, and until then the

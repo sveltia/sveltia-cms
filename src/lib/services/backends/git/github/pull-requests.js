@@ -288,11 +288,18 @@ export const updateDraftState = async (pullRequest, isDraft) => {
  * @param {string} args.title Pull request title.
  * @param {WorkflowStatus} args.status Status to open the pull request with.
  * @param {string} args.description Pull request description.
+ * @param {object} [options] Options.
+ * @param {() => Promise<Record<string, any> | undefined>} [options.findOpenPullRequest] Function to
+ * find a contributor’s pull request already open from the branch, which GitHub refuses to open
+ * another of with the same 422 Unprocessable Entity it refuses the maintainers’ access with.
  * @returns {Promise<WorkflowPullRequest>} Created pull request.
  * @see https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request
  * @see https://docs.github.com/en/rest/issues/labels#add-labels-to-an-issue
  */
-export const createPullRequest = async ({ branch, title, status, description }) => {
+export const createPullRequest = async (
+  { branch, title, status, description },
+  { findOpenPullRequest } = {},
+) => {
   const { branch: baseBranch } = repository;
   const repoPath = getRepositoryPath(repository);
   const fork = forkedRepository.current;
@@ -330,6 +337,12 @@ export const createPullRequest = async ({ branch, title, status, description }) 
       return await open(true);
     } catch (/** @type {any} */ ex) {
       if (ex.cause?.status !== 422) {
+        throw ex;
+      }
+
+      // A pull request already open from the branch stands in the way whether the maintainers get
+      // access or not, so there’s no point in sending the request again
+      if (await findOpenPullRequest?.().catch(() => undefined)) {
         throw ex;
       }
 

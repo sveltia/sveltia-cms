@@ -15,8 +15,11 @@ import {
 } from '$lib/services/backends/git/gitlab/merge-requests';
 import { getProjectId, repository } from '$lib/services/backends/git/gitlab/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
-import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
-import { pruneForkBranches, updateForkStatusWith } from '$lib/services/backends/git/shared/fork';
+import {
+  createForkRequestWith,
+  pruneForkBranches,
+  updateForkStatusWith,
+} from '$lib/services/backends/git/shared/fork';
 import { user } from '$lib/services/user/account.svelte';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import { getBranchListPrefix } from '$lib/services/workflow/branch';
@@ -287,11 +290,10 @@ const applyStatusChange = async (number, body) => {
 const MERGE_REQUEST_EXISTS_STATUS = 409;
 
 /**
- * Open the merge request that hands an Open Authoring draft over for review. GitLab refuses a
- * second merge request from a branch that already has one open to the same branch, which is what
- * happens when the entry’s own merge request sat beyond the page the load read and the entry was
- * taken for a draft. That merge request is the entry’s, so it’s taken over and moved to the stage
- * asked for, rather than reported as a conflict the contributor can do nothing about.
+ * Open the merge request that hands an Open Authoring draft over for review, taking over the one
+ * already open from the branch: see {@link createForkRequestWith}. A contributor with a long
+ * history in the project can have more merge requests than fit in the page
+ * {@link fetchForkBranchMergeRequests} reads.
  * @param {object} args Arguments.
  * @param {string} args.branch Workflow branch name.
  * @param {string} args.title Merge request title.
@@ -301,49 +303,45 @@ const MERGE_REQUEST_EXISTS_STATUS = 409;
  * @throws {Error} When the merge request could not be created, including when the one standing in
  * the way is someone else’s.
  */
-export const createForkMergeRequest = async ({ branch, title, status, description }) => {
-  try {
-    return await createPullRequest({ branch, title, status, description });
-  } catch (/** @type {any} */ ex) {
-    if (ex.cause?.status !== MERGE_REQUEST_EXISTS_STATUS) {
-      throw ex;
-    }
+export const createForkMergeRequest = async (args) =>
+  createForkRequestWith(args, {
+    createRequest: createPullRequest,
+    existsStatus: MERGE_REQUEST_EXISTS_STATUS,
+    /**
+     * Find the merge request open from the contributor’s branch to the configured branch. One from
+     * some other project of the contributor’s that happens to have a branch of the same name, or
+     * one to another branch, isn’t the one GitLab refused to open another of.
+     * @param {string} branch Branch name.
+     * @returns {Promise<Record<string, any> | undefined>} Merge request.
+     */
+    fetchOpenRequest: async (branch) =>
+      (await fetchOpenMergeRequests(branch, isFromForkToBranch))[0],
+    isEntryRequest: isForkMergeRequest,
+    /**
+     * Get the reference of the merge request to show the contributor.
+     * @param {Record<string, any>} item Merge request.
+     * @returns {string} Reference.
+     */
+    getReference: (item) => `!${item.iid}`,
+    inUseMessage: 'The workflow branch is in use by another merge request.',
+    /**
+     * Move the merge request to the stage asked for.
+     * @param {Record<string, any>} item Merge request.
+     * @returns {Promise<WorkflowPullRequest>} Merge request.
+     */
+    adoptRequest: async (item) => {
+      const { branch, title, status } = args;
 
-    // The branch had no merge request the CMS found, so one open here either sits beyond the page
-    // {@link fetchForkBranchMergeRequests} reads — a contributor with a long history in the project
-    // can have more merge requests than fit in it — or isn’t the contributor’s own. A merge request
-    // from some other project of the contributor’s that happens to have a branch of the same name,
-    // or one to another branch, isn’t the one GitLab refused to open another of
-    // @see https://github.com/sveltia/sveltia-cms/security/advisories/GHSA-p8qh-54q9-2qjx
-    const [item] = await fetchOpenMergeRequests(branch, isFromForkToBranch);
-
-    // Nothing the CMS can make sense of stands in the way, so let GitLab’s own refusal stand
-    // rather than claiming the entry is in review
-    if (!item) {
-      throw ex;
-    }
-
-    // Someone else opened it from the contributor’s branch, which anyone the fork lets push can
-    // do. Taking it over would put their title on the entry and hand their request to the
-    // maintainers in the contributor’s name, so the contributor is told what’s in the way instead
-    if (!isForkMergeRequest(item)) {
-      throw createLocalizedError(
-        'The workflow branch is in use by another merge request.',
-        'workflow.branch_in_use',
-        { number: `!${item.iid}` },
+      await applyStatusChange(
+        item.iid,
+        getStatusChange({ status, title, state: item.state, draft: item.draft }),
       );
-    }
 
-    await applyStatusChange(
-      item.iid,
-      getStatusChange({ status, title, state: item.state, draft: item.draft }),
-    );
-
-    // Keep the entry’s title rather than the one the merge request was opened with, which may have
-    // been edited on GitLab
-    return { ...toMergeRequest(item, status), title, branch };
-  }
-};
+      // Keep the entry’s title rather than the one the merge request was opened with, which may
+      // have been edited on GitLab
+      return { ...toMergeRequest(item, status), title, branch };
+    },
+  });
 
 /**
  * Read the current state of the merge request an Open Authoring entry has, for

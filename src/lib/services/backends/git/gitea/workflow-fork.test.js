@@ -416,6 +416,69 @@ describe('Gitea Open Authoring workflow service', () => {
       });
     });
 
+    describe('a pull request already open from the branch', () => {
+      const refused = new Error('Server responded with an error', { cause: { status: 409 } });
+
+      beforeEach(() => {
+        vi.mocked(createPullRequest).mockRejectedValue(refused);
+      });
+
+      test('takes the contributor’s own pull request over', async () => {
+        vi.mocked(fetchAPI).mockResolvedValue([createItem({ draft: true, title: 'WIP: Old' })]);
+
+        const result = await updateForkStatus(draft, 'pending_review');
+
+        expect(fetchAPI).toHaveBeenCalledWith(
+          '/repos/owner/repo/pulls?state=open&sort=recentupdate',
+        );
+        // It’s still a work in progress, so it’s handed over for review
+        expect(updateDraftState).toHaveBeenCalledWith(
+          expect.objectContaining({ number: 7, title: 'T' }),
+          false,
+        );
+        expect(result).toEqual(
+          expect.objectContaining({
+            number: 7,
+            title: 'T',
+            branch: BRANCH,
+            status: 'pending_review',
+            author: expect.objectContaining({ login: 'me' }),
+          }),
+        );
+      });
+
+      test('refuses to take someone else’s pull request over', async () => {
+        vi.mocked(fetchAPI).mockResolvedValue([createItem({ user: { id: 6, login: 'other' } })]);
+
+        await expect(updateForkStatus(draft, 'pending_review')).rejects.toThrow(
+          'The workflow branch is in use by another pull request.',
+        );
+        expect(updateDraftState).not.toHaveBeenCalled();
+      });
+
+      test.each([
+        ['none is open', []],
+        [
+          'the one open is from another repository',
+          [createItem({ head: { ref: BRANCH, repo: { full_name: 'other/repo' } } })],
+        ],
+        ['the one open goes to another branch', [createItem({ base: { ref: 'develop' } })]],
+      ])('lets the refusal stand when %s', async (_label, items) => {
+        vi.mocked(fetchAPI).mockResolvedValue(items);
+
+        await expect(updateForkStatus(draft, 'pending_review')).rejects.toBe(refused);
+      });
+
+      test('passes any other failure on without a lookup', async () => {
+        const failure = new Error('Server responded with an error', { cause: { status: 500 } });
+
+        vi.mocked(createPullRequest).mockRejectedValue(failure);
+
+        await expect(updateForkStatus(draft, 'pending_review')).rejects.toBe(failure);
+        expect(fetchAPI).not.toHaveBeenCalled();
+      });
+    });
+
     test('leaves a draft without a pull request alone', async () => {
       const result = await updateForkStatus(draft, 'draft');
 

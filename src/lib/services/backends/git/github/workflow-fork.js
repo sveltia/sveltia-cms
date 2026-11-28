@@ -7,13 +7,21 @@ import {
   fetchPullRequestFileList,
   fetchPullRequestFiles,
   MAX_ITEMS,
+  parseAuthor,
   parseFileNodes,
   updateDraftState,
 } from '$lib/services/backends/git/github/pull-requests';
 import { repository } from '$lib/services/backends/git/github/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
-import { pruneForkBranches, updateForkStatusWith } from '$lib/services/backends/git/shared/fork';
-import { parseRestFiles } from '$lib/services/backends/git/shared/pull-requests';
+import {
+  createForkRequestWith,
+  pruneForkBranches,
+  updateForkStatusWith,
+} from '$lib/services/backends/git/shared/fork';
+import {
+  parseRestFiles,
+  parseRestPullRequest,
+} from '$lib/services/backends/git/shared/pull-requests';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { applyForkPullRequestStatus } from '$lib/services/backends/git/shared/workflow';
 import { user } from '$lib/services/user/account.svelte';
@@ -370,6 +378,112 @@ const applyForkStatus = (args) =>
   applyForkPullRequestStatus(args, { repository, updateDraftState });
 
 /**
+ * HTTP status GitHub answers a pull request it won’t create, including because the head branch
+ * already has one open to the same branch.
+ * @see https://docs.github.com/en/rest/pulls/pulls#create-a-pull-request
+ */
+const PULL_REQUEST_EXISTS_STATUS = 422;
+
+/**
+ * Find the pull request open from the contributor’s branch to the configured branch.
+ * @param {string} branch Branch name.
+ * @returns {Promise<Record<string, any> | undefined>} Pull request returned by the REST API.
+ * @see https://docs.github.com/en/rest/pulls/pulls#list-pull-requests
+ */
+const fetchOpenForkPullRequest = async (branch) => {
+  const { owner } = getWorkflowRepository();
+  // A cross-repository pull request identifies its head branch by the fork’s owner
+  const head = encodeURIComponent(`${owner}:${branch}`);
+  const base = encodeURIComponent(/** @type {string} */ (repository.branch));
+
+  const [item] = /** @type {Record<string, any>[]} */ (
+    await fetchAPI(`${getRepositoryPath(repository)}/pulls?state=open&head=${head}&base=${base}`)
+  );
+
+  return item;
+};
+
+/**
+ * Open the pull request that hands an Open Authoring draft over for review, taking over the one
+ * already open from the branch: see {@link createForkRequestWith}. A branch that has had many pull
+ * requests can have more than {@link fetchForkBranchPullRequests} reads, and the contributor may
+ * have opened one on GitHub since the board was loaded.
+ * @param {object} args Arguments.
+ * @param {string} args.branch Workflow branch name.
+ * @param {string} args.title Pull request title.
+ * @param {WorkflowStatus} args.status Status to open the pull request with.
+ * @param {string} args.description Description to open the pull request with.
+ * @returns {Promise<WorkflowPullRequest>} New or adopted pull request.
+ * @throws {Error} When the pull request could not be created, including when the one standing in
+ * the way is someone else’s.
+ */
+export const createForkPullRequest = async (args) => {
+  /** @type {Promise<Record<string, any> | undefined> | undefined} */
+  let openPullRequest;
+
+  /**
+   * Find the pull request open from the branch, once for both the retry and the takeover.
+   * @returns {Promise<Record<string, any> | undefined>} Pull request.
+   */
+  const findOpenPullRequest = () => {
+    openPullRequest ??= fetchOpenForkPullRequest(args.branch);
+
+    return openPullRequest;
+  };
+
+  return createForkRequestWith(args, {
+    /**
+     * Open the pull request.
+     * @param {typeof args} createArgs Arguments.
+     * @returns {Promise<WorkflowPullRequest>} Pull request.
+     */
+    createRequest: (createArgs) => createPullRequest(createArgs, { findOpenPullRequest }),
+    existsStatus: PULL_REQUEST_EXISTS_STATUS,
+    fetchOpenRequest: findOpenPullRequest,
+    /**
+     * Check whether the pull request is the contributor’s own.
+     * @param {Record<string, any>} item Pull request returned by the REST API.
+     * @returns {boolean} Result.
+     */
+    isEntryRequest: (item) =>
+      isForkPullRequest({
+        headRepositoryOwner: { login: item.head?.repo?.owner?.login },
+        author: { login: item.user?.login },
+      }),
+    /**
+     * Get the reference of the pull request to show the contributor.
+     * @param {Record<string, any>} item Pull request.
+     * @returns {string} Reference.
+     */
+    getReference: (item) => `#${item.number}`,
+    inUseMessage: 'The workflow branch is in use by another pull request.',
+    /**
+     * Move the pull request to the stage asked for.
+     * @param {Record<string, any>} item Pull request returned by the REST API.
+     * @returns {Promise<WorkflowPullRequest>} Pull request.
+     */
+    adoptRequest: async (item) => {
+      const { branch, title, status, description } = args;
+
+      // Keep the entry’s title rather than the one the pull request was opened with, which may have
+      // been edited on GitHub
+      const pullRequest = parseRestPullRequest(item, {
+        nodeId: item.node_id,
+        title,
+        branch,
+        status,
+        author: parseAuthor(item.user),
+        description,
+      });
+
+      await applyForkStatus({ pullRequest, status, state: item.state, draft: item.draft });
+
+      return pullRequest;
+    },
+  });
+};
+
+/**
  * Move an Open Authoring entry between the drafting and review stages. A contributor can’t label a
  * pull request on a repository they don’t have access to, so the stage is recorded in the pull
  * request itself: a draft is a branch with no pull request, or one that’s still a GitHub draft,
@@ -386,7 +500,7 @@ export const updateForkStatus = async (pullRequest, status) =>
     pullRequest,
     status,
     requestKey: 'nodeId',
-    createRequest: createPullRequest,
+    createRequest: createForkPullRequest,
     fetchRequest: fetchForkRequestState,
     applyStatus: applyForkStatus,
     fetchBranchHead,
