@@ -1,4 +1,5 @@
 import { encodeBase64 } from '@sveltia/utils/file';
+import { sleep } from '@sveltia/utils/misc';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { saveProgress } from '$lib/services/backends/commit-progress';
@@ -9,8 +10,10 @@ import {
   findLandedCommit,
   getNextPayloadSize,
   INITIAL_COMMIT_PAYLOAD_SIZE,
+  isStaleHeadError,
   MAX_COMMIT_PAYLOAD_SIZE,
   MIN_COMMIT_PAYLOAD_SIZE,
+  STALE_HEAD_RECHECK_INTERVAL,
 } from '$lib/services/backends/git/github/commits';
 import { getBranchRepository, getWorkflowRepository } from '$lib/services/backends/git/github/fork';
 import { createGitDataCommit } from '$lib/services/backends/git/github/git-data';
@@ -44,6 +47,10 @@ vi.mock('@sveltia/i18n', () => ({
 }));
 vi.mock('@sveltia/utils/file', () => ({
   encodeBase64: vi.fn().mockResolvedValue('base64content'),
+}));
+vi.mock('@sveltia/utils/misc', async (importOriginal) => ({
+  .../** @type {any} */ (await importOriginal()),
+  sleep: vi.fn().mockResolvedValue(undefined),
 }));
 
 // Mock global FileReader
@@ -855,6 +862,69 @@ describe('GitHub commits service', () => {
       expect(query).toContain('removed_0: file(path: "posts/old.md") { name }');
     });
 
+    /** GitHub’s refusal of a commit whose expected head the branch no longer points at. */
+    const staleHead = new Error('Server responded with an error', {
+      cause: {
+        status: 200,
+        message: 'Expected branch to point to "head0" but it did not.  Pull and try again.',
+        errors: [{ type: 'STALE_DATA', message: 'Expected branch to point to "head0"' }],
+      },
+    });
+
+    test('looks the branch up again when a replica hasn’t caught up with the commit', async () => {
+      repositoryHead.current = 'head0';
+      vi.mocked(fetchGraphQL)
+        .mockRejectedValueOnce(staleHead)
+        // The first lookup still finds the branch where the commit was to go on top of
+        .mockResolvedValueOnce(await getLookup({ oid: 'head0' }))
+        .mockResolvedValueOnce(await getLookup());
+
+      const result = await commitChanges(
+        /** @type {any} */ ([
+          { action: 'create', path: 'posts/a.md', data: entry },
+          { action: 'create', path: 'images/a.jpg', data: image },
+          { action: 'create', path: 'images/b.jpg', data: largeImage },
+          { action: 'delete', path: 'posts/old.md' },
+        ]),
+        /** @type {any} */ ({ commitType: 'create' }),
+      );
+
+      expect(result.sha).toBe('c1');
+      expect(sleep).toHaveBeenCalledExactlyOnceWith(STALE_HEAD_RECHECK_INTERVAL);
+    });
+
+    test('gives up on a commit refused over a stale head after a few lookups', async () => {
+      repositoryHead.current = 'head0';
+      vi.mocked(fetchGraphQL)
+        .mockRejectedValueOnce(staleHead)
+        .mockResolvedValue(await getLookup({ oid: 'head0' }));
+
+      await expect(
+        commitChanges(
+          /** @type {any} */ ([{ action: 'create', path: 'posts/a.md', data: entry }]),
+          /** @type {any} */ ({ commitType: 'create' }),
+        ),
+      ).rejects.toBe(staleHead);
+      expect(sleep).toHaveBeenCalledTimes(3);
+      // The commit and four lookups, the last of which the check for a moved branch reuses
+      expect(fetchGraphQL).toHaveBeenCalledTimes(5);
+    });
+
+    test('doesn’t look a branch up again after any other failure', async () => {
+      repositoryHead.current = 'head0';
+      vi.mocked(fetchGraphQL)
+        .mockRejectedValueOnce(refused)
+        .mockResolvedValue(await getLookup({ oid: 'head0' }));
+
+      await expect(
+        commitChanges(
+          /** @type {any} */ ([{ action: 'create', path: 'posts/a.md', data: entry }]),
+          /** @type {any} */ ({ commitType: 'create' }),
+        ),
+      ).rejects.toBe(refused);
+      expect(sleep).not.toHaveBeenCalled();
+    });
+
     test('reports the moved branch when the head lookup fails, as before', async () => {
       repositoryHead.current = 'head0';
       vi.mocked(fetchGraphQL)
@@ -937,6 +1007,19 @@ describe('GitHub commits service', () => {
       );
 
       expect(commit?.oid).toBe('c1');
+    });
+  });
+
+  describe('isStaleHeadError', () => {
+    test('detects a commit refused over a stale head', () => {
+      expect(
+        isStaleHeadError(new Error('x', { cause: { errors: [{ type: 'STALE_DATA' }] } })),
+      ).toBe(true);
+      expect(isStaleHeadError(new Error('x', { cause: { errors: [{ type: 'NOT_FOUND' }] } }))).toBe(
+        false,
+      );
+      expect(isStaleHeadError(new Error('x', { cause: { status: 422 } }))).toBe(false);
+      expect(isStaleHeadError(undefined)).toBe(false);
     });
   });
 

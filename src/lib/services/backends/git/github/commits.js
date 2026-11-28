@@ -1,4 +1,5 @@
 import { encodeBase64 } from '@sveltia/utils/file';
+import { sleep } from '@sveltia/utils/misc';
 
 import { getBranchRepository } from '$lib/services/backends/git/github/fork';
 import { createGitDataCommit } from '$lib/services/backends/git/github/git-data';
@@ -253,6 +254,29 @@ const createGraphQLCommit = async ({
 };
 
 /**
+ * Number of times the branch is looked up again, after the first lookup, when a commit has been
+ * refused over a stale head but the branch still seems to point at it. See
+ * {@link findLandedCommit}.
+ */
+const STALE_HEAD_RECHECKS = 3;
+
+/**
+ * Wait between the lookups of a branch that seems not to have moved, in milliseconds.
+ */
+export const STALE_HEAD_RECHECK_INTERVAL = 1000;
+
+/**
+ * Check if a commit mutation has been refused because the branch no longer points at the expected
+ * head, which GitHub reports as a `STALE_DATA` GraphQL error. A repeat of a commit that has landed
+ * is refused this way, as is a commit made after a colleague’s.
+ * @param {any} ex Error thrown.
+ * @returns {boolean} Result.
+ */
+export const isStaleHeadError = (ex) =>
+  Array.isArray(ex?.cause?.errors) &&
+  ex.cause.errors.some((/** @type {any} */ error) => error?.type === 'STALE_DATA');
+
+/**
  * Find out whether a commit request that failed has landed after all. A request can fail after
  * GitHub has made the commit: the response can be lost on the way back, or a gateway can time out
  * while GitHub is still at it, and a repeat sent after a 502 Bad Gateway is refused, as the branch
@@ -270,6 +294,8 @@ const createGraphQLCommit = async ({
  * @param {FileAddition[]} args.additions File additions.
  * @param {{ path: string }[]} args.deletions File deletions.
  * @param {string} args.message Commit message.
+ * @param {boolean} [args.staleHead] Whether the request was refused because the branch no longer
+ * points at the expected head, in which case a lookup that still finds it there is made again.
  * @returns {Promise<{ head: string | null, commit?: Record<string, any> }>} Commit the branch
  * points at, or `null` if the branch is gone, and the commit that has landed with the intended
  * changes, in the shape {@link createGraphQLCommit} returns, if any.
@@ -283,6 +309,7 @@ export const findLandedCommit = async ({
   additions,
   deletions,
   message,
+  staleHead = false,
 }) => {
   const addedPaths = new Set(additions.map(({ path }) => path));
   const removedPaths = deletions.map(({ path }) => path).filter((path) => !addedPaths.has(path));
@@ -326,9 +353,24 @@ export const findLandedCommit = async ({
     }
   `;
 
-  const result = /** @type {any} */ (await fetchGraphQL(query, { owner, repo, branch }));
   /** @type {Record<string, any> | undefined} */
-  const target = result.repository?.ref?.target;
+  let target;
+
+  for (let check = 0; ; check += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    const result = /** @type {any} */ (await fetchGraphQL(query, { owner, repo, branch }));
+
+    target = result.repository?.ref?.target;
+
+    // A commit refused over a stale head proves the branch has moved, so a branch that still seems
+    // to point at the expected head is read from a replica that hasn’t caught up yet
+    if (!staleHead || target?.oid !== expectedHeadOid || check === STALE_HEAD_RECHECKS) {
+      break;
+    }
+
+    // eslint-disable-next-line no-await-in-loop
+    await sleep(STALE_HEAD_RECHECK_INTERVAL);
+  }
 
   if (!target?.oid || target.oid === expectedHeadOid) {
     return { head: target?.oid ?? null };
@@ -404,7 +446,10 @@ const createCommit = async ({ onWorkflowBranch, author, coAuthor, onBranchHead, 
     // before it got to the repository hasn’t made the commit
     const { head, commit } = isRefusedBeforeCommit(ex)
       ? {}
-      : await findLandedCommit(args).catch(() => ({ head: undefined, commit: undefined }));
+      : await findLandedCommit({ ...args, staleHead: isStaleHeadError(ex) }).catch(() => ({
+          head: undefined,
+          commit: undefined,
+        }));
 
     if (head !== undefined) {
       onBranchHead?.(head);
