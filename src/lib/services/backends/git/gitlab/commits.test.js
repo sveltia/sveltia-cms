@@ -1,4 +1,5 @@
 import { encodeBase64 } from '@sveltia/utils/file';
+import { sleep } from '@sveltia/utils/misc';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { saveProgress } from '$lib/services/backends/commit-progress';
@@ -9,6 +10,10 @@ import {
   commitChanges,
   fetchFileCommits,
   fetchLastCommit,
+  fetchMatchingFiles,
+  findLandedCommit,
+  isDeadlineExceeded,
+  LANDED_COMMIT_RECHECK_INTERVAL,
 } from '$lib/services/backends/git/gitlab/commits';
 import { repository } from '$lib/services/backends/git/gitlab/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
@@ -95,6 +100,10 @@ vi.mock('$lib/services/utils/file', () => ({
 }));
 vi.mock('@sveltia/utils/file', () => ({
   encodeBase64: vi.fn().mockResolvedValue('base64encodedcontent=='),
+}));
+vi.mock('@sveltia/utils/misc', async (importOriginal) => ({
+  .../** @type {any} */ (await importOriginal()),
+  sleep: vi.fn().mockResolvedValue(undefined),
 }));
 
 describe('GitLab commits service', () => {
@@ -784,6 +793,25 @@ describe('GitLab commits service', () => {
 
     const uploadFailure = new Error('Failed to send the request');
 
+    const deadlineExceeded = new Error('Server responded with an error', {
+      cause: { status: 400, message: '4:Deadline Exceeded.' },
+    });
+
+    /**
+     * Answer the GraphQL queries: the blobs on a commit with the given ones, and the last commit
+     * with the given branch head.
+     * @param {object} args Arguments.
+     * @param {Record<string, any>[]} [args.blobs] Blobs.
+     * @param {string} [args.head] Branch head.
+     */
+    const mockGraphQL = ({ blobs = [], head = 'head0' }) => {
+      vi.mocked(fetchGraphQL).mockImplementation(async (query) =>
+        query.includes('blobs(')
+          ? { project: { repository: { blobs: { nodes: blobs } } } }
+          : { project: { repository: { tree: { lastCommit: { sha: head, message: '' } } } } },
+      );
+    };
+
     beforeEach(() => {
       // The encoded size follows the file size, so the commits can be sized
       vi.mocked(encodeBase64).mockImplementation(async (blob) =>
@@ -956,13 +984,15 @@ describe('GitLab commits service', () => {
 
     test('gives up on a failed commit when the branch has moved or can’t be looked up', async () => {
       vi.mocked(fetchAPI).mockRejectedValue(uploadFailure);
-      vi.mocked(fetchAPIOrUndefined).mockResolvedValueOnce({ commit: { id: 'colleague' } });
+      vi.mocked(fetchAPIOrUndefined).mockResolvedValue({ commit: { id: 'colleague' } });
+      // The colleague’s commit doesn’t have the files
+      mockGraphQL({});
 
       const changes = /** @type {any} */ ([image('a.jpg', 0.5 * MB), image('b.jpg', 0.5 * MB)]);
       const options = /** @type {any} */ ({ commitType: 'uploadMedia' });
 
       await expect(commitChanges(changes, options)).rejects.toThrow(uploadFailure);
-      vi.mocked(fetchAPIOrUndefined).mockRejectedValueOnce(new Error('offline'));
+      vi.mocked(fetchAPIOrUndefined).mockRejectedValue(new Error('offline'));
       await expect(commitChanges(changes, options)).rejects.toThrow(uploadFailure);
       expect(fetchAPI).toHaveBeenCalledTimes(2);
     });
@@ -1031,6 +1061,233 @@ describe('GitLab commits service', () => {
       ).rejects.toThrow('The branch has moved since the site data was loaded.');
       // Taking the commit as the head would mean the colleague’s commit is never fetched
       expect(repositoryHead.current).toBe('head0');
+    });
+
+    test('reconciles a deadline-exceeded commit that landed', async () => {
+      vi.mocked(fetchAPI)
+        .mockResolvedValueOnce({
+          id: 'c1',
+          committed_date: '2026-11-01T12:00:00Z',
+          parent_ids: ['head0'],
+        })
+        .mockRejectedValueOnce(deadlineExceeded);
+      // Gitaly is still making the commit when the branch is first looked up
+      vi.mocked(fetchAPIOrUndefined)
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValueOnce({ commit: { id: 'c1' } })
+        .mockResolvedValue({
+          commit: { id: 'c2', committed_date: '2026-11-01T12:01:00Z', parent_ids: ['c1'] },
+        });
+      mockGraphQL({ blobs: [{ path: 'gallery/x/002.jpg', oid: 'hash', lfsOid: null }] });
+
+      const result = await commitChanges(
+        /** @type {any} */ ([
+          image('gallery/x/001.jpg', 40 * MB),
+          image('gallery/x/002.jpg', 40 * MB),
+        ]),
+        /** @type {any} */ ({ commitType: 'uploadMedia' }),
+      );
+
+      // The ambiguous outcome is reconciled, not reported as a colleague’s commit, and the landed
+      // file is not sent again
+      expect(result.sha).toBe('c2');
+      expect(result.date).toEqual(new Date('2026-11-01T12:01:00Z'));
+      expect(result.parentSha).toBe('head0');
+      expect(getActions()).toEqual([
+        [['create', 'gallery/x/001.jpg']],
+        [['create', 'gallery/x/002.jpg']],
+      ]);
+      expect(fetchAPI).toHaveBeenCalledTimes(2);
+      expect(sleep).toHaveBeenCalledTimes(2);
+      expect(sleep).toHaveBeenCalledWith(LANDED_COMMIT_RECHECK_INTERVAL);
+      expect(fetchGraphQL).toHaveBeenCalledWith(expect.stringContaining('lfsOid'), {
+        fullPath: 'test-owner/test-repo',
+        ref: 'c2',
+        paths: ['gallery/x/002.jpg'],
+      });
+    });
+
+    test('goes on with the next commit after a deadline-exceeded commit that landed', async () => {
+      vi.mocked(fetchAPI)
+        .mockRejectedValueOnce(deadlineExceeded)
+        .mockResolvedValueOnce({
+          id: 'c2',
+          committed_date: '2026-11-01T12:02:00Z',
+          parent_ids: ['c1'],
+        });
+      vi.mocked(fetchAPIOrUndefined).mockResolvedValue({
+        commit: { id: 'c1', committed_date: '2026-11-01T12:01:00Z', parent_ids: ['head0'] },
+      });
+      mockGraphQL({ blobs: [{ path: 'gallery/x/001.jpg', oid: 'hash' }] });
+
+      const result = await commitChanges(
+        /** @type {any} */ ([
+          { action: 'update', path: 'gallery/x/index.md', data: '+++\n+++' },
+          image('gallery/x/001.jpg', 40 * MB),
+          image('gallery/x/002.jpg', 40 * MB),
+        ]),
+        /** @type {any} */ ({ commitType: 'update' }),
+      );
+
+      expect(getActions()).toEqual([
+        [['create', 'gallery/x/001.jpg']],
+        [
+          ['create', 'gallery/x/002.jpg'],
+          ['update', 'gallery/x/index.md'],
+        ],
+      ]);
+      expect(result.sha).toBe('c2');
+      expect(result.parentSha).toBe('head0');
+      expect(sleep).not.toHaveBeenCalled();
+    });
+
+    test('gives up on a deadline-exceeded commit that hasn’t landed after a few checks', async () => {
+      vi.mocked(fetchAPI).mockRejectedValue(deadlineExceeded);
+      vi.mocked(fetchAPIOrUndefined).mockResolvedValue({ commit: { id: 'head0' } });
+      // Gitaly makes the commit after all once the branch has been checked for it
+      mockGraphQL({ head: 'late' });
+
+      await expect(
+        commitChanges(
+          /** @type {any} */ ([image('a.jpg', 0.5 * MB), image('b.jpg', 0.5 * MB)]),
+          /** @type {any} */ ({ commitType: 'uploadMedia' }),
+        ),
+      ).rejects.toThrow(deadlineExceeded);
+      // The commit isn’t halved and sent again, as the deadline isn’t about its size
+      expect(fetchAPI).toHaveBeenCalledOnce();
+      expect(fetchAPIOrUndefined).toHaveBeenCalledTimes(4);
+      expect(sleep).toHaveBeenCalledTimes(3);
+      // The late commit isn’t taken for a colleague’s change
+      expect(fetchGraphQL).not.toHaveBeenCalled();
+      expect(repositoryHead.current).toBe('head0');
+    });
+
+    test('gives up on a deadline-exceeded commit when the branch can’t be looked up', async () => {
+      vi.mocked(fetchAPI).mockRejectedValue(deadlineExceeded);
+      vi.mocked(fetchAPIOrUndefined).mockRejectedValue(new Error('offline'));
+      mockGraphQL({});
+
+      await expect(
+        commitChanges(
+          /** @type {any} */ ([image('a.jpg', MB)]),
+          /** @type {any} */ ({ commitType: 'uploadMedia' }),
+        ),
+      ).rejects.toThrow(deadlineExceeded);
+      expect(fetchAPIOrUndefined).toHaveBeenCalledTimes(4);
+      expect(sleep).toHaveBeenCalledTimes(3);
+    });
+
+    test('takes a refused repeat of a commit that landed for the commit', async () => {
+      // The first request lands, but its response is lost, and the repeat after a 502 is refused
+      vi.mocked(fetchAPI).mockRejectedValue(
+        new Error('Server responded with an error', {
+          cause: { status: 400, message: 'A file with this name already exists' },
+        }),
+      );
+      vi.mocked(fetchAPIOrUndefined).mockResolvedValue({
+        commit: { id: 'c1', committed_date: '2026-11-01T12:00:00Z', parent_ids: ['head0'] },
+      });
+      mockGraphQL({
+        blobs: [
+          { path: 'gallery/x/index.md', oid: 'hash' },
+          { path: 'gallery/x/001.jpg', oid: 'hash' },
+          { path: 'gallery/x/new.jpg', oid: 'other' },
+          { path: 'gallery/x/updated.jpg', oid: 'hash' },
+        ],
+      });
+
+      const result = await commitChanges(
+        /** @type {any} */ ([
+          { action: 'update', path: 'gallery/x/index.md', data: '+++\n+++' },
+          image('gallery/x/001.jpg', MB),
+          { action: 'update', path: 'gallery/x/updated.jpg', data: { size: MB } },
+          { action: 'delete', path: 'gallery/x/old.jpg' },
+          { ...image('gallery/x/new.jpg', MB), action: 'move', previousPath: 'gallery/x/a.jpg' },
+        ]),
+        /** @type {any} */ ({ commitType: 'update' }),
+      );
+
+      expect(result.sha).toBe('c1');
+      expect(result.parentSha).toBe('head0');
+      expect(sleep).not.toHaveBeenCalled();
+    });
+
+    test('takes a commit whose response can’t be read for the commit', async () => {
+      vi.mocked(fetchAPI).mockRejectedValue(new Error('Failed to parse the response'));
+      vi.mocked(fetchAPIOrUndefined).mockResolvedValue({
+        commit: { id: 'c1', committed_date: '2026-11-01T12:00:00Z', parent_ids: ['head0'] },
+      });
+      mockGraphQL({ blobs: [{ path: 'a.jpg', oid: 'hash' }] });
+
+      const result = await commitChanges(
+        /** @type {any} */ ([image('a.jpg', MB)]),
+        /** @type {any} */ ({ commitType: 'uploadMedia' }),
+      );
+
+      expect(result.sha).toBe('c1');
+    });
+
+    test('doesn’t take a colleague’s commit with other content for the failed commit', async () => {
+      vi.mocked(fetchAPI).mockRejectedValue(
+        new Error('Server responded with an error', { cause: { status: 400 } }),
+      );
+      vi.mocked(fetchAPIOrUndefined).mockResolvedValue({ commit: { id: 'colleague' } });
+      mockGraphQL({
+        blobs: [
+          { path: 'gallery/x/index.md', oid: 'other' },
+          { path: 'gallery/x/a.jpg', oid: 'hash' },
+        ],
+        head: 'colleague',
+      });
+
+      await expect(
+        commitChanges(
+          /** @type {any} */ ([
+            { action: 'update', path: 'gallery/x/index.md', data: '+++\n+++' },
+            { action: 'move', path: 'gallery/x/b.jpg', previousPath: 'gallery/x/a.jpg' },
+          ]),
+          /** @type {any} */ ({ commitType: 'update' }),
+        ),
+      ).rejects.toThrow('The branch has moved since the site data was loaded.');
+    });
+
+    test('doesn’t look for a landed commit after an error that refuses it', async () => {
+      const forbidden = new Error('Server responded with an error', { cause: { status: 403 } });
+
+      vi.mocked(fetchAPI).mockRejectedValue(forbidden);
+
+      await expect(
+        commitChanges(
+          /** @type {any} */ ([image('a.jpg', MB)]),
+          /** @type {any} */ ({ commitType: 'uploadMedia' }),
+        ),
+      ).rejects.toThrow(forbidden);
+      expect(fetchAPIOrUndefined).not.toHaveBeenCalled();
+    });
+
+    test('doesn’t look for a landed commit on a branch the commit was to create', async () => {
+      vi.mocked(fetchAPI).mockRejectedValue(deadlineExceeded);
+
+      await expect(
+        commitChanges(
+          /** @type {any} */ ([image('a.jpg', MB)]),
+          /** @type {any} */ ({ commitType: 'create', branch: 'cms/x', startBranch: 'main' }),
+        ),
+      ).rejects.toThrow(deadlineExceeded);
+      expect(fetchAPIOrUndefined).not.toHaveBeenCalled();
+    });
+
+    test('keeps the original error when the landed commit can’t be checked', async () => {
+      vi.mocked(fetchAPI).mockRejectedValue(uploadFailure);
+      vi.mocked(fetchAPIOrUndefined).mockResolvedValue({ commit: { id: 'c1' } });
+      vi.mocked(fetchGraphQL).mockRejectedValue(new Error('offline'));
+
+      await expect(
+        commitChanges(
+          /** @type {any} */ ([image('a.jpg', MB)]),
+          /** @type {any} */ ({ commitType: 'uploadMedia' }),
+        ),
+      ).rejects.toThrow(uploadFailure);
     });
 
     test('doesn’t keep track of the files that landed on a workflow branch', async () => {
@@ -1121,6 +1378,105 @@ describe('GitLab commits service', () => {
         { action: 'delete', file_path: 'content/b.md' },
         { action: 'create', content: 'b', encoding: 'text', file_path: 'content/b.md' },
       ]);
+    });
+  });
+
+  describe('isDeadlineExceeded', () => {
+    test('detects a Gitaly deadline', () => {
+      expect(
+        isDeadlineExceeded(
+          new Error('x', { cause: { status: 400, message: '4:Deadline Exceeded.' } }),
+        ),
+      ).toBe(true);
+      expect(isDeadlineExceeded(new Error('x', { cause: { status: 400, message: 'Bad' } }))).toBe(
+        false,
+      );
+      expect(isDeadlineExceeded(new Error('x', { cause: { status: 400 } }))).toBe(false);
+      expect(
+        isDeadlineExceeded(
+          new Error('x', { cause: { status: 500, message: 'Deadline Exceeded' } }),
+        ),
+      ).toBe(false);
+      expect(isDeadlineExceeded(undefined)).toBe(false);
+    });
+  });
+
+  describe('findLandedCommit', () => {
+    test('returns nothing for a commit without actions', async () => {
+      expect(
+        await findLandedCommit({
+          ex: new Error('Failed to send the request'),
+          branch: 'main',
+          previousHead: 'head0',
+          actions: [],
+          additions: [],
+        }),
+      ).toBeUndefined();
+      expect(fetchAPIOrUndefined).not.toHaveBeenCalled();
+    });
+
+    test('returns nothing when the branch is gone', async () => {
+      vi.mocked(fetchAPIOrUndefined).mockResolvedValue(undefined);
+
+      expect(
+        await findLandedCommit({
+          ex: new Error('Failed to send the request'),
+          branch: 'main',
+          previousHead: 'head0',
+          actions: [{ action: 'delete', file_path: 'a.jpg' }],
+          additions: [],
+        }),
+      ).toBeUndefined();
+    });
+  });
+
+  describe('fetchMatchingFiles', () => {
+    beforeEach(() => {
+      vi.mocked(getGitHash).mockResolvedValue('githash');
+    });
+
+    test('matches files by their Git object ID, or by their LFS object ID', async () => {
+      const file = new File(['image'], 'a.jpg');
+      const bytes = new TextEncoder().encode('image');
+      const lfsOid = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex();
+
+      vi.mocked(fetchGraphQL).mockResolvedValue({
+        project: {
+          repository: {
+            blobs: {
+              nodes: [
+                { path: 'a.md', oid: 'githash' },
+                { path: 'b.md', oid: 'other' },
+                { path: 'c.jpg', oid: 'pointer', lfsOid },
+                { path: 'd.jpg', oid: 'pointer', lfsOid: 'other' },
+                { path: 'e.jpg', oid: 'pointer', lfsOid: null },
+                { path: 'f.jpg', oid: 'pointer' },
+              ],
+            },
+          },
+        },
+      });
+
+      const { matched, existing } = await fetchMatchingFiles(
+        [
+          { path: 'a.md', data: 'a' },
+          { path: 'b.md', data: 'b' },
+          { path: 'c.jpg', data: file },
+          { path: 'd.jpg', data: file },
+          { path: 'e.jpg', data: file },
+          { path: 'f.jpg' },
+          { path: 'g.jpg', data: file },
+        ],
+        { ref: 'c1', repoPath: { owner: 'fork-owner', repo: 'fork-repo' } },
+      );
+
+      expect([...matched]).toEqual(['a.md', 'c.jpg']);
+      expect([...existing]).toEqual(['a.md', 'b.md', 'c.jpg', 'd.jpg', 'e.jpg', 'f.jpg']);
+      expect(fetchGraphQL).toHaveBeenCalledWith(expect.any(String), {
+        fullPath: 'fork-owner/fork-repo',
+        ref: 'c1',
+        paths: ['a.md', 'b.md', 'c.jpg', 'd.jpg', 'e.jpg', 'f.jpg', 'g.jpg'],
+      });
     });
   });
 
