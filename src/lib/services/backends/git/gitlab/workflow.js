@@ -18,6 +18,7 @@ import {
   updateForkStatus,
 } from '$lib/services/backends/git/gitlab/workflow-fork';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
+import { isDeadlineExceeded } from '$lib/services/backends/git/shared/commit-errors';
 import { assertBranchNotMoved } from '$lib/services/backends/git/shared/commits';
 import { checkPublishAllowed } from '$lib/services/backends/git/shared/fork';
 import { pollUntil, SETTLE_POLL } from '$lib/services/backends/git/shared/poll';
@@ -150,11 +151,16 @@ const commitToExistingBranch = async (changes, options, pullRequest) => {
   try {
     return await commitChanges(changes, { ...options, headOid: headSHA });
   } catch (/** @type {any} */ ex) {
-    // GitLab refuses a file changed since with a 400 Bad Request, like any other invalid request
-    if (ex.cause?.status === 400) {
-      await assertBranchNotMoved(headSHA, async () => ({
-        hash: /** @type {string} */ (await fetchBranchHead(branch)),
-      }));
+    // GitLab refuses a file changed since with a 400 Bad Request, like any other invalid request. A
+    // deadline isn’t a refusal, though: Gitaly may still make the commit after the branch has been
+    // checked for it, which would then be taken for a colleague’s change
+    if (ex.cause?.status === 400 && !isDeadlineExceeded(ex)) {
+      const branchHead = await fetchBranchHead(branch).catch(() => undefined);
+
+      // A branch that is gone, or can’t be looked up, is left to the original error
+      if (branchHead) {
+        await assertBranchNotMoved(headSHA, async () => ({ hash: branchHead }));
+      }
     }
 
     throw ex;

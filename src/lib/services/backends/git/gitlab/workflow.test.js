@@ -321,6 +321,36 @@ describe('GitLab Editorial Workflow service', () => {
         await expect(savePullRequest({ ...args, pullRequest })).rejects.toBe(changedFileError);
       });
 
+      test('passes a deadline on without checking for a moved branch', async () => {
+        const deadlineExceeded = new Error('Server responded with an error', {
+          cause: { status: 400, message: '4:Deadline Exceeded.' },
+        });
+
+        vi.mocked(fetchAPI).mockResolvedValueOnce(branchResponse('mr-head'));
+        vi.mocked(commitChanges).mockRejectedValue(deadlineExceeded);
+
+        await expect(savePullRequest({ ...args, pullRequest })).rejects.toBe(deadlineExceeded);
+        expect(fetchAPI).toHaveBeenCalledTimes(1);
+      });
+
+      test('passes a refused commit on when the branch is gone', async () => {
+        vi.mocked(fetchAPI)
+          .mockResolvedValueOnce(branchResponse('mr-head'))
+          .mockRejectedValueOnce(new Error('404 Branch Not Found', { cause: { status: 404 } }));
+        vi.mocked(commitChanges).mockRejectedValue(changedFileError);
+
+        await expect(savePullRequest({ ...args, pullRequest })).rejects.toBe(changedFileError);
+      });
+
+      test('passes a refused commit on when the branch can’t be looked up', async () => {
+        vi.mocked(fetchAPI)
+          .mockResolvedValueOnce(branchResponse('mr-head'))
+          .mockRejectedValueOnce(new Error('Failed to send the request'));
+        vi.mocked(commitChanges).mockRejectedValue(changedFileError);
+
+        await expect(savePullRequest({ ...args, pullRequest })).rejects.toBe(changedFileError);
+      });
+
       test('passes any other failure on without a head lookup', async () => {
         const serverError = new Error('Server error', { cause: { status: 500 } });
 
