@@ -1556,6 +1556,40 @@ export class MockGitHub extends MockGitRepository {
       return { data: { repository: { branchHead: this.getRefNode(key, { oid: true }) } } };
     }
 
+    // The commit a branch points at, with its parent, message and the files it has, which a save
+    // that has failed looks up to tell whether its commit has landed. The branch lives in the fork
+    // with Open Authoring, so it’s keyed by the owner the query names
+    if (/ref\(qualifiedName:\s*\$branch\)[^]*parents\(first:/.test(query)) {
+      const key = this.toBranchKey(variables.owner, toBranchName(variables.branch));
+
+      if (!this.refs.has(toBranchName(key))) {
+        return { data: { repository: { ref: null } } };
+      }
+
+      const head = this.getHead(toBranchName(key));
+
+      /** @type {Record<string, any>} */
+      const target = {
+        oid: head.oid,
+        committedDate: head.date.toISOString(),
+        message: head.message,
+        parents: { nodes: head.parents.map((oid) => ({ oid })) },
+      };
+
+      query
+        .matchAll(new RegExp(`(\\w+_\\d+):\\s*file\\(path:\\s*${STRING}\\)\\s*\\{\\s*(\\w+)`, 'g'))
+        .forEach(([, alias, path, field]) => {
+          const filePath = JSON.parse(path);
+          const sha = head.tree.get(filePath);
+
+          target[alias] = sha
+            ? { [field]: field === 'oid' ? sha : filePath.split('/').pop() }
+            : null;
+        });
+
+      return { data: { repository: { ref: { target } } } };
+    }
+
     // The pull requests opened from each fork branch to the configured branch, fetched in batches
     // with an alias for each. The base branch is optional, so a query without it is still answered
     // rather than silently falling through to the connection below

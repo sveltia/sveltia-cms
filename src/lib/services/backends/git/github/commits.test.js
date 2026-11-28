@@ -6,6 +6,7 @@ import {
   commitChanges,
   fetchFileCommits,
   fetchLastCommit,
+  findLandedCommit,
   getNextPayloadSize,
   INITIAL_COMMIT_PAYLOAD_SIZE,
   MAX_COMMIT_PAYLOAD_SIZE,
@@ -21,6 +22,7 @@ import {
 } from '$lib/services/backends/git/shared/commits';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { user } from '$lib/services/user/account.svelte';
+import { getGitHash } from '$lib/services/utils/file';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 // Mock dependencies
@@ -366,16 +368,20 @@ describe('GitHub commits service', () => {
 
       vi.mocked(fetchGraphQL)
         .mockRejectedValueOnce(apiError)
-        // The head lookup that follows finds a different commit
+        // The head lookup that follows finds a commit on top of a different one
         .mockResolvedValueOnce({
           repository: {
-            ref: { target: { history: { nodes: [{ oid: 'someone-elses-sha', message: '' }] } } },
+            ref: {
+              target: { oid: 'someone-elses-sha', parents: { nodes: [{ oid: 'another-sha' }] } },
+            },
           },
         });
 
       await expect(
         commitChanges([], /** @type {any} */ ({ commitType: 'update' })),
       ).rejects.toThrow('The branch has moved since the site data was loaded.');
+      // The head isn’t looked up again
+      expect(fetchGraphQL).toHaveBeenCalledTimes(2);
     });
 
     test('passes any other failure on when the head is where it was expected', async () => {
@@ -385,15 +391,12 @@ describe('GitHub commits service', () => {
 
       vi.mocked(fetchGraphQL)
         .mockRejectedValueOnce(apiError)
-        .mockResolvedValueOnce({
-          repository: {
-            ref: { target: { history: { nodes: [{ oid: 'loaded-head-sha', message: '' }] } } },
-          },
-        });
+        .mockResolvedValueOnce({ repository: { ref: { target: { oid: 'loaded-head-sha' } } } });
 
       await expect(commitChanges([], /** @type {any} */ ({ commitType: 'update' }))).rejects.toBe(
         apiError,
       );
+      expect(fetchGraphQL).toHaveBeenCalledTimes(2);
     });
 
     test('passes the failure on when the head can’t be looked up afterwards', async () => {
@@ -410,10 +413,13 @@ describe('GitHub commits service', () => {
       );
     });
 
-    test('passes a failure on a workflow branch on without a head lookup', async () => {
+    test('passes a failure on a workflow branch on without checking for a moved branch', async () => {
       const apiError = new Error('Server responded with an error', { cause: { status: 500 } });
 
-      vi.mocked(fetchGraphQL).mockRejectedValueOnce(apiError);
+      vi.mocked(fetchGraphQL)
+        .mockRejectedValueOnce(apiError)
+        // The branch has moved, but not with the commit
+        .mockResolvedValueOnce({ repository: { ref: { target: { oid: 'other' } } } });
 
       await expect(
         commitChanges(
@@ -421,7 +427,7 @@ describe('GitHub commits service', () => {
           /** @type {any} */ ({ commitType: 'update', branch: 'cms/posts/a', headOid: 'known' }),
         ),
       ).rejects.toBe(apiError);
-      expect(fetchGraphQL).toHaveBeenCalledTimes(1);
+      expect(fetchGraphQL).toHaveBeenCalledTimes(2);
     });
 
     test('handles empty changes', async () => {
@@ -749,6 +755,167 @@ describe('GitHub commits service', () => {
       expect(result.files).toEqual({
         'public/files/exact.bin': { sha: 'exact-file-sha' },
       });
+    });
+  });
+
+  describe('reconciling a commit that landed', () => {
+    const entry = '---\ntitle: A\n---\n';
+    const image = new File(['image'], 'a.jpg');
+    const largeImage = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'b.jpg');
+
+    const refused = new Error('Server responded with an error', {
+      cause: { status: 200, message: 'Expected branch to point to "head0"' },
+    });
+
+    /**
+     * Get the branch lookup response for a commit with the given properties.
+     * @param {Record<string, any>} [overrides] Properties to replace.
+     * @returns {Promise<Record<string, any>>} Response.
+     */
+    const getLookup = async (overrides = {}) => ({
+      repository: {
+        ref: {
+          target: {
+            oid: 'c1',
+            committedDate: '2026-11-01T12:00:00Z',
+            message: 'Test commit message\r\n\r\nBody',
+            parents: { nodes: [{ oid: 'head0' }] },
+            file_0: { oid: await getGitHash(entry) },
+            file_1: { oid: await getGitHash(image) },
+            file_2: { name: 'b.jpg' },
+            removed_0: null,
+            ...overrides,
+          },
+        },
+      },
+    });
+
+    const args = {
+      owner: 'test-owner',
+      repo: 'test-repo',
+      branch: 'main',
+      expectedHeadOid: 'head0',
+      additions: [
+        { index: 0, path: 'posts/a.md', data: entry, contents: '' },
+        { index: 1, path: 'images/a.jpg', data: image, contents: '' },
+        { index: 2, path: 'images/b.jpg', data: largeImage, contents: '' },
+      ],
+      deletions: [{ path: 'posts/old.md' }, { path: 'posts/a.md' }],
+      message: 'Test commit message\n\nBody',
+    };
+
+    test('takes a refused repeat of a commit that landed for the commit', async () => {
+      repositoryHead.current = 'head0';
+      vi.mocked(fetchGraphQL)
+        .mockRejectedValueOnce(refused)
+        .mockResolvedValueOnce(await getLookup());
+
+      const result = await commitChanges(
+        /** @type {any} */ ([
+          { action: 'create', path: 'posts/a.md', data: entry },
+          { action: 'create', path: 'images/a.jpg', data: image },
+          { action: 'create', path: 'images/b.jpg', data: largeImage },
+          { action: 'delete', path: 'posts/old.md' },
+        ]),
+        /** @type {any} */ ({ commitType: 'create' }),
+      );
+
+      expect(result.sha).toBe('c1');
+      expect(result.date).toEqual(new Date('2026-11-01T12:00:00Z'));
+      expect(result.files['posts/a.md'].sha).toBe(await getGitHash(entry));
+      // A file too large to resolve still gets its SHA, as with the Git Data API
+      expect(result.files['images/b.jpg'].sha).toBe(await getGitHash(largeImage));
+
+      const [query, variables] = vi.mocked(fetchGraphQL).mock.calls[1];
+
+      expect(variables).toEqual({ owner: 'test-owner', repo: 'test-repo', branch: 'main' });
+      expect(query).toContain('file_1: file(path: "images/a.jpg") { oid }');
+      expect(query).toContain('file_2: file(path: "images/b.jpg") { name }');
+      expect(query).toContain('removed_0: file(path: "posts/old.md") { name }');
+    });
+
+    test('reports the moved branch when the head lookup fails, as before', async () => {
+      repositoryHead.current = 'head0';
+      vi.mocked(fetchGraphQL)
+        .mockRejectedValueOnce(refused)
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValueOnce({
+          repository: {
+            ref: { target: { history: { nodes: [{ oid: 'someone-elses-sha', message: '' }] } } },
+          },
+        });
+
+      await expect(
+        commitChanges([], /** @type {any} */ ({ commitType: 'update' })),
+      ).rejects.toThrow('The branch has moved since the site data was loaded.');
+    });
+
+    test('returns the commit that landed with the intended changes', async () => {
+      vi.mocked(fetchGraphQL).mockResolvedValueOnce(await getLookup());
+
+      const { head, commit } = await findLandedCommit(/** @type {any} */ (args));
+
+      expect(head).toBe('c1');
+      expect(commit).toEqual({
+        oid: 'c1',
+        committedDate: '2026-11-01T12:00:00Z',
+        file_0: { oid: await getGitHash(entry) },
+        file_1: { oid: await getGitHash(image) },
+        file_2: { oid: await getGitHash(largeImage) },
+      });
+
+      // A path that is deleted and added again is checked as an addition
+      expect(vi.mocked(fetchGraphQL).mock.calls[0][0]).not.toContain('removed_1');
+    });
+
+    test.each([
+      ['the branch has not moved', { oid: 'head0' }],
+      ['the commit is on top of another one', { parents: { nodes: [{ oid: 'other' }] } }],
+      ['the commit is a merge', { parents: { nodes: [{ oid: 'head0' }, { oid: 'other' }] } }],
+      ['the commit has no parents', { parents: undefined }],
+      ['the headline differs', { message: 'Update post' }],
+      ['a deleted file is still there', { removed_0: { name: 'old.md' } }],
+      ['an added file is missing', { file_2: null }],
+      ['an added file has other content', { file_1: { oid: 'other' } }],
+    ])('returns no commit when %s', async (_label, overrides) => {
+      vi.mocked(fetchGraphQL).mockResolvedValueOnce(await getLookup(overrides));
+
+      const { head, commit } = await findLandedCommit(/** @type {any} */ (args));
+
+      expect(head).toBe(/** @type {any} */ (overrides).oid ?? 'c1');
+      expect(commit).toBeUndefined();
+    });
+
+    test('returns no head when the branch is gone', async () => {
+      vi.mocked(fetchGraphQL).mockResolvedValueOnce({ repository: { ref: null } });
+
+      expect(await findLandedCommit(/** @type {any} */ (args))).toEqual({ head: undefined });
+    });
+
+    test('checks a file without data against an empty one', async () => {
+      vi.mocked(fetchGraphQL).mockResolvedValueOnce({
+        repository: {
+          ref: {
+            target: {
+              oid: 'c1',
+              committedDate: '2026-11-01T12:00:00Z',
+              message: 'Test commit message',
+              parents: { nodes: [{ oid: 'head0' }] },
+              file_0: { oid: await getGitHash('') },
+            },
+          },
+        },
+      });
+
+      const { commit } = await findLandedCommit(
+        /** @type {any} */ ({
+          ...args,
+          additions: [{ index: 0, path: 'empty.txt', contents: '' }],
+          deletions: [],
+        }),
+      );
+
+      expect(commit?.oid).toBe('c1');
     });
   });
 
@@ -1370,9 +1537,7 @@ describe('GitHub commits service', () => {
         }),
       );
       vi.mocked(fetchGraphQL).mockResolvedValueOnce({
-        repository: {
-          ref: { target: { history: { nodes: [{ oid: 'someone-elses-sha', message: '' }] } } },
-        },
+        repository: { ref: { target: { oid: 'someone-elses-sha' } } },
       });
 
       await expect(

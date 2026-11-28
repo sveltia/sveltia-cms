@@ -20,7 +20,7 @@ import { checkDirectCommitAllowed } from '$lib/services/backends/git/shared/fork
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { user } from '$lib/services/user/account.svelte';
 import { getBotCoAuthor } from '$lib/services/utils/commit-author';
-import { getByteSize } from '$lib/services/utils/file';
+import { getByteSize, getGitHash } from '$lib/services/utils/file';
 
 /**
  * @import { AdditionsCommitAuthor, CommitOptions, CommitResults } from '$lib/types/private';
@@ -252,6 +252,125 @@ const createGraphQLCommit = async ({
 };
 
 /**
+ * Find out whether a commit request that failed has landed after all. A request can fail after
+ * GitHub has made the commit: the response can be lost on the way back, or a gateway can time out
+ * while GitHub is still at it, and a repeat sent after a 502 Bad Gateway is refused, as the branch
+ * no longer points at the expected head. Instead of taking the moved branch for a colleague’s
+ * change, the commit the branch now points at is checked in a single query: it’s taken as the
+ * commit when it sits right on top of the expected head, which GitHub requires of a new commit,
+ * has the same headline, and has every added file with the intended content and every deleted file
+ * gone. GitHub can’t resolve the object ID of a file over {@link MAX_GRAPHQL_BLOB_SIZE}, so such a
+ * file is only checked for its presence.
+ * @param {object} args Arguments.
+ * @param {string} args.owner Repository owner.
+ * @param {string} args.repo Repository name.
+ * @param {string} args.branch Branch name.
+ * @param {string} args.expectedHeadOid Commit the failed commit was to go on top of.
+ * @param {FileAddition[]} args.additions File additions.
+ * @param {{ path: string }[]} args.deletions File deletions.
+ * @param {string} args.message Commit message.
+ * @returns {Promise<{ head?: string, commit?: Record<string, any> }>} Commit the branch points at,
+ * and the commit that has landed with the intended changes, in the shape
+ * {@link createGraphQLCommit} returns, if any.
+ * @see https://github.com/sveltia/sveltia-cms/issues/1202
+ */
+export const findLandedCommit = async ({
+  owner,
+  repo,
+  branch,
+  expectedHeadOid,
+  additions,
+  deletions,
+  message,
+}) => {
+  const addedPaths = new Set(additions.map(({ path }) => path));
+  const removedPaths = deletions.map(({ path }) => path).filter((path) => !addedPaths.has(path));
+  /**
+   * Check whether the given file’s object ID can be fetched.
+   * @param {FileAddition} addition File addition.
+   * @returns {boolean} Result.
+   */
+  const hasResolvableOid = ({ data }) => getByteSize(data ?? '') <= MAX_GRAPHQL_BLOB_SIZE;
+
+  const fileQuery = [
+    ...additions.map(
+      (addition) =>
+        `file_${addition.index}: file(path: ${JSON.stringify(addition.path)}) ` +
+        `{ ${hasResolvableOid(addition) ? 'oid' : 'name'} }`,
+    ),
+    ...removedPaths.map(
+      (path, index) => `removed_${index}: file(path: ${JSON.stringify(path)}) { name }`,
+    ),
+  ].join(' ');
+
+  const query = `
+    query($owner: String!, $repo: String!, $branch: String!) {
+      repository(owner: $owner, name: $repo) {
+        ref(qualifiedName: $branch) {
+          target {
+            ... on Commit {
+              oid
+              committedDate
+              message
+              parents(first: 2) {
+                nodes {
+                  oid
+                }
+              }
+              ${fileQuery}
+            }
+          }
+        }
+      }
+    }
+  `;
+
+  const result = /** @type {any} */ (await fetchGraphQL(query, { owner, repo, branch }));
+  /** @type {Record<string, any> | undefined} */
+  const target = result.repository?.ref?.target;
+
+  if (!target?.oid || target.oid === expectedHeadOid) {
+    return { head: target?.oid };
+  }
+
+  const head = target.oid;
+  const parents = /** @type {{ oid: string }[]} */ (target.parents?.nodes ?? []);
+
+  if (
+    parents.length !== 1 ||
+    parents[0].oid !== expectedHeadOid ||
+    // The headline the API gives can be shortened, so it’s taken from the message instead
+    String(target.message).split(/\r?\n/)[0] !== splitCommitMessage(message).headline ||
+    removedPaths.some((_path, index) => !!target[`removed_${index}`])
+  ) {
+    return { head };
+  }
+
+  const hashes = await Promise.all(additions.map(({ data }) => getGitHash(data ?? '')));
+
+  const matched = additions.every((addition, index) => {
+    const file = target[`file_${addition.index}`];
+
+    return !!file && (!hasResolvableOid(addition) || file.oid === hashes[index]);
+  });
+
+  if (!matched) {
+    return { head };
+  }
+
+  // The commit is the one the request was to make, so every file, including one too large to
+  // resolve, has the content that was sent
+  return {
+    head,
+    commit: {
+      oid: head,
+      committedDate: target.committedDate,
+      ...Object.fromEntries(additions.map(({ index }, i) => [`file_${index}`, { oid: hashes[i] }])),
+    },
+  };
+};
+
+/**
  * Create a commit, with the Git Data API when it has to be authored by the given person, or with
  * GraphQL otherwise.
  * @param {object} args Arguments.
@@ -276,10 +395,24 @@ const createCommit = async ({ onWorkflowBranch, author, coAuthor, ...args }) => 
       ? await createGitDataCommit({ ...args, author })
       : await createGraphQLCommit({ ...args, coAuthor });
   } catch (ex) {
+    // The commit may have landed even though the request has failed, in which case the save goes
+    // on from there rather than taking the commit for a colleague’s change
+    const { head, commit } = await findLandedCommit(args).catch(() => ({
+      head: undefined,
+      commit: undefined,
+    }));
+
+    if (commit) {
+      return commit;
+    }
+
     // GitHub says so in the error message, but the head is looked up rather than the wording
-    // relied upon
+    // relied upon. The head has just been looked up, unless the lookup has failed
     if (!onWorkflowBranch) {
-      await assertBranchNotMoved(args.expectedHeadOid, fetchLastCommit);
+      await assertBranchNotMoved(
+        args.expectedHeadOid,
+        head ? async () => ({ hash: head }) : fetchLastCommit,
+      );
     }
 
     throw ex;
