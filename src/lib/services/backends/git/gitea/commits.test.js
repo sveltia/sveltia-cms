@@ -5,7 +5,7 @@ import { repository } from '$lib/services/backends/git/gitea/repository';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
-import { commitChanges, fetchFileCommits, fetchLastCommit } from './commits.js';
+import { commitChanges, fetchFileCommits, fetchLastCommit, findLandedCommit } from './commits.js';
 
 /**
  * @import { CommitAction, CommitOptions, CommitType, FileChange } from '$lib/types/private';
@@ -542,14 +542,16 @@ describe('Gitea Commits Service', () => {
             .mockRejectedValueOnce(
               new Error('Server responded with an error', { cause: { status } }),
             )
-            .mockResolvedValueOnce({ commit: { id: 'someone-elses-sha', message: '' } });
+            .mockResolvedValueOnce({ commit: { id: 'someone-elses-sha', message: '' } })
+            // The commit the branch points at isn’t the one the request was to make
+            .mockResolvedValueOnce({ parents: [{ sha: 'another-sha' }] });
 
           await expect(commitChanges(changes, options)).rejects.toThrow(
             'The branch has moved since the site data was loaded.',
           );
-          expect(fetchAPIMock).toHaveBeenLastCalledWith(
-            '/repos/test-owner/test-repo/branches/main',
-          );
+          // The head isn’t looked up again
+          expect(fetchAPIMock).toHaveBeenCalledTimes(3);
+          expect(fetchAPIMock.mock.calls[1][0]).toBe('/repos/test-owner/test-repo/branches/main');
         },
       );
 
@@ -573,13 +575,214 @@ describe('Gitea Commits Service', () => {
         await expect(commitChanges(changes, options)).rejects.toBe(apiError);
       });
 
-      test('passes any other failure on without a head lookup', async () => {
+      test('passes any other failure on without checking for a moved branch', async () => {
         const apiError = new Error('Server responded with an error', { cause: { status: 500 } });
+
+        fetchAPIMock
+          .mockRejectedValueOnce(apiError)
+          .mockResolvedValueOnce({ commit: { id: 'loaded-head-sha', message: '' } });
+
+        await expect(commitChanges(changes, options)).rejects.toBe(apiError);
+        expect(fetchAPIMock).toHaveBeenCalledTimes(2);
+      });
+
+      test('passes a refused request on without a head lookup', async () => {
+        const apiError = new Error('Server responded with an error', { cause: { status: 403 } });
 
         fetchAPIMock.mockRejectedValueOnce(apiError);
 
         await expect(commitChanges(changes, options)).rejects.toBe(apiError);
         expect(fetchAPIMock).toHaveBeenCalledTimes(1);
+      });
+
+      describe('a commit that landed', () => {
+        /** @type {FileChange[]} */
+        const landedChanges = [
+          { action: 'create', slug: 'a', path: 'posts/a.md', data: 'new' },
+          { action: 'update', slug: 'b', path: 'posts/b.md', previousSha: 'b-sha', data: 'b' },
+          { action: 'delete', slug: 'c', path: 'posts/c.md', previousSha: 'c-sha' },
+          {
+            action: 'move',
+            slug: 'd',
+            path: 'posts/e.md',
+            previousPath: 'posts/d.md',
+            previousSha: 'd-sha',
+          },
+        ];
+
+        /**
+         * Get the commit lookup response for a commit with the given properties.
+         * @param {Record<string, any>} [overrides] Properties to replace.
+         * @returns {Record<string, any>} Response.
+         */
+        const getCommit = (overrides = {}) => ({
+          sha: 'c1',
+          created: '2026-11-01T12:00:00Z',
+          parents: [{ sha: 'loaded-head-sha' }],
+          commit: { message: 'Update posts\n' },
+          files: [
+            { filename: 'posts/a.md' },
+            { filename: 'posts/b.md' },
+            { filename: 'posts/c.md' },
+            { filename: 'posts/e.md' },
+          ],
+          ...overrides,
+        });
+
+        const postsFolder = [
+          { path: 'posts/a.md', sha: 'a-new-sha' },
+          { path: 'posts/b.md', sha: 'b-new-sha' },
+          { path: 'posts/e.md', sha: 'e-sha' },
+          { path: 'posts/f.md', sha: 'f-sha' },
+        ];
+
+        beforeEach(() => {
+          createCommitMessageMock.mockReturnValue('Update posts');
+        });
+
+        test('reads the blob SHA of a file at the root from the root folder', async () => {
+          fetchAPIMock
+            .mockRejectedValueOnce(new Error('Failed to send the request'))
+            .mockResolvedValueOnce({ commit: { id: 'c1', message: '' } })
+            .mockResolvedValueOnce(getCommit({ files: [{ filename: 'README.md' }] }))
+            .mockResolvedValueOnce([{ path: 'README.md', sha: 'readme-sha' }]);
+
+          const result = await commitChanges(
+            [{ action: 'create', slug: 'r', path: 'README.md', data: 'x' }],
+            options,
+          );
+
+          expect(fetchAPIMock.mock.calls[3][0]).toBe('/repos/test-owner/test-repo/contents?ref=c1');
+          expect(result.files).toEqual({ 'README.md': { sha: 'readme-sha' } });
+        });
+
+        test('passes the failure on when a saved file is missing', async () => {
+          const apiError = new Error('Failed to send the request');
+
+          fetchAPIMock
+            .mockRejectedValueOnce(apiError)
+            .mockResolvedValueOnce({ commit: { id: 'c1', message: '' } })
+            .mockResolvedValueOnce(getCommit())
+            .mockResolvedValueOnce(postsFolder.filter(({ path }) => path !== 'posts/e.md'));
+
+          await expect(commitChanges(landedChanges, options)).rejects.toBe(apiError);
+        });
+
+        test('doesn’t look up a branch that is gone again', async () => {
+          const apiError = new Error('Server responded with an error', { cause: { status: 422 } });
+
+          fetchAPIMock
+            .mockRejectedValueOnce(apiError)
+            .mockRejectedValueOnce(
+              new Error('Server responded with an error', { cause: { status: 404 } }),
+            );
+
+          await expect(commitChanges(landedChanges, options)).rejects.toBe(apiError);
+          expect(fetchAPIMock).toHaveBeenCalledTimes(2);
+        });
+
+        test('takes a refused repeat of a commit that landed for the commit', async () => {
+          fetchAPIMock
+            .mockRejectedValueOnce(
+              new Error('Server responded with an error', { cause: { status: 422 } }),
+            )
+            .mockResolvedValueOnce({ commit: { id: 'c1', message: '' } })
+            .mockResolvedValueOnce(getCommit())
+            .mockResolvedValueOnce(postsFolder);
+
+          const result = await commitChanges(landedChanges, options);
+
+          expect(fetchAPIMock.mock.calls[2][0]).toBe(
+            '/repos/test-owner/test-repo/git/commits/c1?stat=false&verification=false',
+          );
+          // The blob SHAs are read from the folder rather than computed, as a file tracked with
+          // Git LFS is stored as a pointer
+          expect(fetchAPIMock.mock.calls[3][0]).toBe(
+            '/repos/test-owner/test-repo/contents/posts?ref=c1',
+          );
+          expect(fetchAPIMock).toHaveBeenCalledTimes(4);
+          expect(result).toEqual({
+            sha: 'c1',
+            date: new Date('2026-11-01T12:00:00Z'),
+            parentSha: 'loaded-head-sha',
+            files: {
+              'posts/a.md': { sha: 'a-new-sha' },
+              'posts/b.md': { sha: 'b-new-sha' },
+              'posts/c.md': { sha: '' },
+              'posts/e.md': { sha: 'e-sha' },
+            },
+          });
+        });
+
+        test('takes a commit on a workflow branch for the commit after a network error', async () => {
+          vi.mocked(getWorkflowRepository).mockReturnValue({ owner: 'fork', repo: 'repo' });
+          fetchAPIMock
+            .mockRejectedValueOnce(new Error('Failed to send the request'))
+            .mockResolvedValueOnce({ commit: { id: 'c1', message: '' } })
+            .mockResolvedValueOnce(getCommit({ parents: [{ sha: 'branch-head' }] }))
+            .mockResolvedValueOnce(postsFolder);
+
+          const result = await commitChanges(landedChanges, {
+            ...options,
+            branch: 'cms/posts/a',
+            headOid: 'branch-head',
+          });
+
+          expect(result.sha).toBe('c1');
+        });
+
+        test.each([
+          ['the commit is on top of another one', { parents: [{ sha: 'other' }] }],
+          ['the commit has no parents', { parents: undefined }],
+          ['the message differs', { commit: { message: 'Update post “x”' } }],
+          ['the commit has no message', { commit: undefined }],
+          ['the files aren’t listed', { files: undefined }],
+          ['no file has changed', { files: [] }],
+          ['another file has changed', { files: [{ filename: 'other.md' }] }],
+          ['a created file is missing', { files: [{ filename: 'posts/b.md' }] }],
+        ])('passes the failure on when %s', async (_label, overrides) => {
+          const apiError = new Error('Server responded with an error', { cause: { status: 500 } });
+
+          fetchAPIMock
+            .mockRejectedValueOnce(apiError)
+            .mockResolvedValueOnce({ commit: { id: 'c1', message: '' } })
+            .mockResolvedValueOnce(getCommit(overrides));
+
+          await expect(commitChanges(landedChanges, options)).rejects.toBe(apiError);
+        });
+
+        test('doesn’t look for a landed commit on a branch the commit was to create', async () => {
+          const apiError = new Error('Failed to send the request');
+
+          fetchAPIMock.mockRejectedValueOnce(apiError);
+
+          await expect(
+            commitChanges(landedChanges, {
+              ...options,
+              branch: 'cms/posts/a',
+              startBranch: 'main',
+              headOid: 'branch-head',
+            }),
+          ).rejects.toBe(apiError);
+          expect(fetchAPIMock).toHaveBeenCalledOnce();
+        });
+
+        test('returns no head when the branch is gone', async () => {
+          fetchAPIMock.mockRejectedValueOnce(
+            new Error('Server responded with an error', { cause: { status: 404 } }),
+          );
+
+          expect(
+            await findLandedCommit({
+              ex: new Error('Failed to send the request'),
+              repoPath: { owner: 'test-owner', repo: 'test-repo' },
+              branch: 'main',
+              baseHead: 'loaded-head-sha',
+              message: 'Update posts',
+              changes: landedChanges,
+            }),
+          ).toEqual({ head: null });
+        });
       });
 
       test('passes a failure on without a head lookup before the site data is loaded', async () => {

@@ -446,6 +446,11 @@ export class MockGitea extends MockGitRepository {
       return this.handleTreeRequest(filePath.replace(/^trees\//, ''), searchParams);
     }
 
+    // A single commit, which a save that has failed looks up to tell whether its commit has landed
+    if (method === 'GET' && path.startsWith('git/commits/')) {
+      return this.handleCommitRequest(path.slice('git/commits/'.length));
+    }
+
     // Gitea reads several files at once with this endpoint, which Forgejo doesn’t have. Like the
     // other endpoints, it takes a commit SHA as well as a branch name as the ref
     if (method === 'POST' && resource === 'file-contents' && !this.isForgejo) {
@@ -588,6 +593,11 @@ export class MockGitea extends MockGitRepository {
   handleForkREST(method, path, body, searchParams) {
     const [resource, ...rest] = path.split('/');
     const name = rest.map((segment) => decodeURIComponent(segment)).join('/');
+
+    // The fork shares the commits of the repository
+    if (method === 'GET' && path.startsWith('git/commits/')) {
+      return this.handleCommitRequest(path.slice('git/commits/'.length));
+    }
 
     if (method === 'GET' && resource === 'compare') {
       return this.handleCompare(name, { inFork: true });
@@ -1176,6 +1186,30 @@ export class MockGitea extends MockGitRepository {
     this.subtrees.set(sha, { tree, prefix: `${dir}/` });
 
     return sha;
+  }
+
+  /**
+   * Answer a request for a single commit, with the files it has changed.
+   * @param {string} sha Commit SHA.
+   * @returns {MockResponse} Response.
+   * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetSingleCommit
+   */
+  handleCommitRequest(sha) {
+    const commit = this.getCommit(sha);
+
+    if (!commit) {
+      return { status: 404, json: { message: 'Not Found' } };
+    }
+
+    return {
+      json: {
+        sha: commit.oid,
+        created: commit.date.toISOString(),
+        parents: commit.parents.map((parent) => ({ sha: parent })),
+        commit: { message: commit.message },
+        files: [...commit.paths].map((filename) => ({ filename })),
+      },
+    };
   }
 
   /**

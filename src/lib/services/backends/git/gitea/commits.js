@@ -3,6 +3,7 @@ import { encodeBase64 } from '@sveltia/utils/file';
 import { getBranchRepository } from '$lib/services/backends/git/gitea/fork';
 import { fetchBranch, repository } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
+import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import {
   assertBranchNotMoved,
   createCommitMessage,
@@ -13,12 +14,14 @@ import {
 } from '$lib/services/backends/git/shared/commits';
 import { checkDirectCommitAllowed } from '$lib/services/backends/git/shared/fork';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
-import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
+import { getRepositoryPath, getRestBranchPath } from '$lib/services/backends/git/shared/repository';
 import { user } from '$lib/services/user/account.svelte';
+import { runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
 
 /**
  * @import { CommitOptions, CommitResults, FileChange, FileCommit, User } from '$lib/types/private';
+ * @import { RepositoryPath } from '$lib/types/private';
  */
 
 /**
@@ -98,6 +101,135 @@ const getKnownSha = async ({ action, path, previousPath, previousSha }, workflow
 };
 
 /**
+ * HTTP statuses a commit request is refused with before it gets to the repository, so the commit
+ * hasn’t been made: 401 Unauthorized, 403 Forbidden, 404 Not Found and 429 Too Many Requests. A 409
+ * Conflict or a 422 Unprocessable Entity isn’t among them, as a repeat of a commit that has landed
+ * is refused with one of those.
+ */
+const REFUSED_STATUSES = [401, 403, 404, 429];
+
+/**
+ * Fetch the blob SHAs of the given files, other than deleted ones, as of the given commit, by
+ * listing the folder of each, which takes a request per folder rather than per file. A file tracked
+ * with Git LFS has the SHA of its pointer, which is what the API returns for a saved file, so it
+ * can’t be computed from the content.
+ * @param {object} args Arguments.
+ * @param {RepositoryPath} args.repoPath Repository.
+ * @param {string} args.ref Commit SHA.
+ * @param {FileChange[]} args.changes File changes.
+ * @returns {Promise<Map<string, string> | undefined>} Blob SHAs keyed by path, or `undefined` if a
+ * file is missing.
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetContentsList
+ */
+const fetchBlobShas = async ({ repoPath, ref, changes }) => {
+  const paths = changes.filter(({ action }) => action !== 'delete').map(({ path }) => path);
+  const dirs = [...new Set(paths.map((path) => path.split('/').slice(0, -1).join('/')))];
+  /** @type {Map<string, string>} */
+  const shas = new Map();
+
+  await runConcurrently(dirs, async (dir) => {
+    const entries = /** @type {{ path: string, sha: string }[]} */ (
+      await fetchAPI(
+        `${getRepositoryPath(repoPath)}/contents${dir ? `/${encodePathSegments(dir)}` : ''}` +
+          `?ref=${ref}`,
+      )
+    );
+
+    entries.forEach(({ path, sha }) => shas.set(path, sha));
+  });
+
+  return paths.every((path) => shas.has(path)) ? shas : undefined;
+};
+
+/**
+ * Find out whether a commit request that failed has landed after all. A request can fail after
+ * Gitea/Forgejo has made the commit: the response can be lost on the way back, or a gateway can
+ * time out while the server is still at it, and a repeat sent after a 502 Bad Gateway is refused,
+ * as a created file then exists and a changed file no longer has the given SHA. Instead of taking
+ * the moved branch for a colleague’s change, the commit the branch now points at is looked up: it’s
+ * taken as the commit when it sits right on top of the commit the save started from, has the same
+ * message, and has changed nothing but the files being saved, including every file being created,
+ * and every saved file is there. The blob SHAs, which the response would have carried, are read
+ * from the folders of the saved files, which takes a request per folder.
+ * @param {object} args Arguments.
+ * @param {any} args.ex Error the commit request has failed with.
+ * @param {RepositoryPath} args.repoPath Repository holding the branch.
+ * @param {string} args.branch Branch committed to.
+ * @param {string | undefined} args.baseHead Commit the branch pointed at before the request.
+ * @param {string} args.message Commit message.
+ * @param {FileChange[]} args.changes File changes being saved.
+ * @returns {Promise<{ head?: string | null, response?: CommitResponse }>} Commit the branch points
+ * at, or `null` if the branch is gone, and the commit that has landed with the intended changes, in
+ * the shape of a commit response, if any.
+ * @see https://github.com/sveltia/sveltia-cms/issues/1202
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetSingleCommit
+ */
+export const findLandedCommit = async ({ ex, repoPath, branch, baseHead, message, changes }) => {
+  if (!baseHead || REFUSED_STATUSES.includes(ex?.cause?.status)) {
+    return {};
+  }
+
+  const branchInfo = /** @type {{ commit?: { id?: string } } | undefined} */ (
+    await fetchAPIOrUndefined(getRestBranchPath(repoPath, branch))
+  );
+
+  if (!branchInfo) {
+    return { head: null };
+  }
+
+  const head = branchInfo.commit?.id;
+
+  if (!head || head === baseHead) {
+    return { head };
+  }
+
+  const commit = /** @type {Record<string, any>} */ (
+    await fetchAPI(
+      `${getRepositoryPath(repoPath)}/git/commits/${head}?stat=false&verification=false`,
+    )
+  );
+
+  /** @type {string[] | undefined} */
+  const changedPaths = commit.files?.map((/** @type {any} */ { filename }) => filename);
+
+  const touchedPaths = new Set(
+    changes.flatMap(({ path, previousPath }) => (previousPath ? [path, previousPath] : [path])),
+  );
+
+  const landed =
+    commit.parents?.length === 1 &&
+    commit.parents[0].sha === baseHead &&
+    String(commit.commit?.message).trim() === message.trim() &&
+    !!changedPaths?.length &&
+    changedPaths.every((path) => touchedPaths.has(path)) &&
+    changes.every(({ action, path }) => action !== 'create' || changedPaths.includes(path));
+
+  if (!landed) {
+    return { head };
+  }
+
+  const blobShas = await fetchBlobShas({ repoPath, ref: head, changes });
+
+  // Every saved file is there. Its blob SHA can’t be compared with the content, as a file tracked
+  // with Git LFS is stored as a pointer, but the commit is the one the request was to make anyway
+  if (!blobShas) {
+    return { head };
+  }
+
+  const files = changes.map(({ action, path }) =>
+    action === 'delete' ? null : { path, sha: /** @type {string} */ (blobShas.get(path)) },
+  );
+
+  return {
+    head,
+    response: {
+      commit: { sha: head, created: commit.created, parents: commit.parents },
+      files,
+    },
+  };
+};
+
+/**
  * Save entries or assets remotely.
  * @param {FileChange[]} changes File changes to be saved.
  * @param {CommitOptions} options Commit options.
@@ -171,13 +303,34 @@ export const commitChanges = async (changes, options) => {
       })
     );
   } catch (/** @type {any} */ ex) {
-    // A changed file is refused with a 409 Conflict on Forgejo and a 422 Unprocessable Entity on
-    // Gitea, and a file someone else has created at the same path with a 422 on both
-    if (expectedHead && [409, 422].includes(ex.cause?.status)) {
-      await assertBranchNotMoved(expectedHead, fetchLastCommit);
+    // The commit may have landed even though the request has failed, in which case the save goes
+    // on from there rather than taking the commit for a colleague’s change. A branch the commit was
+    // to create can’t be told apart from a leftover one
+    const { head, response: landedResponse } = await findLandedCommit({
+      ex,
+      repoPath: target ?? repository,
+      branch: /** @type {string} */ (branch),
+      baseHead: startBranch ? undefined : expectedHead || options.headOid,
+      message: commitMessage,
+      changes,
+    }).catch(() => ({ head: undefined, response: undefined }));
+
+    if (!landedResponse) {
+      // A changed file is refused with a 409 Conflict on Forgejo and a 422 Unprocessable Entity
+      // on Gitea, and a file someone else has created at the same path with a 422 on both. The
+      // head has just been looked up, unless the lookup has failed
+      // A branch that is gone is left to the original error
+      if (expectedHead && head !== null && [409, 422].includes(ex.cause?.status)) {
+        await assertBranchNotMoved(
+          expectedHead,
+          head ? async () => ({ hash: head, message: '' }) : fetchLastCommit,
+        );
+      }
+
+      throw ex;
     }
 
-    throw ex;
+    response = landedResponse;
   }
 
   const { commit, files: savedFiles } = response;

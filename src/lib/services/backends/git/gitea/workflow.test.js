@@ -396,7 +396,8 @@ describe('Gitea Editorial Workflow service', () => {
         );
         expect(commitChanges).toHaveBeenCalledWith(
           [{ action: 'update', path: 'content/posts/hello.md', previousSha: 'head-sha' }],
-          { commitType: 'create', branch: 'cms/posts/hello' },
+          // The head goes along to tell a commit that lands after a failed request from another
+          { commitType: 'create', branch: 'cms/posts/hello', headOid: 'head1' },
         );
         expect(result.pullRequest).toBe(pullRequest);
       });
@@ -427,7 +428,7 @@ describe('Gitea Editorial Workflow service', () => {
         );
         expect(commitChanges).toHaveBeenCalledWith(
           [{ action: 'update', path: 'content/posts/hello.md', previousSha: 'head-sha' }],
-          { commitType: 'create', branch },
+          { commitType: 'create', branch, headOid: 'head1' },
         );
       });
 

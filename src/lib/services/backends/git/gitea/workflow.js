@@ -258,8 +258,13 @@ const commitToExistingBranch = async (changes, options, pullRequest) => {
     getBranchRepository,
   });
 
-  // The blob SHAs are read in the repository the branch lives in, where the commit lands
-  return commitChanges(await resolveChangeSHAs(changes, headSHA, branchRepository), options);
+  // The blob SHAs are read in the repository the branch lives in, where the commit lands. The head
+  // goes along, so a commit that lands even though the request fails can be told apart from someone
+  // else’s
+  return commitChanges(await resolveChangeSHAs(changes, headSHA, branchRepository), {
+    ...options,
+    headOid: headSHA,
+  });
 };
 
 /**
