@@ -1,6 +1,7 @@
 import { sleep } from '@sveltia/utils/misc';
 
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
+import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { getGitHash } from '$lib/services/utils/file';
 import { mapConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
@@ -29,7 +30,7 @@ export const RATE_LIMIT_DELAYS = [15_000, 30_000, 60_000];
  * @param {any} error Error thrown by `fetchAPI`.
  * @returns {boolean} Result.
  */
-const isRateLimited = (error) => {
+const isSecondaryRateLimitError = (error) => {
   const { status, message } = error?.cause ?? {};
 
   return status === 429 || (status === 403 && /rate limit/i.test(String(message)));
@@ -47,7 +48,7 @@ const sendWithBackoff = async (request) => {
       // eslint-disable-next-line no-await-in-loop
       return await request();
     } catch (ex) {
-      if (!isRateLimited(ex) || attempt >= RATE_LIMIT_DELAYS.length) {
+      if (!isSecondaryRateLimitError(ex) || attempt >= RATE_LIMIT_DELAYS.length) {
         throw ex;
       }
 
@@ -95,7 +96,7 @@ export const createGitDataCommit = async ({
   message,
   author,
 }) => {
-  const base = `/repos/${owner}/${repo}/git`;
+  const base = `${getRepositoryPath({ owner, repo })}/git`;
   const addedPaths = new Set(additions.map(({ path }) => path));
   const binaryAdditions = additions.filter((addition) => !isText(addition));
 

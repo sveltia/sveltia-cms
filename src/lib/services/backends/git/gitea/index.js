@@ -84,6 +84,9 @@ export const init = () => {
       ].join(','),
       restBaseURL: stripSlashes(restApiRoot),
       includeCredentials,
+      // Gitea/Forgejo only supports the client-side flow with PKCE at this time
+      pkceOnly: true,
+      detectsPopupClose: true,
     },
   });
 

@@ -16,8 +16,10 @@ import {
 import { getProjectId, repository } from '$lib/services/backends/git/gitlab/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import {
+  classifyForkBranch,
   createForkRequestWith,
   pruneForkBranches,
+  toForkBranchEntry,
   updateForkStatusWith,
 } from '$lib/services/backends/git/shared/fork';
 import { user } from '$lib/services/user/account.svelte';
@@ -25,7 +27,12 @@ import { runConcurrently } from '$lib/services/utils/scheduling';
 import { getBranchListPrefix } from '$lib/services/workflow/branch';
 
 /**
- * @import { ForkRequestState, WorkflowPullRequest, WorkflowStatus } from '$lib/types/private';
+ * @import {
+ * ForkBranchRequest,
+ * ForkRequestState,
+ * WorkflowPullRequest,
+ * WorkflowStatus,
+ * } from '$lib/types/private';
  */
 
 /**
@@ -151,40 +158,33 @@ export const parseForkBranch = (branchInfo, mergeRequest) => {
     author_email: authorEmail,
   } = commit ?? {};
 
-  // A merged merge request is finished with. Either the branch is simply left over, in which case
-  // comparing it with the configured branch turns up nothing and it drops off the board, or the
-  // contributor has edited the entry again since the merge, which makes it a fresh draft. Carrying
-  // the merged merge request forward would instead try to reopen it when the entry moves to review
-  const current = mergeRequest?.state === 'merged' ? undefined : mergeRequest;
-  const isOpen = current?.state === 'opened';
-  // A closed merge request is treated the same as none at all: the contributor took the entry back
-  // to the drafting stage, and moving it forward again reopens the request
-  const inReview = isOpen && !current.draft;
-
-  // A merge request names its author, while a branch on its own only carries the identity Git
-  // recorded with the head commit
-  const author =
-    parseAuthor(current?.author) ?? (authorName && { name: authorName, email: authorEmail ?? '' });
-
-  return {
-    number: current?.iid,
-    nodeId: current ? String(current.id) : undefined,
-    // Without a merge request there’s no title to show, so the head commit’s message stands in.
-    // It’s the message the merge request would be opened with anyway
-    title: current ? draftTitle.strip(current.title) : (message ?? ''),
-    url: current?.web_url,
+  return toForkBranchEntry({
     branch,
-    // The branch head, rather than the merge request’s: a save compares it with the branch to find
-    // out whether anything has been committed since, and a closed merge request’s head is stale
     headSHA,
-    status: inReview ? 'pending_review' : 'draft',
-    createdDate: new Date(current?.created_at ?? committedDate),
-    updatedDate: new Date(current?.updated_at ?? committedDate),
-    author: author || undefined,
-    files: [],
-    // Only a maintainer merges, and a contributor is never one
-    canMerge: false,
-  };
+    message,
+    committedDate,
+    author: (authorName && { name: authorName, email: authorEmail ?? '' }) || undefined,
+    request: mergeRequest && {
+      merged: mergeRequest.state === 'merged',
+      open: mergeRequest.state === 'opened',
+      draft: mergeRequest.draft,
+      number: mergeRequest.iid,
+      nodeId: String(mergeRequest.id),
+      title: mergeRequest.title,
+      url: mergeRequest.web_url,
+      createdAt: mergeRequest.created_at,
+      updatedAt: mergeRequest.updated_at,
+      author: parseAuthor(mergeRequest.author),
+    },
+    /**
+     * Work out the title. Without a merge request there’s no title to show, so the head commit’s
+     * message stands in. It’s the message the merge request would be opened with anyway.
+     * @param {ForkBranchRequest} [request] Merge request that counts, if any.
+     * @returns {string} Title.
+     */
+    getTitle: (request) =>
+      request ? draftTitle.strip(/** @type {string} */ (request.title)) : (message ?? ''),
+  });
 };
 
 /**
@@ -225,9 +225,15 @@ export const fetchForkPullRequests = async () => {
     (branchInfo) => {
       const mergeRequest = mergeRequests.get(branchInfo.name);
 
-      return mergeRequest?.state === 'merged' && mergeRequest.sha === branchInfo.commit?.id
-        ? { leftover: branchInfo.name }
-        : { pending: parseForkBranch(branchInfo, mergeRequest) };
+      return classifyForkBranch(
+        {
+          branch: branchInfo.name,
+          headSHA: branchInfo.commit?.id,
+          merged: mergeRequest?.state === 'merged',
+          mergedHeadSHA: mergeRequest?.sha,
+        },
+        () => parseForkBranch(branchInfo, mergeRequest),
+      );
     },
     deleteBranch,
   );

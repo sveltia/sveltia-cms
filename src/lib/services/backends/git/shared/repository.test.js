@@ -1,6 +1,8 @@
 // @ts-nocheck
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { graphqlVars } from '$lib/services/backends/git/shared/api';
+
 import {
   applyDefaultBranch,
   createBaseURLsGetter,
@@ -447,6 +449,8 @@ describe('git/shared/repository', () => {
       const result = applyDefaultBranch(repository, { found: true, branch: 'main', getBaseURLs });
 
       expect(result).toBe('main');
+      // GraphQL queries take the branch as a variable too
+      expect(graphqlVars.branch).toBe('main');
       expect(repository).toMatchObject({
         branch: 'main',
         treeBaseURL: 'https://github.com/owner/repo/tree/main',

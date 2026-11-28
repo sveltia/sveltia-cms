@@ -230,6 +230,11 @@
  * @property {string} [graphqlBaseURL] GraphQL API endpoint, e.g. `/api/graphql`.
  * @property {boolean} [includeCredentials] Whether to include credentials (e.g. cookies) in all API
  * and token requests. Corresponds to the `include_credentials` backend config option.
+ * @property {boolean} [pkceOnly] Whether the service only supports the client-side Authorization
+ * Code Flow with PKCE, as Gitea/Forgejo does.
+ * @property {boolean} [detectsPopupClose] Whether the sign-in popup’s `closed` property can be
+ * trusted, so a popup the user closes cancels the sign-in. It can’t on GitLab, whose sign-in page’s
+ * `Cross-Origin-Opener-Policy` makes it read `true` while the popup is still open.
  */
 
 /**
@@ -577,6 +582,24 @@
  * merged at. Only called for a merged request that is the entry’s.
  * @property {string} [state] Request state in the service’s own terms, e.g. `open`.
  * @property {boolean} [draft] Whether the service considers the request a draft.
+ */
+
+/**
+ * Request opened from a branch in an Open Authoring contributor’s fork, as normalized by a backend
+ * for `toForkBranchEntry`.
+ * @typedef {object} ForkBranchRequest
+ * @property {boolean} merged Whether the request has been merged.
+ * @property {boolean} open Whether the request is open.
+ * @property {boolean} [draft] Whether the service considers the request a draft.
+ * @property {number} [number] Request number.
+ * @property {string} [nodeId] Request ID on the service.
+ * @property {string} [title] Request title as the service gives it.
+ * @property {string} [url] Request URL.
+ * @property {string} [createdAt] Date when the request was created.
+ * @property {string} [updatedAt] Date when the request was last updated.
+ * @property {CommitAuthor} [author] Request author, if the service names one.
+ * @property {WorkflowFile[]} [files] Files changed in the request, if the service reports them
+ * along with it. Only used while the request is open.
  */
 
 /**

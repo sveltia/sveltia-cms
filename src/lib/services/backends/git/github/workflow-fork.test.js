@@ -14,7 +14,7 @@ import { user } from '$lib/services/user/account.svelte';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 vi.mock('$lib/services/backends/git/github/commits');
-vi.mock('$lib/services/backends/git/github/files');
+vi.mock('$lib/services/backends/git/github/blobs');
 vi.mock('$lib/services/backends/git/github/repository', () => ({
   repository: { owner: 'owner', repo: 'repo', branch: 'main' },
 }));

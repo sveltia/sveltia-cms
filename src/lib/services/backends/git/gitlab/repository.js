@@ -1,5 +1,5 @@
 import { recordBranchAccess } from '$lib/services/backends/branch-access';
-import { fetchAPI, fetchGraphQL, graphqlVars } from '$lib/services/backends/git/shared/api';
+import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import {
   createLastCommitError,
@@ -206,8 +206,6 @@ export const fetchDefaultBranchName = async () => {
     branch: result.project?.repository?.rootRef,
     getBaseURLs,
   });
-
-  Object.assign(graphqlVars, { branch });
 
   return branch;
 };

@@ -48,6 +48,7 @@ vi.mock('$lib/services/backends/git/gitea/workflow', () => ({
 
 vi.mock('$lib/services/backends/git/shared/api', () => ({
   apiConfig: {},
+  graphqlVars: {},
 }));
 
 vi.mock('$lib/services/config', () => ({

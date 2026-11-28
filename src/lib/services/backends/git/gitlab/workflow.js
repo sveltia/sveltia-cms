@@ -1,5 +1,5 @@
+import { FETCH_BLOB_IDS_QUERY, fetchBlobNodes } from '$lib/services/backends/git/gitlab/blobs';
 import { commitChanges } from '$lib/services/backends/git/gitlab/commits';
-import { FETCH_BLOB_IDS_QUERY, fetchBlobNodes } from '$lib/services/backends/git/gitlab/files';
 import { getBranchRepository } from '$lib/services/backends/git/gitlab/fork';
 import {
   createPullRequest,

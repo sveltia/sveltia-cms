@@ -28,7 +28,7 @@ vi.mock('@sveltia/i18n', async () =>
 );
 vi.mock('$lib/services/backends/git/github/auto-merge');
 vi.mock('$lib/services/backends/git/github/commits');
-vi.mock('$lib/services/backends/git/github/files');
+vi.mock('$lib/services/backends/git/github/blobs');
 vi.mock('$lib/services/backends/git/github/repository', () => ({
   repository: { owner: 'owner', repo: 'repo', branch: 'main' },
 }));

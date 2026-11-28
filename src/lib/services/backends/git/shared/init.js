@@ -1,6 +1,6 @@
 import { stripSlashes } from '@sveltia/utils/string';
 
-import { apiConfig } from '$lib/services/backends/git/shared/api';
+import { apiConfig, graphqlVars } from '$lib/services/backends/git/shared/api';
 import { initRepositoryInfo } from '$lib/services/backends/git/shared/repository';
 
 /**
@@ -15,14 +15,20 @@ import { initRepositoryInfo } from '$lib/services/backends/git/shared/repository
  * @param {RepositoryInfo} repository Repository info placeholder to be updated in place.
  * @param {Parameters<typeof initRepositoryInfo>[1] & {
  * authRoot: string, authPath: string, tokenPath: string,
- * api: Omit<ApiEndpointConfig, 'authURL' | 'tokenURL'>
+ * api: Omit<ApiEndpointConfig, 'authURL' | 'tokenURL'>,
+ * queryVars?: Record<string, any>
  * }} args Arguments for {@link initRepositoryInfo}, plus the following. `authRoot` and
  * `authPath` are the `base_url` and `auth_endpoint` backend options, which are joined into the
  * authorization URL. `tokenPath` is the path that replaces `/authorize` in the authorization URL to
  * make the token URL, e.g. `/access_token`. `api` is the rest of the API endpoint configuration.
+ * `queryVars` are the variables every GraphQL query of the service takes, e.g. the repository
+ * owner and name, which are applied to a query that names them.
  * @returns {RepositoryInfo} The updated repository info.
  */
-export const initGitBackend = (repository, { authRoot, authPath, tokenPath, api, ...args }) => {
+export const initGitBackend = (
+  repository,
+  { authRoot, authPath, tokenPath, api, queryVars = {}, ...args },
+) => {
   const authURL = `${stripSlashes(authRoot)}/${stripSlashes(authPath)}`;
 
   initRepositoryInfo(repository, args);
@@ -35,6 +41,8 @@ export const initGitBackend = (repository, { authRoot, authPath, tokenPath, api,
       tokenURL: authURL.replace('/authorize', tokenPath),
     }),
   );
+
+  Object.assign(graphqlVars, queryVars);
 
   return repository;
 };

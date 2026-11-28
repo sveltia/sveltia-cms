@@ -2,7 +2,7 @@ import { unique } from '@sveltia/utils/array';
 import { isTextFileType } from '@sveltia/utils/file';
 
 import { fetchAllPages, fetchPages } from '$lib/services/backends/git/gitea/api';
-import { fetchRawFile } from '$lib/services/backends/git/gitea/files';
+import { fetchRawFile } from '$lib/services/backends/git/gitea/blobs';
 import { getBranchRepository, getWorkflowRepository } from '$lib/services/backends/git/gitea/fork';
 import { fetchBranchCommit, repository } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';

@@ -404,7 +404,7 @@ describe('git/shared/auth', () => {
 
       const authURL = 'https://github.com/login/oauth/authorize';
       const backendName = 'github';
-      const authPromise = authorize({ backendName, authURL });
+      const authPromise = authorize({ backendName, authURL, detectsPopupClose: true });
 
       // Simulate popup being closed
       mockPopup.closed = true;
@@ -425,6 +425,7 @@ describe('git/shared/auth', () => {
           backendName,
           authURL: 'https://localhost:3000/',
           popup: mockPopup,
+          detectsPopupClose: true,
         });
 
         mockPopup.closed = true;
@@ -1446,6 +1447,7 @@ describe('git/shared/auth', () => {
         authScope: 'api',
         authURL: 'https://gitea.example.com/login/oauth/authorize',
         tokenURL: 'https://gitea.example.com/login/oauth/token',
+        pkceOnly: true,
       };
 
       const authPromise = handleAuthFlow({ auto: false, apiConfig });
@@ -1504,6 +1506,7 @@ describe('git/shared/auth', () => {
         authScope: 'api',
         authURL: 'https://gitea.example.com/login/oauth/authorize',
         tokenURL: 'https://gitea.example.com/login/oauth/token',
+        pkceOnly: true,
       };
 
       const result = await handleAuthFlow({ auto: true, apiConfig });
@@ -1555,6 +1558,7 @@ describe('git/shared/auth', () => {
         authScope: 'api',
         authURL: 'https://gitea.example.com/login/oauth/authorize',
         tokenURL: 'https://gitea.example.com/login/oauth/token',
+        pkceOnly: true,
       };
 
       const authPromise = handleAuthFlow({ auto: false, apiConfig });
@@ -1622,6 +1626,7 @@ describe('git/shared/auth', () => {
         authScope: 'api',
         authURL: 'https://gitea.example.com/login/oauth/authorize',
         tokenURL: 'https://gitea.example.com/login/oauth/token',
+        pkceOnly: true,
       };
 
       const result = await handleAuthFlow({ auto: false, apiConfig });
@@ -1755,6 +1760,7 @@ describe('git/shared/auth', () => {
         authScope: 'api',
         authURL: 'https://gitea.example.com/login/oauth/authorize',
         tokenURL: 'https://gitea.example.com/login/oauth/token',
+        pkceOnly: true,
       };
 
       const options = {
@@ -1856,7 +1862,7 @@ describe('git/shared/auth', () => {
 
       const authURL = 'https://github.com/login/oauth/authorize';
       const backendName = 'github';
-      const authPromise = authorize({ backendName, authURL });
+      const authPromise = authorize({ backendName, authURL, detectsPopupClose: true });
 
       const messageHandler = mockWindow.addEventListener.mock.calls.find(
         ([event]) => event === 'message',
@@ -2173,6 +2179,7 @@ describe('git/shared/auth', () => {
           backendName: 'github',
           authURL: 'https://localhost:3000/',
           popup: mockPopup,
+          detectsPopupClose: true,
         });
 
         mockPopup.closed = true;

@@ -1,4 +1,5 @@
 import { isAdditionsEnabled } from '$lib/services/app/additions';
+import { fetchBlobText, requestBlob } from '$lib/services/backends/git/github/blobs';
 import { fetchLastCommit } from '$lib/services/backends/git/github/commits';
 import {
   getContentRepository,
@@ -13,7 +14,6 @@ import {
   repository,
 } from '$lib/services/backends/git/github/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
-import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { fetchRepositoryFiles } from '$lib/services/backends/git/shared/files';
 import { startSimulatedProgress } from '$lib/services/backends/git/shared/progress';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
@@ -62,9 +62,9 @@ const fetchTree = async (treeRef, recursive) => {
  * that directory are listed, which saves listing the whole of a big monorepo; the paths are still
  * relative to the repository root.
  * @param {string} [lastHash] The last commit’s SHA-1 hash.
- * @returns {Promise<BaseFileListItemProps[]>} File list.
- * @throws {Error} If a single directory has too many files to list, or if the root directory
- * doesn’t exist.
+ * @returns {Promise<BaseFileListItemProps[]>} File list. It’s empty if the root directory doesn’t
+ * exist.
+ * @throws {Error} If a single directory has too many files to list.
  */
 export const fetchFileList = async (lastHash) => {
   const ref = /** @type {string} */ (lastHash ?? repository.branch);
@@ -83,11 +83,10 @@ export const fetchFileList = async (lastHash) => {
     // eslint-disable-next-line no-await-in-loop
     const results = await mapConcurrently(pending, async ({ sha, prefix }) => {
       const { tree, truncated } = await fetchTree(sha, true).catch((ex) => {
+        // A root directory that doesn’t exist has no tree, so it’s listed as empty, and the shared
+        // check reports it as missing, as on the other services
         if (rootDir && sha === `${ref}:${rootDir}` && ex?.cause?.status === 404) {
-          throw createLocalizedError('Failed to list the files.', 'root_dir_not_found', {
-            repo: `${repository.owner}/${repository.repo}`,
-            dir: rootDir,
-          });
+          return { tree: [], truncated: false };
         }
 
         throw ex;
@@ -201,42 +200,6 @@ export const getFileMetadataFragment = ({ path }) => `
     }
   }
 `;
-
-/**
- * Request a blob from the REST API. The `raw` media type asks for the file content itself, rather
- * than the base64-wrapped JSON the endpoint returns by default.
- * @param {object} args Arguments.
- * @param {string} args.owner Repository owner.
- * @param {string} args.repo Repository name.
- * @param {string} args.sha Blob SHA-1 hash.
- * @param {'text' | 'raw'} args.responseType Whether to read the content as text, or to hand the
- * `Response` back so the caller can decide. Note that `raw` bypasses the shared error handling, so
- * the caller has to check the status itself.
- * @returns {Promise<string | Response>} File content or response, depending on `responseType`.
- * @see https://docs.github.com/en/rest/git/blobs#get-a-blob
- */
-const requestBlob = async ({ owner, repo, sha, responseType }) =>
-  /** @type {Promise<string | Response>} */ (
-    fetchAPI(`${getRepositoryPath({ owner, repo })}/git/blobs/${sha}`, {
-      headers: { Accept: 'application/vnd.github.raw' },
-      responseType,
-    })
-  );
-
-/**
- * Retrieve the text content of a blob with the REST API, which returns it in full. The GraphQL API
- * cuts `Blob.text` off at 512 KB and reports it with `isTruncated`; keeping that shortened text
- * would silently drop the tail of the file the next time the entry is saved.
- * @param {object} args Arguments.
- * @param {string} args.owner Repository owner.
- * @param {string} args.repo Repository name.
- * @param {string} args.sha Blob SHA-1 hash.
- * @returns {Promise<string>} File content.
- * @see https://github.com/sveltia/sveltia-cms/issues/950
- * @see https://github.com/graphql-hive/graphql-inspector/issues/2079
- */
-export const fetchBlobText = async ({ owner, repo, sha }) =>
-  /** @type {Promise<string>} */ (requestBlob({ owner, repo, sha, responseType: 'text' }));
 
 /**
  * Parse the file contents from the API response.

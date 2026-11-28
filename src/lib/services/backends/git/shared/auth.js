@@ -3,7 +3,6 @@ import { generateRandomId, generateUUID, getHash } from '@sveltia/utils/crypto';
 import { isObject } from '@sveltia/utils/object';
 import { LocalStorage } from '@sveltia/utils/storage';
 
-import { isGiteaBackendName } from '$lib/services/backends/git/gitea/constants';
 import {
   requestAccessToken,
   apiConfig as sharedApiConfig,
@@ -154,13 +153,15 @@ export const openPopup = ({ authURL }) => {
  * @param {string} [args.state] Authorization state of a client-side flow. If provided, the result
  * is also accepted over the flow’s `BroadcastChannel`, for when the popup comes back without a
  * window opener.
+ * @param {boolean} [args.detectsPopupClose] Whether the popup’s `closed` property can be trusted on
+ * the service’s sign-in page, so a popup the user closes cancels the sign-in.
  * @returns {Promise<AuthTokens>} Auth access token and refresh token.
  * @throws {Error} When authentication failed or the popup window is closed before the auth process
  * is complete.
  * @see https://decapcms.org/docs/backends-overview/
  * @see https://sveltiacms.app/docs/backends
  */
-export const authorize = async ({ backendName, authURL, popup, state }) => {
+export const authorize = async ({ backendName, authURL, popup, state, detectsPopupClose }) => {
   const authPopup = popup ?? openPopup({ authURL });
 
   // Without a popup, there’s no window the result could come from
@@ -207,7 +208,7 @@ export const authorize = async ({ backendName, authURL, popup, state }) => {
 
     // The timer doesn’t work with GitLab: the same header makes `closed` `true` while the popup is
     // still open. The user can cancel the sign-in instead
-    if (backendName === 'github' || isGiteaBackendName(backendName)) {
+    if (detectsPopupClose) {
       timer = setInterval(() => {
         if (authPopup.closed) {
           cancel();
@@ -305,9 +306,17 @@ export const authorize = async ({ backendName, authURL, popup, state }) => {
  * `undefined` if the `site_domain` option is not specified in the backend configuration.
  * @param {string} args.authURL Authorization site URL.
  * @param {string} args.scope Authorization scope.
+ * @param {boolean} [args.detectsPopupClose] Whether the popup’s `closed` property can be trusted.
+ * See {@link authorize}.
  * @returns {Promise<AuthTokens>} Auth access token and refresh token.
  */
-export const initServerSideAuth = async ({ backendName, siteDomain, authURL, scope }) => {
+export const initServerSideAuth = async ({
+  backendName,
+  siteDomain,
+  authURL,
+  scope,
+  detectsPopupClose,
+}) => {
   const { hostname } = window.location;
 
   // If the site domain is not specified, use the current hostname. If the hostname is `localhost`,
@@ -335,6 +344,7 @@ export const initServerSideAuth = async ({ backendName, siteDomain, authURL, sco
   return authorize({
     backendName,
     authURL: `${authURL}?${params}`,
+    detectsPopupClose,
   });
 };
 
@@ -368,10 +378,18 @@ export const createAuthSecrets = async () => {
  * @param {string | (() => Promise<string>)} args.authURL Authorization site URL, or a function
  * that gets it, e.g. with a request, once the popup has opened: the popup has to open first.
  * @param {string} args.scope Authorization scope.
+ * @param {boolean} [args.detectsPopupClose] Whether the popup’s `closed` property can be trusted.
+ * See {@link authorize}.
  * @returns {Promise<AuthTokens>} Auth access token and refresh token.
  * @see https://docs.gitlab.com/ee/api/oauth2.html#authorization-code-with-proof-key-for-code-exchange-pkce
  */
-export const initClientSideAuth = async ({ backendName, clientId, authURL: _authURL, scope }) => {
+export const initClientSideAuth = async ({
+  backendName,
+  clientId,
+  authURL: _authURL,
+  scope,
+  detectsPopupClose,
+}) => {
   const { origin, pathname } = window.location;
   const redirectURL = `${origin}${pathname}`;
   // Open the popup immediately to prevent Safari from blocking it. Safari blocks popups that aren’t
@@ -424,7 +442,13 @@ export const initClientSideAuth = async ({ backendName, clientId, authURL: _auth
   }
 
   try {
-    return await authorize({ backendName, authURL: redirectURL, popup, state: csrfToken });
+    return await authorize({
+      backendName,
+      authURL: redirectURL,
+      popup,
+      state: csrfToken,
+      detectsPopupClose,
+    });
   } catch (ex) {
     // The popup may still be open if it was severed from this window, so make sure it can’t finish
     // the flow the user has given up on
@@ -656,11 +680,11 @@ export const handleAuthFlow = async ({ auto, apiConfig }) => {
     auth_type: authType,
   } = /** @type {GitBackend} */ (backend);
 
-  const { clientId, authScope, authURL } = apiConfig;
-  const authArgs = { backendName, authURL, scope: authScope };
+  const { clientId, authScope, authURL, pkceOnly, detectsPopupClose } = apiConfig;
+  const authArgs = { backendName, authURL, scope: authScope, detectsPopupClose };
 
-  // Gitea/Forgejo backend only supports PKCE at this time
-  if (isGiteaBackendName(backendName) || authType === 'pkce') {
+  // The service may only support the client-side flow with PKCE, like Gitea/Forgejo
+  if (pkceOnly || authType === 'pkce') {
     const inPopup = isAuthPopup();
 
     if (inPopup) {

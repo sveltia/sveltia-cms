@@ -1,4 +1,4 @@
-import { fetchBlobText } from '$lib/services/backends/git/github/files';
+import { fetchBlobText } from '$lib/services/backends/git/github/blobs';
 import {
   getBranchRepository,
   getContentRepository,

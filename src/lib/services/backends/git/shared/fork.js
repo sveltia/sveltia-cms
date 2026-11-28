@@ -36,6 +36,7 @@ import {
  * CommitOptions,
  * CommitResults,
  * FetchApiOptions,
+ * ForkBranchRequest,
  * ForkRequestState,
  * RepositoryInfo,
  * RepositoryPath,
@@ -526,6 +527,81 @@ export const fetchForkByNameFor = async (repository, options) => {
     ? toRepositoryPath(result.full_name)
     : undefined;
 };
+
+/**
+ * Build the unpublished entry an Editorial Workflow branch in the contributor’s fork holds, from
+ * the branch head and the request opened from the branch, both normalized by the backend.
+ * @param {object} args Arguments.
+ * @param {string} args.branch Full branch name.
+ * @param {string} [args.headSHA] Commit the branch points at.
+ * @param {string} [args.message] Message of the head commit.
+ * @param {string} [args.committedDate] Date of the head commit.
+ * @param {CommitAuthor} [args.author] Author Git recorded with the head commit.
+ * @param {ForkBranchRequest} [args.request] Request opened from the branch, if any.
+ * @param {(request?: ForkBranchRequest) => string} [args.getTitle] Function to work out the title
+ * from the request that counts, if any. Without a request there’s no title to show, so by default
+ * the head commit’s message stands in. It’s the message the request would be opened with anyway.
+ * @returns {WorkflowPullRequest} Parsed branch. A branch that turns out to hold nothing is dropped
+ * later, once its file list is known.
+ */
+export const toForkBranchEntry = ({
+  branch,
+  headSHA,
+  message,
+  committedDate,
+  author,
+  request,
+  getTitle = (req) => req?.title ?? message ?? '',
+}) => {
+  // A merged request is finished with. Either the branch is simply left over, in which case
+  // comparing it with the configured branch turns up nothing and it drops off the board, or the
+  // contributor has edited the entry again since the merge, which makes it a fresh draft. Carrying
+  // the merged request forward would instead try to reopen it when the entry moves to review
+  const current = request?.merged ? undefined : request;
+  const isOpen = !!current?.open;
+  // A closed request is treated the same as none at all: the contributor took the entry back to the
+  // drafting stage, and moving it forward again reopens the request
+  const inReview = isOpen && !current?.draft;
+
+  return {
+    number: current?.number,
+    nodeId: current?.nodeId,
+    title: getTitle(current),
+    url: current?.url,
+    branch,
+    // The branch head, rather than the request’s: a save compares it with the branch to find out
+    // whether anything has been committed since, and a closed request’s head is stale
+    headSHA,
+    status: inReview ? 'pending_review' : 'draft',
+    createdDate: new Date(/** @type {string} */ (current?.createdAt ?? committedDate)),
+    updatedDate: new Date(/** @type {string} */ (current?.updatedAt ?? committedDate)),
+    // A request names its author, if the service gives one, while a branch on its own only carries
+    // the identity Git recorded with the head commit
+    author: current?.author ?? author,
+    // An open request may already report the files it changes, which saves comparing the branch
+    // with the configured branch to work them out. A closed request is left to the comparison: its
+    // diff is no longer a reliable account of a branch that has moved on since
+    files: (isOpen && current?.files) || [],
+    // Only a maintainer merges, and a contributor is never one
+    canMerge: false,
+  };
+};
+
+/**
+ * Tell whether an Editorial Workflow branch in the contributor’s fork is left over from a merged
+ * request, or holds an entry: see {@link pruneForkBranches}. A merged request whose recorded head
+ * is the commit the branch still points at has nothing left on it.
+ * @param {object} args Arguments.
+ * @param {string} args.branch Full branch name.
+ * @param {string} [args.headSHA] Commit the branch points at.
+ * @param {boolean} [args.merged] Whether the request opened from the branch has been merged.
+ * @param {string} [args.mergedHeadSHA] Commit the merged request was merged at.
+ * @param {() => WorkflowPullRequest} parse Function to parse a branch that isn’t left over.
+ * @returns {{ leftover: string } | { pending: WorkflowPullRequest }} Branch name if it’s left over,
+ * the parsed branch otherwise.
+ */
+export const classifyForkBranch = ({ branch, headSHA, merged, mergedHeadSHA }, parse) =>
+  merged && mergedHeadSHA === headSHA ? { leftover: branch } : { pending: parse() };
 
 /**
  * Go through the Editorial Workflow branches in the contributor’s fork, deleting the ones left

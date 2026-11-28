@@ -7,6 +7,7 @@ import {
   checkMergedBranch,
   checkPublishAllowed,
   checkStatusAllowed,
+  classifyForkBranch,
   createDraftPullRequest,
   createForkError,
   ensureForkPermission,
@@ -18,6 +19,7 @@ import {
   resolveWorkflowRepository,
   runOpenAuthoringSetUp,
   setUpForkFor,
+  toForkBranchEntry,
   toForkPullRequest,
   updateForkStatusWith,
   warnForkNotFastForwarded,
@@ -584,6 +586,158 @@ describe('shared fork service', () => {
         'The contributor/site fork could not be fast-forwarded to the upstream repository.',
       );
       warn.mockRestore();
+    });
+  });
+
+  describe('toForkBranchEntry', () => {
+    const commit = {
+      branch: 'cms/posts/hello',
+      headSHA: 'head-sha',
+      message: 'Create Post “hello”',
+      committedDate: '2026-01-01T00:00:00Z',
+      author: { name: 'Alice', email: 'alice@example.com' },
+    };
+
+    const files = [{ path: 'a.md', sha: '', size: 0, deleted: false }];
+
+    const request = {
+      merged: false,
+      open: true,
+      draft: false,
+      number: 7,
+      nodeId: 'PR_7',
+      title: 'Request title',
+      url: 'https://example.com/pull/7',
+      createdAt: '2026-02-01T00:00:00Z',
+      updatedAt: '2026-02-02T00:00:00Z',
+      author: { name: 'alice', email: '', id: 1, login: 'alice' },
+      files,
+    };
+
+    test('builds a draft from the branch head alone', () => {
+      expect(toForkBranchEntry(commit)).toEqual({
+        number: undefined,
+        nodeId: undefined,
+        title: 'Create Post “hello”',
+        url: undefined,
+        branch: 'cms/posts/hello',
+        headSHA: 'head-sha',
+        status: 'draft',
+        createdDate: new Date('2026-01-01T00:00:00Z'),
+        updatedDate: new Date('2026-01-01T00:00:00Z'),
+        author: { name: 'Alice', email: 'alice@example.com' },
+        files: [],
+        canMerge: false,
+      });
+    });
+
+    test('falls back to an empty title without a request or a commit message', () => {
+      expect(toForkBranchEntry({ branch: 'cms/posts/hello' }).title).toBe('');
+    });
+
+    test('builds an entry in review from an open request', () => {
+      expect(toForkBranchEntry({ ...commit, request })).toEqual({
+        number: 7,
+        nodeId: 'PR_7',
+        title: 'Request title',
+        url: 'https://example.com/pull/7',
+        branch: 'cms/posts/hello',
+        headSHA: 'head-sha',
+        status: 'pending_review',
+        createdDate: new Date('2026-02-01T00:00:00Z'),
+        updatedDate: new Date('2026-02-02T00:00:00Z'),
+        author: { name: 'alice', email: '', id: 1, login: 'alice' },
+        files,
+        canMerge: false,
+      });
+    });
+
+    test('keeps an open draft request in the drafting stage', () => {
+      const entry = toForkBranchEntry({ ...commit, request: { ...request, draft: true } });
+
+      expect(entry.status).toBe('draft');
+      expect(entry.number).toBe(7);
+      expect(entry.files).toBe(files);
+    });
+
+    test('leaves the files of a closed request to the comparison', () => {
+      const entry = toForkBranchEntry({ ...commit, request: { ...request, open: false } });
+
+      expect(entry.status).toBe('draft');
+      expect(entry.number).toBe(7);
+      expect(entry.files).toEqual([]);
+    });
+
+    test('gives an open request without files an empty list', () => {
+      const entry = toForkBranchEntry({ ...commit, request: { ...request, files: undefined } });
+
+      expect(entry.files).toEqual([]);
+    });
+
+    test('falls back to the commit title, dates and author when the request lacks them', () => {
+      const entry = toForkBranchEntry({
+        ...commit,
+        request: { merged: false, open: true, number: 7 },
+      });
+
+      expect(entry.title).toBe('Create Post “hello”');
+      expect(entry.status).toBe('pending_review');
+      expect(entry.createdDate).toEqual(new Date('2026-01-01T00:00:00Z'));
+      expect(entry.author).toEqual({ name: 'Alice', email: 'alice@example.com' });
+    });
+
+    test('ignores a merged request', () => {
+      expect(toForkBranchEntry({ ...commit, request: { ...request, merged: true } })).toEqual(
+        toForkBranchEntry(commit),
+      );
+    });
+
+    test('works out the title with the given function', () => {
+      const getTitle = vi.fn((req) => (req ? `PR: ${req.title}` : 'No PR'));
+
+      expect(toForkBranchEntry({ ...commit, request, getTitle }).title).toBe('PR: Request title');
+      expect(getTitle).toHaveBeenLastCalledWith(request);
+      expect(
+        toForkBranchEntry({ ...commit, request: { ...request, merged: true }, getTitle }).title,
+      ).toBe('No PR');
+      expect(getTitle).toHaveBeenLastCalledWith(undefined);
+    });
+  });
+
+  describe('classifyForkBranch', () => {
+    const pending = /** @type {any} */ ({ branch: 'cms/posts/hello' });
+
+    test('reports a branch still at the head its request was merged at as left over', () => {
+      const parse = vi.fn(() => pending);
+
+      expect(
+        classifyForkBranch(
+          { branch: 'cms/posts/hello', headSHA: 'abc', merged: true, mergedHeadSHA: 'abc' },
+          parse,
+        ),
+      ).toEqual({ leftover: 'cms/posts/hello' });
+      expect(parse).not.toHaveBeenCalled();
+    });
+
+    test('parses a branch committed to since the merge', () => {
+      expect(
+        classifyForkBranch(
+          { branch: 'cms/posts/hello', headSHA: 'def', merged: true, mergedHeadSHA: 'abc' },
+          () => pending,
+        ),
+      ).toEqual({ pending });
+    });
+
+    test('parses a branch whose request isn’t merged, or that has none', () => {
+      expect(
+        classifyForkBranch(
+          { branch: 'cms/posts/hello', headSHA: 'abc', merged: false, mergedHeadSHA: 'abc' },
+          () => pending,
+        ),
+      ).toEqual({ pending });
+      expect(classifyForkBranch({ branch: 'cms/posts/hello' }, () => pending)).toEqual({
+        pending,
+      });
     });
   });
 

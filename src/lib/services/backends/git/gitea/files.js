@@ -3,9 +3,9 @@
 import { decodeBase64, getPathInfo } from '@sveltia/utils/file';
 
 import { getApiSettings } from '$lib/services/backends/git/gitea/api';
+import { requestRawFile } from '$lib/services/backends/git/gitea/blobs';
 import {
   getBranchRepository,
-  getWorkflowRepository,
   initOpenAuthoring,
   isOpenAuthoringConfigured,
 } from '$lib/services/backends/git/gitea/fork';
@@ -34,7 +34,6 @@ import { encodePathSegments } from '$lib/services/utils/url';
  * Asset,
  * BaseFileListItem,
  * BaseFileListItemProps,
- * RepositoryPath,
  * RepositoryContentsMap,
  * } from '$lib/types/private';
  */
@@ -210,50 +209,6 @@ export const parseFileContents = async (fetchingFiles, results) => {
   );
 
   return Object.fromEntries(entries);
-};
-
-/**
- * Request the text content of a single file with the raw endpoint.
- * @param {object} args Arguments.
- * @param {string} args.owner Repository owner.
- * @param {string} args.repo Repository name.
- * @param {string} args.path File path.
- * @param {string} args.ref Branch name or commit SHA to read the file at.
- * @returns {Promise<string>} File content.
- */
-const requestRawFile = async ({ owner, repo, path, ref }) =>
-  /** @type {Promise<string>} */ (
-    fetchAPI(
-      `${getRepositoryPath({ owner, repo })}/raw/${encodePathSegments(path)}` +
-        `?ref=${encodeURIComponent(ref)}`,
-      {
-        responseType: 'text',
-      },
-    )
-  );
-
-/**
- * Fetch the text content of a single file with the raw endpoint, which returns it in full. The bulk
- * endpoints leave the content of an oversized blob empty, and keeping that would wipe the file the
- * next time the entry is saved.
- * @param {string} path File path.
- * @param {string} [ref] Workflow branch to read the file from. Default: the branch configured in
- * the site configuration. A workflow branch lives in the contributor’s fork with Open Authoring,
- * so that’s where a file on one is read from.
- * @param {RepositoryPath} [repoPath] Repository to read a file on a workflow branch from, if it
- * isn’t the one the workflow branches live in, such as the fork of a contributor whose pull request
- * a maintainer reviews.
- * @returns {Promise<string>} File content.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetRawFile
- * @see https://github.com/go-gitea/gitea/issues/14432
- */
-export const fetchRawFile = async (path, ref, repoPath = getWorkflowRepository()) => {
-  // A workflow branch lives in the contributor’s fork with Open Authoring, so that’s where a file
-  // on one is read from
-  const { owner, repo } = ref ? repoPath : repository;
-  const { branch = '' } = repository;
-
-  return requestRawFile({ owner, repo, path, ref: ref ?? branch });
 };
 
 /**

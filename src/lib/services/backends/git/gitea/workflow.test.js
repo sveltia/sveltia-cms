@@ -27,7 +27,7 @@ vi.mock('@sveltia/i18n', async () =>
   (await import('$lib/test/i18n')).createI18nMock({ values: true }),
 );
 vi.mock('$lib/services/backends/git/gitea/commits');
-vi.mock('$lib/services/backends/git/gitea/files');
+vi.mock('$lib/services/backends/git/gitea/blobs');
 vi.mock('$lib/services/backends/git/gitea/repository', async (importOriginal) => ({
   // The real module, so a branch is looked up with its `fetchBranchCommit()`
   .../** @type {any} */ (await importOriginal()),

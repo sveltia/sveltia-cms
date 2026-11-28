@@ -1,5 +1,6 @@
 import { stripSlashes } from '@sveltia/utils/string';
 
+import { graphqlVars } from '$lib/services/backends/git/shared/api';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { getRootDir } from '$lib/services/backends/root-dir';
 import { prefs } from '$lib/services/user/prefs.svelte';
@@ -252,6 +253,8 @@ export const applyDefaultBranch = (repository, { found, branch, getBaseURLs }) =
   }
 
   Object.assign(repository, { branch }, getScopedBaseURLs(getBaseURLs, repoURL, branch));
+  // GraphQL queries take the branch as a variable too
+  graphqlVars.branch = branch;
 
   return branch;
 };

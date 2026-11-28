@@ -1,8 +1,8 @@
 import { sleep } from '@sveltia/utils/misc';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { fetchBlobNodes } from '$lib/services/backends/git/gitlab/blobs';
 import { commitChanges } from '$lib/services/backends/git/gitlab/commits';
-import { fetchBlobNodes } from '$lib/services/backends/git/gitlab/files';
 import { fetchPullRequests as fetchLabelledPullRequests } from '$lib/services/backends/git/gitlab/merge-requests';
 import gitlabWorkflow, {
   approve,
@@ -28,7 +28,7 @@ vi.mock('@sveltia/i18n', async () =>
 );
 vi.mock('@sveltia/utils/misc', () => ({ sleep: vi.fn() }));
 vi.mock('$lib/services/backends/git/gitlab/commits');
-vi.mock('$lib/services/backends/git/gitlab/files');
+vi.mock('$lib/services/backends/git/gitlab/blobs');
 // Only the merge request list is replaced, so the dispatch between the labelled and fork flows can
 // be observed; everything else in the module stays real, as the tests below exercise it
 vi.mock('$lib/services/backends/git/gitlab/merge-requests', async (importOriginal) => ({

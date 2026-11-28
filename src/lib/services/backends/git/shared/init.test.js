@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { apiConfig } from '$lib/services/backends/git/shared/api';
+import { apiConfig, graphqlVars } from '$lib/services/backends/git/shared/api';
 import { initGitBackend } from '$lib/services/backends/git/shared/init';
 
 vi.mock('$lib/services/backends/git/shared/api', () => ({
   apiConfig: {},
+  graphqlVars: {},
 }));
 
 vi.mock('$lib/services/user/prefs.svelte', () => ({
@@ -14,6 +15,28 @@ vi.mock('$lib/services/user/prefs.svelte', () => ({
 describe('initGitBackend', () => {
   beforeEach(() => {
     Object.keys(apiConfig).forEach((key) => delete (/** @type {any} */ (apiConfig)[key]));
+    Object.keys(graphqlVars).forEach((key) => delete (/** @type {any} */ (graphqlVars)[key]));
+  });
+
+  it('should set the variables every GraphQL query of the service takes', () => {
+    initGitBackend(/** @type {any} */ ({}), {
+      service: 'github',
+      label: 'GitHub',
+      owner: 'owner',
+      repo: 'repo',
+      branch: 'main',
+      restApiRoot: 'https://api.github.com',
+      defaultApiRoot: 'https://api.github.com',
+      getTokenPageURL: vi.fn(),
+      getBaseURLs: vi.fn(() => ({})),
+      authRoot: 'https://api.netlify.com',
+      authPath: 'auth',
+      tokenPath: '/access_token',
+      api: { clientId: '', authScope: 'repo', restBaseURL: '', graphqlBaseURL: '' },
+      queryVars: { owner: 'owner', repo: 'repo', branch: 'main' },
+    });
+
+    expect(graphqlVars).toEqual({ owner: 'owner', repo: 'repo', branch: 'main' });
   });
 
   it('should fill in the repository info and the API endpoint configuration', () => {

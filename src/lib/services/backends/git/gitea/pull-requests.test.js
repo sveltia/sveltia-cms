@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { _resetApiSettings } from '$lib/services/backends/git/gitea/api';
-import { fetchRawFile } from '$lib/services/backends/git/gitea/files';
+import { fetchRawFile } from '$lib/services/backends/git/gitea/blobs';
 import {
   applyLabels,
   createPullRequest,
@@ -27,7 +27,7 @@ import { cmsConfig } from '$lib/services/config';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
-vi.mock('$lib/services/backends/git/gitea/files');
+vi.mock('$lib/services/backends/git/gitea/blobs');
 vi.mock('$lib/services/backends/git/gitea/repository', async (importOriginal) => ({
   // The real module, so a branch is looked up with its `fetchBranchCommit()`
   .../** @type {any} */ (await importOriginal()),

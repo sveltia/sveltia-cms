@@ -36,7 +36,6 @@ import {
   assertBranchAtHead,
   commitToNewWorkflowBranch,
   discardPullRequest,
-  findOwnApprovals,
   getParentDirs,
   isPullRequestMerged,
   isSquashMergeEnabled,
@@ -45,6 +44,7 @@ import {
   toChangedFilesWithModes,
   updateLabelledStatus,
   updatePullRequestDescription,
+  withdrawOwnApprovals,
 } from '$lib/services/backends/git/shared/workflow';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
@@ -305,21 +305,26 @@ export const approve = (pullRequest) => approvePullRequest(repository, pullReque
  * Withdraw the signed-in user’s approval of the pull request by deleting their approving reviews,
  * which a reviewer may do with their own, while dismissing one takes a repository administrator.
  * @param {WorkflowPullRequest} pullRequest Pull request.
+ * @returns {Promise<void>}
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoListPullReviews
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoDeletePullReview
  */
-export const withdrawApproval = async (pullRequest) => {
-  const path = `${getPullRequestPath(repository, pullRequest.number)}/reviews`;
-  const reviews = /** @type {Record<string, any>[]} */ (await fetchAllPages(path));
-
-  // A deletion comes back as `204 No Content`, which can’t be parsed as JSON, so the response is
-  // read as text, while a refusal still throws for the caller to report
-  await Promise.all(
-    findOwnApprovals(reviews).map(({ id }) =>
-      fetchAPI(`${path}/${id}`, { method: 'DELETE', responseType: 'text' }),
-    ),
-  );
-};
+export const withdrawApproval = (pullRequest) =>
+  withdrawOwnApprovals(repository, pullRequest, {
+    /**
+     * List the reviews of the pull request, across all pages.
+     * @param {string} path Reviews path.
+     * @returns {Promise<Record<string, any>[]>} Reviews.
+     */
+    listReviews: (path) => /** @type {Promise<Record<string, any>[]>} */ (fetchAllPages(path)),
+    /**
+     * Delete a review. A deletion comes back as `204 No Content`, which can’t be parsed as JSON, so
+     * the response is read as text, while a refusal still throws for the caller to report.
+     * @param {string} path Review path.
+     * @returns {Promise<unknown>} Response.
+     */
+    withdrawReview: (path) => fetchAPI(path, { method: 'DELETE', responseType: 'text' }),
+  });
 
 /**
  * Map of the file statuses the REST API reports to {@link WorkflowChangedFile} ones. A copy adds a

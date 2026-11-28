@@ -184,16 +184,55 @@ export const saveWorkflowBranch = async (
 };
 
 /**
+ * Deal with a workflow branch that already exists although no pull request is known for it, when
+ * the CMS is about to start one. The branch is left over from an earlier pull request for the same
+ * entry, which the CMS knows nothing about — one merged without deleting the branch, or one that
+ * was closed on the service rather than discarded here, which leaves the branch behind. Starting
+ * the new pull request from the branch as it stands would carry that earlier work into it — a
+ * merged one adds nothing, but a closed one brings back what was thrown away — so the branch starts
+ * over from the configured branch. With Open Authoring a draft is a branch without a pull request,
+ * so there’s no telling a leftover from a live one; the branch is kept, and it shows up as a draft
+ * the next time the fork is listed. The fork is the contributor’s own, so nobody else’s work can be
+ * on it.
+ * @template T
+ * @param {object} args Arguments.
+ * @param {() => Promise<string | undefined>} args.findOpenPullRequest Function to look up a pull
+ * request open from the branch, returning its reference, e.g. `#1`, or `undefined` if there’s none.
+ * @param {string} args.inUseMessage English message of the error thrown when one is open.
+ * @param {() => Promise<T> | T} args.keepBranch Function to go on with the branch as it is.
+ * @param {() => Promise<T>} args.startOver Function to make the branch start over from the
+ * configured branch, e.g. by deleting it and creating it afresh.
+ * @returns {Promise<T>} Result of `keepBranch` or `startOver`.
+ * @throws {Error} When a pull request is open from the branch.
+ */
+export const handleExistingWorkflowBranch = async ({
+  findOpenPullRequest,
+  inUseMessage,
+  keepBranch,
+  startOver,
+}) => {
+  if (openAuthoring.current) {
+    return keepBranch();
+  }
+
+  // A pull request open from the branch is one the board doesn’t show: it has lost its status
+  // label, it sits beyond the number of pull requests fetched, it goes to another branch, or it was
+  // never the CMS’s. Committing onto it would take whatever else it holds along with the entry,
+  // unseen, and starting the branch over would close it or drop its commits, so the save is refused
+  // instead, and the branch is left alone
+  const number = await findOpenPullRequest();
+
+  if (number) {
+    throw createLocalizedError(inUseMessage, 'workflow.branch_in_use', { number });
+  }
+
+  return startOver();
+};
+
+/**
  * Commit the given changes on a workflow branch that no pull request is known for. The branch is
- * usually created along with the commit, but it can already exist: it’s left over from an earlier
- * pull request for the same entry, which the CMS knows nothing about — one merged without deleting
- * the branch, or one that was closed on the service rather than discarded here, which leaves the
- * branch behind. Starting the new pull request from the branch as it stands would carry that
- * earlier work into it — a merged one adds nothing, but a closed one brings back what was thrown
- * away — so the branch is deleted and created afresh from the configured branch. With Open
- * Authoring a draft is a branch without a pull request, so there’s no telling a leftover from a
- * live one; the branch is kept, and it shows up as a draft the next time the fork is listed. The
- * fork is the contributor’s own, so nobody else’s work can be on it.
+ * usually created along with the commit, but it can already exist, in which case it’s dealt with by
+ * {@link handleExistingWorkflowBranch}: deleted and created afresh, or kept with Open Authoring.
  * @param {object} args Arguments.
  * @param {string} args.branch Workflow branch name.
  * @param {number} args.branchExistsStatus HTTP status code the service refuses a commit creating
@@ -228,23 +267,20 @@ export const commitToNewWorkflowBranch = async ({
     }
   }
 
-  if (openAuthoring.current) {
-    return commitOnBranch();
-  }
+  return handleExistingWorkflowBranch({
+    findOpenPullRequest,
+    inUseMessage,
+    keepBranch: commitOnBranch,
+    /**
+     * Delete the branch, and commit the changes on one created afresh.
+     * @returns {Promise<CommitResults>} Commit results.
+     */
+    startOver: async () => {
+      await deleteBranch(branch);
 
-  // A pull request open from the branch is one the board doesn’t show: it has lost its status
-  // label, it sits beyond the number of pull requests fetched, it goes to another branch, or it was
-  // never the CMS’s. Committing onto it would take whatever else it holds along with the entry,
-  // unseen, and deleting the branch would close it, so the save is refused instead
-  const number = await findOpenPullRequest();
-
-  if (number) {
-    throw createLocalizedError(inUseMessage, 'workflow.branch_in_use', { number });
-  }
-
-  await deleteBranch(branch);
-
-  return commitFromStart();
+      return commitFromStart();
+    },
+  });
 };
 
 /**
@@ -514,6 +550,31 @@ export const findOwnApprovals = (reviews) =>
     ({ state, dismissed, user: reviewer }) =>
       state === 'APPROVED' && !dismissed && reviewer?.login === user.account?.login,
   );
+
+/**
+ * Withdraw the signed-in user’s approval of the given pull request on GitHub or Gitea/Forgejo,
+ * whose REST APIs share the reviews endpoint: each of their standing approvals is withdrawn the
+ * way the service allows.
+ * @param {RepositoryPath} repository Repository holding the pull request.
+ * @param {WorkflowPullRequest} pullRequest Pull request.
+ * @param {object} service Service-specific functions.
+ * @param {(path: string) => Promise<Record<string, any>[]>} service.listReviews Function to list
+ * the reviews at the given path.
+ * @param {(path: string) => Promise<unknown>} service.withdrawReview Function to withdraw the
+ * review at the given path.
+ * @returns {Promise<void>}
+ */
+export const withdrawOwnApprovals = async (
+  repository,
+  pullRequest,
+  { listReviews, withdrawReview },
+) => {
+  const { number } = pullRequest;
+  const path = `${getPullRequestPath(repository, /** @type {number} */ (number))}/reviews`;
+  const reviews = await listReviews(path);
+
+  await Promise.all(findOwnApprovals(reviews).map(({ id }) => withdrawReview(`${path}/${id}`)));
+};
 
 /**
  * Close a pull request without merging it, and delete its branch. An Open Authoring draft has no

@@ -16,8 +16,10 @@ import { repository } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import {
   adoptForkPullRequest,
+  classifyForkBranch,
   createForkRequestWith,
   pruneForkBranches,
+  toForkBranchEntry,
   updateForkStatusWith,
 } from '$lib/services/backends/git/shared/fork';
 import {
@@ -34,6 +36,7 @@ import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 /**
  * @import {
+ * ForkBranchRequest,
  * ForkRequestState,
  * WorkflowFile,
  * WorkflowPullRequest,
@@ -129,39 +132,39 @@ export const fetchForkPullRequestMap = async () => {
 export const parseForkBranch = (node, pullRequest) => {
   const { name: branch, commit } = node;
   const { id: headSHA, message, timestamp, author } = commit;
-  // A merged pull request is finished with. Either the branch is simply left over, in which case
-  // comparing it with the configured branch turns up nothing and it drops off the board, or the
-  // contributor has edited the entry again since the merge, which makes it a fresh draft. Carrying
-  // the merged pull request forward would instead try to reopen it when the entry moves to review
-  const current = pullRequest?.merged ? undefined : pullRequest;
-  const isOpen = current?.state === 'open';
-  // A closed pull request is treated the same as none at all: the contributor took the entry back
-  // to the drafting stage, and moving it forward again reopens the request
-  const inReview = isOpen && !current.draft;
 
-  return {
-    number: current?.number,
-    nodeId: current ? String(current.id) : undefined,
-    // Without a pull request there’s no title to show, so the head commit’s message stands in. It’s
-    // the message the pull request would be opened with anyway. The prefix that marks a work in
-    // progress is dropped, because it’s written back when the entry returns to the drafting stage —
-    // keeping it would leave the pull request a work in progress on the way out of that stage
-    title: wipTitle.strip(current?.title ?? message ?? ''),
-    url: current?.html_url,
+  return toForkBranchEntry({
     branch,
     headSHA,
-    status: inReview ? 'pending_review' : 'draft',
-    createdDate: new Date(current?.created_at ?? timestamp),
-    updatedDate: new Date(current?.updated_at ?? timestamp),
+    message,
+    committedDate: timestamp,
     author: author?.name
       ? { name: author.name, email: author.email ?? '', login: author.username }
       : undefined,
-    // The files are filled in later: an open pull request reports them, while a branch without one
-    // is compared with the configured branch
-    files: [],
-    // Only a maintainer merges, and a contributor is never one
-    canMerge: false,
-  };
+    // The pull request’s files are filled in later: an open pull request reports them, while a
+    // branch without one is compared with the configured branch
+    request: pullRequest && {
+      merged: !!pullRequest.merged,
+      open: pullRequest.state === 'open',
+      draft: pullRequest.draft,
+      number: pullRequest.number,
+      nodeId: String(pullRequest.id),
+      title: pullRequest.title,
+      url: pullRequest.html_url,
+      createdAt: pullRequest.created_at,
+      updatedAt: pullRequest.updated_at,
+    },
+    /**
+     * Work out the title. Without a pull request there’s no title to show, so the head commit’s
+     * message stands in. It’s the message the pull request would be opened with anyway. The prefix
+     * that marks a work in progress is dropped, because it’s written back when the entry returns to
+     * the drafting stage — keeping it would leave the pull request a work in progress on the way
+     * out of that stage.
+     * @param {ForkBranchRequest} [request] Pull request that counts, if any.
+     * @returns {string} Title.
+     */
+    getTitle: (request) => wipTitle.strip(request?.title ?? message ?? ''),
+  });
 };
 
 /**
@@ -229,9 +232,15 @@ export const fetchForkPullRequests = async () => {
     (node) => {
       const pullRequest = pullRequests.get(node.name);
 
-      return pullRequest?.merged && mergedHeads.get(pullRequest.number) === node.commit?.id
-        ? { leftover: node.name }
-        : { pending: parseForkBranch(node, pullRequest) };
+      return classifyForkBranch(
+        {
+          branch: node.name,
+          headSHA: node.commit?.id,
+          merged: !!pullRequest?.merged,
+          mergedHeadSHA: pullRequest && mergedHeads.get(pullRequest.number),
+        },
+        () => parseForkBranch(node, pullRequest),
+      );
     },
     deleteBranch,
   );

@@ -128,11 +128,11 @@ const collectDeploymentCandidates = async (candidateMap) => {
 /**
  * Collect deploy candidates from the commit statuses of the given commit. This is where an external
  * CI service posts a build result when it posts one at all.
- * @param {DeployTarget} target Commit to look up.
+ * @param {string} sha Commit SHA.
  * @param {Record<string, DeployCandidate[]>} candidateMap Map to populate, keyed by commit SHA.
  * @see https://docs.gitlab.com/api/commits/#list-the-statuses-of-a-commit
  */
-const collectStatusCandidates = async ({ sha }, candidateMap) => {
+const collectStatusCandidates = async (sha, candidateMap) => {
   const statuses = /** @type {Record<string, any>[]} */ (
     await fetchAPI(
       `/projects/${getProjectId()}/repository/commits/${encodeURIComponent(sha)}` +
@@ -162,11 +162,7 @@ const collectStatusCandidates = async ({ sha }, candidateMap) => {
 const collectCandidates = async (shas, candidateMap) => {
   await Promise.all([
     collectSafely(() => collectDeploymentCandidates(candidateMap)),
-    runConcurrently(shas, (sha) =>
-      collectSafely(() =>
-        collectStatusCandidates({ sha, branch: '', kind: 'preview' }, candidateMap),
-      ),
-    ),
+    runConcurrently(shas, (sha) => collectSafely(() => collectStatusCandidates(sha, candidateMap))),
   ]);
 };
 

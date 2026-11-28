@@ -4,7 +4,6 @@ import { isAdditionsEnabled } from '$lib/services/app/additions';
 import { fetchLastCommit } from '$lib/services/backends/git/github/commits';
 import {
   fetchBlob,
-  fetchBlobText,
   fetchDirSHA,
   fetchFileContents,
   fetchFileList,
@@ -220,19 +219,13 @@ describe('GitHub files service', () => {
         ]);
       });
 
-      test('throws a localized error when the root directory doesn’t exist', async () => {
+      test('returns an empty list when the root directory doesn’t exist', async () => {
         vi.mocked(fetchAPI).mockRejectedValue(
           new Error('Not Found', { cause: { status: 404, message: 'Not Found' } }),
         );
 
-        await expect(fetchFileList('abc')).rejects.toThrow(
-          expect.objectContaining({
-            message: 'Failed to list the files.',
-            cause: expect.objectContaining({
-              message: 'root_dir_not_found:{"repo":"test-owner/test-repo","dir":"apps/site"}',
-            }),
-          }),
-        );
+        // The shared check reports the missing root directory
+        await expect(fetchFileList('abc')).resolves.toEqual([]);
       });
 
       test('passes any other error on', async () => {
@@ -339,20 +332,6 @@ describe('GitHub files service', () => {
       );
 
       expect(result).toContain('messageBody');
-    });
-  });
-
-  describe('fetchBlobText', () => {
-    test('retrieves the blob content with the REST API', async () => {
-      vi.mocked(fetchAPI).mockResolvedValue('Full content');
-
-      const result = await fetchBlobText({ owner: 'test-owner', repo: 'test-repo', sha: 'sha1' });
-
-      expect(fetchAPI).toHaveBeenCalledWith('/repos/test-owner/test-repo/git/blobs/sha1', {
-        headers: { Accept: 'application/vnd.github.raw' },
-        responseType: 'text',
-      });
-      expect(result).toBe('Full content');
     });
   });
 

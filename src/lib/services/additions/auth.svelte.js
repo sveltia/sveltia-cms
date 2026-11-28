@@ -148,6 +148,8 @@ const authorizeWithProvider = (provider, getLink) => {
       ? async () => `${authURL}?link=${encodeURIComponent(await getLink())}`
       : authURL,
     scope: '',
+    // Closing the popup cancels the sign-in, as it does on GitHub
+    detectsPopupClose: true,
   });
 };
 

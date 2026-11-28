@@ -1,5 +1,5 @@
 import { recordBranchAccess } from '$lib/services/backends/branch-access';
-import { fetchAPI, fetchGraphQL, graphqlVars } from '$lib/services/backends/git/shared/api';
+import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import {
   createPermissionError,
   toRepositoryAccessError,
@@ -174,8 +174,6 @@ export const fetchDefaultBranchName = async () => {
     branch: result.repository?.defaultBranchRef?.name,
     getBaseURLs,
   });
-
-  Object.assign(graphqlVars, { branch });
 
   return branch;
 };

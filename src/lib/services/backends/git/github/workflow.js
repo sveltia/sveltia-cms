@@ -35,14 +35,15 @@ import {
   approvePullRequest,
   createBranchGoneError,
   discardPullRequest,
-  findOwnApprovals,
   getParentDirs,
+  handleExistingWorkflowBranch,
   isSquashMergeEnabled,
   resolveMergeState,
   saveWorkflowBranch,
   toChangedFilesWithModes,
   updateLabelledStatus,
   updatePullRequestDescription,
+  withdrawOwnApprovals,
 } from '$lib/services/backends/git/shared/workflow';
 import { readNumberedPages } from '$lib/services/utils/paging';
 import { runConcurrently } from '$lib/services/utils/scheduling';
@@ -508,34 +509,35 @@ export const createBranch = async (branch) => {
       });
     }
 
-    // With Open Authoring a draft is a branch without a pull request, so there’s no telling a
-    // leftover from a live one; the branch is kept, and it shows up as a draft the next time the
-    // fork is listed. The fork is the contributor’s own, so nobody else’s work can be on it
-    if (openAuthoring.current) {
-      return {};
-    }
+    // The branch is left over from an earlier pull request, or a draft with Open Authoring. A
+    // branch that starts over is reset to the head of the configured branch, the same as a freshly
+    // created one, rather than deleted and created again
+    return handleExistingWorkflowBranch({
+      /**
+       * Look up a pull request open from the branch.
+       * @returns {Promise<string | undefined>} Its reference, or `undefined` if there is none.
+       */
+      findOpenPullRequest: async () => {
+        const [openPullRequest] = await fetchOpenPullRequests(branch);
 
-    // A pull request open from the branch is one the board doesn’t show: it has lost its status
-    // label, it sits beyond the number of pull requests fetched, it goes to another branch, or it
-    // was never the CMS’s. Committing onto it would take whatever else it holds along with the
-    // entry, unseen, so the save is refused instead, and the branch is left alone
-    const [openPullRequest] = await fetchOpenPullRequests(branch);
+        return openPullRequest ? `#${openPullRequest.number}` : undefined;
+      },
+      inUseMessage: 'The workflow branch is in use by another pull request.',
+      /**
+       * Keep the branch as it is. Its head is unknown, and has to be looked up.
+       * @returns {{ headOid?: string }} Nothing known about the branch.
+       */
+      keepBranch: () => ({}),
+      /**
+       * Reset the branch to the head of the configured branch.
+       * @returns {Promise<{ headOid?: string }>} Commit the branch now points at.
+       */
+      startOver: async () => {
+        await resetBranch(branch, sha);
 
-    if (openPullRequest) {
-      throw createLocalizedError(
-        'The workflow branch is in use by another pull request.',
-        'workflow.branch_in_use',
-        { number: `#${openPullRequest.number}` },
-      );
-    }
-
-    // The branch is left over from an earlier pull request for the same entry, which the CMS knows
-    // nothing about: one the maintainer merged without deleting the branch, or one that was closed
-    // on GitHub rather than discarded here, which leaves the branch behind. Starting the new pull
-    // request from the branch as it stands would carry that earlier work into it — a merged one
-    // adds nothing, but a closed one brings back what was thrown away — so the branch is reset to
-    // the head of the configured branch, the same as a freshly created one
-    await resetBranch(branch, sha);
+        return { headOid: sha };
+      },
+    });
   }
 
   return { headOid: sha };
@@ -595,21 +597,23 @@ const fetchReviews = async (path) =>
  * Withdraw the signed-in user’s approval of the pull request. A submitted review can’t be deleted
  * on GitHub, so it’s dismissed instead, which a branch protection rule may restrict to some users.
  * @param {WorkflowPullRequest} pullRequest Pull request.
+ * @returns {Promise<void>}
  * @see https://docs.github.com/en/rest/pulls/reviews#dismiss-a-review-for-a-pull-request
  */
-export const withdrawApproval = async (pullRequest) => {
-  const path = `${getPullRequestPath(repository, pullRequest.number)}/reviews`;
-  const reviews = await fetchReviews(path);
-
-  await Promise.all(
-    findOwnApprovals(reviews).map(({ id }) =>
-      fetchAPI(`${path}/${id}/dismissals`, {
+export const withdrawApproval = (pullRequest) =>
+  withdrawOwnApprovals(repository, pullRequest, {
+    listReviews: fetchReviews,
+    /**
+     * Dismiss a review.
+     * @param {string} path Review path.
+     * @returns {Promise<unknown>} Response.
+     */
+    withdrawReview: (path) =>
+      fetchAPI(`${path}/dismissals`, {
         method: 'PUT',
         body: { message: WITHDRAWAL_MESSAGE, event: 'DISMISS' },
       }),
-    ),
-  );
-};
+  });
 
 /**
  * Commit the given changes on a workflow branch that no pull request is known for, creating the

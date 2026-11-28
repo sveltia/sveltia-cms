@@ -28,6 +28,7 @@ vi.mock('@sveltia/i18n', async () => (await import('$lib/test/i18n')).createI18n
 
 vi.mock('$lib/services/backends/git/shared/api', () => ({
   fetchAPI: fetchAPIMock,
+  graphqlVars: {},
 }));
 
 vi.mock('$lib/services/user/account.svelte', () => ({

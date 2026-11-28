@@ -15,8 +15,10 @@ import { repository } from '$lib/services/backends/git/github/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import {
   adoptForkPullRequest,
+  classifyForkBranch,
   createForkRequestWith,
   pruneForkBranches,
+  toForkBranchEntry,
   updateForkStatusWith,
 } from '$lib/services/backends/git/shared/fork';
 import { parseRestFiles } from '$lib/services/backends/git/shared/pull-requests';
@@ -180,44 +182,34 @@ export const fetchForkBranchPullRequests = async (branches) => {
  * later, by {@link fetchForkPullRequests}, once its file list is known.
  */
 export const parseForkBranch = (node, branch, pullRequest) => {
-  const { message, committedDate, author } = node.target ?? {};
-  // A merged pull request is finished with. Either the branch is simply left over, in which case
-  // comparing it with the configured branch turns up nothing and it drops off the board, or the
-  // contributor has edited the entry again since the merge, which makes it a fresh draft. Carrying
-  // the merged pull request forward would instead try to reopen it when the entry moves to review
-  const current = pullRequest?.state === 'MERGED' ? undefined : pullRequest;
+  const { oid, message, committedDate, author } = node.target ?? {};
   const { login, databaseId } = author?.user ?? {};
-  const isOpen = current?.state === 'OPEN';
-  // A closed pull request is treated the same as none at all: the contributor took the entry back
-  // to the drafting stage, and moving it forward again reopens the request
-  const inReview = isOpen && !current.isDraft;
 
-  return {
-    number: current?.number,
-    nodeId: current?.id,
-    // Without a pull request there’s no title to show, so the head commit’s message stands in. It’s
-    // the message the pull request would be opened with anyway
-    title: current?.title ?? message ?? '',
-    url: current?.url,
+  return toForkBranchEntry({
     branch,
-    // The branch head, rather than the pull request’s: a save compares it with the branch to find
-    // out whether anything has been committed since, and a closed pull request’s head is stale
-    headSHA: node.target?.oid,
-    status: inReview ? 'pending_review' : 'draft',
-    createdDate: new Date(current?.createdAt ?? committedDate),
-    updatedDate: new Date(current?.updatedAt ?? committedDate),
+    headSHA: oid,
+    message,
+    committedDate,
     author: author?.name
       ? { name: author.name, email: author.email ?? '', id: databaseId, login }
       : undefined,
-    // An open pull request already reports the files it changes, which saves comparing the branch
-    // with the configured branch to work them out. The comparison is the only way to get them for a
-    // branch without one, but it answers with a diff of every file, so it’s worth avoiding where
-    // the paths are already at hand. A closed pull request is left to the comparison as well: its
-    // diff is no longer a reliable account of a branch that has moved on since
-    files: isOpen ? parseFileNodes(current.files?.nodes ?? []) : [],
-    // Only a maintainer merges, and a contributor is never one
-    canMerge: false,
-  };
+    request: pullRequest && {
+      merged: pullRequest.state === 'MERGED',
+      open: pullRequest.state === 'OPEN',
+      draft: pullRequest.isDraft,
+      number: pullRequest.number,
+      nodeId: pullRequest.id,
+      title: pullRequest.title,
+      url: pullRequest.url,
+      createdAt: pullRequest.createdAt,
+      updatedAt: pullRequest.updatedAt,
+      // An open pull request already reports the files it changes. The comparison is the only way
+      // to get them for a branch without one, but it answers with a diff of every file, so it’s
+      // worth avoiding where the paths are already at hand
+      files:
+        pullRequest.state === 'OPEN' ? parseFileNodes(pullRequest.files?.nodes ?? []) : undefined,
+    },
+  });
 };
 
 /**
@@ -258,9 +250,15 @@ export const fetchForkBranches = async () => {
       const branch = branches[index];
       const pullRequest = pullRequests.get(branch);
 
-      return pullRequest?.state === 'MERGED' && pullRequest.headRefOid === node.target?.oid
-        ? { leftover: branch }
-        : { pending: parseForkBranch(node, branch, pullRequest) };
+      return classifyForkBranch(
+        {
+          branch,
+          headSHA: node.target?.oid,
+          merged: pullRequest?.state === 'MERGED',
+          mergedHeadSHA: pullRequest?.headRefOid,
+        },
+        () => parseForkBranch(node, branch, pullRequest),
+      );
     },
     deleteBranch,
   );

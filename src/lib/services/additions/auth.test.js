@@ -511,6 +511,8 @@ describe('sign-in through a provider', () => {
       clientId: 'sveltia-cms',
       authURL: 'https://additions.example/v1/auth/start/github',
       scope: '',
+      // Closing the popup cancels the sign-in
+      detectsPopupClose: true,
     });
   });
 

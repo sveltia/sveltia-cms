@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { fetchBlobText } from '$lib/services/backends/git/github/files';
+import { fetchBlobText } from '$lib/services/backends/git/github/blobs';
 import {
   createPullRequest,
   deleteBranch,
@@ -17,7 +17,7 @@ import { cmsConfig } from '$lib/services/config';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 vi.mock('$lib/services/backends/git/github/commits');
-vi.mock('$lib/services/backends/git/github/files');
+vi.mock('$lib/services/backends/git/github/blobs');
 vi.mock('$lib/services/backends/git/github/repository', () => ({
   repository: { owner: 'owner', repo: 'repo', branch: 'main' },
 }));

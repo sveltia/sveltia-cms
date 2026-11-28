@@ -1,7 +1,7 @@
 import { getHash } from '@sveltia/utils/crypto';
 import { encodeBase64 } from '@sveltia/utils/file';
 
-import { fetchBlobNodes } from '$lib/services/backends/git/gitlab/files';
+import { fetchBlobNodes } from '$lib/services/backends/git/gitlab/blobs';
 import { getBranchRepository, projectIds } from '$lib/services/backends/git/gitlab/fork';
 import {
   fetchLastCommit,

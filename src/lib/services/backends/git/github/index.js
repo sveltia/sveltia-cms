@@ -24,7 +24,6 @@ import { fetchBlob, fetchDirSHA, fetchFiles } from '$lib/services/backends/git/g
 import { getBaseURLs, repository } from '$lib/services/backends/git/github/repository';
 import { checkStatus, STATUS_DASHBOARD_URL } from '$lib/services/backends/git/github/status';
 import workflow from '$lib/services/backends/git/github/workflow';
-import { graphqlVars } from '$lib/services/backends/git/shared/api';
 import { initGitBackend } from '$lib/services/backends/git/shared/init';
 import { toRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { cmsConfig } from '$lib/services/config';
@@ -92,10 +91,10 @@ export const init = () => {
       restBaseURL: normalizeRestBaseURL(restApiRoot),
       graphqlBaseURL: normalizeGraphQLBaseURL(graphqlApiRoot),
       includeCredentials,
+      detectsPopupClose: true,
     },
+    queryVars: { owner, repo, branch },
   });
-
-  Object.assign(graphqlVars, { owner, repo, branch });
 
   return repository;
 };

@@ -1,4 +1,4 @@
-import { fetchBlobs, fetchTruncatedBlobs } from '$lib/services/backends/git/gitlab/files';
+import { fetchBlobs, fetchTruncatedBlobs } from '$lib/services/backends/git/gitlab/blobs';
 import {
   getBranchRepository,
   getWorkflowRepository,
