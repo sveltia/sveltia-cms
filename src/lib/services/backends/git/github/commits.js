@@ -1,5 +1,4 @@
 import { encodeBase64 } from '@sveltia/utils/file';
-import { sleep } from '@sveltia/utils/misc';
 
 import { getBranchRepository } from '$lib/services/backends/git/github/fork';
 import { createGitDataCommit } from '$lib/services/backends/git/github/git-data';
@@ -20,6 +19,7 @@ import {
 import { createLastCommitError } from '$lib/services/backends/git/shared/errors';
 import { checkDirectCommitAllowed } from '$lib/services/backends/git/shared/fork';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
+import { pollUntil } from '$lib/services/backends/git/shared/poll';
 import { user } from '$lib/services/user/account.svelte';
 import { getBotCoAuthor } from '$lib/services/utils/commit-author';
 import { getByteSize, getGitHash } from '$lib/services/utils/file';
@@ -353,24 +353,16 @@ export const findLandedCommit = async ({
     }
   `;
 
+  // A commit refused over a stale head proves the branch has moved, so a branch that still seems to
+  // point at the expected head is read from a replica that hasn’t caught up yet, and read again
   /** @type {Record<string, any> | undefined} */
-  let target;
-
-  for (let check = 0; ; check += 1) {
-    // eslint-disable-next-line no-await-in-loop
-    const result = /** @type {any} */ (await fetchGraphQL(query, { owner, repo, branch }));
-
-    target = result.repository?.ref?.target;
-
-    // A commit refused over a stale head proves the branch has moved, so a branch that still seems
-    // to point at the expected head is read from a replica that hasn’t caught up yet
-    if (!staleHead || target?.oid !== expectedHeadOid || check === STALE_HEAD_RECHECKS) {
-      break;
-    }
-
-    // eslint-disable-next-line no-await-in-loop
-    await sleep(STALE_HEAD_RECHECK_INTERVAL);
-  }
+  const target = await pollUntil(
+    async () =>
+      /** @type {any} */ (await fetchGraphQL(query, { owner, repo, branch })).repository?.ref
+        ?.target,
+    (found) => found?.oid !== expectedHeadOid,
+    { attempts: staleHead ? STALE_HEAD_RECHECKS + 1 : 1, interval: STALE_HEAD_RECHECK_INTERVAL },
+  );
 
   if (!target?.oid || target.oid === expectedHeadOid) {
     return { head: target?.oid ?? null };

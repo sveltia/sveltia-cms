@@ -303,6 +303,14 @@ export const getAssetSavingInfo = ({
 };
 
 /**
+ * Check if the given name is in the given list, ignoring case and the Unicode normalization form.
+ * @param {string[]} names Names.
+ * @param {string} name Name.
+ * @returns {boolean} Result.
+ */
+const hasFileName = (names, name) => names.some((n) => foldFileName(n) === foldFileName(name));
+
+/**
  * Replace a blob URL with the final path, and add the file to the changeset.
  * @param {object} args Arguments.
  * @param {File} args.file Raw file.
@@ -366,103 +374,103 @@ export const replaceBlobURL = async ({
       (!replace || isSameFileName(f.name, file.name)),
   );
 
-  let fileName = '';
+  /**
+   * Point the field at the file saved under the given name.
+   * @param {string} fileName File name.
+   */
+  const replaceWithPublicURL = (fileName) => {
+    let publicURL = createPublicURL(resolvedPublicPath, fileName);
+
+    if (encodingEnabled) {
+      publicURL = encodeFilePath(publicURL);
+    }
+
+    content[keyPath] = /** @type {string} */ (content[keyPath]).replaceAll(
+      blobURL,
+      () => publicURL,
+    );
+  };
 
   // Check if the file has already been added for other field or locale
   if (dupFile) {
-    fileName = dupFile.name;
-  } else {
-    // A different file with the same name, e.g. two images pasted from the clipboard as
-    // `image.png`, may already be headed for this folder in the same save. It’s not in the asset
-    // store yet, so take its name into account too, or one file would overwrite the other. The
-    // code below runs without awaiting anything, so concurrent calls can’t pick the same name
-    const item = { file, folder, replace, nameTemplate };
-    const pendingFileName = getPendingFileName({ draft, item, defaultLocaleSlug });
-    const namesInSave = savingAssetsInSameFolder.map((f) => f.name);
-    const ownName = replace ? formatFileName(pendingFileName) : undefined;
-    /**
-     * Check if the given name is in the given list, ignoring case and the Unicode normalization
-     * form.
-     * @param {string[]} names Names.
-     * @param {string} name Name.
-     * @returns {boolean} Result.
-     */
-    const hasName = (names, name) => names.some((n) => foldFileName(n) === foldFileName(name));
-    const plainName = formatFileName(pendingFileName);
+    replaceWithPublicURL(dupFile.name);
 
-    // A file identical to the asset already stored under the name it would get is that asset, e.g.
-    // one an earlier save committed before failing on a later commit, which the site data has been
-    // reloaded with since. It’s referred to as is, rather than saved again under another name
-    // @see https://github.com/sveltia/sveltia-cms/issues/1202
-    const storedAsset = hasName(namesInSave, plainName)
-      ? undefined
-      : getAssetsByDirName(resolvedInternalPath).find(
-          (asset) => asset.sha === sha && foldFileName(asset.name) === foldFileName(plainName),
-        );
-
-    if (storedAsset) {
-      fileName = storedAsset.name;
-    } else {
-      // Only the first of the files with the same name in this save replaces the existing file;
-      // another one gets a name of its own, or it would overwrite the first one. Nor can a file
-      // replace anything but an asset, e.g. an entry file next to it
-      const replacing =
-        ownName !== undefined &&
-        !hasName(namesInSave, ownName) &&
-        (hasName(assetNamesInSameFolder, ownName) || !hasName(takenNamesInSameFolder, ownName));
-
-      fileName = replacing
-        ? ownName
-        : formatFileName(pendingFileName, {
-            assetNamesInSameFolder: [
-              ...takenNamesInSameFolder,
-              ...assetNamesMovingIn,
-              ...namesInSave,
-            ],
-          });
-
-      // A replacing file overwrites the existing asset whose name only differs in case or in the
-      // Unicode normalization form, e.g. `Photo.jpg` and `photo.jpg`, rather than being added next
-      // to it, as the two would clash on a case-insensitive file system
-      const replacedName = replacing
-        ? assetNamesInSameFolder.find((name) => foldFileName(name) === foldFileName(fileName))
-        : undefined;
-
-      const update = !!replacedName;
-
-      if (replacedName) {
-        fileName = replacedName;
-      }
-
-      const assetPath = resolvedInternalPath ? `${resolvedInternalPath}/${fileName}` : fileName;
-
-      // A file picked in the editor can go to any subfolder the picker browsed to, but the files in
-      // a folder the CMS itself is served from are read-only, like they are in the Asset Library
-      assertOutsideCmsFolders([assetPath]);
-
-      changes.push({
-        action: update ? 'update' : 'create',
-        path: assetPath,
-        data: file,
-      });
-
-      savingAssets.push({
-        ...savingAssetProps,
-        blobURL,
-        name: fileName,
-        path: assetPath,
-        sha,
-        size: file.size,
-        kind: getAssetKind(fileName),
-      });
-    }
+    return;
   }
 
-  let publicURL = createPublicURL(resolvedPublicPath, fileName);
+  // A different file with the same name, e.g. two images pasted from the clipboard as `image.png`,
+  // may already be headed for this folder in the same save. It’s not in the asset store yet, so
+  // take its name into account too, or one file would overwrite the other. The code below runs
+  // without awaiting anything, so concurrent calls can’t pick the same name
+  const item = { file, folder, replace, nameTemplate };
+  const pendingFileName = getPendingFileName({ draft, item, defaultLocaleSlug });
+  const namesInSave = savingAssetsInSameFolder.map((f) => f.name);
+  const plainName = formatFileName(pendingFileName);
 
-  if (encodingEnabled) {
-    publicURL = encodeFilePath(publicURL);
+  // A file identical to the asset already stored under the name it would get is that asset, e.g.
+  // one an earlier save committed before failing on a later commit, which the site data has been
+  // reloaded with since. It’s referred to as is, rather than saved again under another name
+  // @see https://github.com/sveltia/sveltia-cms/issues/1202
+  const storedAsset = hasFileName(namesInSave, plainName)
+    ? undefined
+    : getAssetsByDirName(resolvedInternalPath).find(
+        (asset) => asset.sha === sha && foldFileName(asset.name) === foldFileName(plainName),
+      );
+
+  if (storedAsset) {
+    replaceWithPublicURL(storedAsset.name);
+
+    return;
   }
 
-  content[keyPath] = /** @type {string} */ (content[keyPath]).replaceAll(blobURL, () => publicURL);
+  const ownName = replace ? plainName : undefined;
+
+  // Only the first of the files with the same name in this save replaces the existing file;
+  // another one gets a name of its own, or it would overwrite the first one. Nor can a file replace
+  // anything but an asset, e.g. an entry file next to it
+  const replacing =
+    ownName !== undefined &&
+    !hasFileName(namesInSave, ownName) &&
+    (hasFileName(assetNamesInSameFolder, ownName) || !hasFileName(takenNamesInSameFolder, ownName));
+
+  let fileName = replacing
+    ? ownName
+    : formatFileName(pendingFileName, {
+        assetNamesInSameFolder: [...takenNamesInSameFolder, ...assetNamesMovingIn, ...namesInSave],
+      });
+
+  // A replacing file overwrites the existing asset whose name only differs in case or in the
+  // Unicode normalization form, e.g. `Photo.jpg` and `photo.jpg`, rather than being added next to
+  // it, as the two would clash on a case-insensitive file system
+  const replacedName = replacing
+    ? assetNamesInSameFolder.find((name) => foldFileName(name) === foldFileName(fileName))
+    : undefined;
+
+  if (replacedName) {
+    fileName = replacedName;
+  }
+
+  const assetPath = resolvedInternalPath ? `${resolvedInternalPath}/${fileName}` : fileName;
+
+  // A file picked in the editor can go to any subfolder the picker browsed to, but the files in a
+  // folder the CMS itself is served from are read-only, like they are in the Asset Library
+  assertOutsideCmsFolders([assetPath]);
+
+  changes.push({
+    action: replacedName ? 'update' : 'create',
+    path: assetPath,
+    data: file,
+  });
+
+  savingAssets.push({
+    ...savingAssetProps,
+    blobURL,
+    name: fileName,
+    path: assetPath,
+    sha,
+    size: file.size,
+    kind: getAssetKind(fileName),
+  });
+
+  replaceWithPublicURL(fileName);
 };

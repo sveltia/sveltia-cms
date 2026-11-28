@@ -107,6 +107,25 @@ export const fetchBranch = async () => {
 };
 
 /**
+ * Fetch a single commit, with its parents and, optionally, the files it has changed. The diff
+ * statistics and the signature verification aren’t needed, which saves the instance the work.
+ * @param {string} sha Commit SHA.
+ * @param {RepositoryPath} [repoPath] Repository holding the commit. Default: the configured one.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.files] Whether to list the files the commit has changed.
+ * @returns {Promise<Record<string, any>>} Commit.
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetSingleCommit
+ */
+export const fetchCommit = async (sha, repoPath = repository, { files = false } = {}) =>
+  /** @type {Record<string, any>} */ (
+    await fetchAPI(
+      `${getRepositoryPath(repoPath)}/git/commits/${sha}?stat=false&verification=false${
+        files ? '' : '&files=false'
+      }`,
+    )
+  );
+
+/**
  * Fetch the commit the given branch points at. Unlike {@link fetchBranch}, the branch can live in
  * any repository, e.g. the contributor’s fork with Open Authoring, and the response isn’t kept.
  * @param {string} branch Branch name.

@@ -14,14 +14,12 @@ import {
 import { repository } from '$lib/services/backends/git/github/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import {
+  adoptForkPullRequest,
   createForkRequestWith,
   pruneForkBranches,
   updateForkStatusWith,
 } from '$lib/services/backends/git/shared/fork';
-import {
-  parseRestFiles,
-  parseRestPullRequest,
-} from '$lib/services/backends/git/shared/pull-requests';
+import { parseRestFiles } from '$lib/services/backends/git/shared/pull-requests';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { applyForkPullRequestStatus } from '$lib/services/backends/git/shared/workflow';
 import { user } from '$lib/services/user/account.svelte';
@@ -462,24 +460,12 @@ export const createForkPullRequest = async (args) => {
      * @param {Record<string, any>} item Pull request returned by the REST API.
      * @returns {Promise<WorkflowPullRequest>} Pull request.
      */
-    adoptRequest: async (item) => {
-      const { branch, title, status, description } = args;
-
-      // Keep the entry’s title rather than the one the pull request was opened with, which may have
-      // been edited on GitHub
-      const pullRequest = parseRestPullRequest(item, {
-        nodeId: item.node_id,
-        title,
-        branch,
-        status,
-        author: parseAuthor(item.user),
-        description,
-      });
-
-      await applyForkStatus({ pullRequest, status, state: item.state, draft: item.draft });
-
-      return pullRequest;
-    },
+    adoptRequest: (item) =>
+      adoptForkPullRequest(item, args, {
+        parseAuthor,
+        applyStatus: applyForkStatus,
+        overrides: { nodeId: item.node_id },
+      }),
   });
 };
 

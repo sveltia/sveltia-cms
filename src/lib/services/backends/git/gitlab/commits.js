@@ -1,6 +1,5 @@
 import { getHash } from '@sveltia/utils/crypto';
 import { encodeBase64 } from '@sveltia/utils/file';
-import { sleep } from '@sveltia/utils/misc';
 
 import { fetchBlobNodes } from '$lib/services/backends/git/gitlab/files';
 import { getBranchRepository, projectIds } from '$lib/services/backends/git/gitlab/fork';
@@ -26,6 +25,7 @@ import {
 } from '$lib/services/backends/git/shared/commits';
 import { checkDirectCommitAllowed } from '$lib/services/backends/git/shared/fork';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
+import { pollUntil } from '$lib/services/backends/git/shared/poll';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
 import { getGitHash } from '$lib/services/utils/file';
 import { runConcurrently } from '$lib/services/utils/scheduling';
@@ -229,32 +229,31 @@ export const findLandedCommit = async ({
     return {};
   }
 
-  /** @type {Partial<BranchCommit> | undefined} */
-  let commit;
-
-  try {
-    for (let check = 0; ; check += 1) {
-      try {
-        // eslint-disable-next-line no-await-in-loop
-        commit = await fetchProjectBranchCommit(branch, repoPath);
-      } catch (error) {
-        // While Gitaly may still be making the commit, a failed lookup is tried again
-        if (!deadline || check === LANDED_COMMIT_RECHECKS) {
-          throw error;
-        }
-
-        commit = { id: previousHead };
-      }
-
-      if (commit?.id !== previousHead || !deadline || check === LANDED_COMMIT_RECHECKS) {
-        break;
-      }
-
-      // eslint-disable-next-line no-await-in-loop
-      await sleep(LANDED_COMMIT_RECHECK_INTERVAL);
+  /**
+   * Look the branch up. A failed lookup is kept rather than thrown, so it can be tried again while
+   * Gitaly may still be making the commit.
+   * @returns {Promise<{ commit?: BranchCommit, error?: unknown }>} Commit the branch points at, or
+   * the error the lookup failed with.
+   */
+  const readBranch = async () => {
+    try {
+      return { commit: await fetchProjectBranchCommit(branch, repoPath) };
+    } catch (error) {
+      return { error };
     }
-  } catch {
-    // The branch can’t be looked up, so the original error stands
+  };
+
+  const { commit, error } = await pollUntil(
+    readBranch,
+    (value) => !value.error && value.commit?.id !== previousHead,
+    {
+      attempts: deadline ? LANDED_COMMIT_RECHECKS + 1 : 1,
+      interval: LANDED_COMMIT_RECHECK_INTERVAL,
+    },
+  );
+
+  // The branch can’t be looked up, so the original error stands
+  if (error) {
     return {};
   }
 

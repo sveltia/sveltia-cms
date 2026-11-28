@@ -2,7 +2,10 @@ import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { pollUntil } from '$lib/services/backends/git/shared/poll';
-import { PULL_REQUEST_DESCRIPTION } from '$lib/services/backends/git/shared/pull-requests';
+import {
+  parseRestPullRequest,
+  PULL_REQUEST_DESCRIPTION,
+} from '$lib/services/backends/git/shared/pull-requests';
 import {
   getRepositoryPath,
   isSameRepository,
@@ -29,6 +32,7 @@ import {
 
 /**
  * @import {
+ * CommitAuthor,
  * CommitOptions,
  * CommitResults,
  * FetchApiOptions,
@@ -701,6 +705,43 @@ export const createForkRequestWith = async (args, service) => {
 
     return service.adoptRequest(item);
   }
+};
+
+/**
+ * Take over a contributor’s pull request found open from the branch, as returned by the GitHub or
+ * Gitea/Forgejo REST API, and move it to the stage asked for, for {@link createForkRequestWith}.
+ * The entry’s title is kept rather than the one the pull request was opened with, which may have
+ * been edited on the service.
+ * @param {Record<string, any>} item Pull request returned by the REST API.
+ * @param {{ branch: string, title: string, status: WorkflowStatus, description: string }} args
+ * Arguments the request was to be opened with.
+ * @param {object} service Service-specific functions and values.
+ * @param {(user: Record<string, any> | undefined) => CommitAuthor | undefined} service.parseAuthor
+ * Function to parse the user who opened the pull request.
+ * @param {(args: { pullRequest: WorkflowPullRequest, status: WorkflowStatus, state?: string,
+ * draft?: boolean }) => Promise<void>} service.applyStatus Function to bring the pull request in
+ * line with the status, given the state it’s in.
+ * @param {Partial<WorkflowPullRequest>} [service.overrides] Properties the service reads off the
+ * pull request differently, e.g. GitHub’s GraphQL node ID.
+ * @returns {Promise<WorkflowPullRequest>} Pull request.
+ */
+export const adoptForkPullRequest = async (
+  item,
+  { branch, title, status, description },
+  { parseAuthor, applyStatus, overrides = {} },
+) => {
+  const pullRequest = parseRestPullRequest(item, {
+    ...overrides,
+    title,
+    branch,
+    status,
+    author: parseAuthor(item.user),
+    description,
+  });
+
+  await applyStatus({ pullRequest, status, state: item.state, draft: item.draft });
+
+  return pullRequest;
 };
 
 /**

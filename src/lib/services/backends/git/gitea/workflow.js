@@ -12,6 +12,7 @@ import {
   fetchFileSHA,
   fetchPullRequestFileContents,
   fetchPullRequestFileList,
+  findOpenPullRequest,
   isSameRepositoryPullRequest,
   parseForkPullRequest,
   parsePullRequest,
@@ -167,22 +168,12 @@ export const fetchPullRequests = async () =>
 /**
  * Fetch the open pull request from the given branch of the configured repository, whichever branch
  * it goes to. This is asked about a branch the CMS doesn’t know a pull request for, so one found
- * here is a pull request the board doesn’t show. The open pull requests are listed and matched
- * here, because the lookup by base and head branch returns a pull request in any state — after an
- * entry has been published and edited again, that can be the merged one rather than the open one.
+ * here is a pull request the board doesn’t show.
  * @param {string} branch Branch name.
  * @returns {Promise<Record<string, any> | undefined>} Pull request, or `undefined` if none is open
  * from the branch.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoListPullRequests
  */
-const fetchOpenPullRequest = async (branch) => {
-  const items = await fetchAllPages(
-    `${getRepositoryPath(repository)}/pulls?state=open&sort=recentupdate`,
-  );
-
-  // A pull request from a fork can have a head branch of the same name, but it isn’t this branch
-  return items.find((item) => item.head?.ref === branch && isSameRepositoryPullRequest(item));
-};
+const fetchOpenPullRequest = (branch) => findOpenPullRequest(branch, isSameRepositoryPullRequest);
 
 /**
  * Commit the given changes on a workflow branch that no pull request is known for, creating the

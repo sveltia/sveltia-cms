@@ -507,6 +507,27 @@ export const updateDraftState = async (pullRequest, isDraft) => {
 };
 
 /**
+ * Find the open pull request on the configured repository from a branch of the given name that
+ * passes the given check, as a pull request from another repository can have a head branch of the
+ * same name. The open pull requests are listed and matched here, because the lookup by base and
+ * head branch returns a pull request in any state — after an entry has been published and edited
+ * again, that can be the merged one rather than the open one.
+ * @param {string} branch Branch name.
+ * @param {(item: Record<string, any>) => boolean} matches Function to check whether the pull
+ * request is from the branch in question.
+ * @returns {Promise<Record<string, any> | undefined>} Pull request, or `undefined` if none is open
+ * from the branch.
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoListPullRequests
+ */
+export const findOpenPullRequest = async (branch, matches) => {
+  const items = await fetchAllPages(
+    `${getRepositoryPath(repository)}/pulls?state=open&sort=recentupdate`,
+  );
+
+  return items.find((item) => item.head?.ref === branch && matches(item));
+};
+
+/**
  * Create a new pull request for the given workflow branch. The pull request is created as a draft
  * when a newly saved entry starts with the `draft` status.
  * @param {object} args Arguments.

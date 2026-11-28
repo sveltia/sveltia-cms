@@ -7,6 +7,7 @@ import {
   fetchPullRequestFileContents,
   fetchPullRequestFileList,
   fetchPullRequestHeadRef,
+  findOpenPullRequest,
   parseAuthor,
   updateDraftState,
   wipTitle,
@@ -14,11 +15,11 @@ import {
 import { repository } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import {
+  adoptForkPullRequest,
   createForkRequestWith,
   pruneForkBranches,
   updateForkStatusWith,
 } from '$lib/services/backends/git/shared/fork';
-import { parseRestPullRequest } from '$lib/services/backends/git/shared/pull-requests';
 import {
   getPullRequestPath,
   getRepositoryPath,
@@ -300,20 +301,14 @@ const PULL_REQUEST_EXISTS_STATUS = 409;
  * from this branch, so it’s left out.
  * @param {string} branch Branch name.
  * @returns {Promise<Record<string, any> | undefined>} Pull request returned by the REST API.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoListPullRequests
  */
-const fetchOpenForkPullRequest = async (branch) => {
-  const items = await fetchAllPages(
-    `${getRepositoryPath(repository)}/pulls?state=open&sort=recentupdate`,
-  );
-
-  return items.find(
+const fetchOpenForkPullRequest = (branch) =>
+  findOpenPullRequest(
+    branch,
     (item) =>
-      item.head?.ref === branch &&
       isSameRepository(item.head?.repo?.full_name, getWorkflowRepository()) &&
       item.base?.ref === repository.branch,
   );
-};
 
 /**
  * Open the pull request that hands an Open Authoring draft over for review, taking over the one
@@ -346,23 +341,8 @@ export const createForkPullRequest = async (args) =>
      * @param {Record<string, any>} item Pull request returned by the REST API.
      * @returns {Promise<WorkflowPullRequest>} Pull request.
      */
-    adoptRequest: async (item) => {
-      const { branch, title, status, description } = args;
-
-      // Keep the entry’s title rather than the one the pull request was opened with, which may have
-      // been edited on the instance
-      const pullRequest = parseRestPullRequest(item, {
-        title,
-        branch,
-        status,
-        author: parseAuthor(item.user),
-        description,
-      });
-
-      await applyForkStatus({ pullRequest, status, state: item.state, draft: item.draft });
-
-      return pullRequest;
-    },
+    adoptRequest: (item) =>
+      adoptForkPullRequest(item, args, { parseAuthor, applyStatus: applyForkStatus }),
   });
 
 /**

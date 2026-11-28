@@ -3,6 +3,7 @@ import { encodeBase64 } from '@sveltia/utils/file';
 import { getBranchRepository } from '$lib/services/backends/git/gitea/fork';
 import {
   fetchBranchCommit,
+  fetchCommit,
   fetchLastCommit,
   repository,
 } from '$lib/services/backends/git/gitea/repository';
@@ -151,12 +152,7 @@ export const findLandedCommit = async ({ ex, repoPath, branch, baseHead, message
     return { head };
   }
 
-  const commit = /** @type {Record<string, any>} */ (
-    await fetchAPI(
-      `${getRepositoryPath(repoPath)}/git/commits/${head}?stat=false&verification=false`,
-    )
-  );
-
+  const commit = await fetchCommit(head, repoPath, { files: true });
   /** @type {string[] | undefined} */
   const changedPaths = commit.files?.map((/** @type {any} */ { filename }) => filename);
 
@@ -213,14 +209,9 @@ export const MAX_COMMIT_PAYLOAD_SIZE = 32 * 1024 * 1024;
  * @param {RepositoryPath} repoPath Repository holding the commit.
  * @returns {Promise<CommitResponse>} Commit. Its parents are left out, as it’s not a commit the
  * save has made.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetSingleCommit
  */
 const getCommitResponse = async (sha, repoPath) => {
-  const { created } = /** @type {{ created: string }} */ (
-    await fetchAPI(
-      `${getRepositoryPath(repoPath)}/git/commits/${sha}?stat=false&verification=false&files=false`,
-    )
-  );
+  const { created } = await fetchCommit(sha, repoPath);
 
   return { commit: { sha, created }, files: [] };
 };
