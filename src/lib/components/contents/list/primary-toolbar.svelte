@@ -1,16 +1,10 @@
 <script>
   import { _, locale as appLocale } from '@sveltia/i18n';
-  import {
-    Button,
-    FloatingActionButtonWrapper,
-    Infobar,
-    Spacer,
-    Toolbar,
-    TruncatedText,
-  } from '@sveltia/ui';
+  import { Button, FloatingActionButtonWrapper, Spacer, Toolbar, TruncatedText } from '@sveltia/ui';
   import { tick } from 'svelte';
 
   import BackButton from '$lib/components/common/page-toolbar/back-button.svelte';
+  import PaneInfobar from '$lib/components/common/pane-infobar.svelte';
   import BulkEditControls from '$lib/components/contents/list/bulk-edit-controls.svelte';
   import ReorderControls from '$lib/components/contents/list/reorder-controls.svelte';
   import DeleteEntriesDialog from '$lib/components/contents/shared/delete-entries-dialog.svelte';
@@ -86,20 +80,12 @@
 
 {#if selectedCollection.current}
   {#if readonly}
-    <Infobar
-      dismissible={false}
-      --sui-infobar-border-width="0 0 1px"
-      --sui-infobar-message-justify-content="center"
-    >
+    <PaneInfobar>
       {getReadonlyMessage('collection', { collection: selectedCollection.current })}
-    </Infobar>
+    </PaneInfobar>
   {:else if isEntryCollection && (creationDisabled || nearingQuota)}
     <!-- Only when not read-only, as the read-only message already says nothing can be created -->
-    <Infobar
-      dismissible={false}
-      --sui-infobar-border-width="0 0 1px"
-      --sui-infobar-message-justify-content="center"
-    >
+    <PaneInfobar>
       {#if !canCreate}
         {_('creating_entries_disabled_by_admin')}
       {:else if creationDisabled}
@@ -107,7 +93,7 @@
       {:else}
         {_('creating_entries_nearing_quota', { values: { quota, remaining } })}
       {/if}
-    </Infobar>
+    </PaneInfobar>
   {/if}
   <Toolbar variant="primary" ariaLabel={_('collection')}>
     {#if env.isSmallScreen}

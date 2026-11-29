@@ -5,8 +5,9 @@
 -->
 <script>
   import { _, locale as appLocale } from '@sveltia/i18n';
-  import { Button, Infobar } from '@sveltia/ui';
+  import { Button } from '@sveltia/ui';
 
+  import PaneInfobar from '$lib/components/common/pane-infobar.svelte';
   import { entryLocks, getLockNotice, takeOverLock } from '$lib/services/additions/locks.svelte';
   import { isViewer } from '$lib/services/config/readonly';
   import { formatRecentDateTime } from '$lib/services/utils/date';
@@ -58,12 +59,7 @@
 </script>
 
 {#if notice}
-  <Infobar
-    dismissible={false}
-    status={notice.type === 'unavailable' ? 'warning' : 'info'}
-    --sui-infobar-border-width="0 0 1px"
-    --sui-infobar-message-justify-content="center"
-  >
+  <PaneInfobar status={notice.type === 'unavailable' ? 'warning' : 'info'}>
     {getMessage(notice)}
     {#if notice.type !== 'unavailable' && !isViewer()}
       <Button
@@ -76,5 +72,5 @@
         }}
       />
     {/if}
-  </Infobar>
+  </PaneInfobar>
 {/if}

@@ -1,6 +1,5 @@
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Infobar } from '@sveltia/ui';
   import { onMount, untrack } from 'svelte';
 
   import ExternalDetailsOverlay from '$lib/components/assets/list/external/details-overlay.svelte';
@@ -21,6 +20,7 @@
   import SecondaryToolbar from '$lib/components/assets/list/secondary-toolbar.svelte';
   import PageContainerMainArea from '$lib/components/common/page-container-main-area.svelte';
   import PageContainer from '$lib/components/common/page-container.svelte';
+  import PaneInfobar from '$lib/components/common/pane-infobar.svelte';
   import NotFound from '$lib/components/global/not-found.svelte';
   import SearchMainArea from '$lib/components/search/search-main-area.svelte';
   import { updateContentFromHashChange } from '$lib/services/app/navigation';
@@ -140,14 +140,9 @@
         {#snippet mainContent()}
           {#if unusedLookupFailed.current}
             <!-- Otherwise the empty list would look like there were no unused assets -->
-            <Infobar
-              status="error"
-              dismissible={false}
-              --sui-infobar-border-width="0 0 1px"
-              --sui-infobar-message-justify-content="center"
-            >
+            <PaneInfobar status="error">
               {_('checking_asset_usage_failed')}
-            </Infobar>
+            </PaneInfobar>
           {/if}
           <AssetList />
         {/snippet}

@@ -5,7 +5,6 @@ import { getOrCreate } from '$lib/services/utils/cache';
 
 /**
  * @import { Asset, Entry } from '$lib/types/private';
- * @import { AssetReferenceTarget } from '$lib/services/assets/references';
  */
 
 /**
@@ -29,53 +28,19 @@ export const UNUSED_LOOKUP_FAILED = /** @type {Asset[]} */ (
 );
 
 /**
- * Check which of the given targets the entries hold, in one pass over the entries.
- * @param {AssetReferenceTarget[]} targets Targets.
- * @param {Entry[]} entries Entries to be searched.
- * @returns {boolean[]} Whether each target is used, in the order of the targets.
- */
-const findUsage = (targets, entries) =>
-  targets.length
-    ? findEntriesByAssets(targets, { entries }).map((usedEntries) => !!usedEntries.length)
-    : [];
-
-/**
  * Look up whether the given assets are used by any of the entries, the same way the Info pane’s
- * Used in list does. The assets matched by URL are looked up apart from those matched by the asset
- * itself, as in an entry-relative folder: those have to be resolved from every value, which would
- * rule out the cheap check that skips most values for all of them.
+ * Used in list does, in one pass over the entries.
  * @param {Asset[]} assets Assets.
  * @param {Entry[]} entries Entries to be searched.
  * @returns {boolean[]} Whether each asset is used, in the order of the assets.
  */
-const lookUpUsage = (assets, entries) => {
-  /** @type {{ index: number, target: AssetReferenceTarget }[]} */
-  const byURL = [];
-  /** @type {{ index: number, target: AssetReferenceTarget }[]} */
-  const byAsset = [];
-
-  assets.forEach((asset, index) => {
-    const target = getAssetReferenceTarget(asset);
-
-    (target.url === undefined ? byAsset : byURL).push({ index, target });
-  });
-
-  /** @type {boolean[]} */
-  const results = [];
-
-  [byURL, byAsset].forEach((group) => {
-    const usage = findUsage(
-      group.map(({ target }) => target),
-      entries,
-    );
-
-    group.forEach(({ index }, i) => {
-      results[index] = usage[i];
-    });
-  });
-
-  return results;
-};
+const lookUpUsage = (assets, entries) =>
+  assets.length
+    ? findEntriesByAssets(
+        assets.map((asset) => getAssetReferenceTarget(asset)),
+        { entries },
+      ).map((usedEntries) => !!usedEntries.length)
+    : [];
 
 /**
  * Filter the given assets down to those no entry uses. Every entry is searched, including one no

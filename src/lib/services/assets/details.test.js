@@ -7,7 +7,7 @@ import {
   getAssetUsedEntries,
 } from '$lib/services/assets/details';
 import { getAssetBlobURL, getAssetPublicURL } from '$lib/services/assets/info';
-import { getEntriesByAssets, getEntriesByAssetURL } from '$lib/services/assets/references';
+import { getEntriesByAssets } from '$lib/services/assets/references';
 import { getMediaMetadata } from '$lib/services/utils/media';
 
 /**
@@ -24,7 +24,6 @@ vi.mock('$lib/services/assets/info', () => ({
 
 vi.mock('$lib/services/assets/references', () => ({
   getEntriesByAssets: vi.fn(),
-  getEntriesByAssetURL: vi.fn(),
 }));
 
 vi.mock('$lib/services/backends', () => ({
@@ -193,14 +192,14 @@ describe('assets/details', () => {
       const entries = /** @type {any[]} */ ([{ id: 'post-1' }]);
       const asset = createAsset();
 
-      vi.mocked(getEntriesByAssetURL).mockResolvedValue(entries);
+      vi.mocked(getEntriesByAssets).mockResolvedValue([entries]);
 
       await expect(getAssetUsedEntries(asset)).resolves.toBe(entries);
       expect(getAssetPublicURL).toHaveBeenCalledWith(asset, {
         allowSpecial: true,
         pathOnly: true,
       });
-      expect(getEntriesByAssetURL).toHaveBeenCalledWith('/images/photo.jpg');
+      expect(getEntriesByAssets).toHaveBeenCalledWith([{ url: '/images/photo.jpg' }]);
       expect(getAssetBlobURL).not.toHaveBeenCalled();
     });
 
@@ -213,7 +212,6 @@ describe('assets/details', () => {
 
       await expect(getAssetUsedEntries(asset)).resolves.toBe(entries);
       expect(getEntriesByAssets).toHaveBeenCalledWith([{ asset }]);
-      expect(getEntriesByAssetURL).not.toHaveBeenCalled();
       expect(getAssetBlobURL).not.toHaveBeenCalled();
     });
 
@@ -232,7 +230,6 @@ describe('assets/details', () => {
 
       await expect(getAssetUsedEntries(asset)).resolves.toBe(entries);
       expect(getEntriesByAssets).toHaveBeenCalledWith([{ asset }]);
-      expect(getEntriesByAssetURL).not.toHaveBeenCalled();
     });
   });
 });

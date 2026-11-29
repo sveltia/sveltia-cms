@@ -6,7 +6,6 @@
     EmptyState,
     Group,
     Icon,
-    Infobar,
     ResizableHandle,
     ResizablePane,
     ResizablePaneGroup,
@@ -16,6 +15,7 @@
   import { sleep } from '@sveltia/utils/misc';
   import { onMount, tick, untrack } from 'svelte';
 
+  import PaneInfobar from '$lib/components/common/pane-infobar.svelte';
   import PaneBody from '$lib/components/contents/details/pane-body.svelte';
   import PaneHeader from '$lib/components/contents/details/pane-header.svelte';
   import PendingEditInfobar from '$lib/components/contents/details/pending-edit-infobar.svelte';
@@ -516,21 +516,13 @@
       <additions.EntryLockInfobar {lockKey} />
     {/if}
     {#if showReadonlyInfobar}
-      <Infobar
-        dismissible={false}
-        --sui-infobar-border-width="0 0 1px"
-        --sui-infobar-message-justify-content="center"
-      >
+      <PaneInfobar>
         {getReadonlyMessage('entry', { collection, collectionFile })}
-      </Infobar>
+      </PaneInfobar>
     {:else if forkNotice && !loading}
-      <Infobar
-        dismissible={false}
-        --sui-infobar-border-width="0 0 1px"
-        --sui-infobar-message-justify-content="center"
-      >
+      <PaneInfobar>
         {forkNotice}
-      </Infobar>
+      </PaneInfobar>
     {/if}
     <Toolbar disabled={loading || (isNew && creationDisabled)} />
     {#if loading}

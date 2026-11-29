@@ -6,7 +6,7 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Alert, Infobar, Toast } from '@sveltia/ui';
+  import { Alert, Toast } from '@sveltia/ui';
   import { untrack } from 'svelte';
 
   import AssetList from '$lib/components/assets/list/external/asset-list.svelte';
@@ -21,6 +21,7 @@
   import SecondaryToolbar from '$lib/components/assets/list/secondary-toolbar.svelte';
   import RejectedFilesAlertDialog from '$lib/components/assets/shared/rejected-files-alert-dialog.svelte';
   import PageContainerMainArea from '$lib/components/common/page-container-main-area.svelte';
+  import PaneInfobar from '$lib/components/common/pane-infobar.svelte';
   import {
     externalAssets,
     externalAssetSearchTerms,
@@ -101,14 +102,9 @@
   {#snippet mainContent()}
     {#if externalAssetsTruncated.current}
       <!-- The service holds more files than are listed at once, so some of them are left out -->
-      <Infobar
-        status="warning"
-        dismissible={false}
-        --sui-infobar-border-width="0 0 1px"
-        --sui-infobar-message-justify-content="center"
-      >
+      <PaneInfobar status="warning">
         {_('external_assets_truncated')}
-      </Infobar>
+      </PaneInfobar>
     {/if}
     <AssetList />
   {/snippet}

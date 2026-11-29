@@ -2147,7 +2147,8 @@
  * @property {ViewType} type View type.
  * @property {SortingConditions} [sort] Sorting conditions.
  * @property {FilteringConditions} [filter] Filtering conditions.
- * @property {FilteringConditions[]} [filters] Unused.
+ * @property {FilteringConditions[]} [filters] Not used by the Asset Library, which applies one
+ * filter at a time. Declared so the Filter menu, shared with the entry list, can take either view.
  * @property {boolean} [unused] Whether to only show the assets no entry uses, along with the
  * filtering conditions. Repository assets only.
  * @property {GroupingConditions | null} [group] Grouping conditions.

@@ -1,7 +1,7 @@
 import { getAssetBlobURL, getAssetPublicURL } from '$lib/services/assets/info';
 import { isMediaKind } from '$lib/services/assets/kinds';
 import { getAssetReferenceTarget } from '$lib/services/assets/reference-target';
-import { getEntriesByAssets, getEntriesByAssetURL } from '$lib/services/assets/references';
+import { getEntriesByAssets } from '$lib/services/assets/references';
 import { backend } from '$lib/services/backends';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
 import { getMediaMetadata } from '$lib/services/utils/media';
@@ -113,13 +113,7 @@ export const getAssetDetails = async (asset) => {
  * @returns {Promise<Entry[]>} List of entries using the asset.
  */
 export const getAssetUsedEntries = async (asset) => {
-  const { url } = getAssetReferenceTarget(asset);
-
-  if (url) {
-    return getEntriesByAssetURL(url);
-  }
-
-  const [entries] = await getEntriesByAssets([{ asset }]);
+  const [entries] = await getEntriesByAssets([getAssetReferenceTarget(asset)]);
 
   return entries;
 };

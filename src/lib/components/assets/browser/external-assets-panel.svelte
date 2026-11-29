@@ -5,7 +5,7 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { EmptyState, Infobar } from '@sveltia/ui';
+  import { EmptyState } from '@sveltia/ui';
   import { onMount } from 'svelte';
 
   import AssetPath from '$lib/components/assets/browser/asset-path.svelte';
@@ -17,6 +17,7 @@
   import CloudServiceAuth from '$lib/components/assets/shared/cloud-service-auth.svelte';
   import DropZone from '$lib/components/assets/shared/drop-zone.svelte';
   import RejectedFilesAlertDialog from '$lib/components/assets/shared/rejected-files-alert-dialog.svelte';
+  import PaneInfobar from '$lib/components/common/pane-infobar.svelte';
   import {
     getSelectionWithResource,
     trackInsertedExternalAssets,
@@ -470,14 +471,9 @@
   {:else}
     {@render breadcrumb()}
     {#if truncated}
-      <Infobar
-        status="warning"
-        dismissible={false}
-        --sui-infobar-border-width="0 0 1px"
-        --sui-infobar-message-justify-content="center"
-      >
+      <PaneInfobar status="warning">
         {_('external_assets_truncated')}
-      </Infobar>
+      </PaneInfobar>
     {/if}
     <div role="none" class="grid-wrapper">
       <SimpleImageGrid

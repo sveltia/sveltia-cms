@@ -2104,8 +2104,7 @@ describe('assets/info', () => {
     });
 
     it('should look up the entries by the asset itself in an entry-relative folder', async () => {
-      const { getEntriesByAssets, getEntriesByAssetURL } =
-        await import('$lib/services/assets/references');
+      const { getEntriesByAssets } = await import('$lib/services/assets/references');
 
       vi.mocked(getEntriesByAssets).mockResolvedValue([[]]);
 
@@ -2124,11 +2123,10 @@ describe('assets/info', () => {
       // refers to the asset when it resolves to it
       expect(result).toEqual([]);
       expect(vi.mocked(getEntriesByAssets)).toHaveBeenCalledWith([{ asset: entryRelativeAsset }]);
-      expect(vi.mocked(getEntriesByAssetURL)).not.toHaveBeenCalled();
     });
 
-    it('should handle getEntriesByAssetURL with used entries', async () => {
-      const { getEntriesByAssetURL } = await import('$lib/services/assets/references');
+    it('should look up the used entries by the public path of the asset', async () => {
+      const { getEntriesByAssets } = await import('$lib/services/assets/references');
 
       const mockUsedEntry = /** @type {any} */ ({
         id: 'entry-1',
@@ -2137,7 +2135,7 @@ describe('assets/info', () => {
         locales: { en: { path: 'en/entry.md' } },
       });
 
-      vi.mocked(getEntriesByAssetURL).mockResolvedValue([mockUsedEntry]);
+      vi.mocked(getEntriesByAssets).mockResolvedValue([[mockUsedEntry]]);
 
       const mockHandle = {
         getFile: vi.fn(async () => new File(['content'], 'test.jpg', { type: 'image/jpeg' })),
@@ -2150,7 +2148,7 @@ describe('assets/info', () => {
 
       const result = await getAssetUsedEntries(assetWithHandle);
 
-      expect(vi.mocked(getEntriesByAssetURL)).toHaveBeenCalled();
+      expect(vi.mocked(getEntriesByAssets)).toHaveBeenCalledWith([{ url: expect.any(String) }]);
       expect(result).toContain(mockUsedEntry);
     });
 
@@ -2430,8 +2428,8 @@ describe('assets/info', () => {
       expect(result).toBeDefined();
     });
 
-    it('should handle async getEntriesByAssetURL with result', async () => {
-      const { getEntriesByAssetURL } = await import('$lib/services/assets/references');
+    it('should resolve the used entries looked up asynchronously', async () => {
+      const { getEntriesByAssets } = await import('$lib/services/assets/references');
 
       const usedEntries = /** @type {any} */ ([
         {
@@ -2442,7 +2440,7 @@ describe('assets/info', () => {
         },
       ]);
 
-      vi.mocked(getEntriesByAssetURL).mockResolvedValue(usedEntries);
+      vi.mocked(getEntriesByAssets).mockResolvedValue([usedEntries]);
 
       const mockHandle = {
         getFile: vi.fn(async () => new File(['content'], 'test.jpg', { type: 'image/jpeg' })),

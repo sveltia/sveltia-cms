@@ -72,25 +72,15 @@ describe('assets/view/unused', () => {
     );
   });
 
-  it('looks up the assets matched by URL apart from those matched by the asset itself', () => {
-    const assets = [
-      createAsset('a.jpg', true),
-      createAsset('b.jpg'),
-      createAsset('c.jpg', true),
-      createAsset('d.jpg'),
-    ];
+  it('looks up the assets matched by URL along with those matched by the asset itself', () => {
+    const assets = [createAsset('a.jpg', true), createAsset('b.jpg'), createAsset('c.jpg', true)];
 
     usedPaths.add('c.jpg');
-    usedPaths.add('d.jpg');
 
     expect(filterUnusedAssets(assets)).toEqual([assets[0], assets[1]]);
-    expect(findEntriesByAssets).toHaveBeenCalledTimes(2);
-    expect(findEntriesByAssets).toHaveBeenNthCalledWith(1, [{ url: '/b.jpg' }, { url: '/d.jpg' }], {
-      entries: [entry],
-    });
-    expect(findEntriesByAssets).toHaveBeenNthCalledWith(
-      2,
-      [{ asset: assets[0] }, { asset: assets[2] }],
+    expect(findEntriesByAssets).toHaveBeenCalledTimes(1);
+    expect(findEntriesByAssets).toHaveBeenCalledWith(
+      [{ asset: assets[0] }, { url: '/b.jpg' }, { asset: assets[2] }],
       { entries: [entry] },
     );
   });

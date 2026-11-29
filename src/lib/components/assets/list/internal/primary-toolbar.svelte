@@ -1,6 +1,5 @@
 <script>
   import { _, locale as appLocale } from '@sveltia/i18n';
-  import { Infobar } from '@sveltia/ui';
 
   import DownloadAssetsButton from '$lib/components/assets/list/download-assets-button.svelte';
   import CopyAssetsButton from '$lib/components/assets/list/internal/copy-assets-button.svelte';
@@ -10,6 +9,7 @@
   import UploadAssetsButton from '$lib/components/assets/list/internal/upload-assets-button.svelte';
   import PreviewAssetButton from '$lib/components/assets/list/preview-asset-button.svelte';
   import PrimaryToolbar from '$lib/components/assets/list/primary-toolbar.svelte';
+  import PaneInfobar from '$lib/components/common/pane-infobar.svelte';
   import { goBack, goto } from '$lib/services/app/navigation';
   import {
     assetsLocked,
@@ -77,13 +77,9 @@
 </script>
 
 {#if readonly}
-  <Infobar
-    dismissible={false}
-    --sui-infobar-border-width="0 0 1px"
-    --sui-infobar-message-justify-content="center"
-  >
+  <PaneInfobar>
     {getReadonlyMessage('asset_folder', { folder })}
-  </Infobar>
+  </PaneInfobar>
 {/if}
 <PrimaryToolbar rootLabel={folderLabel} {subfolderNames} onBrowse={browseAncestor}>
   {#snippet actions()}

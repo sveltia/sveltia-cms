@@ -217,19 +217,20 @@ let previousAssetGroups = {};
  * reruns when the conditions it uses have actually changed.
  */
 const sortConditions = createStableDerivedState(() => currentView.current.sort);
+
 /**
- * Filtering conditions of the current view. See {@link sortConditions}.
+ * Filtering conditions of the current view, along with whether to only show the assets no entry
+ * uses. See {@link sortConditions}.
  */
-const filterConditions = createStableDerivedState(() => currentView.current.filter);
+const filterConditions = createStableDerivedState(() => ({
+  filter: currentView.current.filter,
+  unused: !!currentView.current.unused,
+}));
+
 /**
  * Grouping conditions of the current view. See {@link sortConditions}.
  */
 const groupConditions = createStableDerivedState(() => currentView.current.group);
-/**
- * Filtering options of the current view: whether to only show the assets no entry uses. See
- * {@link sortConditions}.
- */
-const filterOptions = createStableDerivedState(() => ({ unused: !!currentView.current.unused }));
 
 /**
  * {@link listedAssets} sorted with the current view’s conditions. Sorting is the costliest step, so
@@ -245,7 +246,9 @@ const sortedAssets = createDerivedState(() =>
  * @type {{ readonly current: Asset[] }}
  */
 const filteredAssets = createDerivedState(() =>
-  filterAssets(sortedAssets.current, filterConditions.current, filterOptions.current),
+  filterAssets(sortedAssets.current, filterConditions.current.filter, {
+    unused: filterConditions.current.unused,
+  }),
 );
 
 /**
@@ -296,13 +299,12 @@ createRootEffect(() => {
 // copy of the focused asset, e.g. after it’s replaced, has the same path, so the focus stays.
 createRootEffect(() => {
   const assets = listedAssets.current;
-  const filter = filterConditions.current;
-  const options = filterOptions.current;
+  const { filter, unused } = filterConditions.current;
   const asset = untrack(() => focusedAsset.current);
 
   // Whether an asset is used depends on the entries, so a change to them, e.g. once remote changes
   // are fetched, can hide a selected asset too
-  if (options.unused) {
+  if (unused) {
     void allEntries.current;
   }
 
@@ -313,7 +315,7 @@ createRootEffect(() => {
     !filterAssets(
       assets.filter(({ path }) => path === asset.path),
       filter,
-      options,
+      { unused },
     ).length
   ) {
     focusedAsset.current = undefined;
