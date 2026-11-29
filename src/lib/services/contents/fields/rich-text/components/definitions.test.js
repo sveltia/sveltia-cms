@@ -137,6 +137,16 @@ describe('definitions', () => {
         });
       });
 
+      it('should read a title in parentheses', () => {
+        const groups = { src: '/a.png', alt: 'A', parenthesizedTitle: 'Figure \\(1\\)' };
+
+        expect(IMAGE_COMPONENT.fromBlock({ groups })).toEqual({
+          src: '/a.png',
+          alt: 'A',
+          title: 'Figure (1)',
+        });
+      });
+
       it('should read a title in single quotes', () => {
         const groups = { src: '/a.png', alt: 'A [1]', singleQuotedTitle: "It\\'s" };
 
@@ -170,15 +180,26 @@ describe('definitions', () => {
       });
 
       it('should handle a missing title or missing groups', () => {
+        // A missing value is an empty string, as in a figure or a linked image
         expect(IMAGE_COMPONENT.fromBlock({ groups: { src: '/a.png', alt: '' } })).toEqual({
           src: '/a.png',
           alt: '',
-          title: undefined,
+          title: '',
         });
         expect(IMAGE_COMPONENT.fromBlock({ groups: undefined })).toEqual({
-          src: undefined,
-          alt: undefined,
-          title: undefined,
+          src: '',
+          alt: '',
+          title: '',
+        });
+      });
+
+      it('should trim the values, as in a linked image', () => {
+        const groups = { src: ' /a.png ', alt: ' A ', title: ' T ' };
+
+        expect(IMAGE_COMPONENT.fromBlock({ groups })).toEqual({
+          src: '/a.png',
+          alt: 'A',
+          title: 'T',
         });
       });
 
@@ -369,6 +390,18 @@ describe('definitions', () => {
             groups: { src2: '/a.png', singleQuotedTitle2: "It\\'s", link: '/b' },
           }).title,
         ).toBe("It's");
+      });
+
+      it('should read a title in parentheses', () => {
+        expect(
+          LINKED_IMAGE_COMPONENT.fromBlock({ groups: { src: '/a.png', parenthesizedTitle: 'T' } })
+            .title,
+        ).toBe('T');
+        expect(
+          LINKED_IMAGE_COMPONENT.fromBlock({
+            groups: { src2: '/a.png', parenthesizedTitle2: 'F \\(1\\)', link: '/b' },
+          }).title,
+        ).toBe('F (1)');
       });
 
       it('should unescape the title', () => {

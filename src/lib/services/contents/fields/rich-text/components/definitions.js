@@ -12,6 +12,7 @@ import {
 } from '$lib/services/contents/fields/rich-text/components/utils';
 import {
   getFigurePattern,
+  getImageTitle,
   IMAGE_OR_LINKED_IMAGE_REGEX,
   IMAGE_REGEX,
 } from '$lib/services/contents/fields/rich-text/constants';
@@ -116,18 +117,37 @@ const getFigureProps = (figure, { linked = false } = {}) => {
 };
 
 /**
+ * Get the image field values from a Markdown image matched with `IMAGE_REGEX`, or a Markdown image
+ * or linked image matched with `IMAGE_OR_LINKED_IMAGE_REGEX`.
+ * @param {RegExpMatchArray} match Match.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.linked] Whether the image can be wrapped in a link, which adds the
+ * Link field.
+ * @returns {Record<string, string>} Values.
+ */
+const getImageMatchProps = ({ groups = {} }, { linked = false } = {}) => {
+  const suffix = groups.src2 !== undefined ? '2' : '';
+
+  const props = {
+    src: (groups[`src${suffix}`] ?? '').trim(),
+    alt: unescapeTitle(groups[`alt${suffix}`] ?? '').trim(),
+    title: unescapeTitle(getImageTitle(groups, suffix)?.title ?? '').trim(),
+  };
+
+  return linked ? { ...props, link: (groups.link ?? '').trim() } : props;
+};
+
+/**
  * Get the image field values from a Markdown image, or a `<figure>` element matched with
  * {@link getFigurePattern}.
  * @param {RegExpMatchArray} match Match.
- * @param {(match: RegExpMatchArray) => Record<string, any>} fromImage Function to get the values
- * from a Markdown image.
  * @param {object} [options] Options.
  * @param {boolean} [options.linked] Whether the image can be wrapped in a link.
  * @returns {Record<string, any>} Values.
  */
-const getMatchProps = (match, fromImage, { linked = false } = {}) => {
+const getMatchProps = (match, { linked = false } = {}) => {
   if (match.groups?.figureContent === undefined) {
-    return fromImage(match);
+    return getImageMatchProps(match, { linked });
   }
 
   // The pattern makes sure the element holds an image and a caption
@@ -194,35 +214,6 @@ const IMAGE_COMPONENT_LABELS = {
 };
 
 /**
- * Get the image field values from a Markdown image matched with `IMAGE_REGEX`.
- * @param {RegExpMatchArray} match Match.
- * @returns {Record<string, any>} Values.
- */
-const getImageMatchProps = ({ groups }) => {
-  const { src, alt, title = groups?.singleQuotedTitle } = groups ?? {};
-
-  return { src, alt: alt && unescapeTitle(alt), title: title && unescapeTitle(title) };
-};
-
-/**
- * Get the image field values from a Markdown image or linked image matched with
- * `IMAGE_OR_LINKED_IMAGE_REGEX`.
- * @param {RegExpMatchArray} match Match.
- * @returns {Record<string, any>} Values.
- */
-const getLinkedImageMatchProps = ({ groups }) => {
-  const { src, alt, title, singleQuotedTitle, src2, alt2, title2, singleQuotedTitle2, link } =
-    groups ?? {};
-
-  return {
-    src: (src || src2 || '').trim(),
-    alt: unescapeTitle(alt || alt2 || '').trim(),
-    title: unescapeTitle(title || singleQuotedTitle || title2 || singleQuotedTitle2 || '').trim(),
-    link: (link || '').trim(),
-  };
-};
-
-/**
  * Get the ID of a built-in image component.
  * @param {object} args Arguments.
  * @param {boolean} args.linked Whether the image can be wrapped in a link.
@@ -273,8 +264,7 @@ const createImageComponentDef = ({ linked, captioned = true, getLabel }) => ({
       (linked ? IMAGE_OR_LINKED_IMAGE_REGEX : IMAGE_REGEX).source,
     ].join('|'),
   ),
-  fromBlock: (match) =>
-    getMatchProps(match, linked ? getLinkedImageMatchProps : getImageMatchProps, { linked }),
+  fromBlock: (match) => getMatchProps(match, { linked }),
   toBlock: (props) => {
     const link = linked ? (props.link ?? '') : '';
     const img = toImageMarkdown(props);

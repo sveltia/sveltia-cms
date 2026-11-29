@@ -16,11 +16,12 @@ const SRC_PATTERN = [
 ].join('');
 
 /**
- * Get the pattern matching the title of a Markdown image between the given quotes, without them.
- * @param {string} quote Double or single quote.
+ * Get the pattern matching the title of a Markdown image between the given delimiters, without
+ * them. Neither delimiter can appear in the title unescaped.
+ * @param {string} delimiters Double quote, single quote, or both parentheses.
  * @returns {string} Pattern.
  */
-const getTitlePattern = (quote) => String.raw`(?:[^${quote}\\!]|\\(?!!\[).|!(?!\[))*`;
+const getTitlePattern = (delimiters) => String.raw`(?:[^${delimiters}\\!]|\\(?!!\[).|!(?!\[))*`;
 
 /**
  * Get the pattern matching a Markdown image, with the named groups suffixed as given, so the
@@ -30,19 +31,52 @@ const getTitlePattern = (quote) => String.raw`(?:[^${quote}\\!]|\\(?!!\[).|!(?!\
  */
 export const getImagePattern = (suffix = '') =>
   [
-    String.raw`!\[(?<alt${suffix}>${ALT_PATTERN})\]\((?<src${suffix}>${SRC_PATTERN})`,
+    // Whitespace around the source isn’t part of it, as in CommonMark
+    String.raw`!\[(?<alt${suffix}>${ALT_PATTERN})\]\(\s*(?<src${suffix}>(?!\s)${SRC_PATTERN})`,
     String.raw`(?:(?<![^\\]\s)\s+(?:"(?<title${suffix}>${getTitlePattern('"')})"`,
-    String.raw`|'(?<singleQuotedTitle${suffix}>${getTitlePattern("'")})'))?\)`,
+    String.raw`|'(?<singleQuotedTitle${suffix}>${getTitlePattern("'")})'`,
+    String.raw`|\((?<parenthesizedTitle${suffix}>${getTitlePattern('()')})\)))?`,
+    String.raw`(?:(?<![^\\]\s)\s+)?\)`,
   ].join('');
+
+/**
+ * Delimiters of a Markdown image title, keyed by the name of the group capturing it in
+ * {@link getImagePattern}.
+ * @type {Record<string, [string, string]>}
+ */
+const IMAGE_TITLE_DELIMITERS = {
+  title: ['"', '"'],
+  singleQuotedTitle: ["'", "'"],
+  parenthesizedTitle: ['(', ')'],
+};
+
+/**
+ * Get the title of a Markdown image matched with {@link getImagePattern}, as written, with the
+ * delimiters it’s written in, so it can be written back the same way. An empty title counts as no
+ * title.
+ * @param {Record<string, string | undefined>} groups Named groups of the match.
+ * @param {string} [suffix] Suffix of the group names given to {@link getImagePattern}.
+ * @returns {{ title: string, delimiters: [string, string] } | undefined} Title and delimiters, or
+ * `undefined` if the image has no title.
+ */
+export const getImageTitle = (groups, suffix = '') => {
+  const entry = Object.entries(IMAGE_TITLE_DELIMITERS).find(([name]) => groups[name + suffix]);
+
+  return entry
+    ? { title: /** @type {string} */ (groups[entry[0] + suffix]), delimiters: entry[1] }
+    : undefined;
+};
 
 /**
  * Regular expression to match Markdown images, including those with spaces and brackets in the src,
  * e.g. `![alt text](image.jpg "Image title")`. It also matches images with empty alt text, e.g.
  * `![](image.jpg)`, images with parentheses in the filename, e.g. `![alt](image (1).jpg)`, alt text
  * with balanced brackets, e.g. `![Photo [1]](image.jpg)`, and supports escaped characters like
- * `![alt](image\(1\).jpg)` and titles with escaped quotes. The title can be in double or single
- * quotes, captured as `title` or `singleQuotedTitle`; one in parentheses can’t be told apart from
- * parentheses in the filename, so it’s read as part of the source.
+ * `![alt](image\(1\).jpg)` and titles with escaped quotes. The title can be in double quotes,
+ * single quotes or parentheses, as CommonMark allows, captured as `title`, `singleQuotedTitle` or
+ * `parenthesizedTitle`. Parentheses after a space that end the image, as in `![alt](image (1))`,
+ * are read as a title, as CommonMark does, while those followed by more of the source, as in
+ * `![alt](image (1).jpg)`, are read as part of the source.
  *
  * The pattern runs on untrusted Markdown, so it’s written to match in linear time, like
  * `MARKDOWN_IMAGE_REGEX` in `rich-text/previews/media-sources`, which shares the pattern. Every

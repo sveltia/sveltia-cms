@@ -76,6 +76,7 @@ describe('MARKDOWN_IMAGE_REGEX', () => {
       '![e](my image.jpg)',
       '![f](f.jpg\n"Title on the next line")',
       '![g](g.jpg "Unclosed title)',
+      '![h](/media/h.png (Figure))',
     ].join(' ');
 
     const matches = [...text.matchAll(MARKDOWN_IMAGE_REGEX)];
@@ -88,6 +89,7 @@ describe('MARKDOWN_IMAGE_REGEX', () => {
       'my image.jpg',
       'f.jpg',
       // An unclosed title makes it no image, as in CommonMark
+      '/media/h.png',
     ]);
   });
 
@@ -102,10 +104,11 @@ describe('MARKDOWN_IMAGE_REGEX', () => {
   });
 
   test('matches line breaks around the source, as CommonMark does', () => {
-    const text = '![a\n](a.jpg) ![b](b.jpg\n)';
+    const text = '![a\n](a.jpg) ![b](b.jpg\n) ![c](\nc.jpg)';
     const matches = [...text.matchAll(MARKDOWN_IMAGE_REGEX)];
 
-    expect(matches.map(({ groups }) => groups?.src)).toEqual(['a.jpg', 'b.jpg\n']);
+    // The line breaks aren’t part of the source
+    expect(matches.map(({ groups }) => groups?.src)).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
   });
 
   test('skips an image without a source', () => {
@@ -337,6 +340,29 @@ describe('replaceRichTextMediaSources()', () => {
         'markdown',
       ),
     ).toBe('image.png ![image.png](blob:1 "image.png") ![a](hero-image.png) ![b](c.png)');
+  });
+
+  test('replaces a Markdown image source with whitespace around it, keeping the whitespace', () => {
+    expect(
+      replaceRichTextMediaSources(
+        '![a](  a.png\n"T" ) ![b](\nb.png )',
+        new Map([
+          ['a.png', 'blob:1'],
+          ['b.png', 'blob:2'],
+        ]),
+        'markdown',
+      ),
+    ).toBe('![a](  blob:1\n"T" ) ![b](\nblob:2 )');
+  });
+
+  test('replaces a Markdown image source followed by a title in parentheses, keeping it', () => {
+    expect(
+      replaceRichTextMediaSources(
+        '![Chart](/media/chart.png (Figure))',
+        new Map([['/media/chart.png', 'blob:1']]),
+        'markdown',
+      ),
+    ).toBe('![Chart](blob:1 (Figure))');
   });
 
   test('replaces a Markdown image source wrapped in angle brackets, keeping them', () => {

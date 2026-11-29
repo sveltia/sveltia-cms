@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { getBuiltInComponentDefs } from '$lib/services/contents/fields/rich-text/components/definitions';
 import { IMAGE_OR_LINKED_IMAGE_REGEX } from '$lib/services/contents/fields/rich-text/constants';
+import { expectLinearTime } from '$lib/test/complexity';
 
 import {
   buildMarkdownWithPreviews,
@@ -51,6 +52,77 @@ describe('encodeImageSrc', () => {
         encodeImageSrc(...args),
       ),
     ).toBe("![a](my%20image.png 'Say \"hi\"') [![b](c%20d.png 't')](e)");
+  });
+
+  it('should keep a title in parentheses apart from the URL', () => {
+    const markdown = '![a](/media/chart.png (Figure)) [![b](c d.png (t))](e)';
+
+    expect(
+      markdown.replace(new RegExp(IMAGE_OR_LINKED_IMAGE_REGEX, 'g'), (...args) =>
+        encodeImageSrc(...args),
+      ),
+    ).toBe('![a](/media/chart.png (Figure)) [![b](c%20d.png (t))](e)');
+  });
+
+  it('should keep a title in parentheses apart from the link of a linked image', () => {
+    const markdown = '[![a](b.png)](/my page (Go)) [![c](d.png)](/page (1).html)';
+
+    expect(
+      markdown.replace(new RegExp(IMAGE_OR_LINKED_IMAGE_REGEX, 'g'), (...args) =>
+        encodeImageSrc(...args),
+      ),
+    ).toBe('[![a](b.png)](/my%20page (Go)) [![c](d.png)](/page%20(1).html)');
+  });
+
+  it('should keep a link title with escaped delimiters apart from the URL', () => {
+    const markdown = [
+      '[![a](b.png)](/my page "Say \\"hi\\"")',
+      "[![c](d.png)](/my page 'It\\'s')",
+    ].join(' ');
+
+    expect(
+      markdown.replace(new RegExp(IMAGE_OR_LINKED_IMAGE_REGEX, 'g'), (...args) =>
+        encodeImageSrc(...args),
+      ),
+    ).toBe(
+      ['[![a](b.png)](/my%20page "Say \\"hi\\"")', "[![c](d.png)](/my%20page 'It\\'s')"].join(' '),
+    );
+  });
+
+  it('should find a link title in linear time', () => {
+    /**
+     * Encode a linked image whose link has the given text.
+     * @param {string} link Link.
+     * @returns {string} Encoded Markdown.
+     */
+    const encode = (link) => encodeImageSrc({ alt2: 'a', src2: 'b.png', link });
+
+    [
+      (/** @type {number} */ n) => `/a${' "\\"'.repeat(n)}`,
+      (/** @type {number} */ n) => `/a${' "x"'.repeat(n)} x`,
+      (/** @type {number} */ n) => `/a${' '.repeat(n)}"`,
+      (/** @type {number} */ n) => `/a "${'\\'.repeat(n)}`,
+    ].forEach((build) => expectLinearTime(build, encode, 4000));
+  });
+
+  it('should leave out the whitespace around the link of a linked image', () => {
+    const markdown = '[![a](b.png)]( /my page ) [![c](d.png)](/my page "t" )';
+
+    expect(
+      markdown.replace(new RegExp(IMAGE_OR_LINKED_IMAGE_REGEX, 'g'), (...args) =>
+        encodeImageSrc(...args),
+      ),
+    ).toBe('[![a](b.png)](/my%20page) [![c](d.png)](/my%20page "t")');
+  });
+
+  it('should encode a link with a quote in it, keeping a quoted title apart', () => {
+    const markdown = "[![a](b.png)](/it's my page) [![c](d.png)](/my page \"Say 'hi'\")";
+
+    expect(
+      markdown.replace(new RegExp(IMAGE_OR_LINKED_IMAGE_REGEX, 'g'), (...args) =>
+        encodeImageSrc(...args),
+      ),
+    ).toBe("[![a](b.png)](/it's%20my%20page) [![c](d.png)](/my%20page \"Say 'hi'\")");
   });
 
   it('should encode spaces in image URLs with title', () => {

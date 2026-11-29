@@ -2,7 +2,10 @@ import { getImmutable, immutableLoaded } from '$lib/services/api/immutable';
 import { IMAGE_COMPONENT_IDS } from '$lib/services/contents/fields/rich-text/components/definitions';
 import { findInlineMatches } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
 import { supportsHTML } from '$lib/services/contents/fields/rich-text/components/utils';
-import { IMAGE_OR_LINKED_IMAGE_REGEX } from '$lib/services/contents/fields/rich-text/constants';
+import {
+  getImageTitle,
+  IMAGE_OR_LINKED_IMAGE_REGEX,
+} from '$lib/services/contents/fields/rich-text/constants';
 import {
   getCodeRanges,
   isWithinHTMLBlock,
@@ -89,6 +92,19 @@ const hashString = (str) => {
 };
 
 /**
+ * Regular expression to find the title at the end of the link of a linked image, in double quotes,
+ * single quotes or parentheses, with any of its delimiters escaped, along with the whitespace
+ * before it. See {@link encodeImageSrc}.
+ */
+const LINK_TITLE_REGEX = new RegExp(
+  [
+    String.raw`(?<!\s)\s+`,
+    String.raw`(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\((?:[^()\\]|\\.)*\))$`,
+  ].join(''),
+  's',
+);
+
+/**
  * Encode image URLs in Markdown to ensure spaces are properly handled, including the link of a
  * linked image. E.g. `![alt](my image.png)` -> `![alt](my%20image.png)`.
  * @param {...any} args Arguments from a match of `IMAGE_OR_LINKED_IMAGE_REGEX` or `IMAGE_REGEX`.
@@ -96,31 +112,30 @@ const hashString = (str) => {
  * @see https://github.com/markedjs/marked/issues/1639
  */
 export const encodeImageSrc = (...args) => {
-  const { alt, src, title, singleQuotedTitle, alt2, src2, title2, singleQuotedTitle2, link } =
-    args.at(-1);
+  /** @type {Record<string, string | undefined>} */
+  const groups = args.at(-1);
+  // Whitespace around the link isn’t part of it, as in CommonMark
+  const link = groups.link?.trim();
+  const suffix = groups.src2 !== undefined ? '2' : '';
+  const alt = groups[`alt${suffix}`];
+  const eSrc = /** @type {string} */ (groups[`src${suffix}`]).replaceAll(' ', '%20');
+  // The title is kept in the delimiters it’s written in, as it can contain the other kinds
+  const { title, delimiters: [open, close] = [] } = getImageTitle(groups, suffix) ?? {};
+  const img = title ? `![${alt}](${eSrc} ${open}${title}${close})` : `![${alt}](${eSrc})`;
 
-  if (src2 !== undefined) {
-    // A link with a quote may have a title, which has to be kept apart
-    const eLink = /["']/.test(link) ? link : link.replaceAll(' ', '%20');
-
-    const img = encodeImageSrc({
-      alt: alt2,
-      src: src2,
-      title: title2,
-      singleQuotedTitle: singleQuotedTitle2,
-    });
-
-    return `[${img}](${eLink})`;
+  if (link === undefined) {
+    return img;
   }
 
-  const eSrc = src.replaceAll(' ', '%20');
+  // A title at the end of the link, in any of the delimiters, is kept apart. It can contain its
+  // delimiters escaped, e.g. `"Say \"hi\""`. It’s only looked for at the start of a run of
+  // whitespace, and each part of it can only be matched one way, so the pattern matches in linear
+  // time.
+  const titleIndex = link.search(LINK_TITLE_REGEX);
+  const url = titleIndex > 0 ? link.slice(0, titleIndex) : link;
+  const eLink = `${url.replaceAll(' ', '%20')}${link.slice(url.length)}`;
 
-  // The title is kept in the quotes it’s written in, as it can contain the other kind
-  return title
-    ? `![${alt}](${eSrc} "${title}")`
-    : singleQuotedTitle
-      ? `![${alt}](${eSrc} '${singleQuotedTitle}')`
-      : `![${alt}](${eSrc})`;
+  return `[${img}](${eLink})`;
 };
 
 /**

@@ -225,8 +225,9 @@ const updateMarkdownMediaURLs = (value, callback) =>
       return markup;
     }
 
-    // The source comes right after `![`, the alt text and `](`
-    const start = alt.length + 4;
+    // The source comes after `![`, the alt text, `](` and any whitespace, which the source can’t
+    // start with, so the first occurrence from there is the source
+    const start = markup.indexOf(source, alt.length + 4);
     const newSource = parsed.bracketed ? `<${url}>` : url;
 
     return `${markup.slice(0, start)}${newSource}${markup.slice(start + source.length)}`;
