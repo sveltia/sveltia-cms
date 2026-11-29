@@ -4,6 +4,7 @@ import {
   advancePreparing,
   clearSaveProgress,
   reportCommits,
+  reportRetry,
   saveProgress,
   startPreparing,
 } from '$lib/services/backends/commit-progress';
@@ -46,11 +47,12 @@ describe('commit progress', () => {
   });
 
   test('reports the commits made out of an estimated total', () => {
-    reportCommits(12, 26);
+    reportCommits(12, 26, 'GitLab');
     expect(saveProgress.current).toEqual({
       phase: 'committing',
       done: 12,
       total: 26,
+      service: 'GitLab',
       approximate: true,
     });
   });
@@ -63,6 +65,40 @@ describe('commit progress', () => {
   test('reports nothing for a single commit', () => {
     reportCommits(0, 1);
     expect(saveProgress.current).toBeUndefined();
+  });
+
+  test('reports a wait before a retry, keeping the commits made', () => {
+    reportCommits(2, 5, 'GitLab');
+    reportRetry();
+    expect(saveProgress.current).toEqual({
+      phase: 'retrying',
+      done: 2,
+      total: 5,
+      service: 'GitLab',
+      approximate: true,
+    });
+  });
+
+  test('reports a wait before a retry even for a single commit', () => {
+    reportCommits(0, 1);
+    reportRetry();
+    expect(saveProgress.current).toEqual({
+      phase: 'retrying',
+      done: 0,
+      total: 1,
+      approximate: true,
+    });
+  });
+
+  test('keeps the counts over waits in a row, but not the files prepared', () => {
+    reportCommits(2, 5);
+    reportRetry();
+    reportRetry();
+    expect(saveProgress.current).toMatchObject({ phase: 'retrying', done: 2, total: 5 });
+
+    startPreparing(4);
+    reportRetry();
+    expect(saveProgress.current).toMatchObject({ phase: 'retrying', done: 0, total: 1 });
   });
 
   test('clears the progress', () => {

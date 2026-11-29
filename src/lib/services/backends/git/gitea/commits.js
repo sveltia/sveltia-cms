@@ -8,7 +8,10 @@ import {
   repository,
 } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
-import { isRefusedBeforeCommit } from '$lib/services/backends/git/shared/commit-errors';
+import {
+  isRefusedBeforeCommit,
+  isTooManyRequests,
+} from '$lib/services/backends/git/shared/commit-errors';
 import {
   createCommitTracker,
   runSplitCommits,
@@ -243,7 +246,9 @@ export const _resetLandedFiles = () => {
  * backends do: a request over the body size limit of the instance, or of a proxy in front of it,
  * fails with 413 Content Too Large, which the browser typically reports as a network error. A
  * commit that is too large or times out is retried with half of its files, at which size the
- * following commits stay. A changeset of a usual size therefore still makes a single commit.
+ * following commits stay. A changeset of a usual size therefore still makes a single commit. The
+ * commits are spaced out by a second, and one refused with 429 Too Many
+ * Requests is sent again a couple of times after a wait before the save fails.
  * @param {FileChange[]} changes File changes to be saved.
  * @param {CommitOptions} options Commit options.
  * @returns {Promise<CommitResults>} Commit results, including the commit SHA and updated file SHAs.
@@ -469,6 +474,8 @@ export const commitChanges = async (changes, options) => {
     },
     isBranchUnmoved: tracker.isBranchUnmoved,
     onFailure: tracker.onFailure,
+    isTemporaryFailure: isTooManyRequests,
+    serviceLabel: repository.label,
   });
 
   landed.clear();

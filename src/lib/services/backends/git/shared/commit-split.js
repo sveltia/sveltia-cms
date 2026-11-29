@@ -1,4 +1,10 @@
-import { clearSaveProgress, reportCommits } from '$lib/services/backends/commit-progress';
+import { sleep } from '@sveltia/utils/misc';
+
+import {
+  clearSaveProgress,
+  reportCommits,
+  reportRetry,
+} from '$lib/services/backends/commit-progress';
 import { isUploadFailure } from '$lib/services/backends/git/shared/commit-errors';
 import { assertBranchNotMoved } from '$lib/services/backends/git/shared/commits';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
@@ -77,12 +83,54 @@ export const estimateRemainingCommits = (queue, payloadSize) =>
   Math.max(1, Math.ceil(getPayloadSize(queue) / payloadSize));
 
 /**
+ * Waits before each retry of a commit that has failed temporarily, e.g. with 429 Too Many
+ * Requests, in milliseconds: 2 seconds before the first retry and 4 before the second, so a commit
+ * is sent three times at most. The count starts over after every commit that goes through, so a
+ * long save that is rate limited now and then isn’t given up early.
+ * @see https://github.com/sveltia/sveltia-cms/issues/1206
+ */
+export const DEFAULT_COMMIT_RETRY_DELAYS = [2000, 4000];
+
+/**
+ * Wait between two commits of a split save, in milliseconds, so the service isn’t sent one commit
+ * right after another. A loaded GitLab instance answers a commit sent right after another with 429
+ * Too Many Requests or `4:Deadline Exceeded` more often than not, a Gitea/Forgejo instance can sit
+ * behind a proxy with a rate limit, and GitHub asks for at least a second between requests that
+ * create content, or it may answer with its secondary rate limit.
+ * @see https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#avoid-concurrent-requests
+ * @see https://github.com/sveltia/sveltia-cms/issues/1206
+ */
+export const SPLIT_COMMIT_COOLDOWN = 1000;
+
+/**
+ * Longest wait the service can ask for before a commit is sent again, in milliseconds. A commit it
+ * asks to send again later than that isn’t retried, as the wait would look like a hang.
+ */
+export const MAX_COMMIT_RETRY_DELAY = 60 * 1000;
+
+/**
+ * Get how long to wait before sending a commit again after it has failed temporarily: the given
+ * wait, or longer if the service asks for more with a `Retry-After` header.
+ * @param {any} ex Error the commit has failed with. Its `cause` can carry the `retryAfter` delay,
+ * in milliseconds, the service has asked for.
+ * @param {number} backoff Wait planned for the retry, in milliseconds.
+ * @returns {number} Delay in milliseconds.
+ */
+export const getCommitRetryDelay = (ex, backoff) => {
+  const retryAfter = ex?.cause?.retryAfter;
+
+  return typeof retryAfter === 'number' ? Math.max(backoff, retryAfter) : backoff;
+};
+
+/**
  * Commit the given file additions in groups, each on top of the previous one, reporting the
  * progress as the commits are made. There is always at least one commit, which can have no
  * additions, so a changeset with only deletions is still committed. A group that fails to upload
  * as it’s too large or takes too long is put back and retried with half of its files, provided the
  * branch is still where it was, so the commit hasn’t landed; the following commits stay below the
- * size that failed.
+ * size that failed. A group that fails temporarily, e.g. as the service is rate limiting the
+ * requests, is sent again at the same size after each of the given waits in turn; the service can
+ * also be given a break between commits.
  * @template R
  * @param {object} args Arguments.
  * @param {FileAddition[]} args.queue Additions to be committed in order. Modified in place.
@@ -97,6 +145,16 @@ export const estimateRemainingCommits = (queue, payloadSize) =>
  * @param {(args: { groupSize: number, duration: number, timedOutSize: number }) => number}
  * [args.getNextPayloadSize] Function to size the next commit from the last one, which took the
  * given time in milliseconds. By default, the size stays the same.
+ * @param {(ex: any) => boolean} [args.isTemporaryFailure] Function to check whether a commit has
+ * failed temporarily, and hasn’t landed, so it can be sent again as is after a wait. By default, no
+ * failure is.
+ * @param {number[]} [args.retryDelays] Time to wait before each retry of a commit that has failed
+ * temporarily, in milliseconds, which also sets how many times in a row it’s retried. Default:
+ * {@link DEFAULT_COMMIT_RETRY_DELAYS}.
+ * @param {number} [args.cooldown] Time to wait between two commits, in milliseconds. Default:
+ * {@link SPLIT_COMMIT_COOLDOWN}.
+ * @param {string} [args.serviceLabel] Name of the Git hosting service, e.g. `GitHub`, which the
+ * progress reported names.
  * @returns {Promise<R>} Result of the last commit.
  * @throws {Error} When a commit fails.
  */
@@ -107,18 +165,28 @@ export const runSplitCommits = async ({
   isBranchUnmoved,
   onFailure,
   getNextPayloadSize,
+  isTemporaryFailure,
+  retryDelays = DEFAULT_COMMIT_RETRY_DELAYS,
+  cooldown = SPLIT_COMMIT_COOLDOWN,
+  serviceLabel,
 }) => {
   let payloadSize = initialPayloadSize;
   // Smallest payload that has failed, which the following commits stay below
   let timedOutSize = Infinity;
   let commitCount = 0;
+  // Number of times in a row the current commit has failed temporarily
+  let failureCount = 0;
   /** @type {R} */
   let result = /** @type {any} */ (undefined);
 
   try {
     do {
       // The files still waiting, at the current commit size, make up the commits yet to be made
-      reportCommits(commitCount, commitCount + estimateRemainingCommits(queue, payloadSize));
+      reportCommits(
+        commitCount,
+        commitCount + estimateRemainingCommits(queue, payloadSize),
+        serviceLabel,
+      );
 
       const group = takeAdditions(queue, payloadSize);
       const isLast = !queue.length;
@@ -129,11 +197,27 @@ export const runSplitCommits = async ({
         // eslint-disable-next-line no-await-in-loop
         result = await commitGroup({ group, isLast, commitCount });
       } catch (ex) {
+        if (isTemporaryFailure?.(ex) && failureCount < retryDelays.length) {
+          const delay = getCommitRetryDelay(ex, retryDelays[failureCount]);
+
+          if (delay <= MAX_COMMIT_RETRY_DELAY) {
+            failureCount += 1;
+            queue.unshift(...group);
+            reportRetry();
+            // eslint-disable-next-line no-await-in-loop
+            await sleep(delay);
+            // eslint-disable-next-line no-continue
+            continue;
+          }
+        }
+
         // eslint-disable-next-line no-await-in-loop
         if (group.length > 1 && isUploadFailure(ex) && (await isBranchUnmoved())) {
           queue.unshift(...group);
           timedOutSize = Math.min(timedOutSize, groupSize);
           payloadSize = Math.floor(groupSize / 2);
+          // The smaller group is a commit of its own, which gets its own attempts
+          failureCount = 0;
           // eslint-disable-next-line no-continue
           continue;
         }
@@ -145,6 +229,7 @@ export const runSplitCommits = async ({
       }
 
       commitCount += 1;
+      failureCount = 0;
 
       if (getNextPayloadSize) {
         payloadSize = getNextPayloadSize({
@@ -152,6 +237,11 @@ export const runSplitCommits = async ({
           duration: performance.now() - startTime,
           timedOutSize,
         });
+      }
+
+      if (queue.length && cooldown) {
+        // eslint-disable-next-line no-await-in-loop
+        await sleep(cooldown);
       }
     } while (queue.length);
   } finally {

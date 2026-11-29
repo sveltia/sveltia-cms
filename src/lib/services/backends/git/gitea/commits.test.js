@@ -1,7 +1,9 @@
+import { sleep } from '@sveltia/utils/misc';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { getWorkflowRepository } from '$lib/services/backends/git/gitea/fork';
 import { repository } from '$lib/services/backends/git/gitea/repository';
+import { SPLIT_COMMIT_COOLDOWN } from '$lib/services/backends/git/shared/commit-split';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { getGitHash } from '$lib/services/utils/file';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
@@ -31,6 +33,10 @@ vi.mock('$lib/services/utils/file', async (importOriginal) => ({
 }));
 vi.mock('@sveltia/utils/file', () => ({
   encodeBase64: encodeBase64Mock,
+}));
+vi.mock('@sveltia/utils/misc', async (importOriginal) => ({
+  .../** @type {any} */ (await importOriginal()),
+  sleep: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('$lib/services/backends/git/shared/commits', async (importOriginal) => ({
@@ -1187,6 +1193,48 @@ describe('Gitea Commits Service', () => {
       );
 
       expect(getPaths()).toEqual([['c.jpg'], ['d.jpg', 'b.jpg', 'a.jpg']]);
+    });
+
+    test('waits between split commits', async () => {
+      mockAPI();
+
+      await commitChanges(
+        /** @type {any} */ ([image('a.jpg', 20 * MB), image('b.jpg', 20 * MB)]),
+        options,
+      );
+
+      expect(sleep).toHaveBeenCalledExactlyOnceWith(SPLIT_COMMIT_COOLDOWN);
+    });
+
+    test('sends a commit refused with 429 again after a wait', async () => {
+      const rateLimited = new Error('Server responded with an error', { cause: { status: 429 } });
+
+      mockAPI({ fail: vi.fn((index) => (index === 2 ? rateLimited : undefined)) });
+
+      const result = await commitChanges(
+        /** @type {any} */ ([image('a.jpg', 20 * MB), image('b.jpg', 20 * MB)]),
+        options,
+      );
+
+      // The same commit goes again, without the branch being checked for it
+      expect(getPaths()).toEqual([['a.jpg'], ['b.jpg'], ['b.jpg']]);
+      expect(fetchAPIMock.mock.calls.filter(([path]) => path.includes('/branches/'))).toHaveLength(
+        0,
+      );
+      expect(vi.mocked(sleep).mock.calls).toEqual([[SPLIT_COMMIT_COOLDOWN], [2000]]);
+      expect(result.sha).toBe('c3');
+    });
+
+    test('gives up on a commit refused with 429 three times in a row', async () => {
+      const rateLimited = new Error('Server responded with an error', { cause: { status: 429 } });
+
+      mockAPI({ fail: vi.fn(() => rateLimited) });
+
+      await expect(
+        commitChanges(/** @type {any} */ ([image('a.jpg', MB)]), options),
+      ).rejects.toThrow(rateLimited);
+      expect(getPaths()).toHaveLength(3);
+      expect(vi.mocked(sleep).mock.calls).toEqual([[2000], [4000]]);
     });
 
     test('reports a colleague’s commit that came in between two commits', async () => {

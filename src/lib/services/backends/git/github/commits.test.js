@@ -19,6 +19,7 @@ import { getBranchRepository, getWorkflowRepository } from '$lib/services/backen
 import { createGitDataCommit } from '$lib/services/backends/git/github/git-data';
 import { repository } from '$lib/services/backends/git/github/repository';
 import { fetchGraphQL } from '$lib/services/backends/git/shared/api';
+import { SPLIT_COMMIT_COOLDOWN } from '$lib/services/backends/git/shared/commit-split';
 import {
   createCommitMessage,
   signOffCommitMessage,
@@ -30,7 +31,14 @@ import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 // Mock dependencies
 vi.mock('$lib/services/backends/git/github/fork');
-vi.mock('$lib/services/backends/git/github/git-data');
+vi.mock('$lib/services/backends/git/github/git-data', async (importOriginal) => {
+  const { isSecondaryRateLimitError, RATE_LIMIT_DELAYS } = /** @type {any} */ (
+    await importOriginal()
+  );
+
+  // The rate limit is told and waited for as the real module does
+  return { createGitDataCommit: vi.fn(), isSecondaryRateLimitError, RATE_LIMIT_DELAYS };
+});
 vi.mock('$lib/services/user/account.svelte', () => ({ user: { account: undefined } }));
 vi.mock('$lib/services/backends/git/github/repository');
 vi.mock('$lib/services/backends/git/shared/api');
@@ -1037,6 +1045,86 @@ describe('GitHub commits service', () => {
   });
 
   describe('commitChanges with a large changeset', () => {
+    const halfPayload = 'a'.repeat(MAX_COMMIT_PAYLOAD_SIZE / 2 + 1);
+
+    const imageChanges = /** @type {any[]} */ ([
+      { action: 'create', path: 'images/image1.webp', data: new File(['1'], 'image1.webp') },
+      { action: 'create', path: 'images/image2.webp', data: new File(['2'], 'image2.webp') },
+    ]);
+
+    /**
+     * Get a commit response.
+     * @param {string} oid Commit SHA.
+     * @returns {any} Response.
+     */
+    const committed = (oid) => ({
+      createCommitOnBranch: { commit: { oid, committedDate: '2023-01-01T00:00:00Z' } },
+    });
+
+    const secondaryRateLimit = new Error('Server responded with an error', {
+      cause: { status: 403, message: 'You have exceeded a secondary rate limit.' },
+    });
+
+    test('waits between split commits', async () => {
+      repositoryHead.current = 'loaded-head-sha';
+      vi.mocked(encodeBase64).mockResolvedValue(halfPayload);
+      vi.mocked(fetchGraphQL)
+        .mockResolvedValueOnce(committed('sha-1'))
+        .mockResolvedValueOnce(committed('sha-2'));
+
+      await commitChanges(imageChanges, /** @type {any} */ ({ commitType: 'uploadMedia' }));
+
+      expect(sleep).toHaveBeenCalledExactlyOnceWith(SPLIT_COMMIT_COOLDOWN);
+    });
+
+    test('sends a commit refused by the secondary rate limit again after a long wait', async () => {
+      repositoryHead.current = 'loaded-head-sha';
+      vi.mocked(encodeBase64).mockResolvedValue(halfPayload);
+      vi.mocked(fetchGraphQL)
+        .mockResolvedValueOnce(committed('sha-1'))
+        .mockRejectedValueOnce(secondaryRateLimit)
+        // The branch is checked for someone else’s commit after the refusal
+        .mockResolvedValueOnce({ repository: { ref: { target: { oid: 'sha-1' } } } })
+        .mockResolvedValueOnce(committed('sha-2'));
+
+      const result = await commitChanges(
+        imageChanges,
+        /** @type {any} */ ({ commitType: 'uploadMedia' }),
+      );
+
+      expect(result.sha).toBe('sha-2');
+      expect(vi.mocked(sleep).mock.calls).toEqual([[SPLIT_COMMIT_COOLDOWN], [15_000]]);
+
+      const inputs = vi
+        .mocked(fetchGraphQL)
+        .mock.calls.filter(([query]) => query.includes('createCommitOnBranch'))
+        .map(([, variables]) => /** @type {any} */ (variables).input);
+
+      // The same commit goes on top of the same head
+      expect(inputs).toHaveLength(3);
+      expect(inputs[2]).toEqual(inputs[1]);
+      expect(inputs[2].expectedHeadOid).toBe('sha-1');
+    });
+
+    test('gives up on the secondary rate limit after three retries', async () => {
+      repositoryHead.current = 'loaded-head-sha';
+      vi.mocked(fetchGraphQL).mockImplementation(async (query) => {
+        if (query.includes('createCommitOnBranch')) {
+          throw secondaryRateLimit;
+        }
+
+        return { repository: { ref: { target: { oid: 'loaded-head-sha' } } } };
+      });
+
+      await expect(
+        commitChanges(
+          /** @type {any} */ ([{ action: 'create', path: 'a.md', data: 'a' }]),
+          /** @type {any} */ ({ commitType: 'create' }),
+        ),
+      ).rejects.toThrow(secondaryRateLimit);
+      expect(vi.mocked(sleep).mock.calls).toEqual([[15_000], [30_000], [60_000]]);
+    });
+
     test('commits the changes in several commits, each on top of the previous one', async () => {
       repositoryHead.current = 'loaded-head-sha';
 
@@ -1640,6 +1728,24 @@ describe('GitHub commits service', () => {
       expect(result.sha).toBe('new-sha');
       expect(result.files['content/a.md']).toEqual({ sha: 'a-sha' });
       expect(result.files['images/big.jpg']).toEqual({ sha: 'big-sha', file: big });
+    });
+
+    test('leaves a rate limit to the Git Data API, which waits for each request itself', async () => {
+      user.account = /** @type {any} */ ({ commitAuthor: { mode: 'user', ...AUTHOR } });
+      repositoryHead.current = 'head-sha';
+      vi.mocked(createGitDataCommit).mockRejectedValue(
+        new Error('Server responded with an error', { cause: { status: 429 } }),
+      );
+      // The branch is where the save expects it
+      vi.mocked(fetchGraphQL).mockResolvedValue({
+        repository: { ref: { target: { oid: 'head-sha' } } },
+      });
+
+      await expect(
+        commitChanges(CHANGES, /** @type {any} */ ({ commitType: 'create' })),
+      ).rejects.toThrow('Server responded with an error');
+      expect(createGitDataCommit).toHaveBeenCalledOnce();
+      expect(sleep).not.toHaveBeenCalled();
     });
 
     test('reports a commit refused because the branch has moved', async () => {

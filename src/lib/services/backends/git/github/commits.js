@@ -1,7 +1,11 @@
 import { encodeBase64 } from '@sveltia/utils/file';
 
 import { getBranchRepository } from '$lib/services/backends/git/github/fork';
-import { createGitDataCommit } from '$lib/services/backends/git/github/git-data';
+import {
+  createGitDataCommit,
+  isSecondaryRateLimitError,
+  RATE_LIMIT_DELAYS,
+} from '$lib/services/backends/git/github/git-data';
 import { fetchAliasedBatch } from '$lib/services/backends/git/github/graphql';
 import { repository } from '$lib/services/backends/git/github/repository';
 import { fetchGraphQL } from '$lib/services/backends/git/shared/api';
@@ -469,7 +473,9 @@ const createCommit = async ({ onWorkflowBranch, author, coAuthor, onBranchHead, 
  * Save entries or assets remotely. The changes normally go into a single commit, but a large
  * changeset, typically an entry with many new images, is split into several commits made one after
  * another, with the entry files in the last one. The size of each commit follows the upload speed
- * measured on the previous one, and a commit that times out is retried with fewer files.
+ * measured on the previous one, and a commit that times out is retried with fewer files. The
+ * commits are spaced out by a second, and one refused by the secondary rate
+ * limit is sent again after the waits GitHub asks for before the save fails.
  * @param {FileChange[]} changes File changes to be saved.
  * @param {CommitOptions} options Commit options.
  * @returns {Promise<CommitResults>} Commit results, including the commit SHA and updated file SHAs.
@@ -594,6 +600,12 @@ export const commitChanges = async (changes, options) => {
      */
     getNextPayloadSize: ({ groupSize, duration, timedOutSize }) =>
       Math.min(getNextPayloadSize(groupSize, duration), timedOutSize - 1),
+    // A commit refused by the rate limit is sent again after a wait, which GitHub wants to be long.
+    // The commit goes on top of the expected head, so a repeat of one that has landed is refused.
+    // The Git Data API already waits for each request it sends, and makes a single commit
+    isTemporaryFailure: author ? undefined : isSecondaryRateLimitError,
+    retryDelays: RATE_LIMIT_DELAYS,
+    serviceLabel: repository.label,
   });
 
   return {

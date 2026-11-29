@@ -16,6 +16,7 @@ import {
 import { repository } from '$lib/services/backends/git/gitlab/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
+import { SPLIT_COMMIT_COOLDOWN } from '$lib/services/backends/git/shared/commit-split';
 import {
   createCommitMessage,
   signOffCommitMessage,
@@ -775,6 +776,10 @@ describe('GitLab commits service', () => {
       cause: { status: 400, message: '4:Deadline Exceeded.' },
     });
 
+    const rateLimited = new Error('Server responded with an error', {
+      cause: { status: 429, message: 'Too Many Requests' },
+    });
+
     /**
      * Answer the GraphQL queries: the blobs on a commit with the given ones, and the last commit
      * with the given branch head.
@@ -1194,8 +1199,12 @@ describe('GitLab commits service', () => {
         [['create', 'gallery/x/002.jpg']],
       ]);
       expect(fetchAPI).toHaveBeenCalledTimes(2);
-      expect(sleep).toHaveBeenCalledTimes(2);
-      expect(sleep).toHaveBeenCalledWith(LANDED_COMMIT_RECHECK_INTERVAL);
+      // A break after the first commit, then two more lookups of the branch
+      expect(vi.mocked(sleep).mock.calls).toEqual([
+        [SPLIT_COMMIT_COOLDOWN],
+        [LANDED_COMMIT_RECHECK_INTERVAL],
+        [LANDED_COMMIT_RECHECK_INTERVAL],
+      ]);
       expect(fetchGraphQL).toHaveBeenCalledWith(expect.stringContaining('lfsOid'), {
         fullPath: 'test-owner/test-repo',
         branch: 'c2',
@@ -1234,10 +1243,10 @@ describe('GitLab commits service', () => {
       ]);
       expect(result.sha).toBe('c2');
       expect(result.parentSha).toBe('head0');
-      expect(sleep).not.toHaveBeenCalled();
+      expect(sleep).toHaveBeenCalledExactlyOnceWith(SPLIT_COMMIT_COOLDOWN);
     });
 
-    test('gives up on a deadline-exceeded commit that hasn’t landed after a few checks', async () => {
+    test('retries a deadline-exceeded commit that hasn’t landed three times before failing', async () => {
       vi.mocked(fetchAPI).mockRejectedValue(deadlineExceeded);
       vi.mocked(fetchAPIOrUndefined).mockResolvedValue({ commit: { id: 'head0' } });
       // Gitaly makes the commit after all once the branch has been checked for it
@@ -1249,13 +1258,169 @@ describe('GitLab commits service', () => {
           /** @type {any} */ ({ commitType: 'uploadMedia' }),
         ),
       ).rejects.toThrow(deadlineExceeded);
-      // The commit isn’t halved and sent again, as the deadline isn’t about its size
-      expect(fetchAPI).toHaveBeenCalledOnce();
-      expect(fetchAPIOrUndefined).toHaveBeenCalledTimes(4);
-      expect(sleep).toHaveBeenCalledTimes(3);
+      // The commit isn’t halved, as the deadline isn’t about its size, but sent again as is
+      expect(getActions()).toEqual([
+        [
+          ['create', 'a.jpg'],
+          ['create', 'b.jpg'],
+        ],
+        [
+          ['create', 'a.jpg'],
+          ['create', 'b.jpg'],
+        ],
+        [
+          ['create', 'a.jpg'],
+          ['create', 'b.jpg'],
+        ],
+      ]);
+      // The branch is checked four times after each failure, and once more before each retry
+      expect(fetchAPIOrUndefined).toHaveBeenCalledTimes(14);
+      expect(sleep).toHaveBeenCalledWith(2000);
+      expect(sleep).toHaveBeenCalledWith(4000);
+      expect(sleep).toHaveBeenCalledTimes(11);
       // The late commit isn’t taken for a colleague’s change
       expect(fetchGraphQL).not.toHaveBeenCalled();
       expect(repositoryHead.current).toBe('head0');
+      expect(saveProgress.current).toBeUndefined();
+    });
+
+    test('takes a deadline-exceeded commit that landed during the wait before a retry', async () => {
+      vi.mocked(fetchAPI).mockRejectedValueOnce(deadlineExceeded);
+      // The branch hasn’t moved after the failure, but has by the time of the retry
+      vi.mocked(fetchAPIOrUndefined)
+        .mockResolvedValueOnce({ commit: { id: 'head0' } })
+        .mockResolvedValueOnce({ commit: { id: 'head0' } })
+        .mockResolvedValueOnce({ commit: { id: 'head0' } })
+        .mockResolvedValueOnce({ commit: { id: 'head0' } })
+        .mockResolvedValue({
+          commit: { id: 'c1', committed_date: '2026-11-01T12:00:00Z', parent_ids: ['head0'] },
+        });
+      mockGraphQL({ blobs: [{ path: 'a.jpg', oid: 'hash' }] });
+
+      const result = await commitChanges(
+        /** @type {any} */ ([image('a.jpg', MB)]),
+        /** @type {any} */ ({ commitType: 'uploadMedia' }),
+      );
+
+      // The commit isn’t sent again
+      expect(fetchAPI).toHaveBeenCalledOnce();
+      expect(fetchAPIOrUndefined).toHaveBeenCalledTimes(5);
+      expect(result.sha).toBe('c1');
+      expect(result.parentSha).toBe('head0');
+    });
+
+    test('checks for a deadline-exceeded commit before a retry that follows a 429', async () => {
+      vi.mocked(fetchAPI)
+        .mockRejectedValueOnce(deadlineExceeded)
+        .mockRejectedValueOnce(rateLimited);
+      // The branch hasn’t moved after the deadline, nor before the first retry, but has by the time
+      // of the second one
+      vi.mocked(fetchAPIOrUndefined)
+        .mockResolvedValueOnce({ commit: { id: 'head0' } })
+        .mockResolvedValueOnce({ commit: { id: 'head0' } })
+        .mockResolvedValueOnce({ commit: { id: 'head0' } })
+        .mockResolvedValueOnce({ commit: { id: 'head0' } })
+        .mockResolvedValueOnce({ commit: { id: 'head0' } })
+        .mockResolvedValue({
+          commit: { id: 'c1', committed_date: '2026-11-01T12:00:00Z', parent_ids: ['head0'] },
+        });
+      mockGraphQL({ blobs: [{ path: 'a.jpg', oid: 'hash' }] });
+
+      const result = await commitChanges(
+        /** @type {any} */ ([image('a.jpg', MB)]),
+        /** @type {any} */ ({ commitType: 'uploadMedia' }),
+      );
+
+      // The commit isn’t sent a third time
+      expect(fetchAPI).toHaveBeenCalledTimes(2);
+      expect(fetchAPIOrUndefined).toHaveBeenCalledTimes(6);
+      expect(result.sha).toBe('c1');
+    });
+
+    test('waits between split commits', async () => {
+      mockCommits();
+
+      await commitChanges(
+        /** @type {any} */ ([image('a.jpg', 40 * MB), image('b.jpg', 40 * MB)]),
+        /** @type {any} */ ({ commitType: 'uploadMedia' }),
+      );
+
+      expect(sleep).toHaveBeenCalledExactlyOnceWith(SPLIT_COMMIT_COOLDOWN);
+    });
+
+    test('retries a 429 on the second commit without looking for a landed commit', async () => {
+      vi.mocked(fetchAPI)
+        .mockResolvedValueOnce({ id: 'c1', committed_date: '2026-11-01T12:00:00Z' })
+        .mockRejectedValueOnce(rateLimited)
+        .mockResolvedValueOnce({ id: 'c2', committed_date: '2026-11-01T12:00:00Z' });
+
+      const result = await commitChanges(
+        /** @type {any} */ ([image('a.jpg', 40 * MB), image('b.jpg', 40 * MB)]),
+        /** @type {any} */ ({ commitType: 'uploadMedia' }),
+      );
+
+      expect(result.sha).toBe('c2');
+      expect(vi.mocked(sleep).mock.calls).toEqual([[SPLIT_COMMIT_COOLDOWN], [2000]]);
+      expect(getActions()).toEqual([
+        [['create', 'a.jpg']],
+        [['create', 'b.jpg']],
+        [['create', 'b.jpg']],
+      ]);
+      // A 429 is refused before the commit, so the branch isn’t checked for it
+      expect(fetchAPIOrUndefined).not.toHaveBeenCalled();
+    });
+
+    test('waits as long as GitLab asks before retrying a 429', async () => {
+      vi.mocked(fetchAPI)
+        .mockRejectedValueOnce(
+          new Error('Server responded with an error', {
+            cause: { status: 429, retryAfter: 7000 },
+          }),
+        )
+        .mockResolvedValueOnce({ id: 'c1', committed_date: '2026-11-01T12:00:00Z' });
+
+      await commitChanges(
+        /** @type {any} */ ([image('a.jpg', MB)]),
+        /** @type {any} */ ({ commitType: 'uploadMedia' }),
+      );
+
+      expect(sleep).toHaveBeenCalledExactlyOnceWith(7000);
+    });
+
+    test('resets the retry counter after a successful commit', async () => {
+      vi.mocked(fetchAPI)
+        .mockRejectedValueOnce(rateLimited)
+        .mockRejectedValueOnce(rateLimited)
+        .mockResolvedValueOnce({ id: 'c1', committed_date: '2026-11-01T12:00:00Z' })
+        .mockRejectedValueOnce(rateLimited)
+        .mockRejectedValueOnce(rateLimited)
+        .mockResolvedValueOnce({ id: 'c2', committed_date: '2026-11-01T12:00:00Z' });
+
+      const result = await commitChanges(
+        /** @type {any} */ ([image('a.jpg', 40 * MB), image('b.jpg', 40 * MB)]),
+        /** @type {any} */ ({ commitType: 'uploadMedia' }),
+      );
+
+      expect(result.sha).toBe('c2');
+      expect(vi.mocked(sleep).mock.calls).toEqual([
+        [2000],
+        [4000],
+        [SPLIT_COMMIT_COOLDOWN],
+        [2000],
+        [4000],
+      ]);
+    });
+
+    test('reports the last 429 after three attempts in a row', async () => {
+      vi.mocked(fetchAPI).mockRejectedValue(rateLimited);
+
+      await expect(
+        commitChanges(
+          /** @type {any} */ ([image('a.jpg', MB)]),
+          /** @type {any} */ ({ commitType: 'uploadMedia' }),
+        ),
+      ).rejects.toThrow(rateLimited);
+      expect(fetchAPI).toHaveBeenCalledTimes(3);
     });
 
     test('gives up on a deadline-exceeded commit when the branch can’t be looked up', async () => {
@@ -1269,8 +1434,9 @@ describe('GitLab commits service', () => {
           /** @type {any} */ ({ commitType: 'uploadMedia' }),
         ),
       ).rejects.toThrow(deadlineExceeded);
-      expect(fetchAPIOrUndefined).toHaveBeenCalledTimes(4);
-      expect(sleep).toHaveBeenCalledTimes(3);
+      expect(fetchAPI).toHaveBeenCalledTimes(3);
+      expect(fetchAPIOrUndefined).toHaveBeenCalledTimes(14);
+      expect(sleep).toHaveBeenCalledTimes(11);
     });
 
     test('takes a refused repeat of a commit that landed for the commit', async () => {
@@ -1371,6 +1537,8 @@ describe('GitLab commits service', () => {
         ),
       ).rejects.toThrow(deadlineExceeded);
       expect(fetchAPIOrUndefined).not.toHaveBeenCalled();
+      // Nor is the commit sent again, as it can’t be told whether the first attempt has landed
+      expect(fetchAPI).toHaveBeenCalledOnce();
     });
 
     test('keeps the original error when the landed commit can’t be checked', async () => {

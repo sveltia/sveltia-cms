@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import {
   isDeadlineExceeded,
   isRefusedBeforeCommit,
+  isTooManyRequests,
   isUploadFailure,
 } from '$lib/services/backends/git/shared/commit-errors';
 
@@ -44,6 +45,15 @@ describe('isRefusedBeforeCommit', () => {
   test('takes the other statuses a service refuses a request with', () => {
     expect(isRefusedBeforeCommit(createError({ status: 422 }), [422])).toBe(true);
     expect(isRefusedBeforeCommit(createError({ status: 403 }), [422])).toBe(true);
+  });
+});
+
+describe('isTooManyRequests', () => {
+  test('tells a 429 from other failures', () => {
+    expect(isTooManyRequests({ cause: { status: 429 } })).toBe(true);
+    expect(isTooManyRequests({ cause: { status: 403 } })).toBe(false);
+    expect(isTooManyRequests(new Error('Failed to send the request'))).toBe(false);
+    expect(isTooManyRequests(undefined)).toBe(false);
   });
 });
 

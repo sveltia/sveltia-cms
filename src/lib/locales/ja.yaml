@@ -1824,10 +1824,13 @@ entry_sidebar:
 
 # Status shown next to the Save button while an entry with many new files is being saved
 # {$done} and {$total} are the number of files prepared and to prepare, or the number of commits
-# made and the estimated number of commits in all
+# made and the estimated number of commits in all; {$service} is the Git hosting service, e.g.
+# GitHub or GitLab. `retrying` is shown while waiting to send a commit again after the server has
+# turned it down for the time being, e.g. as it’s rate limiting requests
 save_progress:
   preparing: 'ファイルを準備中: {$done} / {$total}'
-  committing: 'GitHub に保存中: {$done} / 約 {$total} コミット'
+  committing: '{$service} に保存中: {$done} / 約 {$total} コミット'
+  retrying: 'サーバーが混み合っています。再試行を待っています…'
 
 # Entry save error dialog
 saving_entry:

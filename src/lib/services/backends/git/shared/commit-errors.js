@@ -37,6 +37,15 @@ export const isRefusedBeforeCommit = (ex, otherStatuses = []) =>
   [...REFUSED_STATUSES, ...otherStatuses].includes(ex?.cause?.status);
 
 /**
+ * Check if a commit request has been refused with 429 Too Many Requests, as the service, or a proxy
+ * in front of it, is rate limiting the requests. It comes before the request gets to the
+ * repository, so the commit can be sent again as is after a wait.
+ * @param {any} ex Error thrown.
+ * @returns {boolean} Result.
+ */
+export const isTooManyRequests = (ex) => ex?.cause?.status === 429;
+
+/**
  * Check if a commit request has failed with `4:Deadline Exceeded`, which GitLab answers with 400
  * Bad Request when Gitaly, its Git storage service, has taken too long over the commit. Unlike
  * other 400 errors, it doesn’t mean the commit has been refused: Gitaly may have made it before or

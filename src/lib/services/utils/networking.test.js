@@ -588,8 +588,9 @@ describe('sendRequest', () => {
 
     mockFetch.mockResolvedValue(response);
 
+    // The wait is passed on, for a caller that retries the request on its own later
     await expect(sendRequest('https://api.example.com/data')).rejects.toMatchObject({
-      cause: { status: 429 },
+      cause: { status: 429, retryAfter: 60000 },
     });
     expect(await sendRequest('https://api.example.com/data', {}, { responseType: 'raw' })).toBe(
       response,
@@ -613,6 +614,25 @@ describe('sendRequest', () => {
       expect(mockFetch).toHaveBeenCalledTimes(1);
     },
   );
+
+  test('should pass on the wait the server asks for with an error it isn’t retried for', async () => {
+    mockFetch.mockResolvedValue(
+      new Response(JSON.stringify({ message: 'Too many requests' }), {
+        status: 429,
+        headers: { 'Retry-After': '3' },
+      }),
+    );
+
+    await expect(
+      sendRequest(
+        'https://api.example.com/commits',
+        { method: 'POST', body: /** @type {any} */ ({ branch: 'main' }) },
+        { retryable: true },
+      ),
+    ).rejects.toMatchObject({
+      cause: { status: 429, message: 'Too many requests', retryAfter: 3000 },
+    });
+  });
 
   test('should keep a request retryable after refreshing the token', async () => {
     mockFetch.mockResolvedValueOnce({

@@ -1,15 +1,25 @@
+import { sleep } from '@sveltia/utils/misc';
 import { describe, expect, test, vi } from 'vitest';
 
 import { saveProgress } from '$lib/services/backends/commit-progress';
 import {
   createCommitTracker,
+  DEFAULT_COMMIT_RETRY_DELAYS,
   estimateRemainingCommits,
+  getCommitRetryDelay,
   getPayloadSize,
+  MAX_COMMIT_RETRY_DELAY,
   runSplitCommits,
   sortAdditions,
+  SPLIT_COMMIT_COOLDOWN,
   takeAdditions,
 } from '$lib/services/backends/git/shared/commit-split';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
+
+vi.mock('@sveltia/utils/misc', async (importOriginal) => ({
+  .../** @type {any} */ (await importOriginal()),
+  sleep: vi.fn().mockResolvedValue(undefined),
+}));
 
 describe('sortAdditions', () => {
   /**
@@ -138,6 +148,25 @@ describe('runSplitCommits', () => {
     expect(saveProgress.current).toBeUndefined();
   });
 
+  test('names the service in the progress reported', async () => {
+    /** @type {any[]} */
+    const reported = [];
+
+    await runSplitCommits({
+      queue: createQueue([4, 4]),
+      payloadSize: 4,
+      commitGroup: vi.fn(async () => {
+        reported.push(saveProgress.current?.service);
+
+        return 'commit';
+      }),
+      isBranchUnmoved: vi.fn(),
+      serviceLabel: 'Forgejo',
+    });
+
+    expect(reported).toEqual(['Forgejo', 'Forgejo']);
+  });
+
   test('makes a single commit for no additions', async () => {
     const commitGroup = vi.fn(async () => 'commit');
 
@@ -234,6 +263,233 @@ describe('runSplitCommits', () => {
       }),
     ).rejects.toBe(uploadFailure);
     expect(isBranchUnmoved).toHaveBeenCalledOnce();
+  });
+
+  test('waits between commits, but not before the first or after the last', async () => {
+    const commitGroup = vi.fn(async () => {
+      // The wait comes after the previous commit, not before this one
+      expect(sleep).toHaveBeenCalledTimes(commitGroup.mock.calls.length - 1);
+
+      return 'commit';
+    });
+
+    await runSplitCommits({
+      queue: createQueue([4, 4, 4]),
+      payloadSize: 4,
+      commitGroup,
+      isBranchUnmoved: vi.fn(),
+      cooldown: 1000,
+    });
+
+    expect(commitGroup).toHaveBeenCalledTimes(3);
+    expect(vi.mocked(sleep).mock.calls).toEqual([[1000], [1000]]);
+  });
+
+  test('waits a second between commits by default, or not at all if told so', async () => {
+    await runSplitCommits({
+      queue: createQueue([4, 4]),
+      payloadSize: 4,
+      commitGroup: vi.fn(async () => 'commit'),
+      isBranchUnmoved: vi.fn(),
+    });
+
+    expect(sleep).toHaveBeenCalledExactlyOnceWith(SPLIT_COMMIT_COOLDOWN);
+
+    await runSplitCommits({
+      queue: createQueue([4, 4]),
+      payloadSize: 4,
+      commitGroup: vi.fn(async () => 'commit'),
+      isBranchUnmoved: vi.fn(),
+      cooldown: 0,
+    });
+
+    expect(sleep).toHaveBeenCalledOnce();
+  });
+
+  test('sends a commit that failed temporarily again at the same size after a wait', async () => {
+    const rateLimited = new Error('Too Many Requests', { cause: { status: 429 } });
+    /** @type {any[]} */
+    const calls = [];
+    const isBranchUnmoved = vi.fn(async () => true);
+    /** @type {any[]} */
+    const progress = [];
+
+    vi.mocked(sleep).mockImplementationOnce(async () => {
+      progress.push(saveProgress.current?.phase);
+    });
+
+    const result = await runSplitCommits({
+      queue: createQueue([4, 4, 4, 4]),
+      payloadSize: 8,
+      commitGroup: vi.fn(async ({ group, commitCount }) => {
+        calls.push([group.map((/** @type {any} */ { path }) => path), commitCount]);
+
+        if (calls.length === 2) {
+          throw rateLimited;
+        }
+
+        return `commit-${commitCount}`;
+      }),
+      isBranchUnmoved,
+      isTemporaryFailure: vi.fn((ex) => ex?.cause?.status === 429),
+      cooldown: 0,
+    });
+
+    // The group isn’t halved
+    expect(calls).toEqual([
+      [['file-0', 'file-1'], 0],
+      [['file-2', 'file-3'], 1],
+      [['file-2', 'file-3'], 1],
+    ]);
+    expect(result).toBe('commit-1');
+    expect(isBranchUnmoved).not.toHaveBeenCalled();
+    expect(sleep).toHaveBeenCalledExactlyOnceWith(DEFAULT_COMMIT_RETRY_DELAYS[0]);
+    // The wait is reported, so the save doesn’t look stuck
+    expect(progress).toEqual(['retrying']);
+  });
+
+  test('gives up on a temporary failure after three attempts in a row', async () => {
+    const rateLimited = new Error('Too Many Requests', { cause: { status: 429 } });
+    const onFailure = vi.fn();
+
+    const commitGroup = vi.fn(async () => {
+      throw rateLimited;
+    });
+
+    await expect(
+      runSplitCommits({
+        queue: createQueue([4]),
+        payloadSize: 8,
+        commitGroup,
+        isBranchUnmoved: vi.fn(),
+        onFailure,
+        isTemporaryFailure: vi.fn(() => true),
+      }),
+    ).rejects.toBe(rateLimited);
+    expect(commitGroup).toHaveBeenCalledTimes(3);
+    expect(vi.mocked(sleep).mock.calls).toEqual([[2000], [4000]]);
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith(rateLimited, { commitCount: 0 });
+    expect(saveProgress.current).toBeUndefined();
+  });
+
+  test('starts counting the temporary failures over after a commit has gone through', async () => {
+    const rateLimited = new Error('Too Many Requests', { cause: { status: 429 } });
+    let count = 0;
+
+    // Two failures, a commit, then two more failures and a commit: never three in a row
+    await runSplitCommits({
+      queue: createQueue([4, 4]),
+      payloadSize: 4,
+      commitGroup: vi.fn(async () => {
+        count += 1;
+
+        if ([1, 2, 4, 5].includes(count)) {
+          throw rateLimited;
+        }
+
+        return 'commit';
+      }),
+      isBranchUnmoved: vi.fn(),
+      isTemporaryFailure: vi.fn(() => true),
+      cooldown: 1000,
+    });
+
+    expect(count).toBe(6);
+    expect(vi.mocked(sleep).mock.calls).toEqual([[2000], [4000], [1000], [2000], [4000]]);
+  });
+
+  test('waits as long as the service asks, but not much longer than a minute', async () => {
+    const commitGroup = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error('Too Many Requests', { cause: { status: 429, retryAfter: 5000 } }),
+      );
+
+    commitGroup.mockResolvedValue('commit');
+
+    await runSplitCommits({
+      queue: createQueue([4]),
+      payloadSize: 8,
+      commitGroup,
+      isBranchUnmoved: vi.fn(),
+      isTemporaryFailure: vi.fn(() => true),
+    });
+
+    expect(sleep).toHaveBeenCalledExactlyOnceWith(5000);
+
+    const tooLong = new Error('Too Many Requests', {
+      cause: { status: 429, retryAfter: MAX_COMMIT_RETRY_DELAY + 1 },
+    });
+
+    await expect(
+      runSplitCommits({
+        queue: createQueue([4]),
+        payloadSize: 8,
+        commitGroup: vi.fn().mockRejectedValue(tooLong),
+        isBranchUnmoved: vi.fn(),
+        isTemporaryFailure: vi.fn(() => true),
+      }),
+    ).rejects.toBe(tooLong);
+    expect(sleep).toHaveBeenCalledOnce();
+  });
+
+  test('waits as long and retries as often as the caller says', async () => {
+    const rateLimited = new Error('Too Many Requests', { cause: { status: 429 } });
+    const commitGroup = vi.fn().mockRejectedValue(rateLimited);
+
+    await expect(
+      runSplitCommits({
+        queue: createQueue([4]),
+        payloadSize: 8,
+        commitGroup,
+        isBranchUnmoved: vi.fn(),
+        isTemporaryFailure: vi.fn(() => true),
+        retryDelays: [15_000, 30_000, 60_000],
+      }),
+    ).rejects.toBe(rateLimited);
+    expect(commitGroup).toHaveBeenCalledTimes(4);
+    expect(vi.mocked(sleep).mock.calls).toEqual([[15_000], [30_000], [60_000]]);
+  });
+
+  test('gives a halved group attempts of its own', async () => {
+    const rateLimited = new Error('Too Many Requests', { cause: { status: 429 } });
+    let count = 0;
+
+    // Two temporary failures and an upload failure on the whole group, then two more temporary
+    // failures on its first half: never three in a row on the same group
+    await runSplitCommits({
+      queue: createQueue([4, 4]),
+      payloadSize: 8,
+      commitGroup: vi.fn(async () => {
+        count += 1;
+
+        if (count === 3) {
+          throw uploadFailure;
+        }
+
+        if ([1, 2, 4, 5].includes(count)) {
+          throw rateLimited;
+        }
+
+        return 'commit';
+      }),
+      isBranchUnmoved: vi.fn(async () => true),
+      isTemporaryFailure: vi.fn((ex) => ex === rateLimited),
+    });
+
+    expect(count).toBe(7);
+  });
+});
+
+describe('getCommitRetryDelay', () => {
+  test('takes the planned wait when the service doesn’t ask for one', () => {
+    expect(getCommitRetryDelay(new Error(), 2000)).toBe(2000);
+    expect(getCommitRetryDelay(undefined, 4000)).toBe(4000);
+  });
+
+  test('waits at least as long as the service asks', () => {
+    expect(getCommitRetryDelay({ cause: { retryAfter: 3000 } }, 2000)).toBe(3000);
+    expect(getCommitRetryDelay({ cause: { retryAfter: 1000 } }, 4000)).toBe(4000);
   });
 });
 

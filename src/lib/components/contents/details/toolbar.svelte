@@ -406,9 +406,8 @@
   <!-- Announced politely as the count changes, for a save that takes a while -->
   <span class="save-progress" aria-live="polite">
     {#if saving && saveProgress.current}
-      {_(`save_progress.${saveProgress.current.phase}`, {
-        values: { done: saveProgress.current.done, total: saveProgress.current.total },
-      })}
+      {@const { phase, done, total, service } = saveProgress.current}
+      {_(`save_progress.${phase}`, { values: { done, total, service } })}
     {/if}
   </span>
   {#if locked}

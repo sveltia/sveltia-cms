@@ -14,6 +14,7 @@ import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import {
   isDeadlineExceeded,
   isRefusedBeforeCommit,
+  isTooManyRequests,
 } from '$lib/services/backends/git/shared/commit-errors';
 import {
   createCommitTracker,
@@ -182,6 +183,8 @@ export const fetchMatchingFiles = async (files, { ref, repoPath }) => {
  * @param {string | undefined} args.previousHead Commit the branch pointed at before the request.
  * @param {Record<string, any>[]} args.actions Commit actions sent.
  * @param {FileAddition[]} args.additions File additions the actions write.
+ * @param {boolean} [args.recheck] Whether to look the branch up a few more times after a deadline
+ * if it hasn’t moved. Default: `true`. A check made again before a retry looks it up only once.
  * @returns {Promise<{ head?: string | null, commit?: CommitResponse }>} Commit the branch points
  * at, or `null` if the branch is gone, left out if it hasn’t been looked up; and the commit that
  * has landed with the intended changes, if any.
@@ -194,8 +197,9 @@ export const findLandedCommit = async ({
   previousHead,
   actions,
   additions,
+  recheck = true,
 }) => {
-  const deadline = isDeadlineExceeded(ex);
+  const deadline = isDeadlineExceeded(ex) && recheck;
 
   // A branch to be created by the commit can’t be told apart from a leftover one, and a request
   // refused before it gets to the repository, e.g. with 401 Unauthorized or 404 Not Found, hasn’t
@@ -472,7 +476,10 @@ const getHeadCommit = async (sha, repoPath) => {
  * CORS headers. Unlike GitHub, GitLab doesn’t close a request that takes a while to upload, so the
  * commits aren’t sized to the upload speed: each takes up to {@link MAX_COMMIT_PAYLOAD_SIZE}, and a
  * commit that is too large or times out is retried with half of its files, at which size the
- * following commits stay. A changeset of a usual size therefore still makes a single commit.
+ * following commits stay. A changeset of a usual size therefore still makes a single commit. The
+ * commits are spaced out by a second, and one answered with 429 Too Many
+ * Requests, or with `4:Deadline Exceeded` without landing, is sent again a couple of times after a
+ * wait before the save fails.
  * @param {FileChange[]} changes File changes to be saved.
  * @param {CommitOptions} options Commit options.
  * @returns {Promise<CommitResults>} Commit results, including the commit SHA and updated file SHAs.
@@ -548,6 +555,13 @@ export const commitChanges = async (changes, options) => {
     isRefusal: (ex) => ex?.cause?.status === 400 && !isDeadlineExceeded(ex),
   });
 
+  /**
+   * Error of an attempt at the current commit that has timed out within GitLab without landing, so
+   * the commit may still land while it’s retried. Cleared once a commit has gone through.
+   * @type {any}
+   */
+  let pendingDeadline;
+
   const response = await runSplitCommits({
     queue,
     payloadSize: MAX_COMMIT_PAYLOAD_SIZE,
@@ -577,15 +591,33 @@ export const commitChanges = async (changes, options) => {
       }
 
       const body = { branch, commit_message: commitMessage, actions };
-      /** @type {CommitResponse} */
+      const additions = [...group, ...(isLast ? addedAgain : [])];
+      /** @type {CommitResponse | undefined} */
       let result;
+
+      // An earlier attempt at the commit has failed with a deadline, and the branch has been
+      // checked for the commit then, but Gitaly may have finished it during the wait since, even if
+      // a later attempt has been refused with 429. Sending it again would then be refused, or, for
+      // a file a failed save has left behind, which is deleted and created again, make a commit
+      // with no changes
+      if (pendingDeadline) {
+        ({ commit: result } = await findLandedCommit({
+          ex: pendingDeadline,
+          branch,
+          repoPath: target,
+          previousHead,
+          actions,
+          additions,
+          recheck: false,
+        }));
+      }
 
       try {
         // GitLab rejects `start_branch` outright once the branch exists. That’s left to the caller
         // to sort out, because only the Editorial Workflow service can tell whether the branch is a
         // leftover to start over from or someone’s work in progress to commit onto. Only the first
-        // commit of a split save creates the branch
-        result = /** @type {CommitResponse} */ (
+        // commit of a split save creates the branch. Nothing is sent if the commit has landed
+        result ??= /** @type {CommitResponse} */ (
           await fetchAPI(endpoint, {
             method: 'POST',
             body:
@@ -607,17 +639,23 @@ export const commitChanges = async (changes, options) => {
           repoPath: target,
           previousHead,
           actions,
-          additions: [...group, ...(isLast ? addedAgain : [])],
+          additions,
         });
 
         tracker.keepFailedHead(head);
 
         if (!commit) {
+          if (isDeadlineExceeded(ex)) {
+            pendingDeadline = ex;
+          }
+
           throw ex;
         }
 
         result = commit;
       }
+
+      pendingDeadline = undefined;
 
       tracker.recordCommit({ sha: result.id, parentSha: result.parent_ids?.[0], commitCount });
 
@@ -629,6 +667,18 @@ export const commitChanges = async (changes, options) => {
     },
     isBranchUnmoved: tracker.isBranchUnmoved,
     onFailure: tracker.onFailure,
+    /**
+     * Check whether a commit has failed temporarily: refused with 429 Too Many Requests before it
+     * got to the repository, or timed out within GitLab with `4:Deadline Exceeded`, which has been
+     * found not to have landed by then. A deadline on a commit the branch can’t be checked for,
+     * like one that creates the branch, isn’t retried: a repeat of a commit that has landed after
+     * all would then fail with another error, while the commit is there.
+     * @param {any} ex Error.
+     * @returns {boolean} Result.
+     */
+    isTemporaryFailure: (ex) =>
+      isTooManyRequests(ex) || (isDeadlineExceeded(ex) && !!tracker.previousHead),
+    serviceLabel: repository.label,
   });
 
   landed.clear();

@@ -214,7 +214,7 @@ describe('Toolbar', () => {
     const { promise, resolve } = Promise.withResolvers();
 
     vi.mocked(saveEntry).mockImplementation(async () => {
-      reportCommits(12, 26);
+      reportCommits(12, 26, 'GitLab');
       await promise;
 
       return /** @type {any} */ (helloEntry);
@@ -226,11 +226,13 @@ describe('Toolbar', () => {
 
     const status = /** @type {HTMLElement} */ (document.querySelector('.save-progress'));
 
-    await expect.element(status).toMatchTextContent('Saving to GitHub: 12 of about 26 commits');
+    await expect
+      .element(status)
+      .toMatchTextContent('Saving to \u2068GitLab\u2069: 12 of about 26 commits');
     expect(status.getAttribute('aria-live')).toBe('polite');
     await expect.element(page.getByRole('button', { name: 'Saving…' })).toBeDisabled();
     resolve(undefined);
-    await expect.element(page.getByText('Saving to GitHub')).not.toBeInTheDocument();
+    await expect.element(page.getByText(/Saving to/)).not.toBeInTheDocument();
   });
 
   test('can be saved while a change is on its way to the draft', async () => {

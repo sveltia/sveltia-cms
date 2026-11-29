@@ -165,6 +165,21 @@ describe('createGitDataCommit', () => {
     );
   });
 
+  test.each([403, 429])(
+    'doesn’t wait for the primary rate limit with %i, which lasts until the allowance resets',
+    async (status) => {
+      respond([
+        () =>
+          Promise.reject(createError(status, 'API rate limit exceeded for installation ID 123.')),
+      ]);
+
+      await expect(createGitDataCommit(createArgs())).rejects.toMatchObject({ cause: { status } });
+      expect(
+        vi.mocked(fetchAPI).mock.calls.filter(([path]) => path.endsWith('/blobs')),
+      ).toHaveLength(1);
+    },
+  );
+
   test('passes on a refused branch update', async () => {
     const refused = createError(422, 'Update is not a fast forward');
 

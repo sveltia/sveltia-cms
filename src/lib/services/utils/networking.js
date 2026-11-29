@@ -97,6 +97,26 @@ const DEFAULT_RETRY_DELAY = 1000;
 export const MAX_RETRY_DELAY = 10 * 1000;
 
 /**
+ * Parse the `Retry-After` header of a response, which gives either a number of seconds or an HTTP
+ * date.
+ * @param {Headers} [headers] Response headers.
+ * @returns {number | undefined} Delay in milliseconds, `0` or more, or `undefined` if the header is
+ * missing or invalid.
+ * @see https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Retry-After
+ */
+export const parseRetryAfter = (headers) => {
+  const value = headers?.get('Retry-After')?.trim();
+
+  if (!value) {
+    return undefined;
+  }
+
+  const delay = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+
+  return Number.isNaN(delay) ? undefined : Math.max(delay, 0);
+};
+
+/**
  * Get how long to wait before sending a request again after a transient error, from the
  * `Retry-After` header of the response, which gives either a number of seconds or an HTTP date. A
  * request isn’t to be sent again sooner than the server asks: GitHub may ban an integration that
@@ -110,14 +130,10 @@ export const MAX_RETRY_DELAY = 10 * 1000;
  * @see https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#exceeding-the-rate-limit
  */
 export const getRetryDelay = (status, headers) => {
-  const value = headers?.get('Retry-After')?.trim();
+  const delay = parseRetryAfter(headers);
 
-  if (value) {
-    const delay = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
-
-    if (!Number.isNaN(delay)) {
-      return delay > MAX_RETRY_DELAY ? undefined : Math.max(delay, 0);
-    }
+  if (delay !== undefined) {
+    return delay > MAX_RETRY_DELAY ? undefined : delay;
   }
 
   return status === 429 ? undefined : DEFAULT_RETRY_DELAY;
@@ -331,8 +347,13 @@ export const sendRequest = async (
     return retryWithNewToken();
   }
 
+  // How long the server asks to wait before the request is sent again, for a caller that retries it
+  // on its own, like a commit of a split save
+  const retryAfter = parseRetryAfter(response.headers);
+  const retryInfo = retryAfter === undefined ? {} : { retryAfter };
+
   if (!isObject(result)) {
-    throw new Error('Server responded with an error', { cause: { status } });
+    throw new Error('Server responded with an error', { cause: { status, ...retryInfo } });
   }
 
   // A GraphQL response can carry partial data along with the errors, e.g. when a token can read a
@@ -341,7 +362,7 @@ export const sendRequest = async (
     ok && Array.isArray(result.errors) ? { errors: result.errors, data: result.data } : {};
 
   throw new Error('Server responded with an error', {
-    cause: { status, message: getErrorMessage(result), ...graphQLResult },
+    cause: { status, message: getErrorMessage(result), ...retryInfo, ...graphQLResult },
   });
 };
 
