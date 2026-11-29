@@ -34,8 +34,8 @@ importers:
         specifier: ^1.5.0
         version: 1.5.0(svelte@5.59.2(@typescript-eslint/types@8.74.0))
       '@sveltia/ui':
-        specifier: ^0.96.6
-        version: 0.96.6(svelte@5.59.2(@typescript-eslint/types@8.74.0))(typescript@6.0.3)
+        specifier: ^0.97.0
+        version: 0.97.0(svelte@5.59.2(@typescript-eslint/types@8.74.0))(typescript@6.0.3)
       '@sveltia/utils':
         specifier: ^0.13.2
         version: 0.13.2
@@ -1249,8 +1249,8 @@ packages:
     peerDependencies:
       svelte: ^5.0.0
 
-  '@sveltia/ui@0.96.6':
-    resolution: {integrity: sha512-UjK8qZ4M2PLWLKxen6FUcfHKWMO39Hlvmyns9/giCq/RpKtelWZGZlnbpqtgycJW85B3VZ/INXvg1/FLadqpyQ==}
+  '@sveltia/ui@0.97.0':
+    resolution: {integrity: sha512-HK6fhblpNtoHiRMxJo3/oTyMMMwCP9QxgKd1IEsPyK39EmTQr9i56uqeqZxtQIrKWEiyx1L0WQsE+Xvt2WjaTw==}
     peerDependencies:
       svelte: ^5.0.0
 
@@ -1817,8 +1817,8 @@ packages:
   create-react-class@15.7.0:
     resolution: {integrity: sha512-QZv4sFWG9S5RUvkTYWbflxeZX+JG7Cz0Tn33rQBJ+WFQTqTfUTjMjiv9tnfXazjsO5r0KhPs+AqCjyrQX6h2ng==}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.0:
+    resolution: {integrity: sha512-/PHUIV1x/hZLpJN8KmyV2aYkT8pll4RjQ59TmhwkL/9B4HdOtlBQ2pos6iB2cfVRzpGHk3HXlRa8sdVYrPjIYw==}
     engines: {node: '>= 8'}
 
   cspell-config-lib@10.6.0:
@@ -4870,7 +4870,7 @@ snapshots:
       messageformat: 4.1.0
       svelte: 5.59.2(@typescript-eslint/types@8.74.0)
 
-  '@sveltia/ui@0.96.6(svelte@5.59.2(@typescript-eslint/types@8.74.0))(typescript@6.0.3)':
+  '@sveltia/ui@0.97.0(svelte@5.59.2(@typescript-eslint/types@8.74.0))(typescript@6.0.3)':
     dependencies:
       '@lexical/code-core': 0.53.0(typescript@6.0.3)
       '@lexical/dragon': 0.53.0(typescript@6.0.3)
@@ -5449,7 +5449,7 @@ snapshots:
       loose-envify: 1.4.0
       object-assign: 4.1.1
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.0:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -6074,7 +6074,7 @@ snapshots:
       '@types/estree': 1.0.11
       ajv: 6.15.0
       chalk: 4.1.2
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.0
       debug: 4.4.3(supports-color@7.2.0)
       escape-string-regexp: 4.0.0
       eslint-scope: 8.4.0
