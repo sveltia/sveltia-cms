@@ -58,7 +58,7 @@
     "test:watch": "NODE_OPTIONS=--no-experimental-webstorage vitest"
   },
   "dependencies": {
-    "@cfworker/json-schema": "^4.1.6",
+    "@cfworker/json-schema": "^4.1.7",
     "@discourse/heic": "^1.0.0",
     "@fastify/deepmerge": "^3.2.4",
     "@jsquash/webp": "^1.5.0",
