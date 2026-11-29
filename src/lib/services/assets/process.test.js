@@ -77,6 +77,49 @@ describe('assets/process', () => {
       expect(transformFile).not.toHaveBeenCalled();
     });
 
+    it('should process at most four files at the same time across callers', async () => {
+      const { isValidImage } = await import('$lib/services/utils/media/image/validate');
+
+      const files = [...Array(6).keys()].map(
+        (index) => new File(['data'], `photo-${index}.jpg`, { type: 'image/jpeg' }),
+      );
+
+      /** @type {(() => void)[]} */
+      const pendingDecodes = [];
+
+      // Hold every decode until released, so the files in flight can be counted. A file field
+      // calls `processFile()` once per file, all at once, which used to decode a whole batch of
+      // photos at the same time and run the tab out of memory (#1207)
+      vi.mocked(isValidImage).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            pendingDecodes.push(() => resolve(true));
+          }),
+      );
+
+      const results = Promise.all(files.map((file) => processFile(file)));
+
+      try {
+        await vi.waitFor(() => expect(pendingDecodes).toHaveLength(4));
+        // Give a file that would wrongly start a chance to do so
+        await new Promise((resolve) => {
+          setTimeout(resolve, 20);
+        });
+        expect(pendingDecodes).toHaveLength(4);
+
+        pendingDecodes.splice(0).forEach((release) => release());
+
+        await vi.waitFor(() => expect(pendingDecodes).toHaveLength(2));
+        pendingDecodes.splice(0).forEach((release) => release());
+      } finally {
+        // Free every slot even if an assertion above fails, as the limiter is shared by the file
+        vi.mocked(isValidImage).mockResolvedValue(true);
+        pendingDecodes.splice(0).forEach((release) => release());
+      }
+
+      expect((await results).map(({ file }) => file)).toEqual(files);
+    });
+
     it('should tell the validator whether HEIC images are converted', async () => {
       const { isValidImage } = await import('$lib/services/utils/media/image/validate');
       const file = new File(['content'], 'photo.jpg', { type: 'image/jpeg' });

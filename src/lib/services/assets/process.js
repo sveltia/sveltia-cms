@@ -31,6 +31,14 @@ import { createRawState, createRootEffect } from '$lib/services/utils/state.svel
  */
 
 /**
+ * Limit the files being processed at the same time, across every caller: the Asset Library, a file
+ * field and a cloud storage upload. Validating or transforming an image decodes it at full size, so
+ * a large batch of photos processed all at once runs the tab out of memory, at which point Firefox
+ * fails to decode a random valid file, reported as corrupt, and Chrome crashes the tab.
+ */
+const limitFileProcessing = createConcurrencyLimiter(4);
+
+/**
  * Check whether the given file is a usable image, without decoding it again if it has been decoded
  * already: a thumbnail cached for the same content, e.g. because the file was shown in the asset
  * selection dialog, is proof enough. Decoding a large photo takes a good fraction of a second, and
@@ -65,7 +73,9 @@ const isUsableImage = async (file, convertHEIC) => {
 };
 
 /**
- * Process a file by applying renaming, slugification, transformation, and validation.
+ * Process a file by applying renaming, slugification, transformation, and validation, right away.
+ * Only for a caller that already holds a {@link limitFileProcessing} slot; anyone else goes through
+ * {@link processFile}, or a batch would decode every file at the same time again.
  * @param {File} file File to process.
  * @param {SharedMediaLibraryOptions} [options] Processing options.
  * @param {object} [extraOptions] Extra options.
@@ -78,7 +88,7 @@ const isUsableImage = async (file, convertHEIC) => {
  * @returns {Promise<ProcessFileResult>} Result of processing the file. An invalid file is returned
  * as is, because there’s nothing to transform and it won’t be uploaded anyway.
  */
-export const processFile = async (
+const processFileNow = async (
   file,
   {
     slugify_filename: slugifyFilename = false,
@@ -131,6 +141,20 @@ export const processFile = async (
 };
 
 /**
+ * Process a file by applying renaming, slugification, transformation, and validation, once there
+ * is room for it among the files being processed.
+ * @param {File} file File to process.
+ * @param {SharedMediaLibraryOptions} [options] Processing options.
+ * @param {object} [extraOptions] Extra options.
+ * @param {string} [extraOptions.nameTemplate] The `filename_template` media library option.
+ * @param {AssetNameContext} [extraOptions.nameContext] Entry values to fill the template with.
+ * @returns {Promise<ProcessFileResult>} Result of processing the file.
+ * @see processFileNow
+ */
+export const processFile = (file, options, extraOptions) =>
+  limitFileProcessing(() => processFileNow(file, options, extraOptions));
+
+/**
  * Sort processed files by whether they can be uploaded. A file that is both invalid and oversized
  * is reported as invalid only, as its size doesn’t matter once it can’t be uploaded anyway.
  * @param {ProcessFileResult[]} results Results of {@link processFile}.
@@ -146,12 +170,6 @@ export const partitionProcessedFiles = (results) => ({
     .map(({ file }) => file),
   invalidFiles: results.filter(({ invalid }) => invalid).map(({ file }) => file),
 });
-
-/**
- * Limit the files being processed at the same time. Validating or transforming an image decodes it
- * at full size, so a large batch of photos processed all at once could run the tab out of memory.
- */
-const limitFileProcessing = createConcurrencyLimiter(4);
 
 /**
  * Get the initial state of {@link processedAssets}, before any file is processed.
@@ -196,7 +214,7 @@ createRootEffect(() => {
     const results = await Promise.all(
       originalFiles.map((file) =>
         limitFileProcessing(async () =>
-          superseded ? undefined : processFile(file, config, { nameTemplate }),
+          superseded ? undefined : processFileNow(file, config, { nameTemplate }),
         ),
       ),
     );
