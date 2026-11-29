@@ -382,7 +382,7 @@
   {#if env.isSmallScreen}
     <Spacer flex />
   {:else}
-    <h2 role="none">
+    <h2 role="none" class="selectable-text">
       {#if !notFound}
         <TruncatedText>
           {#if isNew}

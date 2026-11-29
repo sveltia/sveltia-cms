@@ -78,15 +78,15 @@ describe('HistoryPanel', () => {
       error: false,
     });
 
-    const links = panel.getByRole('list').getByRole('listitem').getByRole('link');
+    const items = panel.getByRole('list').getByRole('listitem');
 
-    await expect.poll(() => links.elements().length).toBe(3);
+    await expect.poll(() => items.elements().length).toBe(3);
     // Without an avatar, the author’s initials are shown, hidden from screen readers
     await expect
-      .poll(() => links.nth(2).element().querySelector('.initials')?.textContent)
+      .poll(() => items.nth(2).element().querySelector('.initials')?.textContent)
       .toBe('RK');
     expect(
-      links.elements().map((el) => {
+      items.elements().map((el) => {
         const clone = /** @type {HTMLElement} */ (el.cloneNode(true));
 
         clone.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove());
@@ -99,24 +99,25 @@ describe('HistoryPanel', () => {
       'Real Kohei Jan 13, 2024, 10:00 AM',
     ]);
 
-    // The message headline comes first, with the full text in a tooltip
-    const message = links.nth(0).element().querySelector('.message');
+    // The message headline comes first, shown in full and selectable to copy along with the rest
+    const message = items.nth(0).element().querySelector('.message');
 
     expect(message).toHaveTextContent('Update “Hello”');
-    expect(message).toHaveAttribute('title', 'Update “Hello”');
+    expect(message).not.toHaveAttribute('title');
+    expect(message?.parentElement).toHaveClass('details', 'selectable-text');
     expect(message?.querySelector('bdi')).not.toBeNull();
     expect(message?.nextElementSibling).toHaveClass('meta', 'secondary');
     expect(message?.nextElementSibling).toHaveTextContent('Melvin Jan 15, 2024, 10:00 AM');
     // Without a message, the author and the date are shown as before
-    expect(links.nth(1).element().querySelector('.message')).toBeNull();
-    expect(links.nth(1).element().querySelector('.meta')).not.toHaveClass('secondary');
-    expect(links.nth(0).element().querySelector('img')).toHaveAttribute(
+    expect(items.nth(1).element().querySelector('.message')).toBeNull();
+    expect(items.nth(1).element().querySelector('.meta')).not.toHaveClass('secondary');
+    expect(items.nth(0).element().querySelector('img')).toHaveAttribute(
       'src',
       'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=',
     );
-    expect(links.nth(1).element().querySelector('.initials')).toHaveTextContent('E');
+    expect(items.nth(1).element().querySelector('.initials')).toHaveTextContent('E');
     // The test backend has no repository to link to
-    await expect.element(links.nth(0)).toBeDisabled();
+    expect(panel.getByRole('link').elements()).toHaveLength(0);
   });
 
   test('hides the commit messages without the commit message prompt', async () => {
@@ -137,14 +138,14 @@ describe('HistoryPanel', () => {
 
     await renderPanel();
 
-    const link = page.getByRole('link');
+    const item = page.getByRole('listitem');
 
-    await expect.element(link).toBeInTheDocument();
-    expect(link.element().querySelector('.meta')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    await expect.element(item).toBeInTheDocument();
+    expect(item.element().querySelector('.meta')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       'Melvin Jan 15, 2024, 10:00 AM',
     );
-    expect(link.element().querySelector('.message')).toBeNull();
-    expect(link.element().querySelector('.meta')).not.toHaveClass('secondary');
+    expect(item.element().querySelector('.message')).toBeNull();
+    expect(item.element().querySelector('.meta')).not.toHaveClass('secondary');
   });
 
   test('links to the commits on the repository', async () => {
@@ -165,9 +166,10 @@ describe('HistoryPanel', () => {
     try {
       await renderPanel();
 
-      const link = page.getByRole('link');
+      const link = page.getByRole('link', { name: 'View Commit' });
 
-      await expect.element(link).toBeEnabled();
+      // The button is described by the commit it opens
+      await expect.element(link).toHaveAccessibleDescription(/Add a post Melvin/);
       await link.click();
       expect(openNewTab).toHaveBeenCalledWith('https://github.com/me/site/commit/abc');
     } finally {

@@ -1819,6 +1819,8 @@ entry_sidebar:
     title: 履歴
     fetch_failed: 履歴を読み込めませんでした。
     no_history: 履歴が見つかりませんでした。
+    # Button next to a commit that opens it on the Git hosting service
+    view_commit: コミットを表示
 
   # Backlinks panel: shows entries referencing this entry
   backlinks:

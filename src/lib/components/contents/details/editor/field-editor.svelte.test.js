@@ -99,6 +99,12 @@ describe('FieldEditor', () => {
     expect(container.querySelector('h4')).toHaveTextContent('Title');
     expect(container.querySelector('.required')).toHaveTextContent('*');
     expect(container.querySelector('.hint')?.innerHTML).toBe('Keep it <em>short</em>');
+    // The label and the hint can be selected to copy
+    expect(container.querySelector('h4')).toHaveClass('selectable-text');
+    expect(container.querySelector('.hint')?.parentElement).toHaveClass(
+      'footer',
+      'selectable-text',
+    );
   });
 
   test('shows the label and hint in the locale of the pane', async () => {

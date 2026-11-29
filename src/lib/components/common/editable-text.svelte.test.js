@@ -35,6 +35,8 @@ describe('EditableText', () => {
     await expect.element(value).toHaveTextContent('photo.png');
     await expect.element(value).toHaveAttribute('aria-readonly', 'true');
     await expect.element(value).toHaveAttribute('aria-labelledby', 'label');
+    // The value, like a file path or a slug, can be selected to copy
+    await expect.element(value).toHaveClass('selectable-text');
 
     await page.getByRole('button', { name: 'Rename' }).click();
 

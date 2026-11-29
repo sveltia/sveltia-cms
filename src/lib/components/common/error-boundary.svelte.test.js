@@ -89,6 +89,8 @@ describe('ErrorBoundary', () => {
     await expect
       .element(page.getByRole('alert'))
       .toMatchTextContent(/Something went wrong, and this page can’t be displayed\. .*boom/);
+    // The message can be selected to copy, e.g. into a bug report
+    await expect.element(page.getByRole('alert')).toHaveClass('selectable-text');
     await expect.element(page.getByRole('button', { name: 'Try Again' })).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'Reload CMS' })).toBeVisible();
   });

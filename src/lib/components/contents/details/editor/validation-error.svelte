@@ -16,7 +16,7 @@
   let { id = undefined, live = 'polite', children } = $props();
 </script>
 
-<div role="alert" {id} class="validation" aria-live={live}>
+<div role="alert" {id} class="validation selectable-text" aria-live={live}>
   <div role="none">
     <Icon name="error" />
     {@render children()}

@@ -47,7 +47,7 @@
     {@const message = _(`${scope}_crashed`, { values: { message: describeError(error) } })}
     {#if scope === 'page'}
       <EmptyState>
-        <span role="alert">{message}</span>
+        <span role="alert" class="selectable-text">{message}</span>
         <div role="none" class="buttons">
           <Button variant="secondary" label={_('try_again')} onclick={reset} />
           <Button variant="primary" label={_('reload_cms')} onclick={reload} />

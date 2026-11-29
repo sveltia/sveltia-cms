@@ -69,6 +69,8 @@ describe('EntryPreview', () => {
     ).toEqual(['title', 'body']);
     await expect.element(document.getByText('Hello')).toBeInTheDocument();
     await expect.element(document.getByText('World')).toBeInTheDocument();
+    // The whole preview, field labels, lists and tables included, can be selected to copy
+    await expect.element(document).toHaveClass('selectable-text');
   });
 
   test('marks each field outside its lazily rendered preview', async () => {

@@ -139,6 +139,9 @@ describe('PrimaryToolbar', () => {
     await expect.element(toolbar).toBeVisible();
     expect(container.querySelector('h2')).toHaveTextContent('Posts');
     expect(container.querySelector('.description em')).toHaveTextContent('posts');
+    // The name and the description can be selected to copy
+    expect(container.querySelector('h2')).toHaveClass('selectable-text');
+    expect(container.querySelector('.description')).toHaveClass('selectable-text');
 
     await expect
       .element(toolbar.getByRole('button', { name: 'Delete Selected Entries' }))

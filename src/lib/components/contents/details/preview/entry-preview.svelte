@@ -85,7 +85,8 @@
   {:else if styleURLs.length}
     <EntryPreviewIframe {locale} {styleURLs} {children} onLoad={onFrameLoad} />
   {:else}
-    <div role="document" aria-label={_('content_preview')}>
+    <!-- The whole preview can be selected to copy, unlike the rest of the app -->
+    <div role="document" aria-label={_('content_preview')} class="selectable-text">
       {@render children()}
     </div>
   {/if}

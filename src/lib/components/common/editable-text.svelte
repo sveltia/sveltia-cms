@@ -185,7 +185,7 @@
       role="textbox"
       {id}
       tabindex="0"
-      class="value"
+      class="value selectable-text"
       bind:this={valueElement}
       {dir}
       aria-readonly={readonly}

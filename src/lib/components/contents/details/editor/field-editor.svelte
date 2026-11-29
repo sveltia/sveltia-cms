@@ -299,7 +299,7 @@
     {hidden}
   >
     <header role="none">
-      <h4 role="none" id="{fieldId}-label">{fieldLabel}</h4>
+      <h4 role="none" id="{fieldId}-label" class="selectable-text">{fieldLabel}</h4>
       {#if !readonly && required}
         <span class="required" aria-hidden="true">*</span>
       {/if}
@@ -386,7 +386,7 @@
     </div>
     {#if !readonly && (hint || extraHint.current)}
       {@const ExtraHint = extraHint.current}
-      <div role="none" class="footer">
+      <div role="none" class="footer selectable-text">
         {#if hint}
           <p class="hint">{@html sanitizeHelpText(hint)}</p>
         {/if}

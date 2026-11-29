@@ -104,11 +104,11 @@
         }}
       />
     {/if}
-    <h2 role="none"><bdi>{collectionLabel}</bdi></h2>
+    <h2 role="none" class="selectable-text"><bdi>{collectionLabel}</bdi></h2>
     {#if env.isSmallScreen}
       <Spacer flex />
     {:else}
-      <div role="none" class="description">
+      <div role="none" class="description selectable-text">
         <TruncatedText>
           <bdi>{@html sanitizeInlineMarkdown(description || '')}</bdi>
         </TruncatedText>

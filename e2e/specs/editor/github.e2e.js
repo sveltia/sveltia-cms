@@ -73,7 +73,7 @@ test.describe('History panel', () => {
       .getByRole('radio', { name: 'History' })
       .click();
 
-    const commits = page.getByRole('group', { name: 'History', exact: true }).getByRole('link');
+    const commits = page.getByRole('group', { name: 'History', exact: true }).getByRole('listitem');
 
     await expect(commits).toHaveCount(2);
     await expect(commits.first()).toContainText(github.user.name);
@@ -86,7 +86,10 @@ test.describe('History panel', () => {
     // A commit opens on GitHub in a new tab
     await page.context().route('https://github.com/**', (route) => route.fulfill({ body: '' }));
 
-    const [popup] = await Promise.all([page.waitForEvent('popup'), commits.last().click()]);
+    const [popup] = await Promise.all([
+      page.waitForEvent('popup'),
+      commits.last().getByRole('link', { name: 'View Commit' }).click(),
+    ]);
 
     expect(popup.url()).toBe(
       `https://github.com/sveltia/e2e-site/commit/${github.commits.at(-3)?.oid}`,

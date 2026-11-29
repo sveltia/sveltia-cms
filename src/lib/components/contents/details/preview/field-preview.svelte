@@ -116,8 +116,6 @@
 
       p {
         margin: 8px auto 0;
-        -webkit-user-select: text;
-        user-select: text;
       }
 
       img {

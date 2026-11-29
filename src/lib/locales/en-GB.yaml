@@ -1910,6 +1910,8 @@ entry_sidebar:
     title: History
     fetch_failed: Failed to load history.
     no_history: No history found.
+    # Button next to a commit that opens it on the Git hosting service
+    view_commit: View Commit
 
   # Backlinks panel: shows entries referencing this entry
   backlinks:

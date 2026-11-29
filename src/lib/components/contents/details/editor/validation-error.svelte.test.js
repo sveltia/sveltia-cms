@@ -25,6 +25,8 @@ describe('ValidationError', () => {
     await expect.element(alert.getByText('This field is required.')).toBeVisible();
     await expect.element(alert).toHaveAttribute('aria-live', 'polite');
     await expect.element(alert).not.toHaveAttribute('id');
+    // The message can be selected to copy
+    await expect.element(alert).toHaveClass('selectable-text');
   });
 
   test('can be referenced by the field and silenced', async () => {

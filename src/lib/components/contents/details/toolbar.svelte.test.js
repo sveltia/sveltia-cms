@@ -199,6 +199,8 @@ describe('Toolbar', () => {
     const toolbar = page.getByRole('toolbar', { name: 'Primary' });
 
     expect(toolbar.element().querySelector('h2')).toHaveTextContent('Posts › Hello');
+    // The title can be selected to copy
+    expect(toolbar.element().querySelector('h2')).toHaveClass('selectable-text');
     await expect.element(toolbar.getByRole('button', { name: 'View on Live Site' })).toBeEnabled();
 
     const save = toolbar.getByRole('button', { name: 'Save' });

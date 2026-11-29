@@ -403,7 +403,7 @@ test.describe('with `prompt_commit_messages` on', () => {
       .getByRole('radio', { name: 'History' })
       .click();
 
-    const commits = page.getByRole('group', { name: 'History', exact: true }).getByRole('link');
+    const commits = page.getByRole('group', { name: 'History', exact: true }).getByRole('listitem');
 
     await expect(commits).toHaveCount(2);
     // Each commit is shown with the headline of its message
@@ -418,7 +418,10 @@ test.describe('with `prompt_commit_messages` on', () => {
       .context()
       .route('https://gitlab.com/sveltia/**', (route) => route.fulfill({ body: '' }));
 
-    const [popup] = await Promise.all([page.waitForEvent('popup'), commits.last().click()]);
+    const [popup] = await Promise.all([
+      page.waitForEvent('popup'),
+      commits.last().getByRole('link', { name: 'View Commit' }).click(),
+    ]);
 
     expect(popup.url()).toBe(
       `https://gitlab.com/sveltia/e2e-site/-/commit/${gitlab.commits.at(-3)?.oid}`,

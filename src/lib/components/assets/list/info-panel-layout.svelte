@@ -24,7 +24,10 @@
       {@render preview()}
     </div>
   {/if}
-  {@render children()}
+  <!-- The file details, like the path and the URL, can be selected to copy -->
+  <div role="none" class="selectable-text">
+    {@render children()}
+  </div>
 </div>
 
 <style>

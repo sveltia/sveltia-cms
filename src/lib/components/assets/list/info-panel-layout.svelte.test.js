@@ -27,6 +27,9 @@ describe('InfoPanelLayout', () => {
 
     expect(container.querySelector('.preview')).toHaveTextContent('Preview');
     expect(container.querySelector('.detail')).toHaveTextContent('Preview Details');
+    // The details can be selected to copy, but not the preview
+    expect(container.querySelector('.selectable-text')).toHaveTextContent('Details');
+    expect(container.querySelector('.preview')?.closest('.selectable-text')).toBeNull();
   });
 
   test('leaves out the preview area when there is none', async () => {

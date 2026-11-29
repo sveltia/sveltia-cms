@@ -1,6 +1,6 @@
 <script>
   import { _, locale as appLocale } from '@sveltia/i18n';
-  import { Button } from '@sveltia/ui';
+  import { Button, Icon } from '@sveltia/ui';
   import { untrack } from 'svelte';
 
   import Avatar from '$lib/components/common/avatar.svelte';
@@ -17,6 +17,7 @@
    */
 
   const entryDraft = getEntryDraftContext();
+  const id = $props.id();
 
   /** @type {FileCommit[]} */
   let commits = $state([]);
@@ -78,35 +79,41 @@
           ? `${backend.current.repository.commitBaseURL}/${commit.sha}`
           : undefined}
         {@const message = showMessages ? commit.message : ''}
-        <div role="listitem">
-          <Button
-            class="ref"
-            variant="ghost"
-            role="link"
-            disabled={!commitURL}
-            onclick={() => {
-              // The button is disabled without a URL
-              openNewTab(/** @type {string} */ (commitURL));
-            }}
-          >
-            <!-- Initials for someone GitHub doesn’t know, e.g. whom an app committed for -->
-            <Avatar
-              name={commit.authorName}
-              username={commit.authorLogin}
-              src={commit.authorAvatarURL}
-            />
-            <span class="details">
-              {#if message}
-                <span class="message" title={message}><bdi>{message}</bdi></span>
-              {/if}
-              <span class="meta" class:secondary={!!message}>
-                <span class="author"><bdi>{commit.authorName}</bdi></span>
-                <span class="date">
-                  {formatRecentDateTime({ timestamp: commit.date, locale: appLocale.current })}
-                </span>
+        <!-- The item is text rather than a link, so the message can be selected to copy; the commit
+        opens from a button of its own -->
+        <div role="listitem" class="commit">
+          <!-- Initials for someone GitHub doesn’t know, e.g. whom an app committed for -->
+          <Avatar
+            name={commit.authorName}
+            username={commit.authorLogin}
+            src={commit.authorAvatarURL}
+          />
+          <span id="{id}-{commit.sha}" class="details selectable-text">
+            {#if message}
+              <span class="message"><bdi>{message}</bdi></span>
+            {/if}
+            <span class="meta" class:secondary={!!message}>
+              <span class="author"><bdi>{commit.authorName}</bdi></span>
+              <span class="date">
+                {formatRecentDateTime({ timestamp: commit.date, locale: appLocale.current })}
               </span>
             </span>
-          </Button>
+          </span>
+          {#if commitURL}
+            <Button
+              variant="ghost"
+              size="small"
+              iconic
+              role="link"
+              aria-label={_('entry_sidebar.history.view_commit')}
+              aria-describedby="{id}-{commit.sha}"
+              onclick={() => {
+                openNewTab(commitURL);
+              }}
+            >
+              <Icon name="open_in_new" />
+            </Button>
+          {/if}
         </div>
       {/each}
     </div>
@@ -120,7 +127,15 @@
     padding: 4px;
   }
 
+  .commit {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px;
+  }
+
   .details {
+    flex: auto;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -128,7 +143,11 @@
     font-size: var(--sui-font-size-small);
   }
 
-  .message,
+  /* Shown in full, as it can be selected */
+  .message {
+    overflow-wrap: anywhere;
+  }
+
   .author {
     overflow: hidden;
     text-overflow: ellipsis;
