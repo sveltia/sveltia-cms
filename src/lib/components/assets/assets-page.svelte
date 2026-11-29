@@ -1,5 +1,6 @@
 <script>
   import { _ } from '@sveltia/i18n';
+  import { Infobar } from '@sveltia/ui';
   import { onMount, untrack } from 'svelte';
 
   import ExternalDetailsOverlay from '$lib/components/assets/list/external/details-overlay.svelte';
@@ -38,6 +39,7 @@
     folderSummary,
     listedAssets,
     showAssetOverlay,
+    unusedLookupFailed,
   } from '$lib/services/assets/view';
   import { sortKeys } from '$lib/services/assets/view/sort-keys';
   import { env } from '$lib/services/user/env.svelte';
@@ -131,10 +133,22 @@
               selectedItems={selectedAssets}
               totalCount={listedAssets.current.length}
               sortKeys={sortKeys.current}
+              unusedFilter
             />
           {/if}
         {/snippet}
         {#snippet mainContent()}
+          {#if unusedLookupFailed.current}
+            <!-- Otherwise the empty list would look like there were no unused assets -->
+            <Infobar
+              status="error"
+              dismissible={false}
+              --sui-infobar-border-width="0 0 1px"
+              --sui-infobar-message-justify-content="center"
+            >
+              {_('checking_asset_usage_failed')}
+            </Infobar>
+          {/if}
           <AssetList />
         {/snippet}
         {#snippet secondarySidebar()}

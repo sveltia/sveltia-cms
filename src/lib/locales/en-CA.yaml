@@ -860,6 +860,8 @@ video: Video
 audio: Audio
 document: Document
 other: Other
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: Not Used in Entries
 
 # Toolbar toggles: show/hide panels
 show_assets: Show Assets
@@ -1035,6 +1037,10 @@ deleting_folder_failed: Couldn’t delete the folder.
 # Asset Library and asset picker: notice shown when a cloud storage service holds more files than
 # are listed at once
 external_assets_truncated: There are too many files on the service to list them all, so some of them are left out.
+
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: Couldn’t check which files are used in entries, so none is shown as unused.
 
 # Edit options menu: button and item labels
 edit_options: Edit Options

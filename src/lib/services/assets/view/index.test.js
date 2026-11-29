@@ -7,6 +7,8 @@ import { filterAssets } from '$lib/services/assets/view/filter';
 import { groupAssets } from '$lib/services/assets/view/group';
 import { currentView, initSettings } from '$lib/services/assets/view/settings';
 import { sortAssets } from '$lib/services/assets/view/sort';
+import { UNUSED_LOOKUP_FAILED } from '$lib/services/assets/view/unused';
+import { allEntries } from '$lib/services/contents';
 
 import {
   assetGroups,
@@ -21,6 +23,7 @@ import {
   showNewSubfolderDialog,
   showUploadAssetsConfirmDialog,
   showUploadAssetsDialog,
+  unusedLookupFailed,
 } from '.';
 
 // Real reactive boxes are used for the mocked state, so that the derived state and effects in the
@@ -127,6 +130,10 @@ vi.mock('$lib/services/assets/subfolders', () => ({
 
 vi.mock('$lib/services/assets/view/filter', () => ({
   filterAssets: vi.fn((assets) => assets),
+}));
+
+vi.mock('$lib/services/assets/view/unused', () => ({
+  UNUSED_LOOKUP_FAILED: [],
 }));
 
 vi.mock('$lib/services/assets/view/group', () => ({
@@ -529,6 +536,26 @@ describe('assets/view/index', () => {
       expect(_selectedAssets.current).toEqual([]);
     });
 
+    it('should reset the selected assets when the entries change while showing unused ones', async () => {
+      const selection = [createAsset('images/photo1.jpg', globalFolder)];
+
+      await wait();
+      _selectedAssets.current = selection;
+      // The entries don’t matter unless the view only shows the unused assets
+      allEntries.current = [];
+      await wait();
+
+      expect(_selectedAssets.current).toEqual(selection);
+
+      currentView.current = { type: 'grid', showInfo: true, unused: true };
+      await wait();
+      _selectedAssets.current = selection;
+      allEntries.current = [];
+      await wait();
+
+      expect(_selectedAssets.current).toEqual([]);
+    });
+
     it('should drop the focus from an asset the filter hides', async () => {
       await wait();
 
@@ -692,7 +719,11 @@ describe('assets/view/index', () => {
 
       expect(assetGroups.current).toEqual({ '*': [asset] });
       expect(sortAssets).toHaveBeenCalledWith([asset], { key: 'name', order: 'ascending' });
-      expect(filterAssets).toHaveBeenCalledWith([asset], { field: 'kind', pattern: 'image' });
+      expect(filterAssets).toHaveBeenCalledWith(
+        [asset],
+        { field: 'kind', pattern: 'image' },
+        { unused: false },
+      );
       expect(groupAssets).toHaveBeenCalledWith([asset], { field: 'kind' });
     });
 
@@ -731,6 +762,47 @@ describe('assets/view/index', () => {
       expect(sortAssets).not.toHaveBeenCalled();
       expect(filterAssets).toHaveBeenCalledTimes(1);
       expect(groupAssets).toHaveBeenCalledTimes(1);
+    });
+
+    it('should only show the unused assets when the view says so', () => {
+      vi.mocked(filterAssets).mockImplementation((assets) => [...assets]);
+
+      /** @type {any} */
+      const view = { type: 'grid', showInfo: true, sort: { key: 'name', order: 'ascending' } };
+
+      _publishedAssets.current = [createAsset('images/photo4.jpg')];
+      currentView.current = view;
+      void assetGroups.current;
+      vi.clearAllMocks();
+
+      currentView.current = { ...view, unused: true };
+      void assetGroups.current;
+
+      // Only the filter reruns
+      expect(sortAssets).not.toHaveBeenCalled();
+      expect(filterAssets).toHaveBeenCalledWith(_publishedAssets.current, undefined, {
+        unused: true,
+      });
+    });
+
+    it('should tell whether the unused assets couldn’t be looked up', () => {
+      expect(unusedLookupFailed.current).toBe(false);
+
+      vi.mocked(filterAssets).mockReturnValue(UNUSED_LOOKUP_FAILED);
+      currentView.current = { type: 'grid', showInfo: true, unused: true };
+      expect(unusedLookupFailed.current).toBe(true);
+
+      // An empty result means there’s no unused asset
+      vi.mocked(filterAssets).mockReturnValue([]);
+      currentView.current = {
+        type: 'list',
+        showInfo: true,
+        filter: { field: 'kind', pattern: 'x' },
+      };
+      expect(unusedLookupFailed.current).toBe(false);
+
+      // Back to the pass-through mock the other tests expect
+      vi.mocked(filterAssets).mockImplementation((assets) => assets);
     });
 
     it('should keep the same groups when the computed groups are equal', () => {

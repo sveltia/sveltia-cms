@@ -1,3 +1,4 @@
+import { createRawSnippet } from 'svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -180,5 +181,27 @@ describe('FilterMenu', () => {
     await render(FilterMenu, { currentView, 'aria-controls': 'entry-list' });
     await page.getByRole('button', { name: 'Filter' }).click();
     expect(page.getByRole('menuitemradio').elements()).toHaveLength(1);
+  });
+
+  test('shows extra items after the filters', async () => {
+    const currentView = createRawState(/** @type {any} */ ({}));
+
+    const children = createRawSnippet(() => ({
+      /**
+       * Render the content.
+       * @returns {string} HTML.
+       */
+      render: () => '<div role="menuitem">Extra</div>',
+    }));
+
+    await render(FilterMenu, { currentView, filters, children, 'aria-controls': 'entry-list' });
+    await openMenu();
+
+    const menu = page.getByRole('menu', { name: 'Filtering Options' });
+    const items = menu.getByRole('menuitemradio').or(menu.getByRole('menuitem'));
+
+    await expect.element(menu.getByRole('menuitem', { name: 'Extra' })).toBeInTheDocument();
+    // In document order, so the extra item comes last
+    expect(items.elements().at(-1)?.textContent?.trim()).toBe('Extra');
   });
 });

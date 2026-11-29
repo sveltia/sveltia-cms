@@ -1,4 +1,5 @@
 import { getAssetKind } from '$lib/services/assets/kinds';
+import { filterUnusedAssets } from '$lib/services/assets/view/unused';
 import { matchesFilter } from '$lib/services/common/view';
 import { getRegex } from '$lib/services/utils/regex';
 
@@ -7,12 +8,12 @@ import { getRegex } from '$lib/services/utils/regex';
  */
 
 /**
- * Filter the given assets.
+ * Filter the given assets with the given conditions.
  * @param {Asset[]} assets Asset list.
  * @param {FilteringConditions} [conditions] Filtering conditions.
  * @returns {Asset[]} Filtered asset list.
  */
-export const filterAssets = (assets, { field, pattern } = { field: '', pattern: '' }) => {
+const filterAssetsByConditions = (assets, { field, pattern } = { field: '', pattern: '' }) => {
   if (!field) {
     return assets;
   }
@@ -28,4 +29,19 @@ export const filterAssets = (assets, { field, pattern } = { field: '', pattern: 
 
     return matchesFilter(value, pattern, regex);
   });
+};
+
+/**
+ * Filter the given assets.
+ * @param {Asset[]} assets Asset list.
+ * @param {FilteringConditions} [conditions] Filtering conditions.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.unused] Whether to only keep the assets no entry uses. They’re picked
+ * out after the other conditions are applied, as looking up how assets are used costs the most.
+ * @returns {Asset[]} Filtered asset list.
+ */
+export const filterAssets = (assets, conditions, { unused = false } = {}) => {
+  const filtered = filterAssetsByConditions(assets, conditions);
+
+  return unused ? filterUnusedAssets(filtered) : filtered;
 };

@@ -853,6 +853,8 @@ video: 動画
 audio: 音声
 document: 書類
 other: その他
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: エントリーで未使用
 
 # Toolbar toggles: show/hide panels
 show_assets: アセットを表示
@@ -1004,6 +1006,10 @@ deleting_folder_failed: フォルダーを削除できませんでした。
 # Asset Library and asset picker: notice shown when a cloud storage service holds more files than
 # are listed at once
 external_assets_truncated: サービス上のファイルが多すぎるため、一部のファイルは一覧に表示されていません。
+
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: エントリーで使われているファイルを確認できなかったため、未使用のファイルは表示されていません。
 
 # Edit options menu: button and item labels
 edit_options: 編集オプション

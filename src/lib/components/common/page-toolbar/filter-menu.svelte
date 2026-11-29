@@ -7,6 +7,7 @@
 
   /**
    * @import { AssetListView, EntryListView } from '$lib/types/private';
+   * @import { Snippet } from 'svelte';
    * @import { ViewFilter } from '$lib/types/public';
    */
 
@@ -19,6 +20,7 @@
    * @property {boolean} [multiple] Whether to allow selecting multiple filter conditions.
    * @property {string} [noneLabel] Label to be displayed on the None item.
    * @property {ViewFilter[]} [filters] Filter conditions.
+   * @property {Snippet} [children] Extra menu items shown after the filter conditions.
    */
 
   /** @type {Props} */
@@ -30,6 +32,7 @@
     multiple = false,
     noneLabel = '',
     filters = [],
+    children,
   } = $props();
 </script>
 
@@ -70,6 +73,7 @@
           options={filters}
         />
       {/if}
+      {@render children?.()}
     </Menu>
   {/snippet}
 </MenuButton>

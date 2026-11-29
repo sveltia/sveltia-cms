@@ -9,10 +9,12 @@ import {
   globalAssetFolder,
   selectedAssetFolder,
 } from '$lib/services/assets/folders';
+import { findEntriesByAssets } from '$lib/services/assets/references';
 import { allAssets, focusedAsset, overlaidAsset } from '$lib/services/assets/state';
 import { selectedSubfolderPath } from '$lib/services/assets/subfolders';
 import { showAssetOverlay } from '$lib/services/assets/view';
 import { currentView } from '$lib/services/assets/view/settings';
+import { allEntries } from '$lib/services/contents';
 import { searchMode, searchTerms } from '$lib/services/search';
 import { env } from '$lib/services/user/env.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
@@ -26,6 +28,8 @@ import {
 } from '$lib/test/config';
 
 import AssetsPage from './assets-page.svelte';
+
+vi.mock('$lib/services/assets/references', { spy: true });
 
 describe('AssetsPage', () => {
   beforeEach(async () => {
@@ -93,6 +97,33 @@ describe('AssetsPage', () => {
     await expect
       .element(page.getByRole('main', { name: '\u2068Global Assets\u2069 Asset Folder' }))
       .toBeInTheDocument();
+  });
+
+  test('tells when the unused assets can’t be looked up', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    vi.mocked(findEntriesByAssets).mockImplementation(() => {
+      throw new Error('Broken entry');
+    });
+
+    currentView.current = { type: 'grid', unused: true };
+    window.location.hash = '#/assets/-/all';
+
+    await render(AssetsPage);
+
+    const area = page.getByRole('main', { name: '\u2068All Assets\u2069 Asset Folder' });
+    const alert = page.getByRole('alert').filter({ hasText: 'Couldn’t check which files' });
+
+    await expect.element(alert).toBeVisible();
+    expect(area.getByRole('row').elements()).toHaveLength(0);
+
+    // Once the lookup works, the assets no entry uses are shown, and the message is gone
+    vi.mocked(findEntriesByAssets).mockRestore();
+    setEntries([...allEntries.current]);
+
+    await expect.poll(() => area.getByRole('row').elements().length).toBe(2);
+    expect(alert.elements()).toHaveLength(0);
+    consoleError.mockRestore();
   });
 
   test('redirects the index to all the assets on a large screen', async () => {

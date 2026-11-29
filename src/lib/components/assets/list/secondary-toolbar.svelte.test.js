@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
@@ -15,6 +15,10 @@ describe('SecondaryToolbar', () => {
     env.isSmallScreen = false;
     env.isMediumScreen = false;
     currentView.current = { type: 'grid', showInfo: false };
+  });
+
+  afterEach(() => {
+    document.body.style.paddingInlineStart = '';
   });
 
   test('offers the list controls', async () => {
@@ -88,6 +92,33 @@ describe('SecondaryToolbar', () => {
     await expect.element(page.getByRole('button', { name: 'Switch to List View' })).toBeEnabled();
   });
 
+  test('keeps the filter menu enabled while a filter is applied', async () => {
+    const props = {
+      allItems: [],
+      selectedItems: createRawState([]),
+      totalCount: 1,
+      sortKeys,
+    };
+
+    // The filter hides the only asset, so it couldn’t be reset otherwise
+    currentView.current = { type: 'grid', showInfo: false, unused: true };
+
+    const { unmount } = await render(SecondaryToolbar, props);
+
+    await expect.element(page.getByRole('button', { name: 'Type' })).toBeEnabled();
+    await expect.element(page.getByRole('button', { name: 'Sort' })).toBeDisabled();
+    unmount();
+
+    currentView.current = {
+      type: 'grid',
+      showInfo: false,
+      filter: { field: 'fileType', pattern: 'video' },
+    };
+
+    await render(SecondaryToolbar, props);
+    await expect.element(page.getByRole('button', { name: 'Type' })).toBeEnabled();
+  });
+
   test('disables everything without assets', async () => {
     await render(SecondaryToolbar, {
       allItems: [],
@@ -112,5 +143,48 @@ describe('SecondaryToolbar', () => {
 
     expect(page.getByRole('checkbox').elements()).toHaveLength(0);
     expect(page.getByRole('button', { name: 'Show Info' }).elements()).toHaveLength(0);
+  });
+
+  test('offers the option to only show the unused assets', async () => {
+    // The popup opens right-aligned to the button, so give it room
+    document.body.style.paddingInlineStart = '320px';
+
+    await render(SecondaryToolbar, {
+      allItems: /** @type {any[]} */ (['a', 'b']),
+      selectedItems: createRawState([]),
+      totalCount: 2,
+      sortKeys,
+      unusedFilter: true,
+    });
+
+    await page.getByRole('button', { name: 'Type' }).click();
+
+    const option = page
+      .getByRole('menu', { name: 'Filtering Options' })
+      .getByRole('menuitemcheckbox', { name: 'Not Used in Entries' });
+
+    await expect.element(option).not.toBeChecked();
+    await option.click();
+    await expect.poll(() => currentView.current.unused).toBe(true);
+    // The file type filter is kept as is
+    expect(currentView.current.filter).toBeUndefined();
+
+    await page.getByRole('button', { name: 'Type' }).click();
+    await expect.element(option).toBeChecked();
+    await option.click();
+    await expect.poll(() => currentView.current.unused).toBe(false);
+  });
+
+  test('leaves out the unused option unless asked', async () => {
+    await render(SecondaryToolbar, {
+      allItems: /** @type {any[]} */ (['a', 'b']),
+      selectedItems: createRawState([]),
+      totalCount: 2,
+      sortKeys,
+    });
+
+    await page.getByRole('button', { name: 'Type' }).click();
+    await expect.element(page.getByRole('menu', { name: 'Filtering Options' })).toBeInTheDocument();
+    expect(page.getByRole('menuitemcheckbox').elements()).toHaveLength(0);
   });
 });

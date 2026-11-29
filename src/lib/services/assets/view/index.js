@@ -21,8 +21,10 @@ import { filterAssets } from '$lib/services/assets/view/filter';
 import { groupAssets } from '$lib/services/assets/view/group';
 import { assetListSettings, currentView, initSettings } from '$lib/services/assets/view/settings';
 import { sortAssets } from '$lib/services/assets/view/sort';
+import { UNUSED_LOOKUP_FAILED } from '$lib/services/assets/view/unused';
 import { backend } from '$lib/services/backends';
 import { getRowIndexMap } from '$lib/services/common/view';
+import { allEntries } from '$lib/services/contents';
 import { getCollection, getCollectionLabel } from '$lib/services/contents/collection';
 import { getCollectionFile, getCollectionFileLabel } from '$lib/services/contents/collection/files';
 import { prefs } from '$lib/services/user/prefs.svelte';
@@ -223,6 +225,11 @@ const filterConditions = createStableDerivedState(() => currentView.current.filt
  * Grouping conditions of the current view. See {@link sortConditions}.
  */
 const groupConditions = createStableDerivedState(() => currentView.current.group);
+/**
+ * Filtering options of the current view: whether to only show the assets no entry uses. See
+ * {@link sortConditions}.
+ */
+const filterOptions = createStableDerivedState(() => ({ unused: !!currentView.current.unused }));
 
 /**
  * {@link listedAssets} sorted with the current view’s conditions. Sorting is the costliest step, so
@@ -238,7 +245,15 @@ const sortedAssets = createDerivedState(() =>
  * @type {{ readonly current: Asset[] }}
  */
 const filteredAssets = createDerivedState(() =>
-  filterAssets(sortedAssets.current, filterConditions.current),
+  filterAssets(sortedAssets.current, filterConditions.current, filterOptions.current),
+);
+
+/**
+ * Whether the view only shows the assets no entry uses, but they couldn’t be looked up, so none is
+ * shown.
+ */
+export const unusedLookupFailed = createDerivedState(
+  () => filteredAssets.current === UNUSED_LOOKUP_FAILED,
 );
 
 /**
@@ -282,7 +297,14 @@ createRootEffect(() => {
 createRootEffect(() => {
   const assets = listedAssets.current;
   const filter = filterConditions.current;
+  const options = filterOptions.current;
   const asset = untrack(() => focusedAsset.current);
+
+  // Whether an asset is used depends on the entries, so a change to them, e.g. once remote changes
+  // are fetched, can hide a selected asset too
+  if (options.unused) {
+    void allEntries.current;
+  }
 
   selectedAssets.current = [];
 
@@ -291,6 +313,7 @@ createRootEffect(() => {
     !filterAssets(
       assets.filter(({ path }) => path === asset.path),
       filter,
+      options,
     ).length
   ) {
     focusedAsset.current = undefined;

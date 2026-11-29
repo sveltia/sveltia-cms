@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { filterUnusedAssets } from '$lib/services/assets/view/unused';
 import { createMockAssetFolder } from '$lib/test/factories';
 
 import { filterAssets } from './filter';
@@ -7,6 +8,10 @@ import { filterAssets } from './filter';
 // Mock dependencies
 vi.mock('$lib/services/assets/kinds', () => ({
   getAssetKind: vi.fn(),
+}));
+
+vi.mock('$lib/services/assets/view/unused', () => ({
+  filterUnusedAssets: vi.fn((assets) => assets.slice(1)),
 }));
 
 vi.mock('$lib/services/utils/regex', () => ({
@@ -217,6 +222,27 @@ describe('assets/view/filter', () => {
       const result = filterAssets(mockAssets);
 
       expect(result).toEqual(mockAssets);
+    });
+
+    it('should not look up the unused assets by default', () => {
+      filterAssets(mockAssets, { field: '', pattern: '' });
+
+      expect(filterUnusedAssets).not.toHaveBeenCalled();
+    });
+
+    it('should pick out the unused assets after applying the other conditions', () => {
+      getAssetKindMock.mockImplementation((/** @type {string} */ path) =>
+        path.startsWith('/images/') ? 'image' : 'other',
+      );
+
+      const result = filterAssets(
+        mockAssets,
+        { field: 'fileType', pattern: 'image' },
+        { unused: true },
+      );
+
+      expect(filterUnusedAssets).toHaveBeenCalledWith([mockAssets[0], mockAssets[1]]);
+      expect(result).toEqual([mockAssets[1]]);
     });
   });
 });

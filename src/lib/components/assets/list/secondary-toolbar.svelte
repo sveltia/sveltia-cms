@@ -6,7 +6,7 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Button, Divider, Icon, SearchBar, Spacer, Toolbar } from '@sveltia/ui';
+  import { Button, Divider, Icon, MenuItemCheckbox, SearchBar, Spacer, Toolbar } from '@sveltia/ui';
 
   import FilterMenu from '$lib/components/common/page-toolbar/filter-menu.svelte';
   import GroupMenu from '$lib/components/common/page-toolbar/group-menu.svelte';
@@ -35,6 +35,8 @@
    * menu’s Expand All and Collapse All items act on.
    * @property {{ current: string }} [searchTerms] Search terms to bind a search box to. The box is
    * omitted when this is not given, as repository assets are searched with the global search.
+   * @property {boolean} [unusedFilter] Whether to offer the option to only show the assets no entry
+   * uses. Only repository assets can be looked up in the entries.
    */
 
   /** @type {Props} */
@@ -46,10 +48,14 @@
     groups = [],
     groupNames = [],
     searchTerms = undefined,
+    unusedFilter = false,
   } = $props();
 
   const hasListedAssets = $derived(!!totalCount);
   const hasMultipleAssets = $derived(totalCount > 1);
+  // A filter can hide every asset, so the menu stays enabled while one is applied, or it couldn’t
+  // be reset once there’s only one asset left
+  const isFiltered = $derived(!!currentView.current.filter || !!currentView.current.unused);
 </script>
 
 <Toolbar variant="secondary" ariaLabel={_('asset_list')}>
@@ -69,12 +75,23 @@
   <SortMenu disabled={!hasMultipleAssets} {currentView} {sortKeys} aria-controls="asset-list" />
   <FilterMenu
     label={_('type')}
-    disabled={!hasMultipleAssets}
+    disabled={!hasMultipleAssets && !isFiltered}
     {currentView}
     noneLabel={_('all')}
     filters={ASSET_KINDS.map((type) => ({ label: _(type), field: 'fileType', pattern: type }))}
     aria-controls="asset-list"
-  />
+  >
+    {#if unusedFilter}
+      <Divider />
+      <MenuItemCheckbox
+        label={_('not_used_in_entries')}
+        checked={!!currentView.current.unused}
+        onChange={() => {
+          currentView.current = { ...currentView.current, unused: !currentView.current.unused };
+        }}
+      />
+    {/if}
+  </FilterMenu>
   {#if groups.length}
     <GroupMenu
       disabled={!hasMultipleAssets}

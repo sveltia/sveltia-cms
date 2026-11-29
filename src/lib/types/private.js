@@ -2148,6 +2148,8 @@
  * @property {SortingConditions} [sort] Sorting conditions.
  * @property {FilteringConditions} [filter] Filtering conditions.
  * @property {FilteringConditions[]} [filters] Unused.
+ * @property {boolean} [unused] Whether to only show the assets no entry uses, along with the
+ * filtering conditions. Repository assets only.
  * @property {GroupingConditions | null} [group] Grouping conditions.
  * @property {Record<string, string[]>} [collapsedGroups] Names of the groups whose assets are
  * hidden, under each grouping condition’s key. See `getGroupingKey()`.
