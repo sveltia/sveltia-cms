@@ -123,7 +123,27 @@ describe('copyFileData()', () => {
     await copyFileData(blob);
 
     expect(transformImage).toHaveBeenCalledWith(blob);
-    expect(write.mock.calls[0][0][0].data).toEqual({ 'image/png': png });
+    // Passed as a promise, so the clipboard is written before the conversion is done
+    await expect(write.mock.calls[0][0][0].data['image/png']).resolves.toBe(png);
+  });
+
+  test('handles a failed conversion itself, in case the write has failed first', async () => {
+    stubClipboard();
+    write.mockRejectedValueOnce(new DOMException('Document is not focused', 'NotAllowedError'));
+
+    // A mock function handles the promises it returns to record their results, so an unhandled
+    // rejection can’t be observed; whether the conversion gets a handler of its own is checked
+    const conversion = Promise.reject(new Error('Failed to decode image'));
+    const catchSpy = vi.spyOn(conversion, 'catch');
+
+    vi.mocked(transformImage).mockReturnValue(conversion);
+
+    await expect(copyFileData(new Blob([], { type: 'image/jpeg' }))).rejects.toThrow(
+      'Document is not focused',
+    );
+    expect(catchSpy).toHaveBeenCalledOnce();
+    // The write is still given the conversion itself, so a conversion failure fails the write
+    expect(write.mock.calls[0][0][0].data['image/png']).toBe(conversion);
   });
 
   test('throws for any other file', async () => {

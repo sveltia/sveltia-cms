@@ -58,9 +58,16 @@ export const copyFileData = async (blob) => {
     throw new Error('Unsupported type');
   }
 
-  await navigator.clipboard.write([
-    new ClipboardItem({
-      'image/png': type === 'image/png' ? blob : await transformImage(blob),
-    }),
-  ]);
+  // The conversion is passed as a promise rather than awaited, so the clipboard is written right
+  // away, within the user gesture: the conversion may wait for other images being decoded first,
+  // and the browser rejects a write once the gesture has expired
+  const png = type === 'image/png' ? blob : transformImage(blob);
+
+  // A conversion failure still fails the write; this only keeps it from going unhandled if the
+  // write has failed before the conversion is done
+  if (png instanceof Promise) {
+    png.catch(() => undefined);
+  }
+
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
 };

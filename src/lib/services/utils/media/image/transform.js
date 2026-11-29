@@ -1,4 +1,5 @@
 import { loadModule } from '$lib/services/app/dependencies';
+import { limitImageDecoding } from '$lib/services/utils/media/image/decode';
 import { exportCanvasAsBlob } from '$lib/services/utils/media/image/encode';
 import { decodeHEIC } from '$lib/services/utils/media/image/heic';
 import { resolveTransformOptions } from '$lib/services/utils/media/image/options';
@@ -158,15 +159,12 @@ const createFallbackImageBitmap = async (blob) => {
 };
 
 /**
- * Convert the given image file to another format.
+ * Decode the given image, draw it onto a canvas at the requested size, and export the canvas.
  * @param {File | Blob} blob Source file.
- * @param {InternalImageTransformationOptions} [options] Options.
+ * @param {ReturnType<typeof resolveTransformOptions>} options Resolved options.
  * @returns {Promise<Blob>} New image file.
- * @throws {Error} If the file is not an image.
- * @see https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/toBlob
- * @see https://stackoverflow.com/q/62909538
  */
-export const transformImage = async (blob, options = {}) => {
+const renderImage = async (blob, options) => {
   const {
     format,
     quality,
@@ -174,7 +172,7 @@ export const transformImage = async (blob, options = {}) => {
     height: requestedHeight,
     fit,
     nativeOnly,
-  } = resolveTransformOptions(options);
+  } = options;
 
   /** @type {CanvasImageSource | undefined} */
   let source;
@@ -215,6 +213,27 @@ export const transformImage = async (blob, options = {}) => {
   }
 
   return exportCanvasAsBlob(canvas, { format, quality, nativeOnly });
+};
+
+/**
+ * Convert the given image file to another format.
+ * @param {File | Blob} blob Source file.
+ * @param {InternalImageTransformationOptions} [options] Options.
+ * @returns {Promise<Blob>} New image file.
+ * @throws {Error} If the file is not an image.
+ * @see https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/toBlob
+ * @see https://stackoverflow.com/q/62909538
+ */
+export const transformImage = async (blob, options = {}) => {
+  /**
+   * Render the image.
+   * @returns {Promise<Blob>} New image file.
+   */
+  const render = () => renderImage(blob, resolveTransformOptions(options));
+
+  // A video only has its first frame drawn, which is far smaller than a photo. It’s also left out
+  // because it may never become playable in a background tab, which would hold the slot forever
+  return blob.type.startsWith('video/') ? render() : limitImageDecoding(render);
 };
 
 /**

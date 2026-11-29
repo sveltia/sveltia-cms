@@ -8,8 +8,6 @@ import {
   transformFile,
 } from '$lib/services/integrations/media-libraries/default';
 import { getGitHash } from '$lib/services/utils/file';
-import { RASTER_IMAGE_TYPES } from '$lib/services/utils/media/image';
-import { sniffRasterImageFormat } from '$lib/services/utils/media/image/sniff';
 import { isValidImage } from '$lib/services/utils/media/image/validate';
 import { createConcurrencyLimiter } from '$lib/services/utils/scheduling';
 import { createRawState, createRootEffect } from '$lib/services/utils/state.svelte';
@@ -32,61 +30,35 @@ import { createRawState, createRootEffect } from '$lib/services/utils/state.svel
 
 /**
  * Limit the files being processed at the same time, across every caller: the Asset Library, a file
- * field and a cloud storage upload. Validating or transforming an image decodes it at full size, so
- * a large batch of photos processed all at once runs the tab out of memory, at which point Firefox
- * fails to decode a random valid file, reported as corrupt, and Chrome crashes the tab.
+ * field and a cloud storage upload. The decoding itself is limited by `limitImageDecoding()` in
+ * `media/image/decode.js`, along with the thumbnails being generated, but a batch also reads and
+ * hashes each file, and holding the files that haven’t started yet here lets the Asset Library drop
+ * them when the selection changes.
  */
 const limitFileProcessing = createConcurrencyLimiter(4);
 
 /**
- * Check whether the given file is a usable image, without decoding it again if it has been decoded
- * already: a thumbnail cached for the same content, e.g. because the file was shown in the asset
- * selection dialog, is proof enough. Decoding a large photo takes a good fraction of a second, and
- * it’s done on every file in a batch at once.
- * @param {File} file File to be checked.
- * @param {boolean} convertHEIC Whether HEIC images are converted on upload.
- * @returns {Promise<boolean>} Whether the file is usable. `true` for any file that isn’t checked.
- * @see isValidImage
+ * Check whether a thumbnail has been generated for the given file, which proves it can be decoded,
+ * e.g. because the file was shown in the asset selection dialog. Decoding a large photo again takes
+ * a good fraction of a second, for every file in a batch.
+ * @param {File} file File.
+ * @returns {Promise<boolean>} Whether a thumbnail exists.
  */
-const isUsableImage = async (file, convertHEIC) => {
-  // Only the formats `isValidImage()` decodes are worth looking up: hashing the file means reading
-  // it in full, which a video or an archive on its way to a cloud service would never be otherwise
-  if (!(/** @type {string[]} */ (RASTER_IMAGE_TYPES).includes(file.type))) {
-    return true;
+const hasThumbnail = async (file) => {
+  try {
+    return await hasCachedThumbnail(await getGitHash(file));
+  } catch {
+    // The file couldn’t be read or the cache couldn’t be queried; either way decoding the file
+    // gives the answer, and a file that can’t be read is reported as invalid rather than failing
+    // the whole batch
+    return false;
   }
-
-  // A thumbnail proves a HEIC photo could be decoded by the library, not that it can be uploaded,
-  // which depends on the configuration
-  if ((await sniffRasterImageFormat(file)) !== 'heic') {
-    try {
-      if (await hasCachedThumbnail(await getGitHash(file))) {
-        return true;
-      }
-    } catch {
-      // The file couldn’t be read or the cache couldn’t be queried; either way the decoding check
-      // below gives the answer, and a file that can’t be read is reported as invalid rather than
-      // failing the whole batch
-    }
-  }
-
-  return isValidImage(file, { convertHEIC });
 };
 
 /**
- * Process a file by applying renaming, slugification, transformation, and validation, right away.
- * Only for a caller that already holds a {@link limitFileProcessing} slot; anyone else goes through
- * {@link processFile}, or a batch would decode every file at the same time again.
- * @param {File} file File to process.
- * @param {SharedMediaLibraryOptions} [options] Processing options.
- * @param {object} [extraOptions] Extra options.
- * @param {string} [extraOptions.nameTemplate] The `filename_template` media library option to
- * rename the file with right away. A file added to an entry is named when the entry is saved
- * instead, as the template can refer to the entry content.
- * @param {AssetNameContext} [extraOptions.nameContext] Entry values to fill the template with, for
- * a file that goes to a cloud storage service from an entry: unlike a file saved with the entry,
- * it’s uploaded, and has to be named, right away.
- * @returns {Promise<ProcessFileResult>} Result of processing the file. An invalid file is returned
- * as is, because there’s nothing to transform and it won’t be uploaded anyway.
+ * Process a file right away, as {@link processFile} does once there is room for it. Only for a
+ * caller that already holds a {@link limitFileProcessing} slot.
+ * @type {typeof processFile}
  */
 const processFileNow = async (
   file,
@@ -99,7 +71,10 @@ const processFileNow = async (
 ) => {
   // Check the original file object, whose hash is likely memoized already; a renamed copy would
   // have to be read again to be hashed
-  const usable = await isUsableImage(file, canConvertHEIC(transformations));
+  const usable = await isValidImage(file, {
+    convertHEIC: canConvertHEIC(transformations),
+    wasDecoded: hasThumbnail,
+  });
 
   if (nameTemplate || slugifyFilename) {
     const { name, type, lastModified } = file;
@@ -146,10 +121,14 @@ const processFileNow = async (
  * @param {File} file File to process.
  * @param {SharedMediaLibraryOptions} [options] Processing options.
  * @param {object} [extraOptions] Extra options.
- * @param {string} [extraOptions.nameTemplate] The `filename_template` media library option.
- * @param {AssetNameContext} [extraOptions.nameContext] Entry values to fill the template with.
- * @returns {Promise<ProcessFileResult>} Result of processing the file.
- * @see processFileNow
+ * @param {string} [extraOptions.nameTemplate] The `filename_template` media library option to
+ * rename the file with right away. A file added to an entry is named when the entry is saved
+ * instead, as the template can refer to the entry content.
+ * @param {AssetNameContext} [extraOptions.nameContext] Entry values to fill the template with, for
+ * a file that goes to a cloud storage service from an entry: unlike a file saved with the entry,
+ * it’s uploaded, and has to be named, right away.
+ * @returns {Promise<ProcessFileResult>} Result of processing the file. An invalid file is returned
+ * as is, because there’s nothing to transform and it won’t be uploaded anyway.
  */
 export const processFile = (file, options, extraOptions) =>
   limitFileProcessing(() => processFileNow(file, options, extraOptions));

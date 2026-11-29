@@ -22,6 +22,10 @@ vi.mock('$lib/services/utils/media/image/resize', () => ({
   resizeCanvas: vi.fn(),
 }));
 
+vi.mock('$lib/services/utils/media/image/decode', () => ({
+  limitImageDecoding: vi.fn((/** @type {() => Promise<any>} */ task) => task()),
+}));
+
 /**
  * Create a mock element that fires `error` instead of the success event, simulating a file the
  * browser cannot decode, such as a HEIC image saved with a `.jpg` extension.
@@ -381,9 +385,12 @@ describe('Image Transform Functions', () => {
     vi.mocked(exportCanvasAsBlob).mockResolvedValue(mockResultBlob);
     vi.mocked(resizeCanvas).mockReturnValue({ scale: 1, width: 800, height: 600 });
 
+    const { limitImageDecoding } = await import('$lib/services/utils/media/image/decode');
     const result = await transformImage(mockBlob, { format: 'jpeg', quality: 90 });
     const bitmap = await vi.mocked(global.createImageBitmap).mock.results[0].value;
 
+    // The decoding waits for its turn among the other full-size decodes
+    expect(limitImageDecoding).toHaveBeenCalledOnce();
     expect(global.createImageBitmap).toHaveBeenCalledWith(mockBlob);
     // The decoded pixels are released once drawn
     expect(bitmap.close).toHaveBeenCalledOnce();
@@ -492,8 +499,11 @@ describe('Image Transform Functions', () => {
     vi.mocked(exportCanvasAsBlob).mockResolvedValue(mockResultBlob);
     vi.mocked(resizeCanvas).mockReturnValue({ scale: 1, width: 1920, height: 1080 });
 
+    const { limitImageDecoding } = await import('$lib/services/utils/media/image/decode');
     const result = await transformImage(mockBlob);
 
+    // A video may never become playable in a background tab, so it doesn’t take a decoding slot
+    expect(limitImageDecoding).not.toHaveBeenCalled();
     expect(global.createImageBitmap).toHaveBeenCalledWith(mockBlob);
     expect(global.document.createElement).toHaveBeenCalledWith('video');
     expect(global.document.body.appendChild).toHaveBeenCalled();
