@@ -368,6 +368,25 @@ export const revealEditorField = async ({ draft, locale, keyPath, isOutdated = (
     targetField.scrollIntoView();
   }
 
+  const selection = window.getSelection();
+
+  // Leave the focus alone while text is selected in the Preview Pane: moving it to the field would
+  // clear the selection. A click there asks for the field before the browser knows it’s the first
+  // of a double or triple click, and finding the field can take until the user has made the
+  // selection
+  if (selection?.isCollapsed === false) {
+    // A non-collapsed selection always has an anchor, which is in an element
+    const { anchorNode } = /** @type {{ anchorNode: Node }} */ (selection);
+
+    const anchorElement = /** @type {Element} */ (
+      anchorNode instanceof Element ? anchorNode : anchorNode.parentElement
+    );
+
+    if (anchorElement.closest('[role="document"]')) {
+      return;
+    }
+  }
+
   const widgetWrapper = targetField.querySelector('.field-wrapper');
 
   /** @type {HTMLElement | null} */ (

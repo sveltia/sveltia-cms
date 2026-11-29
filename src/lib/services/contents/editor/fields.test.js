@@ -333,6 +333,7 @@ describe('revealEditorField', () => {
   });
 
   afterEach(() => {
+    window.getSelection()?.removeAllRanges();
     document.body.innerHTML = '';
     vi.restoreAllMocks();
   });
@@ -390,6 +391,49 @@ describe('revealEditorField', () => {
     expect(getField).toHaveBeenCalledWith(expect.objectContaining({ valueMap: {} }));
     expect(scroll).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it('scrolls to the field but keeps the focus while text is selected in the preview', async () => {
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {});
+    const preview = document.createElement('div');
+
+    preview.setAttribute('role', 'document');
+    preview.innerHTML = '<section><h4>Title</h4></section>';
+    document.body.append(preview);
+    window.getSelection()?.selectAllChildren(/** @type {Element} */ (preview.querySelector('h4')));
+
+    await revealEditorField({ draft, locale: 'en', keyPath: 'items.0.title' });
+
+    expect(scroll).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(document.body);
+    expect(window.getSelection()?.toString()).toBe('Title');
+
+    // Text selected elsewhere, or a collapsed selection in the preview, doesn’t keep the focus
+    window.getSelection()?.collapse(preview, 0);
+    await revealEditorField({ draft, locale: 'en', keyPath: 'items.0.title' });
+    expect(document.activeElement).toBe(field.querySelector('input, button'));
+  });
+
+  it('focuses the field while text is selected outside the preview', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {});
+
+    const note = document.createElement('p');
+
+    note.textContent = 'Note';
+    document.body.append(note);
+    // Selected from within the text node, as a drag over the text does
+    window
+      .getSelection()
+      ?.setBaseAndExtent(
+        /** @type {Node} */ (note.firstChild),
+        0,
+        /** @type {Node} */ (note.firstChild),
+        4,
+      );
+
+    await revealEditorField({ draft, locale: 'en', keyPath: 'items.0.title' });
+
+    expect(document.activeElement).toBe(field.querySelector('input, button'));
   });
 
   it('skips the focus if the field has no control', async () => {
