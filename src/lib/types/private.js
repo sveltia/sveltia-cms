@@ -1956,7 +1956,8 @@
 /**
  * Information about all the default asset library folders and whether these are enabled. The map
  * includes standard folder keys ('field', 'entry', 'file', 'collection', 'global') and dynamic keys
- * for asset collections (e.g., 'assets:icons', 'assets:logos').
+ * for asset collections (e.g., 'assets:icons', 'assets:logos'), except for those left out by the
+ * `folders` option of the default media library.
  * @typedef {Record<string, AssetLibraryFolderMapValue>} AssetLibraryFolderMap
  */
 

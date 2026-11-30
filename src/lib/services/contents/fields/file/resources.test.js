@@ -65,6 +65,7 @@ describe('getMediaFieldAssetOptions', () => {
       componentName: undefined,
       typedKeyPath: 'image',
       isIndexFile: false,
+      fieldConfig,
     });
     expect(getDefaultMediaLibraryOptions).toHaveBeenCalledWith({ fieldConfig });
     expect(allCloudStorageServices.enabled.isEnabled).toHaveBeenCalledWith(fieldConfig);

@@ -253,6 +253,7 @@ describe('copyEntryRelativeAssets()', () => {
       fileName: undefined,
       typedKeyPath: 'images.*.src',
       isIndexFile: false,
+      allFolders: true,
     });
     expect(mockGetAssetByPath).toHaveBeenCalledWith({
       value: 'a.jpg',

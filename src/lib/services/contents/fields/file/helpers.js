@@ -12,6 +12,7 @@ import { TEMPLATE_TAG_REPLACE_REGEX } from '$lib/services/common/template/consta
 import { hasTemplateTags } from '$lib/services/common/template/tags';
 import { createPublicURL, getAssetFolderPaths } from '$lib/services/contents/draft/save/assets';
 import { getSlugs } from '$lib/services/contents/draft/slugs';
+import { getMediaLibraryOptions } from '$lib/services/integrations/media-libraries';
 import { isAcceptedFile } from '$lib/services/integrations/media-libraries/default';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { createPath, getDirName } from '$lib/services/utils/file';
@@ -28,6 +29,7 @@ import { parseForkBranchName } from '$lib/services/workflow/forks';
  * InternalLocaleCode,
  * TypedFieldKeyPath,
  * } from '$lib/types/private';
+ * @import { MediaField } from '$lib/types/public';
  */
 
 /**
@@ -63,11 +65,27 @@ const isBelowFolder = ({ internalPath = '' }, parentFolder) =>
   isInTargetFolder({ path: internalPath, folderPath: parentFolder?.internalPath });
 
 /**
+ * Get the repository folders a field offers, as set with the `folders` option in the `config` of
+ * the default media library, at the field level or else the site level.
+ * @param {MediaField} [fieldConfig] Field configuration.
+ * @returns {string[] | undefined} Keys of the folders in the asset library folder map, e.g.
+ * `field` or `assets:icons`, or `undefined` if every folder is offered.
+ */
+export const getOfferedFolderKeys = (fieldConfig) => {
+  const options = getMediaLibraryOptions({ fieldConfig });
+  const folders = options ? options.config?.folders : undefined;
+
+  return Array.isArray(folders) ? folders.filter((key) => typeof key === 'string') : undefined;
+};
+
+/**
  * Get the default library folder map for a File/Image field. Entry Assets is offered for an
  * entry-relative folder, which holds the assets of the entry alone. A folder with template tags,
  * like `{{media_folder}}/{{year}}/{{month}}`, resolves to a folder shared with other entries, which
  * is usually empty for a new entry, so its assets are browsed in Global Assets instead if it’s
- * stored below the global folder; new files still go there, see {@link getDefaultAssetFolder}.
+ * stored below the global folder and Global Assets is offered; new files still go there, see
+ * {@link getDefaultAssetFolder}. The folders left out by the `folders` option of the default media
+ * library are not in the map at all, so files are neither picked from nor uploaded to them.
  * @param {object} args Arguments.
  * @param {string} args.collectionName Collection name.
  * @param {string} [args.fileName] File name.
@@ -75,6 +93,11 @@ const isBelowFolder = ({ internalPath = '' }, parentFolder) =>
  * @param {TypedFieldKeyPath} [args.typedKeyPath] Key path to the field.
  * @param {boolean} [args.isIndexFile] Whether the asset folder is for the special index file used
  * specifically in Hugo. It works only for field-level media folders in an entry collection.
+ * @param {MediaField} [args.fieldConfig] Field configuration, whose `media_libraries` option can
+ * limit the folders offered. Without it, only the site-level option applies.
+ * @param {boolean} [args.allFolders] Whether to include the folders left out by the `folders`
+ * option, to tell where an existing reference resolves rather than where a new file goes, as the
+ * option only limits what the user can pick.
  * @returns {AssetLibraryFolderMap} Default asset library folder map.
  */
 export const getAssetLibraryFolderMap = ({
@@ -83,7 +106,17 @@ export const getAssetLibraryFolderMap = ({
   componentName,
   typedKeyPath,
   isIndexFile,
+  fieldConfig,
+  allFolders = false,
 }) => {
+  const offeredKeys = allFolders ? undefined : getOfferedFolderKeys(fieldConfig);
+  /**
+   * Check if a folder is offered by the field.
+   * @param {string} key Key of the folder in the map.
+   * @returns {boolean} Result.
+   */
+  const isOffered = (key) => !offeredKeys || offeredKeys.includes(key);
+
   const fieldAssetFolder = getAssetFolder({
     collectionName,
     fileName,
@@ -108,7 +141,9 @@ export const getAssetLibraryFolderMap = ({
       enabled:
         !!entryAssetFolder &&
         (entryAssetFolder.entryRelative ||
-          (entryAssetFolder.hasTemplateTags && !isBelowFolder(entryAssetFolder, globalFolder))),
+          // A folder with template tags is browsed on its own if Global Assets doesn’t list it
+          (entryAssetFolder.hasTemplateTags &&
+            !(isOffered('global') && isBelowFolder(entryAssetFolder, globalFolder)))),
     },
     file: {
       folder: fileAssetFolder,
@@ -131,7 +166,7 @@ export const getAssetLibraryFolderMap = ({
     }
   });
 
-  return map;
+  return Object.fromEntries(Object.entries(map).filter(([key]) => isOffered(key)));
 };
 
 /**

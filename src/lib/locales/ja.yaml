@@ -2566,6 +2566,10 @@ config:
     oauth_no_app_id: OAuth アプリケーション ID が定義されていません。ユーザーがログインするにはアクセストークンを入力する必要があります。
     # Don’t localize `prefix`
     site_library_prefix_template: メディアライブラリの `prefix` オプションにテンプレートタグが含まれています。トップレベルには値を埋め込むエントリーがないため、テンプレートタグはフィールドレベルでのみサポートされます。
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: デフォルトのメディアライブラリの `folders` オプションが空のリストになっているため、リポジトリのフォルダーが表示されません。リポジトリのストレージを無効にするには、代わりに `default` を `false` に設定してください。
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: デフォルトのメディアライブラリの `folders` オプションに不明なフォルダー `{$key}` が含まれています。`field`、`entry`、`file`、`collection`、`global`、またはアセットコレクション名の前に `assets:` を付けたものを指定してください。
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: '`{$prop}` オプションは Sveltia CMS ではサポートされていません。このオプションは無視されます。'
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`

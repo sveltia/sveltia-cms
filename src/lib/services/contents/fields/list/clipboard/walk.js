@@ -22,10 +22,12 @@ import { getValueFormat } from '$lib/services/contents/fields/rich-text';
 
 /**
  * Callback for each value that can reference an asset. `format` is the format of a Markdown or
- * RichText field value, and `undefined` for a File or Image field value.
+ * RichText field value, and `undefined` for a File or Image field value. `fieldConfig` is the
+ * configuration of the field holding the value.
  * @typedef {(args: {
  * value: string,
  * format?: RichTextValueFormat,
+ * fieldConfig: Field,
  * typedKeyPath: TypedFieldKeyPath,
  * set: (newValue: string) => void,
  * }) => void} AssetValueCallback
@@ -62,6 +64,7 @@ const walkFieldValue = ({ container, key, fieldConfig, typedKeyPath, callback })
           format: isRichText
             ? getValueFormat(/** @type {MarkdownField | RichTextField} */ (fieldConfig))
             : undefined,
+          fieldConfig,
           typedKeyPath,
           /**
            * Replace the value.

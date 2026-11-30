@@ -8,6 +8,7 @@ import {
   getDefaultAssetFolder,
   getFieldAssetFolder,
   getFileDisplayPath,
+  getOfferedFolderKeys,
   getTargetFolderPath,
   getUnsavedFileDisplayPath,
   getUnsavedFileName,
@@ -700,6 +701,210 @@ describe('contents/fields/file/helpers', () => {
       });
     });
 
+    describe('folders option', () => {
+      const fieldFolder = createMockAssetFolder({
+        collectionName: 'posts',
+        internalPath: 'public/files',
+        publicPath: '/files',
+      });
+
+      const templateFolder = createMockAssetFolder({
+        collectionName: 'posts',
+        internalPath: 'static/uploads/{{year}}/{{month}}',
+        publicPath: '/uploads/{{year}}/{{month}}',
+        hasTemplateTags: true,
+      });
+
+      const iconsFolder = createMockAssetFolder({
+        collectionName: 'assets:icons',
+        isAssetCollection: true,
+        internalPath: 'static/icons',
+        publicPath: '/icons',
+      });
+
+      /**
+       * Create a File field configuration offering the given folders.
+       * @param {any} folders `folders` option.
+       * @returns {any} Field configuration.
+       */
+      const createField = (folders) => ({
+        name: 'file',
+        widget: 'file',
+        media_libraries: { default: { config: { folders } } },
+      });
+
+      beforeEach(() => {
+        /** @type {any} */ (globalAssetFolder).current = createMockAssetFolder({
+          internalPath: 'static/uploads',
+        });
+        allAssetFolders.current = [iconsFolder];
+      });
+
+      afterEach(() => {
+        /** @type {any} */ (globalAssetFolder).current = undefined;
+      });
+
+      it('should offer every folder without the option', () => {
+        vi.mocked(getAssetFolder).mockReturnValue(undefined);
+
+        const result = getAssetLibraryFolderMap({
+          collectionName: 'posts',
+          fieldConfig: { name: 'file', widget: 'file' },
+        });
+
+        expect(Object.keys(result)).toEqual([
+          'field',
+          'entry',
+          'file',
+          'collection',
+          'global',
+          'assets:icons',
+        ]);
+      });
+
+      it('should only offer the listed folders, in the usual order', () => {
+        vi.mocked(getAssetFolder).mockImplementation((args) =>
+          'typedKeyPath' in args ? fieldFolder : undefined,
+        );
+
+        const result = getAssetLibraryFolderMap({
+          collectionName: 'posts',
+          typedKeyPath: 'file',
+          isIndexFile: false,
+          fieldConfig: createField(['assets:icons', 'field']),
+        });
+
+        expect(Object.keys(result)).toEqual(['field', 'assets:icons']);
+        expect(result.field).toEqual({ folder: fieldFolder, enabled: true });
+        expect(getDefaultAssetFolder(result)).toBe(fieldFolder);
+      });
+
+      it('should upload files to the first folder offered', () => {
+        vi.mocked(getAssetFolder).mockImplementation((args) =>
+          'typedKeyPath' in args ? fieldFolder : undefined,
+        );
+
+        const result = getAssetLibraryFolderMap({
+          collectionName: 'posts',
+          typedKeyPath: 'file',
+          isIndexFile: false,
+          fieldConfig: createField(['global', 'assets:icons']),
+        });
+
+        expect(Object.keys(result)).toEqual(['global', 'assets:icons']);
+        expect(getDefaultAssetFolder(result)).toBe(globalAssetFolder.current);
+      });
+
+      it('should ignore non-string items', () => {
+        vi.mocked(getAssetFolder).mockReturnValue(undefined);
+
+        const result = getAssetLibraryFolderMap({
+          collectionName: 'posts',
+          fieldConfig: createField([1, null, 'global']),
+        });
+
+        expect(Object.keys(result)).toEqual(['global']);
+      });
+
+      it('should offer no folder with an empty list', () => {
+        vi.mocked(getAssetFolder).mockReturnValue(undefined);
+
+        const result = getAssetLibraryFolderMap({
+          collectionName: 'posts',
+          fieldConfig: createField([]),
+        });
+
+        expect(result).toEqual({});
+        expect(getDefaultAssetFolder(result)).toBeUndefined();
+      });
+
+      it('should ignore a list that is not an array', () => {
+        vi.mocked(getAssetFolder).mockReturnValue(undefined);
+
+        const result = getAssetLibraryFolderMap({
+          collectionName: 'posts',
+          fieldConfig: createField('global'),
+        });
+
+        expect(Object.keys(result)).toContain('field');
+      });
+
+      it('should ignore the option when the default library is disabled', () => {
+        vi.mocked(getAssetFolder).mockReturnValue(undefined);
+
+        const result = getAssetLibraryFolderMap({
+          collectionName: 'posts',
+          fieldConfig: /** @type {any} */ ({
+            name: 'file',
+            widget: 'file',
+            media_libraries: { default: false },
+          }),
+        });
+
+        expect(Object.keys(result)).toContain('global');
+      });
+
+      it('should browse an entry folder with template tags on its own without Global Assets', () => {
+        vi.mocked(getAssetFolder).mockImplementation((args) =>
+          !('typedKeyPath' in args) && !args.fileName ? templateFolder : undefined,
+        );
+
+        const result = getAssetLibraryFolderMap({
+          collectionName: 'posts',
+          fieldConfig: createField(['entry']),
+        });
+
+        expect(Object.keys(result)).toEqual(['entry']);
+        expect(result.entry.enabled).toBe(true);
+        expect(getDefaultAssetFolder(result)).toBe(templateFolder);
+      });
+
+      it('should not upload files to an entry folder with template tags left out', () => {
+        vi.mocked(getAssetFolder).mockImplementation((args) =>
+          !('typedKeyPath' in args) && !args.fileName ? templateFolder : undefined,
+        );
+
+        const result = getAssetLibraryFolderMap({
+          collectionName: 'posts',
+          fieldConfig: createField(['global']),
+        });
+
+        expect(getDefaultAssetFolder(result)).toBe(globalAssetFolder.current);
+      });
+
+      it('should include every folder with allFolders', () => {
+        vi.mocked(getAssetFolder).mockImplementation((args) =>
+          !('typedKeyPath' in args) && !args.fileName ? templateFolder : undefined,
+        );
+
+        const result = getAssetLibraryFolderMap({
+          collectionName: 'posts',
+          fieldConfig: createField(['global']),
+          allFolders: true,
+        });
+
+        expect(Object.keys(result)).toContain('entry');
+        // The folder with template tags is browsed in Global Assets as usual
+        expect(result.entry.enabled).toBe(false);
+        expect(getDefaultAssetFolder(result)).toBe(templateFolder);
+      });
+
+      it('should apply the field option to getFieldAssetFolder', () => {
+        vi.mocked(getAssetFolder).mockImplementation((args) =>
+          'typedKeyPath' in args ? fieldFolder : undefined,
+        );
+
+        const result = getFieldAssetFolder({
+          collectionName: 'posts',
+          typedKeyPath: 'file',
+          isIndexFile: false,
+          fieldConfig: createField(['global']),
+        });
+
+        expect(result).toBe(globalAssetFolder.current);
+      });
+    });
+
     describe('edge cases', () => {
       it('should handle when both entryRelative and hasTemplateTags are false', () => {
         const mockFileFolder = {
@@ -853,6 +1058,36 @@ describe('contents/fields/file/helpers', () => {
       });
 
       expect(result).toBe(fieldFolder);
+    });
+  });
+
+  describe('getOfferedFolderKeys', () => {
+    it('should return undefined without a field configuration', () => {
+      expect(getOfferedFolderKeys()).toBeUndefined();
+    });
+
+    it('should return the listed folder keys', () => {
+      expect(
+        getOfferedFolderKeys(
+          /** @type {any} */ ({
+            name: 'file',
+            widget: 'file',
+            media_libraries: { default: { config: { folders: ['field', 'assets:icons'] } } },
+          }),
+        ),
+      ).toEqual(['field', 'assets:icons']);
+    });
+
+    it('should read the legacy media_library option', () => {
+      expect(
+        getOfferedFolderKeys(
+          /** @type {any} */ ({
+            name: 'file',
+            widget: 'file',
+            media_library: { name: 'default', config: { folders: ['global'] } },
+          }),
+        ),
+      ).toEqual(['global']);
     });
   });
 

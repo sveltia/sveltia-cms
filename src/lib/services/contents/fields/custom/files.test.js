@@ -111,6 +111,7 @@ describe('contents/fields/custom/files', () => {
       componentName: undefined,
       typedKeyPath: 'photo',
       isIndexFile: false,
+      fieldConfig,
     });
     expect(getDefaultAssetFolder).toHaveBeenCalledWith(folderMap);
     expect(getDefaultMediaLibraryOptions).toHaveBeenCalledWith({ fieldConfig });
@@ -252,6 +253,7 @@ describe('contents/fields/custom/files', () => {
         componentName: 'gallery',
         typedKeyPath: 'photo',
         isIndexFile: false,
+        fieldConfig,
       });
       expect(cloudinary.isEnabled).toHaveBeenCalledWith(fieldConfig);
       expect(options).toEqual({

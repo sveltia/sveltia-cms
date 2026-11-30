@@ -131,8 +131,17 @@ export const copyEntryRelativeAssets = async ({ draft, currentValues }) => {
     }
 
     const typedKeyPath = getTypedKeyPath(getFieldArgs);
-    // Where the field editor puts a newly picked file, so the copy ends up in the same place
-    const folder = getFieldAssetFolder({ collectionName, fileName, typedKeyPath, isIndexFile });
+
+    // Where the field’s references resolve, which is where the field editor would put a newly
+    // picked file if the `folders` media library option didn’t limit the folders offered: an
+    // existing reference may predate the option
+    const folder = getFieldAssetFolder({
+      collectionName,
+      fileName,
+      typedKeyPath,
+      isIndexFile,
+      allFolders: true,
+    });
 
     // The asset location is the entry’s own only if the entry has a folder of its own, or the
     // folder is named after the entry with a template tag like `{{slug}}`. Otherwise the folder is

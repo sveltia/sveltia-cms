@@ -239,4 +239,88 @@ describe('parseMediaLibraries', () => {
       ]);
     });
   });
+
+  describe('folders validation', () => {
+    /**
+     * Parse a field-level `folders` option with the given site configuration.
+     * @param {any} folders `folders` option.
+     * @param {Record<string, any>} [cmsConfig] Site configuration.
+     * @returns {Promise<Record<string, any>[]>} Reported messages.
+     */
+    const parseFolders = async (folders, cmsConfig = {}) => {
+      const { parseMediaLibraries } = await import('./media-libraries.js');
+
+      parseMediaLibraries({
+        config: {
+          name: 'file',
+          widget: 'file',
+          media_libraries: { default: { config: { folders } } },
+        },
+        context: { cmsConfig: /** @type {any} */ (cmsConfig) },
+        collectors: createCollectors(),
+      });
+
+      return mockAddMessage.mock.calls.map(([args]) => args);
+    };
+
+    it('should accept the standard folders and existing asset collections', async () => {
+      const calls = await parseFolders(
+        ['field', 'entry', 'file', 'collection', 'global', 'assets:icons'],
+        { asset_collections: [{ name: 'icons', media_folder: 'static/icons' }] },
+      );
+
+      expect(calls).toEqual([]);
+    });
+
+    it('should warn about an unknown folder', async () => {
+      const calls = await parseFolders(['field', 'Global', 'assets:logos', 'icons'], {
+        asset_collections: [{ name: 'icons', media_folder: 'static/icons' }],
+      });
+
+      expect(calls.map(({ type, strKey, values }) => ({ type, strKey, values }))).toEqual([
+        { type: 'warning', strKey: 'invalid_library_folder', values: { key: 'Global' } },
+        { type: 'warning', strKey: 'invalid_library_folder', values: { key: 'assets:logos' } },
+        { type: 'warning', strKey: 'invalid_library_folder', values: { key: 'icons' } },
+      ]);
+    });
+
+    it('should warn about an empty list', async () => {
+      const calls = await parseFolders([]);
+
+      expect(calls.map(({ type, strKey }) => ({ type, strKey }))).toEqual([
+        { type: 'warning', strKey: 'empty_library_folders' },
+      ]);
+    });
+
+    it('should warn about an asset collection without a site configuration', async () => {
+      const { parseMediaLibraries } = await import('./media-libraries.js');
+
+      parseMediaLibraries({
+        config: { media_libraries: { default: { config: { folders: ['assets:icons'] } } } },
+        context: {},
+        collectors: createCollectors(),
+      });
+
+      expect(mockAddMessage.mock.calls.map(([{ strKey }]) => strKey)).toEqual([
+        'invalid_library_folder',
+      ]);
+    });
+
+    it('should check the legacy media_library option', async () => {
+      const { strKeys } = await parse({ media_library: { config: { folders: ['nope'] } } });
+
+      expect(strKeys).toEqual(['invalid_library_folder']);
+    });
+
+    it('should not check the shared all options, which don’t take folders', async () => {
+      const { strKeys } = await parse({ media_libraries: { all: { folders: ['nope'] } } });
+
+      expect(strKeys).toEqual([]);
+    });
+
+    it('should leave non-string items and a non-array option to the schema', async () => {
+      expect(await parseFolders([1, null])).toEqual([]);
+      expect(await parseFolders('global')).toEqual([]);
+    });
+  });
 });

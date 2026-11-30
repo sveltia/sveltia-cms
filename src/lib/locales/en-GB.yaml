@@ -2676,6 +2676,10 @@ config:
     oauth_no_app_id: OAuth application ID is not defined. Users are required to provide an access token to sign in.
     # Don’t localize `prefix`
     site_library_prefix_template: The `prefix` option of a media library contains template tags, which are only supported at the field level, as there is no entry to fill them with at the top level.
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: The `folders` option of the default media library is an empty list, so no repository folder is offered. To turn off the repository storage, set `default` to `false` instead.
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: The `folders` option of the default media library contains an unknown `{$key}` folder. It must be `field`, `entry`, `file`, `collection`, `global`, or `assets:` followed by the name of an asset collection.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: The `{$prop}` option is not supported in Sveltia CMS. It will be ignored.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`

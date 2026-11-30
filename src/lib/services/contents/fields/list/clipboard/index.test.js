@@ -823,6 +823,10 @@ describe('prepareListItemPaste()', () => {
       expect(draft.files[blobURL]).toEqual({ file: expect.any(File), folder, replace: false });
       expect(draft.files[blobURL].file.name).toBe('hero.jpg');
       expect(result?.missingFileCount).toBe(0);
+      // The folder is the one the field offers, with its own `media_libraries` option applied
+      expect(mockGetDefaultAssetFolder).toHaveBeenCalledWith(
+        expect.objectContaining({ fieldConfig: { name: 'image', widget: 'image' } }),
+      );
     });
 
     test('reuses the copy of an asset pending from an earlier paste', async () => {

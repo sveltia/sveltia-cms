@@ -79,6 +79,56 @@ const parseTransformations = ({ transformations, context, collectors }) => {
 };
 
 /**
+ * Keys of the standard repository folders accepted by the `folders` option of the default media
+ * library, besides `assets:` followed by the name of an asset collection.
+ * @type {string[]}
+ */
+const STANDARD_FOLDER_KEYS = ['field', 'entry', 'file', 'collection', 'global'];
+
+/**
+ * Parse and validate the `folders` option of the default media library. Its type is checked against
+ * the JSON schema; what’s left is the folder names, which depend on the asset collections, and an
+ * empty list, which offers no repository folder at all.
+ * @param {object} args Arguments.
+ * @param {any} args.folders List of repository folders offered.
+ * @param {ConfigParserContext} args.context Context.
+ * @param {ConfigParserCollectors} args.collectors Collectors.
+ */
+const parseFolders = ({ folders, context, collectors }) => {
+  if (!Array.isArray(folders)) {
+    return;
+  }
+
+  if (!folders.length) {
+    addMessage({ type: 'warning', strKey: 'empty_library_folders', context, collectors });
+
+    return;
+  }
+
+  const { asset_collections: assetCollections } = context.cmsConfig ?? {};
+
+  const assetCollectionKeys = Array.isArray(assetCollections)
+    ? assetCollections.map(({ name }) => `assets:${name}`)
+    : [];
+
+  folders.forEach((key) => {
+    if (
+      typeof key === 'string' &&
+      !STANDARD_FOLDER_KEYS.includes(key) &&
+      !assetCollectionKeys.includes(key)
+    ) {
+      addMessage({
+        type: 'warning',
+        strKey: 'invalid_library_folder',
+        values: { key },
+        context,
+        collectors,
+      });
+    }
+  });
+};
+
+/**
  * Parse and validate the default media library options defined in the given site or field
  * configuration. Options for the other libraries are passed to their own SDK or API client, so they
  * are not validated here.
@@ -91,24 +141,36 @@ export const parseMediaLibraries = ({ config, context, collectors }) => {
   const { media_library: mediaLibrary, media_libraries: mediaLibraries } = config;
   /** @type {any[]} */
   const configs = [];
+  /**
+   * Configurations of the default library alone, unlike `all`, which also applies to the files
+   * uploaded to cloud storage services.
+   * @type {any[]}
+   */
+  const defaultConfigs = [];
 
   if (isObject(mediaLibraries)) {
     // The `all` options are shared defaults for the default library
     configs.push(mediaLibraries.all);
 
     if (isObject(mediaLibraries.default)) {
-      configs.push(mediaLibraries.default.config);
+      defaultConfigs.push(mediaLibraries.default.config);
     }
   }
 
   // The legacy `media_library` option supports one library only, defaulting to the internal one
   if (isObject(mediaLibrary) && (mediaLibrary.name ?? 'default') === 'default') {
-    configs.push(mediaLibrary.config);
+    defaultConfigs.push(mediaLibrary.config);
   }
 
-  configs.forEach((libraryConfig) => {
+  [...configs, ...defaultConfigs].forEach((libraryConfig) => {
     if (isObject(libraryConfig)) {
       parseTransformations({ transformations: libraryConfig.transformations, context, collectors });
+    }
+  });
+
+  defaultConfigs.forEach((libraryConfig) => {
+    if (isObject(libraryConfig)) {
+      parseFolders({ folders: libraryConfig.folders, context, collectors });
     }
   });
 

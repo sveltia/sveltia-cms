@@ -20,7 +20,7 @@ import { getTypedKeyPath } from '$lib/services/contents/fields/object/helpers';
  * InternalLocaleCode,
  * TypedFieldKeyPath,
  * } from '$lib/types/private';
- * @import { ComplexListField, Field, ListFieldWithSubField } from '$lib/types/public';
+ * @import { ComplexListField, Field, ListFieldWithSubField, MediaField } from '$lib/types/public';
  * @import { AssetValueCallback } from '$lib/services/contents/fields/list/clipboard/walk';
  * @import { ListItemClipboardData } from '$lib/services/contents/fields/list/clipboard/data';
  */
@@ -117,8 +117,9 @@ export const conformItemToLocales = ({
  * any, for a field-level asset folder.
  * @param {Set<string>} args.missingFiles References that couldn’t be rewritten, as the files can’t
  * be found or copied. Updated in place.
- * @returns {(args: { src: string, assetPaths: Record<string, string>, fieldTypedKeyPath:
- * TypedFieldKeyPath, locale: InternalLocaleCode }) => Promise<string | undefined>} Function
+ * @returns {(args: { src: string, assetPaths: Record<string, string>, fieldConfig: Field,
+ * fieldTypedKeyPath: TypedFieldKeyPath, locale: InternalLocaleCode }) => Promise<string |
+ * undefined>} Function
  * returning the new reference, or `undefined` if the reference doesn’t have to be rewritten or it
  * couldn’t be.
  */
@@ -156,12 +157,13 @@ const createReferenceRewriter = ({ draft, files, componentName, missingFiles }) 
    * @param {string} args.src Copied reference.
    * @param {Record<string, string>} args.assetPaths Repository paths of the copied entry-relative
    * assets, keyed by reference.
+   * @param {Field} args.fieldConfig Configuration of the field holding the reference.
    * @param {TypedFieldKeyPath} args.fieldTypedKeyPath Typed key path of the field.
    * @param {InternalLocaleCode} args.locale Locale the reference is pasted in.
    * @returns {Promise<string | undefined>} New reference, or `undefined` if the reference doesn’t
    * have to be rewritten or it couldn’t be.
    */
-  const rewriteReference = async ({ src, assetPaths, fieldTypedKeyPath, locale }) => {
+  const rewriteReference = async ({ src, assetPaths, fieldConfig, fieldTypedKeyPath, locale }) => {
     const isBlobURL = src.startsWith('blob:');
     const assetPath = assetPaths[src];
 
@@ -182,6 +184,7 @@ const createReferenceRewriter = ({ draft, files, componentName, missingFiles }) 
         componentName,
         typedKeyPath: fieldTypedKeyPath,
         isIndexFile,
+        fieldConfig: /** @type {MediaField} */ (fieldConfig),
       });
 
     if (isBlobURL) {
@@ -305,7 +308,13 @@ export const prepareListItemPaste = async ({
        * Rewrite the asset references in the field value for the entry.
        * @param {Parameters<AssetValueCallback>[0]} args Arguments.
        */
-      callback: ({ value: fieldValue, format, typedKeyPath: fieldTypedKeyPath, set }) => {
+      callback: ({
+        value: fieldValue,
+        format,
+        fieldConfig: fieldValueConfig,
+        typedKeyPath: fieldTypedKeyPath,
+        set,
+      }) => {
         tasks.push(
           (async () => {
             const newValue = await rewriteAssetReferences({
@@ -316,7 +325,14 @@ export const prepareListItemPaste = async ({
                * @param {string} src Copied reference.
                * @returns {Promise<string | undefined>} New reference.
                */
-              rewrite: (src) => rewriteReference({ src, assetPaths, fieldTypedKeyPath, locale }),
+              rewrite: (src) =>
+                rewriteReference({
+                  src,
+                  assetPaths,
+                  fieldConfig: fieldValueConfig,
+                  fieldTypedKeyPath,
+                  locale,
+                }),
             });
 
             if (newValue !== undefined) {

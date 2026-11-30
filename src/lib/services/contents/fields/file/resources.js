@@ -70,6 +70,7 @@ export const getMediaFieldAssetOptions = ({
     componentName,
     typedKeyPath,
     isIndexFile,
+    fieldConfig: /** @type {any} */ (fieldConfig),
   });
 
   const { enabled, config: libraryConfig } = getDefaultMediaLibraryOptions({

@@ -153,6 +153,12 @@
 /**
  * Configuration for the default media storage.
  * @typedef {object} DefaultMediaLibraryBaseConfig
+ * @property {DefaultMediaLibraryFolder[]} [folders] Repository folders offered in the Select Assets
+ * dialog of a File/Image field, e.g. `[field]` to offer Field Assets alone. A folder that doesn’t
+ * apply to the field, like Field Assets without a field-level `media_folder`, is still left out.
+ * The folders are shown in the usual order, whatever their order in the list, and new files go to
+ * the first one offered, except that an Entry Assets folder with template tags browsed in Global
+ * Assets still takes them. A field-level list replaces the site-level one. Default: every folder.
  * @property {boolean} [multiple] Whether to allow multiple file selection in the media storage.
  * This option is available for compatibility with the Cloudinary and Uploadcare media storage
  * providers, but you can simply use the `multiple` option for the File/Image field types instead,
@@ -166,6 +172,14 @@
 /**
  * Configuration for the default media storage.
  * @typedef {SharedMediaLibraryOptions & DefaultMediaLibraryBaseConfig} DefaultMediaLibraryConfig
+ */
+
+/**
+ * Key of a repository folder offered by a File/Image field: `field`, `entry`, `file`, `collection`
+ * or `global` for Field, Entry, File, Collection or Global Assets, or `assets:` followed by the
+ * name of an asset collection, e.g. `assets:icons`.
+ * @typedef {'field' | 'entry' | 'file' | 'collection' | 'global' | `assets:${string}`}
+ * DefaultMediaLibraryFolder
  */
 
 /**
