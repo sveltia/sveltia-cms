@@ -170,9 +170,9 @@ export const getDefaultAssetFolder = (folderMap) => {
 };
 
 /**
- * Get the folder the field editor puts a newly picked file in, i.e. the default asset library
- * folder of a File/Image field, so a copy of a file ends up in the same place. It’s one of the
- * folders the field offers.
+ * Get the folder the field editor puts a newly picked file in: the default asset library folder of
+ * a File/Image field, so a copy of a file ends up in the same place. It’s one of the folders the
+ * field offers.
  * @param {MediaFieldLocation} location Where the field is.
  * @returns {AssetFolderInfo | undefined} Folder, or `undefined` if there is no internal folder.
  */
