@@ -1,5 +1,9 @@
 import { isObject } from '@sveltia/utils/object';
 
+import {
+  ASSET_COLLECTION_FOLDER_KEY_PREFIX,
+  STANDARD_FOLDER_KEYS,
+} from '$lib/services/assets/folder-keys';
 import { hasTemplateTags } from '$lib/services/common/template/tags';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { RASTER_IMAGE_FORMATS, VECTOR_IMAGE_FORMATS } from '$lib/services/utils/media/image';
@@ -79,16 +83,11 @@ const parseTransformations = ({ transformations, context, collectors }) => {
 };
 
 /**
- * Keys of the standard repository folders accepted by the `folders` option of the default media
- * library, besides `assets:` followed by the name of an asset collection.
- * @type {string[]}
- */
-const STANDARD_FOLDER_KEYS = ['field', 'entry', 'file', 'collection', 'global'];
-
-/**
  * Parse and validate the `folders` option of the default media library. Its type is checked against
  * the JSON schema; what’s left is the folder names, which depend on the asset collections, and an
- * empty list, which offers no repository folder at all.
+ * empty list, which offers no repository folder at all. The published schema checks the names too,
+ * for editors, but the bundled one leaves them to this function, which tells the user which names
+ * are accepted, and whether the asset collection exists, in one message.
  * @param {object} args Arguments.
  * @param {any} args.folders List of repository folders offered.
  * @param {ConfigParserContext} args.context Context.
@@ -108,13 +107,13 @@ const parseFolders = ({ folders, context, collectors }) => {
   const { asset_collections: assetCollections } = context.cmsConfig ?? {};
 
   const assetCollectionKeys = Array.isArray(assetCollections)
-    ? assetCollections.map(({ name }) => `assets:${name}`)
+    ? assetCollections.map(({ name }) => `${ASSET_COLLECTION_FOLDER_KEY_PREFIX}${name}`)
     : [];
 
   folders.forEach((key) => {
     if (
       typeof key === 'string' &&
-      !STANDARD_FOLDER_KEYS.includes(key) &&
+      !(/** @type {string[]} */ (STANDARD_FOLDER_KEYS).includes(key)) &&
       !assetCollectionKeys.includes(key)
     ) {
       addMessage({

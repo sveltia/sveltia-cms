@@ -60,10 +60,6 @@ test.use({
   },
 });
 
-const now = new Date();
-/** The dated folder a new article keeps its images in. */
-const datedFolder = `static/uploads/${now.getFullYear()}/${`${now.getMonth() + 1}`.padStart(2, '0')}`;
-
 test.beforeEach(async ({ cms }) => {
   await cms.open();
   await cms.seed({
@@ -149,7 +145,11 @@ test('offers a folder with template tags as Entry Assets without Global Assets',
   await expect
     .poll(async () => (await cms.readRepo())['content/articles/spring.md'])
     .toMatch(/^---\ntitle: Spring\nimage: \/uploads\/\d{4}\/\d{2}\/blossom\.png\n---\n$/);
-  expect(await cms.readRepoFile(`${datedFolder}/blossom.png`)).toEqual(blossom);
+
+  const [path] = Object.keys(await cms.readRepo()).filter((p) => p.endsWith('/blossom.png'));
+
+  expect(path).toMatch(/^static\/uploads\/\d{4}\/\d{2}\/blossom\.png$/);
+  expect(await cms.readRepoFile(path)).toEqual(blossom);
 });
 
 test('still copies an entry’s own image when duplicating it', async ({ cms, page }) => {

@@ -6,6 +6,10 @@ import { promisify } from 'util';
 import { isObject } from '@sveltia/utils/object';
 import { createGenerator } from 'ts-json-schema-generator';
 
+import {
+  ASSET_COLLECTION_FOLDER_KEY_PREFIX,
+  STANDARD_FOLDER_KEYS,
+} from '../../src/lib/services/assets/folder-keys.js';
 // eslint-disable-next-line import-x/no-useless-path-segments
 import { BUILTIN_FIELD_TYPES } from '../../src/lib/services/contents/fields/index.js';
 
@@ -152,6 +156,16 @@ export const generateSchema = async () => {
     not: { enum: BUILTIN_FIELD_TYPES },
   });
 
+  // Limit the folder names of the `folders` media library option for editors. The generator turns
+  // the union of the standard names and the `assets:${string}` template literal into a plain
+  // string. The bundled schema leaves the names to the configuration parser, see `bundleSchema()`.
+  Object.assign(schema.definitions.DefaultMediaLibraryFolder, {
+    anyOf: [
+      { enum: STANDARD_FOLDER_KEYS },
+      { pattern: `^${ASSET_COLLECTION_FOLDER_KEY_PREFIX}.+$` },
+    ],
+  });
+
   const schemaString = JSON.stringify(schema)
     // Remove unnecessary escaped line breaks in `markdownDescription` originally present in JSDoc,
     // leaving a literal `\n` written in the description alone: it’s encoded as an escaped backslash
@@ -185,6 +199,11 @@ export const bundleSchema = () =>
       }
 
       const schema = stripSchemaAnnotations(JSON.parse(await readFile(SCHEMA_PATH, 'utf-8')));
+
+      // A wrong folder name would fail both alternatives, which the validator can only report as
+      // two vague errors. The configuration parser reports it as one warning naming the accepted
+      // names instead, and also checks that an asset collection folder names an existing one.
+      delete schema.definitions.DefaultMediaLibraryFolder?.anyOf;
 
       return `export default ${JSON.stringify(schema)};`;
     },
