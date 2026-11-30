@@ -1954,6 +1954,22 @@
  */
 
 /**
+ * Where a field handling files is, which decides the asset folders it offers: a File/Image field,
+ * or a custom field that adds or picks files.
+ * @typedef {object} MediaFieldLocation
+ * @property {string} collectionName Collection name.
+ * @property {string} [fileName] Collection file name, if any.
+ * @property {string} [componentName] Name of the rich text editor component the field is part of,
+ * if any, for a field-level asset folder.
+ * @property {TypedFieldKeyPath} [typedKeyPath] Typed key path to the field.
+ * @property {boolean} [isIndexFile] Whether the entry is the special index file used in Hugo. It
+ * only affects field-level media folders in an entry collection.
+ * @property {Field} [fieldConfig] Field configuration, whose `media_libraries` option can limit the
+ * folders offered. Without it, only the site-level option applies. The field’s own `media_folder`
+ * is found by `typedKeyPath`.
+ */
+
+/**
  * Information about all the default asset library folders and whether these are enabled. The map
  * includes standard folder keys ('field', 'entry', 'file', 'collection', 'global') and dynamic keys
  * for asset collections (e.g., 'assets:icons', 'assets:logos'), except for those left out by the

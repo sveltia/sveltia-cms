@@ -9,7 +9,7 @@ import { getAssetFoldersByPath } from '$lib/services/assets/folders';
 import { getDraftFieldArgs, getField, getTypedKeyPath } from '$lib/services/contents/entry/fields';
 import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
 import { MEDIA_FIELD_TYPES, RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
-import { getFieldAssetFolder } from '$lib/services/contents/fields/file/helpers';
+import { getFieldReferenceFolder } from '$lib/services/contents/fields/file/helpers';
 import { getValueFormat } from '$lib/services/contents/fields/rich-text';
 import { getEntryAssetVersion } from '$lib/services/workflow/assets';
 
@@ -131,17 +131,8 @@ export const copyEntryRelativeAssets = async ({ draft, currentValues }) => {
     }
 
     const typedKeyPath = getTypedKeyPath(getFieldArgs);
-
-    // Where the field’s references resolve, which is where the field editor would put a newly
-    // picked file if the `folders` media library option didn’t limit the folders offered: an
-    // existing reference may predate the option
-    const folder = getFieldAssetFolder({
-      collectionName,
-      fileName,
-      typedKeyPath,
-      isIndexFile,
-      allFolders: true,
-    });
+    // Where the field’s references resolve, so the copy ends up in the same place
+    const folder = getFieldReferenceFolder({ collectionName, fileName, typedKeyPath, isIndexFile });
 
     // The asset location is the entry’s own only if the entry has a folder of its own, or the
     // folder is named after the entry with a template tag like `{{slug}}`. Otherwise the folder is

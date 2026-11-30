@@ -16,11 +16,11 @@ import {
  * AssetLibraryFolderMap,
  * EntryDraft,
  * InternalLocaleCode,
+ * MediaFieldLocation,
  * MediaLibraryService,
  * SelectedResource,
- * TypedFieldKeyPath,
  * } from '$lib/types/private';
- * @import { DefaultMediaLibraryConfig, Field } from '$lib/types/public';
+ * @import { DefaultMediaLibraryConfig } from '$lib/types/public';
  * @import { ProcessResourceResult } from '$lib/services/contents/fields/file/process';
  */
 
@@ -46,32 +46,12 @@ import {
  * Get the asset folders and media library options that apply to a field handling files: a
  * File/Image field, or a custom field that adds or picks files. They come from the field’s own
  * `media_folder` and `media_library` options if any, otherwise the collection’s or the global ones.
- * @param {object} args Arguments.
- * @param {string} args.collectionName Collection name.
- * @param {string | undefined} args.fileName Collection file name, if any.
- * @param {boolean} args.isIndexFile Whether the entry is the collection’s index file.
- * @param {string | undefined} args.componentName Name of the rich text editor component the field
- * is part of, if any.
- * @param {TypedFieldKeyPath} args.typedKeyPath Typed key path to the field.
- * @param {Field} args.fieldConfig Field configuration.
+ * @param {MediaFieldLocation} location Where the field is.
  * @returns {MediaFieldAssetOptions} Options.
  */
-export const getMediaFieldAssetOptions = ({
-  collectionName,
-  fileName,
-  isIndexFile,
-  componentName,
-  typedKeyPath,
-  fieldConfig,
-}) => {
-  const folderMap = getAssetLibraryFolderMap({
-    collectionName,
-    fileName,
-    componentName,
-    typedKeyPath,
-    isIndexFile,
-    fieldConfig: /** @type {any} */ (fieldConfig),
-  });
+export const getMediaFieldAssetOptions = (location) => {
+  const { fieldConfig } = location;
+  const folderMap = getAssetLibraryFolderMap(location);
 
   const { enabled, config: libraryConfig } = getDefaultMediaLibraryOptions({
     fieldConfig: /** @type {any} */ (fieldConfig),

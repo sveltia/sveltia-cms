@@ -73,6 +73,24 @@ describe('integrations/media-libraries/default', () => {
       });
     });
 
+    it('should keep the string items of the folders option', async () => {
+      const { getMediaLibraryOptions } = await import('$lib/services/integrations/media-libraries');
+
+      vi.mocked(getMediaLibraryOptions).mockReturnValue({
+        config: { folders: ['field', 1, null, 'assets:icons'] },
+      });
+
+      expect(getDefaultMediaLibraryOptions().config.folders).toEqual(['field', 'assets:icons']);
+    });
+
+    it('should ignore a folders option that is not an array', async () => {
+      const { getMediaLibraryOptions } = await import('$lib/services/integrations/media-libraries');
+
+      vi.mocked(getMediaLibraryOptions).mockReturnValue({ config: { folders: 'global' } });
+
+      expect(getDefaultMediaLibraryOptions().config.folders).toBeUndefined();
+    });
+
     it('should keep a non-blank file name template, trimmed', async () => {
       const { getMediaLibraryOptions } = await import('$lib/services/integrations/media-libraries');
       const getMock = vi.mocked(getMediaLibraryOptions);

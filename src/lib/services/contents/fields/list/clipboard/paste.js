@@ -20,7 +20,7 @@ import { getTypedKeyPath } from '$lib/services/contents/fields/object/helpers';
  * InternalLocaleCode,
  * TypedFieldKeyPath,
  * } from '$lib/types/private';
- * @import { ComplexListField, Field, ListFieldWithSubField, MediaField } from '$lib/types/public';
+ * @import { ComplexListField, Field, ListFieldWithSubField } from '$lib/types/public';
  * @import { AssetValueCallback } from '$lib/services/contents/fields/list/clipboard/walk';
  * @import { ListItemClipboardData } from '$lib/services/contents/fields/list/clipboard/data';
  */
@@ -184,7 +184,7 @@ const createReferenceRewriter = ({ draft, files, componentName, missingFiles }) 
         componentName,
         typedKeyPath: fieldTypedKeyPath,
         isIndexFile,
-        fieldConfig: /** @type {MediaField} */ (fieldConfig),
+        fieldConfig,
       });
 
     if (isBlobURL) {

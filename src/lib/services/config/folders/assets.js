@@ -365,8 +365,13 @@ const isAssetFolderReadonly = ({ config, folder, validCollections }) => {
   const { collectionName, fileName, isAssetCollection } = folder;
 
   if (isAssetCollection) {
+    // An asset collection folder is always named after its asset collection, e.g. `assets:icons`
+    const name = /** @type {string} */ (collectionName).slice(
+      ASSET_COLLECTION_FOLDER_KEY_PREFIX.length,
+    );
+
     const collection = config.asset_collections?.find(
-      ({ name }) => `${ASSET_COLLECTION_FOLDER_KEY_PREFIX}${name}` === collectionName,
+      (assetCollection) => assetCollection.name === name,
     );
 
     return isConfigReadonly({ config, collection });

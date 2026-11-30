@@ -47,6 +47,7 @@ export const getDefaultMediaLibraryOptions = ({ fieldConfig } = {}) => {
     slugify_filename: slugify,
     filename_template: fileNameTemplate,
     transformations,
+    folders,
   } = typeof options === 'boolean' ? {} : (options?.config ?? {});
 
   return {
@@ -57,6 +58,9 @@ export const getDefaultMediaLibraryOptions = ({ fieldConfig } = {}) => {
       slugify_filename: typeof slugify === 'boolean' ? slugify : false,
       filename_template: normalizeFileNameTemplate(fileNameTemplate),
       transformations: isObject(transformations) ? transformations : undefined,
+      folders: Array.isArray(folders)
+        ? folders.filter((key) => typeof key === 'string')
+        : undefined,
     },
   };
 };

@@ -7,8 +7,8 @@ import {
   getAssetLibraryFolderMap,
   getDefaultAssetFolder,
   getFieldAssetFolder,
+  getFieldReferenceFolder,
   getFileDisplayPath,
-  getOfferedFolderKeys,
   getTargetFolderPath,
   getUnsavedFileDisplayPath,
   getUnsavedFileName,
@@ -872,21 +872,50 @@ describe('contents/fields/file/helpers', () => {
         expect(getDefaultAssetFolder(result)).toBe(globalAssetFolder.current);
       });
 
+      it('should read the legacy media_library option', () => {
+        vi.mocked(getAssetFolder).mockReturnValue(undefined);
+
+        const result = getAssetLibraryFolderMap({
+          collectionName: 'posts',
+          fieldConfig: /** @type {any} */ ({
+            name: 'file',
+            widget: 'file',
+            media_library: { name: 'default', config: { folders: ['global'] } },
+          }),
+        });
+
+        expect(Object.keys(result)).toEqual(['global']);
+      });
+
       it('should include every folder with allFolders', () => {
         vi.mocked(getAssetFolder).mockImplementation((args) =>
           !('typedKeyPath' in args) && !args.fileName ? templateFolder : undefined,
         );
 
-        const result = getAssetLibraryFolderMap({
-          collectionName: 'posts',
-          fieldConfig: createField(['global']),
-          allFolders: true,
-        });
+        const result = getAssetLibraryFolderMap(
+          { collectionName: 'posts', fieldConfig: createField(['global']) },
+          { allFolders: true },
+        );
 
         expect(Object.keys(result)).toContain('entry');
         // The folder with template tags is browsed in Global Assets as usual
         expect(result.entry.enabled).toBe(false);
         expect(getDefaultAssetFolder(result)).toBe(templateFolder);
+      });
+
+      it('should ignore the field option in getFieldReferenceFolder', () => {
+        vi.mocked(getAssetFolder).mockImplementation((args) =>
+          'typedKeyPath' in args ? fieldFolder : undefined,
+        );
+
+        const result = getFieldReferenceFolder({
+          collectionName: 'posts',
+          typedKeyPath: 'file',
+          isIndexFile: false,
+          fieldConfig: createField(['global']),
+        });
+
+        expect(result).toBe(fieldFolder);
       });
 
       it('should apply the field option to getFieldAssetFolder', () => {
@@ -1058,36 +1087,6 @@ describe('contents/fields/file/helpers', () => {
       });
 
       expect(result).toBe(fieldFolder);
-    });
-  });
-
-  describe('getOfferedFolderKeys', () => {
-    it('should return undefined without a field configuration', () => {
-      expect(getOfferedFolderKeys()).toBeUndefined();
-    });
-
-    it('should return the listed folder keys', () => {
-      expect(
-        getOfferedFolderKeys(
-          /** @type {any} */ ({
-            name: 'file',
-            widget: 'file',
-            media_libraries: { default: { config: { folders: ['field', 'assets:icons'] } } },
-          }),
-        ),
-      ).toEqual(['field', 'assets:icons']);
-    });
-
-    it('should read the legacy media_library option', () => {
-      expect(
-        getOfferedFolderKeys(
-          /** @type {any} */ ({
-            name: 'file',
-            widget: 'file',
-            media_library: { name: 'default', config: { folders: ['global'] } },
-          }),
-        ),
-      ).toEqual(['global']);
     });
   });
 

@@ -138,37 +138,36 @@ const parseFolders = ({ folders, context, collectors }) => {
  */
 export const parseMediaLibraries = ({ config, context, collectors }) => {
   const { media_library: mediaLibrary, media_libraries: mediaLibraries } = config;
-  /** @type {any[]} */
-  const configs = [];
   /**
-   * Configurations of the default library alone, unlike `all`, which also applies to the files
-   * uploaded to cloud storage services.
-   * @type {any[]}
+   * Configurations of the default library. `shared` marks the `all` options, which also apply to
+   * the files uploaded to cloud storage services.
+   * @type {{ libraryConfig: any, shared: boolean }[]}
    */
-  const defaultConfigs = [];
+  const configs = [];
 
   if (isObject(mediaLibraries)) {
     // The `all` options are shared defaults for the default library
-    configs.push(mediaLibraries.all);
+    configs.push({ libraryConfig: mediaLibraries.all, shared: true });
 
     if (isObject(mediaLibraries.default)) {
-      defaultConfigs.push(mediaLibraries.default.config);
+      configs.push({ libraryConfig: mediaLibraries.default.config, shared: false });
     }
   }
 
   // The legacy `media_library` option supports one library only, defaulting to the internal one
   if (isObject(mediaLibrary) && (mediaLibrary.name ?? 'default') === 'default') {
-    defaultConfigs.push(mediaLibrary.config);
+    configs.push({ libraryConfig: mediaLibrary.config, shared: false });
   }
 
-  [...configs, ...defaultConfigs].forEach((libraryConfig) => {
-    if (isObject(libraryConfig)) {
-      parseTransformations({ transformations: libraryConfig.transformations, context, collectors });
+  configs.forEach(({ libraryConfig, shared }) => {
+    if (!isObject(libraryConfig)) {
+      return;
     }
-  });
 
-  defaultConfigs.forEach((libraryConfig) => {
-    if (isObject(libraryConfig)) {
+    parseTransformations({ transformations: libraryConfig.transformations, context, collectors });
+
+    // Repository folders mean nothing to a cloud storage service
+    if (!shared) {
       parseFolders({ folders: libraryConfig.folders, context, collectors });
     }
   });

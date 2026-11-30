@@ -12,8 +12,10 @@ import { TEMPLATE_TAG_REPLACE_REGEX } from '$lib/services/common/template/consta
 import { hasTemplateTags } from '$lib/services/common/template/tags';
 import { createPublicURL, getAssetFolderPaths } from '$lib/services/contents/draft/save/assets';
 import { getSlugs } from '$lib/services/contents/draft/slugs';
-import { getMediaLibraryOptions } from '$lib/services/integrations/media-libraries';
-import { isAcceptedFile } from '$lib/services/integrations/media-libraries/default';
+import {
+  getDefaultMediaLibraryOptions,
+  isAcceptedFile,
+} from '$lib/services/integrations/media-libraries/default';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { createPath, getDirName } from '$lib/services/utils/file';
 import { decodeURISafely } from '$lib/services/utils/url';
@@ -27,7 +29,7 @@ import { parseForkBranchName } from '$lib/services/workflow/forks';
  * Entry,
  * EntryDraft,
  * InternalLocaleCode,
- * TypedFieldKeyPath,
+ * MediaFieldLocation,
  * } from '$lib/types/private';
  * @import { MediaField } from '$lib/types/public';
  */
@@ -65,20 +67,6 @@ const isBelowFolder = ({ internalPath = '' }, parentFolder) =>
   isInTargetFolder({ path: internalPath, folderPath: parentFolder?.internalPath });
 
 /**
- * Get the repository folders a field offers, as set with the `folders` option in the `config` of
- * the default media library, at the field level or else the site level.
- * @param {MediaField} [fieldConfig] Field configuration.
- * @returns {string[] | undefined} Keys of the folders in the asset library folder map, e.g.
- * `field` or `assets:icons`, or `undefined` if every folder is offered.
- */
-export const getOfferedFolderKeys = (fieldConfig) => {
-  const options = getMediaLibraryOptions({ fieldConfig });
-  const folders = options ? options.config?.folders : undefined;
-
-  return Array.isArray(folders) ? folders.filter((key) => typeof key === 'string') : undefined;
-};
-
-/**
  * Get the default library folder map for a File/Image field. Entry Assets is offered for an
  * entry-relative folder, which holds the assets of the entry alone. A folder with template tags,
  * like `{{media_folder}}/{{year}}/{{month}}`, resolves to a folder shared with other entries, which
@@ -86,30 +74,22 @@ export const getOfferedFolderKeys = (fieldConfig) => {
  * stored below the global folder and Global Assets is offered; new files still go there, see
  * {@link getDefaultAssetFolder}. The folders left out by the `folders` option of the default media
  * library are not in the map at all, so files are neither picked from nor uploaded to them.
- * @param {object} args Arguments.
- * @param {string} args.collectionName Collection name.
- * @param {string} [args.fileName] File name.
- * @param {string} [args.componentName] Custom editor component name for a field-level asset folder.
- * @param {TypedFieldKeyPath} [args.typedKeyPath] Key path to the field.
- * @param {boolean} [args.isIndexFile] Whether the asset folder is for the special index file used
- * specifically in Hugo. It works only for field-level media folders in an entry collection.
- * @param {MediaField} [args.fieldConfig] Field configuration, whose `media_libraries` option can
- * limit the folders offered. Without it, only the site-level option applies.
- * @param {boolean} [args.allFolders] Whether to include the folders left out by the `folders`
- * option, to tell where an existing reference resolves rather than where a new file goes, as the
- * option only limits what the user can pick.
+ * @param {MediaFieldLocation} location Where the field is.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.allFolders] Whether to include the folders left out by the `folders`
+ * option, which only limits what the user can pick, not where an existing reference resolves.
  * @returns {AssetLibraryFolderMap} Default asset library folder map.
  */
-export const getAssetLibraryFolderMap = ({
-  collectionName,
-  fileName,
-  componentName,
-  typedKeyPath,
-  isIndexFile,
-  fieldConfig,
-  allFolders = false,
-}) => {
-  const offeredKeys = allFolders ? undefined : getOfferedFolderKeys(fieldConfig);
+export const getAssetLibraryFolderMap = (
+  { collectionName, fileName, componentName, typedKeyPath, isIndexFile, fieldConfig },
+  { allFolders = false } = {},
+) => {
+  /** @type {string[] | undefined} */
+  const offeredKeys = allFolders
+    ? undefined
+    : getDefaultMediaLibraryOptions({ fieldConfig: /** @type {MediaField} */ (fieldConfig) }).config
+        .folders;
+
   /**
    * Check if a folder is offered by the field.
    * @param {string} key Key of the folder in the map.
@@ -190,13 +170,24 @@ export const getDefaultAssetFolder = (folderMap) => {
 };
 
 /**
- * Get the folder the field editor puts a newly picked file in, i.e. The default asset library
- * folder of a File/Image field, so a copy of a file ends up in the same place.
- * @param {Parameters<typeof getAssetLibraryFolderMap>[0]} args Arguments. See
- * {@link getAssetLibraryFolderMap}.
+ * Get the folder the field editor puts a newly picked file in, i.e. the default asset library
+ * folder of a File/Image field, so a copy of a file ends up in the same place. It’s one of the
+ * folders the field offers.
+ * @param {MediaFieldLocation} location Where the field is.
  * @returns {AssetFolderInfo | undefined} Folder, or `undefined` if there is no internal folder.
  */
-export const getFieldAssetFolder = (args) => getDefaultAssetFolder(getAssetLibraryFolderMap(args));
+export const getFieldAssetFolder = (location) =>
+  getDefaultAssetFolder(getAssetLibraryFolderMap(location));
+
+/**
+ * Get the folder the field’s relative references resolve against, which is where the field editor
+ * would put a newly picked file if the `folders` media library option didn’t limit the folders
+ * offered. An existing reference may predate the option, so it still points there.
+ * @param {MediaFieldLocation} location Where the field is.
+ * @returns {AssetFolderInfo | undefined} Folder, or `undefined` if there is no internal folder.
+ */
+export const getFieldReferenceFolder = (location) =>
+  getDefaultAssetFolder(getAssetLibraryFolderMap(location, { allFolders: true }));
 
 /**
  * Get the target folder path for a File/Image field.
