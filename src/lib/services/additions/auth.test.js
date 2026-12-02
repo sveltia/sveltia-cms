@@ -20,6 +20,7 @@ import {
   signOutFromAdditions,
   startTokenRefresh,
 } from '$lib/services/additions/auth.svelte';
+import { redeemEmailLink } from '$lib/services/additions/email-link';
 import { derivePrehash } from '$lib/services/additions/kdf';
 import { getAdditionsURL } from '$lib/services/app/additions';
 import { refreshAccessToken } from '$lib/services/backends/git/shared/api';
@@ -34,6 +35,7 @@ import { user } from '$lib/services/user/account.svelte';
 vi.mock('@sveltia/i18n', () => ({ _: vi.fn((key) => key) }));
 vi.mock('@sveltia/utils/storage', () => ({ LocalStorage: { delete: vi.fn() } }));
 vi.mock('$lib/services/additions/api', () => ({
+  CLIENT_ID: 'sveltia-cms',
   fetchAdditions: vi.fn(),
   getErrorMessage: vi.fn((code) => `message-of-${code}`),
 }));
@@ -47,6 +49,7 @@ vi.mock('$lib/services/backends/git/shared/auth', () => ({
   isAuthPopup: vi.fn(() => false),
   sendMessage: vi.fn(),
 }));
+vi.mock('$lib/services/additions/email-link', () => ({ redeemEmailLink: vi.fn() }));
 vi.mock('$lib/services/additions/kdf', () => ({
   KDF_VERSION: 'v1',
   derivePrehash: vi.fn(async ({ password }) => `prehash-of-${password}`),
@@ -210,6 +213,18 @@ describe('signInWithAdditions', () => {
     );
     await expect(signInWithAdditions({ auto: false, username: 'editor' })).resolves.toBe(undefined);
     expect(fetchAdditions).not.toHaveBeenCalled();
+  });
+
+  test('signs in with the code of a link sent by email', async () => {
+    vi.mocked(redeemEmailLink).mockResolvedValueOnce('session-7');
+    respond({ '/v1/auth/session': SESSION });
+
+    await expect(
+      signInWithAdditions({ auto: false, emailLinkCode: { code: 'code-1', state: 'state-1' } }),
+    ).resolves.toMatchObject({ login: 'editor', refreshToken: 'session-7' });
+
+    expect(redeemEmailLink).toHaveBeenCalledWith({ code: 'code-1', state: 'state-1' });
+    expect(fetchAdditions).toHaveBeenCalledWith('/v1/auth/session', { token: 'session-7' });
   });
 
   test('signs in with a username and the prehash of the password', async () => {

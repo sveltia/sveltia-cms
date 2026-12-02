@@ -52,31 +52,55 @@ export const saveCommitAuthor = async (mode) => {
 };
 
 /**
- * Save the sign-in methods and the sign-up rules.
+ * Save the sign-in methods, the sign-up rules and the email sender.
  * @param {object} args Arguments.
  * @param {Record<string, boolean>} args.signInMethods Sign-in methods besides the password, keyed
- * by provider ID, e.g. `{ github: true }`. The service only takes the site’s own provider.
+ * by provider ID, e.g. `{ github: true }`, and `email` for a link sent by email. The service only
+ * takes the site’s own provider.
  * @param {SignUpRule[]} args.signUpRules Sign-up rules.
+ * @param {{ address: string, name: string } | null} [args.emailSender] Address emails come from,
+ * and its display name, or `null` for none. Left out, it stays as it is, e.g. with an older
+ * release of the service, which can’t send email.
+ * @param {string} [args.cmsPage] URL of this CMS page, which a sign-in link sent by email may then
+ * lead to. Left out with an older release of the service.
  * @returns {Promise<void>}
  * @throws {Error} When the service refuses them, e.g. for an organization the app isn’t installed
- * on.
+ * on, or the link sent by email without a sender.
  */
-export const saveSignInSettings = async ({ signInMethods, signUpRules }) => {
+export const saveSignInSettings = async ({ signInMethods, signUpRules, emailSender, cmsPage }) => {
   const {
     sign_in_methods: methods,
     sign_up_rules: rules,
+    email,
+    cms_pages: cmsPages,
     limited_rule_groups: limitedRuleGroups,
   } = await fetchWithSession('/v1/settings', {
     method: 'PATCH',
-    body: { sign_in_methods: signInMethods, sign_up_rules: signUpRules },
+    body: {
+      sign_in_methods: signInMethods,
+      sign_up_rules: signUpRules,
+      ...(emailSender === undefined ? {} : { email_sender: emailSender }),
+      ...(cmsPage ? { cms_page: cmsPage } : {}),
+    },
   });
 
   Object.assign(additionsUsers, {
     signInMethods: methods,
     signUpRules: rules,
+    email,
+    cmsPages: cmsPages ?? [],
     limitedRuleGroups: limitedRuleGroups ?? {},
   });
 };
+
+/**
+ * Send a test email to the signed-in admin, from the saved sender, so they find out now whether
+ * email can be sent, rather than when people try to sign in.
+ * @returns {Promise<string>} Address the email was sent to.
+ * @throws {Error} When it couldn’t be sent, e.g. as the sender’s domain isn’t set up to send email.
+ */
+export const sendTestEmail = async () =>
+  (await fetchWithSession('/v1/settings/email/test', { method: 'POST' })).to;
 
 /**
  * Check the GitHub App with GitHub.

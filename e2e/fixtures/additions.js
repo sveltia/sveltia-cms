@@ -106,6 +106,24 @@ export class MockAdditions {
   githubSignIn = null;
 
   /**
+   * Whether signing in with a link sent by email is turned on.
+   */
+  emailSignIn = false;
+
+  /**
+   * CMS pages a sign-in link sent by email may lead to, one per origin, as the CMS sends them when
+   * an admin saves the sign-in settings.
+   * @type {string[]}
+   */
+  cmsPages = [];
+
+  /**
+   * Sign-in links the service has emailed, as the user gets them.
+   * @type {string[]}
+   */
+  sentEmailLinks = [];
+
+  /**
    * Requests to link a GitHub account, with the user who made them.
    * @type {Map<string, string>}
    */
@@ -118,8 +136,10 @@ export class MockAdditions {
   githubUsers = new Set();
 
   /**
-   * One-time codes of sign-ins with GitHub, with the user and the PKCE challenge.
-   * @type {Map<string, { username: string, challenge: string, redirectUri: string }>}
+   * One-time codes of sign-ins with GitHub or a link sent by email, with the user and the PKCE
+   * challenge.
+   * @type {Map<string, { username: string, challenge: string, redirectUri: string, email?: boolean
+   * }>}
    */
   authCodes = new Map();
 
@@ -207,9 +227,10 @@ export class MockAdditions {
    * @param {string} args.password Password.
    * @param {'admin' | 'editor' | 'viewer'} [args.role] Role.
    * @param {boolean} [args.mustChangePassword] Whether the password is a temporary one.
+   * @param {string} [args.email] Email.
    * @returns {Promise<MockAdditionsUser>} User.
    */
-  async addUser({ username, password, role = 'editor', mustChangePassword = false }) {
+  async addUser({ username, password, role = 'editor', mustChangePassword = false, email }) {
     /** @type {MockAdditionsUser} */
     const user = {
       id: `user-${this.users.size + 1}`,
@@ -218,6 +239,7 @@ export class MockAdditions {
       role,
       prehash: await derivePrehash({ siteId: this.siteId, username, password }),
       mustChangePassword,
+      ...(email ? { email } : {}),
     };
 
     this.users.set(username, user);
@@ -589,8 +611,44 @@ export class MockAdditions {
         site_id: this.siteId,
         package: '@sveltia/cms-additions',
         version: SERVICE_VERSION,
-        sign_in_methods: ['password', ...(this.githubSignIn ? ['github'] : [])],
+        sign_in_methods: [
+          'password',
+          ...(this.githubSignIn ? ['github'] : []),
+          ...(this.emailSignIn ? ['email'] : []),
+        ],
       });
+    }
+
+    // The same answer whatever the login; the link is kept in `sentEmailLinks` rather than emailed
+    if (pathname === '/v1/auth/email-link') {
+      const { origin, pathname: path } = new URL(body.redirect_uri);
+
+      if (!this.cmsPages.includes(`${origin}${path}`)) {
+        return fail(400, 'unknown_cms_page');
+      }
+
+      const login = String(body?.login ?? '').toLowerCase();
+
+      const user = [...this.users.values()].find(
+        ({ username, email }) => username === login || email?.toLowerCase() === login,
+      );
+
+      if (this.emailSignIn && user?.email && !user.mustChangePassword) {
+        const code = `code-${this.authCodes.size + 1}`;
+        const link = new URL(body.redirect_uri);
+
+        this.authCodes.set(code, {
+          username: user.username,
+          challenge: body.code_challenge,
+          redirectUri: body.redirect_uri,
+          email: true,
+        });
+        link.searchParams.set('code', code);
+        link.searchParams.set('state', body.state);
+        this.sentEmailLinks.push(link.toString());
+      }
+
+      return respond(202, { accepted: true });
     }
 
     // The service would send the browser on to GitHub, which sends it back; skip straight to that
@@ -636,7 +694,11 @@ export class MockAdditions {
       const user = /** @type {MockAdditionsUser} */ (this.users.get(entry.username));
       const token = `session-${this.sessions.size + 200}`;
 
-      this.githubUsers.add(user.username);
+      // Signing in with GitHub gives the user their own GitHub token
+      if (!entry.email) {
+        this.githubUsers.add(user.username);
+      }
+
       this.sessions.set(token, user.username);
 
       return respond(200, {
@@ -1040,6 +1102,15 @@ export class MockAdditions {
       if (method === 'PATCH') {
         this.allowedDomains = body.allowed_domains ?? this.allowedDomains;
         this.commitAuthor = body.commit_author ?? this.commitAuthor;
+
+        if (body.cms_page) {
+          const { origin, pathname: path } = new URL(body.cms_page);
+
+          this.cmsPages = [
+            ...this.cmsPages.filter((other) => new URL(other).origin !== origin),
+            `${origin}${path}`,
+          ];
+        }
       }
 
       return respond(200, {

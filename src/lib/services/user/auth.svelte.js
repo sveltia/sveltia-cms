@@ -2,7 +2,12 @@ import { _ } from '@sveltia/i18n';
 import { isObject } from '@sveltia/utils/object';
 import { LocalStorage } from '@sveltia/utils/storage';
 
-import { isAdditionsEnabled, loadAdditions, requireAdditions } from '$lib/services/app/additions';
+import {
+  isAdditionsEnabled,
+  loadAdditions,
+  requireAdditions,
+  takeEmailLinkCode,
+} from '$lib/services/app/additions';
 import { goto, parseLocation } from '$lib/services/app/navigation';
 import { backend, backendName, selectBackend } from '$lib/services/backends';
 import { lockedBranch, mergeLockedBranch } from '$lib/services/backends/branch-access';
@@ -410,6 +415,23 @@ const loadRepositoryData = async (_backend) => {
 export const signInAutomatically = async () => {
   resetError();
 
+  // This tab was opened with a sign-in link Sveltia CMS Additions sent by email, which the user
+  // has just asked for, so it takes the place of any cached user
+  const emailLinkCode = isAdditionsEnabled() ? takeEmailLinkCode() : undefined;
+
+  if (emailLinkCode) {
+    // eslint-disable-next-line no-use-before-define
+    await signInManually(
+      /** @type {InternalCmsConfig} */ (cmsConfig.current).backend.name,
+      undefined,
+      {
+        emailLinkCode,
+      },
+    );
+
+    return;
+  }
+
   const { _user: magicLinkUser, copiedPrefs } = parseMagicLink();
   /** @type {Record<string, any> | undefined} */
   let _user = magicLinkUser ? await confirmMagicLink(magicLinkUser.token) : undefined;
@@ -509,6 +531,8 @@ export const signInAutomatically = async () => {
  * @param {string} [credentials.refreshToken] Session token, after the user has changed a temporary
  * password.
  * @param {string} [credentials.provider] Provider to sign in through instead, e.g. `github`.
+ * @param {{ code: string, state: string }} [credentials.emailLinkCode] Code and state of a link
+ * sent by email to sign in with instead.
  */
 export const signInManually = async (_backendName, token, credentials = {}) => {
   resetError();

@@ -11,6 +11,7 @@ import {
   saveAllowedDomains,
   saveCommitAuthor,
   saveSignInSettings,
+  sendTestEmail,
 } from '$lib/services/additions/site-settings';
 import { additionsUsers } from '$lib/services/additions/users.svelte';
 import { user } from '$lib/services/user/account.svelte';
@@ -205,6 +206,69 @@ describe('GitHub users and sign-in settings', () => {
       signUpRules: /** @type {any} */ (rules),
     });
     expect(additionsUsers.limitedRuleGroups).toEqual({});
+  });
+});
+
+describe('email settings', () => {
+  test('saves signing in with a link sent by email along with the sender', async () => {
+    const email = { available: true, sender: { address: 'cms@example.com', name: 'CMS' } };
+
+    vi.mocked(fetchAdditions).mockResolvedValueOnce({
+      sign_in_methods: { github: false, email: true },
+      sign_up_rules: [],
+      email,
+      cms_pages: ['https://cms.example/admin/'],
+    });
+
+    await saveSignInSettings({
+      signInMethods: { github: false, email: true },
+      signUpRules: [],
+      emailSender: { address: 'cms@example.com', name: 'CMS' },
+      cmsPage: 'https://cms.example/admin/',
+    });
+
+    expect(fetchAdditions).toHaveBeenCalledWith('/v1/settings', {
+      method: 'PATCH',
+      body: {
+        sign_in_methods: { github: false, email: true },
+        sign_up_rules: [],
+        email_sender: { address: 'cms@example.com', name: 'CMS' },
+        cms_page: 'https://cms.example/admin/',
+      },
+      token: 'session',
+    });
+    expect(additionsUsers).toMatchObject({
+      signInMethods: { github: false, email: true },
+      email,
+      cmsPages: ['https://cms.example/admin/'],
+    });
+
+    // Cleared
+    vi.mocked(fetchAdditions).mockResolvedValueOnce({
+      sign_in_methods: { github: false, email: false },
+      sign_up_rules: [],
+      email: { available: true, sender: null },
+    });
+    await saveSignInSettings({ signInMethods: {}, signUpRules: [], emailSender: null });
+    expect(fetchAdditions).toHaveBeenLastCalledWith('/v1/settings', {
+      method: 'PATCH',
+      body: { sign_in_methods: {}, sign_up_rules: [], email_sender: null },
+      token: 'session',
+    });
+    expect(additionsUsers.email).toEqual({ available: true, sender: null });
+    // An older release of the service doesn’t list them
+    expect(additionsUsers.cmsPages).toEqual([]);
+  });
+
+  test('sends a test email to the admin', async () => {
+    vi.mocked(fetchAdditions).mockResolvedValueOnce({ sent: true, to: 'admin@example.com' });
+
+    await expect(sendTestEmail()).resolves.toBe('admin@example.com');
+    expect(fetchAdditions).toHaveBeenCalledWith('/v1/settings/email/test', {
+      method: 'POST',
+      body: undefined,
+      token: 'session',
+    });
   });
 });
 

@@ -254,6 +254,18 @@ additions:
   filled_from_link: ユーザー名とパスワードがリンクから入力されました。「{$username}」があなたのユーザー名である場合のみログインしてください。
   change_password_description: このデバイスではサインインしたまま、他のデバイスからはサインアウトされます。
   password_changed: パスワードを変更しました。
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: ログイン用リンクをメールで受け取る
+    title: リンクでログイン
+    description: ユーザー名またはメールアドレスを入力すると、ログイン用のリンクがメールで届きます。
+    login: ユーザー名またはメールアドレス
+    send: リンクを送信
+    # {$login} is the username or email address the user entered
+    sent: 「{$login}」にメールアドレスのあるアカウントがあれば、ログイン用のリンクを送信しました。15 分以内にこのブラウザーで開いてください。
+    send_again: もう一度送信
+    back: ログイン画面に戻る
+    other_browser: このログイン用リンクはここでは使えません。リンクを依頼したブラウザーで開くか、新しいリンクを依頼してください。
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: プロフィール
@@ -456,6 +468,17 @@ additions:
       # Shown when signing in with the Git host is being turned off while {$count} users can only sign
       # in with it. {$service} is the Git host, e.g. GitHub
       provider_only_warning: '{$count} 人のユーザーは {$service} でしかサインインできないため、オフにするとパスワードをリセットするまでサインインできなくなります。'
+      email: メールで送るリンクでのサインインを許可
+      email_description: ユーザーがユーザー名またはメールアドレスを入力すると、15 分以内に同じブラウザーでサインインできるリンクが届きます。リンクはメールアドレスのあるユーザーにだけ送られ、仮パスワードのユーザーには送られません。
+      email_unavailable: Sveltia CMS Additions はまだメールを送信できません。Cloudflare の場合は、ドメインを Email Service に登録し、`EMAIL` という名前の `send_email` バインディングを Worker に追加してください。
+      email_page_unsaved: ログイン用リンクは、サインイン設定を保存した CMS ページにのみ届きます (ドメインごとに 1 つ)。このページにリンクが届くようにするには、ここで保存してください。
+      email_sender: 送信元アドレス
+      email_sender_description: メールはこのアドレスから送られます。メールを送信できるよう設定したドメインのアドレスにしてください。
+      email_sender_name: 送信者名 (任意)
+      send_test_email: テストメールを送信
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: '{$email} にテストメールを送信しました。'
+      test_email_unsaved: テストメールを送信する前に、サインイン設定を保存してください。
       rules: サインアップルール
       # {$service} is the Git host, e.g. GitHub
       provider_rules_description: 入力した {$service} の組織のメンバーは、事前に追加されていなくてもサインインできます。アカウントは選択した役割で作成され、組織を離れると無効になります (引き取った場合を除く)。
@@ -623,6 +646,18 @@ additions:
     not_configured: Sveltia CMS Additions が正しく設定されていません。管理者にお問い合わせください。
     origin_not_allowed: このサイトは Sveltia CMS Additions の使用を許可されていません。許可されたドメインに追加するよう管理者に依頼してください。
     provider_mismatch: Sveltia CMS Additions は、このサイトとは別の Git ホストに接続されています。設定を確認するよう管理者に依頼してください。
+    invalid_grant: このログイン用リンクは、有効期限が切れたか使用済みのため使えません。新しいリンクを依頼してください。
+    invalid_redirect_uri: このサイトにはログイン用リンクをメールで送れません。ワイルドカードを使わずにこのサイトのドメインを許可するよう管理者に依頼してください。
+    unknown_cms_page: このページはまだログイン用リンクの送り先として登録されていません。このページからサインイン設定を一度保存するよう管理者に依頼してください。
+    email_sign_in_unavailable: メールで送るリンクでサインインするには、送信元アドレスが必要で、Sveltia CMS Additions がメールを送信できる必要があります。
+    invalid_email_sender: 送信元アドレスが無効か、送信者名が 100 文字を超えているか複数行になっています。
+    email_unavailable: まだメールを送信できません。先に送信元アドレスを保存し、Sveltia CMS Additions がメールを送信できることを確認してください。
+    no_email: テストメールを送るメールアドレスがアカウントにありません。
+    email_sender_not_verified: 送信元アドレスのドメインがメールを送信できるよう設定されていません。Cloudflare の場合は Email Service に登録してください。
+    email_recipient_not_allowed: このアドレスにはメールを送信できません。Cloudflare Workers の無料プランでは、確認済みの宛先アドレスにしか送信されません。
+    email_recipient_suppressed: このアドレスへの以前のメールが不達になったか迷惑メールと報告されたため、メールを送信しません。
+    email_rate_limited: 送信したメールが多すぎます。しばらくしてからもう一度お試しください。
+    email_send_failed: メールを送信できませんでした。しばらくしてからもう一度お試しください。
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: パスワードがリセットされました。ユーザー名と管理者から受け取った一時パスワードでサインインし、新しいパスワードを設定してください。
     # {$url} is the URL of the service

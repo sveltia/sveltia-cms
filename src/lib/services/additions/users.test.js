@@ -64,6 +64,8 @@ beforeEach(() => {
       : {
           allowed_domains: ['cms.example'],
           commit_author: 'bot',
+          email: { available: true, sender: { address: 'cms@example.com', name: '' } },
+          cms_pages: ['https://cms.example/admin/'],
           limited_rule_groups: { acme: 'public' },
         },
   );
@@ -90,6 +92,8 @@ describe('loadUsers', () => {
       commitAuthor: 'bot',
       signInMethods: { github: false },
       signUpRules: [],
+      email: { available: true, sender: { address: 'cms@example.com', name: '' } },
+      cmsPages: ['https://cms.example/admin/'],
       limitedRuleGroups: { acme: 'public' },
       update: undefined,
       updateChecked: false,
@@ -112,6 +116,7 @@ describe('loadSiteSettings', () => {
       users: [],
       allowedDomains: ['cms.example'],
       commitAuthor: 'bot',
+      email: { available: true, sender: { address: 'cms@example.com', name: '' } },
       loaded: true,
     });
   });
@@ -130,6 +135,8 @@ describe('loadUsers with an older service', () => {
       commitAuthor: 'user',
       signInMethods: { github: false },
       signUpRules: [],
+      email: undefined,
+      cmsPages: [],
       limitedRuleGroups: {},
     });
   });

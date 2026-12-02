@@ -135,6 +135,17 @@ export const isProviderOnly = (target) =>
   !!getProviderAccount(target) && !target.sign_in_methods?.includes('password');
 
 /**
+ * Check whether an active user could no longer sign in once signing in with the Git host is turned
+ * off: they have no password, and can’t get a link by email either.
+ * @param {AdditionsUser} target User.
+ * @param {object} options Options.
+ * @param {boolean} options.emailLink Whether people can sign in with a link sent by email.
+ * @returns {boolean} Result.
+ */
+export const isLockedOutWithoutProvider = (target, { emailLink }) =>
+  !target.disabled && isProviderOnly(target) && !(emailLink && target.email);
+
+/**
  * Work out what has been changed in the Edit User dialog, so only that is sent. Emails and
  * usernames on the Git host are compared case-insensitively, as the service treats them.
  * @param {AdditionsUser} target User being edited.

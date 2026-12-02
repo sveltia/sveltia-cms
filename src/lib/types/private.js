@@ -403,6 +403,8 @@
  * @property {string} [password] Password to sign in to Sveltia CMS Additions with.
  * @property {string} [provider] Provider to sign in to Sveltia CMS Additions through, e.g.
  * `github`.
+ * @property {{ code: string, state: string }} [emailLinkCode] Code and state of a link sent by
+ * email to sign in to Sveltia CMS Additions with.
  */
 
 /**

@@ -85,6 +85,15 @@ import { createGeneration } from '$lib/services/utils/generation';
  */
 
 /**
+ * Whether Sveltia CMS Additions can send email.
+ * @typedef {object} AdditionsEmailStatus
+ * @property {boolean} available Whether the platform can send email, e.g. the Cloudflare binding is
+ * configured.
+ * @property {{ address: string, name: string } | null} sender Address emails come from, and its
+ * display name, which may be empty, if an admin has set one.
+ */
+
+/**
  * State of the Users page.
  * @typedef {object} AdditionsUsersState
  * @property {AdditionsUser[]} users Users.
@@ -94,6 +103,11 @@ import { createGeneration } from '$lib/services/utils/generation';
  * @property {Record<string, boolean>} signInMethods Sign-in methods besides the password, keyed by
  * provider ID, e.g. `{ github: true }`.
  * @property {SignUpRule[]} signUpRules Sign-up rules.
+ * @property {AdditionsEmailStatus | undefined} email Whether the service can send email, and from
+ * whom, which signing in with a link sent by email needs, or `undefined` for an older release of
+ * the service, which can’t.
+ * @property {string[]} cmsPages CMS pages a sign-in link sent by email may lead to, one per
+ * domain, each the page an admin last saved the sign-in settings from there.
  * @property {Record<string, 'public' | 'none'>} limitedRuleGroups Groups of the sign-up rules whose
  * members the service can see only some of, `public` ones, or `none` of, e.g. as the bot isn’t a
  * member of a Gitea organization, keyed by the group as saved.
@@ -127,6 +141,8 @@ const getInitialState = () => ({
   commitAuthor: 'user',
   signInMethods: getDefaultSignInMethods(),
   signUpRules: [],
+  email: undefined,
+  cmsPages: [],
   limitedRuleGroups: {},
   update: undefined,
   updateChecked: false,
@@ -176,6 +192,8 @@ export const loadSiteSettings = async () => {
     commitAuthor: settings.commit_author ?? 'user',
     signInMethods: settings.sign_in_methods ?? getDefaultSignInMethods(),
     signUpRules: settings.sign_up_rules ?? [],
+    email: settings.email,
+    cmsPages: settings.cms_pages ?? [],
     limitedRuleGroups: settings.limited_rule_groups ?? {},
     loaded: true,
   });

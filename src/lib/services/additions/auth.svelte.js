@@ -1,7 +1,8 @@
 import { _ } from '@sveltia/i18n';
 import { LocalStorage } from '@sveltia/utils/storage';
 
-import { fetchAdditions, getErrorMessage } from '$lib/services/additions/api';
+import { CLIENT_ID, fetchAdditions, getErrorMessage } from '$lib/services/additions/api';
+import { redeemEmailLink } from '$lib/services/additions/email-link';
 import { derivePrehash, KDF_VERSION } from '$lib/services/additions/kdf';
 import { fetchWithSession } from '$lib/services/additions/session-api';
 import { getAdditionsURL } from '$lib/services/app/additions';
@@ -57,12 +58,6 @@ export const additionsAuth = $state({
    */
   signInMethods: [],
 });
-
-/**
- * Client ID sent with the PKCE sign-in. The service doesn’t check it: it only lets the CMS use its
- * existing OAuth code.
- */
-const CLIENT_ID = 'sveltia-cms';
 
 /**
  * Get the OAuth endpoint configuration of the service, for the PKCE sign-in.
@@ -244,7 +239,8 @@ export const getSessionUser = async (sessionToken) => {
 
 /**
  * Sign in to Sveltia CMS Additions. An automatic sign-in validates the cached session; a manual one
- * signs in with a username and password, or through a provider such as GitHub in a popup. A user
+ * signs in with a username and password, through a provider such as GitHub in a popup, or with the
+ * code of a link sent by email. A user
  * with a temporary password is asked to change it first, through {@link additionsAuth}, and the
  * sign-in finishes once they have.
  * @param {SignInOptions} options Options.
@@ -252,7 +248,14 @@ export const getSessionUser = async (sessionToken) => {
  * or the password has to be changed first.
  * @throws {Error} When signing in fails.
  */
-export const signInWithAdditions = async ({ auto, refreshToken, username, password, provider }) => {
+export const signInWithAdditions = async ({
+  auto,
+  refreshToken,
+  username,
+  password,
+  provider,
+  emailLinkCode,
+}) => {
   // This window is the popup of a sign-in through a provider
   if (auto && isAuthPopup()) {
     await finishProviderSignIn();
@@ -262,6 +265,10 @@ export const signInWithAdditions = async ({ auto, refreshToken, username, passwo
 
   if (refreshToken) {
     return getSessionUser(refreshToken);
+  }
+
+  if (emailLinkCode && !auto) {
+    return getSessionUser(await redeemEmailLink(emailLinkCode));
   }
 
   if (provider && !auto) {

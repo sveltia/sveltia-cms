@@ -1,19 +1,22 @@
 <!--
   @component
-  Sign-in settings of Sveltia CMS Additions: signing in with the Git host, e.g. GitHub, and the
-  sign-up rules that let members of an organization there in without an account.
+  Sign-in settings of Sveltia CMS Additions: signing in with the Git host, e.g. GitHub, signing in
+  with a link sent by email and its sender, and the sign-up rules that let members of an
+  organization there in without an account.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
   import { Button, Option, Select, Switch, TextInput } from '@sveltia/ui';
 
-  import { saveSignInSettings } from '$lib/services/additions/site-settings';
-  import { isProviderOnly, SIGN_UP_ROLES } from '$lib/services/additions/user-form';
+  import { EMAIL_SIGN_IN_METHOD } from '$lib/services/additions/email-link';
+  import { saveSignInSettings, sendTestEmail } from '$lib/services/additions/site-settings';
+  import { isLockedOutWithoutProvider, SIGN_UP_ROLES } from '$lib/services/additions/user-form';
   import { additionsUsers } from '$lib/services/additions/users.svelte';
   import {
     getAdditionsProvider,
     getAdditionsProviderLabel,
     getAdditionsRuleType,
+    getCmsPageURL,
   } from '$lib/services/app/additions';
 
   /**
@@ -51,14 +54,29 @@
   // Edited here, then saved together
   let enabled = $state(!!additionsUsers.signInMethods[provider]);
   let rules = $state(getRules());
+  let emailEnabled = $state(!!additionsUsers.signInMethods[EMAIL_SIGN_IN_METHOD]);
+  let senderAddress = $state(additionsUsers.email?.sender?.address ?? '');
+  let senderName = $state(additionsUsers.email?.sender?.name ?? '');
+  /** Address the last test email was sent to. */
+  let testEmailSentTo = $state('');
+
+  /** Whether the sender has been edited since it was saved, which a test email uses. */
+  const senderChanged = $derived(
+    senderAddress.trim() !== (additionsUsers.email?.sender?.address ?? '') ||
+      senderName.trim() !== (additionsUsers.email?.sender?.name ?? ''),
+  );
 
   /**
    * Number of active users who could no longer sign in once signing in with the Git host is turned
-   * off, as they have no password.
+   * off, as they have no password, and can’t get a link by email either.
    */
   const lockedOutCount = $derived(
     !enabled && additionsUsers.signInMethods[provider]
-      ? additionsUsers.users.filter((target) => !target.disabled && isProviderOnly(target)).length
+      ? additionsUsers.users.filter((target) =>
+          isLockedOutWithoutProvider(target, {
+            emailLink: emailEnabled && !!additionsUsers.email?.available && !!senderAddress.trim(),
+          }),
+        ).length
       : 0,
   );
   const orgLabel = $derived(
@@ -95,6 +113,58 @@
         values: { count: lockedOutCount, service },
       })}
     </p>
+  {/if}
+  <!-- An older release of the service can’t send email -->
+  {#if additionsUsers.email}
+    <!-- Can only be turned on once email can be sent, but can always be turned off -->
+    <Switch
+      bind:checked={emailEnabled}
+      label={_('additions.users.sign_in.email')}
+      disabled={!additionsUsers.email.available && !emailEnabled}
+      onChange={runner.clearDone}
+    />
+    <p>{_('additions.users.sign_in.email_description')}</p>
+    {#if !additionsUsers.email.available}
+      <p role="alert" class="warning">{_('additions.users.sign_in.email_unavailable')}</p>
+    {:else if emailEnabled && !additionsUsers.cmsPages.includes(getCmsPageURL())}
+      <!-- E.g. turned on from another domain, such as the production site -->
+      <p class="note">{_('additions.users.sign_in.email_page_unsaved')}</p>
+    {/if}
+    <div role="none" class="sender">
+      <TextInput
+        bind:value={senderAddress}
+        ariaLabel={_('additions.users.sign_in.email_sender')}
+        showLabelAbove
+        autocapitalize="none"
+        spellcheck="false"
+        oninput={runner.clearDone}
+      />
+      <TextInput
+        bind:value={senderName}
+        ariaLabel={_('additions.users.sign_in.email_sender_name')}
+        showLabelAbove
+        oninput={runner.clearDone}
+      />
+    </div>
+    <p>{_('additions.users.sign_in.email_sender_description')}</p>
+    {#if additionsUsers.email.available && senderChanged}
+      <p class="note">{_('additions.users.sign_in.test_email_unsaved')}</p>
+    {/if}
+    <Button
+      variant="tertiary"
+      label={_('additions.users.sign_in.send_test_email')}
+      disabled={runner.busy ||
+        !additionsUsers.email.available ||
+        !additionsUsers.email.sender ||
+        senderChanged}
+      onclick={() =>
+        runner.run(
+          async () => {
+            testEmailSentTo = await sendTestEmail();
+          },
+          { doneMessageKey: 'additions.users.sign_in.test_email_sent' },
+        )}
+    />
   {/if}
   <h3>{_('additions.users.sign_in.rules')}</h3>
   <p>
@@ -162,7 +232,7 @@
     }}
   />
   {#if runner.doneMessageKey}
-    <div role="status">{_(runner.doneMessageKey)}</div>
+    <div role="status">{_(runner.doneMessageKey, { values: { email: testEmailSentTo } })}</div>
   {/if}
   <Button
     variant="secondary"
@@ -171,11 +241,25 @@
     onclick={() =>
       runner.run(
         async () => {
+          const address = senderAddress.trim();
+
           await saveSignInSettings({
-            signInMethods: { [provider]: enabled },
+            signInMethods: {
+              [provider]: enabled,
+              ...(additionsUsers.email ? { [EMAIL_SIGN_IN_METHOD]: emailEnabled } : {}),
+            },
             signUpRules: rules.map(({ org, ...rest }) => ({ ...rest, org: org.trim() })),
+            // Only once edited, so saving the other settings doesn’t log it as changed
+            ...(additionsUsers.email && senderChanged
+              ? { emailSender: address ? { address, name: senderName.trim() } : null }
+              : {}),
+            // Lets a link sent by email lead to this page, on this domain
+            ...(additionsUsers.email ? { cmsPage: getCmsPageURL() } : {}),
           });
           rules = getRules();
+          // As the service saved them, e.g. without the spaces around the name
+          senderAddress = additionsUsers.email?.sender?.address ?? '';
+          senderName = additionsUsers.email?.sender?.name ?? '';
         },
         { doneMessageKey: 'additions.users.sign_in.saved' },
       )}
@@ -218,5 +302,16 @@
 
   .limit {
     flex-basis: 100%;
+  }
+
+  .sender {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .note {
+    color: var(--sui-secondary-foreground-color);
+    font-size: var(--sui-font-size-small);
   }
 </style>

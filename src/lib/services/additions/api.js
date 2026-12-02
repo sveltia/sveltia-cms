@@ -4,6 +4,12 @@ import { getAdditionsProviderLabel, getAdditionsURL } from '$lib/services/app/ad
 import { isSecureURL, sendRequest } from '$lib/services/utils/networking';
 
 /**
+ * Client ID sent with a PKCE sign-in, through a provider or with a link sent by email. The service
+ * doesn’t check it: it only lets the CMS use its existing OAuth code.
+ */
+export const CLIENT_ID = 'sveltia-cms';
+
+/**
  * Provider-neutral error codes, which the service answers with for a Git host other than GitHub,
  * whose own codes predate them. Their messages name the host.
  */
@@ -39,6 +45,25 @@ const CONNECTION_ERROR_CODES = [
   'token_is_maintainer',
   'project_not_found',
   'same_token',
+];
+
+/**
+ * Error codes of signing in with a link sent by email, and of the email settings, which tell the
+ * admin what to set up.
+ */
+const EMAIL_ERROR_CODES = [
+  'invalid_grant',
+  'invalid_redirect_uri',
+  'unknown_cms_page',
+  'email_sign_in_unavailable',
+  'invalid_email_sender',
+  'email_unavailable',
+  'no_email',
+  'email_sender_not_verified',
+  'email_recipient_not_allowed',
+  'email_recipient_suppressed',
+  'email_rate_limited',
+  'email_send_failed',
 ];
 
 /**
@@ -97,6 +122,7 @@ const LOCALIZED_ERROR_CODES = [
   'tenant_exists',
   ...PROVIDER_ERROR_CODES,
   ...CONNECTION_ERROR_CODES,
+  ...EMAIL_ERROR_CODES,
 ];
 
 /**

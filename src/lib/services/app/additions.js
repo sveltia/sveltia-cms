@@ -85,6 +85,58 @@ export const getAdditionsURL = () =>
   );
 
 /**
+ * Query parameter that marks the page a sign-in link sent by email leads to, and its value. The
+ * service adds the one-time `code` and the `state` to the link.
+ */
+export const EMAIL_LINK_PARAM = ['sign_in', 'email'];
+
+/**
+ * Get the URL of this CMS page, without the query or the fragment. The service only lets a sign-in
+ * link sent by email lead to a CMS page an admin has saved the sign-in settings from.
+ * @returns {string} URL.
+ */
+export const getCmsPageURL = () => {
+  const { origin, pathname } = window.location;
+
+  return `${origin}${pathname}`;
+};
+
+/**
+ * Get the URL of this page that a sign-in link sent by email leads back to.
+ * @returns {string} URL.
+ */
+export const getEmailLinkRedirectURL = () => {
+  const [key, value] = EMAIL_LINK_PARAM;
+
+  return `${getCmsPageURL()}?${key}=${value}`;
+};
+
+/**
+ * Take the code of a sign-in link sent by email from the URL of this page, if it’s the page such a
+ * link led to. The code and the marker are removed from the URL and its history entry at once, so
+ * reloading the page, or copying its URL, doesn’t reuse them.
+ * @returns {{ code: string, state: string } | undefined} Code and state, which may be empty in a
+ * link that got cut off, or `undefined` if the page wasn’t opened with a link.
+ */
+export const takeEmailLinkCode = () => {
+  const url = new URL(window.location.href);
+  const { searchParams } = url;
+  const [key, value] = EMAIL_LINK_PARAM;
+
+  if (searchParams.get(key) !== value) {
+    return undefined;
+  }
+
+  const code = searchParams.get('code') ?? '';
+  const state = searchParams.get('state') ?? '';
+
+  [key, 'code', 'state'].forEach((name) => searchParams.delete(name));
+  window.history.replaceState(window.history.state, '', url);
+
+  return { code, state };
+};
+
+/**
  * Loader of the `additions` chunk, which holds everything Sveltia CMS Additions needs, so a site
  * without it never downloads it.
  */

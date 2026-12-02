@@ -11,6 +11,7 @@ import {
   getUserChanges,
   getUserFormValues,
   getUserStatus,
+  isLockedOutWithoutProvider,
   isNewUserReady,
   isProviderOnly,
   parseAllowedDomains,
@@ -180,6 +181,25 @@ describe('editing a user', () => {
     expect(isProviderOnly({ ...target, github: null, sign_in_methods: ['password'] })).toBe(false);
     // Older services don’t list the methods
     expect(isProviderOnly({ ...target, sign_in_methods: undefined })).toBe(true);
+  });
+
+  test('tells a user who couldn’t sign in without GitHub', () => {
+    const user = { ...target, disabled: false, email: 'ada@example.com' };
+
+    expect(isLockedOutWithoutProvider(user, { emailLink: false })).toBe(true);
+    // Gets a link sent to their email instead
+    expect(isLockedOutWithoutProvider(user, { emailLink: true })).toBe(false);
+    expect(isLockedOutWithoutProvider({ ...user, email: null }, { emailLink: true })).toBe(true);
+    // Has a password, or can’t sign in anyway
+    expect(
+      isLockedOutWithoutProvider(
+        { ...user, sign_in_methods: ['password', 'github'] },
+        { emailLink: false },
+      ),
+    ).toBe(false);
+    expect(isLockedOutWithoutProvider({ ...user, disabled: true }, { emailLink: false })).toBe(
+      false,
+    );
   });
 });
 

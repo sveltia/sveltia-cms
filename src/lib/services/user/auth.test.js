@@ -76,6 +76,7 @@ vi.mock('$lib/services/app/additions', () => ({
   isAdditionsEnabled: vi.fn(() => false),
   loadAdditions: vi.fn(async () => undefined),
   requireAdditions: vi.fn(() => ({ changeTemporaryPassword: mockChangeTemporaryPassword })),
+  takeEmailLinkCode: vi.fn(),
 }));
 
 vi.mock('$lib/services/user/account.svelte', () => ({
@@ -1004,6 +1005,31 @@ describe('auth service', () => {
       mockUser.account = undefined;
       await authModule.signInAutomatically();
       expect(mockBackend.signIn).toHaveBeenCalledWith({ auto: true });
+      vi.mocked(isAdditionsEnabled).mockReturnValue(false);
+    });
+
+    it('should sign in with a link sent by email instead of the cached user', async () => {
+      const { isAdditionsEnabled, takeEmailLinkCode } = await import('$lib/services/app/additions');
+
+      vi.mocked(isAdditionsEnabled).mockReturnValue(true);
+      vi.mocked(takeEmailLinkCode).mockReturnValueOnce({ code: 'code-1', state: 'state-1' });
+      mockLocalStorage.get.mockImplementation(async (key) =>
+        key === 'sveltia-cms.user'
+          ? { backendName: 'github', token: 'ghs_x', refreshToken: 'session', role: 'editor' }
+          : null,
+      );
+      mockBackend.signIn.mockResolvedValue({ login: 'bob', token: 'token-b' });
+      mockBackend.fetchFiles.mockResolvedValue(undefined);
+
+      await authModule.signInAutomatically();
+
+      expect(mockBackend.signIn).toHaveBeenCalledOnce();
+      expect(mockBackend.signIn).toHaveBeenCalledWith({
+        token: undefined,
+        auto: false,
+        emailLinkCode: { code: 'code-1', state: 'state-1' },
+      });
+      expect(mockUser.account).toEqual({ login: 'bob', token: 'token-b' });
       vi.mocked(isAdditionsEnabled).mockReturnValue(false);
     });
 
