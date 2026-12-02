@@ -1,6 +1,10 @@
 import { BASE_CONFIG, expect, test } from '../../fixtures/test.js';
 import { getEditor } from '../../fixtures/ui.js';
 
+/**
+ * @import { Locator } from '@playwright/test';
+ */
+
 const ORDINALS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];
 
 /**
@@ -151,6 +155,29 @@ const usePage = (collection, entry) => {
   });
 };
 
+/**
+ * Scroll the given list item into view in the preview, which only renders list items once they’re
+ * scrolled into view, and wait for the given value in it to be rendered. The item is scrolled to
+ * through the wrapper that marks it before it’s rendered, after the wrapper of each list item it’s
+ * nested in, which only exists once that item is rendered: scrolling the preview with the mouse
+ * wheel until the value is there can carry the item past the viewport before it’s seen, and leave
+ * it unrendered above the viewport for good.
+ * @param {Locator} preview Content Preview.
+ * @param {string[]} keyPaths Key paths of the list item and the list items it’s nested in,
+ * outermost first.
+ * @param {Locator} value Value rendered in the item.
+ */
+const showPreviewItem = async (preview, keyPaths, value) => {
+  for (let i = 0; i < keyPaths.length; i += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    await preview.locator(`[data-lazy-key-path="${keyPaths[i]}"]`).scrollIntoViewIfNeeded();
+  }
+
+  await expect(value).toBeVisible();
+  // Rendering the items around it may have moved it out of view again
+  await value.scrollIntoViewIfNeeded();
+};
+
 test.describe('cards', () => {
   usePage(COLLECTION, PAGE);
 
@@ -159,14 +186,7 @@ test.describe('cards', () => {
     const preview = editor.getByRole('document', { name: 'Content Preview' });
     const value = preview.getByText('Fifth section, fourth card title', { exact: true });
 
-    // The preview also renders the list items as they’re scrolled into view, so scroll it with the
-    // mouse wheel until the value is there
-    await preview.hover();
-    await expect(async () => {
-      await page.mouse.wheel(0, 400);
-      await expect(value).toBeVisible({ timeout: 200 });
-    }).toPass({ intervals: [0] });
-    await value.scrollIntoViewIfNeeded();
+    await showPreviewItem(preview, ['sections.4', 'sections.4.cards.3'], value);
     await value.click();
 
     // The item is expanded, and its field rendered, scrolled into view and focused, although the
@@ -199,12 +219,7 @@ test.describe('sliders followed by other fields', () => {
     const preview = editor.getByRole('document', { name: 'Content Preview' });
     const value = preview.getByText('API integrations', { exact: true });
 
-    await preview.hover();
-    await expect(async () => {
-      await page.mouse.wheel(0, 400);
-      await expect(value).toBeVisible({ timeout: 200 });
-    }).toPass({ intervals: [0] });
-    await value.scrollIntoViewIfNeeded();
+    await showPreviewItem(preview, ['sections.1', 'sections.1.sliders.4'], value);
     await value.click();
 
     // The edit pane used to scroll to the Footer field below the sliders, and give up there
