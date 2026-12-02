@@ -5,7 +5,12 @@ import { trimTrailingSlashes } from '$lib/services/utils/url';
 
 /**
  * @import { InternalCmsConfig } from '$lib/types/private';
- * @import { GitHubBackend } from '$lib/types/public';
+ * @import { ForgejoBackend, GiteaBackend, GitHubBackend, GitLabBackend } from '$lib/types/public';
+ */
+
+/**
+ * A backend that can work with Sveltia CMS Additions.
+ * @typedef {GitHubBackend | GitLabBackend | GiteaBackend | ForgejoBackend} AdditionsBackend
  */
 
 /**
@@ -14,18 +19,58 @@ import { trimTrailingSlashes } from '$lib/services/utils/url';
  */
 
 /**
- * Check whether the CMS works with Sveltia CMS Additions, which replaces GitHub sign-in with its
- * own accounts and hands out GitHub tokens. It’s turned on with `auth_type: additions` on the
- * GitHub backend.
+ * Backends Sveltia CMS Additions can hand out tokens for.
+ */
+const ADDITIONS_BACKEND_NAMES = ['github', 'gitlab', 'gitea', 'forgejo'];
+
+/**
+ * Check whether the CMS works with Sveltia CMS Additions, which replaces signing in with the Git
+ * host with its own accounts and hands out tokens for the repository. It’s turned on with
+ * `auth_type: additions` on the GitHub, GitLab, Gitea or Forgejo backend.
  * @param {InternalCmsConfig | undefined} [config] CMS configuration. Default: the current one.
  * @returns {boolean} Result.
  * @see https://github.com/sveltia/sveltia-cms/issues/918
  */
 export const isAdditionsEnabled = (config = cmsConfig.current) => {
-  const backend = /** @type {GitHubBackend | undefined} */ (config?.backend);
+  const backend = /** @type {AdditionsBackend | undefined} */ (config?.backend);
 
-  return backend?.name === 'github' && backend.auth_type === 'additions';
+  return (
+    !!backend && ADDITIONS_BACKEND_NAMES.includes(backend.name) && backend.auth_type === 'additions'
+  );
 };
+
+/**
+ * Get the ID of the Git provider Sveltia CMS Additions hands out tokens for, which is the name of
+ * the configured backend, e.g. `github` or `gitea`.
+ * @returns {string} Provider ID.
+ */
+export const getAdditionsProvider = () =>
+  /** @type {InternalCmsConfig} */ (cmsConfig.current).backend.name;
+
+/**
+ * Get the type of the sign-up rules for the Git host Sveltia CMS Additions hands out tokens for,
+ * which the service ignores for another host: a GitLab group’s, or an organization’s elsewhere.
+ * @returns {string} Type, e.g. `github_org` or `gitlab_group`.
+ */
+export const getAdditionsRuleType = () => {
+  const provider = getAdditionsProvider();
+
+  return provider === 'gitlab' ? 'gitlab_group' : `${provider}_org`;
+};
+
+/**
+ * Names of the Git hosts Sveltia CMS Additions hands out tokens for, as its messages name them. The
+ * `gitea` backend’s own label names Forgejo too, which reads oddly in a message about one instance.
+ * @type {Record<string, string>}
+ */
+const PROVIDER_LABELS = { github: 'GitHub', gitlab: 'GitLab', gitea: 'Gitea', forgejo: 'Forgejo' };
+
+/**
+ * Get the name of the Git host Sveltia CMS Additions hands out tokens for, for messages, e.g.
+ * `Gitea`.
+ * @returns {string} Name.
+ */
+export const getAdditionsProviderLabel = () => PROVIDER_LABELS[getAdditionsProvider()] ?? 'Git';
 
 /**
  * Get the base URL of the Sveltia CMS Additions service, which is the backend’s `base_url`.
@@ -34,7 +79,7 @@ export const isAdditionsEnabled = (config = cmsConfig.current) => {
 export const getAdditionsURL = () =>
   trimTrailingSlashes(
     /** @type {string} */ (
-      /** @type {GitHubBackend} */ (/** @type {InternalCmsConfig} */ (cmsConfig.current).backend)
+      /** @type {AdditionsBackend} */ (/** @type {InternalCmsConfig} */ (cmsConfig.current).backend)
         .base_url
     ),
   );

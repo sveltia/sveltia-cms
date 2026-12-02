@@ -182,6 +182,32 @@ describe('Gitea Commits Service', () => {
       expect(encodeBase64Mock).toHaveBeenCalledTimes(2);
     });
 
+    test('should name the person as the author with Sveltia CMS Additions', async () => {
+      const {
+        user: { account },
+      } = /** @type {any} */ (await import('$lib/services/user/account.svelte'));
+
+      // The token belongs to a bot account, and the service says how to name the person
+      account.commitAuthor = { mode: 'user', name: 'Ada', email: 'ada@users.noreply.example' };
+      fetchAPIMock.mockResolvedValue({
+        commit: { sha: 'new-commit-sha', created: '2023-01-15T10:30:00Z' },
+        files: [],
+      });
+
+      try {
+        await commitChanges([], { commitType: 'update' });
+      } finally {
+        delete account.commitAuthor;
+      }
+
+      const author = { name: 'Ada', email: 'ada@users.noreply.example' };
+
+      expect(fetchAPIMock).toHaveBeenCalledWith(
+        `/repos/${mockOwner}/${mockRepo}/contents`,
+        expect.objectContaining({ body: expect.objectContaining({ author, committer: author }) }),
+      );
+    });
+
     test('should send the signed-off commit message', async () => {
       const signedOff = 'Add new file\n\nSigned-off-by: John Doe <john.doe@example.com>';
 

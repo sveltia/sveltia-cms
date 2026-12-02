@@ -4,7 +4,9 @@ import { fetchAdditions } from '$lib/services/additions/api';
 import { getServiceInfo } from '$lib/services/additions/auth.svelte';
 import {
   checkForUpdate,
+  loadConnectionStatus,
   loadGitHubStatus,
+  replaceConnection,
   replacePrivateKey,
   saveAllowedDomains,
   saveCommitAuthor,
@@ -14,6 +16,7 @@ import { additionsUsers } from '$lib/services/additions/users.svelte';
 import { user } from '$lib/services/user/account.svelte';
 
 vi.mock('$lib/services/additions/api', () => ({ fetchAdditions: vi.fn() }));
+vi.mock('$lib/services/app/additions', () => ({ getAdditionsProvider: vi.fn(() => 'gitea') }));
 // The strings aren’t loaded here, so the email is made of its key and its values, each wrapped in
 // bidi isolates as the real strings wrap them
 vi.mock('@sveltia/i18n', () => ({
@@ -90,6 +93,33 @@ describe('GitHub settings', () => {
     expect(additionsUsers.github).toEqual(STATUS);
   });
 
+  test('checks the connection to a Gitea instance, and replaces it', async () => {
+    const connection = {
+      url: 'https://git.example',
+      repo: 'acme/site',
+      editor: { login: 'e', password: 'p' },
+      viewer: { login: 'v', password: 'q' },
+    };
+
+    vi.mocked(fetchAdditions).mockResolvedValueOnce({ status: 'ok' });
+    await loadConnectionStatus();
+    expect(fetchAdditions).toHaveBeenLastCalledWith('/v1/settings/gitea', {
+      method: undefined,
+      body: undefined,
+      token: 'session',
+    });
+    expect(additionsUsers.connection).toEqual({ status: 'ok' });
+
+    vi.mocked(fetchAdditions).mockResolvedValueOnce({ status: 'credentials_rejected' });
+    await replaceConnection(connection);
+    expect(fetchAdditions).toHaveBeenLastCalledWith('/v1/settings/gitea', {
+      method: 'PUT',
+      body: connection,
+      token: 'session',
+    });
+    expect(additionsUsers.connection).toEqual({ status: 'credentials_rejected' });
+  });
+
   test('uploads a new private key', async () => {
     vi.mocked(fetchAdditions).mockResolvedValueOnce(STATUS);
 
@@ -143,6 +173,7 @@ describe('GitHub users and sign-in settings', () => {
     vi.mocked(fetchAdditions).mockResolvedValueOnce({
       sign_in_methods: { github: true },
       sign_up_rules: rules,
+      limited_rule_groups: { acme: 'none' },
     });
 
     await saveSignInSettings({
@@ -158,7 +189,22 @@ describe('GitHub users and sign-in settings', () => {
       },
       token: 'session',
     });
-    expect(additionsUsers).toMatchObject({ signInMethods: { github: true }, signUpRules: rules });
+    expect(additionsUsers).toMatchObject({
+      signInMethods: { github: true },
+      signUpRules: rules,
+      limitedRuleGroups: { acme: 'none' },
+    });
+
+    // An older release of the service doesn’t say which groups are limited
+    vi.mocked(fetchAdditions).mockResolvedValueOnce({
+      sign_in_methods: { github: true },
+      sign_up_rules: rules,
+    });
+    await saveSignInSettings({
+      signInMethods: { github: true },
+      signUpRules: /** @type {any} */ (rules),
+    });
+    expect(additionsUsers.limitedRuleGroups).toEqual({});
   });
 });
 

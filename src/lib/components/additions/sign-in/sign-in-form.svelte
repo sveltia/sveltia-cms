@@ -1,7 +1,7 @@
 <!--
   @component
-  The Sveltia CMS Additions part of the sign-in page: a username and password, or GitHub if the
-  service offers it, and a new password in place of a temporary one.
+  The Sveltia CMS Additions part of the sign-in page: a username and password, or the Git host, e.g.
+  GitHub, if the service offers it, and a new password in place of a temporary one.
 -->
 <script module>
   /**
@@ -35,6 +35,7 @@
     getSetupResultMessage,
     openSetup,
   } from '$lib/services/additions/setup.svelte';
+  import { getAdditionsProvider, getAdditionsProviderLabel } from '$lib/services/app/additions';
   import { auth, signInManually, signInWithNewPassword } from '$lib/services/user/auth.svelte';
 
   /**
@@ -62,6 +63,8 @@
     Object.assign(form, { username: '', password: '', linkedUsername: '' });
   }
 
+  /** Git host the service can sign people in with, e.g. `github`. */
+  const provider = getAdditionsProvider();
   const trimmedUsername = $derived(form.username.trim());
   const canSignIn = $derived(
     (!!trimmedUsername || autofilled.username) && (!!form.password || autofilled.password),
@@ -232,12 +235,12 @@
     {/if}
     <Button variant="tertiary" label={_('additions.setup.use_admin_secret')} onclick={openSetup} />
   </form>
-  {#if additionsAuth.signInMethods.includes('github')}
+  {#if additionsAuth.signInMethods.includes(provider)}
     <Button
       variant="secondary"
-      label={_('sign_in_with_x', { values: { service: 'GitHub' } })}
+      label={_('sign_in_with_x', { values: { service: getAdditionsProviderLabel() } })}
       onclick={async () => {
-        await signInManually(backendName, undefined, { provider: 'github' });
+        await signInManually(backendName, undefined, { provider });
       }}
     />
   {/if}

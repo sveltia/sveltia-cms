@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 
 import { saveSignInSettings } from '$lib/services/additions/site-settings';
 import { additionsUsers, loadUsers } from '$lib/services/additions/users.svelte';
+import { cmsConfig } from '$lib/services/config';
 
 import SignInPanel from './sign-in-panel.svelte';
 
@@ -19,6 +20,9 @@ vi.mock('$lib/services/additions/site-settings', async (importOriginal) => ({
 
 describe('SignInPanel', () => {
   beforeEach(() => {
+    cmsConfig.current = /** @type {any} */ ({
+      backend: { name: 'github', auth_type: 'additions' },
+    });
     Object.assign(additionsUsers, {
       signInMethods: { github: false },
       signUpRules: [],
@@ -34,7 +38,7 @@ describe('SignInPanel', () => {
     await render(SignInPanel, { title: 'Sign-In' });
 
     await expect
-      .element(page.getByRole('switch', { name: 'Allow signing in with GitHub' }))
+      .element(page.getByRole('switch', { name: /^Allow signing in with .GitHub.$/ }))
       .toBeVisible();
     expect(loadUsers).toHaveBeenCalledOnce();
   });
@@ -49,7 +53,7 @@ describe('SignInPanel', () => {
     await render(SignInPanel, { title: 'Sign-In' });
 
     await expect
-      .element(page.getByRole('switch', { name: 'Allow signing in with GitHub' }))
+      .element(page.getByRole('switch', { name: /^Allow signing in with .GitHub.$/ }))
       .toBeChecked();
     expect(loadUsers).toHaveBeenCalledOnce();
   });
@@ -61,7 +65,7 @@ describe('SignInPanel', () => {
     );
 
     await render(SignInPanel, { title: 'Sign-In' });
-    await page.getByRole('switch', { name: 'Allow signing in with GitHub' }).click();
+    await page.getByRole('switch', { name: /^Allow signing in with .GitHub.$/ }).click();
     await page.getByRole('button', { name: 'Save Sign-In Settings' }).click();
 
     await expect.element(page.getByRole('alert')).toHaveTextContent('Only admins can do this.');

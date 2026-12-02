@@ -264,8 +264,6 @@ additions:
   change_password: שינוי סיסמה
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: מחוברים כ-{$name} ({$role})
-  link_github: קישור חשבון GitHub
-  link_github_error: קישור חשבון ה-GitHub נכשל
   current_password: הסיסמה הנוכחית
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: שם המשתמש והסיסמה מולאו מתוך קישור. התחברו רק אם „{$username}” הוא שם המשתמש שלכם.
@@ -277,11 +275,9 @@ additions:
     profile_description: השם שלכם מוצג למשתמשים אחרים במערכת, למשל בנעילות של פריטים ובתגובות, וגם ב-commits שלכם.
     username_description: לא ניתן לשנות את שם המשתמש שלכם.
     email: דוא״ל
-    email_description: הכתובת משמשת ב-commits שאתם מבצעים, כדי ש-GitHub יוכל לקשר אותם לחשבון שלכם. בלעדיה תשמש כתובת ממלאת מקום. רק מנהל יכול לשנות אותה.
     change_name: שינוי שם
     name_changed: השם שלכם שונה.
     password: סיסמה
-    no_password: החשבון שלכם מתחבר באמצעות GitHub בלבד, ולכן אין לו סיסמה לשנות. מנהל יכול לתת לכם סיסמה על ידי איפוס הסיסמה שלכם.
   setup:
     use_admin_secret: שימוש בסוד הניהול
     title: הגדרת Sveltia CMS Additions
@@ -360,15 +356,12 @@ additions:
     name: שם
     username_description: לא ניתן לשנות שם משתמש לאחר שהמשתמש נוסף.
     email_optional: דוא״ל (רשות)
-    email_description: הכתובת משמשת ב-commits שהאדם הזה מבצע, כדי ש-GitHub יוכל לקשר אותם לחשבון שלו. בלעדיה תשמש כתובת ממלאת מקום.
     role: תפקיד
     status: סטטוס
     last_sign_in: התחברות אחרונה
     sign_in_column: התחברות
     methods:
       password: סיסמה
-      # {$login} is a GitHub username
-      github: GitHub ({$login})
     actions: פעולות
     you: (אתם)
     never: אף פעם
@@ -429,27 +422,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: גרסה {$latest} של Sveltia CMS Additions זמינה. אתם משתמשים בגרסה {$current}.
     release_notes: מה חדש
-    github_username_optional: שם משתמש ב-GitHub (רשות)
-    github_username_description: כשמוגדר שם משתמש ב-GitHub, המשתמש מתחבר עם חשבון ה-GitHub הזה במקום עם סיסמה.
-    # {$name} is the user’s name
-    github_required: החשבון של {$name} מתחבר רק באמצעות GitHub, ולכן לא ניתן להסיר את שם המשתמש ב-GitHub. אפסו קודם את הסיסמה כדי לתת לחשבון סיסמה להתחברות.
     adopt: אימוץ החשבון
     sign_in:
-      github: אפשור התחברות באמצעות GitHub
-      github_description: המשתמשים מתחברים עם חשבון ה-GitHub שלהם ומקבלים אסימון GitHub משלהם, כך שהשינויים שלהם נרשמים בשמם. מנהל מוסיף אותם קודם, עם שם המשתמש שלהם ב-GitHub, אלא אם כלל הרשמה חל עליהם.
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          one {{ משתמש אחד יכול להתחבר רק באמצעות GitHub, ולא יוכל להתחבר לאחר הכיבוי, עד שתאפסו את הסיסמה שלו. }}
-          two {{ שני משתמשים יכולים להתחבר רק באמצעות GitHub, ולא יוכלו להתחבר לאחר הכיבוי, עד שתאפסו את הסיסמאות שלהם. }}
-          *   {{ {$count} משתמשים יכולים להתחבר רק באמצעות GitHub, ולא יוכלו להתחבר לאחר הכיבוי, עד שתאפסו את הסיסמאות שלהם. }}
       rules: כללי הרשמה
-      rules_description: חברי ארגון ה-GitHub שבו האפליקציה מותקנת יכולים להתחבר גם בלי שהוסיפו אותם קודם. החשבון שלהם מקבל את התפקיד שתבחרו, ומושבת אם הם עוזבים את הארגון, אלא אם תאמצו אותו.
-      org: ארגון GitHub
       add_rule: הוספת כלל
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: הסרת הכלל עבור {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: הסרת הכלל
@@ -538,7 +515,6 @@ additions:
     data_key_locked: לא ניתן להשתמש ב-Sveltia CMS Additions עד שמנהל ישלים את שינוי סוד הניהול.
     not_configured: Sveltia CMS Additions אינו מוגדר כראוי. פנו למנהל לעזרה.
     origin_not_allowed: האתר הזה אינו מורשה להשתמש ב-Sveltia CMS Additions. בקשו מהמנהל להוסיף אותו לדומיינים המורשים.
-    not_set_up: Sveltia CMS Additions עדיין אינו מחובר ל-GitHub. בקשו מהמנהל להשלים את ההגדרה.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: הסיסמה שלכם אופסה. התחברו עם שם המשתמש שלכם והסיסמה הזמנית שקיבלתם מהמנהל, ואז בחרו סיסמה חדשה.
     # {$url} is the URL of the service

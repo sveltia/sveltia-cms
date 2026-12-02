@@ -942,16 +942,18 @@ describe('parseBackendConfig', () => {
       /**
        * Parse a configuration with the given `base_url`, and return the errors.
        * @param {any} baseURL Value of `base_url`, or `undefined` to leave it out.
-       * @returns {string[]} Errors.
+       * @param {string} [name] Backend name.
+       * @returns {string[]} Errors and warnings.
        */
-      const errorsFor = (baseURL) => {
+      const errorsFor = (baseURL, name = 'github') => {
         const collectors = createCollectors();
 
         parseBackendConfig(
           /** @type {any} */ ({
             backend: {
-              name: 'github',
+              name,
               repo: 'owner/repo',
+              ...(name === 'forgejo' ? { api_root: 'https://codeberg.org/api/v1' } : {}),
               auth_type: 'additions',
               ...(baseURL === undefined ? {} : { base_url: baseURL }),
             },
@@ -959,12 +961,18 @@ describe('parseBackendConfig', () => {
           collectors,
         );
 
-        return [...collectors.errors];
+        return [...collectors.errors, ...collectors.warnings];
       };
 
       expect(errorsFor(undefined)).toEqual(['Sveltia CMS Additions needs `base_url`']);
       expect(errorsFor('not a URL')).toEqual(['Sveltia CMS Additions needs `base_url`']);
       expect(errorsFor('https://additions.example.com')).toEqual([]);
+
+      // Gitea and Forgejo need no OAuth application, as the service signs people in
+      ['gitlab', 'gitea', 'forgejo'].forEach((name) => {
+        expect(errorsFor(undefined, name)).toEqual(['Sveltia CMS Additions needs `base_url`']);
+        expect(errorsFor('https://additions.example.com', name)).toEqual([]);
+      });
     });
   });
 

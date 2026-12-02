@@ -2,6 +2,7 @@
 
 import { decodeBase64, getPathInfo } from '@sveltia/utils/file';
 
+import { isAdditionsEnabled } from '$lib/services/app/additions';
 import { getApiSettings } from '$lib/services/backends/git/gitea/api';
 import { requestRawFile } from '$lib/services/backends/git/gitea/blobs';
 import {
@@ -352,6 +353,14 @@ export const fetchFileContents = async (fetchingFiles, lastHash) => {
  * reported first, though, as it may also be why the repository can’t be read.
  */
 const checkAccess = async () => {
+  // A token from Sveltia CMS Additions belongs to a bot account that only reads for a viewer; the
+  // service decides who can use the repository
+  if (isAdditionsEnabled()) {
+    await checkInstanceVersion();
+
+    return;
+  }
+
   const repositoryAccessPromise = checkRepositoryAccess();
 
   // The rejection is handled below, once the version has been checked

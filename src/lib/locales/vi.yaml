@@ -249,8 +249,6 @@ additions:
   change_password: Đổi mật khẩu
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Đã đăng nhập với tư cách {$name} ({$role})
-  link_github: Liên kết tài khoản GitHub
-  link_github_error: Không thể liên kết tài khoản GitHub
   current_password: Mật khẩu hiện tại
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Tên người dùng và mật khẩu đã được điền từ một liên kết. Chỉ đăng nhập nếu “{$username}” là tên người dùng của bạn.
@@ -262,11 +260,9 @@ additions:
     profile_description: Tên của bạn được hiển thị cho người dùng khác trong CMS, chẳng hạn trên khóa bài viết và bình luận, cũng như trong các commit của bạn.
     username_description: Không thể thay đổi tên người dùng của bạn.
     email: Email
-    email_description: Email này được dùng trong các commit bạn tạo để GitHub có thể liên kết chúng với tài khoản của bạn. Nếu không có, một địa chỉ giữ chỗ sẽ được sử dụng. Chỉ quản trị viên mới có thể thay đổi email này.
     change_name: Đổi tên
     name_changed: Tên của bạn đã được thay đổi.
     password: Mật khẩu
-    no_password: Tài khoản của bạn chỉ dùng GitHub để đăng nhập nên không có mật khẩu để thay đổi. Quản trị viên có thể cấp mật khẩu cho bạn bằng cách đặt lại mật khẩu.
   setup:
     use_admin_secret: Dùng mã bí mật quản trị
     title: Thiết lập Sveltia CMS Additions
@@ -345,15 +341,12 @@ additions:
     name: Tên
     username_description: Không thể thay đổi tên người dùng sau khi người dùng đã được thêm.
     email_optional: Email (không bắt buộc)
-    email_description: Email này được dùng trong các commit người này tạo để GitHub có thể liên kết chúng với tài khoản của họ. Nếu không có, một địa chỉ giữ chỗ sẽ được sử dụng.
     role: Vai trò
     status: Trạng thái
     last_sign_in: Lần đăng nhập gần nhất
     sign_in_column: Đăng nhập
     methods:
       password: Mật khẩu
-      # {$login} is a GitHub username
-      github: GitHub ({$login})
     actions: Thao tác
     you: (bạn)
     never: Chưa bao giờ
@@ -414,25 +407,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Đã có Sveltia CMS Additions {$latest}. Bạn đang dùng phiên bản {$current}.
     release_notes: Ghi chú phát hành
-    github_username_optional: Tên người dùng GitHub (không bắt buộc)
-    github_username_description: Khi có tên người dùng GitHub, người dùng sẽ đăng nhập bằng tài khoản GitHub đó thay vì mật khẩu.
-    # {$name} is the user’s name
-    github_required: '{$name} chỉ có thể đăng nhập bằng GitHub nên không thể xóa tên người dùng GitHub của họ. Hãy đặt lại mật khẩu của họ trước để cấp cho họ mật khẩu đăng nhập.'
     adopt: Quản lý thủ công
     sign_in:
-      github: Cho phép đăng nhập bằng GitHub
-      github_description: Người dùng đăng nhập bằng tài khoản GitHub của họ và nhận mã GitHub riêng, nhờ đó các thay đổi được commit dưới tên của chính họ. Quản trị viên cần thêm họ trước bằng tên người dùng GitHub, trừ khi họ thuộc phạm vi của một quy tắc đăng ký.
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          *   {{ {$count} người dùng chỉ có thể đăng nhập bằng GitHub và sẽ không thể đăng nhập khi tùy chọn này bị tắt, cho đến khi bạn đặt lại mật khẩu của họ. }}
       rules: Quy tắc đăng ký
-      rules_description: Thành viên của tổ chức GitHub đã cài ứng dụng có thể tự đăng nhập mà không cần quản trị viên thêm trước. Tài khoản của họ sẽ được cấp vai trò bạn chọn. Nếu họ rời khỏi tổ chức, tài khoản sẽ tự động bị tắt, trừ khi bạn đã chuyển tài khoản sang quản lý thủ công.
-      org: Tổ chức GitHub
       add_rule: Thêm quy tắc
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: Gỡ bỏ quy tắc cho {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Gỡ bỏ quy tắc
@@ -521,7 +500,6 @@ additions:
     data_key_locked: Không thể sử dụng Sveltia CMS Additions cho đến khi quản trị viên hoàn tất việc thay đổi mã bí mật quản trị.
     not_configured: Sveltia CMS Additions chưa được cấu hình đúng cách. Hãy liên hệ quản trị viên để được trợ giúp.
     origin_not_allowed: Trang web này không được phép sử dụng Sveltia CMS Additions. Hãy đề nghị quản trị viên thêm trang web vào danh sách tên miền được phép.
-    not_set_up: Sveltia CMS Additions chưa được kết nối với GitHub. Hãy đề nghị quản trị viên hoàn tất thiết lập.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Mật khẩu của bạn đã được đặt lại. Hãy đăng nhập bằng tên người dùng và mật khẩu tạm thời mà quản trị viên đã cung cấp, sau đó chọn mật khẩu mới.
     # {$url} is the URL of the service

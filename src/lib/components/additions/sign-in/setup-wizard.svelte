@@ -1,8 +1,8 @@
 <!--
   @component
   The setup wizard, shown in place of the sign-in form once the admin secret is entered. On a new
-  service, it walks through creating the first admin and connecting GitHub, one step at a time; once
-  both are done, it’s where an admin’s password is reset and the other sites are managed.
+  service, it walks through creating the first admin and connecting the Git host, one step at a
+  time; once both are done, it’s where an admin’s password is reset and the other sites are managed.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
@@ -10,6 +10,7 @@
   import { tick } from 'svelte';
 
   import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
+  import GitHostStep from '$lib/components/additions/sign-in/git-host-step.svelte';
   import SitesSection from '$lib/components/additions/sign-in/sites-section.svelte';
   import NewPasswordFields from '$lib/components/additions/users/new-password-fields.svelte';
   import { getNewPasswordError } from '$lib/services/additions/auth.svelte';
@@ -24,16 +25,18 @@
   } from '$lib/services/additions/setup.svelte';
   import { TaskRunner } from '$lib/services/additions/task.svelte';
   import { listTenants } from '$lib/services/additions/tenants';
+  import { getAdditionsProvider } from '$lib/services/app/additions';
   import { cmsConfig } from '$lib/services/config';
 
   /**
+   * @import { GiteaSetupStatus, GitLabSetupStatus } from '$lib/services/additions/setup.svelte';
    * @import { SetupStatus } from '$lib/services/additions/setup.svelte';
    * @import { Tenant } from '$lib/services/additions/tenants';
    * @import { CmsConfig, GitHubBackend } from '$lib/types/public';
    */
 
   /**
-   * Number of steps on a new service: the admin, then GitHub.
+   * Number of steps on a new service: the admin, then the Git host.
    */
   const STEP_COUNT = 2;
 
@@ -59,15 +62,38 @@
   /** @type {Tenant[]} */
   let tenants = $state([]);
 
+  /**
+   * Get the configured repository. The wizard is only offered with a backend that works with
+   * Sveltia CMS Additions, all of which have one.
+   * @returns {string} Repository, as `owner/name`.
+   */
+  const getConfiguredRepo = () =>
+    /** @type {string} */ (
+      /** @type {GitHubBackend} */ (/** @type {CmsConfig} */ (cmsConfig.current).backend).repo
+    );
+
+  /**
+   * Git host the service hands out tokens for: GitHub, which the service connects to with a GitHub
+   * App, or Gitea, Forgejo or GitLab, which it connects to with the bot accounts or tokens entered
+   * here.
+   */
+  const provider = getAdditionsProvider();
+  const isGitHub = provider === 'github';
+
   const status = $derived(additionsSetup.status);
-  // The wizard is only offered with a GitHub backend configured
-  const repo = $derived(
-    /** @type {GitHubBackend} */ (/** @type {CmsConfig} */ (cmsConfig.current).backend).repo,
-  );
+  const repo = $derived(getConfiguredRepo());
   // These are only read once unlocked
+  /** Connection to Gitea, Forgejo or GitLab, if the service has one. */
+  const hostStatus = $derived(
+    /** @type {GiteaSetupStatus | GitLabSetupStatus | null | undefined} */ (
+      /** @type {Record<string, any>} */ (status)[provider]
+    ),
+  );
   const connected = $derived(
-    !!(/** @type {SetupStatus} */ (status).installation) &&
-      !!(/** @type {SetupStatus} */ (status).github_app),
+    isGitHub
+      ? !!(/** @type {SetupStatus} */ (status).installation) &&
+          !!(/** @type {SetupStatus} */ (status).github_app)
+      : !!hostStatus,
   );
   /** Current step on a new service, or `undefined` once both are done. */
   const step = $derived(
@@ -246,27 +272,31 @@ they say -->
           onclick={() => showView('admin')}
         />
       </div>
-      <div role="group" aria-labelledby="additions-setup-github">
-        <h3 id="additions-setup-github">{_('additions.setup.github_title')}</h3>
-        {#if status.installation && status.github_app}
-          <p>
-            {_('additions.setup.github_connected', {
-              values: {
-                repo: `${status.installation.owner}/${status.installation.name}`,
-                app: status.github_app.slug,
-              },
-            })}
-          </p>
-        {:else}
-          <p>{_('additions.setup.github_description', { values: { repo } })}</p>
-          <Button
-            variant="primary"
-            label={_('additions.setup.connect_github')}
-            disabled={runner.busy}
-            onclick={() => run(() => connectGitHub({ repo, replace: !!status.github_app }))}
-          />
-        {/if}
-      </div>
+      {#if !isGitHub}
+        <GitHostStep {runner} connection={hostStatus} />
+      {:else}
+        <div role="group" aria-labelledby="additions-setup-github">
+          <h3 id="additions-setup-github">{_('additions.setup.github_title')}</h3>
+          {#if status.installation && status.github_app}
+            <p>
+              {_('additions.setup.github_connected', {
+                values: {
+                  repo: `${status.installation.owner}/${status.installation.name}`,
+                  app: status.github_app.slug,
+                },
+              })}
+            </p>
+          {:else}
+            <p>{_('additions.setup.github_description', { values: { repo } })}</p>
+            <Button
+              variant="primary"
+              label={_('additions.setup.connect_github')}
+              disabled={runner.busy}
+              onclick={() => run(() => connectGitHub({ repo, replace: !!status.github_app }))}
+            />
+          {/if}
+        </div>
+      {/if}
       {#if connected}
         <p>{_('additions.setup.setup_complete')}</p>
       {/if}

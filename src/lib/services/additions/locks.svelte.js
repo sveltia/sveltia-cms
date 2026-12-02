@@ -3,7 +3,7 @@ import {
   sendSocketMessage,
   socketState,
 } from '$lib/services/additions/socket.svelte';
-import { repository } from '$lib/services/backends/git/github/repository';
+import { backend } from '$lib/services/backends';
 import { getDraftEntryKey, getEntryKey } from '$lib/services/contents/entry/entry-key';
 
 /**
@@ -95,6 +95,12 @@ const wantedKeys = new Set();
  */
 // eslint-disable-next-line svelte/prefer-svelte-reactivity
 const openKeys = new Set();
+/**
+ * Get the branch of the site’s repository, as the backend has it. Before a backend is selected,
+ * e.g. on a page rendered ahead of signing in, there’s none, and no entry can be locked anyway.
+ * @returns {string} Branch, or an empty string.
+ */
+const getBranch = () => backend.current?.repository?.branch ?? '';
 
 /**
  * Get the lock key of an entry: its entry key plus the branch, as the same entry can be edited on
@@ -104,7 +110,7 @@ const openKeys = new Set();
  * @returns {string} Key.
  */
 export const getLockKey = (collectionName, subPath) =>
-  `${getEntryKey(collectionName, subPath)}@${repository.branch}`;
+  `${getEntryKey(collectionName, subPath)}@${getBranch()}`;
 
 /**
  * Get the lock key of an entry draft, if it can be locked; see {@link getDraftEntryKey}.
@@ -114,7 +120,7 @@ export const getLockKey = (collectionName, subPath) =>
 export const getDraftLockKey = (draft) => {
   const key = getDraftEntryKey(draft);
 
-  return key ? `${key}@${repository.branch}` : undefined;
+  return key ? `${key}@${getBranch()}` : undefined;
 };
 
 /**

@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
   getAdditions,
+  getAdditionsProvider,
+  getAdditionsProviderLabel,
+  getAdditionsRuleType,
   getAdditionsURL,
   isAdditionsEnabled,
   loadAdditions,
@@ -28,14 +31,51 @@ describe('isAdditionsEnabled', () => {
     expect(isAdditionsEnabled()).toBe(true);
   });
 
+  test('is true for the GitLab, Gitea and Forgejo backends with `auth_type: additions`', () => {
+    ['gitlab', 'gitea', 'forgejo'].forEach((name) => {
+      expect(
+        isAdditionsEnabled(/** @type {any} */ ({ backend: { name, auth_type: 'additions' } })),
+      ).toBe(true);
+    });
+  });
+
   test('is false for another authentication type or backend, or without a configuration', () => {
     expect(isAdditionsEnabled()).toBe(false);
     expect(isAdditionsEnabled(/** @type {any} */ ({ backend: { name: 'github' } }))).toBe(false);
     expect(
       isAdditionsEnabled(
-        /** @type {any} */ ({ backend: { name: 'gitlab', auth_type: 'additions' } }),
+        /** @type {any} */ ({ backend: { name: 'test-repo', auth_type: 'additions' } }),
       ),
     ).toBe(false);
+  });
+});
+
+describe('getAdditionsProvider', () => {
+  test('is the name of the configured backend', () => {
+    cmsConfig.current = /** @type {any} */ ({ backend: { name: 'forgejo' } });
+    expect(getAdditionsProvider()).toBe('forgejo');
+  });
+});
+
+describe('getAdditionsProviderLabel', () => {
+  test('names the Git host as messages name it', () => {
+    ['github', 'gitlab', 'gitea', 'forgejo', 'test-repo'].forEach((name, index) => {
+      cmsConfig.current = /** @type {any} */ ({ backend: { name } });
+      expect(getAdditionsProviderLabel()).toBe(
+        ['GitHub', 'GitLab', 'Gitea', 'Forgejo', 'Git'][index],
+      );
+    });
+  });
+});
+
+describe('getAdditionsRuleType', () => {
+  test('names a GitLab group’s rules, and an organization’s on the other hosts', () => {
+    ['github', 'gitlab', 'gitea', 'forgejo'].forEach((name, index) => {
+      cmsConfig.current = /** @type {any} */ ({ backend: { name } });
+      expect(getAdditionsRuleType()).toBe(
+        ['github_org', 'gitlab_group', 'gitea_org', 'forgejo_org'][index],
+      );
+    });
   });
 });
 

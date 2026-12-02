@@ -213,6 +213,23 @@ describe('Gitea Index Service', () => {
       expect(stripSlashesMock).toHaveBeenCalledWith('custom/oauth/authorize');
     });
 
+    test('should exchange tokens at Sveltia CMS Additions when it’s enabled', () => {
+      cmsConfig.current = /** @type {any} */ ({
+        backend: {
+          name: 'gitea',
+          repo: 'owner/repo',
+          base_url: 'https://additions.example',
+          auth_type: 'additions',
+        },
+      });
+
+      init();
+
+      // The usual refresh on a 401 response calls the service’s token endpoint
+      expect(apiConfig.authURL).toBe('https://additions.example/v1/auth/authorize');
+      expect(apiConfig.tokenURL).toBe('https://additions.example/v1/auth/token');
+    });
+
     test('should set tokenPageURL correctly for custom Gitea instances', () => {
       cmsConfig.current = /** @type {any} */ ({
         backend: {

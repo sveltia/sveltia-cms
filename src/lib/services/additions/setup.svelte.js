@@ -2,6 +2,14 @@ import { _ } from '@sveltia/i18n';
 
 import { fetchAdditions, isGitHubURL } from '$lib/services/additions/api';
 import { derivePrehash } from '$lib/services/additions/kdf';
+import { getAdditionsProvider, getAdditionsURL } from '$lib/services/app/additions';
+import { getInstanceURL } from '$lib/services/backends/git/shared/repository';
+import { cmsConfig } from '$lib/services/config';
+
+/**
+ * @import { InternalCmsConfig } from '$lib/types/private';
+ * @import { GiteaBackend, GitLabBackend } from '$lib/types/public';
+ */
 
 /**
  * What the service has been set up with, as `/v1/setup/status` reports it.
@@ -13,6 +21,54 @@ import { derivePrehash } from '$lib/services/additions/kdf';
  * @property {string[]} allowed_domains Allowed domains.
  * @property {{ slug: string, owner: string, html_url: string } | null} github_app GitHub App.
  * @property {{ owner: string, name: string } | null} installation Installation on the repository.
+ * @property {GiteaSetupStatus | null} [gitea] Connection to a Gitea instance, once the site uses
+ * it.
+ * @property {GiteaSetupStatus | null} [forgejo] Connection to a Forgejo instance, once the site
+ * uses it.
+ * @property {GitLabSetupStatus | null} [gitlab] Connection to a GitLab project, once the site uses
+ * it.
+ */
+
+/**
+ * Connection to a GitLab project, as `/v1/setup/status` reports it.
+ * @typedef {object} GitLabSetupStatus
+ * @property {string} url URL of the instance.
+ * @property {string} repository Project path.
+ * @property {{ editor: string, viewer: string }} tokens Usernames of the users the tokens belong
+ * to, e.g. project bots.
+ * @property {boolean} oauth Whether people can sign in through an OAuth application.
+ */
+
+/**
+ * What connects the service to a GitLab project, as an admin enters it.
+ * @typedef {object} GitLabConnection
+ * @property {string} url URL of the instance, e.g. `https://gitlab.com`.
+ * @property {string} project Project path, e.g. `group/subgroup/project`.
+ * @property {string} editor_token Token with the Developer role.
+ * @property {string} viewer_token Token with the Reporter role.
+ * @property {{ client_id: string, client_secret: string } | null} [oauth] OAuth application; `null`
+ * removes it, and leaving it out keeps the current one.
+ */
+
+/**
+ * Connection to a Gitea or Forgejo instance, as `/v1/setup/status` reports it.
+ * @typedef {object} GiteaSetupStatus
+ * @property {string} url URL of the instance.
+ * @property {string} repository Repository, as `owner/name`.
+ * @property {{ editor: string, viewer: string }} bots Usernames of the bot accounts.
+ * @property {boolean} oauth Whether people can sign in through an OAuth application.
+ */
+
+/**
+ * What connects the service to a Gitea or Forgejo instance, as an admin enters it.
+ * @typedef {object} GiteaConnection
+ * @property {string} url URL of the instance, e.g. `https://codeberg.org`.
+ * @property {string} repo Repository, as `owner/name`.
+ * @property {{ login: string, password: string }} editor Bot account with write access.
+ * @property {{ login: string, password: string }} viewer Bot account with read access.
+ * @property {{ client_id: string, client_secret: string } | null} [oauth] OAuth application people
+ * with an account on the instance sign in with; `null` removes it, and leaving it out keeps the
+ * current one.
  */
 
 /**
@@ -182,6 +238,48 @@ export const connectGitHub = async ({ repo, replace = false }) => {
   });
 
   submitManifest(actionURL, manifest);
+};
+
+/**
+ * Get the URL of the Gitea, Forgejo or GitLab instance the site is configured for, from the
+ * backend’s `api_root`, to fill in the connection form.
+ * @returns {string} URL, e.g. `https://codeberg.org`.
+ */
+export const getConfiguredInstanceURL = () => {
+  const { name, api_root: apiRoot } = /** @type {GiteaBackend | GitLabBackend} */ (
+    /** @type {InternalCmsConfig} */ (cmsConfig.current).backend
+  );
+
+  // The backends’ defaults, written out rather than imported, as the backends come in chunks of
+  // their own that a GitHub site shouldn’t load
+  return apiRoot
+    ? getInstanceURL(apiRoot)
+    : name === 'gitlab'
+      ? 'https://gitlab.com'
+      : 'https://gitea.com';
+};
+
+/**
+ * Get the redirect URI of the OAuth application people sign in with on the Git host, which the
+ * admin enters there.
+ * @returns {string} URL.
+ */
+export const getOAuthRedirectURL = () =>
+  `${getAdditionsURL()}/v1/auth/callback/${getAdditionsProvider()}`;
+
+/**
+ * Connect the service to a Gitea or Forgejo instance with the site’s bot accounts, or to a GitLab
+ * project with its tokens, replacing any connection it has, then read the status again.
+ * @param {GiteaConnection | GitLabConnection} connection Connection.
+ * @returns {Promise<void>}
+ * @throws {Error} When the service refuses it, e.g. because a bot account can’t be used.
+ */
+export const connectGitHost = async (connection) => {
+  await fetchWithSecret(`/v1/setup/${getAdditionsProvider()}`, {
+    method: 'POST',
+    body: { ...connection, replace: true },
+  });
+  await refreshStatus();
 };
 
 /**

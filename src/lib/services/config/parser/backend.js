@@ -187,9 +187,9 @@ const checkAuthOptions = (backend, { errors, warnings }) => {
 
   // Sveltia CMS Additions has no default location: each site deploys its own
   if (
-    name === 'github' &&
+    (name === 'github' || name === 'gitlab' || isGiteaBackendName(name)) &&
     authType === 'additions' &&
-    // @ts-ignore GitHub only
+    // @ts-ignore GitHub, Gitea and Forgejo only
     !(typeof backend.base_url === 'string' && URL.canParse(backend.base_url))
   ) {
     errors.add(_('config.error.additions_no_base_url'));
@@ -201,7 +201,8 @@ const checkAuthOptions = (backend, { errors, warnings }) => {
   // sign in with a token. If token auth is explicitly disabled as well, we issue an error because
   // there is no working sign-in method available.
   // @see https://github.com/sveltia/sveltia-cms/issues/721
-  if (isGiteaBackendName(name) && !appId) {
+  // Sveltia CMS Additions signs people in instead, so no OAuth application is needed
+  if (isGiteaBackendName(name) && !appId && authType !== 'additions') {
     if (allowTokenAuth) {
       warnings.add(_('config.warning.oauth_no_app_id'));
     } else {

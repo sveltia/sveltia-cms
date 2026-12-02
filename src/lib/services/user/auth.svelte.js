@@ -633,6 +633,10 @@ export const signOut = async () => {
   resetDeployingEntries();
   resetDeployments();
   resetPageLiveness();
+  // The next person to sign in starts on the content library, rather than on the page this user
+  // left, which they may not be allowed to see, e.g. the Administration page. Nothing is shown at
+  // that path until then, so the change isn’t announced
+  goto('', { replaceState: true, notifyChange: false });
 
   const redirectURL = cmsConfig.current?.logout_redirect_url;
 

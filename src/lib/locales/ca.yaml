@@ -249,8 +249,6 @@ additions:
   change_password: Canvia la contrasenya
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Sessió iniciada com a {$name} ({$role})
-  link_github: Vincula el compte de GitHub
-  link_github_error: No s’ha pogut vincular el compte de GitHub
   current_password: Contrasenya actual
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: El nom d’usuari i la contrasenya s’han emplenat a partir d’un enllaç. Inicieu la sessió només si «{$username}» és el vostre nom d’usuari.
@@ -262,11 +260,9 @@ additions:
     profile_description: El vostre nom és visible per a altres usuaris al CMS, per exemple en els bloquejos d’entrades i els comentaris, i també en les vostres confirmacions.
     username_description: El vostre nom d’usuari no es pot canviar.
     email: Correu electrònic
-    email_description: S’usa a les confirmacions que feu perquè GitHub les pugui vincular al vostre compte. Si no n’hi ha cap, s’usa una adreça provisional. Només un administrador el pot canviar.
     change_name: Canvia el nom
     name_changed: S’ha canviat el nom.
     password: Contrasenya
-    no_password: El vostre compte només inicia la sessió amb GitHub, de manera que no té cap contrasenya per canviar. Un administrador us en pot donar una restablint-vos la contrasenya.
   setup:
     use_admin_secret: Usa el secret d’administrador
     title: Configura Sveltia CMS Additions
@@ -345,15 +341,12 @@ additions:
     name: Nom
     username_description: Un nom d’usuari no es pot canviar un cop s’ha afegit l’usuari.
     email_optional: Correu electrònic (opcional)
-    email_description: S’usa a les confirmacions que fa aquesta persona perquè GitHub les pugui vincular al seu compte. Si no n’hi ha cap, s’usa una adreça provisional.
     role: Rol
     status: Estat
     last_sign_in: Últim inici de sessió
     sign_in_column: Inici de sessió
     methods:
       password: Contrasenya
-      # {$login} is a GitHub username
-      github: GitHub ({$login})
     actions: Accions
     you: (vós)
     never: Mai
@@ -414,26 +407,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Sveltia CMS Additions {$latest} ja és disponible. Esteu executant la versió {$current}.
     release_notes: Notes de la versió
-    github_username_optional: Nom d’usuari de GitHub (opcional)
-    github_username_description: Amb un nom d’usuari de GitHub, l’usuari inicia la sessió amb aquest compte de GitHub en lloc d’una contrasenya.
-    # {$name} is the user’s name
-    github_required: '{$name} només pot iniciar la sessió amb GitHub, de manera que el seu nom d’usuari de GitHub no es pot suprimir. Primer restabliu-li la contrasenya perquè tingui una contrasenya amb què iniciar la sessió.'
     adopt: Adopta el compte
     sign_in:
-      github: Permet iniciar la sessió amb GitHub
-      github_description: Els usuaris inicien la sessió amb el seu compte de GitHub i obtenen el seu propi testimoni de GitHub, de manera que els seus canvis es confirmen al seu nom. Primer els ha d’afegir un administrador amb el seu nom d’usuari de GitHub, tret que els cobreixi una regla de registre.
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          one {{ Un usuari només pot iniciar la sessió amb GitHub i no ho podrà fer un cop es desactivi, fins que no li restabliu la contrasenya. }}
-          *   {{ {$count} usuaris només poden iniciar la sessió amb GitHub i no ho podran fer un cop es desactivi, fins que no els restabliu la contrasenya. }}
       rules: Regles de registre
-      rules_description: Els membres de l’organització de GitHub on està instal·lada l’aplicació poden iniciar la sessió sense que se’ls hagi d’afegir abans. El seu compte rep el rol que trieu i es desactiva si abandonen l’organització, tret que l’adopteu.
-      org: Organització de GitHub
       add_rule: Afegeix una regla
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: Suprimeix la regla de {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Suprimeix la regla
@@ -522,7 +500,6 @@ additions:
     data_key_locked: Sveltia CMS Additions no es pot usar fins que un administrador acabi de canviar-ne el secret d’administrador.
     not_configured: Sveltia CMS Additions no està configurat correctament. Demaneu ajuda al vostre administrador.
     origin_not_allowed: Aquest lloc no té permís per usar Sveltia CMS Additions. Demaneu al vostre administrador que l’afegeixi als dominis permesos.
-    not_set_up: Sveltia CMS Additions encara no està connectat a GitHub. Demaneu al vostre administrador que acabi la configuració.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: S’ha restablert la vostra contrasenya. Inicieu la sessió amb el vostre nom d’usuari i la contrasenya temporal que us ha donat l’administrador i després trieu-ne una de nova.
     # {$url} is the URL of the service
@@ -2377,7 +2354,7 @@ config:
     unsupported_deprecated_backend: El rerefons obsolet {$name} no està <a>suportat</a> a Sveltia CMS.
     unsupported_custom_backend: Els rerefons personalitzats no estan <a>suportats</a> a Sveltia CMS.
     unsupported_backend_suggestion: Useu un dels <a>rerefons suportats</a> en el seu lloc.
-    git_gateway_alternative: Si necessiteu gestionar usuaris, feu servir <a>Sveltia CMS Additions</a> amb GitHub.
+    git_gateway_alternative: Si necessiteu gestionar usuaris, feu servir <a>Sveltia CMS Additions</a>.
     missing_repository: No s’ha definit el repositori.
     invalid_repository: El repositori configurat no és vàlid. Ha de tenir el format «owner/repo».
     # Don’t localize `api_root`

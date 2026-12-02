@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { fetchAdditions, getErrorMessage, isGitHubURL } from '$lib/services/additions/api';
-import { getAdditionsURL } from '$lib/services/app/additions';
+import { getAdditionsProviderLabel, getAdditionsURL } from '$lib/services/app/additions';
 
-vi.mock('@sveltia/i18n', () => ({ _: vi.fn((key) => key) }));
+vi.mock('@sveltia/i18n', () => ({
+  _: vi.fn((key, options) => (options ? `${key} ${JSON.stringify(options.values)}` : key)),
+}));
 vi.mock('$lib/services/app/additions', () => ({
   getAdditionsURL: vi.fn(() => 'https://additions.example'),
+  getAdditionsProviderLabel: vi.fn(() => 'Git'),
 }));
 
 const fetchMock = vi.fn();
@@ -16,6 +19,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.mocked(getAdditionsProviderLabel).mockReturnValue('Git');
 });
 
 describe('getErrorMessage', () => {
@@ -23,6 +27,39 @@ describe('getErrorMessage', () => {
     expect(getErrorMessage('invalid_credentials')).toBe('additions.error.invalid_credentials');
     expect(getErrorMessage('something_else')).toBe('additions.error.unexpected');
     expect(getErrorMessage(undefined)).toBe('additions.error.unexpected');
+  });
+
+  test('names the Git host in the provider-neutral messages', () => {
+    vi.mocked(getAdditionsProviderLabel).mockReturnValue('GitLab');
+    expect(getErrorMessage('provider_error')).toBe(
+      'additions.error.provider_error {"provider":"GitLab"}',
+    );
+    expect(getErrorMessage('provider_sign_in_unavailable')).toBe(
+      'additions.error.provider_sign_in_unavailable {"provider":"GitLab"}',
+    );
+    expect(getErrorMessage('provider_not_set_up')).toBe(
+      'additions.error.provider_not_set_up {"provider":"GitLab"}',
+    );
+    // GitHub’s own codes name it already
+    expect(getErrorMessage('github_error')).toBe('additions.error.github_error');
+  });
+
+  test('localizes the connection errors, and names the Git host the service isn’t set up for', () => {
+    expect(getErrorMessage('invalid_bot_credentials')).toBe(
+      'additions.error.invalid_bot_credentials',
+    );
+    expect(getErrorMessage('tokens_pending')).toBe('additions.error.tokens_pending');
+
+    vi.mocked(getAdditionsProviderLabel).mockReturnValue('Forgejo');
+    expect(getErrorMessage('not_set_up')).toBe(
+      'additions.error.provider_not_set_up {"provider":"Forgejo"}',
+    );
+  });
+
+  test('falls back to a generic name for the Git host', () => {
+    expect(getErrorMessage('invalid_provider_login')).toBe(
+      'additions.error.invalid_provider_login {"provider":"Git"}',
+    );
   });
 });
 

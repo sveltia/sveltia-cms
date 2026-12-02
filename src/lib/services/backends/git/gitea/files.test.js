@@ -3,6 +3,7 @@
 import { decodeBase64, getPathInfo } from '@sveltia/utils/file';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { isAdditionsEnabled } from '$lib/services/app/additions';
 import { _resetApiSettings } from '$lib/services/backends/git/gitea/api';
 import {
   getWorkflowRepository,
@@ -41,6 +42,7 @@ import {
 const mockGetRootDir = vi.hoisted(() => vi.fn(() => ''));
 
 vi.mock('$lib/services/backends/root-dir', () => ({ getRootDir: mockGetRootDir }));
+vi.mock('$lib/services/app/additions', () => ({ isAdditionsEnabled: vi.fn(() => false) }));
 vi.mock('@sveltia/utils/file', () => ({
   decodeBase64: vi.fn(),
   getPathInfo: vi.fn(),
@@ -1010,6 +1012,21 @@ describe('Gitea Files Service', () => {
       expect(checkRepositoryAccess).toHaveBeenCalled();
       resolve(undefined);
       await expect(checking).resolves.toBeUndefined();
+    });
+
+    test('should only check the instance version with Sveltia CMS Additions', async () => {
+      vi.mocked(isAdditionsEnabled).mockReturnValue(true);
+      vi.mocked(checkInstanceVersion).mockResolvedValue();
+      vi.mocked(fetchAndParseFiles).mockResolvedValue();
+
+      await fetchFiles();
+      await getCheckAccess()();
+
+      // A viewer’s token belongs to a bot account that can only read, and the service decides who
+      // can use the repository
+      expect(checkInstanceVersion).toHaveBeenCalled();
+      expect(checkRepositoryAccess).not.toHaveBeenCalled();
+      vi.mocked(isAdditionsEnabled).mockReturnValue(false);
     });
 
     test('should set up Open Authoring instead of the plain access check when configured', async () => {

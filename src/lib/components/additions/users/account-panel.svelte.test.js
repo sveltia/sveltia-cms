@@ -3,6 +3,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { changeName, changePassword } from '$lib/services/additions/auth.svelte';
+import { cmsConfig } from '$lib/services/config';
 import { user } from '$lib/services/user/account.svelte';
 
 import AccountPanel from './account-panel.svelte';
@@ -16,6 +17,9 @@ vi.mock('$lib/services/additions/auth.svelte', async (importOriginal) => ({
 
 describe('AccountPanel', () => {
   beforeEach(() => {
+    cmsConfig.current = /** @type {any} */ ({
+      backend: { name: 'github', auth_type: 'additions' },
+    });
     user.account = /** @type {any} */ ({
       backendName: 'github',
       login: 'ada',

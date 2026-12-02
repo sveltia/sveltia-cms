@@ -248,8 +248,6 @@ additions:
   change_password: Şifreyi Değiştir
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: '{$name} ({$role}) olarak Giriş Yapıldı'
-  link_github: GitHub Hesabını Bağla
-  link_github_error: GitHub Hesabı Bağlanamadı
   current_password: Mevcut şifre
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Kullanıcı adı ve şifre bir bağlantıdan dolduruldu. Yalnızca kullanıcı adınız “{$username}” ise giriş yapın.
@@ -261,11 +259,9 @@ additions:
     profile_description: Adınız CMS’te diğer kullanıcılara, örneğin içerik kilitlerinde ve yorumlarda, ayrıca commit’lerinizde görünür.
     username_description: Kullanıcı adınız değiştirilemez.
     email: E-posta
-    email_description: GitHub’ın commit’lerinizi hesabınızla ilişkilendirebilmesi için yaptığınız commit’lerde kullanılır. E-posta yoksa yer tutucu bir adres kullanılır. Bunu yalnızca bir yönetici değiştirebilir.
     change_name: Adı Değiştir
     name_changed: Adınız değiştirildi.
     password: Şifre
-    no_password: Hesabınız yalnızca GitHub ile giriş yaptığı için değiştirilecek bir şifresi yok. Bir yönetici şifrenizi sıfırlayarak size bir şifre verebilir.
   setup:
     use_admin_secret: Yönetici Gizli Anahtarını Kullan
     title: Sveltia CMS Additions’ı Kur
@@ -344,15 +340,12 @@ additions:
     name: Ad
     username_description: Kullanıcı eklendikten sonra kullanıcı adı değiştirilemez.
     email_optional: E-posta (isteğe bağlı)
-    email_description: GitHub’ın bu kişinin commit’lerini hesabıyla ilişkilendirebilmesi için yaptığı commit’lerde kullanılır. E-posta yoksa yer tutucu bir adres kullanılır.
     role: Rol
     status: Durum
     last_sign_in: Son Giriş
     sign_in_column: Giriş
     methods:
       password: Şifre
-      # {$login} is a GitHub username
-      github: GitHub ({$login})
     actions: İşlemler
     you: (siz)
     never: Hiç
@@ -413,26 +406,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Sveltia CMS Additions {$latest} mevcut. Şu anda {$current} versiyonunu kullanıyorsunuz.
     release_notes: Versiyon Notları
-    github_username_optional: GitHub kullanıcı adı (isteğe bağlı)
-    github_username_description: GitHub kullanıcı adı girilirse kullanıcı, şifre yerine bu GitHub hesabıyla giriş yapar.
-    # {$name} is the user’s name
-    github_required: '{$name} yalnızca GitHub ile giriş yapabildiği için GitHub kullanıcı adı kaldırılamaz. Giriş yapabileceği bir şifre vermek için önce şifresini sıfırlayın.'
     adopt: Hesabı Sahiplen
     sign_in:
-      github: GitHub ile girişe izin ver
-      github_description: Kullanıcılar GitHub hesaplarıyla giriş yapar ve kendi GitHub token’larını alır; böylece değişiklikleri kendi adlarına commit edilir. Bir kayıt kuralı kapsamına girmedikleri sürece, önce bir yöneticinin onları GitHub kullanıcı adlarıyla eklemesi gerekir.
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          one {{ Bir kullanıcı yalnızca GitHub ile giriş yapabiliyor ve bu seçenek kapatıldığında, siz şifresini sıfırlayana kadar giriş yapamayacak. }}
-          *   {{ {$count} kullanıcı yalnızca GitHub ile giriş yapabiliyor ve bu seçenek kapatıldığında, siz şifrelerini sıfırlayana kadar giriş yapamayacak. }}
       rules: Kayıt Kuralları
-      rules_description: Uygulamanın yüklü olduğu GitHub organizasyonunun üyeleri önceden eklenmeden giriş yapabilir. Hesapları seçtiğiniz rolü alır ve siz hesabı sahiplenmediğiniz sürece organizasyondan ayrıldıklarında devre dışı bırakılır.
-      org: GitHub organizasyonu
       add_rule: Kural Ekle
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: '{$org} Kuralını Kaldır'
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Kuralı Kaldır
@@ -521,7 +499,6 @@ additions:
     data_key_locked: Bir yönetici, yönetici gizli anahtarını değiştirme işlemini tamamlayana kadar Sveltia CMS Additions kullanılamaz.
     not_configured: Sveltia CMS Additions düzgün yapılandırılmamış. Yardım için yöneticinize başvurun.
     origin_not_allowed: Bu sitenin Sveltia CMS Additions’ı kullanmasına izin verilmiyor. Siteyi izin verilen alan adlarına eklemesi için yöneticinize başvurun.
-    not_set_up: Sveltia CMS Additions henüz GitHub’a bağlı değil. Kurulumu tamamlaması için yöneticinize başvurun.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Şifreniz sıfırlandı. Kullanıcı adınız ve yöneticinizin size verdiği geçici şifreyle giriş yapın, ardından yeni bir şifre belirleyin.
     # {$url} is the URL of the service

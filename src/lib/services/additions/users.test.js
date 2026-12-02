@@ -12,6 +12,7 @@ import {
   startUsers,
   updateUser,
 } from '$lib/services/additions/users.svelte';
+import { cmsConfig } from '$lib/services/config';
 import { user } from '$lib/services/user/account.svelte';
 
 vi.mock('$lib/services/additions/api', () => ({ fetchAdditions: vi.fn() }));
@@ -40,7 +41,16 @@ vi.mock('$lib/services/user/account.svelte', () => ({
 
 const USERS = [{ id: 'u1', username: 'admin', role: 'admin' }];
 
+/**
+ * Configure the site for a backend that works with Sveltia CMS Additions.
+ * @param {string} name Backend name, which is also the provider ID.
+ */
+const configure = (name) => {
+  cmsConfig.current = /** @type {any} */ ({ backend: { name, auth_type: 'additions' } });
+};
+
 beforeEach(() => {
+  configure('github');
   user.account = /** @type {any} */ ({
     backendName: 'github',
     login: 'admin',
@@ -51,7 +61,11 @@ beforeEach(() => {
   vi.mocked(fetchAdditions).mockImplementation(async (path) =>
     path === '/v1/users'
       ? { users: USERS }
-      : { allowed_domains: ['cms.example'], commit_author: 'bot' },
+      : {
+          allowed_domains: ['cms.example'],
+          commit_author: 'bot',
+          limited_rule_groups: { acme: 'public' },
+        },
   );
   Object.assign(additionsUsers, {
     users: [],
@@ -76,6 +90,7 @@ describe('loadUsers', () => {
       commitAuthor: 'bot',
       signInMethods: { github: false },
       signUpRules: [],
+      limitedRuleGroups: { acme: 'public' },
       update: undefined,
       updateChecked: false,
       loaded: true,
@@ -115,6 +130,7 @@ describe('loadUsers with an older service', () => {
       commitAuthor: 'user',
       signInMethods: { github: false },
       signUpRules: [],
+      limitedRuleGroups: {},
     });
   });
 });
@@ -261,16 +277,61 @@ describe('resetPassword', () => {
   });
 });
 
-describe('GitHub users and sign-in settings', () => {
+describe('users with an account on the Git host', () => {
   test('creates a user who signs in with GitHub, without a password', async () => {
     await expect(
-      createUser({ username: 'mona', name: 'Mona', role: 'editor', github: 'octocat' }),
+      createUser({ username: 'mona', name: 'Mona', role: 'editor', account: 'octocat' }),
     ).resolves.toBe('');
     expect(fetchAdditions).toHaveBeenCalledWith('/v1/users', {
       method: 'POST',
       body: { username: 'mona', name: 'Mona', email: null, role: 'editor', github: 'octocat' },
       token: 'session',
     });
+  });
+
+  test('sends the account under the ID of the provider the site uses', async () => {
+    configure('gitea');
+
+    await createUser({ username: 'mona', name: 'Mona', role: 'editor', account: 'mona' });
+    expect(fetchAdditions).toHaveBeenCalledWith('/v1/users', {
+      method: 'POST',
+      body: { username: 'mona', name: 'Mona', email: null, role: 'editor', gitea: 'mona' },
+      token: 'session',
+    });
+
+    await updateUser('u2', { name: 'Mona Lisa', account: 'mona-lisa' });
+    expect(fetchAdditions).toHaveBeenCalledWith('/v1/users/u2', {
+      method: 'PATCH',
+      body: { name: 'Mona Lisa', gitea: 'mona-lisa' },
+      token: 'session',
+    });
+
+    // Removed with `null`
+    await updateUser('u2', { account: null });
+    expect(fetchAdditions).toHaveBeenCalledWith('/v1/users/u2', {
+      method: 'PATCH',
+      body: { gitea: null },
+      token: 'session',
+    });
+  });
+
+  test('turns signing in with the provider the site uses off until the settings say', async () => {
+    configure('forgejo');
+    vi.mocked(fetchAdditions).mockImplementation(async (path) =>
+      path === '/v1/users' ? { users: USERS } : {},
+    );
+
+    await loadUsers();
+    expect(additionsUsers.signInMethods).toEqual({ forgejo: false });
+
+    vi.mocked(fetchAdditions).mockImplementation(async (path) =>
+      path === '/v1/users' ? { users: USERS } : { sign_in_methods: { forgejo: true } },
+    );
+    await loadUsers();
+    expect(additionsUsers.signInMethods).toEqual({ forgejo: true });
+
+    startUsers()();
+    expect(additionsUsers.signInMethods).toEqual({ forgejo: false });
   });
 });
 

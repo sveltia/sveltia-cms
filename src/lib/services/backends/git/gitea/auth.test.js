@@ -1,11 +1,24 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { loadAdditions } from '$lib/services/app/additions';
 import { getUserProfile } from '$lib/services/backends/git/gitea/user';
-import { signInToBackend } from '$lib/services/backends/git/shared/auth';
+import {
+  signInToBackend,
+  signOut as signOutFromBackend,
+} from '$lib/services/backends/git/shared/auth';
 
 import { getTokenPageURL, signIn, signOut } from './auth.js';
 
+const { additions } = vi.hoisted(() => ({
+  additions: {
+    signInWithAdditions: vi.fn(async () => ({ backendName: 'gitea', login: 'ada' })),
+    signOutFromAdditions: vi.fn(async () => undefined),
+  },
+}));
+
 // Mock dependencies
+vi.mock('$lib/services/app/additions', () => ({ loadAdditions: vi.fn(async () => undefined) }));
+
 vi.mock('$lib/services/backends/git/gitea/constants', () => ({
   BACKEND_NAME: 'gitea',
 }));
@@ -76,8 +89,27 @@ describe('Gitea Auth Service', () => {
   });
 
   describe('signOut', () => {
-    test('re-exports the shared sign-out', async () => {
+    test('signs out with the shared sign-out', async () => {
       await expect(signOut()).resolves.toBeUndefined();
+      expect(signOutFromBackend).toHaveBeenCalled();
+    });
+  });
+
+  describe('with Sveltia CMS Additions', () => {
+    beforeEach(() => {
+      vi.mocked(loadAdditions).mockResolvedValue(/** @type {any} */ (additions));
+    });
+
+    test('signs in and out with the service', async () => {
+      const options = { auto: false };
+
+      await expect(signIn(options)).resolves.toEqual({ backendName: 'gitea', login: 'ada' });
+      expect(additions.signInWithAdditions).toHaveBeenCalledWith(options);
+      expect(signInToBackend).not.toHaveBeenCalled();
+
+      await signOut();
+      expect(additions.signOutFromAdditions).toHaveBeenCalled();
+      expect(signOutFromBackend).not.toHaveBeenCalled();
     });
   });
 });

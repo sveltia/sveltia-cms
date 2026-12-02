@@ -246,8 +246,9 @@ additions:
   change_password: パスワードを変更
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: '{$name} としてログイン中 ({$role})'
-  link_github: GitHub アカウントを連携
-  link_github_error: GitHub アカウントを連携できませんでした
+  # {$service} is the Git host, e.g. Gitea
+  link_account: '{$service} アカウントを連携'
+  link_account_error: '{$service} アカウントを連携できませんでした'
   current_password: 現在のパスワード
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: ユーザー名とパスワードがリンクから入力されました。「{$username}」があなたのユーザー名である場合のみログインしてください。
@@ -259,11 +260,13 @@ additions:
     profile_description: 名前は CMS 上で他のユーザーに表示されるほか (例：エントリーのロックやコメント)、あなたのコミットにも使われます。
     username_description: ユーザー名は変更できません。
     email: メールアドレス
-    email_description: あなたのコミットに使われ、GitHub がコミットをあなたのアカウントに関連付けられるようになります。空の場合は代わりのアドレスが使われます。変更できるのは管理者のみです。
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: あなたのコミットに使われ、{$service} がコミットをあなたのアカウントに関連付けられるようになります。空の場合は代わりのアドレスが使われます。変更できるのは管理者のみです。
     change_name: 名前を変更
     name_changed: 名前を変更しました。
     password: パスワード
-    no_password: このアカウントは GitHub でのみサインインするため、変更するパスワードはありません。管理者がパスワードをリセットすると、パスワードを設定できます。
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: このアカウントは {$service} でのみサインインするため、変更するパスワードはありません。管理者がパスワードをリセットすると、パスワードを設定できます。
   setup:
     use_admin_secret: 管理用シークレットを使用
     title: Sveltia CMS Additions のセットアップ
@@ -283,6 +286,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: GitHub App「{$app}」で「{$repo}」リポジトリに接続されています。
     connect_github: GitHub に接続
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: このサイトを {$service} 上の「{$repo}」リポジトリに 2 つのボットアカウントで接続します。どちらもこのリポジトリだけにコラボレーターとしてアクセスできるようにし、一方には書き込み権限 (編集者と管理者が使用)、もう一方には読み取り権限 (閲覧者が使用) を付与してください。どちらも 2 要素認証は使用できません。
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: '{$url} 上の「{$repo}」リポジトリにボットアカウント「{$editor}」と「{$viewer}」で接続しています。'
+    instance_url: インスタンスの URL
+    repository: リポジトリ
+    editor_bot: 編集者用ボット
+    viewer_bot: 閲覧者用ボット
+    bot_username: ユーザー名
+    bot_password: パスワード
+    oauth_title: OAuth アプリケーション (任意)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: '{$service} のアカウントでサインインできるようにするには、リダイレクト URI を {$url} にした OAuth アプリケーションを {$service} で作成し、そのクライアント ID とシークレットを入力してください。'
+    oauth_client_id: クライアント ID
+    oauth_client_secret: クライアントシークレット
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: '{$service} に接続'
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: このサイトを GitLab の「{$repo}」プロジェクトに 2 つのトークンで接続します。どちらもプロジェクトアクセストークンか、サービスアカウントのパーソナルアクセストークンを使用してください。編集者と管理者が使うエディタートークンには Developer ロールと `api` スコープ、閲覧者が使うビューアートークンには Reporter ロールと `read_api`、`self_rotate` スコープが必要です。どちらのトークンもサービスが自動的にローテーションします。
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: '{$url} 上の「{$repo}」プロジェクトに接続しています。'
+    project: プロジェクト
+    editor_token: エディタートークン
+    viewer_token: ビューアートークン
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: GitLab アカウントでサインインできるようにするには、GitLab で `api` と `read_user` スコープ、リダイレクト URI {$url} を指定して OAuth アプリケーションを作成し、そのアプリケーション ID とシークレットを入力してください。
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: ステップ {$step}/{$total}
     admin_exists: 管理者アカウントは作成済みです。
@@ -342,15 +371,16 @@ additions:
     name: 名前
     username_description: ユーザー名は追加した後に変更できません。
     email_optional: メールアドレス (任意)
-    email_description: このユーザーのコミットに使われ、GitHub がコミットをそのアカウントに関連付けられるようになります。空の場合は代わりのアドレスが使われます。
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: このユーザーのコミットに使われ、{$service} がコミットをそのアカウントに関連付けられるようになります。空の場合は代わりのアドレスが使われます。
     role: 役割
     status: 状態
     last_sign_in: 最終ログイン
     sign_in_column: サインイン方法
     methods:
       password: パスワード
-      # {$login} is a GitHub username
-      github: GitHub ({$login})
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
     actions: 操作
     you: (自分)
     never: なし
@@ -411,25 +441,41 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Sveltia CMS Additions {$latest} が利用可能です。現在のバージョンは {$current} です。
     release_notes: リリースノート
-    github_username_optional: GitHub ユーザー名 (任意)
-    github_username_description: GitHub ユーザー名を入力すると、パスワードの代わりにその GitHub アカウントでサインインします。
-    # {$name} is the user’s name
-    github_required: '{$name} は GitHub でのみサインインできるため、GitHub ユーザー名は削除できません。先にパスワードをリセットして、パスワードでサインインできるようにしてください。'
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: '{$service} ユーザー名 (任意)'
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: '{$service} ユーザー名を入力すると、パスワードの代わりにその {$service} アカウントでサインインします。'
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: '{$name} は {$service} でのみサインインできるため、{$service} ユーザー名は削除できません。先にパスワードをリセットして、パスワードでサインインできるようにしてください。'
     adopt: アカウントを引き取る
     sign_in:
-      github: GitHub でのサインインを許可
-      github_description: GitHub アカウントでサインインしたユーザーは自分の GitHub トークンを受け取るため、変更は本人の名前でコミットされます。サインアップルールの対象でない限り、事前に管理者が GitHub ユーザー名で追加する必要があります。
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: '{$count} 人のユーザーは GitHub でしかサインインできないため、オフにするとパスワードをリセットするまでサインインできなくなります。'
+      # {$service} is the Git host, e.g. GitHub
+      provider: '{$service} でのサインインを許可'
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: '{$service} アカウントでサインインしたユーザーは自分の {$service} トークンを受け取るため、変更は本人の名前でコミットされます。サインアップルールの対象でない限り、事前に管理者が {$service} ユーザー名で追加する必要があります。'
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: '{$count} 人のユーザーは {$service} でしかサインインできないため、オフにするとパスワードをリセットするまでサインインできなくなります。'
       rules: サインアップルール
-      rules_description: アプリがインストールされている GitHub Organization のメンバーは、事前に追加されていなくてもサインインできます。アカウントは選択した役割で作成され、組織を離れると無効になります (引き取った場合を除く)。
-      org: GitHub Organization
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: 入力した {$service} の組織のメンバーは、事前に追加されていなくてもサインインできます。アカウントは選択した役割で作成され、組織を離れると無効になります (引き取った場合を除く)。
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: '{$service} の組織'
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: 入力した {$service} のグループのメンバーは、事前に追加されていなくてもサインインできます。アカウントは選択した役割で作成され、グループを離れると無効になります (引き取った場合を除く)。
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: '{$service} のグループ'
       add_rule: ルールを追加
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: '{$org} のルールを削除'
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: ルールを削除
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: 編集用ボットがこの組織のメンバーではないため、このルールでサインアップできるのはメンバーシップを公開しているメンバーだけです。すべてのメンバーを対象にするには、ボットを組織に追加してください。
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: Sveltia CMS Additions は {$service} 上のメンバーを確認できないため、このルールでは誰もサインアップできません。
       save: サインイン設定を保存
       saved: サインイン設定を保存しました。
     domains_tab: ドメイン
@@ -464,6 +510,42 @@ additions:
       commit_author_user: 変更を行った人
       commit_author_bot: GitHub アプリ (変更を行った人を共同作成者として記載)
       commit_author_saved: コミットの作成者を保存しました。
+    connection_tab: Git ホスト
+    connection:
+      instance: インスタンス
+      repository: リポジトリ
+      bots: ボットアカウント
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: 編集者用「{$editor}」、閲覧者用「{$viewer}」
+      oauth: OAuth サインイン
+      oauth_on: 設定済み
+      oauth_off: 未設定
+      repository_tokens: サービスが発行するトークンはリポジトリに限定されています。
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: '{$service} ではトークンを 1 つのリポジトリに限定できないため、ボットアカウントにはこのリポジトリへのアクセス権のみを付与してください。'
+      statuses:
+        ok: 接続は正常です。
+        not_connected: サービスはまだ接続されていません。サインインページから管理用シークレットを使ってセットアップウィザードを実行してください。
+        credentials_missing: 管理用シークレットの変更時にボットアカウントのパスワードが失われました。下で再入力してください。
+        credentials_rejected: パスワードやリポジトリへのアクセス権が変更された、またはボットアカウントでは使えない 2 要素認証が有効にされたなどの理由で、Git ホストがボットアカウントを受け付けません。アカウントを修正して「再確認」を選択するか、下でボットアカウントを再入力してください。
+        unreachable: Git ホストに接続できませんでした。しばらくしてからもう一度お試しください。
+      check_again: 再確認
+      replace_title: 接続の置き換え
+      replace_description: パスワードを変更した場合などに、ボットアカウントを再入力してください。現在の OAuth アプリケーションをそのまま使う場合は、OAuth の欄を空欄のままにしてください (インスタンスの URL を変更する場合を除く)。
+      project: プロジェクト
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: '「{$username}」、有効期限 {$date}'
+      # {$username} is the user the token belongs to
+      token_no_expiry: '「{$username}」、有効期限なし'
+      # {$branch} is the default branch
+      branch_not_writable: エディタートークンは「{$branch}」ブランチにプッシュできません。GitLab のプロジェクトの「設定」→「リポジトリ」→「保護ブランチ」で、Developer がプッシュできるようにしてください。
+      replace_tokens_description: トークンを無効にした場合などに、トークンを再入力してください。現在の OAuth アプリケーションをそのまま使う場合は、OAuth の欄を空欄のままにしてください (インスタンスの URL を変更する場合を除く)。
+      token_statuses:
+        credentials_missing: 管理者シークレットが置き換えられたため、トークンが失われました。下で再入力してください。
+        credentials_rejected: 無効化されたか、期限が切れたか、ロールを失ったなどの理由で、GitLab がトークンを受け付けません。下でトークンを再入力してください。
+      remove_oauth: OAuth アプリケーションを削除
+      replace: 接続を置き換え
+      replaced: 接続を置き換えました。
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: 認証情報
@@ -498,7 +580,7 @@ additions:
     invalid_github_login: 有効な GitHub ユーザー名ではありません。
     github_user_not_found: この名前の GitHub ユーザーは存在しません。
     github_account_taken: この GitHub アカウントでは別のユーザーがサインインしています。
-    invalid_rules: サインアップルールには GitHub Organization 名が必要です。
+    invalid_rules: サインアップルールには有効な組織名またはグループ名が必要です。
     invalid_rule_role: サインアップルールで付与できるのは編集者または閲覧者の役割のみです。
     rule_org_not_installed: サインアップルールの Organization に GitHub アプリがインストールされている必要があります。
     not_invited: このサイトのアカウントがありません。管理者に追加を依頼してください。
@@ -512,10 +594,35 @@ additions:
     invalid_private_key: このファイルは有効な秘密鍵ではありません。
     private_key_mismatch: この秘密鍵は GitHub でアプリ用として受け付けられません。アプリの設定で生成したものか確認してください。
     github_error: GitHub がエラーを返しました。しばらくしてからもう一度お試しください。
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: '{$provider} がエラーを返しました。しばらくしてからもう一度お試しください。'
+    invalid_provider_login: 有効な {$provider} ユーザー名ではありません。
+    provider_user_not_found: この名前の {$provider} ユーザーは存在しません。
+    provider_account_taken: この {$provider} アカウントでは別のユーザーがサインインしています。
+    rule_group_not_connected: Sveltia CMS Additions は {$provider} 上のサインアップルールのグループのメンバーを確認できません。
+    provider_not_set_up: Sveltia CMS Additions はまだ {$provider} に接続されていません。管理者にセットアップの完了を依頼してください。
+    provider_sign_in_unavailable: '{$provider} でのサインインには OAuth アプリケーションが必要です。先に「Git ホスト」セクションで接続に追加してください。'
+    invalid_url: この URL に Gitea または Forgejo のインスタンスがありません。`https://` で始まっているか確認してください。
+    invalid_repository: リポジトリは `owner/name` の形式で指定してください。
+    invalid_bot_credentials: Git ホストがボットアカウントのユーザー名とパスワードを受け付けません。ボットアカウントでは 2 要素認証を使用できません。
+    repository_not_found: ボットアカウントからリポジトリが見えません。リポジトリにコラボレーターとして追加してください。
+    bot_is_admin: ボットアカウントをリポジトリの管理者にしないでください。編集者用ボットには書き込み権限、閲覧者用ボットには読み取り権限のみを付与してください。
+    bot_cannot_write: 編集者用ボットにはリポジトリへの書き込み権限が必要です。
+    bot_can_write: 閲覧者用ボットにはリポジトリの読み取り権限のみを付与してください。
+    same_bot: 編集者と閲覧者にはそれぞれ別のボットアカウントが必要です。
+    provider_connection_exists: Sveltia CMS Additions はすでにこの Git ホストに接続されています。
+    tokens_pending: 現在のボットアカウントのトークンがまだすべて取り消されていません。しばらくしてからもう一度お試しください。
+    invalid_token: GitLab がいずれかのトークンを受け付けないか、トークンの有効期限が切れているか取り消されています。
+    token_scope_missing: 編集者用トークンには `api` スコープ、閲覧者用トークンには `read_api` と `self_rotate` スコープが必要です。
+    token_cannot_write: 編集者用トークンにはプロジェクトの Developer ロールが必要です。
+    token_can_write: 閲覧者用トークンにはプロジェクトの Reporter ロールを付与してください。
+    token_is_maintainer: トークンに Maintainer または Owner ロールを付与しないでください。編集者用トークンには Developer、閲覧者用トークンには Reporter ロールを付与してください。
+    project_not_found: トークンからプロジェクトが見えません。プロジェクトのパスと、そのプロジェクトでのトークンのロールを確認してください。
+    same_token: 編集者と閲覧者には、それぞれ別のユーザーのトークンが必要です。
     data_key_locked: 管理者が管理用シークレットの変更を完了するまで Sveltia CMS Additions は使用できません。
     not_configured: Sveltia CMS Additions が正しく設定されていません。管理者にお問い合わせください。
     origin_not_allowed: このサイトは Sveltia CMS Additions の使用を許可されていません。許可されたドメインに追加するよう管理者に依頼してください。
-    not_set_up: Sveltia CMS Additions はまだ GitHub に接続されていません。セットアップを完了するよう管理者に依頼してください。
+    provider_mismatch: Sveltia CMS Additions は、このサイトとは別の Git ホストに接続されています。設定を確認するよう管理者に依頼してください。
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: パスワードがリセットされました。ユーザー名と管理者から受け取った一時パスワードでサインインし、新しいパスワードを設定してください。
     # {$url} is the URL of the service
@@ -2276,7 +2383,7 @@ config:
     unsupported_deprecated_backend: 廃止予定の {$name} バックエンドは Sveltia CMS では <a>非対応です</a>。
     unsupported_custom_backend: カスタムバックエンドは Sveltia CMS では <a>非対応です</a>。
     unsupported_backend_suggestion: <a>サポートされているバックエンド</a> のいずれかを使用してください。
-    git_gateway_alternative: ユーザー管理が必要な場合は、GitHub と <a>Sveltia CMS Additions</a> を組み合わせて使用してください。
+    git_gateway_alternative: ユーザー管理が必要な場合は、<a>Sveltia CMS Additions</a> を使用してください。
     missing_repository: リポジトリが定義されていません。
     invalid_repository: 設定されているリポジトリが正しくありません。この設定は「owner/repo」形式でなければなりません。
     # Don’t localize `api_root`

@@ -267,7 +267,9 @@ export const commitChanges = async (changes, options) => {
   const branch = /** @type {string} */ (target?.branch ?? repository.branch);
   const { startBranch } = options;
   const commitMessage = signOffCommitMessage(createCommitMessage(changes, options));
-  const { name, email } = /** @type {User} */ (user.account);
+  // With Sveltia CMS Additions, the token belongs to a bot account, and the service says how to
+  // name the person as the author instead
+  const { name, email } = user.account?.commitAuthor ?? /** @type {User} */ (user.account);
   const date = new Date().toJSON();
 
   // The API has no branch-level guard like GitHub’s `expectedHeadOid`, but an update, a move or a

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
-import { additionsAuth, linkGitHubAccount } from '$lib/services/additions/auth.svelte';
+import { additionsAuth, linkProviderAccount } from '$lib/services/additions/auth.svelte';
 import { loadAdditions } from '$lib/services/app/additions';
 import { showMobileSignInDialog } from '$lib/services/app/onboarding';
 import { backendName } from '$lib/services/backends';
@@ -19,7 +19,7 @@ import AccountMenu from './account-menu.svelte';
 vi.mock('$lib/services/utils/window', () => ({ openNewTab: vi.fn() }));
 vi.mock('$lib/services/additions/auth.svelte', async (importOriginal) => ({
   .../** @type {any} */ (await importOriginal()),
-  linkGitHubAccount: vi.fn(),
+  linkProviderAccount: vi.fn(),
 }));
 vi.mock('$lib/services/user/auth.svelte', async (importOriginal) => ({
   .../** @type {any} */ (await importOriginal()),
@@ -28,10 +28,11 @@ vi.mock('$lib/services/user/auth.svelte', async (importOriginal) => ({
 
 /**
  * Turn on Sveltia CMS Additions, and load its chunk, which the menu gets its items from.
+ * @param {string} [name] Backend name.
  */
-const enableAdditions = async () => {
+const enableAdditions = async (name = 'github') => {
   cmsConfig.current = /** @type {any} */ ({
-    backend: { name: 'github', repo: 'acme/site', auth_type: 'additions' },
+    backend: { name, repo: 'acme/site', auth_type: 'additions' },
   });
   await loadAdditions();
 };
@@ -203,7 +204,7 @@ describe('AccountMenu', () => {
     await enableAdditions();
     user.account = /** @type {any} */ ({ backendName: 'github', login: 'ada', role: 'editor' });
     additionsAuth.signInMethods = ['github'];
-    vi.mocked(linkGitHubAccount).mockRejectedValueOnce(
+    vi.mocked(linkProviderAccount).mockRejectedValueOnce(
       new Error('Failed', { cause: { message: 'Another user signs in with this account.' } }),
     );
 
@@ -213,18 +214,44 @@ describe('AccountMenu', () => {
       await expect
         .element(page.getByRole('menuitem', { name: /^Signed In as .ada. \(.Editor.\)$/ }))
         .toBeVisible();
-      await page.getByRole('menuitem', { name: 'Link GitHub Account' }).click();
+      await page.getByRole('menuitem', { name: /^Link .GitHub. Account$/ }).click();
 
-      const dialog = page.getByRole('alertdialog', { name: 'Couldn’t Link GitHub Account' });
+      const dialog = page.getByRole('alertdialog', { name: /^Couldn’t Link .GitHub. Account$/ });
 
       await expect.element(dialog).toMatchTextContent(/Another user signs in with this account\./);
       await dialog.getByRole('button', { name: 'OK' }).click();
       await expect.element(dialog).not.toBeInTheDocument();
 
       // An error without a localized message
-      vi.mocked(linkGitHubAccount).mockRejectedValueOnce(new Error('Popup closed'));
-      await page.getByRole('menuitem', { name: 'Link GitHub Account' }).click();
+      vi.mocked(linkProviderAccount).mockRejectedValueOnce(new Error('Popup closed'));
+      await page.getByRole('menuitem', { name: /^Link .GitHub. Account$/ }).click();
       await expect.element(page.getByRole('alertdialog')).toMatchTextContent(/Popup closed/);
+    } finally {
+      cmsConfig.current = undefined;
+      additionsAuth.signInMethods = [];
+    }
+  });
+
+  test('offers to link an account on the Git host the site uses', async () => {
+    await enableAdditions('gitea');
+    user.account = /** @type {any} */ ({ backendName: 'gitea', login: 'ada', role: 'editor' });
+    // The service also offers GitHub, which this site doesn’t use
+    additionsAuth.signInMethods = ['github'];
+    vi.mocked(linkProviderAccount).mockRejectedValueOnce(new Error('Popup closed'));
+
+    try {
+      const { rerender } = await render(AccountMenu, {});
+
+      await expect.element(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
+      expect(page.getByRole('menuitem', { name: /^Link/ }).elements()).toHaveLength(0);
+
+      additionsAuth.signInMethods = ['gitea'];
+      await rerender({});
+      await page.getByRole('menuitem', { name: /^Link .Gitea. Account$/ }).click();
+      expect(linkProviderAccount).toHaveBeenCalledOnce();
+      await expect
+        .element(page.getByRole('alertdialog', { name: /^Couldn’t Link .Gitea. Account$/ }))
+        .toMatchTextContent(/Popup closed/);
     } finally {
       cmsConfig.current = undefined;
       additionsAuth.signInMethods = [];
@@ -237,7 +264,7 @@ describe('AccountMenu', () => {
       backendName: 'github',
       login: 'ada',
       role: 'editor',
-      ownGitHubToken: true,
+      ownGitToken: true,
     });
     additionsAuth.signInMethods = ['github'];
 
@@ -245,10 +272,10 @@ describe('AccountMenu', () => {
       await render(AccountMenu, {});
 
       await expect.element(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
-      expect(page.getByRole('menuitem', { name: 'Link GitHub Account' }).elements()).toHaveLength(
-        0,
-      );
-      expect(linkGitHubAccount).not.toHaveBeenCalled();
+      expect(
+        page.getByRole('menuitem', { name: /^Link .GitHub. Account$/ }).elements(),
+      ).toHaveLength(0);
+      expect(linkProviderAccount).not.toHaveBeenCalled();
     } finally {
       cmsConfig.current = undefined;
       additionsAuth.signInMethods = [];

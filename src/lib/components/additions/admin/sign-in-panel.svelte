@@ -27,7 +27,7 @@
   onMount(async () => {
     // Loaded again, as another admin may have changed them since another section loaded them, and
     // saving would put the old ones back. With the users, who are warned about if they can only
-    // sign in with GitHub when it’s being turned off
+    // sign in with the Git host when it’s being turned off
     await runner.run(loadUsers);
     refreshed = true;
   });

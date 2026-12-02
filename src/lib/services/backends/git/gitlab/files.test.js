@@ -1,6 +1,7 @@
 import { getPathInfo } from '@sveltia/utils/file';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { isAdditionsEnabled } from '$lib/services/app/additions';
 import {
   _resetDirLookup,
   fetchBlob,
@@ -41,6 +42,7 @@ const stopProgress = vi.hoisted(() => vi.fn());
 
 // Mock dependencies
 vi.mock('@sveltia/utils/file');
+vi.mock('$lib/services/app/additions', () => ({ isAdditionsEnabled: vi.fn(() => false) }));
 
 const mockGetRootDir = vi.hoisted(() => vi.fn(() => ''));
 
@@ -722,6 +724,18 @@ describe('GitLab files service', () => {
         fetchFileList,
         fetchFileContents: expect.any(Function),
       });
+    });
+
+    test('leaves the access check to Sveltia CMS Additions when it’s enabled', async () => {
+      vi.mocked(isAdditionsEnabled).mockReturnValueOnce(true);
+      vi.mocked(fetchAndParseFiles).mockResolvedValue();
+
+      await fetchFiles();
+
+      // A viewer’s token can only read, and the service decides who can use the project
+      expect(fetchAndParseFiles).toHaveBeenCalledWith(
+        expect.objectContaining({ checkAccess: undefined, checkBranchAccess }),
+      );
     });
 
     test('throws error when the shared fetch fails', async () => {

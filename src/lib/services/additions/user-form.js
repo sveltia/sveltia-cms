@@ -1,9 +1,10 @@
 import { _ } from '@sveltia/i18n';
 
+import { getAdditionsProvider, getAdditionsProviderLabel } from '$lib/services/app/additions';
 import { encodeMagicLinkData } from '$lib/services/user/magic-link';
 
 /**
- * @import { AdditionsUser } from '$lib/services/additions/users.svelte';
+ * @import { AdditionsProviderAccount, AdditionsUser } from '$lib/services/additions/users.svelte';
  */
 
 /*
@@ -44,7 +45,8 @@ export const generatePassword = () =>
  * @property {string} [name] Name.
  * @property {string | null} [email] Email, or `null` to remove it.
  * @property {string} [role] Role.
- * @property {string | null} [github] GitHub username, or `null` to stop signing in with GitHub.
+ * @property {string | null} [account] Username on the Git host, e.g. GitHub, or `null` to stop
+ * signing in with it.
  */
 
 /**
@@ -54,7 +56,7 @@ export const generatePassword = () =>
  * @property {string} username Username.
  * @property {string} email Email.
  * @property {string} role Role.
- * @property {string} github GitHub username.
+ * @property {string} account Username on the Git host, e.g. GitHub.
  */
 
 /**
@@ -68,6 +70,15 @@ export const generatePassword = () =>
  */
 
 /**
+ * Get the account a user signs in with on the Git host the site uses, e.g. GitHub, which the
+ * service keys by the provider ID.
+ * @param {AdditionsUser} target User.
+ * @returns {AdditionsProviderAccount | null | undefined} Account, if the user has one.
+ */
+export const getProviderAccount = (target) =>
+  /** @type {Record<string, any>} */ (target)[getAdditionsProvider()];
+
+/**
  * Get the values of an empty user form, to add a user.
  * @returns {UserFormValues} Values.
  */
@@ -76,7 +87,7 @@ export const getEmptyUserFormValues = () => ({
   username: '',
   email: '',
   role: 'editor',
-  github: '',
+  account: '',
 });
 
 /**
@@ -88,17 +99,17 @@ export const isNewUserReady = (values) => !!values.username.trim() && !!values.n
 
 /**
  * Get the details of a new user from the Add User form, as the service takes them: usernames are
- * lower case, and a GitHub username, if any, replaces the password.
+ * lower case, and a username on the Git host, if any, replaces the password.
  * @param {UserFormValues} values Form values.
  * @returns {{ username: string, name: string, email: string, role: 'admin' | 'editor' | 'viewer',
- * github?: string }} New user.
+ * account?: string }} New user.
  */
-export const getNewUser = ({ username, name, email, role, github }) => ({
+export const getNewUser = ({ username, name, email, role, account }) => ({
   username: username.trim().toLowerCase(),
   name: name.trim(),
   email: email.trim(),
   role: /** @type {'admin' | 'editor' | 'viewer'} */ (role),
-  github: github.trim() || undefined,
+  account: account.trim() || undefined,
 });
 
 /**
@@ -111,33 +122,33 @@ export const getUserFormValues = (target) => ({
   username: target.username,
   email: target.email ?? '',
   role: target.role,
-  github: target.github?.login ?? '',
+  account: getProviderAccount(target)?.login ?? '',
 });
 
 /**
- * Check whether a user can only sign in with GitHub, so their GitHub account can’t be removed
+ * Check whether a user can only sign in with their account on the Git host, so it can’t be removed
  * without locking them out. Resetting their password gives them another way in.
  * @param {AdditionsUser} target User.
  * @returns {boolean} Result.
  */
-export const isGitHubOnly = (target) =>
-  !!target.github && !target.sign_in_methods?.includes('password');
+export const isProviderOnly = (target) =>
+  !!getProviderAccount(target) && !target.sign_in_methods?.includes('password');
 
 /**
- * Work out what has been changed in the Edit User dialog, so only that is sent. Emails and GitHub
- * usernames are compared case-insensitively, as the service treats them.
+ * Work out what has been changed in the Edit User dialog, so only that is sent. Emails and
+ * usernames on the Git host are compared case-insensitively, as the service treats them.
  * @param {AdditionsUser} target User being edited.
  * @param {UserFormValues} values Form values.
  * @param {object} options Options.
- * @param {boolean} options.includeGitHub Whether the form shows the GitHub username.
+ * @param {boolean} options.includeAccount Whether the form shows the username on the Git host.
  * @returns {UserChanges} Changes, empty if there are none.
  */
-export const getUserChanges = (target, values, { includeGitHub }) => {
+export const getUserChanges = (target, values, { includeAccount }) => {
   /** @type {UserChanges} */
   const changes = {};
   const name = values.name.trim();
   const email = values.email.trim() || null;
-  const github = values.github.trim() || null;
+  const account = values.account.trim() || null;
 
   if (name !== target.name) {
     changes.name = name;
@@ -151,8 +162,11 @@ export const getUserChanges = (target, values, { includeGitHub }) => {
     changes.role = values.role;
   }
 
-  if (includeGitHub && github?.toLowerCase() !== target.github?.login.toLowerCase()) {
-    changes.github = github;
+  if (
+    includeAccount &&
+    account?.toLowerCase() !== getProviderAccount(target)?.login.toLowerCase()
+  ) {
+    changes.account = account;
   }
 
   return changes;
@@ -160,7 +174,7 @@ export const getUserChanges = (target, values, { includeGitHub }) => {
 
 /**
  * Check whether the Edit User form can be saved: it has changes and a name, and doesn’t take the
- * GitHub account away from a user who can only sign in with it, who would be locked out.
+ * account on the Git host away from a user who can only sign in with it, who would be locked out.
  * @param {AdditionsUser} target User being edited.
  * @param {UserFormValues} values Form values.
  * @param {UserChanges} changes Changes, from {@link getUserChanges}.
@@ -169,22 +183,29 @@ export const getUserChanges = (target, values, { includeGitHub }) => {
 export const canSaveUserChanges = (target, values, changes) =>
   !!values.name.trim() &&
   !!Object.keys(changes).length &&
-  !(isGitHubOnly(target) && changes.github === null);
+  !(isProviderOnly(target) && changes.account === null);
 
 /**
  * Get how a user signs in, e.g. “Password, GitHub (mona)”.
  * @param {AdditionsUser} target User.
  * @returns {string} Label.
  */
-export const getSignInMethodsLabel = (target) =>
-  [
+export const getSignInMethodsLabel = (target) => {
+  const account = getProviderAccount(target);
+
+  return [
     ...(target.sign_in_methods?.includes('password')
       ? [_('additions.users.methods.password')]
       : []),
-    ...(target.github
-      ? [_('additions.users.methods.github', { values: { login: target.github.login } })]
+    ...(account
+      ? [
+          _('additions.users.methods.provider', {
+            values: { service: getAdditionsProviderLabel(), login: account.login },
+          }),
+        ]
       : []),
   ].join(', ');
+};
 
 /**
  * Build a `mailto:` link that opens the admin’s email app with a message giving a user their
@@ -270,8 +291,11 @@ export const getUserStatus = (target) => {
     return 'temporary_password';
   }
 
-  // Someone who can only sign in with the GitHub account an admin named
-  if (target.github?.waiting_for_sign_in && !target.sign_in_methods?.includes('password')) {
+  // Someone who can only sign in with the account on the Git host an admin named
+  if (
+    getProviderAccount(target)?.waiting_for_sign_in &&
+    !target.sign_in_methods?.includes('password')
+  ) {
     return 'waiting_for_sign_in';
   }
 

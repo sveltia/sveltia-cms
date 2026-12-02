@@ -11,6 +11,7 @@ import {
   signOutUser,
   updateUser,
 } from '$lib/services/additions/users.svelte';
+import { cmsConfig } from '$lib/services/config';
 import { user } from '$lib/services/user/account.svelte';
 
 import UsersPanel from './users-panel.svelte';
@@ -77,6 +78,9 @@ describe('UsersPanel', () => {
   });
 
   beforeEach(() => {
+    cmsConfig.current = /** @type {any} */ ({
+      backend: { name: 'github', auth_type: 'additions' },
+    });
     user.account = { backendName: 'github', login: 'admin', role: 'admin' };
     vi.mocked(loadUsers).mockImplementation(async () => {
       Object.assign(additionsUsers, {
@@ -469,13 +473,15 @@ describe('UsersPanel', () => {
     await dialog.getByRole('textbox', { name: 'Username' }).fill('mona');
     await dialog.getByRole('textbox', { name: 'Name' }).fill('Mona');
     await expect
-      .element(dialog.getByRole('textbox', { name: 'GitHub username (optional)' }))
-      .toHaveAccessibleDescription(/signs in with that GitHub account/);
-    await dialog.getByRole('textbox', { name: 'GitHub username (optional)' }).fill(' octocat ');
+      .element(dialog.getByRole('textbox', { name: /^.GitHub. username \(optional\)$/ }))
+      .toHaveAccessibleDescription(/signs in with that \u2068GitHub\u2069 account/);
+    await dialog
+      .getByRole('textbox', { name: /^.GitHub. username \(optional\)$/ })
+      .fill(' octocat ');
     await dialog.getByRole('button', { name: 'Add' }).click();
 
     await vi.waitFor(() =>
-      expect(createUser).toHaveBeenCalledWith(expect.objectContaining({ github: 'octocat' })),
+      expect(createUser).toHaveBeenCalledWith(expect.objectContaining({ account: 'octocat' })),
     );
     expect(page.getByRole('alertdialog', { name: 'Temporary Password' }).elements()).toHaveLength(
       0,
@@ -503,7 +509,7 @@ describe('UsersPanel', () => {
 
     await expect
       .element(page.getByRole('table', { name: 'Users' }).getByRole('row').nth(2))
-      .toMatchTextContent(/GitHub \(.octocat.\)\s*Waiting for first sign-in/);
+      .toMatchTextContent(/GitHub. \(.octocat.\)\s*Waiting for first sign-in/);
     await (await openOptions('Ed Itor')).getByRole('menuitem', { name: 'Adopt Account' }).click();
     await vi.waitFor(() => expect(updateUser).toHaveBeenCalledWith('u2', { adopted: true }));
     await expect
@@ -533,7 +539,7 @@ describe('UsersPanel', () => {
     await expect.element(username).toHaveAccessibleDescription(/can’t be changed/);
     // GitHub sign-in is off and the user has no GitHub account, so it isn’t offered
     expect(
-      dialog.getByRole('textbox', { name: 'GitHub username (optional)' }).elements(),
+      dialog.getByRole('textbox', { name: /^.GitHub. username \(optional\)$/ }).elements(),
     ).toHaveLength(0);
     // Nothing to save yet
     await expect.element(saveButton).toHaveAttribute('aria-disabled', 'true');
@@ -586,20 +592,70 @@ describe('UsersPanel', () => {
 
     const dialog = page.getByRole('dialog', { name: 'Edit User' });
     // Offered although GitHub sign-in is off, as the user has an account to remove
-    const github = dialog.getByRole('textbox', { name: 'GitHub username (optional)' });
+    const github = dialog.getByRole('textbox', { name: /^.GitHub. username \(optional\)$/ });
     const saveButton = dialog.getByRole('button', { name: 'Save' });
 
     await expect.element(github).toHaveValue('octocat');
     await github.fill('');
     await expect.element(github).toHaveAttribute('aria-invalid', 'true');
-    await expect.element(github).toHaveAccessibleDescription(/can only sign in with GitHub/);
+    await expect
+      .element(github)
+      .toHaveAccessibleDescription(/can only sign in with \u2068GitHub\u2069/);
     await expect.element(saveButton).toHaveAttribute('aria-disabled', 'true');
 
     // Another GitHub account is fine
     await github.fill('hubot');
-    await expect.element(github).toHaveAccessibleDescription(/signs in with that GitHub account/);
+    await expect
+      .element(github)
+      .toHaveAccessibleDescription(/signs in with that \u2068GitHub\u2069 account/);
     await saveButton.click();
-    await vi.waitFor(() => expect(updateUser).toHaveBeenCalledWith('u3', { github: 'hubot' }));
+    await vi.waitFor(() => expect(updateUser).toHaveBeenCalledWith('u3', { account: 'hubot' }));
+  });
+
+  test('shows and edits the account on another Git host', async () => {
+    cmsConfig.current = /** @type {any} */ ({
+      backend: { name: 'forgejo', auth_type: 'additions' },
+    });
+    vi.mocked(loadUsers).mockImplementation(async () => {
+      Object.assign(additionsUsers, {
+        users: [
+          ...structuredClone(USERS),
+          {
+            ...structuredClone(USERS[1]),
+            id: 'u3',
+            username: 'mona',
+            name: 'Mona',
+            must_change_password: false,
+            sign_in_methods: ['forgejo'],
+            // An account on another Git host doesn’t count
+            github: { login: 'octocat', waiting_for_sign_in: false },
+            forgejo: { login: 'mona', waiting_for_sign_in: false },
+          },
+        ],
+        signInMethods: { forgejo: true },
+        loaded: true,
+      });
+    });
+
+    await render(UsersPanel, { title: 'Users' });
+    await expect
+      .element(page.getByRole('table', { name: 'Users' }).getByRole('row').nth(3))
+      .toMatchTextContent(/Forgejo. \(.mona.\)\s*Active/);
+    await (await openOptions('Mona')).getByRole('menuitem', { name: 'Edit User' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Edit User' });
+    const account = dialog.getByRole('textbox', { name: /^.Forgejo. username \(optional\)$/ });
+
+    await expect.element(account).toHaveValue('mona');
+    await account.fill('');
+    await expect
+      .element(account)
+      .toHaveAccessibleDescription(
+        /can only sign in with \u2068Forgejo\u2069, so their \u2068Forgejo\u2069/,
+      );
+    await account.fill('mona-lisa');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await vi.waitFor(() => expect(updateUser).toHaveBeenCalledWith('u3', { account: 'mona-lisa' }));
   });
 
   test('opens an email with the sign-in details for a user with an email', async () => {

@@ -7,6 +7,7 @@
  */
 import { addMessages } from '@sveltia/i18n';
 
+import ConnectionPanel from '$lib/components/additions/admin/connection-panel.svelte';
 import CredentialsPanel from '$lib/components/additions/admin/credentials-panel.svelte';
 import DomainsPanel from '$lib/components/additions/admin/domains-panel.svelte';
 import GitHubPanel from '$lib/components/additions/admin/github-panel.svelte';
@@ -37,7 +38,20 @@ export const adminSections = [
     icon: 'language',
     component: DomainsPanel,
   },
-  { key: 'github', labelKey: 'additions.users.github_tab', icon: 'commit', component: GitHubPanel },
+  {
+    key: 'github',
+    labelKey: 'additions.users.github_tab',
+    icon: 'commit',
+    component: GitHubPanel,
+    backends: ['github'],
+  },
+  {
+    key: 'connection',
+    labelKey: 'additions.users.connection_tab',
+    icon: 'commit',
+    component: ConnectionPanel,
+    backends: ['gitea', 'forgejo', 'gitlab'],
+  },
   {
     key: 'credentials',
     labelKey: 'additions.credentials.title',
@@ -57,7 +71,7 @@ export { default as AccountPanel } from '$lib/components/additions/users/account
 export {
   additionsAuth,
   changeTemporaryPassword,
-  linkGitHubAccount,
+  linkProviderAccount,
   signInWithAdditions,
   signOutFromAdditions,
 } from '$lib/services/additions/auth.svelte';

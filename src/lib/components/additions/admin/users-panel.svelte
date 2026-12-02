@@ -12,12 +12,13 @@
     canSaveUserChanges,
     getEmptyUserFormValues,
     getNewUser,
+    getProviderAccount,
     getSignInMethodsLabel,
     getUserChanges,
     getUserFormValues,
     getUserStatus,
-    isGitHubOnly,
     isNewUserReady,
+    isProviderOnly,
   } from '$lib/services/additions/user-form';
   import {
     additionsUsers,
@@ -28,6 +29,7 @@
     signOutUser,
     updateUser,
   } from '$lib/services/additions/users.svelte';
+  import { getAdditionsProvider, getAdditionsProviderLabel } from '$lib/services/app/additions';
   import { getAdminLink } from '$lib/services/app/admin';
   import { goto } from '$lib/services/app/navigation';
   import { user } from '$lib/services/user/account.svelte';
@@ -76,14 +78,21 @@
   /** @type {{ action: 'reset' | 'delete', target: AdditionsUser } | undefined} */
   let confirmation = $state();
 
+  /** Git host the users can sign in with, e.g. `github`, and its name. */
+  const provider = getAdditionsProvider();
+  const service = getAdditionsProviderLabel();
   const newUserReady = $derived(isNewUserReady(newUser));
-  // The GitHub username is offered while signing in with GitHub is on, or to remove the one a user
-  // already has
-  const editShowsGitHub = $derived(additionsUsers.signInMethods.github || !!editTarget?.github);
+  /** Whether signing in with the Git host is on. */
+  const providerEnabled = $derived(!!additionsUsers.signInMethods[provider]);
+  // The username on the Git host is offered while signing in with it is on, or to remove the one a
+  // user already has
+  const editShowsAccount = $derived(
+    providerEnabled || (!!editTarget && !!getProviderAccount(editTarget)),
+  );
   // Only read once a user is being edited, after the name check below
   const editChanges = $derived(
     getUserChanges(/** @type {AdditionsUser} */ (editTarget), editValues, {
-      includeGitHub: editShowsGitHub,
+      includeAccount: editShowsAccount,
     }),
   );
   const editReady = $derived(
@@ -256,7 +265,7 @@
       const details = getNewUser(newUser);
       const password = await createUser(details);
 
-      // Someone who signs in with GitHub has no password to pass on
+      // Someone who signs in with the Git host has no password to pass on
       if (password) {
         // The password is never shown again, so it’s shown even if the dialog has been closed
         // with Escape in the meantime
@@ -279,8 +288,8 @@
       bind:name={newUser.name}
       bind:email={newUser.email}
       bind:role={newUser.role}
-      bind:github={newUser.github}
-      showGitHub={additionsUsers.signInMethods.github}
+      bind:account={newUser.account}
+      showAccount={providerEnabled}
     />
   </div>
 </Dialog>
@@ -313,11 +322,11 @@
       bind:name={editValues.name}
       bind:email={editValues.email}
       bind:role={editValues.role}
-      bind:github={editValues.github}
+      bind:account={editValues.account}
       editing
-      showGitHub={editShowsGitHub}
-      githubLockedNote={editTarget && isGitHubOnly(editTarget)
-        ? _('additions.users.github_required', { values: { name: editTarget.name } })
+      showAccount={editShowsAccount}
+      accountLockedNote={editTarget && isProviderOnly(editTarget)
+        ? _('additions.users.account_required', { values: { name: editTarget.name, service } })
         : undefined}
     />
   </div>

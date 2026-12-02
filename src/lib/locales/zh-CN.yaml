@@ -248,8 +248,6 @@ additions:
   change_password: 更改密码
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: 当前以 {$name}（{$role}）身份登录
-  link_github: 关联 GitHub 账户
-  link_github_error: 无法关联 GitHub 账户
   current_password: 当前密码
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: 用户名和密码已通过链接填写。请仅在「{$username}」是您的用户名时登录。
@@ -261,11 +259,9 @@ additions:
     profile_description: 您的名称会在 CMS 中向其他用户显示（例如条目锁定和评论中），也会出现在您的提交中。
     username_description: 用户名无法更改。
     email: 电子邮件
-    email_description: 它用于您的提交，以便 GitHub 将提交关联到您的账户。未设置时将使用占位地址。只有管理员可以更改。
     change_name: 更改名称
     name_changed: 您的名称已更改。
     password: 密码
-    no_password: 您的账户仅通过 GitHub 登录，因此没有可更改的密码。管理员可以通过重置密码为您设置密码。
   setup:
     use_admin_secret: 使用管理员密钥
     title: 设置 Sveltia CMS Additions
@@ -344,15 +340,12 @@ additions:
     name: 名称
     username_description: 用户添加后，用户名将无法更改。
     email_optional: 电子邮件（可选）
-    email_description: 它用于此用户的提交，以便 GitHub 将提交关联到其账户。未设置时将使用占位地址。
     role: 角色
     status: 状态
     last_sign_in: 上次登录
     sign_in_column: 登录方式
     methods:
       password: 密码
-      # {$login} is a GitHub username
-      github: GitHub（{$login}）
     actions: 操作
     you: （您）
     never: 从未
@@ -413,25 +406,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Sveltia CMS Additions {$latest} 已发布。您当前使用的是 {$current}。
     release_notes: 版本发布说明
-    github_username_optional: GitHub 用户名（可选）
-    github_username_description: 设置 GitHub 用户名后，该用户将使用该 GitHub 账户登录，而不是使用密码。
-    # {$name} is the user’s name
-    github_required: '{$name} 只能通过 GitHub 登录，因此无法移除其 GitHub 用户名。请先重置其密码，为其提供可用于登录的密码。'
     adopt: 接管账户
     sign_in:
-      github: 允许通过 GitHub 登录
-      github_description: 用户通过自己的 GitHub 账户登录并获得自己的 GitHub 令牌，因此其更改将以本人身份提交。除非符合某条注册规则，否则需要管理员先使用其 GitHub 用户名添加该用户。
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          * {{ 有 {$count} 个用户只能通过 GitHub 登录，关闭此方式后将无法登录，直到您重置其密码。 }}
       rules: 注册规则
-      rules_description: 安装了该应用的 GitHub 组织的成员无需事先添加即可登录。其账户将获得您选择的角色；如果成员离开该组织，账户将被停用，除非您已接管该账户。
-      org: GitHub 组织
       add_rule: 添加规则
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: 移除 {$org} 的规则
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: 移除规则
@@ -520,7 +499,6 @@ additions:
     data_key_locked: 在管理员完成更改管理员密钥之前，无法使用 Sveltia CMS Additions。
     not_configured: Sveltia CMS Additions 配置不正确。请联系管理员寻求帮助。
     origin_not_allowed: 此站点无权使用 Sveltia CMS Additions。请联系管理员将其添加到允许的域名中。
-    not_set_up: Sveltia CMS Additions 尚未连接到 GitHub。请联系管理员完成设置。
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: 您的密码已重置。请使用您的用户名和管理员提供的临时密码登录，然后设置新密码。
     # {$url} is the URL of the service

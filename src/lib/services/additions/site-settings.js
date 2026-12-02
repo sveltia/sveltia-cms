@@ -1,6 +1,7 @@
 import { getServiceInfo } from '$lib/services/additions/auth.svelte';
 import { fetchWithSession } from '$lib/services/additions/session-api';
 import { additionsUsers } from '$lib/services/additions/users.svelte';
+import { getAdditionsProvider } from '$lib/services/app/additions';
 import { compareVersions, getLatestVersion } from '$lib/services/app/update';
 import { user } from '$lib/services/user/account.svelte';
 
@@ -53,22 +54,28 @@ export const saveCommitAuthor = async (mode) => {
 /**
  * Save the sign-in methods and the sign-up rules.
  * @param {object} args Arguments.
- * @param {{ github: boolean }} args.signInMethods Sign-in methods besides the password.
+ * @param {Record<string, boolean>} args.signInMethods Sign-in methods besides the password, keyed
+ * by provider ID, e.g. `{ github: true }`. The service only takes the site’s own provider.
  * @param {SignUpRule[]} args.signUpRules Sign-up rules.
  * @returns {Promise<void>}
  * @throws {Error} When the service refuses them, e.g. for an organization the app isn’t installed
  * on.
  */
 export const saveSignInSettings = async ({ signInMethods, signUpRules }) => {
-  const { sign_in_methods: methods, sign_up_rules: rules } = await fetchWithSession(
-    '/v1/settings',
-    {
-      method: 'PATCH',
-      body: { sign_in_methods: signInMethods, sign_up_rules: signUpRules },
-    },
-  );
+  const {
+    sign_in_methods: methods,
+    sign_up_rules: rules,
+    limited_rule_groups: limitedRuleGroups,
+  } = await fetchWithSession('/v1/settings', {
+    method: 'PATCH',
+    body: { sign_in_methods: signInMethods, sign_up_rules: signUpRules },
+  });
 
-  Object.assign(additionsUsers, { signInMethods: methods, signUpRules: rules });
+  Object.assign(additionsUsers, {
+    signInMethods: methods,
+    signUpRules: rules,
+    limitedRuleGroups: limitedRuleGroups ?? {},
+  });
 };
 
 /**
@@ -90,6 +97,31 @@ export const replacePrivateKey = async (file) => {
   additionsUsers.github = await fetchWithSession('/v1/settings/github/private-key', {
     method: 'PUT',
     body: { private_key: await file.text() },
+  });
+};
+
+/**
+ * Check the connection to the Gitea or Forgejo instance with the instance.
+ * @returns {Promise<void>}
+ * @throws {Error} When the service refuses the request.
+ */
+export const loadConnectionStatus = async () => {
+  additionsUsers.connection = await fetchWithSession(`/v1/settings/${getAdditionsProvider()}`);
+};
+
+/**
+ * Replace the connection to the Gitea or Forgejo instance, e.g. after a bot account’s password was
+ * changed.
+ * @param {import('$lib/services/additions/setup.svelte').GiteaConnection |
+ * import('$lib/services/additions/setup.svelte').GitLabConnection} connection Connection.
+ * Leaving out `oauth` keeps the current OAuth application.
+ * @returns {Promise<void>}
+ * @throws {Error} When the service refuses it, e.g. because a bot account can’t be used.
+ */
+export const replaceConnection = async (connection) => {
+  additionsUsers.connection = await fetchWithSession(`/v1/settings/${getAdditionsProvider()}`, {
+    method: 'PUT',
+    body: connection,
   });
 };
 

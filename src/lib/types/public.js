@@ -2456,9 +2456,12 @@
  * URL of the GitLab instance, including the subpath if it’s served under one, which is not inferred
  * from `api_root`, so it’s required for a self-hosted instance. Default: `https://api.netlify.com`,
  * or `https://gitlab.com` when `auth_type` is `pkce`.
- * @property {'' | 'pkce'} [auth_type] OAuth grant type. The default is an empty string, which is
- * authorization code grant. `pkce` is recommended for better security and easier setup. `implicit`
- * is not supported in Sveltia CMS.
+ * @property {'' | 'pkce' | 'additions'} [auth_type] OAuth grant type. The default is an empty
+ * string, which is authorization code grant. `pkce` is recommended for better security and easier
+ * setup. `implicit` is not supported in Sveltia CMS. `additions` signs users in with [Sveltia CMS
+ * Additions](https://github.com/sveltia/sveltia-cms-additions) instead: it manages the accounts and
+ * roles, and hands out the project’s tokens, so users don’t need a GitLab account. `base_url` is
+ * then the URL of the service.
  * @property {string} [auth_endpoint] OAuth base URL path. Default: `auth`, or `oauth/authorize`
  * when `auth_type` is `pkce`.
  * @property {string} [app_id] OAuth application ID. Required when using PKCE authorization.
@@ -2511,6 +2514,11 @@
  * @property {string} [auth_endpoint] OAuth base URL path. Default: `login/oauth/authorize`.
  * @property {string} [app_id] OAuth application ID. Required for OAuth sign-in; without one, users
  * can still sign in with a personal access token.
+ * @property {'' | 'additions'} [auth_type] Sign-in method. The default is an empty string, which is
+ * OAuth sign-in with PKCE or a personal access token. `additions` signs users in with [Sveltia CMS
+ * Additions](https://github.com/sveltia/sveltia-cms-additions) instead: it manages the accounts and
+ * roles, and hands out tokens of the site’s bot accounts, so users don’t need an account on the
+ * instance. `base_url` is then the URL of the service.
  * @property {string} [cms_label_prefix] Pull request label prefix used when writing Editorial
  * Workflow labels. Default: `sveltia-cms/`. When reading labels, the `sveltia-cms/`, `netlify-cms/`
  * and `decap-cms/` prefixes are also recognized, so unpublished entries created with a different

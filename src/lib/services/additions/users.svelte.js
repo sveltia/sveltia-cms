@@ -2,6 +2,8 @@ import { getSiteId } from '$lib/services/additions/auth.svelte';
 import { derivePrehash } from '$lib/services/additions/kdf';
 import { fetchWithSession } from '$lib/services/additions/session-api';
 import { generatePassword } from '$lib/services/additions/user-form';
+import { getAdditionsProvider } from '$lib/services/app/additions';
+import { cmsConfig } from '$lib/services/config';
 import { user } from '$lib/services/user/account.svelte';
 import { createGeneration } from '$lib/services/utils/generation';
 
@@ -10,7 +12,16 @@ import { createGeneration } from '$lib/services/utils/generation';
  */
 
 /**
- * A user as the Sveltia CMS Additions API returns it.
+ * Account a user signs in with on the Git host, e.g. GitHub.
+ * @typedef {object} AdditionsProviderAccount
+ * @property {string} login Username there.
+ * @property {boolean} waiting_for_sign_in Whether the user hasn’t signed in with it yet.
+ */
+
+/**
+ * A user as the Sveltia CMS Additions API returns it. The account the user signs in with on the
+ * Git host, an {@link AdditionsProviderAccount} or `null`, comes under the provider ID, e.g.
+ * `github`; see `getProviderAccount()`.
  * @typedef {object} AdditionsUser
  * @property {string} id ID.
  * @property {string} username Username.
@@ -21,19 +32,20 @@ import { createGeneration } from '$lib/services/utils/generation';
  * @property {boolean} must_change_password Whether the user still has a temporary password.
  * @property {string} created_at Creation date.
  * @property {string | null} [last_sign_in_at] Last sign-in date.
- * @property {number} [pending_token_revocations] GitHub tokens still to be revoked.
- * @property {string[]} [sign_in_methods] How the user can sign in: `password`, `github`.
- * @property {{ login: string, waiting_for_sign_in: boolean } | null} [github] GitHub account the
- * user signs in with, and whether they haven’t yet.
+ * @property {number} [pending_token_revocations] Tokens for the Git host still to be revoked.
+ * @property {string[]} [sign_in_methods] How the user can sign in: `password`, or the provider ID,
+ * e.g. `github`.
  * @property {string | null} [sign_up_rule] ID of the sign-up rule that created the user, until an
  * admin adopts them.
  */
 
 /**
- * A rule that creates an account for a GitHub organization member who signs in without one.
+ * A rule that creates an account for a member of an organization on the Git host who signs in
+ * without one.
  * @typedef {object} SignUpRule
  * @property {string} [id] ID, given by the service.
- * @property {'github_org'} type Type.
+ * @property {string} type Type, e.g. `github_org`, or `gitlab_group` for a GitLab group; see
+ * `getAdditionsRuleType()`. Rules of another provider are ignored by the service.
  * @property {string} org Organization.
  * @property {'editor' | 'viewer'} role Role of the accounts it creates.
  */
@@ -52,14 +64,39 @@ import { createGeneration } from '$lib/services/utils/generation';
  */
 
 /**
+ * Connection to a Gitea or Forgejo instance, or a GitLab project, and its state, as the API checks
+ * it with the instance.
+ * @typedef {object} AdditionsConnectionStatus
+ * @property {'not_connected' | 'credentials_missing' | 'credentials_rejected' | 'unreachable' |
+ * 'ok'} status Connection state.
+ * @property {string} [reason] Error code of a bot account the instance doesn’t accept.
+ * @property {string} [url] URL of the instance.
+ * @property {string} [repository] Repository, as `owner/name`.
+ * @property {boolean} [repository_tokens] Whether the tokens are limited to the repository.
+ * @property {{ editor: string, viewer: string }} [bots] Usernames of the bot accounts, on Gitea
+ * and Forgejo.
+ * @property {{ editor: { username: string, expires_at: string | null }, viewer: { username: string,
+ * expires_at: string | null } }} [tokens] Users the tokens belong to and the tokens’ expiry, on
+ * GitLab.
+ * @property {boolean | null} [default_branch_writable] Whether the editor token can push to the
+ * default branch, which GitLab protects so only Maintainers can by default.
+ * @property {boolean} [oauth] Whether people can sign in through an OAuth application.
+ * @property {string} [default_branch] Default branch.
+ */
+
+/**
  * State of the Users page.
  * @typedef {object} AdditionsUsersState
  * @property {AdditionsUser[]} users Users.
  * @property {string[]} allowedDomains Allowed domains.
  * @property {'user' | 'bot'} commitAuthor Who appears as the author of the commits: the person, or
  * the app with the person as co-author.
- * @property {{ github: boolean }} signInMethods Sign-in methods besides the password.
+ * @property {Record<string, boolean>} signInMethods Sign-in methods besides the password, keyed by
+ * provider ID, e.g. `{ github: true }`.
  * @property {SignUpRule[]} signUpRules Sign-up rules.
+ * @property {Record<string, 'public' | 'none'>} limitedRuleGroups Groups of the sign-up rules whose
+ * members the service can see only some of, `public` ones, or `none` of, e.g. as the bot isn’t a
+ * member of a Gitea organization, keyed by the group as saved.
  * @property {{ current: string, latest: string } | undefined} update Newer release of the service,
  * if there is one.
  * @property {boolean} updateChecked Whether the check for a newer release has been done, or is
@@ -67,7 +104,18 @@ import { createGeneration } from '$lib/services/utils/generation';
  * @property {boolean} loaded Whether the settings have been loaded, which are edited from a copy of
  * them.
  * @property {AdditionsGitHubStatus | undefined} github GitHub settings and their state.
+ * @property {AdditionsConnectionStatus | undefined} connection Connection to a Gitea or Forgejo
+ * instance and its state.
  */
+
+/**
+ * Get the sign-in methods besides the password before they’re loaded: signing in with the Git host
+ * is off. The configuration isn’t known yet when this module is loaded, which then leaves them
+ * empty.
+ * @returns {Record<string, boolean>} Methods.
+ */
+const getDefaultSignInMethods = () =>
+  cmsConfig.current ? { [getAdditionsProvider()]: false } : {};
 
 /**
  * Get the state of the Users page before anything is loaded.
@@ -77,12 +125,14 @@ const getInitialState = () => ({
   users: [],
   allowedDomains: [],
   commitAuthor: 'user',
-  signInMethods: { github: false },
+  signInMethods: getDefaultSignInMethods(),
   signUpRules: [],
+  limitedRuleGroups: {},
   update: undefined,
   updateChecked: false,
   loaded: false,
   github: undefined,
+  connection: undefined,
 });
 
 /**
@@ -124,8 +174,9 @@ export const loadSiteSettings = async () => {
   Object.assign(additionsUsers, {
     allowedDomains: settings.allowed_domains ?? [],
     commitAuthor: settings.commit_author ?? 'user',
-    signInMethods: settings.sign_in_methods ?? { github: false },
+    signInMethods: settings.sign_in_methods ?? getDefaultSignInMethods(),
     signUpRules: settings.sign_up_rules ?? [],
+    limitedRuleGroups: settings.limited_rule_groups ?? {},
     loaded: true,
   });
 };
@@ -180,21 +231,21 @@ const changeUsers = async (change) => {
 };
 
 /**
- * Create a user, who signs in with a generated temporary password, or with the GitHub account the
- * admin names.
+ * Create a user, who signs in with a generated temporary password, or with the account on the Git
+ * host the admin names.
  * @param {object} args Arguments.
  * @param {string} args.username Username.
  * @param {string} args.name Display name.
  * @param {string} [args.email] Email.
  * @param {'admin' | 'editor' | 'viewer'} args.role Role.
- * @param {string} [args.github] GitHub username. The user then signs in with that GitHub account
- * instead of a password.
+ * @param {string} [args.account] Username on the Git host, e.g. GitHub. The user then signs in
+ * with that account instead of a password.
  * @returns {Promise<string>} Temporary password, which the admin passes on to the user, or an empty
- * string for a GitHub user. It’s shown once and never stored.
+ * string for a user with an account on the Git host. It’s shown once and never stored.
  * @throws {Error} When the service refuses the request, e.g. because the username is taken.
  */
-export const createUser = async ({ username, name, email, role, github }) => {
-  const password = github ? '' : generatePassword();
+export const createUser = async ({ username, name, email, role, account }) => {
+  const password = account ? '' : generatePassword();
 
   await changeUsers(async () => {
     await fetchWithSession('/v1/users', {
@@ -204,7 +255,9 @@ export const createUser = async ({ username, name, email, role, github }) => {
         name,
         email: email || null,
         role,
-        ...(github ? { github } : { prehash: await getPrehash(username, password) }),
+        ...(account
+          ? { [getAdditionsProvider()]: account }
+          : { prehash: await getPrehash(username, password) }),
       },
     });
   });
@@ -213,8 +266,8 @@ export const createUser = async ({ username, name, email, role, github }) => {
 };
 
 /**
- * Change a user’s name, email, role, GitHub account or status. Changing the role or disabling
- * the user revokes their GitHub tokens on the service.
+ * Change a user’s name, email, role, account on the Git host or status. Changing the role or
+ * disabling the user revokes their tokens for the Git host on the service.
  * @param {string} id User ID.
  * @param {UserChanges & { disabled?: boolean, adopted?: boolean }} changes Changes. `adopted`
  * stops checking a user created by a sign-up rule against it.
@@ -225,10 +278,13 @@ export const updateUser = async (id, changes) => {
   const isSelf =
     additionsUsers.users.find((target) => target.id === id)?.username === user.account?.login;
 
+  // The service takes the account on the Git host under the provider ID
+  const { account, ...rest } = changes;
+
   await changeUsers(async () => {
     await fetchWithSession(`/v1/users/${encodeURIComponent(id)}`, {
       method: 'PATCH',
-      body: changes,
+      body: { ...rest, ...(account !== undefined ? { [getAdditionsProvider()]: account } : {}) },
     });
 
     // An admin who changes their own details sees the change straight away, e.g. losing this page

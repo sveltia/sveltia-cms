@@ -249,8 +249,6 @@ additions:
   change_password: Promijeni lozinku
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Prijavljeni ste kao {$name} ({$role})
-  link_github: Poveži GitHub račun
-  link_github_error: Povezivanje GitHub računa nije uspjelo
   current_password: Trenutačna lozinka
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Korisničko ime i lozinka ispunjeni su iz poveznice. Prijavite se samo ako je „{$username}” vaše korisničko ime.
@@ -262,11 +260,9 @@ additions:
     profile_description: Vaše ime vide drugi korisnici u CMS-u, npr. na zaključavanjima unosa i komentarima, te u vašim commitovima.
     username_description: Vaše korisničko ime nije moguće promijeniti.
     email: E-pošta
-    email_description: Koristi se u commitovima koje napravite kako bi ih GitHub mogao povezati s vašim računom. Ako je nemate, koristi se zamjenska adresa. Može je promijeniti samo administrator.
     change_name: Promijeni ime
     name_changed: Vaše je ime promijenjeno.
     password: Lozinka
-    no_password: Vaš se račun prijavljuje samo putem GitHuba, pa nema lozinku koju biste mogli promijeniti. Administrator vam je može dodijeliti poništavanjem vaše lozinke.
   setup:
     use_admin_secret: Upotrijebi administratorsku tajnu
     title: Postavljanje Sveltia CMS Additions
@@ -345,15 +341,12 @@ additions:
     name: Ime
     username_description: Korisničko ime nije moguće promijeniti nakon dodavanja korisnika.
     email_optional: E-pošta (neobavezno)
-    email_description: Koristi se u commitovima koje ta osoba napravi kako bi ih GitHub mogao povezati s njezinim računom. Ako je nema, koristi se zamjenska adresa.
     role: Uloga
     status: Status
     last_sign_in: Posljednja prijava
     sign_in_column: Prijava
     methods:
       password: Lozinka
-      # {$login} is a GitHub username
-      github: GitHub ({$login})
     actions: Radnje
     you: (vi)
     never: Nikad
@@ -414,28 +407,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Dostupan je Sveltia CMS Additions {$latest}. Koristite verziju {$current}.
     release_notes: Bilješke o izdanju
-    github_username_optional: GitHub korisničko ime (neobavezno)
-    github_username_description: Ako je navedeno GitHub korisničko ime, korisnik se prijavljuje tim GitHub računom umjesto lozinkom.
-    # {$name} is the user’s name
-    github_required: '{$name} se može prijaviti samo putem GitHuba, pa GitHub korisničko ime tog korisnika nije moguće ukloniti. Najprije poništite lozinku kako biste korisniku dodijelili lozinku za prijavu.'
     adopt: Preuzmi račun
     sign_in:
-      github: Dopusti prijavu putem GitHuba
-      github_description: Korisnici se prijavljuju svojim GitHub računom i dobivaju vlastiti GitHub token, pa se njihove promjene commitaju pod njihovim imenom. Administrator ih najprije dodaje s njihovim GitHub korisničkim imenom, osim ako na njih ne vrijedi neko pravilo registracije.
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          1   {{ Jedan se korisnik može prijaviti samo putem GitHuba i neće se moći prijaviti nakon što se to isključi, dok mu ne poništite lozinku. }}
-          one {{ {$count} korisnik može se prijaviti samo putem GitHuba i neće se moći prijaviti nakon što se to isključi, dok mu ne poništite lozinku. }}
-          few {{ {$count} korisnika mogu se prijaviti samo putem GitHuba i neće se moći prijaviti nakon što se to isključi, dok im ne poništite lozinke. }}
-          *   {{ {$count} korisnika može se prijaviti samo putem GitHuba i neće se moći prijaviti nakon što se to isključi, dok im ne poništite lozinke. }}
       rules: Pravila registracije
-      rules_description: Članovi GitHub organizacije na kojoj je aplikacija instalirana mogu se prijaviti bez prethodnog dodavanja. Njihov račun dobiva ulogu koju odaberete i onemogućuje se ako napuste organizaciju, osim ako ga preuzmete.
-      org: GitHub organizacija
       add_rule: Dodaj pravilo
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: Ukloni pravilo za {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Ukloni pravilo
@@ -524,7 +500,6 @@ additions:
     data_key_locked: Sveltia CMS Additions ne može se koristiti dok administrator ne dovrši promjenu administratorske tajne.
     not_configured: Sveltia CMS Additions nije ispravno konfiguriran. Zatražite pomoć od administratora.
     origin_not_allowed: Ovo web-mjesto ne smije koristiti Sveltia CMS Additions. Zamolite administratora da ga doda među dopuštene domene.
-    not_set_up: Sveltia CMS Additions još nije povezan s GitHubom. Zamolite administratora da dovrši postavljanje.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Vaša je lozinka poništena. Prijavite se svojim korisničkim imenom i privremenom lozinkom koju vam je dao administrator, a zatim odaberite novu.
     # {$url} is the URL of the service

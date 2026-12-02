@@ -76,6 +76,13 @@ describe('shared fork service', () => {
       cmsConfig.current = undefined;
       expect(isOpenAuthoringConfiguredFor('gitea')).toBe(false);
     });
+
+    test('is off with Sveltia CMS Additions, which hands out the site’s own tokens', () => {
+      cmsConfig.current = /** @type {any} */ ({
+        backend: { name: 'gitea', open_authoring: true, auth_type: 'additions' },
+      });
+      expect(isOpenAuthoringConfiguredFor('gitea')).toBe(false);
+    });
   });
 
   describe('toForkPullRequest', () => {

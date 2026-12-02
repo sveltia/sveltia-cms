@@ -5,7 +5,11 @@
   import AppInstallMenuItem from '$lib/components/global/toolbar/items/app-install-menu-item.svelte';
   import ShortcutsMenuItem from '$lib/components/help/shortcuts-menu-item.svelte';
   import SettingsDialog from '$lib/components/settings/settings-dialog.svelte';
-  import { getAdditions } from '$lib/services/app/additions';
+  import {
+    getAdditions,
+    getAdditionsProvider,
+    getAdditionsProviderLabel,
+  } from '$lib/services/app/additions';
   import { goto, openProductionSite } from '$lib/services/app/navigation';
   import { canShowMobileSignInDialog, showMobileSignInDialog } from '$lib/services/app/onboarding';
   import { backend, backendName } from '$lib/services/backends';
@@ -25,11 +29,15 @@
   let { menuButton } = $props();
 
   let showPrefsDialog = $state(false);
-  /** Why linking a GitHub account failed, if it did. */
+  /** Why linking an account on the Git host failed, if it did. */
   let linkError = $state('');
 
   /** Sveltia CMS Additions, whose chunk is loaded along with the backend if it’s enabled. */
   const additions = $derived(getAdditions());
+  /** Git host the service can sign people in with, e.g. `github`; only read with the chunk. */
+  const provider = $derived(getAdditionsProvider());
+  /** Name of that Git host, e.g. `GitHub`, which the configuration only has with the chunk. */
+  const providerLabel = $derived(additions ? getAdditionsProviderLabel() : '');
   const isLocalRepo = $derived(backendName.current === 'local');
   const isTestRepo = $derived(backendName.current === 'test-repo');
   const isDemo = $derived(isDemoSite(backendName.current));
@@ -78,13 +86,13 @@
     changed in the Account settings panel
   -->
   {#if additions && !isLocalRepo}
-    <!-- Someone with their own GitHub token is the author of their commits -->
-    {#if additions.additionsAuth.signInMethods.includes('github') && !user.account?.ownGitHubToken}
+    <!-- Someone with their own token for the Git host is the author of their commits -->
+    {#if additions.additionsAuth.signInMethods.includes(provider) && !user.account?.ownGitToken}
       <MenuItem
-        label={_('additions.link_github')}
+        label={_('additions.link_account', { values: { service: providerLabel } })}
         onclick={async () => {
           try {
-            await additions.linkGitHubAccount();
+            await additions.linkProviderAccount();
           } catch (/** @type {any} */ ex) {
             linkError = ex.cause?.message ?? ex.message;
           }
@@ -129,7 +137,7 @@
 
 <AlertDialog
   open={!!linkError}
-  title={_('additions.link_github_error')}
+  title={_('additions.link_account_error', { values: { service: providerLabel } })}
   onClose={() => {
     linkError = '';
   }}

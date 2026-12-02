@@ -272,6 +272,7 @@ describe('dependencies', () => {
         'sign-in',
         'domains',
         'github',
+        'connection',
         'credentials',
       ]);
       expect(module.startSession).toBeTypeOf('function');

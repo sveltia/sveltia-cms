@@ -1,6 +1,6 @@
 import { _ } from '@sveltia/i18n';
 
-import { getAdditions } from '$lib/services/app/additions';
+import { getAdditions, getAdditionsProvider } from '$lib/services/app/additions';
 import { user } from '$lib/services/user/account.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { createRawState } from '$lib/services/utils/state.svelte';
@@ -18,6 +18,8 @@ import { createRawState } from '$lib/services/utils/state.svelte';
  * @property {string} icon Material Symbols icon name.
  * @property {Component<{ title: string }>} [component] Panel it shows, for a section that comes
  * with the Sveltia CMS Additions chunk.
+ * @property {string[]} [backends] Backends the section applies to, e.g. `github` for the GitHub
+ * App’s settings. Default: every backend.
  */
 
 /**
@@ -38,7 +40,11 @@ const CONFIG_SECTION = { key: 'config', labelKey: 'cms_config', icon: 'data_obje
  * @returns {AdminSection[]} Sections, in the order they’re listed.
  */
 export const getAdminSections = () => [
-  ...(user.account?.role === 'admin' ? (getAdditions()?.adminSections ?? []) : []),
+  ...(user.account?.role === 'admin'
+    ? (getAdditions()?.adminSections ?? []).filter(
+        ({ backends }) => !backends || backends.includes(getAdditionsProvider()),
+      )
+    : []),
   ...(prefs.devModeEnabled ? [CONFIG_SECTION] : []),
 ];
 

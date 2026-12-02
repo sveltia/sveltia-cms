@@ -249,8 +249,6 @@ additions:
   change_password: Vaihda salasana
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: 'Kirjautuneena: {$name} ({$role})'
-  link_github: Yhdistä GitHub-tili
-  link_github_error: GitHub-tilin yhdistäminen epäonnistui
   current_password: Nykyinen salasana
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Käyttäjätunnus ja salasana täytettiin linkistä. Kirjaudu sisään vain, jos ”{$username}” on käyttäjätunnuksesi.
@@ -262,11 +260,9 @@ additions:
     profile_description: Nimesi näkyy muille käyttäjille CMS:ssä, esimerkiksi merkintöjen lukoissa ja kommenteissa, sekä commiteissasi.
     username_description: Käyttäjätunnustasi ei voi vaihtaa.
     email: Sähköposti
-    email_description: Sitä käytetään tekemissäsi commiteissa, jotta GitHub voi yhdistää ne tiliisi. Jos sitä ei ole, käytetään paikkamerkkiosoitetta. Vain ylläpitäjä voi muuttaa sitä.
     change_name: Vaihda nimi
     name_changed: Nimesi on vaihdettu.
     password: Salasana
-    no_password: Tilisi kirjautuu sisään vain GitHubilla, joten sillä ei ole vaihdettavaa salasanaa. Ylläpitäjä voi antaa sinulle salasanan nollaamalla salasanasi.
   setup:
     use_admin_secret: Käytä ylläpitäjän salaista avainta
     title: Ota Sveltia CMS Additions käyttöön
@@ -345,15 +341,12 @@ additions:
     name: Nimi
     username_description: Käyttäjätunnusta ei voi muuttaa, kun käyttäjä on lisätty.
     email_optional: Sähköposti (valinnainen)
-    email_description: Sitä käytetään tämän henkilön tekemissä commiteissa, jotta GitHub voi yhdistää ne hänen tiliinsä. Jos sitä ei ole, käytetään paikkamerkkiosoitetta.
     role: Rooli
     status: Tila
     last_sign_in: Viimeisin kirjautuminen
     sign_in_column: Kirjautuminen
     methods:
       password: Salasana
-      # {$login} is a GitHub username
-      github: GitHub ({$login})
     actions: Toiminnot
     you: (sinä)
     never: Ei koskaan
@@ -414,26 +407,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Sveltia CMS Additions {$latest} on saatavilla. Käytössäsi on {$current}.
     release_notes: Julkaisutiedot
-    github_username_optional: GitHub-käyttäjätunnus (valinnainen)
-    github_username_description: Jos GitHub-käyttäjätunnus on annettu, käyttäjä kirjautuu sisään kyseisellä GitHub-tilillä salasanan sijaan.
-    # {$name} is the user’s name
-    github_required: '{$name} voi kirjautua sisään vain GitHubilla, joten hänen GitHub-käyttäjätunnustaan ei voi poistaa. Nollaa ensin hänen salasanansa, jotta hänellä on salasana kirjautumista varten.'
     adopt: Ota tili hallintaan
     sign_in:
-      github: Salli kirjautuminen GitHubilla
-      github_description: Käyttäjät kirjautuvat sisään GitHub-tilillään ja saavat oman GitHub-tunnuksensa, joten heidän muutoksensa commitoidaan heidän nimissään. Ylläpitäjä lisää heidät ensin GitHub-käyttäjätunnuksella, ellei jokin rekisteröitymissääntö koske heitä.
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          one {{ Yksi käyttäjä voi kirjautua sisään vain GitHubilla, eikä hän voi kirjautua sisään, kun se on poistettu käytöstä, ennen kuin nollaat hänen salasanansa. }}
-          *   {{ {$count} käyttäjää voi kirjautua sisään vain GitHubilla, eivätkä he voi kirjautua sisään, kun se on poistettu käytöstä, ennen kuin nollaat heidän salasanansa. }}
       rules: Rekisteröitymissäännöt
-      rules_description: GitHub-organisaation, johon sovellus on asennettu, jäsenet voivat kirjautua sisään ilman, että heidät lisätään ensin. Heidän tilinsä saa valitsemasi roolin, ja se poistetaan käytöstä, jos he eroavat organisaatiosta, ellet ota tiliä hallintaan.
-      org: GitHub-organisaatio
       add_rule: Lisää sääntö
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: Poista organisaation {$org} sääntö
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Poista sääntö
@@ -522,7 +500,6 @@ additions:
     data_key_locked: Sveltia CMS Additionsia ei voi käyttää, ennen kuin ylläpitäjä on saanut sen salaisen ylläpitäjäavaimen vaihdon valmiiksi.
     not_configured: Sveltia CMS Additionsia ei ole määritetty oikein. Pyydä apua ylläpitäjältäsi.
     origin_not_allowed: Tämä sivusto ei saa käyttää Sveltia CMS Additionsia. Pyydä ylläpitäjääsi lisäämään se sallittuihin verkkotunnuksiin.
-    not_set_up: Sveltia CMS Additionsia ei ole vielä yhdistetty GitHubiin. Pyydä ylläpitäjääsi viimeistelemään käyttöönotto.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Salasanasi on nollattu. Kirjaudu sisään käyttäjätunnuksellasi ja ylläpitäjältäsi saamallasi väliaikaisella salasanalla ja valitse sitten uusi salasana.
     # {$url} is the URL of the service

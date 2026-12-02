@@ -1,15 +1,20 @@
 <!--
   @component
-  Sign-in settings of Sveltia CMS Additions: signing in with GitHub, and the sign-up rules that let
-  members of a GitHub organization in without an account.
+  Sign-in settings of Sveltia CMS Additions: signing in with the Git host, e.g. GitHub, and the
+  sign-up rules that let members of an organization there in without an account.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
   import { Button, Option, Select, Switch, TextInput } from '@sveltia/ui';
 
   import { saveSignInSettings } from '$lib/services/additions/site-settings';
-  import { isGitHubOnly, SIGN_UP_ROLES } from '$lib/services/additions/user-form';
+  import { isProviderOnly, SIGN_UP_ROLES } from '$lib/services/additions/user-form';
   import { additionsUsers } from '$lib/services/additions/users.svelte';
+  import {
+    getAdditionsProvider,
+    getAdditionsProviderLabel,
+    getAdditionsRuleType,
+  } from '$lib/services/app/additions';
 
   /**
    * @import { TaskRunner } from '$lib/services/additions/task.svelte';
@@ -25,19 +30,53 @@
   /** @type {Props} */
   let { runner } = $props();
 
-  // Edited here, then saved together
-  let github = $state(additionsUsers.signInMethods.github);
-  /** @type {SignUpRule[]} */
-  let rules = $state(structuredClone($state.snapshot(additionsUsers.signUpRules)));
+  /** Git host people can sign in with, e.g. `github`, and its name. */
+  const provider = getAdditionsProvider();
+  const service = getAdditionsProviderLabel();
+  /** Type of the sign-up rules for the Git host; the service ignores those of another one. */
+  const ruleType = getAdditionsRuleType();
+  /** Whether the Git host calls its organizations groups, as GitLab does. */
+  const isGroup = ruleType.endsWith('_group');
 
   /**
-   * Number of active users who could no longer sign in once signing in with GitHub is turned off,
-   * as they have no password.
+   * Get a copy of the sign-up rules for the Git host to edit. The service only takes those, and
+   * leaves out any others.
+   * @returns {SignUpRule[]} Rules.
+   */
+  const getRules = () =>
+    structuredClone($state.snapshot(additionsUsers.signUpRules)).filter(
+      ({ type }) => type === ruleType,
+    );
+
+  // Edited here, then saved together
+  let enabled = $state(!!additionsUsers.signInMethods[provider]);
+  let rules = $state(getRules());
+
+  /**
+   * Number of active users who could no longer sign in once signing in with the Git host is turned
+   * off, as they have no password.
    */
   const lockedOutCount = $derived(
-    !github && additionsUsers.signInMethods.github
-      ? additionsUsers.users.filter((target) => !target.disabled && isGitHubOnly(target)).length
+    !enabled && additionsUsers.signInMethods[provider]
+      ? additionsUsers.users.filter((target) => !target.disabled && isProviderOnly(target)).length
       : 0,
+  );
+  const orgLabel = $derived(
+    _(isGroup ? 'additions.users.sign_in.provider_group' : 'additions.users.sign_in.provider_org', {
+      values: { service },
+    }),
+  );
+  /**
+   * Groups of the saved sign-up rules whose members the service can see only some of, or none of,
+   * keyed by the lowercased group, as the Git hosts don’t tell names apart by case.
+   */
+  const limitedGroups = $derived(
+    new Map(
+      Object.entries(additionsUsers.limitedRuleGroups).map(([group, seen]) => [
+        group.toLowerCase(),
+        seen,
+      ]),
+    ),
   );
   // A rule needs an organization, or the service refuses the rules
   const hasEmptyRule = $derived(rules.some(({ org }) => !org.trim()));
@@ -45,24 +84,34 @@
 
 <div role="none" class="sign-in">
   <Switch
-    bind:checked={github}
-    label={_('additions.users.sign_in.github')}
+    bind:checked={enabled}
+    label={_('additions.users.sign_in.provider', { values: { service } })}
     onChange={runner.clearDone}
   />
-  <p>{_('additions.users.sign_in.github_description')}</p>
+  <p>{_('additions.users.sign_in.provider_description', { values: { service } })}</p>
   {#if lockedOutCount}
     <p role="alert" class="warning">
-      {_('additions.users.sign_in.github_only_warning', { values: { count: lockedOutCount } })}
+      {_('additions.users.sign_in.provider_only_warning', {
+        values: { count: lockedOutCount, service },
+      })}
     </p>
   {/if}
   <h3>{_('additions.users.sign_in.rules')}</h3>
-  <p>{_('additions.users.sign_in.rules_description')}</p>
+  <p>
+    {_(
+      isGroup
+        ? 'additions.users.sign_in.provider_group_rules_description'
+        : 'additions.users.sign_in.provider_rules_description',
+      { values: { service } },
+    )}
+  </p>
   {#each rules as rule, index (index)}
     {@const org = rule.org.trim()}
-    <div role="group" class="rule" aria-label={org || _('additions.users.sign_in.org')}>
+    {@const limit = limitedGroups.get(org.toLowerCase())}
+    <div role="group" class="rule" aria-label={org || orgLabel}>
       <TextInput
         bind:value={rule.org}
-        ariaLabel={_('additions.users.sign_in.org')}
+        ariaLabel={orgLabel}
         showLabelAbove
         autocapitalize="none"
         spellcheck="false"
@@ -95,13 +144,20 @@
           runner.clearDone();
         }}
       />
+      {#if limit}
+        <p class="warning limit">
+          {limit === 'public'
+            ? _('additions.users.sign_in.rule_public_members_only')
+            : _('additions.users.sign_in.rule_members_hidden', { values: { service } })}
+        </p>
+      {/if}
     </div>
   {/each}
   <Button
     variant="tertiary"
     label={_('additions.users.sign_in.add_rule')}
     onclick={() => {
-      rules.push({ type: 'github_org', org: '', role: 'viewer' });
+      rules.push({ type: ruleType, org: '', role: 'viewer' });
       runner.clearDone();
     }}
   />
@@ -116,10 +172,10 @@
       runner.run(
         async () => {
           await saveSignInSettings({
-            signInMethods: { github },
+            signInMethods: { [provider]: enabled },
             signUpRules: rules.map(({ org, ...rest }) => ({ ...rest, org: org.trim() })),
           });
-          rules = structuredClone($state.snapshot(additionsUsers.signUpRules));
+          rules = getRules();
         },
         { doneMessageKey: 'additions.users.sign_in.saved' },
       )}
@@ -158,5 +214,9 @@
     /* The Remove button lines up with the fields, below their labels */
     align-items: end;
     gap: 8px;
+  }
+
+  .limit {
+    flex-basis: 100%;
   }
 </style>

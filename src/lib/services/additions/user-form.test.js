@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
   canSaveUserChanges,
@@ -6,14 +6,16 @@ import {
   getCredentialsEmailURL,
   getEmptyUserFormValues,
   getNewUser,
+  getProviderAccount,
   getSignInMethodsLabel,
   getUserChanges,
   getUserFormValues,
   getUserStatus,
-  isGitHubOnly,
   isNewUserReady,
+  isProviderOnly,
   parseAllowedDomains,
 } from '$lib/services/additions/user-form';
+import { cmsConfig } from '$lib/services/config';
 import { decodeMagicLinkData } from '$lib/services/user/magic-link';
 
 // The strings aren’t loaded here, so the email is made of its key and its values, each wrapped in
@@ -26,6 +28,19 @@ vi.mock('@sveltia/i18n', () => ({
         .join(' ')}`,
   ),
 }));
+
+/**
+ * Configure the site for a backend that works with Sveltia CMS Additions.
+ * @param {string} name Backend name, which is also the provider ID.
+ */
+const configure = (name) => {
+  cmsConfig.current = /** @type {any} */ ({ backend: { name, auth_type: 'additions' } });
+};
+
+beforeEach(() => {
+  configure('github');
+});
+
 describe('generatePassword', () => {
   test('makes four groups of four unambiguous characters, different every time', () => {
     const password = generatePassword();
@@ -94,16 +109,16 @@ describe('editing a user', () => {
       username: 'mona',
       email: 'mona@example.com',
       role: 'editor',
-      github: 'Octocat',
+      account: 'Octocat',
     });
     expect(getUserFormValues({ ...target, email: null, github: null })).toMatchObject({
       email: '',
-      github: '',
+      account: '',
     });
   });
 
   test('finds no changes in an untouched form', () => {
-    expect(getUserChanges(target, getUserFormValues(target), { includeGitHub: true })).toEqual({});
+    expect(getUserChanges(target, getUserFormValues(target), { includeAccount: true })).toEqual({});
     // Case doesn’t count for emails and GitHub usernames, and spaces are trimmed
     expect(
       getUserChanges(
@@ -112,9 +127,9 @@ describe('editing a user', () => {
           ...getUserFormValues(target),
           name: ' Mona ',
           email: 'Mona@Example.com',
-          github: 'octocat',
+          account: 'octocat',
         },
-        { includeGitHub: true },
+        { includeAccount: true },
       ),
     ).toEqual({});
   });
@@ -124,7 +139,7 @@ describe('editing a user', () => {
       getUserChanges(
         target,
         { ...getUserFormValues(target), name: ' Mona Lisa ', role: 'admin' },
-        { includeGitHub: true },
+        { includeAccount: true },
       ),
     ).toEqual({ name: 'Mona Lisa', role: 'admin' });
   });
@@ -133,38 +148,62 @@ describe('editing a user', () => {
     expect(
       getUserChanges(
         target,
-        { ...getUserFormValues(target), email: ' ', github: '' },
-        { includeGitHub: true },
+        { ...getUserFormValues(target), email: ' ', account: '' },
+        { includeAccount: true },
       ),
-    ).toEqual({ email: null, github: null });
+    ).toEqual({ email: null, account: null });
   });
 
   test('adds an email or a GitHub account', () => {
     expect(
       getUserChanges(
         { ...target, email: null, github: null },
-        { ...getUserFormValues(target), email: ' new@example.com ', github: ' hubot ' },
-        { includeGitHub: true },
+        { ...getUserFormValues(target), email: ' new@example.com ', account: ' hubot ' },
+        { includeAccount: true },
       ),
-    ).toEqual({ email: 'new@example.com', github: 'hubot' });
+    ).toEqual({ email: 'new@example.com', account: 'hubot' });
   });
 
   test('leaves the GitHub account alone when the form doesn’t show it', () => {
     expect(
       getUserChanges(
         target,
-        { ...getUserFormValues(target), github: '' },
-        { includeGitHub: false },
+        { ...getUserFormValues(target), account: '' },
+        { includeAccount: false },
       ),
     ).toEqual({});
   });
 
   test('tells a user who can only sign in with GitHub', () => {
-    expect(isGitHubOnly(target)).toBe(true);
-    expect(isGitHubOnly({ ...target, sign_in_methods: ['password', 'github'] })).toBe(false);
-    expect(isGitHubOnly({ ...target, github: null, sign_in_methods: ['password'] })).toBe(false);
+    expect(isProviderOnly(target)).toBe(true);
+    expect(isProviderOnly({ ...target, sign_in_methods: ['password', 'github'] })).toBe(false);
+    expect(isProviderOnly({ ...target, github: null, sign_in_methods: ['password'] })).toBe(false);
     // Older services don’t list the methods
-    expect(isGitHubOnly({ ...target, sign_in_methods: undefined })).toBe(true);
+    expect(isProviderOnly({ ...target, sign_in_methods: undefined })).toBe(true);
+  });
+});
+
+describe('another Git host', () => {
+  test('reads the account under the ID of the provider the site uses', () => {
+    configure('gitea');
+
+    /** @type {any} */
+    const target = {
+      name: 'Mona',
+      sign_in_methods: ['gitea'],
+      github: { login: 'octocat', waiting_for_sign_in: false },
+      gitea: { login: 'mona', waiting_for_sign_in: true },
+    };
+
+    expect(getProviderAccount(target)).toEqual({ login: 'mona', waiting_for_sign_in: true });
+    expect(getUserFormValues(target).account).toBe('mona');
+    expect(isProviderOnly(target)).toBe(true);
+    expect(getUserStatus(target)).toBe('waiting_for_sign_in');
+    expect(getSignInMethodsLabel(target)).toBe(
+      'methods.provider: service=\u2068Gitea\u2069 login=\u2068mona\u2069',
+    );
+    // An account on another host doesn’t count
+    expect(isProviderOnly({ ...target, gitea: null })).toBe(false);
   });
 });
 
@@ -239,7 +278,7 @@ describe('the Add User form', () => {
       username: '',
       email: '',
       role: 'editor',
-      github: '',
+      account: '',
     });
   });
 
@@ -258,16 +297,18 @@ describe('the Add User form', () => {
         name: ' Vi Ewer ',
         email: ' vi@example.com ',
         role: 'viewer',
-        github: ' ',
+        account: ' ',
       }),
     ).toEqual({
       username: 'vi',
       name: 'Vi Ewer',
       email: 'vi@example.com',
       role: 'viewer',
-      github: undefined,
+      account: undefined,
     });
-    expect(getNewUser({ ...getEmptyUserFormValues(), github: ' octocat ' }).github).toBe('octocat');
+    expect(getNewUser({ ...getEmptyUserFormValues(), account: ' octocat ' }).account).toBe(
+      'octocat',
+    );
   });
 });
 
@@ -285,8 +326,8 @@ describe('canSaveUserChanges', () => {
   });
 
   test('won’t take the GitHub account away from a user who can only sign in with it', () => {
-    expect(canSaveUserChanges(githubOnly, values, { github: null })).toBe(false);
-    expect(canSaveUserChanges(passwordUser, values, { github: null })).toBe(true);
+    expect(canSaveUserChanges(githubOnly, values, { account: null })).toBe(false);
+    expect(canSaveUserChanges(passwordUser, values, { account: null })).toBe(true);
   });
 });
 
@@ -296,7 +337,9 @@ describe('getSignInMethodsLabel', () => {
       getSignInMethodsLabel(
         /** @type {any} */ ({ sign_in_methods: ['password'], github: { login: 'octocat' } }),
       ),
-    ).toBe('methods.password: , methods.github: login=\u2068octocat\u2069');
+    ).toBe(
+      'methods.password: , methods.provider: service=\u2068GitHub\u2069 login=\u2068octocat\u2069',
+    );
     expect(getSignInMethodsLabel(/** @type {any} */ ({}))).toBe('');
   });
 });

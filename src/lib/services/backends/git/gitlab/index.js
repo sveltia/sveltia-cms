@@ -33,6 +33,12 @@ import { cmsConfig } from '$lib/services/config';
  */
 
 /**
+ * Path of the Sveltia CMS Additions endpoint whose `/authorize` part is replaced with `/token` to
+ * make the token URL.
+ */
+const ADDITIONS_AUTH_PATH = 'v1/auth/authorize';
+
+/**
  * Initialize the GitLab backend.
  * @returns {RepositoryInfo | undefined} Repository info, or nothing when the configured backend is
  * not GitLab.
@@ -50,7 +56,7 @@ export const init = () => {
     auth_type: authType = '',
     // Like Decap CMS, sign in through Netlify unless the client-side PKCE flow is used
     base_url: authRoot = authType === 'pkce' ? DEFAULT_PKCE_AUTH_ROOT : DEFAULT_AUTH_ROOT,
-    auth_endpoint: authPath = authType === 'pkce' ? DEFAULT_PKCE_AUTH_PATH : DEFAULT_AUTH_PATH,
+    auth_endpoint: authEndpoint = authType === 'pkce' ? DEFAULT_PKCE_AUTH_PATH : DEFAULT_AUTH_PATH,
     app_id: clientId = '',
     // https://HOSTNAME/api/v1 or https://HOSTNAME/PATH/api/v1
     api_root: restApiRoot = DEFAULT_API_ROOT,
@@ -73,7 +79,9 @@ export const init = () => {
     getTokenPageURL,
     getBaseURLs,
     authRoot,
-    authPath,
+    // Sveltia CMS Additions, at `base_url`, exchanges the session token for a project token at
+    // `/v1/auth/token`, which the usual refresh on a 401 response calls
+    authPath: authType === 'additions' ? ADDITIONS_AUTH_PATH : authEndpoint,
     tokenPath: '/token',
     api: {
       clientId,

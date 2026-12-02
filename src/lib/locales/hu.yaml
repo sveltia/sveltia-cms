@@ -249,8 +249,6 @@ additions:
   change_password: Jelszó módosítása
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: 'Bejelentkezve: {$name} ({$role})'
-  link_github: GitHub-fiók összekapcsolása
-  link_github_error: Nem sikerült összekapcsolni a GitHub-fiókot
   current_password: Jelenlegi jelszó
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: A felhasználónevet és a jelszót egy hivatkozásból töltöttük ki. Csak akkor jelentkezz be, ha a felhasználóneved „{$username}”.
@@ -262,11 +260,9 @@ additions:
     profile_description: A neved megjelenik a CMS többi felhasználója számára, például a bejegyzészárolásoknál és a hozzászólásoknál, valamint a commitjaidban is.
     username_description: A felhasználóneved nem módosítható.
     email: E-mail-cím
-    email_description: A commitjaidban szerepel, így a GitHub hozzá tudja kapcsolni őket a fiókodhoz. Ha nincs megadva, egy helyettesítő cím kerül a helyére. Csak adminisztrátor módosíthatja.
     change_name: Név módosítása
     name_changed: A neved megváltozott.
     password: Jelszó
-    no_password: A fiókod csak GitHubbal jelentkezik be, ezért nincs módosítható jelszava. Egy adminisztrátor a jelszavad visszaállításával adhat neked egyet.
   setup:
     use_admin_secret: Adminisztrátori titkos kulcs használata
     title: A Sveltia CMS Additions beállítása
@@ -345,15 +341,12 @@ additions:
     name: Név
     username_description: A felhasználónév a felhasználó hozzáadása után nem módosítható.
     email_optional: E-mail-cím (nem kötelező)
-    email_description: A felhasználó commitjaiban szerepel, így a GitHub hozzá tudja kapcsolni őket a fiókjához. Ha nincs megadva, egy helyettesítő cím kerül a helyére.
     role: Szerepkör
     status: Állapot
     last_sign_in: Utolsó bejelentkezés
     sign_in_column: Bejelentkezés
     methods:
       password: Jelszó
-      # {$login} is a GitHub username
-      github: GitHub ({$login})
     actions: Műveletek
     you: (te)
     never: Soha
@@ -414,26 +407,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: 'Elérhető a Sveltia CMS Additions {$latest} verziója. Jelenleg használt verzió: {$current}.'
     release_notes: Kiadási megjegyzések
-    github_username_optional: GitHub-felhasználónév (nem kötelező)
-    github_username_description: GitHub-felhasználónév megadásakor a felhasználó jelszó helyett ezzel a GitHub-fiókkal jelentkezik be.
-    # {$name} is the user’s name
-    github_required: '{$name} csak GitHubbal tud bejelentkezni, ezért a GitHub-felhasználóneve nem távolítható el. Előbb állítsd vissza a jelszavát, hogy legyen jelszava a bejelentkezéshez.'
     adopt: Fiók átvétele
     sign_in:
-      github: Bejelentkezés engedélyezése GitHubbal
-      github_description: A felhasználók a GitHub-fiókjukkal jelentkeznek be, és saját GitHub-tokent kapnak, így a módosításaikat a saját nevükben commitoljuk. Előbb egy adminisztrátornak hozzá kell adnia őket a GitHub-felhasználónevükkel, kivéve, ha egy regisztrációs szabály vonatkozik rájuk.
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          one {{ Egy felhasználó csak GitHubbal tud bejelentkezni, és a kikapcsolás után nem tud majd bejelentkezni, amíg vissza nem állítod a jelszavát. }}
-          *   {{ {$count} felhasználó csak GitHubbal tud bejelentkezni, és a kikapcsolás után nem tud majd bejelentkezni, amíg vissza nem állítod a jelszavát. }}
       rules: Regisztrációs szabályok
-      rules_description: Annak a GitHub-szervezetnek a tagjai, amelyre az alkalmazás telepítve van, előzetes hozzáadás nélkül is bejelentkezhetnek. A fiókjuk az általad választott szerepkört kapja, és le lesz tiltva, ha kilépnek a szervezetből, kivéve, ha átveszed.
-      org: GitHub-szervezet
       add_rule: Szabály hozzáadása
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: 'Szabály eltávolítása: {$org}'
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Szabály eltávolítása
@@ -522,7 +500,6 @@ additions:
     data_key_locked: A Sveltia CMS Additions nem használható, amíg egy adminisztrátor be nem fejezi az adminisztrátori titkos kulcs módosítását.
     not_configured: A Sveltia CMS Additions nincs megfelelően konfigurálva. Kérj segítséget az adminisztrátortól.
     origin_not_allowed: Ez a webhely nem használhatja a Sveltia CMS Additions szolgáltatást. Kérd meg az adminisztrátort, hogy vegye fel az engedélyezett domainek közé.
-    not_set_up: A Sveltia CMS Additions még nincs csatlakoztatva a GitHubhoz. Kérd meg az adminisztrátort, hogy fejezze be a beállítást.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: A jelszavadat visszaállították. Jelentkezz be a felhasználóneveddel és az adminisztrátortól kapott ideiglenes jelszóval, majd válassz újat.
     # {$url} is the URL of the service

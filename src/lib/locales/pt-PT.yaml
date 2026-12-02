@@ -249,8 +249,6 @@ additions:
   change_password: Alterar palavra-passe
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Sessão iniciada como {$name} ({$role})
-  link_github: Associar conta do GitHub
-  link_github_error: Não foi possível associar a conta do GitHub
   current_password: Palavra-passe atual
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: O nome de utilizador e a palavra-passe foram preenchidos a partir de uma ligação. Inicie sessão apenas se «{$username}» for o seu nome de utilizador.
@@ -262,11 +260,9 @@ additions:
     profile_description: O seu nome é mostrado aos outros utilizadores no CMS, por exemplo nos bloqueios de entradas e nos comentários, bem como nos seus commits.
     username_description: O seu nome de utilizador não pode ser alterado.
     email: E-mail
-    email_description: É utilizado nos commits que faz, para que o GitHub os possa associar à sua conta. Se não existir, é utilizado um endereço genérico. Apenas um administrador o pode alterar.
     change_name: Alterar nome
     name_changed: O seu nome foi alterado.
     password: Palavra-passe
-    no_password: A sua conta só inicia sessão com o GitHub, pelo que não tem nenhuma palavra-passe para alterar. Um administrador pode atribuir-lhe uma ao repor a sua palavra-passe.
   setup:
     use_admin_secret: Utilizar segredo de administrador
     title: Configurar o Sveltia CMS Additions
@@ -345,15 +341,12 @@ additions:
     name: Nome
     username_description: Não é possível alterar o nome de utilizador depois de o utilizador ter sido adicionado.
     email_optional: E-mail (opcional)
-    email_description: É utilizado nos commits que esta pessoa faz, para que o GitHub os possa associar à respetiva conta. Se não existir, é utilizado um endereço genérico.
     role: Função
     status: Estado
     last_sign_in: Último início de sessão
     sign_in_column: Início de sessão
     methods:
       password: Palavra-passe
-      # {$login} is a GitHub username
-      github: GitHub ({$login})
     actions: Ações
     you: (eu)
     never: Nunca
@@ -414,26 +407,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Está disponível o Sveltia CMS Additions {$latest}. Está a utilizar a versão {$current}.
     release_notes: Notas de lançamento
-    github_username_optional: Nome de utilizador do GitHub (opcional)
-    github_username_description: Com um nome de utilizador do GitHub, o utilizador inicia sessão com essa conta do GitHub em vez de uma palavra-passe.
-    # {$name} is the user’s name
-    github_required: '{$name} só pode iniciar sessão com o GitHub, pelo que o respetivo nome de utilizador do GitHub não pode ser removido. Reponha primeiro a palavra-passe para lhe atribuir uma palavra-passe com que iniciar sessão.'
     adopt: Adotar conta
     sign_in:
-      github: Permitir o início de sessão com o GitHub
-      github_description: Os utilizadores iniciam sessão com a sua conta do GitHub e obtêm o seu próprio token do GitHub, pelo que as suas alterações são registadas em seu nome. Um administrador tem de os adicionar primeiro, com o respetivo nome de utilizador do GitHub, exceto se estiverem abrangidos por uma regra de registo.
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          one {{ Um utilizador só pode iniciar sessão com o GitHub e não conseguirá iniciar sessão depois de esta opção ser desativada, até que reponha a respetiva palavra-passe. }}
-          *   {{ {$count} utilizadores só podem iniciar sessão com o GitHub e não conseguirão iniciar sessão depois de esta opção ser desativada, até que reponha as respetivas palavras-passe. }}
       rules: Regras de registo
-      rules_description: Os membros da organização do GitHub em que a aplicação está instalada podem iniciar sessão sem serem adicionados primeiro. A conta recebe a função que escolher e é desativada se a pessoa sair da organização, exceto se a adotar.
-      org: Organização do GitHub
       add_rule: Adicionar regra
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: Remover regra de {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Remover regra
@@ -522,7 +500,6 @@ additions:
     data_key_locked: Não é possível utilizar o Sveltia CMS Additions até que um administrador conclua a alteração do respetivo segredo de administrador.
     not_configured: O Sveltia CMS Additions não está configurado corretamente. Peça ajuda ao seu administrador.
     origin_not_allowed: Este site não tem permissão para utilizar o Sveltia CMS Additions. Peça ao seu administrador que o adicione aos domínios permitidos.
-    not_set_up: O Sveltia CMS Additions ainda não está ligado ao GitHub. Peça ao seu administrador que conclua a configuração.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: A sua palavra-passe foi reposta. Inicie sessão com o seu nome de utilizador e a palavra-passe temporária que o seu administrador lhe deu e, em seguida, escolha uma nova.
     # {$url} is the URL of the service
@@ -2377,7 +2354,7 @@ config:
     unsupported_deprecated_backend: O backend descontinuado {$name} <a>não é suportado</a> no Sveltia CMS.
     unsupported_custom_backend: Os backends personalizados <a>não são suportados</a> no Sveltia CMS.
     unsupported_backend_suggestion: Utilize antes um dos <a>backends suportados</a>.
-    git_gateway_alternative: Se precisar de gestão de utilizadores, utilize o <a>Sveltia CMS Additions</a> com o GitHub.
+    git_gateway_alternative: Se precisar de gestão de utilizadores, utilize o <a>Sveltia CMS Additions</a>.
     missing_repository: O repositório não está definido.
     invalid_repository: O repositório configurado é inválido. Tem de estar no formato «owner/repo».
     # Don’t localize `api_root`

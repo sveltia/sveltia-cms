@@ -31,6 +31,12 @@ import { isWorkflowConfigured } from '$lib/services/workflow/config';
  */
 
 /**
+ * Path of the Sveltia CMS Additions endpoint whose `/authorize` part is replaced with `/token` to
+ * make the token URL.
+ */
+const ADDITIONS_AUTH_PATH = 'v1/auth/authorize';
+
+/**
  * Initialize the Gitea/Forgejo backend, configured as either the `gitea` or `forgejo` backend.
  * @returns {RepositoryInfo | undefined} Repository info, or nothing when the configured backend is
  * not Gitea/Forgejo.
@@ -53,8 +59,10 @@ export const init = () => {
     // https://HOSTNAME/api/v1 or https://HOSTNAME/PATH/api/v1
     api_root: restApiRoot = DEFAULT_API_ROOT,
     include_credentials: includeCredentials = false,
+    auth_type: authType,
   } = options;
 
+  const additions = authType === 'additions';
   const { owner, repo } = toRepositoryPath(/** @type {string} */ (projectPath));
 
   initGitBackend(repository, {
@@ -68,8 +76,10 @@ export const init = () => {
     getTokenPageURL,
     getBaseURLs,
     authRoot: getAuthRoot(options),
-    authPath,
-    tokenPath: '/access_token',
+    // Sveltia CMS Additions, at `base_url`, exchanges the session token for a token of the site’s
+    // bot account at `/v1/auth/token`, which the usual refresh on a 401 response calls
+    authPath: additions ? ADDITIONS_AUTH_PATH : authPath,
+    tokenPath: additions ? '/token' : '/access_token',
     api: {
       clientId,
       // Editorial Workflow stores the status of an unpublished entry as a label on the pull

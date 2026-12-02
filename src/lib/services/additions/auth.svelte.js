@@ -12,10 +12,11 @@ import {
   isAuthPopup,
   sendMessage,
 } from '$lib/services/backends/git/shared/auth';
+import { cmsConfig } from '$lib/services/config';
 import { user } from '$lib/services/user/account.svelte';
 
 /**
- * @import { SignInOptions, User } from '$lib/types/private';
+ * @import { InternalCmsConfig, SignInOptions, User } from '$lib/types/private';
  */
 
 /**
@@ -129,6 +130,13 @@ export const loadSignInMethods = async () => {
 };
 
 /**
+ * Get the name of the configured backend, which is also the ID of the Git provider the service
+ * signs people in with, e.g. `github`.
+ * @returns {string} Name.
+ */
+const getBackendName = () => /** @type {InternalCmsConfig} */ (cmsConfig.current).backend.name;
+
+/**
  * Sign in through a provider in a popup, with PKCE. The service sends the popup back to this page
  * with a one-time code, which the popup exchanges for the GitHub token and the session token.
  * @param {string} provider Provider, e.g. `github`.
@@ -142,7 +150,7 @@ const authorizeWithProvider = (provider, getLink) => {
   const authURL = `${getAdditionsURL()}/v1/auth/start/${provider}`;
 
   return initClientSideAuth({
-    backendName: 'github',
+    backendName: getBackendName(),
     clientId: CLIENT_ID,
     authURL: getLink
       ? async () => `${authURL}?link=${encodeURIComponent(await getLink())}`
@@ -165,7 +173,7 @@ const finishProviderSignIn = async () => {
     await LocalStorage.delete('sveltia-cms.auth');
     // The state names the channel the error goes over if the popup has lost its opener
     sendMessage({
-      provider: 'github',
+      provider: getBackendName(),
       state: new URLSearchParams(window.location.search).get('state') ?? undefined,
       error: getErrorMessage(errorCode),
       errorCode,
@@ -175,7 +183,7 @@ const finishProviderSignIn = async () => {
   }
 
   await handleClientSideAuthPopup({
-    backendName: 'github',
+    backendName: getBackendName(),
     apiConfig: /** @type {any} */ (getOAuthConfig()),
   });
 };
@@ -187,7 +195,8 @@ const finishProviderSignIn = async () => {
  * usual refresh exchanges the session token for a new one at the service’s token endpoint.
  * @param {string} sessionToken Session token.
  * @returns {Promise<User>} User.
- * @throws {Error} When the session is invalid, or the service has no GitHub App set up yet.
+ * @throws {Error} When the session is invalid, or the service isn’t connected to the site’s Git
+ * host.
  */
 export const getSessionUser = async (sessionToken) => {
   const { user: account, git } = await fetchAdditions('/v1/auth/session', { token: sessionToken });
@@ -201,14 +210,24 @@ export const getSessionUser = async (sessionToken) => {
   }
 
   if (!git) {
-    throw new Error('Sveltia CMS Additions has no GitHub App set up', {
-      cause: { status: 409, message: _('additions.error.not_set_up') },
+    throw new Error('Sveltia CMS Additions is not connected to the Git host', {
+      cause: { status: 409, message: getErrorMessage('provider_not_set_up') },
+    });
+  }
+
+  // The token only works with the backend of the Git host the service is connected to. An older
+  // release of the service doesn’t say, and only supports GitHub
+  const provider = git.provider ?? 'github';
+
+  if (provider !== getBackendName()) {
+    throw new Error('Sveltia CMS Additions is connected to another Git host', {
+      cause: { status: 409, message: _('additions.error.provider_mismatch') },
     });
   }
 
   // The ID isn’t passed on: the CMS takes `id` for a GitHub user ID, e.g. in commit metadata
   return {
-    backendName: 'github',
+    backendName: provider,
     name: account.name,
     login: account.username,
     email: account.email ?? undefined,
@@ -216,7 +235,7 @@ export const getSessionUser = async (sessionToken) => {
     // An older release of the service doesn’t say; everyone had a password until GitHub sign-in
     hasPassword: account.has_password ?? true,
     commitAuthor: git.commit_author,
-    ownGitHubToken: git.kind === 'user',
+    ownGitToken: git.kind === 'user',
     tokenExpiresAt: git.expires_at,
     token: git.token,
     refreshToken: sessionToken,
@@ -423,21 +442,27 @@ const endSession = async (sessionToken) => {
 };
 
 /**
- * Link a GitHub account to the signed-in user, who can then sign in with it, and gets their own
- * GitHub token: their commits are then their own. The link happens in a popup like a sign-in, which
- * starts a new session; the previous one is ended.
+ * Link an account on the Git host, e.g. GitHub, to the signed-in user, who can then sign in with
+ * it, and gets their own token: their commits are then their own. The link happens in a popup like
+ * a sign-in, which starts a new session; the previous one is ended.
  * @returns {Promise<void>}
  * @throws {Error} When linking fails or the popup is closed.
  */
-export const linkGitHubAccount = async () => {
+export const linkProviderAccount = async () => {
   const { refreshToken: previousSession } = /** @type {User} */ (user.account);
 
   try {
+    const provider = getBackendName();
+
     const { refreshToken: sessionToken } = await authorizeWithProvider(
-      'github',
+      provider,
       async () =>
-        (await fetchAdditions('/v1/auth/link/github', { method: 'POST', token: previousSession }))
-          .link,
+        (
+          await fetchAdditions(`/v1/auth/link/${provider}`, {
+            method: 'POST',
+            token: previousSession,
+          })
+        ).link,
     );
 
     user.account = await getSessionUser(/** @type {string} */ (sessionToken));

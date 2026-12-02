@@ -30,6 +30,7 @@ import {
 import { checkDirectCommitAllowed } from '$lib/services/backends/git/shared/fork';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { pollUntil } from '$lib/services/backends/git/shared/poll';
+import { user } from '$lib/services/user/account.svelte';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
 import { getGitHash } from '$lib/services/utils/file';
 import { runConcurrently } from '$lib/services/utils/scheduling';
@@ -498,6 +499,7 @@ export const commitChanges = async (changes, options) => {
   const fork = options.branch ? forkedRepository.current : undefined;
   const target = options.branch ? getBranchRepository(options.branch) : undefined;
   const branch = /** @type {string} */ (target?.branch ?? repository.branch);
+  const { commitAuthor } = user.account ?? {};
   // The commit the branch is expected to point at: on the configured branch, the one the loaded
   // site data reflects, which the caller has just brought up to date; on a workflow branch, the
   // merge request’s head, which the caller has just compared the branch with. GitLab has no
@@ -590,7 +592,17 @@ export const commitChanges = async (changes, options) => {
         return getHeadCommit(previousHead, target);
       }
 
-      const body = { branch, commit_message: commitMessage, actions };
+      const body = {
+        branch,
+        commit_message: commitMessage,
+        actions,
+        // With Sveltia CMS Additions, the token belongs to the project’s bot or a service account,
+        // and the service says how to name the person as the author instead
+        ...(commitAuthor
+          ? { author_name: commitAuthor.name, author_email: commitAuthor.email }
+          : {}),
+      };
+
       const additions = [...group, ...(isLast ? addedAgain : [])];
       /** @type {CommitResponse | undefined} */
       let result;

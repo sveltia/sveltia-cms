@@ -2,6 +2,7 @@
 
 import { getPathInfo } from '@sveltia/utils/file';
 
+import { isAdditionsEnabled } from '$lib/services/app/additions';
 import {
   FETCH_BLOB_IDS_QUERY,
   fetchBlobNodes,
@@ -377,7 +378,9 @@ export const fetchFiles = async ({ lastCommit } = {}) => {
     isOpenAuthoringConfigured,
     initOpenAuthoring,
     repository,
-    checkAccess: checkRepositoryAccess,
+    // A viewer’s token from Sveltia CMS Additions can only read, and the service decides who can
+    // use the project
+    checkAccess: isAdditionsEnabled() ? undefined : checkRepositoryAccess,
     checkBranchAccess,
     fetchDefaultBranchName,
     fetchLastCommit,

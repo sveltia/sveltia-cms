@@ -249,8 +249,6 @@ additions:
   change_password: Αλλαγή κωδικού πρόσβασης
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Συνδεδεμένος ως {$name} ({$role})
-  link_github: Σύνδεση λογαριασμού GitHub
-  link_github_error: Δεν ήταν δυνατή η σύνδεση του λογαριασμού GitHub
   current_password: Τρέχων κωδικός πρόσβασης
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Το όνομα χρήστη και ο κωδικός πρόσβασης συμπληρώθηκαν από έναν σύνδεσμο. Συνδεθείτε μόνο αν το “{$username}” είναι το όνομα χρήστη σας.
@@ -262,11 +260,9 @@ additions:
     profile_description: Το όνομά σας εμφανίζεται σε άλλους χρήστες στο CMS, π.χ. στα κλειδώματα καταχωρίσεων και στα σχόλια, καθώς και στα commits σας.
     username_description: Το όνομα χρήστη σας δεν μπορεί να αλλάξει.
     email: Email
-    email_description: Χρησιμοποιείται στα commits που κάνετε, ώστε το GitHub να μπορεί να τα συνδέσει με τον λογαριασμό σας. Χωρίς αυτό, χρησιμοποιείται μια placeholder διεύθυνση. Μόνο ένας διαχειριστής μπορεί να το αλλάξει.
     change_name: Αλλαγή ονόματος
     name_changed: Το όνομά σας άλλαξε.
     password: Κωδικός πρόσβασης
-    no_password: Ο λογαριασμός σας συνδέεται μόνο με το GitHub, επομένως δεν έχει κωδικό πρόσβασης για αλλαγή. Ένας διαχειριστής μπορεί να σας δώσει έναν, επαναφέροντας τον κωδικό πρόσβασής σας.
   setup:
     use_admin_secret: Χρήση μυστικού διαχειριστή
     title: Ρύθμιση του Sveltia CMS Additions
@@ -345,15 +341,12 @@ additions:
     name: Όνομα
     username_description: Το όνομα χρήστη δεν μπορεί να αλλάξει αφού προστεθεί ο χρήστης.
     email_optional: Email (προαιρετικό)
-    email_description: Χρησιμοποιείται στα commits που κάνει αυτό το άτομο, ώστε το GitHub να μπορεί να τα συνδέσει με τον λογαριασμό του. Χωρίς αυτό, χρησιμοποιείται μια placeholder διεύθυνση.
     role: Ρόλος
     status: Κατάσταση
     last_sign_in: Τελευταία σύνδεση
     sign_in_column: Σύνδεση
     methods:
       password: Κωδικός πρόσβασης
-      # {$login} is a GitHub username
-      github: GitHub ({$login})
     actions: Ενέργειες
     you: (εσείς)
     never: Ποτέ
@@ -414,26 +407,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Το Sveltia CMS Additions {$latest} είναι διαθέσιμο. Χρησιμοποιείτε την έκδοση {$current}.
     release_notes: Σημειώσεις έκδοσης
-    github_username_optional: Όνομα χρήστη GitHub (προαιρετικό)
-    github_username_description: Με ένα όνομα χρήστη GitHub, ο χρήστης συνδέεται με αυτόν τον λογαριασμό GitHub αντί για κωδικό πρόσβασης.
-    # {$name} is the user’s name
-    github_required: Ο χρήστης {$name} μπορεί να συνδεθεί μόνο με το GitHub, επομένως το όνομα χρήστη GitHub του δεν μπορεί να αφαιρεθεί. Επαναφέρετε πρώτα τον κωδικό πρόσβασής του, ώστε να έχει κωδικό πρόσβασης για να συνδέεται.
     adopt: Υιοθέτηση λογαριασμού
     sign_in:
-      github: Να επιτρέπεται η σύνδεση με GitHub
-      github_description: Οι χρήστες συνδέονται με τον λογαριασμό τους στο GitHub και λαμβάνουν το δικό τους token GitHub, ώστε οι αλλαγές τους να γίνονται commit με το δικό τους όνομα. Ένας διαχειριστής πρέπει πρώτα να τους προσθέσει, με το όνομα χρήστη GitHub τους, εκτός αν καλύπτονται από κάποιον κανόνα εγγραφής.
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          one {{ Ένας χρήστης μπορεί να συνδεθεί μόνο με το GitHub και δεν θα μπορεί να συνδεθεί μόλις απενεργοποιηθεί, μέχρι να επαναφέρετε τον κωδικό πρόσβασής του. }}
-          *   {{ {$count} χρήστες μπορούν να συνδεθούν μόνο με το GitHub και δεν θα μπορούν να συνδεθούν μόλις απενεργοποιηθεί, μέχρι να επαναφέρετε τους κωδικούς πρόσβασής τους. }}
       rules: Κανόνες εγγραφής
-      rules_description: Τα μέλη του οργανισμού GitHub στον οποίο είναι εγκατεστημένη η εφαρμογή μπορούν να συνδεθούν χωρίς να έχουν προστεθεί πρώτα. Ο λογαριασμός τους λαμβάνει τον ρόλο που επιλέγετε και απενεργοποιείται αν αποχωρήσουν από τον οργανισμό, εκτός αν τον υιοθετήσετε.
-      org: Οργανισμός GitHub
       add_rule: Προσθήκη κανόνα
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: Κατάργηση κανόνα για {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Κατάργηση κανόνα
@@ -522,7 +500,6 @@ additions:
     data_key_locked: Το Sveltia CMS Additions δεν μπορεί να χρησιμοποιηθεί μέχρι ένας διαχειριστής να ολοκληρώσει την αλλαγή του μυστικού διαχειριστή του.
     not_configured: Το Sveltia CMS Additions δεν έχει ρυθμιστεί σωστά. Ζητήστε βοήθεια από τον διαχειριστή σας.
     origin_not_allowed: Αυτός ο ιστότοπος δεν επιτρέπεται να χρησιμοποιεί το Sveltia CMS Additions. Ζητήστε από τον διαχειριστή σας να τον προσθέσει στα επιτρεπόμενα domains.
-    not_set_up: Το Sveltia CMS Additions δεν έχει συνδεθεί ακόμη με το GitHub. Ζητήστε από τον διαχειριστή σας να ολοκληρώσει τη ρύθμιση.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Έγινε επαναφορά του κωδικού πρόσβασής σας. Συνδεθείτε με το όνομα χρήστη σας και τον προσωρινό κωδικό πρόσβασης που σας έδωσε ο διαχειριστής σας και, στη συνέχεια, επιλέξτε έναν νέο.
     # {$url} is the URL of the service

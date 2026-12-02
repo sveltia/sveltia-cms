@@ -156,6 +156,26 @@ describe('GitLab backend service', () => {
       );
     });
 
+    test('exchanges tokens at Sveltia CMS Additions when it’s enabled', () => {
+      cmsConfig.current = /** @type {any} */ ({
+        backend: {
+          name: 'gitlab',
+          repo: 'group/sub/repo',
+          base_url: 'https://additions.example',
+          auth_type: 'additions',
+        },
+      });
+
+      init();
+
+      expect(apiConfig).toEqual(
+        expect.objectContaining({
+          authURL: 'https://additions.example/v1/auth/authorize',
+          tokenURL: 'https://additions.example/v1/auth/token',
+        }),
+      );
+    });
+
     test('initializes GitLab backend with custom configuration', () => {
       const mockConfig = {
         backend: {

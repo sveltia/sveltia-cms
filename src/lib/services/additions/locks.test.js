@@ -36,8 +36,8 @@ vi.mock('$lib/services/additions/api', () => ({ fetchAdditions: vi.fn() }));
 vi.mock('$lib/services/app/additions', () => ({
   getAdditionsURL: vi.fn(() => 'https://additions.example'),
 }));
-vi.mock('$lib/services/backends/git/github/repository', () => ({
-  repository: { branch: 'main' },
+vi.mock('$lib/services/backends', () => ({
+  backend: { current: { repository: { branch: 'main' } } },
 }));
 vi.mock('$lib/services/user/account.svelte', () => ({ user: { account: undefined } }));
 
@@ -139,6 +139,17 @@ afterEach(() => {
 });
 
 describe('lock keys', () => {
+  test('have no branch before a backend is selected', async () => {
+    const { backend } = /** @type {any} */ (await import('$lib/services/backends'));
+    const { current } = backend;
+
+    backend.current = undefined;
+    expect(getLockKey('posts', 'hello')).toBe('posts/hello@');
+    backend.current = {};
+    expect(getLockKey('posts', 'hello')).toBe('posts/hello@');
+    backend.current = current;
+  });
+
   test('name the entry or file, and the branch', () => {
     expect(getLockKey('posts', 'hello')).toBe('posts/hello@main');
     expect(

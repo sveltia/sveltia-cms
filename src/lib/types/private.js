@@ -82,8 +82,9 @@
  * commits to be authored, since its GitHub token belongs to an app, not the user.
  * @property {boolean} [hasPassword] Whether the Sveltia CMS Additions user has a password, which
  * someone who only signs in with GitHub doesn’t, so they have none to change.
- * @property {boolean} [ownGitHubToken] Whether the GitHub token Sveltia CMS Additions gave is the
- * user’s own, as they signed in with GitHub or linked their GitHub account, rather than the app’s.
+ * @property {boolean} [ownGitToken] Whether the Git token Sveltia CMS Additions gave is the user’s
+ * own, as they signed in with the Git host or linked their account there, rather than one the
+ * service minted.
  * @property {string} [tokenExpiresAt] When the GitHub token Sveltia CMS Additions gave expires, as
  * ISO 8601, so it can be refreshed in time.
  */

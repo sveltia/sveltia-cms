@@ -245,8 +245,6 @@ additions:
   change_password: 비밀번호 변경
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: '{$name}({$role})(으)로 로그인됨'
-  link_github: GitHub 계정 연결
-  link_github_error: GitHub 계정을 연결하지 못함
   current_password: 현재 비밀번호
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: 링크를 통해 사용자 이름과 비밀번호가 입력되었습니다. 사용자 이름이 “{$username}”인 경우에만 로그인하십시오.
@@ -258,11 +256,9 @@ additions:
     profile_description: 이름은 엔트리 잠금, 댓글 등 CMS에서 다른 사용자에게 표시되며, 커밋에도 기록됩니다.
     username_description: 사용자 이름은 변경할 수 없습니다.
     email: 이메일
-    email_description: 작성하신 커밋에 사용되어 GitHub가 커밋을 계정에 연결할 수 있습니다. 설정하지 않으면 임시 주소가 사용됩니다. 관리자만 변경할 수 있습니다.
     change_name: 이름 변경
     name_changed: 이름이 변경되었습니다.
     password: 비밀번호
-    no_password: 이 계정은 GitHub로만 로그인하므로 변경할 비밀번호가 없습니다. 관리자가 비밀번호를 재설정하면 비밀번호를 받을 수 있습니다.
   setup:
     use_admin_secret: 관리자 시크릿 사용
     title: Sveltia CMS Additions 설정
@@ -341,15 +337,12 @@ additions:
     name: 이름
     username_description: 사용자를 추가한 후에는 사용자 이름을 변경할 수 없습니다.
     email_optional: 이메일(선택 사항)
-    email_description: 이 사용자가 작성한 커밋에 사용되어 GitHub가 커밋을 해당 계정에 연결할 수 있습니다. 설정하지 않으면 임시 주소가 사용됩니다.
     role: 역할
     status: 상태
     last_sign_in: 마지막 로그인
     sign_in_column: 로그인
     methods:
       password: 비밀번호
-      # {$login} is a GitHub username
-      github: GitHub({$login})
     actions: 작업
     you: (나)
     never: 없음
@@ -410,25 +403,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Sveltia CMS Additions {$latest}을(를) 사용할 수 있습니다. 현재 {$current}을(를) 사용하고 있습니다.
     release_notes: 릴리스 노트
-    github_username_optional: GitHub 사용자 이름(선택 사항)
-    github_username_description: GitHub 사용자 이름을 지정하면 해당 사용자는 비밀번호 대신 그 GitHub 계정으로 로그인합니다.
-    # {$name} is the user’s name
-    github_required: '{$name} 님은 GitHub로만 로그인할 수 있으므로 GitHub 사용자 이름을 제거할 수 없습니다. 먼저 비밀번호를 재설정하여 로그인에 사용할 비밀번호를 발급하십시오.'
     adopt: 계정 인수
     sign_in:
-      github: GitHub 로그인 허용
-      github_description: 사용자는 자신의 GitHub 계정으로 로그인하여 개인 GitHub 토큰을 받으므로, 변경 사항이 본인 이름으로 커밋됩니다. 가입 규칙에 해당하지 않는 한 관리자가 먼저 GitHub 사용자 이름으로 사용자를 추가해야 합니다.
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          *   {{ 사용자 {$count}명은 GitHub로만 로그인할 수 있으므로, 이 옵션을 끄면 비밀번호를 재설정할 때까지 로그인할 수 없습니다. }}
       rules: 가입 규칙
-      rules_description: 앱이 설치된 GitHub 조직의 구성원은 먼저 추가되지 않아도 로그인할 수 있습니다. 이들의 계정에는 선택하신 역할이 부여되며, 조직을 떠나면 계정이 비활성화됩니다(계정을 인수한 경우 제외).
-      org: GitHub 조직
       add_rule: 규칙 추가
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: '{$org} 규칙 제거'
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: 규칙 제거
@@ -517,7 +496,6 @@ additions:
     data_key_locked: 관리자가 관리자 시크릿 변경을 완료할 때까지 Sveltia CMS Additions를 사용할 수 없습니다.
     not_configured: Sveltia CMS Additions가 올바르게 설정되지 않았습니다. 관리자에게 도움을 요청하십시오.
     origin_not_allowed: 이 사이트는 Sveltia CMS Additions를 사용하도록 허용되지 않았습니다. 관리자에게 허용된 도메인에 추가하도록 요청하십시오.
-    not_set_up: Sveltia CMS Additions가 아직 GitHub에 연결되지 않았습니다. 관리자에게 설정을 완료하도록 요청하십시오.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: 비밀번호가 재설정되었습니다. 사용자 이름과 관리자에게 받은 임시 비밀번호로 로그인한 후 새 비밀번호를 설정하십시오.
     # {$url} is the URL of the service

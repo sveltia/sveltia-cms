@@ -11,6 +11,7 @@
   import ChangePasswordForm from '$lib/components/additions/users/change-password-form.svelte';
   import { changeName } from '$lib/services/additions/auth.svelte';
   import { TaskRunner } from '$lib/services/additions/task.svelte';
+  import { getAdditionsProviderLabel } from '$lib/services/app/additions';
   import { user } from '$lib/services/user/account.svelte';
 
   /**
@@ -32,6 +33,8 @@
   const account = $derived(/** @type {User} */ (user.account));
 
   const runner = new TaskRunner();
+  /** Name of the Git host, e.g. `GitHub`. */
+  const service = getAdditionsProviderLabel();
 
   let name = $state(/** @type {User} */ (user.account).name ?? '');
 
@@ -72,7 +75,9 @@
       showLabelAbove
       aria-describedby="{id}-email"
     />
-    <p id="{id}-email" class="note">{_('additions.account.email_description')}</p>
+    <p id="{id}-email" class="note">
+      {_('additions.account.commit_email_description', { values: { service } })}
+    </p>
     <TextInput bind:value={name} ariaLabel={_('additions.users.name')} showLabelAbove />
     <Button
       type="submit"
@@ -85,8 +90,8 @@
 <section aria-labelledby="{id}-password">
   <h3 id="{id}-password">{_('additions.account.password')}</h3>
   {#if account.hasPassword === false}
-    <!-- Someone who only signs in with GitHub has no password to change -->
-    <p>{_('additions.account.no_password')}</p>
+    <!-- Someone who only signs in with the Git host has no password to change -->
+    <p>{_('additions.account.provider_only_no_password', { values: { service } })}</p>
   {:else}
     <p>{_('additions.change_password_description')}</p>
     <ChangePasswordForm

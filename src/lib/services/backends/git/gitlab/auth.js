@@ -1,9 +1,5 @@
 import { getUserProfile } from '$lib/services/backends/git/gitlab/user';
-import { signInToBackend } from '$lib/services/backends/git/shared/auth';
-
-/**
- * @import { SignInOptions, User } from '$lib/types/private';
- */
+import { createSignInFunctions } from '$lib/services/backends/git/shared/additions-auth';
 
 /**
  * Get the URL of the page for creating a new Personal Access Token (PAT) on GitLab.
@@ -21,13 +17,4 @@ export const getTokenPageURL = (instanceURL) => {
   return `${instanceURL}/-/user_settings/personal_access_tokens?${params}`;
 };
 
-/**
- * Sign in with the GitLab REST API.
- * @param {SignInOptions} options Options.
- * @returns {Promise<User | void>} User info, or nothing when finishing PKCE auth flow in a popup or
- * the sign-in flow cannot be started.
- * @throws {Error} When there was an authentication error.
- */
-export const signIn = (options) => signInToBackend({ options, getUserProfile });
-
-export { signOut } from '$lib/services/backends/git/shared/auth';
+export const { signIn, signOut } = createSignInFunctions(getUserProfile);

@@ -62,7 +62,8 @@ const FORK_POLL = {
  * @param {GitBackend['name'] | GitBackend['name'][]} name Backend name, e.g. `github`, or the names
  * of a backend that has more than one, e.g. `gitea` and `forgejo`.
  * @returns {boolean} `true` if the given backend is configured, with the `open_authoring` option
- * enabled.
+ * enabled. It’s off with Sveltia CMS Additions, whose token belongs to the site’s app or bot
+ * account, and which decides who can write.
  */
 export const isOpenAuthoringConfiguredFor = (name) => {
   const { backend } = cmsConfig.current ?? {};
@@ -72,7 +73,8 @@ export const isOpenAuthoringConfiguredFor = (name) => {
     !!backend &&
     /** @type {string[]} */ (names).includes(backend.name) &&
     'open_authoring' in backend &&
-    backend.open_authoring === true
+    backend.open_authoring === true &&
+    /** @type {any} */ (backend).auth_type !== 'additions'
   );
 };
 

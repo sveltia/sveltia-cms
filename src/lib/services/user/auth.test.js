@@ -1915,6 +1915,8 @@ describe('auth service', () => {
       expect(openAuthoringModule.forkPermissionRequest.current).toBeUndefined();
       await expect(forkPermissionGranted).resolves.toBe(false);
       expect(mockResetDeployingEntries).toHaveBeenCalled();
+      // The next user starts on the content library, not on the page this user left
+      expect(mockGoto).toHaveBeenCalledWith('', { replaceState: true, notifyChange: false });
     });
 
     it('should decline a pending magic link prompt', async () => {

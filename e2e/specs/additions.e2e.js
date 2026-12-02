@@ -142,13 +142,13 @@ test('links a GitHub account from the account menu', async ({ cms, page }) => {
 
   await cms.chooseMenuItem(
     page.getByRole('button', { name: 'Show Account Menu' }),
-    page.getByRole('menuitem', { name: 'Link GitHub Account' }),
+    page.getByRole('menuitem', { name: /^Link .GitHub. Account$/ }),
   );
 
   // The CMS carries on with the new session, and the previous one is ended
   await expect.poll(() => additions.requests).toContain('POST /v1/auth/sign-out');
   await page.getByRole('button', { name: 'Show Account Menu' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Link GitHub Account' })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: /^Link .GitHub. Account$/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
   // It’s kept across a reload
@@ -189,6 +189,27 @@ test('asks a user with a temporary password to choose a new one first', async ({
   );
   await signIn(page, 'editor', 'a brand new password');
   await expect(page.getByRole('row', { name: /First Post/ })).toBeVisible();
+});
+
+test('opens the content library for the next user, not the page the last one left', async ({
+  cms,
+  page,
+}) => {
+  await additions.addUser({ username: 'kohei', password: 'admin password', role: 'admin' });
+  await additions.addUser({ username: 'editor', password: 'editor password' });
+  await cms.open();
+  await signIn(page, 'kohei', 'admin password');
+  await page.getByRole('radio', { name: 'Administration' }).click();
+  await expect(page.getByRole('main', { name: 'Users' })).toBeVisible();
+
+  await cms.chooseMenuItem(
+    page.getByRole('button', { name: 'Show Account Menu' }),
+    page.getByRole('menuitem', { name: 'Sign Out' }),
+  );
+  // An editor can’t see the Administration page the admin left open
+  await signIn(page, 'editor', 'editor password');
+  await expect(page.getByRole('row', { name: /First Post/ })).toBeVisible();
+  await expect(page.getByText('Page not found.')).toHaveCount(0);
 });
 
 test('makes everything read-only for a viewer', async ({ cms, page }) => {

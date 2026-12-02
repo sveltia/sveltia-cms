@@ -249,8 +249,6 @@ additions:
   change_password: تغییر رمز عبور
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: واردشده به عنوان {$name} ({$role})
-  link_github: پیوند حساب GitHub
-  link_github_error: پیوند حساب GitHub امکان‌پذیر نبود
   current_password: رمز عبور فعلی
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: نام کاربری و رمز عبور از یک لینک پر شده‌اند. فقط در صورتی وارد شوید که «{$username}» نام کاربری شما باشد.
@@ -262,11 +260,9 @@ additions:
     profile_description: نام شما در CMS برای کاربران دیگر نمایش داده می‌شود، مثلاً روی قفل‌های ورودی و نظرات، و همچنین در کامیت‌های شما.
     username_description: نام کاربری شما قابل تغییر نیست.
     email: ایمیل
-    email_description: از آن در کامیت‌هایی که انجام می‌دهید استفاده می‌شود تا GitHub بتواند آن‌ها را به حساب شما پیوند دهد. در صورت نبود ایمیل، از یک آدرس جایگزین استفاده می‌شود. فقط مدیر می‌تواند آن را تغییر دهد.
     change_name: تغییر نام
     name_changed: نام شما تغییر کرد.
     password: رمز عبور
-    no_password: حساب شما فقط با GitHub وارد می‌شود، بنابراین رمز عبوری برای تغییر ندارد. مدیر می‌تواند با بازنشانی رمز عبورتان، یک رمز عبور به شما بدهد.
   setup:
     use_admin_secret: استفاده از رمز مدیر
     title: راه‌اندازی Sveltia CMS Additions
@@ -345,15 +341,12 @@ additions:
     name: نام
     username_description: پس از افزودن کاربر، نام کاربری قابل تغییر نیست.
     email_optional: ایمیل (اختیاری)
-    email_description: از آن در کامیت‌هایی که این فرد انجام می‌دهد استفاده می‌شود تا GitHub بتواند آن‌ها را به حساب او پیوند دهد. در صورت نبود ایمیل، از یک آدرس جایگزین استفاده می‌شود.
     role: نقش
     status: وضعیت
     last_sign_in: آخرین ورود
     sign_in_column: ورود
     methods:
       password: رمز عبور
-      # {$login} is a GitHub username
-      github: GitHub ({$login})
     actions: عملیات
     you: (شما)
     never: هرگز
@@ -414,26 +407,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Sveltia CMS Additions نسخه {$latest} در دسترس است. شما از نسخه {$current} استفاده می‌کنید.
     release_notes: یادداشت‌های انتشار
-    github_username_optional: نام کاربری GitHub (اختیاری)
-    github_username_description: با داشتن نام کاربری GitHub، کاربر به جای رمز عبور با همان حساب GitHub وارد می‌شود.
-    # {$name} is the user’s name
-    github_required: '{$name} فقط می‌تواند با GitHub وارد شود، بنابراین نام کاربری GitHub او قابل حذف نیست. ابتدا رمز عبور او را بازنشانی کنید تا رمز عبوری برای ورود داشته باشد.'
     adopt: پذیرش حساب
     sign_in:
-      github: اجازه ورود با GitHub
-      github_description: کاربران با حساب GitHub خود وارد می‌شوند و توکن GitHub مخصوص خود را دریافت می‌کنند، بنابراین تغییراتشان به نام خودشان کامیت می‌شود. مدیر ابتدا آن‌ها را با نام کاربری GitHub‌شان اضافه می‌کند، مگر اینکه یک قانون ثبت‌نام شامل آن‌ها شود.
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          one {{ یک کاربر فقط می‌تواند با GitHub وارد شود و پس از خاموش شدن آن، تا زمانی که رمز عبورش را بازنشانی نکنید، نمی‌تواند وارد شود. }}
-          *   {{ {$count} کاربر فقط می‌توانند با GitHub وارد شوند و پس از خاموش شدن آن، تا زمانی که رمز عبورشان را بازنشانی نکنید، نمی‌توانند وارد شوند. }}
       rules: قوانین ثبت‌نام
-      rules_description: اعضای سازمان GitHub که برنامه روی آن نصب شده است، می‌توانند بدون افزوده شدن از قبل وارد شوند. حساب آن‌ها نقشی را که انتخاب می‌کنید دریافت می‌کند و در صورت ترک سازمان غیرفعال می‌شود، مگر اینکه آن را بپذیرید.
-      org: سازمان GitHub
       add_rule: افزودن قانون
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: حذف قانون {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: حذف قانون
@@ -522,7 +500,6 @@ additions:
     data_key_locked: تا زمانی که یک مدیر تغییر رمز مدیر را کامل نکند، نمی‌توان از Sveltia CMS Additions استفاده کرد.
     not_configured: Sveltia CMS Additions به درستی پیکربندی نشده است. از مدیر خود کمک بخواهید.
     origin_not_allowed: این سایت مجاز به استفاده از Sveltia CMS Additions نیست. از مدیر خود بخواهید آن را به دامنه‌های مجاز اضافه کند.
-    not_set_up: Sveltia CMS Additions هنوز به GitHub متصل نشده است. از مدیر خود بخواهید راه‌اندازی را کامل کند.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: رمز عبور شما بازنشانی شده است. با نام کاربری خود و رمز عبور موقتی که مدیرتان به شما داده است وارد شوید، سپس یک رمز عبور جدید انتخاب کنید.
     # {$url} is the URL of the service

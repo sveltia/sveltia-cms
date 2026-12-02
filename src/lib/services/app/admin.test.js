@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { getAdditions } from '$lib/services/app/additions';
+import { getAdditions, getAdditionsProvider } from '$lib/services/app/additions';
 import {
   getAdminLink,
   getAdminPageAnnouncement,
@@ -15,7 +15,10 @@ import { prefs } from '$lib/services/user/prefs.svelte';
 vi.mock('@sveltia/i18n', () => ({
   _: vi.fn((key, { values } = {}) => (values ? `${key} ${JSON.stringify(values)}` : key)),
 }));
-vi.mock('$lib/services/app/additions', () => ({ getAdditions: vi.fn() }));
+vi.mock('$lib/services/app/additions', () => ({
+  getAdditions: vi.fn(),
+  getAdditionsProvider: vi.fn(() => 'github'),
+}));
 
 /** Sections the Sveltia CMS Additions chunk comes with. */
 const ADDITIONS_SECTIONS = [
@@ -61,6 +64,21 @@ describe('getAdminSections()', () => {
     // An admin role with another backend means nothing
     setAdditions(false);
     expect(getAdminSections()).toEqual([]);
+  });
+
+  test('leaves out the sections of another backend', () => {
+    const github = { key: 'github', labelKey: 'github', icon: 'commit', backends: ['github'] };
+    const connection = { key: 'connection', labelKey: 'c', icon: 'commit', backends: ['gitea'] };
+
+    vi.mocked(getAdditions).mockReturnValue(
+      /** @type {any} */ ({ adminSections: [...ADDITIONS_SECTIONS, github, connection] }),
+    );
+    user.account = /** @type {any} */ ({ role: 'admin' });
+    expect(getAdminSections()).toEqual([...ADDITIONS_SECTIONS, github]);
+
+    vi.mocked(getAdditionsProvider).mockReturnValue('gitea');
+    expect(getAdminSections()).toEqual([...ADDITIONS_SECTIONS, connection]);
+    vi.mocked(getAdditionsProvider).mockReturnValue('github');
   });
 
   test('lists the CMS configuration in developer mode', () => {

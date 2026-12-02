@@ -249,8 +249,6 @@ additions:
   change_password: Изменить пароль
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Вы вошли как {$name} ({$role})
-  link_github: Привязать учётную запись GitHub
-  link_github_error: Не удалось привязать учётную запись GitHub
   current_password: Текущий пароль
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Имя пользователя и пароль заполнены по ссылке. Входите, только если «{$username}» — ваше имя пользователя.
@@ -262,11 +260,9 @@ additions:
     profile_description: Ваше имя видно другим пользователям в CMS, например в блокировках записей и комментариях, а также в ваших коммитах.
     username_description: Имя пользователя изменить нельзя.
     email: Эл. почта
-    email_description: Адрес используется в ваших коммитах, чтобы GitHub мог связать их с вашей учётной записью. Если он не указан, используется адрес-заполнитель. Изменить его может только администратор.
     change_name: Изменить имя
     name_changed: Ваше имя изменено.
     password: Пароль
-    no_password: Ваша учётная запись входит только через GitHub, поэтому у неё нет пароля, который можно изменить. Администратор может выдать вам пароль, сбросив его.
   setup:
     use_admin_secret: Использовать секрет администратора
     title: Настройка Sveltia CMS Additions
@@ -345,15 +341,12 @@ additions:
     name: Имя
     username_description: Имя пользователя нельзя изменить после добавления пользователя.
     email_optional: Эл. почта (необязательно)
-    email_description: Адрес используется в коммитах этого человека, чтобы GitHub мог связать их с его учётной записью. Если он не указан, используется адрес-заполнитель.
     role: Роль
     status: Статус
     last_sign_in: Последний вход
     sign_in_column: Вход
     methods:
       password: Пароль
-      # {$login} is a GitHub username
-      github: GitHub ({$login})
     actions: Действия
     you: (вы)
     never: Никогда
@@ -414,29 +407,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Доступна версия Sveltia CMS Additions {$latest}. У вас установлена версия {$current}.
     release_notes: Примечания к выпуску
-    github_username_optional: Имя пользователя GitHub (необязательно)
-    github_username_description: Если указано имя пользователя GitHub, пользователь входит через эту учётную запись GitHub, а не по паролю.
-    # {$name} is the user’s name
-    github_required: '{$name} может входить только через GitHub, поэтому имя пользователя GitHub нельзя удалить. Сначала сбросьте пароль, чтобы у пользователя появился пароль для входа.'
     adopt: Принять учётную запись
     sign_in:
-      github: Разрешить вход через GitHub
-      github_description: Пользователи входят через свою учётную запись GitHub и получают собственный токен GitHub, поэтому их изменения фиксируются от их имени. Сначала администратор добавляет их с указанием имени пользователя GitHub, если на них не распространяется правило регистрации.
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          1    {{ Один пользователь может входить только через GitHub и после отключения не сможет войти, пока вы не сбросите его пароль. }}
-          one  {{ {$count} пользователь может входить только через GitHub и после отключения не сможет войти, пока вы не сбросите его пароль. }}
-          few  {{ {$count} пользователя могут входить только через GitHub и после отключения не смогут войти, пока вы не сбросите их пароли. }}
-          many {{ {$count} пользователей могут входить только через GitHub и после отключения не смогут войти, пока вы не сбросите их пароли. }}
-          *    {{ {$count} пользователей могут входить только через GitHub и после отключения не смогут войти, пока вы не сбросите их пароли. }}
       rules: Правила регистрации
-      rules_description: Участники организации GitHub, в которой установлено приложение, могут входить без предварительного добавления. Их учётная запись получает выбранную вами роль и отключается, если они покидают организацию, если только вы её не примете.
-      org: Организация GitHub
       add_rule: Добавить правило
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: Удалить правило для {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Удалить правило
@@ -525,7 +500,6 @@ additions:
     data_key_locked: Sveltia CMS Additions нельзя использовать, пока администратор не завершит смену секрета администратора.
     not_configured: Sveltia CMS Additions настроен неправильно. Обратитесь за помощью к администратору.
     origin_not_allowed: Этому сайту не разрешено использовать Sveltia CMS Additions. Попросите администратора добавить его в разрешённые домены.
-    not_set_up: Sveltia CMS Additions ещё не подключён к GitHub. Попросите администратора завершить настройку.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Ваш пароль был сброшен. Войдите со своим именем пользователя и временным паролем, который вам выдал администратор, а затем выберите новый.
     # {$url} is the URL of the service

@@ -1,7 +1,52 @@
 import { _ } from '@sveltia/i18n';
 
-import { getAdditionsURL } from '$lib/services/app/additions';
+import { getAdditionsProviderLabel, getAdditionsURL } from '$lib/services/app/additions';
 import { isSecureURL, sendRequest } from '$lib/services/utils/networking';
+
+/**
+ * Provider-neutral error codes, which the service answers with for a Git host other than GitHub,
+ * whose own codes predate them. Their messages name the host.
+ */
+const PROVIDER_ERROR_CODES = [
+  'provider_error',
+  'invalid_provider_login',
+  'provider_user_not_found',
+  'provider_account_taken',
+  'rule_group_not_connected',
+  'provider_not_set_up',
+  'provider_sign_in_unavailable',
+];
+
+/**
+ * Error codes of the connection to Gitea, Forgejo or GitLab the setup wizard and the
+ * Administration page send, which tell the admin what to change.
+ */
+const CONNECTION_ERROR_CODES = [
+  'invalid_url',
+  'invalid_repository',
+  'invalid_bot_credentials',
+  'repository_not_found',
+  'bot_is_admin',
+  'bot_cannot_write',
+  'bot_can_write',
+  'same_bot',
+  'provider_connection_exists',
+  'tokens_pending',
+  'invalid_token',
+  'token_scope_missing',
+  'token_cannot_write',
+  'token_can_write',
+  'token_is_maintainer',
+  'project_not_found',
+  'same_token',
+];
+
+/**
+ * Error codes answered with a message of another code, e.g. the code a sign-in through a provider
+ * comes back with when the service isn’t connected to it yet, whose message names the Git host.
+ * @type {Record<string, string>}
+ */
+const ERROR_CODE_ALIASES = { not_set_up: 'provider_not_set_up' };
 
 /**
  * Error codes of the Sveltia CMS Additions API that have a localized message. Other errors fall
@@ -47,21 +92,31 @@ const LOCALIZED_ERROR_CODES = [
   'method_disabled',
   'access_denied',
   'github_app_not_set_up',
-  'not_set_up',
   'invalid_tenant_id',
   'invalid_tenant_name',
   'tenant_exists',
+  ...PROVIDER_ERROR_CODES,
+  ...CONNECTION_ERROR_CODES,
 ];
 
 /**
  * Get the localized message for an error returned by the API.
- * @param {string | undefined} code Error code.
+ * @param {string | undefined} _code Error code.
  * @returns {string} Message.
  */
-export const getErrorMessage = (code) =>
-  code && LOCALIZED_ERROR_CODES.includes(code)
-    ? _(`additions.error.${code}`)
-    : _('additions.error.unexpected');
+export const getErrorMessage = (_code) => {
+  const code = _code && (ERROR_CODE_ALIASES[_code] ?? _code);
+
+  if (!code || !LOCALIZED_ERROR_CODES.includes(code)) {
+    return _('additions.error.unexpected');
+  }
+
+  if (PROVIDER_ERROR_CODES.includes(code)) {
+    return _(`additions.error.${code}`, { values: { provider: getAdditionsProviderLabel() } });
+  }
+
+  return _(`additions.error.${code}`);
+};
 
 /**
  * Send a request to the Sveltia CMS Additions API. An error carries the status and error code in

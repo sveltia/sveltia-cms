@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-svelte';
 import {
   additionsSetup,
   closeSetup,
+  connectGitHost,
   connectGitHub,
   rekeyDataKey,
   rewrapDataKey,
@@ -22,6 +23,7 @@ vi.mock('$lib/services/additions/setup.svelte', async (importOriginal) => ({
   unlockSetup: vi.fn(),
   saveAdmin: vi.fn(),
   connectGitHub: vi.fn(),
+  connectGitHost: vi.fn(),
   rewrapDataKey: vi.fn(),
   rekeyDataKey: vi.fn(),
   closeSetup: vi.fn(),
@@ -344,5 +346,207 @@ describe('SetupWizard', () => {
     await page.getByRole('button', { name: 'Back to Sign In' }).click();
 
     expect(closeSetup).toHaveBeenCalledOnce();
+  });
+
+  describe('with Gitea or Forgejo', () => {
+    /**
+     * Get the username or password field of a bot account.
+     * @param {string} group Name of the group, e.g. `Editor Bot`.
+     * @param {'Username' | 'Password'} label Label of the field.
+     * @returns {import('vitest/browser').Locator} Field.
+     */
+    const getBotField = (group, label) =>
+      page.getByRole('group', { name: group }).getByLabelText(label, { exact: true });
+
+    /**
+     * Configure the site for a backend of the `gitea` chunk.
+     * @param {'gitea' | 'forgejo'} name Backend name.
+     */
+    const configure = (name) => {
+      cmsConfig.current = /** @type {any} */ ({
+        backend: {
+          name,
+          repo: 'acme/site',
+          auth_type: 'additions',
+          base_url: 'https://additions.example.com',
+          api_root: 'https://git.example.com/api/v1',
+        },
+      });
+    };
+
+    beforeEach(() => {
+      configure('gitea');
+      vi.mocked(connectGitHost).mockReset();
+    });
+
+    test('connects with the bot accounts, filled in from the configuration', async () => {
+      additionsSetup.status = createStatus({ admins: 1, gitea: null });
+      vi.mocked(connectGitHost).mockImplementation(async () => {
+        additionsSetup.status = createStatus({
+          admins: 1,
+          gitea: {
+            url: 'https://git.example.com',
+            repository: 'acme/site',
+            bots: { editor: 'acme-editor', viewer: 'acme-viewer' },
+            oauth: false,
+          },
+        });
+      });
+
+      await render(SetupWizard, {});
+
+      const form = page.getByRole('form', { name: 'Gitea' });
+      const connectButton = form.getByRole('button', { name: /^Connect to .Gitea.$/ });
+
+      await expect.element(page.getByText('Step 2 of 2')).toBeVisible();
+      await expect
+        .element(form.getByText(/^Connect this site to the/))
+        .toMatchTextContent(
+          'Connect this site to the “\u2068acme/site\u2069” repository on \u2068Gitea\u2069 with two bot accounts',
+        );
+      await expect
+        .element(form.getByRole('textbox', { name: 'Instance URL' }))
+        .toHaveValue('https://git.example.com');
+      await expect
+        .element(form.getByRole('textbox', { name: 'Repository' }))
+        .toHaveValue('acme/site');
+      // The OAuth application can only be removed from a connection that’s being replaced
+      expect(form.getByRole('checkbox').elements()).toHaveLength(0);
+      // GitHub isn’t offered
+      expect(page.getByRole('button', { name: 'Connect to GitHub' }).elements()).toHaveLength(0);
+      await expect.element(connectButton).toHaveAttribute('aria-disabled', 'true');
+
+      await getBotField('Editor Bot', 'Username').fill('acme-editor');
+      await getBotField('Editor Bot', 'Password').fill('editor secret');
+      await getBotField('Viewer Bot', 'Username').fill('acme-viewer');
+      await getBotField('Viewer Bot', 'Password').fill('viewer secret');
+      await connectButton.click();
+
+      await vi.waitFor(() =>
+        expect(connectGitHost).toHaveBeenCalledWith({
+          url: 'https://git.example.com',
+          repo: 'acme/site',
+          editor: { login: 'acme-editor', password: 'editor secret' },
+          viewer: { login: 'acme-viewer', password: 'viewer secret' },
+        }),
+      );
+      await expect
+        .element(page.getByRole('group', { name: 'Gitea' }))
+        .toMatchTextContent(
+          'Connected to the “\u2068acme/site\u2069” repository on \u2068https://git.example.com\u2069 with the bot accounts “\u2068acme-editor\u2069” and “\u2068acme-viewer\u2069”.',
+        );
+      await expect.element(page.getByText(/Setup is complete\./)).toBeVisible();
+      expect(page.getByText(/^Step/).elements()).toHaveLength(0);
+    });
+
+    test('shows why connecting failed, keeping what was typed', async () => {
+      additionsSetup.status = createStatus({ admins: 1 });
+      vi.mocked(connectGitHost).mockRejectedValue(
+        new Error('Refused', {
+          cause: { message: 'A bot account can’t see the repository.' },
+        }),
+      );
+
+      await render(SetupWizard, {});
+      await getBotField('Editor Bot', 'Username').fill('acme-editor');
+      await getBotField('Editor Bot', 'Password').fill('editor secret');
+      await getBotField('Viewer Bot', 'Username').fill('acme-viewer');
+      await getBotField('Viewer Bot', 'Password').fill('viewer secret');
+      await page.getByRole('textbox', { name: 'Client ID' }).fill('client');
+      await page.getByLabelText('Client secret', { exact: true }).fill('secret');
+      await page.getByRole('button', { name: /^Connect to .Gitea.$/ }).click();
+
+      await expect
+        .element(page.getByRole('alert'))
+        .toHaveTextContent('A bot account can’t see the repository.');
+      expect(connectGitHost).toHaveBeenCalledWith(
+        expect.objectContaining({ oauth: { client_id: 'client', client_secret: 'secret' } }),
+      );
+      await expect.element(getBotField('Editor Bot', 'Password')).toHaveValue('editor secret');
+      await expect.element(page.getByText('Step 2 of 2')).toBeVisible();
+    });
+
+    test('sums up a service connected to Forgejo', async () => {
+      configure('forgejo');
+      additionsSetup.status = createStatus({
+        admins: 1,
+        forgejo: {
+          url: 'https://git.example.com',
+          repository: 'acme/site',
+          bots: { editor: 'acme-editor', viewer: 'acme-viewer' },
+          oauth: true,
+        },
+      });
+
+      await render(SetupWizard, {});
+
+      await expect
+        .element(page.getByRole('group', { name: 'Forgejo' }))
+        .toMatchTextContent(/Connected to the .+acme\/site.+ repository on/);
+      await expect.element(page.getByText(/Setup is complete\./)).toBeVisible();
+      expect(page.getByRole('form', { name: 'Forgejo' }).elements()).toHaveLength(0);
+    });
+  });
+
+  describe('with GitLab', () => {
+    beforeEach(() => {
+      cmsConfig.current = /** @type {any} */ ({
+        backend: {
+          name: 'gitlab',
+          repo: 'acme/site',
+          auth_type: 'additions',
+          base_url: 'https://additions.example.com',
+        },
+      });
+      vi.mocked(connectGitHost).mockReset();
+    });
+
+    test('connects with the two tokens, filled in from the configuration', async () => {
+      additionsSetup.status = createStatus({ admins: 1, gitlab: null });
+      vi.mocked(connectGitHost).mockImplementation(async () => {
+        additionsSetup.status = createStatus({
+          admins: 1,
+          gitlab: {
+            url: 'https://gitlab.com',
+            repository: 'acme/site',
+            tokens: { editor: 'project_1_bot', viewer: 'project_1_bot_2' },
+            oauth: false,
+          },
+        });
+      });
+
+      await render(SetupWizard, {});
+
+      const form = page.getByRole('form', { name: 'GitLab' });
+      const connectButton = form.getByRole('button', { name: /^Connect to .GitLab.$/ });
+
+      await expect
+        .element(form.getByText(/^Connect this site to the/))
+        .toMatchTextContent(/the “\u2068acme\/site\u2069” project on GitLab with two tokens/);
+      await expect
+        .element(form.getByRole('textbox', { name: 'Instance URL' }))
+        .toHaveValue('https://gitlab.com');
+      await expect.element(form.getByRole('textbox', { name: 'Project' })).toHaveValue('acme/site');
+      await expect.element(connectButton).toHaveAttribute('aria-disabled', 'true');
+
+      await form.getByLabelText('Editor Token', { exact: true }).fill('glpat-editor');
+      await form.getByLabelText('Viewer Token', { exact: true }).fill('glpat-viewer');
+      await connectButton.click();
+
+      await vi.waitFor(() =>
+        expect(connectGitHost).toHaveBeenCalledWith({
+          url: 'https://gitlab.com',
+          project: 'acme/site',
+          editor_token: 'glpat-editor',
+          viewer_token: 'glpat-viewer',
+        }),
+      );
+      await expect
+        .element(page.getByRole('group', { name: 'GitLab' }))
+        .toMatchTextContent(
+          'Connected to the “\u2068acme/site\u2069” project on \u2068https://gitlab.com\u2069.',
+        );
+      await expect.element(page.getByText(/Setup is complete\./)).toBeVisible();
+    });
   });
 });

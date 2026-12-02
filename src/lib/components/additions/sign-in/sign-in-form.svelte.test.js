@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 
 import { additionsAuth, cancelPasswordChange } from '$lib/services/additions/auth.svelte';
 import { additionsSetup } from '$lib/services/additions/setup.svelte';
+import { cmsConfig } from '$lib/services/config';
 import { auth, signInManually, signInWithNewPassword } from '$lib/services/user/auth.svelte';
 
 import SignInForm from './sign-in-form.svelte';
@@ -18,6 +19,16 @@ vi.mock('$lib/services/user/auth.svelte', async (importOriginal) => ({
   signInManually: vi.fn(),
   signInWithNewPassword: vi.fn(),
 }));
+
+/**
+ * Configure the site for a backend that works with Sveltia CMS Additions.
+ * @param {string} name Backend name.
+ */
+const configure = (name) => {
+  cmsConfig.current = /** @type {any} */ ({
+    backend: { name, repo: 'acme/site', auth_type: 'additions' },
+  });
+};
 
 /**
  * Render the form, as the main option on the sign-in page.
@@ -36,6 +47,7 @@ const PASSWORD_CHANGE = {
 
 describe('SignInForm', () => {
   beforeEach(() => {
+    configure('github');
     additionsAuth.passwordChange = undefined;
     additionsAuth.signInMethods = [];
     additionsSetup.open = false;
@@ -114,6 +126,22 @@ describe('SignInForm', () => {
 
     await vi.waitFor(() =>
       expect(signInManually).toHaveBeenCalledWith('github', undefined, { provider: 'github' }),
+    );
+  });
+
+  test('offers to sign in with the Git host the site uses', async () => {
+    configure('forgejo');
+    // The service also offers GitHub, which this site doesn’t use
+    additionsAuth.signInMethods = ['github'];
+    await render(SignInForm, { backendName: 'forgejo', primary: true });
+
+    expect(page.getByRole('button', { name: /^Sign In with/ }).elements()).toHaveLength(0);
+
+    additionsAuth.signInMethods = ['forgejo'];
+    await page.getByRole('button', { name: /^Sign In with .Forgejo/ }).click();
+
+    await vi.waitFor(() =>
+      expect(signInManually).toHaveBeenCalledWith('forgejo', undefined, { provider: 'forgejo' }),
     );
   });
 

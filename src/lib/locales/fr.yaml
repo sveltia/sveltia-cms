@@ -249,8 +249,6 @@ additions:
   change_password: Changer le mot de passe
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Connecté en tant que {$name} ({$role})
-  link_github: Associer un compte GitHub
-  link_github_error: Impossible d’associer le compte GitHub
   current_password: Mot de passe actuel
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Le nom d’utilisateur et le mot de passe ont été remplis à partir d’un lien. Ne vous connectez que si « {$username} » est bien votre nom d’utilisateur.
@@ -262,11 +260,9 @@ additions:
     profile_description: Votre nom est visible par les autres utilisateurs dans le CMS, par exemple sur les verrous d’entrée et les commentaires, ainsi que dans vos commits.
     username_description: Votre nom d’utilisateur ne peut pas être modifié.
     email: E-mail
-    email_description: Votre adresse e-mail est utilisée dans vos commits, afin que GitHub puisse les associer à votre compte. À défaut, une adresse générique est utilisée. Seul un administrateur peut la modifier.
     change_name: Changer de nom
     name_changed: Votre nom a été modifié.
     password: Mot de passe
-    no_password: Votre compte se connecte uniquement avec GitHub, il n’a donc pas de mot de passe à changer. Un administrateur peut vous en attribuer un en réinitialisant votre mot de passe.
   setup:
     use_admin_secret: Utiliser le secret d’administration
     title: Configurer Sveltia CMS Additions
@@ -345,15 +341,12 @@ additions:
     name: Nom
     username_description: Le nom d’utilisateur ne peut plus être modifié une fois l’utilisateur ajouté.
     email_optional: E-mail (facultatif)
-    email_description: L’adresse e-mail est utilisée dans les commits de cette personne, afin que GitHub puisse les associer à son compte. À défaut, une adresse générique est utilisée.
     role: Rôle
     status: Statut
     last_sign_in: Dernière connexion
     sign_in_column: Connexion
     methods:
       password: Mot de passe
-      # {$login} is a GitHub username
-      github: GitHub ({$login})
     actions: Actions
     you: (vous)
     never: Jamais
@@ -414,26 +407,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Sveltia CMS Additions {$latest} est disponible. Vous utilisez la version {$current}.
     release_notes: Notes de version
-    github_username_optional: Nom d’utilisateur GitHub (facultatif)
-    github_username_description: Avec un nom d’utilisateur GitHub, l’utilisateur se connecte avec ce compte GitHub au lieu d’un mot de passe.
-    # {$name} is the user’s name
-    github_required: '{$name} ne peut se connecter qu’avec GitHub, son nom d’utilisateur GitHub ne peut donc pas être supprimé. Réinitialisez d’abord son mot de passe pour lui permettre de se connecter avec un mot de passe.'
     adopt: Adopter le compte
     sign_in:
-      github: Autoriser la connexion avec GitHub
-      github_description: Les utilisateurs se connectent avec leur compte GitHub et obtiennent leur propre jeton GitHub, de sorte que leurs modifications sont commitées en leur nom. Un administrateur doit d’abord les ajouter avec leur nom d’utilisateur GitHub, sauf si une règle d’inscription les couvre.
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          one {{ Un utilisateur ne peut se connecter qu’avec GitHub et ne pourra plus se connecter une fois cette option désactivée, tant que vous n’aurez pas réinitialisé son mot de passe. }}
-          *   {{ {$count} utilisateurs ne peuvent se connecter qu’avec GitHub et ne pourront plus se connecter une fois cette option désactivée, tant que vous n’aurez pas réinitialisé leurs mots de passe. }}
       rules: Règles d’inscription
-      rules_description: Les membres de l’organisation GitHub sur laquelle l’application est installée peuvent se connecter sans avoir été ajoutés au préalable. Leur compte reçoit le rôle que vous choisissez et est désactivé s’ils quittent l’organisation, sauf si vous l’adoptez.
-      org: Organisation GitHub
       add_rule: Ajouter une règle
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: Supprimer la règle pour {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Supprimer la règle
@@ -522,7 +500,6 @@ additions:
     data_key_locked: Sveltia CMS Additions ne peut pas être utilisé tant qu’un administrateur n’a pas fini de modifier son secret d’administration.
     not_configured: Sveltia CMS Additions n’est pas configuré correctement. Demandez de l’aide à votre administrateur.
     origin_not_allowed: Ce site n’est pas autorisé à utiliser Sveltia CMS Additions. Demandez à votre administrateur de l’ajouter aux domaines autorisés.
-    not_set_up: Sveltia CMS Additions n’est pas encore connecté à GitHub. Demandez à votre administrateur de terminer la configuration.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Votre mot de passe a été réinitialisé. Connectez-vous avec votre nom d’utilisateur et le mot de passe temporaire fourni par votre administrateur, puis choisissez-en un nouveau.
     # {$url} is the URL of the service
@@ -2377,7 +2354,7 @@ config:
     unsupported_deprecated_backend: Le backend {$name}, obsolète, n’est <a>pas pris en charge</a> dans Sveltia CMS.
     unsupported_custom_backend: Les backends personnalisés ne sont <a>pas pris en charge</a> dans Sveltia CMS.
     unsupported_backend_suggestion: Utilisez plutôt l’un des <a>backends pris en charge</a>.
-    git_gateway_alternative: Si vous avez besoin de gérer des utilisateurs, utilisez <a>Sveltia CMS Additions</a> avec GitHub.
+    git_gateway_alternative: Si vous avez besoin de gérer des utilisateurs, utilisez <a>Sveltia CMS Additions</a>.
     missing_repository: Le dépôt n’est pas défini.
     invalid_repository: Le dépôt configuré n’est pas valide. Il doit être au format « owner/repo ».
     # Don’t localize `api_root`

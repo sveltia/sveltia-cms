@@ -249,8 +249,6 @@ additions:
   change_password: Alterar Senha
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Conectado como {$name} ({$role})
-  link_github: Vincular Conta do GitHub
-  link_github_error: Não Foi Possível Vincular a Conta do GitHub
   current_password: Senha atual
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: O nome de usuário e a senha foram preenchidos a partir de um link. Entre somente se “{$username}” for o seu nome de usuário.
@@ -262,11 +260,9 @@ additions:
     profile_description: Seu nome é exibido para outros usuários no CMS, por exemplo, em bloqueios de entradas e comentários, e nos seus commits.
     username_description: Seu nome de usuário não pode ser alterado.
     email: E-mail
-    email_description: Ele é usado nos commits que você faz, para que o GitHub possa vinculá-los à sua conta. Sem ele, um endereço genérico é usado. Somente um administrador pode alterá-lo.
     change_name: Alterar Nome
     name_changed: Seu nome foi alterado.
     password: Senha
-    no_password: Sua conta só entra com o GitHub, então não tem uma senha para alterar. Um administrador pode lhe dar uma redefinindo sua senha.
   setup:
     use_admin_secret: Usar Segredo de Administrador
     title: Configurar o Sveltia CMS Additions
@@ -345,15 +341,12 @@ additions:
     name: Nome
     username_description: Um nome de usuário não pode ser alterado depois que o usuário é adicionado.
     email_optional: E-mail (opcional)
-    email_description: Ele é usado nos commits que essa pessoa faz, para que o GitHub possa vinculá-los à conta dela. Sem ele, um endereço genérico é usado.
     role: Função
     status: Status
     last_sign_in: Último Login
     sign_in_column: Login
     methods:
       password: Senha
-      # {$login} is a GitHub username
-      github: GitHub ({$login})
     actions: Ações
     you: (você)
     never: Nunca
@@ -414,26 +407,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: O Sveltia CMS Additions {$latest} está disponível. Você está usando a versão {$current}.
     release_notes: Notas de Versão
-    github_username_optional: Nome de usuário do GitHub (opcional)
-    github_username_description: Com um nome de usuário do GitHub, o usuário entra com essa conta do GitHub em vez de uma senha.
-    # {$name} is the user’s name
-    github_required: '{$name} só pode entrar com o GitHub, então o nome de usuário do GitHub não pode ser removido. Redefina a senha primeiro para que a pessoa tenha uma senha para entrar.'
     adopt: Adotar Conta
     sign_in:
-      github: Permitir login com o GitHub
-      github_description: Os usuários entram com a conta do GitHub deles e recebem o próprio token do GitHub, então suas alterações são registradas em commits em nome deles. Um administrador os adiciona primeiro, com o nome de usuário do GitHub, a menos que uma regra de cadastro os inclua.
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          one {{ Um usuário só pode entrar com o GitHub e não conseguirá entrar depois que essa opção for desativada, até que você redefina a senha dele. }}
-          *   {{ {$count} usuários só podem entrar com o GitHub e não conseguirão entrar depois que essa opção for desativada, até que você redefina as senhas deles. }}
       rules: Regras de Cadastro
-      rules_description: Os membros da organização do GitHub em que o app está instalado podem entrar sem precisar ser adicionados antes. A conta deles recebe a função que você escolher e é desativada se eles saírem da organização, a menos que você a adote.
-      org: Organização do GitHub
       add_rule: Adicionar Regra
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: Remover Regra de {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Remover Regra
@@ -522,7 +500,6 @@ additions:
     data_key_locked: O Sveltia CMS Additions não pode ser usado até que um administrador termine de alterar o segredo de administrador.
     not_configured: O Sveltia CMS Additions não está configurado corretamente. Peça ajuda ao seu administrador.
     origin_not_allowed: Este site não tem permissão para usar o Sveltia CMS Additions. Peça ao seu administrador para adicioná-lo aos domínios permitidos.
-    not_set_up: O Sveltia CMS Additions ainda não está conectado ao GitHub. Peça ao seu administrador para concluir a configuração.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Sua senha foi redefinida. Entre com seu nome de usuário e a senha temporária que seu administrador lhe deu e, em seguida, escolha uma nova.
     # {$url} is the URL of the service

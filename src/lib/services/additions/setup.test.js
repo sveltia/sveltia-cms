@@ -6,7 +6,10 @@ import { fetchAdditions } from '$lib/services/additions/api';
 import {
   additionsSetup,
   closeSetup,
+  connectGitHost,
   connectGitHub,
+  getConfiguredInstanceURL,
+  getOAuthRedirectURL,
   getOwnerType,
   getSetupResultMessage,
   openSetup,
@@ -22,6 +25,13 @@ vi.mock('@sveltia/i18n', () => ({ _: vi.fn((key) => key) }));
 vi.mock('$lib/services/additions/api', async (importOriginal) => ({
   ...(await importOriginal()),
   fetchAdditions: vi.fn(),
+}));
+vi.mock('$lib/services/app/additions', () => ({
+  getAdditionsProvider: vi.fn(() => 'forgejo'),
+  getAdditionsURL: vi.fn(() => 'https://additions.example'),
+}));
+vi.mock('$lib/services/config', () => ({
+  cmsConfig: { current: { backend: { name: 'forgejo' } } },
 }));
 vi.mock('$lib/services/additions/kdf', () => ({
   derivePrehash: vi.fn(
@@ -114,6 +124,52 @@ describe('getOwnerType', () => {
 
     await expect(getOwnerType('sveltia')).resolves.toBeUndefined();
     await expect(getOwnerType('sveltia')).resolves.toBeUndefined();
+  });
+});
+
+describe('getConfiguredInstanceURL and getOAuthRedirectURL', () => {
+  test('fill in the connection form from the configuration', async () => {
+    const { cmsConfig } = await import('$lib/services/config');
+
+    // Gitea.com without `api_root`
+    expect(getConfiguredInstanceURL()).toBe('https://gitea.com');
+    /** @type {any} */ (cmsConfig.current).backend.api_root = 'https://codeberg.org/api/v1';
+    expect(getConfiguredInstanceURL()).toBe('https://codeberg.org');
+    expect(getOAuthRedirectURL()).toBe('https://additions.example/v1/auth/callback/forgejo');
+
+    // GitLab.com without `api_root`, or a self-managed instance
+    /** @type {any} */ (cmsConfig.current).backend = { name: 'gitlab' };
+    expect(getConfiguredInstanceURL()).toBe('https://gitlab.com');
+    /** @type {any} */ (cmsConfig.current).backend.api_root = 'https://example.com/gitlab/api/v4';
+    expect(getConfiguredInstanceURL()).toBe('https://example.com/gitlab');
+    /** @type {any} */ (cmsConfig.current).backend = { name: 'forgejo' };
+  });
+});
+
+describe('connectGitHost', () => {
+  test('connects the service to the instance, replacing any connection, then reads the status', async () => {
+    const connection = {
+      url: 'https://git.example',
+      repo: 'acme/site',
+      editor: { login: 'e', password: 'p' },
+      viewer: { login: 'v', password: 'q' },
+    };
+
+    await unlockSetup('secret');
+    vi.mocked(fetchAdditions).mockResolvedValueOnce({ status: 'ok' });
+
+    await connectGitHost(connection);
+
+    expect(fetchAdditions).toHaveBeenCalledWith('/v1/setup/forgejo', {
+      method: 'POST',
+      token: 'secret',
+      body: { ...connection, replace: true },
+    });
+    expect(fetchAdditions).toHaveBeenLastCalledWith('/v1/setup/status', {
+      method: undefined,
+      body: undefined,
+      token: 'secret',
+    });
   });
 });
 

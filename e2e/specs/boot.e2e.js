@@ -89,7 +89,7 @@ test.describe('with the Git Gateway backend', () => {
     await expect(error).toHaveText(
       'The deprecated \u2068Git Gateway\u2069 backend is not supported in Sveltia CMS. Use one ' +
         'of the supported backends instead. If you need user management, use Sveltia CMS ' +
-        'Additions with GitHub.',
+        'Additions.',
     );
     await expect(error.getByRole('link', { name: 'not supported' })).toHaveAttribute(
       'href',

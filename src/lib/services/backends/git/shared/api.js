@@ -140,7 +140,7 @@ const requestTokenRefresh = async ({ clientId, tokenURL, refreshToken }) => {
       ...(git
         ? {
             commitAuthor: git.commit_author,
-            ownGitHubToken: git.kind === 'user',
+            ownGitToken: git.kind === 'user',
             tokenExpiresAt: git.expires_at,
           }
         : {}),

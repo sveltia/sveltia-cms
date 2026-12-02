@@ -250,6 +250,36 @@ describe('GitLab commits service', () => {
       });
     });
 
+    test('names the person as the author with Sveltia CMS Additions', async () => {
+      const { user } = await import('$lib/services/user/account.svelte');
+
+      user.account = /** @type {any} */ ({
+        commitAuthor: { mode: 'user', name: 'Ada', email: 'ada@users.noreply.example' },
+      });
+      vi.mocked(createCommitMessage).mockReturnValue('Create new post');
+      vi.mocked(fetchAPI).mockResolvedValue({ id: 'c1', committed_date: '2023-01-01T12:00:00Z' });
+      vi.mocked(getGitHash).mockResolvedValue('file123');
+
+      try {
+        await commitChanges(
+          /** @type {any} */ ([{ action: 'create', path: 'a.md', data: 'A' }]),
+          /** @type {any} */ ({ commitType: 'create', collection: { name: 'posts' } }),
+        );
+      } finally {
+        user.account = undefined;
+      }
+
+      expect(fetchAPI).toHaveBeenCalledWith(
+        '/projects/test-owner%2Ftest-repo/repository/commits',
+        expect.objectContaining({
+          body: expect.objectContaining({
+            author_name: 'Ada',
+            author_email: 'ada@users.noreply.example',
+          }),
+        }),
+      );
+    });
+
     test('creates the branch along with the commit when a start branch is given', async () => {
       const [changes, options] = createStartBranchArgs();
 

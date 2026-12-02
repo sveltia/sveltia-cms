@@ -249,8 +249,6 @@ additions:
   change_password: Změnit heslo
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Přihlášen(a) jako {$name} ({$role})
-  link_github: Propojit účet GitHub
-  link_github_error: Účet GitHub se nepodařilo propojit
   current_password: Současné heslo
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Uživatelské jméno a heslo byly vyplněny z odkazu. Přihlaste se pouze v případě, že „{$username}“ je vaše uživatelské jméno.
@@ -262,11 +260,9 @@ additions:
     profile_description: Vaše jméno se zobrazuje ostatním uživatelům v CMS, např. u zámků položek a komentářů, a také u vašich commitů.
     username_description: Uživatelské jméno nelze změnit.
     email: E-mail
-    email_description: Používá se v commitech, které vytvoříte, aby je GitHub mohl propojit s vaším účtem. Pokud jej nezadáte, použije se zástupná adresa. Změnit jej může pouze správce.
     change_name: Změnit jméno
     name_changed: Vaše jméno bylo změněno.
     password: Heslo
-    no_password: Váš účet se přihlašuje pouze přes GitHub, takže nemá žádné heslo ke změně. Správce vám může heslo přidělit tím, že ho obnoví.
   setup:
     use_admin_secret: Použít tajný klíč správce
     title: Nastavit Sveltia CMS Additions
@@ -345,15 +341,12 @@ additions:
     name: Jméno
     username_description: Uživatelské jméno nelze po přidání uživatele změnit.
     email_optional: E-mail (volitelné)
-    email_description: Používá se v commitech, které tato osoba vytvoří, aby je GitHub mohl propojit s jejím účtem. Pokud jej nezadáte, použije se zástupná adresa.
     role: Role
     status: Stav
     last_sign_in: Poslední přihlášení
     sign_in_column: Přihlášení
     methods:
       password: Heslo
-      # {$login} is a GitHub username
-      github: GitHub ({$login})
     actions: Akce
     you: (vy)
     never: Nikdy
@@ -414,27 +407,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Je k dispozici Sveltia CMS Additions {$latest}. Používáte verzi {$current}.
     release_notes: Poznámky k vydání
-    github_username_optional: Uživatelské jméno na GitHubu (volitelné)
-    github_username_description: Je-li zadáno uživatelské jméno na GitHubu, uživatel se místo hesla přihlašuje tímto účtem GitHub.
-    # {$name} is the user’s name
-    github_required: '{$name} se může přihlásit pouze přes GitHub, takže jeho uživatelské jméno na GitHubu nelze odebrat. Nejprve obnovte heslo, aby se uživatel mohl přihlásit heslem.'
     adopt: Převzít účet
     sign_in:
-      github: Povolit přihlášení přes GitHub
-      github_description: Uživatelé se přihlašují svým účtem GitHub a získají vlastní token GitHub, takže jejich změny jsou commitovány pod jejich jménem. Správce je musí nejprve přidat s jejich uživatelským jménem na GitHubu, pokud se na ně nevztahuje některé pravidlo registrace.
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          one {{ Jeden uživatel se může přihlásit pouze přes GitHub a po jeho vypnutí se nebude moci přihlásit, dokud mu neobnovíte heslo. }}
-          few {{ {$count} uživatelé se mohou přihlásit pouze přes GitHub a po jeho vypnutí se nebudou moci přihlásit, dokud jim neobnovíte hesla. }}
-          *   {{ {$count} uživatelů se může přihlásit pouze přes GitHub a po jeho vypnutí se nebudou moci přihlásit, dokud jim neobnovíte hesla. }}
       rules: Pravidla registrace
-      rules_description: Členové organizace GitHub, ve které je aplikace nainstalována, se mohou přihlásit, aniž by je bylo nutné nejprve přidat. Jejich účet získá zvolenou roli a bude zakázán, pokud organizaci opustí, ledaže jej převezmete.
-      org: Organizace GitHub
       add_rule: Přidat pravidlo
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: Odebrat pravidlo pro {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Odebrat pravidlo
@@ -523,7 +500,6 @@ additions:
     data_key_locked: Sveltia CMS Additions nelze používat, dokud správce nedokončí změnu tajného klíče správce.
     not_configured: Sveltia CMS Additions není správně nakonfigurováno. Požádejte o pomoc svého správce.
     origin_not_allowed: Tento web nemá povoleno používat Sveltia CMS Additions. Požádejte svého správce, aby jej přidal mezi povolené domény.
-    not_set_up: Sveltia CMS Additions zatím není připojeno ke GitHubu. Požádejte svého správce o dokončení nastavení.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Vaše heslo bylo obnoveno. Přihlaste se svým uživatelským jménem a dočasným heslem, které vám dal správce, a poté si zvolte nové.
     # {$url} is the URL of the service

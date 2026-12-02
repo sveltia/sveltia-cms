@@ -184,7 +184,7 @@ describe('api.js', () => {
         refreshToken: 'session-token',
         role: 'viewer',
         commitAuthor: { mode: 'bot', name: 'Ed', email: 'ed@example.com' },
-        ownGitHubToken: false,
+        ownGitToken: false,
       });
     });
 

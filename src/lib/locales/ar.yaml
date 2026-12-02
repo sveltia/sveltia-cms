@@ -253,8 +253,6 @@ additions:
   change_password: تغيير كلمة المرور
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: تم تسجيل الدخول باسم {$name} ({$role})
-  link_github: ربط حساب GitHub
-  link_github_error: تعذر ربط حساب GitHub
   current_password: كلمة المرور الحالية
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: تم ملء اسم المستخدم وكلمة المرور من رابط. لا تسجّل الدخول إلا إذا كان “{$username}” هو اسم المستخدم الخاص بك.
@@ -266,11 +264,9 @@ additions:
     profile_description: يظهر اسمك للمستخدمين الآخرين في نظام إدارة المحتوى، مثل أقفال العناصر والتعليقات، وفي عمليات الإيداع (Commits) الخاصة بك.
     username_description: لا يمكن تغيير اسم المستخدم الخاص بك.
     email: البريد الإلكتروني
-    email_description: يُستخدم في عمليات الإيداع التي تجريها، ليتمكن GitHub من ربطها بحسابك. إذا لم يكن موجوداً، يُستخدم عنوان بديل. يمكن للمسؤول فقط تغييره.
     change_name: تغيير الاسم
     name_changed: تم تغيير اسمك.
     password: كلمة المرور
-    no_password: يسجّل حسابك الدخول باستخدام GitHub فقط، لذلك لا توجد كلمة مرور لتغييرها. يمكن للمسؤول منحك كلمة مرور عن طريق إعادة تعيين كلمة مرورك.
   setup:
     use_admin_secret: استخدام سر المسؤول
     title: إعداد Sveltia CMS Additions
@@ -349,15 +345,12 @@ additions:
     name: الاسم
     username_description: لا يمكن تغيير اسم المستخدم بعد إضافة المستخدم.
     email_optional: البريد الإلكتروني (اختياري)
-    email_description: يُستخدم في عمليات الإيداع التي يجريها هذا الشخص، ليتمكن GitHub من ربطها بحسابه. إذا لم يكن موجوداً، يُستخدم عنوان بديل.
     role: الدور
     status: الحالة
     last_sign_in: آخر تسجيل دخول
     sign_in_column: تسجيل الدخول
     methods:
       password: كلمة المرور
-      # {$login} is a GitHub username
-      github: GitHub ({$login})
     actions: الإجراءات
     you: (أنت)
     never: أبداً
@@ -418,30 +411,11 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: الإصدار {$latest} من Sveltia CMS Additions متاح. أنت تستخدم الإصدار {$current}.
     release_notes: ملاحظات الإصدار
-    github_username_optional: اسم مستخدم GitHub (اختياري)
-    github_username_description: باستخدام اسم مستخدم GitHub، يسجّل المستخدم الدخول بحساب GitHub هذا بدلاً من كلمة المرور.
-    # {$name} is the user’s name
-    github_required: لا يمكن لـ {$name} تسجيل الدخول إلا باستخدام GitHub، لذلك لا يمكن إزالة اسم مستخدم GitHub الخاص به. أعد تعيين كلمة مروره أولاً لمنحه كلمة مرور لتسجيل الدخول بها.
     adopt: تبنّي الحساب
     sign_in:
-      github: السماح بتسجيل الدخول باستخدام GitHub
-      github_description: يسجّل المستخدمون الدخول بحساب GitHub الخاص بهم ويحصلون على رمز GitHub خاص بهم، لذلك تُودَع تغييراتهم بأسمائهم. يضيفهم المسؤول أولاً، مع اسم مستخدم GitHub الخاص بهم، ما لم تشملهم قاعدة تسجيل.
-      # Shown when signing in with GitHub is being turned off while {$count} users can only sign in
-      # with it
-      github_only_warning: |
-        .input {$count :integer}
-        .match $count
-          0    {{ لا يوجد مستخدمون يمكنهم تسجيل الدخول باستخدام GitHub فقط. }}
-          one  {{ يمكن لمستخدم واحد تسجيل الدخول باستخدام GitHub فقط، ولن يتمكن من تسجيل الدخول بعد إيقافه، حتى تعيد تعيين كلمة مروره. }}
-          two  {{ يمكن لمستخدمَين اثنين تسجيل الدخول باستخدام GitHub فقط، ولن يتمكنا من تسجيل الدخول بعد إيقافه، حتى تعيد تعيين كلمتي مرورهما. }}
-          few  {{ يمكن لـ {$count} مستخدمين تسجيل الدخول باستخدام GitHub فقط، ولن يتمكنوا من تسجيل الدخول بعد إيقافه، حتى تعيد تعيين كلمات مرورهم. }}
-          many {{ يمكن لـ {$count} مستخدماً تسجيل الدخول باستخدام GitHub فقط، ولن يتمكنوا من تسجيل الدخول بعد إيقافه، حتى تعيد تعيين كلمات مرورهم. }}
-          *    {{ يمكن لـ {$count} مستخدم تسجيل الدخول باستخدام GitHub فقط، ولن يتمكنوا من تسجيل الدخول بعد إيقافه، حتى تعيد تعيين كلمات مرورهم. }}
       rules: قواعد التسجيل
-      rules_description: يمكن لأعضاء مؤسسة GitHub المثبت عليها التطبيق تسجيل الدخول دون إضافتهم أولاً. يحصل حسابهم على الدور الذي تختاره، ويُعطَّل إذا غادروا المؤسسة، ما لم تتبنَّه.
-      org: مؤسسة GitHub
       add_rule: إضافة قاعدة
-      # {$org} is the name of a GitHub organization
+      # {$org} is the name of an organization on the Git host
       remove_rule: إزالة قاعدة {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: إزالة القاعدة
@@ -530,7 +504,6 @@ additions:
     data_key_locked: لا يمكن استخدام Sveltia CMS Additions حتى ينتهي المسؤول من تغيير سر المسؤول الخاص به.
     not_configured: لم يتم إعداد Sveltia CMS Additions بشكل صحيح. اطلب المساعدة من المسؤول.
     origin_not_allowed: هذا الموقع غير مسموح له باستخدام Sveltia CMS Additions. اطلب من المسؤول إضافته إلى النطاقات المسموح بها.
-    not_set_up: لم يتم ربط Sveltia CMS Additions بـ GitHub بعد. اطلب من المسؤول إكمال الإعداد.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: تمت إعادة تعيين كلمة المرور الخاصة بك. سجّل الدخول باسم المستخدم وكلمة المرور المؤقتة التي أعطاك إياها المسؤول، ثم اختر كلمة مرور جديدة.
     # {$url} is the URL of the service

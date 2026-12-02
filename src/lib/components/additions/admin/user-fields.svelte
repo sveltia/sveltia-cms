@@ -8,6 +8,7 @@
   import { Option, Select, TextInput } from '@sveltia/ui';
 
   import { ROLES } from '$lib/services/additions/user-form';
+  import { getAdditionsProviderLabel } from '$lib/services/app/additions';
 
   /**
    * @typedef {object} Props
@@ -15,11 +16,11 @@
    * @property {string} name Name, bound to its field.
    * @property {string} email Email, bound to its field.
    * @property {string} role Role, bound to its field.
-   * @property {string} github GitHub username, bound to its field.
+   * @property {string} account Username on the Git host, e.g. GitHub, bound to its field.
    * @property {boolean} [editing] Whether an existing user is being edited.
-   * @property {boolean} [showGitHub] Whether to show the GitHub username field.
-   * @property {string} [githubLockedNote] Note explaining why the GitHub username can’t be removed,
-   * shown while it’s empty.
+   * @property {boolean} [showAccount] Whether to show the field of the username on the Git host.
+   * @property {string} [accountLockedNote] Note explaining why the username on the Git host can’t
+   * be removed, shown while it’s empty.
    */
 
   /** @type {Props} */
@@ -28,15 +29,17 @@
     name = $bindable(),
     email = $bindable(),
     role = $bindable(),
-    github = $bindable(),
+    account = $bindable(),
     editing = false,
-    showGitHub = false,
-    githubLockedNote = undefined,
+    showAccount = false,
+    accountLockedNote = undefined,
   } = $props();
 
   const id = $props.id();
-  /** Whether the GitHub username has been emptied although it can’t be removed. */
-  const githubMissing = $derived(!!githubLockedNote && !github.trim());
+  /** Name of the Git host, e.g. `GitHub`. */
+  const service = getAdditionsProviderLabel();
+  /** Whether the username on the Git host has been emptied although it can’t be removed. */
+  const accountMissing = $derived(!!accountLockedNote && !account.trim());
 </script>
 
 <TextInput
@@ -59,7 +62,9 @@
   inputmode="email"
   aria-describedby="{id}-email"
 />
-<p id="{id}-email" class="note">{_('additions.users.email_description')}</p>
+<p id="{id}-email" class="note">
+  {_('additions.users.commit_email_description', { values: { service } })}
+</p>
 <Select
   ariaLabel={_('additions.users.role')}
   showLabelAbove
@@ -76,18 +81,20 @@
     />
   {/each}
 </Select>
-{#if showGitHub}
+{#if showAccount}
   <TextInput
-    bind:value={github}
-    ariaLabel={_('additions.users.github_username_optional')}
+    bind:value={account}
+    ariaLabel={_('additions.users.account_username_optional', { values: { service } })}
     showLabelAbove
     autocapitalize="none"
     spellcheck="false"
-    invalid={githubMissing}
-    aria-describedby="{id}-github"
+    invalid={accountMissing}
+    aria-describedby="{id}-account"
   />
-  <p id="{id}-github" class="note">
-    {githubMissing ? githubLockedNote : _('additions.users.github_username_description')}
+  <p id="{id}-account" class="note">
+    {accountMissing
+      ? accountLockedNote
+      : _('additions.users.account_username_description', { values: { service } })}
   </p>
 {/if}
 
