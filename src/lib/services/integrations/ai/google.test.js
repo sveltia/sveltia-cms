@@ -4,7 +4,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { complete } from './google.js';
+import google, { generateContent } from './google.js';
 
 // Mock fetch globally
 global.fetch = vi.fn();
@@ -14,6 +14,7 @@ const defaultOptions = {
   model: 'gemini-3.5-flash-lite',
   systemPrompt: 'You are a helpful assistant.',
   userMessage: 'Hello!',
+  maxTokens: 16_000,
 };
 
 /** @param {string} text */
@@ -27,11 +28,11 @@ describe('Google Gemini AI Client', () => {
     vi.clearAllMocks();
   });
 
-  describe('complete', () => {
+  describe('generateContent', () => {
     it('should return trimmed response text on success', async () => {
       vi.mocked(fetch).mockResolvedValueOnce(successResponse('  Hello there!  '));
 
-      const result = await complete(defaultOptions);
+      const result = await generateContent(defaultOptions);
 
       expect(result).toBe('Hello there!');
     });
@@ -58,7 +59,7 @@ describe('Google Gemini AI Client', () => {
         ),
       );
 
-      const result = await complete(defaultOptions);
+      const result = await generateContent(defaultOptions);
 
       expect(result).toBe('["Bonjour", "Comment allez-vous ?"]');
     });
@@ -78,7 +79,7 @@ describe('Google Gemini AI Client', () => {
         ),
       );
 
-      await expect(complete(defaultOptions)).rejects.toThrow(
+      await expect(generateContent(defaultOptions)).rejects.toThrow(
         'The response from the Gemini API was cut off at the token limit.',
       );
     });
@@ -86,7 +87,7 @@ describe('Google Gemini AI Client', () => {
     it('should send a POST request to the Gemini generateContent endpoint', async () => {
       vi.mocked(fetch).mockResolvedValueOnce(successResponse('ok'));
 
-      await complete(defaultOptions);
+      await generateContent(defaultOptions);
 
       expect(fetch).toHaveBeenCalledWith(
         expect.stringContaining(`${defaultOptions.model}:generateContent`),
@@ -94,10 +95,21 @@ describe('Google Gemini AI Client', () => {
       );
     });
 
+    it('should encode the model ID in the URL', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(successResponse('ok'));
+
+      await generateContent({ ...defaultOptions, model: 'x#1?y' });
+
+      expect(fetch).toHaveBeenCalledWith(
+        'https://generativelanguage.googleapis.com/v1beta/models/x%231%3Fy:generateContent',
+        expect.anything(),
+      );
+    });
+
     it('should send the API key in a header rather than the URL', async () => {
       vi.mocked(fetch).mockResolvedValueOnce(successResponse('ok'));
 
-      await complete(defaultOptions);
+      await generateContent(defaultOptions);
 
       const [url, init] = vi.mocked(fetch).mock.calls[0];
 
@@ -110,7 +122,7 @@ describe('Google Gemini AI Client', () => {
     it('should send system prompt, user message, and model in the request body', async () => {
       vi.mocked(fetch).mockResolvedValueOnce(successResponse('ok'));
 
-      await complete(defaultOptions);
+      await generateContent(defaultOptions);
 
       const body = JSON.parse(/** @type {string} */ (vi.mocked(fetch).mock.calls[0][1]?.body));
 
@@ -120,46 +132,73 @@ describe('Google Gemini AI Client', () => {
       expect(body.contents).toEqual([{ parts: [{ text: defaultOptions.userMessage }] }]);
     });
 
-    it('should use default temperature and maxOutputTokens when not provided', async () => {
+    it('should send the temperature and the given maxTokens', async () => {
       vi.mocked(fetch).mockResolvedValueOnce(successResponse('ok'));
 
-      await complete(defaultOptions);
+      await generateContent({ ...defaultOptions, maxTokens: 1024 });
 
       const body = JSON.parse(/** @type {string} */ (vi.mocked(fetch).mock.calls[0][1]?.body));
 
-      expect(body.generationConfig.temperature).toBe(0.3);
-      expect(body.generationConfig.maxOutputTokens).toBe(16_000);
+      expect(body.generationConfig).toEqual({ temperature: 0.3, maxOutputTokens: 1024 });
     });
 
-    it('should forward custom temperature and maxTokens', async () => {
+    it('should include the thinking level when provided', async () => {
       vi.mocked(fetch).mockResolvedValueOnce(successResponse('ok'));
 
-      await complete({ ...defaultOptions, temperature: 0.9, maxTokens: 1024 });
+      await generateContent({ ...defaultOptions, thinkingLevel: 'minimal' });
 
       const body = JSON.parse(/** @type {string} */ (vi.mocked(fetch).mock.calls[0][1]?.body));
 
-      expect(body.generationConfig.temperature).toBe(0.9);
-      expect(body.generationConfig.maxOutputTokens).toBe(1024);
+      expect(body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'minimal' });
     });
 
-    it('should include responseMimeType when responseFormat is provided', async () => {
+    it('should omit the thinking config when no thinking level is provided', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(successResponse('ok'));
+
+      await generateContent(defaultOptions);
+
+      const body = JSON.parse(/** @type {string} */ (vi.mocked(fetch).mock.calls[0][1]?.body));
+
+      expect(body.generationConfig).not.toHaveProperty('thinkingConfig');
+    });
+
+    it('should ask for a JSON response when json is true', async () => {
       vi.mocked(fetch).mockResolvedValueOnce(successResponse('["ok"]'));
 
-      await complete({ ...defaultOptions, responseFormat: 'application/json' });
+      await generateContent({ ...defaultOptions, json: true });
 
       const body = JSON.parse(/** @type {string} */ (vi.mocked(fetch).mock.calls[0][1]?.body));
 
       expect(body.generationConfig.responseMimeType).toBe('application/json');
     });
 
-    it('should omit responseMimeType when responseFormat is not provided', async () => {
+    it('should omit responseMimeType when json is not true', async () => {
       vi.mocked(fetch).mockResolvedValueOnce(successResponse('ok'));
 
-      await complete(defaultOptions);
+      await generateContent(defaultOptions);
 
       const body = JSON.parse(/** @type {string} */ (vi.mocked(fetch).mock.calls[0][1]?.body));
 
-      expect(body.generationConfig.responseMimeType).toBeUndefined();
+      expect(body.generationConfig).not.toHaveProperty('responseMimeType');
+    });
+
+    it('should merge the model options into the generation config, overriding defaults', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(successResponse('ok'));
+
+      await generateContent({
+        ...defaultOptions,
+        thinkingLevel: 'low',
+        modelOptions: { temperature: 1, topP: 0.9 },
+      });
+
+      const body = JSON.parse(/** @type {string} */ (vi.mocked(fetch).mock.calls[0][1]?.body));
+
+      expect(body.generationConfig).toEqual({
+        temperature: 1,
+        maxOutputTokens: 16_000,
+        thinkingConfig: { thinkingLevel: 'low' },
+        topP: 0.9,
+      });
     });
 
     it('should throw with status and message on non-OK response with error body', async () => {
@@ -170,7 +209,7 @@ describe('Google Gemini AI Client', () => {
         }),
       );
 
-      await expect(complete(defaultOptions)).rejects.toThrow(
+      await expect(generateContent(defaultOptions)).rejects.toThrow(
         'Gemini API error: 401 Unauthorized - Invalid API key',
       );
     });
@@ -180,7 +219,7 @@ describe('Google Gemini AI Client', () => {
         new Response('{}', { status: 500, statusText: 'Internal Server Error' }),
       );
 
-      await expect(complete(defaultOptions)).rejects.toThrow(
+      await expect(generateContent(defaultOptions)).rejects.toThrow(
         'Gemini API error: 500 Internal Server Error',
       );
     });
@@ -190,7 +229,7 @@ describe('Google Gemini AI Client', () => {
         new Response('not json', { status: 503, statusText: 'Service Unavailable' }),
       );
 
-      await expect(complete(defaultOptions)).rejects.toThrow(
+      await expect(generateContent(defaultOptions)).rejects.toThrow(
         'Gemini API error: 503 Service Unavailable',
       );
     });
@@ -198,7 +237,7 @@ describe('Google Gemini AI Client', () => {
     it('should throw on missing candidates array in response', async () => {
       vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 200 }));
 
-      await expect(complete(defaultOptions)).rejects.toThrow(
+      await expect(generateContent(defaultOptions)).rejects.toThrow(
         'Invalid response format from Gemini API.',
       );
     });
@@ -208,7 +247,7 @@ describe('Google Gemini AI Client', () => {
         new Response(JSON.stringify({ candidates: [] }), { status: 200 }),
       );
 
-      await expect(complete(defaultOptions)).rejects.toThrow(
+      await expect(generateContent(defaultOptions)).rejects.toThrow(
         'Invalid response format from Gemini API.',
       );
     });
@@ -218,7 +257,7 @@ describe('Google Gemini AI Client', () => {
         new Response(JSON.stringify({ candidates: [{ finishReason: 'SAFETY' }] }), { status: 200 }),
       );
 
-      await expect(complete(defaultOptions)).rejects.toThrow(
+      await expect(generateContent(defaultOptions)).rejects.toThrow(
         'Invalid response format from Gemini API.',
       );
     });
@@ -228,9 +267,22 @@ describe('Google Gemini AI Client', () => {
         new Response(JSON.stringify({ candidates: [{ content: { parts: [] } }] }), { status: 200 }),
       );
 
-      await expect(complete(defaultOptions)).rejects.toThrow(
+      await expect(generateContent(defaultOptions)).rejects.toThrow(
         'Invalid response format from Gemini API.',
       );
+    });
+  });
+});
+
+describe('Google Gemini service definition', () => {
+  it('should use the Gemini API with a key', () => {
+    expect(google.serviceId).toBe('google-ai');
+    expect(google.apiType).toBe('generate-content');
+    expect(google.apiKeyRequired).toBe(true);
+    expect(google.models.length).toBeGreaterThan(0);
+    google.models.forEach((model) => {
+      expect(model.thinking).toBe(true);
+      expect(model.maxOutputTokens).toBe(65_536);
     });
   });
 });

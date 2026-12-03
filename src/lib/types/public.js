@@ -2706,6 +2706,87 @@
  */
 
 /**
+ * API format of an AI model’s endpoint, as in the `apiType` option of VS Code’s
+ * `chatLanguageModels.json`: the OpenAI Chat Completions API, the OpenAI Responses API or the
+ * Anthropic Messages API.
+ * @typedef {'chat-completions' | 'responses' | 'messages'} AiApiType
+ * @see https://code.visualstudio.com/docs/agent-customization/model-providers
+ */
+
+/**
+ * Reasoning effort level of an AI model.
+ * @typedef {'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'} AiReasoningEffort
+ */
+
+/**
+ * AI model of a provider in the `ai_providers` option, in the format of VS Code’s
+ * `chatLanguageModels.json`, so a model configured for VS Code can be copied as is. The options VS
+ * Code uses for its agent, such as `toolCalling` or `vision`, are accepted but ignored.
+ * @typedef {object} AiModelConfig
+ * @property {string} id Model identifier sent to the API, e.g. `llama3.1:8b`.
+ * @property {string} [name] Display name shown in the model picker. Default: the `id` option.
+ * @property {string} [url] Endpoint URL. If it doesn’t end with the path of the API type, i.e.
+ * `/chat/completions`, `/responses` or `/messages`, the path is appended, after `/v1` if the URL
+ * doesn’t end with a version segment, e.g. `http://localhost:11434` becomes
+ * `http://localhost:11434/v1/chat/completions`. Default: the provider-level `url` option. Required
+ * for a custom endpoint unless the provider has a `url`.
+ * @property {AiApiType} [apiType] API type of the endpoint. Default: the provider-level `apiType`
+ * option, or else the type the `url` ends with, or else `chat-completions`.
+ * @property {number} [maxOutputTokens] Maximum number of output tokens the model generates. A
+ * request asks for 16,000 tokens at most.
+ * @property {boolean} [thinking] Whether the model thinks before answering. With the Messages API,
+ * thinking is turned off for a translation unless the model takes a reasoning effort. Default:
+ * `false`.
+ * @property {AiReasoningEffort[]} [supportsReasoningEffort] Reasoning effort levels the model
+ * accepts. A translation asks for the lowest one. Without this option, no reasoning effort is sent.
+ * @property {AiApiType} [reasoningEffortFormat] Body shape used to send the reasoning effort:
+ * `chat-completions` sends a top-level `reasoning_effort`, `responses` a nested `reasoning.effort`
+ * and `messages` an `output_config.effort`. Default: the model’s API type.
+ * @property {Record<string, any>} [modelOptions] Request parameters sent with every request to the
+ * model, such as `temperature`.
+ * @property {Record<string, string>} [requestHeaders] Additional HTTP headers sent with every
+ * request to the model. `${apiKey}` in a value is replaced with the API key. A well-known
+ * authentication header, such as `Authorization` or `api-key`, replaces the default one, which is
+ * `x-api-key` for the Messages API and `Authorization: Bearer` for the others.
+ * @property {boolean} [toolCalling] Ignored.
+ * @property {boolean} [vision] Ignored.
+ * @property {number} [maxInputTokens] Ignored.
+ * @property {number} [contextWindow] Ignored.
+ * @property {string[]} [editTools] Ignored.
+ * @property {boolean} [streaming] Ignored. Responses are never streamed.
+ * @property {boolean} [zeroDataRetentionEnabled] Ignored.
+ * @property {boolean} [statefulResponses] Ignored. Responses are never stored.
+ * @see https://code.visualstudio.com/docs/agent-customization/model-providers
+ */
+
+/**
+ * AI provider in the `ai_providers` option, in the format of VS Code’s `chatLanguageModels.json`.
+ * @typedef {object} AiProviderConfig
+ * @property {'customendpoint' | 'anthropic' | 'deepseek' | 'gemini' | 'mistral' | 'openai'} vendor
+ * Provider. `customendpoint` adds a provider with an endpoint compatible with the Chat Completions,
+ * Responses or Messages API, such as a gateway or a local model served by Ollama. A built-in
+ * provider adds its `models` to the ones Sveltia CMS knows, e.g. a model released after the CMS.
+ * @property {string} [name] Display name of the provider. Required for a custom endpoint, and
+ * unique; ignored for a built-in provider.
+ * @property {string} [apiKey] Whether the provider takes an API key, written as an input variable
+ * like `${input:myApiKey}`. Each user then enters their own key in the AI settings, where it’s kept
+ * in the browser. The key is tied to the hosts of the endpoints, so it has to be entered again once
+ * a model’s URL points to another host. A key written in the configuration would be readable by
+ * anyone who can read the file, so it’s not used. Without this option, no key is sent. Ignored for
+ * a built-in provider.
+ * @property {AiApiType} [apiType] Default API type of the provider’s models. Default:
+ * `chat-completions`. Ignored for a built-in provider.
+ * @property {string} [url] Default endpoint URL of the provider’s models. Unlike VS Code, models
+ * are not discovered from it, so they have to be listed in `models`. Ignored for a built-in
+ * provider.
+ * @property {AiModelConfig[]} [models] Models of the provider. For a custom endpoint, the first
+ * one is used for translation unless the user picks another. A model added to a built-in
+ * provider uses the provider’s endpoint: its `url`, `apiType`, `reasoningEffortFormat` and
+ * `requestHeaders` options are ignored, so a user’s API key is never sent anywhere else.
+ * @see https://code.visualstudio.com/docs/agent-customization/model-providers
+ */
+
+/**
  * CMS configuration.
  * @typedef {object} CmsConfig
  * @property {boolean} [load_config_file] Whether to load YAML/JSON CMS configuration file(s) when
@@ -2761,6 +2842,9 @@
  * @property {OutputOptions} [output] Data output options. See the
  * [documentation](https://sveltiacms.app/docs/data-output#controlling-data-output) for details.
  * @property {FieldDefaults} [field_defaults] Default options for fields.
+ * @property {AiProviderConfig[]} [ai_providers] Additional AI providers and models, which can be
+ * used for translation, in the format of VS Code’s `chatLanguageModels.json`. See the
+ * [documentation](https://sveltiacms.app/docs/integrations/translations#custom-ai-providers) for details.
  * @property {boolean} [readonly] Whether to make the whole CMS read-only, e.g. while the site is
  * under maintenance. Default: `false`. All the collections, files and asset folders can be viewed
  * but not changed, as if they all had the `readonly` option set to `true`. Collections and files

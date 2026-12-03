@@ -371,7 +371,7 @@ export const translateFields = async ({
   copingFieldMap,
   isDraftClosed = () => false,
 }) => {
-  const { serviceId } = translator.current;
+  const { serviceId, apiKeyRequired } = translator.current;
   const { sourceLanguage, targetLanguage, keyPath } = options;
   const count = Object.keys(copingFieldMap).length;
 
@@ -394,9 +394,11 @@ export const translateFields = async ({
     ]),
   );
 
+  /** @type {string | undefined} */
   let apiKey = getApiKey(serviceId);
 
-  if (!apiKey) {
+  // A custom AI endpoint can take no key, e.g. a local model
+  if (!apiKey && apiKeyRequired) {
     const { promise, resolve } = Promise.withResolvers();
 
     // An earlier request still waiting for a key, e.g. one whose dialog is closing, is settled
@@ -408,13 +410,14 @@ export const translateFields = async ({
     apiKey = await promise;
   }
 
-  if (!apiKey) {
+  // Get the translator service again in case the user has selected a different service in the API
+  // key dialog, which will update the `translator` store. The dialog gives no key when canceled,
+  // and an empty one when a service that takes none has been selected
+  const { markdownSupported, translate, apiKeyRequired: keyRequired } = translator.current;
+
+  if (apiKey === undefined || (!apiKey && keyRequired)) {
     return;
   }
-
-  // Get the translator service again in case the user has selected a different service in the API
-  // key dialog, which will update the `translator` store
-  const { markdownSupported, translate } = translator.current;
 
   updateToast('info', 'translation.started', { count, sourceLanguage });
 

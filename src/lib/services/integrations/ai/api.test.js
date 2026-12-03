@@ -1,18 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { apiKeyPattern as anthropicKeyPattern } from './anthropic.js';
 import { chatCompletions, messages, responses } from './api.js';
-import { apiKeyPattern as deepseekKeyPattern } from './deepseek.js';
-import { apiKeyPattern as googleKeyPattern } from './google.js';
-import { apiKeyPattern as mistralKeyPattern } from './mistral.js';
-import { apiKeyPattern as openaiKeyPattern } from './openai.js';
 
 // Mock fetch globally
 global.fetch = vi.fn();
 
 const defaultOptions = {
   endpoint: 'https://api.example.com/v1/messages',
-  apiKey: 'test-api-key',
+  headers: { 'Content-Type': 'application/json', 'x-api-key': 'test-api-key' },
   model: 'test-model',
   systemPrompt: 'You are helpful.',
   userMessage: 'Hello!',
@@ -24,8 +19,8 @@ describe('AI API Utilities', () => {
   });
 
   describe('messages', () => {
-    describe('header handling', () => {
-      it('should set x-api-key when neither Authorization nor x-api-key headers are provided', async () => {
+    describe('request', () => {
+      it('should send a POST request to the endpoint with the given headers', async () => {
         vi.mocked(fetch).mockResolvedValueOnce(
           new Response(JSON.stringify({ content: [{ type: 'text', text: 'ok' }] }), {
             status: 200,
@@ -34,69 +29,9 @@ describe('AI API Utilities', () => {
 
         await messages(defaultOptions);
 
-        const { headers } = /** @type {RequestInit} */ (vi.mocked(fetch).mock.calls[0][1]);
-
-        expect(/** @type {Record<string, string>} */ (headers)['x-api-key']).toBe(
-          defaultOptions.apiKey,
-        );
-      });
-
-      it('should not set x-api-key when Authorization header is already provided', async () => {
-        vi.mocked(fetch).mockResolvedValueOnce(
-          new Response(JSON.stringify({ content: [{ type: 'text', text: 'ok' }] }), {
-            status: 200,
-          }),
-        );
-
-        const customHeaders = { Authorization: 'Bearer existing-token' };
-
-        await messages({ ...defaultOptions, headers: customHeaders });
-
-        const { headers } = /** @type {RequestInit} */ (vi.mocked(fetch).mock.calls[0][1]);
-
-        expect(/** @type {Record<string, string>} */ (headers).Authorization).toBe(
-          'Bearer existing-token',
-        );
-        expect(/** @type {Record<string, string>} */ (headers)['x-api-key']).toBeUndefined();
-      });
-
-      it('should not set x-api-key when x-api-key header is already provided', async () => {
-        vi.mocked(fetch).mockResolvedValueOnce(
-          new Response(JSON.stringify({ content: [{ type: 'text', text: 'ok' }] }), {
-            status: 200,
-          }),
-        );
-
-        const customHeaders = { 'x-api-key': 'existing-key' };
-
-        await messages({ ...defaultOptions, headers: customHeaders });
-
-        const { headers } = /** @type {RequestInit} */ (vi.mocked(fetch).mock.calls[0][1]);
-
-        expect(/** @type {Record<string, string>} */ (headers)['x-api-key']).toBe('existing-key');
-      });
-
-      it('should preserve other custom headers', async () => {
-        vi.mocked(fetch).mockResolvedValueOnce(
-          new Response(JSON.stringify({ content: [{ type: 'text', text: 'ok' }] }), {
-            status: 200,
-          }),
-        );
-
-        const customHeaders = {
-          'X-Custom-Header': 'custom-value',
-          'X-Another-Header': 'another-value',
-        };
-
-        await messages({ ...defaultOptions, headers: customHeaders });
-
-        const { headers } = /** @type {RequestInit} */ (vi.mocked(fetch).mock.calls[0][1]);
-
-        expect(/** @type {Record<string, string>} */ (headers)['X-Custom-Header']).toBe(
-          'custom-value',
-        );
-        expect(/** @type {Record<string, string>} */ (headers)['X-Another-Header']).toBe(
-          'another-value',
+        expect(fetch).toHaveBeenCalledWith(
+          defaultOptions.endpoint,
+          expect.objectContaining({ method: 'POST', headers: defaultOptions.headers }),
         );
       });
     });
@@ -120,47 +55,18 @@ describe('AI API Utilities', () => {
         expect(body.messages).toEqual([{ role: 'user', content: defaultOptions.userMessage }]);
       });
 
-      it('should use custom maxTokens and ignore temperature', async () => {
+      it('should use custom maxTokens', async () => {
         vi.mocked(fetch).mockResolvedValueOnce(
           new Response(JSON.stringify({ content: [{ type: 'text', text: 'ok' }] }), {
             status: 200,
           }),
         );
 
-        await messages({ ...defaultOptions, temperature: 0.7, maxTokens: 2000 });
+        await messages({ ...defaultOptions, maxTokens: 2000 });
 
         const body = JSON.parse(/** @type {string} */ (vi.mocked(fetch).mock.calls[0][1]?.body));
 
-        expect(body).not.toHaveProperty('temperature');
         expect(body.max_tokens).toBe(2000);
-      });
-
-      it('should disable thinking when reasoning is none', async () => {
-        vi.mocked(fetch).mockResolvedValueOnce(
-          new Response(JSON.stringify({ content: [{ type: 'text', text: 'ok' }] }), {
-            status: 200,
-          }),
-        );
-
-        await messages({ ...defaultOptions, reasoning: 'none' });
-
-        const body = JSON.parse(/** @type {string} */ (vi.mocked(fetch).mock.calls[0][1]?.body));
-
-        expect(body.thinking).toEqual({ type: 'disabled' });
-      });
-
-      it('should leave thinking to the model default for other reasoning levels', async () => {
-        vi.mocked(fetch).mockResolvedValueOnce(
-          new Response(JSON.stringify({ content: [{ type: 'text', text: 'ok' }] }), {
-            status: 200,
-          }),
-        );
-
-        await messages({ ...defaultOptions, reasoning: 'high' });
-
-        const body = JSON.parse(/** @type {string} */ (vi.mocked(fetch).mock.calls[0][1]?.body));
-
-        expect(body).not.toHaveProperty('thinking');
       });
 
       it('should include extra body parameters', async () => {
@@ -344,22 +250,18 @@ describe('AI API Utilities', () => {
 
   describe('chatCompletions', () => {
     describe('request', () => {
-      it('should send Authorization header with Bearer token', async () => {
+      it('should send a POST request to the endpoint with the given headers', async () => {
         vi.mocked(fetch).mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({
-              choices: [{ message: { content: 'response' } }],
-            }),
-            { status: 200 },
-          ),
+          new Response(JSON.stringify({ choices: [{ message: { content: 'response' } }] }), {
+            status: 200,
+          }),
         );
 
         await chatCompletions(defaultOptions);
 
-        const { headers } = /** @type {RequestInit} */ (vi.mocked(fetch).mock.calls[0][1]);
-
-        expect(/** @type {Record<string, string>} */ (headers).Authorization).toBe(
-          `Bearer ${defaultOptions.apiKey}`,
+        expect(fetch).toHaveBeenCalledWith(
+          defaultOptions.endpoint,
+          expect.objectContaining({ method: 'POST', headers: defaultOptions.headers }),
         );
       });
 
@@ -383,7 +285,7 @@ describe('AI API Utilities', () => {
         ]);
       });
 
-      it('should include reasoning_effort parameter', async () => {
+      it('should include max_tokens and extra body parameters', async () => {
         vi.mocked(fetch).mockResolvedValueOnce(
           new Response(
             JSON.stringify({
@@ -393,11 +295,18 @@ describe('AI API Utilities', () => {
           ),
         );
 
-        await chatCompletions({ ...defaultOptions, reasoning: 'high' });
+        await chatCompletions({
+          ...defaultOptions,
+          maxTokens: 1000,
+          extraBody: { reasoning_effort: 'high', temperature: 0.3 },
+        });
 
         const body = JSON.parse(/** @type {string} */ (vi.mocked(fetch).mock.calls[0][1]?.body));
 
+        expect(body.model).toBe(defaultOptions.model);
+        expect(body.max_tokens).toBe(1000);
         expect(body.reasoning_effort).toBe('high');
+        expect(body.temperature).toBe(0.3);
       });
 
       it('should set stream to false', async () => {
@@ -497,6 +406,19 @@ describe('AI API Utilities', () => {
         );
       });
 
+      it('should read an error message at the top level of the body', async () => {
+        vi.mocked(fetch).mockResolvedValueOnce(
+          new Response(JSON.stringify({ message: 'Unauthorized' }), {
+            status: 401,
+            statusText: 'Unauthorized',
+          }),
+        );
+
+        await expect(chatCompletions(defaultOptions)).rejects.toThrow(
+          'Chat Completions API error: 401 Unauthorized - Unauthorized',
+        );
+      });
+
       it('should throw with status only when error message is missing', async () => {
         vi.mocked(fetch).mockResolvedValueOnce(
           new Response(JSON.stringify({}), { status: 502, statusText: 'Bad Gateway' }),
@@ -511,17 +433,16 @@ describe('AI API Utilities', () => {
 
   describe('responses', () => {
     describe('request', () => {
-      it('should send Authorization header with Bearer token', async () => {
+      it('should send a POST request to the endpoint with the given headers', async () => {
         vi.mocked(fetch).mockResolvedValueOnce(
           new Response(JSON.stringify({ output_text: 'response' }), { status: 200 }),
         );
 
         await responses(defaultOptions);
 
-        const { headers } = /** @type {RequestInit} */ (vi.mocked(fetch).mock.calls[0][1]);
-
-        expect(/** @type {Record<string, string>} */ (headers).Authorization).toBe(
-          `Bearer ${defaultOptions.apiKey}`,
+        expect(fetch).toHaveBeenCalledWith(
+          defaultOptions.endpoint,
+          expect.objectContaining({ method: 'POST', headers: defaultOptions.headers }),
         );
       });
 
@@ -541,15 +462,21 @@ describe('AI API Utilities', () => {
         expect(body).not.toHaveProperty('reasoning');
       });
 
-      it('should pass the reasoning effort', async () => {
+      it('should include max_output_tokens and extra body parameters', async () => {
         vi.mocked(fetch).mockResolvedValueOnce(
           new Response(JSON.stringify({ output_text: 'response' }), { status: 200 }),
         );
 
-        await responses({ ...defaultOptions, reasoning: 'low' });
+        await responses({
+          ...defaultOptions,
+          maxTokens: 1000,
+          extraBody: { reasoning: { effort: 'low' } },
+        });
 
         const body = JSON.parse(/** @type {string} */ (vi.mocked(fetch).mock.calls[0][1]?.body));
 
+        expect(body.model).toBe(defaultOptions.model);
+        expect(body.max_output_tokens).toBe(1000);
         expect(body.reasoning).toEqual({ effort: 'low' });
       });
     });
@@ -713,43 +640,6 @@ describe('AI API Utilities', () => {
           'Responses API error: 500 Server Error',
         );
       });
-    });
-  });
-});
-
-describe('API key patterns', () => {
-  // A key is saved as soon as it matches the selected service’s pattern, so a pattern that also
-  // matched another service’s key would send that key to the wrong API
-  /** @type {[string, string][]} */
-  const keys = [
-    ['anthropic', `sk-ant-api03-${'aB3_-x'.repeat(15)}AA`],
-    ['deepseek', `sk-${'0123456789abcdef'.repeat(2)}`],
-    ['google', `AIza${'SyAbCdEfGh'.repeat(3)}IjKlM`],
-    ['google', `AQ.Ab8RN6${'aB3_-x.'.repeat(6)}`],
-    ['mistral', 'abcdefghijklmnopqrstuvwxyz123456'],
-    ['mistral', `mstrl_${'aB3x'.repeat(8)}_${'cD4y'.repeat(2)}`],
-    ['openai', `sk-proj-${'aB3_-x'.repeat(10)}`],
-  ];
-
-  const patterns = {
-    anthropic: anthropicKeyPattern,
-    deepseek: deepseekKeyPattern,
-    google: googleKeyPattern,
-    mistral: mistralKeyPattern,
-    openai: openaiKeyPattern,
-  };
-
-  it.each(Object.keys(patterns))('should accept only a %s key', (service) => {
-    keys.forEach(([keyService, key]) => {
-      expect(patterns[/** @type {keyof typeof patterns} */ (service)].test(key)).toBe(
-        keyService === service,
-      );
-    });
-  });
-
-  it('should not accept a key with extra text around it', () => {
-    keys.forEach(([service, key]) => {
-      expect(patterns[/** @type {keyof typeof patterns} */ (service)].test(`x ${key}`)).toBe(false);
     });
   });
 });

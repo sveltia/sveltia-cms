@@ -24,6 +24,7 @@ const mockI18nStrings = vi.hoisted(() => ({
   'config.error_locator.field': 'Field: {field}',
   'config.error_locator.component': 'Component: {component}',
   'config.error.invalid_inline_component_fields': 'Invalid inline fields',
+  'config.error.ai_provider_missing_name': 'Missing AI provider name',
 }));
 
 vi.mock('@sveltia/i18n', async () =>
@@ -359,6 +360,29 @@ describe('Config Parser', () => {
       parseCmsConfig(config, collectors);
 
       expect(collectors.errors.size).toBeGreaterThan(0);
+    });
+
+    it('should collect errors in the AI providers', () => {
+      const collectors = createCollectors();
+
+      /** @type {any} */
+      const config = {
+        backend: { name: 'github', repo: 'owner/repo' },
+        media_folder: '/media',
+        collections: [
+          {
+            name: 'posts',
+            label: 'Posts',
+            folder: 'content/posts',
+            fields: [{ name: 'title', widget: 'string' }],
+          },
+        ],
+        ai_providers: [{ vendor: 'customendpoint', models: [{ id: 'llama' }] }],
+      };
+
+      parseCmsConfig(config, collectors);
+
+      expect([...collectors.errors]).toEqual(['Missing AI provider name']);
     });
 
     it('should collect errors for no collections', () => {

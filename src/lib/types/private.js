@@ -2,6 +2,9 @@
  * @import { ComponentType } from 'react';
  * @import { Component } from 'svelte';
  * @import {
+ * AiApiType,
+ * AiModelConfig,
+ * AiReasoningEffort,
  * BackendName,
  * BodyFieldOptions,
  * CmsConfig,
@@ -120,6 +123,8 @@
  * @property {string} [deployHookAuthHeader] Webhook `Authorization` request header value, including
  * the scheme and token, e.g. `Bearer <token>`.
  * @property {string} [defaultTranslationService] Default translation service ID, e.g. `google`.
+ * @property {string} [defaultTranslationModel] ID of the model of the default translation service
+ * if it’s an AI service, e.g. `claude-haiku-5-5`. Default: the service’s default model.
  * @property {boolean} [localGitCommits] Whether the local backend commits the saved changes to the
  * current branch of the local Git repository, like the `MODE=git` option of Netlify/Decap CMS’s
  * local proxy server. Default: `false`.
@@ -827,33 +832,48 @@
  */
 
 /**
- * Options for direct AI text completion requests.
- * @typedef {object} AiCompletionOptions
- * @property {string} apiKey API authentication key.
- * @property {string} model Model name.
- * @property {string} systemPrompt System/instruction prompt.
- * @property {string} userMessage User message content.
- * @property {number} [temperature] Sampling temperature (0–1). Default is 0.3. The OpenAI and
- * Anthropic APIs don’t get this parameter, as GPT-6 and Claude Haiku 5.5 reject it.
- * @property {number} [maxTokens] Maximum output tokens, including reasoning tokens. Default is
- * 16,000.
- * @property {'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'} [reasoning]
- * Reasoning effort. Only supported by certain providers (e.g., OpenAI, DeepSeek, Mistral AI).
- * Default varies by provider. Anthropic Claude only supports `none`, which disables thinking.
+ * AI model, in the format of a model in VS Code’s `chatLanguageModels.json`.
+ * @typedef {AiModelConfig & { name: string }} AiModel
  */
 
 /**
- * Generic AI service, such as a large language model provider.
+ * AI service, such as a large language model provider: a built-in one, or a custom endpoint in the
+ * `ai_providers` option.
  * @typedef {object} AiService
  * @property {string} serviceId Service ID, also used as the key of the API key in the user
  * preferences.
  * @property {string} serviceLabel Service label.
+ * @property {string} [providerLabel] Short label of the provider, e.g. `Anthropic`, which heads the
+ * provider’s models in the translation service picker, where the model names tell the service.
+ * Default: the service label.
  * @property {string} apiLabel API label, used in error messages.
- * @property {string} developerURL URL of the page that provides the API/developer service.
- * @property {string} apiKeyURL URL of the page that provides an API key.
+ * @property {string} [developerURL] URL of the page that provides the API/developer service.
+ * Built-in services only.
+ * @property {string} [apiKeyURL] URL of the page that provides an API key. Built-in services only.
  * @property {RegExp} apiKeyPattern API key pattern.
- * @property {(options: AiCompletionOptions) => Promise<string>} complete Function to send a
- * message and return the response text.
+ * @property {boolean} apiKeyRequired Whether the service takes an API key.
+ * @property {AiApiType | 'generate-content'} [apiType] Default API type of the models. The Gemini
+ * API, `generate-content`, is only used by the built-in Google Gemini service.
+ * @property {string} [url] Default endpoint URL of the models.
+ * @property {Record<string, string>} [requestHeaders] Additional headers sent with every request.
+ * @property {AiModel[]} models Models.
+ * @property {string} [defaultModel] ID of the model used for translation unless the user picks
+ * another one. Default: the first model.
+ * @property {boolean} [custom] Whether the service is a custom endpoint.
+ */
+
+/**
+ * Options of a request to an AI model.
+ * @typedef {object} AiCompletionOptions
+ * @property {AiService} service Service.
+ * @property {AiModel} model Model.
+ * @property {string} apiKey API key, which can be empty for a service that takes none.
+ * @property {string} systemPrompt System/instruction prompt.
+ * @property {string} userMessage User message content.
+ * @property {AiReasoningEffort} [reasoning] Requested reasoning effort. The model gets the closest
+ * level it accepts, if any. With `none`, a model that thinks but doesn’t take an effort has its
+ * thinking turned off with the Messages API.
+ * @property {boolean} [json] Whether to ask for a JSON response, where the API supports it.
  */
 
 /**
@@ -877,9 +897,11 @@
  * @property {string} serviceId Service ID.
  * @property {string} serviceLabel Service label.
  * @property {string} apiLabel API label.
- * @property {string} developerURL URL of the page that provides the API/developer service.
- * @property {string} apiKeyURL URL of the page that provides an API key.
+ * @property {string} [developerURL] URL of the page that provides the API/developer service.
+ * @property {string} [apiKeyURL] URL of the page that provides an API key.
  * @property {RegExp} apiKeyPattern API key pattern.
+ * @property {boolean} apiKeyRequired Whether the service takes an API key.
+ * @property {string} [modelId] ID of the AI model used for translation. AI services only.
  * @property {boolean} markdownSupported Whether the service supports markdown content.
  * @property {(options: LanguagePair) => Promise<boolean>} availability Function to check whether
  * the given source and target languages are supported.

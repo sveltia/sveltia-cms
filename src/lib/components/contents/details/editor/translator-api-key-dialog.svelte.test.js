@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { cmsConfig } from '$lib/services/config/state';
 import { showContentOverlay, translatorApiKeyDialogState } from '$lib/services/contents/editor';
 import { prefs } from '$lib/services/user/prefs.svelte';
 
@@ -20,10 +21,15 @@ const pasteInto = (input, text) => {
 };
 
 describe('TranslatorApiKeyDialog', () => {
+  /** @type {typeof cmsConfig.current} */
+  let originalConfig;
+
   beforeEach(() => {
+    originalConfig = cmsConfig.current;
     showContentOverlay.current = true;
     prefs.apiKeys = {};
     prefs.defaultTranslationService = 'google';
+    prefs.defaultTranslationModel = undefined;
     translatorApiKeyDialogState.current = { show: false, multiple: false };
   });
 
@@ -31,6 +37,7 @@ describe('TranslatorApiKeyDialog', () => {
     // Let the dialog finish closing, so its close handler doesn’t settle the next test’s request
     translatorApiKeyDialogState.current.show = false;
     await expect.poll(() => document.querySelector('[role="alertdialog"]')).toBeNull();
+    cmsConfig.current = originalConfig;
   });
 
   test('saves a valid API key for the selected service', async () => {
@@ -122,7 +129,7 @@ describe('TranslatorApiKeyDialog', () => {
 
     await expect
       .element(dialog.getByRole('combobox', { name: 'Select Service' }))
-      .toHaveTextContent('Anthropic Claude');
+      .toHaveTextContent('Claude Haiku 5.5');
 
     // A fake Anthropic API key, valid after the first 40 characters following the prefix
     const apiKey = `sk-ant-api03-${'a1B2c3D4e5'.repeat(5)}`;
@@ -152,6 +159,89 @@ describe('TranslatorApiKeyDialog', () => {
 
     prefs.defaultTranslationService = 'mistral';
     await expect.element(dialog.getByRole('textbox', { name: 'API Key' })).toHaveValue('');
+  });
+
+  test('confirms a custom endpoint that takes no API key without one', async () => {
+    const resolve = vi.fn();
+
+    cmsConfig.current = /** @type {any} */ ({
+      ai_providers: [
+        {
+          vendor: 'customendpoint',
+          name: 'Local Model',
+          url: 'http://localhost:11434/v1',
+          models: [{ id: 'llama-4' }],
+        },
+      ],
+    });
+    prefs.defaultTranslationService = 'customendpoint:Local Model@http://localhost:11434';
+
+    await render(TranslatorApiKeyDialog);
+
+    translatorApiKeyDialogState.current = { show: true, multiple: false, resolve };
+
+    const dialog = page.getByRole('alertdialog', { name: 'Translate Field' });
+
+    await expect
+      .element(dialog.getByRole('combobox', { name: 'Select Service' }))
+      .toHaveTextContent('llama-4');
+    await expect
+      .element(dialog)
+      .toMatchTextContent('\u2068Local Model\u2069 doesn’t require an API key.');
+    expect(dialog.getByRole('link').elements()).toHaveLength(0);
+    await expect.element(dialog.getByRole('button', { name: 'OK' })).toBeEnabled();
+
+    await dialog.getByRole('button', { name: 'OK' }).click();
+    await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith(''));
+    expect(resolve).toHaveBeenCalledOnce();
+    expect(prefs.apiKeys).toEqual({});
+    expect(translatorApiKeyDialogState.current.show).toBe(false);
+  });
+
+  test('asks for the API key of a custom endpoint without links', async () => {
+    const resolve = vi.fn();
+
+    cmsConfig.current = /** @type {any} */ ({
+      ai_providers: [
+        {
+          vendor: 'customendpoint',
+          name: 'My Gateway',
+          // eslint-disable-next-line no-template-curly-in-string
+          apiKey: '${input:gatewayKey}',
+          url: 'https://gateway.example.com/v1',
+          models: [{ id: 'gpt-oss', name: 'GPT OSS' }],
+        },
+      ],
+    });
+    prefs.defaultTranslationService = 'customendpoint:My Gateway@https://gateway.example.com';
+    prefs.defaultTranslationModel = 'gpt-oss';
+
+    await render(TranslatorApiKeyDialog);
+
+    translatorApiKeyDialogState.current = { show: true, multiple: false, resolve };
+
+    const dialog = page.getByRole('alertdialog', { name: 'Translate Field' });
+
+    await expect
+      .element(dialog.getByRole('combobox', { name: 'Select Service' }))
+      .toHaveTextContent('GPT OSS');
+    await expect
+      .element(dialog)
+      .toMatchTextContent(
+        'Enter your \u2068My Gateway\u2069 API key here to enable quick translation of text entry fields.',
+      );
+    expect(dialog.getByRole('link').elements()).toHaveLength(0);
+
+    // A key is required, in any format without spaces
+    await expect.element(dialog.getByRole('button', { name: 'OK' })).toBeDisabled();
+    await dialog.getByRole('textbox', { name: 'API Key' }).fill('gateway-key');
+    await expect.element(dialog.getByRole('button', { name: 'OK' })).toBeEnabled();
+
+    await dialog.getByRole('button', { name: 'OK' }).click();
+    await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith('gateway-key'));
+    expect(prefs.apiKeys?.['customendpoint:My Gateway@https://gateway.example.com']).toBe(
+      'gateway-key',
+    );
   });
 
   test('resolves with nothing when cancelled or when the editor is closed', async () => {

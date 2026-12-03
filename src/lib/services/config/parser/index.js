@@ -1,5 +1,6 @@
 import { customComponentRegistry } from '$lib/services/api/registries';
 import { warnDeprecation } from '$lib/services/config/deprecations';
+import { parseAiProviders } from '$lib/services/config/parser/ai-providers';
 import { parseBackendConfig } from '$lib/services/config/parser/backend';
 import { parseCollections } from '$lib/services/config/parser/collections';
 import { parseEditorComponent } from '$lib/services/config/parser/editor-components';
@@ -77,6 +78,7 @@ export const parseCmsConfig = (cmsConfig, collectors) => {
   parseSlugConfig(cmsConfig, collectors);
   parseI18nConfig(cmsConfig, collectors);
   parseCollections(cmsConfig, collectors);
+  parseAiProviders(cmsConfig, collectors);
 
   checkUnsupportedOptions({
     UNSUPPORTED_OPTIONS,

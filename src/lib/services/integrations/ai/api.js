@@ -1,20 +1,21 @@
 /**
- * Abstracted AI API client utilities for Chat Completions, Messages, and Responses APIs.
- * Supports OpenAI, Mistral, DeepSeek, Anthropic, and custom compatible endpoints.
+ * Request and response handling of the Chat Completions, Responses and Messages APIs, which are
+ * used by the built-in AI providers and custom compatible endpoints.
  */
 
 import { isObject } from '@sveltia/utils/object';
 
 /**
- * @import { AiCompletionOptions } from '$lib/types/private';
- */
-
-/**
- * Options for the request to the API.
+ * Options for a request to an API.
  * @typedef {object} RequestOptions
  * @property {string} endpoint API endpoint URL.
- * @property {Record<string, string>} [headers] Additional headers.
- * @property {Record<string, any>} [extraBody] Additional body parameters to include in the request.
+ * @property {Record<string, string>} headers Request headers, including the authentication.
+ * @property {string} model Model ID.
+ * @property {string} systemPrompt System prompt.
+ * @property {string} userMessage User message.
+ * @property {number} [maxTokens] Maximum number of output tokens, including reasoning tokens.
+ * @property {Record<string, any>} [extraBody] Additional body parameters, e.g. the reasoning
+ * effort and the model options.
  */
 
 /**
@@ -59,18 +60,6 @@ export const joinTextParts = (parts, isAnswer, apiLabel) => {
 };
 
 /**
- * Get the request headers for an API that authenticates with a bearer token.
- * @param {string} apiKey API key.
- * @param {Record<string, string>} headers Additional headers, which take precedence.
- * @returns {Record<string, string>} Headers.
- */
-const getBearerHeaders = (apiKey, headers) => ({
-  'Content-Type': 'application/json',
-  Authorization: `Bearer ${apiKey}`,
-  ...headers,
-});
-
-/**
  * Send a JSON request to an API endpoint and return the parsed response.
  * @param {object} args Arguments.
  * @param {string} args.endpoint API endpoint URL.
@@ -103,27 +92,23 @@ export const postJSON = async ({ endpoint, headers, body, apiLabel }) => {
 };
 
 /**
- * Sends a message using the Chat Completions API format.
- * Used by: Mistral, DeepSeek, and compatible custom endpoints.
- * @param {AiCompletionOptions & RequestOptions} options Options.
+ * Send a message with the Chat Completions API and return the response text.
+ * @param {RequestOptions} options Options.
  * @returns {Promise<string>} Response text.
  * @throws {Error} When the API call fails or returns an invalid response.
  */
 export const chatCompletions = async ({
   endpoint,
-  headers = {},
-  apiKey,
+  headers,
   model,
   systemPrompt,
   userMessage,
-  temperature = 0.3,
   maxTokens = DEFAULT_MAX_TOKENS,
-  reasoning = 'high',
   extraBody = {},
 }) => {
   const data = await postJSON({
     endpoint,
-    headers: getBearerHeaders(apiKey, headers),
+    headers,
     apiLabel: 'Chat Completions',
     body: {
       model,
@@ -131,10 +116,8 @@ export const chatCompletions = async ({
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userMessage },
       ],
-      temperature,
       max_tokens: maxTokens,
       stream: false,
-      reasoning_effort: reasoning,
       ...extraBody,
     },
   });
@@ -152,36 +135,31 @@ export const chatCompletions = async ({
 };
 
 /**
- * Sends a message using the Responses API format.
- * Used by: OpenAI, and compatible custom endpoints.
- * @param {AiCompletionOptions & RequestOptions} options Options.
+ * Send a message with the Responses API and return the response text.
+ * @param {RequestOptions} options Options.
  * @returns {Promise<string>} Response text.
  * @throws {Error} When the API call fails or returns an invalid response.
  */
 export const responses = async ({
   endpoint,
-  headers = {},
-  apiKey,
+  headers,
   model,
   systemPrompt,
   userMessage,
   maxTokens = DEFAULT_MAX_TOKENS,
-  reasoning,
   extraBody = {},
 }) => {
   const data = await postJSON({
     endpoint,
-    headers: getBearerHeaders(apiKey, headers),
+    headers,
     apiLabel: 'Responses',
     body: {
       model,
       instructions: systemPrompt,
       input: userMessage,
       store: false,
+      // Reasoning tokens count toward this limit
       max_output_tokens: maxTokens,
-      // Reasoning tokens count toward `max_output_tokens`; without this, the model’s default effort
-      // applies
-      ...(reasoning ? { reasoning: { effort: reasoning } } : {}),
       ...extraBody,
     },
   });
@@ -234,42 +212,29 @@ export const responses = async ({
 };
 
 /**
- * Sends a message using the Messages API format.
- * Used by: Anthropic Claude, and compatible custom endpoints.
- * @param {AiCompletionOptions & RequestOptions} options Options.
+ * Send a message with the Messages API and return the response text.
+ * @param {RequestOptions} options Options.
  * @returns {Promise<string>} Response text.
  * @throws {Error} When the API call fails or returns an invalid response.
  */
 export const messages = async ({
   endpoint,
-  headers = {},
-  apiKey,
+  headers,
   model,
   systemPrompt,
   userMessage,
   maxTokens = DEFAULT_MAX_TOKENS,
-  reasoning,
   extraBody = {},
 }) => {
-  /** @type {Record<string, string>} */
-  const defaultHeaders = { 'Content-Type': 'application/json', ...headers };
-
-  // Use x-api-key for Anthropic, Authorization for custom endpoints by default
-  if (!headers.Authorization && !headers['x-api-key']) {
-    defaultHeaders['x-api-key'] = apiKey;
-  }
-
   const data = await postJSON({
     endpoint,
-    headers: defaultHeaders,
+    headers,
     apiLabel: 'Messages',
     body: {
       model,
       max_tokens: maxTokens,
       system: systemPrompt,
       messages: [{ role: 'user', content: userMessage }],
-      // Other reasoning levels are left to the model’s default effort
-      ...(reasoning === 'none' ? { thinking: { type: 'disabled' } } : {}),
       ...extraBody,
     },
   });

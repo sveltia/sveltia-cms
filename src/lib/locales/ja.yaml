@@ -2449,6 +2449,14 @@ config:
     invalid_url_option: '`{$option}` オプションに `{$url}` が指定されていますが、`https://` または `http://` で始まる絶対 URL を指定する必要があります。'
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: '`publish_mode` の `stages` オプションは `draft` で始まり、`draft`、`pending_review`、`pending_publish` の順に、重複なく指定する必要があります。'
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: '`ai_providers` オプションの「{$provider}」プロバイダーに URL `{$url}` が指定されていますが、`https://` または `http://` で始まる絶対 URL を指定する必要があります。'
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: '`ai_providers` オプションの「{$provider}」プロバイダーの「{$model}」モデルにエンドポイントがありません。モデルまたはプロバイダーに `url` オプションを追加してください。'
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: '`ai_providers` オプションの `customendpoint` プロバイダーには `name` オプションが必要です。'
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: '`ai_providers` オプションに「{$provider}」という名前のプロバイダーが複数あります。プロバイダー名は重複しないようにしてください。'
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: '`i18n.locales` オプションには少なくとも 1 つのロケールを指定する必要があります。'
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2716,6 +2724,12 @@ config:
     unsupported_ignored_option: '`{$prop}` オプションは Sveltia CMS ではサポートされていません。このオプションは無視されます。'
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: '`publish_mode` の `stages` オプションは `editorial_workflow` 公開モードでのみ有効なため、`{$type}` では無視されます。'
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: '`ai_providers` オプションの「{$provider}」プロバイダーの `apiKey` オプションにキーが含まれており、設定ファイルを読める誰もが見ることができます。このキーは使用されません。代わりに `$\{input:apiKey\}` のような入力変数を記述し、キーは AI 設定で入力してください。'
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: '`ai_providers` オプションの「{$provider}」プロバイダーに `models` がないため、無視されます。'
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: '`ai_providers` オプションの組み込みプロバイダー `{$vendor}` とそのモデルの `url`、`apiType`、`reasoningEffortFormat`、`requestHeaders` オプションは無視されるため、リクエストはプロバイダー自身の API に送信されます。プロキシなど別のエンドポイントを使うには `customendpoint` プロバイダーを使用してください。'
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: 'このインラインコンポーネントの `pattern` に `m` または `s` フラグが付いているか改行に一致するようになっていますが、インラインコンポーネントは段落内でのみ照合されます。'
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
@@ -3078,6 +3092,10 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: <a {$homeHref}>{$service}</a> にユーザー登録して、<a {$apiKeyHref}>発行されたキー</a> をここに入力すると、テキストエントリー項目の素早い翻訳が可能となります。
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: '{$service} の API キーをここに入力すると、テキストエントリー項目の素早い翻訳が可能となります。'
+      # {$service} is the AI service name
+      no_api_key: '{$service} には API キーは不要です。'
 
   # Media panel
   media:

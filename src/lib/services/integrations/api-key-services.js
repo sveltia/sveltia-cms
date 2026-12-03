@@ -1,4 +1,4 @@
-import { allAiServices } from '$lib/services/integrations/ai';
+import { getAiServices } from '$lib/services/integrations/ai';
 import { allCloudStorageServices } from '$lib/services/integrations/media-libraries/cloud';
 import {
   allStockAssetProviders,
@@ -21,6 +21,14 @@ import { isInvalidApiKey } from '$lib/services/user/api-keys';
  * @property {[string, AiService | MediaLibraryService | TranslationService][]} entries Services,
  * with their IDs.
  */
+
+/**
+ * Get the AI services that take an API key: the built-in ones, and the custom endpoints in the
+ * `ai_providers` option that ask for one.
+ * @returns {[string, AiService][]} Services, with their IDs.
+ */
+export const getAiServiceEntries = () =>
+  Object.entries(getAiServices()).filter(([, { apiKeyRequired }]) => apiKeyRequired);
 
 /**
  * Get the cloud storage services the CMS configuration turns on, which take an API key. Cloudinary
@@ -62,7 +70,7 @@ export const getApiKeyServiceGroups = () =>
       key: 'ai',
       titleKey: 'prefs.ai.api_keys.title',
       fieldLabelKey: 'prefs.ai.field_label',
-      entries: Object.entries(allAiServices),
+      entries: getAiServiceEntries(),
     },
     {
       key: 'cloud_storage',

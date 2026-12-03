@@ -2559,6 +2559,14 @@ config:
     invalid_url_option: The `{$option}` option is set to `{$url}`, but it must be an absolute URL starting with `https://` or `http://`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: The `stages` option of `publish_mode` must start with `draft` and list the stages in the order `draft`, `pending_review`, `pending_publish`, without repeating any.
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: The `ai_providers` option of the “{$provider}” provider has the URL `{$url}`, but it must be an absolute URL starting with `https://` or `http://`.
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: The “{$model}” model of the “{$provider}” provider in the `ai_providers` option has no endpoint. Add the `url` option to the model or the provider.
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: A `customendpoint` provider in the `ai_providers` option must have the `name` option.
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: More than one provider in the `ai_providers` option is named “{$provider}”. Each provider must have a unique name.
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: The `i18n.locales` option must list at least one locale.
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2826,6 +2834,12 @@ config:
     unsupported_ignored_option: The `{$prop}` option is not supported in Sveltia CMS. It will be ignored.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: The `stages` option of `publish_mode` only applies to the `editorial_workflow` publish mode, so it’s ignored with `{$type}`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: The `apiKey` option of the “{$provider}” provider in the `ai_providers` option holds a key, which anyone who can read the configuration can see. It’s ignored. Write it as an input variable like `$\{input:apiKey\}` and enter the key in the AI settings instead.
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: The “{$provider}” provider in the `ai_providers` option has no `models`, so it’s ignored.
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: The `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders` options of the built-in `{$vendor}` provider and its models in the `ai_providers` option are ignored, so its requests go to the provider’s own API. Use a `customendpoint` provider for another endpoint, such as a proxy.
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: The `pattern` of this inline component has the `m` or `s` flag or matches line breaks, but an inline component is only matched within a paragraph.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
@@ -3192,6 +3206,10 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Sign up for <a {$homeHref}>{$service}</a> and enter <a {$apiKeyHref}>your API Key</a> here to enable quick translation of text entry fields.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Enter your {$service} API key here to enable quick translation of text entry fields.
+      # {$service} is the AI service name
+      no_api_key: '{$service} doesn’t require an API key.'
 
   # Media panel
   media:

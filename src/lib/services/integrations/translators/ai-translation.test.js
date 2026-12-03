@@ -1,12 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { complete } from '$lib/services/integrations/ai/client';
+
 import {
   availability,
+  createAiTranslationService,
   createTranslationSystemPrompt,
   createTranslationUserPrompt,
   normalizeLanguage,
   resolveLanguageNames,
 } from './ai-translation.js';
+
+vi.mock('$lib/services/integrations/ai/client', () => ({ complete: vi.fn() }));
 
 // Mock the i18n functions
 vi.mock('$lib/services/contents/i18n', () => ({
@@ -261,6 +266,102 @@ describe('Translation Shared Utilities', () => {
       );
       expect(prompt).toContain(
         'CRITICAL: Leave content EXACTLY unchanged between "notranslate" and "/notranslate" comments',
+      );
+    });
+  });
+
+  describe('createAiTranslationService', () => {
+    /** @type {any} */
+    const service = {
+      serviceId: 'anthropic',
+      serviceLabel: 'Anthropic Claude',
+      apiLabel: 'Anthropic API',
+      developerURL: 'https://docs.claude.com/en/api/overview',
+      apiKeyURL: 'https://platform.claude.com/settings/keys',
+      apiKeyPattern: /^sk-ant-/,
+      apiKeyRequired: true,
+      models: [{ id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' }],
+    };
+
+    const [model] = service.models;
+    const options = { sourceLanguage: 'en', targetLanguage: 'fr', apiKey: 'sk-ant-key' };
+    const translator = createAiTranslationService({ service, model });
+
+    it('should take the service’s metadata and the model ID', () => {
+      expect(translator).toEqual({
+        serviceId: 'anthropic',
+        serviceLabel: 'Anthropic Claude',
+        apiLabel: 'Anthropic API',
+        developerURL: 'https://docs.claude.com/en/api/overview',
+        apiKeyURL: 'https://platform.claude.com/settings/keys',
+        apiKeyPattern: service.apiKeyPattern,
+        apiKeyRequired: true,
+        modelId: 'claude-haiku-5-5',
+        markdownSupported: true,
+        availability,
+        translate: expect.any(Function),
+      });
+    });
+
+    it('should translate the texts with the model, asking for JSON without reasoning', async () => {
+      vi.mocked(complete).mockResolvedValueOnce(
+        JSON.stringify(['Bonjour le monde', 'Comment allez-vous ?']),
+      );
+
+      const texts = ['Hello world', 'How are you?'];
+
+      await expect(translator.translate(texts, options)).resolves.toEqual([
+        'Bonjour le monde',
+        'Comment allez-vous ?',
+      ]);
+      expect(complete).toHaveBeenCalledExactlyOnceWith({
+        service,
+        model,
+        apiKey: 'sk-ant-key',
+        systemPrompt: createTranslationSystemPrompt('English', 'French'),
+        userMessage: createTranslationUserPrompt(texts),
+        reasoning: 'none',
+        json: true,
+      });
+    });
+
+    it('should throw for an unsupported locale without sending a request', async () => {
+      await expect(
+        translator.translate(['test'], { ...options, sourceLanguage: 'unsupported' }),
+      ).rejects.toThrow('Source locale is not supported.');
+      await expect(
+        translator.translate(['test'], { ...options, targetLanguage: 'unsupported' }),
+      ).rejects.toThrow('Target locale is not supported.');
+      expect(complete).not.toHaveBeenCalled();
+    });
+
+    it('should pass on an error from the AI client', async () => {
+      vi.mocked(complete).mockRejectedValueOnce(new Error('Invalid API key'));
+
+      await expect(translator.translate(['test'], options)).rejects.toThrow('Invalid API key');
+    });
+
+    it('should throw when the response is not valid JSON', async () => {
+      vi.mocked(complete).mockResolvedValueOnce('Bonjour');
+
+      await expect(translator.translate(['Hello'], options)).rejects.toThrow(
+        'Failed to parse JSON response from Anthropic API.',
+      );
+    });
+
+    it('should throw when the response is not a JSON array', async () => {
+      vi.mocked(complete).mockResolvedValueOnce('{"translations":["Bonjour"]}');
+
+      await expect(translator.translate(['Hello'], options)).rejects.toThrow(
+        'Invalid JSON structure in Anthropic API response.',
+      );
+    });
+
+    it('should throw when the number of translations doesn’t match', async () => {
+      vi.mocked(complete).mockResolvedValueOnce('["Bonjour"]');
+
+      await expect(translator.translate(['Hello', 'World'], options)).rejects.toThrow(
+        'Translation count mismatch: expected 2, got 1',
       );
     });
   });

@@ -197,6 +197,7 @@ export default {
   developerURL,
   apiKeyURL,
   apiKeyPattern,
+  apiKeyRequired: true,
   markdownSupported: false,
   availability,
   translate,

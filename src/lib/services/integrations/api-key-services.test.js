@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
   findInvalidApiKey,
+  getAiServiceEntries,
   getApiKeyServiceGroups,
   getCloudStorageServiceEntries,
   getStockPhotoServiceEntries,
@@ -28,9 +29,14 @@ vi.mock('$lib/services/integrations/media-libraries/stock', () => ({
   getStockAssetMediaLibraryOptions: vi.fn(() => ({ providers: ['pexels', 'picsum'] })),
 }));
 vi.mock('$lib/services/integrations/ai', () => ({
-  allAiServices: {
-    openai: { serviceLabel: 'OpenAI GPT', apiKeyPattern: /^sk-/ },
-  },
+  getAiServices: vi.fn(() => ({
+    openai: { serviceLabel: 'OpenAI GPT', apiKeyPattern: /^sk-/, apiKeyRequired: true },
+    'customendpoint:Local': {
+      serviceLabel: 'Local',
+      apiKeyPattern: /^\S+$/,
+      apiKeyRequired: false,
+    },
+  })),
 }));
 vi.mock('$lib/services/integrations/translators', () => ({
   machineTranslationServices: {
@@ -40,6 +46,12 @@ vi.mock('$lib/services/integrations/translators', () => ({
 
 beforeEach(() => {
   s3.isEnabled.mockReturnValue(true);
+});
+
+describe('getAiServiceEntries()', () => {
+  test('lists the AI services that take an API key', () => {
+    expect(getAiServiceEntries().map(([id]) => id)).toEqual(['openai']);
+  });
 });
 
 describe('getCloudStorageServiceEntries()', () => {

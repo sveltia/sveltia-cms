@@ -9,7 +9,7 @@
   import { saveApiKey } from '$lib/services/user/api-keys';
   import { prefs } from '$lib/services/user/prefs.svelte';
 
-  const { serviceId, apiLabel, developerURL, apiKeyURL, apiKeyPattern } = $derived(
+  const { serviceId, apiLabel, developerURL, apiKeyURL, apiKeyPattern, apiKeyRequired } = $derived(
     translator.current,
   );
 
@@ -17,9 +17,10 @@
   let inputValue = $state('');
 
   /**
-   * Whether the entered key matches the expected pattern, which is required to confirm the dialog.
+   * Whether the entered key matches the expected pattern, which is required to confirm the dialog,
+   * unless a service that takes no key has been selected on the dialog.
    */
-  const isKeyValid = $derived(!!apiKeyPattern?.test(inputValue.trim()));
+  const isKeyValid = $derived(!apiKeyRequired || !!apiKeyPattern?.test(inputValue.trim()));
 
   $effect(() => {
     // Update the input value when a different translator service is selected
@@ -52,6 +53,12 @@
    * without a maximum length would match a key cut short.
    */
   const saveKey = () => {
+    if (!apiKeyRequired) {
+      settle('');
+
+      return;
+    }
+
     const apiKey = saveApiKey(serviceId, inputValue, apiKeyPattern);
 
     if (apiKey !== undefined) {
@@ -88,9 +95,15 @@
 >
   <TranslatorSelector />
   <Spacer />
-  {@html getServiceDescription('prefs.i18n.translators.description', {
-    service: apiLabel,
-    developerURL,
-    apiKeyURL,
-  })}
+  {#if !apiKeyRequired}
+    {_('prefs.i18n.translators.no_api_key', { values: { service: apiLabel } })}
+  {:else if developerURL && apiKeyURL}
+    {@html getServiceDescription('prefs.i18n.translators.description', {
+      service: apiLabel,
+      developerURL,
+      apiKeyURL,
+    })}
+  {:else}
+    {_('prefs.i18n.translators.description_custom', { values: { service: apiLabel } })}
+  {/if}
 </PromptDialog>

@@ -202,6 +202,7 @@ describe('draft/update/copy', () => {
 
       translator.current = {
         serviceId: 'google',
+        apiKeyRequired: true,
         markdownSupported: true,
         translate: mockTranslate,
       };
@@ -725,6 +726,7 @@ describe('draft/update/copy', () => {
       prefs.apiKeys = { google: 'test-api-key' };
       translator.current = {
         serviceId: 'google',
+        apiKeyRequired: true,
         markdownSupported: true,
         translate: mockTranslate,
       };
@@ -849,6 +851,7 @@ describe('draft/update/copy', () => {
 
       translator.current = {
         serviceId: 'google',
+        apiKeyRequired: true,
         markdownSupported: false,
         translate: vi.fn(),
       };
@@ -893,6 +896,7 @@ describe('draft/update/copy', () => {
       });
 
       // Should not translate without API key
+      expect(translator.current.translate).not.toHaveBeenCalled();
       expect(currentValues.ja.title).toBe('');
     });
 
@@ -905,7 +909,12 @@ describe('draft/update/copy', () => {
       let state = { show: false, multiple: false, resolve: earlierResolve };
 
       prefs.apiKeys = {};
-      translator.current = { serviceId: 'google', markdownSupported: false, translate: vi.fn() };
+      translator.current = {
+        serviceId: 'google',
+        apiKeyRequired: true,
+        markdownSupported: false,
+        translate: vi.fn(),
+      };
 
       Object.defineProperty(translatorApiKeyDialogState, 'current', {
         configurable: true,
@@ -934,6 +943,117 @@ describe('draft/update/copy', () => {
       expect(earlierResolve).toHaveBeenCalledWith();
     });
 
+    describe('a service that takes no API key', () => {
+      const copingFieldMap = { title: { value: 'English Title', format: 'plain' } };
+      const options = { sourceLanguage: 'en', targetLanguage: 'ja' };
+      /** @type {any} */
+      let dialogState;
+      /** @type {(state: any) => void} */
+      let answerDialog;
+      let currentValues;
+
+      beforeEach(async () => {
+        const { prefs } = await import('$lib/services/user/prefs.svelte');
+        const { translatorApiKeyDialogState } = await import('$lib/services/contents/editor');
+
+        prefs.apiKeys = {};
+        dialogState = { show: false, multiple: false };
+        answerDialog = vi.fn();
+        currentValues = { en: { title: 'English Title' }, ja: { title: '' } };
+
+        Object.defineProperty(translatorApiKeyDialogState, 'current', {
+          configurable: true,
+          /**
+           * Get the dialog state.
+           * @returns {any} Dialog state.
+           */
+          get: () => dialogState,
+          /**
+           * Store the dialog state, and answer it as the test says.
+           * @param {any} state Dialog state.
+           */
+          set: (state) => {
+            dialogState = state;
+            answerDialog(state);
+          },
+        });
+      });
+
+      it('should translate without asking for a key', async () => {
+        const { translator } = await import('$lib/services/integrations/translators');
+        const mockTranslate = vi.fn().mockResolvedValue(['Japanese Title']);
+
+        translator.current = {
+          serviceId: 'customendpoint:Local',
+          apiKeyRequired: false,
+          markdownSupported: true,
+          translate: mockTranslate,
+        };
+
+        await translateFields({ currentValues, options, copingFieldMap });
+
+        expect(answerDialog).not.toHaveBeenCalled();
+        expect(mockTranslate).toHaveBeenCalledExactlyOnceWith(['English Title'], {
+          apiKey: '',
+          sourceLanguage: 'en',
+          targetLanguage: 'ja',
+        });
+        expect(currentValues.ja.title).toBe('Japanese Title');
+      });
+
+      it('should not translate when the dialog gives no key for a service that takes one', async () => {
+        const { translator } = await import('$lib/services/integrations/translators');
+        const mockTranslate = vi.fn();
+
+        translator.current = {
+          serviceId: 'openai',
+          apiKeyRequired: true,
+          markdownSupported: true,
+          translate: mockTranslate,
+        };
+        answerDialog = vi.fn((state) => state.resolve(''));
+
+        await translateFields({ currentValues, options, copingFieldMap });
+
+        expect(answerDialog).toHaveBeenCalledOnce();
+        expect(mockTranslate).not.toHaveBeenCalled();
+        expect(currentValues.ja.title).toBe('');
+      });
+
+      it('should translate once a service that takes none is selected in the dialog', async () => {
+        const { translator } = await import('$lib/services/integrations/translators');
+        const mockTranslate = vi.fn().mockResolvedValue(['Japanese Title']);
+        const openaiTranslate = vi.fn();
+
+        translator.current = {
+          serviceId: 'openai',
+          apiKeyRequired: true,
+          markdownSupported: true,
+          translate: openaiTranslate,
+        };
+        answerDialog = vi.fn((state) => {
+          translator.current = {
+            serviceId: 'customendpoint:Local',
+            apiKeyRequired: false,
+            markdownSupported: true,
+            translate: mockTranslate,
+          };
+          state.resolve('');
+        });
+
+        await translateFields({ currentValues, options, copingFieldMap });
+
+        expect(answerDialog).toHaveBeenCalledOnce();
+        expect(openaiTranslate).not.toHaveBeenCalled();
+        expect(mockTranslate).toHaveBeenCalledExactlyOnceWith(['English Title'], {
+          apiKey: '',
+          sourceLanguage: 'en',
+          targetLanguage: 'ja',
+        });
+        expect(currentValues.ja.title).toBe('Japanese Title');
+      });
+    });
+
     it('should handle translation API errors gracefully', async () => {
       const { translator } = await import('$lib/services/integrations/translators');
       const { prefs } = await import('$lib/services/user/prefs.svelte');
@@ -943,6 +1063,7 @@ describe('draft/update/copy', () => {
 
       translator.current = {
         serviceId: 'google',
+        apiKeyRequired: true,
         markdownSupported: true,
         translate: mockTranslate,
       };
@@ -984,6 +1105,7 @@ describe('draft/update/copy', () => {
 
       translator.current = {
         serviceId: 'google',
+        apiKeyRequired: true,
         markdownSupported: true,
         translate: mockTranslate,
       };
@@ -1019,6 +1141,7 @@ describe('draft/update/copy', () => {
 
       translator.current = {
         serviceId: 'google',
+        apiKeyRequired: true,
         markdownSupported: true,
         translate: mockTranslate,
       };
@@ -1064,6 +1187,7 @@ describe('draft/update/copy', () => {
 
       translator.current = {
         serviceId: 'google',
+        apiKeyRequired: true,
         markdownSupported: false, // triggers both parse() and turndown()
         translate: mockTranslate,
       };
@@ -1102,6 +1226,7 @@ describe('draft/update/copy', () => {
 
       translator.current = {
         serviceId: 'google',
+        apiKeyRequired: true,
         markdownSupported: false,
         translate: mockTranslate,
       };
@@ -1139,6 +1264,7 @@ describe('draft/update/copy', () => {
 
       translator.current = {
         serviceId: 'google',
+        apiKeyRequired: true,
         markdownSupported: false,
         translate: mockTranslate,
       };

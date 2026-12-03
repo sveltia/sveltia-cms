@@ -3,10 +3,11 @@
  */
 
 import { getLocaleLabel } from '$lib/services/contents/i18n';
+import { complete } from '$lib/services/integrations/ai/client';
 
 /**
  * @import {
- * AiCompletionOptions,
+ * AiModel,
  * AiService,
  * LanguagePair,
  * TranslationOptions,
@@ -159,58 +160,56 @@ export const { availability, resolveLanguages: resolveLanguageNames } =
   createLanguageResolver(normalizeLanguage);
 
 /**
- * Create a `translate` function for an AI-based translation service.
- * @param {(options: AiCompletionOptions) => Promise<string>} complete AI completion function from
- * the service’s AI module.
- * @param {string} model Model identifier to use for translation.
- * @param {string} apiLabel Label for the service used in error messages, e.g. `'Anthropic API'`.
- * @param {object} [extraOptions] Extra options to pass to `complete`, e.g. `{ reasoning: 'none' }`.
- * @returns {(texts: string[], options: TranslationOptions) => Promise<string[]>} Translate
- * function.
- */
-const createAiTranslate =
-  (complete, model, apiLabel, extraOptions = {}) =>
-  /**
-   * Translate the given texts using the AI service.
-   * @param {string[]} texts Array of original texts.
-   * @param {TranslationOptions} options Options.
-   * @returns {Promise<string[]>} Translated strings in the original order.
-   */
-  async (texts, { sourceLanguage, targetLanguage, apiKey }) => {
-    const [sourceLangName, targetLangName] = resolveLanguageNames(sourceLanguage, targetLanguage);
-
-    const content = await complete({
-      apiKey,
-      model,
-      systemPrompt: createTranslationSystemPrompt(sourceLangName, targetLangName),
-      userMessage: createTranslationUserPrompt(texts),
-      ...extraOptions,
-    });
-
-    return parseAiTranslationResponse(content, texts.length, apiLabel);
-  };
-
-/**
- * Create a translation service backed by an AI service. Every AI service supports Markdown content
- * and preserves formatting.
+ * Create a translation service backed by a model of an AI service. Every AI model supports
+ * Markdown content and preserves formatting. As a translation needs no reasoning, the model is
+ * asked to reason as little as it can, and to answer in JSON where the API supports it.
  * @param {object} args Arguments.
- * @param {AiService} args.ai The service’s AI module.
- * @param {string} args.model Model identifier to use for translation.
- * @param {object} [args.extraOptions] Extra options to pass to `complete`.
+ * @param {AiService} args.service AI service.
+ * @param {AiModel} args.model Model to use for translation.
  * @returns {TranslationService} Translation service.
  */
-export const createAiTranslationService = ({
-  ai: { serviceId, serviceLabel, apiLabel, developerURL, apiKeyURL, apiKeyPattern, complete },
-  model,
-  extraOptions,
-}) => ({
-  serviceId,
-  serviceLabel,
-  apiLabel,
-  developerURL,
-  apiKeyURL,
-  apiKeyPattern,
-  markdownSupported: true,
-  availability,
-  translate: createAiTranslate(complete, model, apiLabel, extraOptions),
-});
+export const createAiTranslationService = ({ service, model }) => {
+  const {
+    serviceId,
+    serviceLabel,
+    apiLabel,
+    developerURL,
+    apiKeyURL,
+    apiKeyPattern,
+    apiKeyRequired,
+  } = service;
+
+  return {
+    serviceId,
+    serviceLabel,
+    apiLabel,
+    developerURL,
+    apiKeyURL,
+    apiKeyPattern,
+    apiKeyRequired,
+    modelId: model.id,
+    markdownSupported: true,
+    availability,
+    /**
+     * Translate the given texts using the AI model.
+     * @param {string[]} texts Array of original texts.
+     * @param {TranslationOptions} options Options.
+     * @returns {Promise<string[]>} Translated strings in the original order.
+     */
+    translate: async (texts, { sourceLanguage, targetLanguage, apiKey }) => {
+      const [sourceLangName, targetLangName] = resolveLanguageNames(sourceLanguage, targetLanguage);
+
+      const content = await complete({
+        service,
+        model,
+        apiKey,
+        systemPrompt: createTranslationSystemPrompt(sourceLangName, targetLangName),
+        userMessage: createTranslationUserPrompt(texts),
+        reasoning: 'none',
+        json: true,
+      });
+
+      return parseAiTranslationResponse(content, texts.length, apiLabel);
+    },
+  };
+};

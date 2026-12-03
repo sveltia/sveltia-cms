@@ -1,304 +1,249 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { allTranslationServices, machineTranslationServices, translator } from '.';
+import { getAiServices } from '$lib/services/integrations/ai';
+import google from '$lib/services/integrations/translators/google';
 
-// Mock the individual translator services
-vi.mock('./google.js', () => ({
+import {
+  getSelectedTranslatorOptionValue,
+  getTranslationService,
+  getTranslatorOptionGroups,
+  getTranslatorOptionValue,
+  machineTranslationServices,
+  selectTranslator,
+  translator,
+} from '.';
+
+/**
+ * @import { AiService } from '$lib/types/private';
+ */
+
+vi.mock('$lib/services/integrations/translators/google', () => ({
   default: {
     serviceId: 'google',
     serviceLabel: 'Google Cloud Translation',
     apiLabel: 'Cloud Translation API',
-    developerURL: 'https://console.cloud.google.com/apis/library/translate.googleapis.com',
-    apiKeyURL: 'https://console.cloud.google.com/apis/api/translate.googleapis.com/credentials',
-    apiKeyPattern: /AIza[0-9A-Za-z-_]{35}/,
+    apiKeyPattern: /^AIza/,
+    apiKeyRequired: true,
     markdownSupported: false,
     availability: vi.fn(),
     translate: vi.fn(),
   },
 }));
 
-vi.mock('./google-ai.js', () => ({
-  default: {
-    serviceId: 'google-ai',
-    serviceLabel: 'Google Gemini',
-    apiLabel: 'Gemini API',
-    developerURL: 'https://ai.google.dev/gemini-api/docs',
-    apiKeyURL: 'https://aistudio.google.com/api-keys',
-    apiKeyPattern: /AIza[a-zA-Z0-9_-]{35}/,
-    markdownSupported: true,
-    availability: vi.fn(),
-    translate: vi.fn(),
-  },
+vi.mock('$lib/services/integrations/ai/client', () => ({ complete: vi.fn() }));
+vi.mock('$lib/services/integrations/ai', () => ({
+  CUSTOM_VENDOR: 'customendpoint',
+  getAiServices: vi.fn(),
 }));
 
-vi.mock('./openai.js', () => ({
-  default: {
-    serviceId: 'openai',
-    serviceLabel: 'OpenAI GPT',
-    apiLabel: 'OpenAI API',
-    developerURL: 'https://platform.openai.com/docs/overview',
-    apiKeyURL: 'https://platform.openai.com/api-keys',
-    apiKeyPattern: /sk-[a-zA-Z0-9-_]{40,}/,
-    markdownSupported: true,
-    availability: vi.fn(),
-    translate: vi.fn(),
-  },
-}));
+/** @type {{ defaultTranslationService?: string, defaultTranslationModel?: string }} */
+const mockPrefs = vi.hoisted(() => ({}));
 
-vi.mock('./anthropic.js', () => ({
-  default: {
-    serviceId: 'anthropic',
-    serviceLabel: 'Anthropic Claude',
-    apiLabel: 'Anthropic API',
-    developerURL: 'https://console.anthropic.com/',
-    apiKeyURL: 'https://console.anthropic.com/settings/keys',
-    apiKeyPattern: /sk-ant-[a-zA-Z0-9-_]{40,}/,
-    markdownSupported: true,
-    availability: vi.fn(),
-    translate: vi.fn(),
-  },
-}));
+vi.mock('$lib/services/user/prefs.svelte', () => ({ prefs: mockPrefs }));
 
-vi.mock('./deepseek.js', () => ({
-  default: {
-    serviceId: 'deepseek',
-    serviceLabel: 'DeepSeek',
-    apiLabel: 'DeepSeek API',
-    developerURL: 'https://api-docs.deepseek.com/',
-    apiKeyURL: 'https://platform.deepseek.com/api_keys',
-    apiKeyPattern: /sk-[a-zA-Z0-9]{32,}/,
-    markdownSupported: true,
-    availability: vi.fn(),
-    translate: vi.fn(),
-  },
-}));
+/**
+ * Create an AI service.
+ * @param {string} serviceId Service ID.
+ * @param {string} serviceLabel Service label.
+ * @param {string[]} modelIds Model IDs.
+ * @returns {AiService} Service.
+ */
+const createService = (serviceId, serviceLabel, modelIds) =>
+  /** @type {AiService} */ ({
+    serviceId,
+    serviceLabel,
+    apiLabel: `${serviceLabel} API`,
+    apiKeyPattern: /^\S+$/,
+    apiKeyRequired: true,
+    models: modelIds.map((id) => ({ id, name: id.toUpperCase() })),
+  });
 
-vi.mock('./mistral.js', () => ({
-  default: {
-    serviceId: 'mistral',
-    serviceLabel: 'Mistral',
-    apiLabel: 'Mistral AI API',
-    developerURL: 'https://docs.mistral.ai/',
-    apiKeyURL: 'https://console.mistral.ai/home?profile_dialog=api-keys',
-    apiKeyPattern: /[a-zA-Z0-9]{32,}/,
-    markdownSupported: true,
-    availability: vi.fn(),
-    translate: vi.fn(),
-  },
-}));
+/** @type {Record<string, AiService>} */
+let aiServices;
 
-/** @type {{ defaultTranslationService: string | undefined }} */
-const mockPrefs = vi.hoisted(
-  () =>
-    /** @type {{ defaultTranslationService: string | undefined }} */ ({
+beforeEach(() => {
+  aiServices = {
+    anthropic: createService('anthropic', 'Anthropic Claude', ['haiku', 'sonnet']),
+    'customendpoint:Local': createService('customendpoint:Local', 'Local', ['org/model']),
+  };
+  vi.mocked(getAiServices).mockImplementation(() => aiServices);
+  delete mockPrefs.defaultTranslationService;
+  delete mockPrefs.defaultTranslationModel;
+});
+
+describe('machineTranslationServices', () => {
+  it('should only include the dedicated machine translation services', () => {
+    expect(machineTranslationServices).toEqual({ google });
+  });
+});
+
+describe('getTranslationService()', () => {
+  it('should return a machine translation service', () => {
+    expect(getTranslationService('google')).toBe(google);
+    expect(getAiServices).not.toHaveBeenCalled();
+  });
+
+  it('should fall back to Google for an unknown service', () => {
+    expect(getTranslationService('customendpoint:Removed', 'model')).toBe(google);
+  });
+
+  it('should find a custom endpoint whose URLs point to another host by its name', () => {
+    aiServices['customendpoint:Moved@https://b.example'] = {
+      ...createService('customendpoint:Moved@https://b.example', 'Moved', ['m']),
+      custom: true,
+    };
+
+    expect(getTranslationService('customendpoint:Moved@https://a.example', 'm')).toMatchObject({
+      serviceId: 'customendpoint:Moved@https://b.example',
+      modelId: 'm',
+    });
+    // Another name isn’t matched, even one that starts with this name and `@`
+    expect(getTranslationService('customendpoint:Mov@https://a.example', 'm')).toBe(google);
+    expect(getTranslationService('customendpoint:Moved@x@https://a.example', 'm')).toBe(google);
+    expect(getTranslationService('anthropic:Moved@https://a.example', 'm')).toBe(google);
+  });
+
+  it('should not take an inherited object property for a service', () => {
+    expect(getTranslationService('toString')).toBe(google);
+    expect(getTranslationService('constructor')).toBe(google);
+  });
+
+  it('should return a service backed by the given model', () => {
+    const service = getTranslationService('anthropic', 'sonnet');
+
+    expect(service).toMatchObject({
+      serviceId: 'anthropic',
+      serviceLabel: 'Anthropic Claude',
+      apiLabel: 'Anthropic Claude API',
+      apiKeyRequired: true,
+      modelId: 'sonnet',
+      markdownSupported: true,
+    });
+  });
+
+  it('should use the newest model of the same family for a replaced model', () => {
+    aiServices.anthropic = createService('anthropic', 'Anthropic Claude', [
+      'claude-haiku-6-5',
+      'claude-sonnet-6-5',
+    ]);
+    aiServices.anthropic.defaultModel = 'claude-haiku-6-5';
+
+    // A user who picked Sonnet keeps Sonnet rather than getting the default model
+    expect(getTranslationService('anthropic', 'claude-sonnet-5-5').modelId).toBe(
+      'claude-sonnet-6-5',
+    );
+    expect(getTranslationService('anthropic', 'claude-haiku-5-5').modelId).toBe('claude-haiku-6-5');
+  });
+
+  it('should use the default model when none or an unknown one is given', () => {
+    aiServices.anthropic.defaultModel = 'sonnet';
+
+    expect(getTranslationService('anthropic').modelId).toBe('sonnet');
+    expect(getTranslationService('anthropic', 'removed').modelId).toBe('sonnet');
+    expect(getTranslationService('anthropic', 'haiku').modelId).toBe('haiku');
+  });
+
+  it('should fall back to the first model without a default model, or an unknown one', () => {
+    aiServices.anthropic.defaultModel = 'removed';
+    expect(getTranslationService('anthropic').modelId).toBe('haiku');
+    delete aiServices.anthropic.defaultModel;
+
+    expect(getTranslationService('anthropic').modelId).toBe('haiku');
+    expect(getTranslationService('anthropic', 'removed').modelId).toBe('haiku');
+  });
+
+  it('should cache the service per AI service and model', () => {
+    const haiku = getTranslationService('anthropic', 'haiku');
+
+    expect(getTranslationService('anthropic', 'haiku')).toBe(haiku);
+    expect(getTranslationService('anthropic')).toBe(haiku);
+    expect(getTranslationService('anthropic', 'sonnet')).not.toBe(haiku);
+
+    // A new configuration creates new service objects
+    aiServices = {
+      anthropic: createService('anthropic', 'Anthropic Claude', ['haiku', 'sonnet']),
+    };
+
+    const newHaiku = getTranslationService('anthropic', 'haiku');
+
+    expect(newHaiku).not.toBe(haiku);
+    expect(newHaiku.modelId).toBe('haiku');
+  });
+});
+
+describe('translator', () => {
+  it('should default to Google', () => {
+    expect(translator.current).toBe(google);
+  });
+
+  it('should follow the preferred service and model', () => {
+    mockPrefs.defaultTranslationService = 'anthropic';
+    expect(translator.current.modelId).toBe('haiku');
+
+    mockPrefs.defaultTranslationModel = 'sonnet';
+    expect(translator.current).toBe(getTranslationService('anthropic', 'sonnet'));
+  });
+
+  it('should fall back to Google for an unknown service', () => {
+    mockPrefs.defaultTranslationService = 'unknown';
+    expect(translator.current).toBe(google);
+  });
+});
+
+describe('getTranslatorOptionValue()', () => {
+  it('should hold the service ID and the model ID, if any, in a JSON array', () => {
+    expect(getTranslatorOptionValue('google')).toBe('["google"]');
+    expect(getTranslatorOptionValue('customendpoint:Local', 'org/model')).toBe(
+      '["customendpoint:Local","org/model"]',
+    );
+  });
+});
+
+describe('getTranslatorOptionGroups()', () => {
+  it('should list the machine translation services, then each AI service’s models', () => {
+    // The provider’s short label heads its models, or else the service label
+    aiServices.anthropic.providerLabel = 'Anthropic';
+
+    expect(getTranslatorOptionGroups()).toEqual([
+      { options: [{ label: 'Google Cloud Translation', value: '["google"]' }] },
+      {
+        label: 'Anthropic',
+        options: [
+          { label: 'HAIKU', value: '["anthropic","haiku"]' },
+          { label: 'SONNET', value: '["anthropic","sonnet"]' },
+        ],
+      },
+      {
+        label: 'Local',
+        options: [{ label: 'ORG/MODEL', value: '["customendpoint:Local","org/model"]' }],
+      },
+    ]);
+  });
+});
+
+describe('getSelectedTranslatorOptionValue()', () => {
+  it('should return the value of the selected service', () => {
+    expect(getSelectedTranslatorOptionValue()).toBe('["google"]');
+
+    mockPrefs.defaultTranslationService = 'anthropic';
+    expect(getSelectedTranslatorOptionValue()).toBe('["anthropic","haiku"]');
+  });
+});
+
+describe('selectTranslator()', () => {
+  it('should save the service and the model of the option in the preferences', () => {
+    selectTranslator('["customendpoint:Local","org/model"]');
+    expect(mockPrefs).toEqual({
+      defaultTranslationService: 'customendpoint:Local',
+      defaultTranslationModel: 'org/model',
+    });
+    expect(getSelectedTranslatorOptionValue()).toBe('["customendpoint:Local","org/model"]');
+
+    selectTranslator('["google"]');
+    expect(mockPrefs).toEqual({
       defaultTranslationService: 'google',
-    }),
-);
-
-vi.mock('$lib/services/user/prefs.svelte', () => ({
-  prefs: mockPrefs,
-}));
-
-describe('Translator Services Index', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockPrefs.defaultTranslationService = 'google';
-  });
-
-  describe('allTranslationServices', () => {
-    it('should export all available translation services', () => {
-      expect(allTranslationServices).toBeDefined();
-      expect(typeof allTranslationServices).toBe('object');
+      defaultTranslationModel: undefined,
     });
-
-    it('should include Google translator service', () => {
-      expect(allTranslationServices).toHaveProperty('google');
-      expect(allTranslationServices.google).toBeDefined();
-      expect(allTranslationServices.google.serviceId).toBe('google');
-    });
-
-    it('should include Gemini translator service', () => {
-      expect(allTranslationServices).toHaveProperty('google-ai');
-      expect(allTranslationServices['google-ai']).toBeDefined();
-      expect(allTranslationServices['google-ai'].serviceId).toBe('google-ai');
-    });
-
-    it('should include OpenAI translator service', () => {
-      expect(allTranslationServices).toHaveProperty('openai');
-      expect(allTranslationServices.openai).toBeDefined();
-      expect(allTranslationServices.openai.serviceId).toBe('openai');
-    });
-
-    it('should include DeepSeek translator service', () => {
-      expect(allTranslationServices).toHaveProperty('deepseek');
-      expect(allTranslationServices.deepseek).toBeDefined();
-      expect(allTranslationServices.deepseek.serviceId).toBe('deepseek');
-    });
-
-    it('should include Mistral AI translator service', () => {
-      expect(allTranslationServices).toHaveProperty('mistral');
-      expect(allTranslationServices.mistral).toBeDefined();
-      expect(allTranslationServices.mistral.serviceId).toBe('mistral');
-    });
-
-    it('should have all required properties for each service', () => {
-      const requiredProperties = [
-        'serviceId',
-        'serviceLabel',
-        'apiLabel',
-        'developerURL',
-        'apiKeyURL',
-        'apiKeyPattern',
-        'markdownSupported',
-        'availability',
-        'translate',
-      ];
-
-      Object.values(allTranslationServices).forEach((service) => {
-        requiredProperties.forEach((prop) => {
-          expect(service).toHaveProperty(prop);
-        });
-      });
-    });
-
-    it('should have unique service IDs', () => {
-      const serviceIds = Object.values(allTranslationServices).map((service) => service.serviceId);
-      const uniqueServiceIds = [...new Set(serviceIds)];
-
-      expect(serviceIds.length).toBe(uniqueServiceIds.length);
-    });
-
-    it('should have callable function properties', () => {
-      Object.values(allTranslationServices).forEach((service) => {
-        expect(typeof service.availability).toBe('function');
-        expect(typeof service.translate).toBe('function');
-      });
-    });
-
-    it('should have correct markdown support flags', () => {
-      expect(allTranslationServices.google.markdownSupported).toBe(false);
-      expect(allTranslationServices.openai.markdownSupported).toBe(true);
-      expect(allTranslationServices.deepseek.markdownSupported).toBe(true);
-    });
-  });
-
-  describe('machineTranslationServices', () => {
-    it('should only include the dedicated machine translation services', () => {
-      expect(machineTranslationServices).toEqual({ google: allTranslationServices.google });
-    });
-  });
-
-  describe('translator state', () => {
-    it('should default to Google translator', () => {
-      mockPrefs.defaultTranslationService = undefined;
-
-      expect(translator.current).toBe(allTranslationServices.google);
-    });
-
-    it('should follow the preference', () => {
-      mockPrefs.defaultTranslationService = 'openai';
-
-      expect(translator.current).toBe(allTranslationServices.openai);
-    });
-
-    it('should fall back to Google for an unknown service', () => {
-      mockPrefs.defaultTranslationService = 'deepl';
-
-      expect(translator.current).toBe(allTranslationServices.google);
-    });
-  });
-
-  describe('Service Integration', () => {
-    it('should allow accessing services by service ID', () => {
-      expect(allTranslationServices.google).toBeDefined();
-      expect(allTranslationServices.google.serviceId).toBe('google');
-    });
-
-    it('should provide consistent interface across all services', () => {
-      const serviceKeys = Object.keys(allTranslationServices);
-
-      expect(serviceKeys.length).toBeGreaterThan(0);
-
-      serviceKeys.forEach((key) => {
-        const service = allTranslationServices[key];
-
-        // Test service metadata
-        expect(typeof service.serviceId).toBe('string');
-        expect(typeof service.serviceLabel).toBe('string');
-        expect(typeof service.developerURL).toBe('string');
-        expect(typeof service.apiKeyURL).toBe('string');
-        expect(service.apiKeyPattern).toBeInstanceOf(RegExp);
-        expect(typeof service.markdownSupported).toBe('boolean');
-
-        // Test service functions
-        expect(typeof service.availability).toBe('function');
-        expect(typeof service.translate).toBe('function');
-      });
-    });
-  });
-
-  describe('Service Function Calls', () => {
-    it('should allow calling service functions from allTranslationServices', async () => {
-      const googleService = allTranslationServices.google;
-
-      // Mock the availability function to return a resolved promise
-      vi.mocked(googleService.availability).mockResolvedValue(true);
-
-      // Test function calls don't throw errors (functions are mocked)
-      await expect(
-        googleService.availability({ sourceLanguage: 'en', targetLanguage: 'fr' }),
-      ).resolves.toBe(true);
-    });
-
-    it('should properly mock service functions', async () => {
-      const googleService = allTranslationServices.google;
-
-      // Mock the availability function to return a resolved promise
-      vi.mocked(googleService.availability).mockResolvedValue(true);
-
-      await googleService.availability({ sourceLanguage: 'en', targetLanguage: 'fr' });
-
-      expect(googleService.availability).toHaveBeenCalledWith({
-        sourceLanguage: 'en',
-        targetLanguage: 'fr',
-      });
-    });
-
-    it('should allow mocking translate function calls', async () => {
-      const googleService = allTranslationServices.google;
-      // Mock the translate function to return a specific result
-      const mockTranslate = vi.mocked(googleService.translate);
-
-      mockTranslate.mockResolvedValueOnce(['Bonjour']);
-
-      const result = await googleService.translate(['Hello'], {
-        sourceLanguage: 'en',
-        targetLanguage: 'fr',
-        apiKey: 'test-key',
-      });
-
-      expect(result).toEqual(['Bonjour']);
-      expect(mockTranslate).toHaveBeenCalledWith(['Hello'], {
-        sourceLanguage: 'en',
-        targetLanguage: 'fr',
-        apiKey: 'test-key',
-      });
-    });
-  });
-
-  describe('Module Exports', () => {
-    it('should export the expected functions and objects', () => {
-      expect(typeof allTranslationServices).toBe('object');
-      expect(translator).toBeDefined();
-    });
-
-    it('should not export internal implementation details', () => {
-      // Ensure the module only exports what's intended for public use
-      const moduleKeys = Object.keys({ allTranslationServices, translator });
-
-      expect(moduleKeys).toContain('allTranslationServices');
-      expect(moduleKeys).toContain('translator');
-      expect(moduleKeys).toHaveLength(2);
-    });
+    expect(translator.current).toBe(google);
   });
 });

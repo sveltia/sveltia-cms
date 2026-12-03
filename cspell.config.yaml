@@ -31,6 +31,7 @@ ignorePaths:
   - src/lib/locales/{[^e]*,e[^n]*}.yaml
 words:
   - analyzing
+  - apikey
   - appinstalled
   - astrolicious
   - astros
@@ -54,6 +55,7 @@ words:
   - Codeberg
   - cooldown
   - crswap
+  - customendpoint
   - CVEs
   - danurbanowicz
   - Decap
@@ -129,6 +131,7 @@ words:
   - notranslate
   - objectformat
   - oids
+  - Ollama
   - onclickcapture
   - ondragovercapture
   - ondropcapture

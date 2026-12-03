@@ -2,7 +2,7 @@
   import { _ } from '@sveltia/i18n';
 
   import ApiKeySection from '$lib/components/settings/controls/api-key-section.svelte';
-  import { allAiServices } from '$lib/services/integrations/ai';
+  import { getAiServiceEntries } from '$lib/services/integrations/api-key-services';
 
   /**
    * @import { SettingsPanelOnChangeArgs } from '$lib/types/private';
@@ -20,7 +20,7 @@
 <ApiKeySection
   title={_('prefs.ai.api_keys.title')}
   description={_('prefs.ai.api_keys.description')}
-  entries={Object.entries(allAiServices)}
+  entries={getAiServiceEntries()}
   getFieldLabel={(service) => _('prefs.ai.field_label', { values: { service } })}
   {onChange}
 />
