@@ -1200,6 +1200,89 @@ describe('draft/update/locale', () => {
       expect(result.currentValues.ja.title).toBe('Existing');
     });
 
+    it('enables the default locale of an entry that only exists in another locale', () => {
+      vi.mocked(getField).mockImplementation(({ keyPath }) => {
+        if (keyPath === 'title') {
+          return { name: 'title', widget: 'string', i18n: true };
+        }
+
+        if (keyPath === 'category') {
+          return { name: 'category', widget: 'string', i18n: 'sync' };
+        }
+
+        if (keyPath === 'order') {
+          return { name: 'order', widget: 'number', i18n: 'duplicate' };
+        }
+
+        return undefined;
+      });
+      vi.mocked(getDefaultValues).mockReturnValue({ title: '', category: '', order: '' });
+
+      const frValues = { title: 'Titre', category: 'Général', order: 3 };
+
+      mockEntryDraft.currentLocales = { en: false, fr: true };
+      mockEntryDraft.currentValues = { fr: frValues };
+      mockEntryDraft.originalValues = { fr: { ...frValues } };
+
+      toggleLocale({ draft: mockEntryDraft, locale: 'en' });
+
+      expect(mockEntryDraft.currentLocales.en).toBe(true);
+      // The shared fields are copied from the French content, the translatable one left empty
+      expect(mockEntryDraft.currentValues.en).toEqual({
+        title: '',
+        category: 'Général',
+        order: 3,
+      });
+      expect(mockEntryDraft.currentValues.fr).toEqual(frValues);
+    });
+
+    it('copies from an enabled locale when the default locale has no content', () => {
+      vi.mocked(getField).mockImplementation(({ keyPath }) =>
+        keyPath === 'category' ? { name: 'category', widget: 'string', i18n: 'sync' } : undefined,
+      );
+      vi.mocked(getDefaultValues).mockReturnValue({ category: '' });
+
+      mockEntryDraft.currentLocales = { en: false, de: false, fr: true, ja: false };
+      mockEntryDraft.currentValues = {
+        de: { category: 'Allgemein' },
+        es: undefined,
+        fr: { category: 'Général' },
+        ja: undefined,
+      };
+
+      toggleLocale({ draft: mockEntryDraft, locale: 'ja' });
+
+      expect(mockEntryDraft.currentValues.ja).toEqual({ category: 'Général' });
+    });
+
+    it('leaves a `duplicate_if_empty` text field empty when copying from another locale', () => {
+      vi.mocked(getField).mockImplementation(({ keyPath }) =>
+        keyPath === 'summary'
+          ? { name: 'summary', widget: 'string', i18n: 'duplicate_if_empty' }
+          : undefined,
+      );
+      vi.mocked(getDefaultValues).mockReturnValue({ summary: '' });
+
+      mockEntryDraft.currentLocales = { en: false, fr: true };
+      mockEntryDraft.currentValues = { fr: { summary: 'Résumé' } };
+
+      toggleLocale({ draft: mockEntryDraft, locale: 'en' });
+
+      // The French text isn’t the default locale’s value, so it isn’t duplicated
+      expect(mockEntryDraft.currentValues.en).toEqual({ summary: '' });
+    });
+
+    it('enables a locale with only default values when no other locale has content', () => {
+      vi.mocked(getDefaultValues).mockReturnValue({ title: 'Default' });
+
+      mockEntryDraft.currentLocales = { en: false };
+      mockEntryDraft.currentValues = {};
+
+      toggleLocale({ draft: mockEntryDraft, locale: 'en' });
+
+      expect(mockEntryDraft.currentValues.en).toEqual({ title: 'Default' });
+    });
+
     it('should leave the draft unmodified when a locale is enabled and then disabled', () => {
       mockEntryDraft.originalLocales = { en: true, ja: false };
       mockEntryDraft.currentLocales = { en: true, ja: false };

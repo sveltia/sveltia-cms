@@ -105,54 +105,79 @@ const hasTemplateDefault = (field) => {
 };
 
 /**
- * Check whether the default locale holds the same Object field as the target locale under the
+ * Check whether the source locale holds the same Object field as the target locale under the
  * given key path, so its values can be copied to the new object. The key path may resolve to
  * another field there, through a list item or a parent object of another variable type, and the
  * object itself may be of another type.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
  * @param {FieldKeyPath} args.keyPath Key path of the Object field.
- * @param {FlattenedEntryContent} args.defaultLocaleContent Content of the default locale.
+ * @param {FlattenedEntryContent} args.sourceContent Content of the locale the values are copied
+ * from, usually the default locale.
  * @param {FlattenedEntryContent} args.targetContent Content of the target locale, which already
  * holds the type of the new object, if any.
  * @returns {boolean} Result.
  */
-const hasSameObject = ({ draft, keyPath, defaultLocaleContent, targetContent }) => {
+const hasSameObject = ({ draft, keyPath, sourceContent, targetContent }) => {
   const getFieldArgs = getDraftFieldArgs(draft, { keyPath, valueMap: targetContent });
   const fieldConfig = getField(getFieldArgs);
 
-  if (
-    !fieldConfig ||
-    getField({ ...getFieldArgs, valueMap: defaultLocaleContent }) !== fieldConfig
-  ) {
+  if (!fieldConfig || getField({ ...getFieldArgs, valueMap: sourceContent }) !== fieldConfig) {
     return false;
   }
 
   const { types, typeKey = 'type' } = /** @type {ObjectFieldWithTypes} */ (fieldConfig);
   const typeKeyPath = `${keyPath}.${typeKey}`;
 
-  return !types || defaultLocaleContent[typeKeyPath] === targetContent[typeKeyPath];
+  return !types || sourceContent[typeKeyPath] === targetContent[typeKeyPath];
 };
 
 /**
- * Populate the given localized content with values from the default locale.
+ * Get the locale whose values populate the given locale’s new content: the default locale, unless
+ * it has no content, as for an entry that only exists in another locale. Then it’s the first other
+ * locale holding content, an enabled one if any.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {InternalLocaleCode} args.targetLanguage Target locale.
+ * @returns {InternalLocaleCode | undefined} Source locale, or `undefined` if no other locale has
+ * content.
+ */
+const getSourceLocale = ({ draft, targetLanguage }) => {
+  const { currentLocales, currentValues } = draft;
+  const { defaultLocale } = getDraftI18nConfig(draft);
+
+  if (currentValues[defaultLocale]) {
+    return defaultLocale;
+  }
+
+  const locales = Object.keys(currentValues).filter(
+    (locale) => locale !== targetLanguage && !!currentValues[locale],
+  );
+
+  return locales.find((locale) => currentLocales[locale]) ?? locales[0];
+};
+
+/**
+ * Populate the given localized content with values from the default locale, or from another locale
+ * if the default locale has no content (see `getSourceLocale()`).
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
  * @param {FlattenedEntryContent} args.content Original content for the current locale.
  * @param {InternalLocaleCode} args.targetLanguage Target locale.
  * @param {FieldKeyPath} [args.keyPathPrefix] Key path of the parent Object field being populated,
  * e.g. `blocks.0.image`. When specified, only the keys under that key path are returned, so
- * unrelated default locale fields — including list items that don’t exist in the target locale —
- * are not copied over. The whole default locale content is still used to look up field
+ * unrelated source locale fields — including list items that don’t exist in the target locale —
+ * are not copied over. The whole source locale content is still used to look up field
  * configurations, which requires sibling keys such as a variable type key. Nothing is copied if the
- * default locale holds another object under the key path, e.g. one of another type.
+ * source locale holds another object under the key path, e.g. one of another type.
  * @returns {FlattenedEntryContent} Updated content.
  */
 export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPathPrefix }) => {
   const { collection, fields, currentValues } = draft;
   const { defaultLocale } = getDraftI18nConfig(draft);
+  const sourceLocale = getSourceLocale({ draft, targetLanguage });
   /** @type {FlattenedEntryContent} */
-  const defaultLocaleContent = toRaw(currentValues[defaultLocale]);
+  const sourceContent = sourceLocale ? toRaw(currentValues[sourceLocale]) : {};
 
   /**
    * Pick the values under the key path of the Object field being populated.
@@ -164,25 +189,25 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
       Object.entries(values).filter(([keyPath]) => keyPath.startsWith(`${keyPathPrefix}.`)),
     );
 
-  // The default locale’s values under the key path may belong to another object, in which case the
+  // The source locale’s values under the key path may belong to another object, in which case the
   // new one only gets its default values, just like in the default locale
   if (
     keyPathPrefix !== undefined &&
     !hasSameObject({
       draft,
       keyPath: keyPathPrefix,
-      defaultLocaleContent,
+      sourceContent,
       targetContent: currentValues[targetLanguage] ?? {},
     })
   ) {
     return pickObjectValues(content);
   }
 
-  // URL aliases are redirects from the previous paths of each locale, added on save, so the default
+  // URL aliases are redirects from the previous paths of each locale, added on save, so the source
   // locale’s don’t apply to another locale
-  removeAliases(defaultLocaleContent, getAliasesKey({ collection, fields }));
+  removeAliases(sourceContent, getAliasesKey({ collection, fields }));
 
-  const newContent = { ...toRaw(content), ...defaultLocaleContent };
+  const newContent = { ...toRaw(content), ...sourceContent };
   const getFieldArgs = getDraftFieldArgs(draft, { valueMap: newContent });
   /** @type {string[]} */
   const noI18nFieldKeys = [];
@@ -208,18 +233,19 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
 
     // Reset the field value to the default value or an empty string if the field is a text-like
     // field type and i18n is enabled, because the content would likely be translated by the user.
-    // Otherwise, the content would be copied from the default locale. A `duplicate_if_empty` field
-    // keeps the default locale’s value until the user enters one of their own
+    // Otherwise, the content would be copied from the source locale. A `duplicate_if_empty` field
+    // keeps the default locale’s value until the user enters one of their own, but not another
+    // locale’s, which is in another language
     if (
       TEXT_FIELD_TYPES.includes(fieldType) &&
       isFieldTranslatable(i18n) &&
-      i18n !== 'duplicate_if_empty'
+      (i18n !== 'duplicate_if_empty' || sourceLocale !== defaultLocale)
     ) {
       newContent[keyPath] = content[keyPath] ?? '';
     }
 
     // A translatable field holding a value unique to the locale gets one of its own rather than the
-    // default locale’s, just like each locale of a new draft does. A UUID field keeps a UUID the
+    // source locale’s, just like each locale of a new draft does. A UUID field keeps a UUID the
     // locale already has (see `fillUuidValues()`); a Compute field generating UUIDs is cleared,
     // and a Hidden field whose default is a template, like `{{locale}}` or `{{uuid}}`, gets it
     // filled in again (see `getRenewedUniqueValue()`). A Hidden field with a static default is
@@ -239,25 +265,22 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
       }
     }
 
-    // A value copied from the default locale may be a Relation field value holding that locale as a
+    // A value copied from the source locale may be a Relation field value holding that locale as a
     // prefix, or a DateTime field value written in its language with the `localize_format` option,
     // so localize it for the target locale
-    if (keyPath in defaultLocaleContent) {
+    if (keyPath in sourceContent) {
       newContent[keyPath] = getLocalizedFieldValue({
         fieldConfig: field,
         value: newContent[keyPath],
-        sourceLocale: defaultLocale,
+        // The value was copied, so there is a source locale
+        sourceLocale: /** @type {InternalLocaleCode} */ (sourceLocale),
         targetLocale: targetLanguage,
       });
     }
 
     // Remove `null` values for object fields if i18n is enabled and the field is enabled in the
-    // default locale, otherwise the subfields will not be saved in the current locale
-    if (
-      fieldType === 'object' &&
-      isFieldLocalized(i18n) &&
-      defaultLocaleContent[keyPath] !== null
-    ) {
+    // source locale, otherwise the subfields will not be saved in the current locale
+    if (fieldType === 'object' && isFieldLocalized(i18n) && sourceContent[keyPath] !== null) {
       delete newContent[keyPath];
     }
 
@@ -268,7 +291,7 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
     }
   });
 
-  // A KeyValue field with the `duplicate_keys` strategy takes its keys from the default locale but
+  // A KeyValue field with the `duplicate_keys` strategy takes its keys from the source locale but
   // not its values, which are left for the user to fill in like a translatable text field. The
   // merged content holds the pairs of every such field that is still enabled in this locale
   getDuplicateKeysFieldKeyPaths({
@@ -278,7 +301,7 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
     setPairs(
       newContent,
       keyPath,
-      getPairsFromContent(defaultLocaleContent, keyPath).map(([key]) => [
+      getPairsFromContent(sourceContent, keyPath).map(([key]) => [
         key,
         content[`${keyPath}.${key}`] ?? '',
       ]),
