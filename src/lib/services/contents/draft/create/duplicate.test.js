@@ -661,6 +661,41 @@ describe('contents/draft/create/duplicate', () => {
       expect(newDraft.currentValues.ja.hiddenField).toBe('new-value-en');
     });
 
+    it('should renew duplicated values in another locale if the default locale has none', async () => {
+      // An entry that only exists in other locales, e.g. with the `multiple_folders` structure
+      mockEntryDraft.currentValues = {
+        ja: { hiddenField: 'old-value', id: 'old-uuid' },
+        fr: { hiddenField: 'old-value', id: 'old-uuid' },
+      };
+
+      const hiddenField = { widget: 'hidden', default: '{{uuid}}', i18n: 'duplicate' };
+      const uuidField = { widget: 'uuid', i18n: 'duplicate' };
+
+      mockGetField.mockImplementation((/** @type {any} */ { keyPath }) =>
+        keyPath === 'hiddenField' ? hiddenField : keyPath === 'id' ? uuidField : undefined,
+      );
+
+      mockGetHiddenFieldDefaultValueMap.mockReturnValue({ hiddenField: 'new-value' });
+      mockGetInitialUuidValue.mockReturnValue('new-uuid');
+
+      const newDraft = /** @type {any} */ (await duplicateDraft(entryDraft));
+
+      // The first locale stands in for the default locale, with the real default locale still
+      // given for the localized default value
+      expect(mockGetHiddenFieldDefaultValueMap).toHaveBeenCalledOnce();
+      expect(mockGetHiddenFieldDefaultValueMap).toHaveBeenCalledWith({
+        fieldConfig: hiddenField,
+        keyPath: 'hiddenField',
+        locale: 'ja',
+        defaultLocale: 'en',
+      });
+      expect(mockGetInitialUuidValue).toHaveBeenCalledOnce();
+      expect(newDraft.currentValues).toEqual({
+        ja: { hiddenField: 'new-value', id: 'new-uuid' },
+        fr: { hiddenField: 'new-value', id: 'new-uuid' },
+      });
+    });
+
     it('should copy a duplicated hidden field’s list value without sharing it', async () => {
       // The default locale comes after the other one, so its new value isn’t there yet when the
       // other locale is reset
@@ -1109,7 +1144,7 @@ describe('contents/draft/create/duplicate', () => {
   });
 
   describe('propagateDuplicatedValues', () => {
-    it('copies the default locale’s Hidden values and fills the cleared UUIDs left empty', () => {
+    it('copies the source locale’s Hidden values and fills the cleared UUIDs left empty', () => {
       mockGetField.mockReturnValue(undefined);
       mockGetInitialUuidValue.mockReturnValue('fresh-uuid');
 
@@ -1123,7 +1158,7 @@ describe('contents/draft/create/duplicate', () => {
 
       propagateDuplicatedValues({
         currentValues,
-        defaultLocale: 'en',
+        sourceLocale: 'en',
         getFieldArgs: { collectionName: 'posts', fileName: undefined, isIndexFile: false },
         duplicatedHiddenFieldMap: new Map([['ja', new Set(['tags', 'missing'])]]),
         clearedUuidFieldMap: new Map([['ja', new Map([['items.0.id', uuidField]])]]),

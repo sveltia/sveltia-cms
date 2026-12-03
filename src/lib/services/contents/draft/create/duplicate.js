@@ -11,6 +11,7 @@ import {
 import { showDuplicateToast } from '$lib/services/contents/editor';
 import { getAliasesKey, removeAliases } from '$lib/services/contents/entry/aliases';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
+import { getEntryDisplayLocale } from '$lib/services/contents/entry/paths';
 import { getInitialValue as getInitialUuidValue } from '$lib/services/contents/fields/uuid/helpers';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import { isFieldTranslatable } from '$lib/services/contents/i18n/fields';
@@ -55,25 +56,29 @@ const findHiddenField = ({ keyPath, ...getFieldArgs }) => {
 /**
  * Reset the values of a locale that must be unique to each entry: remove the canonical slug, the
  * URL aliases and the manual sort order, and give the UUID, Compute and Hidden fields new values.
- * The value map is modified in place.
+ * The value map is modified in place. The source locale gets new values for its duplicated fields
+ * as well, which the other locales then take (see {@link propagateDuplicatedValues}).
  * @param {object} args Arguments.
  * @param {Omit<GetFieldArgs, 'valueMap' | 'keyPath'>} args.getFieldArgs Arguments for
  * `getField()`, without the value map and the key path.
  * @param {InternalLocaleCode} args.locale Locale code.
  * @param {InternalLocaleCode} args.defaultLocale Default locale code.
+ * @param {InternalLocaleCode} [args.sourceLocale] Locale the duplicated fields take their new
+ * values from: the default locale, unless the entry doesn’t exist in it (see `duplicateDraft()`).
  * @param {FlattenedEntryContent} args.valueMap Detached copy of the locale’s values.
  * @param {string} args.canonicalSlugKey Property name of the canonical slug.
  * @param {string | undefined} args.aliasesKey Property name of the entry’s URL aliases.
  * @param {string | undefined} args.orderFieldKey Property name of the entry order field.
  * @returns {{ duplicatedHiddenKeyPaths: Set<FieldKeyPath>, clearedUuidFields: Map<FieldKeyPath,
- * UuidField> }} Key paths of the duplicated Hidden fields, which take the default locale’s new
+ * UuidField> }} Key paths of the duplicated Hidden fields, which take the source locale’s new
  * values once those are in place, and the duplicated UUID fields cleared for the same reason, along
- * with their configuration. Both are only populated in a non-default locale.
+ * with their configuration. Both are only populated in a locale other than the source locale.
  */
 export const resetUniqueValues = ({
   getFieldArgs: baseGetFieldArgs,
   locale,
   defaultLocale,
+  sourceLocale = defaultLocale,
   valueMap,
   canonicalSlugKey,
   aliasesKey,
@@ -110,7 +115,7 @@ export const resetUniqueValues = ({
       return;
     }
 
-    if (locale === defaultLocale || isFieldTranslatable(fieldConfig.i18n)) {
+    if (locale === sourceLocale || isFieldTranslatable(fieldConfig.i18n)) {
       if (hidden) {
         // An object or array value is flattened into key paths below the field’s own, e.g.
         // `tags.0`, which are replaced along with it once all the old values are gone
@@ -126,8 +131,8 @@ export const resetUniqueValues = ({
         });
       }
     } else if (
-      // A duplicated field takes the default locale’s new value, once that’s in place. A Compute
-      // field is left alone, as the default locale’s new value is copied to it, so every locale
+      // A duplicated field takes the source locale’s new value, once that’s in place. A Compute
+      // field is left alone, as the source locale’s new value is copied to it, so every locale
       // shares the same UUIDs
       (hidden || fieldConfig.widget === 'uuid') &&
       isDuplicatedField({
@@ -139,7 +144,7 @@ export const resetUniqueValues = ({
         delete valueMap[keyPath];
         duplicatedHiddenKeyPaths.add(hidden.keyPath);
       } else {
-        // Cleared for `fillUuidValues()` to copy the default locale’s new value
+        // Cleared for `fillUuidValues()` to copy the source locale’s new value
         valueMap[keyPath] = '';
         clearedUuidFields.set(keyPath, /** @type {UuidField} */ (fieldConfig));
       }
@@ -156,40 +161,43 @@ export const resetUniqueValues = ({
 };
 
 /**
- * Give the duplicated fields in the non-default locales the default locale’s new values, once
+ * Give the duplicated fields in the other locales the source locale’s new values, once
  * {@link resetUniqueValues} has run for every locale. The content map is modified in place.
  * @param {object} args Arguments.
  * @param {LocaleContentMap} args.currentValues Detached copies of the values of every locale.
- * @param {InternalLocaleCode} args.defaultLocale Default locale code.
+ * @param {InternalLocaleCode} args.sourceLocale Locale the duplicated fields take their values
+ * from, usually the default locale (see `duplicateDraft()`).
  * @param {Omit<GetFieldArgs, 'valueMap' | 'keyPath'>} args.getFieldArgs Arguments for
  * `getField()`, without the value map and the key path.
  * @param {Map<InternalLocaleCode, Set<FieldKeyPath>>} args.duplicatedHiddenFieldMap Key paths of
- * the duplicated Hidden fields in each non-default locale.
+ * the duplicated Hidden fields in each locale other than the source locale.
  * @param {Map<InternalLocaleCode, Map<FieldKeyPath, UuidField>>} args.clearedUuidFieldMap
- * Duplicated UUID fields cleared in each non-default locale, along with their configuration.
+ * Duplicated UUID fields cleared in each locale other than the source locale, along with their
+ * configuration.
  */
 export const propagateDuplicatedValues = ({
   currentValues,
-  defaultLocale,
+  sourceLocale,
   getFieldArgs,
   duplicatedHiddenFieldMap,
   clearedUuidFieldMap,
 }) => {
-  const defaultValueMap = currentValues[defaultLocale];
+  const sourceValueMap = currentValues[sourceLocale];
 
-  // A duplicated field holds the same value in every locale, so the other locales take the default
+  // A duplicated field holds the same value in every locale, so the other locales take the source
   // locale’s new value rather than keeping the original entry’s or getting one of their own
   duplicatedHiddenFieldMap.forEach((keyPaths, locale) => {
     keyPaths.forEach((keyPath) => {
-      if (keyPath in defaultValueMap) {
-        currentValues[locale][keyPath] = structuredClone(defaultValueMap[keyPath]);
+      if (keyPath in sourceValueMap) {
+        currentValues[locale][keyPath] = structuredClone(sourceValueMap[keyPath]);
       }
     });
   });
 
-  fillUuidValues({ contentMap: currentValues, defaultLocale, getFieldArgs });
+  // `fillUuidValues()` copies the duplicated UUIDs from the locale given as the default locale
+  fillUuidValues({ contentMap: currentValues, defaultLocale: sourceLocale, getFieldArgs });
 
-  // A list item that only exists in another locale has no default locale’s value to copy, so it
+  // A list item that only exists in another locale has no source locale’s value to copy, so it
   // gets a UUID of its own rather than keeping the original entry’s or being left empty
   clearedUuidFieldMap.forEach((fieldMap, locale) => {
     fieldMap.forEach((fieldConfig, keyPath) => {
@@ -285,6 +293,13 @@ export const duplicateDraft = async (entryDraft) => {
     ]),
   );
 
+  // An entry can lack the default locale, e.g. with the `multiple_folders` structure when only
+  // another locale’s file is there. The first locale with values then stands in for it as the
+  // source of the duplicated fields’ new values. A draft always has an enabled locale
+  const sourceLocale = /** @type {InternalLocaleCode} */ (
+    getEntryDisplayLocale(currentValues, defaultLocale)
+  );
+
   /** @type {Map<InternalLocaleCode, Set<FieldKeyPath>>} */
   const duplicatedHiddenFieldMap = new Map();
   /** @type {Map<InternalLocaleCode, Map<FieldKeyPath, UuidField>>} */
@@ -295,6 +310,7 @@ export const duplicateDraft = async (entryDraft) => {
       getFieldArgs,
       locale,
       defaultLocale,
+      sourceLocale,
       valueMap,
       canonicalSlugKey,
       aliasesKey,
@@ -307,7 +323,7 @@ export const duplicateDraft = async (entryDraft) => {
 
   propagateDuplicatedValues({
     currentValues,
-    defaultLocale,
+    sourceLocale,
     getFieldArgs,
     duplicatedHiddenFieldMap,
     clearedUuidFieldMap,
