@@ -28,10 +28,16 @@
     getInsertedResources,
     getLocationResources,
     getPickedFolderPublicPaths,
+    getRetrievalLibraryName,
     getStockAssetProviderEntries,
     isFolderOffered,
     sortServicesByName,
   } from '$lib/services/assets/browser/select-assets-dialog.svelte';
+  import {
+    getRetrievalErrorKey,
+    isRetrievableURL,
+    retrieveFileFromURL,
+  } from '$lib/services/assets/browser/url-retrieval';
   import { fillLibraryPrefix } from '$lib/services/assets/external/prefix';
   import { hasFixedPath } from '$lib/services/assets/fixed-path';
   import { assetsLocked } from '$lib/services/assets/folders';
@@ -67,6 +73,7 @@
    * } from '$lib/types/private';
    * @import { MediaField, MediaLibraries, StockAssetProviderName } from '$lib/types/public';
    * @import { FolderAssetListingOptions } from '$lib/services/contents/fields/file/listing.svelte';
+   * @import { URLRetrievalError } from '$lib/services/assets/browser/url-retrieval';
    */
 
   /**
@@ -143,6 +150,18 @@
   let externalAssetsPanel = $state();
   /** Whether the pending files have been rejected, as the location offered can’t take them. */
   let pendingFilesRejected = $state(false);
+  /** Whether the file at the URL entered is being retrieved. */
+  let retrieving = $state(false);
+  /**
+   * Why the file at the URL entered couldn’t be retrieved, if it couldn’t.
+   * @type {URLRetrievalError | undefined}
+   */
+  let retrievalError = $state();
+  /**
+   * Controller to cancel the retrieval in progress, if any.
+   * @type {AbortController | undefined}
+   */
+  let retrievalController = undefined;
 
   /**
    * View of the asset list, given to the view switcher, which is only rendered once it’s set.
@@ -173,6 +192,18 @@
   );
   /** Names of the media libraries marked with the `default` option, in order of precedence. */
   const preferredLibraryNames = $derived(getPreferredLibraryNames(fieldConfig));
+  /**
+   * Location a file retrieved from the URL entered goes to, the same as a file dropped on the
+   * field. Retrieving isn’t offered without one.
+   */
+  const retrievalLibraryName = $derived(
+    getRetrievalLibraryName({
+      assetLibraryFolderMap,
+      isDefaultLibraryEnabled,
+      cloudServiceEntries: enabledCloudServiceEntries,
+      preferredLibraryNames,
+    }),
+  );
   /**
    * Name of the selected location: the first location marked with the `default` option that’s
    * offered, or else the first location offered, until the user picks another, and again whenever
@@ -390,9 +421,82 @@
   };
 
   /**
+   * Cancel the retrieval in progress, if any, and clear the result of the last one.
+   */
+  const resetRetrieval = () => {
+    retrievalController?.abort();
+    retrievalController = undefined;
+    retrieving = false;
+    retrievalError = undefined;
+  };
+
+  /**
+   * Retrieve the file at the URL entered and store it where a file dropped on the field goes: add
+   * it to the field’s default folder and select it, or upload it to the cloud storage service. If
+   * it can’t be retrieved, typically because the server doesn’t allow cross-origin requests, tell
+   * the user why; the URL can still be inserted as is.
+   */
+  const retrieveURL = async () => {
+    const destination = retrievalLibraryName;
+
+    /* v8 ignore next 3 -- the button is only shown with a destination */
+    if (!destination) {
+      return;
+    }
+
+    resetRetrieval();
+
+    const controller = new AbortController();
+
+    retrievalController = controller;
+    retrieving = true;
+
+    const { file, error } = await retrieveFileFromURL({
+      url: enteredURL,
+      kind,
+      maxSize: getDefaultMediaLibraryOptions({ fieldConfig }).config.max_file_size,
+      signal: controller.signal,
+    });
+
+    // The URL or the location has been changed, or the dialog closed, in the meantime
+    if (controller.signal.aborted) {
+      return;
+    }
+
+    retrievalController = undefined;
+    retrieving = false;
+
+    if (!file) {
+      retrievalError = error;
+
+      return;
+    }
+
+    libraryName = destination;
+    subfolderPath = '';
+    selectedSubfolderPaths = [];
+    selectedResources = [];
+
+    if (getDefaultLibraryFolderKey(destination) !== undefined) {
+      await onDrop([file]);
+
+      // The user declined to replace an existing file with the same name, so the URL entered is
+      // selected again, to be inserted as is or retrieved under another name later
+      if (!selectedResources.length) {
+        libraryName = 'enter-url';
+        selectedResources = getLocationResources({ libraryName, enteredURL });
+      }
+    } else {
+      // The cloud storage service’s panel uploads the file once it can, and selects it
+      pendingFiles = [file];
+    }
+  };
+
+  /**
    * Reset all the values.
    */
   const resetValues = () => {
+    resetRetrieval();
     enteredURL = '';
     rawSearchTerms = '';
     subfolderPath = '';
@@ -572,6 +676,7 @@
         controlsId="{elementIdPrefix}-content-pane"
         onChange={(name) => {
           libraryName = name;
+          resetRetrieval();
           // Files dropped on the field were meant for the location first offered
           pendingFiles = [];
           subfolderPath = '';
@@ -626,9 +731,31 @@
             flex
             aria-labelledby="{elementIdPrefix}-url-label"
             oninput={() => {
+              resetRetrieval();
               selectedResources = getLocationResources({ libraryName, enteredURL });
             }}
           />
+          {#if retrievalLibraryName}
+            <div role="none" class="retrieval">
+              <Button
+                variant="tertiary"
+                label={_('assets_dialog.retrieve_url')}
+                disabled={retrieving || !isRetrievableURL(enteredURL)}
+                onclick={retrieveURL}
+              />
+              <div role="status" class="retrieval-status">
+                {#if retrieving}
+                  {_('assets_dialog.retrieving_url')}
+                {/if}
+              </div>
+              {#if retrievalError}
+                {@const key = getRetrievalErrorKey(retrievalError, kind)}
+                <Alert status="error">
+                  {_(`assets_dialog.retrieve_url_error.${key}`)}
+                </Alert>
+              {/if}
+            </div>
+          {/if}
         </EmptyState>
       {/if}
       {#each enabledExternalServiceEntries as [serviceId, serviceProps] (serviceId)}
@@ -738,6 +865,17 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .retrieval {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .retrieval-status {
+    font-size: var(--sui-font-size-small);
   }
 
   .filter-tools {

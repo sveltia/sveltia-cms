@@ -130,6 +130,59 @@ test('enters an external URL', async ({ cms, page }) => {
     );
 });
 
+test('retrieves the image at an external URL, if the server allows it', async ({ cms, page }) => {
+  const kite = createPNG({ color: [12, 34, 56] });
+
+  // Playwright answers a fulfilled cross-origin request as if CORS were allowed, so a server that
+  // doesn’t allow it is simulated with a failed request, which is what `fetch()` reports either way
+  await page.route('https://images.example.com/**', (route) =>
+    route.request().url().endsWith('/kite.png')
+      ? route.fulfill({ contentType: 'image/png', body: kite })
+      : route.abort('failed'),
+  );
+
+  const editor = await createNote(page, 'Kite');
+  const cover = getField(editor, 'Cover', { exact: true });
+
+  await cover.getByRole('button', { name: 'Browse' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Select Image' });
+  const input = dialog.getByRole('textbox', { name: 'Enter URL of the image:' });
+  const retrieve = dialog.getByRole('button', { name: 'Retrieve if Possible' });
+
+  await selectOption(dialog.getByRole('option', { name: 'Enter URL' }));
+
+  // Without CORS, the URL can only be inserted as is
+  await input.fill('https://images.example.com/blocked.png');
+  await retrieve.click();
+  await expect(dialog.getByRole('alert')).toContainText('its server doesn’t allow it');
+  await expect(dialog.getByRole('button', { name: 'Insert' })).toBeEnabled();
+
+  await input.fill('https://images.example.com/kite.png');
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await retrieve.click();
+
+  // The image is added to the field’s folder, and selected
+  await expect(dialog.getByRole('option', { name: 'Global Assets' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(
+    dialog.getByRole('listbox', { name: 'Available Images' }).getByRole('option', {
+      name: 'kite.png',
+    }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await dialog.getByRole('button', { name: 'Insert' }).click();
+
+  await expect(cover.getByRole('button', { name: 'Replace Image' })).toBeVisible();
+  await editor.getByRole('button', { name: 'Save' }).click();
+
+  await expect
+    .poll(async () => (await cms.readRepo())['content/notes/kite.md'])
+    .toBe("---\ntitle: Kite\ncover: /uploads/kite.png\nattachment: ''\ngallery: []\n---\n");
+  expect(await cms.readRepoFile('static/uploads/kite.png')).toEqual(kite);
+});
+
 test('writes an uploaded image only when the entry is saved', async ({ cms, page }) => {
   const kite = createPNG({ color: [255, 255, 0] });
   const editor = await createNote(page, 'Kite');

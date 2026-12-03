@@ -2341,6 +2341,16 @@ assets_dialog:
   enter_url: Enter URL
   enter_file_url: 'Enter URL of the file:'
   enter_image_url: 'Enter URL of the image:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: Retrieve if Possible
+  retrieving_url: Retrieving…
+  retrieve_url_error:
+    network: The file couldn’t be retrieved, probably because its server doesn’t allow it. You can still insert the URL as is, or download the file and upload it.
+    http: The server returned an error. Check the URL and try again, or insert the URL as is.
+    image_type: The URL doesn’t point to an image.
+    file_type: The URL points to a web page, not a file.
+    size: The file exceeds the size limit.
+    timeout: The server took too long to respond. Please try again later, or insert the URL as is.
 
   # Large file warning dialog
   large_file:

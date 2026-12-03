@@ -7,6 +7,7 @@ import {
   findPreferredLibraryName,
   getPreferredLibraryNames,
   getUploadableServiceEntries,
+  getUploadServiceId,
   mergeLibraryOptions,
   resolveLibraryOptions,
 } from '$lib/services/integrations/media-libraries/options';
@@ -411,5 +412,24 @@ describe('findPreferredLibraryName()', () => {
         uploadRequired: true,
       }),
     ).toBe('aws_s3');
+  });
+});
+
+describe('getUploadServiceId()', () => {
+  const cloudServiceEntries = [
+    ['cloudinary', {}],
+    ['aws_s3', { upload: vi.fn() }],
+    ['cloudflare_r2', { upload: vi.fn() }],
+  ];
+
+  test('returns the marked service that can upload, or else the first one that can', () => {
+    expect(
+      getUploadServiceId({
+        preferredLibraryNames: ['default', 'cloudinary', 'cloudflare_r2'],
+        cloudServiceEntries,
+      }),
+    ).toBe('cloudflare_r2');
+    expect(getUploadServiceId({ cloudServiceEntries })).toBe('aws_s3');
+    expect(getUploadServiceId({ cloudServiceEntries: [['cloudinary', {}]] })).toBeUndefined();
   });
 });

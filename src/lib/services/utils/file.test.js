@@ -12,7 +12,9 @@ import {
   getByteSize,
   getDirName,
   getGitHash,
+  getTimestampFileName,
   isEquivalentFileExtension,
+  matchFileExtensionToType,
   normalizeFolderPath,
   processUniqueFiles,
   readBlobAsFile,
@@ -848,5 +850,41 @@ describe('startUniqueFileTasks() and processUniqueFiles()', () => {
 
     expect(await processUniqueFiles(files, task)).toEqual(['a.png', 'b.png']);
     expect(task).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('getTimestampFileName()', () => {
+  test('formats the current date and time', () => {
+    vi.useFakeTimers({ now: new Date(2026, 8, 12, 10, 30, 0) });
+
+    try {
+      expect(getTimestampFileName('png')).toBe('20260912-103000.png');
+      expect(getTimestampFileName('webp', '-2')).toBe('20260912-103000-2.webp');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('matchFileExtensionToType()', () => {
+  test('keeps an extension that matches the type', () => {
+    expect(matchFileExtensionToType('cat.jpeg', 'image/jpeg')).toBe('cat.jpeg');
+    expect(matchFileExtensionToType('cat.PNG', 'image/png')).toBe('cat.PNG');
+  });
+
+  test('keeps the name as is without a known type or a name', () => {
+    expect(matchFileExtensionToType('cat.xyz', '')).toBe('cat.xyz');
+    expect(matchFileExtensionToType('cat.xyz', 'application/x-unknown-thing')).toBe('cat.xyz');
+    expect(matchFileExtensionToType('', 'image/png')).toBe('');
+  });
+
+  test('replaces a known extension or that of a script', () => {
+    expect(matchFileExtensionToType('cat.gif', 'image/png')).toBe('cat.png');
+    expect(matchFileExtensionToType('image.php', 'image/webp')).toBe('image.webp');
+  });
+
+  test('adds an extension to a name without one, or with an unknown one', () => {
+    expect(matchFileExtensionToType('cat', 'image/png')).toBe('cat.png');
+    expect(matchFileExtensionToType('photo.2026', 'image/jpeg')).toBe('photo.2026.jpg');
   });
 });

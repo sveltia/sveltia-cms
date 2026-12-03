@@ -1,8 +1,14 @@
 import { getAssetKey } from '$lib/services/assets';
 import { hasFixedPath } from '$lib/services/assets/fixed-path';
 import { getFolderPublicPath } from '$lib/services/assets/info';
+import { isCmsFolderPath } from '$lib/services/assets/reserved';
 import { getRelativePath } from '$lib/services/assets/subfolders';
-import { findPreferredLibraryName } from '$lib/services/integrations/media-libraries/options';
+import { getDefaultAssetFolder } from '$lib/services/contents/fields/file/helpers';
+import { getDroppedFileDestination } from '$lib/services/contents/fields/file/resources';
+import {
+  findPreferredLibraryName,
+  getUploadServiceId,
+} from '$lib/services/integrations/media-libraries/options';
 import {
   allStockAssetProviders,
   getStockAssetMediaLibraryOptions,
@@ -154,6 +160,56 @@ export const getInitialLibraryName = ({
     externalServiceEntries[0] ?? [''];
 
   return serviceId;
+};
+
+/**
+ * Get the name of the location a file retrieved from a URL goes to: the one files dropped on the
+ * field go to, which is the field’s default repository folder or a cloud storage service that can
+ * upload them. Like dropping, retrieving isn’t offered if no location can take the file, or if
+ * several can and none is marked with the `default` option, to avoid confusion about where the
+ * file will be stored.
+ * @param {object} args Arguments.
+ * @param {AssetLibraryFolderMap} args.assetLibraryFolderMap Asset library folder map.
+ * @param {boolean} args.isDefaultLibraryEnabled Whether the default media library is enabled.
+ * @param {[string, MediaLibraryService][]} args.cloudServiceEntries Cloud storage services offered.
+ * @param {string[]} [args.preferredLibraryNames] Names of the media libraries marked with the
+ * `default` option, in order of precedence. `default` stands for the repository.
+ * @returns {string | undefined} Library name, e.g. `default-collection` or `aws-s3`, or `undefined`
+ * if the file can’t be stored.
+ */
+export const getRetrievalLibraryName = ({
+  assetLibraryFolderMap,
+  isDefaultLibraryEnabled,
+  cloudServiceEntries,
+  preferredLibraryNames = [],
+}) => {
+  const folder = isDefaultLibraryEnabled ? getDefaultAssetFolder(assetLibraryFolderMap) : undefined;
+
+  // The folder has to be offered in the dialog, and writable: a folder the CMS itself is served
+  // from, such as `admin`, can’t be changed either
+  const folderKey =
+    folder && !folder.readonly && !isCmsFolderPath(folder.internalPath ?? '')
+      ? Object.entries(assetLibraryFolderMap).find(
+          ([, entry]) => entry.enabled && entry.folder === folder,
+        )?.[0]
+      : undefined;
+
+  const { destination, ambiguous } = getDroppedFileDestination({
+    repositoryAvailable: !!folderKey,
+    cloudServiceEntries,
+    preferredLibraryNames,
+  });
+
+  if (!destination || ambiguous) {
+    return undefined;
+  }
+
+  if (destination === 'repository') {
+    return getDefaultLibraryName(/** @type {string} */ (folderKey));
+  }
+
+  // A cloud destination means a service can upload the file
+  return /** @type {string} */ (getUploadServiceId({ preferredLibraryNames, cloudServiceEntries }));
 };
 
 /**

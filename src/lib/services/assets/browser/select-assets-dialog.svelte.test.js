@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import { getFolderPublicPath } from '$lib/services/assets/info';
+import { isCmsFolderPath } from '$lib/services/assets/reserved';
 import { getStockAssetMediaLibraryOptions } from '$lib/services/integrations/media-libraries/stock';
 import { createMockAssetFolder } from '$lib/test/factories';
 
@@ -13,6 +14,7 @@ import {
   getInsertedResources,
   getLocationResources,
   getPickedFolderPublicPaths,
+  getRetrievalLibraryName,
   getSelectionWithResource,
   getStockAssetProviderEntries,
   getUnsavedAssetSubfolderPath,
@@ -26,6 +28,10 @@ vi.mock('$lib/services/assets/info', () => ({
     ({ folder, subfolderPath }) =>
       `${folder.publicPath}${subfolderPath ? `/${subfolderPath}` : ''}`,
   ),
+}));
+
+vi.mock('$lib/services/assets/reserved', () => ({
+  isCmsFolderPath: vi.fn(() => false),
 }));
 
 vi.mock('$lib/services/integrations/media-libraries/stock', () => ({
@@ -239,6 +245,127 @@ describe('getInitialLibraryName()', () => {
         externalServiceEntries: [],
       }),
     ).toBe('');
+  });
+});
+
+describe('getRetrievalLibraryName()', () => {
+  const collectionFolder = createMockAssetFolder({
+    collectionName: 'posts',
+    internalPath: 'static/posts',
+  });
+
+  /** @type {AssetLibraryFolderMap} */
+  const assetLibraryFolderMap = {
+    field: { folder: undefined, enabled: false },
+    entry: { folder: undefined, enabled: false },
+    collection: { folder: collectionFolder, enabled: true },
+    global: { folder: browsableFolder, enabled: true },
+  };
+
+  const cloudinary = /** @type {[string, MediaLibraryService]} */ (['cloudinary', {}]);
+  const s3 = /** @type {[string, any]} */ (['aws-s3', { upload: vi.fn() }]);
+  const r2 = /** @type {[string, any]} */ (['cloudflare-r2', { upload: vi.fn() }]);
+
+  const args = {
+    assetLibraryFolderMap,
+    isDefaultLibraryEnabled: true,
+    cloudServiceEntries: [cloudinary],
+  };
+
+  test('selects the field’s default repository folder', () => {
+    expect(getRetrievalLibraryName(args)).toBe('default-collection');
+  });
+
+  test('selects the entry folder with template tags even if the field has none', () => {
+    const entryFolder = createMockAssetFolder({
+      internalPath: 'a/{{slug}}',
+      hasTemplateTags: true,
+    });
+
+    expect(
+      getRetrievalLibraryName({
+        ...args,
+        assetLibraryFolderMap: {
+          ...assetLibraryFolderMap,
+          entry: { folder: entryFolder, enabled: true },
+        },
+      }),
+    ).toBe('default-entry');
+    // Not offered in the dialog
+    expect(
+      getRetrievalLibraryName({
+        ...args,
+        assetLibraryFolderMap: {
+          ...assetLibraryFolderMap,
+          entry: { folder: entryFolder, enabled: false },
+        },
+      }),
+    ).toBeUndefined();
+  });
+
+  test('returns nothing if the repository folder can’t take the file', () => {
+    expect(getRetrievalLibraryName({ ...args, isDefaultLibraryEnabled: false })).toBeUndefined();
+    expect(
+      getRetrievalLibraryName({
+        ...args,
+        assetLibraryFolderMap: {
+          collection: { folder: { ...collectionFolder, readonly: true }, enabled: true },
+        },
+      }),
+    ).toBeUndefined();
+    expect(getRetrievalLibraryName({ ...args, assetLibraryFolderMap: {} })).toBeUndefined();
+
+    // A folder the CMS itself is served from
+    vi.mocked(isCmsFolderPath).mockReturnValueOnce(true);
+    expect(getRetrievalLibraryName(args)).toBeUndefined();
+    expect(isCmsFolderPath).toHaveBeenCalledWith('static/posts');
+    // A folder without a fixed path
+    expect(
+      getRetrievalLibraryName({
+        ...args,
+        assetLibraryFolderMap: {
+          collection: { folder: { ...collectionFolder, internalPath: undefined }, enabled: true },
+        },
+      }),
+    ).toBe('default-collection');
+  });
+
+  test('returns nothing if the location is ambiguous', () => {
+    expect(getRetrievalLibraryName({ ...args, cloudServiceEntries: [s3] })).toBeUndefined();
+    expect(
+      getRetrievalLibraryName({
+        ...args,
+        isDefaultLibraryEnabled: false,
+        cloudServiceEntries: [s3, r2],
+      }),
+    ).toBeUndefined();
+  });
+
+  test('selects the location marked with the `default` option', () => {
+    expect(
+      getRetrievalLibraryName({
+        ...args,
+        cloudServiceEntries: [s3, r2],
+        preferredLibraryNames: ['cloudflare-r2'],
+      }),
+    ).toBe('cloudflare-r2');
+    expect(
+      getRetrievalLibraryName({
+        ...args,
+        cloudServiceEntries: [s3, r2],
+        preferredLibraryNames: ['default'],
+      }),
+    ).toBe('default-collection');
+  });
+
+  test('selects the only cloud storage service that can upload', () => {
+    expect(
+      getRetrievalLibraryName({
+        ...args,
+        isDefaultLibraryEnabled: false,
+        cloudServiceEntries: [cloudinary, s3],
+      }),
+    ).toBe('aws-s3');
   });
 });
 

@@ -2,11 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import {
-  getDroppedImages,
-  getPastedImages,
-  getTimestampFileName,
-} from '$lib/services/contents/fields/rich-text/images';
+import { getDroppedImages, getPastedImages } from '$lib/services/contents/fields/rich-text/images';
 
 vi.mock('@sveltia/utils/datetime', () => ({
   getDateTimeParts: vi.fn(() => ({
@@ -91,13 +87,6 @@ const createDropEvent = ({ files = [], html = '', withDataTransfer = true } = {}
 const png = new File(['png'], 'photo.png', { type: 'image/png' });
 const jpeg = new File(['jpeg'], 'photo.jpg', { type: 'image/jpeg' });
 const text = new File(['text'], 'notes.txt', { type: 'text/plain' });
-
-describe('getTimestampFileName()', () => {
-  test('formats the current date and time', () => {
-    expect(getTimestampFileName('png')).toBe('20260912-103000.png');
-    expect(getTimestampFileName('webp', '-2')).toBe('20260912-103000-2.webp');
-  });
-});
 
 describe('getPastedImages()', () => {
   test('returns nothing without clipboard data', async () => {

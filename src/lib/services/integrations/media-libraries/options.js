@@ -169,3 +169,20 @@ export const findPreferredLibraryName = ({
       : serviceEntries.some(([serviceId]) => serviceId === name),
   );
 };
+
+/**
+ * Get the cloud storage service files go to when no repository folder takes them: the first one
+ * marked with the `default` option that can upload them, or else the first one that can.
+ * @param {object} args Arguments.
+ * @param {string[]} [args.preferredLibraryNames] Names of the media libraries marked with the
+ * `default` option, in order of precedence.
+ * @param {[string, MediaLibraryService][]} args.cloudServiceEntries Cloud storage services offered.
+ * @returns {string | undefined} Service ID, or `undefined` if no service can upload files.
+ */
+export const getUploadServiceId = ({ preferredLibraryNames = [], cloudServiceEntries }) =>
+  findPreferredLibraryName({
+    preferredLibraryNames,
+    repositoryAvailable: false,
+    cloudServiceEntries,
+    uploadRequired: true,
+  }) ?? getUploadableServiceEntries(cloudServiceEntries)[0]?.[0];

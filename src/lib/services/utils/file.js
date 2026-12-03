@@ -1,9 +1,11 @@
 import { getHash } from '@sveltia/utils/crypto';
+import { getDateTimeParts } from '@sveltia/utils/datetime';
 import { getPathInfo } from '@sveltia/utils/file';
 import { escapeRegExp, stripSlashes } from '@sveltia/utils/string';
 import sanitize from 'sanitize-filename';
 
 import { getOrCreateAsync } from '$lib/services/utils/cache';
+import mime from '$lib/services/utils/mime';
 import { encodePathSegments, encodeRFC3986 } from '$lib/services/utils/url';
 
 /**
@@ -168,6 +170,19 @@ export const sanitizeFileName = (name) => {
 };
 
 /**
+ * Get a file name made of the current date and time, for an image that has no meaningful name of
+ * its own, e.g. `20260912-103000.png`.
+ * @param {string} extension File extension without a dot.
+ * @param {string} [suffix] Suffix to be added before the extension, e.g. `-2`.
+ * @returns {string} File name.
+ */
+export const getTimestampFileName = (extension, suffix = '') => {
+  const { year, month, day, hour, minute, second } = getDateTimeParts();
+
+  return `${year}${month}${day}-${hour}${minute}${second}${suffix}.${extension}`;
+};
+
+/**
  * Groups of file extensions that refer to the same file format, meaning that replacing one with
  * another doesn’t change how the file is handled.
  * @type {string[][]}
@@ -200,6 +215,34 @@ export const isEquivalentFileExtension = (a, b) => {
   }
 
   return EQUIVALENT_FILE_EXTENSIONS.some((group) => group.includes(_a) && group.includes(_b));
+};
+
+/**
+ * Extensions of the server-side scripts that commonly serve files, e.g. `image.php?id=1`, which
+ * say nothing about the file format.
+ */
+const SCRIPT_EXTENSION_REGEX = /^(?:php\d?|aspx?|jsp|cgi|pl|py|rb|do|action)$/i;
+
+/**
+ * Make the extension of the given file name match the given media type: a known extension, or that
+ * of a server-side script, is replaced, while anything else after a dot is kept as part of the
+ * name, e.g. `photo.2026` becomes `photo.2026.jpg`. An equivalent extension, like `jpeg` for
+ * `image/jpeg`, is kept as is.
+ * @param {string} name File name.
+ * @param {string} type Media type, e.g. `image/png`. Empty if unknown.
+ * @returns {string} File name. The name as is if it’s empty, or if the type has no known extension.
+ */
+export const matchFileExtensionToType = (name, type) => {
+  const typeExtension = type ? mime.getExtension(type) : null;
+  const { filename, extension } = getPathInfo(name);
+
+  if (!filename || !typeExtension || isEquivalentFileExtension(extension, typeExtension)) {
+    return name;
+  }
+
+  const replaced = !!extension && (!!mime.getType(name) || SCRIPT_EXTENSION_REGEX.test(extension));
+
+  return `${replaced ? filename : name}.${typeExtension}`;
 };
 
 /**

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { retrieveFileFromURL } from '$lib/services/assets/browser/url-retrieval';
 import { createSubfolder } from '$lib/services/assets/data/subfolder';
 import { globalAssetFolder } from '$lib/services/assets/folders';
 import { selectAssetsView, showContentOverlay } from '$lib/services/contents/editor';
@@ -36,6 +37,7 @@ import SelectAssetsDialog from './select-assets-dialog.svelte';
 
 vi.mock('$lib/services/contents/fields/file/helpers', { spy: true });
 vi.mock('$lib/services/contents/fields/file/process', { spy: true });
+vi.mock('$lib/services/assets/browser/url-retrieval', { spy: true });
 
 vi.mock('$lib/services/assets/data/subfolder', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
@@ -742,6 +744,212 @@ describe('SelectAssetsDialog', () => {
     await vi.waitFor(() =>
       expect(onSelect).toHaveBeenCalledWith([{ url: 'https://example.com/x.png' }]),
     );
+  });
+
+  describe('retrieving the file at the URL', () => {
+    const url = 'https://example.com/photos/cat.png';
+
+    /**
+     * Open the Enter URL location and enter the URL.
+     * @param {string} [value] URL to enter.
+     * @returns {Promise<import('vitest/browser').Locator>} Dialog.
+     */
+    const enterURL = async (value = url) => {
+      const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+      await dialog.getByRole('option', { name: 'Enter URL' }).click();
+      await dialog.getByRole('textbox', { name: 'Enter URL of the image:' }).fill(value);
+
+      return dialog;
+    };
+
+    test('adds the file to the default folder and selects it', async () => {
+      const file = await createMockImageFile({ name: 'cat.png' });
+      /**
+       * Resolve the pending retrieval.
+       * @type {(value: any) => void}
+       */
+      let resolve = () => {};
+
+      vi.mocked(retrieveFileFromURL).mockImplementation(
+        () =>
+          new Promise((r) => {
+            resolve = r;
+          }),
+      );
+
+      const { onSelect } = await renderDialog({ draft: { originalEntry: undefined, files: {} } });
+
+      await waitForGrid(2);
+
+      const dialog = await enterURL('example.com/cat.png');
+      const button = dialog.getByRole('button', { name: 'Retrieve if Possible' });
+
+      // Only an absolute HTTP(S) URL can be retrieved, while any URL can be inserted as is
+      await expect.element(button).toBeDisabled();
+      await expect.element(dialog.getByRole('button', { name: 'Insert' })).toBeEnabled();
+
+      await dialog.getByRole('textbox', { name: 'Enter URL of the image:' }).fill(url);
+      await button.click();
+      await expect.element(dialog.getByRole('status')).toHaveTextContent('Retrieving…');
+      await expect.element(button).toBeDisabled();
+      expect(retrieveFileFromURL).toHaveBeenCalledWith({
+        url,
+        kind: 'image',
+        maxSize: expect.any(Number),
+        signal: expect.any(AbortSignal),
+      });
+
+      resolve({ file });
+
+      // The default folder is shown, with the new file listed first and selected
+      await expect
+        .element(dialog.getByRole('option', { name: 'Global Assets' }))
+        .toHaveAttribute('aria-selected', 'true');
+      await waitForGrid(3);
+      await expect
+        .element(
+          page.elementLocator(
+            /** @type {HTMLElement} */ (
+              document.querySelector('#select-assets-grid [role="option"]')
+            ),
+          ),
+        )
+        .toHaveAttribute('aria-selected', 'true');
+
+      await dialog.getByRole('button', { name: 'Insert' }).click();
+      await vi.waitFor(() =>
+        expect(onSelect).toHaveBeenCalledWith([
+          { file, folder: globalAssetFolder.current, subfolderPath: '', replace: false },
+        ]),
+      );
+    });
+
+    test('selects the URL again if the user declines to replace a file', async () => {
+      vi.mocked(retrieveFileFromURL).mockResolvedValue({
+        file: await createMockImageFile({ name: 'a.png' }),
+      });
+
+      const { onSelect } = await renderDialog({ draft: { originalEntry: undefined, files: {} } });
+
+      await waitForGrid(2);
+
+      const dialog = await enterURL();
+
+      await dialog.getByRole('button', { name: 'Retrieve if Possible' }).click();
+      await expect.poll(() => !!duplicatesRequest.current).toBe(true);
+      duplicatesRequest.current?.respond(undefined);
+      await expect.poll(() => !!duplicatesRequest.current).toBe(false);
+
+      await expect
+        .element(dialog.getByRole('option', { name: 'Enter URL' }))
+        .toHaveAttribute('aria-selected', 'true');
+      await dialog.getByRole('button', { name: 'Insert' }).click();
+      await vi.waitFor(() => expect(onSelect).toHaveBeenCalledWith([{ url }]));
+    });
+
+    test('tells why the file couldn’t be retrieved, and still takes the URL', async () => {
+      vi.mocked(retrieveFileFromURL).mockResolvedValue({ error: 'network' });
+
+      const { onSelect } = await renderDialog();
+      const dialog = await enterURL();
+
+      await dialog.getByRole('button', { name: 'Retrieve if Possible' }).click();
+      await expect
+        .element(dialog.getByRole('alert'))
+        .toMatchTextContent(/probably because its server doesn’t allow it/);
+      await expect.element(dialog.getByRole('status')).toHaveTextContent('');
+      await expect
+        .element(dialog.getByRole('option', { name: 'Enter URL' }))
+        .toHaveAttribute('aria-selected', 'true');
+
+      // A file of another kind gets a message of its own
+      vi.mocked(retrieveFileFromURL).mockResolvedValue({ error: 'type' });
+      await dialog.getByRole('button', { name: 'Retrieve if Possible' }).click();
+      await expect
+        .element(dialog.getByRole('alert'))
+        .toMatchTextContent('The URL doesn’t point to an image.');
+
+      // Editing the URL clears the message
+      await dialog.getByRole('textbox', { name: 'Enter URL of the image:' }).fill(`${url}?v=2`);
+      expect(dialog.getByRole('alert').elements()).toHaveLength(0);
+
+      await dialog.getByRole('button', { name: 'Insert' }).click();
+      await vi.waitFor(() => expect(onSelect).toHaveBeenCalledWith([{ url: `${url}?v=2` }]));
+    });
+
+    test('cancels the retrieval once the URL is changed', async () => {
+      /** @type {AbortSignal | undefined} */
+      let signal;
+      /**
+       * Resolve the pending retrieval.
+       * @type {(value: any) => void}
+       */
+      let resolve = () => {};
+
+      vi.mocked(retrieveFileFromURL).mockImplementation(
+        (args) =>
+          new Promise((r) => {
+            signal = args.signal;
+            resolve = r;
+          }),
+      );
+
+      await renderDialog();
+
+      const dialog = await enterURL();
+
+      await dialog.getByRole('button', { name: 'Retrieve if Possible' }).click();
+      await expect.element(dialog.getByRole('status')).toHaveTextContent('Retrieving…');
+
+      await dialog.getByRole('textbox', { name: 'Enter URL of the image:' }).fill(`${url}?v=2`);
+      expect(signal?.aborted).toBe(true);
+      await expect.element(dialog.getByRole('status')).toHaveTextContent('');
+
+      // The late result is ignored
+      resolve({ error: 'aborted' });
+      await sleep(100);
+      expect(dialog.getByRole('alert').elements()).toHaveLength(0);
+      await expect
+        .element(dialog.getByRole('button', { name: 'Retrieve if Possible' }))
+        .toBeEnabled();
+    });
+
+    test('uploads the file to the cloud storage service files are dropped to', async () => {
+      const file = await createMockImageFile({ name: 'cat.png' });
+
+      const upload = vi.fn(async (/** @type {File[]} */ files) =>
+        files.map((f) => createMockExternalAsset({ fileName: f.name })),
+      );
+
+      vi.mocked(retrieveFileFromURL).mockResolvedValue({ file });
+
+      await renderDialog(
+        {
+          assetLibraryFolderMap: { global: { folder: globalAssetFolder.current, enabled: false } },
+          draft: { originalEntry: undefined, files: {} },
+        },
+        { list: vi.fn().mockResolvedValue([]), upload },
+      );
+
+      const dialog = await enterURL();
+
+      await dialog.getByRole('button', { name: 'Retrieve if Possible' }).click();
+      await expect
+        .element(dialog.getByRole('option', { name: 'Test Cloud' }))
+        .toHaveAttribute('aria-selected', 'true');
+      await vi.waitFor(() => expect(upload).toHaveBeenCalledWith([file], expect.anything()));
+    });
+
+    test('isn’t offered when it’s unclear where the file would go', async () => {
+      await renderDialog({}, { upload: vi.fn() });
+
+      const dialog = await enterURL();
+
+      expect(dialog.getByRole('button', { name: 'Retrieve if Possible' }).elements()).toHaveLength(
+        0,
+      );
+    });
   });
 
   test('lists the assets on a cloud storage service', async () => {

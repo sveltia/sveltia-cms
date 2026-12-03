@@ -1,7 +1,4 @@
-import {
-  findPreferredLibraryName,
-  getUploadableServiceEntries,
-} from '$lib/services/integrations/media-libraries/options';
+import { getUploadServiceId } from '$lib/services/integrations/media-libraries/options';
 
 /**
  * @import { MediaLibraryService } from '$lib/types/private';
@@ -58,13 +55,7 @@ export const getPendingUploadAction = ({
   }
 
   // Cloudinary, for one, only takes files through its own widget
-  const serviceId =
-    findPreferredLibraryName({
-      preferredLibraryNames,
-      repositoryAvailable: false,
-      cloudServiceEntries,
-      uploadRequired: true,
-    }) ?? getUploadableServiceEntries(cloudServiceEntries)[0]?.[0];
+  const serviceId = getUploadServiceId({ preferredLibraryNames, cloudServiceEntries });
 
   return serviceId ? { type: 'switch', serviceId } : { type: 'reject' };
 };

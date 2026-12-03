@@ -1,13 +1,9 @@
-import { getDateTimeParts } from '@sveltia/utils/datetime';
-import { getPathInfo } from '@sveltia/utils/file';
-
-import { isEquivalentFileExtension } from '$lib/services/utils/file';
+import { getTimestampFileName, matchFileExtensionToType } from '$lib/services/utils/file';
 import {
   RASTER_IMAGE_EXTENSION_REGEX,
   SUPPORTED_IMAGE_TYPES,
   VECTOR_IMAGE_EXTENSION_REGEX,
 } from '$lib/services/utils/media/image';
-import mime from '$lib/services/utils/mime';
 import { decodeURIComponentSafely } from '$lib/services/utils/url';
 
 /**
@@ -37,19 +33,6 @@ const hasImageExtension = (name) =>
   RASTER_IMAGE_EXTENSION_REGEX.test(name) || VECTOR_IMAGE_EXTENSION_REGEX.test(name);
 
 /**
- * Get a file name made of the current date and time, for an image that has no meaningful name of
- * its own, e.g. `20260912-103000.png`.
- * @param {string} extension File extension without a dot.
- * @param {string} [suffix] Suffix to be added before the extension, e.g. `-2`.
- * @returns {string} File name.
- */
-export const getTimestampFileName = (extension, suffix = '') => {
-  const { year, month, day, hour, minute, second } = getDateTimeParts();
-
-  return `${year}${month}${day}-${hour}${minute}${second}${suffix}.${extension}`;
-};
-
-/**
  * Get the name of a pasted image file from the URL of the remote image it was copied from. The
  * last path segment is decoded, and its extension is replaced to match the file’s MIME type, which
  * can differ from the remote image’s: a browser typically puts a PNG image on the clipboard,
@@ -65,17 +48,7 @@ const getRemoteImageFileName = (url, type) => {
     /** @type {string} */ (new URL(url).pathname.split('/').pop()),
   );
 
-  if (!hasImageExtension(name)) {
-    return undefined;
-  }
-
-  const { filename, extension } = getPathInfo(name);
-  // Every supported image type has a known extension
-  const typeExtension = /** @type {string} */ (mime.getExtension(type));
-
-  return isEquivalentFileExtension(extension, typeExtension)
-    ? name
-    : `${filename}.${typeExtension}`;
+  return hasImageExtension(name) ? matchFileExtensionToType(name, type) : undefined;
 };
 
 /**

@@ -2237,6 +2237,16 @@ assets_dialog:
   enter_url: URL を入力
   enter_file_url: 'ファイルの URL を入力:'
   enter_image_url: '画像の URL を入力:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: 可能なら取得
+  retrieving_url: 取得中…
+  retrieve_url_error:
+    network: ファイルを取得できませんでした。サーバーが許可していない可能性があります。URL をそのまま挿入するか、ファイルをダウンロードしてアップロードしてください。
+    http: サーバーがエラーを返しました。URL を確認して再試行するか、URL をそのまま挿入してください。
+    image_type: URL が画像を指していません。
+    file_type: URL がファイルではなくウェブページを指しています。
+    size: ファイルがサイズ制限を超えています。
+    timeout: サーバーの応答に時間がかかりすぎました。後で再試行するか、URL をそのまま挿入してください。
 
   # Large file warning dialog
   large_file:
