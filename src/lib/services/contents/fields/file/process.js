@@ -7,6 +7,7 @@ import { formatFileName, isSameFileName } from '$lib/services/assets/file-name';
 import { createDisplayBlobURL, getAssetPublicURL } from '$lib/services/assets/info';
 import { getAssetKind } from '$lib/services/assets/kinds';
 import { getAssetsBySha } from '$lib/services/assets/lookup';
+import { createAssetMetadata, getAssetMetadata } from '$lib/services/assets/metadata';
 import { createAssetNameTemplate, getPendingFileName } from '$lib/services/assets/name';
 import { processFile } from '$lib/services/assets/process';
 import { getSlugs } from '$lib/services/contents/draft/slugs';
@@ -34,7 +35,9 @@ import { LINK_SANITIZE_OPTIONS } from '$lib/services/utils/string';
  * external URL, or a temporary blob URL for a file pending upload. `undefined` if the resource
  * cannot be used.
  * @property {string} credit Sanitized photo credit, if the resource comes from a stock photo
- * service.
+ * service, or if it’s an existing asset whose metadata has one.
+ * @property {Record<string, string>} [alt] Alternative text of an existing asset, keyed by locale,
+ * from its metadata.
  * @property {string | undefined} oversizedFileName File name if the file exceeds the size limit.
  * @property {string | undefined} invalidFileName File name if the file is corrupt or mislabeled and
  * therefore cannot be decoded.
@@ -350,7 +353,7 @@ const getFailedResult = ({ oversizedFileName, invalidFileName, mismatchedFileNam
  * of the pending file.
  */
 const resolveFileResource = async ({ draft, resource, libraryConfig, accept, locale }) => {
-  const { subfolderPath, replace = false } = resource;
+  const { subfolderPath, replace = false, credit, source, license } = resource;
   let { file } = resource;
   const { folder } = resource;
 
@@ -457,11 +460,17 @@ const resolveFileResource = async ({ draft, resource, libraryConfig, accept, loc
   // Cache the file itself for later upload. A file replacing an existing one keeps its name
   const template = replace ? undefined : libraryConfig?.filename_template;
 
+  // The credit, source and license of a stock photo are saved along with the file if enabled
+  const metadata = libraryConfig?.metadata
+    ? createAssetMetadata({ credit, source, license })
+    : undefined;
+
   draft.files[value] = {
     file,
     folder,
     replace,
     subfolderPath,
+    ...(metadata ? { metadata } : {}),
     ...(template
       ? {
           nameTemplate: createAssetNameTemplate(template, {
@@ -540,9 +549,19 @@ export const processResource = async ({ draft, resource, libraryConfig, accept, 
     value = folderPath;
   }
 
+  // The credit and alternative text kept in the metadata of an existing asset are offered again,
+  // e.g. for a stock photo imported earlier and picked for another entry, and so is the credit of
+  // one imported in this draft and not saved yet
+  const metadata = asset?.unsaved
+    ? draft.files[asset.blobURL ?? '']?.metadata
+    : asset && getAssetMetadata(asset);
+
+  const resolvedCredit = credit || metadata?.credit;
+
   return {
     value,
-    credit: credit ? sanitize(credit, LINK_SANITIZE_OPTIONS) : '',
+    credit: resolvedCredit ? sanitize(resolvedCredit, LINK_SANITIZE_OPTIONS) : '',
+    ...(metadata?.alt ? { alt: metadata.alt } : {}),
     oversizedFileName: undefined,
     invalidFileName: undefined,
   };

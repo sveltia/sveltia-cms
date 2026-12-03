@@ -75,17 +75,18 @@ test.beforeEach(async ({ cms, page }) => {
 });
 
 /**
- * Start a new post, fill in its title and open the Select Image dialog of its cover.
+ * Start a new post, fill in its title and open the Select Image dialog of an Image field.
  * @param {Page} page Page.
  * @param {string} title Title.
- * @returns {Promise<{ editor: Locator, cover: Locator, dialog: Locator }>} Content editor, cover
+ * @param {string} [fieldLabel] Label of the Image field.
+ * @returns {Promise<{ editor: Locator, cover: Locator, dialog: Locator }>} Content editor, Image
  * field and dialog.
  */
-const openSelectImageDialog = async (page, title) => {
+const openSelectImageDialog = async (page, title, fieldLabel = 'Cover') => {
   await page.getByRole('button', { name: 'Create New Entry' }).first().click();
 
   const editor = getEditor(page);
-  const cover = editor.getByRole('group', { name: '“\u2068Cover\u2069” Field' });
+  const cover = editor.getByRole('group', { name: `“\u2068${fieldLabel}\u2069” Field` });
 
   await editor.getByRole('textbox', { name: 'Title' }).fill(title);
   await cover.getByRole('button', { name: 'Browse' }).click();
@@ -100,6 +101,45 @@ const openSelectImageDialog = async (page, title) => {
 const selectOption = async (option) => {
   await option.click();
   await expect(option).toHaveAttribute('aria-selected', 'true');
+};
+
+/**
+ * Serve the Pexels API and photos from {@link PEXELS_PHOTOS}.
+ * @param {Page} page Page.
+ * @returns {Promise<URL[]>} API requests made, filled in as they’re made.
+ */
+const mockPexels = async (page) => {
+  /** @type {URL[]} */
+  const requests = [];
+
+  await page.route('https://api.pexels.com/v1/**', (route) => {
+    const request = route.request();
+
+    requests.push(new URL(request.url()));
+
+    if (request.headers().authorization !== PEXELS_API_KEY) {
+      return route.fulfill({ status: 401, json: { error: 'Unauthorized' } });
+    }
+
+    const { pathname, searchParams } = new URL(request.url());
+
+    const photos =
+      pathname === '/v1/search'
+        ? PEXELS_PHOTOS.filter(({ alt }) => alt.includes(searchParams.get('query') ?? ''))
+        : PEXELS_PHOTOS;
+
+    return route.fulfill({ json: { photos: photos.map(({ image: _image, ...photo }) => photo) } });
+  });
+  await page.route('https://images.pexels.com/photos/**', (route) => {
+    const id = Number(new URL(route.request().url()).pathname.split('/')[2]);
+
+    return route.fulfill({
+      contentType: 'image/png',
+      body: PEXELS_PHOTOS.find((photo) => photo.id === id)?.image,
+    });
+  });
+
+  return requests;
 };
 
 test('inserts a Lorem Picsum photo by its URL, without uploading it', async ({ cms, page }) => {
@@ -138,36 +178,7 @@ test('searches Pexels with an API key, and uploads the photo with the entry', as
   cms,
   page,
 }) => {
-  /** @type {URL[]} */
-  const requests = [];
-
-  await page.route('https://api.pexels.com/v1/**', (route) => {
-    const request = route.request();
-
-    requests.push(new URL(request.url()));
-
-    if (request.headers().authorization !== PEXELS_API_KEY) {
-      return route.fulfill({ status: 401, json: { error: 'Unauthorized' } });
-    }
-
-    const { pathname, searchParams } = new URL(request.url());
-
-    const photos =
-      pathname === '/v1/search'
-        ? PEXELS_PHOTOS.filter(({ alt }) => alt.includes(searchParams.get('query') ?? ''))
-        : PEXELS_PHOTOS;
-
-    return route.fulfill({ json: { photos: photos.map(({ image: _image, ...photo }) => photo) } });
-  });
-  await page.route('https://images.pexels.com/photos/**', (route) => {
-    const id = Number(new URL(route.request().url()).pathname.split('/')[2]);
-
-    return route.fulfill({
-      contentType: 'image/png',
-      body: PEXELS_PHOTOS.find((photo) => photo.id === id)?.image,
-    });
-  });
-
+  const requests = await mockPexels(page);
   const { editor, cover, dialog } = await openSelectImageDialog(page, 'Farm');
 
   await selectOption(dialog.getByRole('option', { name: 'Pexels' }));
@@ -207,4 +218,114 @@ test('searches Pexels with an API key, and uploads the photo with the entry', as
   expect(await cms.readRepoFile('static/images/pexels-ben-ito-102.jpg')).toEqual(
     PEXELS_PHOTOS[1].image,
   );
+});
+
+test.describe('photo credit next to the image', () => {
+  test.use({
+    config: {
+      ...CONFIG,
+      collections: [
+        {
+          ...CONFIG.collections[0],
+          fields: [
+            { name: 'title', label: 'Title' },
+            {
+              name: 'hero',
+              label: 'Hero',
+              widget: 'object',
+              fields: [
+                { name: 'image', label: 'Image', widget: 'image', required: false },
+                { name: 'credit', label: 'Credit', required: false },
+              ],
+            },
+            { name: 'body', label: 'Body', widget: 'markdown', required: false },
+          ],
+        },
+      ],
+    },
+  });
+
+  test('inserts the credit into the Credit field of the same object', async ({ cms, page }) => {
+    await mockPexels(page);
+
+    const { editor, dialog } = await openSelectImageDialog(page, 'Barn', 'Image');
+
+    await selectOption(dialog.getByRole('option', { name: 'Pexels' }));
+    await dialog.getByRole('textbox', { name: /API Key/ }).fill(PEXELS_API_KEY);
+    await selectOption(
+      dialog
+        .getByRole('listbox', { name: 'Available Images' })
+        .getByRole('option', { name: 'red barn' }),
+    );
+    await dialog.getByRole('button', { name: 'Insert' }).click();
+
+    const credit =
+      '<a href="https://www.pexels.com/photo/red-barn-101/">Photo by Ana Lima on Pexels</a>';
+
+    // The Credit field next to the image is offered rather than the Body field
+    await page
+      .getByRole('alertdialog', { name: 'Photo Credit' })
+      .getByRole('button', { name: 'Insert to \u2068Credit\u2069' })
+      .click();
+    await expect(editor.getByRole('textbox', { name: 'Credit' })).toHaveValue(credit);
+    await editor.getByRole('button', { name: 'Save' }).click();
+
+    await expect
+      .poll(async () => (await cms.readRepo())['content/posts/barn.md'])
+      .toBe(
+        '---\ntitle: Barn\nhero:\n  image: /images/pexels-ana-lima-101.jpg\n' +
+          `  credit: ${credit}\n---\n`,
+      );
+  });
+});
+
+test.describe('asset metadata', () => {
+  test.use({
+    config: { ...CONFIG, media_libraries: { default: { config: { metadata: true } } } },
+  });
+
+  test('keeps the credit and source of an imported photo in a metadata file', async ({
+    cms,
+    page,
+  }) => {
+    await mockPexels(page);
+
+    const { editor, dialog } = await openSelectImageDialog(page, 'Barn');
+
+    await selectOption(dialog.getByRole('option', { name: 'Pexels' }));
+    await dialog.getByRole('textbox', { name: /API Key/ }).fill(PEXELS_API_KEY);
+    await selectOption(
+      dialog
+        .getByRole('listbox', { name: 'Available Images' })
+        .getByRole('option', { name: 'red barn' }),
+    );
+    await dialog.getByRole('button', { name: 'Insert' }).click();
+    await page
+      .getByRole('alertdialog', { name: 'Photo Credit' })
+      .getByRole('button', { name: 'Cancel' })
+      .click();
+    await editor.getByRole('button', { name: 'Save' }).click();
+
+    await expect
+      .poll(
+        async () =>
+          (await cms.readRepo())['.sveltia/media/static/images/pexels-ana-lima-101.jpg.json'],
+      )
+      .toBeDefined();
+
+    const text = /** @type {string} */ (
+      (await cms.readRepo())['.sveltia/media/static/images/pexels-ana-lima-101.jpg.json']
+    );
+
+    expect(JSON.parse(text)).toEqual({
+      credit:
+        '<a href="https://www.pexels.com/photo/red-barn-101/">Photo by Ana Lima on Pexels</a>',
+      source: { service: 'pexels', id: '101', url: 'https://www.pexels.com/photo/red-barn-101/' },
+      license: { name: 'Pexels License', url: 'https://www.pexels.com/license/' },
+    });
+    expect(text.endsWith('}\n')).toBe(true);
+    expect(await cms.readRepoFile('static/images/pexels-ana-lima-101.jpg')).toEqual(
+      PEXELS_PHOTOS[0].image,
+    );
+  });
 });

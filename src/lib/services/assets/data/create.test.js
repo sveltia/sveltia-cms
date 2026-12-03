@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { createMockAssetFolder } from '$lib/test/factories';
 
 import { createFileList, saveAssets, updateStores } from './create.js';
@@ -930,6 +931,55 @@ describe('assets/data/create', () => {
         ],
         options: { commitType: 'create' },
       });
+    });
+
+    it('should delete the metadata of a replaced asset if asked', async () => {
+      const folder = createMockAssetFolder({ internalPath: 'images', publicPath: '/images' });
+      const original = /** @type {any} */ ({ name: 'a.jpg', path: 'images/a.jpg', folder });
+      const mockFile = new File(['content'], 'b.jpg', { type: 'image/jpeg' });
+      const { saveChanges } = await import('$lib/services/backends/save');
+
+      assetMetadataFiles.current = [
+        {
+          path: '.sveltia/media/images/a.jpg.json',
+          name: 'a.jpg.json',
+          sha: 'meta',
+          size: 0,
+          text: '{}',
+          type: 'assetMetadata',
+        },
+      ];
+
+      // Kept by default
+      await saveAssets(
+        { files: [mockFile], folder, originalAssets: [original] },
+        { commitType: 'uploadMedia' },
+      );
+      expect(vi.mocked(saveChanges).mock.lastCall?.[0].changes).toEqual([
+        { action: 'update', path: 'images/a.jpg', data: mockFile },
+      ]);
+
+      await saveAssets(
+        { files: [mockFile], folder, originalAssets: [original], clearMetadata: true },
+        { commitType: 'uploadMedia' },
+      );
+      expect(vi.mocked(saveChanges).mock.lastCall?.[0].changes).toEqual([
+        { action: 'update', path: 'images/a.jpg', data: mockFile },
+        { action: 'delete', path: '.sveltia/media/images/a.jpg.json', previousSha: 'meta' },
+      ]);
+
+      // A new file has no metadata to delete, nor an asset without any
+      assetMetadataFiles.current = [];
+      await saveAssets(
+        { files: [mockFile], folder, originalAssets: [original], clearMetadata: true },
+        { commitType: 'uploadMedia' },
+      );
+      expect(vi.mocked(saveChanges).mock.lastCall?.[0].changes).toHaveLength(1);
+      await saveAssets(
+        { files: [mockFile], folder, clearMetadata: true },
+        { commitType: 'uploadMedia' },
+      );
+      expect(vi.mocked(saveChanges).mock.lastCall?.[0].changes).toHaveLength(1);
     });
 
     it('should handle empty file list', async () => {

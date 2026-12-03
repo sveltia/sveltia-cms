@@ -163,10 +163,52 @@
  * This option is available for compatibility with the Cloudinary and Uploadcare media storage
  * providers, but you can simply use the `multiple` option for the File/Image field types instead,
  * which takes precedence over this option.
+ * @property {boolean} [metadata] Whether to keep the metadata of an asset, such as the credit and
+ * source of a stock photo, in a JSON file of its own in the `.sveltia/media` folder, which mirrors
+ * the repository, e.g. `.sveltia/media/static/images/photo.jpg.json`. The files are written when a
+ * stock photo is imported. Whether or not the option is enabled, an existing metadata file is moved
+ * or deleted along with its asset. Default: `false`.
+ * @property {AssetMetadataField[]} [fields] Custom properties of the asset metadata, which are
+ * shown and edited along with the credit, alternative text and the rest, and stored in the `fields`
+ * object of the metadata file of an asset.
+ * @property {AssetTagOptions} [tags] Collection whose entries are the tags an asset can be given
+ * in its metadata, like the options of a Relation field. Without it, any tag can be entered, and
+ * the tags already given to the other assets are suggested.
  * @see https://decapcms.org/docs/widgets/#File
  * @see https://decapcms.org/docs/widgets/#Image
  * @see https://sveltiacms.app/docs/fields/file
  * @see https://sveltiacms.app/docs/fields/image
+ */
+
+/**
+ * Custom property of the asset metadata.
+ * @typedef {object} AssetMetadataField
+ * @property {string} name Property name, the key of the value in the `fields` object of the
+ * metadata file.
+ * @property {string} [label] Label shown in the UI. Default: `name`.
+ * @property {'string' | 'text' | 'number' | 'boolean' | 'select'} [widget] Type of the value: a
+ * single line of text, multiple lines of text, a number, a yes/no switch, or one of the `options`.
+ * Default: `string`.
+ * @property {boolean} [i18n] Whether a `string` or `text` value is written in each of the site’s
+ * locales, like the alternative text. Default: `false`.
+ * @property {(string | { label?: string, value: string })[]} [options] Options of a `select` value:
+ * a value, or a value with the label shown in the UI, which defaults to the value.
+ */
+
+/**
+ * Options of the tags an asset can be given in its metadata, taken from the entries of a
+ * collection like the options of a Relation field.
+ * @typedef {object} AssetTagOptions
+ * @property {string} collection Referenced collection name. Use `_singletons` for the singleton
+ * collection.
+ * @property {string} [file] Referenced file identifier for a file/singleton collection, whose List
+ * field holds the tags.
+ * @property {FieldKeyPath | string} [value_field] Field name to be stored as the tag, or `{{slug}}`
+ * (entry slug). Default: `{{slug}}`.
+ * @property {(FieldKeyPath | string)[]} [display_fields] Name of fields to be displayed. Default:
+ * `value_field` field value or the referenced collection’s `identifier_field`.
+ * @property {(FieldKeyPath | string)[]} [search_fields] Name of fields to be searched. Default:
+ * `display_fields` field value.
  */
 
 /**
@@ -2320,6 +2362,8 @@
  * @property {string} [update] Message to be used when existing entries are updated.
  * @property {string} [delete] Message to be used when existing entries are deleted.
  * @property {string} [uploadMedia] Message to be used when new files are uploaded/updated.
+ * @property {string} [updateMedia] Message to be used when the metadata of existing files, such as
+ * the credit or alternative text, is updated. Default: `Update “{{path}}”`.
  * @property {string} [deleteMedia] Message to be used when existing files are deleted.
  * @property {string} [openAuthoring] Message to be used when committed via a forked repository.
  * @see https://decapcms.org/docs/configuration-options/#commit-message-templates
@@ -3307,7 +3351,8 @@
  * @property {Blob | undefined} file Contents of the file, for a control that needs the bytes, such
  * as one deriving a thumbnail. It’s `undefined` for an external URL.
  * @property {string | undefined} credit Attribution HTML for a stock photo, including the
- * photographer and service links, if the pick comes from a stock photo service.
+ * photographer and service links, if the pick comes from a stock photo service, or is an existing
+ * asset whose metadata has a credit.
  */
 
 /**

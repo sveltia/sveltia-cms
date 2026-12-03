@@ -14,6 +14,7 @@ import {
   UPDATE_TOAST_DEFAULT_STATE,
 } from '$lib/services/contents/collection/data';
 import { buildNestedMoveChanges } from '$lib/services/contents/collection/nested/move';
+import { getDraftAssetMetadataChanges } from '$lib/services/contents/draft/asset-metadata';
 import { cancelBackup, deleteBackup, getBackupSlug } from '$lib/services/contents/draft/backup';
 import {
   getNewPendingEntriesByCollection,
@@ -479,6 +480,9 @@ export const saveEntry = async ({
 
   changes.push(...pendingEntries.flatMap((pendingEntry) => pendingEntry.changes));
   savingAssets.push(...pendingEntries.flatMap((pendingEntry) => pendingEntry.savingAssets));
+  // The metadata edits made to the assets the entry uses go along with it, after the changes that
+  // may move the assets
+  changes.push(...getDraftAssetMetadataChanges({ draft, changes, savingEntry }));
 
   const results = await commitChanges({
     draft,

@@ -290,6 +290,22 @@ describe('draft/index', () => {
       expect(isDraftModified(draft)).toBe(true);
     });
 
+    it('should return true when the metadata of an asset has been edited', () => {
+      const draft = {
+        originalLocales: { en: true },
+        currentLocales: { en: true },
+        originalSlugs: { en: 'test' },
+        currentSlugs: { en: 'test' },
+        originalValues: { en: { image: '/barn.jpg' } },
+        currentValues: { en: { image: '/barn.jpg' } },
+        assetMetadata: {},
+      };
+
+      expect(isDraftModified(draft)).toBe(false);
+      draft.assetMetadata = { 'static/barn.jpg': { credit: 'Photo by Joe', alt: {} } };
+      expect(isDraftModified(draft)).toBe(true);
+    });
+
     it('should return true when the pairs of a KeyValue field are reordered', () => {
       vi.mocked(isPairOrderModified).mockReturnValueOnce(true);
 

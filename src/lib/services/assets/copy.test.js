@@ -59,6 +59,20 @@ describe('createPendingFileAdder', () => {
     expect(files['blob:a.png']).toMatchObject({ folder, replace: false });
   });
 
+  test('adds the metadata to save along with the file', async () => {
+    const files = {};
+    const add = createPendingFileAdder({ files });
+    const metadata = { credit: 'Photo by Jane' };
+    const url = await add('a', async () => new File(['a'], 'a.png'), folder, metadata);
+
+    expect(files[/** @type {string} */ (url)]).toEqual({
+      file: expect.any(File),
+      folder,
+      replace: false,
+      metadata,
+    });
+  });
+
   test('returns nothing if there is no file', async () => {
     const files = {};
     const add = createPendingFileAdder({ files });

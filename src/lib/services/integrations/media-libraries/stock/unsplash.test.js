@@ -246,6 +246,28 @@ describe('integrations/media-libraries/stock/unsplash', () => {
       expect(asset.downloadTrackingURL).toBe(
         'https://api.unsplash.com/photos/12345/download?ixid=x',
       );
+      // No photo page
+      expect(asset.pageURL).toBeUndefined();
+
+      const [withPage] = parseResults(
+        /** @type {any} */ ([
+          {
+            id: '12345',
+            description: 'Sunset',
+            alt_description: '',
+            urls: {
+              regular: 'https://images.unsplash.com/a',
+              thumb: 'https://images.unsplash.com/b',
+            },
+            user: { username: 'johndoe', name: 'John Doe' },
+            links: { html: 'https://unsplash.com/photos/sunset-12345' },
+          },
+        ]),
+      );
+
+      expect(withPage.pageURL).toBe(
+        'https://unsplash.com/photos/sunset-12345?utm_source=sveltia-cms&utm_medium=referral',
+      );
       // eslint-disable-next-line import-x/no-named-as-default-member
       expect(unsplashService.trackDownload).toBe(trackDownload);
     });

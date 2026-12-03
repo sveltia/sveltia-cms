@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { callEventHooks } from '$lib/services/api/events';
 import { getAdditions } from '$lib/services/app/additions';
 import { getAssetBlob } from '$lib/services/assets/info';
+import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { allAssets } from '$lib/services/assets/state';
 import { backend } from '$lib/services/backends';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
@@ -681,6 +682,71 @@ describe('workflow/removal', () => {
         expect(entry.workflow.pullRequest.files).toContainEqual(
           expect.objectContaining({ path: 'static/uploads/new.jpg', deleted: true }),
         );
+      });
+
+      test('deletes or puts back the metadata files of the assets along with them', async () => {
+        const pending = createEntry('cms/posts/hello');
+        // The metadata file isn’t cached, but known all the same
+        /** @type {Record<string, any>} */
+        const cache = {};
+
+        allAssets.current = [/** @type {any} */ ({ path: 'static/hello/cover.png', sha: 'c1' })];
+        assetMetadataFiles.current = /** @type {any[]} */ ([
+          { path: '.sveltia/media/static/hello/cover.png.json', sha: 'm1', text: '{}' },
+        ]);
+
+        // The entry was renamed, moving its image and the image’s metadata along
+        pending.locales = {
+          _default: { slug: 'hello-world', path: 'content/posts/hello-world.md', content: {} },
+        };
+        pending.workflow.previousPaths = ['content/posts/hello.md'];
+        pending.workflow.pullRequest.files = [
+          { path: 'content/posts/hello.md', deleted: true },
+          { path: 'content/posts/hello-world.md', deleted: false },
+          { path: 'static/hello/cover.png', deleted: true },
+          { path: 'static/hello-world/cover.png', deleted: false },
+          { path: '.sveltia/media/static/hello/cover.png.json', sha: 'm1', deleted: true },
+          {
+            path: '.sveltia/media/static/hello-world/cover.png.json',
+            sha: 'm1',
+            text: '{}',
+            deleted: false,
+          },
+        ];
+        upsertUnpublishedEntry(pending);
+        vi.mocked(resolveCacheDB).mockReturnValue(
+          /** @type {any} */ ({ get: vi.fn(async (path) => cache[path]) }),
+        );
+
+        await deleteWorkflowEntry(
+          pending,
+          collection,
+          undefined,
+          /** @type {any} */ ([{ path: 'static/hello-world/cover.png' }]),
+        );
+
+        expect(workflowService.savePullRequest).toHaveBeenCalledWith(
+          expect.objectContaining({
+            changes: [
+              { action: 'delete', slug: 'hello', path: 'content/posts/hello-world.md' },
+              { action: 'delete', slug: 'hello', path: 'static/hello-world/cover.png' },
+              { action: 'create', slug: 'hello', path: 'static/hello/cover.png', data: blob },
+              {
+                action: 'create',
+                slug: 'hello',
+                path: '.sveltia/media/static/hello/cover.png.json',
+                data: '{}',
+              },
+              {
+                action: 'delete',
+                path: '.sveltia/media/static/hello-world/cover.png.json',
+                previousSha: 'm1',
+              },
+            ],
+          }),
+        );
+
+        assetMetadataFiles.current = [];
       });
 
       test('refuses to delete when a changed file can’t be put back as published', async () => {

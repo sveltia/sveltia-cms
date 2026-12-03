@@ -1,6 +1,7 @@
 import { stripSlashes } from '@sveltia/utils/string';
 
 import { allAssetFolders } from '$lib/services/assets/folders';
+import { ASSET_METADATA_DIR } from '$lib/services/assets/metadata';
 import { allEntryFolders } from '$lib/services/contents';
 
 /**
@@ -35,7 +36,8 @@ const isWithin = (path, dir) => path === dir || path.startsWith(`${dir}/`);
 
 /**
  * Collect the paths of the files and folders the CMS manages, as the collections and the asset
- * folders configure them. The paths are not normalized and may have template tags.
+ * folders configure them, along with the folder holding the asset metadata if there’s an asset
+ * folder. The paths are not normalized and may have template tags.
  * @returns {{ filePaths: string[], folderPaths: string[] }} Paths of the files of file
  * collections, and of the folders holding entries and assets.
  */
@@ -53,12 +55,17 @@ export const collectConfiguredPaths = () => {
     }
   });
 
-  allAssetFolders.current.forEach(({ internalPath }) => {
+  const assetFolderPaths = allAssetFolders.current
+    .map(({ internalPath }) => internalPath)
     // The All Assets folder has no path of its own
-    if (internalPath !== undefined) {
-      folderPaths.push(internalPath);
-    }
-  });
+    .filter((internalPath) => internalPath !== undefined);
+
+  folderPaths.push(...assetFolderPaths);
+
+  // The asset metadata is only of use with an asset folder
+  if (assetFolderPaths.length) {
+    folderPaths.push(ASSET_METADATA_DIR);
+  }
 
   return { filePaths, folderPaths };
 };

@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getStockAssetMediaLibraryOptions } from '.';
+import { getStockAssetMediaLibraryOptions, getStockServiceLabel } from '.';
 
 // Mock all dependencies
 vi.mock('$lib/services/integrations/media-libraries', () => ({
   getMediaLibraryOptions: vi.fn(),
 }));
 
-vi.mock('./pexels', () => ({ default: { name: 'Pexels' } }));
+vi.mock('./pexels', () => ({
+  default: { name: 'Pexels', serviceId: 'pexels', serviceLabel: 'Pexels' },
+}));
 vi.mock('./picsum', () => ({ default: { name: 'Lorem Picsum' } }));
 vi.mock('./pixabay', () => ({ default: { name: 'Pixabay' } }));
 vi.mock('./unsplash', () => ({ default: { name: 'Unsplash' } }));
@@ -15,6 +17,13 @@ vi.mock('./unsplash', () => ({ default: { name: 'Unsplash' } }));
 describe('integrations/media-libraries/stock', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe('getStockServiceLabel', () => {
+    it('should get the label of a service, or its ID if unknown', () => {
+      expect(getStockServiceLabel('pexels')).toBe('Pexels');
+      expect(getStockServiceLabel('shutterstock')).toBe('shutterstock');
+    });
   });
 
   describe('getStockAssetMediaLibraryOptions', () => {

@@ -2,6 +2,8 @@ import { unique } from '@sveltia/utils/array';
 import { generateUUID } from '@sveltia/utils/crypto';
 
 import { getAdditions } from '$lib/services/app/additions';
+import { getAssetPathFromMetadataPath, isAssetMetadataPath } from '$lib/services/assets/metadata';
+import { getAssetMetadataChanges } from '$lib/services/assets/metadata-changes';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { createCommitMessage } from '$lib/services/backends/git/shared/commits';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
@@ -141,8 +143,8 @@ const getEditedCompanionRevertChanges = async (unpublishedEntry, slug) => {
  * those the deletion of its entry handles itself, so publishing the removal leaves them as they are
  * on the configured branch: an asset uploaded for the entry, or the entries a rename rewrote or
  * moved along with it. See {@link getFileRevertChange}. Only the entry and asset files the CMS
- * commits are touched: a change made outside the CMS is left for the publish check to refuse, as
- * nothing tells whether the file is new or what it held.
+ * commits, and the metadata files of the assets, are touched: a change made outside the CMS is
+ * left for the publish check to refuse, as nothing tells whether the file is new or what it held.
  * @param {object} args Arguments.
  * @param {UnpublishedEntry} args.unpublishedEntry Unpublished entry whose pull request is reused.
  * @param {string} args.slug Slug of the entry, for the commit message.
@@ -160,7 +162,18 @@ const getOtherFileRevertChanges = async ({ unpublishedEntry, slug, handledPaths 
   }
 
   const { entryFiles, assetFiles } = createFileList(files.map(({ path }) => toFileListItem(path)));
-  const knownPaths = new Set([...entryFiles, ...assetFiles].map(({ path }) => path));
+
+  // An asset metadata file is put back along with its asset; one whose asset the deletion takes
+  // care of goes with it instead
+  const metadataFiles = files.filter(
+    ({ path }) =>
+      isAssetMetadataPath(path) && !handledPaths.has(getAssetPathFromMetadataPath(path)),
+  );
+
+  const knownPaths = new Set(
+    [...entryFiles, ...assetFiles, ...metadataFiles].map(({ path }) => path),
+  );
+
   const cacheDB = resolveCacheDB();
 
   return Promise.all(
@@ -290,6 +303,11 @@ export const deleteWorkflowEntry = async (
     ...otherRevertChanges,
     ...cascadeChanges,
   ];
+
+  // The metadata files of the assets go along with them, found where they are on the branch
+  changes.push(
+    ...getAssetMetadataChanges(changes, { branchFiles: existingEntry?.workflow.pullRequest.files }),
+  );
 
   const { commit, pullRequest } = await workflow.savePullRequest({
     changes,

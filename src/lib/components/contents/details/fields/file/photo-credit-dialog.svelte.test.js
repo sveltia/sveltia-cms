@@ -141,4 +141,34 @@ describe('PhotoCreditDialog', () => {
     expect(draft.currentValues._default.body).toBeUndefined();
     expect(props.open).toBe(false);
   });
+
+  test('inserts the credit into the Credit field next to the field in a List item', async () => {
+    const fields = [
+      {
+        name: 'slides',
+        widget: 'list',
+        fields: [
+          { name: 'image', widget: 'image' },
+          { name: 'credit', label: 'Credit', widget: 'string' },
+        ],
+      },
+      { name: 'body', label: 'Body', widget: 'markdown' },
+    ];
+
+    await initTestConfig({
+      collections: [{ name: 'posts', label: 'Posts', folder: 'content/posts', fields }],
+    });
+
+    const { draft, props, dialog } = await renderDialog({
+      fields,
+      values: { 'slides.0.image': '', 'slides.0.credit': 'A cow.' },
+      props: { keyPath: 'slides.0.image' },
+    });
+
+    // The Credit field is preferred to the Markdown field
+    await dialog.getByRole('button', { name: 'Insert to \u2068Credit\u2069' }).click();
+    expect(draft.currentValues._default['slides.0.credit']).toBe(`A cow. ${CREDIT}`);
+    expect(draft.currentValues._default.body).toBeUndefined();
+    expect(props.open).toBe(false);
+  });
 });

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } fro
 import { page, userEvent } from 'vitest/browser';
 
 import { globalAssetFolder } from '$lib/services/assets/folders';
+import { assetMetadataFiles } from '$lib/services/assets/metadata';
+import { allAssets } from '$lib/services/assets/state';
 import {
   awaitPendingFieldUpdates,
   fieldUpdatePending,
@@ -184,6 +186,54 @@ describe('FileEditor', () => {
     await expect.poll(() => page.getByRole('dialog').elements().length).toBe(0);
     await page.getByRole('button', { name: 'Replace Image' }).click();
     await expect.element(page.getByRole('dialog', { name: 'Select Image' })).toBeInTheDocument();
+  });
+
+  test('offers the credit and alternative text kept in the metadata of an existing image', async () => {
+    const [{ path }] = allAssets.current;
+
+    assetMetadataFiles.current = [
+      {
+        path: `.sveltia/media/${path}.json`,
+        name: 'photo.png.json',
+        sha: 'abc',
+        size: 0,
+        text: JSON.stringify({ credit: 'Photo by Jane', alt: { _default: 'A photo' } }),
+        type: 'assetMetadata',
+      },
+    ];
+
+    const { draft } = await renderEditor(
+      {},
+      '',
+      {},
+      { keyPath: 'body:c1:src' },
+      { valueStoreKey: 'extraValues', parentComponentNames: ['image'] },
+      [{ name: 'body', label: 'Body', widget: 'markdown' }],
+    );
+
+    draft.extraValues._default = {};
+
+    await page.getByRole('button', { name: 'Browse' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+    await expect
+      .poll(() => document.querySelectorAll('#select-assets-grid [role="option"]').length)
+      .toBe(1);
+    await page
+      .elementLocator(
+        /** @type {HTMLElement} */ (document.querySelector('#select-assets-grid [role="option"]')),
+      )
+      .click();
+    await dialog.getByRole('button', { name: 'Insert' }).click();
+
+    const credit = page.getByRole('alertdialog', { name: 'Photo Credit' });
+
+    await expect.element(credit.getByRole('textbox')).toHaveValue('Photo by Jane');
+    expect(draft.extraValues._default['body:c1:alt']).toBe('A photo');
+    await credit.getByRole('button', { name: 'Cancel' }).click();
+
+    assetMetadataFiles.current = [];
   });
 
   test('selects a folder, without taking dropped or pasted files', async () => {

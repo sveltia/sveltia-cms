@@ -63,6 +63,7 @@ export const parseResults = (results) =>
       fileName: getBaseName(previewURL).replace('_150.', '_1280.'),
       kind: 'image',
       credit: createLinkedCredit({ name: user, serviceLabel: 'Pixabay', url: pageURL }),
+      pageURL,
     }),
   );
 
@@ -116,6 +117,7 @@ export default {
   serviceId: 'pixabay',
   serviceLabel: 'Pixabay',
   serviceURL: 'https://pixabay.com/',
+  license: { name: 'Pixabay Content License', url: 'https://pixabay.com/service/license-summary/' },
   showServiceLink: true,
   hotlinking: false,
   authType: 'api_key',

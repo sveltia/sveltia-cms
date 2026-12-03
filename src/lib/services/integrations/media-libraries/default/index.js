@@ -2,6 +2,7 @@ import { isValidFileType } from '@sveltia/utils/file';
 import { isObject } from '@sveltia/utils/object';
 
 import { getMediaLibraryOptions } from '$lib/services/integrations/media-libraries';
+import { getOrCreate } from '$lib/services/utils/cache';
 import {
   RASTER_IMAGE_EXTENSION_REGEX,
   RASTER_IMAGE_FORMATS,
@@ -15,6 +16,7 @@ import mime from '$lib/services/utils/mime';
 
 /**
  * @import {
+ * AssetMetadataField,
  * DefaultMediaLibraryConfig,
  * FileTransformations,
  * MediaField,
@@ -30,6 +32,32 @@ import mime from '$lib/services/utils/mime';
  */
 export const normalizeFileNameTemplate = (template) =>
   typeof template === 'string' && template.trim() ? template.trim() : undefined;
+
+/**
+ * Types of the custom properties of the asset metadata.
+ */
+const METADATA_FIELD_TYPES = ['string', 'text', 'number', 'boolean', 'select'];
+
+/**
+ * Check whether the given item of the `fields` media library option defines a custom property of
+ * the asset metadata: one with a name that can be a key and a known type.
+ * @param {unknown} field Item.
+ * @returns {field is AssetMetadataField} Result.
+ */
+const isMetadataField = (field) =>
+  isObject(field) &&
+  typeof field.name === 'string' &&
+  !!field.name &&
+  // Can’t be a key of the `fields` object
+  field.name !== '__proto__' &&
+  (field.widget === undefined || METADATA_FIELD_TYPES.includes(field.widget));
+
+/**
+ * Valid custom properties, keyed by the `fields` media library option, so the same list is given
+ * each time and can be cached in turn.
+ * @type {WeakMap<AssetMetadataField[], AssetMetadataField[]>}
+ */
+const metadataFieldCache = new WeakMap();
 
 /**
  * Get normalized default media library options.
@@ -48,6 +76,9 @@ export const getDefaultMediaLibraryOptions = ({ fieldConfig } = {}) => {
     filename_template: fileNameTemplate,
     transformations,
     folders,
+    metadata,
+    fields,
+    tags,
   } = typeof options === 'boolean' ? {} : (options?.config ?? {});
 
   return {
@@ -61,6 +92,11 @@ export const getDefaultMediaLibraryOptions = ({ fieldConfig } = {}) => {
       folders: Array.isArray(folders)
         ? folders.filter((key) => typeof key === 'string')
         : undefined,
+      metadata: metadata === true,
+      fields: Array.isArray(fields)
+        ? getOrCreate(metadataFieldCache, fields, () => fields.filter(isMetadataField))
+        : undefined,
+      tags: isObject(tags) && typeof tags.collection === 'string' ? tags : undefined,
     },
   };
 };

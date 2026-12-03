@@ -181,10 +181,12 @@ export const toFieldValue = (value, inEditorComponent) =>
  * values: string[],
  * value: string | string[] | undefined,
  * credit: string,
+ * alt: Record<string, string> | undefined,
  * rejected: RejectedFileNames,
  * }} Values of the usable resources, to be added to a multiple-file field; value to be stored in a
- * single-file field, or `undefined` for a multiple-file field; photo credits, one per line; and
- * the names of the files that couldn’t be used.
+ * single-file field, or `undefined` for a multiple-file field; photo credits, one per line; the
+ * alternative text of the file stored in a single-file field, from the metadata of an existing
+ * asset; and the names of the files that couldn’t be used.
  */
 export const resolveSelectionResult = ({
   resources,
@@ -207,6 +209,7 @@ export const resolveSelectionResult = ({
     values,
     value,
     credit: resources.flatMap(({ credit }) => credit || []).join('\n'),
+    alt: multiple ? undefined : resources.findLast(({ value: v }) => !!v)?.alt,
     rejected: getRejectedFileNames(resources),
   };
 };

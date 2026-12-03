@@ -262,6 +262,43 @@ describe('ExternalAssetsPanel', () => {
     expect(credit).toBe('Photo by Melvin');
     expect(file.name).toBe('photo.png');
     expect(file.type).toBe('image/png');
+    // A file on cloud storage has no source to keep
+    expect(props.selectedResources[0].source).toBeUndefined();
+  });
+
+  test('comes with the source of a downloaded stock photo', async () => {
+    const url = URL.createObjectURL(await createMockImageFile());
+
+    const asset = createMockExternalAsset({
+      fileName: 'photo.png',
+      asset: {
+        downloadURL: url,
+        previewURL: url,
+        credit: 'Photo by Melvin',
+        pageURL: 'https://stock.example.com/photos/1',
+      },
+    });
+
+    const props = $state({
+      serviceProps: createMockCloudService({
+        serviceType: 'stock_assets',
+        serviceId: 'test_stock',
+        hotlinking: false,
+        list: vi.fn().mockResolvedValue([asset]),
+      }),
+      selectedResources: /** @type {any[]} */ ([]),
+    });
+
+    await render(ExternalAssetsPanel, props);
+    await waitForList(1);
+    await getOption(asset.id).click();
+
+    await expect.poll(() => props.selectedResources.length).toBe(1);
+    expect(props.selectedResources[0].source).toEqual({
+      service: 'test_stock',
+      id: asset.id,
+      url: 'https://stock.example.com/photos/1',
+    });
   });
 
   test('reports a download failure', async () => {

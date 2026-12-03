@@ -2176,6 +2176,35 @@ location: Location
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: Map showing latitude {$latitude}, longitude {$longitude}
 
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: Credit
+  source: Source
+  alt: Alternative Text
+  edit: Edit Metadata
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: Only text and links are kept.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: Alternative Text ({$locale})
+  description: Description
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: Description ({$locale})
+  license: License
+  license_name: License Name
+  license_url: License URL
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: Tags
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: New Tag
+  add_tag: Add Tag
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: Clear the credit, tags and other metadata
+
 # ==============================================================================
 # List and Object Field Controls
 # ==============================================================================

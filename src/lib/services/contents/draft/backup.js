@@ -18,6 +18,7 @@ import {
   isDraftModified,
   suspendAutoDuplication,
 } from '$lib/services/contents/draft';
+import { getSavableAssetMetadata } from '$lib/services/contents/draft/asset-metadata';
 import { createProxy } from '$lib/services/contents/draft/create/proxy.svelte';
 import { updateObject } from '$lib/services/contents/draft/update/list';
 import { hasChildKeys, indexContent } from '$lib/services/contents/entry/content-index';
@@ -303,6 +304,7 @@ export const restoreBackup = async ({ backup, draft }) => {
     currentSlugs,
     currentValues,
     files,
+    assetMetadata = {},
     pendingEntries = [],
   } = backup;
 
@@ -321,6 +323,8 @@ export const restoreBackup = async ({ backup, draft }) => {
 
     // The entries created from a Relation field are what the restored values refer to
     draft.pendingEntries = pendingEntries;
+    // The metadata edits made to the assets the entry uses, those that can still be saved
+    draft.assetMetadata = getSavableAssetMetadata(draft, assetMetadata);
 
     // Reconcile a stale manual-sort order field. The backup may have been taken before another
     // reorder/renumber operation rewrote this entry’s `order`. For existing entries, prefer the

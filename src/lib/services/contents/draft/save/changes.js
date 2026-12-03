@@ -168,6 +168,7 @@ const replaceBlobURLs = async ({
         replace,
         subfolderPath,
         nameTemplate,
+        metadata,
       } = files[blobURL] ?? {};
 
       // A blob URL only lives as long as the page, so one without the file it was made for, e.g.
@@ -192,6 +193,7 @@ const replaceBlobURLs = async ({
         replace,
         subfolderPath,
         nameTemplate,
+        metadata,
         blobURL,
       });
     }),

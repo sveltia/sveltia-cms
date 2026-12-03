@@ -178,6 +178,31 @@ describe('resolveSelectionResult', () => {
     ...props,
   });
 
+  test('takes the alternative text of the file stored in a single-file field', () => {
+    const resources = [
+      result({ value: '/a.png', alt: { en: 'A' } }),
+      result({ value: '/b.png', alt: { en: 'B' } }),
+      result({ oversizedFileName: 'big.png', alt: { en: 'C' } }),
+    ];
+
+    expect(
+      resolveSelectionResult({
+        resources,
+        multiple: false,
+        previousValue: undefined,
+        inEditorComponent: false,
+      }).alt,
+    ).toEqual({ en: 'B' });
+    expect(
+      resolveSelectionResult({
+        resources,
+        multiple: true,
+        previousValue: undefined,
+        inEditorComponent: false,
+      }).alt,
+    ).toBeUndefined();
+  });
+
   test('takes the last usable resource for a single-file field', () => {
     expect(
       resolveSelectionResult({

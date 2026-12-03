@@ -11,10 +11,12 @@
   import { isInEditorComponent } from '$lib/services/contents/editor/field-context';
   import {
     convertCreditToMarkdown,
-    getCreditCaptionKeyPath,
+    getCreditCaptionField,
+    getCreditSiblingField,
     getCreditTargetField,
     insertCredit,
     insertCreditCaption,
+    insertCreditSibling,
   } from '$lib/services/contents/fields/file/credit';
   import { getFieldLabel } from '$lib/services/contents/i18n/options';
 
@@ -52,8 +54,17 @@
    * credit is inserted. Looked up only while the dialog is open, as every File and Image field has
    * the dialog.
    */
-  const captionKeyPath = $derived(
-    open ? getCreditCaptionKeyPath({ valueStoreKey, componentName, keyPath }) : undefined,
+  const captionTarget = $derived(
+    open ? getCreditCaptionField({ valueStoreKey, componentName, keyPath }) : undefined,
+  );
+  /**
+   * Otherwise, the `credit` or `caption` field next to the field in an Object field or a List item,
+   * looked up only while the dialog is open.
+   */
+  const siblingTarget = $derived(
+    open
+      ? getCreditSiblingField({ draft: entryDraft.current, locale, valueStoreKey, keyPath })
+      : undefined,
   );
   /**
    * Otherwise, the Markdown field the credit can be inserted into, looked up only while the dialog
@@ -61,11 +72,13 @@
    * being edited, so the credit can only be copied there.
    */
   const fieldTarget = $derived(
-    open && !isInEditorComponent(valueStoreKey)
+    open && !siblingTarget && !isInEditorComponent(valueStoreKey)
       ? getCreditTargetField({ draft: entryDraft.current, locale })
       : undefined,
   );
-  const canInsert = $derived(!!captionKeyPath || !!fieldTarget);
+  /** Field whose label is shown on the Insert button, if any. */
+  const namedTarget = $derived(siblingTarget ?? fieldTarget);
+  const canInsert = $derived(!!captionTarget || !!namedTarget);
 
   /**
    * Close the dialog.
@@ -75,12 +88,14 @@
   };
 
   /**
-   * Insert the credit into the component’s caption or the Markdown field, and close the dialog.
+   * Insert the credit into the component’s caption, the field next to the field, or the Markdown
+   * field, and close the dialog.
    */
   const insert = () => {
     const draft = entryDraft.current;
     // The fields are only looked up while the dialog is open
-    const captionField = captionKeyPath;
+    const captionField = captionTarget;
+    const siblingField = siblingTarget;
     const markdownField = fieldTarget;
 
     close();
@@ -91,9 +106,11 @@
     }
 
     if (captionField) {
-      insertCreditCaption({ draft, locale, keyPath: captionField, credit });
+      insertCreditCaption({ draft, locale, target: captionField, credit });
+    } else if (siblingField) {
+      insertCreditSibling({ draft, locale, target: siblingField, credit });
     } else {
-      // The button is only shown with either target
+      // The button is only shown with one of the targets
       insertCredit({
         draft,
         locale,
@@ -132,9 +149,9 @@
     {#if canInsert}
       <Button
         variant="primary"
-        label={fieldTarget
+        label={namedTarget
           ? _('assets_dialog.photo_credit.insert_to_field', {
-              values: { field: getFieldLabel({ config: fieldTarget.fieldConfig, locale }) },
+              values: { field: getFieldLabel({ config: namedTarget.fieldConfig, locale }) },
             })
           : _('insert')}
         onclick={insert}

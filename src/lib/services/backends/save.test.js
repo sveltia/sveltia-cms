@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { assetMetadataFiles, getAssetMetadata } from '$lib/services/assets/metadata';
 import { allAssets } from '$lib/services/assets/state';
 import { backend } from '$lib/services/backends';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
@@ -738,6 +739,67 @@ describe('save', () => {
         options: { commitType: 'update', skipCI: false },
       });
       expect(lastCommitPublishHint.current.published).toBe(true);
+    });
+
+    test('should move and delete the asset metadata files along with the assets', async () => {
+      /**
+       * Create an asset metadata file list item.
+       * @param {string} assetPath Asset path.
+       * @param {string} credit Credit.
+       * @returns {any} File.
+       */
+      const createMetadataFile = (assetPath, credit) => ({
+        path: `.sveltia/media/${assetPath}.json`,
+        name: `${assetPath}.json`,
+        sha: `sha-${assetPath}`,
+        size: 0,
+        text: JSON.stringify({ credit }),
+        type: 'assetMetadata',
+      });
+
+      assetMetadataFiles.current = [createMetadataFile('a.jpg', 'A')];
+
+      // The file someone else has added in the meantime is found as well
+      vi.mocked(checkForRemoteChanges).mockImplementationOnce(async () => {
+        assetMetadataFiles.current = [
+          ...assetMetadataFiles.current,
+          createMetadataFile('b.jpg', 'B'),
+        ];
+      });
+
+      mockCommitChanges.mockResolvedValue({
+        sha: 'commit123',
+        date: new Date(),
+        files: { 'c.jpg': { sha: 'sha-c' }, '.sveltia/media/c.jpg.json': { sha: 'sha-b' } },
+      });
+
+      await saveChanges({
+        changes: [
+          { action: 'delete', path: 'a.jpg', previousSha: 'sha-a' },
+          { action: 'move', path: 'c.jpg', previousPath: 'b.jpg', data: 'x' },
+        ],
+        options: { commitType: 'deleteMedia' },
+      });
+
+      expect(mockCommitChanges.mock.calls[0][0]).toEqual([
+        { action: 'delete', path: 'a.jpg', previousSha: 'sha-a' },
+        { action: 'move', path: 'c.jpg', previousPath: 'b.jpg', data: 'x' },
+        { action: 'delete', path: '.sveltia/media/a.jpg.json', previousSha: 'sha-a.jpg' },
+        {
+          action: 'move',
+          path: '.sveltia/media/c.jpg.json',
+          previousPath: '.sveltia/media/b.jpg.json',
+          previousSha: 'sha-b.jpg',
+          data: '{"credit":"B"}',
+        },
+      ]);
+      // The commit message is made from the changes the user has made
+      expect(vi.mocked(promptCommitMessage).mock.calls[0][0]).toHaveLength(2);
+      expect(getAssetMetadata({ path: 'a.jpg' })).toBe(undefined);
+      expect(getAssetMetadata({ path: 'c.jpg' })).toEqual({ credit: 'B' });
+      expect(assetMetadataFiles.current.map(({ sha }) => sha)).toEqual(['sha-b']);
+
+      assetMetadataFiles.current = [];
     });
 
     test('should check the repository for changes before committing', async () => {

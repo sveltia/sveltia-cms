@@ -829,6 +829,48 @@ describe('prepareListItemPaste()', () => {
       );
     });
 
+    test('copies the metadata of the asset along with it, such as the credit', async () => {
+      const { assetMetadataFiles } = await import('$lib/services/assets/metadata');
+
+      mockGetAssetBlob.mockResolvedValue(new Blob(['a'], { type: 'image/jpeg' }));
+      assetMetadataFiles.current = [
+        {
+          path: `.sveltia/media/${asset.path}.json`,
+          name: 'hero.jpg.json',
+          sha: 'abc',
+          size: 0,
+          text: JSON.stringify({ credit: 'Photo by Jane' }),
+          type: 'assetMetadata',
+        },
+      ];
+
+      try {
+        await paste({
+          type: 'hero',
+          values: { en: { image: 'hero.jpg' } },
+          assets: { en: { 'hero.jpg': asset.path } },
+        });
+
+        const [item] = Object.values(draft.files);
+
+        expect(item.metadata).toEqual({ credit: 'Photo by Jane' });
+
+        // Not that of an asset on a workflow branch, which may describe another file
+        draft.files = {};
+        mockAllAssets.current = mockAllAssets.current.map((/** @type {any} */ a) =>
+          a.path === asset.path ? { ...a, workflow: { branch: 'cms/posts/a' } } : a,
+        );
+        await paste({
+          type: 'hero',
+          values: { en: { image: 'hero.jpg' } },
+          assets: { en: { 'hero.jpg': asset.path } },
+        });
+        expect(Object.values(draft.files)[0]).not.toHaveProperty('metadata');
+      } finally {
+        assetMetadataFiles.current = [];
+      }
+    });
+
     test('reuses the copy of an asset pending from an earlier paste', async () => {
       mockGetAssetBlob.mockImplementation(async () => new Blob(['a'], { type: 'image/jpeg' }));
 

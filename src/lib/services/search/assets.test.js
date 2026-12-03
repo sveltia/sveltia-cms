@@ -1,5 +1,8 @@
+// @vitest-environment happy-dom
+
 import { describe, expect, it, vi } from 'vitest';
 
+import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { createMockAssetFolder } from '$lib/test/factories';
 
 import { searchAssets } from './assets';
@@ -60,6 +63,30 @@ describe('searchAssets integration', () => {
     const result = searchAssets({ assets, terms: '   ' });
 
     expect(result).toEqual([]);
+  });
+
+  it('should match the credit and alternative text of an asset', () => {
+    const barn = { ...createAsset('photo-101.jpg'), path: 'static/photo-101.jpg' };
+    const field = { ...createAsset('photo-102.jpg'), path: 'static/photo-102.jpg' };
+
+    assetMetadataFiles.current = [
+      {
+        path: '.sveltia/media/static/photo-101.jpg.json',
+        name: 'photo-101.jpg.json',
+        sha: 'a',
+        size: 0,
+        text: JSON.stringify({
+          credit: 'Photo by <a href="https://example.com/">Ana Lima</a> on Pexels',
+          alt: { en: 'A red barn' },
+        }),
+        type: 'assetMetadata',
+      },
+    ];
+
+    expect(searchAssets({ assets: [barn, field], terms: 'lima barn' })).toEqual([barn]);
+    expect(searchAssets({ assets: [barn, field], terms: 'photo' })).toEqual([barn, field]);
+
+    assetMetadataFiles.current = [];
   });
 
   it('should filter assets based on matching names', () => {

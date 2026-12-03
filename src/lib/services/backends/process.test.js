@@ -45,6 +45,7 @@ describe('Backend Process', () => {
         entryFiles: [],
         assetFiles: [],
         configFiles: [],
+        assetMetadataFiles: [],
         allFiles: [],
         count: 0,
       });
@@ -63,6 +64,39 @@ describe('Backend Process', () => {
 
       expect(result.allFiles).toHaveLength(0);
       expect(result.count).toBe(0);
+    });
+
+    test('should list the asset metadata files, and nothing else in their folder', () => {
+      const files = [
+        {
+          path: '.sveltia/media/static/images/a.jpg.json',
+          name: 'a.jpg.json',
+          size: 20,
+          sha: 'hash1',
+        },
+        { path: '.sveltia/media/static/images/b.jpg', name: 'b.jpg', size: 10, sha: 'hash2' },
+        { path: '.sveltia/media/.json', name: '.json', size: 2, sha: 'hash3' },
+        { path: '.sveltia/config.json', name: 'config.json', size: 2, sha: 'hash4' },
+      ];
+
+      // Even if an entry or asset folder would take them
+      vi.mocked(getEntryFoldersByPath).mockImplementation((path) =>
+        path.endsWith('.json') ? [/** @type {EntryFolderInfo} */ ({})] : [],
+      );
+      vi.mocked(getAssetFoldersByPath).mockReturnValue([
+        createMockAssetFolder({ collectionName: undefined, internalPath: '', publicPath: '/' }),
+      ]);
+
+      const result = createFileList(files);
+
+      expect(result.assetMetadataFiles).toEqual([{ ...files[0], type: 'assetMetadata' }]);
+      expect(result.assetFiles).toEqual([]);
+      // A file outside the asset metadata folder is listed as usual
+      expect(result.entryFiles).toEqual([
+        expect.objectContaining({ path: '.sveltia/config.json', type: 'entry' }),
+      ]);
+      expect(result.allFiles).toHaveLength(2);
+      expect(vi.mocked(getEntryFoldersByPath)).toHaveBeenCalledTimes(1);
     });
 
     test('should include Git config files', () => {
@@ -333,9 +367,16 @@ describe('Backend Process', () => {
   describe('describeFileList', () => {
     test('should count the files of each type', () => {
       /** @type {any} */
-      const fileList = { entryFiles: [{}, {}, {}], assetFiles: [{}, {}], configFiles: [{}] };
+      const fileList = {
+        entryFiles: [{}, {}, {}],
+        assetFiles: [{}, {}],
+        configFiles: [{}],
+        assetMetadataFiles: [{}, {}, {}, {}],
+      };
 
-      expect(describeFileList(fileList)).toBe('3 entry files, 2 asset files, 1 config files');
+      expect(describeFileList(fileList)).toBe(
+        '3 entry files, 2 asset files, 1 config files, 4 asset metadata files',
+      );
     });
   });
 });

@@ -1,6 +1,7 @@
 import { readAsText } from '@sveltia/utils/file';
 
 import { getAssetKind } from '$lib/services/assets/kinds';
+import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { allAssets } from '$lib/services/assets/state';
 import { getAllFiles } from '$lib/services/backends/fs/shared/scan';
 import { gitConfigFiles } from '$lib/services/backends/git/shared/config';
@@ -18,6 +19,7 @@ import { mapConcurrently } from '$lib/services/utils/scheduling';
  * @import {
  * Asset,
  * BaseAssetListItem,
+ * BaseAssetMetadataListItem,
  * BaseConfigListItem,
  * BaseEntryListItem,
  * BaseFileListItem,
@@ -138,7 +140,7 @@ export const loadFiles = async (rootDirHandle, { hashCacheDB = null } = {}) => {
   /** @type {Promise<Map<string, AssetHashCacheRecord>>} */
   const cachedHashesPromise = readCacheEntries(hashCacheDB);
   const fileList = createFileList(await getAllFiles(rootDirHandle));
-  const { entryFiles, assetFiles, configFiles } = fileList;
+  const { entryFiles, assetFiles, configFiles, assetMetadataFiles: metadataFiles } = fileList;
 
   log(`Scanned the directory: ${describeFileList(fileList)}`);
 
@@ -170,6 +172,14 @@ export const loadFiles = async (rootDirHandle, { hashCacheDB = null } = {}) => {
 
   log(`Read ${configFileItems.length} config files`);
 
+  const metadataFileItems = /** @type {BaseAssetMetadataListItem[]} */ (
+    await mapConcurrently(metadataFiles, parseTextFileInfo, {
+      concurrency: FILE_PROCESS_CONCURRENCY,
+    })
+  );
+
+  log(`Read ${metadataFileItems.length} asset metadata files`);
+
   const { entries, errors } = await prepareEntries(entryFileItems);
 
   log(`Parsed ${entries.length} entries (${errors.length} errors)`);
@@ -183,6 +193,7 @@ export const loadFiles = async (rootDirHandle, { hashCacheDB = null } = {}) => {
   allEntries.current = entries;
   allAssets.current = assets;
   gitConfigFiles.current = configFileItems;
+  assetMetadataFiles.current = metadataFileItems;
   entryParseErrors.current = errors;
   dataLoaded.current = true;
 

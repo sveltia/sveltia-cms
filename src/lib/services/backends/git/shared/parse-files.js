@@ -1,4 +1,5 @@
 import { getAssetKind } from '$lib/services/assets/kinds';
+import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { allAssets } from '$lib/services/assets/state';
 import { gitConfigFiles } from '$lib/services/backends/git/shared/config';
 import { reconcileAssets, reconcileEntries } from '$lib/services/backends/git/shared/reconcile';
@@ -10,6 +11,7 @@ import { prepareEntries } from '$lib/services/contents/file/process';
  * @import {
  * Asset,
  * BaseAssetListItem,
+ * BaseAssetMetadataListItem,
  * BaseConfigListItem,
  * BaseEntryListItem,
  * BaseFileList,
@@ -71,11 +73,19 @@ const getFilePaths = (item) =>
  * @param {Entry[]} args.entries List of entry files.
  * @param {Asset[]} args.assets List of asset files.
  * @param {BaseConfigListItem[]} args.configFiles List of Git config files.
+ * @param {BaseAssetMetadataListItem[]} [args.metadataFiles] List of asset metadata files.
  * @param {Error[]} [args.errors] List of errors encountered while parsing entries.
  * @param {Set<string>} [args.changedPaths] Paths of the files whose content differs from what was
  * fetched last time. Every file counts as changed if omitted.
  */
-export const updateStores = ({ entries, assets, configFiles, errors = [], changedPaths }) => {
+export const updateStores = ({
+  entries,
+  assets,
+  configFiles,
+  metadataFiles = [],
+  errors = [],
+  changedPaths,
+}) => {
   const changed = changedPaths ?? new Set([...entries, ...assets].flatMap(getFilePaths));
 
   allEntries.current = reconcileEntries({
@@ -89,6 +99,7 @@ export const updateStores = ({ entries, assets, configFiles, errors = [], change
     changedPaths: changed,
   });
   gitConfigFiles.current = configFiles;
+  assetMetadataFiles.current = metadataFiles;
   entryParseErrors.current = errors;
   dataLoaded.current = true;
 };
@@ -188,11 +199,11 @@ const parseEntryFiles = async ({ entryFiles, changedPaths, parsedFileMap }) => {
  * @param {ParsedFileMap} [args.parsedFileMap] Map to add the content parsed from each entry file
  * to, so it can be cached. A file whose content comes from the cache isn’t added.
  * @returns {Promise<{ entries: Entry[], errors: Error[], assets: Asset[], configFiles:
- * BaseConfigListItem[] }>} Parsed entries, errors encountered while parsing them, assets and config
- * files.
+ * BaseConfigListItem[], metadataFiles: BaseAssetMetadataListItem[] }>} Parsed entries, errors
+ * encountered while parsing them, assets, config files and asset metadata files.
  */
 export const parseFiles = async ({
-  fileList: { entryFiles, assetFiles, configFiles },
+  fileList: { entryFiles, assetFiles, configFiles, assetMetadataFiles: metadataFileList },
   fetchedFileMap,
   changedPaths,
   parsedFileMap,
@@ -215,5 +226,10 @@ export const parseFiles = async ({
     (fileInfo) => /** @type {BaseConfigListItem} */ (parseFileInfo({ fileInfo, fetchedFileMap })),
   );
 
-  return { entries, errors, assets, configFiles: configFileItems };
+  const metadataFiles = metadataFileList.map(
+    (fileInfo) =>
+      /** @type {BaseAssetMetadataListItem} */ (parseFileInfo({ fileInfo, fetchedFileMap })),
+  );
+
+  return { entries, errors, assets, configFiles: configFileItems, metadataFiles };
 };

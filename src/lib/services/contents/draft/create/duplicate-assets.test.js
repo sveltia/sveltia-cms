@@ -220,6 +220,71 @@ describe('copyEntryRelativeAssets()', () => {
     expect(currentValues.en.body).toBe('Text');
   });
 
+  test('copies the metadata of an asset along with it, such as the credit', async () => {
+    const { assetMetadataFiles } = await import('$lib/services/assets/metadata');
+    const metadataPath = '.sveltia/media/content/posts/hello/photo.jpg.json';
+
+    /**
+     * Create a metadata file.
+     * @param {Record<string, any>} data Metadata.
+     * @returns {any} File.
+     */
+    const createFile = (data) => ({
+      path: metadataPath,
+      name: 'photo.jpg.json',
+      sha: 'abc',
+      size: 0,
+      text: JSON.stringify(data),
+      type: 'assetMetadata',
+    });
+
+    assetMetadataFiles.current = [createFile({ credit: 'Photo by Jane' })];
+
+    try {
+      let files = await copyEntryRelativeAssets({ draft, currentValues });
+
+      expect(Object.values(files)[0].metadata).toEqual({ credit: 'Photo by Jane' });
+
+      // That of an unpublished entry, found on its pull request branch
+      /**
+       * Make the source entry an unpublished one with the given files on its branch.
+       * @param {any[]} branchFiles Files.
+       */
+      const setBranchFiles = (branchFiles) => {
+        draft.originalEntry = { ...entry, workflow: { pullRequest: { files: branchFiles } } };
+        currentValues = { en: { image: 'photo.jpg' } };
+      };
+
+      setBranchFiles([
+        { ...createFile({ credit: 'Photo by Ana' }), deleted: false },
+        { path: 'content/posts/hello/index.md', sha: 'def', deleted: false },
+      ]);
+      files = await copyEntryRelativeAssets({ draft, currentValues });
+      expect(Object.values(files)[0].metadata).toEqual({ credit: 'Photo by Ana' });
+
+      // Removed by the pull request, or without its text
+      setBranchFiles([{ path: metadataPath, sha: 'abc', deleted: true }]);
+      files = await copyEntryRelativeAssets({ draft, currentValues });
+      expect(Object.values(files)[0]).not.toHaveProperty('metadata');
+
+      setBranchFiles([{ path: metadataPath, sha: 'other', deleted: false }]);
+      files = await copyEntryRelativeAssets({ draft, currentValues });
+      expect(Object.values(files)[0]).not.toHaveProperty('metadata');
+
+      // Without its text, but the same as the published file
+      setBranchFiles([{ path: metadataPath, sha: 'abc', deleted: false }]);
+      files = await copyEntryRelativeAssets({ draft, currentValues });
+      expect(Object.values(files)[0].metadata).toEqual({ credit: 'Photo by Jane' });
+
+      // Not changed by the pull request
+      setBranchFiles([]);
+      files = await copyEntryRelativeAssets({ draft, currentValues });
+      expect(Object.values(files)[0].metadata).toEqual({ credit: 'Photo by Jane' });
+    } finally {
+      assetMetadataFiles.current = [];
+    }
+  });
+
   test('looks each locale’s asset up relative to that locale’s entry file', async () => {
     currentValues = { en: { image: 'photo.jpg' }, ja: { image: 'photo.jpg' } };
 

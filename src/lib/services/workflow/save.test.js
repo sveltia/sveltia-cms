@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { callEventHooks } from '$lib/services/api/events';
 import { getAssetBlob } from '$lib/services/assets/info';
+import { assetMetadataFiles, getAssetMetadata } from '$lib/services/assets/metadata';
 import { allAssets } from '$lib/services/assets/state';
 import { backend } from '$lib/services/backends';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
@@ -430,6 +431,75 @@ describe('workflow/save', () => {
         ['static/uploads/second.webp', false],
         ['static/uploads/favicon.png', false],
       ]);
+    });
+
+    test('moves and deletes the metadata files of the assets on the branch', async () => {
+      const pending = createEntry('cms/posts/hello');
+
+      pending.workflow.pullRequest.files = [
+        { path: 'content/posts/hello.md', deleted: false },
+        { path: 'static/uploads/icon.png', deleted: false },
+        // Added by an earlier save, which the configured branch doesn’t have
+        {
+          path: '.sveltia/media/static/uploads/icon.png.json',
+          sha: 'm1',
+          text: '{"credit":"Icon"}',
+          deleted: false,
+        },
+      ];
+      upsertUnpublishedEntry(pending);
+      assetMetadataFiles.current = /** @type {any[]} */ ([
+        { path: '.sveltia/media/static/uploads/old.png.json', sha: 'm2', text: '{}' },
+        { path: '.sveltia/media/static/uploads/kite.png.json', sha: 'm3', text: '{}' },
+      ]);
+
+      const changes = [
+        {
+          action: 'move',
+          path: 'static/uploads/favicon.png',
+          previousPath: 'static/uploads/icon.png',
+          slug: 'hello',
+        },
+        { action: 'delete', path: 'static/uploads/old.png', slug: 'hello' },
+        // Left behind by an image deleted outside the CMS
+        { action: 'create', path: 'static/uploads/kite.png', slug: 'hello', data: new Blob() },
+      ];
+
+      workflowService.savePullRequest.mockResolvedValue({
+        commit: { sha: 'new', date: new Date('2026-01-01'), files: {} },
+        pullRequest: { ...pending.workflow.pullRequest },
+      });
+
+      await saveWorkflowChanges({ ...args, changes, originalEntry: pending });
+
+      expect(workflowService.savePullRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          changes: [
+            ...changes,
+            {
+              action: 'move',
+              path: '.sveltia/media/static/uploads/favicon.png.json',
+              previousPath: '.sveltia/media/static/uploads/icon.png.json',
+              previousSha: 'm1',
+              data: '{"credit":"Icon"}',
+            },
+            {
+              action: 'delete',
+              path: '.sveltia/media/static/uploads/old.png.json',
+              previousSha: 'm2',
+            },
+            {
+              action: 'delete',
+              path: '.sveltia/media/static/uploads/kite.png.json',
+              previousSha: 'm3',
+            },
+          ],
+        }),
+      );
+      // Nor do they go into the commit message
+      expect(promptCommitMessage).toHaveBeenCalledWith(changes, expect.anything());
+
+      assetMetadataFiles.current = [];
     });
 
     test('leaves an asset it can’t put back on the branch, and saves anyway', async () => {
@@ -1289,6 +1359,50 @@ describe('workflow/save', () => {
         { path: 'content/posts/old/photo.jpg', sha: '2', workflow: { branch: 'cms/posts/other' } },
         { path: 'static/uploads/logo.png', sha: '3' },
       ]);
+    });
+
+    test('brings the asset metadata files up to date with the merge', async () => {
+      const entry = createEntry('cms/posts/hello', 'pending_publish');
+
+      entry.workflow.pullRequest.files = [
+        {
+          path: '.sveltia/media/content/posts/hello/cover.jpg.json',
+          sha: 'm1',
+          size: 0,
+          deleted: false,
+        },
+      ];
+      upsertUnpublishedEntry(entry);
+      assetMetadataFiles.current = /** @type {any[]} */ ([
+        {
+          path: '.sveltia/media/content/posts/old/cover.jpg.json',
+          sha: 'm1',
+          text: '{"credit":"A"}',
+        },
+        { path: '.sveltia/media/content/posts/old/photo.jpg.json', sha: 'm2', text: '{}' },
+      ]);
+      workflowService.fetchMergeState.mockResolvedValueOnce({
+        headSHA: 'abc',
+        onConfiguredBranches: true,
+        files: /** @type {any} */ ([
+          {
+            path: '.sveltia/media/content/posts/hello/cover.jpg.json',
+            status: 'renamed',
+            previousPath: '.sveltia/media/content/posts/old/cover.jpg.json',
+          },
+          { path: '.sveltia/media/content/posts/old/photo.jpg.json', status: 'removed' },
+        ]),
+        complete: true,
+      });
+
+      await publishWorkflowEntry(entry);
+
+      expect(assetMetadataFiles.current.map(({ path }) => path)).toEqual([
+        '.sveltia/media/content/posts/hello/cover.jpg.json',
+      ]);
+      expect(getAssetMetadata({ path: 'content/posts/hello/cover.jpg' })).toEqual({ credit: 'A' });
+
+      assetMetadataFiles.current = [];
     });
 
     test('takes the assets a removing pull request deleted off the asset list', async () => {

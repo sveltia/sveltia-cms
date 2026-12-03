@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { createDisplayBlobURL } from '$lib/services/assets/info';
+import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { allAssets } from '$lib/services/assets/state';
 
 import { processResource } from './process';
@@ -220,6 +221,66 @@ describe('Test processResource()', () => {
     });
   });
 
+  test('should offer the credit and alternative text of an existing asset', async () => {
+    getAssetPublicURLMock.mockReturnValue('/uploads/barn.jpg');
+    assetMetadataFiles.current = [
+      {
+        path: '.sveltia/media/uploads/barn.jpg.json',
+        name: 'barn.jpg.json',
+        sha: 'abc',
+        size: 0,
+        text: JSON.stringify({ credit: 'Photo by Jane', alt: { en: 'A barn' } }),
+        type: 'assetMetadata',
+      },
+    ];
+
+    const result = await processResource(
+      /** @type {any} */ ({
+        draft: { files: {} },
+        resource: { asset: { path: 'uploads/barn.jpg', unsaved: false } },
+        libraryConfig: {},
+      }),
+    );
+
+    expect(result.credit).toBe('Photo by Jane');
+    expect(result.alt).toEqual({ en: 'A barn' });
+
+    // The credit of a stock photo picked again is the one the service gives
+    const stockResult = await processResource(
+      /** @type {any} */ ({
+        draft: { files: {} },
+        resource: { asset: { path: 'uploads/barn.jpg', unsaved: false }, credit: 'Photo by Joe' },
+        libraryConfig: {},
+      }),
+    );
+
+    expect(stockResult.credit).toBe('Photo by Joe');
+
+    // An unsaved asset has the metadata it was imported with, if any
+    const unsavedResult = await processResource(
+      /** @type {any} */ ({
+        draft: { files: { 'blob:x': { metadata: { credit: 'Photo by Ann' } } } },
+        resource: { asset: { path: 'uploads/barn.jpg', unsaved: true, blobURL: 'blob:x' } },
+        libraryConfig: {},
+      }),
+    );
+
+    expect(unsavedResult.credit).toBe('Photo by Ann');
+    expect(unsavedResult).not.toHaveProperty('alt');
+
+    const uploadResult = await processResource(
+      /** @type {any} */ ({
+        draft: { files: {} },
+        resource: { asset: { path: 'uploads/barn.jpg', unsaved: true } },
+        libraryConfig: {},
+      }),
+    );
+
+    expect(uploadResult.credit).toBe('');
+
+    assetMetadataFiles.current = [];
+  });
+
   test('should process resource with unsaved asset', async () => {
     const mockFile = new File(['content'], 'test.jpg', { type: 'image/jpeg' });
 
@@ -320,6 +381,52 @@ describe('Test processResource()', () => {
         dateTimeParts: expect.objectContaining({ year: expect.any(String) }),
       },
     });
+  });
+
+  test('should keep the credit and source of a stock photo if the metadata is enabled', async () => {
+    const mockFile = new File(['content'], 'photo.jpg', { type: 'image/jpeg' });
+    const credit = 'Photo by <a href="https://www.pexels.com/photo/1/">Jane</a> on Pexels';
+    const source = { service: 'pexels', id: '1', url: 'https://www.pexels.com/photo/1/' };
+
+    getGitHashMock.mockResolvedValue('git-hash');
+
+    /** @type {any} */
+    const draft = { files: {} };
+
+    await processResource(
+      /** @type {any} */ ({
+        draft,
+        resource: { file: mockFile, folder: { name: 'uploads' }, credit, source },
+        libraryConfig: { metadata: true },
+      }),
+    );
+
+    expect(draft.files['blob:mock-url'].metadata).toEqual({ credit, source });
+
+    /** @type {any} */
+    const otherDraft = { files: {} };
+
+    // Not enabled
+    await processResource(
+      /** @type {any} */ ({
+        draft: otherDraft,
+        resource: { file: mockFile, folder: { name: 'uploads' }, credit, source },
+        libraryConfig: {},
+      }),
+    );
+
+    expect(otherDraft.files['blob:mock-url']).not.toHaveProperty('metadata');
+
+    // Nothing to keep
+    await processResource(
+      /** @type {any} */ ({
+        draft: otherDraft,
+        resource: { file: mockFile, folder: { name: 'uploads' } },
+        libraryConfig: { metadata: true },
+      }),
+    );
+
+    expect(otherDraft.files['blob:mock-url']).not.toHaveProperty('metadata');
   });
 
   test('should not attach the file name template to a replacing file', async () => {

@@ -498,7 +498,9 @@ describe('collectScanningPaths', () => {
     expect(paths).toContain('content/drafts');
     expect(paths).toContain('static/images');
     expect(paths).toContain('static/videos');
-    expect(paths.length).toBe(5);
+    // The asset metadata folder is scanned along with the asset folders
+    expect(paths).toContain('.sveltia/media');
+    expect(paths.length).toBe(6);
   });
 
   test('should handle empty stores', () => {

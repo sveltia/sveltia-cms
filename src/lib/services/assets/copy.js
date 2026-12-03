@@ -5,7 +5,7 @@ import {
 } from '$lib/services/contents/fields/rich-text/previews/media-sources';
 
 /**
- * @import { Asset, AssetFolderInfo, EntryFileMap } from '$lib/types/private';
+ * @import { Asset, AssetFolderInfo, AssetMetadata, EntryFileMap } from '$lib/types/private';
  * @import { RichTextValueFormat } from '$lib/types/public';
  */
 
@@ -33,8 +33,10 @@ export const getAssetFile = async (asset) => {
  * key: string,
  * getFile: () => Promise<File | undefined>,
  * folder: AssetFolderInfo,
+ * metadata?: AssetMetadata,
  * ) => Promise<string | undefined>} Function that takes the key of the file, e.g. the asset path
- * it comes from, a function to get the file, and the folder the file is saved to, and returns the
+ * it comes from, a function to get the file, the folder the file is saved to, and the metadata to
+ * save along with the file, if any, e.g. the credit of the photo it’s a copy of, and returns the
  * blob URL of the pending file, or `undefined` if there’s no file. An error thrown while getting or
  * adding the file is not handled, and the same error is returned for the same key.
  */
@@ -42,7 +44,7 @@ export const createPendingFileAdder = ({ files, findExisting }) => {
   /** @type {Map<string, Promise<string | undefined>>} */
   const copies = new Map();
 
-  return (key, getFile, folder) => {
+  return (key, getFile, folder, metadata) => {
     let copy = copies.get(key);
 
     if (!copy) {
@@ -62,7 +64,7 @@ export const createPendingFileAdder = ({ files, findExisting }) => {
         // The file may come from the repository, so its URL must not let an SVG image run script
         const blobURL = await createDisplayBlobURL(file);
 
-        files[blobURL] = { file, folder, replace: false };
+        files[blobURL] = { file, folder, replace: false, ...(metadata ? { metadata } : {}) };
 
         return blobURL;
       })();

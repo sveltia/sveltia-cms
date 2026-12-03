@@ -2,6 +2,7 @@ import { getAssetsByDirName, getTakenNamesInDir } from '$lib/services/assets';
 import { assetUpdatesToast, refreshFocusedAssets } from '$lib/services/assets/data';
 import { formatFileName } from '$lib/services/assets/file-name';
 import { getAssetKind } from '$lib/services/assets/kinds';
+import { getAssetMetadataFile } from '$lib/services/assets/metadata';
 import { assertOutsideCmsFolders } from '$lib/services/assets/reserved';
 import { getUploadDirPath } from '$lib/services/assets/subfolders';
 import { isPublishingCommit } from '$lib/services/backends/git/shared/integration';
@@ -123,12 +124,33 @@ export const prepareAssetChanges = (uploadingAssets) => {
 
   assertOutsideCmsFolders(fileList.map(({ path }) => path));
 
+  // The metadata of a replaced asset is kept, as a replacement is often the same photo cropped or
+  // optimized, unless the user chose to clear it
+  const metadataChanges = uploadingAssets.clearMetadata
+    ? fileList.flatMap(({ action, path }) => {
+        const file = action === 'update' ? getAssetMetadataFile(path) : undefined;
+
+        return file
+          ? [
+              /** @type {FileChange} */ ({
+                action: 'delete',
+                path: file.path,
+                previousSha: file.sha,
+              }),
+            ]
+          : [];
+      })
+    : [];
+
   return {
     savingAssets: fileList.map(
       ({ name, path, file }) =>
         /** @type {Asset} */ ({ name, path, size: file.size, kind: getAssetKind(name), folder }),
     ),
-    changes: fileList.map(({ action, path, file }) => ({ action, path, data: file })),
+    changes: [
+      ...fileList.map(({ action, path, file }) => ({ action, path, data: file })),
+      ...metadataChanges,
+    ],
   };
 };
 

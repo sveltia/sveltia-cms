@@ -760,6 +760,8 @@
  * @property {string} serviceId Service ID.
  * @property {string} serviceLabel Service label.
  * @property {string} serviceURL Service URL.
+ * @property {AssetMetadataLicense} [license] License the assets of a stock asset service can be
+ * used under, kept in the metadata of a file imported from it.
  * @property {boolean} showServiceLink Whether to show a link to the service in the media library.
  * @property {boolean} hotlinking Whether to hotlink files.
  * @property {'api_key' | 'none' | 'password' | 'widget'} authType Authentication type. `api_key`
@@ -923,7 +925,8 @@
 
 /**
  * Git commit type.
- * @typedef {'create' | 'update' | 'delete' | 'uploadMedia' | 'deleteMedia'} CommitType
+ * @typedef {'create' | 'update' | 'delete' | 'uploadMedia' | 'updateMedia' | 'deleteMedia'}
+ * CommitType
  */
 
 /**
@@ -1109,8 +1112,14 @@
  */
 
 /**
- * File list item that can be an entry, asset or config file.
- * @typedef {BaseEntryListItem | BaseAssetListItem | BaseConfigListItem} BaseFileListItem
+ * Asset metadata file list item. See {@link AssetMetadata}.
+ * @typedef {BaseFileListItemProps & { type: 'assetMetadata' }} BaseAssetMetadataListItem
+ */
+
+/**
+ * File list item that can be an entry, asset, config or asset metadata file.
+ * @typedef {BaseEntryListItem | BaseAssetListItem | BaseConfigListItem |
+ * BaseAssetMetadataListItem} BaseFileListItem
  */
 
 /**
@@ -1118,6 +1127,7 @@
  * @property {BaseEntryListItem[]} entryFiles Entry file list.
  * @property {BaseAssetListItem[]} assetFiles Asset file list.
  * @property {BaseConfigListItem[]} configFiles Config file list.
+ * @property {BaseAssetMetadataListItem[]} assetMetadataFiles Asset metadata file list.
  * @property {BaseFileListItem[]} allFiles All the file list combined.
  * @property {number} count Number of `allFiles`.
  */
@@ -1329,6 +1339,8 @@
  * @property {AssetNameTemplate} [nameTemplate] Template to name the file with when the entry is
  * saved, if the `filename_template` media library option is set. It’s removed once the file is
  * renamed by hand, and not set for a file replacing an existing one, which keeps its name.
+ * @property {AssetMetadata} [metadata] Metadata to save along with the file, e.g. the credit of a
+ * stock photo, if the `metadata` media library option is enabled.
  */
 
 /**
@@ -1471,6 +1483,9 @@
  * @property {LocaleContentMap} extraValues Key is a locale code, value is a flattened object
  * containing field values in rich text editor components.
  * @property {EntryFileMap} files Files to be uploaded.
+ * @property {Record<string, EditableAssetMetadata>} [assetMetadata] Metadata edits made in a File
+ * or Image field to the saved assets the entry uses, keyed by asset path, which are saved along
+ * with the entry. Those of an unsaved file go in its {@link EntryFileItem}.
  * @property {LocaleValidityMap} validities Key is a locale code, value is a flattened object
  * containing validation results of all the current field values while editing.
  * @property {LocaleValidationMessagesMap} validationMessages Key is a locale code, value is a
@@ -1539,7 +1554,7 @@
 /**
  * The values of an entry draft that a backup restores, see {@link EntryDraftBackup}.
  * @typedef {Pick<EntryDraftBackup, 'currentLocales' | 'currentSlugs' | 'currentPath' |
- * 'currentValues' | 'files'>} EntryDraftValues
+ * 'currentValues' | 'files' | 'assetMetadata'>} EntryDraftValues
  */
 
 /**
@@ -1561,6 +1576,9 @@
  * @property {LocaleContentMap} currentValues Key is a locale code, value is a flattened object
  * containing all the current field values while editing.
  * @property {EntryFileMap} files Files to be uploaded.
+ * @property {Record<string, EditableAssetMetadata>} [assetMetadata] Metadata edits made to the
+ * saved assets the entry uses, keyed by asset path. Missing from a backup taken before they were
+ * introduced.
  * @property {PendingEntry[]} [pendingEntries] Entries created from a Relation field, to be saved
  * along with the entry. Missing from a backup taken before they were introduced.
  * @property {Entry} [baseEntry] Existing entry the edits were made to, as it was when the draft was
@@ -1848,6 +1866,8 @@
  * file that’s named differently.
  * @property {boolean} [replaceDuplicates] Whether a file that has the same name as an existing
  * asset in the target folder overwrites it. Otherwise the file is saved under a unique name.
+ * @property {boolean} [clearMetadata] Whether to delete the metadata of the assets being replaced,
+ * such as the credit of a stock photo, which is kept otherwise.
  */
 
 /**
@@ -1892,6 +1912,54 @@
 /**
  * Asset item.
  * @typedef {AssetProps & RepositoryFileMetadata} Asset
+ */
+
+/**
+ * Values of the asset metadata the user can edit.
+ * @typedef {object} EditableAssetMetadata
+ * @property {string} credit Attribution HTML, containing only text and links.
+ * @property {Record<string, string>} alt Alternative text, keyed by locale.
+ * @property {Record<string, string>} [description] Description, keyed by locale. Left as it is if
+ * omitted.
+ * @property {{ name: string, url: string }} [license] License name and URL. Left as it is if
+ * omitted.
+ * @property {Record<string, any>} [fields] Values of the custom properties, keyed by name: a
+ * string, a number or a boolean, or strings keyed by locale. An empty string removes the value.
+ * The properties not given are left as they are.
+ * @property {string[]} [tags] Tags. Left as they are if omitted.
+ */
+
+/**
+ * Source of an asset, such as the stock photo service it was imported from.
+ * @typedef {object} AssetMetadataSource
+ * @property {string} service Service ID, e.g. `unsplash`.
+ * @property {string} [id] ID of the asset on the service.
+ * @property {string} [url] URL of the asset’s page on the service.
+ */
+
+/**
+ * License of an asset.
+ * @typedef {object} AssetMetadataLicense
+ * @property {string} name License name, e.g. `Unsplash License` or `CC BY 4.0`.
+ * @property {string} [url] URL of the license text.
+ */
+
+/**
+ * Metadata of an asset, stored in a JSON file of its own in the `.sveltia/media` folder, which
+ * mirrors the repository. Every property is optional.
+ * @typedef {object} AssetMetadata
+ * @property {string} [credit] Attribution HTML, e.g. for a stock photo, containing only text and
+ * links.
+ * @property {AssetMetadataSource} [source] Where the asset comes from.
+ * @property {Record<string, string>} [alt] Alternative text of an image, keyed by locale.
+ * @property {Record<string, string>} [description] Description of the asset, keyed by locale,
+ * which can be longer than the alternative text, e.g. to explain what a chart shows.
+ * @property {AssetMetadataLicense} [license] License the asset can be used under.
+ * @property {Record<string, any>} [fields] Values of the custom properties the `fields` media
+ * library option defines, keyed by name. A value is a string, a number or a boolean, or strings
+ * keyed by locale for a localized property.
+ * @property {string[]} [tags] Tags, or the values of the entries of the collection the
+ * `tags` media library option names.
  */
 
 /**
@@ -2034,6 +2102,7 @@
  * @property {AssetKind} kind Basic file type.
  * @property {string} [credit] Attribution HTML string, including the photographer name/link and
  * service name/link.
+ * @property {string} [pageURL] URL of the asset’s page on a stock asset service.
  * @property {string} [downloadTrackingURL] URL to request once the asset has been used, for a
  * stock asset service that counts the downloads, like Unsplash. See
  * {@link MediaLibraryService.trackDownload}.
@@ -2053,6 +2122,8 @@
  * field with the `select_folder` option.
  * @property {string} [credit] Attribution HTML string for a stock asset, including the photographer
  * name/link and service name/link.
+ * @property {AssetMetadataSource} [source] Stock asset service the `file` comes from.
+ * @property {AssetMetadataLicense} [license] License of the stock asset.
  * @property {boolean} [replace] Whether to replace an existing file.
  */
 

@@ -373,7 +373,7 @@ export const fetchAndParseFiles = async ({
   /** @type {ParsedFileMap} */
   const parsedFileMap = new Map();
 
-  const { entries, errors, assets, configFiles } = await parseFiles({
+  const { entries, errors, assets, configFiles, metadataFiles } = await parseFiles({
     fileList,
     fetchedFileMap,
     changedPaths: incremental ? changedPaths : undefined,
@@ -387,7 +387,7 @@ export const fetchAndParseFiles = async ({
 
   await finishLoad({
     ...finishArgs,
-    data: { entries, assets, configFiles, errors, changedPaths },
+    data: { entries, assets, configFiles, metadataFiles, errors, changedPaths },
     readyMessage: 'The site data is ready',
     /**
      * Cache the fetched files, along with their commit metadata.

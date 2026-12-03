@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-svelte';
 import AssetUpdatesToast from '$lib/components/assets/shared/asset-updates-toast.svelte';
 import { saveAssets } from '$lib/services/assets/data/create';
 import { globalAssetFolder } from '$lib/services/assets/folders';
+import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { processedAssets } from '$lib/services/assets/process';
 import { uploadingAssets } from '$lib/services/assets/state';
 import { showAssetOverlay } from '$lib/services/assets/view';
@@ -136,6 +137,51 @@ describe('UploadAssetsConfirmDialog', () => {
       ),
     );
     await expect.poll(() => uploadingAssets.current.files).toEqual([]);
+  });
+
+  test('offers to clear the metadata of the asset being replaced', async () => {
+    vi.mocked(saveAssets).mockResolvedValue(undefined);
+
+    await render(UploadAssetsConfirmDialog, {});
+
+    const folder = globalAssetFolder.current;
+
+    const originalAssets = [
+      /** @type {any} */ ({ name: 'old.png', path: 'static/uploads/old.png', folder }),
+    ];
+
+    assetMetadataFiles.current = [
+      {
+        path: '.sveltia/media/static/uploads/old.png.json',
+        name: 'old.png.json',
+        sha: 'abc',
+        size: 0,
+        text: '{"credit":"Photo by Jane"}',
+        type: 'assetMetadata',
+      },
+    ];
+    uploadingAssets.current = { folder, files: [image], originalAssets };
+
+    const dialog = page.getByRole('alertdialog', { name: 'Replace Asset' });
+
+    const checkbox = dialog.getByRole('checkbox', {
+      name: 'Clear the credit, tags and other metadata',
+    });
+
+    // Kept by default
+    await expect.element(checkbox).not.toBeChecked();
+    await checkbox.click();
+    await expect.element(checkbox).toBeChecked();
+    await dialog.getByRole('button', { name: 'Replace' }).click();
+
+    await vi.waitFor(() =>
+      expect(saveAssets).toHaveBeenCalledWith(
+        { files: [image], folder, originalAssets, clearMetadata: true },
+        { commitType: 'uploadMedia' },
+      ),
+    );
+
+    assetMetadataFiles.current = [];
   });
 
   test('clears the selection when cancelled', async () => {

@@ -7,6 +7,11 @@ import {
 } from '$lib/services/assets/entry-folder';
 import { formatFileName, isSameFileName } from '$lib/services/assets/file-name';
 import { getAssetKind } from '$lib/services/assets/kinds';
+import {
+  getAssetMetadataFile,
+  getAssetMetadataPath,
+  serializeAssetMetadata,
+} from '$lib/services/assets/metadata';
 import { getPendingFileName } from '$lib/services/assets/name';
 import { assertOutsideCmsFolders } from '$lib/services/assets/reserved';
 import { advancePreparing } from '$lib/services/backends/commit-progress';
@@ -27,6 +32,7 @@ import {
  * @import {
  * Asset,
  * AssetFolderInfo,
+ * AssetMetadata,
  * AssetNameTemplate,
  * EntryDraft,
  * FileChange,
@@ -318,6 +324,7 @@ const hasFileName = (names, name) => names.some((n) => foldFileName(n) === foldF
  * @param {string} [args.subfolderPath] Subfolder below the folder the file is saved to.
  * @param {boolean} args.replace Whether to replace an existing file.
  * @param {AssetNameTemplate} [args.nameTemplate] Template to name the file with.
+ * @param {AssetMetadata} [args.metadata] Metadata to save along with the file.
  * @param {string} args.blobURL Blob URL of the file.
  * @param {EntryDraft} args.draft Entry draft.
  * @param {InternalLocaleCode} [args.locale] Locale the file is being added to. See
@@ -336,6 +343,7 @@ export const replaceBlobURL = async ({
   subfolderPath,
   replace,
   nameTemplate,
+  metadata,
   blobURL,
   draft,
   locale,
@@ -461,6 +469,16 @@ export const replaceBlobURL = async ({
     path: assetPath,
     data: file,
   });
+
+  // The metadata of the file, e.g. the credit of a stock photo, goes in a file of its own. It takes
+  // the place of one left for the asset being replaced, or by an asset deleted outside the CMS
+  if (metadata) {
+    changes.push({
+      action: getAssetMetadataFile(assetPath) ? 'update' : 'create',
+      path: getAssetMetadataPath(assetPath),
+      data: serializeAssetMetadata(metadata),
+    });
+  }
 
   savingAssets.push({
     ...savingAssetProps,

@@ -49,19 +49,23 @@ export const getFileList = async ({
     last_config_hash: cachedConfigHash,
     last_commit_hash: cachedCommitHash,
     git_config_fetched: gitConfigFetched,
+    asset_metadata_fetched: assetMetadataFetched,
   } = Object.fromEntries(metaEntries);
 
   // We need to compare the CMS config hash to support cases where multiple CMS instances with
   // different configurations are connected to the same repository, or where the config has been
   // substantially updated. @see https://github.com/sveltia/sveltia-cms/issues/886
   // Skip fetching the file list if the cached hash matches the latest. But don’t skip if the file
-  // cache is empty; something probably went wrong the last time the files were fetched.
+  // cache is empty; something probably went wrong the last time the files were fetched. Nor if a
+  // `*_fetched` flag is missing: the list was cached by an older CMS version, which left out the
+  // Git config files or the asset metadata files, so it has to be fetched again once.
   if (
     cachedConfigHash &&
     cachedConfigHash === lastConfigHash &&
     cachedCommitHash &&
     cachedCommitHash === lastCommitHash &&
     gitConfigFetched &&
+    assetMetadataFetched &&
     cachedFileEntries.length
   ) {
     const fileList = createFileList(
@@ -97,6 +101,7 @@ export const saveFileListMeta = async ({ metaDB, lastConfigHash, lastCommitHash 
       last_config_hash: lastConfigHash,
       last_commit_hash: lastCommitHash,
       git_config_fetched: true,
+      asset_metadata_fetched: true,
     }),
   );
 };

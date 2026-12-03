@@ -22,7 +22,7 @@ describe('backends/git/shared/managed-paths', () => {
     setFolders([]);
   });
 
-  test('lists the entry and asset folders, and the files of file collections', () => {
+  test('lists the entry, asset and asset metadata folders, and the files of file collections', () => {
     setFolders(
       [
         { collectionName: 'posts', folderPathMap: { _default: 'content/posts/' } },
@@ -32,7 +32,7 @@ describe('backends/git/shared/managed-paths', () => {
     );
 
     expect(getManagedPaths()).toEqual({
-      dirs: ['content/posts', 'static/images'],
+      dirs: ['.sveltia/media', 'content/posts', 'static/images'],
       files: ['data/about.yml'],
     });
   });
@@ -48,7 +48,7 @@ describe('backends/git/shared/managed-paths', () => {
     );
 
     expect(getManagedPaths()).toEqual({
-      dirs: ['content', 'data', 'static/uploads'],
+      dirs: ['.sveltia/media', 'content', 'data', 'static/uploads'],
       files: [],
     });
   });
@@ -66,7 +66,7 @@ describe('backends/git/shared/managed-paths', () => {
     );
 
     expect(getManagedPaths()).toEqual({
-      dirs: ['content', 'content-ja'],
+      dirs: ['.sveltia/media', 'content', 'content-ja'],
       files: ['site.yml'],
     });
   });
@@ -89,5 +89,14 @@ describe('backends/git/shared/managed-paths', () => {
     setFolders([{ collectionName: 'posts' }]);
 
     expect(getManagedPaths()).toEqual({ dirs: [], files: [] });
+  });
+
+  test('leaves out the asset metadata folder without an asset folder', () => {
+    setFolders(
+      [{ collectionName: 'posts', folderPathMap: { _default: 'content/posts' } }],
+      [{ internalPath: undefined }],
+    );
+
+    expect(getManagedPaths()).toEqual({ dirs: ['content/posts'], files: [] });
   });
 });

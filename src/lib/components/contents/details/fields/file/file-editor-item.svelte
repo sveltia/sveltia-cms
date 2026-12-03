@@ -4,11 +4,18 @@
   import { getPathInfo } from '@sveltia/utils/file';
 
   import AssetPreview from '$lib/components/assets/shared/asset-preview.svelte';
+  import EditMetadataDialog from '$lib/components/assets/shared/edit-metadata-dialog.svelte';
   import FileExtensionChangeDialog from '$lib/components/assets/shared/file-extension-change-dialog.svelte';
   import EditableText from '$lib/components/common/editable-text.svelte';
   import ReorderControls from '$lib/components/common/reorder-controls.svelte';
   import { getAssetByPath } from '$lib/services/assets';
+  import { AssetMetadataForm } from '$lib/services/assets/data/metadata-form.svelte';
   import { formatFileName } from '$lib/services/assets/file-name';
+  import {
+    canEditDraftAssetMetadata,
+    getDraftAssetMetadata,
+    updateDraftAssetMetadata,
+  } from '$lib/services/contents/draft/asset-metadata';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import {
     getFileDisplayPath,
@@ -20,7 +27,14 @@
   import { watch } from '$lib/services/utils/state.svelte';
 
   /**
-   * @import { Asset, AssetKind, Entry, EntryDraft, InternalLocaleCode } from '$lib/types/private';
+   * @import {
+   * Asset,
+   * AssetKind,
+   * EditableAssetMetadata,
+   * Entry,
+   * EntryDraft,
+   * InternalLocaleCode,
+   * } from '$lib/types/private';
    * @import { FileField, MediaField } from '$lib/types/public';
    */
 
@@ -96,6 +110,12 @@
   /** @type {HTMLInputElement | undefined} */
   let inputElement = $state();
   let showExtensionChangeDialog = $state(false);
+  let metadataDialogOpen = $state(false);
+  /**
+   * Asset whose metadata is being edited, and the values of the Edit Metadata dialog.
+   * @type {{ target: { value: string, asset?: Asset }, form: AssetMetadataForm } | undefined}
+   */
+  let metadataEditing = $state.raw();
   /**
    * Whether the drag handle has been pressed, making this item draggable. Only the handle starts a
    * drag, so the file name and path stay selectable.
@@ -146,6 +166,17 @@
       : '';
   });
   const newExtension = $derived(getPathInfo(finalName).extension);
+  /**
+   * Whether the metadata of the asset or unsaved file can be edited, which is saved along with the
+   * entry.
+   */
+  const canEditMetadata = $derived(
+    !readonly &&
+      !isFolder &&
+      !!entryDraft.current &&
+      (!!asset || unsaved) &&
+      canEditDraftAssetMetadata(entryDraft.current, { value, asset }),
+  );
 
   const getURLArgs = $derived({
     value,
@@ -213,6 +244,34 @@
     showExtensionChangeDialog = true;
 
     return false;
+  };
+
+  /**
+   * Open the Edit Metadata dialog with the metadata of the asset or unsaved file, including the
+   * edits made in the draft so far.
+   */
+  const openMetadataDialog = () => {
+    const draft = /** @type {EntryDraft} */ (entryDraft.current);
+    const target = { value, asset };
+
+    metadataEditing = {
+      target,
+      form: new AssetMetadataForm({ metadata: getDraftAssetMetadata(draft, target) }),
+    };
+    metadataDialogOpen = true;
+  };
+
+  /**
+   * Keep the values of the Edit Metadata dialog in the draft, to be saved along with the entry.
+   * @param {EditableAssetMetadata} values Values.
+   * @returns {boolean} Whether the values have been kept, which they always are.
+   */
+  const keepMetadata = (values) => {
+    const { target } = /** @type {NonNullable<typeof metadataEditing>} */ (metadataEditing);
+
+    updateDraftAssetMetadata(/** @type {EntryDraft} */ (entryDraft.current), target, values);
+
+    return true;
   };
 
   /**
@@ -345,6 +404,15 @@
       </div>
     {/if}
     <div role="none">
+      {#if canEditMetadata}
+        <Button
+          variant="tertiary"
+          size="small"
+          label={_('asset_metadata.edit')}
+          aria-controls="{fieldId}-value"
+          onclick={openMetadataDialog}
+        />
+      {/if}
       {#if onReplace}
         <Button
           disabled={readonly}
@@ -374,6 +442,15 @@
     </div>
   </div>
 </div>
+
+{#if metadataEditing}
+  <EditMetadataDialog
+    bind:open={metadataDialogOpen}
+    form={metadataEditing.form}
+    okLabel={_('done')}
+    onSave={keepMetadata}
+  />
+{/if}
 
 <FileExtensionChangeDialog
   bind:open={showExtensionChangeDialog}

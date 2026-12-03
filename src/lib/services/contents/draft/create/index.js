@@ -360,6 +360,7 @@ export const buildDraft = ({
       slugEditor,
       interacted: false,
       pendingEntries: [],
+      assetMetadata: {},
     },
     STATIC_DRAFT_KEYS,
   );

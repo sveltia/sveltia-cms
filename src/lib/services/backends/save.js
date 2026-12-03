@@ -1,4 +1,8 @@
 import { cacheAssetBlob } from '$lib/services/assets/info';
+import {
+  applyAssetMetadataChanges,
+  getAssetMetadataChanges,
+} from '$lib/services/assets/metadata-changes';
 import { allAssets } from '$lib/services/assets/state';
 import { backend } from '$lib/services/backends';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
@@ -107,8 +111,15 @@ export const updateCache = async ({ changes, commit }) => {
  * @param {Asset[]} args.savedAssets Assets that have been saved.
  * @param {Entry[]} [args.arrayFileEntries] All the entries in the files storing all the entries of
  * an entry collection that have been rewritten, which replace the entries previously in the files.
+ * @param {CommitResults['files']} [args.files] Committed files, with their new Git object IDs.
  */
-export const updateStores = ({ changes, savedEntries, savedAssets, arrayFileEntries = [] }) => {
+export const updateStores = ({
+  changes,
+  savedEntries,
+  savedAssets,
+  arrayFileEntries = [],
+  files = {},
+}) => {
   const savedEntryIds = new Set([...savedEntries, ...arrayFileEntries].map((e) => e.id));
   const arrayFilePaths = new Set(arrayFileEntries.flatMap((e) => getEntryPaths(e)));
   const arrayFileEntrySet = new Set(arrayFileEntries);
@@ -140,6 +151,8 @@ export const updateStores = ({ changes, savedEntries, savedAssets, arrayFileEntr
     ...allAssets.current.filter((a) => !excludingPaths.has(a.path)),
     ...savedAssets,
   ];
+
+  applyAssetMetadataChanges(changes, files);
 };
 
 /**
@@ -150,7 +163,8 @@ export const updateStores = ({ changes, savedEntries, savedAssets, arrayFileEntr
  * made against a head that has moved. The check is a nicety here: if it fails, the commit is
  * attempted anyway, and the backend has the last word. It also brings the files storing all the
  * entries of an entry collection up to date, so the changes to them are applied to the items as
- * they are now, and combined into one change for each file.
+ * they are now, and combined into one change for each file. The metadata files of the assets being
+ * moved or deleted are moved or deleted along with them: see {@link getAssetMetadataChanges}.
  * @param {object} args Arguments.
  * @param {FileChange[]} args.changes Changes to be committed.
  * @param {Entry[]} [args.savingEntries] Entries to be saved.
@@ -178,9 +192,14 @@ export const saveChanges = async ({ changes, savingEntries = [], savingAssets = 
   const results = await suspendChecksWhile(async () => {
     // The head the stores reflect, which the commit is expected to be made on top of
     const headBefore = repositoryHead.current;
+
     // A check for remote changes made from here on would replace the items the changes are applied
-    // to, and the entries the saved ones are matched up with
-    const { changes: combinedChanges, arrayFileUpdates } = await combineArrayFileChanges(changes);
+    // to, and the entries the saved ones are matched up with. The metadata files of the assets are
+    // looked up now as well, so one someone else has added or moved is found where it is now
+    const { changes: combinedChanges, arrayFileUpdates } = await combineArrayFileChanges([
+      ...changes,
+      ...getAssetMetadataChanges(changes, { clearOrphans: true }),
+    ]);
 
     /** @type {CommitResults} */
     const commit = {
@@ -253,7 +272,7 @@ export const saveChanges = async ({ changes, savingEntries = [], savingAssets = 
       console.error('Failed to update the file cache.', ex);
     }
 
-    updateStores({ changes: combinedChanges, savedEntries, savedAssets, arrayFileEntries });
+    updateStores({ changes: combinedChanges, savedEntries, savedAssets, arrayFileEntries, files });
     // The site is rebuilt from this commit, so the deploy state the UI reports is now about the
     // user’s own change. Editorial Workflow commits don’t come through here; they land on a
     // workflow branch and are tracked by the pull request instead

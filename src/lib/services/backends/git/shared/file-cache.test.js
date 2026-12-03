@@ -125,6 +125,7 @@ describe('git/shared/file-cache', () => {
         ['last_config_hash', lastConfigHash],
         ['last_commit_hash', lastCommitHash],
         ['git_config_fetched', true],
+        ['asset_metadata_fetched', true],
       ]);
 
       const result = await getFileList({
@@ -151,6 +152,7 @@ describe('git/shared/file-cache', () => {
         ['last_config_hash', lastConfigHash],
         ['last_commit_hash', 'old-hash'],
         ['git_config_fetched', true],
+        ['asset_metadata_fetched', true],
       ]);
 
       await getFileList({
@@ -174,6 +176,25 @@ describe('git/shared/file-cache', () => {
         ['last_config_hash', 'old-config-hash'],
         ['last_commit_hash', lastCommitHash],
         ['git_config_fetched', true],
+        ['asset_metadata_fetched', true],
+      ]);
+
+      await getFileList({
+        metaEntries,
+        lastCommitHash,
+        cachedFileEntries,
+        fetchFileList: mockFetchFileList,
+        log: mockLog,
+      });
+
+      expect(mockFetchFileList).toHaveBeenCalledWith(lastCommitHash);
+    });
+
+    it('should fetch new file list when cached by a version without asset metadata', async () => {
+      const metaEntries = /** @type {[string, any][]} */ ([
+        ['last_config_hash', lastConfigHash],
+        ['last_commit_hash', lastCommitHash],
+        ['git_config_fetched', true],
       ]);
 
       await getFileList({
@@ -192,6 +213,7 @@ describe('git/shared/file-cache', () => {
         ['last_config_hash', lastConfigHash],
         ['last_commit_hash', lastCommitHash],
         ['git_config_fetched', true],
+        ['asset_metadata_fetched', true],
       ]);
 
       await getFileList({

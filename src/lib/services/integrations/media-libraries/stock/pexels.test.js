@@ -127,6 +127,7 @@ describe('integrations/media-libraries/stock/pexels', () => {
         expect(result).toHaveLength(1);
         expect(result[0]).toEqual({
           id: '123456',
+          pageURL: 'https://www.pexels.com/photo/sample-123456/',
           description: 'sample',
           previewURL: 'https://images.pexels.com/photos/123456/medium.jpeg',
           downloadURL: 'https://images.pexels.com/photos/123456/large2x.jpeg',

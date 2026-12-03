@@ -5,22 +5,35 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { customComponentRegistry } from '$lib/services/api/registries';
 import { updateFieldValue } from '$lib/services/contents/draft/update';
 import { getFieldLocaleAccess } from '$lib/services/contents/editor/locale';
+import { getField } from '$lib/services/contents/entry/fields';
 import {
   convertCreditToMarkdown,
   formatCredit,
-  getCreditCaptionKeyPath,
+  getCreditCaptionField,
+  getCreditSiblingField,
   getCreditTargetField,
   insertCredit,
   insertCreditCaption,
+  insertCreditSibling,
 } from '$lib/services/contents/fields/file/credit';
 
 /**
  * @import { DraftValueStoreKey, EntryDraft } from '$lib/types/private';
- * @import { Field, MarkdownField, RichTextField } from '$lib/types/public';
+ * @import { Field, MarkdownField, RichTextField, StringField } from '$lib/types/public';
  */
 
 vi.mock('@sveltia/i18n', async () => (await import('$lib/test/i18n')).createI18nMock());
 vi.mock('$lib/services/contents/draft/update', () => ({ updateFieldValue: vi.fn() }));
+
+/** Fields {@link getField} finds, keyed by key path. */
+const { draftFields } = vi.hoisted(() => ({
+  draftFields: /** @type {Record<string, Field>} */ ({}),
+}));
+
+vi.mock('$lib/services/contents/entry/fields', () => ({
+  getDraftFieldArgs: vi.fn((_draft, args) => args),
+  getField: vi.fn(({ keyPath }) => draftFields[keyPath]),
+}));
 vi.mock('$lib/services/contents/editor/locale', () => ({
   getFieldLocaleAccess: vi.fn(({ fieldConfig, locale }) => ({
     isShown: locale === 'en' || fieldConfig.i18n === true || fieldConfig.i18n === 'duplicate',
@@ -239,7 +252,7 @@ describe('insertCredit()', () => {
   });
 });
 
-describe('getCreditCaptionKeyPath()', () => {
+describe('getCreditCaptionField()', () => {
   afterEach(() => {
     customComponentRegistry.clear();
   });
@@ -264,7 +277,7 @@ describe('getCreditCaptionKeyPath()', () => {
    * @returns {string | undefined} Key path.
    */
   const getKeyPath = (componentName, keyPath, valueStoreKey = 'extraValues') =>
-    getCreditCaptionKeyPath({ valueStoreKey, componentName, keyPath });
+    getCreditCaptionField({ valueStoreKey, componentName, keyPath })?.keyPath;
 
   test('returns the Caption field of a built-in image component', () => {
     expect(getKeyPath('image', 'body:c12:src')).toBe('body:c12:caption');
@@ -294,6 +307,10 @@ describe('getCreditCaptionKeyPath()', () => {
       { name: 'photo', widget: 'image' },
       { name: 'caption', readonly: true },
     ]);
+    registerComponent('linked', [
+      { name: 'photo', widget: 'image' },
+      { name: 'caption', type: 'url' },
+    ]);
     registerComponent('gallery', [
       { name: 'photo', widget: 'image' },
       { name: 'title' },
@@ -311,8 +328,61 @@ describe('getCreditCaptionKeyPath()', () => {
     // A Caption field of another type, or one that can’t be edited
     expect(getKeyPath('gallery', 'body:c1:photo')).toBeUndefined();
     expect(getKeyPath('locked', 'body:c1:photo')).toBeUndefined();
+    expect(getKeyPath('linked', 'body:c1:photo')).toBeUndefined();
     // A field nested in another field of the component
     expect(getKeyPath('gallery', 'body:c1:images.0.src')).toBeUndefined();
+  });
+});
+
+describe('getCreditCaptionField() replacing credits', () => {
+  afterEach(() => {
+    customComponentRegistry.clear();
+  });
+
+  /**
+   * Get whether the credits in the Caption field of the given custom component are replaced.
+   * @param {any[]} fields Fields of the component.
+   * @param {string} [fileFieldName] Name of the file field.
+   * @returns {boolean | undefined} Result.
+   */
+  const getReplace = (fields, fileFieldName = 'photo') => {
+    customComponentRegistry.set(
+      'figure',
+      /** @type {any} */ ({ id: 'figure', label: 'Figure', fields, pattern: /^<figure>$/ }),
+    );
+
+    return getCreditCaptionField({
+      valueStoreKey: 'extraValues',
+      componentName: 'figure',
+      keyPath: `body:c1:${fileFieldName}`,
+    })?.replace;
+  };
+
+  test('replaces the credits of a built-in image component', () => {
+    expect(
+      getCreditCaptionField({
+        valueStoreKey: 'extraValues',
+        componentName: 'image',
+        keyPath: 'body:c1:src',
+      }),
+    ).toEqual({ keyPath: 'body:c1:caption', replace: true });
+  });
+
+  test('replaces the credits next to the only single-file field', () => {
+    expect(getReplace([{ name: 'photo', widget: 'image' }, { name: 'caption' }])).toBe(true);
+  });
+
+  test('adds the credits next to a multiple-file field or several file fields', () => {
+    expect(
+      getReplace([{ name: 'photo', widget: 'image', multiple: true }, { name: 'caption' }]),
+    ).toBe(false);
+    expect(
+      getReplace([
+        { name: 'photo', widget: 'image' },
+        { name: 'thumb', widget: 'file' },
+        { name: 'caption' },
+      ]),
+    ).toBe(false);
   });
 });
 
@@ -323,7 +393,7 @@ describe('insertCreditCaption()', () => {
     insertCreditCaption({
       draft,
       locale: 'en',
-      keyPath: 'body:c1:caption',
+      target: { keyPath: 'body:c1:caption', replace: true },
       credit: ` ${UNSPLASH_CREDIT} \n\nPhoto by Melvin`,
     });
 
@@ -337,7 +407,12 @@ describe('insertCreditCaption()', () => {
       /** @type {unknown} */ ({ extraValues: { en: { 'body:c1:caption': 'A cow. ' } } })
     );
 
-    insertCreditCaption({ draft, locale: 'en', keyPath: 'body:c1:caption', credit: 'Photo by M' });
+    insertCreditCaption({
+      draft,
+      locale: 'en',
+      target: { keyPath: 'body:c1:caption', replace: true },
+      credit: 'Photo by M',
+    });
     expect(draft.extraValues.en['body:c1:caption']).toBe('A cow. Photo by M');
   });
 
@@ -354,7 +429,12 @@ describe('insertCreditCaption()', () => {
         })
       );
 
-      insertCreditCaption({ draft, locale: 'en', keyPath: 'body:c1:caption', credit: pexels });
+      insertCreditCaption({
+        draft,
+        locale: 'en',
+        target: { keyPath: 'body:c1:caption', replace: true },
+        credit: pexels,
+      });
       // The caption’s own text is kept, including a `Photo by` that isn’t a credit
       expect(draft.extraValues.en['body:c1:caption']).toBe(
         `Photo by me. A cow. Taken 2024. ${pexels}`,
@@ -366,8 +446,27 @@ describe('insertCreditCaption()', () => {
       /** @type {unknown} */ ({ extraValues: { en: { 'body:c1:caption': UNSPLASH_CREDIT } } })
     );
 
-    insertCreditCaption({ draft, locale: 'en', keyPath: 'body:c1:caption', credit: pixabay });
+    insertCreditCaption({
+      draft,
+      locale: 'en',
+      target: { keyPath: 'body:c1:caption', replace: true },
+      credit: pixabay,
+    });
     expect(draft.extraValues.en['body:c1:caption']).toBe(pixabay);
+  });
+
+  test('keeps the credits already in the caption when not replacing them', () => {
+    const draft = /** @type {EntryDraft} */ (
+      /** @type {unknown} */ ({ extraValues: { en: { 'body:c1:caption': UNSPLASH_CREDIT } } })
+    );
+
+    insertCreditCaption({
+      draft,
+      locale: 'en',
+      target: { keyPath: 'body:c1:caption', replace: false },
+      credit: 'Photo by M',
+    });
+    expect(draft.extraValues.en['body:c1:caption']).toBe(`${UNSPLASH_CREDIT} Photo by M`);
   });
 
   test('does nothing with an empty credit', () => {
@@ -375,7 +474,278 @@ describe('insertCreditCaption()', () => {
       /** @type {unknown} */ ({ extraValues: { en: { 'body:c1:caption': 'A cow.' } } })
     );
 
-    insertCreditCaption({ draft, locale: 'en', keyPath: 'body:c1:caption', credit: '\n' });
+    insertCreditCaption({
+      draft,
+      locale: 'en',
+      target: { keyPath: 'body:c1:caption', replace: true },
+      credit: '\n',
+    });
     expect(draft.extraValues.en['body:c1:caption']).toBe('A cow.');
+  });
+});
+
+describe('getCreditSiblingField()', () => {
+  afterEach(() => {
+    Object.keys(draftFields).forEach((key) => {
+      delete draftFields[key];
+    });
+  });
+
+  /** @type {StringField} */
+  const credit = { name: 'credit', widget: 'string' };
+  /** @type {Field} */
+  const caption = { name: 'caption', widget: 'text' };
+
+  test('returns nothing without a draft or outside the entry fields', () => {
+    draftFields['hero.credit'] = credit;
+
+    expect(
+      getCreditSiblingField({
+        draft: undefined,
+        locale: 'en',
+        valueStoreKey: 'currentValues',
+        keyPath: 'hero.image',
+      }),
+    ).toBeUndefined();
+    expect(
+      getCreditSiblingField({
+        draft: createDraft([]),
+        locale: 'en',
+        valueStoreKey: 'extraValues',
+        keyPath: 'hero.image',
+      }),
+    ).toBeUndefined();
+  });
+
+  test('returns nothing for a top-level field or a List item holding the file', () => {
+    draftFields.credit = credit;
+    draftFields['images.credit'] = credit;
+
+    ['image', 'images.0'].forEach((keyPath) => {
+      expect(
+        getCreditSiblingField({
+          draft: createDraft([]),
+          locale: 'en',
+          valueStoreKey: 'currentValues',
+          keyPath,
+        }),
+      ).toBeUndefined();
+    });
+  });
+
+  test('returns the Credit field next to the file field, preferred to the Caption field', () => {
+    draftFields['slides.1.credit'] = credit;
+    draftFields['slides.1.caption'] = caption;
+
+    expect(
+      getCreditSiblingField({
+        draft: createDraft([], { en: { 'slides.1.image': '' } }),
+        locale: 'en',
+        valueStoreKey: 'currentValues',
+        keyPath: 'slides.1.image',
+      }),
+    ).toEqual({ keyPath: 'slides.1.credit', fieldConfig: credit, replace: false });
+    expect(vi.mocked(getField)).toHaveBeenCalledWith({
+      keyPath: 'slides.1.credit',
+      valueMap: { 'slides.1.image': '' },
+    });
+  });
+
+  test('falls back to the Caption field', () => {
+    draftFields['hero.caption'] = caption;
+
+    expect(
+      getCreditSiblingField({
+        draft: createDraft([], {}),
+        locale: 'en',
+        valueStoreKey: 'currentValues',
+        keyPath: 'hero.image',
+      }),
+    ).toEqual({ keyPath: 'hero.caption', fieldConfig: caption, replace: false });
+  });
+
+  test('skips a field that can’t take the credit', () => {
+    /** @type {Field[]} */
+    const fields = [
+      { name: 'credit', widget: 'markdown' },
+      { name: 'credit', readonly: true },
+      { name: 'credit', widget: 'string', type: 'url' },
+      { name: 'credit', type: 'email' },
+      { name: 'credit', i18n: 'duplicate' },
+      // Found for another key, e.g. the subfield of a List field with a single subfield
+      { name: 'title', widget: 'string' },
+    ];
+
+    fields.forEach((field) => {
+      draftFields['hero.credit'] = field;
+
+      expect(
+        getCreditSiblingField({
+          draft: createDraft([]),
+          locale: 'de',
+          valueStoreKey: 'currentValues',
+          keyPath: 'hero.image',
+        }),
+      ).toBeUndefined();
+    });
+
+    // A field with the default type that is translated
+    draftFields['hero.credit'] = { name: 'credit', i18n: true };
+
+    expect(
+      getCreditSiblingField({
+        draft: createDraft([]),
+        locale: 'de',
+        valueStoreKey: 'currentValues',
+        keyPath: 'hero.image',
+      }),
+    ).toEqual({ keyPath: 'hero.credit', fieldConfig: draftFields['hero.credit'], replace: false });
+    expect(vi.mocked(getFieldLocaleAccess)).toHaveBeenCalledWith(
+      expect.objectContaining({ keyPath: 'hero.credit', locale: 'de', valueMap: {} }),
+    );
+  });
+});
+
+describe('getCreditSiblingField() replacing credits', () => {
+  afterEach(() => {
+    Object.keys(draftFields).forEach((key) => {
+      delete draftFields[key];
+    });
+  });
+
+  /** @type {StringField} */
+  const credit = { name: 'credit', widget: 'string' };
+
+  /**
+   * Find the field next to the given file field.
+   * @param {string} keyPath Key path of the file field.
+   * @param {Record<string, any>} [values] Values.
+   * @returns {boolean | undefined} Whether the credits are replaced.
+   */
+  const getReplace = (keyPath, values = {}) =>
+    getCreditSiblingField({
+      draft: createDraft([], { en: values }),
+      locale: 'en',
+      valueStoreKey: 'currentValues',
+      keyPath,
+    })?.replace;
+
+  test('replaces the credits next to the only single-file field', () => {
+    draftFields['slides.0'] = {
+      name: 'slides',
+      widget: 'list',
+      fields: [{ name: 'image', widget: 'image' }, credit],
+    };
+    draftFields['slides.0.credit'] = credit;
+
+    expect(getReplace('slides.0.image')).toBe(true);
+  });
+
+  test('replaces the credits in an Object field of the selected type', () => {
+    draftFields.hero = {
+      name: 'hero',
+      widget: 'object',
+      typeKey: 'kind',
+      types: [
+        { name: 'photo', fields: [{ name: 'image', widget: 'image' }, credit] },
+        {
+          name: 'pair',
+          fields: [
+            { name: 'image', widget: 'image' },
+            { name: 'thumb', widget: 'file' },
+          ],
+        },
+      ],
+    };
+    draftFields['hero.credit'] = credit;
+
+    expect(getReplace('hero.image', { 'hero.kind': 'photo' })).toBe(true);
+    expect(getReplace('hero.image', { 'hero.kind': 'pair' })).toBe(false);
+    expect(getReplace('hero.image')).toBe(false);
+  });
+
+  test('adds the credits next to a multiple-file field or several file fields', () => {
+    draftFields.hero = {
+      name: 'hero',
+      widget: 'object',
+      fields: [{ name: 'images', widget: 'image', multiple: true }, credit],
+    };
+    draftFields['hero.credit'] = credit;
+    expect(getReplace('hero.images')).toBe(false);
+
+    draftFields.hero = {
+      name: 'hero',
+      widget: 'object',
+      fields: [{ name: 'image', widget: 'image' }, { name: 'thumb', widget: 'image' }, credit],
+    };
+    expect(getReplace('hero.image')).toBe(false);
+  });
+});
+
+describe('insertCreditSibling()', () => {
+  /** @type {StringField} */
+  const fieldConfig = { name: 'credit', widget: 'string', i18n: true };
+
+  test('adds the credits after the existing value, replacing an old credit', () => {
+    const draft = createDraft([], {
+      en: { 'hero.credit': `A cow. ${UNSPLASH_CREDIT}` },
+    });
+
+    insertCreditSibling({
+      draft,
+      locale: 'en',
+      target: { keyPath: 'hero.credit', fieldConfig, replace: true },
+      credit: 'Photo by M\nPhoto by N',
+    });
+
+    expect(vi.mocked(updateFieldValue)).toHaveBeenCalledWith({
+      draft,
+      valueStoreKey: 'currentValues',
+      locale: 'en',
+      keyPath: 'hero.credit',
+      i18n: true,
+      value: 'A cow. Photo by M Photo by N',
+    });
+  });
+
+  test('keeps the credits already in the field when not replacing them', () => {
+    const draft = createDraft([], { en: { 'hero.credit': `${UNSPLASH_CREDIT} ` } });
+
+    insertCreditSibling({
+      draft,
+      locale: 'en',
+      target: { keyPath: 'hero.credit', fieldConfig, replace: false },
+      credit: 'Photo by M',
+    });
+
+    expect(vi.mocked(updateFieldValue)).toHaveBeenCalledWith(
+      expect.objectContaining({ value: `${UNSPLASH_CREDIT} Photo by M` }),
+    );
+  });
+
+  test('sets the credits as the value of a field without a value', () => {
+    const draft = createDraft([], {});
+
+    insertCreditSibling({
+      draft,
+      locale: 'en',
+      target: { keyPath: 'hero.credit', fieldConfig, replace: true },
+      credit: UNSPLASH_CREDIT,
+    });
+
+    expect(vi.mocked(updateFieldValue)).toHaveBeenCalledWith(
+      expect.objectContaining({ value: UNSPLASH_CREDIT }),
+    );
+  });
+
+  test('does nothing with an empty credit', () => {
+    insertCreditSibling({
+      draft: createDraft([]),
+      locale: 'en',
+      target: { keyPath: 'hero.credit', fieldConfig, replace: true },
+      credit: ' \n',
+    });
+
+    expect(vi.mocked(updateFieldValue)).not.toHaveBeenCalled();
   });
 });

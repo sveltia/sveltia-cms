@@ -214,22 +214,32 @@
 
   /**
    * Download the selected asset, if needed, and return the file and credit. If hotlinking is
-   * required by the service, just return the URL instead of downloading the file.
+   * required by the service, just return the URL instead of downloading the file. A stock asset
+   * also comes with its source, which is kept in the metadata of the file.
    * @param {ExternalAsset} asset Selected asset.
    * @returns {Promise<SelectedResource | undefined>} The selected resource with the file or URL.
    * @todo Support video files.
    */
   const getResource = async (asset) => {
-    const { downloadURL: url, fileName, credit } = asset;
+    const { id, downloadURL: url, fileName, credit, pageURL } = asset;
 
     if (hotlinking) {
       return { url, credit };
     }
 
+    const source = isStockAssets ? { service: serviceId, id, url: pageURL } : undefined;
+    const license = isStockAssets ? serviceProps.license : undefined;
+
     try {
       const blob = await fetchExternalAssetBlob(asset);
 
-      return { url, credit, file: new File([blob], fileName, { type: blob.type }) };
+      return {
+        url,
+        credit,
+        source,
+        license,
+        file: new File([blob], fileName, { type: blob.type }),
+      };
     } catch (ex) {
       error = 'image_fetch_failed';
       // eslint-disable-next-line no-console

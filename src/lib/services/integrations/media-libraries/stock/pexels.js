@@ -56,6 +56,7 @@ export const parseResults = (results) =>
     fileName: `pexels-${photographer.split(/\s+/).join('-').toLowerCase()}-${id}.jpg`,
     kind: 'image',
     credit: createLinkedCredit({ name: photographer, serviceLabel: 'Pexels', url }),
+    pageURL: url,
   }));
 
 /**
@@ -103,6 +104,7 @@ export default {
   serviceId: 'pexels',
   serviceLabel: 'Pexels',
   serviceURL: 'https://www.pexels.com/',
+  license: { name: 'Pexels License', url: 'https://www.pexels.com/license/' },
   showServiceLink: true,
   hotlinking: false,
   authType: 'api_key',

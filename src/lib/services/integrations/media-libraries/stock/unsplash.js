@@ -20,8 +20,8 @@ import {
  * @property {string} alt_description Alt description.
  * @property {{ regular: string, thumb: string }} urls Image URLs.
  * @property {{ username: string, name: string }} user User info.
- * @property {{ download_location?: string }} [links] Links, including the endpoint to request once
- * the photo is used.
+ * @property {{ html?: string, download_location?: string }} [links] Links, including the photo
+ * page and the endpoint to request once the photo is used.
  */
 
 /**
@@ -77,6 +77,7 @@ export const parseResults = (results) =>
         serviceLabel: 'Unsplash',
         serviceURL: `https://unsplash.com/?${CREDIT_LINK_PARAMS}`,
       }),
+      pageURL: links?.html ? `${links.html}?${CREDIT_LINK_PARAMS}` : undefined,
       downloadTrackingURL: links?.download_location,
     }),
   );
@@ -149,6 +150,7 @@ export default {
   serviceId: 'unsplash',
   serviceLabel: 'Unsplash',
   serviceURL: 'https://unsplash.com/',
+  license: { name: 'Unsplash License', url: 'https://unsplash.com/license' },
   showServiceLink: true,
   hotlinking: true,
   authType: 'api_key',

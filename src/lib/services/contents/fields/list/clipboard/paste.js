@@ -5,6 +5,7 @@ import {
   rewriteAssetReferences,
 } from '$lib/services/assets/copy';
 import { getAssetPublicURL } from '$lib/services/assets/info';
+import { getAssetMetadataCopy } from '$lib/services/assets/metadata';
 import { getFieldAssetFolder } from '$lib/services/contents/fields/file/helpers';
 import { getExistingBlobURL } from '$lib/services/contents/fields/file/process';
 import { conformObject } from '$lib/services/contents/fields/list/clipboard/conform';
@@ -15,6 +16,7 @@ import { getTypedKeyPath } from '$lib/services/contents/fields/object/helpers';
 /**
  * @import {
  * AssetFolderInfo,
+ * AssetMetadata,
  * DraftValueStoreKey,
  * EntryDraft,
  * InternalLocaleCode,
@@ -145,11 +147,12 @@ const createReferenceRewriter = ({ draft, files, componentName, missingFiles }) 
    * @param {string} key Asset path or blob URL the file comes from.
    * @param {() => Promise<File>} getFile Function to get the file.
    * @param {AssetFolderInfo} folder Folder the file is saved to.
+   * @param {AssetMetadata} [metadata] Metadata to save along with the file, if any.
    * @returns {Promise<string | undefined>} Blob URL of the pending file, or `undefined` if the file
    * can’t be retrieved.
    */
-  const addPendingFile = (key, getFile, folder) =>
-    addPendingFileOrThrow(key, getFile, folder).catch(() => undefined);
+  const addPendingFile = (key, getFile, folder, metadata) =>
+    addPendingFileOrThrow(key, getFile, folder, metadata).catch(() => undefined);
 
   /**
    * Get the reference to use in place of a copied one.
@@ -221,9 +224,13 @@ const createReferenceRewriter = ({ draft, files, componentName, missingFiles }) 
     }
 
     const folder = getFolder();
+    // The copy keeps the metadata of the asset, such as the credit of a stock photo. That of an
+    // asset on a workflow branch is on the branch of an entry that isn’t known here, so the
+    // published metadata, which may describe another file, isn’t taken
+    const metadata = asset.workflow ? undefined : getAssetMetadataCopy(asset);
 
     const blobURL = folder
-      ? await addPendingFile(assetPath, () => getAssetFile(asset), folder)
+      ? await addPendingFile(assetPath, () => getAssetFile(asset), folder, metadata)
       : undefined;
 
     if (!blobURL) {

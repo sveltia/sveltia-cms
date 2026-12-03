@@ -24,6 +24,8 @@ export const STATIC_DRAFT_KEYS = ['collection', 'collectionFile', 'fields', 'ori
 /**
  * @import {
  * AssetFolderInfo,
+ * AssetMetadata,
+ * EditableAssetMetadata,
  * EntryDraft,
  * EntryDraftValues,
  * FlattenedEntryContent,
@@ -271,7 +273,9 @@ export const isDraftModified = (draft) => {
     isPairOrderModified({ draft, isRealKey, locales }) ||
     // An existing entry edited from a Relation field is saved along with the entry, which may
     // otherwise be left as it was, as long as the entry still refers to it
-    getReferencedEditedEntries(draft).length > 0
+    getReferencedEditedEntries(draft).length > 0 ||
+    // So are the metadata edits made to the assets in a File or Image field
+    Object.keys(draft.assetMetadata ?? {}).length > 0
   );
 };
 
@@ -288,6 +292,7 @@ export const getDraftValues = ({
   currentSlugs = {},
   currentValues = {},
   files,
+  assetMetadata = {},
 }) => ({
   currentLocales: /** @type {LocaleStateMap} */ (toRaw(currentLocales)),
   currentSlugs: /** @type {LocaleSlugMap} */ (toRaw(currentSlugs)),
@@ -296,13 +301,15 @@ export const getDraftValues = ({
   currentValues: /** @type {LocaleContentMap} */ (toRaw(currentValues)),
   files: Object.fromEntries(
     Object.entries(files).map(
-      ([blobURL, { file, folder, replace, subfolderPath, nameTemplate }]) => [
+      ([blobURL, { file, folder, replace, subfolderPath, nameTemplate, metadata }]) => [
         blobURL,
         {
           file,
           folder: folder ? /** @type {AssetFolderInfo} */ (toRaw(folder)) : folder,
           replace,
           subfolderPath,
+          // The metadata to save with the file, e.g. the credit of a stock photo
+          ...(metadata ? { metadata: /** @type {AssetMetadata} */ (toRaw(metadata)) } : {}),
           // The random values are kept in a `Map`, which a JSON round trip would lose
           ...(nameTemplate
             ? {
@@ -317,4 +324,10 @@ export const getDraftValues = ({
       ],
     ),
   ),
+  // The metadata edits made to the saved assets the entry uses
+  ...(Object.keys(assetMetadata).length
+    ? {
+        assetMetadata: /** @type {Record<string, EditableAssetMetadata>} */ (toRaw(assetMetadata)),
+      }
+    : {}),
 });

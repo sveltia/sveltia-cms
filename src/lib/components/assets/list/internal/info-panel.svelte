@@ -3,6 +3,8 @@
 
   import FileInfoSections from '$lib/components/assets/list/file-info-sections.svelte';
   import InfoPanelLayout from '$lib/components/assets/list/info-panel-layout.svelte';
+  import EditMetadataButton from '$lib/components/assets/list/internal/edit-metadata-button.svelte';
+  import MetadataSections from '$lib/components/assets/list/internal/metadata-sections.svelte';
   import UsedEntries from '$lib/components/assets/list/used-entries.svelte';
   import AssetPreview from '$lib/components/assets/shared/asset-preview.svelte';
   import LeafletMap from '$lib/components/common/leaflet-map.svelte';
@@ -74,6 +76,7 @@
     </p>
   </section>
   <UsedEntries entries={usedEntries} />
+  <MetadataSections {asset} />
   {#if commitAuthor}
     <section>
       <h4>{_('sort_keys.commit_author')}</h4>
@@ -98,4 +101,5 @@
       <LeafletMap {coordinates} />
     </section>
   {/if}
+  <EditMetadataButton {asset} />
 </InfoPanelLayout>

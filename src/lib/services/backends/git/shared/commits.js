@@ -1,4 +1,6 @@
+import { getAssetPathFromMetadataPath, isInAssetMetadataDir } from '$lib/services/assets/metadata';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
+import { fromRepoPath, toRepoPath } from '$lib/services/backends/root-dir';
 import { cmsConfig } from '$lib/services/config';
 import { getCollectionLabel } from '$lib/services/contents/collection';
 import { user } from '$lib/services/user/account.svelte';
@@ -20,6 +22,7 @@ const DEFAULT_COMMIT_MESSAGES = {
   update: 'Update {{collection}} “{{slug}}”',
   delete: 'Delete {{collection}} “{{slug}}”',
   uploadMedia: 'Upload “{{path}}”',
+  updateMedia: 'Update “{{path}}”',
   deleteMedia: 'Delete “{{path}}”',
   openAuthoring: '{{message}}',
 };
@@ -77,9 +80,22 @@ const getAuthorValues = () => {
 };
 
 /**
+ * Get the path of the asset the given asset metadata file describes.
+ * @param {string} path Metadata file path, relative to the root directory or to the repository
+ * root.
+ * @returns {string} Asset path, relative to the same directory as the given path.
+ */
+const getDescribedPath = (path) =>
+  isInAssetMetadataDir(path)
+    ? getAssetPathFromMetadataPath(path)
+    : toRepoPath(getAssetPathFromMetadataPath(fromRepoPath(path)));
+
+/**
  * Create the part of a Git commit message that comes from the `commit_messages` template: the
  * template filled in, followed by the number of the other files changed, if any. It’s what the
- * user is shown when asked for a commit message.
+ * user is shown when asked for a commit message. The asset metadata files moved or deleted along
+ * with their assets aren’t counted, as they’re not what the user has changed. A change to the
+ * metadata alone is named after the assets it describes.
  * @param {FileChange[]} changes File changes to be saved.
  * @param {CommitOptions} options Commit options.
  * @param {GitBackend} [backendOptions] Backend options. Default: those of the current
@@ -93,7 +109,14 @@ export const createBaseCommitMessage = (
 ) => {
   const { commit_messages: customCommitMessages = {} } = backendOptions;
   const [firstSlug = ''] = changes.map((item) => item.slug).filter(Boolean);
-  const [firstPath, ...remainingPaths] = changes.map(({ path }) => path);
+  const paths = changes.map(({ path }) => path);
+
+  // The paths may be relative to the repository root rather than the root directory
+  const mainPaths = paths.filter(
+    (path) => !isInAssetMetadataDir(path) && !isInAssetMetadataDir(fromRepoPath(path)),
+  );
+
+  const [firstPath, ...remainingPaths] = mainPaths.length ? mainPaths : paths.map(getDescribedPath);
   const collectionLabel = collection ? getCollectionLabel(collection, { useSingular: true }) : '';
   // @ts-ignore
   let message = customCommitMessages[commitType] || DEFAULT_COMMIT_MESSAGES[commitType] || '';
@@ -108,7 +131,7 @@ export const createBaseCommitMessage = (
     });
   }
 
-  if (['uploadMedia', 'deleteMedia'].includes(commitType)) {
+  if (['uploadMedia', 'updateMedia', 'deleteMedia'].includes(commitType)) {
     message = fillTemplate(message, { path: firstPath, ...authorValues });
   }
 

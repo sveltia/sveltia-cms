@@ -4,6 +4,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { getAssetDetails, getAssetUsedEntries } from '$lib/services/assets/details';
+import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { backendName } from '$lib/services/backends';
 import { repository } from '$lib/services/backends/git/github/repository';
 import { createMockAsset, createMockImageFile, initTestConfig, setEntries } from '$lib/test/config';
@@ -247,6 +248,67 @@ describe('InfoPanel', () => {
     await expect.poll(() => getSections(container)['Used in']).toBe('None');
     expect(getSections(container)).toEqual(
       expect.objectContaining({ Kind: 'QQQ', 'Updated by': 'melvin@example.com' }),
+    );
+  });
+});
+
+describe('InfoPanel with asset metadata', () => {
+  beforeAll(async () => {
+    await initTestConfig({
+      site_url: 'https://example.com',
+      media_libraries: { default: { config: { metadata: true } } },
+    });
+    setEntries([]);
+  });
+
+  afterEach(() => {
+    assetMetadataFiles.current = [];
+  });
+
+  test('shows the metadata after the entries using the asset, and the button to edit it last', async () => {
+    const asset = createMockAsset({
+      name: 'notes.txt',
+      file: new File(['Hello, world!'], 'notes.txt', { type: 'text/plain' }),
+      asset: {
+        commitAuthor: { name: 'Melvin', login: 'melvin', email: 'melvin@example.com' },
+        commitDate: new Date('2024-01-15T10:00:00Z'),
+      },
+    });
+
+    assetMetadataFiles.current = [
+      {
+        path: `.sveltia/media/${asset.path}.json`,
+        name: 'notes.txt.json',
+        sha: 'abc',
+        size: 0,
+        text: JSON.stringify({ credit: 'Photo by Jane', alt: { _default: 'A note' } }),
+        type: 'assetMetadata',
+      },
+    ];
+
+    const { container } = await render(InfoPanel, { asset });
+
+    await expect.poll(() => getSections(container)['Used in']).toBe('None');
+
+    expect(
+      [...container.querySelectorAll('section')].map(
+        (section) => section.querySelector('h4')?.textContent?.trim() ?? '',
+      ),
+    ).toEqual([
+      'Kind',
+      'Size',
+      'Public URL',
+      'File Path',
+      'Used in',
+      'Alternative Text',
+      'Credit',
+      'Updated by',
+      'Updated on',
+      // The section holding the button has no heading
+      '',
+    ]);
+    expect(container.querySelector('section:last-of-type button')).toHaveTextContent(
+      'Edit Metadata',
     );
   });
 });

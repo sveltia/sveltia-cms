@@ -458,3 +458,95 @@ describe('FileEditorItem', () => {
     expect(page.getByRole('button', { name: 'Reorder Item' }).elements()).toHaveLength(0);
   });
 });
+
+describe('FileEditorItem with asset metadata', () => {
+  beforeAll(async () => {
+    await initTestConfig({
+      site_url: 'https://example.com',
+      media_libraries: { default: { config: { metadata: true } } },
+    });
+    setAssets([
+      createMockAsset({
+        name: 'photo.png',
+        file: await createMockImageFile(),
+        asset: { folder: globalAssetFolder.current },
+      }),
+    ]);
+  });
+
+  test('keeps the metadata edits of a saved asset in the draft', async () => {
+    const { draft, container } = await renderItem('/static/uploads/photo.png');
+
+    await expect.element(page.getByRole('button', { name: 'Edit Metadata' })).toBeVisible();
+    // Before Replace and Remove
+    expect(
+      [...container.querySelectorAll('button')].map((button) => button.textContent?.trim()),
+    ).toEqual(['Edit Metadata', 'Replace', 'Remove']);
+
+    await page.getByRole('button', { name: 'Edit Metadata' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Edit Metadata' });
+
+    await dialog.getByRole('textbox', { name: 'Credit' }).fill('Photo by Jane');
+    await dialog.getByRole('button', { name: 'Done' }).click();
+
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(draft.assetMetadata['static/uploads/photo.png']).toEqual(
+      expect.objectContaining({ credit: 'Photo by Jane' }),
+    );
+
+    // Opened again with the edits
+    await page.getByRole('button', { name: 'Edit Metadata' }).click();
+    await expect
+      .element(dialog.getByRole('textbox', { name: 'Credit' }))
+      .toHaveValue('Photo by Jane');
+  });
+
+  test('updates the metadata of an unsaved file', async () => {
+    const file = new File(['x'], 'new.png', { type: 'image/png' });
+    const blobURL = URL.createObjectURL(file);
+
+    const { draft } = await renderItem(
+      blobURL,
+      {},
+      {
+        files: {
+          [blobURL]: {
+            file,
+            folder: globalAssetFolder.current,
+            metadata: { credit: 'Photo by Ana', source: { service: 'pexels' } },
+          },
+        },
+      },
+    );
+
+    await page.getByRole('button', { name: 'Edit Metadata' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Edit Metadata' });
+
+    await expect
+      .element(dialog.getByRole('textbox', { name: 'Credit' }))
+      .toHaveValue('Photo by Ana');
+    await dialog.getByRole('textbox', { name: 'Alternative Text' }).fill('A kite');
+    await dialog.getByRole('button', { name: 'Done' }).click();
+
+    await vi.waitFor(() =>
+      expect(draft.files[blobURL].metadata).toEqual({
+        credit: 'Photo by Ana',
+        source: { service: 'pexels' },
+        alt: { _default: 'A kite' },
+      }),
+    );
+  });
+
+  test('offers no metadata for an image URL or a read-only field', async () => {
+    await renderItem('https://cdn.example.com/a.png');
+    await expect.element(page.getByRole('button', { name: 'Remove Image' })).toBeInTheDocument();
+    expect(page.getByRole('button', { name: 'Edit Metadata' }).elements()).toHaveLength(0);
+
+    document.body.replaceChildren();
+    await renderItem('/static/uploads/photo.png', { readonly: true });
+    await expect.element(page.getByRole('button', { name: 'Remove Image' })).toBeDisabled();
+    expect(page.getByRole('button', { name: 'Edit Metadata' }).elements()).toHaveLength(0);
+  });
+});

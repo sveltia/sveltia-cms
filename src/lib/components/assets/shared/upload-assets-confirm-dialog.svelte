@@ -1,6 +1,6 @@
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Alert, ConfirmationDialog, Radio, RadioGroup } from '@sveltia/ui';
+  import { Alert, Checkbox, ConfirmationDialog, Radio, RadioGroup } from '@sveltia/ui';
   import { getPathInfo } from '@sveltia/utils/file';
 
   import UploadAssetsPreview from '$lib/components/assets/shared/upload-assets-preview.svelte';
@@ -8,6 +8,7 @@
   import { runAssetCommit } from '$lib/services/assets/data/commit';
   import { saveAssets } from '$lib/services/assets/data/create';
   import { formatSize } from '$lib/services/assets/file-size';
+  import { getAssetMetadataFile } from '$lib/services/assets/metadata';
   import { processedAssets } from '$lib/services/assets/process';
   import { uploadingAssets } from '$lib/services/assets/state';
   import { getUploadDirPath } from '$lib/services/assets/subfolders';
@@ -59,6 +60,14 @@
 
     return true;
   });
+  /** Whether the asset being replaced has metadata, which the user can clear along with it. */
+  const hasMetadata = $derived(!!originalAsset && !!getAssetMetadataFile(originalAsset.path));
+  // The metadata is kept by default, again whenever another asset is replaced
+  let clearMetadata = $derived.by(() => {
+    void originalAsset;
+
+    return false;
+  });
   const dupFiles = $derived(getDuplicateFiles(files, assetsInSameFolder));
   const dupFileCount = $derived(dupFiles.length);
 
@@ -77,7 +86,12 @@
   okDisabled={!files.length}
   onOk={() => {
     const request = originalAsset
-      ? { files, folder, originalAssets }
+      ? {
+          files,
+          folder,
+          originalAssets,
+          ...(hasMetadata && clearMetadata ? { clearMetadata } : {}),
+        }
       : { files, folder, subfolderPath, replaceDuplicates: replaceFiles };
 
     // Clear the selection before the commit, which can take a while: files the user picks or drops
@@ -113,6 +127,15 @@
         {/if}
       </div>
       <UploadAssetsPreview bind:files {transformedFileMap} />
+      {#if hasMetadata}
+        <Checkbox
+          label={_('asset_metadata.clear_on_replace')}
+          checked={clearMetadata}
+          onChange={({ detail: { checked } }) => {
+            clearMetadata = checked;
+          }}
+        />
+      {/if}
     </div>
   {/if}
   {#if oversizedFiles.length}

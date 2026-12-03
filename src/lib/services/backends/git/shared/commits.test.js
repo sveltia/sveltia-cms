@@ -775,6 +775,59 @@ describe('git/shared/commits', () => {
       ).toBe('Update Blog Post “my-post” +2');
     });
 
+    it('should leave out the asset metadata files moved or deleted with the assets', () => {
+      expect(
+        createBaseCommitMessage(
+          [
+            { path: 'static/a.jpg' },
+            { path: '.sveltia/media/static/a.jpg.json' },
+            { path: 'static/b.jpg' },
+          ],
+          { commitType: 'deleteMedia' },
+        ),
+      ).toBe('Delete “static/a.jpg” +1');
+
+      // The paths can be relative to the repository root
+      mockCmsConfig.backend = { root_dir: 'apps/site' };
+
+      expect(
+        createBaseCommitMessage(
+          [
+            { path: 'apps/site/static/a.jpg' },
+            { path: 'apps/site/.sveltia/media/static/a.jpg.json' },
+          ],
+          { commitType: 'deleteMedia' },
+        ),
+      ).toBe('Delete “apps/site/static/a.jpg”');
+
+      // Or relative to the root directory
+      expect(
+        createBaseCommitMessage(
+          [{ path: 'static/a.jpg' }, { path: '.sveltia/media/static/a.jpg.json' }],
+          { commitType: 'deleteMedia' },
+        ),
+      ).toBe('Delete “static/a.jpg”');
+
+      // A change to the metadata alone is named after the asset it describes
+      expect(
+        createBaseCommitMessage([{ path: 'apps/site/.sveltia/media/static/a.jpg.json' }], {
+          commitType: 'updateMedia',
+        }),
+      ).toBe('Update “apps/site/static/a.jpg”');
+      expect(
+        createBaseCommitMessage(
+          [{ path: '.sveltia/media/static/a.jpg.json' }, { path: 'apps/site/README.md' }],
+          { commitType: 'updateMedia' },
+        ),
+      ).toBe('Update “apps/site/README.md”');
+      expect(
+        createBaseCommitMessage(
+          [{ path: '.sveltia/media/static/a.jpg.json' }, { path: '.sveltia/media/b.png.json' }],
+          { commitType: 'updateMedia' },
+        ),
+      ).toBe('Update “static/a.jpg” +1');
+    });
+
     it('should default to the update type', () => {
       expect(createBaseCommitMessage([{ slug: 'a', path: 'a.md' }], {})).toBe('Update  “a”');
     });

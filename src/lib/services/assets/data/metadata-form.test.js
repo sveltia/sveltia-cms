@@ -1,0 +1,167 @@
+import { describe, expect, test, vi } from 'vitest';
+
+import { AssetMetadataForm } from '$lib/services/assets/data/metadata-form.svelte';
+
+vi.mock('@sveltia/i18n', async () => (await import('$lib/test/i18n')).createI18nMock());
+
+/**
+ * @import { NormalizedAssetMetadataField } from '$lib/services/assets/metadata-fields';
+ */
+
+/** @type {NormalizedAssetMetadataField[]} */
+const FIELDS = [
+  { name: 'location', label: 'Location', widget: 'string', i18n: true, options: [] },
+  { name: 'year', label: 'Year', widget: 'number', i18n: false, options: [] },
+  { name: 'featured', label: 'Featured', widget: 'boolean', i18n: false, options: [] },
+];
+
+const LOCALES = ['en', 'ja'];
+
+describe('AssetMetadataForm', () => {
+  test('starts with the current values, filled in for each locale', () => {
+    const form = new AssetMetadataForm({
+      metadata: {
+        credit: 'Photo by Jane',
+        alt: { en: 'A cow', de: 'Eine Kuh' },
+        license: { name: 'CC0', url: 'https://example.com/' },
+        fields: { location: { en: 'Hokkaido' }, year: 2024 },
+        tags: ['farm'],
+      },
+      fields: FIELDS,
+      locales: LOCALES,
+    });
+
+    expect(form.credit).toBe('Photo by Jane');
+    expect(form.alt).toEqual({ en: 'A cow', ja: '' });
+    expect(form.description).toEqual({ en: '', ja: '' });
+    expect(form.licenseName).toBe('CC0');
+    expect(form.licenseURL).toBe('https://example.com/');
+    expect(form.customFields).toEqual({
+      location: { en: 'Hokkaido', ja: '' },
+      year: '2024',
+      featured: undefined,
+    });
+    expect(form.tags).toEqual(['farm']);
+    expect(form.unchanged).toBe(true);
+    expect(form.canSave).toBe(false);
+    // The values being edited are copies
+    form.customFields.location.ja = '北海道';
+    expect(form.initialValues.customFields.location.ja).toBe('');
+  });
+
+  test('takes the configured properties and locales by default', () => {
+    const form = new AssetMetadataForm({ metadata: undefined });
+
+    expect(form.fields).toEqual([]);
+    expect(form.locales).toEqual(['_default']);
+  });
+
+  test('starts empty without metadata', () => {
+    const form = new AssetMetadataForm({ metadata: undefined, fields: [], locales: ['_default'] });
+
+    expect(form.getValues()).toEqual({
+      credit: '',
+      alt: { _default: '' },
+      description: { _default: '' },
+      license: { name: '', url: '' },
+      fields: {},
+      tags: [],
+    });
+  });
+
+  test('tells whether anything has changed', () => {
+    const form = new AssetMetadataForm({ metadata: undefined, fields: FIELDS, locales: LOCALES });
+
+    /** @type {[Record<string, any>, string, any, any][]} */
+    const edits = [
+      [form, 'credit', 'A', ''],
+      [form.alt, 'ja', 'A', ''],
+      [form.description, 'en', 'A', ''],
+      [form, 'licenseName', 'A', ''],
+      [form, 'licenseURL', 'A', ''],
+      [form.customFields, 'year', '1', ''],
+      [form, 'tags', ['a'], []],
+    ];
+
+    edits.forEach(([target, key, value, original]) => {
+      target[key] = value;
+      expect(form.unchanged).toBe(false);
+      target[key] = original;
+      expect(form.unchanged).toBe(true);
+    });
+  });
+
+  test('rejects a license URL that isn’t a web page or has no license name', () => {
+    const form = new AssetMetadataForm({ metadata: undefined, fields: [], locales: LOCALES });
+
+    form.licenseURL = 'https://example.com/';
+    expect(form.licenseURLInvalid).toBe(true);
+    expect(form.canSave).toBe(false);
+    form.licenseName = 'CC0';
+    expect(form.licenseURLInvalid).toBe(false);
+    expect(form.canSave).toBe(true);
+    form.licenseURL = 'ftp://example.com/';
+    expect(form.licenseURLInvalid).toBe(true);
+    form.licenseURL = ' ';
+    expect(form.licenseURLInvalid).toBe(false);
+  });
+
+  test('rejects an edited number that can’t be read, but not an untouched one', () => {
+    const form = new AssetMetadataForm({
+      metadata: { fields: { year: 'unknown' } },
+      fields: FIELDS,
+      locales: LOCALES,
+    });
+
+    form.credit = 'A';
+    expect(form.invalidNumberFields).toEqual([]);
+    expect(form.canSave).toBe(true);
+    form.customFields.year = '0x1F';
+    expect(form.invalidNumberFields).toEqual(['year']);
+    expect(form.canSave).toBe(false);
+    form.customFields.year = ' ';
+    expect(form.invalidNumberFields).toEqual([]);
+  });
+
+  test('adds a new tag once, and clears the box', () => {
+    const form = new AssetMetadataForm({
+      metadata: { tags: ['farm'] },
+      fields: [],
+      locales: LOCALES,
+    });
+
+    form.newTag = ' barn ';
+    form.addNewTag();
+    expect(form.tags).toEqual(['farm', 'barn']);
+    expect(form.newTag).toBe('');
+    form.newTag = 'farm';
+    form.addNewTag();
+    form.newTag = ' ';
+    form.addNewTag();
+    expect(form.tags).toEqual(['farm', 'barn']);
+  });
+
+  test('gets the values to save, with the edited custom properties only', () => {
+    const form = new AssetMetadataForm({
+      metadata: { fields: { location: 'Hokkaido', year: 2024, featured: true } },
+      fields: FIELDS,
+      locales: LOCALES,
+    });
+
+    expect(form.getValues().fields).toEqual({});
+
+    form.customFields.location.ja = '北海道';
+    form.customFields.year = ' 2025 ';
+    form.customFields.featured = false;
+
+    expect(form.getValues().fields).toEqual({
+      location: { en: 'Hokkaido', ja: '北海道' },
+      year: 2025,
+      featured: false,
+    });
+
+    // An emptied number removes the value
+    form.customFields.year = '';
+    expect(form.getValues().fields?.year).toBe('');
+  });
+});

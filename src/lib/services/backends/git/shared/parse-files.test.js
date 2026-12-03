@@ -2,6 +2,7 @@
 import { IndexedDB } from '@sveltia/utils/storage';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { allAssets } from '$lib/services/assets/state';
 import { gitConfigFiles } from '$lib/services/backends/git/shared/config';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
@@ -10,7 +11,13 @@ import { cmsConfigVersion } from '$lib/services/config';
 import { allEntries, dataLoaded, entryParseErrors } from '$lib/services/contents';
 import { prepareEntries } from '$lib/services/contents/file/process';
 
-import { applyFileMetadata, parseAssetFileInfo, parseFileInfo, updateStores } from './parse-files';
+import {
+  applyFileMetadata,
+  parseAssetFileInfo,
+  parseFileInfo,
+  parseFiles,
+  updateStores,
+} from './parse-files';
 
 // Mock dependencies
 vi.mock('@sveltia/utils/storage');
@@ -271,18 +278,49 @@ describe('git/shared/parse-files', () => {
     });
   });
 
+  describe('parseFiles', () => {
+    it('should complete the asset metadata files with their fetched text', async () => {
+      vi.mocked(prepareEntries).mockResolvedValue({ entries: [], errors: [] });
+
+      const metadataFile = {
+        path: '.sveltia/media/a.jpg.json',
+        name: 'a.jpg.json',
+        sha: 'abc',
+        type: 'assetMetadata',
+      };
+
+      const result = await parseFiles({
+        fileList: {
+          entryFiles: [],
+          assetFiles: [],
+          configFiles: [],
+          assetMetadataFiles: [metadataFile],
+        },
+        fetchedFileMap: {
+          '.sveltia/media/a.jpg.json': { sha: 'abc', size: 20, text: '{"credit":"Photo by Jane"}' },
+        },
+      });
+
+      expect(result.metadataFiles).toEqual([
+        { ...metadataFile, size: 20, text: '{"credit":"Photo by Jane"}', meta: undefined },
+      ]);
+    });
+  });
+
   describe('updateStores', () => {
     it('should update all stores with provided data', () => {
       const entries = [{ id: 'e1', locales: { _default: { path: 'entry1.md' } } }];
       const assets = [{ path: 'asset1.jpg' }];
       const configFiles = [{ path: '.gitignore' }];
+      const metadataFiles = [{ path: '.sveltia/media/asset1.jpg.json', text: '{}' }];
       const errors = [new Error('Parse error')];
 
-      updateStores({ entries, assets, configFiles, errors });
+      updateStores({ entries, assets, configFiles, metadataFiles, errors });
 
       expect(allEntries.current).toEqual(entries);
       expect(allAssets.current).toEqual(assets);
       expect(gitConfigFiles.current).toEqual(configFiles);
+      expect(assetMetadataFiles.current).toEqual(metadataFiles);
       expect(entryParseErrors.current).toEqual(errors);
       expect(dataLoaded.current).toEqual(true);
     });

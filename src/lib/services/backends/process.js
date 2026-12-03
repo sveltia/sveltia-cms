@@ -1,4 +1,5 @@
 import { getAssetFoldersByPath } from '$lib/services/assets/folders';
+import { isAssetMetadataPath, isInAssetMetadataDir } from '$lib/services/assets/metadata';
 import { GIT_CONFIG_FILE_REGEX } from '$lib/services/backends/git/shared/config';
 import { isIndexFile } from '$lib/services/contents/file/process';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
@@ -6,6 +7,7 @@ import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 /**
  * @import {
  * BaseAssetListItem,
+ * BaseAssetMetadataListItem,
  * BaseConfigListItem,
  * BaseEntryListItem,
  * BaseFileList,
@@ -26,6 +28,8 @@ export const createFileList = (files) => {
   const assetFiles = [];
   /** @type {BaseConfigListItem[]} */
   const configFiles = [];
+  /** @type {BaseAssetMetadataListItem[]} */
+  const assetMetadataFiles = [];
   /**
    * Paths already listed as entries. This runs over every file in the repository, so membership
    * needs to be O(1); scanning `entryFiles` per file would make the initial load O(files²).
@@ -35,6 +39,15 @@ export const createFileList = (files) => {
 
   files.forEach((fileInfo) => {
     const { path, name } = fileInfo;
+
+    // Nothing in the asset metadata folder is an entry or an asset, whatever folders are configured
+    if (isInAssetMetadataDir(path)) {
+      if (isAssetMetadataPath(path)) {
+        assetMetadataFiles.push({ ...fileInfo, type: 'assetMetadata' });
+      }
+
+      return;
+    }
 
     if (name.startsWith('.')) {
       // Correct Git config files that we need, such as `.gitattributes` and `.gitkeep`, to enable
@@ -69,16 +82,25 @@ export const createFileList = (files) => {
     }
   });
 
-  const allFiles = [...entryFiles, ...assetFiles, ...configFiles];
+  const allFiles = [...entryFiles, ...assetFiles, ...configFiles, ...assetMetadataFiles];
 
-  return { entryFiles, assetFiles, configFiles, allFiles, count: allFiles.length };
+  return {
+    entryFiles,
+    assetFiles,
+    configFiles,
+    assetMetadataFiles,
+    allFiles,
+    count: allFiles.length,
+  };
 };
 
 /**
- * Describe a file list for a debug message, e.g. `10 entry files, 2 asset files, 1 config files`.
- * @param {Pick<BaseFileList, 'entryFiles' | 'assetFiles' | 'configFiles'>} fileList File list.
+ * Describe a file list for a debug message, e.g. `10 entry files, 2 asset files, 1 config files,
+ * 0 asset metadata files`.
+ * @param {Pick<BaseFileList, 'entryFiles' | 'assetFiles' | 'configFiles' | 'assetMetadataFiles'>}
+ * fileList File list.
  * @returns {string} Description.
  */
-export const describeFileList = ({ entryFiles, assetFiles, configFiles }) =>
+export const describeFileList = ({ entryFiles, assetFiles, configFiles, assetMetadataFiles }) =>
   `${entryFiles.length} entry files, ${assetFiles.length} asset files, ` +
-  `${configFiles.length} config files`;
+  `${configFiles.length} config files, ${assetMetadataFiles.length} asset metadata files`;

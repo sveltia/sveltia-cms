@@ -2076,6 +2076,35 @@ location: 場所
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: 緯度 {$latitude}、経度 {$longitude} の地図
 
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: クレジット
+  source: 出典
+  alt: 代替テキスト
+  edit: メタデータを編集
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: テキストとリンクのみが保持されます。
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: 代替テキスト ({$locale})
+  description: 説明
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: 説明 ({$locale})
+  license: ライセンス
+  license_name: ライセンス名
+  license_url: ライセンスの URL
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: タグ
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: 新しいタグ
+  add_tag: タグを追加
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: クレジットやタグなどのメタデータを消去
+
 # ==============================================================================
 # List and Object Field Controls
 # ==============================================================================

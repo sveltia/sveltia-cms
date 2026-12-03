@@ -29,6 +29,7 @@
     isInEditorComponent,
   } from '$lib/services/contents/editor/field-context';
   import { trackPendingWhile } from '$lib/services/contents/editor/pending.svelte';
+  import { fillAltText, getAltTextField } from '$lib/services/contents/fields/file/alt';
   import { checkDuplicates } from '$lib/services/contents/fields/file/duplicates.svelte';
   import { createFolderAssetListing } from '$lib/services/contents/fields/file/listing.svelte';
   import {
@@ -259,7 +260,7 @@
         return;
       }
 
-      const { values, value, credit, rejected } = resolveSelectionResult({
+      const { values, value, credit, alt, rejected } = resolveSelectionResult({
         resources,
         multiple,
         previousValue,
@@ -282,6 +283,22 @@
         // `<FieldEditor>` would write the bound value to the locale now shown, so write it to the
         // draft directly
         draft[valueStoreKey][_locale][_keyPath] = value;
+      }
+
+      // An existing asset may come with its alternative text, which goes to an empty Alt field next
+      // to this one
+      const altField = alt
+        ? getAltTextField({
+            draft,
+            locale: _locale,
+            valueStoreKey,
+            componentName,
+            keyPath: _keyPath,
+          })
+        : undefined;
+
+      if (alt && altField) {
+        fillAltText({ draft, locale: _locale, target: altField, alt });
       }
 
       photoCredit = credit;

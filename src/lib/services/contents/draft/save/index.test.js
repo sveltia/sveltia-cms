@@ -14,6 +14,7 @@ import {
 } from '$lib/services/contents/collection/data';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { getOrderFieldKey } from '$lib/services/contents/collection/entries/reorder/config';
+import { getDraftAssetMetadataChanges } from '$lib/services/contents/draft/asset-metadata';
 import { cancelBackup, deleteBackup, getBackupSlug } from '$lib/services/contents/draft/backup';
 import { buildEntryAssetMoveChanges } from '$lib/services/contents/draft/save/asset-move';
 import { createSavingEntryData } from '$lib/services/contents/draft/save/changes';
@@ -78,6 +79,9 @@ vi.mock('$lib/services/contents/collection/entries', () => ({
   getEntriesByCollection: vi.fn(() => []),
 }));
 vi.mock('$lib/services/contents/draft');
+vi.mock('$lib/services/contents/draft/asset-metadata', () => ({
+  getDraftAssetMetadataChanges: vi.fn(() => []),
+}));
 vi.mock('$lib/services/contents/draft/backup');
 vi.mock('$lib/services/api/events', () => ({
   callEventHooks: vi.fn(),
@@ -271,6 +275,25 @@ describe('draft/save/index', () => {
       } finally {
         lockedBranch.current = undefined;
       }
+    });
+
+    it('should save the metadata edits of the assets along with the entry', async () => {
+      const change = /** @type {const} */ ({
+        action: 'update',
+        path: '.sveltia/media/static/barn.jpg.json',
+        data: '{}\n',
+      });
+
+      vi.mocked(getDraftAssetMetadataChanges).mockReturnValueOnce([change]);
+
+      await saveEntry();
+
+      expect(getDraftAssetMetadataChanges).toHaveBeenCalledWith(
+        expect.objectContaining({ draft: mockDraft, changes: expect.any(Array) }),
+      );
+      expect(saveChanges).toHaveBeenCalledWith(
+        expect.objectContaining({ changes: expect.arrayContaining([change]) }),
+      );
     });
 
     it('should decide on the workflow per draft', async () => {

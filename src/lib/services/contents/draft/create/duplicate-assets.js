@@ -6,6 +6,7 @@ import {
 } from '$lib/services/assets/copy';
 import { getOwnedEntryFolderPath } from '$lib/services/assets/entry-folder';
 import { getAssetFoldersByPath } from '$lib/services/assets/folders';
+import { getBranchAssetMetadataFile, parseAssetMetadata } from '$lib/services/assets/metadata';
 import { getDraftFieldArgs, getField, getTypedKeyPath } from '$lib/services/contents/entry/fields';
 import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
 import { MEDIA_FIELD_TYPES, RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
@@ -15,13 +16,17 @@ import { getEntryAssetVersion } from '$lib/services/workflow/assets';
 
 /**
  * @import {
+ * Asset,
  * AssetFolderInfo,
+ * AssetMetadata,
+ * Entry,
  * EntryDraft,
  * EntryFileMap,
  * FlattenedEntryContent,
  * InternalLocaleCode,
  * LocaleContentMap,
  * TypedFieldKeyPath,
+ * UnpublishedEntry,
  * } from '$lib/types/private';
  * @import { FieldKeyPath, MarkdownField, RichTextField } from '$lib/types/public';
  */
@@ -33,12 +38,31 @@ import { getEntryAssetVersion } from '$lib/services/workflow/assets';
 const ASSET_FIELD_TYPES = [...MEDIA_FIELD_TYPES, ...RICH_TEXT_FIELD_TYPES];
 
 /**
+ * Get the metadata of the version of the given asset that the given entry has, e.g. the credit of
+ * a stock photo, so a copy of the asset gets it too. That of an unpublished entry is found on its
+ * pull request branch, if the pull request has changed it.
+ * @param {Asset} asset Asset.
+ * @param {Entry} entry Entry the asset is stored with, published or not.
+ * @returns {AssetMetadata | undefined} Metadata, if any.
+ */
+const getSourceMetadata = (asset, entry) => {
+  const text = getBranchAssetMetadataFile(
+    asset.path,
+    /** @type {UnpublishedEntry} */ (entry).workflow?.pullRequest.files,
+  )?.text;
+
+  // Parsed anew, so the copy has metadata of its own
+  return text ? parseAssetMetadata(text) : undefined;
+};
+
+/**
  * Copy the original entry’s own assets into a duplicate of the entry. Assets stored at an
  * entry-relative path are referenced with a path relative to the entry, so a duplicate saved in a
  * folder of its own, like a Hugo page bundle, would point at files that don’t exist there. Each
  * such asset is turned into a pending upload cached in the draft, and the references to it in the
  * given values are replaced with the blob URL of the copy, the same as if the user had picked the
- * file for the field, so saving the duplicate writes the copy alongside it. Assets in a folder the
+ * file for the field, so saving the duplicate writes the copy alongside it, along with the metadata
+ * of the asset, such as the credit of a stock photo. Assets in a folder the
  * entry shares with the rest of the collection are left alone, because the duplicate is saved there
  * as well and the references keep resolving.
  * @param {object} args Arguments.
@@ -105,6 +129,7 @@ export const copyEntryRelativeAssets = async ({ draft, currentValues }) => {
         }
       },
       folder,
+      getSourceMetadata(asset, entry),
     );
   };
 

@@ -13,6 +13,14 @@ import { isDraftModified } from '$lib/services/contents/draft';
 import { createState } from '$lib/services/utils/state.svelte';
 import { createMockForkPullRequest } from '$lib/test/factories';
 
+vi.mock('$lib/services/contents/draft/asset-metadata', () => ({
+  // The edits that can still be saved
+  getSavableAssetMetadata: vi.fn((_draft, assetMetadata) =>
+    Object.fromEntries(
+      Object.entries(assetMetadata).filter(([path]) => !path.startsWith('unsavable/')),
+    ),
+  ),
+}));
 vi.mock('@sveltia/utils/storage');
 // Sveltia CMS Additions is loaded, with its real entry locks
 vi.mock('$lib/services/app/additions', () => ({ getAdditions: vi.fn() }));
@@ -609,7 +617,13 @@ describe('draft/backup', () => {
               randomValues,
               dateTimeParts: proxify({ year: '2026' }),
             }),
+            // The credit of a stock photo
+            metadata: proxify({ credit: 'Photo by Jane' }),
           }),
+        }),
+        // Metadata edits made to a saved asset
+        assetMetadata: proxify({
+          'static/barn.jpg': proxify({ credit: 'Photo by Joe', alt: proxify({ en: 'A barn' }) }),
         }),
         interacted: true,
       });
@@ -655,6 +669,10 @@ describe('draft/backup', () => {
           randomValues: new Map([['undefined:uuid_short', 'abc123']]),
           dateTimeParts: { year: '2026' },
         },
+        metadata: { credit: 'Photo by Jane' },
+      });
+      expect(backup.assetMetadata).toEqual({
+        'static/barn.jpg': { credit: 'Photo by Joe', alt: { en: 'A barn' } },
       });
       expect(backup.files['blob:http://localhost/def'].nameTemplate.randomValues).not.toBe(
         randomValues,
@@ -882,6 +900,36 @@ describe('draft/backup', () => {
       updatedDraft = createMockDraft({ pendingEntries: [] });
       await restoreBackup({ backup, draft: updatedDraft });
       expect(updatedDraft.pendingEntries).toEqual([]);
+    });
+
+    it('should restore the metadata edits of the assets, or none for an older backup', async () => {
+      const backup = {
+        timestamp: new Date(),
+        cmsConfigVersion: 'v1.0.0',
+        collectionName: 'posts',
+        slug: 'my-post',
+        currentLocales: { en: true },
+        currentSlugs: { en: 'my-post' },
+        currentValues: { en: { image: '/barn.jpg' } },
+        files: {},
+      };
+
+      const assetMetadata = { 'static/barn.jpg': { credit: 'Photo by Joe', alt: {} } };
+
+      updatedDraft = createMockDraft({ assetMetadata: {} });
+      await restoreBackup({
+        backup: {
+          ...backup,
+          assetMetadata: { ...assetMetadata, 'unsavable/a.jpg': { credit: 'A', alt: {} } },
+        },
+        draft: updatedDraft,
+      });
+      // Only those that can still be saved
+      expect(updatedDraft.assetMetadata).toEqual(assetMetadata);
+
+      updatedDraft = createMockDraft({ assetMetadata: { 'static/a.jpg': {} } });
+      await restoreBackup({ backup, draft: updatedDraft });
+      expect(updatedDraft.assetMetadata).toEqual({});
     });
 
     describe('base entry', () => {

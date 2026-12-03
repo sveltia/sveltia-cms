@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { assetMetadataFiles, serializeAssetMetadata } from '$lib/services/assets/metadata';
 import {
   createPublicURL,
   getAssetFolderPaths,
@@ -2035,6 +2036,57 @@ describe('Test replaceBlobURL()', () => {
         { action: 'create', path: 'static/images/summer-summer-img-1.jpg', data: file },
       ]);
       expect(content.image).toBe('/images/summer-summer-img-1.jpg');
+    });
+
+    test('saves the metadata of the file in a file of its own', async () => {
+      const file = new File(['a'], 'photo.jpg', { type: 'image/jpeg' });
+      const metadata = { credit: 'Photo by Jane', source: { service: 'pexels', id: '1' } };
+
+      /**
+       * Save the file with its metadata.
+       * @returns {Promise<any[]>} Changes.
+       */
+      const save = async () => {
+        /** @type {any[]} */
+        const changes = [];
+
+        await replaceBlobURL({
+          file,
+          folder,
+          replace: false,
+          metadata,
+          blobURL,
+          draft: createDraft(),
+          locale: 'en',
+          slug: 'summer',
+          defaultLocaleSlug: 'summer',
+          keyPath: 'image',
+          content: { image: blobURL },
+          changes,
+          savingAssets: [],
+          encodingEnabled: false,
+        });
+
+        return changes;
+      };
+
+      expect(await save()).toEqual([
+        { action: 'create', path: 'static/images/photo.jpg', data: file },
+        {
+          action: 'create',
+          path: '.sveltia/media/static/images/photo.jpg.json',
+          data: serializeAssetMetadata(metadata),
+        },
+      ]);
+
+      // A file left there, e.g. by an asset deleted outside the CMS, is written over
+      assetMetadataFiles.current = /** @type {any[]} */ ([
+        { path: '.sveltia/media/static/images/photo.jpg.json', sha: 'old', text: '{}' },
+      ]);
+
+      expect((await save())[1]).toEqual(expect.objectContaining({ action: 'update' }));
+
+      assetMetadataFiles.current = [];
     });
 
     test('saves a file used in several locales once, under one name', async () => {

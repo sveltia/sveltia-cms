@@ -1,5 +1,14 @@
 import { callEventHooks } from '$lib/services/api/events';
 import { getAssetBlob } from '$lib/services/assets/info';
+import {
+  getAssetMetadataFile,
+  getAssetPathFromMetadataPath,
+  isAssetMetadataPath,
+} from '$lib/services/assets/metadata';
+import {
+  applyMergedAssetMetadata,
+  getAssetMetadataChanges,
+} from '$lib/services/assets/metadata-changes';
 import { allAssets } from '$lib/services/assets/state';
 import { backend } from '$lib/services/backends';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
@@ -380,15 +389,22 @@ export const getFileRevertChange = async ({ path, deleted }, slug, cacheDB) => {
   const cache = /** @type {RepositoryFileInfo | undefined} */ (await cacheDB?.get(path));
   const publishedAsset = getPublishedAsset(path);
 
+  // The metadata of an asset is also known without the cache
+  const text =
+    cache?.text ??
+    (isAssetMetadataPath(path)
+      ? getAssetMetadataFile(getAssetPathFromMetadataPath(path))?.text
+      : undefined);
+
   // A file removed by the pull request is on the configured branch, by definition
-  if (!deleted && !cache && !publishedAsset && !findEntryByPaths([path])) {
+  if (!deleted && !cache && text === undefined && !publishedAsset && !findEntryByPaths([path])) {
     return { action: 'delete', slug, path };
   }
 
   const action = deleted ? 'create' : 'update';
 
-  if (cache?.text !== undefined) {
-    return { action, slug, path, data: cache.text };
+  if (text !== undefined) {
+    return { action, slug, path, data: text };
   }
 
   if (publishedAsset) {
@@ -519,7 +535,17 @@ export const saveWorkflowChanges = async ({
       })
     : [];
 
-  const allChanges = [...changes, ...replacedAssetChanges];
+  const branchFiles = existingEntry?.workflow.pullRequest.files;
+
+  // The metadata files of the assets moved or taken off the branch go along with them, found where
+  // they are on the branch. One left at the path of a new upload goes as well, but not one at the
+  // path of an asset put back as published, which keeps its metadata
+  const allChanges = [
+    ...changes,
+    ...replacedAssetChanges,
+    ...getAssetMetadataChanges(changes, { branchFiles, clearOrphans: true }),
+    ...getAssetMetadataChanges(replacedAssetChanges, { branchFiles }),
+  ];
 
   const { commit, pullRequest } = await workflow.savePullRequest({
     changes: allChanges,
@@ -774,6 +800,7 @@ const mergeWorkflowEntry = async (entry) => {
   );
 
   settlePublishedEntry(entry, { deletion, cascadedEntries, removedPaths });
+  applyMergedAssetMetadata(mergeState.files, pullRequest.files);
   // The merge put a new commit on the configured branch, so the production build to watch is a
   // different one now. The entry is listed as on its way until that build is done, so the head has
   // to be known before it’s recorded

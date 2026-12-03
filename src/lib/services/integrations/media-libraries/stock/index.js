@@ -22,6 +22,15 @@ export const allStockAssetProviders = {
 };
 
 /**
+ * Get the label of the stock asset service with the given ID, e.g. `Unsplash` for `unsplash`.
+ * @param {string} serviceId Service ID.
+ * @returns {string} Label, or the ID itself for a service the CMS doesn’t know.
+ */
+export const getStockServiceLabel = (serviceId) =>
+  Object.values(allStockAssetProviders).find((service) => service.serviceId === serviceId)
+    ?.serviceLabel ?? serviceId;
+
+/**
  * Get normalized stock photo/video media library options.
  * @param {object} [options] Options.
  * @param {MediaField} [options.fieldConfig] Field configuration.
