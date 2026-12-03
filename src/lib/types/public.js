@@ -2514,8 +2514,9 @@
  * @property {string} [auth_endpoint] OAuth base URL path. Default: `login/oauth/authorize`.
  * @property {string} [app_id] OAuth application ID. Required for OAuth sign-in; without one, users
  * can still sign in with a personal access token.
- * @property {'' | 'additions'} [auth_type] Sign-in method. The default is an empty string, which is
- * OAuth sign-in with PKCE or a personal access token. `additions` signs users in with [Sveltia CMS
+ * @property {'' | 'pkce' | 'additions'} [auth_type] Sign-in method. The default is an empty string,
+ * which is OAuth sign-in with PKCE or a personal access token. `pkce` means the same, as OAuth
+ * sign-in on Gitea and Forgejo always uses PKCE. `additions` signs users in with [Sveltia CMS
  * Additions](https://github.com/sveltia/sveltia-cms-additions) instead: it manages the accounts and
  * roles, and hands out tokens of the site’s bot accounts, so users don’t need an account on the
  * instance. `base_url` is then the URL of the service.

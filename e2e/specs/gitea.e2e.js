@@ -71,6 +71,21 @@ const decode = ({ content }) => Buffer.from(content, 'base64').toString();
   });
 });
 
+// Before Sveltia CMS Additions brought the option to Gitea and Forgejo, any value of it was only an
+// unknown option, and a configuration copied from the GitLab backend could have `pkce`, which is
+// what OAuth sign-in on Gitea and Forgejo always uses
+test.describe('with `auth_type: pkce`', () => {
+  test.use({
+    config: { ...GITEA_CONFIG, backend: { ...GITEA_CONFIG.backend, auth_type: 'pkce' } },
+  });
+
+  test('accepts the option and lists the entries', async ({ cms, page }) => {
+    await cms.open();
+    await expect(page.getByRole('row', { name: 'First Post' })).toBeVisible();
+    await expect(page.getByText('must be one of these values')).toHaveCount(0);
+  });
+});
+
 test('lists the entries of a repository whose file tree spans several pages', async ({
   cms,
   gitea,
