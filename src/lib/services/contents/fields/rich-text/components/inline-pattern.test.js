@@ -180,6 +180,15 @@ describe('createInlineMatcher', () => {
     expect(match?.index).toBe(3);
   });
 
+  it('should find the first instance with `exec()`, which Lexical calls for a pattern that only looks ahead', () => {
+    const matcher = createInlineMatcher(/@?\w+/, { trigger: '@' });
+    const match = matcher.exec('Hi @bob and @alice');
+
+    expect(match?.[0]).toBe('@bob');
+    expect(match?.index).toBe(3);
+    expect(matcher.exec('Hi all')).toBeNull();
+  });
+
   it('should return `null` without an instance', () => {
     expect('Hi all'.match(createInlineMatcher(/@\w+/, { trigger: '@' }))).toBeNull();
   });

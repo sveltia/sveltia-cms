@@ -136,19 +136,20 @@ export const findInlineMatches = (string, pattern, { trigger } = {}, limit = Inf
 
 /**
  * Create the regular expression a text match transformer imports an inline component with. Lexical
- * matches the text with `String.prototype.match()`, which calls the `Symbol.match` method, so the
- * method is replaced to find the first instance with {@link findInlineMatches}, honoring the
- * `trigger` option.
+ * matches the text with `String.prototype.match()`, which calls the `Symbol.match` method, or, for
+ * a pattern that only looks ahead, with the `exec()` method, so both are replaced to find the first
+ * instance with {@link findInlineMatches}, honoring the `trigger` option.
  * @param {RegExp} pattern Pattern returned by {@link getInlinePattern}.
  * @param {InlinePatternOptions} options Options of the component.
  * @returns {RegExp} Regular expression.
  */
-export const createInlineMatcher = (pattern, options) =>
-  Object.assign(new RegExp(pattern), {
-    /**
-     * Find the first instance in the given text.
-     * @param {string} text Text.
-     * @returns {RegExpMatchArray | null} Match.
-     */
-    [Symbol.match]: (text) => findInlineMatches(text, pattern, options, 1)[0] ?? null,
-  });
+export const createInlineMatcher = (pattern, options) => {
+  /**
+   * Find the first instance in the given text.
+   * @param {string} text Text.
+   * @returns {RegExpExecArray | null} Match.
+   */
+  const findFirst = (text) => findInlineMatches(text, pattern, options, 1)[0] ?? null;
+
+  return Object.assign(new RegExp(pattern), { exec: findFirst, [Symbol.match]: findFirst });
+};
