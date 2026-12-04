@@ -26,7 +26,7 @@ import {
 } from '$lib/services/contents/i18n/duplicate-if-empty';
 import { isFieldMirrored } from '$lib/services/contents/i18n/fields';
 import { getOrCreate } from '$lib/services/utils/cache';
-import { isValueEmpty } from '$lib/services/utils/object';
+import { incrementCount, isValueEmpty } from '$lib/services/utils/object';
 import { getCompanionEntries, getUnpublishedEntriesByCollection } from '$lib/services/workflow';
 
 /**
@@ -259,7 +259,7 @@ const countUniqueValues = ({ collection, keyPath, fieldType, edits }) => {
     );
 
     if (value !== undefined) {
-      counts.set(value, (counts.get(value) ?? 0) + 1);
+      incrementCount(counts, value);
     }
   });
 

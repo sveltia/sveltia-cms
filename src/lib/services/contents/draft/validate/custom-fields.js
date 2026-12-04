@@ -2,6 +2,7 @@ import { _ } from '@sveltia/i18n';
 
 import { loadImmutable } from '$lib/services/api/immutable';
 import { getFieldConfigMap } from '$lib/services/contents/fields/custom/helpers';
+import { incrementCount } from '$lib/services/utils/object';
 
 /**
  * @import { EntryValidityState, InternalLocaleCode } from '$lib/types/private';
@@ -75,7 +76,7 @@ export const unregisterCustomFieldInstance = ({ locale, keyPath, instance }) => 
   pendingValidations.delete(cacheKey);
   // Bump the sequence so any in-flight validation resolving after teardown is discarded instead of
   // repopulating the cache for a field that no longer exists
-  validationSequences.set(cacheKey, (validationSequences.get(cacheKey) ?? 0) + 1);
+  incrementCount(validationSequences, cacheKey);
 };
 
 /**
@@ -136,10 +137,7 @@ export const triggerCustomFieldValidation = async ({ locale, keyPath, value, fie
     return;
   }
 
-  const sequence = (validationSequences.get(cacheKey) ?? 0) + 1;
-
-  validationSequences.set(cacheKey, sequence);
-
+  const sequence = incrementCount(validationSequences, cacheKey);
   // Preserve the previous verdict while revalidating, but mark it as pending so that a save attempt
   // waits for the fresh result instead of trusting a stale one
   const previous = validationCache.get(cacheKey);

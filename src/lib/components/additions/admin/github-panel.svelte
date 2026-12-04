@@ -3,6 +3,7 @@
   import { Button, FilePicker, Radio, RadioGroup } from '@sveltia/ui';
   import { onMount } from 'svelte';
 
+  import StatusLayout from '$lib/components/additions/admin/status-layout.svelte';
   import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
   import { isGitHubURL } from '$lib/services/additions/api';
@@ -66,7 +67,7 @@
 </script>
 
 <MainArea {title}>
-  <div role="none" class="github">
+  <StatusLayout>
     <ErrorMessage message={runner.error} />
     {#if github}
       {#if github.app}
@@ -193,7 +194,7 @@
       <!-- GitHub is asked about the app and the repository, which takes a few seconds -->
       <p role="status" class="loading">{_('loading')}</p>
     {/if}
-  </div>
+  </StatusLayout>
 </MainArea>
 
 <FilePicker
@@ -211,54 +212,19 @@
 />
 
 <style>
-  .github,
   section {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    max-width: 960px;
 
     & > :global(.button) {
       align-self: flex-start;
     }
   }
 
-  h3,
-  p,
-  dl {
-    margin: 0;
-  }
-
-  .loading {
-    color: var(--sui-secondary-foreground-color);
-  }
-
-  h3 {
-    margin-top: 12px;
-    font-size: var(--sui-font-size-large);
-  }
-
-  dl {
-    display: grid;
-    grid-template-columns: max-content auto;
-    gap: 8px 16px;
-  }
-
-  dt {
-    color: var(--sui-secondary-foreground-color);
-  }
-
-  dd {
-    margin: 0;
-  }
-
   .buttons {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-  }
-
-  .warning {
-    color: var(--sui-warning-foreground-color);
   }
 </style>

@@ -12,6 +12,7 @@
 
   import GiteaConnectionFields from '$lib/components/additions/admin/gitea-connection-fields.svelte';
   import GitLabConnectionFields from '$lib/components/additions/admin/gitlab-connection-fields.svelte';
+  import StatusLayout from '$lib/components/additions/admin/status-layout.svelte';
   import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
   import { getErrorMessage } from '$lib/services/additions/api';
@@ -121,7 +122,7 @@
 {/snippet}
 
 <MainArea {title}>
-  <div role="none" class="connection">
+  <StatusLayout>
     <ErrorMessage message={runner.error} />
     {#if connection}
       <p class:warning={connection.status !== 'ok'}>{_(statusKey)}</p>
@@ -209,23 +210,14 @@
       <!-- The service signs in to the instance with the bot accounts, which takes a few seconds -->
       <p role="status" class="loading">{_('loading')}</p>
     {/if}
-  </div>
+  </StatusLayout>
 </MainArea>
 
 <style>
-  .connection,
   form {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    max-width: 960px;
-  }
-
-  .connection > :global(.button) {
-    align-self: flex-start;
-  }
-
-  form {
     max-width: 480px;
 
     & > :global(.button) {
@@ -236,39 +228,5 @@
     & > :global(.password-input) {
       width: 100%;
     }
-  }
-
-  h3,
-  p,
-  dl {
-    margin: 0;
-  }
-
-  .loading {
-    color: var(--sui-secondary-foreground-color);
-  }
-
-  h3 {
-    margin-top: 12px;
-    font-size: var(--sui-font-size-large);
-  }
-
-  dl {
-    display: grid;
-    grid-template-columns: max-content auto;
-    gap: 8px 16px;
-  }
-
-  dt {
-    color: var(--sui-secondary-foreground-color);
-  }
-
-  dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .warning {
-    color: var(--sui-warning-foreground-color);
   }
 </style>

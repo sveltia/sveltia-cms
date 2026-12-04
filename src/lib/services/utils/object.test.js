@@ -6,6 +6,7 @@ import {
   escapeKeySegment,
   flattenKeys,
   hasIndexLikeChildKey,
+  incrementCount,
   isPlainObject,
   isValueEmpty,
   mapValuesDeep,
@@ -484,5 +485,19 @@ describe('mapValuesDeep()', () => {
 
     expect(result.date).toBe(date);
     expect(result.nested).toEqual({ n: 2 });
+  });
+});
+
+describe('incrementCount()', () => {
+  test('starts a missing key at one and adds one to an existing count', () => {
+    /** @type {Map<string, number>} */
+    const counts = new Map([['a', 2]]);
+
+    expect(incrementCount(counts, 'b')).toBe(1);
+    expect(incrementCount(counts, 'a')).toBe(3);
+    expect([...counts]).toEqual([
+      ['a', 3],
+      ['b', 1],
+    ]);
   });
 });

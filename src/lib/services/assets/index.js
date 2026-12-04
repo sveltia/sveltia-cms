@@ -39,6 +39,7 @@ import {
   resolvePath,
   stripPathPrefix,
 } from '$lib/services/utils/file';
+import { incrementCount } from '$lib/services/utils/object';
 import { createRootEffect } from '$lib/services/utils/state.svelte';
 import { decodeURIComponentSafely } from '$lib/services/utils/url';
 
@@ -603,7 +604,7 @@ const getAssetCountsByFolder = memoizeOnSource(
     assets.forEach(({ folder }) => {
       const key = getAssetFolderMatchKey(folder);
 
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+      incrementCount(counts, key);
     });
 
     return counts;

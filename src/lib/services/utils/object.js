@@ -309,3 +309,18 @@ export const isValueEmpty = (value) =>
   value === '' ||
   (Array.isArray(value) && !value.length) ||
   (isPlainObject(value) && !Object.keys(value).length);
+
+/**
+ * Add one to the count kept in a `Map` under the given key, starting from zero.
+ * @template K
+ * @param {Map<K, number>} counts Counts by key.
+ * @param {K} key Key.
+ * @returns {number} New count.
+ */
+export const incrementCount = (counts, key) => {
+  const count = (counts.get(key) ?? 0) + 1;
+
+  counts.set(key, count);
+
+  return count;
+};
