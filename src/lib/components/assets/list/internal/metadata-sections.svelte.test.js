@@ -144,6 +144,26 @@ describe('MetadataSections', () => {
     expect(page.getByRole('button', { name: 'Edit Metadata' }).elements()).toHaveLength(0);
   });
 
+  test('shows the focal point of an image after the tags, before the credit', async () => {
+    setMetadata(asset.path, {
+      credit: 'Photo by Jane',
+      focus: { x: 30, y: 70 },
+      alt: { _default: 'A barn' },
+    });
+
+    const { container } = await renderPanel(asset);
+
+    await expect.element(page.getByRole('heading', { name: 'Focal Point' })).toBeInTheDocument();
+    expect([...container.querySelectorAll('h4')].map((heading) => heading.textContent)).toEqual([
+      'Alternative Text',
+      'Focal Point',
+      'Credit',
+    ]);
+    expect(container.querySelectorAll('section p')[1]).toHaveTextContent(
+      '30% from the left, 70% from the top',
+    );
+  });
+
   test('shows nothing for an asset without metadata', async () => {
     const { container } = await renderPanel(asset);
 

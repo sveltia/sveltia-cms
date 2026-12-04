@@ -503,7 +503,7 @@ describe('FileEditorItem with asset metadata', () => {
   });
 
   test('updates the metadata of an unsaved file', async () => {
-    const file = new File(['x'], 'new.png', { type: 'image/png' });
+    const file = await createMockImageFile({ name: 'new.png' });
     const blobURL = URL.createObjectURL(file);
 
     const { draft } = await renderItem(
@@ -527,6 +527,8 @@ describe('FileEditorItem with asset metadata', () => {
     await expect
       .element(dialog.getByRole('textbox', { name: 'Credit' }))
       .toHaveValue('Photo by Ana');
+    // An unsaved image is shown to set its focal point on
+    await expect.element(dialog.getByRole('slider', { name: 'Focal Point' })).toBeVisible();
     await dialog.getByRole('textbox', { name: 'Alternative Text' }).fill('A kite');
     await dialog.getByRole('button', { name: 'Done' }).click();
 

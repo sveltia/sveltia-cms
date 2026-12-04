@@ -2195,6 +2195,14 @@ asset_metadata:
   license: License
   license_name: License Name
   license_url: License URL
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: Focal Point
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: Click on the image to set the part to keep in view when it’s cropped.
+  focal_point_reset: Reset to Centre
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: '{$x}% from the left, {$y}% from the top'
   # Label of a localized custom property for one of the site’s locales
   # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
   field_in_locale: '{$label} ({$locale})'

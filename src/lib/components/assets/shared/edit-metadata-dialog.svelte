@@ -18,6 +18,7 @@
     TextInput,
   } from '@sveltia/ui';
 
+  import FocalPointPicker from '$lib/components/assets/shared/focal-point-picker.svelte';
   import { getSelectOptions } from '$lib/services/assets/metadata-fields';
   import { getAssetTagChoices, getAssetTagSelectorOptions } from '$lib/services/assets/tags';
   import { getLocaleLabel as getLanguageName } from '$lib/services/contents/i18n';
@@ -146,6 +147,20 @@
       </div>
     {/if}
   </section>
+  {#if form.imageSrc}
+    <section class="field">
+      <div role="none" class="label" id="{id}-focus-label">{_('asset_metadata.focal_point')}</div>
+      <FocalPointPicker
+        src={form.imageSrc}
+        bind:focus={form.focus}
+        labelId="{id}-focus-label"
+        onError={() => {
+          // An image the browser can’t show, so the point can’t be set on it
+          form.imageSrc = undefined;
+        }}
+      />
+    </section>
+  {/if}
   <section class="field">
     <div role="none" class="label">{_('asset_metadata.credit')}</div>
     <TextArea dir="auto" flex aria-label={_('asset_metadata.credit')} bind:value={form.credit} />

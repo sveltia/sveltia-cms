@@ -1927,6 +1927,8 @@
  * string, a number or a boolean, or strings keyed by locale. An empty string removes the value.
  * The properties not given are left as they are.
  * @property {string[]} [tags] Tags. Left as they are if omitted.
+ * @property {AssetFocalPoint | null} [focus] Focal point of an image, or `null` to remove it, which
+ * puts it back at the center. Left as it is if omitted.
  */
 
 /**
@@ -1960,6 +1962,16 @@
  * keyed by locale for a localized property.
  * @property {string[]} [tags] Tags, or the values of the entries of the collection the
  * `tags` media library option names.
+ * @property {AssetFocalPoint} [focus] Focal point of an image, which a site can keep in view when
+ * the image is cropped, e.g. with CSS `object-position`. The center if omitted.
+ */
+
+/**
+ * Focal point of an image, as percentages of its width and height from the top left corner, so it
+ * stays the same when the image is resized or converted.
+ * @typedef {object} AssetFocalPoint
+ * @property {number} x Horizontal position, from 0 to 100.
+ * @property {number} y Vertical position, from 0 to 100.
  */
 
 /**

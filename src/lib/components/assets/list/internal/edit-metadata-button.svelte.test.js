@@ -3,7 +3,8 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { canEditAssetMetadata, saveAssetMetadata } from '$lib/services/assets/data/metadata';
-import { createMockAsset } from '$lib/test/config';
+import { getFocalPointImageURL } from '$lib/services/assets/focal-point-image';
+import { createMockAsset, createMockImageFile } from '$lib/test/config';
 
 import EditMetadataButton from './edit-metadata-button.svelte';
 
@@ -13,6 +14,10 @@ vi.mock('$lib/services/assets/data/commit', () => ({
 
     return { ok: true, cancelled: false, result: undefined, error: undefined };
   }),
+}));
+
+vi.mock('$lib/services/assets/focal-point-image', () => ({
+  getFocalPointImageURL: vi.fn(async () => undefined),
 }));
 
 vi.mock('$lib/services/assets/data/metadata', () => ({
@@ -47,5 +52,24 @@ describe('EditMetadataButton', () => {
         expect.objectContaining({ credit: 'Photo by Jane' }),
       ),
     );
+  });
+
+  test('shows an image to set its focal point on', async () => {
+    vi.mocked(canEditAssetMetadata).mockReturnValue(true);
+    vi.mocked(getFocalPointImageURL).mockResolvedValueOnce(
+      URL.createObjectURL(await createMockImageFile()),
+    );
+
+    await render(EditMetadataButton, { asset });
+    await page.getByRole('button', { name: 'Edit Metadata' }).click();
+
+    await expect
+      .element(
+        page.getByRole('dialog', { name: 'Edit Metadata' }).getByRole('slider', {
+          name: 'Focal Point',
+        }),
+      )
+      .toBeVisible();
+    expect(getFocalPointImageURL).toHaveBeenCalledWith({ asset });
   });
 });

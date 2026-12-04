@@ -150,6 +150,26 @@ describe('parseAssetMetadata()', () => {
     expect(parseAssetMetadata(JSON.stringify({ fields: ['a'] }))).toBe(undefined);
   });
 
+  test('reads the focal point, leaving out one that isn’t within the image', () => {
+    expect(parseAssetMetadata(JSON.stringify({ focus: { x: 30.5, y: 70 } }))).toEqual({
+      focus: { x: 30.5, y: 70 },
+    });
+    expect(parseAssetMetadata(JSON.stringify({ focus: { x: 0, y: 100 } }))).toEqual({
+      focus: { x: 0, y: 100 },
+    });
+
+    [
+      { x: 101, y: 50 },
+      { x: -1, y: 50 },
+      { x: '30', y: 70 },
+      { x: 30 },
+      '30% 70%',
+      [30, 70],
+    ].forEach((focus) => {
+      expect(parseAssetMetadata(JSON.stringify({ focus }))).toBe(undefined);
+    });
+  });
+
   test('reads the tags, leaving out the duplicates and the values that aren’t text', () => {
     expect(
       parseAssetMetadata(JSON.stringify({ tags: [' barn ', 'farm', 'barn', '', 3, null] })),

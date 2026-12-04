@@ -232,6 +232,28 @@ describe('createAssetMetadataText()', () => {
     ).toBe(undefined);
   });
 
+  test('writes the focal point, leaves out the center, or keeps it if not given', () => {
+    const text = JSON.stringify({ credit: 'A', focus: { x: 30, y: 70 } });
+
+    /**
+     * Get the focal point written with the given value.
+     * @param {any} focus Focal point.
+     * @returns {any} Written focal point.
+     */
+    const write = (focus) =>
+      JSON.parse(
+        /** @type {string} */ (
+          createAssetMetadataText({ text, values: { credit: 'A', alt: {}, focus } })
+        ),
+      ).focus;
+
+    expect(write({ x: 12.345, y: 105 })).toEqual({ x: 12.3, y: 100 });
+    expect(write(undefined)).toEqual({ x: 30, y: 70 });
+    // Back to the center, which is where the point is when none is set
+    expect(write(null)).toBe(undefined);
+    expect(write({ x: 50, y: 50 })).toBe(undefined);
+  });
+
   test('writes the tags, or keeps them if not given', () => {
     const text = JSON.stringify({ credit: 'A', tags: ['barn'] });
 

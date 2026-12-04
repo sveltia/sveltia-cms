@@ -1,9 +1,10 @@
 <!--
   @component
   Sections of the asset info panel showing the metadata of a repository asset, kept in a file of its
-  own in the `.sveltia/media` folder: the alternative text and description, the tags, the credit and
-  source of a stock photo, the license and the custom properties, in the order of the Edit Metadata
-  dialog. They can be edited with `EditMetadataButton`, which the panel shows at the bottom.
+  own in the `.sveltia/media` folder: the alternative text and description, the tags, the focal
+  point of an image, the credit and source of a stock photo, the license and the custom properties,
+  in the order of the Edit Metadata dialog. They can be edited with
+  `EditMetadataButton`, which the panel shows at the bottom.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
@@ -39,6 +40,7 @@
   const license = $derived(metadata?.license);
   const customFields = $derived(getAssetMetadataFields());
   const tags = $derived(metadata?.tags ?? []);
+  const focus = $derived(metadata?.focus);
 </script>
 
 {#snippet localizedText(/** @type {string} */ heading, /** @type {[string, string][]} */ entries)}
@@ -68,6 +70,12 @@
   <section>
     <h4>{_('asset_metadata.tags')}</h4>
     <p><span class="text">{getAssetTagLabels(tags).join(', ')}</span></p>
+  </section>
+{/if}
+{#if focus}
+  <section>
+    <h4>{_('asset_metadata.focal_point')}</h4>
+    <p>{_('asset_metadata.focal_point_value', { values: focus })}</p>
   </section>
 {/if}
 {#if credit}

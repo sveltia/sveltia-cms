@@ -218,6 +218,45 @@ test.describe('with the metadata option', () => {
     );
   });
 
+  test('sets the focal point of an image, and resets it', async ({ cms, page }) => {
+    const info = page.getByRole('group', { name: 'Asset Info' });
+    const dialog = page.getByRole('dialog', { name: 'Edit Metadata' });
+
+    /**
+     * Read the metadata file of the image.
+     * @returns {Promise<Record<string, any>>} Metadata.
+     */
+    const readMetadata = async () =>
+      JSON.parse((await cms.readRepo())['.sveltia/media/static/uploads/sunset.png.json']);
+
+    await page.getByRole('row', { name: 'sunset.png' }).click();
+    await info.getByRole('button', { name: 'Edit Metadata' }).click();
+
+    const slider = dialog.getByRole('slider', { name: 'Focal Point' });
+
+    await expect(slider).toHaveAttribute('aria-valuetext', '50% from the left, 50% from the top');
+    await slider.focus();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Shift+ArrowUp');
+    await expect(slider).toHaveAttribute('aria-valuetext', '100% from the left, 40% from the top');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+
+    await expect.poll(readMetadata).toEqual({
+      credit: 'Photo by <a href="https://unsplash.com/@jane">Jane</a> on Unsplash',
+      source: { service: 'unsplash', id: 'abc' },
+      focus: { x: 100, y: 40 },
+    });
+    await expect(info).toContainText('100% from the left, 40% from the top');
+
+    // The center is where the point is when none is set, so it’s removed from the file
+    await info.getByRole('button', { name: 'Edit Metadata' }).click();
+    await dialog.getByRole('button', { name: 'Reset to Center' }).click();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+
+    await expect.poll(async () => (await readMetadata()).focus).toBeUndefined();
+    await expect(info).not.toContainText('from the left');
+  });
+
   test('clears the metadata of an asset replaced with another file if asked', async ({
     cms,
     page,

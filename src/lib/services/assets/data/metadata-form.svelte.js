@@ -1,4 +1,5 @@
 import { getAssetMetadataLocales } from '$lib/services/assets/data/metadata';
+import { getStoredFocalPoint } from '$lib/services/assets/focal-point';
 import {
   getAssetMetadataFields,
   getFieldEditValue,
@@ -9,7 +10,7 @@ import { isHttpURL } from '$lib/services/utils/string';
 
 /**
  * @import { NormalizedAssetMetadataField } from '$lib/services/assets/metadata-fields';
- * @import { AssetMetadata, EditableAssetMetadata } from '$lib/types/private';
+ * @import { AssetFocalPoint, AssetMetadata, EditableAssetMetadata } from '$lib/types/private';
  */
 
 /**
@@ -24,6 +25,8 @@ import { isHttpURL } from '$lib/services/utils/string';
  * for a `string`, `text`, `number` or `select` value, a boolean or `undefined`, or text keyed by
  * locale for a localized value. See {@link getFieldEditValue}.
  * @property {string[]} tags Tags.
+ * @property {AssetFocalPoint | undefined} focus Focal point of an image, or `undefined` for the
+ * center.
  */
 
 /**
@@ -72,6 +75,19 @@ export class AssetMetadataForm {
    * @type {string[]}
    */
   tags = $state([]);
+
+  /**
+   * Focal point of an image, or `undefined` for the center.
+   * @type {AssetFocalPoint | undefined}
+   */
+  focus = $state();
+
+  /**
+   * URL of the image to set the focal point on, if the asset is one. It’s set once the image has
+   * been retrieved, which may be after the dialog has opened.
+   * @type {string | undefined}
+   */
+  imageSrc = $state();
 
   /** Text of the New Tag box. */
   newTag = $state('');
@@ -125,6 +141,7 @@ export class AssetMetadataForm {
         ]),
       ),
       tags: metadata?.tags ?? [],
+      focus: metadata?.focus,
     };
 
     this.credit = this.initialValues.credit;
@@ -134,7 +151,18 @@ export class AssetMetadataForm {
     this.licenseURL = this.initialValues.licenseURL;
     this.customFields = structuredClone(this.initialValues.customFields);
     this.tags = [...this.initialValues.tags];
+    this.focus = this.initialValues.focus ? { ...this.initialValues.focus } : undefined;
   }
+
+  /**
+   * Whether the focal point has been moved. Moving it back to the center, where it is when none is
+   * set, isn’t a change for an image without one.
+   */
+  focusChanged = $derived.by(
+    () =>
+      JSON.stringify(getStoredFocalPoint(this.focus)) !==
+      JSON.stringify(getStoredFocalPoint(this.initialValues.focus)),
+  );
 
   /** Whether nothing has been edited. */
   unchanged = $derived.by(() => {
@@ -150,7 +178,8 @@ export class AssetMetadataForm {
       this.licenseName === initialValues.licenseName &&
       this.licenseURL === initialValues.licenseURL &&
       JSON.stringify(this.customFields) === JSON.stringify(initialValues.customFields) &&
-      this.tags.join('\n') === initialValues.tags.join('\n')
+      this.tags.join('\n') === initialValues.tags.join('\n') &&
+      !this.focusChanged
     );
   });
 
@@ -227,5 +256,7 @@ export class AssetMetadataForm {
       }),
     ),
     tags: [...this.tags],
+    // Only when it has been moved, so a file without one isn’t given the center
+    ...(this.focusChanged ? { focus: this.focus ? { ...this.focus } : null } : {}),
   });
 }

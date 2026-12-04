@@ -1,6 +1,7 @@
 import { isObject } from '@sveltia/utils/object';
 import { sanitize } from 'isomorphic-dompurify';
 
+import { parseFocalPoint } from '$lib/services/assets/focal-point';
 import { memoizeOnSource } from '$lib/services/utils/cache';
 import { createRawState } from '$lib/services/utils/state.svelte';
 import { isHttpURL, isNonEmptyString, LINK_SANITIZE_OPTIONS } from '$lib/services/utils/string';
@@ -172,7 +173,7 @@ export const parseAssetMetadata = (text) => {
     return undefined;
   }
 
-  const { credit, source, alt, description, license, fields, tags } =
+  const { credit, source, alt, description, license, fields, tags, focus } =
     /** @type {Record<string, unknown>} */ (data);
 
   const creditHTML = getString(credit);
@@ -198,6 +199,7 @@ export const parseAssetMetadata = (text) => {
       : undefined,
     fields: getCustomFieldValues(fields),
     tags: tagList.length ? tagList : undefined,
+    focus: parseFocalPoint(focus),
   });
 
   return Object.keys(metadata).length ? metadata : undefined;

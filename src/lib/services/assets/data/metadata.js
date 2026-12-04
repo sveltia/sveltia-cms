@@ -2,6 +2,7 @@ import { isObject } from '@sveltia/utils/object';
 import { sanitize } from 'isomorphic-dompurify';
 
 import { assetUpdatesToast } from '$lib/services/assets/data';
+import { getStoredFocalPoint, normalizeFocalPoint } from '$lib/services/assets/focal-point';
 import { assetsLocked, hasReadonlyAsset } from '$lib/services/assets/folders';
 import { getAssetMetadataFile, getAssetMetadataPath } from '$lib/services/assets/metadata';
 import { createMetadataWriteChange } from '$lib/services/assets/metadata-changes';
@@ -119,7 +120,7 @@ const setCustomFieldValues = (data, values) => {
  */
 export const createAssetMetadataText = ({
   text,
-  values: { credit, alt, description, license, fields, tags },
+  values: { credit, alt, description, license, fields, tags, focus },
 }) => {
   /** @type {Record<string, any>} */
   let data = {};
@@ -172,6 +173,17 @@ export const createAssetMetadataText = ({
       data.tags = tagList;
     } else {
       delete data.tags;
+    }
+  }
+
+  if (focus !== undefined) {
+    // The center is where the focal point is when none is set, so it isn’t written
+    const point = focus ? getStoredFocalPoint(normalizeFocalPoint(focus)) : undefined;
+
+    if (point) {
+      data.focus = point;
+    } else {
+      delete data.focus;
     }
   }
 

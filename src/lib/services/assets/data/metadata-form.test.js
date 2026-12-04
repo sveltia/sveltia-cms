@@ -123,6 +123,39 @@ describe('AssetMetadataForm', () => {
     expect(form.invalidNumberFields).toEqual([]);
   });
 
+  test('saves the focal point only once it has been moved', () => {
+    const form = new AssetMetadataForm({
+      metadata: { focus: { x: 30, y: 70 } },
+      fields: [],
+      locales: LOCALES,
+    });
+
+    expect(form.focus).toEqual({ x: 30, y: 70 });
+    expect(form.getValues()).not.toHaveProperty('focus');
+
+    form.focus = { x: 40, y: 70 };
+    expect(form.unchanged).toBe(false);
+    expect(form.getValues().focus).toEqual({ x: 40, y: 70 });
+
+    // Reset to the center
+    form.focus = undefined;
+    expect(form.getValues().focus).toBe(null);
+
+    form.focus = { x: 30, y: 70 };
+    expect(form.unchanged).toBe(true);
+
+    // An asset without one
+    const another = new AssetMetadataForm({ metadata: undefined, fields: [], locales: LOCALES });
+
+    expect(another.focus).toBe(undefined);
+    another.focus = { x: 10, y: 20 };
+    expect(another.getValues().focus).toEqual({ x: 10, y: 20 });
+    // Moved back to the center, where it is when none is set
+    another.focus = { x: 50, y: 50 };
+    expect(another.unchanged).toBe(true);
+    expect(another.getValues()).not.toHaveProperty('focus');
+  });
+
   test('adds a new tag once, and clears the box', () => {
     const form = new AssetMetadataForm({
       metadata: { tags: ['farm'] },
