@@ -454,15 +454,16 @@ export const serveSite = async (context, { config, siteOrigin, baseURL }) => {
     }),
   );
   // The code editor loads the syntax highlighting engine, grammars and themes from the CDN on
-  // demand; serve the copies installed with Sveltia UI instead, so a slow CDN can’t hold up a test
+  // demand, and the emoji autocomplete its data; serve the copies installed with Sveltia UI
+  // instead, so a slow CDN can’t hold up a test, and a version not published yet can be tested
   await context.route(
-    /^https:\/\/unpkg\.com\/(?:@sveltia\/ui@[^/]+\/dist\/shiki-engine|@shikijs\/(?:langs|themes)@)/,
+    /^https:\/\/unpkg\.com\/(?:@sveltia\/ui@[^/]+\/dist\/(?:shiki-engine|components\/emoji\/generated)\.js|@shikijs\/(?:langs|themes)@)/,
     async (route) => {
       const { pathname } = new URL(route.request().url());
 
       // A grammar imports the ones it embeds by relative path, which resolves to the same layout
       const path = pathname.startsWith('/@sveltia/ui@')
-        ? 'dist/shiki-engine.js'
+        ? pathname.replace(/^\/@sveltia\/ui@[^/]+\//, '')
         : pathname.replace(/^\/@shikijs\/(\w+)@[^/]+\//, '../../@shikijs/$1/');
 
       await route.fulfill({
