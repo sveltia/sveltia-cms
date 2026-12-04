@@ -4,7 +4,7 @@ import { MockS3 } from '../../fixtures/cloud/s3.js';
 import { MockUploadcare } from '../../fixtures/cloud/uploadcare.js';
 import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
-import { getEditor, getEntryRows, openCollection } from '../../fixtures/ui.js';
+import { chooseFiles, getEditor, getEntryRows, openCollection } from '../../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -160,12 +160,11 @@ test.describe('Amazon S3', () => {
       dialog.getByRole('listbox', { name: 'Available Images' }).getByRole('option'),
     ).toHaveText(['map.png']);
 
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      dialog.getByRole('button', { name: 'Upload' }).click(),
-    ]);
-
-    await chooser.setFiles({ name: 'balloon.png', mimeType: 'image/png', buffer: balloon });
+    await chooseFiles(dialog.getByRole('button', { name: 'Upload' }), {
+      name: 'balloon.png',
+      mimeType: 'image/png',
+      buffer: balloon,
+    });
 
     // The upload goes to the folder being browsed, and is selected
     await expect.poll(() => s3.objects.get('uploads/trips/balloon.png')?.body).toEqual(balloon);
@@ -471,12 +470,11 @@ test.describe('Amazon S3 with a prefix made of an entry field', () => {
       dialog.getByRole('listbox', { name: 'Available Images' }).getByRole('option'),
     ).toHaveText(['sunset.png']);
 
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      dialog.getByRole('button', { name: 'Upload' }).click(),
-    ]);
-
-    await chooser.setFiles({ name: 'balloon.png', mimeType: 'image/png', buffer: balloon });
+    await chooseFiles(dialog.getByRole('button', { name: 'Upload' }), {
+      name: 'balloon.png',
+      mimeType: 'image/png',
+      buffer: balloon,
+    });
     await expect.poll(() => s3.objects.get('12/balloon.png')?.body).toEqual(balloon);
     await dialog.getByRole('button', { name: 'Insert' }).click();
     await expect(cover.getByRole('textbox', { name: 'Cover' })).toHaveText(
@@ -523,12 +521,11 @@ test.describe('Amazon S3 with a file name made of an entry field', () => {
     await dialog.getByRole('option', { name: 'Amazon S3' }).click();
     await enterCredential(dialog, 'Amazon S3', s3.secretAccessKey);
 
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      dialog.getByRole('button', { name: 'Upload' }).click(),
-    ]);
-
-    await chooser.setFiles({ name: 'balloon.png', mimeType: 'image/png', buffer: balloon });
+    await chooseFiles(dialog.getByRole('button', { name: 'Upload' }), {
+      name: 'balloon.png',
+      mimeType: 'image/png',
+      buffer: balloon,
+    });
     await expect.poll(() => s3.objects.get('guestpic521.png')?.body).toEqual(balloon);
     await dialog.getByRole('button', { name: 'Insert' }).click();
     await expect(cover.getByRole('textbox', { name: 'Cover' })).toHaveText(
@@ -677,12 +674,11 @@ test.describe('Azure Blob Storage', () => {
     await enterCredential(page.getByRole('main'), 'Azure Blob Storage', azure.sasToken);
     await expect(page.getByRole('row', { name: 'sunset.png' })).toBeVisible();
 
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      page.getByRole('button', { name: 'Upload New Assets' }).click(),
-    ]);
-
-    await chooser.setFiles({ name: 'kite.png', mimeType: 'image/png', buffer: KITE });
+    await chooseFiles(page.getByRole('button', { name: 'Upload New Assets' }), {
+      name: 'kite.png',
+      mimeType: 'image/png',
+      buffer: KITE,
+    });
     await expect.poll(() => azure.objects.get('blog/kite.png')?.body).toEqual(KITE);
     await expect(page.getByRole('row', { name: 'kite.png' })).toBeVisible();
 
@@ -750,12 +746,11 @@ test.describe('Uploadcare', () => {
     await enterCredential(dialog, 'Uploadcare', uploadcare.secretKey);
     await expect(dialog.getByRole('option', { name: 'sunset.png' })).toBeVisible();
 
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      dialog.getByRole('button', { name: 'Upload' }).click(),
-    ]);
-
-    await chooser.setFiles({ name: 'kite.png', mimeType: 'image/png', buffer: KITE });
+    await chooseFiles(dialog.getByRole('button', { name: 'Upload' }), {
+      name: 'kite.png',
+      mimeType: 'image/png',
+      buffer: KITE,
+    });
     await expect
       .poll(() => uploadcare.files.map(({ name }) => name))
       .toEqual(['sunset.png', 'kite.png']);
@@ -778,12 +773,11 @@ test.describe('Uploadcare', () => {
 
     await enterCredential(dialog, 'Uploadcare', uploadcare.secretKey);
 
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      dialog.getByRole('button', { name: 'Upload' }).click(),
-    ]);
-
-    await chooser.setFiles({ name: 'kite.png', mimeType: 'image/png', buffer: KITE });
+    await chooseFiles(dialog.getByRole('button', { name: 'Upload' }), {
+      name: 'kite.png',
+      mimeType: 'image/png',
+      buffer: KITE,
+    });
     await expect(dialog.getByRole('option', { name: 'kite.png' })).toHaveAttribute(
       'aria-selected',
       'true',

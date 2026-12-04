@@ -1,7 +1,7 @@
 import { MEDIA_CONFIG, MEDIA_FILES } from '../../fixtures/configs/media.js';
 import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
-import { getEditor } from '../../fixtures/ui.js';
+import { chooseAssetsToUpload, getEditor } from '../../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -87,20 +87,9 @@ test('refuses to upload a file over the maximum size to the asset library', asyn
   page,
 }) => {
   await page.getByRole('radio', { name: 'Assets' }).click();
-  await page.getByRole('button', { name: 'Upload New Assets' }).click();
-
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page
-      .getByRole('dialog', { name: 'Upload New Assets' })
-      .getByRole('button', { name: 'Choose Files' })
-      .click(),
-  ]);
-
-  await chooser.setFiles([SMALL, LARGE]);
 
   // The Upload dialog warns about the file it leaves out, and uploads the other one
-  const dialog = page.getByRole('alertdialog', { name: 'Upload New Assets' });
+  const dialog = await chooseAssetsToUpload(page, [SMALL, LARGE]);
   const warning = dialog.getByRole('alert');
 
   await expect(warning).toContainText(

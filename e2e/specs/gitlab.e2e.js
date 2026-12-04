@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { createPNG } from '../fixtures/files.js';
 import { getBlobSHA } from '../fixtures/git.js';
 import { expect, GITLAB_CONFIG, test } from '../fixtures/test.js';
-import { getEditor, getEntryRows, openFirstPost } from '../fixtures/ui.js';
+import { getEditor, getEntryRows, openFirstPost, uploadAssets } from '../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -170,22 +170,7 @@ test('uploads an image', async ({ cms, gitlab, page }) => {
 
   await cms.open();
   await page.getByRole('radio', { name: 'Assets' }).click();
-  // The empty asset list has a button of its own
-  await page.getByRole('button', { name: 'Upload New Assets' }).first().click();
-
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page
-      .getByRole('dialog', { name: 'Upload New Assets' })
-      .getByRole('button', { name: 'Choose Files' })
-      .click(),
-  ]);
-
-  await chooser.setFiles({ name: 'kite.png', mimeType: 'image/png', buffer: kite });
-  await page
-    .getByRole('alertdialog', { name: 'Upload New Assets' })
-    .getByRole('button', { name: 'Upload' })
-    .click();
+  await uploadAssets(page, { name: 'kite.png', mimeType: 'image/png', buffer: kite });
 
   await expect.poll(() => gitlab.head.tree.get('static/images/kite.png')).toBe(getBlobSHA(kite));
   expect(gitlab.received[0].actions).toEqual([
@@ -230,21 +215,7 @@ test('splits an upload over the request size limit of the instance into several 
 
   await cms.open();
   await page.getByRole('radio', { name: 'Assets' }).click();
-  await page.getByRole('button', { name: 'Upload New Assets' }).first().click();
-
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page
-      .getByRole('dialog', { name: 'Upload New Assets' })
-      .getByRole('button', { name: 'Choose Files' })
-      .click(),
-  ]);
-
-  await chooser.setFiles(files);
-  await page
-    .getByRole('alertdialog', { name: 'Upload New Assets' })
-    .getByRole('button', { name: 'Upload' })
-    .click();
+  await uploadAssets(page, files);
 
   await expect
     .poll(() => files.map(({ name }) => gitlab.head.tree.get(`static/images/${name}`)))

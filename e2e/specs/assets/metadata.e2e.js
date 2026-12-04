@@ -1,7 +1,13 @@
 import { MEDIA_CONFIG, MEDIA_FILES } from '../../fixtures/configs/media.js';
 import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
-import { listedAssets, openEntry, openFolder } from '../../fixtures/ui.js';
+import {
+  chooseFiles,
+  listedAssets,
+  openEntry,
+  openFolder,
+  uploadAssets,
+} from '../../fixtures/ui.js';
 
 /**
  * @import { Page } from '@playwright/test';
@@ -116,15 +122,12 @@ test('keeps the metadata of an asset replaced with another file', async ({ cms, 
 
   await chooseEditOption(page, cms, 'sunset.png', 'Replace Asset');
 
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
+  await chooseFiles(
     page
       .getByRole('dialog', { name: /Replace.*sunset\.png/ })
-      .getByRole('button', { name: /Choose File/ })
-      .click(),
-  ]);
-
-  await chooser.setFiles({ name: 'new-sunset.png', mimeType: 'image/png', buffer: newSunset });
+      .getByRole('button', { name: /Choose File/ }),
+    { name: 'new-sunset.png', mimeType: 'image/png', buffer: newSunset },
+  );
   await page
     .getByRole('alertdialog', { name: 'Replace Asset' })
     .getByRole('button', { name: 'Replace' })
@@ -139,21 +142,7 @@ test('keeps the metadata of an asset replaced with another file', async ({ cms, 
 test('deletes the metadata left behind where a new asset is uploaded', async ({ cms, page }) => {
   const kite = createPNG({ color: [0, 128, 255] });
 
-  await page.getByRole('button', { name: 'Upload New Assets' }).click();
-
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page
-      .getByRole('dialog', { name: 'Upload New Assets' })
-      .getByRole('button', { name: 'Choose Files' })
-      .click(),
-  ]);
-
-  await chooser.setFiles([{ name: 'kite.png', mimeType: 'image/png', buffer: kite }]);
-  await page
-    .getByRole('alertdialog', { name: 'Upload New Assets' })
-    .getByRole('button', { name: 'Upload' })
-    .click();
+  await uploadAssets(page, [{ name: 'kite.png', mimeType: 'image/png', buffer: kite }]);
 
   await expect.poll(() => cms.readRepoFile('static/uploads/kite.png')).toEqual(kite);
   // The new image doesn’t take over the credit of the one deleted outside the CMS
@@ -265,15 +254,12 @@ test.describe('with the metadata option', () => {
 
     await chooseEditOption(page, cms, 'sunset.png', 'Replace Asset');
 
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
+    await chooseFiles(
       page
         .getByRole('dialog', { name: /Replace.*sunset\.png/ })
-        .getByRole('button', { name: /Choose File/ })
-        .click(),
-    ]);
-
-    await chooser.setFiles({ name: 'new-sunset.png', mimeType: 'image/png', buffer: newSunset });
+        .getByRole('button', { name: /Choose File/ }),
+      { name: 'new-sunset.png', mimeType: 'image/png', buffer: newSunset },
+    );
 
     const dialog = page.getByRole('alertdialog', { name: 'Replace Asset' });
 

@@ -1,6 +1,6 @@
 import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
-import { getEditor, getField } from '../../fixtures/ui.js';
+import { chooseFiles, getEditor, getField } from '../../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -239,12 +239,7 @@ test('refuses a file of another type chosen in the file picker', async ({ cms, p
 
   const dialog = page.getByRole('dialog', { name: 'Select File' });
 
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    dialog.getByRole('button', { name: 'Upload' }).click(),
-  ]);
-
-  await chooser.setFiles(kite);
+  await chooseFiles(dialog.getByRole('button', { name: 'Upload' }), kite);
   await expect(
     dialog.getByRole('listbox', { name: 'Available Files' }).getByRole('option', {
       name: /kite\.png/,

@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 
 /**
- * @import { Locator, Page } from '@playwright/test';
+ * @import { FileChooser, Locator, Page } from '@playwright/test';
  * @import { CMS } from './test.js';
  */
 
@@ -220,6 +220,53 @@ export const listedAssets = (page) =>
     .getByRole('grid', { name: 'Assets' })
     .getByRole('row')
     .evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label') ?? ''));
+
+/**
+ * Click a button that opens the browser’s file picker, and choose the given files in it.
+ * @param {Locator} button Button.
+ * @param {Parameters<FileChooser['setFiles']>[0]} files Files.
+ * @returns {Promise<FileChooser>} File picker, e.g. to check whether it accepted several files.
+ */
+export const chooseFiles = async (button, files) => {
+  const [chooser] = await Promise.all([button.page().waitForEvent('filechooser'), button.click()]);
+
+  await chooser.setFiles(files);
+
+  return chooser;
+};
+
+/**
+ * Choose files to upload with the Upload New Assets button of the Asset Library, and get the
+ * dialog that lists them before they are uploaded.
+ * @param {Page} page Page.
+ * @param {Parameters<FileChooser['setFiles']>[0]} files Files.
+ * @returns {Promise<Locator>} Upload dialog.
+ */
+export const chooseAssetsToUpload = async (page, files) => {
+  // An empty asset list has an Upload button of its own besides the one in the toolbar
+  await page.getByRole('button', { name: 'Upload New Assets' }).first().click();
+  await chooseFiles(
+    page.getByRole('dialog', { name: 'Upload New Assets' }).getByRole('button', {
+      name: 'Choose Files',
+    }),
+    files,
+  );
+
+  return page.getByRole('alertdialog', { name: 'Upload New Assets' });
+};
+
+/**
+ * Upload files with the Upload New Assets button of the Asset Library, and wait for the dialog to
+ * close. The files may still be on their way to the repository.
+ * @param {Page} page Page.
+ * @param {Parameters<FileChooser['setFiles']>[0]} files Files.
+ */
+export const uploadAssets = async (page, files) => {
+  const dialog = await chooseAssetsToUpload(page, files);
+
+  await dialog.getByRole('button', { name: 'Upload' }).click();
+  await expect(dialog).toBeHidden();
+};
 
 /**
  * Open an asset folder from the folder list in the Asset Library.

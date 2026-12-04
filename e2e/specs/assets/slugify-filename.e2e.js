@@ -1,7 +1,7 @@
 import { MEDIA_CONFIG, MEDIA_FILES, MEDIA_IMAGES } from '../../fixtures/configs/media.js';
 import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
-import { getEditor } from '../../fixtures/ui.js';
+import { chooseAssetsToUpload, getEditor } from '../../fixtures/ui.js';
 
 /**
  * {@link MEDIA_CONFIG} with the `slugify_filename` option enabled for the whole site.
@@ -24,19 +24,10 @@ test('slugifies the name of an uploaded file', async ({ cms, page }) => {
 
   await page.getByRole('radio', { name: 'Assets' }).click();
   await page.getByRole('option', { name: /Global Assets/ }).click();
-  await page.getByRole('button', { name: 'Upload New Assets' }).click();
 
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page
-      .getByRole('dialog', { name: 'Upload New Assets' })
-      .getByRole('button', { name: 'Choose Files' })
-      .click(),
+  const dialog = await chooseAssetsToUpload(page, [
+    { name: 'Blog Photo 1.PNG', mimeType: 'image/png', buffer: kite },
   ]);
-
-  await chooser.setFiles([{ name: 'Blog Photo 1.PNG', mimeType: 'image/png', buffer: kite }]);
-
-  const dialog = page.getByRole('alertdialog', { name: 'Upload New Assets' });
 
   await expect(dialog.getByRole('listitem')).toHaveText([/blog-photo-1\.png/]);
   await dialog.getByRole('button', { name: 'Upload' }).click();

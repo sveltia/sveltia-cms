@@ -1,7 +1,7 @@
 import { MEDIA_CONFIG, MEDIA_FILES, MEDIA_IMAGES } from '../../fixtures/configs/media.js';
 import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
-import { getEditor, getField } from '../../fixtures/ui.js';
+import { chooseFiles, getEditor, getField } from '../../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -297,12 +297,11 @@ test('replaces and removes the image of a saved entry', async ({ cms, page }) =>
 
   const dialog = page.getByRole('dialog', { name: 'Select Image' });
 
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    dialog.getByRole('button', { name: 'Upload' }).click(),
-  ]);
-
-  await chooser.setFiles({ name: 'dusk.png', mimeType: 'image/png', buffer: dusk });
+  await chooseFiles(dialog.getByRole('button', { name: 'Upload' }), {
+    name: 'dusk.png',
+    mimeType: 'image/png',
+    buffer: dusk,
+  });
   // The upload is listed as unsaved and selected
   await expect(dialog.getByRole('option', { name: 'dusk.png' })).toHaveAttribute(
     'aria-selected',
@@ -396,12 +395,7 @@ test('leaves nothing behind when the Select Image dialog is cancelled', async ({
 
   const dialog = page.getByRole('dialog', { name: 'Select Image' });
 
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    dialog.getByRole('button', { name: 'Upload' }).click(),
-  ]);
-
-  await chooser.setFiles({
+  await chooseFiles(dialog.getByRole('button', { name: 'Upload' }), {
     name: 'kite.png',
     mimeType: 'image/png',
     buffer: createPNG({ color: [255, 255, 0] }),

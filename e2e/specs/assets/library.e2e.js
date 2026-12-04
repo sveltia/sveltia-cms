@@ -4,11 +4,13 @@ import { MEDIA_CONFIG, MEDIA_FILES, MEDIA_IMAGES } from '../../fixtures/configs/
 import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
 import {
+  chooseFiles,
   getEditor,
   getEntryRows,
   listedAssets,
   openCollection,
   openFolder,
+  uploadAssets,
 } from '../../fixtures/ui.js';
 
 /**
@@ -97,19 +99,17 @@ test('uploads files with the Upload button', async ({ cms, page }) => {
 
   await page.getByRole('button', { name: 'Upload New Assets' }).click();
 
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page
-      .getByRole('dialog', { name: 'Upload New Assets' })
-      .getByRole('button', { name: 'Choose Files' })
-      .click(),
-  ]);
+  const chooser = await chooseFiles(
+    page.getByRole('dialog', { name: 'Upload New Assets' }).getByRole('button', {
+      name: 'Choose Files',
+    }),
+    [
+      { name: 'kite.png', mimeType: 'image/png', buffer: kite },
+      { name: 'map.png', mimeType: 'image/png', buffer: map },
+    ],
+  );
 
   expect(chooser.isMultiple()).toBe(true);
-  await chooser.setFiles([
-    { name: 'kite.png', mimeType: 'image/png', buffer: kite },
-    { name: 'map.png', mimeType: 'image/png', buffer: map },
-  ]);
 
   const dialog = page.getByRole('alertdialog', { name: 'Upload New Assets' });
 
@@ -128,23 +128,9 @@ test('sorts the local files by their modification date, with a new upload first'
   page,
 }) => {
   await openFolder(page, /Projects/);
-  await page.getByRole('button', { name: 'Upload New Assets' }).click();
-
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page
-      .getByRole('dialog', { name: 'Upload New Assets' })
-      .getByRole('button', { name: 'Choose Files' })
-      .click(),
-  ]);
-
-  await chooser.setFiles([
+  await uploadAssets(page, [
     { name: 'arch.png', mimeType: 'image/png', buffer: createPNG({ color: [9, 9, 9] }) },
   ]);
-  await page
-    .getByRole('alertdialog', { name: 'Upload New Assets' })
-    .getByRole('button', { name: 'Upload' })
-    .click();
   await expect.poll(() => listedAssets(page)).toEqual(['arch.png', 'bridge.png']);
 
   // The local files have no commit date, so the date they were modified on the disk is offered
@@ -191,28 +177,13 @@ test('keeps every file of the same name uploaded at once, and drops a leading do
   const kite = createPNG({ color: [255, 255, 0] });
 
   await openFolder(page, /Global Assets/);
-  await page.getByRole('button', { name: 'Upload New Assets' }).click();
-
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page
-      .getByRole('dialog', { name: 'Upload New Assets' })
-      .getByRole('button', { name: 'Choose Files' })
-      .click(),
-  ]);
-
   // Two different files of the same name, e.g. from two subfolders of a dropped folder, and a dot
   // file, which the CMS wouldn’t list
-  await chooser.setFiles([
+  await uploadAssets(page, [
     { name: 'ocean.png', mimeType: 'image/png', buffer: first },
     { name: 'ocean.png', mimeType: 'image/png', buffer: second },
     { name: '.kite.png', mimeType: 'image/png', buffer: kite },
   ]);
-
-  const dialog = page.getByRole('alertdialog', { name: 'Upload New Assets' });
-
-  await dialog.getByRole('button', { name: 'Upload' }).click();
-  await expect(dialog).toBeHidden();
 
   // The first file replaces the existing one, and the second one is kept next to it
   await expect.poll(() => cms.readRepoFile('static/uploads/ocean-1.png')).toEqual(second);
@@ -284,23 +255,9 @@ test('skips a file without an extension, which can’t be previewed, to the next
   page,
 }) => {
   await openFolder(page, /Global Assets/);
-  await page.getByRole('button', { name: 'Upload New Assets' }).click();
-
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page
-      .getByRole('dialog', { name: 'Upload New Assets' })
-      .getByRole('button', { name: 'Choose Files' })
-      .click(),
-  ]);
-
-  await chooser.setFiles([
+  await uploadAssets(page, [
     { name: 'paper', mimeType: 'application/octet-stream', buffer: Buffer.from('Paper') },
   ]);
-  await page
-    .getByRole('alertdialog', { name: 'Upload New Assets' })
-    .getByRole('button', { name: 'Upload' })
-    .click();
   await expect(page.getByRole('row', { name: 'paper' })).toBeVisible();
 
   const listed = await listedAssets(page);
@@ -544,16 +501,14 @@ test('replaces an asset with another file', async ({ cms, page }) => {
     page.getByRole('menuitem', { name: 'Replace Asset' }),
   );
 
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page
-      .getByRole('dialog', { name: /Replace.*forest\.png/ })
-      .getByRole('button', { name: /Choose File/ })
-      .click(),
-  ]);
+  const chooser = await chooseFiles(
+    page.getByRole('dialog', { name: /Replace.*forest\.png/ }).getByRole('button', {
+      name: /Choose File/,
+    }),
+    { name: 'new-forest.png', mimeType: 'image/png', buffer: newForest },
+  );
 
   expect(chooser.isMultiple()).toBe(false);
-  await chooser.setFiles({ name: 'new-forest.png', mimeType: 'image/png', buffer: newForest });
 
   const dialog = page.getByRole('alertdialog', { name: 'Replace Asset' });
 

@@ -4,7 +4,7 @@ import {
 } from '../../fixtures/configs/collection-options.js';
 import { createPNG } from '../../fixtures/files.js';
 import { expect, GITHUB_CONFIG, test } from '../../fixtures/test.js';
-import { getEditor, openCollection } from '../../fixtures/ui.js';
+import { getEditor, openCollection, uploadAssets } from '../../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -117,25 +117,10 @@ test('fills the templates for a deleted entry', async ({ cms, github, page }) =>
 
 test('fills the templates for uploaded files', async ({ github, page }) => {
   await page.getByRole('radio', { name: 'Assets' }).click();
-  // The empty asset list has an Upload button of its own
-  await page.getByRole('button', { name: 'Upload New Assets' }).first().click();
-
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page
-      .getByRole('dialog', { name: 'Upload New Assets' })
-      .getByRole('button', { name: 'Choose Files' })
-      .click(),
-  ]);
-
-  await chooser.setFiles([
+  await uploadAssets(page, [
     { name: 'kale.png', mimeType: 'image/png', buffer: createPNG({ color: [0, 128, 0] }) },
     { name: 'leek.png', mimeType: 'image/png', buffer: createPNG({ color: [128, 255, 128] }) },
   ]);
-  await page
-    .getByRole('alertdialog', { name: 'Upload New Assets' })
-    .getByRole('button', { name: 'Upload' })
-    .click();
 
   await expect
     .poll(() => getHeadlines(github))

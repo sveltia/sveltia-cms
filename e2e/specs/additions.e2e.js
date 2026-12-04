@@ -1,7 +1,7 @@
 import { ADDITIONS_URL, MockAdditions } from '../fixtures/additions.js';
 import { MockS3 } from '../fixtures/cloud/s3.js';
 import { expect, GITHUB_CONFIG, test } from '../fixtures/test.js';
-import { getEditor, openFirstPost } from '../fixtures/ui.js';
+import { chooseFiles, getEditor, openFirstPost } from '../fixtures/ui.js';
 
 /**
  * @import { Page } from '@playwright/test';
@@ -932,12 +932,7 @@ test.describe('Administration', () => {
 
     await expect(panel.getByText(/private key was lost/)).toBeVisible();
 
-    const chooser = page.waitForEvent('filechooser');
-
-    await panel.getByRole('button', { name: 'Upload Private Key' }).click();
-    await (
-      await chooser
-    ).setFiles({
+    await chooseFiles(panel.getByRole('button', { name: 'Upload Private Key' }), {
       name: 'app.private-key.pem',
       mimeType: 'application/x-pem-file',
       buffer: Buffer.from('-----BEGIN RSA PRIVATE KEY-----\nkey\n-----END RSA PRIVATE KEY-----\n'),

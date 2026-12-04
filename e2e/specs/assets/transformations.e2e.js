@@ -3,7 +3,7 @@ import { readFile } from 'fs/promises';
 import { MEDIA_CONFIG, MEDIA_FILES } from '../../fixtures/configs/media.js';
 import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
-import { getEditor } from '../../fixtures/ui.js';
+import { chooseAssetsToUpload, getEditor } from '../../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -192,19 +192,8 @@ const uploadFiles = async (field, files) => {
 const chooseAssets = async (page, files) => {
   await page.getByRole('radio', { name: 'Assets' }).click();
   await page.getByRole('option', { name: /Global Assets/ }).click();
-  await page.getByRole('button', { name: 'Upload New Assets' }).click();
 
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page
-      .getByRole('dialog', { name: 'Upload New Assets' })
-      .getByRole('button', { name: 'Choose Files' })
-      .click(),
-  ]);
-
-  await chooser.setFiles(files);
-
-  return page.getByRole('alertdialog', { name: 'Upload New Assets' });
+  return chooseAssetsToUpload(page, files);
 };
 
 test('converts an image added to a field to WebP and scales it down', async ({ cms, page }) => {

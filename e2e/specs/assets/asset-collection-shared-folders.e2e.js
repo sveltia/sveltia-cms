@@ -1,5 +1,5 @@
 import { expect, test } from '../../fixtures/test.js';
-import { listedAssets, openCollection, openFolder } from '../../fixtures/ui.js';
+import { listedAssets, openCollection, openFolder, uploadAssets } from '../../fixtures/ui.js';
 
 /**
  * A site where an asset collection shares its folder with a field-level folder, another with a
@@ -105,23 +105,9 @@ test('lists the files in every folder sharing their path', async ({ page }) => {
 test('lists a file uploaded to a shared folder in every folder', async ({ cms, page }) => {
   await page.getByRole('radio', { name: 'Assets' }).click();
   await openFolder(page, /Guides/);
-  await page.getByRole('button', { name: 'Upload New Assets' }).click();
-
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    page
-      .getByRole('dialog', { name: 'Upload New Assets' })
-      .getByRole('button', { name: 'Choose Files' })
-      .click(),
-  ]);
-
-  await chooser.setFiles([
+  await uploadAssets(page, [
     { name: 'install.pdf', mimeType: 'application/pdf', buffer: Buffer.from('install') },
   ]);
-  await page
-    .getByRole('alertdialog', { name: 'Upload New Assets' })
-    .getByRole('button', { name: 'Upload' })
-    .click();
 
   // The file stays in the folder it was uploaded to, and the asset collection lists it as well
   await expect.poll(() => listedAssets(page)).toEqual(['install.pdf', 'setup.pdf']);

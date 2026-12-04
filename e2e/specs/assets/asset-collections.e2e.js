@@ -1,6 +1,6 @@
 import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
-import { getEditor, listedAssets, openFolder } from '../../fixtures/ui.js';
+import { chooseFiles, getEditor, listedAssets, openFolder } from '../../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -249,12 +249,9 @@ test('uploads an image into an asset collection from an Image field', async ({ c
     dialog.getByRole('listbox', { name: 'Locations' }).getByRole('option', { name: 'Icons' }),
   );
 
-  const [chooser] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    dialog.getByRole('button', { name: 'Upload' }).click(),
+  await chooseFiles(dialog.getByRole('button', { name: 'Upload' }), [
+    { name: 'bell.png', mimeType: 'image/png', buffer: bell },
   ]);
-
-  await chooser.setFiles([{ name: 'bell.png', mimeType: 'image/png', buffer: bell }]);
   await expect(
     dialog.getByRole('listbox', { name: 'Available Images' }).getByRole('option', {
       name: 'bell.png',
