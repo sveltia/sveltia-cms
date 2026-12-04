@@ -55,28 +55,6 @@
     {dimensions}
     {duration}
   />
-  <section>
-    <h4>{_('public_urls', { values: { count: 1 } })}</h4>
-    <p>
-      {#if publicURL}
-        <a href={publicURL} dir="ltr" target="_blank" rel="noopener noreferrer">{publicURL}</a>
-      {:else}
-        –
-      {/if}
-    </p>
-  </section>
-  <section>
-    <h4>{_('file_paths', { values: { count: 1 } })}</h4>
-    <p>
-      {#if repoBlobURL}
-        <a href={repoBlobURL} dir="ltr">/{path}</a>
-      {:else}
-        <bdi dir="ltr">/{path}</bdi>
-      {/if}
-    </p>
-  </section>
-  <UsedEntries entries={usedEntries} />
-  <MetadataSections {asset} />
   {#if commitAuthor}
     <section>
       <h4>{_('sort_keys.commit_author')}</h4>
@@ -101,11 +79,33 @@
       <p>{formatDate(createdDate, appLocale.current)}</p>
     </section>
   {/if}
+  <section>
+    <h4>{_('public_urls', { values: { count: 1 } })}</h4>
+    <p>
+      {#if publicURL}
+        <a href={publicURL} dir="ltr" target="_blank" rel="noopener noreferrer">{publicURL}</a>
+      {:else}
+        –
+      {/if}
+    </p>
+  </section>
+  <section>
+    <h4>{_('file_paths', { values: { count: 1 } })}</h4>
+    <p>
+      {#if repoBlobURL}
+        <a href={repoBlobURL} dir="ltr">/{path}</a>
+      {:else}
+        <bdi dir="ltr">/{path}</bdi>
+      {/if}
+    </p>
+  </section>
+  <UsedEntries entries={usedEntries} />
   {#if coordinates}
     <section>
       <h4>{_('location')}</h4>
       <LeafletMap {coordinates} />
     </section>
   {/if}
+  <MetadataSections {asset} />
   <EditMetadataButton {asset} />
 </InfoPanelLayout>

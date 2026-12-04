@@ -282,7 +282,7 @@ describe('InfoPanel with asset metadata', () => {
     assetMetadataFiles.current = [];
   });
 
-  test('shows the metadata after the entries using the asset, and the button to edit it last', async () => {
+  test('shows the metadata after the file details, and the button to edit it last', async () => {
     const asset = createMockAsset({
       name: 'notes.txt',
       file: new File(['Hello, world!'], 'notes.txt', { type: 'text/plain' }),
@@ -314,13 +314,13 @@ describe('InfoPanel with asset metadata', () => {
     ).toEqual([
       'Kind',
       'Size',
+      'Updated by',
+      'Updated on',
       'Public URL',
       'File Path',
       'Used in',
       'Alternative Text',
       'Credit',
-      'Updated by',
-      'Updated on',
       // The section holding the button has no heading
       '',
     ]);
