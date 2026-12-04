@@ -11,6 +11,8 @@ import {
 
 // Mock the dependencies import
 vi.mock('$lib/services/app', () => ({
+  // Read by the config loader, which the Sveltia CMS Additions chunk imports through sign-in
+  DOCS_BASE_URL: 'https://sveltiacms.app/docs',
   UNPKG_BASE_URL: 'https://unpkg.com/@sveltia/cms',
   version: '9.9.9',
   dependencies: {

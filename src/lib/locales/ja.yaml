@@ -2435,6 +2435,12 @@ config:
     missing_api_root: '`api_root` オプションが定義されていません。Forgejo バックエンドではこの設定が必須です。'
     invalid_root_dir: 設定されているルートディレクトリが正しくありません。この設定は「..」を含まない、リポジトリ内のパスでなければなりません。
     invalid_root_dir_branch: '設定されているルートディレクトリは `editorial_workflow` および `preview` 公開モードのブランチ名に使用できません。パスの各部分は、ドットで始まったり「.lock」で終わったりせず、スペースやコロン、アスタリスクなどの特殊文字を含まないようにしてください。'
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: '`private_config` オプションが正しくありません。この設定は `.sveltia/config.yml` のような、リポジトリ内の YAML、TOML、JSON ファイルへのパスでなければなりません。'
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: 非公開設定ファイル「{$path}」が見つかりませんでした。`private_config` オプションと、リポジトリへのアクセス権を確認してください。
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: 非公開設定ファイル「{$path}」を解析できませんでした。
     path_outside_root_dir: パス「{$path}」はルートディレクトリの外を指しています。CMS はルートディレクトリの外のファイルを一覧表示できません。
     oauth_implicit_flow: 設定されている認証方式 (暗黙的フロー) は Sveltia CMS では非対応です。代わりに他の <a>認証方法</a> を使用してください。
     github_pkce_unsupported: GitHub の制約により PKCE 認証はまだサポートされていません。代わりに他の <a>認証方法</a> を使用してください。

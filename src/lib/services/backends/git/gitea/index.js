@@ -13,7 +13,12 @@ import {
   isGiteaBackendName,
 } from '$lib/services/backends/git/gitea/constants';
 import { fetchBranchHeadSHA, fetchDeployments } from '$lib/services/backends/git/gitea/deployment';
-import { fetchBlob, fetchDirSHA, fetchFiles } from '$lib/services/backends/git/gitea/files';
+import {
+  fetchBlob,
+  fetchDirSHA,
+  fetchFiles,
+  fetchFileText,
+} from '$lib/services/backends/git/gitea/files';
 import {
   fetchLastCommit,
   getBaseURLs,
@@ -117,6 +122,7 @@ const gitea = {
   fetchFiles,
   fetchLastCommit,
   fetchBlob,
+  fetchFileText,
   fetchDirSHA,
   commitChanges,
   fetchFileCommits,

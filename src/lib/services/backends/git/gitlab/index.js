@@ -16,7 +16,12 @@ import {
   fetchDeployments,
   triggerDeployment,
 } from '$lib/services/backends/git/gitlab/deployment';
-import { fetchBlob, fetchDirSHA, fetchFiles } from '$lib/services/backends/git/gitlab/files';
+import {
+  fetchBlob,
+  fetchDirSHA,
+  fetchFiles,
+  fetchFileText,
+} from '$lib/services/backends/git/gitlab/files';
 import {
   fetchLastCommit,
   getBaseURLs,
@@ -113,6 +118,7 @@ export default {
   fetchFiles,
   fetchLastCommit,
   fetchBlob,
+  fetchFileText,
   fetchDirSHA,
   commitChanges,
   fetchFileCommits,

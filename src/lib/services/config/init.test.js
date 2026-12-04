@@ -770,5 +770,123 @@ describe('config/init', () => {
         expect(loadTransliterator).toHaveBeenCalledTimes(times);
       },
     );
+    it('should only check the sign-in options of a config pointing to a private config file', async () => {
+      const { initCmsConfig, getPublicRawConfig } = await import('./init');
+      const { rawCmsConfig } = await import('$lib/services/config');
+
+      const publicConfig = {
+        backend: { name: 'github', repo: 'owner/repo', private_config: '.sveltia/config.yml' },
+      };
+
+      fetchcmsConfigMock.mockResolvedValue(publicConfig);
+
+      await initCmsConfig();
+
+      expect(cmsConfigErrors.current).toEqual([]);
+      expect(cmsConfig.current?.backend.name).toBe('github');
+      expect(cmsConfig.current?.collections).toBeUndefined();
+      expect(getPublicRawConfig()).toBe(publicConfig);
+      expect(rawCmsConfig).toEqual(publicConfig);
+    });
+
+    it('should still check the backend of a config pointing to a private config file', async () => {
+      const { initCmsConfig } = await import('./init');
+
+      fetchcmsConfigMock.mockResolvedValue({
+        backend: { name: 'github', private_config: '.sveltia/config.yml' },
+      });
+
+      await initCmsConfig();
+
+      expect(cmsConfig.current).toBeUndefined();
+      expect(cmsConfigErrors.current).toEqual(['config.error.missing_repository']);
+    });
+
+    it('should only report an invalid private config file path', async () => {
+      const { initCmsConfig } = await import('./init');
+
+      fetchcmsConfigMock.mockResolvedValue({
+        backend: { name: 'github', repo: 'owner/repo', private_config: 'cms/config.txt' },
+      });
+
+      await initCmsConfig();
+
+      expect(cmsConfig.current).toBeUndefined();
+      expect(cmsConfigErrors.current).toEqual(['config.error.invalid_private_config']);
+    });
+
+    it('should forget the public config when loading fails', async () => {
+      const { initCmsConfig, getPublicRawConfig } = await import('./init');
+
+      fetchcmsConfigMock.mockResolvedValueOnce({
+        backend: { name: 'github', repo: 'owner/repo', private_config: '.sveltia/config.yml' },
+      });
+      await initCmsConfig();
+      fetchcmsConfigMock.mockRejectedValueOnce(new Error('Fetch failed'));
+      await initCmsConfig();
+
+      expect(getPublicRawConfig()).toBeUndefined();
+      expect(cmsConfigErrors.current).toEqual(['Fetch failed']);
+    });
+  });
+
+  describe('applyRawConfig', () => {
+    it('should drop the collections and fields resolved from the config applied before', async () => {
+      const { applyRawConfig } = await import('./init');
+      const { collectionCacheMap } = await import('$lib/services/contents/collection');
+      const { fieldConfigCacheMap } = await import('$lib/services/contents/entry/fields');
+      const { optionCacheMap } = await import('$lib/services/contents/fields/relation/helpers');
+
+      collectionCacheMap.set('posts', undefined);
+      fieldConfigCacheMap.set('posts', undefined);
+      optionCacheMap.set('posts', []);
+
+      await applyRawConfig(
+        { backend: { name: 'github', repo: 'owner/repo', private_config: 'config.yml' } },
+        { partial: true },
+      );
+
+      expect(collectionCacheMap.size).toBe(0);
+      expect(fieldConfigCacheMap.size).toBe(0);
+      expect(optionCacheMap.size).toBe(0);
+    });
+
+    it('should replace the raw config applied before', async () => {
+      const { applyRawConfig } = await import('./init');
+      const { rawCmsConfig } = await import('$lib/services/config');
+      const backend = { name: 'github', repo: 'owner/repo', private_config: 'config.yml' };
+
+      await applyRawConfig({ backend, app_title: 'Old' }, { partial: true });
+      await applyRawConfig({ backend }, { partial: true });
+
+      expect(rawCmsConfig).toEqual({ backend });
+      expect(cmsConfig.current?.app_title).toBeUndefined();
+    });
+
+    it('should check the whole config unless it is partial', async () => {
+      const { applyRawConfig } = await import('./init');
+      const { collectors } = await import('$lib/services/config');
+
+      await expect(
+        applyRawConfig({ backend: { name: 'github', repo: 'owner/repo' } }),
+      ).rejects.toThrow('Errors found in configuration');
+      expect([...collectors.errors]).toContain('config.error.no_collection');
+    });
+  });
+
+  describe('getConfigErrors', () => {
+    it('should return the collected errors, or the message of the exception', async () => {
+      const { getConfigErrors } = await import('./init');
+      const { collectors } = await import('$lib/services/config');
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      collectors.errors = new Set(['Collected']);
+      expect(getConfigErrors(new Error('Thrown'))).toEqual(['Collected']);
+      collectors.errors = new Set();
+      expect(getConfigErrors(new Error('Thrown'))).toEqual(['Thrown']);
+      expect(getConfigErrors(new TypeError('Thrown'))).toEqual(['config.error.unexpected']);
+      expect(consoleErrorSpy).toHaveBeenCalledTimes(3);
+      consoleErrorSpy.mockRestore();
+    });
   });
 });

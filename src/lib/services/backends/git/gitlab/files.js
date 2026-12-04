@@ -24,8 +24,12 @@ import {
   repository,
 } from '$lib/services/backends/git/gitlab/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
+import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import { createCachedDirSHALookup } from '$lib/services/backends/git/shared/dir-sha';
-import { fetchRepositoryFiles } from '$lib/services/backends/git/shared/files';
+import {
+  fetchRepositoryFiles,
+  fetchRepositoryFileText,
+} from '$lib/services/backends/git/shared/files';
 import { getManagedPaths } from '$lib/services/backends/git/shared/managed-paths';
 import { startSimulatedProgress } from '$lib/services/backends/git/shared/progress';
 import { toFileListItems } from '$lib/services/backends/git/shared/tree';
@@ -41,6 +45,7 @@ import { mapConcurrently } from '$lib/services/utils/scheduling';
  * BaseFileListItemProps,
  * RepositoryContentsMap,
  * } from '$lib/types/private';
+ * @import { RepositoryArgs } from '$lib/services/backends/git/shared/files';
  * @import { BlobItem } from '$lib/services/backends/git/gitlab/blobs';
  * @import { TreeListing, TreeRoot } from '$lib/services/backends/git/shared/tree-cache';
  */
@@ -367,6 +372,20 @@ export const fetchFileContents = async (fetchingFiles, lastHash) => {
 };
 
 /**
+ * Get the arguments {@link fetchRepositoryFiles} and {@link fetchRepositoryFileText} share.
+ * @returns {RepositoryArgs} Arguments.
+ */
+const getRepositoryArgs = () => ({
+  repository,
+  fetchDefaultBranchName,
+  fetchLastCommit,
+  // A viewer’s token from Sveltia CMS Additions can only read, and the service decides who can use
+  // the project
+  checkAccess: isAdditionsEnabled() ? undefined : checkRepositoryAccess,
+  isOpenAuthoringConfigured,
+});
+
+/**
  * Fetch file list from the backend service, download/parse all the entry files, then cache them in
  * the {@link allEntries} and {@link allAssets} stores.
  * @param {object} [options] Options.
@@ -375,15 +394,9 @@ export const fetchFileContents = async (fetchingFiles, lastHash) => {
  */
 export const fetchFiles = async ({ lastCommit } = {}) => {
   await fetchRepositoryFiles({
-    isOpenAuthoringConfigured,
+    ...getRepositoryArgs(),
     initOpenAuthoring,
-    repository,
-    // A viewer’s token from Sveltia CMS Additions can only read, and the service decides who can
-    // use the project
-    checkAccess: isAdditionsEnabled() ? undefined : checkRepositoryAccess,
     checkBranchAccess,
-    fetchDefaultBranchName,
-    fetchLastCommit,
     lastCommit,
     fetchFileList,
     fetchFileContents,
@@ -412,3 +425,27 @@ export const fetchBlob = async (asset) => {
     fetchAPI(getRawFilePath({ projectId, path, ref, lfs: true }), { responseType: 'blob' })
   );
 };
+
+/**
+ * Read the text of a single file on the configured branch, before the other files are fetched.
+ * See {@link fetchRepositoryFileText} for details.
+ * @param {string} path File path, relative to the repository root.
+ * @returns {Promise<string | undefined>} File content, or `undefined` if the file doesn’t exist.
+ * @throws {Error} When the user can’t read the repository, or the file can’t be read.
+ * @see https://docs.gitlab.com/api/repository_files/#get-raw-file-from-repository
+ */
+export const fetchFileText = async (path) =>
+  fetchRepositoryFileText({
+    ...getRepositoryArgs(),
+    /**
+     * Read the file on the given branch.
+     * @param {string} ref Branch name.
+     * @returns {Promise<string | undefined>} File content, or `undefined` if it doesn’t exist.
+     */
+    fetchText: (ref) =>
+      /** @type {Promise<string | undefined>} */ (
+        fetchAPIOrUndefined(getRawFilePath({ projectId: getProjectId(), path, ref }), {
+          responseType: 'text',
+        })
+      ),
+  });

@@ -104,6 +104,34 @@ describe('Config Parser', () => {
   });
 
   describe('parseCmsConfig', () => {
+    it('should only check the sign-in options of a partial config', () => {
+      const collectors = createCollectors();
+
+      parseCmsConfig(
+        /** @type {any} */ ({
+          backend: { name: 'github', repo: 'owner/repo' },
+          site_url: 'example.com',
+          locale: 'fr',
+        }),
+        collectors,
+        { partial: true },
+      );
+
+      // No missing collections or media folder, nor the ignored `locale` option
+      expect([...collectors.errors]).toEqual(['Invalid URL in site_url: example.com']);
+      expect(collectors.warnings.size).toBe(0);
+    });
+
+    it('should check the backend of a partial config', () => {
+      const collectors = createCollectors();
+
+      parseCmsConfig(/** @type {any} */ ({ backend: { name: 'github' } }), collectors, {
+        partial: true,
+      });
+
+      expect([...collectors.errors]).toEqual(['Missing repository']);
+    });
+
     it('should parse a minimal valid config', () => {
       const collectors = createCollectors();
 

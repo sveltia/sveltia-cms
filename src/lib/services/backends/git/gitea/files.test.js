@@ -31,6 +31,7 @@ import {
   fetchFileContents,
   fetchFileList,
   fetchFiles,
+  fetchFileText,
   parseFileContents,
 } from './files.js';
 
@@ -1287,6 +1288,65 @@ describe('Gitea Files Service', () => {
         '/repos/test-owner/test-repo/media/cms/posts/hello/images/photo.jpg',
         { responseType: 'blob' },
       );
+    });
+  });
+
+  describe('fetchFileText', () => {
+    beforeEach(() => {
+      vi.mocked(isOpenAuthoringConfigured).mockReturnValue(false);
+      vi.mocked(checkRepositoryAccess).mockResolvedValue();
+      vi.mocked(checkInstanceVersion).mockResolvedValue();
+    });
+
+    test('reads a file on the configured branch', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue('app_title: Acme');
+
+      await expect(fetchFileText('.sveltia/my config.yml')).resolves.toBe('app_title: Acme');
+      expect(fetchAPI).toHaveBeenCalledWith(
+        '/repos/test-owner/test-repo/raw/.sveltia/my%20config.yml?ref=main',
+        { responseType: 'text' },
+      );
+      expect(fetchDefaultBranchName).not.toHaveBeenCalled();
+    });
+
+    test('looks up the default branch when none is configured', async () => {
+      const { branch } = repository;
+
+      repository.branch = undefined;
+      vi.mocked(fetchDefaultBranchName).mockResolvedValue('develop');
+      vi.mocked(fetchAPI).mockResolvedValue('');
+
+      try {
+        await fetchFileText('cms.yml');
+      } finally {
+        repository.branch = branch;
+      }
+
+      expect(fetchAPI).toHaveBeenCalledWith(
+        '/repos/test-owner/test-repo/raw/cms.yml?ref=develop',
+        expect.any(Object),
+      );
+    });
+
+    test('returns nothing for a missing file', async () => {
+      vi.mocked(fetchAPI).mockRejectedValue(new Error('Not Found', { cause: { status: 404 } }));
+
+      await expect(fetchFileText('cms.yml')).resolves.toBeUndefined();
+      // A repository the user can’t read can look like a missing file
+      expect(checkRepositoryAccess).toHaveBeenCalledOnce();
+    });
+
+    test('reports a repository the user can’t read rather than a missing file', async () => {
+      vi.mocked(fetchAPI).mockRejectedValue(new Error('Not Found', { cause: { status: 404 } }));
+      vi.mocked(checkRepositoryAccess).mockRejectedValue(new Error('Not a collaborator'));
+
+      await expect(fetchFileText('cms.yml')).rejects.toThrow('Not a collaborator');
+    });
+
+    test('throws for another failure', async () => {
+      vi.mocked(fetchAPI).mockRejectedValue(new Error('Forbidden', { cause: { status: 403 } }));
+
+      await expect(fetchFileText('cms.yml')).rejects.toThrow('Forbidden');
     });
   });
 });

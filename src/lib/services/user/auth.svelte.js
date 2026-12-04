@@ -19,6 +19,7 @@ import {
 } from '$lib/services/backends/git/shared/head';
 import { startRemoteChangePolling, stopRemoteChangePolling } from '$lib/services/backends/poll';
 import { cmsConfig } from '$lib/services/config';
+import { loadPrivateConfig, resetPrivateConfig } from '$lib/services/config/private';
 import { dataLoaded } from '$lib/services/contents';
 import { arrayFileItems } from '$lib/services/contents/file/process';
 import { resetDeployments } from '$lib/services/deployments';
@@ -126,7 +127,8 @@ const clearMagicLinkCredentials = (account) => {
 /**
  * Clear the cached user token so the sign-in form is shown on next load. The user caches left by
  * Netlify/Decap CMS, which may also hold a token, are removed as well, and so are the credentials
- * copied with a magic link.
+ * copied with a magic link. The private configuration file, if any, is dropped too, as it’s only
+ * for signed-in users.
  */
 const clearUserCache = async () => {
   clearMagicLinkCredentials();
@@ -136,6 +138,8 @@ const clearUserCache = async () => {
   ]);
   user.account = undefined;
   auth.unauthenticated = true;
+  // Once the content is no longer shown, as it may depend on the collections in the file
+  await resetPrivateConfig();
 };
 
 /**
@@ -381,6 +385,13 @@ export const copyMagicLinkPrefs = (copiedPrefs, account) => {
 const loadRepositoryData = async (_backend) => {
   // Signing out while the data is being loaded discards it, and stops the polling started below
   const isStale = createStaleCheck();
+
+  // The collections in the private configuration file, if any, tell which files to fetch. A file
+  // with errors leaves them on screen instead of the content
+  if (!(await loadPrivateConfig(_backend, { isStale }))) {
+    return;
+  }
+
   // The pull requests don’t depend on the files, so they’re requested at the same time. That needs
   // the branch they target, though: without one configured, the default branch is only known once
   // the files are being fetched, and every pull request would be dropped as targeting another
@@ -623,6 +634,9 @@ export const signInWithNewPassword = async (_backendName, newPassword) => {
  * Sign out from the current backend.
  */
 export const signOut = async () => {
+  // Read before the private configuration file, which may set it, is dropped
+  const redirectURL = cmsConfig.current?.logout_redirect_url;
+
   stopRemoteChangePolling();
   // A check for remote changes, or a load, still on its way belongs to this session, so it mustn’t
   // put its results back into the stores once they have been reset below
@@ -662,8 +676,6 @@ export const signOut = async () => {
   // left, which they may not be allowed to see, e.g. the Administration page. Nothing is shown at
   // that path until then, so the change isn’t announced
   goto('', { replaceState: true, notifyChange: false });
-
-  const redirectURL = cmsConfig.current?.logout_redirect_url;
 
   if (redirectURL) {
     window.location.href = redirectURL;

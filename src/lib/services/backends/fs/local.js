@@ -7,6 +7,7 @@ import {
   getScopedRootDirHandle,
   isTypeMismatchError,
   readFile,
+  readFileIfExists,
 } from '$lib/services/backends/fs/shared/handles';
 import { loadFiles } from '$lib/services/backends/fs/shared/load';
 import { saveChanges } from '$lib/services/backends/fs/shared/save';
@@ -264,6 +265,15 @@ const fetchBlob = async ({ path }) => {
 };
 
 /**
+ * Read the text of a single file from the file system, e.g. the private configuration file.
+ * @param {string} path File path, relative to the project’s root directory.
+ * @returns {Promise<string | undefined>} File content, or `undefined` if the file doesn’t exist or
+ * the root directory handle is not available.
+ */
+const fetchFileText = async (path) =>
+  rootDirHandle ? (await readFileIfExists(rootDirHandle, path))?.text() : undefined;
+
+/**
  * @type {BackendService}
  */
 export default {
@@ -276,5 +286,6 @@ export default {
   signOut,
   fetchFiles,
   fetchBlob,
+  fetchFileText,
   commitChanges,
 };

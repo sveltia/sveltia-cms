@@ -21,7 +21,10 @@ import {
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import { createCachedDirSHALookup } from '$lib/services/backends/git/shared/dir-sha';
-import { fetchRepositoryFiles } from '$lib/services/backends/git/shared/files';
+import {
+  fetchRepositoryFiles,
+  fetchRepositoryFileText,
+} from '$lib/services/backends/git/shared/files';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { toFileListItems } from '$lib/services/backends/git/shared/tree';
 import { getRootDir } from '$lib/services/backends/root-dir';
@@ -37,6 +40,7 @@ import { encodePathSegments } from '$lib/services/utils/url';
  * BaseFileListItemProps,
  * RepositoryContentsMap,
  * } from '$lib/types/private';
+ * @import { RepositoryArgs } from '$lib/services/backends/git/shared/files';
  */
 
 /**
@@ -381,6 +385,18 @@ const checkVersionAndInitOpenAuthoring = async () => {
 };
 
 /**
+ * Get the arguments {@link fetchRepositoryFiles} and {@link fetchRepositoryFileText} share.
+ * @returns {RepositoryArgs} Arguments.
+ */
+const getRepositoryArgs = () => ({
+  repository,
+  fetchDefaultBranchName,
+  fetchLastCommit,
+  checkAccess,
+  isOpenAuthoringConfigured,
+});
+
+/**
  * Fetch file list from the backend service, download/parse all the entry files, then cache them in
  * the {@link allEntries} and {@link allAssets} stores.
  * @param {object} [options] Options.
@@ -389,13 +405,9 @@ const checkVersionAndInitOpenAuthoring = async () => {
  */
 export const fetchFiles = async ({ lastCommit } = {}) => {
   await fetchRepositoryFiles({
-    isOpenAuthoringConfigured,
+    ...getRepositoryArgs(),
     initOpenAuthoring: checkVersionAndInitOpenAuthoring,
-    repository,
-    checkAccess,
     checkBranchAccess,
-    fetchDefaultBranchName,
-    fetchLastCommit,
     lastCommit,
     fetchFileList,
     fetchFileContents,
@@ -424,3 +436,29 @@ export const fetchBlob = async (asset) => {
     })
   );
 };
+
+/**
+ * Read the text of a single file on the configured branch, before the other files are fetched.
+ * See {@link fetchRepositoryFileText} for details.
+ * @param {string} path File path, relative to the repository root.
+ * @returns {Promise<string | undefined>} File content, or `undefined` if the file doesn’t exist.
+ * @throws {Error} When the user can’t read the repository, or the file can’t be read.
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetRawFile
+ */
+export const fetchFileText = async (path) =>
+  fetchRepositoryFileText({
+    ...getRepositoryArgs(),
+    /**
+     * Read the file on the given branch.
+     * @param {string} ref Branch name.
+     * @returns {Promise<string | undefined>} File content, or `undefined` if it doesn’t exist.
+     */
+    fetchText: (ref) =>
+      /** @type {Promise<string | undefined>} */ (
+        fetchAPIOrUndefined(
+          `${getRepositoryPath(repository)}/raw/${encodePathSegments(path)}` +
+            `?ref=${encodeURIComponent(ref)}`,
+          { responseType: 'text' },
+        )
+      ),
+  });

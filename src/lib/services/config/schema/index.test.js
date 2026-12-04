@@ -260,6 +260,59 @@ describe('config/schema/index', () => {
       });
     });
 
+    describe('with the public part of a configuration', () => {
+      // Like the real schema, which requires one of `collections` and `singletons`
+      const contentSchemas = prepare({
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          backend: { type: 'object' },
+          collections: { type: 'array' },
+          singletons: { type: 'array' },
+        },
+        required: ['backend'],
+        anyOf: [{ required: ['collections'] }, { required: ['singletons'] }],
+      });
+
+      /**
+       * Validate the given configuration as the public part of one, and collect the messages.
+       * @param {any} config Configuration.
+       * @returns {{ errors: string[], warnings: string[] }} Messages, by collector.
+       */
+      const collectPartial = (config) => {
+        /** @type {any} */
+        const collectors = { errors: new Set(), warnings: new Set() };
+
+        validateConfigSchema({ config, schemas: contentSchemas, collectors, partial: true });
+
+        return { errors: [...collectors.errors], warnings: [...collectors.warnings] };
+      };
+
+      test('requires the collections or singletons of a whole configuration', () => {
+        expect(validate({ backend: {} }, contentSchemas)).not.toEqual([]);
+      });
+
+      test('doesn’t require the collections or singletons', () => {
+        expect(collectPartial({ backend: {} })).toEqual({ errors: [], warnings: [] });
+      });
+
+      test('still requires the backend', () => {
+        expect(collectPartial({}).errors).toEqual([
+          'config.error.schema_missing_option option=backend',
+        ]);
+      });
+
+      test('still reports the other violations, and unknown options', () => {
+        expect(collectPartial({ backend: 1, local_backend: true })).toEqual({
+          errors: [
+            'config.error.schema_invalid_type option=backend ' +
+              'type=config.error.schema_value_type.object',
+          ],
+          warnings: ['config.warning.schema_unknown_option option=local_backend'],
+        });
+      });
+    });
+
     test('skips validation when the schema cannot be used', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 

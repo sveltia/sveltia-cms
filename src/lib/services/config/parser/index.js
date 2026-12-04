@@ -46,11 +46,16 @@ const URL_OPTIONS = ['site_url'];
  * Parse and validate the CMS configuration.
  * @param {CmsConfig} cmsConfig Raw CMS configuration.
  * @param {ConfigParserCollectors} collectors Collectors.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.partial] Whether the configuration is the public part of one whose
+ * rest is in a private configuration file, which the CMS reads once the user has signed in. Only
+ * the options the sign-in page uses are checked then: the rest, like the collections, may well be
+ * missing, and is checked once the files are merged.
  * @throws {Error} If there is an error in the config.
  * @see https://decapcms.org/docs/configuration-options/
  */
-export const parseCmsConfig = (cmsConfig, collectors) => {
-  parseBackendConfig(cmsConfig, collectors);
+export const parseCmsConfig = (cmsConfig, collectors, { partial = false } = {}) => {
+  parseBackendConfig(cmsConfig, collectors, { partial });
 
   URL_OPTIONS.forEach((option) => {
     const url = cmsConfig[option];
@@ -70,6 +75,10 @@ export const parseCmsConfig = (cmsConfig, collectors) => {
   // The option still works, but `logo.src` replaces it
   if (cmsConfig.logo_url !== undefined) {
     warnDeprecation('logo_url');
+  }
+
+  if (partial) {
+    return;
   }
 
   parsePublishMode({ value: cmsConfig.publish_mode, context: { cmsConfig }, collectors });

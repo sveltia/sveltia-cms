@@ -20,7 +20,12 @@ import {
   fetchDeployments,
   triggerDeployment,
 } from '$lib/services/backends/git/github/deployment';
-import { fetchBlob, fetchDirSHA, fetchFiles } from '$lib/services/backends/git/github/files';
+import {
+  fetchBlob,
+  fetchDirSHA,
+  fetchFiles,
+  fetchFileText,
+} from '$lib/services/backends/git/github/files';
 import { getBaseURLs, repository } from '$lib/services/backends/git/github/repository';
 import { checkStatus, STATUS_DASHBOARD_URL } from '$lib/services/backends/git/github/status';
 import { initGitBackend } from '$lib/services/backends/git/shared/init';
@@ -115,6 +120,7 @@ export default {
   fetchFiles,
   fetchLastCommit,
   fetchBlob,
+  fetchFileText,
   fetchDirSHA,
   commitChanges,
   fetchFileCommits,

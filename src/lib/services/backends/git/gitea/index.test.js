@@ -32,6 +32,7 @@ vi.mock('$lib/services/backends/git/gitea/deployment', () => ({
 
 vi.mock('$lib/services/backends/git/gitea/files', () => ({
   fetchBlob: vi.fn(),
+  fetchFileText: vi.fn(),
   fetchDirSHA: vi.fn(),
   fetchFiles: vi.fn(),
 }));

@@ -175,6 +175,7 @@ describe('scopeFileFetchers()', () => {
 
 describe('scopeBackendService()', () => {
   const fetchBlob = vi.fn();
+  const fetchFileText = vi.fn();
   const commitChanges = vi.fn();
   const fetchFileCommits = vi.fn();
   const fetchBranchHead = vi.fn();
@@ -200,6 +201,7 @@ describe('scopeBackendService()', () => {
     signOut: vi.fn(),
     fetchFiles: vi.fn(),
     fetchBlob,
+    fetchFileText,
     commitChanges,
     fetchFileCommits,
     workflow: /** @type {WorkflowBackendService} */ (
@@ -220,11 +222,13 @@ describe('scopeBackendService()', () => {
     const minimal = scopeBackendService({
       ...service,
       fetchBlob: undefined,
+      fetchFileText: undefined,
       fetchFileCommits: undefined,
       workflow: undefined,
     });
 
     expect(minimal.fetchBlob).toBe(undefined);
+    expect(minimal.fetchFileText).toBe(undefined);
     expect(minimal.fetchFileCommits).toBe(undefined);
     expect(minimal.workflow).toBe(undefined);
   });
@@ -264,6 +268,13 @@ describe('scopeBackendService()', () => {
       expect(fetchBlob).toHaveBeenCalledWith({ ...asset, path: 'apps/site/static/a.png' });
       // The asset itself is left alone
       expect(asset.path).toBe('static/a.png');
+    });
+
+    it('should read a file with the path relative to the repository root', async () => {
+      fetchFileText.mockResolvedValue('app_title: Acme');
+
+      await expect(scoped.fetchFileText?.('cms/config.yml')).resolves.toBe('app_title: Acme');
+      expect(fetchFileText).toHaveBeenCalledWith('apps/site/cms/config.yml');
     });
 
     it('should fetch the file commits with paths relative to the repository root', async () => {

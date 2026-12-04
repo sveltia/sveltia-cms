@@ -22,7 +22,10 @@ import { checkRootDirPaths } from '$lib/services/config/parser/root-dir';
 import { getConfigSchemas, validateConfigSchema } from '$lib/services/config/schema';
 import { normalizeConfigTemplates } from '$lib/services/config/templates';
 import { allEntryFolders } from '$lib/services/contents';
+import { collectionCacheMap } from '$lib/services/contents/collection';
+import { fieldConfigCacheMap } from '$lib/services/contents/entry/fields';
 import { loadDayjsLocales } from '$lib/services/contents/fields/date-time/locales';
+import { optionCacheMap } from '$lib/services/contents/fields/relation/helpers';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { stripLeadingDotSlash } from '$lib/services/utils/file';
 
@@ -58,14 +61,25 @@ const updateFolders = (config) => {
 };
 
 /**
- * Initialize the CMS configuration state by loading the YAML file and optionally merge the object
- * with one specified with `CMS.init()`.
- * @param {CmsConfig} [manualConfig] Raw configuration specified with manual initialization.
+ * Raw configuration loaded from the configuration file(s) and given with `CMS.init()`, before a
+ * private configuration file is merged into it.
+ * @type {Record<string, any> | undefined}
  */
-export const initCmsConfig = async (manualConfig) => {
-  cmsConfig.current = undefined;
-  cmsConfigErrors.current = [];
+let publicRawConfig = undefined;
 
+/**
+ * Get the raw configuration loaded from the configuration file(s) and given with `CMS.init()`,
+ * without the private configuration file.
+ * @returns {Record<string, any> | undefined} Raw configuration, or `undefined` if it hasn’t been
+ * loaded.
+ */
+export const getPublicRawConfig = () => publicRawConfig;
+
+/**
+ * Empty the collectors before a configuration is loaded, so nothing found in an earlier one is
+ * reported.
+ */
+const resetCollectors = () => {
   Object.assign(collectors, {
     errors: new Set(),
     warnings: new Set(),
@@ -73,6 +87,145 @@ export const initCmsConfig = async (manualConfig) => {
     relationFields: new Set(),
     formatLocales: new Set(),
   });
+};
+
+/**
+ * Get the errors to show for a configuration that has failed to load: the ones the parser has
+ * collected, or the message of the exception. Both are logged to the console.
+ * @param {any} ex Exception.
+ * @returns {string[]} Error messages.
+ */
+export const getConfigErrors = (ex) => {
+  // eslint-disable-next-line no-console
+  console.error(ex, ex.cause);
+
+  return collectors.errors.size
+    ? [...collectors.errors]
+    : [ex.name === 'Error' ? ex.message : _('config.error.unexpected')];
+};
+
+/**
+ * Validate and parse a raw configuration, then make it the current one.
+ * @param {Record<string, any>} rawConfig Raw configuration.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.partial] Whether the configuration is the public part of one whose
+ * rest is in a private configuration file, which is read once the user has signed in. Only the
+ * options needed until then are checked.
+ * @throws {Error} When the configuration has errors, which are collected in `collectors.errors`.
+ * The current configuration is then unset.
+ */
+export const applyRawConfig = async (rawConfig, { partial = false } = {}) => {
+  resetCollectors();
+
+  // Store the raw config so it can be used in the config viewer. It replaces the one applied
+  // before, if any, which may hold the options of a private configuration file
+  Object.keys(rawCmsConfig).forEach((key) => {
+    delete (/** @type {Record<string, any>} */ (rawCmsConfig)[key]);
+  });
+  Object.assign(rawCmsConfig, rawConfig);
+
+  // Write the template tags in their canonical form, e.g. `{{ slug }}` as `{{slug}}`, before
+  // anything reads them. The copy also keeps the user’s object as it is
+  const config = /** @type {InternalCmsConfig} */ (
+    normalizeConfigTemplates(structuredClone(/** @type {CmsConfig} */ (rawConfig)))
+  );
+
+  validateConfigSchema({ config, schemas: getConfigSchemas(), collectors, partial });
+  parseCmsConfig(config, collectors, { partial });
+
+  if (collectors.errors.size) {
+    collectors.errors.forEach((warning) => {
+      // eslint-disable-next-line no-console
+      console.error(warning);
+    });
+
+    throw new Error('Errors found in configuration');
+  }
+
+  if (collectors.warnings.size) {
+    collectors.warnings.forEach((warning) => {
+      // eslint-disable-next-line no-console
+      console.warn(warning);
+    });
+  }
+
+  // Set the site URL for development or production. See also `/src/lib/components/app.svelte`
+  config._siteURL =
+    config.site_url?.trim() || (DEV ? DEV_SITE_URL : /* v8 ignore next */ window.location.origin);
+  // The parser has rejected a `site_url` that isn’t a URL, but the fallback can still be the
+  // opaque `null` origin of a `file:` page or a sandboxed frame, which leaves no base for links
+  config._baseURL = isURL(config._siteURL) ? new URL(config._siteURL).origin : '';
+
+  // Handle root collection folder variants, particularly for VitePress: `.`, `./` and `/` all
+  // mean the root folder. A leading `./` is removed from any other folder, e.g. `./content`
+  config.collections?.forEach((collection) => {
+    // The JSON schema has checked that `folder` is a string
+    if ('folder' in collection) {
+      const folder = stripLeadingDotSlash(/** @type {string} */ (collection.folder));
+
+      collection.folder = folder === '/' ? '' : folder;
+    }
+  });
+
+  // DateTime field values are parsed and formatted synchronously, so the locales they’re written
+  // in have to be ready before the content is loaded. So does the library cleaning the accents of
+  // slugs, which are made synchronously as well
+  await Promise.all([
+    loadDayjsLocales(collectors.formatLocales),
+    config.slug?.clean_accents ? loadTransliterator() : undefined,
+  ]);
+
+  cmsConfig.current = config;
+  // The collections, fields and Relation field options resolved from a configuration applied
+  // before, e.g. the public part of one whose private configuration file has just been read,
+  // mustn’t be used with this one
+  collectionCacheMap.clear();
+  fieldConfigCacheMap.clear();
+  optionCacheMap.clear();
+  updateFolders(config);
+
+  // The paths can only be told once they’re resolved to folders, after the parser has run
+  checkRootDirPaths({
+    config,
+    entryFolders: allEntryFolders.current,
+    assetFolders: allAssetFolders.current,
+    collectors,
+  });
+
+  if (collectors.errors.size) {
+    cmsConfig.current = undefined;
+
+    throw new Error('Errors found in configuration');
+  }
+
+  // JSON is serialized far faster than YAML, which takes tens of milliseconds for a configuration
+  // with hundreds of collections. A big integer, which a TOML file can hold, is written as text,
+  // as `JSON.stringify()` can’t serialize it otherwise
+  cmsConfigVersion.current = await getHash(
+    JSON.stringify(config, (_key, value) => (typeof value === 'bigint' ? value.toString() : value)),
+  );
+
+  // eslint-disable-next-line no-console
+  console.debug('CMS configuration:', config);
+
+  if (prefs.devModeEnabled) {
+    // eslint-disable-next-line no-console
+    console.info('collectors', collectors);
+  }
+};
+
+/**
+ * Initialize the CMS configuration state by loading the YAML file and optionally merge the object
+ * with one specified with `CMS.init()`. If the configuration points to a private configuration
+ * file, only the options needed to sign in are checked: the file is read and merged once the user
+ * has signed in.
+ * @param {CmsConfig} [manualConfig] Raw configuration specified with manual initialization.
+ */
+export const initCmsConfig = async (manualConfig) => {
+  cmsConfig.current = undefined;
+  cmsConfigErrors.current = [];
+  publicRawConfig = undefined;
+  resetCollectors();
 
   try {
     // Not a config error but `getHash` below and some other features require a secure context
@@ -97,99 +250,12 @@ export const initCmsConfig = async (manualConfig) => {
       rawConfig = await fetchCmsConfig();
     }
 
-    // Store the raw config so it can be used in the config viewer
-    Object.assign(rawCmsConfig, rawConfig);
-
-    // Write the template tags in their canonical form, e.g. `{{ slug }}` as `{{slug}}`, before
-    // anything reads them. The copy also keeps the user’s object as it is
-    const config = /** @type {InternalCmsConfig} */ (
-      normalizeConfigTemplates(structuredClone(rawConfig))
-    );
-
-    validateConfigSchema({ config, schemas: getConfigSchemas(), collectors });
-    parseCmsConfig(config, collectors);
-
-    if (collectors.errors.size) {
-      collectors.errors.forEach((warning) => {
-        // eslint-disable-next-line no-console
-        console.error(warning);
-      });
-
-      throw new Error('Errors found in configuration');
-    }
-
-    if (collectors.warnings.size) {
-      collectors.warnings.forEach((warning) => {
-        // eslint-disable-next-line no-console
-        console.warn(warning);
-      });
-    }
-
-    // Set the site URL for development or production. See also `/src/lib/components/app.svelte`
-    config._siteURL =
-      config.site_url?.trim() || (DEV ? DEV_SITE_URL : /* v8 ignore next */ window.location.origin);
-    // The parser has rejected a `site_url` that isn’t a URL, but the fallback can still be the
-    // opaque `null` origin of a `file:` page or a sandboxed frame, which leaves no base for links
-    config._baseURL = isURL(config._siteURL) ? new URL(config._siteURL).origin : '';
-
-    // Handle root collection folder variants, particularly for VitePress: `.`, `./` and `/` all
-    // mean the root folder. A leading `./` is removed from any other folder, e.g. `./content`
-    config.collections?.forEach((collection) => {
-      // The JSON schema has checked that `folder` is a string
-      if ('folder' in collection) {
-        const folder = stripLeadingDotSlash(/** @type {string} */ (collection.folder));
-
-        collection.folder = folder === '/' ? '' : folder;
-      }
+    publicRawConfig = rawConfig;
+    // An invalid path is reported by the parser, rather than as missing collections as well
+    await applyRawConfig(rawConfig, {
+      partial: typeof rawConfig?.backend?.private_config === 'string',
     });
-
-    // DateTime field values are parsed and formatted synchronously, so the locales they’re written
-    // in have to be ready before the content is loaded. So does the library cleaning the accents of
-    // slugs, which are made synchronously as well
-    await Promise.all([
-      loadDayjsLocales(collectors.formatLocales),
-      config.slug?.clean_accents ? loadTransliterator() : undefined,
-    ]);
-
-    cmsConfig.current = config;
-    updateFolders(config);
-
-    // The paths can only be told once they’re resolved to folders, after the parser has run
-    checkRootDirPaths({
-      config,
-      entryFolders: allEntryFolders.current,
-      assetFolders: allAssetFolders.current,
-      collectors,
-    });
-
-    if (collectors.errors.size) {
-      cmsConfig.current = undefined;
-
-      throw new Error('Errors found in configuration');
-    }
-
-    // JSON is serialized far faster than YAML, which takes tens of milliseconds for a configuration
-    // with hundreds of collections. A big integer, which a TOML file can hold, is written as text,
-    // as `JSON.stringify()` can’t serialize it otherwise
-    cmsConfigVersion.current = await getHash(
-      JSON.stringify(config, (_key, value) =>
-        typeof value === 'bigint' ? value.toString() : value,
-      ),
-    );
-
-    // eslint-disable-next-line no-console
-    console.debug('CMS configuration:', config);
-
-    if (prefs.devModeEnabled) {
-      // eslint-disable-next-line no-console
-      console.info('collectors', collectors);
-    }
   } catch (/** @type {any} */ ex) {
-    cmsConfigErrors.current = collectors.errors.size
-      ? [...collectors.errors]
-      : [ex.name === 'Error' ? ex.message : _('config.error.unexpected')];
-
-    // eslint-disable-next-line no-console
-    console.error(ex, ex.cause);
+    cmsConfigErrors.current = getConfigErrors(ex);
   }
 };

@@ -14,7 +14,11 @@ import {
   repository,
 } from '$lib/services/backends/git/github/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
-import { fetchRepositoryFiles } from '$lib/services/backends/git/shared/files';
+import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
+import {
+  fetchRepositoryFiles,
+  fetchRepositoryFileText,
+} from '$lib/services/backends/git/shared/files';
 import { startSimulatedProgress } from '$lib/services/backends/git/shared/progress';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { toFileListItems } from '$lib/services/backends/git/shared/tree';
@@ -30,6 +34,7 @@ import { encodePathSegments } from '$lib/services/utils/url';
  * BaseFileListItemProps,
  * RepositoryContentsMap,
  * } from '$lib/types/private';
+ * @import { RepositoryArgs } from '$lib/services/backends/git/shared/files';
  * @import { RepositoryMetadataMap } from '$lib/services/backends/git/shared/fetch';
  */
 
@@ -322,6 +327,20 @@ export const fetchFileMetadata = async (fetchingFiles) =>
   );
 
 /**
+ * Get the arguments {@link fetchRepositoryFiles} and {@link fetchRepositoryFileText} share.
+ * @returns {RepositoryArgs} Arguments.
+ */
+const getRepositoryArgs = () => ({
+  repository,
+  fetchDefaultBranchName,
+  fetchLastCommit,
+  // With Sveltia CMS Additions, the GitHub token is limited to the repository and the user’s role,
+  // and an installation token has no repository permissions to check
+  checkAccess: isAdditionsEnabled() ? undefined : checkRepositoryAccess,
+  isOpenAuthoringConfigured,
+});
+
+/**
  * Fetch file list from the backend service, download/parse all the entry files, then cache them in
  * the {@link allEntries} and {@link allAssets} stores.
  * @param {object} [options] Options.
@@ -330,15 +349,9 @@ export const fetchFileMetadata = async (fetchingFiles) =>
  */
 export const fetchFiles = async ({ lastCommit } = {}) => {
   await fetchRepositoryFiles({
-    isOpenAuthoringConfigured,
+    ...getRepositoryArgs(),
     initOpenAuthoring,
-    repository,
-    // With Sveltia CMS Additions, the GitHub token is limited to the repository and the user’s
-    // role, and an installation token has no repository permissions to check
-    checkAccess: isAdditionsEnabled() ? undefined : checkRepositoryAccess,
     checkBranchAccess,
-    fetchDefaultBranchName,
-    fetchLastCommit,
     lastCommit,
     fetchFileList,
     fetchFileContents,
@@ -373,3 +386,29 @@ export const fetchBlob = async (asset) => {
   // file name, as GitHub serves an SVG or any other text file as `text/plain`
   return response.blob();
 };
+
+/**
+ * Read the text of a single file on the configured branch, before the other files are fetched.
+ * See {@link fetchRepositoryFileText} for details.
+ * @param {string} path File path, relative to the repository root.
+ * @returns {Promise<string | undefined>} File content, or `undefined` if the file doesn’t exist.
+ * @throws {Error} When the user can’t read the repository, or the file can’t be read.
+ * @see https://docs.github.com/en/rest/repos/contents#get-repository-content
+ */
+export const fetchFileText = async (path) =>
+  fetchRepositoryFileText({
+    ...getRepositoryArgs(),
+    /**
+     * Read the file on the given branch.
+     * @param {string} branch Branch name.
+     * @returns {Promise<string | undefined>} File content, or `undefined` if it doesn’t exist.
+     */
+    fetchText: (branch) =>
+      /** @type {Promise<string | undefined>} */ (
+        fetchAPIOrUndefined(
+          `${getRepositoryPath(repository)}/contents/${encodePathSegments(path)}` +
+            `?ref=${encodeURIComponent(branch)}`,
+          { headers: { Accept: 'application/vnd.github.raw' }, responseType: 'text' },
+        )
+      ),
+  });

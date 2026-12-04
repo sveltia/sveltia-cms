@@ -765,6 +765,19 @@ export class MockGitHub extends MockGitRepository {
       return blob ? { json: blob } : undefined;
     }
 
+    // A single file in the raw media type, e.g. the private configuration file
+    if (method === 'GET' && path.startsWith('contents/')) {
+      // GitHub hides a private repository, and its files, from someone who can’t read it
+      const text = this.canRead
+        ? this.readFile(
+            decodeURIComponent(path.slice('contents/'.length)),
+            searchParams.get('ref') ?? this.branch,
+          )
+        : undefined;
+
+      return text === undefined ? { status: 404, json: { message: 'Not Found' } } : { json: text };
+    }
+
     if (path.startsWith('git/refs/heads/')) {
       return this.handleRefRequest(
         method,

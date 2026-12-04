@@ -49,6 +49,39 @@ const requestFile = (url) => {
 };
 
 /**
+ * Parse the text of a configuration file. A TOML file needs the TOML library loaded first, with
+ * `tomlLibrary.load()`.
+ * @param {string} text File content.
+ * @param {string} type MIME type: one of {@link SUPPORTED_TYPES}.
+ * @returns {object} Configuration.
+ * @throws {Error} When parsing has failed, or the file doesn’t hold an object.
+ */
+export const parseConfigText = (text, type) => {
+  /** @type {unknown} */
+  let result;
+
+  try {
+    if (type === 'application/json') {
+      result = JSON.parse(text);
+    } else if (type === 'application/toml') {
+      result = parseTOML(text);
+    } else {
+      result = parseYAML(text, { merge: true, maxAliasCount: -1 });
+    }
+  } catch (ex) {
+    throw new Error(_('config.error.parse_failed'), { cause: ex });
+  }
+
+  if (!isObject(result)) {
+    throw new Error(_('config.error.parse_failed'), {
+      cause: new Error(_('config.error.parse_failed_invalid_object')),
+    });
+  }
+
+  return /** @type {object} */ (result);
+};
+
+/**
  * Fetch a single configuration file.
  * @param {object} link Link attributes.
  * @param {string} link.href File path.
@@ -108,43 +141,25 @@ export const fetchFile = async (
     }
   }
 
-  let schemaMissing = false;
-  /** @type {object} */
-  let result;
+  /** @type {string} */
+  let text;
 
   try {
-    if (type === 'application/json') {
-      result = await response.json();
-
-      if (isObject(result) && result.$schema !== SCHEMA_URL) {
-        schemaMissing = true;
-      }
-    } else {
-      const text = await response.text();
-
-      if (type === 'application/toml') {
-        result = parseTOML(text);
-
-        if (!text.includes(`#:schema ${SCHEMA_URL}`)) {
-          schemaMissing = true;
-        }
-      } else {
-        result = parseYAML(text, { merge: true, maxAliasCount: -1 });
-
-        if (!text.includes(`# yaml-language-server: $schema=${SCHEMA_URL}`)) {
-          schemaMissing = true;
-        }
-      }
-    }
+    text = await response.text();
   } catch (ex) {
     throw new Error(_('config.error.parse_failed'), { cause: ex });
   }
 
-  if (!isObject(result)) {
-    throw new Error(_('config.error.parse_failed'), {
-      cause: new Error(_('config.error.parse_failed_invalid_object')),
-    });
-  }
+  const result = parseConfigText(text, type);
+
+  const schemaMissing =
+    type === 'application/json'
+      ? /** @type {Record<string, any>} */ (result).$schema !== SCHEMA_URL
+      : !text.includes(
+          type === 'application/toml'
+            ? `#:schema ${SCHEMA_URL}`
+            : `# yaml-language-server: $schema=${SCHEMA_URL}`,
+        );
 
   if (showSchemaTip && schemaMissing) {
     // eslint-disable-next-line no-console

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { SCHEMA_URL, SUPPORTED_TYPES } from './constants';
+import { CONFIG_FILE_TYPES, SCHEMA_URL, SUPPORTED_TYPES } from './constants';
 
 describe('config/constants', () => {
   describe('SCHEMA_URL', () => {
@@ -61,6 +61,17 @@ describe('config/constants', () => {
       expect(SUPPORTED_TYPES[0]).toBe(originalFirst);
       // Note: Array will be modified since it's not frozen, but new imports get fresh reference
       expect(SUPPORTED_TYPES.length).toBeGreaterThanOrEqual(originalLength);
+    });
+  });
+
+  describe('CONFIG_FILE_TYPES', () => {
+    test('maps each extension to its type', () => {
+      expect(Object.fromEntries(CONFIG_FILE_TYPES)).toEqual({
+        yml: 'application/yaml',
+        yaml: 'application/yaml',
+        toml: 'application/toml',
+        json: 'application/json',
+      });
     });
   });
 });

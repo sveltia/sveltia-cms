@@ -18,6 +18,7 @@ const mockI18nStrings = {
   'config.error.missing_api_root': 'Missing API root',
   'config.error.invalid_root_dir': 'Invalid root directory',
   'config.error.invalid_root_dir_branch': 'Root directory not usable in branch names',
+  'config.error.invalid_private_config': 'Invalid private config path',
   'config.error.oauth_implicit_flow': 'OAuth implicit flow is not supported',
   'config.error.github_pkce_unsupported': 'GitHub does not support PKCE authentication',
   'config.error.oauth_no_app_id': 'OAuth app ID is required',
@@ -705,6 +706,51 @@ describe('parseBackendConfig', () => {
     });
   });
 
+  describe('private_config', () => {
+    it.each([
+      ['github', '.sveltia/config.yml'],
+      ['test-repo', 'cms/config.toml'],
+    ])('should accept a valid path with the %s backend', async (name, path) => {
+      const { parseBackendConfig } = await import('./backend.js');
+      const collectors = createCollectors();
+
+      parseBackendConfig(
+        /** @type {any} */ ({ backend: { name, repo: 'owner/repo', private_config: path } }),
+        collectors,
+      );
+
+      expect(collectors.errors.size).toBe(0);
+    });
+
+    it.each(['../config.yml', '/config.yml', 'config.txt', ''])(
+      'should reject `%s`',
+      async (path) => {
+        const { parseBackendConfig } = await import('./backend.js');
+        const collectors = createCollectors();
+
+        parseBackendConfig(
+          { backend: { name: 'github', repo: 'owner/repo', private_config: path } },
+          collectors,
+        );
+
+        expect([...collectors.errors]).toEqual(['Invalid private config path']);
+      },
+    );
+
+    it('should leave a value that isn’t a string to the schema', async () => {
+      const { parseBackendConfig } = await import('./backend.js');
+      const collectors = createCollectors();
+
+      parseBackendConfig(
+        // @ts-ignore Invalid value
+        { backend: { name: 'github', repo: 'owner/repo', private_config: true } },
+        collectors,
+      );
+
+      expect(collectors.errors.size).toBe(0);
+    });
+  });
+
   describe('OAuth authentication', () => {
     it('should error when auth_type is implicit', async () => {
       const { parseBackendConfig } = await import('./backend.js');
@@ -1161,6 +1207,27 @@ describe('parseBackendConfig', () => {
       expect([...collectors.errors]).toEqual([
         'The `open_authoring` option requires the `editorial_workflow` publish mode.',
       ]);
+    });
+
+    it('should leave the publish mode to the private config file before sign-in', async () => {
+      const { parseBackendConfig } = await import('./backend.js');
+      const collectors = createCollectors();
+
+      parseBackendConfig(
+        {
+          backend: {
+            name: 'github',
+            repo: 'owner/repo',
+            open_authoring: true,
+            auth_scope: 'public_repo',
+            private_config: 'cms.yml',
+          },
+        },
+        collectors,
+        { partial: true },
+      );
+
+      expect(collectors.errors.size).toBe(0);
     });
 
     it('should accept the option with the GitLab backend', async () => {

@@ -12,6 +12,7 @@ import { gitBackendServices } from '$lib/services/backends/git/services';
 import { normalizeRootDir } from '$lib/services/backends/root-dir';
 import { REMOVED_BACKEND_OPTIONS } from '$lib/services/config/parser/removed';
 import { addMessage, checkUnsupportedOptions } from '$lib/services/config/parser/utils/validator';
+import { parsePrivateConfigPath } from '$lib/services/config/private-path';
 import { isHttpURL, makeLink } from '$lib/services/utils/string';
 import {
   getPublishMode,
@@ -116,6 +117,18 @@ const checkRootDir = (cmsConfig, rootDir, errors) => {
 };
 
 /**
+ * Check the `private_config` backend option.
+ * @param {unknown} path Path to the private configuration file.
+ * @param {Set<string>} errors Error messages.
+ */
+const checkPrivateConfig = (path, errors) => {
+  // A value of another type is reported against the JSON schema
+  if (typeof path === 'string' && !parsePrivateConfigPath(path)) {
+    errors.add(_('config.error.invalid_private_config'));
+  }
+};
+
+/**
  * Check the repository options of a Git backend.
  * @param {GitBackend} backend Backend configuration.
  * @param {Set<string>} errors Error messages.
@@ -216,8 +229,11 @@ const checkAuthOptions = (backend, { errors, warnings }) => {
  * @param {CmsConfig} cmsConfig Raw CMS configuration.
  * @param {GitBackend} backend Backend configuration.
  * @param {ConfigParserCollectors} collectors Collectors.
+ * @param {object} options Options.
+ * @param {boolean} options.partial Whether the configuration is the public part of one whose rest
+ * is in a private configuration file, which may hold the publish mode.
  */
-const checkOpenAuthoringOptions = (cmsConfig, backend, { errors, warnings }) => {
+const checkOpenAuthoringOptions = (cmsConfig, backend, { errors, warnings }, { partial }) => {
   // @ts-ignore GitHub only
   const { name, open_authoring: openAuthoring, auth_scope: authScope } = backend;
 
@@ -230,7 +246,7 @@ const checkOpenAuthoringOptions = (cmsConfig, backend, { errors, warnings }) => 
   // counts here: a collection can opt out with its own `publish_mode`, but that only affects
   // maintainers, who write to the configured repository; a contributor’s fork always goes through
   // pull requests
-  if (!isWorkflowMode(getPublishMode({ cmsConfig }))) {
+  if (!partial && !isWorkflowMode(getPublishMode({ cmsConfig }))) {
     errors.add(makeLink(_('config.error.open_authoring_no_workflow'), OPEN_AUTHORING_DOC_URL));
   }
 
@@ -257,11 +273,14 @@ const checkOpenAuthoringOptions = (cmsConfig, backend, { errors, warnings }) => 
  * @param {CmsConfig} cmsConfig Raw CMS configuration.
  * @param {GitBackend} backend Backend configuration.
  * @param {ConfigParserCollectors} collectors Collectors.
+ * @param {object} options Options.
+ * @param {boolean} options.partial Whether the configuration is the public part of one whose rest
+ * is in a private configuration file.
  */
-const checkGitBackendConfig = (cmsConfig, backend, collectors) => {
+const checkGitBackendConfig = (cmsConfig, backend, collectors, { partial }) => {
   checkAuthOptions(backend, collectors);
   checkRepository(backend, collectors.errors);
-  checkOpenAuthoringOptions(cmsConfig, backend, collectors);
+  checkOpenAuthoringOptions(cmsConfig, backend, collectors, { partial });
 
   URL_OPTIONS.forEach((option) => {
     const url = /** @type {Record<string, any>} */ (backend)[option];
@@ -289,9 +308,13 @@ const checkGitBackendConfig = (cmsConfig, backend, collectors) => {
  * Parse and validate the backend configuration from the site config.
  * @param {CmsConfig} cmsConfig Raw CMS configuration.
  * @param {ConfigParserCollectors} collectors Collectors.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.partial] Whether the configuration is the public part of one whose rest
+ * is in a private configuration file. The options that depend on the rest, like the publish mode
+ * Open Authoring requires, are checked once the files are merged.
  * @throws {Error} If there is an error in the backend config.
  */
-export const parseBackendConfig = (cmsConfig, collectors) => {
+export const parseBackendConfig = (cmsConfig, collectors, { partial = false } = {}) => {
   const { backend } = cmsConfig;
   const { errors } = collectors;
 
@@ -316,6 +339,7 @@ export const parseBackendConfig = (cmsConfig, collectors) => {
   }
 
   checkRootDir(cmsConfig, backend.root_dir, errors);
+  checkPrivateConfig(backend.private_config, errors);
 
   checkUnsupportedOptions({
     UNSUPPORTED_OPTIONS: REMOVED_BACKEND_OPTIONS,
@@ -325,6 +349,6 @@ export const parseBackendConfig = (cmsConfig, collectors) => {
   });
 
   if (name in gitBackendServices) {
-    checkGitBackendConfig(cmsConfig, /** @type {GitBackend} */ (backend), collectors);
+    checkGitBackendConfig(cmsConfig, /** @type {GitBackend} */ (backend), collectors, { partial });
   }
 };

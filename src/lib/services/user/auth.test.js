@@ -66,6 +66,14 @@ vi.mock('$lib/services/config', () => ({
   cmsConfig: mockCmsConfigStore,
 }));
 
+const mockLoadPrivateConfig = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
+const mockResetPrivateConfig = vi.hoisted(() => vi.fn());
+
+vi.mock('$lib/services/config/private', () => ({
+  loadPrivateConfig: mockLoadPrivateConfig,
+  resetPrivateConfig: mockResetPrivateConfig,
+}));
+
 vi.mock('$lib/services/contents', () => ({
   dataLoaded: mockDataLoaded,
 }));
@@ -1347,6 +1355,8 @@ describe('auth service', () => {
       // the user signing in again
       expect(mockPrefs.apiKeys).toEqual({ deepl: 'deepl-key' });
       expect(mockPrefs.logins).toEqual({ cloud: 'user password' });
+      // The private config file is only for signed-in users
+      expect(mockResetPrivateConfig).toHaveBeenCalled();
     });
 
     it('should drop the credentials copied with a magic link on an auth error', async () => {
@@ -1680,6 +1690,35 @@ describe('auth service', () => {
       expect(auth.unauthenticated).toBe(false);
       expect(mockUser.account).toEqual(user);
       expect(mockBackend.fetchFiles).toHaveBeenCalled();
+      // The private config file tells which files to fetch
+      expect(mockLoadPrivateConfig).toHaveBeenCalledExactlyOnceWith(mockBackend, {
+        isStale: expect.any(Function),
+      });
+      expect(mockLoadPrivateConfig).toHaveBeenCalledBefore(mockBackend.fetchFiles);
+    });
+
+    it('should not fetch the files when the private config file has errors', async () => {
+      mockBackend.signIn.mockResolvedValue({ token: 'manual-token' });
+      mockLoadPrivateConfig.mockResolvedValueOnce(false);
+
+      await authModule.signInManually('github', 'manual-token');
+
+      expect(mockBackend.fetchFiles).not.toHaveBeenCalled();
+      expect(mockStartLoadingPullRequests).not.toHaveBeenCalled();
+      expect(mockStartRemoteChangePolling).not.toHaveBeenCalled();
+      expect(auth.signInError.message).toBe('');
+    });
+
+    it('should report a failure to read the private config file like the other files', async () => {
+      mockBackend.signIn.mockResolvedValue({ token: 'manual-token' });
+      mockLoadPrivateConfig.mockRejectedValueOnce(
+        new Error('Server error', { cause: { message: 'Server error' } }),
+      );
+
+      await authModule.signInManually('github', 'manual-token');
+
+      expect(mockBackend.fetchFiles).not.toHaveBeenCalled();
+      expect(auth.signInError).toEqual({ message: 'Server error', context: 'dataFetch' });
     });
 
     it('should change a temporary password, then sign in with the new session', async () => {
@@ -1930,6 +1969,8 @@ describe('auth service', () => {
       expect(mockLockedBranch.current).toBeUndefined();
       expect(mockMergeLockedBranch.current).toBeUndefined();
       expect(mockBackend.signOut).toHaveBeenCalled();
+      // The content model of the private config file is only for signed-in users
+      expect(mockResetPrivateConfig).toHaveBeenCalledOnce();
       expect(mockLocalStorage.set).toHaveBeenCalledWith('sveltia-cms.user', {});
       expect(mockBackendName.current).toEqual(undefined);
       expect(mockUser.account).toBeUndefined();
@@ -2001,6 +2042,29 @@ describe('auth service', () => {
       expect(global.window.location.href).toBe('https://example.com/goodbye');
 
       // Restore
+      global.window = originalWindow;
+    });
+
+    it('should redirect to the logout URL set in the private config file', async () => {
+      mockBackendStore.current = mockBackend;
+      mockCmsConfigStore.current = {
+        backend: { name: 'github' },
+        logout_redirect_url: 'https://example.com/goodbye',
+      };
+      mockBackend.signOut.mockResolvedValue(undefined);
+      // Going back to the public config drops the option
+      mockResetPrivateConfig.mockImplementationOnce(() => {
+        mockCmsConfigStore.current = { backend: { name: 'github' } };
+      });
+
+      const originalWindow = global.window;
+
+      global.window = /** @type {any} */ ({ location: { href: '' } });
+
+      await authModule.signOut();
+
+      expect(global.window.location.href).toBe('https://example.com/goodbye');
+
       global.window = originalWindow;
     });
   });

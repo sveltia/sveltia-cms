@@ -10,6 +10,7 @@ import {
   fetchFile,
   getConfigLinks,
   getConfigPath,
+  parseConfigText,
   prefetchCmsConfig,
   verifyLinksAreSecure,
 } from './loader';
@@ -457,8 +458,7 @@ describe('config/loader', () => {
           /**
            *
            */
-          json: () =>
-            Promise.resolve(JSON.parse('{"__proto__":{"base":true},"backend":{"name":"github"}}')),
+          text: () => Promise.resolve('{"__proto__":{"base":true},"backend":{"name":"github"}}'),
         })
         .mockResolvedValueOnce({
           ok: true,
@@ -466,10 +466,8 @@ describe('config/loader', () => {
           /**
            *
            */
-          json: () =>
-            Promise.resolve(
-              JSON.parse('{"__proto__":{"polluted":true},"backend":{"__proto__":{"x":1}}}'),
-            ),
+          text: () =>
+            Promise.resolve('{"__proto__":{"polluted":true},"backend":{"__proto__":{"x":1}}}'),
         });
 
       const result = await fetchCmsConfig();
@@ -489,7 +487,7 @@ describe('config/loader', () => {
       fetch.mockResolvedValue({
         ok: true,
         status: 200,
-        json: () => Promise.resolve({ backend: { name: 'gitlab' } }),
+        text: () => Promise.resolve(JSON.stringify({ backend: { name: 'gitlab' } })),
       });
 
       const result = await fetchCmsConfig();
@@ -556,7 +554,7 @@ describe('config/loader', () => {
       fetch.mockResolvedValue({
         ok: true,
         status: 200,
-        json: () => Promise.reject(new Error('Invalid JSON')),
+        text: () => Promise.resolve('{ invalid'),
       });
 
       await expect(fetchCmsConfig()).rejects.toThrow();
@@ -657,7 +655,39 @@ backend:
     });
   });
 
+  describe('parseConfigText', () => {
+    test.each([
+      ['application/yaml', 'media_folder: static\n'],
+      ['text/yaml', 'media_folder: static\n'],
+      ['application/toml', 'media_folder = "static"\n'],
+      ['application/json', '{ "media_folder": "static" }'],
+    ])('parses %s', async (type, text) => {
+      // A TOML file is only parsed once the parser has been loaded
+      await tomlLibrary.load();
+
+      expect(parseConfigText(text, type)).toEqual({ media_folder: 'static' });
+    });
+
+    test('throws for a syntax error', () => {
+      expect(() => parseConfigText('{ invalid', 'application/json')).toThrow('Parse failed');
+    });
+
+    test('throws for a file not holding an object', () => {
+      expect(() => parseConfigText('- a\n- b\n', 'application/yaml')).toThrow('Parse failed');
+    });
+  });
+
   describe('fetchFile', () => {
+    test('should throw error when the response body cannot be read', async () => {
+      fetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: () => Promise.reject(new Error('Body stream failed')),
+      });
+
+      await expect(fetchFile({ href: '/config.yml' })).rejects.toThrow('Parse failed');
+    });
+
     test('should fetch and parse YAML file', async () => {
       fetch.mockResolvedValue({
         ok: true,
@@ -675,7 +705,8 @@ backend:
       fetch.mockResolvedValue({
         ok: true,
         status: 200,
-        json: () => Promise.resolve({ backend: { name: 'gitlab' }, media_folder: 'static' }),
+        text: () =>
+          Promise.resolve(JSON.stringify({ backend: { name: 'gitlab' }, media_folder: 'static' })),
       });
 
       const result = await fetchFile({ href: '/config.json', type: 'application/json' });
@@ -764,7 +795,7 @@ backend:
       fetch.mockResolvedValue({
         ok: true,
         status: 200,
-        json: () => Promise.reject(new Error('Invalid JSON')),
+        text: () => Promise.resolve('{ invalid'),
       });
 
       await expect(fetchFile({ href: '/config.json', type: 'application/json' })).rejects.toThrow();
@@ -1003,7 +1034,7 @@ collections:
         fetch.mockResolvedValue({
           ok: true,
           status: 200,
-          json: () => Promise.resolve({ backend: { name: 'github' } }),
+          text: () => Promise.resolve(JSON.stringify({ backend: { name: 'github' } })),
         });
 
         await fetchFile(
@@ -1022,11 +1053,13 @@ collections:
         fetch.mockResolvedValue({
           ok: true,
           status: 200,
-          json: () =>
-            Promise.resolve({
-              $schema: 'https://unpkg.com/@sveltia/cms/schema/sveltia-cms.json',
-              backend: { name: 'github' },
-            }),
+          text: () =>
+            Promise.resolve(
+              JSON.stringify({
+                $schema: 'https://unpkg.com/@sveltia/cms/schema/sveltia-cms.json',
+                backend: { name: 'github' },
+              }),
+            ),
         });
 
         await fetchFile(
@@ -1124,7 +1157,7 @@ name = "github"`;
         fetch.mockResolvedValue({
           ok: true,
           status: 200,
-          json: () => Promise.resolve({ backend: { name: 'github' } }),
+          text: () => Promise.resolve(JSON.stringify({ backend: { name: 'github' } })),
         });
 
         await fetchFile(
@@ -1143,7 +1176,7 @@ name = "github"`;
         fetch.mockResolvedValue({
           ok: true,
           status: 200,
-          json: () => Promise.resolve({ backend: { name: 'github' } }),
+          text: () => Promise.resolve(JSON.stringify({ backend: { name: 'github' } })),
         });
 
         await fetchFile({ href: '/config.json', type: 'application/json' });

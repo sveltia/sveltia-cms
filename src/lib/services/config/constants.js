@@ -27,12 +27,22 @@ export const DEV_SITE_URL = DEV
 export const DEV_CONFIG_PATH = '/admin/config.yml';
 
 /**
- * Supported MIME types for configuration files.
+ * MIME types of configuration files, keyed by file extension, which tells the type of a file whose
+ * type isn’t given otherwise, e.g. the private configuration file.
+ */
+export const CONFIG_FILE_TYPES = new Map([
+  ['yml', 'application/yaml'],
+  ['yaml', 'application/yaml'],
+  ['toml', 'application/toml'],
+  ['json', 'application/json'],
+]);
+
+/**
+ * Supported MIME types for configuration files: those of {@link CONFIG_FILE_TYPES}, the default
+ * being `application/yaml`, along with the legacy YAML types a `<link>` element can still give.
  */
 export const SUPPORTED_TYPES = [
   'text/yaml', // legacy
   'application/x-yaml', // legacy
-  'application/yaml', // default
-  'application/toml',
-  'application/json',
+  ...new Set(CONFIG_FILE_TYPES.values()),
 ];

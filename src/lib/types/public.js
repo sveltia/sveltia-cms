@@ -2344,6 +2344,15 @@
  * end with `.lock` or contain a space or a character Git doesn’t allow in a branch name, such as
  * `:` or `*`. Default: the repository root. See the
  * [documentation](https://sveltiacms.app/docs/backends#monorepos) for details.
+ * @property {string} [private_config] Path to a private configuration file in the repository,
+ * relative to the project’s root directory, e.g. `.sveltia/config.yml`. Once a user has signed in,
+ * the CMS reads the file with the user’s credentials and merges it into this configuration, so the
+ * collections and other options it holds don’t have to be published along with the CMS. The file
+ * can be in YAML, TOML or JSON format, told by its extension. Its `backend` option is ignored.
+ * Without the file, this configuration only needs the `backend` option. It keeps the content model
+ * private only if the repository is private, and the file mustn’t be published with the site. See
+ * the [documentation](https://sveltiacms.app/docs/config-basics#private-configuration) for
+ * details.
  * @property {string} [site_domain] Site domain used for OAuth, which will be included in the
  * `site_id` param to be sent to the API endpoint. Default: [current
  * hostname](https://developer.mozilla.org/en-US/docs/Web/API/Location/hostname) (or
@@ -2578,6 +2587,15 @@
  * like a collection’s `folder` or the `media_folder`, is then relative to this directory, and files
  * outside it are not shown. Default: the repository root. See the
  * [documentation](https://sveltiacms.app/docs/backends#monorepos) for details.
+ * @property {string} [private_config] Path to a private configuration file in the repository,
+ * relative to the project’s root directory, e.g. `.sveltia/config.yml`. Once a user has signed in,
+ * the CMS reads the file with the user’s credentials and merges it into this configuration, so the
+ * collections and other options it holds don’t have to be published along with the CMS. The file
+ * can be in YAML, TOML or JSON format, told by its extension. Its `backend` option is ignored.
+ * Without the file, this configuration only needs the `backend` option. It keeps the content model
+ * private only if the repository is private, and the file mustn’t be published with the site. See
+ * the [documentation](https://sveltiacms.app/docs/config-basics#private-configuration) for
+ * details.
  * @see https://decapcms.org/docs/test-backend/
  * @see https://sveltiacms.app/docs/backends/test
  */

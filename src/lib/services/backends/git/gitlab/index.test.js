@@ -4,7 +4,12 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { getTokenPageURL, signIn, signOut } from '$lib/services/backends/git/gitlab/auth';
 import { commitChanges, fetchFileCommits } from '$lib/services/backends/git/gitlab/commits';
 import { BACKEND_LABEL, BACKEND_NAME } from '$lib/services/backends/git/gitlab/constants';
-import { fetchBlob, fetchDirSHA, fetchFiles } from '$lib/services/backends/git/gitlab/files';
+import {
+  fetchBlob,
+  fetchDirSHA,
+  fetchFiles,
+  fetchFileText,
+} from '$lib/services/backends/git/gitlab/files';
 import gitlabBackend, { init } from '$lib/services/backends/git/gitlab/index';
 import {
   fetchLastCommit,
@@ -28,6 +33,7 @@ vi.mock('$lib/services/backends/git/gitlab/commits', () => ({
 }));
 vi.mock('$lib/services/backends/git/gitlab/files', () => ({
   fetchBlob: vi.fn(),
+  fetchFileText: vi.fn(),
   fetchDirSHA: vi.fn(),
   fetchFiles: vi.fn(),
 }));
@@ -358,6 +364,7 @@ describe('GitLab backend service', () => {
         fetchFiles,
         fetchLastCommit,
         fetchBlob,
+        fetchFileText,
         fetchDirSHA,
         commitChanges,
         fetchFileCommits,

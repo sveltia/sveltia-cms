@@ -5,6 +5,7 @@ import { cmsConfig } from '$lib/services/config';
 // Mock dependencies
 const mockLoadFiles = vi.fn();
 const mockReadFile = vi.fn();
+const mockReadFileIfExists = vi.fn();
 const mockGetScopedRootDirHandle = vi.fn(async (handle) => handle);
 const mockSaveChanges = vi.fn();
 const mockInit = vi.fn();
@@ -59,6 +60,7 @@ vi.mock('$lib/services/backends/fs/shared/load', () => ({
 vi.mock('$lib/services/backends/fs/shared/handles', async (importOriginal) => ({
   ...(await importOriginal()),
   readFile: mockReadFile,
+  readFileIfExists: mockReadFileIfExists,
   getScopedRootDirHandle: mockGetScopedRootDirHandle,
 }));
 
@@ -433,6 +435,7 @@ describe('Local Backend Service', () => {
         signOut: expect.any(Function),
         fetchFiles: expect.any(Function),
         fetchBlob: expect.any(Function),
+        fetchFileText: expect.any(Function),
         commitChanges: expect.any(Function),
       });
     });
@@ -988,6 +991,38 @@ describe('Local Backend Service', () => {
         'Root directory handle is not available',
       );
       expect(mockReadFile).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('fetchFileText', () => {
+    it('should read the text of a file with the directory handle', async () => {
+      mockDirHandle.requestPermission.mockResolvedValue('granted');
+      mockDirHandle.entries.mockReturnValue({
+        next: vi.fn().mockResolvedValue({ done: false }),
+      });
+      mockDirHandle.getDirectoryHandle.mockResolvedValue({});
+
+      // @ts-ignore - Mock setup
+      global.window = /** @type {any} */ ({
+        showDirectoryPicker: /** @type {any} */ (vi.fn().mockResolvedValue(mockDirHandle)),
+      });
+
+      mockDBGet.mockResolvedValue(null);
+      mockReadFileIfExists.mockResolvedValue(new File(['app_title: Acme'], 'config.yml'));
+
+      const service = localBackend.default;
+
+      service.init();
+
+      await service.signIn({ auto: false });
+
+      await expect(service.fetchFileText?.('cms/config.yml')).resolves.toBe('app_title: Acme');
+      expect(mockReadFileIfExists).toHaveBeenCalledWith(mockDirHandle, 'cms/config.yml');
+    });
+
+    it('should return nothing before signing in', async () => {
+      await expect(localBackend.default.fetchFileText?.('cms/config.yml')).resolves.toBeUndefined();
+      expect(mockReadFileIfExists).not.toHaveBeenCalled();
     });
   });
 
