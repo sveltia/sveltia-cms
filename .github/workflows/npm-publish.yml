@@ -37,7 +37,7 @@ jobs:
     permissions: {}
     steps:
       - name: Notify Discord of Release
-        uses: sarisia/actions-status-discord@v1.16.0
+        uses: sarisia/actions-status-discord@v1.16.1
         with:
           webhook: ${{ secrets.DISCORD_WEBHOOK_URL }}
           title: ${{ github.event.release.name || github.event.release.tag_name }}
