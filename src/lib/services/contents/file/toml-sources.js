@@ -1,6 +1,6 @@
 import { isObject } from '@sveltia/utils/object';
-import { TomlDate } from 'smol-toml';
 
+import { tomlLibrary } from '$lib/services/contents/file/toml';
 import {
   getFloatText,
   isFloatSource,
@@ -13,6 +13,10 @@ import {
 
 /**
  * @import { ValueSource, ValueSourceMap } from '$lib/types/private';
+ */
+
+/**
+ * @typedef {import('smol-toml').TomlDate & { toISOString(): string }} SourcedTomlDate
  */
 
 // The source text of the TOML values that the parsed content holds in another type is remembered
@@ -53,33 +57,48 @@ const TOML_STRING_OR_COMMENT_REGEX =
  * Regular expression matching the text of a decimal TOML float, other than an infinity or a NaN.
  */
 const TOML_FLOAT_REGEX = /^[-+]?\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][-+]?\d[\d_]*)?$/;
+/**
+ * Class of a TOML date written as the given source text, which tells more than the date itself:
+ * how the date and the time are delimited and the fractional seconds beyond milliseconds. It
+ * extends the library’s `TomlDate`, which is only there once the `toml` chunk is loaded, so it’s
+ * created on first use.
+ * @type {(new (value: string, source: string) => SourcedTomlDate) | undefined}
+ */
+let SourcedTomlDateClass;
 
 /**
- * A TOML date written as the given source text, which tells more than the date itself: how the
- * date and the time are delimited and the fractional seconds beyond milliseconds.
+ * Get the class of a TOML date written as its source text.
+ * @returns {new (value: string, source: string) => SourcedTomlDate} Class.
  */
-class SourcedTomlDate extends TomlDate {
-  /** @type {string} */
-  #source;
-
+const getSourcedTomlDateClass = () => {
   /**
-   * Create a date.
-   * @param {string} value Date as it’s held in the parsed content.
-   * @param {string} source Source text.
+   * A TOML date written as its source text.
    */
-  constructor(value, source) {
-    super(value);
-    this.#source = source;
-  }
+  SourcedTomlDateClass ??= class extends tomlLibrary.get().TomlDate {
+    /** @type {string} */
+    #source;
 
-  /**
-   * Get the source text, which the TOML formatter writes.
-   * @returns {string} Source text.
-   */
-  toISOString() {
-    return this.#source;
-  }
-}
+    /**
+     * Create a date.
+     * @param {string} value Date as it’s held in the parsed content.
+     * @param {string} source Source text.
+     */
+    constructor(value, source) {
+      super(value);
+      this.#source = source;
+    }
+
+    /**
+     * Get the source text, which the TOML formatter writes.
+     * @returns {string} Source text.
+     */
+    toISOString() {
+      return this.#source;
+    }
+  };
+
+  return SourcedTomlDateClass;
+};
 
 /**
  * Create a TOML float that is a whole number, written as the given source text. The TOML formatter
@@ -150,7 +169,7 @@ const findDateSources = (str) => {
   const sources = new Map();
 
   str.match(TOML_DATE_TIME_REGEX)?.forEach((source) => {
-    const date = new TomlDate(source);
+    const date = new (tomlLibrary.get().TomlDate)(source);
 
     if (date.isValid()) {
       rememberUniqueSource(sources, date.toISOString(), source);
@@ -182,7 +201,7 @@ const collectSources = (str, parsed) => {
    * @param {string} keyPath Key path of the value.
    */
   const collect = (value, keyPath) => {
-    if (value instanceof TomlDate) {
+    if (value instanceof tomlLibrary.get().TomlDate) {
       const iso = value.toISOString();
 
       dateSources ??= findDateSources(str);
@@ -228,7 +247,8 @@ export const rememberTomlValueSources = ({ path, str, parsed }) => {
  * @returns {boolean} Result.
  */
 const isUnchanged = (value, parsedValue) =>
-  value === parsedValue || (value instanceof TomlDate && value.toISOString() === parsedValue);
+  value === parsedValue ||
+  (value instanceof tomlLibrary.get().TomlDate && value.toISOString() === parsedValue);
 
 /**
  * Replace a value to be saved as a TOML document with one that the TOML formatter writes as its
@@ -243,7 +263,9 @@ const replaceUnchangedTomlValue = (value, { value: parsedValue, source }) => {
     return value === parsedValue ? createSourcedTomlFloat(parsedValue, source) : undefined;
   }
 
-  return isUnchanged(value, parsedValue) ? new SourcedTomlDate(parsedValue, source) : undefined;
+  return isUnchanged(value, parsedValue)
+    ? new (getSourcedTomlDateClass())(parsedValue, source)
+    : undefined;
 };
 
 /**

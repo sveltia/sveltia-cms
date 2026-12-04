@@ -1,27 +1,69 @@
 import { loadAdditions } from '$lib/services/app/additions';
-import local from '$lib/services/backends/fs/local';
-import test from '$lib/services/backends/fs/test';
+import { createChunkModule } from '$lib/services/app/chunks';
 import { gitBackendServices, loadGitBackendService } from '$lib/services/backends/git/services';
 import { cmsConfig } from '$lib/services/config';
 import { createDerivedState, createRawState } from '$lib/services/utils/state.svelte';
 
 /**
- * @import { BackendService } from '$lib/types/private';
+ * @import { LazyModule } from '$lib/services/api/lazy-module';
+ * @import { BackendService, LocalGitStatus } from '$lib/types/private';
  * @import { BackendName } from '$lib/types/public';
  */
 
 /**
- * List of the supported backend services that aren’t Git hosting services.
- * @type {Record<string, BackendService>}
+ * @typedef {typeof import('$lib/chunks/fs')} FileSystemBackends
+ */
+
+/**
+ * List of the supported backend services that aren’t Git hosting services: the local backend and
+ * the test backend, which work with files in the browser. Few users need them, so they’re kept in
+ * the `fs` chunk, and each is `undefined` until it’s loaded with {@link loadBackendService}.
+ * @type {Record<string, BackendService | undefined>}
  */
 const fileSystemBackendServices = {
-  local,
-  'test-repo': test,
+  local: undefined,
+  'test-repo': undefined,
 };
 
 /**
- * Get a backend service that has been loaded. A Git backend service kept in a chunk is only there
- * once it’s been loaded with {@link loadBackendService}.
+ * Loader of the `fs` chunk holding the {@link fileSystemBackendServices}.
+ * @type {LazyModule<FileSystemBackends>}
+ */
+const fileSystemBackends = createChunkModule('fs');
+
+/**
+ * Load the backend services that work with files in the browser, adding them to
+ * {@link fileSystemBackendServices}.
+ * @throws {Error} If the chunk can’t be loaded.
+ */
+const loadFileSystemBackendServices = async () => {
+  const { local, test } = await fileSystemBackends.load();
+
+  fileSystemBackendServices.local = local;
+  fileSystemBackendServices['test-repo'] = test;
+};
+
+/**
+ * Start loading the local and test backends in the background. The local backend’s sign-in opens a
+ * folder picker, which the browser only allows shortly after the click, so the sign-in page loads
+ * the backend as soon as it offers the option, rather than leaving the click to wait for the chunk.
+ */
+export const preloadFileSystemBackends = () => {
+  fileSystemBackends.preload();
+};
+
+/**
+ * Check whether the changes saved with the local backend can be committed to the local Git
+ * repository. Only called while the local backend is in use, so the chunk is already loaded.
+ * @returns {Promise<LocalGitStatus | undefined>} Status, or `undefined` if the user hasn’t signed
+ * in with the local backend.
+ */
+export const checkLocalGitStatus = async () =>
+  (await fileSystemBackends.load()).checkLocalGitStatus();
+
+/**
+ * Get a backend service that has been loaded. A backend service kept in a chunk is only there once
+ * it’s been loaded with {@link loadBackendService}.
  * @param {string} name Backend name.
  * @returns {BackendService | undefined} Service.
  * @see https://decapcms.org/docs/backends-overview/
@@ -87,7 +129,13 @@ export const loadBackendService = async (name) => {
     }
   }
 
-  return fileSystemBackendServices[name] ?? loadGitBackendService(name);
+  if (Object.hasOwn(fileSystemBackendServices, name)) {
+    await loadFileSystemBackendServices();
+
+    return fileSystemBackendServices[name];
+  }
+
+  return loadGitBackendService(name);
 };
 
 /**

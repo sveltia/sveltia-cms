@@ -3,6 +3,8 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { tomlLibrary } from '$lib/services/contents/file/toml';
+
 import {
   fetchCmsConfig,
   fetchFile,
@@ -819,6 +821,22 @@ folder = "content/pages"
           { name: 'pages', folder: 'content/pages' },
         ],
       });
+    });
+
+    test('should report a TOML parser that can’t be loaded as a failure to retrieve the file', async () => {
+      const error = new Error('Failed to load the toml chunk.');
+
+      tomlLibrary.reset();
+      vi.spyOn(tomlLibrary, 'load').mockRejectedValueOnce(error);
+      fetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve('[backend]\nname = "github"'),
+      });
+
+      await expect(fetchFile({ href: '/config.toml', type: 'application/toml' })).rejects.toThrow(
+        expect.objectContaining({ message: expect.stringContaining('Fetch failed'), cause: error }),
+      );
     });
 
     test('should throw error for invalid TOML', async () => {

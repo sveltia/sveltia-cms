@@ -3,9 +3,8 @@
   import { Alert, TextInput } from '@sveltia/ui';
 
   import PrefSwitch from '$lib/components/settings/controls/pref-switch.svelte';
-  import { backendName } from '$lib/services/backends';
+  import { backendName, checkLocalGitStatus } from '$lib/services/backends';
   import { getLocalGitStatusLabel } from '$lib/services/backends/fs/git/messages';
-  import { checkLocalGitStatus } from '$lib/services/backends/fs/local';
   import { skipCIConfigured } from '$lib/services/backends/git/shared/integration';
   import { getDeployHook, isSharedDeployHook } from '$lib/services/user/api-keys';
   import { prefs } from '$lib/services/user/prefs.svelte';

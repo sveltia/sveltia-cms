@@ -49,7 +49,7 @@ vi.mock('@sveltia/utils/storage', () => ({
   LocalStorage: { get: mockLocalStorageGet, set: mockLocalStorageSet },
 }));
 
-vi.mock('$lib/services/backends/fs/seed', () => ({
+vi.mock('$lib/services/backends/fs/demo', () => ({
   isDemoSite: mockIsDemoSite,
 }));
 

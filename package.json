@@ -117,6 +117,7 @@
     "globals": "^17.15.0",
     "happy-dom": "^21.0.4",
     "jscpd": "^5.4.3",
+    "lightningcss": "^1.33.0",
     "messageformat": "^4.1.0",
     "oxlint": "^1.96.0",
     "playwright": "1.65.0",

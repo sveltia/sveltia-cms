@@ -10,11 +10,11 @@ import { loadChunk } from '$lib/services/app/dependencies';
 import {
   clearLocalGitCache,
   getLocalGitStatus,
-  localGitNotice,
   saveAndCommitChanges,
 } from '$lib/services/backends/fs/git';
 import { formatTimezoneOffset } from '$lib/services/backends/fs/git/commit';
 import { parseIndex } from '$lib/services/backends/fs/git/index-file';
+import { localGitNotice } from '$lib/services/backends/fs/git/notice';
 import { saveChanges } from '$lib/services/backends/fs/shared/save';
 import { cmsConfig } from '$lib/services/config';
 import { createGitEnv, createTempDir, runGitRaw, writeRepoFile } from '$lib/test/git-repo';

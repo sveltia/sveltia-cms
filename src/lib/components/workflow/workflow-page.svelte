@@ -36,6 +36,7 @@
   } from '$lib/services/workflow/board';
   import { deployingEntries } from '$lib/services/workflow/deploy';
   import { getDiscardDialogStrings, getPublishDialogStrings } from '$lib/services/workflow/dialogs';
+  import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
   import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
   import { discardWorkflowEntry } from '$lib/services/workflow/removal';
   import { publishReviewedEntry, updateWorkflowStatus } from '$lib/services/workflow/save';
@@ -46,7 +47,6 @@
     workflowPageLabelKey,
   } from '$lib/services/workflow/stages';
   import { canMoveToStatus, canPublish } from '$lib/services/workflow/validate';
-  import { getWorkflowErrorMessage } from '$lib/services/workflow/verify';
 
   /**
    * @import { UnpublishedEntry, WorkflowStatus } from '$lib/types/private';

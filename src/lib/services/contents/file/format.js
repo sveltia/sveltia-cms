@@ -1,4 +1,3 @@
-import { stringify as stringifyTOML } from 'smol-toml';
 import { Document, isMap, visit } from 'yaml';
 
 import { customFileFormatRegistry } from '$lib/services/api/registries';
@@ -16,6 +15,7 @@ import {
   restoreBigInts,
 } from '$lib/services/contents/file/integers';
 import { prependLeadingComment } from '$lib/services/contents/file/leading-comments';
+import { loadTomlLibraryFor, tomlLibrary } from '$lib/services/contents/file/toml';
 import { restoreTomlValueSources } from '$lib/services/contents/file/toml-sources';
 import {
   getJSONSourceText,
@@ -97,7 +97,10 @@ export const formatJSON = (obj, options = cmsConfig.current?.output?.json ?? {})
  */
 export const formatTOML = (obj) =>
   // Write an integer that a `number` can’t represent exactly as it was read
-  stringifyTOML(hasUnsafeIntegerSources() ? restoreBigInts(obj) : obj).trim();
+  tomlLibrary
+    .get()
+    .stringify(hasUnsafeIntegerSources() ? restoreBigInts(obj) : obj)
+    .trim();
 
 /**
  * Add the given comments to the keys of a YAML map and the maps nested in it, like Netlify/Decap
@@ -430,6 +433,8 @@ const formatWithBuiltInFormatter = ({ content, _file, comments, state = {} }) =>
  * content could not be formatted. Writing an empty file instead would wipe the entry’s content.
  */
 export const formatEntryFile = async ({ content, _file, comments, state }) => {
+  await loadTomlLibraryFor(_file.format);
+
   // An existing file of a collection in the `frontmatter` format is saved in the front matter
   // format it was read in, but the custom formatter is registered under the configured format. Fall
   // back to one registered for the detected format, which is what was used before

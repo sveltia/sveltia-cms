@@ -1,5 +1,4 @@
-import { createLazyModule } from '$lib/services/api/lazy-module';
-import { loadChunk } from '$lib/services/app/dependencies';
+import { createChunkModule } from '$lib/services/app/chunks';
 import github from '$lib/services/backends/git/github';
 import { scopeBackendService } from '$lib/services/backends/git/shared/scope';
 
@@ -42,14 +41,7 @@ const SERVICE_CHUNK_NAMES = {
 const serviceChunks = Object.fromEntries(
   [...new Set(Object.values(SERVICE_CHUNK_NAMES))].map((chunkName) => [
     chunkName,
-    createLazyModule({
-      /**
-       * Fetch the chunk.
-       * @returns {Promise<Record<string, BackendService>>} Services.
-       */
-      loader: () => loadChunk(chunkName),
-      notLoadedMessage: `The ${chunkName} chunk is not loaded yet.`,
-    }),
+    createChunkModule(chunkName),
   ]),
 );
 

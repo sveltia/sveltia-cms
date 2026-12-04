@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { detectWorkflowConflict } from '$lib/services/workflow/conflict';
-import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
+import { reloadUnpublishedEntries } from '$lib/services/workflow/operations';
 
 // `backend.current` is derived state, so it’s read-only on the real module. The mock stands in
 // with a plain object the tests can point at whichever backend they need
@@ -12,7 +12,7 @@ const { backend, getUnpublishedEntryByDraft } = vi.hoisted(() => ({
 
 vi.mock('$lib/services/backends', () => ({ backend }));
 vi.mock('$lib/services/workflow', () => ({ getUnpublishedEntryByDraft }));
-vi.mock('$lib/services/workflow/load', () => ({ reloadUnpublishedEntries: vi.fn() }));
+vi.mock('$lib/services/workflow/operations', () => ({ reloadUnpublishedEntries: vi.fn() }));
 
 /** The branch head the draft last committed. */
 const HEAD = 'abc123';

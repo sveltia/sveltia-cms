@@ -9,6 +9,7 @@ import { defaultExclude } from 'vitest/config';
 
 import { buildChunks, collectSharedModules } from './scripts/vite/chunks.js';
 import { getAppLocales, getDayjsLocales, yamlToJS } from './scripts/vite/locales.js';
+import { minifyComponentCss } from './scripts/vite/minify-css.js';
 import { buildNpm } from './scripts/vite/npm-build.js';
 import { copyPackageFiles, generateExtraFiles } from './scripts/vite/package-files.js';
 import { bundleSchema } from './scripts/vite/schema.js';
@@ -68,6 +69,7 @@ const getSharedPlugins = ({ cdn = false } = {}) => [
     ...svelteConfig,
     emitCss: false,
   }),
+  minifyComponentCss(),
   bundleSchema(),
   bundlePackageInfo(),
   bundleMimeTypes(),

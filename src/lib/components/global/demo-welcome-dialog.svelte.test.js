@@ -5,7 +5,7 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { DEMO_WELCOME_STORAGE_KEY, demoWelcomeNotice } from '$lib/services/app/onboarding';
-import { backendName } from '$lib/services/backends';
+import { backendName, loadBackendService } from '$lib/services/backends';
 
 import DemoWelcomeDialog from './demo-welcome-dialog.svelte';
 
@@ -20,6 +20,8 @@ describe('DemoWelcomeDialog', () => {
       href: '/seed/manifest.json',
     });
     document.head.append(seedLink);
+    // The test backend is kept in the `fs` chunk, which signing in loads first
+    await loadBackendService('test-repo');
     backendName.current = 'test-repo';
     demoWelcomeNotice.show.current = false;
     await LocalStorage.delete(DEMO_WELCOME_STORAGE_KEY);

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { parseXml, toArray } from '$lib/services/utils/xml';
+import { parseXml, toArray } from '$lib/services/integrations/media-libraries/cloud/shared/xml';
 
 describe('parseXml', () => {
   it('should parse simple XML to object', () => {

@@ -1,6 +1,6 @@
+import { getLazyOperations } from '$lib/services/integrations/media-libraries/cloud/operations';
+import { isS3ObjectUrl } from '$lib/services/integrations/media-libraries/cloud/s3/urls';
 import { ObjectStorageService } from '$lib/services/integrations/media-libraries/cloud/shared/service';
-
-import { isS3ObjectUrl, s3Operations } from './core';
 
 /**
  * @import { S3Config } from '$lib/types/private';
@@ -83,7 +83,7 @@ export class S3CompatibleService extends ObjectStorageService {
        */
       isConfigured: (config) => !!(config.access_key_id && config.bucket && config[requiredOption]),
       isConfigURL: isS3ObjectUrl,
-      operations: s3Operations,
+      operations: getLazyOperations('s3'),
     });
 
     this.requiredOption = requiredOption;

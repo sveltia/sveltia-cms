@@ -1,6 +1,5 @@
 import { toRaw } from '@sveltia/utils/object';
 import { compare } from '@sveltia/utils/string';
-import { TomlDate } from 'smol-toml';
 
 import { cmsConfig } from '$lib/services/config';
 import { getOrderFieldKey } from '$lib/services/contents/collection/entries/reorder/config';
@@ -19,6 +18,7 @@ import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/con
 import { convertMapLists, getMapKeyField } from '$lib/services/contents/fields/list/map';
 import { resolveFileConfig } from '$lib/services/contents/file/config';
 import { TOML_FORMATS } from '$lib/services/contents/file/constants';
+import { tomlLibrary } from '$lib/services/contents/file/toml';
 import { isFieldInLocale } from '$lib/services/contents/i18n/shared-values';
 import { getOrCreate } from '$lib/services/utils/cache';
 import {
@@ -148,7 +148,7 @@ export const copyProperty = ({
       // doesn’t support it, and an empty string may not be the expected value for a date field
       value = undefined;
     } else {
-      const tomlDate = new TomlDate(value);
+      const tomlDate = new (tomlLibrary.get().TomlDate)(value);
 
       // A date, a time or a date-time, with or without an offset, becomes a native TOML value. Any
       // other value, e.g. `TBD`, `2024-01` or `3:04 PM`, which a field without a date or a time can

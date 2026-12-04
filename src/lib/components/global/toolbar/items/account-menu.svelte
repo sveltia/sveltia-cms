@@ -13,7 +13,7 @@
   import { goto, openProductionSite } from '$lib/services/app/navigation';
   import { canShowMobileSignInDialog, showMobileSignInDialog } from '$lib/services/app/onboarding';
   import { backend, backendName } from '$lib/services/backends';
-  import { isDemoSite } from '$lib/services/backends/fs/seed';
+  import { isDemoSite } from '$lib/services/backends/fs/demo';
   import { user } from '$lib/services/user/account.svelte';
   import { signOut } from '$lib/services/user/auth.svelte';
   import { env } from '$lib/services/user/env.svelte';

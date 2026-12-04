@@ -1,8 +1,9 @@
-import { describe, expect, test, vi } from 'vitest';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 
 import { cmsConfig } from '$lib/services/config';
 import { copyProperty, serializeContent } from '$lib/services/contents/draft/save/serialize';
 import { formatEntryFile } from '$lib/services/contents/file/format';
+import { tomlLibrary } from '$lib/services/contents/file/toml';
 
 vi.mock('$lib/services/assets');
 vi.mock('$lib/services/config', () => ({
@@ -61,6 +62,11 @@ vi.mock('$lib/services/contents/fields/date-time/config', () => ({
  * @import { FlattenedEntryContent } from '$lib/types/private';
  * @import { Field } from '$lib/types/public';
  */
+
+// The TOML library is loaded before a TOML file is parsed or saved
+beforeAll(async () => {
+  await tomlLibrary.load();
+});
 
 describe('Test copyProperty()', () => {
   /** @type {Field[]} */

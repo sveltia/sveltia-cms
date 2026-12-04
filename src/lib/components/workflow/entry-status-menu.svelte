@@ -12,7 +12,7 @@
   import { env } from '$lib/services/user/env.svelte';
   import { WORKFLOW_STATUS_LABELS } from '$lib/services/workflow/constants';
   import { runWorkflowEditorAction } from '$lib/services/workflow/editor';
-  import { updateWorkflowStatus } from '$lib/services/workflow/save';
+  import { updateWorkflowStatus } from '$lib/services/workflow/operations';
   import { getStageOfEntry, getStagesOfEntry } from '$lib/services/workflow/stages';
   import { canMoveToStatus } from '$lib/services/workflow/validate';
 

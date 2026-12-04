@@ -1,5 +1,4 @@
-import { createLazyModule } from '$lib/services/api/lazy-module';
-import { loadChunk } from '$lib/services/app/dependencies';
+import { createChunkModule } from '$lib/services/app/chunks';
 
 /**
  * @import { LazyModule } from '$lib/services/api/lazy-module';
@@ -16,11 +15,4 @@ import { loadChunk } from '$lib/services/app/dependencies';
  * `getChunkModules()` in `scripts/vite/chunk-modules.js`.
  * @type {LazyModule<MapServices>}
  */
-export const mapServices = createLazyModule({
-  /**
-   * Fetch the chunk.
-   * @returns {Promise<MapServices>} Services.
-   */
-  loader: () => loadChunk('map'),
-  notLoadedMessage: 'The map chunk is not loaded yet.',
-});
+export const mapServices = createChunkModule('map');

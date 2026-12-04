@@ -1,5 +1,4 @@
-import { createLazyModule } from '$lib/services/api/lazy-module';
-import { loadChunk } from '$lib/services/app/dependencies';
+import { createChunkModule } from '$lib/services/app/chunks';
 import { cmsConfig } from '$lib/services/config';
 import { trimTrailingSlashes } from '$lib/services/utils/url';
 
@@ -140,14 +139,7 @@ export const takeEmailLinkCode = () => {
  * Loader of the `additions` chunk, which holds everything Sveltia CMS Additions needs, so a site
  * without it never downloads it.
  */
-const additionsChunk = createLazyModule({
-  /**
-   * Fetch the chunk.
-   * @returns {Promise<AdditionsChunk>} Chunk.
-   */
-  loader: () => loadChunk('additions'),
-  notLoadedMessage: 'The additions chunk is not loaded yet.',
-});
+const additionsChunk = createChunkModule('additions');
 
 /**
  * Load the `additions` chunk if the CMS works with Sveltia CMS Additions. It’s loaded along with

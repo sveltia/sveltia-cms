@@ -73,9 +73,13 @@ test.describe('update notification', () => {
         body: `<!doctype html><meta charset="utf-8"><script src="${UNPINNED_SCRIPT_URL}"></script>`,
       }),
     );
-    // The bundle, and anything it loads next to it, comes from the local build
-    await page.route('https://unpkg.com/@sveltia/cms/dist/**', async (route) => {
-      const path = new URL(route.request().url()).pathname.replace('/@sveltia/cms', '');
+    // The bundle, and anything it loads next to it, comes from the local build. A chunk, like the
+    // one holding the test backend, is requested from the CDN pinned to the running version
+    await page.route(/^https:\/\/unpkg\.com\/@sveltia\/cms(?:@[^/]+)?\/dist\//, async (route) => {
+      const path = new URL(route.request().url()).pathname.replace(
+        /^\/@sveltia\/cms(?:@[^/]+)?/,
+        '',
+      );
 
       await route.fulfill({ response: await route.fetch({ url: `${baseURL}${path}` }) });
     });

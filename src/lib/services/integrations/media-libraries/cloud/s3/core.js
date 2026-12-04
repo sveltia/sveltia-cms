@@ -1,13 +1,14 @@
 import { getHash } from '@sveltia/utils/crypto';
 
 import { getAssetKind } from '$lib/services/assets/kinds';
+import { buildObjectUrl } from '$lib/services/integrations/media-libraries/cloud/s3/urls';
 import { getRelativeKey } from '$lib/services/integrations/media-libraries/cloud/shared/keys';
 import { createObjectStorageOperations } from '$lib/services/integrations/media-libraries/cloud/shared/object-storage';
+import { parseXml, toArray } from '$lib/services/integrations/media-libraries/cloud/shared/xml';
 import { hmacSha256, toHex } from '$lib/services/utils/crypto';
 import { getBaseName } from '$lib/services/utils/file';
 import { assertResponseOK } from '$lib/services/utils/networking';
 import { encodePathSegments, encodeRFC3986, trimTrailingSlashes } from '$lib/services/utils/url';
-import { parseXml, toArray } from '$lib/services/utils/xml';
 
 /**
  * @import {
@@ -166,56 +167,6 @@ export const signedRequest = async ({
     headers: { ...headers, Authorization: authorization },
     ...(body && { body }),
   });
-};
-
-/**
- * Build base URL for S3 object.
- * @param {object} params Parameters.
- * @param {string} params.bucket Bucket name.
- * @param {string} params.key Object key.
- * @param {string} [params.endpoint] Custom endpoint.
- * @param {string} [params.region] AWS region.
- * @param {boolean} [params.forcePathStyle] Use path-style URLs.
- * @param {string} [params.publicUrl] Base URL for public access (overrides endpoint for asset
- * URLs). Used for Cloudflare R2 r2.dev or custom domain URLs.
- * @returns {string} Base URL.
- */
-export const buildObjectUrl = ({ bucket, key, endpoint, region, forcePathStyle, publicUrl }) => {
-  if (publicUrl) {
-    return `${trimTrailingSlashes(publicUrl)}/${key}`;
-  }
-
-  if (endpoint) {
-    return `${trimTrailingSlashes(endpoint)}/${bucket}/${key}`;
-  }
-
-  if (forcePathStyle) {
-    return `https://s3.${region}.amazonaws.com/${bucket}/${key}`;
-  }
-
-  return `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
-};
-
-/**
- * Whether the given URL points to an object in the configured bucket, through either the public
- * URL or the API endpoint.
- * @param {S3Config} config S3 configuration.
- * @param {string} url URL.
- * @returns {boolean} Result.
- */
-export const isS3ObjectUrl = (config, url) => {
-  const {
-    bucket,
-    region,
-    endpoint,
-    force_path_style: forcePathStyle,
-    public_url: publicUrl,
-  } = config;
-
-  return [
-    buildObjectUrl({ bucket, key: '', endpoint, region, forcePathStyle, publicUrl }),
-    buildObjectUrl({ bucket, key: '', endpoint, region, forcePathStyle }),
-  ].some((base) => url.startsWith(base));
 };
 
 /**

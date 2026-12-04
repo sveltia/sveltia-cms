@@ -35,12 +35,13 @@ import {
   unpublishedEntriesLoaded,
 } from '$lib/services/workflow';
 import { resetDeployingEntries } from '$lib/services/workflow/deploy';
-import { loadUnpublishedEntries, startLoadingPullRequests } from '$lib/services/workflow/load';
 import {
   forkedRepository,
   forkPermissionRequest,
   openAuthoringInitialized,
 } from '$lib/services/workflow/open-authoring';
+import { loadUnpublishedEntries } from '$lib/services/workflow/operations';
+import { startLoadingPullRequests } from '$lib/services/workflow/ready';
 
 /**
  * @import {

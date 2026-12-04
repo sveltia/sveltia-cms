@@ -10,6 +10,7 @@ import {
   SUPPORTED_TYPES,
 } from '$lib/services/config/constants';
 import { parseTOML, parseYAML } from '$lib/services/contents/file/parse';
+import { tomlLibrary } from '$lib/services/contents/file/toml';
 import { env } from '$lib/services/user/env.svelte';
 import { isSecureURL } from '$lib/services/utils/networking';
 import { makeLink } from '$lib/services/utils/string';
@@ -95,6 +96,16 @@ export const fetchFile = async (
     throw new Error(errorMessage, {
       cause: new Error(_('config.error.fetch_failed_not_ok', { values: { status } })),
     });
+  }
+
+  // The TOML parser is fetched separately, which counts as retrieving the file rather than parsing
+  // it if it fails
+  if (type === 'application/toml') {
+    try {
+      await tomlLibrary.load();
+    } catch (ex) {
+      throw new Error(errorMessage, { cause: ex });
+    }
   }
 
   let schemaMissing = false;

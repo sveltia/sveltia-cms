@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { sharedCredentials } from '$lib/services/additions/credentials.svelte';
 import { loadAdditions } from '$lib/services/app/additions';
-import { backendName } from '$lib/services/backends';
+import { backendName, checkLocalGitStatus as checkStatus } from '$lib/services/backends';
 import { checkLocalGitStatus } from '$lib/services/backends/fs/local';
 import { cmsConfig } from '$lib/services/config';
 import { prefs } from '$lib/services/user/prefs.svelte';
@@ -17,6 +17,12 @@ vi.mock('$lib/services/backends/fs/local', async (importOriginal) => ({
 }));
 
 describe('DeveloperPanel', () => {
+  beforeAll(async () => {
+    // Load the `fs` chunk the status comes from, so a check doesn’t wait for it and finish after
+    // the test that started it
+    await checkStatus();
+  });
+
   beforeEach(() => {
     prefs.devModeEnabled = false;
     // Turned on, unless a test says otherwise

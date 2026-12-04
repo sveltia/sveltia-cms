@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import { cmsConfig } from '$lib/services/config';
 import {
@@ -9,6 +9,7 @@ import {
   formatYAML,
 } from '$lib/services/contents/file/format';
 import { _resetUnsafeIntegerSources, toNumber } from '$lib/services/contents/file/integers';
+import { tomlLibrary } from '$lib/services/contents/file/toml';
 import { SourcedValue } from '$lib/services/contents/file/value-sources';
 
 /**
@@ -31,6 +32,11 @@ const object = {
   options: [1, 2, 3],
   image: { alt: 'flower', src: 'flower.jpg' },
 };
+
+// The TOML library is loaded before a TOML file is parsed or saved
+beforeAll(async () => {
+  await tomlLibrary.load();
+});
 
 describe('Test formatJSON()', () => {
   test('no options', () => {

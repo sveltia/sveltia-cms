@@ -1,6 +1,5 @@
 import { toRaw } from '@sveltia/utils/object';
 import { escapeRegExp } from '@sveltia/utils/string';
-import { parse as libParseTOML } from 'smol-toml';
 import { parse as libParseYAML, parseDocument } from 'yaml';
 
 import { customFileFormatRegistry } from '$lib/services/api/registries';
@@ -20,6 +19,7 @@ import {
 } from '$lib/services/contents/file/integers';
 import { rememberLeadingComment } from '$lib/services/contents/file/leading-comments';
 import { fileStates, updateFileState } from '$lib/services/contents/file/state';
+import { loadTomlLibraryFor, tomlLibrary } from '$lib/services/contents/file/toml';
 import { rememberTomlValueSources } from '$lib/services/contents/file/toml-sources';
 import {
   collectJSONFloatSources,
@@ -86,7 +86,7 @@ export const parseJSON = (str, path) => {
  * @see {@link rememberTomlValueSources}
  */
 export const parseTOML = (str, path) => {
-  const parsed = replaceBigInts(libParseTOML(str, { integersAsBigInt: 'asNeeded' }));
+  const parsed = replaceBigInts(tomlLibrary.get().parse(str, { integersAsBigInt: 'asNeeded' }));
 
   if (path !== undefined) {
     rememberTomlValueSources({ path, str, parsed });
@@ -418,6 +418,8 @@ export const parseEntryFile = async ({ text = '', path, folder }) => {
     if (isDetected) {
       format = detectFrontMatterFormat(trimmedText);
     }
+
+    await loadTomlLibraryFor(format);
 
     if (FRONTMATTER_FORMATS.includes(/** @type {any} */ (format))) {
       const { content, hasFrontMatter } = parseFrontMatterBlock({

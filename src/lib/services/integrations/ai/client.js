@@ -10,7 +10,7 @@ import {
   messages,
   responses,
 } from '$lib/services/integrations/ai/api';
-import { generateContent } from '$lib/services/integrations/ai/google';
+import { generateContent } from '$lib/services/integrations/ai/google-api';
 
 /**
  * @import { AiCompletionOptions, AiModel, AiService } from '$lib/types/private';

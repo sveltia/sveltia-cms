@@ -23,10 +23,10 @@ import {
 import { fetchBlob, fetchDirSHA, fetchFiles } from '$lib/services/backends/git/github/files';
 import { getBaseURLs, repository } from '$lib/services/backends/git/github/repository';
 import { checkStatus, STATUS_DASHBOARD_URL } from '$lib/services/backends/git/github/status';
-import workflow from '$lib/services/backends/git/github/workflow';
 import { initGitBackend } from '$lib/services/backends/git/shared/init';
 import { toRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { cmsConfig } from '$lib/services/config';
+import { getLazyWorkflowService } from '$lib/services/workflow/backend';
 
 /**
  * Path of the Sveltia CMS Additions endpoint whose `/authorize` part is replaced with `/token` to
@@ -121,5 +121,5 @@ export default {
   triggerDeployment,
   fetchBranchHeadSHA,
   fetchDeployments,
-  workflow,
+  workflow: getLazyWorkflowService('githubWorkflow'),
 };

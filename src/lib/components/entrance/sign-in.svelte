@@ -5,8 +5,8 @@
 
   import { DOCS_BASE_URL } from '$lib/services/app';
   import { getAdditions } from '$lib/services/app/additions';
-  import { loadBackendService } from '$lib/services/backends';
-  import { isDemoSite } from '$lib/services/backends/fs/seed';
+  import { loadBackendService, preloadFileSystemBackends } from '$lib/services/backends';
+  import { isDemoSite } from '$lib/services/backends/fs/demo';
   import { cancelAuthorization } from '$lib/services/backends/git/shared/auth';
   import { cmsConfig } from '$lib/services/config';
   import {
@@ -89,6 +89,12 @@
         // The automatic sign-in loads the same service and reports the failure
       },
     );
+  });
+
+  $effect(() => {
+    if (showLocalBackendOption && env.isLocalBackendSupported) {
+      preloadFileSystemBackends();
+    }
   });
 
   $effect(() => {

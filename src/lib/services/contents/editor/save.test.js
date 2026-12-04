@@ -8,7 +8,7 @@ import { validateDraft } from '$lib/services/contents/draft/validate';
 import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
 import { duplicateEntryDraft, saveEntryDraftFlow } from '$lib/services/contents/editor/save';
 import { env } from '$lib/services/user/env.svelte';
-import { publishWorkflowEntry, updateWorkflowStatus } from '$lib/services/workflow/save';
+import { publishWorkflowEntry, updateWorkflowStatus } from '$lib/services/workflow/operations';
 
 vi.mock('$lib/services/contents/draft/create/duplicate', () => ({ duplicateDraft: vi.fn() }));
 vi.mock('$lib/services/contents/draft/save', () => ({ saveEntry: vi.fn() }));
@@ -19,11 +19,11 @@ vi.mock('$lib/services/contents/draft/validate/reveal', () => ({
 vi.mock('$lib/services/contents/editor/pending', () => ({
   awaitPendingFieldUpdates: vi.fn(async () => {}),
 }));
-vi.mock('$lib/services/workflow/save', () => ({
+vi.mock('$lib/services/workflow/operations', () => ({
   publishWorkflowEntry: vi.fn(),
   updateWorkflowStatus: vi.fn(),
 }));
-vi.mock('$lib/services/workflow/verify', () => ({
+vi.mock('$lib/services/workflow/errors', () => ({
   getWorkflowErrorMessage: vi.fn((ex, fallback) => `${fallback}: ${ex.message}`),
 }));
 

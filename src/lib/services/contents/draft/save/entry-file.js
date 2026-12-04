@@ -5,6 +5,7 @@ import {
 } from '$lib/services/contents/draft/save/content';
 import { serializeContent } from '$lib/services/contents/draft/save/serialize';
 import { formatEntryFile } from '$lib/services/contents/file/format';
+import { loadTomlLibraryFor } from '$lib/services/contents/file/toml';
 
 /**
  * @import {
@@ -34,8 +35,12 @@ import { formatEntryFile } from '$lib/services/contents/file/format';
  * {@link formatEntryFile}.
  * @returns {Promise<string>} Formatted file data.
  */
-export const formatEntryData = ({ draft, config, _file, entry, locale, state }) =>
-  formatEntryFile(
+export const formatEntryData = async ({ draft, config, _file, entry, locale, state }) => {
+  // The content is serialized for the format right away, which takes the TOML library for a TOML
+  // file
+  await loadTomlLibraryFor(_file.format);
+
+  return formatEntryFile(
     // The format of `_file` is the one the file is actually saved in, e.g. the front matter format
     // detected in an existing file of a collection in the `frontmatter` format
     locale === undefined
@@ -57,3 +62,4 @@ export const formatEntryData = ({ draft, config, _file, entry, locale, state }) 
           state,
         },
   );
+};

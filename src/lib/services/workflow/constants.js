@@ -50,3 +50,20 @@ export const WORKFLOW_STATUS_LABELS = {
   pending_publish: 'status.ready',
   pending_deletion: 'status.pending_deletion',
 };
+
+/**
+ * How long the unpublished entries are taken to be fresh, in milliseconds, unless the configured
+ * branch has moved in the meantime. Listing the pull requests costs a couple of requests rather
+ * than the one small request a branch check does, so they’re not listed on every check: a merge
+ * made on the Git service moves the branch, which prompts a reload on the next check anyway, and
+ * this interval catches the rest — a pull request opened, closed or relabelled by someone else.
+ */
+export const WORKFLOW_CHECK_INTERVAL = 5 * 60 * 1000;
+
+/**
+ * Shortest gap between two reloads prompted by the user coming back to the tab, in milliseconds.
+ * The user may well have been on the Git service, reviewing or merging, so the board is brought up
+ * to date then rather than on the next scheduled check, but switching tabs back and forth shouldn’t
+ * send a burst of requests.
+ */
+export const WORKFLOW_RETURN_GAP = 30 * 1000;

@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   backend,
   backendName,
+  checkLocalGitStatus,
   loadBackendService,
+  preloadFileSystemBackends,
   selectBackend,
   unsupportedBackends,
   validBackendNames,
@@ -33,8 +35,11 @@ describe('Backend Services Index', () => {
   });
 
   describe('loadBackendService', () => {
-    test('returns the backends that are always bundled', async () => {
+    test('returns the backend that is always bundled', async () => {
       await expect(loadBackendService('github')).resolves.toBe(gitBackendServices.github);
+    });
+
+    test('loads the test backend kept in the `fs` chunk', async () => {
       await expect(loadBackendService('test-repo')).resolves.toBe(testRepo);
     });
 
@@ -59,6 +64,20 @@ describe('Backend Services Index', () => {
 
     test('returns nothing for an unknown backend', async () => {
       await expect(loadBackendService('unknown')).resolves.toBeUndefined();
+    });
+  });
+
+  describe('preloadFileSystemBackends', () => {
+    test('starts loading the `fs` chunk in the background', async () => {
+      preloadFileSystemBackends();
+
+      await expect(loadBackendService('local')).resolves.toBe(local);
+    });
+  });
+
+  describe('checkLocalGitStatus', () => {
+    test('gets nothing before the user has signed in with the local backend', async () => {
+      await expect(checkLocalGitStatus()).resolves.toBeUndefined();
     });
   });
 

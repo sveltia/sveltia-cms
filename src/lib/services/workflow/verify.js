@@ -1,9 +1,6 @@
-import { _ } from '@sveltia/i18n';
-
 import { getAssetFolder } from '$lib/services/assets/folders';
 import { isInCmsFolder } from '$lib/services/assets/reserved';
 import { allAssets } from '$lib/services/assets/state';
-import { getErrorMessage } from '$lib/services/backends/git/shared/errors';
 import { toFileListItem } from '$lib/services/backends/git/shared/tree';
 import { createFileList } from '$lib/services/backends/process';
 import { findEntryByPaths } from '$lib/services/contents';
@@ -18,6 +15,7 @@ import { planCascadeDelete } from '$lib/services/contents/entry/relations/cascad
 import { collectRenameTargets } from '$lib/services/contents/entry/relations/cascade/update';
 import { getDeletionSelection, getEditedCompanionPaths } from '$lib/services/workflow';
 import { getEntryAssetVersion, getUsedAssetPaths } from '$lib/services/workflow/assets';
+import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
 
 /**
  * @import {
@@ -31,12 +29,6 @@ import { getEntryAssetVersion, getUsedAssetPaths } from '$lib/services/workflow/
  * WorkflowMergeState,
  * } from '$lib/types/private';
  */
-
-/**
- * Message of the error thrown when publishing is refused, whose `cause` is a
- * {@link PublishRefusal}.
- */
-export const PUBLISH_REFUSED = 'publish_refused';
 
 /**
  * Why publishing an entry was refused.
@@ -455,25 +447,4 @@ export const checkReviewedHead = (entry, headSHA) => {
   if (entry.workflow.pullRequest.headSHA !== headSHA) {
     throw createRefusal({ reason: 'entry_changed', paths: [] });
   }
-};
-
-/**
- * Get the message to show when an Editorial Workflow action has failed. A refused publish says what
- * the pull request holds, and a localized error from the backend what stands in the way, e.g.
- * another request open from the workflow branch, neither of which trying again would change. See
- * {@link getErrorMessage}.
- * @param {any} ex Error thrown by the action.
- * @param {string} fallback I18n key of the message for any other failure.
- * @returns {string} Localized message.
- */
-export const getWorkflowErrorMessage = (ex, fallback) => {
-  if (ex?.message !== PUBLISH_REFUSED) {
-    return getErrorMessage(ex, fallback);
-  }
-
-  return _(
-    /** @type {PublishRefusal} */ (ex.cause).reason === 'entry_changed'
-      ? 'workflow.publish_refused_entry_changed'
-      : 'workflow.publish_refused_other_changes',
-  );
 };

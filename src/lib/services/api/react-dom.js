@@ -1,5 +1,4 @@
-import { createLazyModule } from '$lib/services/api/lazy-module';
-import { loadChunk } from '$lib/services/app/dependencies';
+import { createChunkModule } from '$lib/services/app/chunks';
 
 /**
  * @import { LazyModule } from '$lib/services/api/lazy-module';
@@ -15,12 +14,7 @@ import { loadChunk } from '$lib/services/app/dependencies';
  * of the main bundle and fetched as a separate chunk when one of those is registered or used.
  * @type {LazyModule<ReactDomModule>}
  */
-const reactDom = createLazyModule({
-  /**
-   * Fetch the library chunk.
-   * @returns {Promise<ReactDomModule>} The module.
-   */
-  loader: () => loadChunk('react-dom'),
+const reactDom = createChunkModule('react-dom', {
   notLoadedMessage: 'react-dom is not loaded yet. Call `loadReactDom()` first.',
 });
 

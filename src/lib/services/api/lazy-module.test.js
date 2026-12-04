@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { createLazyModule } from '$lib/services/api/lazy-module';
+import { createLazyMethods, createLazyModule } from '$lib/services/api/lazy-module';
 
 describe('createLazyModule', () => {
   test('starts out not loaded and `get` throws the given message', () => {
@@ -136,5 +136,38 @@ describe('createLazyModule', () => {
     expect(a.get()).toBe('a');
     expect(b.loaded.current).toBe(false);
     expect(() => b.get()).toThrow('B not loaded');
+  });
+});
+
+describe('createLazyMethods', () => {
+  test('loads the module before calling the method on the picked object', async () => {
+    const service = { list: vi.fn(async (/** @type {string} */ path) => [path]) };
+    const loader = vi.fn(async () => ({ services: { s3: service } }));
+    const lazyModule = createLazyModule({ loader, notLoadedMessage: 'Not loaded' });
+
+    const methods = createLazyMethods(lazyModule, (module) => module.services.s3, [
+      'list',
+      'upload',
+    ]);
+
+    expect(Object.keys(methods)).toEqual(['list', 'upload']);
+    expect(loader).not.toHaveBeenCalled();
+    await expect(methods.list('images')).resolves.toEqual(['images']);
+    expect(service.list).toHaveBeenCalledExactlyOnceWith('images');
+    await methods.list('files');
+    expect(loader).toHaveBeenCalledOnce();
+  });
+
+  test('rejects when the module can’t be loaded', async () => {
+    const error = new Error('Failed to fetch');
+
+    const lazyModule = createLazyModule({
+      loader: vi.fn().mockRejectedValue(error),
+      notLoadedMessage: '',
+    });
+
+    const { list } = createLazyMethods(lazyModule, (module) => module, ['list']);
+
+    await expect(list()).rejects.toBe(error);
   });
 });

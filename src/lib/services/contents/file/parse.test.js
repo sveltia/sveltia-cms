@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { FRONTMATTER_DELIMITER_MAP } from '$lib/services/contents/file/constants';
 import {
@@ -22,6 +22,7 @@ import {
   parseYAML,
 } from '$lib/services/contents/file/parse';
 import { fileStates, updateFileState } from '$lib/services/contents/file/state';
+import { tomlLibrary } from '$lib/services/contents/file/toml';
 
 // Mock external dependencies
 
@@ -57,6 +58,11 @@ vi.mock('$lib/services/contents/file/config', () => ({
 vi.mock('$lib/services/contents/collection/entries/index-file', () => ({
   isCollectionIndexFilePath: vi.fn(() => false),
 }));
+
+// The TOML library is loaded before a TOML file is parsed or saved
+beforeAll(async () => {
+  await tomlLibrary.load();
+});
 
 describe('Test parseJSON()', () => {
   test('parses valid JSON', () => {

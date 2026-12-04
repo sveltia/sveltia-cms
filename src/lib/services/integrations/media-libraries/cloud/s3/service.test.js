@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { cmsConfig } from '$lib/services/config/state';
 
-import { isS3ObjectUrl, s3Operations } from './core';
+import { s3Operations } from './core';
 import { S3CompatibleService } from './service';
+import { isS3ObjectUrl } from './urls';
 
 /**
  * @import { S3Config } from '$lib/types/private';
@@ -27,6 +28,9 @@ vi.mock('./core', () => ({
     createFolder: vi.fn(),
     deleteFolder: vi.fn(),
   },
+}));
+
+vi.mock('./urls', () => ({
   isS3ObjectUrl: vi.fn(() => true),
 }));
 

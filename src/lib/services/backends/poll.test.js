@@ -3,11 +3,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { checkForRemoteChanges, MIN_CHECK_GAP } from '$lib/services/backends/refresh';
-import {
-  checkForWorkflowChanges,
-  WORKFLOW_CHECK_INTERVAL,
-  WORKFLOW_RETURN_GAP,
-} from '$lib/services/workflow/load';
+import { WORKFLOW_CHECK_INTERVAL, WORKFLOW_RETURN_GAP } from '$lib/services/workflow/constants';
+import { checkForWorkflowChanges } from '$lib/services/workflow/operations';
 
 import { REMOTE_CHECK_INTERVAL, startRemoteChangePolling, stopRemoteChangePolling } from './poll';
 
@@ -15,10 +12,8 @@ vi.mock('$lib/services/backends/refresh', () => ({
   checkForRemoteChanges: vi.fn(),
   MIN_CHECK_GAP: 10 * 1000,
 }));
-vi.mock('$lib/services/workflow/load', () => ({
+vi.mock('$lib/services/workflow/operations', () => ({
   checkForWorkflowChanges: vi.fn(),
-  WORKFLOW_CHECK_INTERVAL: 5 * 60 * 1000,
-  WORKFLOW_RETURN_GAP: 30 * 1000,
 }));
 
 /**

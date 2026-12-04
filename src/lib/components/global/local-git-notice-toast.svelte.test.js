@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
-import { localGitNotice } from '$lib/services/backends/fs/git';
+import { localGitNotice } from '$lib/services/backends/fs/git/notice';
 import { waitForToastsToHide } from '$lib/test/toast';
 
 import LocalGitNoticeToast from './local-git-notice-toast.svelte';

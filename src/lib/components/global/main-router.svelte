@@ -24,7 +24,7 @@
   import MobileSignInDialog from '$lib/components/menu/mobile-sign-in-dialog.svelte';
   import SearchPage from '$lib/components/search/search-page.svelte';
   import SettingsPage from '$lib/components/settings/settings-page.svelte';
-  import WorkflowPage from '$lib/components/workflow/workflow-page.svelte';
+  import WorkflowPageLoader from '$lib/components/workflow/workflow-page-loader.svelte';
   import { getAdditions } from '$lib/services/app/additions';
   import { getAdminSections } from '$lib/services/app/admin';
   import { getCustomPageId, selectedCustomPageId } from '$lib/services/app/custom-pages';
@@ -53,7 +53,7 @@
       : searchMode.current
         ? { contents: ContentsPage, assets: AssetsPage }[searchMode.current]
         : SearchPage,
-    workflow: WorkflowPage,
+    workflow: WorkflowPageLoader,
     pages: CustomPage,
     // Only for those who can see any of its sections; for anyone else, it’s a dead link
     ...(getAdminSections().length ? { admin: AdminPage } : {}),

@@ -3,8 +3,8 @@ import {
   UPDATE_TOAST_DEFAULT_STATE,
 } from '$lib/services/contents/collection/data';
 import { goBackFromEntryEditor } from '$lib/services/contents/editor/back';
+import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
 import { isEntryAlreadyPublished } from '$lib/services/workflow/open-authoring';
-import { getWorkflowErrorMessage } from '$lib/services/workflow/verify';
 
 /**
  * @import { EntryDraftState } from '$lib/services/contents/draft/state.svelte';

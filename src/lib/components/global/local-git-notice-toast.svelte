@@ -7,8 +7,8 @@
   import { _ } from '@sveltia/i18n';
   import { Alert, Toast } from '@sveltia/ui';
 
-  import { localGitNotice } from '$lib/services/backends/fs/git';
   import { getLocalGitReasonLabel } from '$lib/services/backends/fs/git/messages';
+  import { localGitNotice } from '$lib/services/backends/fs/git/notice';
 
   let showToast = $state(false);
   /**

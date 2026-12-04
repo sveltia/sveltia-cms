@@ -13,7 +13,7 @@ import {
 import { ENTRY_ALREADY_PUBLISHED } from '$lib/services/workflow/open-authoring';
 
 vi.mock('$lib/services/contents/editor/back', () => ({ goBackFromEntryEditor: vi.fn() }));
-vi.mock('$lib/services/workflow/verify', () => ({
+vi.mock('$lib/services/workflow/errors', () => ({
   getWorkflowErrorMessage: vi.fn((ex, fallback) => `${fallback}: ${ex.message}`),
 }));
 

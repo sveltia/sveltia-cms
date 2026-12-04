@@ -43,7 +43,7 @@ import {
   isWorkflowDraft,
 } from '$lib/services/workflow';
 import { detectWorkflowConflict } from '$lib/services/workflow/conflict';
-import { saveWorkflowChanges } from '$lib/services/workflow/save';
+import { saveWorkflowChanges } from '$lib/services/workflow/operations';
 
 /**
  * @import {

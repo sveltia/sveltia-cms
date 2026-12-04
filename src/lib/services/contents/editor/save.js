@@ -10,9 +10,9 @@ import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending'
 import { getEntryEditorPath, getNewEntryPath } from '$lib/services/contents/editor/route';
 import { getSaveFailure } from '$lib/services/contents/editor/toolbar';
 import { env } from '$lib/services/user/env.svelte';
-import { publishWorkflowEntry, updateWorkflowStatus } from '$lib/services/workflow/save';
+import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
+import { publishWorkflowEntry, updateWorkflowStatus } from '$lib/services/workflow/operations';
 import { getEntryStage, getNextStage } from '$lib/services/workflow/stages';
-import { getWorkflowErrorMessage } from '$lib/services/workflow/verify';
 
 /**
  * @import { Entry, EntryDraft, UnpublishedEntry, WorkflowStatus } from '$lib/types/private';

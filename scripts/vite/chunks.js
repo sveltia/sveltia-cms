@@ -10,6 +10,7 @@ import svelteConfig from '../../svelte.config.js';
 
 import { getChunkModules } from './chunk-modules.js';
 import { yamlToJS } from './locales.js';
+import { minifyComponentCss } from './minify-css.js';
 import { readPackageJson, virtualModule } from './utils.js';
 
 /**
@@ -38,9 +39,18 @@ const CHUNKS = Object.fromEntries(
  */
 const APP_CHUNK_DIRS = {
   additions: ['src/lib/components/additions', 'src/lib/services/additions'],
+  ai: ['src/lib/services/integrations/ai', 'src/lib/services/integrations/translators'],
+  'cloud-storage': ['src/lib/services/integrations/media-libraries/cloud'],
+  fs: ['src/lib/services/backends/fs'],
   gitea: ['src/lib/services/backends/git/gitea'],
   gitlab: ['src/lib/services/backends/git/gitlab'],
   map: ['src/lib/services/contents/fields/map'],
+  workflow: [
+    'src/lib/components/workflow',
+    'src/lib/services/backends/git/github',
+    'src/lib/services/backends/git/shared',
+    'src/lib/services/workflow',
+  ],
 };
 
 /**
@@ -296,6 +306,7 @@ export const buildChunks = ({ resolve }) => ({
         shareMainModules(),
         yamlToJS(),
         svelte({ ...svelteConfig, emitCss: false }),
+        minifyComponentCss(),
       ],
       build: {
         outDir: CHUNKS_DIR,

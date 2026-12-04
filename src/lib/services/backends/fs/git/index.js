@@ -1,10 +1,10 @@
 import { findLfsTrackedPath } from '$lib/services/backends/fs/git/attributes';
 import { commitSavedChanges, getAddedPaths } from '$lib/services/backends/fs/git/commit';
 import { INDEX_LOCK_PATH } from '$lib/services/backends/fs/git/constants';
+import { localGitNotice } from '$lib/services/backends/fs/git/notice';
 import { inspectRepository } from '$lib/services/backends/fs/git/repository';
 import { toRepoChanges } from '$lib/services/backends/root-dir';
 import { createConcurrencyLimiter } from '$lib/services/utils/scheduling';
-import { createRawState } from '$lib/services/utils/state.svelte';
 
 /**
  * @import {
@@ -13,19 +13,11 @@ import { createRawState } from '$lib/services/utils/state.svelte';
  * FileChange,
  * GitFileSystem,
  * LocalGitInspection,
- * LocalGitNotice,
  * LocalGitStatus,
  * } from '$lib/types/private';
  */
 
 export { clearLocalGitCache } from '$lib/services/backends/fs/git/repository';
-
-/**
- * Notice for the user when their changes have been saved but not committed. A new object is
- * assigned every time, so the same notice is shown again for the next save.
- * @type {{ current: LocalGitNotice | undefined }}
- */
-export const localGitNotice = createRawState();
 
 /**
  * Add an operation to the queue. The operations run one at a time, so a commit doesn’t find the

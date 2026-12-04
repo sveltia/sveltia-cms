@@ -1,0 +1,9 @@
+/**
+ * Entry point of the `ai` chunk, built separately from the main bundle and loaded on demand, as
+ * only a user who has entered an API key for a translation service needs it: the requests to
+ * Google Cloud Translation and the AI services. The services themselves, which the settings and
+ * the editor list, stay in the main bundle, see `aiServices`. The modules it shares with the rest
+ * of the app come from the main bundle, see `shareMainModules()` in `scripts/vite/chunks.js`.
+ */
+export { translateWithAi } from '$lib/services/integrations/translators/ai-translation-api';
+export { translateWithGoogle } from '$lib/services/integrations/translators/google-api';

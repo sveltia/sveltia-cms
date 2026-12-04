@@ -1,9 +1,6 @@
 import { checkForRemoteChanges, MIN_CHECK_GAP } from '$lib/services/backends/refresh';
-import {
-  checkForWorkflowChanges,
-  WORKFLOW_CHECK_INTERVAL,
-  WORKFLOW_RETURN_GAP,
-} from '$lib/services/workflow/load';
+import { WORKFLOW_CHECK_INTERVAL, WORKFLOW_RETURN_GAP } from '$lib/services/workflow/constants';
+import { checkForWorkflowChanges } from '$lib/services/workflow/operations';
 
 /**
  * How often to ask the backend whether the configured branch has moved, in milliseconds. One small

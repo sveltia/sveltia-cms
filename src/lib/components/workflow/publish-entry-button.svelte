@@ -12,7 +12,7 @@
   import { getPublishAction, publishingBranches } from '$lib/services/workflow';
   import { getPublishDialogStrings } from '$lib/services/workflow/dialogs';
   import { runWorkflowEditorAction } from '$lib/services/workflow/editor';
-  import { publishReviewedEntry } from '$lib/services/workflow/save';
+  import { publishReviewedEntry } from '$lib/services/workflow/operations';
   import { canPublish } from '$lib/services/workflow/validate';
 
   /**

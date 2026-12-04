@@ -1,7 +1,8 @@
 import { parse, stringify, TomlDate } from 'smol-toml';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
 import { fileStates } from '$lib/services/contents/file/state';
+import { tomlLibrary } from '$lib/services/contents/file/toml';
 import {
   rememberTomlValueSources,
   restoreTomlValueSources,
@@ -24,6 +25,11 @@ const remember = (str) => {
 
 beforeEach(() => {
   fileStates.clear();
+});
+
+// The TOML library is loaded before a TOML file is parsed or saved
+beforeAll(async () => {
+  await tomlLibrary.load();
 });
 
 describe('rememberTomlValueSources()', () => {

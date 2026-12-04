@@ -4,7 +4,7 @@ import { isAdditionsEnabled } from '$lib/services/app/additions';
 import { LOCAL_STORAGE_KEY_PREFIX } from '$lib/services/app/cache';
 import { getUISettingsDB } from '$lib/services/app/ui-settings';
 import { backend } from '$lib/services/backends';
-import { isDemoSite } from '$lib/services/backends/fs/seed';
+import { isDemoSite } from '$lib/services/backends/fs/demo';
 import { user } from '$lib/services/user/account.svelte';
 import { env } from '$lib/services/user/env.svelte';
 import { createDerivedState, createRawState } from '$lib/services/utils/state.svelte';

@@ -5,7 +5,7 @@ import {
   getBackupDatabaseName,
   TEST_BACKEND_NAME,
   TEST_BACKEND_ROOT_DIR_NAME,
-} from '$lib/services/backends/fs/test';
+} from '$lib/services/backends/fs/test-constants';
 import { gitBackendServices } from '$lib/services/backends/git/services';
 import { LEGACY_USER_STORAGE_KEYS } from '$lib/services/user/constants';
 

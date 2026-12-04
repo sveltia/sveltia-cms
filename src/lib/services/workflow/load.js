@@ -1,9 +1,7 @@
 import equal from 'fast-deep-equal';
 
-import { backend } from '$lib/services/backends';
 import { createStaleCheck, repositoryHead } from '$lib/services/backends/git/shared/head';
 import { checkForRemoteChanges } from '$lib/services/backends/refresh';
-import { cmsConfig } from '$lib/services/config';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import {
@@ -11,11 +9,11 @@ import {
   publishingBranches,
   unpublishedEntriesLoaded,
   unpublishedEntriesLoading,
-  workflowEnabled,
 } from '$lib/services/workflow';
 import { mergeWorkflowAssets, removeWorkflowAssets } from '$lib/services/workflow/assets';
+import { WORKFLOW_CHECK_INTERVAL } from '$lib/services/workflow/constants';
 import { convertPullRequests } from '$lib/services/workflow/entries';
-import { openAuthoringInitialized } from '$lib/services/workflow/open-authoring';
+import { getReadyWorkflow, startLoadingPullRequests } from '$lib/services/workflow/ready';
 
 /**
  * @import {
@@ -25,23 +23,6 @@ import { openAuthoringInitialized } from '$lib/services/workflow/open-authoring'
  * WorkflowPullRequest,
  * } from '$lib/types/private';
  */
-
-/**
- * How long the unpublished entries are taken to be fresh, in milliseconds, unless the configured
- * branch has moved in the meantime. Listing the pull requests costs a couple of requests rather
- * than the one small request a branch check does, so they’re not listed on every check: a merge
- * made on the Git service moves the branch, which prompts a reload on the next check anyway, and
- * this interval catches the rest — a pull request opened, closed or relabelled by someone else.
- */
-export const WORKFLOW_CHECK_INTERVAL = 5 * 60 * 1000;
-
-/**
- * Shortest gap between two reloads prompted by the user coming back to the tab, in milliseconds.
- * The user may well have been on the Git service, reviewing or merging, so the board is brought up
- * to date then rather than on the next scheduled check, but switching tabs back and forth shouldn’t
- * send a burst of requests.
- */
-export const WORKFLOW_RETURN_GAP = 30 * 1000;
 
 /**
  * When the unpublished entries were last loaded, as a Unix timestamp in milliseconds, and the head
@@ -69,61 +50,6 @@ const recordLoad = (head) => {
 export const _resetWorkflowLoadState = () => {
   lastLoad = { time: 0, head: '' };
   pendingReload = undefined;
-};
-
-/**
- * Check whether the pull requests can be listed yet. With Open Authoring, whether they live in the
- * signed-in user’s fork or, for a maintainer, in the configured repository is only found out while
- * the files are being fetched; listing them before that would look in the wrong repository.
- * @returns {boolean} Result.
- */
-const isWorkflowReady = () => {
-  const { backend: backendConfig } = cmsConfig.current ?? {};
-
-  const openAuthoringConfigured =
-    !!backendConfig && 'open_authoring' in backendConfig && !!backendConfig.open_authoring;
-
-  return !openAuthoringConfigured || openAuthoringInitialized.current;
-};
-
-/**
- * Get the backend’s workflow service, if Editorial Workflow is enabled and the pull requests can be
- * listed yet.
- * @returns {NonNullable<BackendService['workflow']> | undefined} Workflow service, or `undefined`
- * if it’s not in use or not ready.
- */
-const getReadyWorkflow = () => {
-  const workflow = backend.current?.workflow;
-
-  return workflowEnabled.current && workflow && isWorkflowReady() ? workflow : undefined;
-};
-
-/**
- * Start retrieving the backend’s open pull requests, if Editorial Workflow is enabled. Listing them
- * doesn’t depend on the published entries, so this is called before the files are fetched and the
- * request overlaps that work; {@link loadUnpublishedEntries} then picks the result up once the
- * entries are there to match the pull requests against.
- * @returns {Promise<WorkflowPullRequest[]> | undefined} Pull requests, or `undefined` if the
- * feature is not in use or the listing can’t start yet, in which case
- * {@link loadUnpublishedEntries} requests them itself once the files are fetched. A rejection is
- * left for {@link loadUnpublishedEntries} to handle.
- */
-export const startLoadingPullRequests = () => {
-  const workflow = getReadyWorkflow();
-
-  if (!workflow) {
-    return undefined;
-  }
-
-  unpublishedEntriesLoading.current = true;
-
-  const promise = workflow.fetchPullRequests();
-
-  promise.catch(() => {
-    // Handled in `loadUnpublishedEntries()`
-  });
-
-  return promise;
 };
 
 /**

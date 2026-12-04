@@ -93,8 +93,11 @@ vi.mock('$lib/services/workflow', () => ({
   publishingBranches: mockPublishingBranches,
 }));
 
-vi.mock('$lib/services/workflow/load', () => ({
+vi.mock('$lib/services/workflow/operations', () => ({
   loadUnpublishedEntries: mockLoadUnpublishedEntries,
+}));
+
+vi.mock('$lib/services/workflow/ready', () => ({
   startLoadingPullRequests: mockStartLoadingPullRequests,
 }));
 

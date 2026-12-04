@@ -88,3 +88,27 @@ export const createLazyModule = ({ loader, notLoadedMessage }) => {
 
   return { loaded, load, preload, get, reset };
 };
+
+/**
+ * Create functions that load the given module before calling the method of the same name on an
+ * object it holds, with the same arguments. This lets the app call the methods of a service whose
+ * implementation is kept out of the main bundle, e.g. the requests of a cloud storage service,
+ * before the implementation is loaded.
+ * @param {LazyModule<any>} lazyModule Module loader.
+ * @param {(module: any) => Record<string, (...args: any[]) => any>} pick Function picking the
+ * object holding the methods from the loaded module.
+ * @param {string[]} names Method names.
+ * @returns {Record<string, (...args: any[]) => Promise<any>>} Functions, keyed by name.
+ */
+export const createLazyMethods = (lazyModule, pick, names) =>
+  Object.fromEntries(
+    names.map((name) => [
+      name,
+      /**
+       * Call the method once the module is loaded.
+       * @param {any[]} args Arguments.
+       * @returns {Promise<any>} Result.
+       */
+      async (...args) => pick(await lazyModule.load())[name](...args),
+    ]),
+  );

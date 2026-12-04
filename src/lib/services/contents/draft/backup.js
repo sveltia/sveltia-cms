@@ -4,7 +4,7 @@ import equal from 'fast-deep-equal';
 
 import { createDisplayBlobURL } from '$lib/services/assets/info';
 import { backend } from '$lib/services/backends';
-import { getBackupDatabaseName } from '$lib/services/backends/fs/test';
+import { getBackupDatabaseName } from '$lib/services/backends/fs/test-constants';
 import { cmsConfigVersion } from '$lib/services/config';
 import {
   isDraftConfigReadonly,

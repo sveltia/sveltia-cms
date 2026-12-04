@@ -1,7 +1,7 @@
 import { backend } from '$lib/services/backends';
 import { compareEntries } from '$lib/services/contents/draft/save/conflict';
 import { getUnpublishedEntryByDraft } from '$lib/services/workflow';
-import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
+import { reloadUnpublishedEntries } from '$lib/services/workflow/operations';
 
 /**
  * @import { EntryDraft, UnpublishedEntry } from '$lib/types/private';
