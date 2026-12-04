@@ -6,7 +6,7 @@ import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { openNewTab } from '$lib/services/utils/window';
 import { publishingBranches } from '$lib/services/workflow';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
-import { publishReviewedEntry } from '$lib/services/workflow/save';
+import { publishReviewedEntry } from '$lib/services/workflow/operations';
 import { canPublish } from '$lib/services/workflow/validate';
 import {
   createMockForkPullRequest,
@@ -18,18 +18,9 @@ import { waitForToastsToHide } from '$lib/test/toast';
 
 import PublishEntryButton from './publish-entry-button.svelte';
 
-vi.mock('$lib/services/workflow/save', () => ({
-  upsertUnpublishedEntry: vi.fn(),
-  removeUnpublishedEntry: vi.fn(),
-  saveWorkflowChanges: vi.fn(),
-  updateWorkflowStatus: vi.fn(),
+vi.mock('$lib/services/workflow/operations', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
   publishReviewedEntry: vi.fn(),
-}));
-vi.mock('$lib/services/workflow/removal', () => ({
-  discardWorkflowEntry: vi.fn(),
-  deleteWorkflowEntry: vi.fn(),
-  discardWorkflowEntries: vi.fn(),
-  deleteWorkflowEntries: vi.fn(),
 }));
 vi.mock('$lib/services/workflow/validate', () => ({ canPublish: vi.fn(() => true) }));
 vi.mock('$lib/services/utils/window', () => ({ openNewTab: vi.fn() }));

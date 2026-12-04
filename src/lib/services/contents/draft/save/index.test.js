@@ -34,7 +34,7 @@ import {
   isWorkflowDraft,
   unpublishedEntries,
 } from '$lib/services/workflow';
-import { saveWorkflowChanges } from '$lib/services/workflow/save';
+import { saveWorkflowChanges } from '$lib/services/workflow/operations';
 import { createMockForkPullRequest } from '$lib/test/factories';
 
 import { saveEntry as _saveEntry } from '.';
@@ -123,7 +123,10 @@ vi.mock('$lib/services/workflow', async (importOriginal) => ({
 vi.mock('$lib/services/workflow/branch', () => ({
   getBranchName: vi.fn(({ collectionName, slug }) => `cms/${collectionName}/${slug}`),
 }));
-vi.mock('$lib/services/workflow/save');
+vi.mock('$lib/services/workflow/operations', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
+  saveWorkflowChanges: vi.fn(),
+}));
 vi.mock('$lib/services/user/prefs.svelte', () => ({
   prefs: {},
 }));

@@ -14,7 +14,7 @@ import {
 import { deleteEntries } from '$lib/services/contents/collection/data/delete';
 import { selectedEntries } from '$lib/services/contents/collection/entries';
 import { allUnpublishedEntries } from '$lib/services/workflow';
-import { deleteWorkflowEntries, discardWorkflowEntries } from '$lib/services/workflow/removal';
+import { deleteWorkflowEntries, discardWorkflowEntries } from '$lib/services/workflow/operations';
 import {
   createMockAsset,
   createMockEntry,
@@ -30,16 +30,8 @@ vi.mock('$lib/services/contents/collection/data/delete', () => ({
   updateStores: vi.fn(),
   deleteEntries: vi.fn(),
 }));
-vi.mock('$lib/services/workflow/save', () => ({
-  upsertUnpublishedEntry: vi.fn(),
-  removeUnpublishedEntry: vi.fn(),
-  saveWorkflowChanges: vi.fn(),
-  updateWorkflowStatus: vi.fn(),
-  publishWorkflowEntry: vi.fn(),
-}));
-vi.mock('$lib/services/workflow/removal', () => ({
-  discardWorkflowEntry: vi.fn(),
-  deleteWorkflowEntry: vi.fn(),
+vi.mock('$lib/services/workflow/operations', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
   discardWorkflowEntries: vi.fn(),
   deleteWorkflowEntries: vi.fn(),
 }));

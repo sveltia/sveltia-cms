@@ -8,7 +8,7 @@ import {
 } from '$lib/services/contents/collection/data';
 import { env } from '$lib/services/user/env.svelte';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
-import { updateWorkflowStatus } from '$lib/services/workflow/save';
+import { updateWorkflowStatus } from '$lib/services/workflow/operations';
 import { canMoveToStatus } from '$lib/services/workflow/validate';
 import { initTestConfig } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
@@ -16,18 +16,9 @@ import { waitForToastsToHide } from '$lib/test/toast';
 
 import EntryStatusMenu from './entry-status-menu.svelte';
 
-vi.mock('$lib/services/workflow/save', () => ({
-  upsertUnpublishedEntry: vi.fn(),
-  removeUnpublishedEntry: vi.fn(),
-  saveWorkflowChanges: vi.fn(),
+vi.mock('$lib/services/workflow/operations', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
   updateWorkflowStatus: vi.fn(),
-  publishWorkflowEntry: vi.fn(),
-}));
-vi.mock('$lib/services/workflow/removal', () => ({
-  discardWorkflowEntry: vi.fn(),
-  deleteWorkflowEntry: vi.fn(),
-  discardWorkflowEntries: vi.fn(),
-  deleteWorkflowEntries: vi.fn(),
 }));
 vi.mock('$lib/services/workflow/validate', () => ({ canMoveToStatus: vi.fn(() => true) }));
 
