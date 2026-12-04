@@ -30,7 +30,7 @@
   const details = createAssetDetailsState(() => asset, { withUsedEntries: true });
 
   // @todo Fetch file size and commit info on demand for GitLab
-  const { path, size, kind, commitAuthor, commitDate } = $derived(asset);
+  const { path, size, kind, commitAuthor, commitDate, lastModified } = $derived(asset);
   const { publicURL, repoBlobURL, dimensions, duration, createdDate, coordinates, usedEntries } =
     $derived(details.current);
   const canPreview = $derived(isMediaKind(kind) || isPDF(path));
@@ -87,6 +87,12 @@
     <section>
       <h4>{_('sort_keys.commit_date')}</h4>
       <p>{formatDate(commitDate, appLocale.current)}</p>
+    </section>
+  {/if}
+  {#if lastModified}
+    <section>
+      <h4>{_('sort_keys.last_modified')}</h4>
+      <p>{formatDate(lastModified, appLocale.current)}</p>
     </section>
   {/if}
   {#if createdDate}

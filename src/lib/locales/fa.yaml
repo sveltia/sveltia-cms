@@ -800,7 +800,7 @@ sort_keys:
   commit_author: به‌روزرسانی توسط
   # Sort by the last commit date
   commit_date: تاریخ به‌روزرسانی
-  # Sort by the date a file on a cloud storage service was last modified
+  # Sort by the date a file on a cloud storage service or the local disk was last modified
   last_modified: تاریخ تغییر
   # Sort by file size
   size: حجم

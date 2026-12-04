@@ -800,7 +800,7 @@ sort_keys:
   commit_author: Người cập nhật
   # Sort by the last commit date
   commit_date: Ngày cập nhật
-  # Sort by the date a file on a cloud storage service was last modified
+  # Sort by the date a file on a cloud storage service or the local disk was last modified
   last_modified: Ngày sửa đổi
   # Sort by file size
   size: Kích cỡ

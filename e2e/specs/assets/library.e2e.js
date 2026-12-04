@@ -123,6 +123,47 @@ test('uploads files with the Upload button', async ({ cms, page }) => {
   await expect(page.getByRole('option', { name: 'Projects (3 assets)' })).toBeVisible();
 });
 
+test('sorts the local files by their modification date, with a new upload first', async ({
+  cms,
+  page,
+}) => {
+  await openFolder(page, /Projects/);
+  await page.getByRole('button', { name: 'Upload New Assets' }).click();
+
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page
+      .getByRole('dialog', { name: 'Upload New Assets' })
+      .getByRole('button', { name: 'Choose Files' })
+      .click(),
+  ]);
+
+  await chooser.setFiles([
+    { name: 'arch.png', mimeType: 'image/png', buffer: createPNG({ color: [9, 9, 9] }) },
+  ]);
+  await page
+    .getByRole('alertdialog', { name: 'Upload New Assets' })
+    .getByRole('button', { name: 'Upload' })
+    .click();
+  await expect.poll(() => listedAssets(page)).toEqual(['arch.png', 'bridge.png']);
+
+  // The local files have no commit date, so the date they were modified on the disk is offered
+  await cms.chooseMenuItem(
+    page.getByRole('button', { name: 'Sort' }),
+    page.getByRole('menuitemradio', { name: /Modified on.*new to old/ }),
+  );
+  await expect.poll(() => listedAssets(page)).toEqual(['arch.png', 'bridge.png']);
+
+  await cms.chooseMenuItem(
+    page.getByRole('button', { name: 'Sort' }),
+    page.getByRole('menuitemradio', { name: /Modified on.*old to new/ }),
+  );
+  await expect.poll(() => listedAssets(page)).toEqual(['bridge.png', 'arch.png']);
+
+  await page.getByRole('row', { name: 'arch.png' }).click();
+  await expect(page.getByRole('group', { name: 'Asset Info' })).toContainText('Modified on');
+});
+
 test('uploads a file dropped on the asset list', async ({ cms, page }) => {
   const kite = createPNG({ color: [255, 255, 0] });
 

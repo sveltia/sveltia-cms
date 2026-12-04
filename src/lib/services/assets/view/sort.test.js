@@ -201,6 +201,21 @@ describe('assets/view/sort', () => {
       expect(result[3].commitDate?.getTime()).toBe(new Date('2023-01-01').getTime());
     });
 
+    it('should sort by last_modified in both orders', () => {
+      const assets = [
+        { ...mockAssets[0], lastModified: new Date('2023-02-02') },
+        { ...mockAssets[1], lastModified: new Date('2023-02-03') },
+        { ...mockAssets[2], lastModified: new Date('2023-02-01') },
+      ];
+
+      expect(
+        sortAssets(assets, { key: 'last_modified', order: 'descending' }).map(({ name }) => name),
+      ).toEqual([assets[1].name, assets[0].name, assets[2].name]);
+      expect(
+        sortAssets(assets, { key: 'last_modified', order: 'ascending' }).map(({ name }) => name),
+      ).toEqual([assets[2].name, assets[0].name, assets[1].name]);
+    });
+
     it('should sort by numeric field (size) in ascending order', () => {
       const result = sortAssets(mockAssets, { key: 'size', order: 'ascending' });
 
@@ -271,6 +286,10 @@ describe('assets/view/sort', () => {
       const result = sortAssets([], { key: 'name', order: 'ascending' });
 
       expect(result).toEqual([]);
+    });
+
+    it('should handle empty assets array with a key that isn’t a special one', () => {
+      expect(sortAssets([], { key: 'size', order: 'ascending' })).toEqual([]);
     });
 
     it('should handle single asset', () => {
@@ -432,6 +451,23 @@ describe('assets/view/sort', () => {
       expect(result).toBe(commitDate);
     });
 
+    it('should return the modification date when key is last_modified', () => {
+      const lastModified = new Date('2023-01-01');
+
+      /** @type {import('$lib/types/private').Asset} */
+      const asset = {
+        lastModified,
+        name: 'test.jpg',
+        path: '/images/test.jpg',
+        sha: 'sha123',
+        size: 1024,
+        kind: 'image',
+        folder: createMockAssetFolder({ internalPath: '/images', publicPath: '/images' }),
+      };
+
+      expect(getValue(asset, 'last_modified')).toBe(lastModified);
+    });
+
     it('should return filename without extension when key is name', () => {
       /** @type {import('$lib/types/private').Asset} */
       const asset = {
@@ -479,6 +515,13 @@ describe('assets/view/sort', () => {
       const result = getValue(asset, 'name');
 
       expect(result).toBe('filename');
+    });
+
+    it('should not take an inherited property for a special key', () => {
+      const asset = /** @type {any} */ ({ name: 'a.jpg', constructor: 'b' });
+
+      expect(getValue(asset, 'constructor')).toBe('b');
+      expect(sortAssets([asset], { key: 'constructor', order: 'ascending' })).toEqual([asset]);
     });
 
     it('should return asset property value for other keys', () => {

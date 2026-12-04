@@ -800,7 +800,7 @@ sort_keys:
   commit_author: Обновено от
   # Sort by the last commit date
   commit_date: Обновено на
-  # Sort by the date a file on a cloud storage service was last modified
+  # Sort by the date a file on a cloud storage service or the local disk was last modified
   last_modified: Променено на
   # Sort by file size
   size: Размер

@@ -241,6 +241,8 @@ export const saveChanges = async ({ changes, savingEntries = [], savingAssets = 
           blobURL: undefined,
           commitAuthor,
           commitDate,
+          // The local backend gives the file as it has been written, with its modification time
+          ...(file instanceof File && { lastModified: new Date(file.lastModified) }),
         });
 
         // The URL has the CMS origin and can be opened in a new tab from a preview, so an SVG image

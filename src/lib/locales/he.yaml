@@ -817,7 +817,7 @@ sort_keys:
   commit_author: עורך אחרון
   # Sort by the last commit date
   commit_date: תאריך עדכון
-  # Sort by the date a file on a cloud storage service was last modified
+  # Sort by the date a file on a cloud storage service or the local disk was last modified
   last_modified: תאריך שינוי
   # Sort by file size
   size: גודל

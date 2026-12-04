@@ -958,7 +958,7 @@ sort_keys:
   commit_author: 更新者
   # Sort by the last commit date
   commit_date: 更新日時
-  # Sort by the date a file on a cloud storage service was last modified
+  # Sort by the date a file on a cloud storage service or the local disk was last modified
   last_modified: 変更日時
   # Sort by file size
   size: サイズ

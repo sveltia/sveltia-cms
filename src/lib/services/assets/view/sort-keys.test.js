@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { allAssets } from '$lib/services/assets/state';
+import { ASSET_SORT_KEYS } from '$lib/services/assets/view/sort';
 
 import { sortKeys } from './sort-keys.js';
 
@@ -12,6 +13,7 @@ const mockTranslation = vi.hoisted(() =>
       'sort_keys.name': 'Name',
       'sort_keys.commit_author': 'Author',
       'sort_keys.commit_date': 'Date',
+      'sort_keys.last_modified': 'Modified on',
     };
 
     return translations[key] || key;
@@ -55,7 +57,7 @@ describe('assets/view/sort-keys', () => {
     expect(sortKeys.current).toEqual([
       { key: 'name', label: 'Name' },
       { key: 'commit_author', label: 'Author' },
-      { key: 'commit_date', label: 'Date' },
+      { key: 'commit_date', label: 'Date', type: 'date' },
     ]);
   });
 
@@ -76,6 +78,41 @@ describe('assets/view/sort-keys', () => {
       'name',
       'commit_author',
       'commit_date',
+      'last_modified',
     ]);
+  });
+
+  it('should include the modification date when all assets are local files', () => {
+    allAssets.current = /** @type {any} */ ([
+      { name: 'image1.jpg', lastModified: new Date('2024-01-01') },
+      { name: 'image2.png', lastModified: new Date('2024-01-02') },
+    ]);
+
+    expect(sortKeys.current).toEqual([
+      { key: 'name', label: 'Name' },
+      { key: 'last_modified', label: 'Modified on', type: 'date' },
+    ]);
+  });
+
+  it('should offer every key whose value all the assets have, in the table’s order', () => {
+    allAssets.current = /** @type {any} */ ([
+      {
+        name: 'image1.jpg',
+        commitAuthor: 'Alice',
+        commitDate: new Date('2024-01-01'),
+        lastModified: new Date('2024-01-02'),
+      },
+    ]);
+
+    expect(sortKeys.current.map(({ key }) => key)).toEqual(Object.keys(ASSET_SORT_KEYS));
+  });
+
+  it('should not include the modification date when an asset lacks it', () => {
+    allAssets.current = /** @type {any} */ ([
+      { name: 'image1.jpg', lastModified: new Date('2024-01-01') },
+      { name: 'image2.png' },
+    ]);
+
+    expect(sortKeys.current).toEqual([{ key: 'name', label: 'Name' }]);
   });
 });

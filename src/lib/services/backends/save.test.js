@@ -1216,6 +1216,43 @@ describe('save', () => {
       expect(cacheAssetBlob).toHaveBeenCalledExactlyOnceWith(result.savedAssets[0], file);
     });
 
+    test('should give a saved local file its modification date', async () => {
+      const file = new File(['data'], 'photo.jpg', { lastModified: 1700000000000 });
+
+      mockCommitChanges.mockResolvedValue({
+        sha: 'commit456',
+        files: { 'images/photo.jpg': { sha: 'file123', file } },
+      });
+
+      const result = await saveChanges({
+        changes: [{ action: 'create', path: 'images/photo.jpg', data: file }],
+        // @ts-ignore - Minimal test object
+        savingAssets: [{ path: 'images/photo.jpg', name: 'photo.jpg' }],
+        options: { commitType: 'create' },
+      });
+
+      expect(result.savedAssets[0].lastModified).toEqual(new Date(1700000000000));
+    });
+
+    test('should not give a saved asset a modification date without a local file', async () => {
+      mockCommitChanges.mockResolvedValue({
+        sha: 'commit456',
+        date: new Date('2023-01-01T12:00:00Z'),
+        files: { 'images/photo.jpg': { sha: 'file123' } },
+      });
+
+      const result = await saveChanges({
+        changes: [
+          { action: 'create', path: 'images/photo.jpg', data: new File([''], 'photo.jpg') },
+        ],
+        // @ts-ignore - Minimal test object
+        savingAssets: [{ path: 'images/photo.jpg', name: 'photo.jpg' }],
+        options: { commitType: 'create' },
+      });
+
+      expect(result.savedAssets[0]).not.toHaveProperty('lastModified');
+    });
+
     test('should complete the save when the saved asset can’t be cached', async () => {
       const { cacheAssetBlob } = await import('$lib/services/assets/info');
       const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});

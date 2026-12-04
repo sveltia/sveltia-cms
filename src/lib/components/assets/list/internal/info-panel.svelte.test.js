@@ -76,6 +76,23 @@ describe('InfoPanel', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
+  test('shows the modification date of a local file', async () => {
+    const asset = createMockAsset({
+      name: 'notes.txt',
+      file: new File(['Hello, world!'], 'notes.txt', { type: 'text/plain' }),
+      asset: { lastModified: new Date('2024-01-15T10:00:00Z') },
+    });
+
+    const { container } = await render(InfoPanel, { asset });
+
+    await expect.poll(() => getSections(container)['Used in']).toBe('None');
+
+    expect(getSections(container)).toEqual(
+      expect.objectContaining({ 'Modified on': 'Jan 15, 2024, 10:00 AM' }),
+    );
+    expect(getSections(container)).not.toHaveProperty('Updated on');
+  });
+
   test('shows the dimensions and a preview of an image', async () => {
     const file = await createMockImageFile();
     const asset = createMockAsset({ name: 'photo.png', file });

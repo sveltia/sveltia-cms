@@ -800,7 +800,7 @@ sort_keys:
   commit_author: Geändert von
   # Sort by the last commit date
   commit_date: Geändert am
-  # Sort by the date a file on a cloud storage service was last modified
+  # Sort by the date a file on a cloud storage service or the local disk was last modified
   last_modified: Zuletzt geändert
   # Sort by file size
   size: Größe

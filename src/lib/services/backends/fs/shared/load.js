@@ -114,7 +114,7 @@ export const parseAssetFileInfo = async (fileInfo, { cachedHashes, newHashes } =
       newHashes?.set(path, { sha, size, lastModified });
     }
 
-    return { ...fileInfo, kind, size, sha };
+    return { ...fileInfo, kind, size, sha, lastModified: new Date(lastModified) };
   } catch (ex) {
     // eslint-disable-next-line no-console
     console.error(ex);

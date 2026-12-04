@@ -800,7 +800,7 @@ sort_keys:
   commit_author: Päivittäjä
   # Sort by the last commit date
   commit_date: Päivitetty
-  # Sort by the date a file on a cloud storage service was last modified
+  # Sort by the date a file on a cloud storage service or the local disk was last modified
   last_modified: Muokattu
   # Sort by file size
   size: Koko

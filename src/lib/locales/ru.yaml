@@ -804,7 +804,7 @@ sort_keys:
   commit_author: Кем обновлено
   # Sort by the last commit date
   commit_date: Дата обновления
-  # Sort by the date a file on a cloud storage service was last modified
+  # Sort by the date a file on a cloud storage service or the local disk was last modified
   last_modified: Дата изменения
   # Sort by file size
   size: Размер

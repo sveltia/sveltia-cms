@@ -800,7 +800,7 @@ sort_keys:
   commit_author: Ενημερώθηκε από
   # Sort by the last commit date
   commit_date: Ενημερώθηκε στις
-  # Sort by the date a file on a cloud storage service was last modified
+  # Sort by the date a file on a cloud storage service or the local disk was last modified
   last_modified: Τροποποιήθηκε στις
   # Sort by file size
   size: Μέγεθος

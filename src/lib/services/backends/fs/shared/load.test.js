@@ -236,6 +236,7 @@ describe('parseAssetFileInfo', () => {
 
     expect(result.kind).toBeDefined();
     expect(result.size).toBe(file.size);
+    expect(result.lastModified).toEqual(new Date(file.lastModified));
     expect(result.sha).toBeDefined();
     expect(typeof result.sha).toBe('string');
     expect(result.text).toBeUndefined();

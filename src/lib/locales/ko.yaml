@@ -794,7 +794,7 @@ sort_keys:
   commit_author: 업데이트한 사람
   # Sort by the last commit date
   commit_date: 업데이트 날짜
-  # Sort by the date a file on a cloud storage service was last modified
+  # Sort by the date a file on a cloud storage service or the local disk was last modified
   last_modified: 수정 날짜
   # Sort by file size
   size: 크기
