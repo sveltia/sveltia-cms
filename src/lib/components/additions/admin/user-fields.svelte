@@ -5,7 +5,7 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Option, Select, TextInput } from '@sveltia/ui';
+  import { Checkbox, Option, Select, TextInput } from '@sveltia/ui';
 
   import { ROLES } from '$lib/services/additions/user-form';
   import { getAdditionsProviderLabel } from '$lib/services/app/additions';
@@ -17,8 +17,12 @@
    * @property {string} email Email, bound to its field.
    * @property {string} role Role, bound to its field.
    * @property {string} account Username on the Git host, e.g. GitHub, bound to its field.
+   * @property {boolean} [emailOnly] Whether a new user signs in with a link sent by email instead
+   * of a temporary password, bound to its checkbox.
    * @property {boolean} [editing] Whether an existing user is being edited.
    * @property {boolean} [showAccount] Whether to show the field of the username on the Git host.
+   * @property {boolean} [showEmailOnly] Whether to offer signing a new user in with a link sent by
+   * email, which needs that to be on.
    * @property {string} [accountLockedNote] Note explaining why the username on the Git host can’t
    * be removed, shown while it’s empty.
    */
@@ -30,8 +34,10 @@
     email = $bindable(),
     role = $bindable(),
     account = $bindable(),
+    emailOnly = $bindable(false),
     editing = false,
     showAccount = false,
+    showEmailOnly = false,
     accountLockedNote = undefined,
   } = $props();
 
@@ -65,6 +71,14 @@
 <p id="{id}-email" class="note">
   {_('additions.users.commit_email_description', { values: { service } })}
 </p>
+{#if showEmailOnly && !editing}
+  <Checkbox
+    bind:checked={emailOnly}
+    label={_('additions.users.email_only')}
+    aria-describedby="{id}-email-only"
+  />
+  <p id="{id}-email-only" class="note">{_('additions.users.email_only_description')}</p>
+{/if}
 <Select
   ariaLabel={_('additions.users.role')}
   showLabelAbove

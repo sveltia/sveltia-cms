@@ -111,6 +111,13 @@ export class MockAdditions {
   emailSignIn = false;
 
   /**
+   * Layout of the sign-in page: `default`, or `email` with only the email address, which the
+   * service only gives while signing in with a link sent by email is on.
+   * @type {'default' | 'email'}
+   */
+  signInPage = 'default';
+
+  /**
    * CMS pages a sign-in link sent by email may lead to, one per origin, as the CMS sends them when
    * an admin saves the sign-in settings.
    * @type {string[]}
@@ -122,6 +129,12 @@ export class MockAdditions {
    * @type {string[]}
    */
   sentEmailLinks = [];
+
+  /**
+   * Short codes the sign-in links carry too, as the emails show them, e.g. `1234-5678`.
+   * @type {string[]}
+   */
+  sentEmailCodes = [];
 
   /**
    * Requests to link a GitHub account, with the user who made them.
@@ -137,9 +150,9 @@ export class MockAdditions {
 
   /**
    * One-time codes of sign-ins with GitHub or a link sent by email, with the user and the PKCE
-   * challenge.
-   * @type {Map<string, { username: string, challenge: string, redirectUri: string, email?: boolean
-   * }>}
+   * challenge, and for a link, the short code it carries too and the guesses at it.
+   * @type {Map<string, { username: string, challenge: string, redirectUri: string, email?: boolean,
+   * emailCode?: string, attempts?: number }>}
    */
   authCodes = new Map();
 
@@ -616,6 +629,7 @@ export class MockAdditions {
           ...(this.githubSignIn ? ['github'] : []),
           ...(this.emailSignIn ? ['email'] : []),
         ],
+        sign_in_page: this.emailSignIn ? this.signInPage : 'default',
       });
     }
 
@@ -635,6 +649,7 @@ export class MockAdditions {
 
       if (this.emailSignIn && user?.email && !user.mustChangePassword) {
         const code = `code-${this.authCodes.size + 1}`;
+        const emailCode = String(12345670 + this.authCodes.size);
         const link = new URL(body.redirect_uri);
 
         this.authCodes.set(code, {
@@ -642,10 +657,13 @@ export class MockAdditions {
           challenge: body.code_challenge,
           redirectUri: body.redirect_uri,
           email: true,
+          emailCode,
+          attempts: 0,
         });
         link.searchParams.set('code', code);
         link.searchParams.set('state', body.state);
         this.sentEmailLinks.push(link.toString());
+        this.sentEmailCodes.push(emailCode.replace(/^(\d{4})/, '$1-'));
       }
 
       return respond(202, { accepted: true });
@@ -678,14 +696,47 @@ export class MockAdditions {
       return route.fulfill({ status: 302, headers: { Location: back.toString() } });
     }
 
-    if (pathname === '/v1/auth/token' && body?.grant_type === 'authorization_code') {
-      const entry = this.authCodes.get(body.code);
-
+    if (
+      pathname === '/v1/auth/token' &&
+      (body?.grant_type === 'authorization_code' || body?.grant_type === 'email_code')
+    ) {
       const challenge = createHash('sha256')
         .update(body.code_verifier ?? '')
         .digest('base64url');
 
-      this.authCodes.delete(body.code);
+      // The short code of a link is found by the challenge of the browser that asked for it
+      const code =
+        body.grant_type === 'email_code'
+          ? [...this.authCodes].find(
+              ([, { emailCode, challenge: c }]) => emailCode && c === challenge,
+            )?.[0]
+          : body.code;
+
+      const entry = code ? this.authCodes.get(code) : undefined;
+
+      // The page comes first, as the service checks it before the code
+      if (
+        entry?.emailCode &&
+        body.grant_type === 'email_code' &&
+        entry.redirectUri === body.redirect_uri
+      ) {
+        entry.attempts = (entry.attempts ?? 0) + 1;
+
+        if (String(body.email_code).replace(/[\s-]/g, '') !== entry.emailCode) {
+          // Three guesses, after which the code and the link are gone
+          if (entry.attempts < 3) {
+            return fail(400, 'invalid_email_code');
+          }
+
+          this.authCodes.delete(/** @type {string} */ (code));
+
+          return fail(400, 'invalid_grant');
+        }
+      }
+
+      if (code) {
+        this.authCodes.delete(code);
+      }
 
       if (!entry || entry.challenge !== challenge || entry.redirectUri !== body.redirect_uri) {
         return fail(400, 'invalid_grant');

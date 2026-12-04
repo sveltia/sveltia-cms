@@ -63,14 +63,29 @@ export const saveCommitAuthor = async (mode) => {
  * release of the service, which can’t send email.
  * @param {string} [args.cmsPage] URL of this CMS page, which a sign-in link sent by email may then
  * lead to. Left out with an older release of the service.
+ * @param {'default' | 'email'} [args.signInPage] Layout of the sign-in page. Left out with an
+ * older release of the service, which has no such setting.
+ * @param {string} [args.emailProvider] What sends email: `platform`, or an email provider, e.g.
+ * `resend`. Left out to leave it as it is.
+ * @param {string} [args.emailApiKey] Email provider’s API key, which is never given back. Left out
+ * to keep the saved one.
  * @returns {Promise<void>}
  * @throws {Error} When the service refuses them, e.g. for an organization the app isn’t installed
  * on, or the link sent by email without a sender.
  */
-export const saveSignInSettings = async ({ signInMethods, signUpRules, emailSender, cmsPage }) => {
+export const saveSignInSettings = async ({
+  signInMethods,
+  signUpRules,
+  emailSender,
+  cmsPage,
+  signInPage,
+  emailProvider,
+  emailApiKey,
+}) => {
   const {
     sign_in_methods: methods,
     sign_up_rules: rules,
+    sign_in_page: page,
     email,
     cms_pages: cmsPages,
     limited_rule_groups: limitedRuleGroups,
@@ -81,12 +96,16 @@ export const saveSignInSettings = async ({ signInMethods, signUpRules, emailSend
       sign_up_rules: signUpRules,
       ...(emailSender === undefined ? {} : { email_sender: emailSender }),
       ...(cmsPage ? { cms_page: cmsPage } : {}),
+      ...(signInPage ? { sign_in_page: signInPage } : {}),
+      ...(emailProvider ? { email_provider: emailProvider } : {}),
+      ...(emailApiKey ? { email_api_key: emailApiKey } : {}),
     },
   });
 
   Object.assign(additionsUsers, {
     signInMethods: methods,
     signUpRules: rules,
+    signInPage: page,
     email,
     cmsPages: cmsPages ?? [],
     limitedRuleGroups: limitedRuleGroups ?? {},

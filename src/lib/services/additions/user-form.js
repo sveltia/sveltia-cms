@@ -57,6 +57,8 @@ export const generatePassword = () =>
  * @property {string} email Email.
  * @property {string} role Role.
  * @property {string} account Username on the Git host, e.g. GitHub.
+ * @property {boolean} emailOnly Whether a new user signs in with a link sent by email instead of a
+ * temporary password.
  */
 
 /**
@@ -80,36 +82,46 @@ export const getProviderAccount = (target) =>
 
 /**
  * Get the values of an empty user form, to add a user.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.emailOnly] Whether the new user signs in with a link sent by email by
+ * default, e.g. on a site whose sign-in page only offers that.
  * @returns {UserFormValues} Values.
  */
-export const getEmptyUserFormValues = () => ({
+export const getEmptyUserFormValues = ({ emailOnly = false } = {}) => ({
   name: '',
   username: '',
   email: '',
   role: 'editor',
   account: '',
+  emailOnly,
 });
 
 /**
- * Check whether the Add User form has what a new user needs: a username and a name.
+ * Check whether the Add User form has what a new user needs: a username and a name, and an email
+ * address for someone who signs in with a link sent to it, unless they sign in with the Git host.
  * @param {UserFormValues} values Form values.
  * @returns {boolean} Whether the user can be added.
  */
-export const isNewUserReady = (values) => !!values.username.trim() && !!values.name.trim();
+export const isNewUserReady = (values) =>
+  !!values.username.trim() &&
+  !!values.name.trim() &&
+  (!values.emailOnly || !!values.email.trim() || !!values.account.trim());
 
 /**
  * Get the details of a new user from the Add User form, as the service takes them: usernames are
- * lower case, and a username on the Git host, if any, replaces the password.
+ * lower case, and a username on the Git host, if any, or signing in with a link sent by email,
+ * replaces the password.
  * @param {UserFormValues} values Form values.
  * @returns {{ username: string, name: string, email: string, role: 'admin' | 'editor' | 'viewer',
- * account?: string }} New user.
+ * account?: string, emailOnly: boolean }} New user.
  */
-export const getNewUser = ({ username, name, email, role, account }) => ({
+export const getNewUser = ({ username, name, email, role, account, emailOnly }) => ({
   username: username.trim().toLowerCase(),
   name: name.trim(),
   email: email.trim(),
   role: /** @type {'admin' | 'editor' | 'viewer'} */ (role),
   account: account.trim() || undefined,
+  emailOnly: emailOnly && !!email.trim() && !account.trim(),
 });
 
 /**
@@ -123,6 +135,7 @@ export const getUserFormValues = (target) => ({
   email: target.email ?? '',
   role: target.role,
   account: getProviderAccount(target)?.login ?? '',
+  emailOnly: false,
 });
 
 /**
@@ -133,6 +146,18 @@ export const getUserFormValues = (target) => ({
  */
 export const isProviderOnly = (target) =>
   !!getProviderAccount(target) && !target.sign_in_methods?.includes('password');
+
+/**
+ * Check whether an active user could no longer sign in once signing in with a link sent by email is
+ * turned off: they have neither a password nor an account on the Git host.
+ * @param {AdditionsUser} target User.
+ * @returns {boolean} Result.
+ */
+export const isLockedOutWithoutEmailLink = (target) =>
+  !target.disabled &&
+  !!target.sign_in_methods &&
+  !target.sign_in_methods.includes('password') &&
+  !getProviderAccount(target);
 
 /**
  * Check whether an active user could no longer sign in once signing in with the Git host is turned
@@ -197,14 +222,16 @@ export const canSaveUserChanges = (target, values, changes) =>
   !(isProviderOnly(target) && changes.account === null);
 
 /**
- * Get how a user signs in, e.g. “Password, GitHub (mona)”.
+ * Get how a user signs in, e.g. “Password, GitHub (mona), Email link”, or “None” for someone who
+ * can’t sign in at all, e.g. as signing in with a link sent by email, the only way they had, has
+ * been turned off.
  * @param {AdditionsUser} target User.
- * @returns {string} Label.
+ * @returns {string} Label, empty if an older release of the service doesn’t say.
  */
 export const getSignInMethodsLabel = (target) => {
   const account = getProviderAccount(target);
 
-  return [
+  const labels = [
     ...(target.sign_in_methods?.includes('password')
       ? [_('additions.users.methods.password')]
       : []),
@@ -215,7 +242,14 @@ export const getSignInMethodsLabel = (target) => {
           }),
         ]
       : []),
-  ].join(', ');
+    ...(target.sign_in_methods?.includes('email') ? [_('additions.users.methods.email')] : []),
+  ];
+
+  if (!labels.length && target.sign_in_methods) {
+    return _('additions.users.methods.none');
+  }
+
+  return labels.join(', ');
 };
 
 /**

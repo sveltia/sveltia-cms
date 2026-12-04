@@ -6,11 +6,16 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Button, Option, Select, Switch, TextInput } from '@sveltia/ui';
+  import { Button, Option, PasswordInput, Select, Switch, TextInput } from '@sveltia/ui';
 
+  import { getEmailProviderLabel, getEmailSettingsState } from '$lib/services/additions/email-form';
   import { EMAIL_SIGN_IN_METHOD } from '$lib/services/additions/email-link';
   import { saveSignInSettings, sendTestEmail } from '$lib/services/additions/site-settings';
-  import { isLockedOutWithoutProvider, SIGN_UP_ROLES } from '$lib/services/additions/user-form';
+  import {
+    isLockedOutWithoutEmailLink,
+    isLockedOutWithoutProvider,
+    SIGN_UP_ROLES,
+  } from '$lib/services/additions/user-form';
   import { additionsUsers } from '$lib/services/additions/users.svelte';
   import {
     getAdditionsProvider,
@@ -57,13 +62,36 @@
   let emailEnabled = $state(!!additionsUsers.signInMethods[EMAIL_SIGN_IN_METHOD]);
   let senderAddress = $state(additionsUsers.email?.sender?.address ?? '');
   let senderName = $state(additionsUsers.email?.sender?.name ?? '');
+  /** Whether the sign-in page only asks for the email address to send a link to. */
+  let emailOnlyPage = $state(additionsUsers.signInPage === 'email');
+  /** What sends email: `platform`, or an email provider, e.g. `resend`. */
+  let emailProvider = $state(additionsUsers.email?.provider ?? 'platform');
+  /** New API key of the email provider, which is never given back once saved. */
+  let emailApiKey = $state('');
   /** Address the last test email was sent to. */
   let testEmailSentTo = $state('');
 
-  /** Whether the sender has been edited since it was saved, which a test email uses. */
+  /** What can send email, or `undefined` for an older release of the service, which can’t tell. */
+  const emailProviders = $derived(additionsUsers.email?.providers);
+  const emailState = $derived(
+    getEmailSettingsState({
+      status: additionsUsers.email,
+      provider: emailProvider,
+      apiKey: emailApiKey,
+    }),
+  );
+
+  /** Whether the sender has been edited since it was saved. */
   const senderChanged = $derived(
     senderAddress.trim() !== (additionsUsers.email?.sender?.address ?? '') ||
       senderName.trim() !== (additionsUsers.email?.sender?.name ?? ''),
+  );
+  /**
+   * Whether the sender, or what sends email, has been edited since it was saved, which a test email
+   * would leave out until it is.
+   */
+  const emailSettingsChanged = $derived(
+    senderChanged || emailState.providerChanged || !!emailApiKey.trim(),
   );
 
   /**
@@ -74,9 +102,18 @@
     !enabled && additionsUsers.signInMethods[provider]
       ? additionsUsers.users.filter((target) =>
           isLockedOutWithoutProvider(target, {
-            emailLink: emailEnabled && !!additionsUsers.email?.available && !!senderAddress.trim(),
+            emailLink: emailEnabled && emailState.sendable && !!senderAddress.trim(),
           }),
         ).length
+      : 0,
+  );
+  /**
+   * Number of active users who could no longer sign in once signing in with a link sent by email is
+   * turned off, as they have neither a password nor an account on the Git host.
+   */
+  const emailLockedOutCount = $derived(
+    !emailEnabled && additionsUsers.signInMethods[EMAIL_SIGN_IN_METHOD]
+      ? additionsUsers.users.filter(isLockedOutWithoutEmailLink).length
       : 0,
   );
   const orgLabel = $derived(
@@ -120,15 +157,66 @@
     <Switch
       bind:checked={emailEnabled}
       label={_('additions.users.sign_in.email')}
-      disabled={!additionsUsers.email.available && !emailEnabled}
+      disabled={!emailState.sendable && !emailEnabled}
       onChange={runner.clearDone}
     />
     <p>{_('additions.users.sign_in.email_description')}</p>
-    {#if !additionsUsers.email.available}
-      <p role="alert" class="warning">{_('additions.users.sign_in.email_unavailable')}</p>
+    {#if emailState.unavailableKey}
+      <p role="alert" class="warning">{_(emailState.unavailableKey)}</p>
     {:else if emailEnabled && !additionsUsers.cmsPages.includes(getCmsPageURL())}
       <!-- E.g. turned on from another domain, such as the production site -->
       <p class="note">{_('additions.users.sign_in.email_page_unsaved')}</p>
+    {/if}
+    {#if emailLockedOutCount}
+      <p role="alert" class="warning">
+        {_('additions.users.sign_in.email_only_warning', {
+          values: { count: emailLockedOutCount },
+        })}
+      </p>
+    {/if}
+    <!-- An older release of the service has no such setting -->
+    {#if additionsUsers.signInPage}
+      <Switch
+        bind:checked={emailOnlyPage}
+        label={_('additions.users.sign_in.email_only_page')}
+        disabled={!emailEnabled}
+        onChange={runner.clearDone}
+      />
+      <p>{_('additions.users.sign_in.email_only_page_description')}</p>
+    {/if}
+    <!-- An older release of the service only sends through the platform -->
+    {#if emailProviders}
+      <Select
+        ariaLabel={_('additions.users.sign_in.email_provider')}
+        showLabelAbove
+        value={emailProvider}
+        onChange={(event) => {
+          emailProvider = event.detail.value;
+          emailApiKey = '';
+          runner.clearDone();
+        }}
+      >
+        {#each emailProviders as id (id)}
+          <Option value={id} label={getEmailProviderLabel(id)} selected={id === emailProvider} />
+        {/each}
+      </Select>
+      {#if emailProvider !== 'platform'}
+        <PasswordInput
+          bind:value={emailApiKey}
+          ariaLabel={_('additions.users.sign_in.email_api_key')}
+          showLabelAbove
+          autocomplete="off"
+          invalid={emailState.apiKeyMissing}
+          oninput={runner.clearDone}
+        />
+        <p>
+          {_(
+            additionsUsers.email.api_key_set && !emailState.providerChanged
+              ? 'additions.users.sign_in.email_api_key_saved'
+              : 'additions.users.sign_in.email_api_key_description',
+          )}
+        </p>
+      {/if}
     {/if}
     <div role="none" class="sender">
       <TextInput
@@ -147,7 +235,7 @@
       />
     </div>
     <p>{_('additions.users.sign_in.email_sender_description')}</p>
-    {#if additionsUsers.email.available && senderChanged}
+    {#if additionsUsers.email.available && emailSettingsChanged}
       <p class="note">{_('additions.users.sign_in.test_email_unsaved')}</p>
     {/if}
     <Button
@@ -156,7 +244,7 @@
       disabled={runner.busy ||
         !additionsUsers.email.available ||
         !additionsUsers.email.sender ||
-        senderChanged}
+        emailSettingsChanged}
       onclick={() =>
         runner.run(
           async () => {
@@ -237,7 +325,7 @@
   <Button
     variant="secondary"
     label={_('additions.users.sign_in.save')}
-    disabled={runner.busy || hasEmptyRule}
+    disabled={runner.busy || hasEmptyRule || (!!additionsUsers.email && emailState.apiKeyMissing)}
     onclick={() =>
       runner.run(
         async () => {
@@ -255,7 +343,14 @@
               : {}),
             // Lets a link sent by email lead to this page, on this domain
             ...(additionsUsers.email ? { cmsPage: getCmsPageURL() } : {}),
+            ...(additionsUsers.signInPage
+              ? { signInPage: emailOnlyPage ? 'email' : 'default' }
+              : {}),
+            ...(emailProviders && emailState.providerChanged ? { emailProvider } : {}),
+            ...(emailApiKey.trim() ? { emailApiKey: emailApiKey.trim() } : {}),
           });
+          emailApiKey = '';
+          emailProvider = additionsUsers.email?.provider ?? 'platform';
           rules = getRules();
           // As the service saved them, e.g. without the spaces around the name
           senderAddress = additionsUsers.email?.sender?.address ?? '';

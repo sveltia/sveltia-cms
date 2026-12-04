@@ -32,6 +32,8 @@ describe('SignInForm', () => {
       signUpRules: [{ id: 'r1', type: 'github_org', org: 'acme', role: 'editor' }],
       email: undefined,
       cmsPages: [],
+      signInPage: undefined,
+      users: [],
     });
     vi.mocked(saveSignInSettings).mockImplementation(
       async ({ signInMethods, signUpRules, emailSender, cmsPage }) => {
@@ -421,6 +423,221 @@ describe('SignInForm', () => {
       expect(
         page.getByText('Save the sign-in settings before sending a test email.').elements(),
       ).toHaveLength(0);
+    });
+
+    test('shows only the email link on the sign-in page, while it’s on', async () => {
+      Object.assign(additionsUsers, {
+        signInMethods: { github: false, email: true },
+        email: { available: true, sender: { address: 'cms@example.com', name: '' } },
+        signInPage: 'default',
+      });
+
+      await render(SignInForm, { runner: new TaskRunner() });
+
+      const toggle = page.getByRole('switch', {
+        name: 'Show only the email link on the sign-in page',
+      });
+
+      await expect.element(toggle).not.toBeChecked();
+      await page.getByRole('button', { name: 'Save Sign-In Settings' }).click();
+      await vi.waitFor(() =>
+        expect(saveSignInSettings).toHaveBeenLastCalledWith(
+          expect.objectContaining({ signInPage: 'default' }),
+        ),
+      );
+      await toggle.click();
+      await page.getByRole('button', { name: 'Save Sign-In Settings' }).click();
+      await vi.waitFor(() =>
+        expect(saveSignInSettings).toHaveBeenLastCalledWith(
+          expect.objectContaining({ signInPage: 'email' }),
+        ),
+      );
+
+      // Kept, but can’t be changed, while the link is off
+      await page
+        .getByRole('switch', { name: 'Allow signing in with a link sent by email' })
+        .click();
+      await expect.element(toggle).toHaveAttribute('aria-disabled', 'true');
+      await expect.element(toggle).toBeChecked();
+    });
+
+    test('isn’t offered as the only option by an older release of the service', async () => {
+      additionsUsers.email = { available: true, sender: null };
+
+      await render(SignInForm, { runner: new TaskRunner() });
+      await expect
+        .element(page.getByRole('switch', { name: 'Allow signing in with a link sent by email' }))
+        .toBeInTheDocument();
+      expect(
+        page
+          .getByRole('switch', { name: 'Show only the email link on the sign-in page' })
+          .elements(),
+      ).toHaveLength(0);
+      await page.getByRole('button', { name: 'Save Sign-In Settings' }).click();
+      await vi.waitFor(() => expect(saveSignInSettings).toHaveBeenCalled());
+      expect(vi.mocked(saveSignInSettings).mock.lastCall?.[0]).not.toHaveProperty('signInPage');
+    });
+
+    test('warns that turning it off locks out users who can only sign in with a link', async () => {
+      Object.assign(additionsUsers, {
+        signInMethods: { github: false, email: true },
+        email: { available: true, sender: { address: 'cms@example.com', name: '' } },
+        users: [
+          { id: 'u1', disabled: false, sign_in_methods: ['email'] },
+          { id: 'u2', disabled: false, sign_in_methods: ['password', 'email'] },
+          { id: 'u3', disabled: true, sign_in_methods: ['email'] },
+        ],
+      });
+
+      await render(SignInForm, { runner: new TaskRunner() });
+      expect(page.getByRole('alert').elements()).toHaveLength(0);
+      await page
+        .getByRole('switch', { name: 'Allow signing in with a link sent by email' })
+        .click();
+      await expect
+        .element(page.getByRole('alert'))
+        .toHaveTextContent(
+          'One user can only sign in with a link sent by email, and won’t be able to sign in once it’s turned off, until you reset their password.',
+        );
+    });
+
+    describe('through an email provider', () => {
+      const PROVIDERS = ['platform', 'resend', 'postmark'];
+
+      test('saves the provider with its API key, which turns the link on', async () => {
+        Object.assign(additionsUsers, {
+          email: {
+            available: false,
+            sender: { address: 'cms@example.com', name: '' },
+            provider: 'platform',
+            providers: PROVIDERS,
+            platform_available: false,
+            api_key_set: false,
+          },
+        });
+
+        await render(SignInForm, { runner: new TaskRunner() });
+
+        const toggle = page.getByRole('switch', {
+          name: 'Allow signing in with a link sent by email',
+        });
+
+        await expect
+          .element(page.getByRole('alert'))
+          .toMatchTextContent(/or choose Resend or Postmark/);
+        await expect.element(toggle).toHaveAttribute('aria-disabled', 'true');
+
+        await page.getByRole('combobox', { name: 'Send email through' }).click();
+        await page.getByRole('option', { name: 'Resend' }).click();
+
+        const save = page.getByRole('button', { name: 'Save Sign-In Settings' });
+        const key = page.getByLabelText('API key');
+
+        // Not without the key
+        await expect.element(save).toHaveAttribute('aria-disabled', 'true');
+        expect(page.getByRole('alert').elements()).toHaveLength(0);
+        await key.fill(' re_1 ');
+        await expect.element(save).not.toHaveAttribute('aria-disabled', 'true');
+        await toggle.click();
+        // As the service saves them
+        vi.mocked(saveSignInSettings).mockImplementationOnce(async ({ signInMethods }) => {
+          Object.assign(additionsUsers, {
+            signInMethods,
+            email: {
+              ...additionsUsers.email,
+              available: true,
+              provider: 'resend',
+              api_key_set: true,
+            },
+          });
+        });
+        await save.click();
+
+        await vi.waitFor(() =>
+          expect(saveSignInSettings).toHaveBeenCalledWith(
+            expect.objectContaining({
+              signInMethods: { github: false, email: true },
+              emailProvider: 'resend',
+              emailApiKey: 're_1',
+            }),
+          ),
+        );
+        // The sender wasn’t edited, so it isn’t sent
+        expect(vi.mocked(saveSignInSettings).mock.lastCall?.[0]).not.toHaveProperty('emailSender');
+        // Never shown again
+        await expect.element(key).toHaveValue('');
+        await expect
+          .element(page.getByText('An API key is saved. Enter a new one only to replace it.'))
+          .toBeInTheDocument();
+      });
+
+      test('names a provider it doesn’t know by its ID, e.g. one a newer service adds', async () => {
+        Object.assign(additionsUsers, {
+          email: {
+            available: true,
+            sender: null,
+            provider: 'platform',
+            providers: [...PROVIDERS, 'mailgun'],
+            platform_available: true,
+            api_key_set: false,
+          },
+        });
+
+        await render(SignInForm, { runner: new TaskRunner() });
+        await page.getByRole('combobox', { name: 'Send email through' }).click();
+        await expect.element(page.getByRole('option', { name: 'mailgun' })).toBeInTheDocument();
+      });
+
+      test('keeps the saved API key, which another provider can’t use', async () => {
+        Object.assign(additionsUsers, {
+          signInMethods: { github: false, email: true },
+          email: {
+            available: true,
+            sender: { address: 'cms@example.com', name: '' },
+            provider: 'resend',
+            providers: PROVIDERS,
+            platform_available: true,
+            api_key_set: true,
+          },
+        });
+
+        await render(SignInForm, { runner: new TaskRunner() });
+        await expect
+          .element(page.getByText('An API key is saved. Enter a new one only to replace it.'))
+          .toBeInTheDocument();
+
+        const save = page.getByRole('button', { name: 'Save Sign-In Settings' });
+
+        await save.click();
+        await vi.waitFor(() => expect(saveSignInSettings).toHaveBeenCalled());
+
+        const [[saved]] = vi.mocked(saveSignInSettings).mock.calls;
+
+        expect(saved).not.toHaveProperty('emailProvider');
+        expect(saved).not.toHaveProperty('emailApiKey');
+
+        await page.getByRole('combobox', { name: 'Send email through' }).click();
+        await page.getByRole('option', { name: 'Postmark' }).click();
+        await expect
+          .element(page.getByText(/A Resend API key with sending access/))
+          .toBeInTheDocument();
+        // A test email would still go through Resend until this is saved
+        await expect
+          .element(page.getByRole('button', { name: 'Send Test Email' }))
+          .toHaveAttribute('aria-disabled', 'true');
+        await expect.element(save).toHaveAttribute('aria-disabled', 'true');
+
+        // Back to the platform, which needs no key
+        await page.getByRole('combobox', { name: 'Send email through' }).click();
+        await page.getByRole('option', { name: 'Cloudflare Email Service' }).click();
+        expect(page.getByLabelText('API key').elements()).toHaveLength(0);
+        await save.click();
+        await vi.waitFor(() =>
+          expect(saveSignInSettings).toHaveBeenLastCalledWith(
+            expect.objectContaining({ emailProvider: 'platform' }),
+          ),
+        );
+      });
     });
   });
 });

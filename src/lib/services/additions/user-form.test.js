@@ -11,6 +11,7 @@ import {
   getUserChanges,
   getUserFormValues,
   getUserStatus,
+  isLockedOutWithoutEmailLink,
   isLockedOutWithoutProvider,
   isNewUserReady,
   isProviderOnly,
@@ -111,6 +112,7 @@ describe('editing a user', () => {
       email: 'mona@example.com',
       role: 'editor',
       account: 'Octocat',
+      emailOnly: false,
     });
     expect(getUserFormValues({ ...target, email: null, github: null })).toMatchObject({
       email: '',
@@ -225,6 +227,19 @@ describe('another Git host', () => {
     // An account on another host doesn’t count
     expect(isProviderOnly({ ...target, gitea: null })).toBe(false);
   });
+
+  test('labels signing in with a link sent by email', () => {
+    expect(
+      getSignInMethodsLabel(/** @type {any} */ ({ sign_in_methods: ['password', 'email'] })),
+    ).toBe('methods.password: , methods.email: ');
+  });
+
+  test('says when a user can’t sign in at all, unless the service doesn’t say', () => {
+    expect(getSignInMethodsLabel(/** @type {any} */ ({ sign_in_methods: [] }))).toBe(
+      'methods.none: ',
+    );
+    expect(getSignInMethodsLabel(/** @type {any} */ ({}))).toBe('');
+  });
 });
 
 describe('getCredentialsEmailURL', () => {
@@ -299,7 +314,9 @@ describe('the Add User form', () => {
       email: '',
       role: 'editor',
       account: '',
+      emailOnly: false,
     });
+    expect(getEmptyUserFormValues({ emailOnly: true }).emailOnly).toBe(true);
   });
 
   test('needs a username and a name', () => {
@@ -310,6 +327,16 @@ describe('the Add User form', () => {
     expect(isNewUserReady({ ...values, name: 'Vi' })).toBe(true);
   });
 
+  test('needs an email address for someone who signs in with a link sent to it', () => {
+    const values = { ...getEmptyUserFormValues({ emailOnly: true }), username: 'vi', name: 'Vi' };
+
+    expect(isNewUserReady(values)).toBe(false);
+    expect(isNewUserReady({ ...values, email: ' ' })).toBe(false);
+    expect(isNewUserReady({ ...values, email: 'vi@example.com' })).toBe(true);
+    // Or an account on the Git host, which they sign in with instead
+    expect(isNewUserReady({ ...values, account: 'octocat' })).toBe(true);
+  });
+
   test('gives the new user’s details as the service takes them', () => {
     expect(
       getNewUser({
@@ -318,6 +345,7 @@ describe('the Add User form', () => {
         email: ' vi@example.com ',
         role: 'viewer',
         account: ' ',
+        emailOnly: false,
       }),
     ).toEqual({
       username: 'vi',
@@ -325,10 +353,42 @@ describe('the Add User form', () => {
       email: 'vi@example.com',
       role: 'viewer',
       account: undefined,
+      emailOnly: false,
     });
     expect(getNewUser({ ...getEmptyUserFormValues(), account: ' octocat ' }).account).toBe(
       'octocat',
     );
+  });
+
+  test('signs the new user in with a link sent by email only with an address and no account', () => {
+    const values = { ...getEmptyUserFormValues({ emailOnly: true }), email: 'vi@example.com' };
+
+    expect(getNewUser(values).emailOnly).toBe(true);
+    expect(getNewUser({ ...values, account: 'octocat' }).emailOnly).toBe(false);
+    expect(getNewUser({ ...values, email: ' ' }).emailOnly).toBe(false);
+    expect(getNewUser({ ...values, emailOnly: false }).emailOnly).toBe(false);
+  });
+});
+
+describe('isLockedOutWithoutEmailLink', () => {
+  test('finds the active users with neither a password nor an account on the Git host', () => {
+    /** @type {any} */
+    const emailOnly = { sign_in_methods: ['email'], disabled: false };
+
+    expect(isLockedOutWithoutEmailLink(emailOnly)).toBe(true);
+    expect(isLockedOutWithoutEmailLink({ ...emailOnly, disabled: true })).toBe(false);
+    expect(
+      isLockedOutWithoutEmailLink({ ...emailOnly, sign_in_methods: ['password', 'email'] }),
+    ).toBe(false);
+    expect(
+      isLockedOutWithoutEmailLink({
+        ...emailOnly,
+        sign_in_methods: ['github'],
+        github: { login: 'octocat' },
+      }),
+    ).toBe(false);
+    // An older release of the service doesn’t say
+    expect(isLockedOutWithoutEmailLink({ ...emailOnly, sign_in_methods: undefined })).toBe(false);
   });
 });
 

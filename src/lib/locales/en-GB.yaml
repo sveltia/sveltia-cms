@@ -265,10 +265,17 @@ additions:
     login: Username or email
     send: Send Link
     # {$login} is the username or email address the user entered
-    sent: If “{$login}” has an account with an email address, a link to sign in with has been sent to it. Open the link in this browser within 15 minutes.
+    sent: If “{$login}” has an account with an email address, a link to sign in with has been sent to it. Open the link in this browser, or enter the code from the email here, within 15 minutes.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: Code from the email
     send_again: Send Again
     back: Back to Sign In
-    other_browser: This sign-in link doesn’t work here. Open it in the browser you asked for it in, or ask for a new one.
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: Sign In with a Password
+    email: Email
+    email_description: Enter your email address, and a link to sign in with will be sent to it.
+    other_browser: This sign-in link doesn’t work here. Open it in the browser you asked for it in, or enter the code from the email there instead. You can also ask for a new link.
+    code_expired: This code no longer works, as it has expired, been used already or been entered wrong too many times. Ask for a new link.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: Profile
@@ -396,6 +403,10 @@ additions:
       password: Password
       # {$service} is the Git host, e.g. GitHub, {$login} the username there
       provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: Email link
+      # Shown for a user who has no way to sign in
+      none: None
     actions: Actions
     you: (you)
     never: Never
@@ -462,6 +473,8 @@ additions:
     account_username_description: With a {$service} username, the user signs in with that {$service} account instead of a password.
     # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
     account_required: '{$name} can only sign in with {$service}, so their {$service} username can’t be removed. Reset their password first to give them a password to sign in with.'
+    email_only: Sign in with a link sent by email
+    email_only_description: The user enters their email address on the sign-in page and gets a link, without a temporary password. You can still give them one later with Reset Password.
     adopt: Adopt Account
     sign_in:
       # {$service} is the Git host, e.g. GitHub
@@ -479,9 +492,24 @@ additions:
       email_description: Users enter their username or email address, and get a link that signs them in within 15 minutes, in the same browser. It’s only sent to users with an email address, and not to those with a temporary password.
       email_unavailable: Sveltia CMS Additions can’t send email yet. On Cloudflare, onboard a domain to Email Service and add a `send_email` binding named `EMAIL` to the Worker.
       email_page_unsaved: Sign-in links only lead to a CMS page the sign-in settings were saved from, one per domain. Save them here to let links lead to this page.
+      email_only_page: Show only the email link on the sign-in page
+      email_only_page_description: For a site where everyone signs in by email. The sign-in page only asks for an email address, with a link to the password form below it for admins.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ One user can only sign in with a link sent by email, and won’t be able to sign in once it’s turned off, until you reset their password. }}
+          *   {{ {$count} users can only sign in with a link sent by email, and won’t be able to sign in once it’s turned off, until you reset their passwords. }}
       email_sender: Sender address
       email_sender_description: Emails come from this address, which has to be on a domain set up to send email.
       email_sender_name: Sender name (optional)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: Send email through
+      email_api_key: API key
+      email_api_key_description: A Resend API key with sending access, or a Postmark server token. It’s encrypted, and never shown again.
+      email_api_key_saved: An API key is saved. Enter a new one only to replace it.
+      email_unavailable_providers: Sveltia CMS Additions can’t send email through Cloudflare Email Service yet. Onboard a domain to Email Service and add a `send_email` binding named `EMAIL` to the Worker, or choose Resend or Postmark and enter its API key.
       send_test_email: Send Test Email
       # {$email} is the address of the admin the test email was sent to
       test_email_sent: A test email has been sent to {$email}.
@@ -654,17 +682,22 @@ additions:
     origin_not_allowed: This site is not allowed to use Sveltia CMS Additions. Ask your admin to add it to the allowed domains.
     provider_mismatch: Sveltia CMS Additions is connected to a different Git host than this site uses. Ask your admin to check the configuration.
     invalid_grant: This sign-in link no longer works, as it has expired or been used already. Ask for a new one.
+    invalid_email_code: The code is wrong. Check the code in the email and try again.
     invalid_redirect_uri: This site can’t get sign-in links by email. Ask your admin to add its domain to the allowed domains without a wildcard.
     unknown_cms_page: Sign-in links can’t lead to this page yet. Ask your admin to save the sign-in settings once from this page.
     email_sign_in_unavailable: Signing in with a link sent by email needs a sender address, and Sveltia CMS Additions has to be able to send email.
     invalid_email_sender: The sender address is not valid, or the sender name is longer than 100 characters or has more than one line.
     email_unavailable: Email can’t be sent yet. Save a sender address first, and make sure Sveltia CMS Additions can send email.
     no_email: Your account has no email address to send the test email to.
-    email_sender_not_verified: The domain of the sender address isn’t set up to send email. On Cloudflare, onboard it to Email Service.
+    email_sender_not_verified: The domain of the sender address isn’t set up to send email. Onboard it to Cloudflare Email Service, or verify it with the email provider.
     email_recipient_not_allowed: Email can’t be sent to this address. On the Cloudflare Workers Free plan, only verified destination addresses get email.
     email_recipient_suppressed: Email isn’t sent to this address, as earlier emails to it bounced or were marked as spam.
     email_rate_limited: Too many emails have been sent. Please try again later.
     email_send_failed: The email couldn’t be sent. Please try again later.
+    email_api_key_rejected: The email provider doesn’t accept the API key. Make sure it’s right and can send email.
+    email_api_key_required: Enter the API key of the email provider.
+    invalid_email_api_key: The API key isn’t valid. Paste it again, without line breaks.
+    invalid_email_provider: This email provider isn’t supported.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Your password has been reset. Sign in with your username and the temporary password your admin gave you, then choose a new one.
     # {$url} is the URL of the service

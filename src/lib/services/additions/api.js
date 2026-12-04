@@ -53,6 +53,7 @@ const CONNECTION_ERROR_CODES = [
  */
 const EMAIL_ERROR_CODES = [
   'invalid_grant',
+  'invalid_email_code',
   'invalid_redirect_uri',
   'unknown_cms_page',
   'email_sign_in_unavailable',
@@ -64,6 +65,10 @@ const EMAIL_ERROR_CODES = [
   'email_recipient_suppressed',
   'email_rate_limited',
   'email_send_failed',
+  'email_api_key_rejected',
+  'email_api_key_required',
+  'invalid_email_api_key',
+  'invalid_email_provider',
 ];
 
 /**

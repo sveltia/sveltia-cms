@@ -7,6 +7,7 @@
   import UserFields from '$lib/components/additions/admin/user-fields.svelte';
   import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
+  import { EMAIL_SIGN_IN_METHOD } from '$lib/services/additions/email-link';
   import { TaskRunner } from '$lib/services/additions/task.svelte';
   import {
     canSaveUserChanges,
@@ -84,6 +85,8 @@
   const newUserReady = $derived(isNewUserReady(newUser));
   /** Whether signing in with the Git host is on. */
   const providerEnabled = $derived(!!additionsUsers.signInMethods[provider]);
+  /** Whether signing in with a link sent by email is on. */
+  const emailEnabled = $derived(!!additionsUsers.signInMethods[EMAIL_SIGN_IN_METHOD]);
   // The username on the Git host is offered while signing in with it is on, or to remove the one a
   // user already has
   const editShowsAccount = $derived(
@@ -151,7 +154,11 @@
       label={_('additions.users.add_user')}
       disabled={!additionsUsers.loaded}
       onclick={() => {
-        newUser = getEmptyUserFormValues();
+        // Signing in with a link sent by email by default where the sign-in page only offers that,
+        // while it’s on; the page setting is kept while it’s off
+        newUser = getEmptyUserFormValues({
+          emailOnly: emailEnabled && additionsUsers.signInPage === 'email',
+        });
         dialogRunner.error = '';
         showAddDialog = true;
       }}
@@ -289,7 +296,9 @@
       bind:email={newUser.email}
       bind:role={newUser.role}
       bind:account={newUser.account}
+      bind:emailOnly={newUser.emailOnly}
       showAccount={providerEnabled}
+      showEmailOnly={emailEnabled}
     />
   </div>
 </Dialog>

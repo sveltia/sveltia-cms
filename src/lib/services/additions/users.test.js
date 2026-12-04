@@ -67,6 +67,7 @@ beforeEach(() => {
           email: { available: true, sender: { address: 'cms@example.com', name: '' } },
           cms_pages: ['https://cms.example/admin/'],
           limited_rule_groups: { acme: 'public' },
+          sign_in_page: 'email',
         },
   );
   Object.assign(additionsUsers, {
@@ -95,6 +96,7 @@ describe('loadUsers', () => {
       email: { available: true, sender: { address: 'cms@example.com', name: '' } },
       cmsPages: ['https://cms.example/admin/'],
       limitedRuleGroups: { acme: 'public' },
+      signInPage: 'email',
       update: undefined,
       updateChecked: false,
       loaded: true,
@@ -117,6 +119,7 @@ describe('loadSiteSettings', () => {
       allowedDomains: ['cms.example'],
       commitAuthor: 'bot',
       email: { available: true, sender: { address: 'cms@example.com', name: '' } },
+      signInPage: 'email',
       loaded: true,
     });
   });
@@ -175,6 +178,37 @@ describe('createUser', () => {
     await createUser({ username: 'editor', name: 'Editor', email: 'e@x.org', role: 'viewer' });
 
     expect(vi.mocked(fetchAdditions).mock.calls[0][1]?.body?.email).toBe('e@x.org');
+  });
+
+  test('creates a user who signs in with a link sent by email, without a password', async () => {
+    await expect(
+      createUser({
+        username: 'editor',
+        name: 'Editor',
+        email: 'e@x.org',
+        role: 'editor',
+        emailOnly: true,
+      }),
+    ).resolves.toBe('');
+    expect(vi.mocked(fetchAdditions).mock.calls[0][1]?.body).toEqual({
+      username: 'editor',
+      name: 'Editor',
+      email: 'e@x.org',
+      role: 'editor',
+    });
+
+    // Not without an address to send the link to
+    vi.mocked(fetchAdditions).mockClear();
+    await expect(
+      createUser({
+        username: 'editor',
+        name: 'Editor',
+        email: '',
+        role: 'editor',
+        emailOnly: true,
+      }),
+    ).resolves.not.toBe('');
+    expect(vi.mocked(fetchAdditions).mock.calls[0][1]?.body?.prehash).toBeTruthy();
   });
 });
 

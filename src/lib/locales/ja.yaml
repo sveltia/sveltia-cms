@@ -262,10 +262,17 @@ additions:
     login: ユーザー名またはメールアドレス
     send: リンクを送信
     # {$login} is the username or email address the user entered
-    sent: 「{$login}」にメールアドレスのあるアカウントがあれば、ログイン用のリンクを送信しました。15 分以内にこのブラウザーで開いてください。
+    sent: 「{$login}」にメールアドレスのあるアカウントがあれば、ログイン用のリンクを送信しました。15 分以内に、このブラウザーでリンクを開くか、メールに記載のコードを下に入力してください。
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: メールに記載のコード
     send_again: もう一度送信
     back: ログイン画面に戻る
-    other_browser: このログイン用リンクはここでは使えません。リンクを依頼したブラウザーで開くか、新しいリンクを依頼してください。
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: パスワードでログイン
+    email: メールアドレス
+    email_description: メールアドレスを入力すると、ログイン用のリンクがメールで届きます。
+    other_browser: このログイン用リンクはここでは使えません。リンクを依頼したブラウザーで開くか、そのブラウザーでメールに記載のコードを入力してください。新しいリンクを依頼することもできます。
+    code_expired: このコードは、有効期限が切れたか、使用済みか、間違って入力された回数が多すぎるため使えません。新しいリンクを依頼してください。
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: プロフィール
@@ -393,6 +400,10 @@ additions:
       password: パスワード
       # {$service} is the Git host, e.g. GitHub, {$login} the username there
       provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: メールのリンク
+      # Shown for a user who has no way to sign in
+      none: なし
     actions: 操作
     you: (自分)
     never: なし
@@ -459,6 +470,8 @@ additions:
     account_username_description: '{$service} ユーザー名を入力すると、パスワードの代わりにその {$service} アカウントでサインインします。'
     # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
     account_required: '{$name} は {$service} でのみサインインできるため、{$service} ユーザー名は削除できません。先にパスワードをリセットして、パスワードでサインインできるようにしてください。'
+    email_only: メールで送るリンクでサインイン
+    email_only_description: 仮パスワードは作成されず、ユーザーはサインイン画面でメールアドレスを入力してリンクを受け取ります。あとから「パスワードを再設定」で仮パスワードを発行することもできます。
     adopt: アカウントを引き取る
     sign_in:
       # {$service} is the Git host, e.g. GitHub
@@ -472,9 +485,20 @@ additions:
       email_description: ユーザーがユーザー名またはメールアドレスを入力すると、15 分以内に同じブラウザーでサインインできるリンクが届きます。リンクはメールアドレスのあるユーザーにだけ送られ、仮パスワードのユーザーには送られません。
       email_unavailable: Sveltia CMS Additions はまだメールを送信できません。Cloudflare の場合は、ドメインを Email Service に登録し、`EMAIL` という名前の `send_email` バインディングを Worker に追加してください。
       email_page_unsaved: ログイン用リンクは、サインイン設定を保存した CMS ページにのみ届きます (ドメインごとに 1 つ)。このページにリンクが届くようにするには、ここで保存してください。
+      email_only_page: サインイン画面にメールのリンクだけを表示
+      email_only_page_description: 全員がメールでサインインするサイト向けです。サインイン画面ではメールアドレスだけを尋ね、管理者向けにパスワードのフォームへのリンクをその下に表示します。
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: '{$count} 人のユーザーはメールで送るリンクでしかサインインできないため、オフにするとパスワードをリセットするまでサインインできなくなります。'
       email_sender: 送信元アドレス
       email_sender_description: メールはこのアドレスから送られます。メールを送信できるよう設定したドメインのアドレスにしてください。
       email_sender_name: 送信者名 (任意)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: メールの送信方法
+      email_api_key: API キー
+      email_api_key_description: 送信権限のある Resend の API キー、または Postmark のサーバートークンです。暗号化して保存され、二度と表示されません。
+      email_api_key_saved: API キーは保存済みです。置き換える場合のみ新しいキーを入力してください。
+      email_unavailable_providers: Sveltia CMS Additions はまだ Cloudflare Email Service でメールを送信できません。ドメインを Email Service に登録して `EMAIL` という名前の `send_email` バインディングを Worker に追加するか、Resend または Postmark を選んで API キーを入力してください。
       send_test_email: テストメールを送信
       # {$email} is the address of the admin the test email was sent to
       test_email_sent: '{$email} にテストメールを送信しました。'
@@ -647,17 +671,22 @@ additions:
     origin_not_allowed: このサイトは Sveltia CMS Additions の使用を許可されていません。許可されたドメインに追加するよう管理者に依頼してください。
     provider_mismatch: Sveltia CMS Additions は、このサイトとは別の Git ホストに接続されています。設定を確認するよう管理者に依頼してください。
     invalid_grant: このログイン用リンクは、有効期限が切れたか使用済みのため使えません。新しいリンクを依頼してください。
+    invalid_email_code: コードが正しくありません。メールに記載のコードを確認して、もう一度入力してください。
     invalid_redirect_uri: このサイトにはログイン用リンクをメールで送れません。ワイルドカードを使わずにこのサイトのドメインを許可するよう管理者に依頼してください。
     unknown_cms_page: このページはまだログイン用リンクの送り先として登録されていません。このページからサインイン設定を一度保存するよう管理者に依頼してください。
     email_sign_in_unavailable: メールで送るリンクでサインインするには、送信元アドレスが必要で、Sveltia CMS Additions がメールを送信できる必要があります。
     invalid_email_sender: 送信元アドレスが無効か、送信者名が 100 文字を超えているか複数行になっています。
     email_unavailable: まだメールを送信できません。先に送信元アドレスを保存し、Sveltia CMS Additions がメールを送信できることを確認してください。
     no_email: テストメールを送るメールアドレスがアカウントにありません。
-    email_sender_not_verified: 送信元アドレスのドメインがメールを送信できるよう設定されていません。Cloudflare の場合は Email Service に登録してください。
+    email_sender_not_verified: 送信元アドレスのドメインがメールを送信できるよう設定されていません。Cloudflare Email Service に登録するか、メールの送信サービスで認証してください。
     email_recipient_not_allowed: このアドレスにはメールを送信できません。Cloudflare Workers の無料プランでは、確認済みの宛先アドレスにしか送信されません。
     email_recipient_suppressed: このアドレスへの以前のメールが不達になったか迷惑メールと報告されたため、メールを送信しません。
     email_rate_limited: 送信したメールが多すぎます。しばらくしてからもう一度お試しください。
     email_send_failed: メールを送信できませんでした。しばらくしてからもう一度お試しください。
+    email_api_key_rejected: メールの送信サービスが API キーを受け付けません。キーが正しく、メールを送信できることを確認してください。
+    email_api_key_required: メールの送信サービスの API キーを入力してください。
+    invalid_email_api_key: API キーが正しくありません。改行を含めずにもう一度貼り付けてください。
+    invalid_email_provider: このメールの送信サービスには対応していません。
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: パスワードがリセットされました。ユーザー名と管理者から受け取った一時パスワードでサインインし、新しいパスワードを設定してください。
     # {$url} is the URL of the service

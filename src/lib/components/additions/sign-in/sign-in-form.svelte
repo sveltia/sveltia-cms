@@ -33,8 +33,10 @@
   } from '$lib/services/additions/auth.svelte';
   import {
     EMAIL_SIGN_IN_METHOD,
+    isEmailCodeComplete,
     listenForEmailLink,
     MAX_LOGIN_LENGTH,
+    redeemEmailCode,
     requestEmailLink,
   } from '$lib/services/additions/email-link';
   import {
@@ -112,6 +114,24 @@
     );
   };
 
+  /**
+   * Form chosen on the page: the password, or a link sent by email, or `undefined` until one has
+   * been, while the page shows the one it starts with.
+   * @type {'password' | 'link' | undefined}
+   */
+  let chosenForm = $state();
+  /**
+   * Whether the sign-in page only asks for the email address to send a link to, as an admin has
+   * chosen for a site where everyone signs in by email. The service only says so while the link
+   * works, so there’s always a way in.
+   */
+  const emailOnlyPage = $derived(
+    additionsAuth.signInPage === 'email' &&
+      additionsAuth.signInMethods.includes(EMAIL_SIGN_IN_METHOD),
+  );
+  /** Whether the form asks for a link sent by email, which a page for email only starts with. */
+  const showLinkForm = $derived(chosenForm ? chosenForm === 'link' : emailOnlyPage);
+
   // Fill in the username and temporary password from a magic link emailed to the user, whenever
   // the link is read, then forget them
   $effect(() => {
@@ -120,11 +140,11 @@
     if (credentials) {
       Object.assign(form, { ...credentials, linkedUsername: credentials.username });
       auth.emailedSignIn = undefined;
+      // On the password form, even on a page that only offers a link sent by email
+      chosenForm = 'password';
     }
   });
 
-  /** Whether the form asks for a link sent by email instead of the password. */
-  let emailLinkMode = $state(false);
   /** Username or email address to send a link to. */
   let login = $state('');
   /** Username or email address the last link was asked for. */
@@ -136,7 +156,11 @@
    */
   let sentStates = $state([]);
   let sending = $state(false);
+  /** Short code from the email, typed instead of opening the link, e.g. on another device. */
+  let emailCode = $state('');
+  let redeeming = $state(false);
   const trimmedLogin = $derived(login.trim());
+  const emailCodeReady = $derived(isEmailCodeComplete(emailCode));
 
   /**
    * Ask for a link sent by email.
@@ -157,13 +181,32 @@
   };
 
   /**
+   * Sign in with the short code from the email, typed here.
+   */
+  const signInWithEmailCode = async () => {
+    resetError();
+    redeeming = true;
+
+    try {
+      const refreshToken = await redeemEmailCode(sentStates, emailCode);
+
+      await signInManually(backendName, undefined, { refreshToken });
+    } catch (/** @type {any} */ ex) {
+      logError(ex);
+    } finally {
+      redeeming = false;
+    }
+  };
+
+  /**
    * Leave the link form for the password one.
    */
   const closeEmailLinkForm = () => {
     resetError();
-    emailLinkMode = false;
+    chosenForm = 'password';
     sentLogin = '';
     sentStates = [];
+    emailCode = '';
   };
 
   // Sign in here too once a link is opened in another tab of this browser, which signs in there
@@ -235,6 +278,18 @@
   };
 </script>
 
+{#snippet providerButton()}
+  {#if additionsAuth.signInMethods.includes(provider)}
+    <Button
+      variant="secondary"
+      label={_('sign_in_with_x', { values: { service: getAdditionsProviderLabel() } })}
+      onclick={async () => {
+        await signInManually(backendName, undefined, { provider });
+      }}
+    />
+  {/if}
+{/snippet}
+
 {#if additionsAuth.passwordChange}
   <form class="additions" onsubmit={changePassword}>
     <h2>{_('additions.new_password_title')}</h2>
@@ -257,52 +312,84 @@
       }}
     />
   </form>
-{:else if emailLinkMode}
+{:else if showLinkForm}
   <form
     class="additions"
     onsubmit={(event) => {
       event.preventDefault();
 
-      // Pressing Enter again doesn’t ask for another link meanwhile
-      if (trimmedLogin && !sending) {
+      // The submit button is disabled until the form is complete, and while a request is on its
+      // way, which keeps pressing Enter from submitting the form meanwhile too
+      if (sentLogin) {
+        signInWithEmailCode();
+      } else {
         sendEmailLink(trimmedLogin);
       }
     }}
   >
-    <h2>{_('additions.email_link.title')}</h2>
+    <!-- Only the email address on a page that offers nothing else, under the CMS name -->
+    {#if !emailOnlyPage}
+      <h2>{_('additions.email_link.title')}</h2>
+    {/if}
     {#if sentLogin}
       <p role="status">{_('additions.email_link.sent', { values: { login: sentLogin } })}</p>
+      <TextInput
+        bind:value={emailCode}
+        name="code"
+        ariaLabel={_('additions.email_link.code')}
+        showLabelAbove
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        spellcheck="false"
+      />
+      <Button
+        type="submit"
+        variant="primary"
+        label={_('additions.sign_in')}
+        disabled={!emailCodeReady || redeeming}
+      />
       <Button
         variant="secondary"
         label={_('additions.email_link.send_again')}
-        disabled={sending}
+        disabled={sending || redeeming}
         onclick={() => sendEmailLink(sentLogin)}
       />
     {:else}
-      <p>{_('additions.email_link.description')}</p>
+      <p>
+        {_(
+          emailOnlyPage
+            ? 'additions.email_link.email_description'
+            : 'additions.email_link.description',
+        )}
+      </p>
+      <!-- The service takes a username too, but a page for email only asks for the address -->
       <TextInput
         bind:value={login}
         name="login"
-        ariaLabel={_('additions.email_link.login')}
+        ariaLabel={_(emailOnlyPage ? 'additions.email_link.email' : 'additions.email_link.login')}
         showLabelAbove
         maxlength={MAX_LOGIN_LENGTH}
-        autocomplete="username"
+        inputmode={emailOnlyPage ? 'email' : undefined}
+        autocomplete={emailOnlyPage ? 'email' : 'username'}
         autocapitalize="none"
         spellcheck="false"
       />
       <Button
         type="submit"
         variant="primary"
-        label={_('additions.email_link.send')}
+        label={_(emailOnlyPage ? 'additions.email_link.title' : 'additions.email_link.send')}
         disabled={!trimmedLogin || sending}
       />
     {/if}
     <Button
       variant="tertiary"
-      label={_('additions.email_link.back')}
+      label={_(emailOnlyPage ? 'additions.email_link.use_password' : 'additions.email_link.back')}
       onclick={closeEmailLinkForm}
     />
   </form>
+  {#if emailOnlyPage}
+    {@render providerButton()}
+  {/if}
 {:else}
   <form
     class="additions"
@@ -351,15 +438,7 @@
     {/if}
     <Button variant="tertiary" label={_('additions.setup.use_admin_secret')} onclick={openSetup} />
   </form>
-  {#if additionsAuth.signInMethods.includes(provider)}
-    <Button
-      variant="secondary"
-      label={_('sign_in_with_x', { values: { service: getAdditionsProviderLabel() } })}
-      onclick={async () => {
-        await signInManually(backendName, undefined, { provider });
-      }}
-    />
-  {/if}
+  {@render providerButton()}
   {#if additionsAuth.signInMethods.includes(EMAIL_SIGN_IN_METHOD)}
     <Button
       variant="secondary"
@@ -367,7 +446,7 @@
       onclick={() => {
         resetError();
         login = form.username.trim();
-        emailLinkMode = true;
+        chosenForm = 'link';
       }}
     />
   {/if}

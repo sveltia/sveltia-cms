@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { fetchAdditions } from '$lib/services/additions/api';
 import {
   EMAIL_LINK_TTL,
+  isEmailCodeComplete,
   listenForEmailLink,
+  redeemEmailCode,
   redeemEmailLink,
   requestEmailLink,
 } from '$lib/services/additions/email-link';
@@ -53,6 +55,18 @@ vi.mock('$lib/services/backends/git/shared/auth', () => {
  * @returns {any[]} Links.
  */
 const getStoredLinks = () => storage.get(STORAGE_KEY) ?? [];
+/**
+ * Get the states of the links kept in this browser.
+ * @returns {string[]} States.
+ */
+const getStoredStates = () => getStoredLinks().map((link) => link.state);
+
+/**
+ * Get the PKCE verifiers of the links kept in this browser.
+ * @returns {Record<string, string>} Verifiers by state.
+ */
+const getVerifiers = () =>
+  Object.fromEntries(getStoredLinks().map((link) => [link.state, link.codeVerifier]));
 
 /**
  * Wait for the messages posted on a `BroadcastChannel` to be delivered.
@@ -242,6 +256,144 @@ describe('redeemEmailLink', () => {
     vi.mocked(fetchAdditions).mockResolvedValueOnce({ access_token: 'ghs_token' });
 
     await expect(redeemEmailLink({ code: 'code-1', state })).rejects.toMatchObject({
+      cause: { message: 'message-of-unexpected' },
+    });
+  });
+});
+
+describe('isEmailCodeComplete', () => {
+  test('takes 8 digits, with the hyphen or spaces', () => {
+    expect(isEmailCodeComplete('1234-5678')).toBe(true);
+    expect(isEmailCodeComplete(' 1234 5678 ')).toBe(true);
+    expect(isEmailCodeComplete('12345678')).toBe(true);
+    // As a Japanese input method may type it
+    expect(isEmailCodeComplete('\uff11\uff12\uff13\uff14\uff0d\uff15\uff16\uff17\uff18')).toBe(
+      true,
+    );
+    expect(isEmailCodeComplete('1234-567')).toBe(false);
+    expect(isEmailCodeComplete('1234-56789')).toBe(false);
+    expect(isEmailCodeComplete('abcd-5678')).toBe(false);
+    expect(isEmailCodeComplete('')).toBe(false);
+  });
+});
+
+describe('redeemEmailCode', () => {
+  /**
+   * Create an error the service answers a token request with.
+   * @param {string} code Error code.
+   * @returns {Error} Error.
+   */
+  const createServiceError = (code) =>
+    new Error(code, { cause: { status: 400, code, message: `message-of-${code}` } });
+
+  test('exchanges the code for a session with the verifier of the last link', async () => {
+    const first = await requestEmailLink('ada');
+    const last = await requestEmailLink('ada');
+    const verifiers = getVerifiers();
+
+    vi.mocked(fetchAdditions).mockResolvedValueOnce({ refresh_token: 'session-1' });
+
+    await expect(redeemEmailCode([first, last], ' 1234-5678 ')).resolves.toBe('session-1');
+    expect(fetchAdditions).toHaveBeenLastCalledWith('/v1/auth/token', {
+      method: 'POST',
+      body: {
+        grant_type: 'email_code',
+        client_id: 'sveltia-cms',
+        email_code: '12345678',
+        code_verifier: verifiers[last],
+        redirect_uri: 'https://cms.example/admin/?sign_in=email',
+      },
+    });
+    // The link it worked for is used up, and the other one still works
+    expect(getStoredStates()).toEqual([first]);
+  });
+
+  test('tries the earlier links when the code is wrong for the last one', async () => {
+    const first = await requestEmailLink('ada');
+    const second = await requestEmailLink('ada');
+    const verifiers = getVerifiers();
+
+    vi.mocked(fetchAdditions)
+      .mockRejectedValueOnce(createServiceError('invalid_email_code'))
+      .mockResolvedValueOnce({ refresh_token: 'session-1' });
+
+    await expect(redeemEmailCode([first, second], '12345678')).resolves.toBe('session-1');
+    expect(
+      vi
+        .mocked(fetchAdditions)
+        .mock.calls.slice(-2)
+        .map(([, options]) => options?.body?.code_verifier),
+    ).toEqual([verifiers[second], verifiers[first]]);
+    expect(getStoredStates()).toEqual([second]);
+  });
+
+  test('says the code is wrong when no link takes it, and keeps the links', async () => {
+    const first = await requestEmailLink('ada');
+    const second = await requestEmailLink('ada');
+    const wrong = createServiceError('invalid_email_code');
+
+    vi.mocked(fetchAdditions)
+      .mockRejectedValueOnce(createServiceError('invalid_grant'))
+      .mockRejectedValueOnce(wrong);
+
+    await expect(redeemEmailCode([first, second], '12345678')).rejects.toBe(wrong);
+    // The one that no longer works is gone
+    expect(getStoredStates()).toEqual([first]);
+  });
+
+  test('says the code no longer works when no link is left to try it with', async () => {
+    vi.useFakeTimers({ now: 1_000_000, toFake: ['Date'] });
+
+    const expired = await requestEmailLink('ada');
+
+    vi.setSystemTime(1_000_000 + EMAIL_LINK_TTL);
+
+    const used = await requestEmailLink('ada');
+
+    vi.mocked(getAdditionsURL).mockReturnValueOnce('https://other.example');
+
+    const moved = await requestEmailLink('ada');
+    const verifiers = getVerifiers();
+
+    vi.mocked(fetchAdditions).mockRejectedValueOnce(createServiceError('invalid_grant'));
+
+    // Only the one asked for from this service before it expired is tried
+    await expect(
+      redeemEmailCode([used, expired, moved, 'unknown'], '12345678'),
+    ).rejects.toMatchObject({ cause: { message: 'additions.email_link.code_expired' } });
+    expect(vi.mocked(fetchAdditions).mock.calls.at(-1)?.[1]?.body?.code_verifier).toBe(
+      verifiers[used],
+    );
+    expect(getStoredStates()).toEqual([expired, moved]);
+  });
+
+  test('sends full-width digits as ASCII ones', async () => {
+    const state = await requestEmailLink('ada');
+
+    vi.mocked(fetchAdditions).mockResolvedValueOnce({ refresh_token: 'session-1' });
+
+    await expect(
+      redeemEmailCode([state], '\uff11\uff12\uff13\uff14\u3000\uff15\uff16\uff17\uff18'),
+    ).resolves.toBe('session-1');
+    expect(vi.mocked(fetchAdditions).mock.calls.at(-1)?.[1]?.body?.email_code).toBe('12345678');
+  });
+
+  test('stops at an error other than the code’s, keeping the link', async () => {
+    const state = await requestEmailLink('ada');
+    const error = new Error('Unreachable', { cause: { unreachable: true } });
+
+    vi.mocked(fetchAdditions).mockRejectedValueOnce(error);
+
+    await expect(redeemEmailCode([state], '12345678')).rejects.toBe(error);
+    expect(getStoredStates()).toEqual([state]);
+  });
+
+  test('refuses a response without a session', async () => {
+    const state = await requestEmailLink('ada');
+
+    vi.mocked(fetchAdditions).mockResolvedValueOnce({});
+
+    await expect(redeemEmailCode([state], '12345678')).rejects.toMatchObject({
       cause: { message: 'message-of-unexpected' },
     });
   });

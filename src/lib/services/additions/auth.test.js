@@ -525,6 +525,25 @@ describe('sign-in through a provider', () => {
     expect(additionsAuth.signInMethods).toEqual([]);
   });
 
+  test('loads the layout of the sign-in page', async () => {
+    respond({
+      '/version': { ...VERSION, sign_in_methods: ['password', 'email'], sign_in_page: 'email' },
+    });
+    await loadSignInMethods();
+    expect(additionsAuth.signInPage).toBe('email');
+
+    // An older release of the service doesn’t say
+    respond({ '/version': VERSION });
+    await loadSignInMethods();
+    expect(additionsAuth.signInPage).toBe('default');
+
+    respond({ '/version': { ...VERSION, sign_in_page: 'email' } });
+    await loadSignInMethods();
+    respond({ '/version': new Error('Unreachable') });
+    await loadSignInMethods();
+    expect(additionsAuth.signInPage).toBe('default');
+  });
+
   test('signs in with GitHub in a popup, then loads the session', async () => {
     vi.mocked(initClientSideAuth).mockResolvedValue({ token: 'ghu_x', refreshToken: 'session-9' });
     respond({ '/v1/auth/session': { ...SESSION, git: { ...SESSION.git, kind: 'user' } } });

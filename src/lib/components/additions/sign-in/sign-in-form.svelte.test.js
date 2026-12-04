@@ -3,7 +3,11 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { additionsAuth, cancelPasswordChange } from '$lib/services/additions/auth.svelte';
-import { listenForEmailLink, requestEmailLink } from '$lib/services/additions/email-link';
+import {
+  listenForEmailLink,
+  redeemEmailCode,
+  requestEmailLink,
+} from '$lib/services/additions/email-link';
 import { additionsSetup } from '$lib/services/additions/setup.svelte';
 import { cmsConfig } from '$lib/services/config';
 import { auth, signInManually, signInWithNewPassword } from '$lib/services/user/auth.svelte';
@@ -18,6 +22,7 @@ vi.mock('$lib/services/additions/email-link', async (importOriginal) => ({
   .../** @type {any} */ (await importOriginal()),
   requestEmailLink: vi.fn(async () => 'state-1'),
   listenForEmailLink: vi.fn(() => vi.fn()),
+  redeemEmailCode: vi.fn(async () => 'session-2'),
 }));
 // Signing in talks to the backend; only the calls matter here
 vi.mock('$lib/services/user/auth.svelte', async (importOriginal) => ({
@@ -56,6 +61,7 @@ describe('SignInForm', () => {
     configure('github');
     additionsAuth.passwordChange = undefined;
     additionsAuth.signInMethods = [];
+    additionsAuth.signInPage = 'default';
     additionsSetup.open = false;
     additionsSetup.result = '';
   });
@@ -452,6 +458,124 @@ describe('SignInForm', () => {
       expect(listenForEmailLink).not.toHaveBeenCalled();
     });
 
+    /**
+     * Ask for a link for Ada, which leaves the form waiting for it, with the code field.
+     * @returns {Promise<any>} Code field.
+     */
+    const askForLink = async () => {
+      await renderForm();
+      await page.getByRole('button', { name: 'Email Me a Sign-In Link' }).click();
+      await page.getByRole('textbox', { name: 'Username or email' }).fill('ada');
+      await page.getByRole('button', { name: 'Send Link' }).click();
+
+      const field = page.getByRole('textbox', { name: 'Code from the email' });
+
+      await expect.element(field).toBeInTheDocument();
+
+      return field;
+    };
+
+    test('signs in with the code from the email, typed instead of opening the link', async () => {
+      const field = await askForLink();
+      const signIn = page.getByRole('button', { name: 'Sign In', exact: true });
+
+      await expect.element(field).toHaveAttribute('inputmode', 'numeric');
+      await expect.element(field).toHaveAttribute('autocomplete', 'one-time-code');
+      await expect.element(signIn).toHaveAttribute('aria-disabled', 'true');
+
+      // Not until the code is complete
+      await field.fill('1234-567');
+      await userEvent.keyboard('{Enter}');
+      expect(redeemEmailCode).not.toHaveBeenCalled();
+
+      await field.fill('1234-5678');
+      await signIn.click();
+
+      await vi.waitFor(() =>
+        expect(signInManually).toHaveBeenCalledWith('github', undefined, {
+          refreshToken: 'session-2',
+        }),
+      );
+      expect(redeemEmailCode).toHaveBeenCalledWith(['state-1'], '1234-5678');
+    });
+
+    test('doesn’t send the link or the code again while it’s on its way', async () => {
+      /**
+       * Finish asking for the link.
+       * @type {(value: string) => void}
+       */
+      let finishRequest = () => {};
+      /**
+       * Finish checking the code.
+       * @type {(value: string) => void}
+       */
+      let finishRedeem = () => {};
+
+      vi.mocked(requestEmailLink).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishRequest = resolve;
+          }),
+      );
+      vi.mocked(redeemEmailCode).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishRedeem = resolve;
+          }),
+      );
+
+      await renderForm();
+      await page.getByRole('button', { name: 'Email Me a Sign-In Link' }).click();
+      await page.getByRole('textbox', { name: 'Username or email' }).fill('ada');
+      await userEvent.keyboard('{Enter}');
+      await vi.waitFor(() => expect(requestEmailLink).toHaveBeenCalledTimes(1));
+      await userEvent.keyboard('{Enter}');
+      expect(requestEmailLink).toHaveBeenCalledTimes(1);
+      finishRequest('state-1');
+
+      const field = page.getByRole('textbox', { name: 'Code from the email' });
+
+      await field.fill('12345678');
+      await userEvent.keyboard('{Enter}');
+      await vi.waitFor(() => expect(redeemEmailCode).toHaveBeenCalledTimes(1));
+      await userEvent.keyboard('{Enter}');
+      expect(redeemEmailCode).toHaveBeenCalledTimes(1);
+      finishRedeem('session-2');
+
+      await vi.waitFor(() => expect(signInManually).toHaveBeenCalledTimes(1));
+    });
+
+    test('shows why the code didn’t work, to try again', async () => {
+      vi.mocked(redeemEmailCode).mockRejectedValueOnce(
+        new Error('Wrong', { cause: { message: 'The code is wrong.' } }),
+      );
+
+      const field = await askForLink();
+
+      await field.fill('12345678');
+      await userEvent.keyboard('{Enter}');
+
+      await expect.poll(() => auth.signInError.message).toBe('The code is wrong.');
+      expect(signInManually).not.toHaveBeenCalled();
+      await expect
+        .element(page.getByRole('button', { name: 'Sign In', exact: true }))
+        .not.toHaveAttribute('aria-disabled', 'true');
+    });
+
+    test('forgets the code when going back to the password', async () => {
+      const field = await askForLink();
+
+      await field.fill('1234');
+      await page.getByRole('button', { name: 'Back to Sign In' }).click();
+      await page.getByRole('button', { name: 'Email Me a Sign-In Link' }).click();
+      await page.getByRole('textbox', { name: 'Username or email' }).fill('ada');
+      await page.getByRole('button', { name: 'Send Link' }).click();
+
+      await expect
+        .element(page.getByRole('textbox', { name: 'Code from the email' }))
+        .toHaveValue('');
+    });
+
     test('goes back to the password, and stops waiting for the link', async () => {
       const stop = vi.fn();
 
@@ -467,6 +591,65 @@ describe('SignInForm', () => {
 
       await expect.element(page.getByRole('textbox', { name: 'Username' })).toBeInTheDocument();
       expect(stop).toHaveBeenCalled();
+    });
+  });
+
+  describe('a page that only offers a link sent by email', () => {
+    beforeEach(() => {
+      additionsAuth.signInMethods = ['email'];
+      additionsAuth.signInPage = 'email';
+      auth.signInError = { message: '', context: 'authentication' };
+    });
+
+    test('only asks for the email address', async () => {
+      await renderForm();
+
+      const field = page.getByRole('textbox', { name: 'Email' });
+
+      await expect.element(field).toHaveAttribute('inputmode', 'email');
+      await expect.element(field).toHaveAttribute('autocomplete', 'email');
+      expect(page.getByRole('heading').elements()).toHaveLength(0);
+      expect(page.getByRole('textbox', { name: 'Username' }).elements()).toHaveLength(0);
+      expect(page.getByRole('button', { name: 'Use Admin Secret' }).elements()).toHaveLength(0);
+
+      await field.fill('ada@example.com');
+      await page.getByRole('button', { name: 'Sign In with a Link' }).click();
+      await vi.waitFor(() => expect(requestEmailLink).toHaveBeenCalledWith('ada@example.com'));
+    });
+
+    test('offers the password form, and the link again from there', async () => {
+      await renderForm();
+      await page.getByRole('button', { name: 'Sign In with a Password' }).click();
+
+      await expect.element(page.getByRole('textbox', { name: 'Username' })).toBeInTheDocument();
+      await expect
+        .element(page.getByRole('button', { name: 'Use Admin Secret' }))
+        .toBeInTheDocument();
+
+      await page.getByRole('button', { name: 'Email Me a Sign-In Link' }).click();
+      await expect.element(page.getByRole('textbox', { name: 'Email' })).toBeInTheDocument();
+    });
+
+    test('offers the Git host too, if it’s on', async () => {
+      additionsAuth.signInMethods = ['email', 'github'];
+
+      await renderForm();
+      await page.getByRole('button', { name: /^Sign In with .GitHub/ }).click();
+      expect(signInManually).toHaveBeenCalledWith('github', undefined, { provider: 'github' });
+    });
+
+    test('shows the password form filled in from an emailed magic link', async () => {
+      auth.emailedSignIn = { username: 'editor', password: 'kq7m-x2pd-9vbt-h4wn' };
+
+      await renderForm();
+      await expect.element(page.getByRole('textbox', { name: 'Username' })).toHaveValue('editor');
+    });
+
+    test('shows the usual page while the link doesn’t work', async () => {
+      additionsAuth.signInMethods = [];
+
+      await renderForm();
+      await expect.element(page.getByRole('textbox', { name: 'Username' })).toBeInTheDocument();
     });
   });
 });

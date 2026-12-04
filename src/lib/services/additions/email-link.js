@@ -10,7 +10,9 @@ import { createAuthSecrets } from '$lib/services/backends/git/shared/auth';
  * PKCE challenge, and keeps the verifier in this browser. The link leads back to the CMS with a
  * one-time code, which only the verifier can exchange for a session, so the link only works in the
  * browser that asked for it. The tab the link opens signs in, and tells the tab that asked for it,
- * which signs in too.
+ * which signs in too. The email also carries a short code, which can be typed into the tab that
+ * asked for the link instead, e.g. when the email is read on another device. It’s exchanged with
+ * the same verifier, so it only works in this browser too.
  */
 
 /**
@@ -47,6 +49,24 @@ export const EMAIL_LINK_TTL = 15 * 60 * 1000;
  * Most links kept at once, e.g. after asking again because the first email was slow to come.
  */
 const MAX_PENDING_LINKS = 5;
+/**
+ * Digits of the short code an email carries, as typed, without spaces or hyphens.
+ */
+const EMAIL_CODE_REGEX = /^\d{8}$/;
+/**
+ * Remove what may be typed along with the short code an email carries, e.g. the hyphen the email
+ * shows it with, and turn full-width digits, which an input method may type, into ASCII ones.
+ * @param {string} input Code as typed.
+ * @returns {string} Code.
+ */
+const normalizeEmailCode = (input) => input.normalize('NFKC').replace(/[\s-]/g, '');
+
+/**
+ * Check whether a short code has been typed in full.
+ * @param {string} input Code as typed, e.g. `1234-5678`.
+ * @returns {boolean} Result.
+ */
+export const isEmailCodeComplete = (input) => EMAIL_CODE_REGEX.test(normalizeEmailCode(input));
 
 /**
  * Get the links asked for in this browser, including those that have expired, which are kept for a
@@ -58,6 +78,18 @@ const getPendingLinks = async () => {
   const links = await LocalStorage.get(STORAGE_KEY);
 
   return Array.isArray(links) ? links.filter((link) => typeof link?.state === 'string') : [];
+};
+
+/**
+ * Forget a link asked for in this browser.
+ * @param {string} state State of its flow.
+ * @returns {Promise<void>}
+ */
+const forgetLink = async (state) => {
+  await LocalStorage.set(
+    STORAGE_KEY,
+    (await getPendingLinks()).filter((pending) => pending.state !== state),
+  );
 };
 
 /**
@@ -108,15 +140,50 @@ export const requestEmailLink = async (login) => {
       },
     });
   } catch (ex) {
-    await LocalStorage.set(
-      STORAGE_KEY,
-      (await getPendingLinks()).filter((pending) => pending.state !== state),
-    );
+    await forgetLink(state);
 
     throw ex;
   }
 
   return state;
+};
+
+/**
+ * Ask the service for a session with a code of a link asked for in this browser, which only works
+ * with the link’s PKCE verifier, from the page the link leads to.
+ * @param {PendingEmailLink} link Link.
+ * @param {Record<string, string>} grant Grant type and code, e.g. `{ grant_type:
+ * 'authorization_code', code }`.
+ * @returns {Promise<any>} Answer.
+ * @throws {Error} When the service refuses the code, or can’t be reached.
+ */
+const requestSession = (link, grant) =>
+  fetchAdditions('/v1/auth/token', {
+    method: 'POST',
+    body: {
+      ...grant,
+      client_id: CLIENT_ID,
+      code_verifier: link.codeVerifier,
+      redirect_uri: link.redirectURL,
+    },
+  });
+
+/**
+ * Get the session token from the service’s answer to a token request.
+ * @param {any} response Answer.
+ * @returns {string} Session token.
+ * @throws {Error} If there is none.
+ */
+const getSessionToken = (response) => {
+  const sessionToken = response?.refresh_token;
+
+  if (typeof sessionToken !== 'string' || !sessionToken) {
+    throw new Error('Malformed token response', {
+      cause: { message: getErrorMessage('') },
+    });
+  }
+
+  return sessionToken;
 };
 
 /**
@@ -149,20 +216,11 @@ export const redeemEmailLink = async ({ code, state }) => {
     });
   }
 
-  /** @type {string | undefined} */
-  let sessionToken;
+  /** @type {any} */
+  let response;
 
   try {
-    ({ refresh_token: sessionToken } = await fetchAdditions('/v1/auth/token', {
-      method: 'POST',
-      body: {
-        grant_type: 'authorization_code',
-        client_id: CLIENT_ID,
-        code,
-        code_verifier: link.codeVerifier,
-        redirect_uri: link.redirectURL,
-      },
-    }));
+    response = await requestSession(link, { grant_type: 'authorization_code', code });
   } catch (/** @type {any} */ ex) {
     // The service may not have seen the code, so the link can be opened again. If it did, it says
     // the link has been used
@@ -173,18 +231,85 @@ export const redeemEmailLink = async ({ code, state }) => {
     throw ex;
   }
 
-  if (typeof sessionToken !== 'string' || !sessionToken) {
-    throw new Error('Malformed token response', {
-      cause: { message: getErrorMessage('') },
-    });
-  }
-
+  const sessionToken = getSessionToken(response);
   const channel = new BroadcastChannel(getChannelName(state));
 
   channel.postMessage(sessionToken);
   channel.close();
 
   return sessionToken;
+};
+
+/**
+ * Try a short code with links asked for in this browser, one at a time, so a right code stops the
+ * guesses at the other links.
+ * @param {string} emailCode Code.
+ * @param {PendingEmailLink[]} links Links to try it with, in order.
+ * @param {Error} error Error to throw if none of them takes the code: a wrong code, if one of them
+ * said so, or one that no longer works.
+ * @returns {Promise<string>} Session token.
+ * @throws {Error} When none of the links takes the code.
+ */
+const tryEmailCode = async (emailCode, [link, ...others], error) => {
+  if (!link) {
+    throw error;
+  }
+
+  /** @type {any} */
+  let response;
+
+  try {
+    response = await requestSession(link, { grant_type: 'email_code', email_code: emailCode });
+  } catch (/** @type {any} */ ex) {
+    const code = ex.cause?.code;
+
+    // Wrong for this link, but maybe right for another one
+    if (code === 'invalid_email_code') {
+      return tryEmailCode(emailCode, others, ex);
+    }
+
+    // Expired, used, or guessed wrong too often
+    if (code === 'invalid_grant') {
+      await forgetLink(link.state);
+
+      return tryEmailCode(emailCode, others, error);
+    }
+
+    throw ex;
+  }
+
+  await forgetLink(link.state);
+
+  return getSessionToken(response);
+};
+
+/**
+ * Exchange the short code of a link sent by email, typed into this tab, for a session. The code is
+ * tried with the links asked for here, the last one first, as the user may type the code of any of
+ * them, e.g. after asking again. A wrong guess counts against every link it’s tried with, which
+ * the service allows a few of each.
+ * @param {string[]} states States of the flows of the links asked for here, oldest first.
+ * @param {string} input Code as typed, e.g. `1234-5678`.
+ * @returns {Promise<string>} Session token.
+ * @throws {Error} When the code is wrong, or none of the links works any more.
+ */
+export const redeemEmailCode = async (states, input) => {
+  const emailCode = normalizeEmailCode(input);
+  const serviceURL = getAdditionsURL();
+  const links = await getPendingLinks();
+
+  const candidates = states
+    .toReversed()
+    .map((state) => links.find((link) => link.state === state))
+    .filter((link) => !!link && link.serviceURL === serviceURL && link.expiresAt > Date.now());
+
+  return tryEmailCode(
+    emailCode,
+    /** @type {PendingEmailLink[]} */ (candidates),
+    new Error('The sign-in code no longer works', {
+      cause: { message: _('additions.email_link.code_expired') },
+    }),
+  );
 };
 
 /**

@@ -94,6 +94,7 @@ describe('UsersPanel', () => {
       allowedDomains: [],
       signInMethods: { github: false },
       signUpRules: [],
+      signInPage: undefined,
       update: undefined,
       loaded: false,
     });
@@ -144,6 +145,8 @@ describe('UsersPanel', () => {
         .elements()
         .map((input) => input.getAttribute('aria-label')),
     ).toEqual(['Username', 'Name', 'Email (optional)']);
+    // Signing in with a link sent by email isn’t offered while it’s off
+    expect(dialog.getByRole('checkbox').elements()).toHaveLength(0);
     // The email says what it’s for
     await expect
       .element(dialog.getByRole('textbox', { name: 'Email (optional)' }))
@@ -161,6 +164,7 @@ describe('UsersPanel', () => {
         name: 'Vi Ewer',
         email: 'vi@example.com',
         role: 'viewer',
+        emailOnly: false,
       }),
     );
 
@@ -186,6 +190,76 @@ describe('UsersPanel', () => {
     expect(getCredentialTexts('dd code')).toEqual(['viewer', 'kq7m-x2pd-9vbt-h4wn']);
     await passwordDialog.getByRole('button', { name: 'OK' }).click();
     await expect.element(passwordDialog).not.toBeInTheDocument();
+  });
+
+  test('adds a user who signs in with a link sent by email, without a password', async () => {
+    vi.mocked(createUser).mockResolvedValue('');
+    Object.assign(additionsUsers, { signInMethods: { github: false, email: true } });
+
+    await render(UsersPanel, { title: 'Users' });
+    await page.getByRole('button', { name: 'Add User' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Add User' });
+    const checkbox = dialog.getByRole('checkbox', { name: 'Sign in with a link sent by email' });
+
+    // Not by default, unless the sign-in page only offers that
+    await expect.element(checkbox).not.toBeChecked();
+    await expect.element(checkbox).toHaveAccessibleDescription(/without a temporary password/);
+    await checkbox.click();
+    await dialog.getByRole('textbox', { name: 'Username' }).fill('vi');
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('Vi');
+
+    const add = dialog.getByRole('button', { name: 'Add' });
+
+    // Not without an address to send the link to
+    await expect.element(add).toHaveAttribute('aria-disabled', 'true');
+    await dialog.getByRole('textbox', { name: 'Email (optional)' }).fill('vi@example.com');
+    await add.click();
+
+    await vi.waitFor(() =>
+      expect(createUser).toHaveBeenCalledWith(
+        expect.objectContaining({ username: 'vi', email: 'vi@example.com', emailOnly: true }),
+      ),
+    );
+    await expect.element(dialog).not.toBeInTheDocument();
+    // Nobody to give a password to
+    expect(page.getByRole('alertdialog', { name: 'Temporary Password' }).elements()).toHaveLength(
+      0,
+    );
+  });
+
+  test('signs new users in with a link by default where the page only offers that', async () => {
+    Object.assign(additionsUsers, {
+      signInMethods: { github: false, email: true },
+      signInPage: 'email',
+    });
+
+    await render(UsersPanel, { title: 'Users' });
+    await page.getByRole('button', { name: 'Add User' }).click();
+
+    await expect
+      .element(page.getByRole('checkbox', { name: 'Sign in with a link sent by email' }))
+      .toBeChecked();
+  });
+
+  test('gives new users a password while the link is off, whatever the page setting', async () => {
+    vi.mocked(createUser).mockResolvedValue('kq7m-x2pd-9vbt-h4wn');
+    Object.assign(additionsUsers, {
+      signInMethods: { github: false, email: false },
+      signInPage: 'email',
+    });
+
+    await render(UsersPanel, { title: 'Users' });
+    await page.getByRole('button', { name: 'Add User' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Add User' });
+
+    await dialog.getByRole('textbox', { name: 'Username' }).fill('vi');
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('Vi');
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await vi.waitFor(() =>
+      expect(createUser).toHaveBeenCalledWith(expect.objectContaining({ emailOnly: false })),
+    );
   });
 
   test('changes a user’s role in the Edit User dialog', async () => {

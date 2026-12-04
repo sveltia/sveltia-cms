@@ -57,6 +57,12 @@ export const additionsAuth = $state({
    * @type {string[]}
    */
   signInMethods: [],
+  /**
+   * Layout of the sign-in page: `default`, or `email` with only the email address to send a link
+   * to, which the service only gives while that works.
+   * @type {'default' | 'email'}
+   */
+  signInPage: 'default',
 });
 
 /**
@@ -78,8 +84,8 @@ const siteIds = new Map();
 
 /**
  * Get the service’s `/version` and make sure this CMS can work with it.
- * @returns {Promise<{ site_id: string, package: string, version: string, sign_in_methods?: string[]
- * }>} Version info.
+ * @returns {Promise<{ site_id: string, package: string, version: string,
+ * sign_in_methods?: string[], sign_in_page?: string }>} Version info.
  * @throws {Error} When the service uses an incompatible API or password derivation.
  */
 export const getServiceInfo = async () => {
@@ -108,19 +114,21 @@ export const getSiteId = async () =>
   siteIds.get(getAdditionsURL()) ?? (await getServiceInfo()).site_id;
 
 /**
- * Load the ways to sign in that the service offers, for the sign-in page. Nothing but the password
- * is offered if the service can’t be reached.
+ * Load the ways to sign in that the service offers, and the layout of the sign-in page. Nothing but
+ * the password is offered if the service can’t be reached.
  * @returns {Promise<void>}
  */
 export const loadSignInMethods = async () => {
   try {
-    const { sign_in_methods: methods = [] } = await getServiceInfo();
+    const { sign_in_methods: methods = [], sign_in_page: page } = await getServiceInfo();
 
     additionsAuth.signInMethods = methods.filter(
       (/** @type {string} */ method) => method !== 'password',
     );
+    additionsAuth.signInPage = page === 'email' ? 'email' : 'default';
   } catch {
     additionsAuth.signInMethods = [];
+    additionsAuth.signInPage = 'default';
   }
 };
 

@@ -260,6 +260,50 @@ describe('email settings', () => {
     expect(additionsUsers.cmsPages).toEqual([]);
   });
 
+  test('saves what sends email, with the provider’s API key', async () => {
+    vi.mocked(fetchAdditions).mockResolvedValueOnce({
+      sign_in_methods: { github: false, email: true },
+      sign_up_rules: [],
+      email: { available: true, sender: null, provider: 'resend', api_key_set: true },
+    });
+
+    await saveSignInSettings({
+      signInMethods: {},
+      signUpRules: [],
+      emailProvider: 'resend',
+      emailApiKey: 're_1',
+    });
+
+    expect(fetchAdditions).toHaveBeenLastCalledWith('/v1/settings', {
+      method: 'PATCH',
+      body: {
+        sign_in_methods: {},
+        sign_up_rules: [],
+        email_provider: 'resend',
+        email_api_key: 're_1',
+      },
+      token: 'session',
+    });
+    expect(additionsUsers.email).toMatchObject({ provider: 'resend', api_key_set: true });
+  });
+
+  test('saves the layout of the sign-in page', async () => {
+    vi.mocked(fetchAdditions).mockResolvedValueOnce({
+      sign_in_methods: { github: false, email: true },
+      sign_up_rules: [],
+      sign_in_page: 'email',
+    });
+
+    await saveSignInSettings({ signInMethods: {}, signUpRules: [], signInPage: 'email' });
+
+    expect(fetchAdditions).toHaveBeenLastCalledWith('/v1/settings', {
+      method: 'PATCH',
+      body: { sign_in_methods: {}, sign_up_rules: [], sign_in_page: 'email' },
+      token: 'session',
+    });
+    expect(additionsUsers.signInPage).toBe('email');
+  });
+
   test('sends a test email to the admin', async () => {
     vi.mocked(fetchAdditions).mockResolvedValueOnce({ sent: true, to: 'admin@example.com' });
 
