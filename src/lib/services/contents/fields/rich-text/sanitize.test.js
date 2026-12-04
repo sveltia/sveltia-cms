@@ -158,14 +158,12 @@ describe('SANITIZE_OPTIONS iframe security (XSS prevention)', () => {
     expect(sanitized).toContain('allow-same-origin');
   });
 
-  it('should add allow-scripts and allow-same-origin to custom sandbox attributes', () => {
+  it('should add allow-scripts to custom sandbox attributes', () => {
     const embed = '<iframe src="https://example.com/embed" sandbox="allow-popups"></iframe>';
     const sanitized = sanitizeRichTextHTML(embed);
 
     expect(sanitized).toContain('iframe');
-    expect(sanitized).toContain('allow-scripts');
-    expect(sanitized).toContain('allow-same-origin');
-    expect(sanitized).toContain('allow-popups');
+    expect(sanitized).toContain('sandbox="allow-popups allow-scripts"');
   });
 
   it('should preserve allow and allowfullscreen attributes', () => {
@@ -298,8 +296,7 @@ describe('SANITIZE_OPTIONS iframe security (XSS prevention)', () => {
 
     const sanitized = sanitizeRichTextHTML(bypassAttempt);
 
-    expect(sanitized).toContain('allow-scripts');
-    expect(sanitized).toContain('allow-same-origin');
+    expect(sanitized).toContain('sandbox="allow-scripts"');
   });
 
   /**
@@ -333,9 +330,7 @@ describe('SANITIZE_OPTIONS iframe security (XSS prevention)', () => {
         'allow-unknown-future-token"></iframe>',
     );
 
-    expect(iframe?.getAttribute('sandbox')).toBe(
-      'allow-popups allow-forms allow-scripts allow-same-origin',
-    );
+    expect(iframe?.getAttribute('sandbox')).toBe('allow-popups allow-forms allow-scripts');
   });
 
   it('should keep all the allowed sandbox tokens', () => {
@@ -344,10 +339,13 @@ describe('SANITIZE_OPTIONS iframe security (XSS prevention)', () => {
       'allow-same-origin allow-scripts allow-storage-access-by-user-activation';
 
     const iframe = sanitizeIframe(
-      `<iframe src="https://example.com" sandbox="${tokens}"></iframe>`,
+      `<iframe src="https://www.youtube.com/embed/abc" sandbox="${tokens}"></iframe>`,
     );
 
-    expect(iframe?.getAttribute('sandbox')).toBe(tokens);
+    expect(iframe?.getAttribute('sandbox')).toBe(
+      'allow-forms allow-orientation-lock allow-pointer-lock allow-popups allow-presentation ' +
+        'allow-scripts allow-storage-access-by-user-activation allow-same-origin',
+    );
   });
 
   it('should compare sandbox tokens case-insensitively', () => {
@@ -355,7 +353,49 @@ describe('SANITIZE_OPTIONS iframe security (XSS prevention)', () => {
       '<iframe src="https://example.com" sandbox="ALLOW-TOP-NAVIGATION Allow-Popups"></iframe>',
     );
 
-    expect(iframe?.getAttribute('sandbox')).toBe('allow-popups allow-scripts allow-same-origin');
+    expect(iframe?.getAttribute('sandbox')).toBe('allow-popups allow-scripts');
+  });
+
+  // An iframe with both `allow-scripts` and `allow-same-origin` keeps them after it navigates, so
+  // an embed could redirect, open a popup or create a nested frame that lands on a page served
+  // from the CMS origin, which would then have access to the app. Only the listed embed players
+  // keep their own origin; any other iframe gets an opaque origin.
+  it('should drop allow-same-origin from iframes that are not listed embed players', () => {
+    [
+      '<iframe src="https://attacker.example/hop.html"></iframe>',
+      '<iframe src="https://attacker.example/hop.html" sandbox="allow-same-origin"></iframe>',
+      '<iframe src="https://attacker.example/hop.html" sandbox="Allow-Same-Origin"></iframe>',
+      '<iframe src="https://www.youtube.com/redirect?q=https://cms.example/"></iframe>',
+      '<iframe src="https://www.youtube.com/embed/../redirect?q=x"></iframe>',
+      '<iframe src="https://www.youtube.com/embed/%2e%2e/redirect?q=x"></iframe>',
+      '<iframe src="https://www.youtube.com/embedded/abc"></iframe>',
+      '<iframe src="https://vimeo.com/video/123"></iframe>',
+      '<iframe src="https://player.vimeo.com/api/player.js"></iframe>',
+      '<iframe src="https://www.youtube.com.attacker.example/embed/abc"></iframe>',
+      '<iframe src="https://attacker.example/www.youtube.com/embed/abc"></iframe>',
+      '<iframe src="https://www.youtube.com:8443/embed/abc"></iframe>',
+    ].forEach((html) => {
+      const iframe = sanitizeIframe(html);
+
+      expect(iframe, html).not.toBeNull();
+      expect(iframe?.getAttribute('sandbox'), html).toBe('allow-scripts');
+    });
+  });
+
+  it('should keep allow-same-origin for listed embed players', () => {
+    [
+      'https://www.youtube.com/embed/abc',
+      'https://youtube.com/embed/abc?start=10',
+      'https://www.youtube-nocookie.com/embed/abc',
+      'https://youtube-nocookie.com/embed/abc',
+      'https://WWW.YouTube.com/embed/abc',
+      'https://www.youtube.com:443/embed/abc',
+      'https://player.vimeo.com/video/123?h=abc',
+    ].forEach((src) => {
+      const iframe = sanitizeIframe(`<iframe src="${src}"></iframe>`);
+
+      expect(iframe?.getAttribute('sandbox'), src).toBe('allow-scripts allow-same-origin');
+    });
   });
 
   it('should drop Permissions Policy features that are not on the allowlist', () => {

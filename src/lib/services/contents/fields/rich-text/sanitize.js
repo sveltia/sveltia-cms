@@ -108,6 +108,8 @@ const filterInlineStyle = (element) => {
  * content is dropped, including `allow-top-navigation`, which would let the embed take over the
  * CMS tab, and `allow-popups-to-escape-sandbox`, `allow-modals` and `allow-downloads`. It’s an
  * allowlist, so a token added to browsers in the future is dropped until it’s been reviewed.
+ * `allow-same-origin` isn’t on it either: only the embed players in {@link SAME_ORIGIN_EMBEDS}
+ * get that token.
  * @see https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe#sandbox
  */
 const ALLOWED_SANDBOX_TOKENS = [
@@ -116,10 +118,39 @@ const ALLOWED_SANDBOX_TOKENS = [
   'allow-pointer-lock',
   'allow-popups',
   'allow-presentation',
-  'allow-same-origin',
   'allow-scripts',
   'allow-storage-access-by-user-activation',
 ];
+
+/**
+ * Embed players that can keep the `allow-same-origin` sandbox token in the preview, as a list of
+ * origins and the path prefix their embed URLs start with. These players need storage, which a
+ * frame with an opaque origin doesn’t have. Any other iframe runs in a unique opaque origin: the
+ * sandbox flags apply to every page the frame loads, not only its initial `src`, so with
+ * `allow-same-origin` an embed could navigate itself, a popup or a nested frame to a page served
+ * from the CMS origin that would then have access to the app, including the stored Git host token.
+ * The paths keep the hosts’ other pages, such as YouTube’s `/redirect`, out of the list.
+ */
+const SAME_ORIGIN_EMBEDS = [
+  { origins: ['https://www.youtube.com', 'https://youtube.com'], path: '/embed/' },
+  {
+    origins: ['https://www.youtube-nocookie.com', 'https://youtube-nocookie.com'],
+    path: '/embed/',
+  },
+  { origins: ['https://player.vimeo.com'], path: '/video/' },
+];
+
+/**
+ * Check if the given URL is the embed player of a host that can keep the `allow-same-origin`
+ * sandbox token. The URL is normalized by the `URL` constructor, so a path like
+ * `/embed/../redirect` doesn’t match.
+ * @param {URL} url Iframe URL.
+ * @returns {boolean} Result.
+ */
+const isSameOriginEmbed = (url) =>
+  SAME_ORIGIN_EMBEDS.some(
+    ({ origins, path }) => origins.includes(url.origin) && url.pathname.startsWith(path),
+  );
 
 /**
  * Permissions Policy features an embedded iframe can be granted in the preview with the `allow`
@@ -181,26 +212,30 @@ const validateIframe = (iframe) => {
     return false;
   }
 
+  /** @type {URL} */
+  let url;
+
   try {
-    const url = new URL(src);
-
-    // Get current origin (handle cases where window might not be fully initialized)
-    const currentOrigin =
-      typeof window !== 'undefined' && window.location ? window.location.origin : '';
-
-    // Block same-origin iframes to prevent parent window access
-    if (currentOrigin && url.origin === currentOrigin) {
-      return false;
-    }
+    url = new URL(src);
   } catch {
     // Invalid URL
     return false;
   }
 
-  // Enforce restrictive sandbox for cross-origin iframes. Since we already block same-origin
-  // iframes above, it’s safe to allow both `allow-scripts` and `allow-same-origin` here: the iframe
-  // can only access its own origin’s APIs (like Cache Storage for YouTube embeds), not the parent
-  // window. Sandbox tokens are ASCII case-insensitive, so they’re compared in lowercase.
+  // Get current origin (handle cases where window might not be fully initialized)
+  const currentOrigin =
+    typeof window !== 'undefined' && window.location ? window.location.origin : '';
+
+  // Block same-origin iframes to prevent parent window access
+  if (currentOrigin && url.origin === currentOrigin) {
+    return false;
+  }
+
+  // Enforce a restrictive sandbox. Scripts are allowed for embed functionality, but only the embed
+  // players in `SAME_ORIGIN_EMBEDS` keep their own origin: blocking a same-origin `src` above isn’t
+  // enough, because the frame can navigate to the CMS origin later, so any other iframe gets an
+  // opaque origin even if the content asks for `allow-same-origin`. Sandbox tokens are ASCII
+  // case-insensitive, so they’re compared in lowercase.
   const currentSandbox = iframe.getAttribute('sandbox') || '';
 
   const sandboxTokens = new Set(
@@ -210,9 +245,11 @@ const validateIframe = (iframe) => {
       .filter((token) => ALLOWED_SANDBOX_TOKENS.includes(token)),
   );
 
-  // Required for embed functionality
   sandboxTokens.add('allow-scripts');
-  sandboxTokens.add('allow-same-origin');
+
+  if (isSameOriginEmbed(url)) {
+    sandboxTokens.add('allow-same-origin');
+  }
 
   // Set the enforced sandbox attribute
   iframe.setAttribute('sandbox', Array.from(sandboxTokens).join(' '));
