@@ -66,6 +66,8 @@ Key config: `vite.config.js`, `svelte.config.js` (runes enabled), `jsconfig.json
 
 Build output: `package/dist/sveltia-cms.js` (IIFE), `package/dist/sveltia-cms.mjs` (ESM), full npm package in `package/`.
 
+Chunks: code only some sites need is split into on-demand chunks (`package/dist/chunks/*.js`), listed in `APP_CHUNK_DIRS` in `scripts/vite/chunks.js` with an entry file in `src/lib/chunks/`. `loadChunk()` loads one from next to the CMS script, falling back to UNPKG; dev and npm builds import it directly. Load a chunk through `createChunkModule()` (`src/lib/services/app/chunks.js`) and forward its functions with `createLazyMethods()` (`src/lib/services/api/lazy-module.js`). A module in a chunk’s folders that the main bundle imports stays in main, so keep what main needs (constants, URL helpers, notices) in small leaf modules and import nothing else from the chunk’s folders outside the loader; everything else the chunk imports is shared from main.
+
 ## CI
 
 `.github/workflows/tests.yml` runs on every push, using the `.nvmrc` Node version and pnpm: Check, Test (three shards each of the unit and component tests and six of the end-to-end tests, the latter two with Chromium) and Build in parallel, except the end-to-end tests, which wait for Build and run against the bundle it uploads. A PR must pass ESLint, Prettier, all tests, Svelte compiler checks, the production build, and the unused-imports check.
