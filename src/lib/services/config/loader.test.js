@@ -9,6 +9,7 @@ import { tomlLibrary } from '$lib/services/contents/file/toml';
 import {
   fetchCmsConfig,
   fetchFile,
+  getConfigFileType,
   getConfigLinks,
   getConfigPath,
   parseConfigText,
@@ -678,6 +679,34 @@ backend:
     });
   });
 
+  describe('getConfigFileType()', () => {
+    const json = '{ "backend": { "name": "github" } }';
+
+    test('takes the type of the link', () => {
+      expect(getConfigFileType(new URL('https://a.b/config.json'), 'application/yaml', json)).toBe(
+        'application/yaml',
+      );
+      expect(getConfigFileType(new URL('https://a.b/config'), 'application/toml', 'a = 1')).toBe(
+        'application/toml',
+      );
+    });
+
+    test('takes a .json file linked without a type as JSON only if it is JSON', () => {
+      expect(getConfigFileType(new URL('https://a.b/admin/Config.JSON?v=1'), undefined, json)).toBe(
+        'application/json',
+      );
+      expect(
+        getConfigFileType(new URL('https://a.b/config.json'), undefined, 'backend: { name: x }'),
+      ).toBe('application/yaml');
+      expect(getConfigFileType(new URL('https://a.b/config.yml'), undefined, json)).toBe(
+        'application/yaml',
+      );
+      expect(getConfigFileType(new URL('https://a.b/config.toml'), undefined, 'a: 1')).toBe(
+        'application/yaml',
+      );
+    });
+  });
+
   describe('fetchFile', () => {
     test('should throw error when the response body cannot be read', async () => {
       fetch.mockResolvedValue({
@@ -714,6 +743,25 @@ backend:
         {
           url: new URL('/admin/config.yml', window.location.href).href,
           type: 'application/yaml',
+          text,
+        },
+      ]);
+    });
+
+    test('should remember a JSON file linked without a type as JSON', async () => {
+      const text = '{ "backend": { "name": "github" } }';
+
+      resetConfigSource();
+      fetch.mockResolvedValue({ ok: true, status: 200, text: () => Promise.resolve(text) });
+
+      // Read as YAML, which JSON also is, but written back by the editor as JSON
+      const result = await fetchFile({ href: '/admin/config.json' });
+
+      expect(result).toEqual({ backend: { name: 'github' } });
+      expect(configSource.files).toEqual([
+        {
+          url: new URL('/admin/config.json', window.location.href).href,
+          type: 'application/json',
           text,
         },
       ]);

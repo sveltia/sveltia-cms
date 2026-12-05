@@ -1,5 +1,6 @@
 import deepmerge from '@fastify/deepmerge';
 import { _ } from '@sveltia/i18n';
+import { getPathInfo } from '@sveltia/utils/file';
 import { isObject } from '@sveltia/utils/object';
 
 import { DOCS_BASE_URL } from '$lib/services/app';
@@ -83,6 +84,34 @@ export const parseConfigText = (text, type) => {
 };
 
 /**
+ * Get the type of a configuration file the CMS has read: the one its link gives, or else YAML, as
+ * which the CMS reads a file linked without a type, unless the file is JSON, which is also YAML: a
+ * `.json` file whose text is JSON. The configuration editor has to write such a file back as JSON,
+ * and the schema tip has to point to the `$schema` property.
+ * @param {URL} url File URL.
+ * @param {string | undefined} linkType MIME type its link gives.
+ * @param {string} text File content.
+ * @returns {string} MIME type.
+ */
+export const getConfigFileType = (url, linkType, text) => {
+  if (linkType) {
+    return linkType;
+  }
+
+  if (getPathInfo(url.pathname).extension?.toLowerCase() === 'json') {
+    try {
+      JSON.parse(text);
+
+      return 'application/json';
+    } catch {
+      // Written in YAML after all
+    }
+  }
+
+  return 'application/yaml';
+};
+
+/**
  * Fetch a single configuration file.
  * @param {object} link Link attributes.
  * @param {string} link.href File path.
@@ -95,9 +124,10 @@ export const parseConfigText = (text, type) => {
  * @throws {Error} When fetching or parsing has failed.
  */
 export const fetchFile = async (
-  { href, type = 'application/yaml' },
+  { href, type: linkType },
   { manualInit = false, showSchemaTip } = {},
 ) => {
+  const type = linkType ?? 'application/yaml';
   /** @type {Response} */
   let response;
   /** @type {URL} */
@@ -155,15 +185,16 @@ export const fetchFile = async (
   }
 
   const result = parseConfigText(text, type);
+  const fileType = getConfigFileType(url, linkType, text);
 
   // Remembered for the configuration editor, which writes the file back
-  addConfigFileSource({ url: url.href, type, text });
+  addConfigFileSource({ url: url.href, type: fileType, text });
 
   const schemaMissing =
-    type === 'application/json'
+    fileType === 'application/json'
       ? /** @type {Record<string, any>} */ (result).$schema !== SCHEMA_URL
       : !text.includes(
-          type === 'application/toml'
+          fileType === 'application/toml'
             ? `#:schema ${SCHEMA_URL}`
             : `# yaml-language-server: $schema=${SCHEMA_URL}`,
         );
