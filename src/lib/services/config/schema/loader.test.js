@@ -79,4 +79,18 @@ describe('config/schema/loader', () => {
 
     expect(getConfigSchemas()).toBeUndefined();
   });
+
+  test('gives the bundled schema as it is for the configuration editor', async () => {
+    mockSchema.current = { definitions: { Root: { type: 'object' } } };
+
+    const { getRawConfigSchema } = await importLoader();
+
+    expect(getRawConfigSchema()).toBe(mockSchema.current);
+  });
+
+  test('gives no schema when the app was built without one', async () => {
+    const { getRawConfigSchema } = await importLoader();
+
+    expect(getRawConfigSchema()).toBeUndefined();
+  });
 });

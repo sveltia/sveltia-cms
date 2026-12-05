@@ -1,0 +1,255 @@
+<!--
+  @component
+  The fields of a collection, collection file or singleton, as a tree in which fields and the
+  variable types of List and Object fields can be added, reordered and deleted, along with the
+  settings of the one selected. Deleting a field leaves its values in the content files.
+-->
+<script>
+  import { _ } from '@sveltia/i18n';
+  import { Button, Icon, Option, Select, Tree } from '@sveltia/ui';
+
+  import AddFieldDialog from '$lib/components/admin/config-editor/add-field-dialog.svelte';
+  import FieldTreeItem from '$lib/components/admin/config-editor/field-tree-item.svelte';
+  import ListToolbar from '$lib/components/admin/config-editor/list-toolbar.svelte';
+  import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
+  import { getItemDisplayName } from '$lib/services/config/editor/collections';
+  import { createListDrag } from '$lib/services/config/editor/drag.svelte';
+  import {
+    addField,
+    FIELD_TREE_OPTIONS,
+    findFieldLocation,
+    getChildListKey,
+    getFieldChildren,
+    removeField,
+  } from '$lib/services/config/editor/field-tree';
+  import {
+    changeFieldType,
+    createField,
+    getFieldDefinition,
+    getFieldType,
+    getFieldTypeOptions,
+  } from '$lib/services/config/editor/field-types';
+  import { moveListItemBy, moveListItemTo } from '$lib/services/config/editor/list';
+
+  /**
+   * @import { FieldNode } from '$lib/services/config/editor/field-types';
+   */
+
+  /**
+   * @typedef {object} Props
+   * @property {Record<string, any>} holder Collection, collection file or singleton holding the
+   * fields, a deep state.
+   */
+
+  /** @type {Props} */
+  let { holder } = $props();
+
+  /**
+   * Node selected. Its item is a part of the holder, so it’s kept raw rather than proxied again.
+   * @type {FieldNode | undefined}
+   */
+  let selected = $state.raw();
+  let showAddDialog = $state(false);
+  /**
+   * Where the item being added goes, and whether it’s a variable type.
+   * @type {{ parent: Record<string, any>, key: 'fields' | 'types' } | undefined}
+   */
+  let adding = $state.raw();
+
+  const topNodes = $derived(getFieldChildren({ item: holder, isType: true }));
+  // The location changes when the item moves, which the tree doesn’t know about
+  const location = $derived(selected ? findFieldLocation(holder, selected.item) : undefined);
+  const childListKey = $derived(selected ? getChildListKey(selected) : undefined);
+  const formId = $props.id();
+  // Fields and variable types can be dragged within the list they’re in. The selection follows
+  // the item, as it’s kept as the item itself
+  const drag = createListDrag({ onMove: moveListItemTo });
+  /* v8 ignore start -- only read once an item is selected */
+  const selectedName = $derived(
+    selected ? (getItemDisplayName(selected.item) ?? _('config_editor.unnamed')) : '',
+  );
+  const definitionName = $derived(selected ? getFieldDefinition(selected) : undefined);
+  /* v8 ignore stop */
+
+  /**
+   * Open the dialog adding an item to a list.
+   * @param {Record<string, any>} parent Collection, file, field or variable type holding the list.
+   * @param {'fields' | 'types'} key Key of the list.
+   */
+  const openAddDialog = (parent, key) => {
+    adding = { parent, key };
+    showAddDialog = true;
+  };
+
+  /**
+   * Open the dialog adding an item to the list holding the selected one, or to the top level.
+   */
+  const addSibling = () => {
+    if (location && location.key !== 'field') {
+      openAddDialog(location.parent, location.key);
+    } else {
+      openAddDialog(holder, 'fields');
+    }
+  };
+
+  /**
+   * Open the dialog adding a subfield or variable type to the selected item.
+   */
+  const addChild = () => {
+    /* v8 ignore next -- the button is disabled unless the item can have children */
+    if (selected && childListKey) {
+      openAddDialog(selected.item, childListKey);
+    }
+  };
+
+  /**
+   * Delete the selected item.
+   */
+  const deleteSelected = () => {
+    /* v8 ignore next -- the button is disabled without a selection */
+    if (selected) {
+      removeField(holder, selected.item);
+      selected = undefined;
+    }
+  };
+
+  /**
+   * Move the selected item up or down by one.
+   * @param {-1 | 1} offset Where to move the item: `-1` up, `1` down.
+   */
+  const moveSelected = (offset) => {
+    /* v8 ignore next -- the buttons are disabled unless the item is in a list */
+    if (location && location.key !== 'field') {
+      moveListItemBy(location.list, location.index, offset);
+    }
+  };
+</script>
+
+<div role="none" class="wrapper">
+  <div role="none" class="tree">
+    <ListToolbar
+      ariaLabel={_('config_editor.fields')}
+      canMoveUp={!!location && location.key !== 'field' && location.index > 0}
+      canMoveDown={!!location &&
+        location.key !== 'field' &&
+        location.index < location.list.length - 1}
+      canDelete={!!selected}
+      deleteMessage={_('config_editor.delete_field_confirm', { values: { name: selectedName } })}
+      onMove={moveSelected}
+      onDelete={deleteSelected}
+    >
+      <Button variant="secondary" label={_('config_editor.add_field')} onclick={addSibling}>
+        {#snippet startIcon()}
+          <Icon name="add" />
+        {/snippet}
+      </Button>
+      <Button
+        variant="ghost"
+        label={_(
+          childListKey === 'types' ? 'config_editor.add_type' : 'config_editor.add_subfield',
+        )}
+        disabled={!selected || !childListKey}
+        onclick={addChild}
+      />
+    </ListToolbar>
+    {#if topNodes.length}
+      <Tree ariaLabel={_('config_editor.fields')}>
+        {#each topNodes as node (node.item)}
+          <FieldTreeItem
+            {node}
+            selectedItem={selected?.item}
+            onSelectNode={(newNode) => {
+              selected = newNode;
+            }}
+            {drag}
+            list={holder.fields}
+          />
+        {/each}
+      </Tree>
+    {:else}
+      <p>{_('config_editor.no_fields')}</p>
+    {/if}
+  </div>
+  <div role="none" class="settings">
+    {#if selected && definitionName}
+      {@const { item, isType } = selected}
+      {#key item}
+        <h4>{selectedName}</h4>
+        {#if !isType}
+          {@const type = getFieldType(item)}
+          {@const labelId = `${formId}-type-label`}
+          <div role="none" class="type">
+            <span role="none" id={labelId}>{_('config_editor.field_type')}</span>
+            <Select
+              aria-labelledby={labelId}
+              value={type}
+              onChange={(event) => {
+                // A field without a type stays without one until another type is chosen
+                if (event.detail.value !== type) {
+                  changeFieldType(item, event.detail.value);
+                }
+              }}
+            >
+              {#each getFieldTypeOptions(type) as option (option)}
+                <Option value={option} label={option} selected={type === option} />
+              {/each}
+            </Select>
+          </div>
+        {/if}
+        <SchemaForm {definitionName} target={item} exclude={FIELD_TREE_OPTIONS} />
+      {/key}
+    {/if}
+  </div>
+</div>
+
+<AddFieldDialog
+  bind:open={showAddDialog}
+  isType={adding?.key === 'types'}
+  siblings={adding?.parent[adding.key]}
+  onAdd={({ name, label, type }) => {
+    /* v8 ignore next -- the dialog is only opened along with `adding` */
+    if (adding) {
+      const isType = adding.key === 'types';
+      const item = addField(adding.parent, adding.key, createField({ name, label, type, isType }));
+
+      selected = { item, isType };
+    }
+  }}
+/>
+
+<style>
+  .wrapper {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 24px;
+  }
+
+  .tree {
+    display: flex;
+    flex: 0 1 320px;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 240px;
+  }
+
+  .settings {
+    display: flex;
+    flex: 1 1 400px;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+
+    h4 {
+      margin: 0;
+      font-size: var(--sui-font-size-default);
+    }
+  }
+
+  .type {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+  }
+</style>

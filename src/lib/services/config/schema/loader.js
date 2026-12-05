@@ -38,3 +38,11 @@ export const getConfigSchemas = () => {
 
   return preparedSchemas;
 };
+
+/**
+ * Get the JSON schema of the configuration as it’s bundled with the app, which the configuration
+ * editor builds its forms from.
+ * @returns {Record<string, any> | undefined} Schema, or `undefined` when the app was built without
+ * one. See {@link getConfigSchemas}.
+ */
+export const getRawConfigSchema = () => configSchema ?? undefined;

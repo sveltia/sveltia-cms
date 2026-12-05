@@ -925,8 +925,8 @@
 
 /**
  * Git commit type.
- * @typedef {'create' | 'update' | 'delete' | 'uploadMedia' | 'updateMedia' | 'deleteMedia'}
- * CommitType
+ * @typedef {'create' | 'update' | 'delete' | 'uploadMedia' | 'updateMedia' | 'deleteMedia'
+ * | 'updateConfig'} CommitType
  */
 
 /**

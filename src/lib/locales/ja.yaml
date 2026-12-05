@@ -2866,6 +2866,113 @@ config:
   schema_tip: より良い開発者体験のために、設定ファイルを Sveltia CMS の JSON スキーマに対して検証できます。詳細は {$link} をご覧ください。
 
 # ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: 設定の一部が `CMS.init()` メソッドで指定されているため、ここでは設定を編集できません。
+    multiple_files: 設定が複数のファイルから読み込まれているため、ここでは設定を編集できません。
+    private_config: 設定の一部が非公開設定ファイルにあるため、ここでは設定を編集できません。
+    no_file_access: このバックエンドでは設定を編集できません。
+    read_only: リポジトリに変更を加える権限がないため、設定を編集できません。
+  # Finding the configuration file in the repository
+  locating: リポジトリ内の設定ファイルを探しています…
+  # {$url} is the URL the configuration file is served at
+  not_found: '{$url} で配信されている設定ファイルがリポジトリ内で見つかりませんでした。編集するにはファイルのパスを入力してください。'
+  # {$path} is the path entered by the user
+  path_not_found: '{$path} にファイルがありません。'
+  file_path: ファイルパス
+  open_file: 開く
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: '「{$path}」は YAML のエイリアスを使用しており、ここで保存するとエイリアスを維持できません。代わりにテキストエディターでファイルを編集してください。'
+  invalid: '「{$path}」を設定ファイルとして読み込めません。先にテキストエディターでファイルを修正してください。'
+  load_failed: 「{$path}」を開けませんでした。接続を確認して、もう一度お試しください。
+  mismatch_git: '「{$path}」はサイトが配信している設定と異なります。変更がまだデプロイされていない可能性があります。ここで加えた変更はリポジトリのバージョンに対して保存されます。'
+  mismatch_local: '「{$path}」はサイトが配信している設定と異なります。編集する前に正しいファイルかどうか確認してください。'
+  editing_file: '「{$path}」を編集中'
+  # Tabs of the editor
+  global_settings: 全体設定
+  collections: コレクション
+  singletons: シングルトン
+  # Backend tab
+  backend: バックエンド
+  backend_warning: これらのオプションは、CMS が使用するリポジトリとサインイン方法を指定します。誤りがあると誰もサインインできなくなったり、サインインが別のサイトに送られたりするおそれがあるため、内容を理解している場合にのみ変更してください。Git バックエンドでは、バックエンドのオプションを変更した設定は、一緒に保存した他の変更も含めて、サイトが配信してから使用されます。
+  edit_backend: バックエンドのオプションを編集
+  edit_backend_confirm: バックエンドのオプションを変更すると、あなたを含め誰も CMS にサインインできなくなる可能性があります。編集しますか？
+  # Kinds of items in the collection lists
+  entry_collection: エントリーコレクション
+  file_collection: ファイルコレクション
+  singleton: シングルトン
+  divider: 区切り線
+  # Label of a collection list item without a name
+  unnamed: 名前なし
+  add_item: 追加
+  # Choice that leaves an option out, so its default applies
+  default: 既定
+  one_per_line: 1 行に 1 つずつ入力
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: カスタム
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: テキスト
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: リスト
+  no_options: ここで編集できる項目はありません。
+  no_schema: この CMS のビルドには設定スキーマが含まれていないため、オプションを編集できません。
+  # Tabs of a collection or singleton
+  settings: 設定
+  fields: フィールド
+  files: ファイル
+  add_file: ファイルを追加
+  # Field tree
+  add_field: フィールドを追加
+  add_subfield: サブフィールドを追加
+  # A variable type of a List or Object field
+  add_type: 可変タイプを追加
+  field_type: フィールドタイプ
+  no_fields: フィールドはありません。
+  # {$name} is the collection or singleton name
+  delete_confirm: '「{$name}」を削除しますか？コンテンツファイルはリポジトリに残ります。'
+  delete_divider_confirm: この区切り線を削除しますか？
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: 「{$name}」を削除しますか？入力済みの値はコンテンツファイルに残ります。
+  # {$name} is the file label or name
+  delete_file_confirm: 「{$name}」を削除しますか？コンテンツファイルはリポジトリに残ります。
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: エントリーコレクションを追加
+    file: ファイルコレクションを追加
+    singleton: シングルトンを追加
+    collection_file: ファイルを追加
+  name: 名前
+  label: ラベル
+  folder: フォルダー
+  file: ファイル
+  name_error:
+    empty: 名前を入力してください。
+    invalid: 英数字、ハイフン、アンダースコアのみ使用できます。
+    invalid_field: スペース、ドット、アスタリスク、コロン、山括弧は使用できません。
+    taken: この名前はすでに使われています。
+  path_error: プロジェクトのルートフォルダーからの相対パスを入力してください。
+  # Saving
+  errors: 設定にエラーがあるため保存できません。
+  comments_warning: '「{$path}」にはコメントがあり、保存するとコメントは失われます。保存しますか？'
+  saving: 設定を保存しています…
+  conflict: 設定ファイルを開いた後にリポジトリ内のファイルが変更されました。最新のバージョンを編集するには CMS を再読み込みしてください。
+  save_failed: 設定を保存できませんでした。
+  discard_confirm: 設定に加えた変更を破棄しますか？
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: 以前に行った未保存の変更を復元しました。
+  # Infobars shown after saving to a Git repository
+  pending: CMS 設定に加えた変更は、サイトにデプロイされるまでこのブラウザーで使用されます。
+  discarded: 変更がデプロイされる前に CMS 設定が別の場所で変更されたため、あなたの変更は使用されなくなりました。
+  failed: CMS 設定に加えた変更にエラーがあるため、変更は使用されなくなりました。リポジトリ内の設定ファイルを修正してください。
+  waiting: CMS 設定に加えた変更にはバックエンドのオプションが含まれるため、サイトにデプロイされてから使用されます。
+
+# ==============================================================================
 # Local Workflow
 # ==============================================================================
 # Strings for the Local Workflow feature (local repository support).

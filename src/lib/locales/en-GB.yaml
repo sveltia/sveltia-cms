@@ -2980,6 +2980,113 @@ config:
   schema_tip: For a better developer experience, you can validate your configuration file against the JSON schema of Sveltia CMS. See {$link} for details.
 
 # ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: The configuration can’t be edited here, as part of it is given with the `CMS.init()` method.
+    multiple_files: The configuration can’t be edited here, as it’s loaded from more than one file.
+    private_config: The configuration can’t be edited here, as part of it is in a private configuration file.
+    no_file_access: The configuration can’t be edited with this backend.
+    read_only: You can’t edit the configuration, as you can’t make changes to the repository.
+  # Finding the configuration file in the repository
+  locating: Looking for the configuration file in the repository…
+  # {$url} is the URL the configuration file is served at
+  not_found: The configuration file served at {$url} couldn’t be found in the repository. Enter its path to edit it.
+  # {$path} is the path entered by the user
+  path_not_found: There is no file at {$path}.
+  file_path: File Path
+  open_file: Open
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: “{$path}” uses YAML aliases, which can’t be kept when it’s saved here. Edit the file in a text editor instead.
+  invalid: “{$path}” can’t be read as a configuration file. Fix the file in a text editor first.
+  load_failed: “{$path}” couldn’t be opened. Check your connection and try again.
+  mismatch_git: “{$path}” is different from the configuration the site serves, maybe because a change hasn’t been deployed yet. The changes you make here are saved on top of the repository version.
+  mismatch_local: “{$path}” is different from the configuration the site serves. Make sure it’s the right file before you edit it.
+  editing_file: Editing “{$path}”
+  # Tabs of the editor
+  global_settings: Global Settings
+  collections: Collections
+  singletons: Singletons
+  # Backend tab
+  backend: Backend
+  backend_warning: These options tell the CMS which repository to use and how to sign in. A mistake can keep everyone from signing in, or send their sign-in to another site, so change them only if you know what they do. On a Git backend, a configuration with changed backend options is only used once the site serves it, along with every other change saved with it.
+  edit_backend: Edit Backend Options
+  edit_backend_confirm: Changing the backend options can keep everyone, including you, from signing in to the CMS. Edit them anyway?
+  # Kinds of items in the collection lists
+  entry_collection: Entry Collection
+  file_collection: File Collection
+  singleton: Singleton
+  divider: Divider
+  # Label of a collection list item without a name
+  unnamed: Unnamed
+  add_item: Add
+  # Choice that leaves an option out, so its default applies
+  default: Default
+  one_per_line: One value per line
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: Custom
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: Text
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: List
+  no_options: There is nothing to edit here.
+  no_schema: The options can’t be edited, as this build of the CMS doesn’t include the configuration schema.
+  # Tabs of a collection or singleton
+  settings: Settings
+  fields: Fields
+  files: Files
+  add_file: Add File
+  # Field tree
+  add_field: Add Field
+  add_subfield: Add Subfield
+  # A variable type of a List or Object field
+  add_type: Add Variable Type
+  field_type: Field Type
+  no_fields: There are no fields.
+  # {$name} is the collection or singleton name
+  delete_confirm: Delete “{$name}”? Its content files are kept in the repository.
+  delete_divider_confirm: Delete this divider?
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: Delete “{$name}”? Values entered in it are kept in the content files.
+  # {$name} is the file label or name
+  delete_file_confirm: Delete “{$name}”? Its content file is kept in the repository.
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: Add Entry Collection
+    file: Add File Collection
+    singleton: Add Singleton
+    collection_file: Add File
+  name: Name
+  label: Label
+  folder: Folder
+  file: File
+  name_error:
+    empty: Enter a name.
+    invalid: Use only letters, numbers, hyphens and underscores.
+    invalid_field: Don’t use spaces, dots, asterisks, colons or angle brackets.
+    taken: This name is already used.
+  path_error: Enter a path relative to the project’s root folder.
+  # Saving
+  errors: The configuration can’t be saved, as it has errors.
+  comments_warning: “{$path}” has comments, which will be lost when it’s saved. Save anyway?
+  saving: Saving the configuration…
+  conflict: The configuration file has changed in the repository since you opened it. Reload the CMS to edit the latest version.
+  save_failed: The configuration couldn’t be saved.
+  discard_confirm: Discard the changes made to the configuration?
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: The changes you made earlier and haven’t saved yet have been restored.
+  # Infobars shown after saving to a Git repository
+  pending: The changes you made to the CMS configuration are used in this browser until they’re deployed to the site.
+  discarded: The CMS configuration was changed elsewhere before your changes were deployed, so your changes are no longer used.
+  failed: The changes you made to the CMS configuration have errors, so they’re no longer used. Fix the configuration file in the repository.
+  waiting: The changes you made to the CMS configuration include the backend options, so they’ll be used once they’re deployed to the site.
+
+# ==============================================================================
 # Local Workflow
 # ==============================================================================
 # Strings for the Local Workflow feature (local repository support).

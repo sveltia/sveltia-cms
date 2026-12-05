@@ -1,0 +1,395 @@
+import { parse, stringify } from 'yaml';
+
+import { BASE_CONFIG, expect, GITHUB_CONFIG, test } from '../fixtures/test.js';
+
+/**
+ * @import { Page } from '@playwright/test';
+ */
+
+const CONFIG_PATH = 'static/admin/config.yml';
+
+/**
+ * Turn developer mode on before the CMS loads, which offers the CMS Configuration section.
+ * @param {Page} page Page.
+ */
+const enableDevMode = async (page) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('sveltia-cms.prefs', JSON.stringify({ devModeEnabled: true }));
+  });
+};
+
+/**
+ * Open the CMS Configuration section of the Administration page.
+ * @param {Page} page Page.
+ */
+const openConfigSection = async (page) => {
+  await page.evaluate(() => {
+    window.location.hash = '/admin/config';
+  });
+  await expect(page.getByRole('main', { name: 'CMS Configuration' })).toBeVisible();
+};
+
+/**
+ * Add an entry collection with the Add menu.
+ * @param {Page} page Page.
+ * @param {{ name: string, label: string, folder: string }} collection Collection.
+ */
+const addEntryCollection = async (page, { name, label, folder }) => {
+  await page.getByRole('tab', { name: 'Collections' }).click();
+  await page.getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('menuitem', { name: 'Entry Collection' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Add Entry Collection' });
+
+  await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
+  await dialog.getByRole('textbox', { name: 'Label' }).fill(label);
+  await dialog.getByRole('textbox', { name: 'Folder' }).fill(folder);
+  await dialog.getByRole('button', { name: 'Add' }).click();
+  await expect(dialog).toBeHidden();
+};
+
+test.describe('test backend', () => {
+  const configText = stringify(BASE_CONFIG);
+
+  test.use({ config: configText });
+
+  test.beforeEach(async ({ page }) => {
+    await enableDevMode(page);
+  });
+
+  test('finds the file, edits the options and collections, and saves the file', async ({
+    cms,
+    page,
+  }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await expect(page.getByText(/Editing “.static\/admin\/config\.yml.”/)).toBeVisible();
+
+    await page.getByRole('textbox', { name: 'app_title' }).fill('Acme CMS');
+    // Nested options, like `slug`, have forms of their own
+    await page.getByRole('button', { name: 'slug', exact: true }).click();
+    await page.getByRole('combobox', { name: 'encoding' }).click();
+    await page.getByRole('option', { name: 'ascii', exact: true }).click();
+    await addEntryCollection(page, { name: 'news', label: 'News', folder: 'content/news' });
+    await expect(page.getByRole('option', { name: 'News' })).toBeVisible();
+
+    // The page reloads once the file is saved
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    const saved = parse((await cms.readRepo())[CONFIG_PATH]);
+
+    expect(saved.app_title).toBe('Acme CMS');
+    expect(saved.slug).toEqual({ encoding: 'ascii' });
+    expect(saved.backend).toEqual(BASE_CONFIG.backend);
+    expect(saved.collections.map((/** @type {any} */ { name }) => name)).toEqual(['posts', 'news']);
+    expect(saved.collections[1]).toMatchObject({ label: 'News', folder: 'content/news' });
+  });
+
+  test('edits the fields of a collection', async ({ cms, page }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await page.getByRole('tab', { name: 'Collections' }).click();
+    await page.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('tab', { name: 'Fields' }).click();
+
+    const tree = page.getByRole('tree', { name: 'Fields' });
+    const toolbar = page.getByRole('toolbar', { name: 'Fields' });
+
+    // Change the type of the Body field
+    await tree.getByRole('treeitem', { name: /Body/ }).click();
+    await page.getByRole('combobox', { name: 'Field Type' }).click();
+    await page.getByRole('option', { name: 'markdown', exact: true }).click();
+    await expect(tree.getByRole('treeitem', { name: /Body/ })).toContainText('markdown');
+
+    // Add an Object field with a subfield
+    await page.getByRole('button', { name: 'Add Field' }).click();
+
+    let dialog = page.getByRole('dialog', { name: 'Add Field' });
+
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('meta');
+    await dialog.getByRole('textbox', { name: 'Label' }).fill('Meta');
+    await dialog.getByRole('combobox', { name: 'Field Type' }).click();
+    await page.getByRole('option', { name: 'object', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.getByRole('button', { name: 'Add Subfield' }).click();
+    dialog = page.getByRole('dialog', { name: 'Add Field' });
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('author');
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect(tree.getByRole('treeitem', { name: /author/ })).toBeVisible();
+
+    // Move the Meta field above the Body field, then delete the Title field
+    // Click the label, as the middle of an open item is its children
+    await tree.getByText('Meta', { exact: true }).click();
+    await toolbar.getByRole('button', { name: 'Move Up' }).click();
+    await tree.getByRole('treeitem', { name: /Title/ }).click();
+    await toolbar.getByRole('button', { name: 'Delete' }).click();
+    await page
+      .getByRole('alertdialog', { name: 'Delete' })
+      .getByRole('button', { name: 'Delete' })
+      .click();
+
+    await expect(tree.getByRole('treeitem', { name: /Title/ })).toBeHidden();
+
+    // Add a Select field with its options, one per line
+    await tree.getByRole('treeitem', { name: /Body/ }).click();
+    await toolbar.getByRole('button', { name: 'Add Field' }).click();
+    dialog = page.getByRole('dialog', { name: 'Add Field' });
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('category');
+    await dialog.getByRole('combobox', { name: 'Field Type' }).click();
+    await page.getByRole('option', { name: 'select', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole('textbox', { name: 'options', exact: true }).fill('news\nevents');
+    await page.getByRole('textbox', { name: 'options', exact: true }).blur();
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    const saved = parse((await cms.readRepo())[CONFIG_PATH]);
+
+    expect(saved.collections[0].fields).toEqual([
+      {
+        name: 'meta',
+        label: 'Meta',
+        widget: 'object',
+        fields: [{ name: 'author', widget: 'string' }],
+      },
+      { name: 'body', label: 'Body', widget: 'markdown' },
+      { name: 'category', widget: 'select', options: ['news', 'events'] },
+    ]);
+  });
+
+  test('keeps the changes when the user leaves the section and comes back', async ({
+    cms,
+    page,
+  }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await page.getByRole('textbox', { name: 'app_title' }).fill('Acme CMS');
+    await page.evaluate(() => {
+      window.location.hash = '/collections/posts';
+    });
+    await expect(page.getByRole('main', { name: 'CMS Configuration' })).toBeHidden();
+    await openConfigSection(page);
+
+    await expect(page.getByRole('textbox', { name: 'app_title' })).toHaveValue('Acme CMS');
+    await expect(page.getByText(/haven’t saved yet have been restored/)).toBeVisible();
+  });
+
+  test('shows the backend options only once the warning is confirmed', async ({ cms, page }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await page.getByRole('tab', { name: 'Backend' }).click();
+    await expect(page.getByRole('textbox', { name: 'root_dir' })).toBeHidden();
+    await page.getByRole('button', { name: 'Edit Backend Options' }).click();
+    await page
+      .getByRole('alertdialog', { name: 'Edit Backend Options' })
+      .getByRole('button', { name: 'Edit' })
+      .click();
+    await expect(page.getByRole('textbox', { name: 'root_dir' })).toBeVisible();
+  });
+
+  test('sets a collection’s slug template', async ({ cms, page }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await page.getByRole('tab', { name: 'Collections' }).click();
+    await page.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('combobox', { name: 'slug', exact: true }).click();
+    await page.getByRole('option', { name: 'Text', exact: true }).click();
+    await page.getByRole('textbox', { name: 'slug', exact: true }).fill('{{year}}-{{slug}}');
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    expect(parse((await cms.readRepo())[CONFIG_PATH]).collections[0].slug).toBe(
+      '{{year}}-{{slug}}',
+    );
+  });
+
+  test('makes a field required in some locales only', async ({ cms, page }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await page.getByRole('tab', { name: 'Collections' }).click();
+    await page.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('tab', { name: 'Fields' }).click();
+    await page
+      .getByRole('tree', { name: 'Fields' })
+      .getByRole('treeitem', { name: /Body/ })
+      .click();
+    await page.getByRole('combobox', { name: 'required', exact: true }).click();
+    await page.getByRole('option', { name: 'List', exact: true }).click();
+    await page.getByRole('textbox', { name: 'required', exact: true }).fill('en');
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    expect(parse((await cms.readRepo())[CONFIG_PATH]).collections[0].fields[1]).toEqual({
+      name: 'body',
+      label: 'Body',
+      widget: 'text',
+      required: ['en'],
+    });
+  });
+
+  test('reorders collections and fields by dragging them', async ({ cms, page }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+    await addEntryCollection(page, { name: 'news', label: 'News', folder: 'content/news' });
+
+    const listbox = page.getByRole('listbox', { name: 'Collections' });
+
+    // Drop News on the upper half of Posts, so it goes before it
+    await listbox
+      .getByRole('option', { name: 'News' })
+      .dragTo(listbox.getByRole('option', { name: 'Posts' }), {
+        targetPosition: { x: 20, y: 2 },
+      });
+    await expect(listbox.getByRole('option')).toHaveText([/News/, /Posts/]);
+
+    await listbox.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('tab', { name: 'Fields' }).click();
+
+    const tree = page.getByRole('tree', { name: 'Fields' });
+
+    await tree
+      .getByRole('treeitem', { name: /Body/ })
+      .dragTo(tree.getByRole('treeitem', { name: /Title/ }), {
+        targetPosition: { x: 20, y: 2 },
+      });
+    await expect(tree.getByRole('treeitem')).toHaveText([/Body/, /Title/]);
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    const saved = parse((await cms.readRepo())[CONFIG_PATH]);
+
+    expect(saved.collections.map((/** @type {any} */ { name }) => name)).toEqual(['news', 'posts']);
+    expect(saved.collections[1].fields.map((/** @type {any} */ { name }) => name)).toEqual([
+      'body',
+      'title',
+    ]);
+  });
+
+  test('reports errors instead of saving', async ({ cms, page }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await page.getByRole('textbox', { name: 'site_url' }).fill('not a url');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await expect(page.getByRole('alert').filter({ hasText: 'has errors' })).toBeVisible();
+    expect((await cms.readRepo())[CONFIG_PATH]).toBe(configText);
+  });
+
+  test('asks for the path when the file isn’t at a usual place', async ({ cms, page }) => {
+    await cms.start({ 'site/config/cms.yml': configText });
+    await openConfigSection(page);
+
+    await expect(page.getByText(/couldn’t be found in the repository/)).toBeVisible();
+    await page.getByRole('textbox', { name: 'File Path' }).fill('site/config/cms.yml');
+    await page.getByRole('button', { name: 'Open' }).click();
+
+    await expect(page.getByText(/Editing “.site\/config\/cms\.yml.”/)).toBeVisible();
+  });
+});
+
+test.describe('test backend with aliases', () => {
+  const configText = [
+    'backend: { name: test-repo }',
+    'media_folder: static/images',
+    'x-title: &title { name: title, label: Title }',
+    'collections:',
+    '  - { name: posts, label: Posts, folder: content/posts, fields: [*title] }',
+    '',
+  ].join('\n');
+
+  test.use({ config: configText });
+
+  test('tells the user to edit the file in a text editor', async ({ cms, page }) => {
+    await enableDevMode(page);
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await expect(page.getByText(/uses YAML aliases/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
+  });
+});
+
+test.describe('GitHub', () => {
+  const configText = stringify({
+    ...GITHUB_CONFIG,
+    backend: { ...GITHUB_CONFIG.backend, skip_ci: true },
+  });
+
+  test.use({ config: configText });
+
+  test('uses the saved configuration until it’s deployed', async ({ cms, github, page }) => {
+    await enableDevMode(page);
+    github.commit({ [CONFIG_PATH]: configText });
+    await cms.open();
+    await openConfigSection(page);
+
+    await page.getByRole('textbox', { name: 'app_title' }).fill('Acme CMS');
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    expect(parse(/** @type {string} */ (github.readFile(CONFIG_PATH))).app_title).toBe('Acme CMS');
+    // A configuration change is always deployed, even with the `skip_ci` option
+    expect(github.received.map(({ message }) => message.headline)).toEqual([
+      'Update CMS configuration',
+    ]);
+    // The site still serves the earlier file, but the saved one is used in the meantime
+    await expect(page.getByText(/used in this browser until they’re deployed/)).toBeVisible();
+    await expect(page).toHaveTitle(/Acme CMS/);
+  });
+
+  test('waits for a change to the backend to be deployed', async ({ cms, github, page }) => {
+    await enableDevMode(page);
+    github.commit({ [CONFIG_PATH]: configText });
+    await cms.open();
+    await openConfigSection(page);
+
+    await page.getByRole('textbox', { name: 'app_title' }).fill('Acme CMS');
+    await page.getByRole('tab', { name: 'Backend' }).click();
+    await page.getByRole('button', { name: 'Edit Backend Options' }).click();
+    await page
+      .getByRole('alertdialog', { name: 'Edit Backend Options' })
+      .getByRole('button', { name: 'Edit' })
+      .click();
+    await page.getByRole('textbox', { name: 'cms_label_prefix' }).fill('cms/');
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    expect(parse(/** @type {string} */ (github.readFile(CONFIG_PATH))).backend).toMatchObject({
+      cms_label_prefix: 'cms/',
+    });
+    // Nothing saved is used until the site serves it, the other changes included
+    await expect(page.getByText(/include the backend options/)).toBeVisible();
+    await expect(page).not.toHaveTitle(/Acme CMS/);
+  });
+});

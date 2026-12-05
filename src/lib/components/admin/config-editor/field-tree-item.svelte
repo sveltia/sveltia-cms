@@ -1,0 +1,90 @@
+<!--
+  @component
+  A field or variable type in the field tree, along with its subfields or variable types.
+-->
+<script>
+  import { _ } from '@sveltia/i18n';
+  import { Icon, TreeItem } from '@sveltia/ui';
+
+  // The component recursively renders itself for the children
+  import FieldTreeItem from '$lib/components/admin/config-editor/field-tree-item.svelte';
+  import { getItemDisplayName } from '$lib/services/config/editor/collections';
+  import { getFieldChildList, getFieldChildren } from '$lib/services/config/editor/field-tree';
+  import { getFieldType } from '$lib/services/config/editor/field-types';
+
+  /**
+   * @import { createListDrag } from '$lib/services/config/editor/drag.svelte';
+   * @import { FieldNode } from '$lib/services/config/editor/field-types';
+   */
+
+  /**
+   * @typedef {object} Props
+   * @property {FieldNode} node Field or variable type to display.
+   * @property {Record<string, any> | undefined} selectedItem Field or variable type selected.
+   * @property {(node: FieldNode) => void} onSelectNode Called with the node the user selects.
+   * @property {ReturnType<typeof createListDrag>} drag State of dragging items within their list.
+   * @property {Record<string, any>[] | undefined} list List the item is in, or `undefined` for the
+   * single subfield of a List field, which can’t be dragged.
+   */
+
+  /** @type {Props} */
+  let { node, selectedItem, onSelectNode, drag, list } = $props();
+
+  const { item, isType } = $derived(node);
+  const children = $derived(getFieldChildren(node));
+  /**
+   * Cancel a drag, so it doesn’t reach the item holding this one.
+   * @param {DragEvent} event `dragstart` event.
+   */
+  const cancelDrag = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const childList = $derived(getFieldChildList(node));
+  // The single subfield of a List field has no list to be moved in. Its drag is canceled, as it
+  // would otherwise drag the List field holding it
+  const dragProps = $derived(
+    list ? drag.itemProps(list, list.indexOf(item)) : { ondragstart: cancelDrag },
+  );
+
+  // Open at first, and opened again when a child is added or removed, so a new one, which is
+  // selected, can be seen even if the user has collapsed the item, e.g. by selecting it. The value
+  // is always `true`; reading the children only makes it start over when they change
+  let expanded = $derived(children.length >= 0);
+  const label = $derived(getItemDisplayName(item) ?? _('config_editor.unnamed'));
+</script>
+
+{#snippet childItems()}
+  {#each children as child (child.item)}
+    <FieldTreeItem node={child} {selectedItem} {onSelectNode} {drag} list={childList} />
+  {/each}
+{/snippet}
+
+{#snippet fieldType()}
+  <span role="none" class="type">{getFieldType(item)}</span>
+{/snippet}
+
+<TreeItem
+  {label}
+  selected={selectedItem === item}
+  bind:expanded
+  items={children.length ? childItems : undefined}
+  endIcon={isType ? undefined : fieldType}
+  onSelect={() => {
+    onSelectNode(node);
+  }}
+  {...dragProps}
+>
+  {#snippet startIcon()}
+    <Icon name={isType ? 'category' : 'text_fields'} />
+  {/snippet}
+</TreeItem>
+
+<style>
+  .type {
+    color: var(--sui-secondary-foreground-color);
+    font-family: var(--sui-font-family-monospace);
+    font-size: var(--sui-font-size-small);
+  }
+</style>

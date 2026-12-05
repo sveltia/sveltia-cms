@@ -9,6 +9,7 @@ import {
   getAdminSections,
   lastAdminSectionKey,
 } from '$lib/services/app/admin';
+import { backendName } from '$lib/services/backends';
 import { user } from '$lib/services/user/account.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 
@@ -38,11 +39,13 @@ const setAdditions = (loaded) => {
 
 vi.mock('$lib/services/user/account.svelte', () => ({ user: { account: undefined } }));
 vi.mock('$lib/services/user/prefs.svelte', () => ({ prefs: { devModeEnabled: false } }));
+vi.mock('$lib/services/backends', () => ({ backendName: { current: undefined } }));
 
 describe('getAdminSections()', () => {
   beforeEach(() => {
     user.account = undefined;
     prefs.devModeEnabled = false;
+    backendName.current = undefined;
     setAdditions(false);
   });
 
@@ -90,6 +93,16 @@ describe('getAdminSections()', () => {
     setAdditions(true);
     user.account = /** @type {any} */ ({ role: 'admin' });
     expect(getAdminSections().at(-1)?.key).toBe('config');
+  });
+
+  test('lists the CMS configuration with the local backend', () => {
+    backendName.current = 'local';
+    expect(getAdminSections()).toEqual([
+      { key: 'config', labelKey: 'cms_config', icon: 'data_object' },
+    ]);
+
+    backendName.current = 'github';
+    expect(getAdminSections()).toEqual([]);
   });
 });
 

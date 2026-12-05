@@ -34,13 +34,15 @@ const CHUNKS = Object.fromEntries(
 /**
  * Chunks made of app modules rather than a package, which take the modules they share with the rest
  * of the app from the main bundle, keyed by chunk name: the backends a site may not use, the Map
- * field, which few sites have, and Sveltia CMS Additions. The value is the directories whose
- * modules the chunk owns. See {@link getChunkModules}.
+ * field, which few sites have, the configuration editor, which only developers use, and Sveltia CMS
+ * Additions. The value is the directories whose modules the chunk owns. See
+ * {@link getChunkModules}.
  */
 const APP_CHUNK_DIRS = {
   additions: ['src/lib/components/additions', 'src/lib/services/additions'],
   ai: ['src/lib/services/integrations/ai', 'src/lib/services/integrations/translators'],
   'cloud-storage': ['src/lib/services/integrations/media-libraries/cloud'],
+  'config-editor': ['src/lib/components/admin/config-editor', 'src/lib/services/config/editor'],
   fs: ['src/lib/services/backends/fs'],
   gitea: ['src/lib/services/backends/git/gitea'],
   gitlab: ['src/lib/services/backends/git/gitlab'],

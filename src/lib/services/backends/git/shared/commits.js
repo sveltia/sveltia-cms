@@ -25,6 +25,8 @@ const DEFAULT_COMMIT_MESSAGES = {
   updateMedia: 'Update “{{path}}”',
   deleteMedia: 'Delete “{{path}}”',
   openAuthoring: '{{message}}',
+  // Not one of the `commit_messages` options: the configuration editor is for developers
+  updateConfig: 'Update CMS configuration',
 };
 
 /**
@@ -176,7 +178,7 @@ const applyUserMessage = (message, userMessage, mode) => {
  * Check whether a commit is expected to start a deployment, which is when its message goes without
  * the skip-CI marker added by {@link createCommitMessage}. The commit’s own `skipCI` option takes
  * precedence over the `skip_ci` backend option. To avoid unexpected data retention, deletions are
- * always deployed.
+ * always deployed, and so is a change to the CMS configuration, which the CMS reads from the site.
  * @param {Partial<CommitOptions>} options Commit options.
  * @returns {boolean} Result.
  */
@@ -185,7 +187,10 @@ export const isDeployingCommit = ({ commitType, skipCI }) => {
   const { skip_ci: skipCIEnabled } = getBackendOptions();
 
   return (
-    commitType === 'delete' || commitType === 'deleteMedia' || !(skipCI ?? skipCIEnabled === true)
+    commitType === 'delete' ||
+    commitType === 'deleteMedia' ||
+    commitType === 'updateConfig' ||
+    !(skipCI ?? skipCIEnabled === true)
   );
 };
 

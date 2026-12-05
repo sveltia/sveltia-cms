@@ -3,6 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { configSource, resetConfigSource } from '$lib/services/config/source';
 import { tomlLibrary } from '$lib/services/contents/file/toml';
 
 import {
@@ -699,6 +700,23 @@ backend:
 
       expect(fetch).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/config.yml' }));
       expect(result).toEqual({ backend: { name: 'github' }, collections: [{ name: 'posts' }] });
+    });
+
+    test('should remember the file for the configuration editor', async () => {
+      const text = 'backend:\n  name: github\n';
+
+      resetConfigSource();
+      fetch.mockResolvedValue({ ok: true, status: 200, text: () => Promise.resolve(text) });
+
+      await fetchFile({ href: '/admin/config.yml', type: 'application/yaml' });
+
+      expect(configSource.files).toEqual([
+        {
+          url: new URL('/admin/config.yml', window.location.href).href,
+          type: 'application/yaml',
+          text,
+        },
+      ]);
     });
 
     test('should fetch and parse JSON file', async () => {

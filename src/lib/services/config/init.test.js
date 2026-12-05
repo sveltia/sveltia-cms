@@ -11,6 +11,11 @@ vi.mock('$lib/services/config/loader', () => ({
   fetchCmsConfig: vi.fn(),
 }));
 
+vi.mock('$lib/services/config/pending', () => ({
+  getPendingConfig: vi.fn().mockResolvedValue(undefined),
+  dropFailedPendingConfig: vi.fn(),
+}));
+
 vi.mock('$lib/services/config/deprecations', () => ({
   warnDeprecation: vi.fn(),
 }));
@@ -177,6 +182,123 @@ describe('config/init', () => {
 
       expect(config).toBeDefined();
       expect(config?.backend.name).toBe('github');
+    });
+
+    it('should use a change saved with the config editor until it’s deployed', async () => {
+      const { initCmsConfig } = await import('./init');
+      const { getPendingConfig } = await import('$lib/services/config/pending');
+      const { addConfigFileSource, configSource } = await import('$lib/services/config/source');
+
+      const servedConfig = {
+        backend: { name: 'github', repo: 'owner/repo' },
+        media_folder: 'uploads',
+        collections: [{ name: 'posts', folder: 'posts', fields: [{ name: 'title' }] }],
+      };
+
+      const source = { url: 'https://example.com/admin/config.yml', type: 'application/yaml' };
+
+      fetchcmsConfigMock.mockImplementation(async () => {
+        addConfigFileSource({ ...source, text: 'served' });
+
+        return servedConfig;
+      });
+      vi.mocked(getPendingConfig).mockResolvedValueOnce({ ...servedConfig, app_title: 'Saved' });
+
+      await initCmsConfig();
+
+      expect(configSource.manual).toBe(false);
+      expect(getPendingConfig).toHaveBeenCalledWith({ ...source, text: 'served' }, servedConfig);
+      expect(/** @type {any} */ (cmsConfig.current)?.app_title).toBe('Saved');
+    });
+
+    it('should fall back to the served config when the saved one has errors', async () => {
+      const { initCmsConfig } = await import('./init');
+
+      const { dropFailedPendingConfig, getPendingConfig } =
+        await import('$lib/services/config/pending');
+
+      const servedConfig = {
+        backend: { name: 'github', repo: 'owner/repo' },
+        media_folder: 'uploads',
+        collections: [{ name: 'posts', folder: 'posts', fields: [{ name: 'title' }] }],
+      };
+
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      fetchcmsConfigMock.mockResolvedValue(servedConfig);
+      // No collections
+      vi.mocked(getPendingConfig).mockResolvedValueOnce({ ...servedConfig, collections: [] });
+
+      await initCmsConfig();
+
+      expect(dropFailedPendingConfig).toHaveBeenCalledOnce();
+      expect(cmsConfigErrors.current).toEqual([]);
+      expect(/** @type {any} */ (cmsConfig.current)?.collections).toHaveLength(1);
+      consoleError.mockRestore();
+    });
+
+    it('should keep the saved config when it fails for another reason', async () => {
+      const { initCmsConfig } = await import('./init');
+
+      const { dropFailedPendingConfig, getPendingConfig } =
+        await import('$lib/services/config/pending');
+
+      const { loadTransliterator } = await import('$lib/services/common/slug/transliterate');
+
+      const servedConfig = {
+        backend: { name: 'github', repo: 'owner/repo' },
+        media_folder: 'uploads',
+        collections: [{ name: 'posts', folder: 'posts', fields: [{ name: 'title' }] }],
+      };
+
+      vi.mocked(dropFailedPendingConfig).mockClear();
+      fetchcmsConfigMock.mockResolvedValue(servedConfig);
+      vi.mocked(getPendingConfig).mockResolvedValueOnce({
+        ...servedConfig,
+        slug: { clean_accents: true },
+      });
+      vi.mocked(loadTransliterator).mockRejectedValueOnce(new Error('Offline'));
+
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      await initCmsConfig();
+
+      expect(dropFailedPendingConfig).not.toHaveBeenCalled();
+      expect(cmsConfigErrors.current.length).toBeGreaterThan(0);
+      consoleError.mockRestore();
+    });
+
+    it('should report the errors of the served config as usual', async () => {
+      const { initCmsConfig } = await import('./init');
+      const { dropFailedPendingConfig } = await import('$lib/services/config/pending');
+
+      vi.mocked(dropFailedPendingConfig).mockClear();
+      fetchcmsConfigMock.mockResolvedValue({ backend: { name: 'github', repo: 'owner/repo' } });
+
+      await initCmsConfig();
+
+      expect(cmsConfigErrors.current.length).toBeGreaterThan(0);
+      expect(dropFailedPendingConfig).not.toHaveBeenCalled();
+    });
+
+    it('should record a manual config, which no change saved with the editor replaces', async () => {
+      const { initCmsConfig } = await import('./init');
+      const { getPendingConfig } = await import('$lib/services/config/pending');
+      const { configSource } = await import('$lib/services/config/source');
+
+      vi.mocked(getPendingConfig).mockClear();
+
+      await initCmsConfig(
+        /** @type {any} */ ({
+          backend: { name: 'github', repo: 'owner/repo' },
+          media_folder: 'uploads',
+          collections: [{ name: 'posts', folder: 'posts', fields: [{ name: 'title' }] }],
+          load_config_file: false,
+        }),
+      );
+
+      expect(configSource.manual).toBe(true);
+      expect(getPendingConfig).not.toHaveBeenCalled();
     });
 
     it('should use manual config when provided and load_config_file is false', async () => {

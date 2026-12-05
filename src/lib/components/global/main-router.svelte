@@ -16,6 +16,7 @@
   import LiveReloadInfobar from '$lib/components/global/infobars/live-reload-infobar.svelte';
   import MobilePromoInfobar from '$lib/components/global/infobars/mobile-promo-infobar.svelte';
   import NewLanguageInfobar from '$lib/components/global/infobars/new-language-infobar.svelte';
+  import PendingConfigInfobar from '$lib/components/global/infobars/pending-config-infobar.svelte';
   import LocalGitNoticeToast from '$lib/components/global/local-git-notice-toast.svelte';
   import NotFoundPage from '$lib/components/global/not-found-page.svelte';
   import BottomNavigation from '$lib/components/global/toolbar/bottom-navigation.svelte';
@@ -132,6 +133,7 @@
 
 <LiveReloadInfobar />
 <NewLanguageInfobar />
+<PendingConfigInfobar />
 
 {#if canShowMobileSignInDialog.current}
   <MobilePromoInfobar />

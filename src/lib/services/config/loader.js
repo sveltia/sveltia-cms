@@ -9,6 +9,7 @@ import {
   SCHEMA_URL,
   SUPPORTED_TYPES,
 } from '$lib/services/config/constants';
+import { addConfigFileSource } from '$lib/services/config/source';
 import { parseTOML, parseYAML } from '$lib/services/contents/file/parse';
 import { tomlLibrary } from '$lib/services/contents/file/toml';
 import { env } from '$lib/services/user/env.svelte';
@@ -99,6 +100,8 @@ export const fetchFile = async (
 ) => {
   /** @type {Response} */
   let response;
+  /** @type {URL} */
+  let url;
 
   if (!SUPPORTED_TYPES.includes(type)) {
     throw new Error(_('config.error.parse_failed'), {
@@ -113,7 +116,8 @@ export const fetchFile = async (
   const errorMessage = makeLink(_(fetchErrorKey), LOAD_CONFIG_DOC_URL);
 
   try {
-    const url = new URL(href, window.location.href);
+    url = new URL(href, window.location.href);
+
     const prefetched = prefetchedResponses.get(url.href);
 
     // A response requested ahead of time is used once, so a later reload of the config is fresh
@@ -151,6 +155,9 @@ export const fetchFile = async (
   }
 
   const result = parseConfigText(text, type);
+
+  // Remembered for the configuration editor, which writes the file back
+  addConfigFileSource({ url: url.href, type, text });
 
   const schemaMissing =
     type === 'application/json'

@@ -1,6 +1,7 @@
 import { _ } from '@sveltia/i18n';
 
 import { getAdditions, getAdditionsProvider } from '$lib/services/app/additions';
+import { backendName } from '$lib/services/backends';
 import { user } from '$lib/services/user/account.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { createRawState } from '$lib/services/utils/state.svelte';
@@ -28,15 +29,22 @@ import { createRawState } from '$lib/services/utils/state.svelte';
 export const ADMIN_PATH = '/admin';
 
 /**
- * Section showing the CMS configuration, for developers.
+ * Section showing the CMS configuration, and letting developers edit it.
  * @type {AdminSection}
  */
 const CONFIG_SECTION = { key: 'config', labelKey: 'cms_config', icon: 'data_object' };
+/**
+ * Check whether the CMS configuration section is offered: while developer mode is on, or with the
+ * local repository backend, which only developers use.
+ * @returns {boolean} Result.
+ */
+const isConfigSectionEnabled = () => prefs.devModeEnabled || backendName.current === 'local';
 
 /**
  * Get the sections of the Administration page the signed-in user can see: user management and the
  * service’s settings for an admin of Sveltia CMS Additions, which come with its chunk, and the CMS
- * configuration while developer mode is on. With none, the page isn’t offered at all.
+ * configuration while developer mode is on or with the local repository backend. With none, the
+ * page isn’t offered at all.
  * @returns {AdminSection[]} Sections, in the order they’re listed.
  */
 export const getAdminSections = () => [
@@ -45,7 +53,7 @@ export const getAdminSections = () => [
         ({ backends }) => !backends || backends.includes(getAdditionsProvider()),
       )
     : []),
-  ...(prefs.devModeEnabled ? [CONFIG_SECTION] : []),
+  ...(isConfigSectionEnabled() ? [CONFIG_SECTION] : []),
 ];
 
 /**

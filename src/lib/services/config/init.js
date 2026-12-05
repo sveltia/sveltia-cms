@@ -19,7 +19,9 @@ import { getAllEntryFolders } from '$lib/services/config/folders/entries';
 import { fetchCmsConfig } from '$lib/services/config/loader';
 import { parseCmsConfig } from '$lib/services/config/parser';
 import { checkRootDirPaths } from '$lib/services/config/parser/root-dir';
+import { dropFailedPendingConfig, getPendingConfig } from '$lib/services/config/pending';
 import { getConfigSchemas, validateConfigSchema } from '$lib/services/config/schema';
+import { getSingleConfigFileSource, resetConfigSource } from '$lib/services/config/source';
 import { normalizeConfigTemplates } from '$lib/services/config/templates';
 import { allEntryFolders } from '$lib/services/contents';
 import { collectionCacheMap } from '$lib/services/contents/collection';
@@ -215,6 +217,17 @@ export const applyRawConfig = async (rawConfig, { partial = false } = {}) => {
 };
 
 /**
+ * Apply the raw configuration loaded from the configuration file(s) and given with `CMS.init()`. If
+ * it points to a private configuration file, only the options needed to sign in are checked.
+ * @param {Record<string, any>} rawConfig Raw configuration.
+ * @returns {Promise<void>} Nothing, once it’s applied.
+ * @throws {Error} When the configuration has errors. See {@link applyRawConfig}.
+ */
+const applyPublicRawConfig = (rawConfig) =>
+  // An invalid path is reported by the parser, rather than as missing collections as well
+  applyRawConfig(rawConfig, { partial: typeof rawConfig?.backend?.private_config === 'string' });
+
+/**
  * Initialize the CMS configuration state by loading the YAML file and optionally merge the object
  * with one specified with `CMS.init()`. If the configuration points to a private configuration
  * file, only the options needed to sign in are checked: the file is read and merged once the user
@@ -226,6 +239,7 @@ export const initCmsConfig = async (manualConfig) => {
   cmsConfigErrors.current = [];
   publicRawConfig = undefined;
   resetCollectors();
+  resetConfigSource({ manual: !!manualConfig });
 
   try {
     // Not a config error but `getHash` below and some other features require a secure context
@@ -235,6 +249,10 @@ export const initCmsConfig = async (manualConfig) => {
 
     /** @type {any} */
     let rawConfig;
+    /** @type {Record<string, any> | undefined} */
+    let servedConfig;
+    /** @type {Record<string, any> | undefined} */
+    let pendingConfig;
 
     if (manualConfig) {
       if (!isObject(manualConfig)) {
@@ -247,14 +265,31 @@ export const initCmsConfig = async (manualConfig) => {
         rawConfig = merge(await fetchCmsConfig({ manualInit: true }), rawConfig);
       }
     } else {
-      rawConfig = await fetchCmsConfig();
+      servedConfig = await fetchCmsConfig();
+      // A change saved with the configuration editor is used until the site serves it
+      pendingConfig = await getPendingConfig(getSingleConfigFileSource(), servedConfig);
+      rawConfig = pendingConfig ?? servedConfig;
     }
 
     publicRawConfig = rawConfig;
-    // An invalid path is reported by the parser, rather than as missing collections as well
-    await applyRawConfig(rawConfig, {
-      partial: typeof rawConfig?.backend?.private_config === 'string',
-    });
+
+    try {
+      await applyPublicRawConfig(rawConfig);
+    } catch (ex) {
+      // Something else than an error in the configuration, e.g. a chunk that can’t be loaded
+      // offline, fails with the configuration the site serves as well
+      if (!pendingConfig || !collectors.errors.size) {
+        throw ex;
+      }
+
+      // The configuration editor’s checks have missed an error, which the user would be stuck with
+      // until the change is deployed; the configuration the site serves is used instead
+      // eslint-disable-next-line no-console
+      console.error('The saved configuration has errors:', [...collectors.errors], ex);
+      await dropFailedPendingConfig();
+      publicRawConfig = servedConfig;
+      await applyPublicRawConfig(/** @type {Record<string, any>} */ (servedConfig));
+    }
   } catch (/** @type {any} */ ex) {
     cmsConfigErrors.current = getConfigErrors(ex);
   }

@@ -1,0 +1,379 @@
+<!--
+  @component
+  The CMS Configuration section of the Administration page: an editor of the configuration file,
+  found in the repository, or the configuration as loaded when it can’t be edited. Saving commits
+  the file and reloads the CMS, which then uses the new configuration.
+-->
+<script>
+  import { _ } from '@sveltia/i18n';
+  import {
+    Alert,
+    Button,
+    ConfirmationDialog,
+    Tab,
+    TabList,
+    TabPanel,
+    TextInput,
+  } from '@sveltia/ui';
+  import equal from 'fast-deep-equal';
+  import { onMount } from 'svelte';
+
+  import BackendSettings from '$lib/components/admin/config-editor/backend-settings.svelte';
+  import CollectionList from '$lib/components/admin/config-editor/collection-list.svelte';
+  import ConfigViewer from '$lib/components/admin/config-editor/config-viewer.svelte';
+  import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
+  import MainArea from '$lib/components/admin/main-area.svelte';
+  import { backend } from '$lib/services/backends';
+  import { getKeptDraft, keepDraft } from '$lib/services/config/editor/draft';
+  import { normalizeEnteredPath } from '$lib/services/config/editor/locator';
+  import {
+    checkConfigBeforeSave,
+    getSaveErrorMessage,
+    saveConfig,
+  } from '$lib/services/config/editor/save';
+  import {
+    cloneConfig,
+    openConfigFile,
+    openConfigFileAt,
+  } from '$lib/services/config/editor/session';
+
+  /**
+   * @import { ConfigEditorSession } from '$lib/services/config/editor/session';
+   */
+
+  /**
+   * @typedef {object} Props
+   * @property {string} title Title of the section.
+   */
+
+  /** @type {Props} */
+  let { title } = $props();
+
+  /**
+   * Options of the global settings that aren’t edited here: those only `CMS.init()` takes, the
+   * schema URL, `logo_url`, which `logo.src` replaces, and the backend, which could point the CMS
+   * and its sign-in at another repository or host.
+   */
+  const GLOBAL_EXCLUDED_OPTIONS = ['load_config_file', '$schema', 'logo_url', 'backend'];
+
+  /**
+   * What has been found. It’s kept raw, as the configuration in it is copied for the draft.
+   * @type {ConfigEditorSession | undefined}
+   */
+  let session = $state.raw();
+  /** @type {Record<string, any>} */
+  let draft = $state({});
+  let mismatchConfirmed = $state(false);
+  let enteredPath = $state('');
+  /** @type {'global' | 'collections' | 'backend'} */
+  let selectedTab = $state('global');
+  let saving = $state(false);
+  /** @type {string | undefined} */
+  let saveError = $state();
+  /** @type {{ errors: string[] } | undefined} */
+  let validation = $state();
+  let showCommentsDialog = $state(false);
+  let showDiscardDialog = $state(false);
+  /** Whether the draft holds changes kept from an earlier visit to the section. */
+  let restored = $state(false);
+
+  const ready = $derived(session?.status === 'ready' ? session : undefined);
+  const editable = $derived(!!ready && (ready.file.matched || mismatchConfirmed));
+  // The draft is copied rather than snapshotted, which would turn a TOML date into a string
+  const dirty = $derived(!!ready && !equal(cloneConfig(draft), ready.config));
+  const formId = $props.id();
+
+  /**
+   * Start editing with what has been found.
+   * @param {ConfigEditorSession} newSession Session.
+   */
+  const start = (newSession) => {
+    session = newSession;
+
+    const keptDraft = newSession.status === 'ready' ? getKeptDraft(newSession.file) : undefined;
+
+    draft = newSession.status === 'ready' ? cloneConfig(keptDraft ?? newSession.config) : {};
+    restored = !!keptDraft;
+    // Kept changes were made after the user chose to edit a file that differs from the served one
+    mismatchConfirmed = restored;
+    validation = undefined;
+    saveError = undefined;
+  };
+
+  /**
+   * Write the configuration to its file, then reload the CMS to use it.
+   */
+  const save = async () => {
+    /* v8 ignore next 3 -- only called while a file is ready: from the Save button and dialog */
+    if (!ready) {
+      return;
+    }
+
+    saving = true;
+    saveError = undefined;
+
+    try {
+      await saveConfig({ source: ready.source, file: ready.file, config: cloneConfig(draft) });
+
+      /* v8 ignore next -- reloading the page would tear the test down */
+      window.location.reload();
+    } catch (ex) {
+      // eslint-disable-next-line no-console
+      console.error(ex);
+      saveError = getSaveErrorMessage(ex);
+      saving = false;
+    }
+  };
+
+  /**
+   * Check the configuration, and save it unless it has errors, asking first if the file has
+   * comments, which will be lost.
+   */
+  const requestSave = () => {
+    const { next, ...messages } = checkConfigBeforeSave({
+      config: cloneConfig(draft),
+      hasComments: !!ready?.hasComments,
+    });
+
+    validation = messages;
+
+    if (next === 'confirm') {
+      showCommentsDialog = true;
+    } else if (next === 'save') {
+      save();
+    }
+  };
+
+  onMount(() => {
+    openConfigFile().then(start);
+  });
+
+  // Keep the changes when the user leaves the section, so they’re there on coming back
+  $effect(() => {
+    if (ready) {
+      keepDraft(ready.file, dirty ? cloneConfig(draft) : undefined);
+    }
+  });
+
+  // Ask before the page with changes is closed or reloaded, except by the reload after saving
+  $effect(() => {
+    if (!dirty || saving) {
+      return undefined;
+    }
+
+    /**
+     * Ask the browser to confirm leaving the page.
+     * @param {BeforeUnloadEvent} event `beforeunload` event.
+     */
+    const onBeforeUnload = (event) => {
+      event.preventDefault();
+    };
+
+    window.addEventListener('beforeunload', onBeforeUnload);
+
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  });
+</script>
+
+<MainArea {title}>
+  {#snippet actions()}
+    {#if editable}
+      <Button
+        variant="secondary"
+        label={_('discard')}
+        disabled={!dirty || saving}
+        onclick={() => {
+          showDiscardDialog = true;
+        }}
+      />
+      <Button
+        variant="primary"
+        label={_('save')}
+        disabled={!dirty || saving}
+        onclick={requestSave}
+      />
+    {/if}
+  {/snippet}
+  {#if !session}
+    <p role="status">{_('config_editor.locating')}</p>
+  {:else if session.status === 'blocked'}
+    <Alert status="info">{_(`config_editor.blocked.${session.blocker}`)}</Alert>
+    <ConfigViewer />
+  {:else if session.status === 'not_found'}
+    {@const { source } = session}
+    <Alert status="warning">
+      {_('config_editor.not_found', { values: { url: session.source.url } })}
+      {#if session.path}
+        {_('config_editor.path_not_found', { values: { path: session.path } })}
+      {/if}
+    </Alert>
+    <form
+      class="path-form"
+      onsubmit={async (event) => {
+        event.preventDefault();
+
+        const path = normalizeEnteredPath(enteredPath);
+
+        if (path) {
+          start(await openConfigFileAt(source, path));
+        }
+      }}
+    >
+      <label for="{formId}-path">{_('config_editor.file_path')}</label>
+      <TextInput id="{formId}-path" bind:value={enteredPath} flex spellcheck="false" />
+      <Button
+        type="submit"
+        variant="secondary"
+        label={_('config_editor.open_file')}
+        disabled={!normalizeEnteredPath(enteredPath)}
+      />
+    </form>
+    <ConfigViewer />
+  {:else if session.status !== 'ready'}
+    <Alert status="warning">
+      {_(`config_editor.${session.status}`, { values: { path: session.file.path } })}
+    </Alert>
+    <ConfigViewer />
+  {:else if ready}
+    {#if !ready.file.matched}
+      <Alert status="warning">
+        {_(backend.current?.isGit ? 'config_editor.mismatch_git' : 'config_editor.mismatch_local', {
+          values: { path: ready.file.path },
+        })}
+      </Alert>
+      {#if !mismatchConfirmed}
+        <div role="none">
+          <Button
+            variant="secondary"
+            label={_('edit')}
+            onclick={() => {
+              mismatchConfirmed = true;
+            }}
+          />
+        </div>
+      {/if}
+    {/if}
+    {#if editable}
+      <p class="file">{_('config_editor.editing_file', { values: { path: ready.file.path } })}</p>
+      {#if saving}
+        <p role="status">{_('config_editor.saving')}</p>
+      {/if}
+      {#if restored && dirty}
+        <Alert status="info">{_('config_editor.restored')}</Alert>
+      {/if}
+      {#if saveError}
+        <Alert status="error">{saveError}</Alert>
+      {/if}
+      {#if validation?.errors.length}
+        <Alert status="error">
+          {_('config_editor.errors')}
+          <ul>
+            {#each validation.errors as error (error)}
+              <li>{error}</li>
+            {/each}
+          </ul>
+        </Alert>
+      {/if}
+      <TabList ariaLabel={title}>
+        <Tab
+          label={_('config_editor.global_settings')}
+          selected={selectedTab === 'global'}
+          aria-controls="{formId}-global"
+          onSelect={() => {
+            selectedTab = 'global';
+          }}
+        />
+        <Tab
+          label={_('config_editor.collections')}
+          selected={selectedTab === 'collections'}
+          aria-controls="{formId}-collections"
+          onSelect={() => {
+            selectedTab = 'collections';
+          }}
+        />
+        <Tab
+          label={_('config_editor.backend')}
+          selected={selectedTab === 'backend'}
+          aria-controls="{formId}-backend"
+          onSelect={() => {
+            selectedTab = 'backend';
+          }}
+        />
+      </TabList>
+      <TabPanel id="{formId}-global">
+        <SchemaForm definitionName="CmsConfig" target={draft} exclude={GLOBAL_EXCLUDED_OPTIONS} />
+      </TabPanel>
+      <TabPanel id="{formId}-collections">
+        <!-- Start afresh when the draft is replaced, e.g. when the changes are discarded -->
+        {#key draft}
+          <CollectionList config={draft} />
+        {/key}
+      </TabPanel>
+      <TabPanel id="{formId}-backend">
+        {#key draft}
+          <BackendSettings config={draft} />
+        {/key}
+      </TabPanel>
+    {/if}
+  {/if}
+</MainArea>
+
+<ConfirmationDialog
+  bind:open={showCommentsDialog}
+  title={_('save')}
+  okLabel={_('save')}
+  onOk={save}
+>
+  {_('config_editor.comments_warning', { values: { path: ready?.file.path ?? '' } })}
+</ConfirmationDialog>
+
+<ConfirmationDialog
+  bind:open={showDiscardDialog}
+  title={_('discard')}
+  okLabel={_('discard')}
+  onOk={() => {
+    if (ready) {
+      draft = cloneConfig(ready.config);
+      restored = false;
+      validation = undefined;
+      saveError = undefined;
+    }
+  }}
+>
+  {_('config_editor.discard_confirm')}
+</ConfirmationDialog>
+
+<style>
+  /* The drop indicator of the items dragged in the lists and the field tree, see
+     `createListDrag()` */
+
+  :global([role='option'][data-drop='before']),
+  :global([role='treeitem'][data-drop='before'] > .row) {
+    box-shadow: inset 0 2px 0 var(--sui-primary-accent-color);
+  }
+
+  :global([role='option'][data-drop='after']),
+  :global([role='treeitem'][data-drop='after'] > .row) {
+    box-shadow: inset 0 -2px 0 var(--sui-primary-accent-color);
+  }
+
+  .path-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    max-width: 960px;
+  }
+
+  .file {
+    margin: 0;
+    color: var(--sui-secondary-foreground-color);
+  }
+
+  ul {
+    margin: 8px 0 0;
+    padding-inline-start: 20px;
+  }
+</style>
