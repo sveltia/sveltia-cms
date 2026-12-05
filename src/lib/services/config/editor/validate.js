@@ -1,6 +1,4 @@
-import { parseCmsConfig } from '$lib/services/config/parser';
-import { getConfigSchemas, validateConfigSchema } from '$lib/services/config/schema';
-import { normalizeConfigTemplates } from '$lib/services/config/templates';
+import { checkConfig } from '$lib/services/config/check';
 
 /**
  * @import { ConfigParserCollectors } from '$lib/types/private';
@@ -25,14 +23,8 @@ export const validateConfig = (rawConfig) => {
     formatLocales: new Set(),
   };
 
-  // The parser writes to the configuration, which is copied first, as the CMS does
-  const config = /** @type {CmsConfig} */ (
-    normalizeConfigTemplates(structuredClone(/** @type {CmsConfig} */ (rawConfig)))
-  );
-
   try {
-    validateConfigSchema({ config, schemas: getConfigSchemas(), collectors });
-    parseCmsConfig(config, collectors);
+    checkConfig(/** @type {CmsConfig} */ (rawConfig), collectors);
   } catch (/** @type {any} */ ex) {
     collectors.errors.add(ex.message);
   }

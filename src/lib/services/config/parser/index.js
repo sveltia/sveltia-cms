@@ -43,7 +43,8 @@ const UNSUPPORTED_OPTIONS = [
 const URL_OPTIONS = ['site_url'];
 
 /**
- * Parse and validate the CMS configuration.
+ * Parse and validate the CMS configuration. It runs in `checkConfig()`, on a copy the JSON schema
+ * has checked and the empty values have been removed from.
  * @param {CmsConfig} cmsConfig Raw CMS configuration.
  * @param {ConfigParserCollectors} collectors Collectors.
  * @param {object} [options] Options.

@@ -637,6 +637,37 @@ describe('Collection Files Parser', () => {
       expect(mockCheckName).toHaveBeenCalledTimes(2);
     });
 
+    it('should skip files that aren’t a list rather than crash on them', async () => {
+      const { parseCollectionFiles } = await import('.');
+      const collectors = createCollectors();
+      /** @type {any} */
+      const context = { cmsConfig: {}, collection: { name: 'pages', files: 'about' } };
+
+      expect(() => parseCollectionFiles(context, collectors)).not.toThrow();
+      expect(mockCheckName).not.toHaveBeenCalled();
+    });
+
+    it('should skip the path checks of a file left empty rather than crash on it', async () => {
+      const { parseCollectionFiles } = await import('.');
+      const collectors = createCollectors();
+
+      /** @type {any} */
+      const context = {
+        cmsConfig: {},
+        // `file:` with nothing after it in YAML, or no `file` at all, which the JSON schema reports
+        collection: {
+          name: 'pages',
+          files: [
+            { name: 'about', file: null, fields: [{ name: 'title' }] },
+            { name: 'contact', fields: [{ name: 'title' }] },
+          ],
+        },
+      };
+
+      expect(() => parseCollectionFiles(context, collectors)).not.toThrow();
+      expect(collectors.errors.size).toBe(0);
+    });
+
     it('should skip divider entries', async () => {
       const { parseCollectionFiles } = await import('.');
       const collectors = createCollectors();

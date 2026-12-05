@@ -31,7 +31,8 @@ const KNOWN_FORMATS = ['yaml', 'toml', 'json'];
  * Check if there is a mismatch between the file extension and format.
  * @param {FileExtension | undefined} extension File extension.
  * @param {FileFormat | undefined} format File format.
- * @param {Field[]} [fields] Fields.
+ * @param {Field[] | null} [fields] Fields. Anything but a list, like an empty `fields:` in YAML,
+ * which the JSON schema reports, is taken as no fields.
  * @returns {boolean} Whether there is a mismatch between the file extension and format.
  * @see https://decapcms.org/docs/configuration-options/#extension-and-format
  * @see https://sveltiacms.app/docs/collections/entries/formats
@@ -53,7 +54,7 @@ export const isFormatMismatch = (extension, format, fields = []) => {
 
   // Special case: single `body` code or rich text field in a front-matter format. Treat as no
   // mismatch to allow editing the raw file content directly, e.g. .json, .yaml, .toml files.
-  if (isFrontMatterFormat && fields.length === 1) {
+  if (isFrontMatterFormat && Array.isArray(fields) && fields.length === 1) {
     const [{ name, widget = 'string' }] = fields;
 
     if (name === 'body' && BODY_FIELD_TYPES.includes(widget)) {

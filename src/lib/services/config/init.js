@@ -13,16 +13,14 @@ import {
   collectors,
   rawCmsConfig,
 } from '$lib/services/config';
+import { checkConfig } from '$lib/services/config/check';
 import { DEV_SITE_URL } from '$lib/services/config/constants';
 import { getAllAssetFolders } from '$lib/services/config/folders/assets';
 import { getAllEntryFolders } from '$lib/services/config/folders/entries';
 import { fetchCmsConfig } from '$lib/services/config/loader';
-import { parseCmsConfig } from '$lib/services/config/parser';
 import { checkRootDirPaths } from '$lib/services/config/parser/root-dir';
 import { dropFailedPendingConfig, getPendingConfig } from '$lib/services/config/pending';
-import { getConfigSchemas, validateConfigSchema } from '$lib/services/config/schema';
 import { getSingleConfigFileSource, resetConfigSource } from '$lib/services/config/source';
-import { normalizeConfigTemplates } from '$lib/services/config/templates';
 import { allEntryFolders } from '$lib/services/contents';
 import { collectionCacheMap } from '$lib/services/contents/collection';
 import { fieldConfigCacheMap } from '$lib/services/contents/entry/fields';
@@ -126,14 +124,11 @@ export const applyRawConfig = async (rawConfig, { partial = false } = {}) => {
   });
   Object.assign(rawCmsConfig, rawConfig);
 
-  // Write the template tags in their canonical form, e.g. `{{ slug }}` as `{{slug}}`, before
-  // anything reads them. The copy also keeps the user’s object as it is
+  // The copy is what the app reads, with the template tags in their canonical form, e.g.
+  // `{{ slug }}` as `{{slug}}`. The user’s object is kept as it is
   const config = /** @type {InternalCmsConfig} */ (
-    normalizeConfigTemplates(structuredClone(/** @type {CmsConfig} */ (rawConfig)))
+    checkConfig(/** @type {CmsConfig} */ (rawConfig), collectors, { partial })
   );
-
-  validateConfigSchema({ config, schemas: getConfigSchemas(), collectors, partial });
-  parseCmsConfig(config, collectors, { partial });
 
   if (collectors.errors.size) {
     collectors.errors.forEach((warning) => {

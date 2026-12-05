@@ -1,0 +1,34 @@
+import { removeEmptyValues } from '$lib/services/config/empty-values';
+import { parseCmsConfig } from '$lib/services/config/parser';
+import { getConfigSchemas, validateConfigSchema } from '$lib/services/config/schema';
+import { normalizeConfigTemplates } from '$lib/services/config/templates';
+
+/**
+ * @import { ConfigParserCollectors } from '$lib/types/private';
+ * @import { CmsConfig } from '$lib/types/public';
+ */
+
+/**
+ * Check a raw configuration, collecting the errors and warnings, and prepare it for the app. A copy
+ * is checked against the JSON schema as the user wrote it, then cleared of the empty values the
+ * schema has reported, see {@link removeEmptyValues}, given template tags in their canonical form,
+ * e.g. `{{ slug }}` as `{{slug}}`, and parsed. The configuration editor checks a configuration
+ * before saving it the same way, so it finds what the CMS would.
+ * @param {CmsConfig} rawConfig Raw configuration, left as it is.
+ * @param {ConfigParserCollectors} collectors Collectors.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.partial] Whether the configuration is the public part of one whose
+ * rest is in a private configuration file. See {@link parseCmsConfig}.
+ * @returns {CmsConfig} Prepared configuration.
+ * @throws {Error} If the parser fails on something unexpected.
+ */
+export const checkConfig = (rawConfig, collectors, { partial = false } = {}) => {
+  const config = structuredClone(rawConfig);
+
+  validateConfigSchema({ config, schemas: getConfigSchemas(), collectors, partial });
+  removeEmptyValues(config);
+  normalizeConfigTemplates(config);
+  parseCmsConfig(config, collectors, { partial });
+
+  return config;
+};

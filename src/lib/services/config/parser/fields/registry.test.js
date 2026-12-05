@@ -166,6 +166,12 @@ describe('parseFields', () => {
     expect(stringParser.mock.calls.map(([args]) => args.config.name)).toEqual(['title', 'body']);
   });
 
+  test('skips fields that aren’t a list rather than crash on them', () => {
+    expect(() => parseFields(/** @type {any} */ ('title'), context, collectors)).not.toThrow();
+    expect(() => parseFields(/** @type {any} */ (undefined), context, collectors)).not.toThrow();
+    expect(checkName).not.toHaveBeenCalled();
+  });
+
   test('checks every name against the same name counts', () => {
     vi.mocked(checkName).mockReturnValue(true);
 
@@ -215,6 +221,18 @@ describe('parseVariableTypes', () => {
     { name: 'divider' },
     { name: 'note', fields: [{ name: 'body', widget: 'text' }] },
   ];
+
+  test('skips types that aren’t a list rather than crash on them', () => {
+    expect(() =>
+      parseVariableTypes({
+        types: /** @type {any} */ ('quote'),
+        typeKeyPath: 'blocks.*',
+        context,
+        collectors,
+      }),
+    ).not.toThrow();
+    expect(checkName).not.toHaveBeenCalled();
+  });
 
   test('parses the subfields of each type with a valid name under its own key path', () => {
     vi.mocked(checkName).mockImplementation(({ name }) => name !== 'bad name');

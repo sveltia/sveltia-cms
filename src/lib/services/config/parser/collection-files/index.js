@@ -35,7 +35,10 @@ export const parseCollectionFile = (context, collectors) => {
   const { preview_path: previewPath, preview_path_date_field: previewPathDateField } =
     collectionFile;
 
-  const { extension } = getPathInfo(file);
+  // A `file` left empty or missing has been reported against the JSON schema, so its path isn’t
+  // checked
+  const filePath = typeof file === 'string' ? file : '';
+  const { extension } = getPathInfo(filePath);
 
   if (isFormatMismatch(extension, format, fields)) {
     addMessage({
@@ -50,14 +53,14 @@ export const parseCollectionFile = (context, collectors) => {
     addMessage({ strKey: 'collection_file_no_fields', context, collectors });
   }
 
-  if (hasLocalePlaceholder(file) && !i18n) {
+  if (hasLocalePlaceholder(filePath) && !i18n) {
     // The `{{locale}}` placeholder in the `file` path is only valid if i18n is enabled for the
     // collection file. Otherwise, it will be replaced with the internal `_default` locale code,
     // which is likely not the intended behavior.
     addMessage({ strKey: 'collection_file_i18n_required', context, collectors });
   }
 
-  if (hasLocalePlaceholder(file) && !canOmitLocalePlaceholder(file)) {
+  if (hasLocalePlaceholder(filePath) && !canOmitLocalePlaceholder(filePath)) {
     // The `omit_default_locale_from_file_path` option can be set at the site, collection or file
     // level. With the placeholder anywhere it can’t be removed without
     // breaking the rest of the path, like `i18n/{{locale}}.yaml`, the option can’t apply, and the
@@ -118,6 +121,11 @@ export const parseCollectionFiles = (context, collectors) => {
   const { cmsConfig, collection } = context;
   const { files } = collection;
   const checkNameArgs = { nameCounts: {}, strKeyBase: 'collection_file_name', collectors };
+
+  // Anything but a list has been reported against the JSON schema
+  if (!Array.isArray(files)) {
+    return;
+  }
 
   files.forEach((collectionFile, index) => {
     // Skip file dividers

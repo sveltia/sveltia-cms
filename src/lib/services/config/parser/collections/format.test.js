@@ -21,6 +21,12 @@ describe('isFormatMismatch', () => {
       expect(isFormatMismatch('md', undefined)).toBe(false);
     });
 
+    it('should take fields left empty as none rather than crash on them', () => {
+      // `fields:` with nothing after it in YAML, which the JSON schema reports
+      expect(isFormatMismatch('json', 'yaml-frontmatter', null)).toBe(true);
+      expect(isFormatMismatch('md', 'yaml-frontmatter', null)).toBe(false);
+    });
+
     it('should return false when both are undefined', () => {
       expect(isFormatMismatch(undefined, undefined)).toBe(false);
     });

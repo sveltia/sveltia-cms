@@ -67,14 +67,15 @@ export const getSubFields = (field) => {
     return [subField];
   }
 
-  if (subFields) {
+  // Anything but a list has been reported against the JSON schema
+  if (Array.isArray(subFields)) {
     return subFields;
   }
 
-  if (types) {
+  if (Array.isArray(types)) {
     return [
       // Any of the types could be used for an item, so accept a subfield of any of them
-      ...types.flatMap(({ fields: typeFields = [] }) => typeFields),
+      ...types.flatMap(({ fields: typeFields }) => (Array.isArray(typeFields) ? typeFields : [])),
       // The type key, e.g. `blocks.0.type`, is a valid property although it’s not a field
       /** @type {Field} */ ({ name: typeKey }),
     ];
@@ -113,6 +114,8 @@ const hasValueKey = (field, key) => {
  * @returns {Field[]} Field configurations. An empty array if the field is not defined.
  */
 export const findFields = (fields, keyPath) => {
+  // Anything but a list has been reported against the JSON schema
+  const topFields = Array.isArray(fields) ? fields : [];
   /** @type {Field[]} */
   let matches = [];
   let isFirstSegment = true;
@@ -133,7 +136,7 @@ export const findFields = (fields, keyPath) => {
       return true;
     }
 
-    const candidates = isFirstSegment ? fields : matches.flatMap((field) => getSubFields(field));
+    const candidates = isFirstSegment ? topFields : matches.flatMap((field) => getSubFields(field));
     const valueKeyFields = isFirstSegment ? [] : matches.filter((field) => hasValueKey(field, key));
 
     isFirstSegment = false;

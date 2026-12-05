@@ -156,6 +156,10 @@ describe('Test findFields()', () => {
     expect(findFields(fields, 'title.name')).toEqual([]);
     expect(findFields(fields, '')).toEqual([]);
   });
+
+  it('should find nothing in fields that aren’t a list', () => {
+    expect(findFields(/** @type {any} */ ('title'), 'title')).toEqual([]);
+  });
 });
 
 describe('Test hasField()', () => {
@@ -242,6 +246,11 @@ describe('Test getSubFields()', () => {
       { name: 'body' },
       { name: 'kind' },
     ]);
+  });
+
+  it('should return nothing for subfields or types that aren’t a list', () => {
+    expect(getSubFields(/** @type {any} */ ({ name: 'o', fields: 'title' }))).toEqual([]);
+    expect(getSubFields(/** @type {any} */ ({ name: 'l', types: 'quote' }))).toEqual([]);
   });
 
   it('should return nothing for a field without subfields', () => {

@@ -60,7 +60,12 @@ export const parseFieldConfig = (args) => {
 export const parseFields = (fields, context, collectors) => {
   const checkNameArgs = { nameCounts: {}, strKeyBase: 'field_name', context, collectors };
 
-  fields?.forEach((config, index) => {
+  // Anything but a list, like `fields: title`, has been reported against the JSON schema
+  if (!Array.isArray(fields)) {
+    return;
+  }
+
+  fields.forEach((config, index) => {
     const { name } = config;
 
     if (checkName({ ...checkNameArgs, name, index })) {
@@ -83,7 +88,12 @@ export const parseFields = (fields, context, collectors) => {
 export const parseVariableTypes = ({ types, typeKeyPath, context, collectors, checkType }) => {
   const checkNameArgs = { nameCounts: {}, strKeyBase: 'variable_type', collectors };
 
-  types?.forEach((type, index) => {
+  // Anything but a list has been reported against the JSON schema
+  if (!Array.isArray(types)) {
+    return;
+  }
+
+  types.forEach((type, index) => {
     const { name, fields } = type;
     const newContext = { ...context, typedKeyPath: `${typeKeyPath}<${name}>` };
 
