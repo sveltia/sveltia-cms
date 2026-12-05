@@ -51,7 +51,7 @@ collapse_all: सभी संक्षिप्त करें
 # Content manipulation: inserting, restoring, and discarding
 insert: डालें
 restore: पुनर्स्थापित करें
-discard: त्यागें
+discard: छोड़ें
 
 # ==============================================================================
 # Common UI Elements
@@ -2872,7 +2872,7 @@ config:
       boolean: एक बूलियन
       array: एक ऐरे
       object: एक ऑब्जेक्ट
-      'null': 'null'
+      'null': खाली
 
   # Warning messages (logged to console)
   warning:
