@@ -47,6 +47,8 @@
     "format": "prettier --write .",
     "prepublishOnly": "vite build",
     "preview": "vite preview",
+    "real-configs:check": "vitest run --config scripts/real-configs/vitest.config.js",
+    "real-configs:fetch": "node scripts/real-configs/fetch.js",
     "sync:l10n": "node scripts/sync-locales.js",
     "test": "NODE_OPTIONS=--no-experimental-webstorage vitest run",
     "test:components": "NODE_OPTIONS=--no-experimental-webstorage vitest run --project browser",

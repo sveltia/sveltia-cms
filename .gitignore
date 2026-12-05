@@ -5,6 +5,7 @@
 /package
 /.vite
 /.vitest
+/.cache
 node_modules
 *.log
 *.local

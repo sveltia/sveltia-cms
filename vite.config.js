@@ -24,10 +24,11 @@ import svelteConfig from './svelte.config.js';
  */
 const COMPONENT_TESTS = 'src/lib/components/**/*.svelte.test.js';
 /**
- * Files Vitest doesn’t run: the worktrees, and the end-to-end tests, which Playwright runs against
- * the built bundle. See `e2e/playwright.config.js`.
+ * Files Vitest doesn’t run: the worktrees, the end-to-end tests, which Playwright runs against the
+ * built bundle, see `e2e/playwright.config.js`, and the checks of the configuration editor on real
+ * sites, which run on their own, see `scripts/real-configs`.
  */
-const TEST_EXCLUDE = [...defaultExclude, '.claude/**', 'e2e/**'];
+const TEST_EXCLUDE = [...defaultExclude, '.claude/**', 'e2e/**', 'scripts/real-configs/**'];
 /**
  * Number of browser tabs the component tests run in parallel. Vitest defaults to one tab per core,
  * and a tab holds on to the memory of every file it has run — the whole suite costs about 600 MB
