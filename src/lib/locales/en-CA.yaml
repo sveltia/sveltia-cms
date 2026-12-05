@@ -3047,6 +3047,8 @@ config_editor:
   # A variable type of a List or Object field
   add_type: Add Variable Type
   field_type: Field Type
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: Documentation for the “{$type}” field type
   no_fields: There are no fields.
   # {$name} is the collection or singleton name
   delete_confirm: Delete “{$name}”? Its content files are kept in the repository.

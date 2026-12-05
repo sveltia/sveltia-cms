@@ -27,6 +27,7 @@ const DEFINITIONS = {
       name: { type: 'string' },
       either: { type: ['string', 'boolean'] },
     },
+    required: ['name', 'mode'],
   },
 };
 
@@ -212,16 +213,18 @@ describe('getSchemaFormOptions()', () => {
     mockGetRawConfigSchema.mockReturnValue({ definitions: DEFINITIONS });
   });
 
-  test('lists the options with an input, the name and label first', () => {
+  test('lists the options with an input, the name and label first, and which are required', () => {
     expect(getSchemaFormOptions('Thing', { exclude: ['title'] })).toEqual([
-      { key: 'name', kind: 'string' },
-      { key: 'label', kind: 'string' },
-      { key: 'count', kind: 'number', integer: true },
-      { key: 'ratio', kind: 'number', integer: false },
-      { key: 'enabled', kind: 'boolean' },
-      { key: 'mode', kind: 'select', values: ['simple', 'preview'] },
-      { key: 'options', kind: 'object', definition: 'Options' },
+      { key: 'name', required: true, kind: 'string' },
+      { key: 'label', required: false, kind: 'string' },
+      { key: 'count', required: false, kind: 'number', integer: true },
+      { key: 'ratio', required: false, kind: 'number', integer: false },
+      { key: 'enabled', required: false, kind: 'boolean' },
+      { key: 'mode', required: true, kind: 'select', values: ['simple', 'preview'] },
+      { key: 'options', required: false, kind: 'object', definition: 'Options' },
     ]);
+    // A definition without a list of required options
+    expect(getSchemaFormOptions('Options').every(({ required }) => !required)).toBe(true);
   });
 
   test('lists nothing for an unknown definition or without a schema', () => {

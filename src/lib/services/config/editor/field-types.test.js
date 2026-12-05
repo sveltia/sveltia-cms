@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { BUILTIN_FIELD_TYPES } from '$lib/services/contents/fields';
+
 import {
   changeFieldType,
   createField,
   getFieldDefinition,
   getFieldType,
+  getFieldTypeDocsURL,
+  getFieldTypeIcon,
   getFieldTypeOptions,
 } from './field-types';
 
@@ -107,6 +111,33 @@ describe('getFieldTypeOptions()', () => {
     expect(types.at(-1)).toBe('mystery');
     expect(getFieldTypeOptions('string').filter((type) => type === 'string')).toHaveLength(1);
     expect(getFieldTypeOptions()).not.toContain('mystery');
+  });
+});
+
+describe('getFieldTypeIcon()', () => {
+  test('gives each built-in type an icon of its own, Markdown sharing that of RichText', () => {
+    const icons = BUILTIN_FIELD_TYPES.map(getFieldTypeIcon);
+
+    expect(icons).not.toContain('extension');
+    expect(getFieldTypeIcon('string')).toBe('text_fields');
+    expect(getFieldTypeIcon('markdown')).toBe(getFieldTypeIcon('richtext'));
+    expect(new Set(icons).size).toBe(BUILTIN_FIELD_TYPES.length - 1);
+  });
+
+  test('gives a custom type a puzzle piece', () => {
+    expect(getFieldTypeIcon('rating')).toBe('extension');
+    expect(getFieldTypeIcon('toString')).toBe('extension');
+  });
+});
+
+describe('getFieldTypeDocsURL()', () => {
+  test('links a built-in type to its page, and nothing else', () => {
+    registry.set('rating', {});
+
+    expect(getFieldTypeDocsURL('string')).toBe('https://sveltiacms.app/docs/fields/string');
+    expect(getFieldTypeDocsURL('richtext')).toBe('https://sveltiacms.app/docs/fields/richtext');
+    expect(getFieldTypeDocsURL('rating')).toBeUndefined();
+    expect(getFieldTypeDocsURL('mystery')).toBeUndefined();
   });
 });
 

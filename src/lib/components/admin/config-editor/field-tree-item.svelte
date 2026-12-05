@@ -10,7 +10,7 @@
   import FieldTreeItem from '$lib/components/admin/config-editor/field-tree-item.svelte';
   import { getItemDisplayName } from '$lib/services/config/editor/collections';
   import { getFieldChildList, getFieldChildren } from '$lib/services/config/editor/field-tree';
-  import { getFieldType } from '$lib/services/config/editor/field-types';
+  import { getFieldType, getFieldTypeIcon } from '$lib/services/config/editor/field-types';
 
   /**
    * @import { createListDrag } from '$lib/services/config/editor/drag.svelte';
@@ -77,14 +77,18 @@
   {...dragProps}
 >
   {#snippet startIcon()}
-    <Icon name={isType ? 'category' : 'text_fields'} />
+    <Icon name={isType ? 'category' : getFieldTypeIcon(getFieldType(item))} />
   {/snippet}
 </TreeItem>
 
 <style>
+  /* The icon shows the type, which is only read out as part of the item’s name */
   .type {
-    color: var(--sui-secondary-foreground-color);
-    font-family: var(--sui-font-family-monospace);
-    font-size: var(--sui-font-size-small);
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    white-space: nowrap;
   }
 </style>

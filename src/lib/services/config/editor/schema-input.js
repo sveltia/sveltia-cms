@@ -8,6 +8,8 @@ import { getRawConfigSchema } from '$lib/services/config/schema/loader';
  * value is a single string, number or boolean.
  * @typedef {object} SchemaFormOption
  * @property {string} key Property name, e.g. `site_url`.
+ * @property {boolean} required Whether the object has to have the option, like the `name` of a
+ * field.
  * @property {'string' | 'number' | 'boolean' | 'select' | 'strings' | 'object' | 'choice'} kind
  * Kind of input: a text input, a number input, a list to choose from, which offers `true` and
  * `false` for a boolean, see {@link getSelectValues}, a multi-line text input for a list of
@@ -268,6 +270,8 @@ export const getSchemaFormOptions = (definitionName, { exclude = [] } = {}) => {
   const definitions = getRawConfigSchema()?.definitions ?? {};
   /** @type {Record<string, Record<string, any>>} */
   const properties = definitions[definitionName]?.properties ?? {};
+  /** @type {string[]} */
+  const required = definitions[definitionName]?.required ?? [];
 
   const entries = Object.entries(properties).sort(
     ([a], [b]) => getLeadingIndex(a) - getLeadingIndex(b),
@@ -280,7 +284,7 @@ export const getSchemaFormOptions = (definitionName, { exclude = [] } = {}) => {
 
     const input = getSchemaInput(schema, definitions);
 
-    return input ? [{ key, ...input }] : [];
+    return input ? [{ key, required: required.includes(key), ...input }] : [];
   });
 };
 

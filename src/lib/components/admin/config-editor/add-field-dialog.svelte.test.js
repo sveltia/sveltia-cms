@@ -34,7 +34,12 @@ describe('AddFieldDialog', () => {
     await dialog.getByRole('textbox', { name: 'Name' }).fill(' body ');
     await dialog.getByRole('textbox', { name: 'Label' }).fill(' Body ');
     await typeSelect.click();
-    await page.getByRole('option', { name: 'markdown', exact: true }).click();
+
+    const markdown = page.getByRole('option', { name: 'markdown', exact: true });
+
+    // Shown with its icon
+    expect(markdown.element().querySelector('.icon')?.textContent).toBe('article');
+    await markdown.click();
     await expect.element(typeSelect).toHaveTextContent('markdown');
     await dialog.getByRole('button', { name: 'Add' }).click();
 

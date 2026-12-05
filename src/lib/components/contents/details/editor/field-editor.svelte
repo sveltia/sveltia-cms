@@ -3,6 +3,7 @@
   import { Alert, Menu, MenuButton, Spacer } from '@sveltia/ui';
 
   import ErrorBoundary from '$lib/components/common/error-boundary.svelte';
+  import RequiredMark from '$lib/components/common/required-mark.svelte';
   import CopyMenuItems from '$lib/components/contents/details/editor/copy-menu-items.svelte';
   import FieldEditorGroup from '$lib/components/contents/details/editor/field-editor-group.svelte';
   import ResetMenuItems from '$lib/components/contents/details/editor/reset-menu-items.svelte';
@@ -301,7 +302,7 @@
     <header role="none">
       <h4 role="none" id="{fieldId}-label" class="selectable-text">{fieldLabel}</h4>
       {#if !readonly && required}
-        <span class="required" aria-hidden="true">*</span>
+        <RequiredMark />
       {/if}
       <Spacer flex />
       {#if canCopy && !draftReadonly && TRANSLATABLE_FIELD_TYPES.includes(fieldType)}

@@ -1,6 +1,7 @@
 import { isObject } from '@sveltia/utils/object';
 
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
+import { DOCS_BASE_URL } from '$lib/services/app';
 import { getRawConfigSchema } from '$lib/services/config/schema/loader';
 import { BUILTIN_FIELD_TYPES } from '$lib/services/contents/fields';
 
@@ -40,6 +41,51 @@ export const getFieldTypeOptions = (currentType) => {
 
   return types;
 };
+
+/**
+ * Material Symbols icons of the built-in field types, shown in the field tree. Markdown is an alias
+ * of RichText, so they share one.
+ * @type {Record<string, string>}
+ */
+const FIELD_TYPE_ICONS = {
+  boolean: 'toggle_on',
+  code: 'code',
+  color: 'palette',
+  compute: 'function',
+  datetime: 'calendar_month',
+  file: 'draft',
+  hidden: 'visibility_off',
+  image: 'image',
+  keyvalue: 'dictionary',
+  list: 'list',
+  map: 'map',
+  markdown: 'article',
+  number: 'numbers',
+  object: 'data_object',
+  relation: 'link',
+  richtext: 'article',
+  select: 'arrow_drop_down_circle',
+  string: 'text_fields',
+  text: 'notes',
+  uuid: 'fingerprint',
+};
+
+/**
+ * Get the icon of a field type: one for each built-in type, and a puzzle piece for a custom one.
+ * @param {string} type Field type.
+ * @returns {string} Material Symbols icon name.
+ */
+export const getFieldTypeIcon = (type) =>
+  Object.hasOwn(FIELD_TYPE_ICONS, type) ? FIELD_TYPE_ICONS[type] : 'extension';
+
+/**
+ * Get the URL of the documentation of a field type, e.g. `https://sveltiacms.app/docs/fields/string`
+ * for the String field. Only the built-in types have a page.
+ * @param {string} type Field type.
+ * @returns {string | undefined} URL, or `undefined` for a custom type.
+ */
+export const getFieldTypeDocsURL = (type) =>
+  BUILTIN_FIELD_TYPES.includes(type) ? `${DOCS_BASE_URL}/fields/${type}` : undefined;
 
 /**
  * Get the definitions of the built-in field types in the JSON schema, keyed by field type. List and

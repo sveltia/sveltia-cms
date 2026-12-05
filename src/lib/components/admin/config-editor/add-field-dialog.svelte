@@ -5,11 +5,11 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Option, Select } from '@sveltia/ui';
+  import { Icon, Option, Select } from '@sveltia/ui';
 
   import AddItemDialog from '$lib/components/admin/config-editor/add-item-dialog.svelte';
   import { checkNewFieldName } from '$lib/services/config/editor/field-tree';
-  import { getFieldTypeOptions } from '$lib/services/config/editor/field-types';
+  import { getFieldTypeIcon, getFieldTypeOptions } from '$lib/services/config/editor/field-types';
 
   /**
    * @typedef {object} Props
@@ -52,7 +52,11 @@
         }}
       >
         {#each getFieldTypeOptions() as option (option)}
-          <Option value={option} label={option} selected={type === option} />
+          <Option value={option} label={option} selected={type === option}>
+            {#snippet startIcon()}
+              <Icon name={getFieldTypeIcon(option)} />
+            {/snippet}
+          </Option>
         {/each}
       </Select>
     </div>

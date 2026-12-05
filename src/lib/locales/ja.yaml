@@ -2933,6 +2933,8 @@ config_editor:
   # A variable type of a List or Object field
   add_type: 可変タイプを追加
   field_type: フィールドタイプ
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: 「{$type}」フィールドタイプのドキュメント
   no_fields: フィールドはありません。
   # {$name} is the collection or singleton name
   delete_confirm: '「{$name}」を削除しますか？コンテンツファイルはリポジトリに残ります。'

@@ -29,6 +29,15 @@ const SCHEMA = {
       },
     },
     Mode: { enum: ['fast', 'slow'] },
+    Required: {
+      properties: {
+        name: { type: 'string' },
+        title: { type: 'string' },
+        count: { type: 'integer' },
+        mode: { $ref: '#/definitions/Mode' },
+      },
+      required: ['name', 'count', 'mode'],
+    },
     Empty: { properties: { nested: { type: 'object' } } },
     Root: {
       properties: {
@@ -89,6 +98,33 @@ describe('SchemaForm', () => {
       'mode',
       'enabled',
     ]);
+  });
+
+  test('marks the required options', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+    await render(SchemaForm, { props: { definitionName: 'Required', target: {} } });
+
+    await expect.element(page.getByRole('textbox', { name: 'name', exact: true })).toBeVisible();
+    expect(
+      [...document.querySelectorAll('.option > .label')].map((label) => [
+        label.querySelector('code')?.textContent,
+        !!label.querySelector('.required'),
+      ]),
+    ).toEqual([
+      ['name', true],
+      ['title', false],
+      ['count', true],
+      ['mode', true],
+    ]);
+    await expect
+      .element(page.getByRole('textbox', { name: 'name', exact: true }))
+      .toHaveAttribute('aria-required', 'true');
+    await expect
+      .element(page.getByRole('textbox', { name: 'title', exact: true }))
+      .not.toHaveAttribute('aria-required', 'true');
+    await expect
+      .element(page.getByRole('combobox', { name: 'mode', exact: true }))
+      .toHaveAttribute('aria-required', 'true');
   });
 
   test('edits a string option, which is removed when emptied', async () => {

@@ -5,7 +5,7 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Button, ConfirmationDialog, Icon, Toolbar } from '@sveltia/ui';
+  import { Button, ButtonGroup, ConfirmationDialog, Icon, Toolbar } from '@sveltia/ui';
 
   /**
    * @import { Snippet } from 'svelte';
@@ -31,43 +31,47 @@
   let showDeleteDialog = $state(false);
 </script>
 
-<Toolbar {ariaLabel}>
+<!-- The buttons that don’t fit in a narrow column go to another line -->
+<Toolbar {ariaLabel} wrap>
   {@render children?.()}
-  <Button
-    variant="ghost"
-    iconic
-    aria-label={_('move_up')}
-    disabled={!canMoveUp}
-    onclick={() => onMove(-1)}
-  >
-    {#snippet startIcon()}
-      <Icon name="arrow_upward" />
-    {/snippet}
-  </Button>
-  <Button
-    variant="ghost"
-    iconic
-    aria-label={_('move_down')}
-    disabled={!canMoveDown}
-    onclick={() => onMove(1)}
-  >
-    {#snippet startIcon()}
-      <Icon name="arrow_downward" />
-    {/snippet}
-  </Button>
-  <Button
-    variant="ghost"
-    iconic
-    aria-label={_('delete')}
-    disabled={!canDelete}
-    onclick={() => {
-      showDeleteDialog = true;
-    }}
-  >
-    {#snippet startIcon()}
-      <Icon name="delete" />
-    {/snippet}
-  </Button>
+  <!-- Moved to another line together -->
+  <ButtonGroup>
+    <Button
+      variant="ghost"
+      iconic
+      aria-label={_('move_up')}
+      disabled={!canMoveUp}
+      onclick={() => onMove(-1)}
+    >
+      {#snippet startIcon()}
+        <Icon name="arrow_upward" />
+      {/snippet}
+    </Button>
+    <Button
+      variant="ghost"
+      iconic
+      aria-label={_('move_down')}
+      disabled={!canMoveDown}
+      onclick={() => onMove(1)}
+    >
+      {#snippet startIcon()}
+        <Icon name="arrow_downward" />
+      {/snippet}
+    </Button>
+    <Button
+      variant="ghost"
+      iconic
+      aria-label={_('delete')}
+      disabled={!canDelete}
+      onclick={() => {
+        showDeleteDialog = true;
+      }}
+    >
+      {#snippet startIcon()}
+        <Icon name="delete" />
+      {/snippet}
+    </Button>
+  </ButtonGroup>
 </Toolbar>
 
 <ConfirmationDialog

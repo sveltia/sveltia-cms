@@ -61,13 +61,6 @@
           font-weight: var(--sui-font-weight-bold);
           color: var(--sui-secondary-foreground-color);
         }
-
-        .required {
-          margin-block: 2px 0;
-          margin-inline: 2px 0;
-          color: var(--sui-error-foreground-color);
-          font-size: var(--sui-font-size-large);
-        }
       }
 
       /* The buttons are shown on hover, and kept visible while a keyboard user is in the field, so

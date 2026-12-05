@@ -27,9 +27,12 @@
     createField,
     getFieldDefinition,
     getFieldType,
+    getFieldTypeDocsURL,
+    getFieldTypeIcon,
     getFieldTypeOptions,
   } from '$lib/services/config/editor/field-types';
   import { moveListItemBy, moveListItemTo } from '$lib/services/config/editor/list';
+  import { openNewTab } from '$lib/services/utils/window';
 
   /**
    * @import { FieldNode } from '$lib/services/config/editor/field-types';
@@ -178,6 +181,7 @@
         {#if !isType}
           {@const type = getFieldType(item)}
           {@const labelId = `${formId}-type-label`}
+          {@const docsURL = getFieldTypeDocsURL(type)}
           <div role="none" class="type">
             <span role="none" id={labelId}>{_('config_editor.field_type')}</span>
             <Select
@@ -191,9 +195,29 @@
               }}
             >
               {#each getFieldTypeOptions(type) as option (option)}
-                <Option value={option} label={option} selected={type === option} />
+                <Option value={option} label={option} selected={type === option}>
+                  {#snippet startIcon()}
+                    <Icon name={getFieldTypeIcon(option)} />
+                  {/snippet}
+                </Option>
               {/each}
             </Select>
+            {#if docsURL}
+              {@const docsLabel = _('config_editor.field_type_docs', { values: { type } })}
+              <Button
+                variant="ghost"
+                iconic
+                aria-label={docsLabel}
+                tooltip={docsLabel}
+                onclick={() => {
+                  openNewTab(docsURL);
+                }}
+              >
+                {#snippet startIcon()}
+                  <Icon name="help" />
+                {/snippet}
+              </Button>
+            {/if}
           </div>
         {/if}
         <SchemaForm {definitionName} target={item} exclude={FIELD_TREE_OPTIONS} />
@@ -250,6 +274,6 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 16px;
+    gap: 8px;
   }
 </style>

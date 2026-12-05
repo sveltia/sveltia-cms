@@ -3,6 +3,7 @@
   import { TextInput } from '@sveltia/ui';
 
   import EditableText from '$lib/components/common/editable-text.svelte';
+  import RequiredMark from '$lib/components/common/required-mark.svelte';
   import FieldEditorGroup from '$lib/components/contents/details/editor/field-editor-group.svelte';
   import ValidationError from '$lib/components/contents/details/editor/validation-error.svelte';
   import { getSlugOptions } from '$lib/services/contents/collection/slug';
@@ -175,7 +176,7 @@
       <header role="none">
         <h4 role="none" id="{fieldId}-label">{_('slug')}</h4>
         {#if required}
-          <span class="required" aria-hidden="true">*</span>
+          <RequiredMark />
         {/if}
       </header>
     {/if}

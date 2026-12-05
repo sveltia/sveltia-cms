@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
@@ -194,6 +194,19 @@ describe('FieldTree', () => {
     expect(
       getItem('Title string').element().querySelector(':scope > .row > .icon')?.textContent?.trim(),
     ).toBe('text_fields');
+    // The type is read out as part of the name, but only the icon shows it
+    expect(
+      getComputedStyle(
+        /** @type {Element} */ (getItem('Title string').element().querySelector('.type')),
+      ).clipPath,
+    ).toBe('inset(50%)');
+    // Each field type has an icon of its own
+    expect(
+      getItem('body markdown')
+        .element()
+        .querySelector(':scope > .row > .icon')
+        ?.textContent?.trim(),
+    ).toBe('article');
 
     // Nothing is selected
     await expect.element(addField).toBeEnabled();
@@ -227,6 +240,11 @@ describe('FieldTree', () => {
 
     // Choosing the type it already has doesn’t add it
     await typeSelect.click();
+    // Each type is shown with its icon, which isn’t part of its name
+    expect(
+      page.getByRole('option', { name: 'markdown', exact: true }).element().querySelector('.icon')
+        ?.textContent,
+    ).toBe('article');
     await page.getByRole('option', { name: 'string', exact: true }).click();
     expect(holder.fields[0]).not.toHaveProperty('widget');
 
@@ -245,6 +263,38 @@ describe('FieldTree', () => {
     holder.fields.push({ widget: 'markdown' });
     await selectItem('Unnamed markdown');
     await expect.element(page.getByRole('heading', { name: 'Unnamed' })).toBeVisible();
+  });
+
+  test('links a built-in field type to its documentation', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+
+    onTestFinished(() => {
+      open.mockRestore();
+    });
+
+    const { holder } = await renderTree();
+
+    await selectItem('body markdown');
+
+    const help = page.getByRole('button', {
+      name: /^Documentation for the .+markdown.+ field type$/,
+    });
+
+    await help.click();
+    expect(open).toHaveBeenCalledWith(
+      'https://sveltiacms.app/docs/fields/markdown',
+      '_blank',
+      'noopener,noreferrer',
+    );
+
+    // A custom type has no page
+    holder.fields.push({ name: 'score', widget: 'rating' });
+    await selectItem('score rating');
+    await expect.element(page.getByRole('heading', { name: 'score' })).toBeVisible();
+    await expect.element(help).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole('button', { name: /^Documentation for the/ }))
+      .not.toBeInTheDocument();
   });
 
   test('changes the type of the selected field', async () => {

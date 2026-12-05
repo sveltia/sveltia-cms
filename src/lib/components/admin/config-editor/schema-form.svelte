@@ -15,6 +15,7 @@
   import LinesInput from '$lib/components/admin/config-editor/lines-input.svelte';
   // The component renders itself for the options holding an object
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
+  import RequiredMark from '$lib/components/common/required-mark.svelte';
   import {
     getNestedObject,
     setNestedOptionValue,
@@ -110,7 +111,8 @@
 
 {#if options.length}
   <div role="none" class="form" class:nested={path.length > 0}>
-    {#each options as { key, kind, values: choices, integer, definition, text, list } (key)}
+    {#each options as option (option.key)}
+      {@const { key, required, kind, values: choices, integer, definition, text, list } = option}
       {@const labelId = `${formId}-${key}-label`}
       {#if kind === 'object' && definition}
         <div role="none" class="group">
@@ -122,6 +124,9 @@
         <div role="none" class="option">
           <div role="none" class="label">
             <code id={labelId}>{key}</code>
+            {#if required}
+              <RequiredMark />
+            {/if}
           </div>
           <div role="none" class="input">
             {#if kind === 'choice'}
@@ -140,6 +145,7 @@
               {@const selectedValue = toSelectValue(values[key])}
               <Select
                 aria-labelledby={labelId}
+                {required}
                 value={selectedValue}
                 onChange={(event) => {
                   setValue(key, fromSelectValue(kind, event.detail.value));
@@ -165,6 +171,7 @@
             {:else if kind === 'number'}
               <NumberInput
                 aria-labelledby={labelId}
+                {required}
                 fractional={!integer}
                 bind:value={
                   () => (typeof values[key] === 'number' ? values[key] : undefined),
@@ -177,6 +184,7 @@
               <TextInput
                 flex
                 aria-labelledby={labelId}
+                {required}
                 spellcheck="false"
                 bind:value={
                   () => (typeof values[key] === 'string' ? values[key] : ''),
