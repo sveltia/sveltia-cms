@@ -545,6 +545,9 @@ additions:
       branch_bypassed: ルールセットにより「{$branch}」ブランチは保護されていますが、アプリがルールを回避できるため、編集者が強制プッシュや削除を行える状態です。それらのルールセットの回避リストからアプリを外してください。
       branch_unprotected: 「{$branch}」ブランチを強制プッシュと削除から保護するルールセットがないため、編集者が履歴を書き換えたりブランチを削除したりできる状態です。リポジトリ設定で両方を禁止するルールセットを、回避リストにアプリを含めずに追加してください。
       repository_rules: リポジトリのルールを開く
+      permissions_missing: このアプリは、Cloudflare Pages や Vercel などのホスティングサービスがデプロイプレビューを報告するチェック実行とデプロイメントを読み取れないため、CMS からプレビューにリンクできません。GitHub のアプリ設定で、Repository permissions の Checks と Deployments に読み取り専用のアクセス権を付与し、インストール設定で新しい権限を承認してください。
+      app_permissions: アプリの権限を開く
+      installation_settings: インストール設定を開く
       private_key: 秘密鍵
       private_key_description: 秘密鍵を置き換えるには、GitHub のアプリ設定で新しい秘密鍵を生成し、ダウンロードされた .pem ファイルをアップロードしてください。その後、古い鍵を GitHub で削除してください。
       app_settings: アプリ設定を開く

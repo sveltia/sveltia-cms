@@ -114,6 +114,7 @@ describe('GitHubPanel', () => {
     await expect.element(page.getByText('The app works.')).toBeVisible();
     await expect.element(page.getByText(/Rulesets protect the .+main.+ branch from/)).toBeVisible();
     expect(page.getByRole('button', { name: 'Open Repository Rules' }).elements()).toHaveLength(0);
+    expect(page.getByRole('button', { name: 'Open App Permissions' }).elements()).toHaveLength(0);
     // The app works, so the private key section only says what the key is for, and the steps to
     // replace it wait for a click
     await expect.element(page.getByRole('heading', { name: 'Private Key' })).toBeVisible();
@@ -138,6 +139,36 @@ describe('GitHubPanel', () => {
     await expect.element(page.getByText(/No ruleset protects the .+main.+ branch/)).toBeVisible();
     await page.getByRole('button', { name: 'Open Repository Rules' }).click();
     expect(openNewTab).toHaveBeenCalledWith('https://github.com/acme/site/settings/rules');
+  });
+
+  test('asks for the permissions deploy previews need on an older installation', async () => {
+    respond({
+      missing_permissions: ['checks', 'deployments'],
+      installation_url: 'https://github.com/organizations/acme/settings/installations/202',
+    });
+
+    await render(GitHubPanel, { title: 'GitHub' });
+
+    await expect.element(page.getByText(/can’t read the check runs and deployments/)).toBeVisible();
+    await page.getByRole('button', { name: 'Open App Permissions' }).click();
+    expect(openNewTab).toHaveBeenCalledWith(`${APP.settings_url}/permissions`);
+    await page.getByRole('button', { name: 'Open Installation Settings' }).click();
+    expect(openNewTab).toHaveBeenCalledWith(
+      'https://github.com/organizations/acme/settings/installations/202',
+    );
+  });
+
+  test('doesn’t link to an installation page that isn’t on GitHub', async () => {
+    respond({
+      missing_permissions: ['checks'],
+      installation_url: 'https://evil.example/',
+    });
+
+    await render(GitHubPanel, { title: 'GitHub' });
+
+    await expect
+      .element(page.getByRole('button', { name: 'Open Installation Settings' }))
+      .toBeDisabled();
   });
 
   test('explains a broken connection', async () => {

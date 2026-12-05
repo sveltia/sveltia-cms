@@ -51,6 +51,16 @@
       : '',
   );
   /* v8 ignore stop */
+  /** Whether the installation lacks permissions the app asks for, so deploy previews go unseen. */
+  const permissionsMissing = $derived(!!github?.missing_permissions?.length);
+  /* v8 ignore start -- only read once the status has loaded */
+  const appSettingsURL = $derived(
+    github?.app && isGitHubURL(github.app.settings_url) ? github.app.settings_url : '',
+  );
+  /* v8 ignore stop */
+  const installationURL = $derived(
+    github?.installation_url && isGitHubURL(github.installation_url) ? github.installation_url : '',
+  );
 
   onMount(() => {
     // The commit author comes with the other settings, loaded again in case another admin has
@@ -102,7 +112,24 @@
           {_(`additions.users.github.branch_${protection}`, { values: { branch: name } })}
         </p>
       {/if}
+      {#if permissionsMissing}
+        <p class="warning">{_('additions.users.github.permissions_missing')}</p>
+      {/if}
       <div role="none" class="buttons">
+        {#if permissionsMissing}
+          <Button
+            variant="secondary"
+            label={_('additions.users.github.app_permissions')}
+            disabled={!appSettingsURL}
+            onclick={() => openNewTab(`${appSettingsURL}/permissions`)}
+          />
+          <Button
+            variant="secondary"
+            label={_('additions.users.github.installation_settings')}
+            disabled={!installationURL}
+            onclick={() => openNewTab(installationURL)}
+          />
+        {/if}
         {#if github.default_branch && github.default_branch.protection !== 'protected'}
           <Button
             variant="secondary"
@@ -152,7 +179,6 @@
         </section>
       {/if}
       {#if github.app}
-        {@const settingsURL = isGitHubURL(github.app.settings_url) ? github.app.settings_url : ''}
         <section aria-labelledby="github-key-heading">
           <h3 id="github-key-heading">{_('additions.users.github.private_key')}</h3>
           <!--
@@ -165,8 +191,8 @@
               <Button
                 variant="secondary"
                 label={_('additions.users.github.app_settings')}
-                disabled={!settingsURL}
-                onclick={() => openNewTab(settingsURL)}
+                disabled={!appSettingsURL}
+                onclick={() => openNewTab(appSettingsURL)}
               />
               <Button
                 variant="secondary"

@@ -556,6 +556,9 @@ additions:
       branch_bypassed: Rulesets protect the “{$branch}” branch, but the app can bypass them, so editors could still force push to it or delete it. Remove the app from the bypass lists of those rulesets.
       branch_unprotected: No ruleset protects the “{$branch}” branch from force pushes and deletion, so editors could rewrite its history or delete it. Add a ruleset in the repository settings that blocks both, without the app on its bypass list.
       repository_rules: Open Repository Rules
+      permissions_missing: The app can’t read the check runs and deployments that hosting services such as Cloudflare Pages and Vercel report deploy previews in, so the CMS can’t link to them. In the app settings on GitHub, give it read-only access to Checks and Deployments under Repository permissions, then accept the new permissions in the installation settings.
+      app_permissions: Open App Permissions
+      installation_settings: Open Installation Settings
       private_key: Private Key
       private_key_description: To replace the private key, generate a new one in the app settings on GitHub, then upload the .pem file that downloads. Delete the old key there afterwards.
       app_settings: Open App Settings

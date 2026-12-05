@@ -61,6 +61,10 @@ import { createGeneration } from '$lib/services/utils/generation';
  * on.
  * @property {{ name: string, protection: 'protected' | 'bypassed' | 'unprotected' } | null}
  * default_branch Default branch and whether rulesets protect it from force pushes and deletion.
+ * @property {string[]} [missing_permissions] Permissions the app asks for that the installation
+ * hasn’t accepted, e.g. `checks` and `deployments` on an app created before deploy previews needed
+ * them. Missing from versions of the service that don’t check them.
+ * @property {string | null} [installation_url] Installation’s settings page on GitHub.
  */
 
 /**
