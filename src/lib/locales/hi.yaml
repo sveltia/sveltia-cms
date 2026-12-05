@@ -294,7 +294,7 @@ additions:
     admin_reset_description: एक एडमिन खाता पहले से मौजूद है। फिर से एक्सेस पाने के लिए, यहाँ किसी एडमिन का पासवर्ड रीसेट करें, या एक और एडमिन खाता बनाएँ।
     admin_saved: एडमिन खाता तैयार है। अभी डाले गए पासवर्ड से साइन इन करें।
     create_admin: एडमिन बनाएँ
-    reset_password: पासवर्ड रीसेट करें
+    reset_password: एडमिन सहेजें
     github_title: GitHub
     # {$repo} is the repository, e.g. octocat/site
     github_description: इस साइट के लिए एक GitHub App बनाएँ और उसे “{$repo}” रिपॉज़िटरी पर इंस्टॉल करें। GitHub आपसे पुष्टि करने को कहेगा, फिर आपको यहाँ वापस ले आएगा।
