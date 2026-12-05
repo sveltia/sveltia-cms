@@ -280,6 +280,15 @@ describe('dependencies', () => {
       expect(module.startSession).toBeTypeOf('function');
     }, 30_000);
 
+    // The chunk imports the workflow page, a Svelte component compiled on first import
+    it('should load the Editorial Workflow chunk from its source entry in development', async () => {
+      const module = await loadChunk('workflow');
+
+      expect(module.githubWorkflow).toBeTypeOf('object');
+      expect(module.WorkflowPage).toBeTypeOf('function');
+      expect(module.publishWorkflowEntry).toBeTypeOf('function');
+    }, 30_000);
+
     it('should reject with the last error once every location has failed', async () => {
       // A `file:` URL can’t be imported here, and neither can the CDN
       await expect(loadChunk('unknown')).rejects.toThrow('Failed to load the unknown chunk.');
