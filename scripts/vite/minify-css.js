@@ -1,4 +1,4 @@
-import { transform } from 'lightningcss';
+import { Features, transform } from 'lightningcss';
 import { parseAst } from 'vite';
 
 /**
@@ -6,6 +6,36 @@ import { parseAst } from 'vite';
  * the `hash` and `code` of the scoped CSS.
  */
 const CSS_VARIABLE_NAME = '$$css';
+/**
+ * Encode a browser version as Lightning CSS expects it: one byte each for the major, minor and
+ * patch numbers.
+ * @param {number} major Major version.
+ * @param {number} [minor] Minor version.
+ * @returns {number} Encoded version.
+ */
+// eslint-disable-next-line no-bitwise
+const version = (major, minor = 0) => (major << 16) | (minor << 8);
+
+/**
+ * Browsers the CSS has to work in, the same as Vite’s default `build.target`, Baseline Widely
+ * Available. Without targets, Lightning CSS takes every browser to support the last of several
+ * declarations of a property, and drops the fallbacks before it: `width: stretch` would lose the
+ * `-moz-available` and `-webkit-fill-available` values Firefox and Safari need.
+ */
+const TARGETS = {
+  chrome: version(111),
+  edge: version(111),
+  firefox: version(114),
+  safari: version(16, 4),
+  ios_saf: version(16, 4),
+};
+
+/**
+ * Every feature Lightning CSS could transpile for the {@link TARGETS}. Excluding them all keeps the
+ * CSS as written, only minified, while the targets decide which fallbacks to keep.
+ */
+// eslint-disable-next-line no-bitwise
+const ALL_FEATURES = Object.values(Features).reduce((all, feature) => all | feature, 0);
 
 /**
  * Find the string literal holding the CSS of a compiled Svelte component: the `code` property of
@@ -46,7 +76,7 @@ const findCssLiteral = (code) => {
  * of each component in the JavaScript as a string, comments and indentation included, which the
  * bundler can’t minify as it doesn’t know the string is CSS. Lightning CSS minifies it in place
  * once the component is compiled, which saves about a tenth of the CSS in the bundle. It doesn’t
- * transpile anything, as no browser targets are given.
+ * transpile anything, but keeps the fallbacks the {@link TARGETS} need.
  * @returns {import('vite').Plugin} Vite plugin.
  */
 export const minifyComponentCss = () => ({
@@ -70,6 +100,8 @@ export const minifyComponentCss = () => ({
       filename: id,
       code: Buffer.from(literal.value),
       minify: true,
+      targets: TARGETS,
+      exclude: ALL_FEATURES,
     }).code.toString();
 
     return {
