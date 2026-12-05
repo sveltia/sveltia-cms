@@ -212,7 +212,6 @@ entry_parse_errors: |
   .match $count
     one {{ S’ha produït un error en analitzar un fitxer d’entrada. Comproveu la consola del navegador per a més detalls. }}
     *   {{ S’han produït errors en analitzar fitxers d’entrada. Comproveu la consola del navegador per a més detalls. }}
-
 # ==============================================================================
 # Authentication and Account
 # ==============================================================================
@@ -249,20 +248,46 @@ additions:
   change_password: Canvia la contrasenya
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Sessió iniciada com a {$name} ({$role})
+  # {$service} is the Git host, e.g. Gitea
+  link_account: Vincula el compte de {$service}
+  link_account_error: No s’ha pogut vincular el compte de {$service}
   current_password: Contrasenya actual
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: El nom d’usuari i la contrasenya s’han emplenat a partir d’un enllaç. Inicieu la sessió només si «{$username}» és el vostre nom d’usuari.
   change_password_description: Mantindreu la sessió iniciada aquí i es tancarà als altres dispositius.
   password_changed: S’ha canviat la contrasenya.
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: Envia’m un enllaç d’inici de sessió per correu
+    title: Inicia la sessió amb un enllaç
+    description: Introduïu el nom d’usuari o l’adreça electrònica i us enviarem un enllaç d’inici de sessió per correu.
+    login: Nom d’usuari o adreça electrònica
+    send: Envia l’enllaç
+    # {$login} is the username or email address the user entered
+    sent: Si «{$login}» té un compte amb una adreça electrònica, us hi hem enviat un enllaç d’inici de sessió. Obriu l’enllaç en aquest navegador o introduïu aquí el codi del correu en un termini de 15 minuts.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: Codi del correu
+    send_again: Torna a enviar
+    back: Torna a l’inici de sessió
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: Inicia la sessió amb una contrasenya
+    email: Correu electrònic
+    email_description: Introduïu la vostra adreça electrònica i us hi enviarem un enllaç d’inici de sessió.
+    other_browser: Aquest enllaç d’inici de sessió no funciona aquí. Obriu-lo en el navegador on l’heu demanat o introduïu-hi el codi del correu. També podeu demanar un enllaç nou.
+    code_expired: Aquest codi ja no funciona perquè ha caducat, ja s’ha fet servir o s’ha introduït malament massa vegades. Demaneu un enllaç nou.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: Perfil
     profile_description: El vostre nom és visible per a altres usuaris al CMS, per exemple en els bloquejos d’entrades i els comentaris, i també en les vostres confirmacions.
     username_description: El vostre nom d’usuari no es pot canviar.
     email: Correu electrònic
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: S’usa a les confirmacions que feu, perquè {$service} les pugui vincular al vostre compte. Sense cap adreça, s’usa una adreça de substitució. Només un administrador la pot canviar.
     change_name: Canvia el nom
     name_changed: S’ha canviat el nom.
     password: Contrasenya
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: El vostre compte només inicia la sessió amb {$service}, de manera que no té cap contrasenya per canviar. Un administrador us en pot donar una restablint la contrasenya.
   setup:
     use_admin_secret: Usa el secret d’administrador
     title: Configura Sveltia CMS Additions
@@ -282,6 +307,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: Connectat al repositori «{$repo}» amb la GitHub App «{$app}».
     connect_github: Connecta amb GitHub
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: Connecteu aquest lloc al repositori «{$repo}» de {$service} amb dos comptes de bot que hi tinguin accés només com a col·laboradors. Un té accés d’escriptura, per als editors i els administradors, i l’altre accés de lectura, per als lectors. Cap dels dos no pot usar l’autenticació en dos passos.
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: Connectat al repositori «{$repo}» de {$url} amb els comptes de bot «{$editor}» i «{$viewer}».
+    instance_url: URL de la instància
+    repository: Repositori
+    editor_bot: Bot d’editor
+    viewer_bot: Bot de lector
+    bot_username: Nom d’usuari
+    bot_password: Contrasenya
+    oauth_title: Aplicació OAuth (opcional)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: Perquè els usuaris amb un compte a {$service} hi puguin iniciar la sessió, creeu-hi una aplicació OAuth amb l’URI de redirecció {$url} i introduïu-ne l’ID de client i el secret.
+    oauth_client_id: ID de client
+    oauth_client_secret: Secret de client
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: Connecta amb {$service}
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: Connecteu aquest lloc al projecte «{$repo}» de GitLab amb dos tokens, cadascun un token d’accés de projecte o un token d’accés personal d’un compte de servei. El token d’editor, per als editors i els administradors, necessita el rol de Developer i l’abast `api`. El token de lector, per als lectors, necessita el rol de Reporter i els àmbits `read_api` i `self_rotate`. El servei renova tots dos tokens ell mateix.
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: Connectat al projecte «{$repo}» de {$url}.
+    project: Projecte
+    editor_token: Token d’editor
+    viewer_token: Token de lector
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: Perquè els usuaris amb un compte de GitLab hi puguin iniciar la sessió, creeu-hi una aplicació OAuth amb els àmbits `api` i `read_user` i l’URI de redirecció {$url}, i introduïu-ne l’ID d’aplicació i el secret.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: Pas {$step} de {$total}
     admin_exists: Ja existeix un compte d’administrador.
@@ -341,12 +392,20 @@ additions:
     name: Nom
     username_description: Un nom d’usuari no es pot canviar un cop s’ha afegit l’usuari.
     email_optional: Correu electrònic (opcional)
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: S’usa a les confirmacions que fa aquesta persona, perquè {$service} les pugui vincular al seu compte. Sense cap adreça, s’usa una adreça de substitució.
     role: Rol
     status: Estat
     last_sign_in: Últim inici de sessió
     sign_in_column: Inici de sessió
     methods:
       password: Contrasenya
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: Enllaç per correu
+      # Shown for a user who has no way to sign in
+      none: Cap
     actions: Accions
     you: (vós)
     never: Mai
@@ -407,14 +466,73 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Sveltia CMS Additions {$latest} ja és disponible. Esteu executant la versió {$current}.
     release_notes: Notes de la versió
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: 'Nom d’usuari de {$service} (opcional)'
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: Amb un nom d’usuari de {$service}, l’usuari inicia la sessió amb aquest compte de {$service} en lloc de amb una contrasenya.
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: '{$name} només pot iniciar la sessió amb {$service}, de manera que no se li pot treure el nom d’usuari de {$service}. Restabliu-li primer la contrasenya perquè tingui una contrasenya amb què iniciar la sessió.'
+    email_only: Inici de sessió amb un enllaç enviat per correu
+    email_only_description: L’usuari introdueix la seva adreça electrònica a la pàgina d’inici de sessió i rep un enllaç, sense contrasenya temporal. Encara li’n podeu donar una més endavant amb Restableix la contrasenya.
     adopt: Adopta el compte
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: Permet iniciar la sessió amb {$service}
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: Els usuaris inicien la sessió amb el seu compte de {$service} i obtenen el seu propi token de {$service}, de manera que els seus canvis es confirmen en nom seu. Un administrador els ha d’afegir primer, amb el seu nom d’usuari de {$service}, tret que una regla de registre els cobreixi.
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |-
+        .input {$count :integer}
+        .match $count
+          one {{ Un usuari només pot iniciar la sessió amb {$service} i no podrà iniciar-la quan es desactivi, fins que li restabliu la contrasenya. }}
+          *   {{ {$count} usuaris només poden iniciar la sessió amb {$service} i no podran iniciar-la quan es desactivi, fins que els restabliu les contrasenyes. }}
+      email: Permet iniciar la sessió amb un enllaç enviat per correu
+      email_description: Els usuaris introdueixen el nom d’usuari o l’adreça electrònica i reben un enllaç que els inicia la sessió en un termini de 15 minuts, en el mateix navegador. Només s’envia als usuaris amb adreça electrònica, i no als que tenen una contrasenya temporal.
+      email_unavailable: Sveltia CMS Additions encara no pot enviar correu. A Cloudflare, doneu d’alta un domini al servei Email Service i afegiu al Worker una vinculació `send_email` anomenada `EMAIL`.
+      email_page_unsaved: Els enllaços d’inici de sessió només porten a una pàgina del CMS des d’on s’hagin desat les opcions d’inici de sessió, una per domini. Deseu-les aquí perquè els enllaços portin a aquesta pàgina.
+      email_only_page: Mostra només l’enllaç per correu a la pàgina d’inici de sessió
+      email_only_page_description: Per a un lloc on tothom inicia la sessió per correu. La pàgina d’inici de sessió només demana una adreça electrònica, amb un enllaç al formulari de contrasenya a sota per als administradors.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |-
+        .input {$count :integer}
+        .match $count
+          one {{ Un usuari només pot iniciar la sessió amb un enllaç enviat per correu i no podrà iniciar-la quan es desactivi, fins que li restabliu la contrasenya. }}
+          *   {{ {$count} usuaris només poden iniciar la sessió amb un enllaç enviat per correu i no podran iniciar-la quan es desactivi, fins que els restabliu les contrasenyes. }}
+      email_sender: Adreça del remitent
+      email_sender_description: Els correus surten d’aquesta adreça, que ha de ser d’un domini configurat per enviar correu.
+      email_sender_name: Nom del remitent (opcional)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: Envia el correu amb
+      email_api_key: Clau de l’API
+      email_api_key_description: Una clau de l’API de Resend amb permís d’enviament, o un token de servidor de Postmark. S’encripta i no es torna a mostrar mai.
+      email_api_key_saved: Hi ha una clau de l’API desada. Introduïu-ne una de nova només per substituir-la.
+      email_unavailable_providers: Sveltia CMS Additions encara no pot enviar correu amb Cloudflare Email Service. Doneu d’alta un domini al servei Email Service i afegiu al Worker una vinculació `send_email` anomenada `EMAIL`, o trieu Resend o Postmark i introduïu-ne la clau de l’API.
+      send_test_email: Envia un correu de prova
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: S’ha enviat un correu de prova a {$email}.
+      test_email_unsaved: Deseu les opcions d’inici de sessió abans d’enviar un correu de prova.
       rules: Regles de registre
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: Els membres de l’organització de {$service} que indiqueu poden iniciar la sessió sense que se’ls afegeixi abans. El seu compte rep el rol que trieu i es desactiva si deixen l’organització, tret que l’adopteu.
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: 'Organització de {$service}'
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: Els membres del grup de {$service} que indiqueu poden iniciar la sessió sense que se’ls afegeixi abans. El seu compte rep el rol que trieu i es desactiva si deixen el grup, tret que l’adopteu.
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: 'Grup de {$service}'
       add_rule: Afegeix una regla
       # {$org} is the name of an organization on the Git host
       remove_rule: Suprimeix la regla de {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Suprimeix la regla
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: Només s’hi poden registrar els membres que fan pública la seva pertinença a aquesta organització, ja que el bot d’editor no en és membre. Afegiu el bot a l’organització perquè hi pugui entrar tothom.
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: Ningú no s’hi pot registrar amb aquesta regla, ja que Sveltia CMS Additions no pot veure qui en forma part a {$service}.
       save: Desa la configuració d’inici de sessió
       saved: S’ha desat la configuració d’inici de sessió.
     domains_tab: Dominis
@@ -437,6 +555,9 @@ additions:
       branch_bypassed: Hi ha conjunts de regles que protegeixen la branca «{$branch}», però l’aplicació els pot eludir, de manera que els editors encara hi podrien fer pujades forçades o suprimir-la. Traieu l’aplicació de les llistes d’exempció d’aquests conjunts de regles.
       branch_unprotected: Cap conjunt de regles protegeix la branca «{$branch}» contra les pujades forçades i la supressió, de manera que els editors en podrien reescriure l’historial o suprimir-la. Afegiu un conjunt de regles a la configuració del repositori que bloquegi totes dues coses, sense l’aplicació a la llista d’exempcions.
       repository_rules: Obre les regles del repositori
+      permissions_missing: L’aplicació no pot llegir les execucions de comprovació ni els desplegaments en què serveis d’allotjament com Cloudflare Pages i Vercel informen de les previsualitzacions de desplegament, de manera que el CMS no hi pot enllaçar. A la configuració de l’aplicació a GitHub, doneu-li accés de només lectura a Checks i Deployments a Permisos del repositori i després accepteu els permisos nous a la configuració de la instal·lació.
+      app_permissions: Obre els permisos de l’aplicació
+      installation_settings: Obre la configuració de la instal·lació
       private_key: Clau privada
       private_key_description: Per reemplaçar la clau privada, genereu-ne una de nova a la configuració de l’aplicació a GitHub i després pugeu el fitxer .pem que es baixa. Després suprimiu-hi la clau antiga.
       app_settings: Obre la configuració de l’aplicació
@@ -449,6 +570,42 @@ additions:
       commit_author_user: La persona que ha fet el canvi
       commit_author_bot: La GitHub App, amb la persona com a coautora
       commit_author_saved: S’ha desat l’autor de les confirmacions.
+    connection_tab: Amfitrió de Git
+    connection:
+      instance: Instància
+      repository: Repositori
+      bots: Comptes de bot
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: «{$editor}» per als editors, «{$viewer}» per als lectors
+      oauth: Inici de sessió OAuth
+      oauth_on: Configurat
+      oauth_off: No configurat
+      repository_tokens: Els tokens que reparteix el servei es limiten al repositori.
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: '{$service} no pot limitar un token a un sol repositori, de manera que doneu als comptes de bot accés només a aquest repositori.'
+      statuses:
+        ok: La connexió funciona.
+        not_connected: El servei encara no està connectat. Executeu l’assistent de configuració des de la pàgina d’inici de sessió amb el secret d’administrador.
+        credentials_missing: Les contrasenyes dels comptes de bot es van perdre quan es va substituir el secret d’administrador. Torneu-les a introduir a sota.
+        credentials_rejected: L’amfitrió de Git no accepta un compte de bot, per exemple perquè n’ha canviat la contrasenya o l’accés al repositori, o perquè s’hi ha activat l’autenticació en dos passos, que un compte de bot no pot usar. Arregleu el compte i seleccioneu Torna a comprovar, o torneu a introduir els comptes de bot a sota.
+        unreachable: No s’ha pogut connectar amb l’amfitrió de Git. Torneu-ho a provar més tard.
+      check_again: Torna a comprovar
+      replace_title: Substitueix la connexió
+      replace_description: Torneu a introduir els comptes de bot, per exemple després de canviar una contrasenya. Deixeu buits els camps OAuth per conservar l’aplicació actual, tret que canvieu l’URL de la instància.
+      project: Projecte
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: «{$username}», caduca el {$date}
+      # {$username} is the user the token belongs to
+      token_no_expiry: «{$username}», sense data de caducitat
+      # {$branch} is the default branch
+      branch_not_writable: El token d’editor no pot pujar canvis a la branca «{$branch}». A GitLab, permeteu que els Developers hi puguin pujar a Configuració → Repositori → Branques protegides del projecte.
+      replace_tokens_description: Torneu a introduir els tokens, per exemple després de revocar-ne un. Deixeu buits els camps OAuth per conservar l’aplicació actual, tret que canvieu l’URL de la instància.
+      token_statuses:
+        credentials_missing: Els tokens es van perdre quan es va substituir el secret d’administrador. Torneu-los a introduir a sota.
+        credentials_rejected: GitLab no accepta un token, per exemple perquè s’ha revocat, ha caducat o ha perdut el rol. Torneu a introduir els tokens a sota.
+      remove_oauth: Suprimeix l’aplicació OAuth
+      replace: Substitueix la connexió
+      replaced: S’ha substituït la connexió.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: Credencials
@@ -497,9 +654,52 @@ additions:
     invalid_private_key: El fitxer no és una clau privada vàlida.
     private_key_mismatch: GitHub no accepta aquesta clau privada per a l’aplicació. Assegureu-vos que l’heu generada a la configuració de l’aplicació.
     github_error: GitHub ha respost amb un error. Torneu-ho a provar més tard.
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: '{$provider} ha respost amb un error. Torneu-ho a provar més tard.'
+    invalid_provider_login: Aquest no és un nom d’usuari de {$provider} vàlid.
+    provider_user_not_found: No hi ha cap usuari de {$provider} amb aquest nom.
+    provider_account_taken: Un altre usuari ja inicia la sessió amb aquest compte de {$provider}.
+    rule_group_not_connected: Sveltia CMS Additions no pot veure qui forma part del grup d’una regla de registre a {$provider}.
+    provider_not_set_up: Sveltia CMS Additions encara no està connectat a {$provider}. Demaneu al vostre administrador que acabi la configuració.
+    provider_sign_in_unavailable: L’inici de sessió amb {$provider} necessita una aplicació OAuth. Afegiu-ne una a la connexió de la secció Amfitrió de Git primer.
+    invalid_url: No hi ha cap instància de Gitea o Forgejo en aquesta URL. Assegureu-vos que comença per `https://`.
+    invalid_repository: El repositori ha de tenir el format `owner/name`.
+    invalid_bot_credentials: L’amfitrió de Git no accepta el nom d’usuari i la contrasenya d’un compte de bot. Un compte de bot no pot usar l’autenticació en dos passos.
+    repository_not_found: Un compte de bot no pot veure el repositori. Afegiu-lo al repositori com a col·laborador.
+    bot_is_admin: Un compte de bot no pot ser administrador del repositori. Doneu al bot d’editor accés d’escriptura i al bot de lector només accés de lectura.
+    bot_cannot_write: El bot d’editor necessita accés d’escriptura al repositori.
+    bot_can_write: El bot de lector només ha de tenir accés de lectura al repositori.
+    same_bot: L’editor i el lector necessiten un compte de bot cadascun.
+    provider_connection_exists: Sveltia CMS Additions ja està connectat a aquest amfitrió de Git.
+    tokens_pending: Encara no s’han revocat tots els tokens dels comptes de bot actuals. Torneu-ho a provar més tard.
+    invalid_token: GitLab no accepta un dels tokens, o bé ha caducat o s’ha revocat.
+    token_scope_missing: El token d’editor necessita l’abast `api`, i el token de lector els àmbits `read_api` i `self_rotate`.
+    token_cannot_write: El token d’editor necessita el rol de Developer al projecte.
+    token_can_write: El token de lector ha de tenir el rol de Reporter al projecte.
+    token_is_maintainer: Un token no pot tenir el rol de Maintainer ni d’Owner. Doneu al token d’editor el rol de Developer i al token de lector el rol de Reporter.
+    project_not_found: Un token no pot veure el projecte. Comproveu-ne el camí i el rol del token.
+    same_token: L’editor i el lector necessiten un token cadascun, d’usuaris diferents.
     data_key_locked: Sveltia CMS Additions no es pot usar fins que un administrador acabi de canviar-ne el secret d’administrador.
     not_configured: Sveltia CMS Additions no està configurat correctament. Demaneu ajuda al vostre administrador.
     origin_not_allowed: Aquest lloc no té permís per usar Sveltia CMS Additions. Demaneu al vostre administrador que l’afegeixi als dominis permesos.
+    provider_mismatch: Sveltia CMS Additions està connectat a un amfitrió de Git diferent del que usa aquest lloc. Demaneu al vostre administrador que comprovi la configuració.
+    invalid_grant: Aquest enllaç d’inici de sessió ja no funciona perquè ha caducat o ja s’ha fet servir. Demaneu-ne un de nou.
+    invalid_email_code: El codi no és correcte. Comproveu el codi del correu i torneu-ho a provar.
+    invalid_redirect_uri: Aquest lloc no pot rebre enllaços d’inici de sessió per correu. Demaneu al vostre administrador que afegeixi el seu domini als dominis permesos sense comodí.
+    unknown_cms_page: Els enllaços d’inici de sessió encara no poden portar a aquesta pàgina. Demaneu al vostre administrador que desi les opcions d’inici de sessió una vegada des d’aquesta pàgina.
+    email_sign_in_unavailable: L’inici de sessió amb un enllaç enviat per correu necessita una adreça de remitent, i Sveltia CMS Additions ha de poder enviar correu.
+    invalid_email_sender: L’adreça del remitent no és vàlida, o bé el nom del remitent té més de 100 caràcters o més d’una línia.
+    email_unavailable: Encara no es pot enviar correu. Deseu primer una adreça de remitent i assegureu-vos que Sveltia CMS Additions pot enviar correu.
+    no_email: El vostre compte no té cap adreça electrònica on enviar el correu de prova.
+    email_sender_not_verified: El domini de l’adreça del remitent no està configurat per enviar correu. Doneu-lo d’alta a Cloudflare Email Service o verifiqueu-lo amb el proveïdor de correu.
+    email_recipient_not_allowed: No es pot enviar correu a aquesta adreça. Al pla gratuït de Cloudflare Workers, només reben correu les adreces de destinació verificades.
+    email_recipient_suppressed: No s’envia correu a aquesta adreça perquè els correus anteriors han rebotat o s’han marcat com a brossa.
+    email_rate_limited: S’han enviat massa correus. Torneu-ho a provar més tard.
+    email_send_failed: No s’ha pogut enviar el correu. Torneu-ho a provar més tard.
+    email_api_key_rejected: El proveïdor de correu no accepta la clau de l’API. Assegureu-vos que és correcta i que pot enviar correu.
+    email_api_key_required: Introduïu la clau de l’API del proveïdor de correu.
+    invalid_email_api_key: La clau de l’API no és vàlida. Torneu-la a enganxar, sense salts de línia.
+    invalid_email_provider: Aquest proveïdor de correu no s’admet.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: S’ha restablert la vostra contrasenya. Inicieu la sessió amb el vostre nom d’usuari i la contrasenya temporal que us ha donat l’administrador i després trieu-ne una de nova.
     # {$url} is the URL of the service
@@ -837,6 +1037,8 @@ video: Vídeo
 audio: Àudio
 document: Document
 other: Altres
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: No s’utilitza a les entrades
 
 # Toolbar toggles: show/hide panels
 show_assets: Mostra els recursos
@@ -886,7 +1088,6 @@ creating_entries_nearing_quota: |
     one *   {{ Aquesta col·lecció s’acosta al seu límit de {$quota} entrada. Només podeu crear {$remaining} entrades més. }}
     *   one {{ Aquesta col·lecció s’acosta al seu límit de {$quota} entrades. Només podeu crear {$remaining} entrada més. }}
     *   *   {{ Aquesta col·lecció s’acosta al seu límit de {$quota} entrades. Només podeu crear {$remaining} entrades més. }}
-
 # Read-only restrictions set with the `readonly` option: advisory messages
 readonly_cms: El CMS està en mode de només lectura. Podeu veure els continguts i els recursos, però no hi podeu fer cap canvi.
 readonly_collection: Aquesta col·lecció és de només lectura. Podeu veure’n el contingut, però no hi podeu fer cap canvi.
@@ -936,7 +1137,6 @@ viewing_asset_search_results: |
     0   {{ Ara esteu veient els resultats de la cerca de «{$terms}». No hem trobat cap recurs. }}
     one {{ Ara esteu veient els resultats de la cerca de «{$terms}». Hem trobat un recurs. }}
     *   {{ Ara esteu veient els resultats de la cerca de «{$terms}». Hem trobat {$count} recursos. }}
-
 # Result count labels
 # Used in search result headings to show counts
 # {$count} is the number of matching entries
@@ -953,7 +1153,6 @@ x_assets: |
     0   {{ Cap recurs }}
     one {{ {$count} recurs }}
     *   {{ {$count} recursos }}
-
 # Empty state messages
 no_files_found: No s’ha trobat cap fitxer.
 no_entries_found: No s’ha trobat cap entrada.
@@ -1012,6 +1211,9 @@ deleting_folder_failed: No s’ha pogut suprimir la carpeta.
 # Asset Library and asset picker: notice shown when a cloud storage service holds more files than
 # are listed at once
 external_assets_truncated: Hi ha massa fitxers al servei per llistar-los tots, de manera que alguns no es mostren.
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: No s’han pogut comprovar quins fitxers s’utilitzen a les entrades, de manera que cap no es mostra com a no utilitzat.
 
 # Edit options menu: button and item labels
 edit_options: Opcions d’edició
@@ -1066,7 +1268,6 @@ cannot_change_used_external_files: |
   .match $count
     one {{ Aquest fitxer no es pot reanomenar ni moure perquè les entrades que l’usen no es poden actualitzar. }}
     *   {{ Aquests fitxers no es poden reanomenar ni moure perquè les entrades que els usen no es poden actualitzar. }}
-
 # Rename asset: dialog and validation
 rename_asset: Reanomena el recurs
 # {$name} is the current asset name
@@ -1140,7 +1341,6 @@ drop_image_files_or: |
   .match $count
     one {{ Deixeu anar un fitxer d’imatge aquí o }}
     *   {{ Deixeu anar fitxers d’imatge aquí o }}
-
 # File picker and clipboard actions used by upload controls
 browse: Explora
 # Generic clipboard paste action used by non-image file fields
@@ -1159,7 +1359,6 @@ drop_files_here: |
   .match $count
     one {{ Deixeu anar un fitxer aquí }}
     *   {{ Deixeu anar fitxers aquí }}
-
 # File type validation errors
 unsupported_file_type: Tipus de fitxer no compatible
 # {$type} is the expected asset type label, such as image or document
@@ -1173,7 +1372,6 @@ choose_files: |
   .match $count
     one {{ Tria un fitxer }}
     *   {{ Tria fitxers }}
-
 # ==============================================================================
 # Delete Confirmations
 # ==============================================================================
@@ -1223,7 +1421,6 @@ checking_asset_references_failed: |
   .match $count
     one {{ No s’ha pogut comprovar quines entrades usen aquest recurs. Tanqueu aquest diàleg i torneu-ho a provar. }}
     *   {{ No s’ha pogut comprovar quines entrades usen aquests recursos. Tanqueu aquest diàleg i torneu-ho a provar. }}
-
 # Delete entries: dialog titles and confirmation messages
 # {$count} is the number of entries targeted by the action
 delete_entries: |
@@ -1272,7 +1469,6 @@ cannot_delete_referenced_entries: |
   .match $count
     one {{ Aquesta entrada no es pot suprimir perquè els camps següents d’altres entrades deixarien de ser vàlids sense ella. Primer actualitzeu aquestes entrades. }}
     *   {{ Aquestes entrades no es poden suprimir perquè els camps següents d’altres entrades deixarien de ser vàlids sense elles. Primer actualitzeu aquestes entrades. }}
-
 # ==============================================================================
 # Entry Reordering
 # ==============================================================================
@@ -1312,7 +1508,6 @@ bulk_edit_count: |
     0   {{ Cap canvi }}
     one {{ {$count} canvi }}
     *   {{ {$count} canvis }}
-
 # Bulk edit error messages
 bulk_edit_invalid: Alguns dels valors no són vàlids. Corregiu els camps ressaltats i torneu-ho a provar.
 saving_bulk_edits_failed: No s’han pogut desar els canvis. Torneu-ho a provar.
@@ -1332,7 +1527,6 @@ processing_files: |
   .match $count
     one {{ S’està processant un fitxer. Pot trigar una mica. }}
     *   {{ S’estan processant fitxers. Pot trigar una mica. }}
-
 # Uploading section aria-label
 uploading_files: S’estan pujant fitxers
 
@@ -1348,7 +1542,6 @@ confirm_uploading_files: |
   .match $count
     one {{ Aquest fitxer es desarà a la carpeta «{$folder}»: }}
     *   {{ Aquests {$count} fitxers es desen a la carpeta «{$folder}»: }}
-
 # File size validation
 # Warning section for files exceeding size limits
 oversized_files: Fitxers massa grans
@@ -1358,7 +1551,6 @@ warning_oversized_files: |
   .match $count
     one {{ Aquest fitxer no es pot pujar perquè supera la mida màxima de {$size}. Reduïu-ne la mida o seleccioneu un fitxer diferent. }}
     *   {{ Aquests fitxers no es poden pujar perquè superen la mida màxima de {$size}. Reduïu-ne les mides o seleccioneu fitxers diferents. }}
-
 # File integrity validation
 # Warning section for files that cannot be decoded
 invalid_files: Fitxers no vàlids
@@ -1382,7 +1574,6 @@ warning_unsupported_image_files: |
   .match $count
     one {{ Aquest fitxer no es pot pujar perquè només s’accepta una imatge dels tipus següents: {$types}. }}
     *   {{ Aquests fitxers no es poden pujar perquè només s’accepten imatges dels tipus següents: {$types}. }}
-
 # File format validation when replacing an asset
 # Warning section for replacement files that are in a different format
 mismatched_files: Fitxers de format diferent
@@ -1392,7 +1583,6 @@ warning_mismatched_files: |
   .match $count
     one {{ Aquest fitxer no pot substituir «{$name}» perquè té un format diferent. Convertiu el fitxer al mateix format i torneu-ho a provar. }}
     *   {{ Aquests fitxers no poden substituir «{$name}» perquè tenen un format diferent. Convertiu els fitxers al mateix format i torneu-ho a provar. }}
-
 # File name conflict resolution
 # {$count} is the number of conflicting file names in the target folder
 file_name_conflict_confirmation: |
@@ -1481,7 +1671,6 @@ entries_deleted: |
   .match $count
     one {{ Entrada suprimida. }}
     *   {{ {$count} entrades suprimides. }}
-
 # Asset operations
 # {$count} is the number of assets or asset-derived values affected by the operation
 assets_saved: |
@@ -1773,7 +1962,6 @@ editor:
         0   {{ No s’ha copiat cap camp del {$source}. }}
         one {{ S’ha copiat un camp del {$source}. }}
         *   {{ S’han copiat {$count} camps del {$source}. }}
-
 # ==============================================================================
 # Field Validation
 # ==============================================================================
@@ -1802,7 +1990,6 @@ validation:
       .match $min
         one {{ Heu d’afegir almenys {$min} element. }}
         *   {{ Heu d’afegir almenys {$min} elements. }}
-
   # Maximum value/count exceeded
   range_overflow:
     # {$max} is the maximum allowed value, already formatted for the input type
@@ -1822,7 +2009,6 @@ validation:
       .match $max
         one {{ No podeu afegir més de {$max} element. }}
         *   {{ No podeu afegir més de {$max} elements. }}
-
   # String length constraints
   # {$min :integer} and {$max :integer} are character-count limits
   too_short: |
@@ -1835,7 +2021,6 @@ validation:
     .match $max
       one {{ No podeu introduir més de {$max} caràcter. }}
       *   {{ No podeu introduir més de {$max} caràcters. }}
-
   # Type validation errors
   type_mismatch:
     number: Introduïu un número.
@@ -1881,6 +2066,8 @@ entry_sidebar:
     title: Historial
     fetch_failed: No s’ha pogut carregar l’historial.
     no_history: No s’ha trobat cap historial.
+    # Button next to a commit that opens it on the Git hosting service
+    view_commit: Mostra la confirmació
 
   # Backlinks panel: shows entries referencing this entry
   backlinks:
@@ -1898,6 +2085,7 @@ entry_sidebar:
 save_progress:
   preparing: 'S’estan preparant els fitxers: {$done} de {$total}'
   committing: 'S’està desant a {$service}: {$done} de {$total} confirmacions aproximadament'
+  retrying: 'El servidor està ocupat. S’espera per tornar-ho a provar…'
 
 # Entry save error dialog
 saving_entry:
@@ -2001,6 +2189,42 @@ location: Ubicació
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: Mapa que mostra la latitud {$latitude}, longitud {$longitude}
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: Crèdit
+  source: Font
+  alt: Text alternatiu
+  edit: Edita les metadades
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: Només es conserven el text i els enllaços.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: Text alternatiu ({$locale})
+  description: Descripció
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: Descripció ({$locale})
+  license: Llicència
+  license_name: Nom de la llicència
+  license_url: URL de la llicència
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: Punt focal
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: Feu clic a la imatge per triar la part que s’ha de mantenir visible quan es retalli.
+  focal_point_reset: Restableix al centre
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: '{$x}% des de l’esquerra, {$y}% des de dalt'
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: Etiquetes
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: Etiqueta nova
+  add_tag: Afegeix una etiqueta
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: Esborra el crèdit, les etiquetes i la resta de metadades
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2068,7 +2292,6 @@ list_item_pasted_without_files: |
   .match $count
     one {{ Element enganxat, però no s’ha trobat un fitxer que usa. Comproveu els camps de fitxer de l’element. }}
     *   {{ Element enganxat, però no s’han trobat {$count} fitxers que usa. Comproveu els camps de fitxer de l’element. }}
-
 # Variable-type list selector
 select_list_type: Selecciona el tipus de llista
 
@@ -2167,6 +2390,16 @@ assets_dialog:
   enter_url: Introduïu una URL
   enter_file_url: 'Introduïu l’URL del fitxer:'
   enter_image_url: 'Introduïu l’URL de la imatge:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: Recupera si és possible
+  retrieving_url: S’està recuperant…
+  retrieve_url_error:
+    network: No s’ha pogut recuperar el fitxer, probablement perquè el seu servidor no ho permet. Encara podeu inserir l’URL tal com és, o baixar el fitxer i pujar-lo.
+    http: El servidor ha retornat un error. Comproveu l’URL i torneu-ho a provar, o inseriu l’URL tal com és.
+    image_type: L’URL no apunta a cap imatge.
+    file_type: L’URL apunta a una pàgina web, no a un fitxer.
+    size: El fitxer supera el límit de mida.
+    timeout: El servidor ha trigat massa a respondre. Torneu-ho a provar més tard, o inseriu l’URL tal com és.
 
   # Large file warning dialog
   large_file:
@@ -2214,7 +2447,6 @@ character_counter:
       0   {{ No s’ha introduït cap caràcter. Màxim: {$max}. }}
       one {{ S’ha introduït {$count} caràcter. Màxim: {$max}. }}
       *   {{ S’han introduït {$count} caràcters. Màxim: {$max}. }}
-
 # YouTube video player iframe title
 youtube_video_player: Reproductor de vídeos del YouTube
 
@@ -2316,7 +2548,6 @@ config:
     .match $count
       one {{ Hi ha un error en la configuració del CMS. Resoleu el problema i torneu-ho a provar. }}
       *   {{ Hi ha errors en la configuració del CMS. Resoleu els problemes i torneu-ho a provar. }}
-
   # Error location prefixes
   error_locator:
     # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
@@ -2361,6 +2592,12 @@ config:
     missing_api_root: L’opció `api_root` no està definida. És obligatòria per al rerefons Forgejo.
     invalid_root_dir: El directori arrel no és vàlid. Ha de ser un camí dins del repositori, sense «..».
     invalid_root_dir_branch: El directori arrel no es pot usar als noms de branca dels modes de publicació `editorial_workflow` i `preview`. Cap part del camí pot començar amb un punt, acabar amb «.lock» ni contenir un espai o un caràcter especial com ara dos punts o un asterisc.
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: L’opció `private_config` no és vàlida. Ha de ser el camí a un fitxer YAML, TOML o JSON dins del repositori, com ara `.sveltia/config.yml`.
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: No s’ha trobat el fitxer de configuració privat «{$path}». Comproveu l’opció `private_config` i que tingueu accés al repositori.
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: No s’ha pogut analitzar el fitxer de configuració privat «{$path}».
     path_outside_root_dir: El camí «{$path}» surt fora del directori arrel, on el CMS no pot llistar fitxers.
     oauth_implicit_flow: El mètode d’autenticació configurat (flux implícit) no és compatible amb Sveltia CMS. Useu un <a>mètode d’autenticació</a> diferent.
     github_pkce_unsupported: L’autorització PKCE encara no és compatible a causa de les limitacions de GitHub. Useu un <a>mètode d’autenticació</a> diferent.
@@ -2385,6 +2622,14 @@ config:
     invalid_url_option: L’opció `{$option}` està definida com a `{$url}`, però ha de ser una URL absoluta que comenci per `https://` o `http://`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: L’opció `stages` de `publish_mode` ha de començar amb `draft` i llistar les etapes en l’ordre `draft`, `pending_review`, `pending_publish`, sense repetir-ne cap.
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: L’opció `ai_providers` del proveïdor «{$provider}» té l’URL `{$url}`, però ha de ser una URL absoluta que comenci per `https://` o `http://`.
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: El model «{$model}» del proveïdor «{$provider}» de l’opció `ai_providers` no té cap punt de connexió. Afegiu l’opció `url` al model o al proveïdor.
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: Un proveïdor `customendpoint` de l’opció `ai_providers` ha de tenir l’opció `name`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: Hi ha més d’un proveïdor de l’opció `ai_providers` que es diu «{$provider}». Cada proveïdor ha de tenir un nom únic.
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: L’opció `i18n.locales` ha de llistar almenys una llengua.
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2515,6 +2760,14 @@ config:
     invalid_timezone: 'Zona horària no vàlida: {$timeZone}. Ha de ser un identificador de zona horària IANA vàlid com `America/New_York` o `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: L’opció obsoleta `{$prop}` no és compatible amb Sveltia CMS. Useu l’opció `{$newProp}` en el seu lloc.
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: 'L’opció de rerefons `automatic_deployments` s’ha eliminat a Sveltia CMS 5.0. Useu l’opció `skip_ci` en el seu lloc. `automatic_deployments: false` equival a `skip_ci: true`, i `automatic_deployments: true` equival a `skip_ci: false`.'
+    removed_save_all_locales: 'L’opció i18n `save_all_locales` s’ha eliminat a Sveltia CMS 5.0. Useu l’opció `initial_locales` en el seu lloc. `save_all_locales: false` equival a `initial_locales: all`.'
+    removed_omit_default_locale_from_filename: L’opció i18n `omit_default_locale_from_filename` s’ha eliminat a Sveltia CMS 5.0. Useu l’opció `omit_default_locale_from_file_path` en el seu lloc.
+    removed_multiple_folders_i18n_root: L’estructura i18n `multiple_folders_i18n_root` s’ha eliminat a Sveltia CMS 5.0. Useu l’estructura `multiple_root_folders`, que té la mateixa estructura de fitxers.
+    removed_slug_editor_tag: "Les etiquetes de plantilla de slug `\\{\\{fields._slug\\}\\}` i `\\{\\{fields._slug | localize\\}\\}` s’han eliminat a Sveltia CMS 5.0. Useu les opcions de slug `editable` i `i18n` en el seu lloc. `slug: '\\{\\{fields._slug\\}\\}'` equival a `slug: \\{ editable: true \\}`, i `slug: '\\{\\{fields._slug | localize\\}\\}'` equival a `slug: \\{ editable: true, i18n: true \\}`."
+    removed_slug_length: L’opció de col·lecció `slug_length` s’ha eliminat a Sveltia CMS 5.0. Useu l’opció `maxlength` de les opcions globals `slug` en el seu lloc.
+    removed_yaml_quote: 'L’opció de col·lecció `yaml_quote` s’ha eliminat a Sveltia CMS 5.0. Useu l’opció `quote` de les opcions globals `output.yaml` en el seu lloc. `yaml_quote: true` equival a `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: L’opció `allow_multiple` no és compatible amb Sveltia CMS. Useu l’opció `multiple`, que per defecte és `false`.
     # Don’t localize `field`, `fields`, and `types`
@@ -2636,10 +2889,20 @@ config:
     oauth_no_app_id: No s’ha definit l’ID de l’aplicació OAuth. Es demanarà als usuaris que proporcioneu un testimoni d’accés per iniciar la sessió.
     # Don’t localize `prefix`
     site_library_prefix_template: L’opció `prefix` d’una biblioteca multimèdia conté etiquetes de plantilla, que només s’admeten al nivell del camp, ja que al nivell superior no hi ha cap entrada amb què emplenar-les.
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: L’opció `folders` de la biblioteca multimèdia per defecte és una llista buida, de manera que no s’ofereix cap carpeta del repositori. Per desactivar l’emmagatzematge al repositori, definiu `default` com a `false`.
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: L’opció `folders` de la biblioteca multimèdia per defecte conté una carpeta `{$key}` desconeguda. Ha de ser `field`, `entry`, `file`, `collection`, `global` o `assets:` seguit del nom d’una col·lecció de recursos.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: L’opció `{$prop}` no és compatible amb Sveltia CMS. S’ignorarà.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: L’opció `stages` de `publish_mode` només s’aplica al mode de publicació `editorial_workflow`, de manera que s’ignora amb `{$type}`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: L’opció `apiKey` del proveïdor «{$provider}» de l’opció `ai_providers` conté una clau, que pot veure tothom qui pugui llegir la configuració. S’ignora. Escriviu-la com a variable d’entrada, com ara `$\{input:apiKey\}`, i introduïu la clau a la configuració de la IA.
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: El proveïdor «{$provider}» de l’opció `ai_providers` no té cap `models`, de manera que s’ignora.
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: Les opcions `url`, `apiType`, `reasoningEffortFormat` i `requestHeaders` del proveïdor integrat `{$vendor}` i dels seus models a l’opció `ai_providers` s’ignoren, de manera que les seves sol·licituds van a l’API del mateix proveïdor. Useu un proveïdor `customendpoint` per a un altre punt de connexió, com ara un proxy.
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: El `pattern` d’aquest component en línia té el marcador `m` o `s` o coincideix amb salts de línia, però un component en línia només es cerca dins d’un paràgraf.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
@@ -2687,9 +2950,118 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 'Vegeu les notes de compatibilitat per a més detalls: {$link}'
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 'Consulteu la guia de migració per als detalls: {$link}'
 
   # Console tip shown after config load
   schema_tip: Per a una millor experiència de desenvolupador, podeu validar el fitxer de configuració contra l’esquema JSON de Sveltia CMS. Vegeu {$link} per a més detalls.
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: La configuració no es pot editar aquí perquè una part es dona amb el mètode `CMS.init()`.
+    multiple_files: La configuració no es pot editar aquí perquè es carrega de més d’un fitxer.
+    private_config: La configuració no es pot editar aquí perquè una part és en un fitxer de configuració privat.
+    no_file_access: La configuració no es pot editar amb aquest rerefons.
+    read_only: No podeu editar la configuració perquè no podeu fer canvis al repositori.
+  # Finding the configuration file in the repository
+  locating: S’està buscant el fitxer de configuració al repositori…
+  # {$url} is the URL the configuration file is served at
+  not_found: No s’ha trobat al repositori el fitxer de configuració servit a {$url}. Introduïu-ne el camí per editar-lo.
+  # {$path} is the path entered by the user
+  path_not_found: No hi ha cap fitxer a {$path}.
+  file_path: Camí del fitxer
+  open_file: Obre
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: «{$path}» usa àlies de YAML, que no es poden conservar quan es desa aquí. Editeu el fitxer amb un editor de text.
+  invalid: «{$path}» no es pot llegir com a fitxer de configuració. Arregleu primer el fitxer amb un editor de text.
+  load_failed: No s’ha pogut obrir «{$path}». Comproveu la connexió i torneu-ho a provar.
+  mismatch_git: «{$path}» és diferent de la configuració que serveix el lloc, potser perquè un canvi encara no s’ha desplegat. Els canvis que feu aquí es desen sobre la versió del repositori.
+  mismatch_local: «{$path}» és diferent de la configuració que serveix el lloc. Assegureu-vos que és el fitxer correcte abans d’editar-lo.
+  editing_file: S’està editant «{$path}»
+  # Tabs of the editor
+  global_settings: Configuració global
+  collections: Col·leccions
+  singletons: Singletons
+  # Backend tab
+  backend: Rerefons
+  backend_warning: Aquestes opcions diuen al CMS quin repositori ha d’usar i com s’hi ha d’iniciar la sessió. Un error pot impedir que tothom hi iniciï la sessió o enviar-ne l’inici a un altre lloc, de manera que canvieu-les només si sabeu què fan. Amb un rerefons de Git, una configuració amb les opcions de rerefons canviades només s’usa quan el lloc la serveix, juntament amb tots els altres canvis desats amb ella.
+  edit_backend: Edita les opcions del rerefons
+  edit_backend_confirm: Canviar les opcions del rerefons pot impedir que tothom, inclòs vós, iniciï la sessió al CMS. Les voleu editar igualment?
+  # Kinds of items in the collection lists
+  entry_collection: Col·lecció d’entrades
+  file_collection: Col·lecció de fitxers
+  singleton: Singleton
+  divider: Separador
+  # Label of a collection list item without a name
+  unnamed: Sense nom
+  add_item: Afegeix
+  # Choice that leaves an option out, so its default applies
+  default: Per defecte
+  one_per_line: Un valor per línia
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: Personalitzat
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: Text
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: Llista
+  no_options: No hi ha res per editar aquí.
+  no_schema: Les opcions no es poden editar perquè aquesta versió del CMS no inclou l’esquema de configuració.
+  # Tabs of a collection or singleton
+  settings: Opcions
+  fields: Camps
+  files: Fitxers
+  add_file: Afegeix un fitxer
+  # Field tree
+  add_field: Afegeix un camp
+  add_subfield: Afegeix un subcamp
+  # A variable type of a List or Object field
+  add_type: Afegeix un tipus variable
+  field_type: Tipus de camp
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: Documentació del tipus de camp «{$type}»
+  no_fields: No hi ha cap camp.
+  # {$name} is the collection or singleton name
+  delete_confirm: Voleu suprimir «{$name}»? Els seus fitxers de contingut es conserven al repositori.
+  delete_divider_confirm: Voleu suprimir aquest separador?
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: Voleu suprimir «{$name}»? Els valors introduïts s’hi conserven als fitxers de contingut.
+  # {$name} is the file label or name
+  delete_file_confirm: Voleu suprimir «{$name}»? El seu fitxer de contingut es conserva al repositori.
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: Afegeix una col·lecció d’entrades
+    file: Afegeix una col·lecció de fitxers
+    singleton: Afegeix un singleton
+    collection_file: Afegeix un fitxer
+  name: Nom
+  label: Etiqueta
+  folder: Carpeta
+  file: Fitxer
+  name_error:
+    empty: Introduïu un nom.
+    invalid: Useu només lletres, xifres, guionets i guions baixos.
+    invalid_field: No useu espais, punts, asteriscos, dos punts ni claudàtors angulars.
+    taken: Aquest nom ja s’usa.
+  path_error: Introduïu un camí relatiu a la carpeta arrel del projecte.
+  # Saving
+  errors: La configuració no es pot desar perquè té errors.
+  comments_warning: «{$path}» té comentaris, que es perdran quan es desi. Voleu desar igualment?
+  saving: S’està desant la configuració…
+  conflict: El fitxer de configuració ha canviat al repositori des que el vau obrir. Recarregueu el CMS per editar la versió més recent.
+  save_failed: No s’ha pogut desar la configuració.
+  discard_confirm: Voleu descartar els canvis fets a la configuració?
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: S’han restaurat els canvis que heu fet abans i encara no heu desat.
+  # Infobars shown after saving to a Git repository
+  pending: Els canvis que heu fet a la configuració del CMS s’usen en aquest navegador fins que es despleguin al lloc.
+  discarded: La configuració del CMS es va canviar en un altre lloc abans que es despleguessin els vostres canvis, de manera que ja no s’usen.
+  failed: Els canvis que heu fet a la configuració del CMS tenen errors, de manera que ja no s’usen. Arregleu el fitxer de configuració al repositori.
+  waiting: Els canvis que heu fet a la configuració del CMS inclouen les opcions del rerefons, de manera que s’usaran quan es despleguin al lloc.
 
 # ==============================================================================
 # Local Workflow
@@ -3004,6 +3376,10 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Registrau-vos a <a {$homeHref}>{$service}</a> i introduïu <a {$apiKeyHref}>la vostra clau API</a> aquí per habilitar la traducció ràpida dels camps de text de les entrades.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Introduïu aquí la clau de l’API de {$service} per activar la traducció ràpida dels camps de text de les entrades.
+      # {$service} is the AI service name
+      no_api_key: '{$service} no necessita cap clau de l’API.'
 
   # Media panel
   media:
