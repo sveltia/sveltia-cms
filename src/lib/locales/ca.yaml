@@ -633,6 +633,8 @@ additions:
     current_origin_removed: Els dominis permesos han d’incloure el lloc que esteu usant ara.
     forbidden: Només els administradors poden fer això.
     invalid_credentials: El nom d’usuari o la contrasenya no són correctes.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'No s’han pogut desar les credencials: {$detail}'
     user_disabled: Aquest compte està desactivat. Demaneu ajuda al vostre administrador.
     too_many_attempts: Massa intents. Torneu-ho a provar més tard.
     wrong_password: La contrasenya actual no és correcta.
