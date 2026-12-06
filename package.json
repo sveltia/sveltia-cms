@@ -62,7 +62,7 @@
   "dependencies": {
     "@cfworker/json-schema": "^4.1.8",
     "@discourse/heic": "^1.0.0",
-    "@fastify/deepmerge": "^3.2.4",
+    "@fastify/deepmerge": "^4.0.0",
     "@jsquash/webp": "^1.5.0",
     "@lexical/markdown": "^0.54.0",
     "@sindresorhus/transliterate": "^3.1.0",
@@ -78,7 +78,7 @@
     "htm": "^3.1.1",
     "immutable": "^5.2.1",
     "isomorphic-dompurify": "^4.10.0",
-    "isomorphic-git": "^1.45.1",
+    "isomorphic-git": "^1.45.2",
     "leaflet": "^1.9.4",
     "lexical": "^0.54.0",
     "marked": "^18.4.0",
