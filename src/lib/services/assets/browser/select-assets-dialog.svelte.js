@@ -3,7 +3,10 @@ import { hasFixedPath } from '$lib/services/assets/fixed-path';
 import { getFolderPublicPath } from '$lib/services/assets/info';
 import { isCmsFolderPath } from '$lib/services/assets/reserved';
 import { getRelativePath } from '$lib/services/assets/subfolders';
-import { getDefaultAssetFolder } from '$lib/services/contents/fields/file/helpers';
+import {
+  getDefaultAssetFolder,
+  isAssetSavedElsewhere,
+} from '$lib/services/contents/fields/file/helpers';
 import { getDroppedFileDestination } from '$lib/services/contents/fields/file/resources';
 import {
   findPreferredLibraryName,
@@ -163,6 +166,17 @@ export const getInitialLibraryName = ({
 };
 
 /**
+ * Find the key of the folder map entry that offers the given folder in the dialog.
+ * @param {AssetLibraryFolderMap} assetLibraryFolderMap Asset library folder map.
+ * @param {AssetFolderInfo} folder Folder.
+ * @returns {string | undefined} Key, e.g. `collection`, or `undefined` if the folder isn’t offered.
+ */
+const findOfferedFolderKey = (assetLibraryFolderMap, folder) =>
+  Object.entries(assetLibraryFolderMap).find(
+    ([, entry]) => entry.enabled && entry.folder === folder,
+  )?.[0];
+
+/**
  * Get the folder a file uploaded in the dialog goes to instead of the directory being browsed. The
  * field’s default folder may have template tags, like `{{media_folder}}/{{year}}/{{month}}`, and
  * not be offered on its own, as Global Assets lists its assets; see `getAssetLibraryFolderMap()`.
@@ -187,11 +201,40 @@ export const getRedirectedUploadFolder = ({
 
   const folder = getDefaultAssetFolder(assetLibraryFolderMap);
 
-  return folder?.hasTemplateTags &&
-    !Object.values(assetLibraryFolderMap).some((entry) => entry.enabled && entry.folder === folder)
+  return folder?.hasTemplateTags && !findOfferedFolderKey(assetLibraryFolderMap, folder)
     ? folder
     : undefined;
 };
+
+/**
+ * Get where a file uploaded in the dialog goes, and the listed assets it could replace. It goes to
+ * the selected folder, in the directory being browsed, unless it’s redirected to the field’s folder
+ * with template tags; see {@link getRedirectedUploadFolder}. Then only the assets in that folder
+ * can clash with it. Otherwise those in the directory being browsed can, except a file pending for
+ * another folder that’s only listed there.
+ * @param {object} args Arguments.
+ * @param {AssetFolderInfo | undefined} args.selectedFolder Selected repository folder.
+ * @param {AssetFolderInfo | undefined} args.redirectedFolder Folder the file is redirected to, if
+ * any.
+ * @param {Asset[]} args.browsedDirAssets Assets right in the directory being browsed.
+ * @param {Asset[]} args.redirectedFolderAssets Assets in the redirected folder.
+ * @returns {{ folder: AssetFolderInfo | undefined, clashCandidates: Asset[] }} Folder the file is
+ * saved to, and the assets that a file of the same name would replace.
+ */
+export const getUploadTarget = ({
+  selectedFolder,
+  redirectedFolder,
+  browsedDirAssets,
+  redirectedFolderAssets,
+}) =>
+  redirectedFolder
+    ? { folder: redirectedFolder, clashCandidates: redirectedFolderAssets }
+    : {
+        folder: selectedFolder,
+        clashCandidates: browsedDirAssets.filter(
+          (asset) => !isAssetSavedElsewhere({ asset, folder: selectedFolder }),
+        ),
+      };
 
 /**
  * Get the name of the location a file retrieved from a URL goes to: the one files dropped on the
@@ -221,9 +264,7 @@ export const getRetrievalLibraryName = ({
   // changed either
   const folderKey =
     folder && !folder.readonly && !isCmsFolderPath(folder.internalPath ?? '')
-      ? (Object.entries(assetLibraryFolderMap).find(
-          ([, entry]) => entry.enabled && entry.folder === folder,
-        )?.[0] ??
+      ? (findOfferedFolderKey(assetLibraryFolderMap, folder) ??
         (getRedirectedUploadFolder({ assetLibraryFolderMap, folderKey: 'global' })
           ? 'global'
           : undefined))

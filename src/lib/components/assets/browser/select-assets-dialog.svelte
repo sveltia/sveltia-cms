@@ -31,6 +31,7 @@
     getRedirectedUploadFolder,
     getRetrievalLibraryName,
     getStockAssetProviderEntries,
+    getUploadTarget,
     isFolderOffered,
     sortServicesByName,
   } from '$lib/services/assets/browser/select-assets-dialog.svelte';
@@ -50,7 +51,6 @@
   import {
     findSameUnsavedAsset,
     getResolvedFolderPublicPath,
-    isAssetSavedElsewhere,
   } from '$lib/services/contents/fields/file/helpers';
   import { createFolderAssetListing } from '$lib/services/contents/fields/file/listing.svelte';
   import { convertFileItemToAsset } from '$lib/services/contents/fields/file/process';
@@ -318,6 +318,15 @@
   const browsedDirAssets = $derived(
     listedAssets.filter(({ path }) => getDirName(path) === browsedPath),
   );
+  /** Where a file uploaded here goes, and the listed assets it could replace. */
+  const uploadTarget = $derived(
+    getUploadTarget({
+      selectedFolder,
+      redirectedFolder: redirectedUploadFolder,
+      browsedDirAssets,
+      redirectedFolderAssets: redirectedUploadListing.listedAssets,
+    }),
+  );
   /** Assets shown in the panel: those right in the browsed directory, or every asset listed. */
   const panelAssets = $derived(browsingSubfolders ? browsedDirAssets : listedAssets);
   const subfolders = $derived(
@@ -416,7 +425,7 @@
   const processFile = async (file, replace) => {
     const sha = await getGitHash(file);
     // The file is listed in the directory being browsed, but saved to the redirected folder if any
-    const folder = redirectedUploadFolder ?? selectedFolder;
+    const { folder } = uploadTarget;
 
     const pendingAsset = findSameUnsavedAsset({
       sha,
@@ -455,15 +464,7 @@
       return;
     }
 
-    const replace = await checkDuplicates({
-      files,
-      // A file pending for another folder that’s listed here doesn’t clash with a dropped one
-      listedAssets: redirectedUploadFolder
-        ? redirectedUploadListing.listedAssets
-        : browsedDirAssets.filter(
-            (asset) => !isAssetSavedElsewhere({ asset, folder: selectedFolder }),
-          ),
-    });
+    const replace = await checkDuplicates({ files, listedAssets: uploadTarget.clashCandidates });
 
     if (replace === undefined) {
       // User cancelled the dialog

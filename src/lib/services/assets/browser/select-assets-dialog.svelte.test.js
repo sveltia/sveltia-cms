@@ -19,6 +19,7 @@ import {
   getSelectionWithResource,
   getStockAssetProviderEntries,
   getUnsavedAssetSubfolderPath,
+  getUploadTarget,
   isFolderOffered,
   sortServicesByName,
   trackInsertedExternalAssets,
@@ -336,6 +337,56 @@ describe('getRedirectedUploadFolder()', () => {
         folderKey: 'global',
       }),
     ).toBeUndefined();
+  });
+});
+
+describe('getUploadTarget()', () => {
+  const datedFolder = createMockAssetFolder({
+    internalPath: 'static/images/{{year}}/{{month}}',
+    hasTemplateTags: true,
+  });
+
+  /** @type {Asset[]} */
+  const browsedDirAssets = [
+    /** @type {Asset} */ ({ path: 'static/images/a.png', name: 'a.png', folder: browsableFolder }),
+    // A file pending for the dated folder, listed at the root
+    /** @type {Asset} */ ({
+      path: 'static/images/b.png',
+      name: 'b.png',
+      folder: datedFolder,
+      unsaved: true,
+    }),
+  ];
+
+  /** @type {Asset[]} */
+  const redirectedFolderAssets = [
+    /** @type {Asset} */ ({
+      path: 'static/images/2026/12/c.png',
+      name: 'c.png',
+      folder: datedFolder,
+    }),
+  ];
+
+  test('uploads to the selected folder, clashing with the assets saved there', () => {
+    expect(
+      getUploadTarget({
+        selectedFolder: browsableFolder,
+        redirectedFolder: undefined,
+        browsedDirAssets,
+        redirectedFolderAssets: [],
+      }),
+    ).toEqual({ folder: browsableFolder, clashCandidates: [browsedDirAssets[0]] });
+  });
+
+  test('uploads to the redirected folder, clashing with the assets in it', () => {
+    expect(
+      getUploadTarget({
+        selectedFolder: browsableFolder,
+        redirectedFolder: datedFolder,
+        browsedDirAssets,
+        redirectedFolderAssets,
+      }),
+    ).toEqual({ folder: datedFolder, clashCandidates: redirectedFolderAssets });
   });
 });
 
