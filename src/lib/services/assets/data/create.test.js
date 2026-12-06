@@ -298,6 +298,7 @@ describe('assets/data/create', () => {
           action: 'update',
           name: 'original.jpg',
           path: '/images/original.jpg',
+          previousSha: 'abc123',
           file: mockFile,
         },
       ]);
@@ -336,6 +337,7 @@ describe('assets/data/create', () => {
           action: 'update',
           name: 'original.jpg',
           path: '/images/original.jpg',
+          previousSha: 'abc123',
           file: mockFile,
         },
       ]);
@@ -378,6 +380,7 @@ describe('assets/data/create', () => {
           action: 'update',
           name: 'existing.jpg',
           path: '/images/existing.jpg',
+          previousSha: 'abc123',
           file: mockFile,
         },
       ]);
@@ -457,7 +460,13 @@ describe('assets/data/create', () => {
       });
 
       expect(result).toEqual([
-        { action: 'update', name: 'ocean.png', path: '/images/ocean.png', file: firstFile },
+        {
+          action: 'update',
+          name: 'ocean.png',
+          path: '/images/ocean.png',
+          previousSha: 'abc',
+          file: firstFile,
+        },
         { action: 'create', name: 'Ocean-1.png', path: '/images/Ocean-1.png', file: secondFile },
       ]);
 
@@ -538,6 +547,7 @@ describe('assets/data/create', () => {
           action: 'update',
           name: 'photo.jpg',
           path: '/images/photo.jpg',
+          previousSha: 'abc123',
           file: mockFile,
         },
       ]);
@@ -594,6 +604,7 @@ describe('assets/data/create', () => {
         action: 'update',
         name: 'existing.jpg',
         path: '/images/existing.jpg',
+        previousSha: 'abc123',
         file: file1,
       });
       expect(result[1]).toEqual({
@@ -935,9 +946,15 @@ describe('assets/data/create', () => {
 
     it('should delete the metadata of a replaced asset if asked', async () => {
       const folder = createMockAssetFolder({ internalPath: 'images', publicPath: '/images' });
-      const original = /** @type {any} */ ({ name: 'a.jpg', path: 'images/a.jpg', folder });
       const mockFile = new File(['content'], 'b.jpg', { type: 'image/jpeg' });
       const { saveChanges } = await import('$lib/services/backends/save');
+
+      const original = /** @type {any} */ ({
+        name: 'a.jpg',
+        path: 'images/a.jpg',
+        sha: 'a',
+        folder,
+      });
 
       assetMetadataFiles.current = [
         {
@@ -956,7 +973,7 @@ describe('assets/data/create', () => {
         { commitType: 'uploadMedia' },
       );
       expect(vi.mocked(saveChanges).mock.lastCall?.[0].changes).toEqual([
-        { action: 'update', path: 'images/a.jpg', data: mockFile },
+        { action: 'update', path: 'images/a.jpg', previousSha: 'a', data: mockFile },
       ]);
 
       await saveAssets(
@@ -964,7 +981,7 @@ describe('assets/data/create', () => {
         { commitType: 'uploadMedia' },
       );
       expect(vi.mocked(saveChanges).mock.lastCall?.[0].changes).toEqual([
-        { action: 'update', path: 'images/a.jpg', data: mockFile },
+        { action: 'update', path: 'images/a.jpg', previousSha: 'a', data: mockFile },
         { action: 'delete', path: '.sveltia/media/images/a.jpg.json', previousSha: 'meta' },
       ]);
 

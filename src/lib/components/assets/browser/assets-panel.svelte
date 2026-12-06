@@ -9,7 +9,7 @@
   import AssetPreview from '$lib/components/assets/shared/asset-preview.svelte';
   import { getAssetKey } from '$lib/services/assets';
   import { getSelectionWithResource } from '$lib/services/assets/browser/select-assets-dialog.svelte';
-  import { getAssetSearchText } from '$lib/services/assets/search-text';
+  import { getAssetSearchContext, getAssetSearchText } from '$lib/services/assets/search-text';
   import { getNormalizedValueCache, hasAllMatches, tokenize } from '$lib/services/search/util';
   import { env } from '$lib/services/user/env.svelte';
 
@@ -90,19 +90,24 @@
     }),
   );
 
-  const filteredItems = $derived(
-    tokens.length
-      ? // Filter assets by search terms in the relative path and the metadata, e.g. the credit of a
-        // stock photo or the tags, keeping each normalized value for the next keystroke
-        listedItems.filter((item) =>
-          hasAllMatches({
-            value: getAssetSearchText(item.asset, item.relPath),
-            tokens,
-            normalizedValueCache: getNormalizedValueCache(item),
-          }),
-        )
-      : listedItems,
-  );
+  const filteredItems = $derived.by(() => {
+    if (!tokens.length) {
+      return listedItems;
+    }
+
+    // The configuration of the metadata text is taken once for the whole search
+    const context = getAssetSearchContext();
+
+    // Filter assets by search terms in the relative path and the metadata, e.g. the credit of a
+    // stock photo or the tags, keeping each normalized value for the next keystroke
+    return listedItems.filter((item) =>
+      hasAllMatches({
+        value: getAssetSearchText(item.asset, item.relPath, context),
+        tokens,
+        normalizedValueCache: getNormalizedValueCache(item),
+      }),
+    );
+  });
 
   /**
    * Keys of the selected assets, built once per selection change so that each listed item can check

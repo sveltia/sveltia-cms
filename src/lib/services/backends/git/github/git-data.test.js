@@ -2,9 +2,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { createGitDataCommit, RATE_LIMIT_DELAYS } from '$lib/services/backends/git/github/git-data';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
+import { ENCODING_CONCURRENCY } from '$lib/services/backends/git/shared/commit-split';
+import { getGitHash } from '$lib/services/utils/file';
 
 vi.mock('$lib/services/backends/git/shared/api', () => ({ fetchAPI: vi.fn() }));
-vi.mock('$lib/services/utils/file', () => ({
+vi.mock('$lib/services/utils/file', async (importOriginal) => ({
+  .../** @type {any} */ (await importOriginal()),
   getGitHash: vi.fn(async (data) => `hash-of-${typeof data === 'string' ? data : 'blob'}`),
 }));
 
@@ -21,10 +24,10 @@ const createArgs = () => ({
   branch: 'cms/posts/a b',
   expectedHeadOid: 'head-sha',
   additions: [
-    { index: 0, path: 'content/a.md', contents: 'QQ==', data: 'A' },
-    { index: 1, path: 'images/a.jpg', contents: 'aW1hZ2U=', data: IMAGE },
-    { index: 2, path: 'content/empty.md', contents: '', data: undefined },
-    { index: 3, path: 'content/moved.md', contents: 'TQ==', data: 'M' },
+    { index: 0, path: 'content/a.md', size: 4, data: 'A' },
+    { index: 1, path: 'images/a.jpg', size: 8, data: IMAGE },
+    { index: 2, path: 'content/empty.md', size: 0, data: undefined },
+    { index: 3, path: 'content/moved.md', size: 4, data: 'M' },
   ],
   deletions: [{ path: 'content/b.md' }, { path: 'content/moved.md' }],
   message: 'Update posts',
@@ -124,6 +127,36 @@ describe('createGitDataCommit', () => {
       method: 'PATCH',
       body: { sha: 'new-sha', force: false },
     });
+  });
+
+  test('hashes a few files at a time', async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const defaultHash = vi.mocked(getGitHash).getMockImplementation();
+
+    vi.mocked(getGitHash).mockImplementation(async () => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await Promise.resolve();
+      inFlight -= 1;
+
+      return 'hash';
+    });
+
+    await createGitDataCommit({
+      ...createArgs(),
+      additions: Array.from({ length: 10 }, (_, index) => ({
+        index,
+        path: `content/${index}.md`,
+        size: 4,
+        data: String(index),
+      })),
+    });
+
+    expect(getGitHash).toHaveBeenCalledTimes(10);
+    expect(maxInFlight).toBe(ENCODING_CONCURRENCY);
+
+    vi.mocked(getGitHash).mockImplementation(/** @type {any} */ (defaultHash));
   });
 
   test('waits and tries again when the secondary rate limit refuses a blob', async () => {

@@ -118,24 +118,27 @@ export const backend = createDerivedState(() =>
  * @throws {Error} If the service can’t be loaded.
  */
 export const loadBackendService = async (name) => {
-  // Sveltia CMS Additions takes over the sign-in, so it comes with the backend
-  await loadAdditions();
+  const remoteName = name === 'local' ? cmsConfig.current?.backend.name : undefined;
+  const isFileSystemBackend = Object.hasOwn(fileSystemBackendServices, name);
 
-  if (name === 'local') {
-    const remoteName = cmsConfig.current?.backend.name;
+  // The chunks don’t depend on one another, so they’re loaded in parallel rather than one after
+  // another. Sveltia CMS Additions takes over the sign-in, so it comes with the backend
+  const results = await Promise.allSettled([
+    loadAdditions(),
+    remoteName ? loadGitBackendService(remoteName) : undefined,
+    isFileSystemBackend ? loadFileSystemBackendServices() : loadGitBackendService(name),
+  ]);
 
-    if (remoteName) {
-      await loadGitBackendService(remoteName);
-    }
+  // Report the failure of the first chunk in the above order, as when they were loaded in series
+  const failure = results.find((result) => result.status === 'rejected');
+
+  if (failure) {
+    throw failure.reason;
   }
 
-  if (Object.hasOwn(fileSystemBackendServices, name)) {
-    await loadFileSystemBackendServices();
-
-    return fileSystemBackendServices[name];
-  }
-
-  return loadGitBackendService(name);
+  return isFileSystemBackend
+    ? fileSystemBackendServices[name]
+    : /** @type {PromiseFulfilledResult<BackendService | undefined>} */ (results[2]).value;
 };
 
 /**

@@ -1,6 +1,10 @@
 import { sleep } from '@sveltia/utils/misc';
 
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
+import {
+  encodeContents,
+  ENCODING_CONCURRENCY,
+} from '$lib/services/backends/git/shared/commit-split';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { getGitHash } from '$lib/services/utils/file';
 import { mapConcurrently } from '$lib/services/utils/scheduling';
@@ -113,19 +117,26 @@ export const createGitDataCommit = async ({
     ),
     mapConcurrently(
       binaryAdditions,
-      async ({ contents }) =>
-        /** @type {{ sha: string }} */ (
+      async ({ data }) => {
+        // Encoded as the blob is created, so only a few files are held in memory encoded at once
+        const content = await encodeContents(data);
+
+        return /** @type {{ sha: string }} */ (
           await sendWithBackoff(() =>
             fetchAPI(`${base}/blobs`, {
               method: 'POST',
-              body: { content: contents, encoding: 'base64' },
+              body: { content, encoding: 'base64' },
             }),
           )
-        ).sha,
+        ).sha;
+      },
       { concurrency: BLOB_CONCURRENCY },
     ),
-    // The tree lists the files at the top level only, so the SHAs are worked out here instead
-    Promise.all(additions.map(({ data }) => getGitHash(data ?? ''))),
+    // The tree lists the files at the top level only, so the SHAs are worked out here instead,
+    // reading a few files at a time
+    mapConcurrently(additions, ({ data }) => getGitHash(data ?? ''), {
+      concurrency: ENCODING_CONCURRENCY,
+    }),
   ]);
 
   const tree = [

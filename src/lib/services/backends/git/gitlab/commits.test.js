@@ -16,7 +16,10 @@ import {
 import { repository } from '$lib/services/backends/git/gitlab/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
-import { SPLIT_COMMIT_COOLDOWN } from '$lib/services/backends/git/shared/commit-split';
+import {
+  encodeAdditions,
+  SPLIT_COMMIT_COOLDOWN,
+} from '$lib/services/backends/git/shared/commit-split';
 import {
   createCommitMessage,
   signOffCommitMessage,
@@ -108,7 +111,8 @@ vi.mock('$lib/services/backends/git/shared/commits', async (importOriginal) => (
 vi.mock('$lib/services/backends/git/shared/head', () => ({
   repositoryHead: { current: '' },
 }));
-vi.mock('$lib/services/utils/file', () => ({
+vi.mock('$lib/services/utils/file', async (importOriginal) => ({
+  .../** @type {any} */ (await importOriginal()),
   getGitHash: vi.fn(),
 }));
 vi.mock('@sveltia/utils/file', () => ({
@@ -515,6 +519,47 @@ describe('GitLab commits service', () => {
       expect(Object.keys(result.files)).toEqual(['images/a.jpg', 'images/c.jpg', 'posts/d.md']);
     });
 
+    test('moves a binary file given without data, which keeps its blob SHA', async () => {
+      repositoryHead.current = 'loaded-head-sha';
+      vi.mocked(createCommitMessage).mockReturnValue('Move');
+      vi.mocked(fetchAPI).mockResolvedValue({ id: 'c1', committed_date: '2023-01-01' });
+
+      const result = await commitChanges(
+        /** @type {any} */ ([
+          {
+            action: 'move',
+            path: 'images/c.jpg',
+            previousPath: 'images/b.jpg',
+            previousSha: 'b-sha',
+          },
+          // A move without a known SHA has nothing to report
+          { action: 'move', path: 'images/e.jpg', previousPath: 'images/d.jpg' },
+        ]),
+        /** @type {any} */ ({ commitType: 'uploadMedia' }),
+      );
+
+      const { body } = /** @type {any} */ (vi.mocked(fetchAPI).mock.calls[0][1]);
+
+      expect(body.actions).toEqual([
+        {
+          action: 'move',
+          file_path: 'images/c.jpg',
+          previous_path: 'images/b.jpg',
+          last_commit_id: 'loaded-head-sha',
+        },
+        {
+          action: 'move',
+          file_path: 'images/e.jpg',
+          previous_path: 'images/d.jpg',
+          last_commit_id: 'loaded-head-sha',
+        },
+      ]);
+      // Nothing is read or hashed
+      expect(encodeBase64).not.toHaveBeenCalled();
+      expect(getGitHash).not.toHaveBeenCalled();
+      expect(result.files).toEqual({ 'images/c.jpg': { sha: 'b-sha' } });
+    });
+
     test('handles delete actions without data', async () => {
       const changes = /** @type {any} */ ([
         {
@@ -758,12 +803,13 @@ describe('GitLab commits service', () => {
   describe('commitChanges with a large changeset', () => {
     const MB = 1024 * 1024;
     /**
-     * Make an image change of the given size.
+     * Make an image change whose Base64-encoded contents are of the given size, which the commits
+     * are planned with.
      * @param {string} path File path.
-     * @param {number} size Size in bytes.
+     * @param {number} size Encoded size in bytes.
      * @returns {any} Change.
      */
-    const image = (path, size) => ({ action: 'create', path, data: { size } });
+    const image = (path, size) => ({ action: 'create', path, data: { size: (size * 3) / 4 } });
 
     /**
      * Get the bodies of the commit requests made.
@@ -916,6 +962,34 @@ describe('GitLab commits service', () => {
         ],
       ]);
       expect(getBodies()[1].actions[1]).not.toHaveProperty('content');
+    });
+
+    test('encodes the files of each commit only when the commit is made', async () => {
+      mockCommits();
+
+      /** @type {string[]} */
+      const events = [];
+
+      vi.mocked(encodeBase64).mockImplementation(async (blob) => {
+        events.push(`encode ${/** @type {any} */ (blob).name}`);
+
+        return 'x';
+      });
+      vi.mocked(fetchAPI).mockImplementation(async (_path, init) => {
+        events.push(`commit ${/** @type {any} */ (init).body.actions.length}`);
+
+        return { id: `c${events.length}`, committed_date: '2026-11-01T12:00:00Z' };
+      });
+
+      await commitChanges(
+        /** @type {any} */ ([
+          { action: 'create', path: 'a.jpg', data: { name: 'a', size: 30 * MB } },
+          { action: 'create', path: 'b.jpg', data: { name: 'b', size: 30 * MB } },
+        ]),
+        /** @type {any} */ ({ commitType: 'uploadMedia' }),
+      );
+
+      expect(events).toEqual(['encode a', 'commit 1', 'encode b', 'commit 1']);
     });
 
     test('commits a changeset of a usual size at once', async () => {
@@ -1627,7 +1701,12 @@ describe('GitLab commits service', () => {
       // Binary files come first, and a file created at a freed path goes last
       expect(queue.map(({ path }) => path)).toEqual(['static/a.jpg', 'content/post.md']);
       expect(addedAgain.map(({ path }) => path)).toEqual(['static/old.jpg']);
-      expect(queue.flatMap(getWriteActions)).toEqual([
+      // The contents are only encoded for the commit that sends them
+      expect(queue).not.toHaveProperty([0, 'contents']);
+      expect(encodeBase64).not.toHaveBeenCalled();
+      expect(
+        (await encodeAdditions(queue, { encodeText: false })).flatMap(getWriteActions),
+      ).toEqual([
         // A replaced binary file is deleted and created again, for Git LFS to handle it
         { action: 'delete', file_path: 'static/a.jpg', ...lastCommit },
         {
@@ -1667,7 +1746,9 @@ describe('GitLab commits service', () => {
         lastCommit: {},
       });
 
-      expect(queue.flatMap(getWriteActions)).toEqual([
+      expect(
+        (await encodeAdditions(queue, { encodeText: false })).flatMap(getWriteActions),
+      ).toEqual([
         { action: 'update', content: 'a', encoding: 'text', file_path: 'content/a.md' },
         { action: 'delete', file_path: 'content/b.md' },
         { action: 'create', content: 'b', encoding: 'text', file_path: 'content/b.md' },

@@ -63,6 +63,13 @@ export const loadPrivateConfig = async (backend, { isStale = () => false } = {})
   }
 
   const { path, type } = file;
+  // The TOML parser is fetched separately. Start loading it along with the file rather than after,
+  // so it doesn’t take another round trip; a failure is reported below, once the file has been
+  // read, so it’s handled here to avoid an unhandled rejection in the meantime
+  const parserLoading = loadConfigParser(type);
+
+  parserLoading.catch(() => {});
+
   const text = await backend.fetchFileText?.(path);
 
   if (isStale()) {
@@ -78,9 +85,9 @@ export const loadPrivateConfig = async (backend, { isStale = () => false } = {})
     throw new Error(message, { cause: { message } });
   }
 
-  // The TOML parser is fetched separately. A failure to load it is reported like a failure to read
-  // the file, which offers to sign in again
-  await loadConfigParser(type);
+  // A failure to load the TOML parser is reported like a failure to read the file, which offers to
+  // sign in again
+  await parserLoading;
 
   if (isStale()) {
     return false;

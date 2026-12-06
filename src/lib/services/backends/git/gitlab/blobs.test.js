@@ -5,10 +5,11 @@ import {
   fetchBlobBatch,
   fetchBlobNodes,
   fetchBlobs,
+  fetchTruncatedBlobs,
   SELF_HOSTED_BLOB_CONCURRENCY,
 } from '$lib/services/backends/git/gitlab/blobs';
 import { repository } from '$lib/services/backends/git/gitlab/repository';
-import { fetchGraphQL } from '$lib/services/backends/git/shared/api';
+import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
 
 vi.mock('$lib/services/backends/git/gitlab/repository');
 vi.mock('$lib/services/backends/git/shared/api');
@@ -409,6 +410,34 @@ describe('GitLab blobs service', () => {
       vi.mocked(fetchGraphQL).mockRejectedValue(new Error('Unauthorized'));
 
       await expect(fetchBlobNodes(['a.md'], 'query { test }')).rejects.toThrow('Unauthorized');
+    });
+  });
+
+  describe('fetchTruncatedBlobs', () => {
+    test('should fetch the full text of the blobs shorter in bytes than their size', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue('full text');
+
+      /** @type {Record<string, any>} */
+      const blobs = {
+        'complete-ascii.md': { size: '3', rawTextBlob: 'abc' },
+        'complete-multibyte.md': { size: '9', rawTextBlob: '日本語' },
+        'truncated-multibyte.md': { size: '12', rawTextBlob: '日本語' },
+        'truncated-ascii.md': { size: '10', rawTextBlob: 'abc' },
+        'binary.png': { size: '100' },
+        'no-size.md': { rawTextBlob: 'abc' },
+      };
+
+      await fetchTruncatedBlobs(blobs, { ref: 'main', projectId: '42' });
+
+      expect(fetchAPI).toHaveBeenCalledTimes(2);
+      expect(fetchAPI).toHaveBeenCalledWith(
+        '/projects/42/repository/files/truncated-multibyte.md/raw?ref=main',
+        { responseType: 'text' },
+      );
+      expect(blobs['truncated-multibyte.md'].rawTextBlob).toBe('full text');
+      expect(blobs['truncated-ascii.md'].rawTextBlob).toBe('full text');
+      expect(blobs['complete-multibyte.md'].rawTextBlob).toBe('日本語');
+      expect(blobs['complete-ascii.md'].rawTextBlob).toBe('abc');
     });
   });
 });

@@ -354,6 +354,34 @@ describe('config/loader', () => {
       await expect(fetchFile({ href: '/admin/config.yml' })).rejects.toThrow();
     });
 
+    test('should start loading the TOML parser along with a TOML file', async () => {
+      const unhandled = vi.fn();
+
+      const loadSpy = vi
+        .spyOn(tomlLibrary, 'load')
+        .mockRejectedValueOnce(new Error('Failed to load the toml chunk.'));
+
+      process.on('unhandledRejection', unhandled);
+      document.querySelectorAll.mockReturnValue([
+        { href: '/admin/prefetch.yml', type: 'application/yaml' },
+        { href: '/admin/prefetch.toml', type: 'application/toml' },
+      ]);
+      fetch.mockResolvedValue({ ok: true, status: 200, text: () => Promise.resolve('') });
+
+      prefetchCmsConfig();
+
+      expect(loadSpy).toHaveBeenCalledOnce();
+
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+      process.off('unhandledRejection', unhandled);
+      loadSpy.mockRestore();
+
+      // A failure is left for `fetchFile()` to report
+      expect(unhandled).not.toHaveBeenCalled();
+    });
+
     test('should not request an insecure URL', () => {
       document.querySelectorAll.mockReturnValue([
         { href: 'http://insecure.example.com/config.yml' },
@@ -934,6 +962,43 @@ folder = "content/pages"
       await expect(fetchFile({ href: '/config.toml', type: 'application/toml' })).rejects.toThrow(
         expect.objectContaining({ message: expect.stringContaining('Fetch failed'), cause: error }),
       );
+    });
+
+    test('should start loading the TOML parser before the file is retrieved', async () => {
+      const { promise: responseLoading, resolve: resolveResponse } = Promise.withResolvers();
+      const loadSpy = vi.spyOn(tomlLibrary, 'load');
+
+      fetch.mockReturnValue(responseLoading);
+
+      const promise = fetchFile({ href: '/config.toml', type: 'application/toml' });
+
+      expect(loadSpy).toHaveBeenCalledOnce();
+      resolveResponse({ ok: true, status: 200, text: () => Promise.resolve('a = 1') });
+      await expect(promise).resolves.toEqual({ a: 1 });
+      loadSpy.mockRestore();
+    });
+
+    test('should report a failed request rather than a TOML parser that can’t be loaded', async () => {
+      const unhandled = vi.fn();
+      const fetchError = new Error('Network error');
+
+      process.on('unhandledRejection', unhandled);
+      tomlLibrary.reset();
+      vi.spyOn(tomlLibrary, 'load').mockRejectedValueOnce(new Error('toml'));
+      fetch.mockReturnValue(
+        new Promise((_resolve, reject) => {
+          setTimeout(() => reject(fetchError), 10);
+        }),
+      );
+
+      await expect(fetchFile({ href: '/config.toml', type: 'application/toml' })).rejects.toThrow(
+        expect.objectContaining({ cause: fetchError }),
+      );
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+      process.off('unhandledRejection', unhandled);
+      expect(unhandled).not.toHaveBeenCalled();
     });
 
     test('should throw error for invalid TOML', async () => {

@@ -1,6 +1,7 @@
 import { getProjectId, repository } from '$lib/services/backends/git/gitlab/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import { splitIntoChunks } from '$lib/services/utils/array';
+import { getByteSize } from '$lib/services/utils/file';
 import { mapConcurrently } from '$lib/services/utils/scheduling';
 
 /**
@@ -190,15 +191,13 @@ export const getRawFilePath = ({ projectId, path, ref, lfs = false }) =>
  * @see https://docs.gitlab.com/api/repository_files/#get-raw-file-from-repository
  */
 export const fetchTruncatedBlobs = async (blobs, { ref, projectId = getProjectId() }) => {
-  const encoder = new TextEncoder();
-
   const truncated = Object.entries(blobs).filter(
     ([, { size, rawTextBlob }]) =>
       typeof rawTextBlob === 'string' &&
       // `size` is a `BigInt`, encoded as a string. A text isn’t shorter in bytes than in UTF-16
       // code units, so only a text with fewer code units than the size has to be encoded to tell
       rawTextBlob.length < Number(size ?? 0) &&
-      encoder.encode(rawTextBlob).length < Number(size),
+      getByteSize(rawTextBlob) < Number(size),
   );
 
   await mapConcurrently(truncated, async ([path, blob]) => {

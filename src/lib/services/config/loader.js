@@ -157,6 +157,12 @@ export const fetchFile = async (
     : 'config.error.fetch_failed';
 
   const errorMessage = makeLink(_(fetchErrorKey), LOAD_CONFIG_DOC_URL);
+  // The TOML parser is fetched separately. Start loading it along with the file rather than after,
+  // so it doesn’t take another round trip; a failure is reported below, once the file has been
+  // retrieved, so it’s handled here to avoid an unhandled rejection in the meantime
+  const parserLoading = loadConfigParser(type);
+
+  parserLoading.catch(() => {});
 
   try {
     url = new URL(href, window.location.href);
@@ -178,10 +184,9 @@ export const fetchFile = async (
     });
   }
 
-  // The TOML parser is fetched separately, which counts as retrieving the file rather than parsing
-  // it if it fails
+  // A failure to load the TOML parser counts as retrieving the file rather than parsing it
   try {
-    await loadConfigParser(type);
+    await parserLoading;
   } catch (ex) {
     throw new Error(errorMessage, { cause: ex });
   }
@@ -296,8 +301,8 @@ export const getConfigLinks = () => {
  * Start requesting the config files, so the response is on its way while the app is being mounted
  * rather than requested afterwards. This is called as soon as the CMS is initialized. The links
  * are resolved again when the config is actually loaded, and a response is only reused if it was
- * requested for the same URL, so a `<link>` that appears later is still honoured. Any failure is
- * reported then as well.
+ * requested for the same URL, so a `<link>` that appears later is still honoured. The parser a
+ * TOML file needs is loaded ahead of time as well. Any failure is reported then.
  */
 export const prefetchCmsConfig = () => {
   const links = getConfigLinks();
@@ -306,7 +311,12 @@ export const prefetchCmsConfig = () => {
     return;
   }
 
-  links.forEach(({ href }) => {
+  links.forEach(({ href, type }) => {
+    if (type) {
+      // Start loading the TOML parser as well, if needed. Any failure is reported by `fetchFile()`
+      loadConfigParser(type).catch(() => {});
+    }
+
     try {
       const url = new URL(href, window.location.href);
 

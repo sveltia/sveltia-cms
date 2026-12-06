@@ -234,6 +234,22 @@ describe('getSchemaFormOptions()', () => {
 
     expect(getSchemaFormOptions('Thing')).toEqual([]);
   });
+
+  test('finds the options once for each definition of a schema', () => {
+    const options = getSchemaFormOptions('Thing');
+
+    expect(getSchemaFormOptions('Thing')).toBe(options);
+    expect(getSchemaFormOptions('Thing', { exclude: ['title'] })).toHaveLength(options.length - 1);
+
+    // Another schema has options of its own
+    mockGetRawConfigSchema.mockReturnValue({
+      definitions: { Thing: { properties: { other: { type: 'string' } } } },
+    });
+
+    expect(getSchemaFormOptions('Thing')).toEqual([
+      { key: 'other', required: false, kind: 'string' },
+    ]);
+  });
 });
 
 describe('hasSchemaFormOptions()', () => {
@@ -253,6 +269,9 @@ describe('hasSchemaFormOptions()', () => {
     expect(hasSchemaFormOptions('Inner', 0)).toBe(false);
     expect(hasSchemaFormOptions('Inner', 1)).toBe(true);
     expect(hasSchemaFormOptions('Outer', 1)).toBe(false);
+    expect(hasSchemaFormOptions('Outer', 2)).toBe(true);
+    expect(hasSchemaFormOptions('Empty', 2)).toBe(false);
+    // Found once
     expect(hasSchemaFormOptions('Outer', 2)).toBe(true);
     expect(hasSchemaFormOptions('Empty', 2)).toBe(false);
   });

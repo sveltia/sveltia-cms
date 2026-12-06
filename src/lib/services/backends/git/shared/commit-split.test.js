@@ -3,10 +3,15 @@ import { describe, expect, test, vi } from 'vitest';
 
 import { saveProgress } from '$lib/services/backends/commit-progress';
 import {
+  createAddition,
   createCommitTracker,
   DEFAULT_COMMIT_RETRY_DELAYS,
+  encodeAdditions,
+  encodeContents,
+  ENCODING_CONCURRENCY,
   estimateRemainingCommits,
   getCommitRetryDelay,
+  getEncodedSize,
   getPayloadSize,
   MAX_COMMIT_RETRY_DELAY,
   runSplitCommits,
@@ -21,6 +26,97 @@ vi.mock('@sveltia/utils/misc', async (importOriginal) => ({
   sleep: vi.fn().mockResolvedValue(undefined),
 }));
 
+describe('getEncodedSize', () => {
+  test('gives the length of the Base64-encoded contents without encoding them', async () => {
+    const file = new File([new Uint8Array(10)], 'a.bin');
+
+    expect(getEncodedSize(file)).toBe(16);
+    expect(getEncodedSize(file)).toBe((await encodeContents(file)).length);
+    // Text is encoded as UTF-8
+    expect(getEncodedSize('é')).toBe((await encodeContents('é')).length);
+    expect(getEncodedSize(undefined)).toBe(0);
+  });
+
+  test('gives the length of text sent as is', () => {
+    expect(getEncodedSize('éé', { encodeText: false })).toBe(2);
+    // A binary file is still encoded
+    expect(getEncodedSize(new File(['abcd'], 'a.bin'), { encodeText: false })).toBe(8);
+  });
+});
+
+describe('encodeContents', () => {
+  test('encodes a file or text as Base64', async () => {
+    expect(await encodeContents(new File(['abc'], 'a.bin'))).toBe('YWJj');
+    expect(await encodeContents('abc')).toBe('YWJj');
+    expect(await encodeContents(undefined)).toBe('');
+  });
+
+  test('leaves text as is if asked', async () => {
+    expect(await encodeContents('abc', { encodeText: false })).toBe('abc');
+    expect(await encodeContents(new File(['abc'], 'a.bin'), { encodeText: false })).toBe('YWJj');
+  });
+});
+
+describe('createAddition', () => {
+  test('sizes the addition without encoding it', () => {
+    const data = new File(['abcd'], 'a.bin');
+
+    expect(createAddition({ index: 1, path: 'a.bin', data })).toEqual({
+      index: 1,
+      path: 'a.bin',
+      size: 8,
+      data,
+    });
+    expect(createAddition({ index: 0, path: 'a.md', data: 'abcd' }, { encodeText: false })).toEqual(
+      { index: 0, path: 'a.md', size: 4, data: 'abcd' },
+    );
+  });
+});
+
+describe('encodeAdditions', () => {
+  test('returns encoded copies, leaving the additions as they are', async () => {
+    const additions = [
+      createAddition({ index: 0, path: 'a.bin', data: new File(['abc'], 'a.bin') }),
+      createAddition({ index: 1, path: 'a.md', data: 'text' }, { encodeText: false }),
+    ];
+
+    const encoded = await encodeAdditions(additions, { encodeText: false });
+
+    expect(encoded).toEqual([
+      { ...additions[0], contents: 'YWJj' },
+      { ...additions[1], contents: 'text' },
+    ]);
+    expect(additions[0]).not.toHaveProperty('contents');
+  });
+
+  test('reads only a few files at a time', async () => {
+    let reading = 0;
+    let maxReading = 0;
+
+    const additions = Array.from({ length: ENCODING_CONCURRENCY * 3 }, (_, index) => {
+      const data = new File(['x'], 'a.bin');
+
+      /**
+       * Read the blob, counting the reads in flight.
+       * @returns {Promise<ArrayBuffer>} Bytes.
+       */
+      data.arrayBuffer = async () => {
+        reading += 1;
+        maxReading = Math.max(maxReading, reading);
+        await Promise.resolve();
+        reading -= 1;
+
+        return new ArrayBuffer(1);
+      };
+
+      return createAddition({ index, path: `${index}.bin`, data });
+    });
+
+    expect(await encodeAdditions(additions)).toHaveLength(additions.length);
+    expect(maxReading).toBe(ENCODING_CONCURRENCY);
+  });
+});
+
 describe('sortAdditions', () => {
   /**
    * Create a file addition.
@@ -31,7 +127,7 @@ describe('sortAdditions', () => {
   const addition = (index, isText = false) => ({
     index,
     path: `file-${index}`,
-    contents: 'a',
+    size: 1,
     data: isText ? 'text' : new Blob(['x']),
   });
 
@@ -67,7 +163,7 @@ describe('takeAdditions', () => {
   const addition = (index, size) => ({
     index,
     path: `file-${index}`,
-    contents: 'a'.repeat(size),
+    size,
   });
 
   test('takes as many additions as fit', () => {
@@ -91,9 +187,7 @@ describe('takeAdditions', () => {
 
 describe('getPayloadSize', () => {
   test('adds up the size of the encoded contents', () => {
-    expect(getPayloadSize(/** @type {any[]} */ ([{ contents: 'abc' }, { contents: 'de' }]))).toBe(
-      5,
-    );
+    expect(getPayloadSize(/** @type {any[]} */ ([{ size: 3 }, { size: 2 }]))).toBe(5);
   });
 
   test('takes no additions for an empty payload', () => {
@@ -103,7 +197,7 @@ describe('getPayloadSize', () => {
 
 describe('estimateRemainingCommits', () => {
   test('divides the payload by the commit size, rounding up', () => {
-    const queue = /** @type {any[]} */ ([{ contents: 'a'.repeat(150) }, { contents: 'a' }]);
+    const queue = /** @type {any[]} */ ([{ size: 150 }, { size: 1 }]);
 
     expect(estimateRemainingCommits(queue, 100)).toBe(2);
     expect(estimateRemainingCommits(queue, 50)).toBe(4);
@@ -121,7 +215,7 @@ describe('runSplitCommits', () => {
    * @returns {any[]} Additions.
    */
   const createQueue = (sizes) =>
-    sizes.map((size, index) => ({ index, path: `file-${index}`, contents: 'x'.repeat(size) }));
+    sizes.map((size, index) => ({ index, path: `file-${index}`, size }));
 
   const uploadFailure = new Error('Failed to send the request');
 

@@ -1,4 +1,4 @@
-import { createAssetMoveChange } from '$lib/services/assets/data/move-change';
+import { createAssetMoveChanges } from '$lib/services/assets/data/move-change';
 import { getOwnedEntryFolderPath } from '$lib/services/assets/entry-folder';
 import { getAssetFolder } from '$lib/services/assets/folders';
 import { allAssets } from '$lib/services/assets/state';
@@ -104,35 +104,32 @@ export const buildEntryAssetMoveChanges = async ({
   );
 
   /** @type {FileChange[]} */
-  const moveChanges = [];
-  /** @type {Asset[]} */
-  const savingAssets = [];
+  const deleteChanges = [];
+  /** @type {{ asset: Asset, path: string }[]} */
+  const moves = [];
 
-  await Promise.all(
-    [...movedFolders].map(async ([oldFolderPath, newFolderPath]) =>
-      Promise.all(
-        assets.map(async (asset) => {
-          const path = getPathInMovedFolder(asset.path, oldFolderPath, newFolderPath);
+  movedFolders.forEach((newFolderPath, oldFolderPath) => {
+    assets.forEach((asset) => {
+      const path = getPathInMovedFolder(asset.path, oldFolderPath, newFolderPath);
 
-          if (path === undefined) {
-            return;
-          }
+      if (path === undefined) {
+        return;
+      }
 
-          // The destination is already being written in this save, typically because the user
-          // replaced the file while moving the entry. Drop the stale copy rather than overwriting
-          // the new one with it
-          if (takenPaths.has(path)) {
-            moveChanges.push({ action: 'delete', path: asset.path, previousSha: asset.sha });
+      // The destination is already being written in this save, typically because the user
+      // replaced the file while moving the entry. Drop the stale copy rather than overwriting the
+      // new one with it
+      if (takenPaths.has(path)) {
+        deleteChanges.push({ action: 'delete', path: asset.path, previousSha: asset.sha });
+      } else {
+        moves.push({ asset, path });
+      }
+    });
+  });
 
-            return;
-          }
-
-          moveChanges.push(await createAssetMoveChange(asset, path));
-          savingAssets.push({ ...asset, path });
-        }),
-      ),
-    ),
-  );
+  // The assets are read a few at a time, if the backend needs their bytes at all
+  const moveChanges = [...deleteChanges, ...(await createAssetMoveChanges(moves))];
+  const savingAssets = moves.map(({ asset, path }) => ({ ...asset, path }));
 
   return { changes: moveChanges, savingAssets };
 };

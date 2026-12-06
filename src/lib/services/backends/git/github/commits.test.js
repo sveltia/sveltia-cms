@@ -671,24 +671,37 @@ describe('GitHub commits service', () => {
             },
           },
         })
+        // The large file is over the size of a commit, so it goes on its own
+        .mockResolvedValueOnce({
+          createCommitOnBranch: {
+            commit: {
+              oid: 'commit-sha-1',
+              committedDate: '2023-01-01T00:00:00Z',
+              // file_1 is not present because the large file OID query was skipped
+            },
+          },
+        })
         .mockResolvedValueOnce({
           createCommitOnBranch: {
             commit: {
               oid: 'commit-sha',
               committedDate: '2023-01-01T00:00:00Z',
               file_0: { oid: 'small-file-sha' },
-              // file_1 is not present because the large file OID query was skipped
             },
           },
         });
 
       const result = await commitChanges(changes, options);
-      // Verify the mutation query only includes OID lookup for the small file
-      const mutationCall = vi.mocked(fetchGraphQL).mock.calls[1];
-      const query = /** @type {string} */ (mutationCall[0]);
 
-      expect(query).toContain('file_0: file(path: "content/small-entry.md") { oid }');
-      expect(query).not.toContain('file_1: file(path:');
+      // Verify the mutation queries only include an OID lookup for the small file
+      const queries = vi
+        .mocked(fetchGraphQL)
+        .mock.calls.slice(1)
+        .map(([query]) => /** @type {string} */ (query));
+
+      expect(queries).toHaveLength(2);
+      expect(queries[0]).not.toContain('file_1: file(path:');
+      expect(queries[1]).toContain('file_0: file(path: "content/small-entry.md") { oid }');
 
       expect(result.files).toEqual({
         'content/small-entry.md': { sha: 'small-file-sha' },
@@ -832,9 +845,9 @@ describe('GitHub commits service', () => {
       branch: 'main',
       expectedHeadOid: 'head0',
       additions: [
-        { index: 0, path: 'posts/a.md', data: entry, contents: '' },
-        { index: 1, path: 'images/a.jpg', data: image, contents: '' },
-        { index: 2, path: 'images/b.jpg', data: largeImage, contents: '' },
+        { index: 0, path: 'posts/a.md', data: entry, size: 0 },
+        { index: 1, path: 'images/a.jpg', data: image, size: 0 },
+        { index: 2, path: 'images/b.jpg', data: largeImage, size: 0 },
       ],
       deletions: [{ path: 'posts/old.md' }, { path: 'posts/a.md' }],
       message: 'Test commit message\n\nBody',
@@ -846,11 +859,12 @@ describe('GitHub commits service', () => {
         .mockRejectedValueOnce(refused)
         .mockResolvedValueOnce(await getLookup());
 
+      // A file too large to resolve, which goes in a commit of its own, is covered by the tests of
+      // `findLandedCommit` below
       const result = await commitChanges(
         /** @type {any} */ ([
           { action: 'create', path: 'posts/a.md', data: entry },
           { action: 'create', path: 'images/a.jpg', data: image },
-          { action: 'create', path: 'images/b.jpg', data: largeImage },
           { action: 'delete', path: 'posts/old.md' },
         ]),
         /** @type {any} */ ({ commitType: 'create' }),
@@ -859,14 +873,12 @@ describe('GitHub commits service', () => {
       expect(result.sha).toBe('c1');
       expect(result.date).toEqual(new Date('2026-11-01T12:00:00Z'));
       expect(result.files['posts/a.md'].sha).toBe(await getGitHash(entry));
-      // A file too large to resolve still gets its SHA, as with the Git Data API
-      expect(result.files['images/b.jpg'].sha).toBe(await getGitHash(largeImage));
+      expect(result.files['images/a.jpg'].sha).toBe(await getGitHash(image));
 
       const [query, variables] = vi.mocked(fetchGraphQL).mock.calls[1];
 
       expect(variables).toEqual({ owner: 'test-owner', repo: 'test-repo', branch: 'main' });
       expect(query).toContain('file_1: file(path: "images/a.jpg") { oid }');
-      expect(query).toContain('file_2: file(path: "images/b.jpg") { name }');
       expect(query).toContain('removed_0: file(path: "posts/old.md") { name }');
     });
 
@@ -891,7 +903,6 @@ describe('GitHub commits service', () => {
         /** @type {any} */ ([
           { action: 'create', path: 'posts/a.md', data: entry },
           { action: 'create', path: 'images/a.jpg', data: image },
-          { action: 'create', path: 'images/b.jpg', data: largeImage },
           { action: 'delete', path: 'posts/old.md' },
         ]),
         /** @type {any} */ ({ commitType: 'create' }),
@@ -1009,7 +1020,7 @@ describe('GitHub commits service', () => {
       const { commit } = await findLandedCommit(
         /** @type {any} */ ({
           ...args,
-          additions: [{ index: 0, path: 'empty.txt', contents: '' }],
+          additions: [{ index: 0, path: 'empty.txt', size: 0 }],
           deletions: [],
         }),
       );
@@ -1047,9 +1058,18 @@ describe('GitHub commits service', () => {
   describe('commitChanges with a large changeset', () => {
     const halfPayload = 'a'.repeat(MAX_COMMIT_PAYLOAD_SIZE / 2 + 1);
 
+    /**
+     * Make an image whose Base64-encoded contents, which the commits are planned with, take just
+     * over half of the largest commit, so two of them don’t fit in one.
+     * @param {string} name File name.
+     * @returns {File} Image.
+     */
+    const halfImage = (name) =>
+      new File([new Uint8Array((MAX_COMMIT_PAYLOAD_SIZE * 3) / 8 + 3)], name);
+
     const imageChanges = /** @type {any[]} */ ([
-      { action: 'create', path: 'images/image1.webp', data: new File(['1'], 'image1.webp') },
-      { action: 'create', path: 'images/image2.webp', data: new File(['2'], 'image2.webp') },
+      { action: 'create', path: 'images/image1.webp', data: halfImage('image1.webp') },
+      { action: 'create', path: 'images/image2.webp', data: halfImage('image2.webp') },
     ]);
 
     /**
@@ -1134,8 +1154,8 @@ describe('GitHub commits service', () => {
         typeof data === 'string' ? 'entry' : half,
       );
 
-      const image1 = new File(['1'], 'image1.webp');
-      const image2 = new File(['2'], 'image2.webp');
+      const image1 = halfImage('image1.webp');
+      const image2 = halfImage('image2.webp');
 
       const changes = /** @type {any[]} */ ([
         { action: 'update', path: 'content/entry.json', data: '{}' },
@@ -1228,8 +1248,8 @@ describe('GitHub commits service', () => {
       await commitChanges(
         /** @type {any[]} */ ([
           { action: 'update', path: 'content/entry.json', data: '{}' },
-          { action: 'create', path: 'images/image1.webp', data: new File(['1'], 'image1.webp') },
-          { action: 'create', path: 'images/image2.webp', data: new File(['2'], 'image2.webp') },
+          { action: 'create', path: 'images/image1.webp', data: halfImage('image1.webp') },
+          { action: 'create', path: 'images/image2.webp', data: halfImage('image2.webp') },
         ]),
         /** @type {any} */ ({ commitType: 'update' }),
       );
@@ -1252,8 +1272,8 @@ describe('GitHub commits service', () => {
       await expect(
         commitChanges(
           /** @type {any[]} */ ([
-            { action: 'create', path: 'images/image1.webp', data: new File(['1'], 'image1.webp') },
-            { action: 'create', path: 'images/image2.webp', data: new File(['2'], 'image2.webp') },
+            { action: 'create', path: 'images/image1.webp', data: halfImage('image1.webp') },
+            { action: 'create', path: 'images/image2.webp', data: halfImage('image2.webp') },
           ]),
           /** @type {any} */ ({ commitType: 'update' }),
         ),
@@ -1284,8 +1304,8 @@ describe('GitHub commits service', () => {
 
       const changes = /** @type {any[]} */ ([
         { action: 'update', path: 'content/entry.json', data: '{}' },
-        { action: 'create', path: 'images/image1.webp', data: new File(['1'], 'image1.webp') },
-        { action: 'create', path: 'images/image2.webp', data: new File(['2'], 'image2.webp') },
+        { action: 'create', path: 'images/image1.webp', data: halfImage('image1.webp') },
+        { action: 'create', path: 'images/image2.webp', data: halfImage('image2.webp') },
       ]);
 
       await expect(
@@ -1326,8 +1346,8 @@ describe('GitHub commits service', () => {
 
       const changes = /** @type {any[]} */ ([
         { action: 'update', path: 'content/entry.json', data: '{}' },
-        { action: 'create', path: 'images/image1.webp', data: new File(['1'], 'image1.webp') },
-        { action: 'create', path: 'images/image2.webp', data: new File(['2'], 'image2.webp') },
+        { action: 'create', path: 'images/image1.webp', data: halfImage('image1.webp') },
+        { action: 'create', path: 'images/image2.webp', data: halfImage('image2.webp') },
       ]);
 
       await expect(
@@ -1365,8 +1385,8 @@ describe('GitHub commits service', () => {
 
       const changes = /** @type {any[]} */ ([
         { action: 'update', path: 'content/entry.json', data: '{}' },
-        { action: 'create', path: 'images/image1.webp', data: new File(['1'], 'image1.webp') },
-        { action: 'create', path: 'images/image2.webp', data: new File(['2'], 'image2.webp') },
+        { action: 'create', path: 'images/image1.webp', data: halfImage('image1.webp') },
+        { action: 'create', path: 'images/image2.webp', data: halfImage('image2.webp') },
       ]);
 
       await expect(
@@ -1403,8 +1423,8 @@ describe('GitHub commits service', () => {
 
       const changes = /** @type {any[]} */ ([
         { action: 'update', path: 'content/entry.json', data: '{}' },
-        { action: 'create', path: 'images/image1.webp', data: new File(['1'], 'image1.webp') },
-        { action: 'create', path: 'images/image2.webp', data: new File(['2'], 'image2.webp') },
+        { action: 'create', path: 'images/image1.webp', data: halfImage('image1.webp') },
+        { action: 'create', path: 'images/image2.webp', data: halfImage('image2.webp') },
       ]);
 
       await expect(
@@ -1431,7 +1451,7 @@ describe('GitHub commits service', () => {
       ...Array.from({ length: count }, (_, index) => ({
         action: 'create',
         path: `images/${index}.webp`,
-        data: new File([String(index)], `${index}.webp`),
+        data: new File([new Uint8Array((3 * MB) / 4)], `${index}.webp`),
       })),
     ];
 

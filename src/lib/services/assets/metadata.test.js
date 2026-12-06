@@ -299,6 +299,39 @@ describe('getAssetMetadata()', () => {
     assetMetadataFiles.current = [createFile('a.jpg', { credit: 'Photo by Joe' })];
     expect(getAssetMetadata({ path: 'a.jpg' })?.credit).toBe('Photo by Joe');
   });
+
+  test('keeps the metadata of an unchanged file when the files are replaced', () => {
+    assetMetadataFiles.current = [
+      createFile('a.jpg', { credit: 'Photo by Jane' }),
+      createFile('b.jpg', { credit: 'Photo by Joe' }),
+    ];
+
+    const a = getAssetMetadata({ path: 'a.jpg' });
+    const b = getAssetMetadata({ path: 'b.jpg' });
+
+    // New file objects, as a backend gives on the next load, with one file changed
+    assetMetadataFiles.current = [
+      createFile('a.jpg', { credit: 'Photo by Jane' }),
+      createFile('b.jpg', { credit: 'Photo by Ann' }),
+    ];
+
+    expect(getAssetMetadata({ path: 'a.jpg' })).toBe(a);
+    expect(getAssetMetadata({ path: 'b.jpg' })).not.toBe(b);
+    expect(getAssetMetadata({ path: 'b.jpg' })?.credit).toBe('Photo by Ann');
+  });
+
+  test('parses a file again once it’s removed and added back', () => {
+    assetMetadataFiles.current = [createFile('a.jpg', { credit: 'Photo by Jane' })];
+
+    const a = getAssetMetadata({ path: 'a.jpg' });
+
+    assetMetadataFiles.current = [];
+    expect(getAssetMetadata({ path: 'a.jpg' })).toBe(undefined);
+
+    assetMetadataFiles.current = [createFile('a.jpg', { credit: 'Photo by Jane' })];
+    expect(getAssetMetadata({ path: 'a.jpg' })).toEqual(a);
+    expect(getAssetMetadata({ path: 'a.jpg' })).not.toBe(a);
+  });
 });
 
 describe('getAssetMetadataFile()', () => {

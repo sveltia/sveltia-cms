@@ -621,6 +621,43 @@ describe('workflow/save', () => {
       ]);
     });
 
+    test('keeps the size of a file moved without its data', async () => {
+      workflowService.savePullRequest.mockResolvedValue({
+        commit: { sha: 'new', date: new Date('2026-01-01'), files: {} },
+        pullRequest: {
+          branch: 'cms/posts/hello',
+          number: 1,
+          status: 'draft',
+          files: [{ path: 'static/old.png', sha: 'old-sha', size: 42, deleted: false }],
+        },
+      });
+
+      const results = await saveWorkflowChanges({
+        ...args,
+        changes: [
+          {
+            action: 'move',
+            path: 'static/new.png',
+            previousPath: 'static/old.png',
+            previousSha: 'old-sha',
+          },
+          {
+            action: 'move',
+            path: 'static/other.png',
+            previousPath: 'static/unknown.png',
+            previousSha: 'unknown-sha',
+          },
+        ],
+      });
+
+      expect(/** @type {any} */ (results.savedEntries[0]).workflow.pullRequest.files).toEqual(
+        expect.arrayContaining([
+          { path: 'static/new.png', sha: '', size: 42, text: undefined, deleted: false },
+          { path: 'static/other.png', sha: '', size: 0, text: undefined, deleted: false },
+        ]),
+      );
+    });
+
     test('creates a pull request on the first save', async () => {
       const pullRequest = { branch: 'cms/posts/hello', number: 1, files: [], status: 'draft' };
 

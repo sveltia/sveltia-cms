@@ -1,5 +1,3 @@
-import { encodeBase64 } from '@sveltia/utils/file';
-
 import { getBranchRepository } from '$lib/services/backends/git/github/fork';
 import {
   createGitDataCommit,
@@ -11,7 +9,9 @@ import { repository } from '$lib/services/backends/git/github/repository';
 import { fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import { isRefusedBeforeCommit } from '$lib/services/backends/git/shared/commit-errors';
 import {
+  createAddition,
   createCommitTracker,
+  encodeAdditions,
   runSplitCommits,
   sortAdditions,
 } from '$lib/services/backends/git/shared/commit-split';
@@ -240,7 +240,11 @@ const createGraphQLCommit = async ({
     },
     expectedHeadOid,
     fileChanges: {
-      additions: additions.map(({ path, contents }) => ({ path, contents })),
+      // Encoded for this commit only, so a large changeset isn’t held in memory encoded all at once
+      additions: (await encodeAdditions(additions)).map(({ path, contents }) => ({
+        path,
+        contents,
+      })),
       deletions,
     },
     message: splitCommitMessage(
@@ -490,17 +494,12 @@ export const commitChanges = async (changes, options) => {
     ? getBranchRepository(options.branch)
     : { ...repository, branch: /** @type {string} */ (repository.branch) };
 
+  // The files are only encoded once the commit sending them is made: the commits are planned from
+  // the sizes
   /** @type {FileAddition[]} */
-  const additions = await Promise.all(
-    changes
-      .filter(({ action }) => ['create', 'update', 'move'].includes(action))
-      .map(async ({ path, data }, index) => ({
-        index,
-        path,
-        contents: await encodeBase64(data ?? ''),
-        data,
-      })),
-  );
+  const additions = changes
+    .filter(({ action }) => ['create', 'update', 'move'].includes(action))
+    .map(({ path, data }, index) => createAddition({ index, path, data }));
 
   const deletions = changes
     .filter(({ action }) => ['move', 'delete'].includes(action))

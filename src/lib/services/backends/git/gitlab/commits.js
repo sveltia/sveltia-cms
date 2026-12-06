@@ -1,5 +1,4 @@
 import { getHash } from '@sveltia/utils/crypto';
-import { encodeBase64 } from '@sveltia/utils/file';
 
 import { fetchBlobNodes } from '$lib/services/backends/git/gitlab/blobs';
 import { getBranchRepository, projectIds } from '$lib/services/backends/git/gitlab/fork';
@@ -17,7 +16,9 @@ import {
   isTooManyRequests,
 } from '$lib/services/backends/git/shared/commit-errors';
 import {
+  createAddition,
   createCommitTracker,
+  encodeAdditions,
   runSplitCommits,
   sortAdditions,
 } from '$lib/services/backends/git/shared/commit-split';
@@ -33,12 +34,13 @@ import { pollUntil } from '$lib/services/backends/git/shared/poll';
 import { user } from '$lib/services/user/account.svelte';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
 import { getGitHash } from '$lib/services/utils/file';
-import { runConcurrently } from '$lib/services/utils/scheduling';
+import { mapConcurrently, runConcurrently } from '$lib/services/utils/scheduling';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 /**
  * @import { CommitOptions, CommitResults, FileChange, FileCommit } from '$lib/types/private';
  * @import { RepositoryPath } from '$lib/types/private';
+ * @import { EncodedFileAddition } from '$lib/services/backends/git/shared/commit-split';
  * @import { FileAddition } from '$lib/services/backends/git/shared/commit-split';
  * @import { BranchCommit } from '$lib/services/backends/git/gitlab/repository';
  */
@@ -311,8 +313,8 @@ export const findLandedCommit = async ({
  * @property {FileAddition[]} queue File additions to be committed in order.
  * @property {FileAddition[]} addedAgain File additions that go into the last commit, after the
  * deletions and moves that free their paths.
- * @property {(addition: FileAddition) => Record<string, any>[]} getWriteActions Function to get
- * the commit actions that write a file.
+ * @property {(addition: EncodedFileAddition) => Record<string, any>[]} getWriteActions Function
+ * to get the commit actions that write a file, once its contents are encoded.
  * @property {Record<string, any>[]} lastActions Deletions and moves, which go into the last commit.
  */
 
@@ -347,14 +349,11 @@ export const buildCommitActions = async ({ changes, landed, lastCommit }) => {
     }
   });
 
+  // Text is sent as is, and a binary file Base64-encoded, but only once the commit sending it is
+  // made: the commits are planned from the sizes
   /** @type {FileAddition[]} */
-  const additions = await Promise.all(
-    writes.map(async ({ path, data = '' }, index) => ({
-      index,
-      path,
-      data,
-      contents: isBinary(data) ? await encodeBase64(data) : data,
-    })),
+  const additions = writes.map(({ path, data = '' }, index) =>
+    createAddition({ index, path, data }, { encodeText: false }),
   );
 
   // A file created at a path a deletion or a move frees goes into the last commit, after them, as
@@ -376,7 +375,7 @@ export const buildCommitActions = async ({ changes, landed, lastCommit }) => {
   // @see https://github.com/sveltia/sveltia-cms/issues/1140
   /**
    * Get the commit actions that write the given file.
-   * @param {FileAddition} addition File addition.
+   * @param {EncodedFileAddition} addition File addition with its encoded contents.
    * @returns {Record<string, any>[]} Actions.
    */
   const getWriteActions = ({ index, contents }) => {
@@ -580,9 +579,16 @@ export const commitChanges = async (changes, options) => {
 
       tracker.startCommit();
 
+      const additions = [...group, ...(isLast ? addedAgain : [])];
+      // The files are encoded for this commit only, so the encoded copies of a large changeset
+      // aren’t all held in memory at once
+      const encoded = await encodeAdditions(additions, { encodeText: false });
+
       const actions = [
-        ...group.flatMap(getWriteActions),
-        ...(isLast ? [...lastActions, ...addedAgain.flatMap(getWriteActions)] : []),
+        ...encoded.slice(0, group.length).flatMap(getWriteActions),
+        ...(isLast
+          ? [...lastActions, ...encoded.slice(group.length).flatMap(getWriteActions)]
+          : []),
       ];
 
       // Every file is on the branch already, as a failed save has left them behind, so there is
@@ -603,7 +609,6 @@ export const commitChanges = async (changes, options) => {
           : {}),
       };
 
-      const additions = [...group, ...(isLast ? addedAgain : [])];
       /** @type {CommitResponse | undefined} */
       let result;
 
@@ -686,12 +691,15 @@ export const commitChanges = async (changes, options) => {
 
   const { id: sha, committed_date: committedDate } = response;
 
-  // Calculate the SHA-1 hash for each file because the GitLab REST API does not return file SHAs
-  const entries = await Promise.all(
-    changes.map(async ({ path, data }) =>
-      data === undefined ? null : [path, { sha: await getGitHash(data) }],
-    ),
-  );
+  // Calculate the SHA-1 hash for each file because the GitLab REST API does not return file SHAs.
+  // A file moved without data, i.e. an asset, keeps its blob, so it keeps its SHA too
+  const entries = await mapConcurrently(changes, async ({ action, path, previousSha, data }) => {
+    if (data !== undefined) {
+      return [path, { sha: await getGitHash(data) }];
+    }
+
+    return action === 'move' && previousSha ? [path, { sha: previousSha }] : null;
+  });
 
   return {
     sha,

@@ -1,9 +1,17 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import { prepareSchema } from '$lib/services/config/schema/transform';
+import { compileSchema } from '$lib/services/config/schema/validator';
 
 import { validateConfigSchema } from '.';
 
+vi.mock('$lib/services/config/schema/validator', async (importOriginal) => {
+  const original = /** @type {typeof import('$lib/services/config/schema/validator')} */ (
+    await importOriginal()
+  );
+
+  return { ...original, compileSchema: vi.fn(original.compileSchema) };
+});
 vi.mock('@sveltia/i18n', () => ({
   /**
    * Mock translation function that spells out the message key and the values it was given.
@@ -125,6 +133,56 @@ describe('config/schema/index', () => {
       expect(
         validate({ custom: { name: 'a', widget: 'other', max: 'five' } }, fieldSchemas),
       ).toEqual([]);
+
+      customFieldTypeRegistry.clear();
+    });
+
+    test('compiles a schema once, and again once a field type is registered', async () => {
+      const { customFieldTypeRegistry } = await import('$lib/services/api/registries');
+      const cachedSchemas = prepare({ type: 'object', properties: { a: { type: 'string' } } });
+
+      /**
+       * Count the compilations of the strict schema.
+       * @returns {number} Count.
+       */
+      const countCompilations = () =>
+        vi.mocked(compileSchema).mock.calls.filter(([schema]) => schema === cachedSchemas.strict)
+          .length;
+
+      /**
+       * Register a field type with a schema.
+       * @param {string} name Field type name.
+       * @param {any} schema Field schema.
+       */
+      const register = (name, schema) => {
+        customFieldTypeRegistry.set(name, {
+          /**
+           * Stand-in control component.
+           * @returns {undefined} Nothing.
+           */
+          control: () => undefined,
+          schema,
+        });
+      };
+
+      expect(validate({ a: 'x' }, cachedSchemas)).toEqual([]);
+      expect(validate({ a: 1 }, cachedSchemas)).toHaveLength(1);
+      expect(countCompilations()).toBe(1);
+
+      // The schema has no `CustomField` definition, so it’s used as it is, but compiled again
+      register('rating', { properties: { max: { type: 'integer' } } });
+      validate({ a: 'x' }, cachedSchemas);
+      expect(countCompilations()).toBe(2);
+
+      // Same count of field types, another schema
+      register('rating', { properties: { max: { type: 'number' } } });
+      validate({ a: 'x' }, cachedSchemas);
+      expect(countCompilations()).toBe(3);
+
+      // A field type without a schema changes nothing
+      register('plain', undefined);
+      validate({ a: 'x' }, cachedSchemas);
+      expect(countCompilations()).toBe(3);
 
       customFieldTypeRegistry.clear();
     });

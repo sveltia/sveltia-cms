@@ -1,4 +1,4 @@
-import { getAssetSearchText } from '$lib/services/assets/search-text';
+import { getAssetSearchContext, getAssetSearchText } from '$lib/services/assets/search-text';
 import { publishedAssets } from '$lib/services/assets/state';
 import { searchTerms } from '$lib/services/search';
 import { getNormalizedValueCache, hasAllMatches, tokenize } from '$lib/services/search/util';
@@ -26,11 +26,14 @@ export const searchAssets = ({ assets, terms }) => {
     return [];
   }
 
+  // The configuration of the metadata text is taken once for the whole search
+  const context = getAssetSearchContext();
+
   // Each asset’s normalized name is kept for later searches, as long as the asset object is around,
   // so a keystroke doesn’t normalize every name in the library again
   return assets.filter((asset) =>
     hasAllMatches({
-      value: getAssetSearchText(asset, asset.name),
+      value: getAssetSearchText(asset, asset.name, context),
       tokens,
       normalizedValueCache: getNormalizedValueCache(asset),
     }),

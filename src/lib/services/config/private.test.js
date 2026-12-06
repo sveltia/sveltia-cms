@@ -118,6 +118,42 @@ describe('config/private', () => {
       expect(applyRawConfig).not.toHaveBeenCalled();
     });
 
+    test('starts loading the TOML parser along with the file', async () => {
+      const { promise: textLoading, resolve: resolveText } = Promise.withResolvers();
+      const loadSpy = vi.spyOn(tomlLibrary, 'load');
+
+      vi.mocked(getPublicRawConfig).mockReturnValue({
+        backend: { name: 'github', repo: 'owner/repo', private_config: 'cms.toml' },
+      });
+
+      const backend = /** @type {any} */ ({ fetchFileText: vi.fn(() => textLoading) });
+      const promise = loadPrivateConfig(backend);
+
+      expect(loadSpy).toHaveBeenCalledOnce();
+      resolveText('media_folder = "static"');
+      await expect(promise).resolves.toBe(true);
+      loadSpy.mockRestore();
+    });
+
+    test('reports a missing TOML file rather than a parser that fails to load', async () => {
+      const unhandled = vi.fn();
+
+      process.on('unhandledRejection', unhandled);
+      vi.mocked(getPublicRawConfig).mockReturnValue({
+        backend: { name: 'github', repo: 'owner/repo', private_config: 'cms.toml' },
+      });
+      vi.spyOn(tomlLibrary, 'load').mockRejectedValueOnce(new Error('toml'));
+
+      await expect(loadPrivateConfig(createBackend(undefined))).rejects.toThrow(
+        'config.error.private_config_not_found',
+      );
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+      process.off('unhandledRejection', unhandled);
+      expect(unhandled).not.toHaveBeenCalled();
+    });
+
     test('discards a TOML file once the user has signed out while the parser loads', async () => {
       vi.mocked(getPublicRawConfig).mockReturnValue({
         backend: { name: 'github', repo: 'owner/repo', private_config: 'cms.toml' },

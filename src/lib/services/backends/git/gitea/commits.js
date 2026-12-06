@@ -1,5 +1,3 @@
-import { encodeBase64 } from '@sveltia/utils/file';
-
 import { getBranchRepository } from '$lib/services/backends/git/gitea/fork';
 import {
   fetchBranchCommit,
@@ -13,7 +11,10 @@ import {
   isTooManyRequests,
 } from '$lib/services/backends/git/shared/commit-errors';
 import {
+  createAddition,
   createCommitTracker,
+  encodeContents,
+  ENCODING_CONCURRENCY,
   runSplitCommits,
   sortAdditions,
 } from '$lib/services/backends/git/shared/commit-split';
@@ -28,7 +29,7 @@ import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { user } from '$lib/services/user/account.svelte';
 import { getGitHash } from '$lib/services/utils/file';
-import { runConcurrently } from '$lib/services/utils/scheduling';
+import { mapConcurrently, runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
 
 /**
@@ -242,7 +243,7 @@ export const _resetLandedFiles = () => {
 /**
  * @typedef {object} CommitFilePlan
  * @property {Record<string, any>[]} files File operations for the commit API, in the same order as
- * the changes.
+ * the changes, without their `content`, which is only encoded once the commit sending it is made.
  * @property {FileAddition[]} queue File additions to be committed in order.
  * @property {FileAddition[]} addedAgain File additions that go into the last commit, after the
  * deletions and moves that free their paths.
@@ -267,25 +268,18 @@ export const buildCommitFiles = async ({ changes, workflowBranch, landed }) => {
   // The API has no branch-level guard like GitHub’s `expectedHeadOid`, but an update, a move or a
   // deletion carries the blob SHA of the file as the user knows it, taken from the cached file list
   // rather than looked up now, so the commit is refused if someone else has changed the file since.
-  // Gitea doesn’t insist on one, so it’s never left out
-  const files = await Promise.all(
-    changes.map(async (change) => {
-      const { action, path, previousPath, data = '' } = change;
+  // Gitea doesn’t insist on one, so it’s never left out. A missing one is looked up, a few files at
+  // a time
+  const files = await mapConcurrently(changes, async (change) => {
+    const { action, path, previousPath } = change;
 
-      const [content, sha] = await Promise.all([
-        encodeBase64(data),
-        getKnownSha(change, workflowBranch),
-      ]);
-
-      return {
-        operation: action === 'move' ? 'update' : action,
-        path,
-        content,
-        from_path: previousPath,
-        sha,
-      };
-    }),
-  );
+    return {
+      operation: action === 'move' ? 'update' : action,
+      path,
+      from_path: previousPath,
+      sha: await getKnownSha(change, workflowBranch),
+    };
+  });
 
   /**
    * Blob SHAs of the files saved so far, keyed by path.
@@ -321,7 +315,7 @@ export const buildCommitFiles = async ({ changes, workflowBranch, landed }) => {
   changes.forEach(({ action, path, data }, index) => {
     if (action === 'create' || action === 'update') {
       if (!savedShas.has(path)) {
-        additions.push({ index, path, contents: files[index].content, data });
+        additions.push(createAddition({ index, path, data }));
       }
     } else {
       lastIndexes.push(index);
@@ -450,7 +444,17 @@ export const commitChanges = async (changes, options) => {
         committer: { name, email },
         dates: { author: date, committer: date },
         message: commitMessage,
-        files: indexes.map((index) => files[index]),
+        // The files are encoded for this commit only, so the encoded copies of a large changeset
+        // aren’t all held in memory at once. A move carries the content too, and a deletion an
+        // empty one
+        files: await mapConcurrently(
+          indexes,
+          async (index) => ({
+            ...files[index],
+            content: await encodeContents(changes[index].data),
+          }),
+          { concurrency: ENCODING_CONCURRENCY },
+        ),
       };
 
       const result = await tracker.sendCommit(

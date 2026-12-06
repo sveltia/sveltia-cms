@@ -298,7 +298,34 @@ describe('Gitea Open Authoring workflow service', () => {
   describe('fetchForkPullRequests', () => {
     test('returns nothing without a workflow branch', async () => {
       await expect(fetchForkPullRequests()).resolves.toEqual([]);
-      expect(fetchAllPages).toHaveBeenCalledTimes(1);
+      // The branches and the pull requests are listed at the same time
+      expect(fetchAllPages).toHaveBeenCalledTimes(2);
+      expect(fetchAllPages).toHaveBeenCalledWith('/repos/me/repo/branches');
+      expect(fetchAllPages).toHaveBeenCalledWith(expect.stringContaining('/pulls?'));
+    });
+
+    test('ignores a failure to list the pull requests without a workflow branch', async () => {
+      vi.mocked(fetchAPI).mockImplementation(async (path) => {
+        if (path.includes('/pulls?')) {
+          throw new Error('Not Found');
+        }
+
+        return [];
+      });
+
+      await expect(fetchForkPullRequests()).resolves.toEqual([]);
+    });
+
+    test('throws a failure to list the pull requests when there is a workflow branch', async () => {
+      vi.mocked(fetchAPI).mockImplementation(async (path) => {
+        if (path.includes('/pulls?')) {
+          throw new Error('Not Found');
+        }
+
+        return [createBranch()];
+      });
+
+      await expect(fetchForkPullRequests()).rejects.toThrow('Not Found');
     });
 
     test('completes each branch from its pull request or a comparison', async () => {

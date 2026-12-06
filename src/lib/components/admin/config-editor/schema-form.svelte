@@ -65,8 +65,12 @@
   /** @type {Record<string, any>} */
   const values = $derived(getNestedObject(target, path) ?? {});
 
+  // Found once for each definition, as the schema doesn’t change; only the filtering below depends
+  // on the values
+  const allOptions = $derived(getSchemaFormOptions(definitionName, { exclude }));
+
   const options = $derived(
-    getSchemaFormOptions(definitionName, { exclude }).filter(({ key, kind, definition }) => {
+    allOptions.filter(({ key, kind, definition }) => {
       // A list the input can’t show, e.g. of objects, is left out
       if (kind === 'strings') {
         return toLinesValue(values[key]) !== undefined;

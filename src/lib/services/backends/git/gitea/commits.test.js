@@ -6,6 +6,7 @@ import { repository } from '$lib/services/backends/git/gitea/repository';
 import { SPLIT_COMMIT_COOLDOWN } from '$lib/services/backends/git/shared/commit-split';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { getGitHash } from '$lib/services/utils/file';
+import { MAX_CONCURRENT_REQUESTS } from '$lib/services/utils/scheduling';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 import {
@@ -1063,12 +1064,13 @@ describe('Gitea Commits Service', () => {
     const uploadFailure = new Error('Failed to send the request');
     const options = { commitType: /** @type {CommitType} */ ('update') };
     /**
-     * Make an image change of the given size.
+     * Make an image change whose Base64-encoded contents are of the given size, which the commits
+     * are planned with.
      * @param {string} path File path.
-     * @param {number} size Size in bytes.
+     * @param {number} size Encoded size in bytes.
      * @returns {any} Change.
      */
-    const image = (path, size) => ({ action: 'create', path, data: { size } });
+    const image = (path, size) => ({ action: 'create', path, data: { size: (size * 3) / 4 } });
 
     /**
      * Get the request bodies of the commits sent.
@@ -1186,6 +1188,87 @@ describe('Gitea Commits Service', () => {
           'gallery/x/old.jpg': { sha: '' },
         },
       });
+    });
+
+    test('encodes the files of each commit only when the commit is made', async () => {
+      mockAPI();
+
+      /** @type {string[]} */
+      const events = [];
+
+      const respond = /** @type {(...args: any[]) => Promise<any>} */ (
+        fetchAPIMock.getMockImplementation()
+      );
+
+      encodeBase64Mock.mockImplementation(async (data) => {
+        events.push(`encode ${typeof data === 'string' ? data : data.name}`);
+
+        return 'x';
+      });
+      fetchAPIMock.mockImplementation(async (path, init) => {
+        if (init?.method === 'POST') {
+          events.push(`commit ${init.body.files.map((/** @type {any} */ f) => f.path)}`);
+        }
+
+        return respond(path, init);
+      });
+
+      await commitChanges(
+        /** @type {any} */ ([
+          { action: 'update', path: 'a.md', data: 'entry', previousSha: 'a-sha' },
+          { action: 'create', path: 'a.jpg', data: { name: 'a.jpg', size: 15 * MB } },
+          { action: 'create', path: 'b.jpg', data: { name: 'b.jpg', size: 15 * MB } },
+          { action: 'delete', path: 'old.jpg', previousSha: 'old-sha' },
+        ]),
+        options,
+      );
+
+      expect(events).toEqual([
+        'encode a.jpg',
+        'commit a.jpg',
+        'encode b.jpg',
+        'encode entry',
+        'encode ',
+        'commit b.jpg,a.md,old.jpg',
+      ]);
+    });
+
+    test('looks up a few missing blob SHAs at a time', async () => {
+      repositoryHead.current = 'loaded-head-sha';
+
+      let pending = 0;
+      let maxPending = 0;
+
+      fetchAPIMock.mockImplementation(async (path, init) => {
+        if (init?.method === 'POST') {
+          return {
+            commit: { sha: 'c1', created: '2026-11-01T12:00:00Z' },
+            files: init.body.files.map((/** @type {any} */ { path: p }) => ({ path: p, sha: p })),
+          };
+        }
+
+        pending += 1;
+        maxPending = Math.max(maxPending, pending);
+        await new Promise((resolve) => {
+          setTimeout(resolve, 0);
+        });
+        pending -= 1;
+
+        return { sha: `known-${path}` };
+      });
+
+      await commitChanges(
+        /** @type {any} */ (
+          Array.from({ length: 25 }, (_, index) => ({
+            action: 'update',
+            path: `${index}.md`,
+            data: 'x',
+          }))
+        ),
+        options,
+      );
+
+      expect(maxPending).toBe(MAX_CONCURRENT_REQUESTS);
     });
 
     test('only creates the branch with the first commit', async () => {
@@ -1522,47 +1605,39 @@ describe('Gitea Commits Service', () => {
         {
           operation: 'create',
           path: 'a.md',
-          content: 'base64:new',
           from_path: undefined,
           sha: undefined,
         },
         {
           operation: 'create',
           path: 'a.png',
-          content: `base64:${asset}`,
           from_path: undefined,
           sha: undefined,
         },
         {
           operation: 'update',
           path: 'b.md',
-          content: 'base64:changed',
           from_path: undefined,
           sha: 'b-sha',
         },
         {
           operation: 'update',
           path: 'c2.md',
-          content: 'base64:moved',
           from_path: 'c.md',
           sha: 'c-sha',
         },
         {
           operation: 'delete',
           path: 'd.md',
-          content: 'base64:',
           from_path: undefined,
           sha: 'd-sha',
         },
       ]);
       // The asset comes first, before the entries
       expect(queue.map(({ index }) => index)).toEqual([1, 0, 2]);
-      expect(queue[0]).toEqual({
-        index: 1,
-        path: 'a.png',
-        contents: files[1].content,
-        data: asset,
-      });
+      // The contents are only encoded for the commit that sends them, which is planned by size
+      expect(queue[0]).toEqual({ index: 1, path: 'a.png', size: 4, data: asset });
+      expect(encodeBase64Mock).not.toHaveBeenCalled();
       expect(addedAgain).toEqual([]);
       expect(lastIndexes).toEqual([3, 4]);
       expect(savedShas.size).toBe(0);

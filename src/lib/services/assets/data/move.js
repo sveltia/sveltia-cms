@@ -2,7 +2,7 @@ import { _ } from '@sveltia/i18n';
 import { getPathInfo } from '@sveltia/utils/file';
 
 import { assetUpdatesToast, refreshFocusedAssets } from '$lib/services/assets/data';
-import { createAssetMoveChange } from '$lib/services/assets/data/move-change';
+import { createAssetMoveChanges } from '$lib/services/assets/data/move-change';
 import { getAssetFoldersByPath, globalAssetFolder } from '$lib/services/assets/folders';
 import { getAssetPublicURL } from '$lib/services/assets/info';
 import { getAssetReferenceTarget } from '$lib/services/assets/reference-target';
@@ -346,21 +346,26 @@ export const moveAssets = async (
   ]);
 
   const _globalAssetFolder = globalAssetFolder.current;
-  /** @type {FileChange[]} */
-  const changes = [];
-  /** @type {Asset[]} */
-  const savingAssets = [];
   /** @type {Map<string, Entry>} */
   const updatingEntryMap = new Map();
 
-  await Promise.all(
-    movingAssets.map(async ({ asset, path, folder = asset.folder }) => {
-      const name = getPathInfo(path).basename;
+  const moves = movingAssets.map(({ asset, path, folder = asset.folder }) => ({
+    asset,
+    path,
+    name: getPathInfo(path).basename,
+    folder,
+  }));
 
-      savingAssets.push({ ...asset, path, name, folder });
-      changes.push(await createAssetMoveChange(asset, path, name));
-    }),
-  );
+  /** @type {Asset[]} */
+  const savingAssets = moves.map(({ asset, path, name, folder }) => ({
+    ...asset,
+    path,
+    name,
+    folder,
+  }));
+
+  // The assets are read a few at a time, if the backend needs their bytes at all
+  const changes = await createAssetMoveChanges(moves);
 
   await collectEntryChangesFromAssets({ _globalAssetFolder, movingAssets, updatingEntryMap });
 

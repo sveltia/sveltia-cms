@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { loadAdditions } from '$lib/services/app/additions';
 import {
   backend,
   backendName,
@@ -12,8 +13,22 @@ import {
 } from '$lib/services/backends';
 import local from '$lib/services/backends/fs/local';
 import testRepo from '$lib/services/backends/fs/test';
-import { gitBackendServices } from '$lib/services/backends/git/services';
+import { gitBackendServices, loadGitBackendService } from '$lib/services/backends/git/services';
 import { cmsConfig } from '$lib/services/config';
+
+vi.mock('$lib/services/app/additions', async (importOriginal) => {
+  /** @type {typeof import('$lib/services/app/additions')} */
+  const original = await importOriginal();
+
+  return { ...original, loadAdditions: vi.fn(original.loadAdditions) };
+});
+
+vi.mock('$lib/services/backends/git/services', async (importOriginal) => {
+  /** @type {typeof import('$lib/services/backends/git/services')} */
+  const original = await importOriginal();
+
+  return { ...original, loadGitBackendService: vi.fn(original.loadGitBackendService) };
+});
 
 describe('Backend Services Index', () => {
   beforeEach(() => {
@@ -64,6 +79,56 @@ describe('Backend Services Index', () => {
 
     test('returns nothing for an unknown backend', async () => {
       await expect(loadBackendService('unknown')).resolves.toBeUndefined();
+    });
+
+    test('loads the Additions chunk and the Git backend in parallel', async () => {
+      const { promise: additionsLoading, resolve: resolveAdditions } = Promise.withResolvers();
+
+      vi.mocked(loadAdditions).mockReturnValueOnce(additionsLoading);
+
+      const promise = loadBackendService('gitlab');
+
+      expect(loadAdditions).toHaveBeenCalledOnce();
+      expect(loadGitBackendService).toHaveBeenCalledWith('gitlab');
+      resolveAdditions(undefined);
+      await expect(promise).resolves.toBe(gitBackendServices.gitlab);
+    });
+
+    test('loads the Additions chunk and the local backend’s remote in parallel', async () => {
+      cmsConfig.current = /** @type {any} */ ({ backend: { name: 'gitea' } });
+
+      const { promise: additionsLoading, resolve: resolveAdditions } = Promise.withResolvers();
+
+      vi.mocked(loadAdditions).mockReturnValueOnce(additionsLoading);
+
+      const promise = loadBackendService('local');
+
+      expect(loadGitBackendService).toHaveBeenCalledWith('gitea');
+      resolveAdditions(undefined);
+      await expect(promise).resolves.toBe(local);
+    });
+
+    test('throws the error of the first chunk that fails, in the order they were loaded', async () => {
+      const additionsError = new Error('additions');
+      const gitError = new Error('git');
+
+      vi.mocked(loadAdditions).mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            setTimeout(() => reject(additionsError), 10);
+          }),
+      );
+      vi.mocked(loadGitBackendService).mockRejectedValueOnce(gitError);
+
+      await expect(loadBackendService('gitlab')).rejects.toBe(additionsError);
+    });
+
+    test('throws the error of the Git backend if the Additions chunk loads', async () => {
+      const gitError = new Error('git');
+
+      vi.mocked(loadGitBackendService).mockRejectedValueOnce(gitError);
+
+      await expect(loadBackendService('gitlab')).rejects.toBe(gitError);
     });
   });
 

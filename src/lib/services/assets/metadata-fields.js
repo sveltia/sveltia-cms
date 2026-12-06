@@ -185,14 +185,16 @@ export const getSelectOptions = ({ options }, value) =>
  * every locale, and the labels of the options of the `select` values. Numbers and booleans aren’t
  * matched.
  * @param {Record<string, any> | undefined} values Values keyed by property name.
+ * @param {NormalizedAssetMetadataField[]} [fields] Properties from {@link getAssetMetadataFields},
+ * if already at hand.
  * @returns {string[]} Text.
  */
-export const getCustomFieldSearchText = (values) => {
+export const getCustomFieldSearchText = (values, fields = getAssetMetadataFields()) => {
   if (!values) {
     return [];
   }
 
-  return getAssetMetadataFields().flatMap((field) => {
+  return fields.flatMap((field) => {
     const value = getFieldValue(values, field.name);
 
     if (typeof value === 'string') {

@@ -4,7 +4,7 @@ import { decodeBase64, getPathInfo } from '@sveltia/utils/file';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { isAdditionsEnabled } from '$lib/services/app/additions';
-import { _resetApiSettings } from '$lib/services/backends/git/gitea/api';
+import { _resetApiSettings, getApiSettings } from '$lib/services/backends/git/gitea/api';
 import {
   getWorkflowRepository,
   initOpenAuthoring,
@@ -126,6 +126,32 @@ describe('Gitea Files Service', () => {
   });
 
   describe('fetchFileList', () => {
+    beforeEach(async () => {
+      // The list asks for the API settings in the meantime; have them cached already, so the tests
+      // below only see the requests for the list
+      vi.mocked(fetchAPI).mockResolvedValueOnce({});
+      await getApiSettings();
+      vi.mocked(fetchAPI).mockClear();
+    });
+
+    test('should ask for the API settings while the list is fetched', async () => {
+      _resetApiSettings();
+      vi.mocked(fetchAPI).mockImplementation(async (path) => {
+        if (path === '/settings/api') {
+          throw new Error('Not Found');
+        }
+
+        return { tree: [], truncated: false };
+      });
+
+      // A failure is ignored, as the settings are asked for again when the contents are fetched
+      await expect(fetchFileList()).resolves.toEqual([]);
+      expect(fetchAPI).toHaveBeenCalledWith('/settings/api');
+      expect(fetchAPI).toHaveBeenCalledWith(
+        '/repos/test-owner/test-repo/git/trees/main?recursive=1&page=1',
+      );
+    });
+
     test('should fetch file list without pagination', async () => {
       const mockTree = [
         { type: 'blob', path: 'file1.md', sha: 'abc123', size: 100 },

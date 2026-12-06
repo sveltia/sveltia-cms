@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
 
-import { applyCustomFieldSchemas } from './custom-fields';
+import { applyCustomFieldSchemas, getCustomFieldSchemaSignature } from './custom-fields';
 
 /**
  * A stand-in for the published schema, holding only what the function touches.
@@ -128,5 +128,15 @@ describe('config/schema/custom-fields', () => {
     const schema = { definitions: { CmsConfig: { type: 'object' } } };
 
     expect(applyCustomFieldSchemas(schema)).toBe(schema);
+  });
+
+  test('lists the field types registered with a schema, each followed by its schema', () => {
+    const schema = { properties: { max: { type: 'integer' } } };
+
+    register('plain');
+    register('rating', schema);
+
+    expect(getCustomFieldSchemaSignature()).toEqual(['rating', schema]);
+    expect(getCustomFieldSchemaSignature()[1]).toBe(schema);
   });
 });

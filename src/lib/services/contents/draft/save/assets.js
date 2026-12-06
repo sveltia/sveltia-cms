@@ -452,12 +452,14 @@ export const replaceBlobURL = async ({
   // A replacing file overwrites the existing asset whose name only differs in case or in the
   // Unicode normalization form, e.g. `Photo.jpg` and `photo.jpg`, rather than being added next to
   // it, as the two would clash on a case-insensitive file system
-  const replacedName = replacing
-    ? assetNamesInSameFolder.find((name) => foldFileName(name) === foldFileName(fileName))
+  const replacedAsset = replacing
+    ? getAssetsByDirName(resolvedInternalPath).find(
+        (asset) => foldFileName(asset.name) === foldFileName(fileName),
+      )
     : undefined;
 
-  if (replacedName) {
-    fileName = replacedName;
+  if (replacedAsset) {
+    fileName = replacedAsset.name;
   }
 
   const assetPath = resolvedInternalPath ? `${resolvedInternalPath}/${fileName}` : fileName;
@@ -466,11 +468,12 @@ export const replaceBlobURL = async ({
   // folder the CMS itself is served from are read-only, like they are in the Asset Library
   assertOutsideCmsFolders([assetPath]);
 
-  changes.push({
-    action: replacedName ? 'update' : 'create',
-    path: assetPath,
-    data: file,
-  });
+  changes.push(
+    replacedAsset
+      ? // The SHA of the replaced asset spares a backend looking it up, e.g. Gitea, which needs it
+        { action: 'update', path: assetPath, previousSha: replacedAsset.sha, data: file }
+      : { action: 'create', path: assetPath, data: file },
+  );
 
   // The metadata of the file, e.g. the credit of a stock photo, goes in a file of its own. It takes
   // the place of one left for the asset being replaced, or by an asset deleted outside the CMS,

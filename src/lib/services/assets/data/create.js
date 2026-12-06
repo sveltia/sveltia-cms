@@ -27,9 +27,10 @@ import { createPath, foldFileName } from '$lib/services/utils/file';
  * file that overwrites an existing asset — because the user picked that asset to be replaced, or
  * because they chose to overwrite a same-named file — takes over the asset’s name and path.
  * @param {UploadingAssets} uploadingAssets Assets to be uploaded.
- * @returns {{ action: CommitAction, name: string, path: string, file: File }[]} An array of objects
- * representing the files to be uploaded, each containing the action type, name, path, and file
- * object.
+ * @returns {{
+ * action: CommitAction, name: string, path: string, previousSha?: string, file: File
+ * }[]} An array of objects representing the files to be uploaded, each containing the action type,
+ * name, path, the blob SHA of the replaced asset if any, and file object.
  */
 export const createFileList = (uploadingAssets) => {
   const { files, originalAssets, replaceDuplicates = false } = uploadingAssets;
@@ -88,6 +89,8 @@ export const createFileList = (uploadingAssets) => {
       action: /** @type {CommitAction} */ (replacedAsset ? 'update' : 'create'),
       name: fileName,
       path: replacedAsset?.path ?? createPath([dirPath, fileName]),
+      // The SHA of the replaced asset spares a backend looking it up, e.g. Gitea, which needs it
+      previousSha: replacedAsset?.sha,
       file,
     };
   });
@@ -141,7 +144,12 @@ export const prepareAssetChanges = (uploadingAssets) => {
         /** @type {Asset} */ ({ name, path, size: file.size, kind: getAssetKind(name), folder }),
     ),
     changes: [
-      ...fileList.map(({ action, path, file }) => ({ action, path, data: file })),
+      ...fileList.map(({ action, path, previousSha, file }) => ({
+        action,
+        path,
+        previousSha,
+        data: file,
+      })),
       ...metadataChanges,
     ],
   };

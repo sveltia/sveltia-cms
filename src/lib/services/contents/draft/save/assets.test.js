@@ -2804,7 +2804,9 @@ describe('Test replaceBlobURL()', () => {
     const mockFile = new File(['test content'], 'photo.jpg', { type: 'image/jpeg' });
     const blobURL = 'blob:http://localhost:5173/replace-123';
 
-    vi.mocked(getAssetsByDirName).mockReturnValue(/** @type {any} */ ([{ name: 'photo.jpg' }]));
+    vi.mocked(getAssetsByDirName).mockReturnValue(
+      /** @type {any} */ ([{ name: 'photo.jpg', sha: 'old-sha' }]),
+    );
 
     const draft = createPostDraft();
     const folder = createImagesFolder();
@@ -2831,6 +2833,8 @@ describe('Test replaceBlobURL()', () => {
     expect(changes).toHaveLength(1);
     expect(changes[0].action).toBe('update');
     expect(changes[0].path).toBe('static/images/photo.jpg');
+    // The SHA of the replaced asset comes with the change, so the backend needn’t look it up
+    expect(changes[0].previousSha).toBe('old-sha');
     expect(content.image).toBe('/images/photo.jpg');
   });
 

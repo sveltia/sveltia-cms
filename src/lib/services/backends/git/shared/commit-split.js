@@ -1,3 +1,4 @@
+import { encodeBase64 } from '@sveltia/utils/file';
 import { sleep } from '@sveltia/utils/misc';
 
 import {
@@ -8,20 +9,93 @@ import {
 import { isUploadFailure } from '$lib/services/backends/git/shared/commit-errors';
 import { assertBranchNotMoved } from '$lib/services/backends/git/shared/commits';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
+import { getByteSize } from '$lib/services/utils/file';
+import { mapConcurrently } from '$lib/services/utils/scheduling';
 
 /**
  * @import { FileChange } from '$lib/types/private';
  */
 
 /**
- * A file addition in a commit, along with the change it comes from.
+ * A file addition in a commit, along with the change it comes from. The contents aren’t encoded
+ * until the commit that sends the file is made, see {@link encodeAdditions}, so a large changeset
+ * isn’t held in memory twice, as the files and as their encoded copies, all at once.
  * @typedef {object} FileAddition
  * @property {number} index Index of the addition in the changeset. The GitHub backend uses it to
  * alias the file in the query for its new SHA; the GitLab backend to find the change it comes from.
  * @property {string} path File path.
- * @property {string} contents File contents, Base64-encoded unless the backend sends text as is.
+ * @property {number} size Size of the encoded file contents, which the commits are planned with.
  * @property {FileChange['data']} data Original file data.
  */
+
+/**
+ * A file addition with its encoded contents, ready to be sent.
+ * @typedef {FileAddition & { contents: string }} EncodedFileAddition
+ */
+
+/**
+ * Options for encoding the file contents.
+ * @typedef {object} EncodingOptions
+ * @property {boolean} [encodeText] Whether a text file is Base64-encoded too. Default: `true`. The
+ * GitLab backend sends text as is.
+ */
+
+/**
+ * Number of files read and encoded at the same time. Reading thousands of files at once makes
+ * Chrome fail with `NotReadableError`, and the encoded copies would all be held in memory together.
+ */
+export const ENCODING_CONCURRENCY = 4;
+
+/**
+ * Get the size of the given file data once encoded for a commit request, without encoding it: the
+ * length of the Base64 string, or of the text itself if it’s sent as is.
+ * @param {FileChange['data']} data File data. `undefined` is taken as an empty file.
+ * @param {EncodingOptions} [options] Options.
+ * @returns {number} Size.
+ */
+export const getEncodedSize = (data = '', { encodeText = true } = {}) =>
+  typeof data === 'string' && !encodeText ? data.length : 4 * Math.ceil(getByteSize(data) / 3);
+
+/**
+ * Encode the given file data for a commit request.
+ * @param {FileChange['data']} data File data. `undefined` is taken as an empty file.
+ * @param {EncodingOptions} [options] Options.
+ * @returns {Promise<string>} Base64-encoded contents, or the text itself if it’s sent as is.
+ */
+export const encodeContents = async (data = '', { encodeText = true } = {}) =>
+  typeof data === 'string' && !encodeText ? data : encodeBase64(data);
+
+/**
+ * Create a file addition, sized but not encoded yet.
+ * @param {object} args Arguments.
+ * @param {number} args.index Index of the addition in the changeset.
+ * @param {string} args.path File path.
+ * @param {FileChange['data']} args.data File data.
+ * @param {EncodingOptions} [options] Options.
+ * @returns {FileAddition} Addition.
+ */
+export const createAddition = ({ index, path, data }, options) => ({
+  index,
+  path,
+  size: getEncodedSize(data, options),
+  data,
+});
+
+/**
+ * Encode the contents of the given additions, a few files at a time, for the commit about to send
+ * them. The encoded copies are returned rather than kept on the additions, so they can be released
+ * once the commit has been made.
+ * @param {FileAddition[]} additions File additions.
+ * @param {EncodingOptions} [options] Options.
+ * @returns {Promise<EncodedFileAddition[]>} Additions with their encoded contents, in the same
+ * order.
+ */
+export const encodeAdditions = (additions, options) =>
+  mapConcurrently(
+    additions,
+    async (addition) => ({ ...addition, contents: await encodeContents(addition.data, options) }),
+    { concurrency: ENCODING_CONCURRENCY },
+  );
 
 /**
  * Sort file additions in the order they are committed. Assets come first and text files like
@@ -53,11 +127,11 @@ export const takeAdditions = (queue, maxSize) => {
   const group = [];
   let size = 0;
 
-  while (queue.length && (!group.length || size + queue[0].contents.length <= maxSize)) {
+  while (queue.length && (!group.length || size + queue[0].size <= maxSize)) {
     const addition = /** @type {FileAddition} */ (queue.shift());
 
     group.push(addition);
-    size += addition.contents.length;
+    size += addition.size;
   }
 
   return group;
@@ -68,8 +142,7 @@ export const takeAdditions = (queue, maxSize) => {
  * @param {FileAddition[]} additions File additions.
  * @returns {number} Total size of their encoded contents.
  */
-export const getPayloadSize = (additions) =>
-  additions.reduce((total, { contents }) => total + contents.length, 0);
+export const getPayloadSize = (additions) => additions.reduce((total, { size }) => total + size, 0);
 
 /**
  * Estimate how many commits are left to make for the given additions at the given commit size. The

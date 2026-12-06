@@ -6,6 +6,22 @@ import { prepareSchema } from '$lib/services/config/schema/transform';
 import { compileSchema } from '$lib/services/config/schema/validator';
 
 /**
+ * Validator of a JSON schema against the JSON Schema meta-schema, compiled once it’s needed.
+ * @type {((schema: any) => any[]) | undefined}
+ */
+let validateSchema;
+
+/**
+ * Get the field types registered with a schema, and their schemas, which tell whether a schema
+ * extended with them, see {@link applyCustomFieldSchemas}, is still up to date.
+ * @returns {any[]} Field type names, each followed by its schema.
+ */
+export const getCustomFieldSchemaSignature = () =>
+  [...customFieldTypeRegistry].flatMap(([name, { schema }]) =>
+    isObject(schema) ? [name, schema] : [],
+  );
+
+/**
  * Build a conditional schema for each field type registered with a schema, applying that schema to
  * the fields that use the type. A schema that can’t be compiled is dropped with a warning, so one
  * bad registration can’t stop the rest of the configuration from being validated.
@@ -14,8 +30,6 @@ import { compileSchema } from '$lib/services/config/schema/validator';
 const getCustomFieldSchemas = () => {
   /** @type {Record<string, any>[]} */
   const schemas = [];
-  /** @type {((schema: any) => any[]) | undefined} */
-  let validateSchema;
 
   customFieldTypeRegistry.forEach(({ schema }, name) => {
     if (!isObject(schema)) {

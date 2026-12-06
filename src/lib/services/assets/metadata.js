@@ -225,20 +225,42 @@ export const createAssetMetadata = ({ credit, source, license }) =>
 export const serializeAssetMetadata = (metadata) => `${JSON.stringify(metadata, null, 2)}\n`;
 
 /**
+ * Metadata parsed from each metadata file, keyed by file path, along with the text it was parsed
+ * from. A file whose text hasn’t changed when the files are replaced keeps its metadata object, so
+ * the files aren’t all parsed again, and the caches keyed by the object, like the searchable text,
+ * stay valid. The text is compared rather than the Git object ID, which is unknown for a file just
+ * saved. Replaced along with the index, so a removed file isn’t kept.
+ * @type {Map<string, { text: string | undefined, metadata: AssetMetadata | undefined }>}
+ */
+let parsedMetadataCache = new Map();
+
+/**
  * Index of the metadata of the assets, keyed by asset path, rebuilt when the metadata files are
  * replaced. A file that can’t be read is left out.
  * @type {() => Map<string, AssetMetadata>}
  */
 const getAssetMetadataMap = memoizeOnSource(
   () => assetMetadataFiles.current,
-  (files) =>
-    new Map(
-      files.flatMap(({ path, text }) => {
-        const metadata = parseAssetMetadata(text);
+  (files) => {
+    const previousCache = parsedMetadataCache;
 
-        return metadata ? [[getAssetPathFromMetadataPath(path), metadata]] : [];
+    parsedMetadataCache = new Map(
+      files.map(({ path, text }) => {
+        const cached = previousCache.get(path);
+
+        return [
+          path,
+          cached && cached.text === text ? cached : { text, metadata: parseAssetMetadata(text) },
+        ];
       }),
-    ),
+    );
+
+    return new Map(
+      [...parsedMetadataCache].flatMap(([path, { metadata }]) =>
+        metadata ? [[getAssetPathFromMetadataPath(path), metadata]] : [],
+      ),
+    );
+  },
 );
 
 /**

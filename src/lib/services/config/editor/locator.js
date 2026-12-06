@@ -95,6 +95,41 @@ export const getCandidatePaths = (url) => {
 };
 
 /**
+ * Parsed configurations of the served files, which are compared with every file read while the
+ * configuration file is looked for, so each is only parsed once.
+ * @type {WeakMap<ConfigFileSource, { text: string, parsed: { config: any } | undefined }>}
+ */
+const parsedSources = new WeakMap();
+
+/**
+ * Parse the configuration the site serves, once for each file.
+ * @param {ConfigFileSource} source The configuration file the site serves.
+ * @returns {{ config: any } | undefined} Parsed configuration, or `undefined` if it can’t be
+ * parsed.
+ */
+const parseSource = (source) => {
+  const { text, type } = source;
+  const cached = parsedSources.get(source);
+
+  if (cached?.text === text) {
+    return cached.parsed;
+  }
+
+  /** @type {{ config: any } | undefined} */
+  let parsed;
+
+  try {
+    parsed = { config: parseConfigText(text, type) };
+  } catch {
+    parsed = undefined;
+  }
+
+  parsedSources.set(source, { text, parsed });
+
+  return parsed;
+};
+
+/**
  * Check whether a file in the repository holds the configuration the site serves: the same text, or
  * the same configuration written differently, or the change saved with the configuration editor
  * that is used until it’s deployed.
@@ -107,8 +142,14 @@ export const isSameConfig = (text, source) => {
     return true;
   }
 
+  const parsedSource = parseSource(source);
+
+  if (!parsedSource) {
+    return false;
+  }
+
   try {
-    return equal(parseConfigText(text, source.type), parseConfigText(source.text, source.type));
+    return equal(parseConfigText(text, source.type), parsedSource.config);
   } catch {
     return false;
   }
@@ -205,12 +246,19 @@ const findSourceOfBuildCopy = async ({ path }, context) =>
     : undefined;
 
 /**
+ * How many of the likely paths are read at once. With a Git backend, reading a missing file takes a
+ * few requests, and the file is usually at one of the first paths, so they’re read in small batches
+ * rather than all at once.
+ */
+const READ_BATCH_SIZE = 6;
+
+/**
  * Find the configuration file the site serves in the repository. The CMS only knows the URL the
  * file is served at, so it’s looked for where it was found before, then at the likely paths, see
- * {@link getCandidatePaths}, which are read one at a time, the likeliest first: with a Git backend,
- * reading a missing file takes a few requests, and the file is usually at one of the first paths. A
- * file holding the served configuration is taken; failing that, the first file found at a likely
- * path, which may hold a change that hasn’t been deployed yet.
+ * {@link getCandidatePaths}, which are read a few at a time, see {@link READ_BATCH_SIZE}, the
+ * likeliest first. A file holding the served configuration is taken, and its path remembered, so
+ * it’s found right away next time; failing that, the first file found at a likely path, which may
+ * hold a change that hasn’t been deployed yet.
  * @param {object} args Arguments.
  * @param {ConfigFileSource} args.source The configuration file the site serves.
  * @param {(path: string) => Promise<string | undefined>} args.fetchFileText Function to read a file
@@ -236,17 +284,28 @@ export const locateConfigFile = async ({ source, fetchFileText }) => {
     }
   }
 
-  // eslint-disable-next-line no-restricted-syntax
-  for (const path of getCandidatePaths(source.url)) {
-    // eslint-disable-next-line no-await-in-loop
-    const file = await readConfigFile(path, context);
+  const paths = getCandidatePaths(source.url);
 
-    if (file?.matched) {
+  for (let index = 0; index < paths.length; index += READ_BATCH_SIZE) {
+    // eslint-disable-next-line no-await-in-loop
+    const files = await Promise.all(
+      paths.slice(index, index + READ_BATCH_SIZE).map((path) => readConfigFile(path, context)),
+    );
+
+    // The first match in the order of the paths, whichever was read first
+    const matched = files.find((file) => file?.matched);
+
+    if (matched) {
       // eslint-disable-next-line no-await-in-loop
-      return (await findSourceOfBuildCopy(file, context)) ?? file;
+      const file = (await findSourceOfBuildCopy(matched, context)) ?? matched;
+
+      // eslint-disable-next-line no-await-in-loop
+      await rememberConfigFilePath(source.url, file.path);
+
+      return file;
     }
 
-    unmatched ??= file;
+    unmatched ??= files.find(Boolean);
   }
 
   return unmatched;

@@ -83,16 +83,27 @@ export const updateCache = async ({ changes, commit }) => {
         return;
       }
 
+      // An asset moved without its data, on a backend that doesn’t need the bytes, keeps its size
+      const previousInfo =
+        action === 'move' && data === undefined
+          ? /** @type {RepositoryFileInfo | undefined} */ (await cacheDB.get(previousPath))
+          : undefined;
+
       // Delete the previous file from the cache if the action is `move`
       if (action === 'move') {
         await cacheDB.delete(previousPath);
       }
 
+      // A file moved without data whose size isn’t known is left for the next load to fetch
+      if (data === undefined && !previousInfo) {
+        return;
+      }
+
       /** @type {RepositoryFileInfo} */
       const fileInfo = {
         sha: files[path]?.sha,
-        // Only a deletion, handled above, comes without data
-        size: getByteSize(/** @type {string | File} */ (data)),
+        // Only a deletion, handled above, and a move, whose size is known, come without data
+        size: previousInfo ? previousInfo.size : getByteSize(/** @type {string | File} */ (data)),
         text: typeof data === 'string' ? data : undefined,
         meta,
       };

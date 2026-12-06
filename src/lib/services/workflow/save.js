@@ -188,6 +188,10 @@ export const applyCommitToFiles = (files, changes, commit) => {
   };
 
   changes.forEach(({ action, path, previousPath, data }) => {
+    // A file moved without its data, on a backend that doesn’t need the bytes, keeps its size if
+    // the branch already had it
+    const previousSize = previousPath ? fileMap.get(previousPath)?.size : undefined;
+
     if (previousPath) {
       remove(previousPath);
     }
@@ -203,7 +207,7 @@ export const applyCommitToFiles = (files, changes, commit) => {
     fileMap.set(path, {
       path,
       sha: commit.files[path]?.sha ?? '',
-      size: typeof data === 'string' ? new Blob([data]).size : (data?.size ?? 0),
+      size: typeof data === 'string' ? new Blob([data]).size : (data?.size ?? previousSize ?? 0),
       text,
       deleted: false,
     });

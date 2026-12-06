@@ -205,6 +205,7 @@ describe('save', () => {
 
     beforeEach(async () => {
       mockCacheDB = {
+        get: vi.fn(),
         delete: vi.fn(),
         set: vi.fn(),
       };
@@ -282,6 +283,50 @@ describe('save', () => {
         size: 1024,
         text: undefined,
         meta: { commitAuthor: author, commitDate: date },
+      });
+    });
+
+    test('should keep the size of an asset moved without its data', async () => {
+      const date = new Date();
+
+      mockCacheDB.get.mockImplementation(async (/** @type {string} */ path) =>
+        path === 'images/old.jpg' ? { sha: 'asset-sha', size: 2048, meta: {} } : undefined,
+      );
+
+      await updateCache({
+        changes: [
+          {
+            action: 'move',
+            path: 'images/new.jpg',
+            previousPath: 'images/old.jpg',
+            previousSha: 'asset-sha',
+          },
+          // Nothing is known about this one, so it’s left for the next load to fetch
+          {
+            action: 'move',
+            path: 'images/b.jpg',
+            previousPath: 'images/a.jpg',
+            previousSha: 'a-sha',
+          },
+        ],
+        commit: {
+          sha: 'commit-sha',
+          files: {
+            'images/new.jpg': { sha: 'asset-sha' },
+            'images/b.jpg': { sha: 'a-sha' },
+          },
+          author: undefined,
+          date,
+        },
+      });
+
+      expect(mockCacheDB.delete).toHaveBeenCalledWith('images/old.jpg');
+      expect(mockCacheDB.delete).toHaveBeenCalledWith('images/a.jpg');
+      expect(mockCacheDB.set).toHaveBeenCalledExactlyOnceWith('images/new.jpg', {
+        sha: 'asset-sha',
+        size: 2048,
+        text: undefined,
+        meta: { commitAuthor: undefined, commitDate: date },
       });
     });
 

@@ -411,6 +411,43 @@ describe('ConfigEditor', () => {
     await expect.poll(tryToLeave).toBe(false);
   });
 
+  test('compares a date in the configuration as it is, without changes', async () => {
+    const session = createReadySession();
+
+    // A TOML date is a `Date` subclass, which the draft keeps rather than proxies
+    Object.assign(/** @type {any} */ (session).config, { date: new Date('2026-01-01') });
+    await renderEditor(session);
+    await expect.element(siteURL).toHaveValue('https://example.com');
+    await expect.element(saveButton).toBeDisabled();
+    expect(tryToLeave()).toBe(false);
+
+    await siteURL.fill('https://example.org');
+    await expect.element(saveButton).toBeEnabled();
+  });
+
+  test('forgets the kept changes once they’re discarded', async () => {
+    vi.mocked(openConfigFile).mockResolvedValue(createReadySession());
+
+    const first = await render(ConfigEditor, { title: 'CMS Configuration' });
+
+    await siteURL.fill('https://example.org');
+    first.unmount();
+
+    const second = await render(ConfigEditor, { title: 'CMS Configuration' });
+
+    await expect.element(siteURL).toHaveValue('https://example.org');
+    await discardButton.click();
+    await page
+      .getByRole('alertdialog', { name: 'Discard' })
+      .getByRole('button', { name: 'Discard' })
+      .click();
+    await expect.element(siteURL).toHaveValue('https://example.com');
+    second.unmount();
+
+    await render(ConfigEditor, { title: 'CMS Configuration' });
+    await expect.element(siteURL).toHaveValue('https://example.com');
+  });
+
   test('keeps the changes when the section is left, for as long as the file is the same', async () => {
     vi.mocked(openConfigFile).mockResolvedValue(createReadySession());
 

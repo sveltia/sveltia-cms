@@ -205,4 +205,18 @@ describe('getCustomFieldSearchText()', () => {
       }),
     ).toEqual(['Hokkaido', '北海道', 'Shot at dawn', 'lively', 'Lively']);
   });
+
+  test('uses the given properties instead of reading the configuration', () => {
+    const fields = getAssetMetadataFields();
+
+    expect(fields).toEqual([]);
+
+    vi.mocked(getDefaultMediaLibraryOptions).mockReturnValue(
+      /** @type {any} */ ({ config: { fields: FIELDS } }),
+    );
+
+    // The given empty list wins over the configured properties
+    expect(getCustomFieldSearchText({ notes: 'Shot at dawn' }, fields)).toEqual([]);
+    expect(getCustomFieldSearchText({ notes: 'Shot at dawn' })).toEqual(['Shot at dawn']);
+  });
 });

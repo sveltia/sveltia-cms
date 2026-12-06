@@ -436,6 +436,42 @@ describe('shared fork service', () => {
       expect(forkedRepository.current).toEqual(fork);
     });
 
+    test('looks up the fork while the branch name is resolved', async () => {
+      const args = createArgs({ existingFork: fork });
+      const branch = Promise.withResolvers();
+
+      args.fetchDefaultBranchName.mockReturnValue(branch.promise);
+
+      const promise = setUpForkFor(args);
+
+      await vi.waitFor(() => expect(args.fetchDefaultBranchName).toHaveBeenCalledOnce());
+      expect(args.fetchFork).toHaveBeenCalledOnce();
+      // The fork isn’t prepared until the branch name is known
+      expect(args.prepareFork).not.toHaveBeenCalled();
+      branch.resolve(undefined);
+      await promise;
+      expect(args.prepareFork).toHaveBeenCalledWith(fork);
+      expect(forkedRepository.current).toEqual(fork);
+    });
+
+    test('reports a failure to resolve the branch name over a failed fork lookup', async () => {
+      const args = createArgs();
+
+      args.fetchDefaultBranchName.mockRejectedValue(new Error('Branch not found'));
+      args.fetchFork.mockRejectedValue(new Error('Fork lookup failed'));
+
+      await expect(setUpForkFor(args)).rejects.toThrow('Branch not found');
+    });
+
+    test('reports a failed fork lookup once the branch name is resolved', async () => {
+      const args = createArgs();
+
+      args.fetchFork.mockRejectedValue(new Error('Fork lookup failed'));
+
+      await expect(setUpForkFor(args)).rejects.toThrow('Fork lookup failed');
+      expect(args.createFork).not.toHaveBeenCalled();
+    });
+
     test('works without the optional hooks', async () => {
       const args = createArgs({ existingFork: fork });
 

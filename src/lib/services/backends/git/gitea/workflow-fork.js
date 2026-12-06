@@ -205,13 +205,19 @@ export const fetchForkBranchFileList = async (pullRequest) => {
  * @returns {Promise<WorkflowPullRequest[]>} Branches, with their pull requests and changed files.
  */
 export const fetchForkPullRequests = async () => {
+  // The pull requests are listed at the same time as the branches, rather than after them. They go
+  // unused, and a failure to list them is ignored, if there turns out to be no workflow branch
+  const pullRequestsPromise = fetchForkPullRequestMap();
+
+  pullRequestsPromise.catch(() => {});
+
   const nodes = await fetchForkBranchList();
 
   if (!nodes.length) {
     return [];
   }
 
-  const pullRequests = await fetchForkPullRequestMap();
+  const pullRequests = await pullRequestsPromise;
   /** @type {Map<number, string | undefined>} */
   const mergedHeads = new Map();
 

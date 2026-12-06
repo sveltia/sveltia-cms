@@ -302,10 +302,10 @@ export const runOpenAuthoringSetUp = async (setUp) => {
  * @param {() => Promise<A>} args.fetchAccess Function to read the signed-in user’s access to the
  * configured repository.
  * @param {() => Promise<unknown>} [args.fetchDefaultBranchName] Function to resolve the branch name
- * once the user turns out to be a contributor, before the fork is looked up, if the fork needs it.
- * It’s otherwise resolved later in the data load.
+ * once the user turns out to be a contributor, before an existing fork is prepared, if that needs
+ * it. It’s otherwise resolved later in the data load.
  * @param {() => Promise<RepositoryPath | undefined>} args.fetchFork Function to look up the user’s
- * existing fork.
+ * existing fork. It runs alongside `fetchDefaultBranchName`, so it mustn’t rely on the branch name.
  * @param {(fork: RepositoryPath) => Promise<void>} [args.prepareFork] Function to bring an existing
  * fork up to date, or check it’s usable, before it’s taken.
  * @param {(access: A) => boolean | Promise<boolean>} args.fetchForkingAllowed Function to tell
@@ -323,11 +323,17 @@ export const setUpForkFor = async (args) => {
     return;
   }
 
+  // The fork is looked up by the repository’s owner and name, not its branch, so it’s looked up
+  // while the branch name is resolved. A failure to resolve the branch is still reported first
+  const forkPromise = fetchFork();
+
+  forkPromise.catch(() => undefined);
+
   if (!repository.branch) {
     await args.fetchDefaultBranchName?.();
   }
 
-  const existingFork = await fetchFork();
+  const existingFork = await forkPromise;
 
   if (existingFork) {
     await prepareFork?.(existingFork);

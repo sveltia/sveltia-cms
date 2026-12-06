@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { parseConfigText } from '$lib/services/config/loader';
+
 import {
   CONFIG_FILE_PATHS_STORAGE_KEY,
   getCandidatePaths,
@@ -17,6 +19,13 @@ const { mockStorage, mockGetActivePendingConfigText } = vi.hoisted(() => ({
 }));
 
 vi.mock('@sveltia/utils/storage', () => ({ LocalStorage: mockStorage }));
+vi.mock('$lib/services/config/loader', async (importOriginal) => {
+  const original = /** @type {typeof import('$lib/services/config/loader')} */ (
+    await importOriginal()
+  );
+
+  return { ...original, parseConfigText: vi.fn(original.parseConfigText) };
+});
 vi.mock('$lib/services/config/pending', () => ({
   getActivePendingConfigText: mockGetActivePendingConfigText,
 }));
@@ -85,6 +94,26 @@ describe('isSameConfig()', () => {
   test('rejects another configuration or a broken file', () => {
     expect(isSameConfig('backend: { name: gitlab }', SOURCE)).toBe(false);
     expect(isSameConfig('backend: [', SOURCE)).toBe(false);
+  });
+
+  test('parses the served configuration only once', () => {
+    const source = { ...SOURCE };
+
+    expect(isSameConfig('backend: { name: github }', source)).toBe(true);
+    expect(isSameConfig('backend: { name: gitlab }', source)).toBe(false);
+    expect(vi.mocked(parseConfigText).mock.calls.filter(([text]) => text === TEXT)).toHaveLength(1);
+
+    // Unless it has changed
+    source.text = 'backend: { name: gitlab }\n';
+
+    expect(isSameConfig('backend: { name: gitlab }', source)).toBe(true);
+  });
+
+  test('rejects any file when the served configuration can’t be parsed', () => {
+    const source = { ...SOURCE, text: 'backend: [' };
+
+    expect(isSameConfig('backend: { name: github }', source)).toBe(false);
+    expect(isSameConfig('backend: { name: github }', source)).toBe(false);
   });
 });
 
@@ -226,7 +255,7 @@ describe('locateConfigFile()', () => {
     });
   });
 
-  test('reads the paths one at a time, stopping at the first match', async () => {
+  test('reads the paths a few at a time, stopping at the first match', async () => {
     const fetchFileText = createReader({ 'public/admin/config.yml': TEXT });
 
     await expect(locateConfigFile({ source: SOURCE, fetchFileText })).resolves.toMatchObject({
@@ -235,10 +264,50 @@ describe('locateConfigFile()', () => {
     });
     // The source of a build copy is looked for in `static`
     expect(fetchFileText.mock.calls.map(([path]) => path)).toEqual([
-      'admin/config.yml',
-      'public/admin/config.yml',
+      ...getCandidatePaths(URL).slice(0, 6),
       'static/admin/config.yml',
     ]);
+  });
+
+  test('takes the first match in the order of the paths, whichever is read first', async () => {
+    /** @type {Record<string, number>} */
+    const delays = { 'src/admin/config.yml': 20, 'docs/admin/config.yml': 0 };
+
+    const fetchFileText = vi.fn(
+      (path) =>
+        new Promise((resolve) => {
+          setTimeout(() => {
+            resolve(path in delays ? TEXT : undefined);
+          }, delays[path] ?? 0);
+        }),
+    );
+
+    await expect(locateConfigFile({ source: SOURCE, fetchFileText })).resolves.toMatchObject({
+      path: 'src/admin/config.yml',
+    });
+  });
+
+  test('reads the next batch of paths when none matches', async () => {
+    const fetchFileText = createReader({ 'docs/.vuepress/public/admin/config.yml': TEXT });
+
+    await expect(locateConfigFile({ source: SOURCE, fetchFileText })).resolves.toMatchObject({
+      path: 'docs/.vuepress/public/admin/config.yml',
+      matched: true,
+    });
+    expect(fetchFileText).toHaveBeenCalledTimes(12);
+  });
+
+  test('remembers where a matching file is found', async () => {
+    mockStorage.get.mockResolvedValue({ 'https://example.com/other.yml': 'other.yml' });
+
+    const fetchFileText = createReader({ 'static/admin/config.yml': TEXT });
+
+    await locateConfigFile({ source: SOURCE, fetchFileText });
+
+    expect(mockStorage.set).toHaveBeenCalledWith(CONFIG_FILE_PATHS_STORAGE_KEY, {
+      'https://example.com/other.yml': 'other.yml',
+      [URL]: 'static/admin/config.yml',
+    });
   });
 
   test('prefers the source in `static` to its build copy in `public`', async () => {
@@ -263,6 +332,8 @@ describe('locateConfigFile()', () => {
       path: 'public/admin/config.yml',
       matched: false,
     });
+    // A file that doesn’t match isn’t remembered, as a matching one may turn up later
+    expect(mockStorage.set).not.toHaveBeenCalled();
   });
 
   test('returns nothing when no file is found', async () => {

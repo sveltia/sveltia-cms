@@ -79,8 +79,9 @@
 
   const ready = $derived(session?.status === 'ready' ? session : undefined);
   const editable = $derived(!!ready && (ready.file.matched || mismatchConfirmed));
-  // The draft is copied rather than snapshotted, which would turn a TOML date into a string
-  const dirty = $derived(!!ready && !equal(cloneConfig(draft), ready.config));
+  // The draft is compared as it is, without a copy per change: a TOML date in it isn’t proxied, so
+  // it’s still the object from the configuration, which `cloneConfig()` keeps as well
+  const dirty = $derived(!!ready && !equal(draft, ready.config));
   const formId = $props.id();
 
   /**
@@ -146,13 +147,15 @@
 
   onMount(() => {
     openConfigFile().then(start);
-  });
 
-  // Keep the changes when the user leaves the section, so they’re there on coming back
-  $effect(() => {
-    if (ready) {
-      keepDraft(ready.file, dirty ? cloneConfig(draft) : undefined);
-    }
+    // Keep the changes when the user leaves the section, so they’re there on coming back. The
+    // draft is copied only then, and compared here rather than through `dirty`, which a teardown
+    // shouldn’t read
+    return () => {
+      if (session?.status === 'ready') {
+        keepDraft(session.file, equal(draft, session.config) ? undefined : cloneConfig(draft));
+      }
+    };
   });
 
   // Ask before the page with changes is closed or reloaded, except by the reload after saving

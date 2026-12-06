@@ -1,4 +1,7 @@
-import { applyCustomFieldSchemas } from '$lib/services/config/schema/custom-fields';
+import {
+  applyCustomFieldSchemas,
+  getCustomFieldSchemaSignature,
+} from '$lib/services/config/schema/custom-fields';
 import { reportSchemaErrors } from '$lib/services/config/schema/errors';
 import { compileSchema } from '$lib/services/config/schema/validator';
 import { mapValuesDeep } from '$lib/services/utils/object';
@@ -43,6 +46,43 @@ const isMissingContent = ({ instancePath, keyword, params }) =>
     (keyword === 'required' && CONTENT_OPTIONS.includes(params.missingProperty)));
 
 /**
+ * @typedef {(config: any) => SchemaValidationError[]} CompiledValidator
+ */
+
+/**
+ * Validators compiled for each schema variant, the strict or the lenient one, along with the field
+ * types registered with a schema they were extended with, see
+ * {@link getCustomFieldSchemaSignature}.
+ * @type {WeakMap<Record<string, any>, { signature: any[], validate: CompiledValidator }>}
+ */
+const validators = new WeakMap();
+
+/**
+ * Get the function that validates a configuration against a schema, compiled once for the schema
+ * and the field types registered with a schema, as the configuration may be validated many times,
+ * e.g. by the configuration editor. A field type registered later compiles it again.
+ * @param {Record<string, any>} schema Schema.
+ * @returns {CompiledValidator} Function.
+ */
+const getValidator = (schema) => {
+  const signature = getCustomFieldSchemaSignature();
+  const cached = validators.get(schema);
+
+  if (
+    cached?.signature.length === signature.length &&
+    cached.signature.every((item, index) => item === signature[index])
+  ) {
+    return cached.validate;
+  }
+
+  const validate = compileSchema(applyCustomFieldSchemas(schema));
+
+  validators.set(schema, { signature, validate });
+
+  return validate;
+};
+
+/**
  * Validate a CMS configuration against the JSON schema and collect any violation as a
  * configuration error.
  *
@@ -66,11 +106,11 @@ export const validateConfigSchema = ({ config, schemas, collectors, partial = fa
 
     /**
      * Validate the configuration against a schema.
-     * @param {object} schema Schema.
+     * @param {Record<string, any>} schema Schema.
      * @returns {SchemaValidationError[]} Violations.
      */
     const validate = (schema) => {
-      const found = compileSchema(applyCustomFieldSchemas(schema))(target);
+      const found = getValidator(schema)(target);
 
       return partial ? found.filter((error) => !isMissingContent(error)) : found;
     };

@@ -20,6 +20,16 @@ import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-
  */
 
 /**
+ * Configuration the metadata text of the assets is made with, taken once per search rather than
+ * for every asset.
+ * @typedef {object} AssetSearchContext
+ * @property {RelationOption[] | undefined} tagOptions Options to label the tags with, if the tags
+ * come from a collection.
+ * @property {NormalizedAssetMetadataField[] | undefined} fields Custom properties, if any are
+ * configured.
+ */
+
+/**
  * Searchable text of the metadata of the assets, keyed by the metadata object, along with the
  * configuration it was made with, so the credit isn’t parsed again on every keystroke of a search.
  * @type {WeakMap<AssetMetadata, MetadataSearchText>}
@@ -39,7 +49,11 @@ const metadataTextCache = new WeakMap();
  */
 const createMetadataText = (metadata, tagOptions, fields) => {
   const { credit = '', alt = {}, description = {}, license, tags = [] } = metadata;
-  const creditText = new DOMParser().parseFromString(credit, 'text/html').body.textContent;
+
+  // An empty credit, the most common case, isn’t parsed
+  const creditText = credit
+    ? new DOMParser().parseFromString(credit, 'text/html').body.textContent
+    : '';
 
   return [
     creditText,
@@ -48,10 +62,55 @@ const createMetadataText = (metadata, tagOptions, fields) => {
     license?.name,
     ...tags,
     ...(tagOptions ? getAssetTagLabels(tags, tagOptions) : []),
-    ...(fields ? getCustomFieldSearchText(metadata.fields) : []),
+    ...(fields ? getCustomFieldSearchText(metadata.fields, fields) : []),
   ]
     .filter(Boolean)
     .join(' ');
+};
+
+/**
+ * Get the configuration the metadata text of the assets is made with. A search takes it once and
+ * passes it to {@link getAssetSearchText} for every asset, so the media library options aren’t
+ * read again for each of them. Each part is only read once an asset needs it, so a search over
+ * assets without metadata reads nothing.
+ * @returns {AssetSearchContext} Context.
+ */
+export const getAssetSearchContext = () => {
+  /** @type {{ tagOptions?: RelationOption[] | undefined }} */
+  const tags = {};
+  /** @type {{ fields?: NormalizedAssetMetadataField[] | undefined }} */
+  const custom = {};
+
+  return {
+    /**
+     * Options to label the tags with, if the tags come from a collection.
+     * @returns {RelationOption[] | undefined} Options.
+     */
+    get tagOptions() {
+      if (!('tagOptions' in tags)) {
+        tags.tagOptions = getDefaultMediaLibraryOptions().config.tags
+          ? getAssetTagChoices().options
+          : undefined;
+      }
+
+      return tags.tagOptions;
+    },
+    /**
+     * Custom properties, if any are configured.
+     * @returns {NormalizedAssetMetadataField[] | undefined} Fields.
+     */
+    get fields() {
+      if (!('fields' in custom)) {
+        // A list of custom properties is only taken while any are configured, as the empty list
+        // isn’t the same one every time, which would never hit the cache
+        const configuredFields = getAssetMetadataFields();
+
+        custom.fields = configuredFields.length ? configuredFields : undefined;
+      }
+
+      return custom.fields;
+    },
+  };
 };
 
 /**
@@ -60,24 +119,20 @@ const createMetadataText = (metadata, tagOptions, fields) => {
  * and custom properties changes.
  * @param {Pick<Asset, 'path'>} asset Asset.
  * @param {string} name Name or path the asset is listed with.
+ * @param {AssetSearchContext} [context] Configuration from {@link getAssetSearchContext}, which a
+ * search over many assets should take once. Taken for the asset otherwise.
  * @returns {string} Text.
  */
-export const getAssetSearchText = (asset, name) => {
+export const getAssetSearchText = (asset, name, context) => {
   const metadata = getAssetMetadata(asset);
 
   if (!metadata) {
     return name;
   }
 
-  const tagOptions =
-    metadata.tags && getDefaultMediaLibraryOptions().config.tags
-      ? getAssetTagChoices().options
-      : undefined;
-
-  // A list of custom properties is only taken while any are configured, as the empty list isn’t
-  // the same one every time, which would never hit the cache
-  const configuredFields = metadata.fields ? getAssetMetadataFields() : [];
-  const fields = configuredFields.length ? configuredFields : undefined;
+  const _context = context ?? getAssetSearchContext();
+  const tagOptions = metadata.tags ? _context.tagOptions : undefined;
+  const fields = metadata.fields ? _context.fields : undefined;
   let cached = metadataTextCache.get(metadata);
 
   if (!cached || cached.tagOptions !== tagOptions || cached.fields !== fields) {
