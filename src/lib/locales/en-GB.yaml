@@ -634,6 +634,8 @@ additions:
     current_origin_removed: The allowed domains must include the site you’re using now.
     forbidden: Only admins can do this.
     invalid_credentials: The username or password is wrong.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'The credentials couldn’t be saved: {$detail}'
     user_disabled: This account is disabled. Ask your admin for help.
     too_many_attempts: Too many attempts. Please try again later.
     wrong_password: The current password is wrong.

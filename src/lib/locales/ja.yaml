@@ -623,6 +623,8 @@ additions:
     current_origin_removed: 許可されたドメインには、現在使用しているサイトを含める必要があります。
     forbidden: この操作は管理者のみ行えます。
     invalid_credentials: ユーザー名またはパスワードが正しくありません。
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 認証情報を保存できませんでした：{$detail}
     user_disabled: このアカウントは無効になっています。管理者にお問い合わせください。
     too_many_attempts: 試行回数が多すぎます。しばらくしてから再度お試しください。
     wrong_password: 現在のパスワードが正しくありません。

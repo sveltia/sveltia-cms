@@ -25,6 +25,14 @@ afterEach(() => {
 describe('getErrorMessage', () => {
   test('localizes known error codes and falls back for the rest', () => {
     expect(getErrorMessage('invalid_credentials')).toBe('additions.error.invalid_credentials');
+    // The reason the service gives is part of the message, which needs one
+    expect(getErrorMessage('invalid_credentials_input', 'Bad.')).toBe(
+      'additions.error.invalid_credentials_input {"detail":"Bad."}',
+    );
+    expect(getErrorMessage('invalid_credentials_input')).toBe('additions.error.unexpected');
+    expect(getErrorMessage('invalid_credentials_input', 'Must start with `https://`.')).toBe(
+      'additions.error.invalid_credentials_input {"detail":"Must start with https://."}',
+    );
     expect(getErrorMessage('something_else')).toBe('additions.error.unexpected');
     expect(getErrorMessage(undefined)).toBe('additions.error.unexpected');
   });
@@ -134,6 +142,74 @@ describe('fetchAdditions', () => {
       code: 'user_disabled',
       message: 'additions.error.user_disabled',
     });
+  });
+
+  test('shows the reason the service gives for refusing the credentials', async () => {
+    fetchMock.mockResolvedValue(
+      Response.json(
+        { error: { code: 'invalid_credentials_input', message: '“x” is not a service ID.' } },
+        { status: 400 },
+      ),
+    );
+
+    const error = await fetchAdditions('/v1/settings/credentials', { method: 'PUT' }).catch(
+      (ex) => ex,
+    );
+
+    expect(error.cause).toEqual({
+      status: 400,
+      code: 'invalid_credentials_input',
+      message: 'additions.error.invalid_credentials_input {"detail":"“x” is not a service ID."}',
+    });
+  });
+
+  test('doesn’t take credentials an older service refuses for a failed sign-in', async () => {
+    // Sveltia CMS Additions 1.3 and earlier use the code of a failed sign-in for both
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json(
+          { error: { code: 'invalid_credentials', message: '“x” is not a service ID.' } },
+          { status: 400 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        Response.json(
+          { error: { code: 'invalid_credentials', message: 'Wrong.' } },
+          { status: 401 },
+        ),
+      );
+
+    const refused = await fetchAdditions('/v1/settings/credentials', { method: 'PUT' }).catch(
+      (ex) => ex,
+    );
+
+    expect(refused.cause).toMatchObject({
+      code: 'invalid_credentials_input',
+      message: 'additions.error.invalid_credentials_input {"detail":"“x” is not a service ID."}',
+    });
+
+    const signIn = await fetchAdditions('/v1/auth/password', { method: 'POST' }).catch((ex) => ex);
+
+    expect(signIn.cause).toMatchObject({
+      code: 'invalid_credentials',
+      message: 'additions.error.invalid_credentials',
+    });
+  });
+
+  test('ignores a reason that isn’t text', async () => {
+    fetchMock.mockResolvedValue(
+      Response.json(
+        { error: { code: 'invalid_credentials_input', message: { text: 'x' } } },
+        { status: 400 },
+      ),
+    );
+
+    const error = await fetchAdditions('/v1/settings/credentials', { method: 'PUT' }).catch(
+      (ex) => ex,
+    );
+
+    expect(error.message).toBe('Request failed with 400');
+    expect(error.cause.message).toBe('additions.error.unexpected');
   });
 
   test('throws a generic error for a response that isn’t JSON', async () => {
