@@ -5,6 +5,7 @@ import { cmsConfigErrors } from '$lib/services/config';
 import { applyRawConfig, getConfigErrors, getPublicRawConfig } from '$lib/services/config/init';
 import { loadConfigParser, parseConfigText } from '$lib/services/config/loader';
 import { getPrivateConfigFile } from '$lib/services/config/private-path';
+import { awaitLater } from '$lib/services/utils/scheduling';
 
 /**
  * @import { BackendService } from '$lib/types/private';
@@ -64,12 +65,8 @@ export const loadPrivateConfig = async (backend, { isStale = () => false } = {})
 
   const { path, type } = file;
   // The TOML parser is fetched separately. Start loading it along with the file rather than after,
-  // so it doesn’t take another round trip; a failure is reported below, once the file has been
-  // read, so it’s handled here to avoid an unhandled rejection in the meantime
-  const parserLoading = loadConfigParser(type);
-
-  parserLoading.catch(() => {});
-
+  // so it doesn’t take another round trip; a failure is reported below, once the file has been read
+  const parserLoading = awaitLater(loadConfigParser(type));
   const text = await backend.fetchFileText?.(path);
 
   if (isStale()) {

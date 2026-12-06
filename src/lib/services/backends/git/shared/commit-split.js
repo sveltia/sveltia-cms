@@ -10,7 +10,7 @@ import { isUploadFailure } from '$lib/services/backends/git/shared/commit-errors
 import { assertBranchNotMoved } from '$lib/services/backends/git/shared/commits';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { getByteSize } from '$lib/services/utils/file';
-import { mapConcurrently } from '$lib/services/utils/scheduling';
+import { FILE_READ_CONCURRENCY, mapConcurrently } from '$lib/services/utils/scheduling';
 
 /**
  * @import { FileChange } from '$lib/types/private';
@@ -39,12 +39,6 @@ import { mapConcurrently } from '$lib/services/utils/scheduling';
  * @property {boolean} [encodeText] Whether a text file is Base64-encoded too. Default: `true`. The
  * GitLab backend sends text as is.
  */
-
-/**
- * Number of files read and encoded at the same time. Reading thousands of files at once makes
- * Chrome fail with `NotReadableError`, and the encoded copies would all be held in memory together.
- */
-export const ENCODING_CONCURRENCY = 4;
 
 /**
  * Get the size of the given file data once encoded for a commit request, without encoding it: the
@@ -94,7 +88,7 @@ export const encodeAdditions = (additions, options) =>
   mapConcurrently(
     additions,
     async (addition) => ({ ...addition, contents: await encodeContents(addition.data, options) }),
-    { concurrency: ENCODING_CONCURRENCY },
+    { concurrency: FILE_READ_CONCURRENCY },
   );
 
 /**

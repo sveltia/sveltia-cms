@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import {
+  awaitLater,
   createConcurrencyLimiter,
   createLatestGuard,
   forEachSequential,
@@ -372,5 +373,32 @@ describe('runConcurrently() and mapConcurrently()', () => {
 
   test('returns an empty list for an empty list', async () => {
     expect(await mapConcurrently([], async () => 1)).toEqual([]);
+  });
+});
+
+describe('awaitLater()', () => {
+  test('returns the same promise, which still resolves', async () => {
+    const promise = Promise.resolve(1);
+
+    expect(awaitLater(promise)).toBe(promise);
+    expect(await promise).toBe(1);
+  });
+
+  test('keeps a rejection from going unhandled until the promise is awaited', async () => {
+    const onUnhandled = vi.fn();
+
+    process.on('unhandledRejection', onUnhandled);
+
+    const promise = awaitLater(Promise.reject(new Error('later')));
+
+    // Let the rejection be reported if it were unhandled
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+    expect(onUnhandled).not.toHaveBeenCalled();
+    await expect(promise).rejects.toThrow('later');
+
+    process.off('unhandledRejection', onUnhandled);
   });
 });

@@ -16,6 +16,7 @@ import { parseTOML, parseYAML } from '$lib/services/contents/file/parse';
 import { tomlLibrary } from '$lib/services/contents/file/toml';
 import { env } from '$lib/services/user/env.svelte';
 import { isSecureURL } from '$lib/services/utils/networking';
+import { awaitLater } from '$lib/services/utils/scheduling';
 import { makeLink } from '$lib/services/utils/string';
 
 /**
@@ -159,10 +160,8 @@ export const fetchFile = async (
   const errorMessage = makeLink(_(fetchErrorKey), LOAD_CONFIG_DOC_URL);
   // The TOML parser is fetched separately. Start loading it along with the file rather than after,
   // so it doesn’t take another round trip; a failure is reported below, once the file has been
-  // retrieved, so it’s handled here to avoid an unhandled rejection in the meantime
-  const parserLoading = loadConfigParser(type);
-
-  parserLoading.catch(() => {});
+  // retrieved
+  const parserLoading = awaitLater(loadConfigParser(type));
 
   try {
     url = new URL(href, window.location.href);
@@ -314,18 +313,15 @@ export const prefetchCmsConfig = () => {
   links.forEach(({ href, type }) => {
     if (type) {
       // Start loading the TOML parser as well, if needed. Any failure is reported by `fetchFile()`
-      loadConfigParser(type).catch(() => {});
+      awaitLater(loadConfigParser(type));
     }
 
     try {
       const url = new URL(href, window.location.href);
 
       if (!prefetchedResponses.has(url.href)) {
-        const promise = requestFile(url);
-
         // Reported by `fetchFile()` when the response is consumed
-        promise.catch(() => {});
-        prefetchedResponses.set(url.href, promise);
+        prefetchedResponses.set(url.href, awaitLater(requestFile(url)));
       }
     } catch {
       // An invalid URL is reported by `fetchFile()` as well

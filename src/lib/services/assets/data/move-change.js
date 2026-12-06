@@ -1,27 +1,11 @@
 import { getAssetBlob } from '$lib/services/assets/info';
 import { backend } from '$lib/services/backends';
-import { BACKEND_NAME as GITLAB_BACKEND_NAME } from '$lib/services/backends/git/gitlab/constants';
 import { readBlobAsFile } from '$lib/services/utils/file';
-import { mapConcurrently } from '$lib/services/utils/scheduling';
+import { FILE_READ_CONCURRENCY, mapConcurrently } from '$lib/services/utils/scheduling';
 
 /**
  * @import { Asset, FileChange } from '$lib/types/private';
  */
-
-/**
- * Number of assets read at the same time to be moved. Reading thousands of files at once makes
- * Chrome fail with `NotReadableError`, and a download is a request to the backend.
- */
-export const MOVE_READ_CONCURRENCY = 4;
-
-/**
- * Check whether the current backend moves a file without its content. GitLab moves an asset by its
- * path and takes the existing blob, so the bytes would only be downloaded for nothing. The others
- * need them: the local backends write the copy, GitHub’s GraphQL API only adds files with their
- * content, and Gitea/Forgejo send the content along with a move.
- * @returns {boolean} Result.
- */
-const movesWithoutData = () => backend.current?.name === GITLAB_BACKEND_NAME;
 
 /**
  * Create the file change that moves the given asset to another path. The change comes without data
@@ -35,7 +19,11 @@ export const createAssetMoveChange = async (asset, path, name = asset.name) => {
   /** @type {FileChange} */
   const change = { action: 'move', path, previousPath: asset.path, previousSha: asset.sha };
 
-  if (movesWithoutData()) {
+  // A backend that moves a file by its path alone, like GitLab, keeps the existing blob, so the
+  // bytes would only be downloaded for nothing. The others need them: the local backends write the
+  // copy, GitHub’s GraphQL API only adds files with their content, and Gitea/Forgejo send the
+  // content along with a move
+  if (backend.current?.movesFilesWithoutData) {
     return change;
   }
 
@@ -53,5 +41,5 @@ export const createAssetMoveChange = async (asset, path, name = asset.name) => {
  */
 export const createAssetMoveChanges = (moves) =>
   mapConcurrently(moves, ({ asset, path, name }) => createAssetMoveChange(asset, path, name), {
-    concurrency: MOVE_READ_CONCURRENCY,
+    concurrency: FILE_READ_CONCURRENCY,
   });

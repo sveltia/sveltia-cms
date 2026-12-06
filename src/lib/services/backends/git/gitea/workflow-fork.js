@@ -28,7 +28,7 @@ import {
 } from '$lib/services/backends/git/shared/repository';
 import { applyForkPullRequestStatus } from '$lib/services/backends/git/shared/workflow';
 import { user } from '$lib/services/user/account.svelte';
-import { runConcurrently } from '$lib/services/utils/scheduling';
+import { awaitLater, runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
 import { getBranchListPrefix } from '$lib/services/workflow/branch';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
@@ -207,10 +207,7 @@ export const fetchForkBranchFileList = async (pullRequest) => {
 export const fetchForkPullRequests = async () => {
   // The pull requests are listed at the same time as the branches, rather than after them. They go
   // unused, and a failure to list them is ignored, if there turns out to be no workflow branch
-  const pullRequestsPromise = fetchForkPullRequestMap();
-
-  pullRequestsPromise.catch(() => {});
-
+  const pullRequestsPromise = awaitLater(fetchForkPullRequestMap());
   const nodes = await fetchForkBranchList();
 
   if (!nodes.length) {

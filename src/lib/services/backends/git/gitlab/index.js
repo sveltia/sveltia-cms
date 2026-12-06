@@ -111,6 +111,8 @@ export default {
   label: BACKEND_LABEL,
   repository,
   statusDashboardURL: STATUS_DASHBOARD_URL,
+  // A moved binary file keeps its blob, so the bytes aren’t downloaded only to be dropped
+  movesFilesWithoutData: true,
   checkStatus,
   init,
   signIn,

@@ -3,6 +3,7 @@ import { isTextFileType } from '@sveltia/utils/file';
 import { SUPPORTED_IMAGE_TYPES } from '$lib/services/utils/media/image';
 import { transformImage } from '$lib/services/utils/media/image/transform';
 import mime from '$lib/services/utils/mime';
+import { awaitLater } from '$lib/services/utils/scheduling';
 
 /**
  * Check if the data of a file of the given type can be copied to clipboard. Browsers typically
@@ -66,7 +67,7 @@ export const copyFileData = async (blob) => {
   // A conversion failure still fails the write; this only keeps it from going unhandled if the
   // write has failed before the conversion is done
   if (png instanceof Promise) {
-    png.catch(() => undefined);
+    awaitLater(png);
   }
 
   await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);

@@ -30,7 +30,7 @@ import { toFileListItems } from '$lib/services/backends/git/shared/tree';
 import { getRootDir } from '$lib/services/backends/root-dir';
 import { dataLoadedProgress } from '$lib/services/contents';
 import { splitIntoSizedChunks } from '$lib/services/utils/array';
-import { mapConcurrently, runConcurrently } from '$lib/services/utils/scheduling';
+import { awaitLater, mapConcurrently, runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
 
 /**
@@ -120,7 +120,7 @@ export const fetchFileList = async (lastHash) => {
   // The limits the instance applies to a response are needed to fetch the contents once the list
   // is ready, so they’re asked for in the meantime. A failure is ignored here, and the request is
   // made again then
-  getApiSettings().catch(() => undefined);
+  awaitLater(getApiSettings());
 
   const { branch } = repository;
   const commitRef = /** @type {string} */ (lastHash ?? branch);
@@ -392,10 +392,8 @@ const checkAccess = async () => {
     return;
   }
 
-  const repositoryAccessPromise = checkRepositoryAccess();
-
   // The rejection is handled below, once the version has been checked
-  repositoryAccessPromise.catch(() => undefined);
+  const repositoryAccessPromise = awaitLater(checkRepositoryAccess());
 
   await checkInstanceVersion();
   await repositoryAccessPromise;

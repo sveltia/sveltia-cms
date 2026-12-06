@@ -8,7 +8,6 @@ import {
   DEFAULT_COMMIT_RETRY_DELAYS,
   encodeAdditions,
   encodeContents,
-  ENCODING_CONCURRENCY,
   estimateRemainingCommits,
   getCommitRetryDelay,
   getEncodedSize,
@@ -20,6 +19,7 @@ import {
   takeAdditions,
 } from '$lib/services/backends/git/shared/commit-split';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
+import { FILE_READ_CONCURRENCY } from '$lib/services/utils/scheduling';
 
 vi.mock('@sveltia/utils/misc', async (importOriginal) => ({
   .../** @type {any} */ (await importOriginal()),
@@ -93,7 +93,7 @@ describe('encodeAdditions', () => {
     let reading = 0;
     let maxReading = 0;
 
-    const additions = Array.from({ length: ENCODING_CONCURRENCY * 3 }, (_, index) => {
+    const additions = Array.from({ length: FILE_READ_CONCURRENCY * 3 }, (_, index) => {
       const data = new File(['x'], 'a.bin');
 
       /**
@@ -113,7 +113,7 @@ describe('encodeAdditions', () => {
     });
 
     expect(await encodeAdditions(additions)).toHaveLength(additions.length);
-    expect(maxReading).toBe(ENCODING_CONCURRENCY);
+    expect(maxReading).toBe(FILE_READ_CONCURRENCY);
   });
 });
 

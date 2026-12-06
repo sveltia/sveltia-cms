@@ -201,6 +201,28 @@ export const createConcurrencyLimiter = (concurrency, { lastInFirstOut = false }
 export const MAX_CONCURRENT_REQUESTS = 10;
 
 /**
+ * Number of files read at the same time, e.g. to encode, hash or copy them, whether they’re local
+ * or downloaded from the backend first, like an asset being moved. Reading thousands of files at
+ * once makes Chrome fail with `NotReadableError`, their contents would all be held in memory
+ * together, and each download is a request to the backend.
+ */
+export const FILE_READ_CONCURRENCY = 4;
+
+/**
+ * Let the given promise run alongside other work before it’s awaited: a rejection isn’t reported as
+ * unhandled in the meantime, but the promise still rejects wherever it’s awaited, e.g. once an
+ * earlier step has finished, or through a cache that shares it.
+ * @template T
+ * @param {Promise<T>} promise Promise.
+ * @returns {Promise<T>} The same promise.
+ */
+export const awaitLater = (promise) => {
+  promise.catch(() => {});
+
+  return promise;
+};
+
+/**
  * Run the given task for each item, keeping at most a certain number of them in flight, so a long
  * list doesn’t trigger a Too Many Requests error. Unlike a chunked loop, a worker picks up the next
  * item as soon as it’s free, so one slow task doesn’t stall the others.

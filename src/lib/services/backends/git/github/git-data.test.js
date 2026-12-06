@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { createGitDataCommit, RATE_LIMIT_DELAYS } from '$lib/services/backends/git/github/git-data';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
-import { ENCODING_CONCURRENCY } from '$lib/services/backends/git/shared/commit-split';
 import { getGitHash } from '$lib/services/utils/file';
+import { FILE_READ_CONCURRENCY } from '$lib/services/utils/scheduling';
 
 vi.mock('$lib/services/backends/git/shared/api', () => ({ fetchAPI: vi.fn() }));
 vi.mock('$lib/services/utils/file', async (importOriginal) => ({
@@ -154,7 +154,7 @@ describe('createGitDataCommit', () => {
     });
 
     expect(getGitHash).toHaveBeenCalledTimes(10);
-    expect(maxInFlight).toBe(ENCODING_CONCURRENCY);
+    expect(maxInFlight).toBe(FILE_READ_CONCURRENCY);
 
     vi.mocked(getGitHash).mockImplementation(/** @type {any} */ (defaultHash));
   });

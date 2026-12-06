@@ -25,7 +25,7 @@ import { buildTree, serializeTree, writeChangedTrees } from '$lib/services/backe
 import { hasOtherSpellings, pickEntryName } from '$lib/services/backends/fs/shared/handles';
 import { createCommitMessage } from '$lib/services/backends/git/shared/commits';
 import { textEncoder } from '$lib/services/utils/bytes';
-import { mapConcurrently } from '$lib/services/utils/scheduling';
+import { FILE_READ_CONCURRENCY, mapConcurrently } from '$lib/services/utils/scheduling';
 
 /**
  * @import {
@@ -38,11 +38,6 @@ import { mapConcurrently } from '$lib/services/utils/scheduling';
  * LocalGitSignature,
  * } from '$lib/types/private';
  */
-
-/**
- * How many saved files are read, hashed and stored at the same time.
- */
-const STAGING_CONCURRENCY = 4;
 
 /**
  * Create a function that gives the path a file has, or would have, in the index. The CMS works with
@@ -212,7 +207,7 @@ const stageFiles = async ({ git, fs, index, autocrlf }, paths) => {
         mtimeMs,
       });
     },
-    { concurrency: STAGING_CONCURRENCY },
+    { concurrency: FILE_READ_CONCURRENCY },
   );
 
   return /** @type {GitIndexEntry[]} */ (entries.filter(Boolean));
@@ -276,7 +271,7 @@ const stageAndCommit = async (repository, changes, options) => {
   const addedPaths = await mapConcurrently(
     getAddedPaths(changes),
     (path) => getWorkingTreePath(fs, index.entries, toIndexPath(path)),
-    { concurrency: STAGING_CONCURRENCY },
+    { concurrency: FILE_READ_CONCURRENCY },
   );
 
   const addedEntries = await stageFiles(repository, addedPaths);

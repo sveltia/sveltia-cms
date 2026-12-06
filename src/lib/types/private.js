@@ -434,6 +434,8 @@
  * @property {RepositoryInfo} [repository] Basic repository info. Git and local backends only.
  * @property {string} [statusDashboardURL] URL of status dashboard page of the service. Git backends
  * only.
+ * @property {boolean} [movesFilesWithoutData] Whether the backend moves a file by its path alone,
+ * keeping its blob, so a `move` change for an asset can come without the file’s bytes. GitLab only.
  * @property {() => Promise<BackendServiceStatus>} [checkStatus] Function to check the backend
  * service’s status. Git backends only.
  * @property {() => RepositoryInfo | undefined} init Function to initialize the backend.

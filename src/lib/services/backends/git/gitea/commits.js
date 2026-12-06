@@ -14,7 +14,6 @@ import {
   createAddition,
   createCommitTracker,
   encodeContents,
-  ENCODING_CONCURRENCY,
   runSplitCommits,
   sortAdditions,
 } from '$lib/services/backends/git/shared/commit-split';
@@ -29,7 +28,11 @@ import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { user } from '$lib/services/user/account.svelte';
 import { getGitHash } from '$lib/services/utils/file';
-import { mapConcurrently, runConcurrently } from '$lib/services/utils/scheduling';
+import {
+  FILE_READ_CONCURRENCY,
+  mapConcurrently,
+  runConcurrently,
+} from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
 
 /**
@@ -453,7 +456,7 @@ export const commitChanges = async (changes, options) => {
             ...files[index],
             content: await encodeContents(changes[index].data),
           }),
-          { concurrency: ENCODING_CONCURRENCY },
+          { concurrency: FILE_READ_CONCURRENCY },
         ),
       };
 

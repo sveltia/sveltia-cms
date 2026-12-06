@@ -357,6 +357,7 @@ describe('GitLab backend service', () => {
         label: BACKEND_LABEL,
         repository,
         statusDashboardURL: STATUS_DASHBOARD_URL,
+        movesFilesWithoutData: true,
         checkStatus,
         init,
         signIn,

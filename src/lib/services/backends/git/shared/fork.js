@@ -13,7 +13,7 @@ import {
 } from '$lib/services/backends/git/shared/repository';
 import { cmsConfig } from '$lib/services/config';
 import { user } from '$lib/services/user/account.svelte';
-import { runConcurrently } from '$lib/services/utils/scheduling';
+import { awaitLater, runConcurrently } from '$lib/services/utils/scheduling';
 import { parseBranchName } from '$lib/services/workflow/branch';
 import {
   getForkBranchName,
@@ -325,9 +325,7 @@ export const setUpForkFor = async (args) => {
 
   // The fork is looked up by the repository’s owner and name, not its branch, so it’s looked up
   // while the branch name is resolved. A failure to resolve the branch is still reported first
-  const forkPromise = fetchFork();
-
-  forkPromise.catch(() => undefined);
+  const forkPromise = awaitLater(fetchFork());
 
   if (!repository.branch) {
     await args.fetchDefaultBranchName?.();

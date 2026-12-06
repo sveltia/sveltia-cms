@@ -1,13 +1,10 @@
 import { sleep } from '@sveltia/utils/misc';
 
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
-import {
-  encodeContents,
-  ENCODING_CONCURRENCY,
-} from '$lib/services/backends/git/shared/commit-split';
+import { encodeContents } from '$lib/services/backends/git/shared/commit-split';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { getGitHash } from '$lib/services/utils/file';
-import { mapConcurrently } from '$lib/services/utils/scheduling';
+import { FILE_READ_CONCURRENCY, mapConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
 
 /**
@@ -135,7 +132,7 @@ export const createGitDataCommit = async ({
     // The tree lists the files at the top level only, so the SHAs are worked out here instead,
     // reading a few files at a time
     mapConcurrently(additions, ({ data }) => getGitHash(data ?? ''), {
-      concurrency: ENCODING_CONCURRENCY,
+      concurrency: FILE_READ_CONCURRENCY,
     }),
   ]);
 

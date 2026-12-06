@@ -5,7 +5,7 @@ import {
 } from '$lib/services/contents/fields/file/resources';
 import { getPreferredLibraryNames } from '$lib/services/integrations/media-libraries/options';
 import { startUniqueFileTasks } from '$lib/services/utils/file';
-import { createConcurrencyLimiter } from '$lib/services/utils/scheduling';
+import { awaitLater, createConcurrencyLimiter } from '$lib/services/utils/scheduling';
 
 /**
  * @import {
@@ -133,9 +133,7 @@ export const insertInlineImages = async ({
 
   // The results are awaited in order below, so a failure after an earlier one isn’t reported as
   // an unhandled rejection
-  values.forEach((value) => {
-    value.catch(() => {});
-  });
+  values.forEach(awaitLater);
 
   // eslint-disable-next-line no-restricted-syntax
   for (const [index, { file, alt = '' }] of images.entries()) {
