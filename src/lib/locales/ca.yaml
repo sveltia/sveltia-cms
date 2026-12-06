@@ -2365,6 +2365,9 @@ assets_dialog:
       one {{ {$count} carpeta seleccionada }}
       *   {{ {$count} carpetes seleccionades }}
   no_subfolders: Aquesta carpeta no té subcarpetes.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: Els fitxers pujats aquí es desen a {$path}.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: Empleneu els camps dels quals depèn aquesta ubicació per explorar-ne i pujar-hi fitxers.
 
