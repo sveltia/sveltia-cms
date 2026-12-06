@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
   canSaveUserChanges,
+  formatAllowedDomains,
   generatePassword,
   getCredentialsEmailURL,
   getEmptyUserFormValues,
@@ -59,6 +60,16 @@ describe('parseAllowedDomains', () => {
       '*.b.example',
       'c.example',
     ]);
+  });
+});
+
+describe('formatAllowedDomains', () => {
+  test('puts one domain per line, which parse back the same', () => {
+    const domains = ['a.example', '*.b.example'];
+
+    expect(formatAllowedDomains(domains)).toBe('a.example\n*.b.example');
+    expect(parseAllowedDomains(formatAllowedDomains(domains))).toEqual(domains);
+    expect(formatAllowedDomains([])).toBe('');
   });
 });
 

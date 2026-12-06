@@ -5,6 +5,7 @@ import { BUILTIN_FIELD_TYPES } from '$lib/services/contents/fields';
 import {
   changeFieldType,
   createField,
+  getChildKind,
   getFieldDefinition,
   getFieldType,
   getFieldTypeDocsURL,
@@ -138,6 +139,32 @@ describe('getFieldTypeDocsURL()', () => {
     expect(getFieldTypeDocsURL('richtext')).toBe('https://sveltiacms.app/docs/fields/richtext');
     expect(getFieldTypeDocsURL('rating')).toBeUndefined();
     expect(getFieldTypeDocsURL('mystery')).toBeUndefined();
+  });
+});
+
+describe('getChildKind()', () => {
+  test('tells which children a field or variable type has', () => {
+    expect(getChildKind({ item: { name: 'a', widget: 'list', types: [] }, isType: false })).toBe(
+      'types',
+    );
+    expect(getChildKind({ item: { name: 'a', widget: 'list', field: {} }, isType: false })).toBe(
+      'field',
+    );
+    expect(getChildKind({ item: { name: 'a', widget: 'object', fields: [] }, isType: false })).toBe(
+      'fields',
+    );
+    expect(getChildKind({ item: { name: 'a', widget: 'object' }, isType: false })).toBeUndefined();
+  });
+
+  test('only looks for the subfields of a variable type', () => {
+    expect(getChildKind({ item: { name: 't', fields: [] }, isType: true })).toBe('fields');
+    expect(
+      getChildKind({ item: { name: 't', types: [], field: {} }, isType: true }),
+    ).toBeUndefined();
+  });
+
+  test('finds nothing in a field of another type', () => {
+    expect(getChildKind({ item: { name: 'a', fields: [] }, isType: false })).toBeUndefined();
   });
 });
 

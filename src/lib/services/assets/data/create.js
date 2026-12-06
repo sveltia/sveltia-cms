@@ -3,6 +3,7 @@ import { assetUpdatesToast, refreshFocusedAssets } from '$lib/services/assets/da
 import { formatFileName } from '$lib/services/assets/file-name';
 import { getAssetKind } from '$lib/services/assets/kinds';
 import { getAssetMetadataFile } from '$lib/services/assets/metadata';
+import { createMetadataDeleteChange } from '$lib/services/assets/metadata-changes';
 import { assertOutsideCmsFolders } from '$lib/services/assets/reserved';
 import { getUploadDirPath } from '$lib/services/assets/subfolders';
 import { isPublishingCommit } from '$lib/services/backends/git/shared/integration';
@@ -130,15 +131,7 @@ export const prepareAssetChanges = (uploadingAssets) => {
     ? fileList.flatMap(({ action, path }) => {
         const file = action === 'update' ? getAssetMetadataFile(path) : undefined;
 
-        return file
-          ? [
-              /** @type {FileChange} */ ({
-                action: 'delete',
-                path: file.path,
-                previousSha: file.sha,
-              }),
-            ]
-          : [];
+        return file ? [createMetadataDeleteChange(file)] : [];
       })
     : [];
 

@@ -7,6 +7,16 @@ import { UNPKG_BASE_URL } from '$lib/services/app';
  */
 export const SCHEMA_URL = `${UNPKG_BASE_URL}/schema/sveltia-cms.json`;
 
+/**
+ * Comments that point an editor to the JSON schema on the first line of a configuration file,
+ * without the schema URL, keyed by the MIME type of the file. A JSON file uses the `$schema`
+ * property instead.
+ */
+export const SCHEMA_COMMENT_PREFIXES = {
+  'application/yaml': '# yaml-language-server: $schema=',
+  'application/toml': '#:schema ',
+};
+
 const { DEV, VITE_SITE_URL } = import.meta.env;
 
 /**

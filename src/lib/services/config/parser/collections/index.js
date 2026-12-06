@@ -21,11 +21,8 @@ import { checkI18nOverrides } from '$lib/services/config/parser/i18n';
 import { checkFolderTemplateTags } from '$lib/services/config/parser/media';
 import { parsePublishMode } from '$lib/services/config/parser/publish-mode';
 import { REMOVED_COLLECTION_OPTIONS } from '$lib/services/config/parser/removed';
-import {
-  addMessage,
-  checkName,
-  checkUnsupportedOptions,
-} from '$lib/services/config/parser/utils/validator';
+import { forEachNamedItem } from '$lib/services/config/parser/utils/named-items';
+import { addMessage, checkUnsupportedOptions } from '$lib/services/config/parser/utils/validator';
 import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 import { getReorderGroupName } from '$lib/services/contents/collection/entries/reorder/config';
 import { parseViewOptions } from '$lib/services/contents/collection/view/options';
@@ -336,19 +333,11 @@ export const parseCollections = (cmsConfig, collectors) => {
     errors.add(_('config.error.no_visible_collection'));
   }
 
-  const checkNameArgs = { nameCounts: {}, strKeyBase: 'collection_name', collectors };
-
-  collections?.forEach((collection, index) => {
-    // Skip collection dividers
-    if ('divider' in collection) return;
-
-    const { name } = collection;
-    const newContext = { cmsConfig, collection };
-
-    if (checkName({ ...checkNameArgs, name, index, context: newContext })) {
-      parseCollection(newContext, collectors);
-    }
-  });
+  forEachNamedItem(
+    { items: collections, strKeyBase: 'collection_name', collectors, skipDividers: true },
+    (/** @type {Collection} */ collection) => ({ cmsConfig, collection }),
+    (_collection, newContext) => parseCollection(newContext, collectors),
+  );
 
   if (Array.isArray(singletons)) {
     /** @type {InternalSingletonCollection} */

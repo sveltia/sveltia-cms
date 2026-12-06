@@ -7,6 +7,7 @@ import { DOCS_BASE_URL } from '$lib/services/app';
 import {
   DEV_CONFIG_PATH,
   DEV_SITE_URL,
+  SCHEMA_COMMENT_PREFIXES,
   SCHEMA_URL,
   SUPPORTED_TYPES,
 } from '$lib/services/config/constants';
@@ -51,8 +52,20 @@ const requestFile = (url) => {
 };
 
 /**
+ * Load what parsing a configuration file of the given type takes: the TOML library, which is
+ * fetched separately. A file of another type needs nothing.
+ * @param {string} type MIME type: one of {@link SUPPORTED_TYPES}.
+ * @throws {Error} When the library can’t be loaded, e.g. offline.
+ */
+export const loadConfigParser = async (type) => {
+  if (type === 'application/toml') {
+    await tomlLibrary.load();
+  }
+};
+
+/**
  * Parse the text of a configuration file. A TOML file needs the TOML library loaded first, with
- * `tomlLibrary.load()`.
+ * {@link loadConfigParser}.
  * @param {string} text File content.
  * @param {string} type MIME type: one of {@link SUPPORTED_TYPES}.
  * @returns {object} Configuration.
@@ -167,12 +180,10 @@ export const fetchFile = async (
 
   // The TOML parser is fetched separately, which counts as retrieving the file rather than parsing
   // it if it fails
-  if (type === 'application/toml') {
-    try {
-      await tomlLibrary.load();
-    } catch (ex) {
-      throw new Error(errorMessage, { cause: ex });
-    }
+  try {
+    await loadConfigParser(type);
+  } catch (ex) {
+    throw new Error(errorMessage, { cause: ex });
   }
 
   /** @type {string} */
@@ -190,14 +201,15 @@ export const fetchFile = async (
   // Remembered for the configuration editor, which writes the file back
   addConfigFileSource({ url: url.href, type: fileType, text });
 
+  const commentPrefix =
+    fileType === 'application/toml'
+      ? SCHEMA_COMMENT_PREFIXES['application/toml']
+      : SCHEMA_COMMENT_PREFIXES['application/yaml'];
+
   const schemaMissing =
     fileType === 'application/json'
       ? /** @type {Record<string, any>} */ (result).$schema !== SCHEMA_URL
-      : !text.includes(
-          fileType === 'application/toml'
-            ? `#:schema ${SCHEMA_URL}`
-            : `# yaml-language-server: $schema=${SCHEMA_URL}`,
-        );
+      : !text.includes(`${commentPrefix}${SCHEMA_URL}`);
 
   if (showSchemaTip && schemaMissing) {
     // eslint-disable-next-line no-console

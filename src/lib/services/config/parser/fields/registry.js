@@ -1,6 +1,7 @@
 import { checkCommonFieldOptions } from '$lib/services/config/parser/fields/common';
 import { parseCustomFieldConfig } from '$lib/services/config/parser/fields/custom';
-import { addMessage, checkName } from '$lib/services/config/parser/utils/validator';
+import { forEachNamedItem } from '$lib/services/config/parser/utils/named-items';
+import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { BUILTIN_FIELD_TYPES } from '$lib/services/contents/fields';
 
 /**
@@ -58,20 +59,11 @@ export const parseFieldConfig = (args) => {
  * @param {ConfigParserCollectors} collectors Collectors.
  */
 export const parseFields = (fields, context, collectors) => {
-  const checkNameArgs = { nameCounts: {}, strKeyBase: 'field_name', context, collectors };
-
-  // Anything but a list, like `fields: title`, has been reported against the JSON schema
-  if (!Array.isArray(fields)) {
-    return;
-  }
-
-  fields.forEach((config, index) => {
-    const { name } = config;
-
-    if (checkName({ ...checkNameArgs, name, index })) {
-      parseFieldConfig({ config, context, collectors });
-    }
-  });
+  forEachNamedItem(
+    { items: fields, strKeyBase: 'field_name', collectors },
+    () => context,
+    (/** @type {Field} */ config) => parseFieldConfig({ config, context, collectors }),
+  );
 };
 
 /**
@@ -86,23 +78,13 @@ export const parseFields = (fields, context, collectors) => {
  * Additional check of each type with a valid name, before its subfields are parsed.
  */
 export const parseVariableTypes = ({ types, typeKeyPath, context, collectors, checkType }) => {
-  const checkNameArgs = { nameCounts: {}, strKeyBase: 'variable_type', collectors };
-
-  // Anything but a list has been reported against the JSON schema
-  if (!Array.isArray(types)) {
-    return;
-  }
-
-  types.forEach((type, index) => {
-    const { name, fields } = type;
-    const newContext = { ...context, typedKeyPath: `${typeKeyPath}<${name}>` };
-
-    if (
-      checkName({ ...checkNameArgs, name, index, context: newContext }) &&
-      (checkType?.(type, newContext) ?? true) &&
-      fields
-    ) {
-      parseFields(fields, newContext, collectors);
-    }
-  });
+  forEachNamedItem(
+    { items: types, strKeyBase: 'variable_type', collectors },
+    ({ name }) => ({ ...context, typedKeyPath: `${typeKeyPath}<${name}>` }),
+    (/** @type {VariableFieldType} */ type, newContext) => {
+      if ((checkType?.(type, newContext) ?? true) && type.fields) {
+        parseFields(type.fields, newContext, collectors);
+      }
+    },
+  );
 };

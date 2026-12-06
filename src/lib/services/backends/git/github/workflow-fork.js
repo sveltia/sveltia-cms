@@ -15,11 +15,11 @@ import { repository } from '$lib/services/backends/git/github/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import {
   adoptForkPullRequest,
-  classifyForkBranch,
   createForkRequestWith,
   pruneForkBranches,
   toForkBranchEntry,
   updateForkStatusWith,
+  warnIfForkBranchListCapped,
 } from '$lib/services/backends/git/shared/fork';
 import { parseRestFiles } from '$lib/services/backends/git/shared/pull-requests';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
@@ -230,16 +230,8 @@ export const fetchForkBranches = async () => {
 
   const nodes = /** @type {Record<string, any>[]} */ (result?.refs?.nodes ?? []);
 
-  // The list isn’t paginated, and refs come back in alphabetical order, so going over the cap drops
-  // an arbitrary set of branches from the board. Rare enough to leave unpaged, too confusing to
-  // leave unsaid
-  if (nodes.length === MAX_ITEMS.branches) {
-    // eslint-disable-next-line no-console
-    console.warn(
-      `Only the first ${MAX_ITEMS.branches} Editorial Workflow branches in the fork are listed. ` +
-        'Publish or discard some entries to see the rest.',
-    );
-  }
+  // Refs come back in alphabetical order, so the branches over the cap are the last ones
+  warnIfForkBranchListCapped(nodes.length, MAX_ITEMS.branches);
 
   const branches = nodes.map(({ name }) => `${prefix}${name}`);
   const pullRequests = await fetchForkBranchPullRequests(branches);
@@ -247,19 +239,16 @@ export const fetchForkBranches = async () => {
   return pruneForkBranches(
     nodes,
     (node, index) => {
-      const branch = branches[index];
-      const pullRequest = pullRequests.get(branch);
+      const pullRequest = pullRequests.get(branches[index]);
 
-      return classifyForkBranch(
-        {
-          branch,
-          headSHA: node.target?.oid,
-          merged: pullRequest?.state === 'MERGED',
-          mergedHeadSHA: pullRequest?.headRefOid,
-        },
-        () => parseForkBranch(node, branch, pullRequest),
-      );
+      return {
+        branch: branches[index],
+        headSHA: node.target?.oid,
+        merged: pullRequest?.state === 'MERGED',
+        mergedHeadSHA: pullRequest?.headRefOid,
+      };
     },
+    (node, index) => parseForkBranch(node, branches[index], pullRequests.get(branches[index])),
     deleteBranch,
   );
 };

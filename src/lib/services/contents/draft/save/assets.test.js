@@ -2084,6 +2084,22 @@ describe('Test replaceBlobURL()', () => {
         { path: '.sveltia/media/static/images/photo.jpg.json', sha: 'old', text: '{}' },
       ]);
 
+      expect((await save())[1]).toEqual({
+        action: 'update',
+        path: '.sveltia/media/static/images/photo.jpg.json',
+        previousSha: 'old',
+        data: serializeAssetMetadata(metadata),
+      });
+
+      // Even with the same metadata, as a pull request branch may hold other metadata
+      assetMetadataFiles.current = /** @type {any[]} */ ([
+        {
+          path: '.sveltia/media/static/images/photo.jpg.json',
+          sha: 'old',
+          text: serializeAssetMetadata(metadata),
+        },
+      ]);
+
       expect((await save())[1]).toEqual(expect.objectContaining({ action: 'update' }));
 
       assetMetadataFiles.current = [];

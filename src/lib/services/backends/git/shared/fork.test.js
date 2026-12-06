@@ -7,7 +7,6 @@ import {
   checkMergedBranch,
   checkPublishAllowed,
   checkStatusAllowed,
-  classifyForkBranch,
   createDraftPullRequest,
   createForkError,
   ensureForkPermission,
@@ -24,6 +23,7 @@ import {
   updateForkStatusWith,
   warnForkNotFastForwarded,
   warnForkSyncError,
+  warnIfForkBranchListCapped,
 } from '$lib/services/backends/git/shared/fork';
 import { cmsConfig } from '$lib/services/config';
 import {
@@ -711,71 +711,75 @@ describe('shared fork service', () => {
     });
   });
 
-  describe('classifyForkBranch', () => {
-    const pending = /** @type {any} */ ({ branch: 'cms/posts/hello' });
+  describe('warnIfForkBranchListCapped', () => {
+    test('warns when the list has reached the cap', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    test('reports a branch still at the head its request was merged at as left over', () => {
-      const parse = vi.fn(() => pending);
+      warnIfForkBranchListCapped(100, 100);
 
-      expect(
-        classifyForkBranch(
-          { branch: 'cms/posts/hello', headSHA: 'abc', merged: true, mergedHeadSHA: 'abc' },
-          parse,
-        ),
-      ).toEqual({ leftover: 'cms/posts/hello' });
-      expect(parse).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledWith(
+        'Only the first 100 Editorial Workflow branches in the fork are listed. ' +
+          'Publish or discard some entries to see the rest.',
+      );
+      warn.mockRestore();
     });
 
-    test('parses a branch committed to since the merge', () => {
-      expect(
-        classifyForkBranch(
-          { branch: 'cms/posts/hello', headSHA: 'def', merged: true, mergedHeadSHA: 'abc' },
-          () => pending,
-        ),
-      ).toEqual({ pending });
-    });
+    test('stays quiet below the cap', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    test('parses a branch whose request isn’t merged, or that has none', () => {
-      expect(
-        classifyForkBranch(
-          { branch: 'cms/posts/hello', headSHA: 'abc', merged: false, mergedHeadSHA: 'abc' },
-          () => pending,
-        ),
-      ).toEqual({ pending });
-      expect(classifyForkBranch({ branch: 'cms/posts/hello' }, () => pending)).toEqual({
-        pending,
-      });
+      warnIfForkBranchListCapped(99, 100);
+
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
     });
   });
 
   describe('pruneForkBranches', () => {
+    /**
+     * Describe a branch by its name: `a` is merged at its head, `b` committed to since the merge,
+     * `c` has an unmerged request, and `d` none at all.
+     * @param {string} name Branch name.
+     * @returns {{ branch: string, headSHA?: string, merged?: boolean, mergedHeadSHA?: string }}
+     * Description.
+     */
+    const describeBranch = (name) =>
+      /** @type {Record<string, any>} */ ({
+        a: { branch: 'cms/a', headSHA: 'abc', merged: true, mergedHeadSHA: 'abc' },
+        b: { branch: 'cms/b', headSHA: 'def', merged: true, mergedHeadSHA: 'abc' },
+        c: { branch: 'cms/c', headSHA: 'abc', merged: false, mergedHeadSHA: 'abc' },
+        d: { branch: 'cms/d' },
+      })[name];
+
     test('deletes the leftover branches and returns the parsed rest in order', async () => {
       const deleteBranch = vi.fn().mockResolvedValue(undefined);
-      const items = ['a', 'b', 'c', 'd'];
+      const describeItem = vi.fn(describeBranch);
 
-      const classify = vi.fn((/** @type {string} */ name, /** @type {number} */ index) =>
-        index % 2
-          ? { leftover: `cms/${name}` }
-          : { pending: /** @type {any} */ ({ branch: `cms/${name}` }) },
+      const parse = vi.fn(
+        (/** @type {string} */ name, /** @type {number} */ index) =>
+          /** @type {any} */ ({ branch: `cms/${name}`, index }),
       );
 
-      await expect(pruneForkBranches(items, classify, deleteBranch)).resolves.toEqual([
-        { branch: 'cms/a' },
-        { branch: 'cms/c' },
+      await expect(
+        pruneForkBranches(['a', 'b', 'c', 'd', 'a'], describeItem, parse, deleteBranch),
+      ).resolves.toEqual([
+        { branch: 'cms/b', index: 1 },
+        { branch: 'cms/c', index: 2 },
+        { branch: 'cms/d', index: 3 },
       ]);
 
-      expect(classify).toHaveBeenCalledWith('a', 0);
-      expect(classify).toHaveBeenCalledWith('d', 3);
+      expect(describeItem).toHaveBeenCalledWith('a', 0);
+      expect(describeItem).toHaveBeenCalledWith('d', 3);
+      expect(parse).toHaveBeenCalledTimes(3);
+      expect(parse).not.toHaveBeenCalledWith('a', expect.anything());
       expect(deleteBranch).toHaveBeenCalledTimes(2);
-      expect(deleteBranch).toHaveBeenCalledWith('cms/b');
-      expect(deleteBranch).toHaveBeenCalledWith('cms/d');
+      expect(deleteBranch).toHaveBeenCalledWith('cms/a');
     });
 
     test('deletes nothing when no branch is left over', async () => {
       const deleteBranch = vi.fn();
 
       await expect(
-        pruneForkBranches(['a'], () => ({ pending: /** @type {any} */ ({}) }), deleteBranch),
+        pruneForkBranches(['d'], describeBranch, () => /** @type {any} */ ({}), deleteBranch),
       ).resolves.toHaveLength(1);
 
       expect(deleteBranch).not.toHaveBeenCalled();

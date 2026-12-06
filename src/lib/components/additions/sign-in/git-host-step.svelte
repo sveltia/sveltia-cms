@@ -7,8 +7,7 @@
   import { _ } from '@sveltia/i18n';
   import { Button } from '@sveltia/ui';
 
-  import GiteaConnectionFields from '$lib/components/additions/admin/gitea-connection-fields.svelte';
-  import GitLabConnectionFields from '$lib/components/additions/admin/gitlab-connection-fields.svelte';
+  import ConnectionFields from '$lib/components/additions/admin/connection-fields.svelte';
   import { getConnectionForm } from '$lib/services/additions/connection-form';
   import { connectGitHost, getConfiguredInstanceURL } from '$lib/services/additions/setup.svelte';
   import { getAdditionsProvider, getAdditionsProviderLabel } from '$lib/services/app/additions';
@@ -87,13 +86,12 @@
 {:else}
   <form onsubmit={submit} aria-labelledby="additions-setup-git-host">
     <h3 id="additions-setup-git-host">{service}</h3>
-    {#if isGitLab}
-      <p>{_('additions.setup.gitlab_description', { values: { repo } })}</p>
-      <GitLabConnectionFields bind:values disabled={runner.busy} />
-    {:else}
-      <p>{_('additions.setup.gitea_description', { values: { repo, service } })}</p>
-      <GiteaConnectionFields bind:values disabled={runner.busy} />
-    {/if}
+    <p>
+      {isGitLab
+        ? _('additions.setup.gitlab_description', { values: { repo } })
+        : _('additions.setup.gitea_description', { values: { repo, service } })}
+    </p>
+    <ConnectionFields bind:values disabled={runner.busy} />
     <Button
       type="submit"
       variant="primary"

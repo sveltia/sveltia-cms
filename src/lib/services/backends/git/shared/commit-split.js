@@ -256,7 +256,8 @@ export const runSplitCommits = async ({
  * branch points at, checking only the files being changed, like GitLab and Gitea/Forgejo do: the
  * commit each one goes on top of, the parent the caller tells a colleague’s commit from, and the
  * head found after a request has failed. The tracker supplies {@link runSplitCommits} with the
- * check of the branch after a failure, and with what to do when a commit fails for good.
+ * check of the branch after a failure, and with what to do when a commit fails for good. GitHub,
+ * whose commits only go on top of the given head, uses it too, with a parent that is always known.
  * @param {object} args Arguments.
  * @param {string | undefined} args.expectedHead Commit the loaded site data reflects, on the
  * configured branch. `undefined` on a workflow branch, which the Editorial Workflow service guards
@@ -274,7 +275,8 @@ export const runSplitCommits = async ({
  * previousHead: string | undefined,
  * parentSha: string | undefined,
  * startCommit: () => void,
- * keepFailedHead: (head: string | null | undefined) => void,
+ * sendCommit: <R>(send: () => Promise<R>,
+ * findLanded: (ex: any) => Promise<{ head?: string | null, commit?: R }>) => Promise<R>,
  * recordCommit: (args: { sha: string, parentSha?: string, commitCount: number }) => void,
  * isBranchUnmoved: () => Promise<boolean>,
  * onFailure: (ex: any, args: { commitCount: number }) => Promise<void>,
@@ -320,13 +322,32 @@ export const createCommitTracker = ({
       failedCommitHead = undefined;
     },
     /**
-     * Keep the head found after a commit request has failed, for the checks that follow, so it
-     * isn’t looked up again.
-     * @param {string | null | undefined} head Commit SHA, `null` if the branch is gone, or
-     * `undefined` if it wasn’t looked up.
+     * Send a commit request. A request can fail after the service has made the commit, e.g. when
+     * the response is lost on the way back, so the branch is then checked for the commit, which is
+     * taken as the result rather than as a colleague’s change. The head found is kept for the
+     * checks that follow, so it isn’t looked up again.
+     * @template R
+     * @param {() => Promise<R>} send Function to send the request.
+     * @param {(ex: any) => Promise<{ head?: string | null, commit?: R }>} findLanded Function to
+     * find the commit that has landed after the request has failed with the given error: the head
+     * of the branch, if looked up, and the commit, if it has landed.
+     * @returns {Promise<R>} Response, or the commit that has landed.
+     * @throws {Error} The error the request has failed with, if the commit hasn’t landed.
      */
-    keepFailedHead: (head) => {
-      failedCommitHead = head;
+    sendCommit: async (send, findLanded) => {
+      try {
+        return await send();
+      } catch (ex) {
+        const { head, commit } = await findLanded(ex);
+
+        failedCommitHead = head;
+
+        if (!commit) {
+          throw ex;
+        }
+
+        return commit;
+      }
     },
     /**
      * Record a commit that has been made.

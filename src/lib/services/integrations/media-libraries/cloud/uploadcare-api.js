@@ -1,7 +1,3 @@
-/* eslint-disable no-await-in-loop */
-
-import { sleep } from '@sveltia/utils/misc';
-
 import { formatFileName } from '$lib/services/assets/file-name';
 import { getAssetKind, isMediaKind } from '$lib/services/assets/kinds';
 import {
@@ -13,6 +9,7 @@ import { splitIntoChunks } from '$lib/services/utils/array';
 import { hmacSha256, toHex } from '$lib/services/utils/crypto';
 import { assertResponseOK } from '$lib/services/utils/networking';
 import { fetchPages } from '$lib/services/utils/paging';
+import { forEachSequential } from '$lib/services/utils/scheduling';
 import { encodeRFC3986 } from '$lib/services/utils/url';
 
 /**
@@ -41,6 +38,13 @@ import { encodeRFC3986 } from '$lib/services/utils/url';
  */
 
 /**
+ * Properties of a file read by {@link parseResults}: those of a REST API resource, or of a file
+ * just uploaded, which the Upload API only returns the UUID of.
+ * @typedef {Pick<UploadcareResource, 'uuid' | 'original_filename' | 'original_file_url' | 'size' |
+ * 'mime_type' | 'datetime_uploaded'>} UploadcareFileInfo
+ */
+
+/**
  * @typedef {object} UploadcareListResponse
  * @property {UploadcareResource[]} results List of files.
  * @property {string | null} next Next page URL.
@@ -52,7 +56,7 @@ import { encodeRFC3986 } from '$lib/services/utils/url';
  * detects from the content, and the other kinds from the file name, the way the other storage
  * services tell them. An SVG image is therefore an image, though Uploadcare doesn’t process it as
  * one.
- * @param {UploadcareResource} file File.
+ * @param {UploadcareFileInfo} file File.
  * @returns {AssetKind} Kind.
  */
 const getFileKind = ({ mime_type: mimeType, original_filename: fileName }) => {
@@ -63,7 +67,7 @@ const getFileKind = ({ mime_type: mimeType, original_filename: fileName }) => {
 
 /**
  * Parse API results into ExternalAsset format.
- * @param {UploadcareResource[]} results API results.
+ * @param {UploadcareFileInfo[]} results API results.
  * @param {object} [options] Additional options.
  * @param {MediaField} [options.fieldConfig] Field configuration for custom handling.
  * @returns {ExternalAsset[]} Assets.
@@ -259,6 +263,59 @@ export const generateSignature = async (secretKey, expire) =>
   toHex(await hmacSha256(secretKey, String(expire)));
 
 /**
+ * Build the form data of a signed upload of the given files. Each file is added under its formatted
+ * name, which is also the key of the response. A file whose name is taken by an earlier file is
+ * renamed, otherwise the response would have one key for both.
+ * @param {File[]} files Files to upload.
+ * @param {object} params Parameters.
+ * @param {string} params.publicKey Public key.
+ * @param {string} params.signature Upload signature.
+ * @param {number} params.expire Expiration timestamp of the signature.
+ * @returns {{ formData: FormData, fileMap: Map<string, File> }} Form data, and the files keyed by
+ * the form field name they are uploaded under.
+ * @see https://uploadcare.com/api-refs/upload-api/#tag/Upload/operation/baseUpload
+ */
+const buildUploadForm = (files, { publicKey, signature, expire }) => {
+  const formData = new FormData();
+  /** @type {Map<string, File>} */
+  const fileMap = new Map();
+
+  formData.append('UPLOADCARE_PUB_KEY', publicKey);
+  formData.append('UPLOADCARE_STORE', '1');
+  formData.append('signature', signature);
+  formData.append('expire', String(expire));
+
+  files.forEach((file) => {
+    const fileName = formatFileName(file.name, { assetNamesInSameFolder: [...fileMap.keys()] });
+
+    fileMap.set(fileName, file);
+    formData.append(fileName, file);
+  });
+
+  return { formData, fileMap };
+};
+
+/**
+ * Describe a file just uploaded the way {@link parseResults} reads it, as the Upload API only
+ * returns its UUID.
+ * @param {object} params Parameters.
+ * @param {string} params.fileName Name the file was uploaded under.
+ * @param {string} params.uuid UUID of the uploaded file.
+ * @param {File} [params.file] Uploaded file.
+ * @param {string} params.cdnOrigin Origin of the CDN the file is served from.
+ * @param {string} params.uploadedAt Upload timestamp.
+ * @returns {UploadcareFileInfo} File info.
+ */
+const toUploadedResource = ({ fileName, uuid, file, cdnOrigin, uploadedAt }) => ({
+  uuid,
+  original_filename: fileName,
+  original_file_url: `${cdnOrigin}/${uuid}/${fileName}`,
+  size: file?.size || 0,
+  mime_type: file?.type || 'application/octet-stream',
+  datetime_uploaded: uploadedAt,
+});
+
+/**
  * Upload files to Uploadcare.
  * @param {File[]} files Files to upload.
  * @param {MediaLibraryFetchOptions} options Options containing the secret key (apiKey).
@@ -277,30 +334,7 @@ export const upload = async (files, options) => {
   // Generate signature for secure upload (expires in 30 minutes)
   const expire = Math.floor(Date.now() / 1000) + 1800;
   const signature = await generateSignature(secretKey, expire);
-  // Create a single FormData with all files
-  const formData = new FormData();
-
-  formData.append('UPLOADCARE_PUB_KEY', publicKey);
-  formData.append('UPLOADCARE_STORE', '1');
-  formData.append('signature', signature);
-  formData.append('expire', String(expire));
-
-  /**
-   * Files keyed by the form field name they are uploaded under, which is also the key of the
-   * response. The name is formatted, so it can differ from the original file name, and a file
-   * whose name is taken by an earlier file is renamed, otherwise the response would have one key
-   * for both.
-   * @type {Map<string, File>}
-   */
-  const fileMap = new Map();
-
-  // Add all files to the same FormData
-  files.forEach((file) => {
-    const fileName = formatFileName(file.name, { assetNamesInSameFolder: [...fileMap.keys()] });
-
-    fileMap.set(fileName, file);
-    formData.append(fileName, file);
-  });
+  const { formData, fileMap } = buildUploadForm(files, { publicKey, signature, expire });
 
   const response = await fetch('https://upload.uploadcare.com/base/', {
     method: 'POST',
@@ -309,8 +343,10 @@ export const upload = async (files, options) => {
 
   await assertResponseOK(response, 'Failed to upload files');
 
-  const data = await response.json();
-  const entries = Object.entries(data).filter(([key]) => !key.startsWith('UPLOADCARE_'));
+  /** @type {[string, string][]} */
+  const entries = Object.entries(await response.json()).filter(
+    ([key]) => !key.startsWith('UPLOADCARE_'),
+  );
 
   // The options and their `config` exist, as the public key has been read from them
   const { cdnBase } = /** @type {Record<string, any>} */ (
@@ -323,26 +359,12 @@ export const upload = async (files, options) => {
       ? await getCDNOrigin(entries[0][1], keys)
       : LEGACY_CDN_ORIGIN;
 
-  // Handle both single and multiple file responses
-  const uploadedFiles = entries.map(([fileName, uuid]) => {
-    const file = fileMap.get(fileName);
-    const mimeType = file?.type || 'application/octet-stream';
-    const isImage = mimeType.startsWith('image/');
+  const uploadedAt = new Date().toISOString();
 
-    return {
-      uuid,
-      original_filename: fileName,
-      original_file_url: `${cdnOrigin}/${uuid}/${fileName}`,
-      size: file?.size || 0,
-      mime_type: mimeType,
-      is_image: isImage,
-      is_ready: true,
-      content_info: null,
-      datetime_uploaded: new Date().toISOString(),
-      datetime_stored: new Date().toISOString(),
-      datetime_removed: null,
-    };
-  });
+  // Handle both single and multiple file responses
+  const uploadedFiles = entries.map(([fileName, uuid]) =>
+    toUploadedResource({ fileName, uuid, file: fileMap.get(fileName), cdnOrigin, uploadedAt }),
+  );
 
   return parseResults(uploadedFiles, { fieldConfig });
 };
@@ -363,20 +385,20 @@ export const deleteFiles = async (assets, options) => {
     100,
   );
 
-  for (let index = 0; index < batches.length; index += 1) {
-    // Wait for a bit before sending the next batch
-    if (index > 0) {
-      await sleep(50);
-    }
+  // Wait for a bit before sending the next batch
+  await forEachSequential(
+    batches,
+    async (batch) => {
+      const response = await fetch('https://api.uploadcare.com/files/storage/', {
+        method: 'DELETE',
+        headers,
+        body: JSON.stringify(batch),
+      });
 
-    const response = await fetch('https://api.uploadcare.com/files/storage/', {
-      method: 'DELETE',
-      headers,
-      body: JSON.stringify(batches[index]),
-    });
-
-    await assertResponseOK(response, 'Failed to delete files');
-  }
+      await assertResponseOK(response, 'Failed to delete files');
+    },
+    { delay: 50 },
+  );
 
   return undefined;
 };

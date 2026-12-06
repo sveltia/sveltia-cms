@@ -4,7 +4,7 @@ import { decodeBase64, getPathInfo } from '@sveltia/utils/file';
 
 import { isAdditionsEnabled } from '$lib/services/app/additions';
 import { getApiSettings } from '$lib/services/backends/git/gitea/api';
-import { requestRawFile } from '$lib/services/backends/git/gitea/blobs';
+import { getRawFilePath, requestRawFile } from '$lib/services/backends/git/gitea/blobs';
 import {
   getBranchRepository,
   initOpenAuthoring,
@@ -456,8 +456,7 @@ export const fetchFileText = async (path) =>
     fetchText: (ref) =>
       /** @type {Promise<string | undefined>} */ (
         fetchAPIOrUndefined(
-          `${getRepositoryPath(repository)}/raw/${encodePathSegments(path)}` +
-            `?ref=${encodeURIComponent(ref)}`,
+          getRawFilePath({ owner: repository.owner, repo: repository.repo, path, ref }),
           { responseType: 'text' },
         )
       ),

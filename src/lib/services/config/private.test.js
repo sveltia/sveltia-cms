@@ -202,7 +202,12 @@ describe('config/private', () => {
     });
 
     test('applies the public config again if the user signs out meanwhile', async () => {
-      const isStale = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+      // Not after reading the file, nor after loading the parser, but after applying the file
+      const isStale = vi
+        .fn()
+        .mockReturnValueOnce(false)
+        .mockReturnValueOnce(false)
+        .mockReturnValueOnce(true);
 
       await expect(
         loadPrivateConfig(createBackend('app_title: Private'), { isStale }),

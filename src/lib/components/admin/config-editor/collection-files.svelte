@@ -13,13 +13,13 @@
   import ListToolbar from '$lib/components/admin/config-editor/list-toolbar.svelte';
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
   import {
+    addCollectionFile,
     checkNewCollectionFileName,
     createCollectionFile,
-    getItemDisplayName,
+    getItemLabel,
     removeCollectionFile,
   } from '$lib/services/config/editor/collections';
   import { createListDrag } from '$lib/services/config/editor/drag.svelte';
-  import { addField } from '$lib/services/config/editor/field-tree';
   import { moveListItemBy, moveListItemTo } from '$lib/services/config/editor/list';
 
   /**
@@ -47,24 +47,17 @@
   const selectedIndex = $derived(selected ? files.indexOf(selected) : -1);
   /** @type {Record<string, any> | undefined} */
   const selectedFile = $derived(selectedIndex === -1 ? undefined : selected);
-
-  /**
-   * Get the label of a file.
-   * @param {Record<string, any> | undefined} file File.
-   * @returns {string} Label.
-   */
-  const getFileLabel = (file) => getItemDisplayName(file) ?? _('config_editor.unnamed');
 </script>
 
 <div role="none" class="wrapper">
   <div role="none" class="list">
     <ListToolbar
       ariaLabel={_('config_editor.files')}
-      canMoveUp={selectedIndex > 0}
-      canMoveDown={selectedIndex !== -1 && selectedIndex < files.length - 1}
+      index={selectedIndex}
+      length={files.length}
       canDelete={!!selectedFile}
       deleteMessage={_('config_editor.delete_file_confirm', {
-        values: { name: getFileLabel(selectedFile) },
+        values: { name: getItemLabel(selectedFile) },
       })}
       onMove={(offset) => {
         moveListItemBy(files, selectedIndex, offset);
@@ -89,7 +82,7 @@
     <Listbox ariaLabel={_('config_editor.files')}>
       {#each files as file, index (file)}
         <Option
-          label={getFileLabel(file)}
+          label={getItemLabel(file)}
           selected={selected === file}
           onSelect={() => {
             selected = file;
@@ -102,7 +95,7 @@
   <div role="none" class="settings">
     {#if selectedFile}
       {#key selectedFile}
-        <h4>{getFileLabel(selectedFile)}</h4>
+        <h4>{getItemLabel(selectedFile)}</h4>
         <SchemaForm definitionName="CollectionFile" target={selectedFile} exclude={['fields']} />
         <h5>{_('config_editor.fields')}</h5>
         <FieldTree holder={selectedFile} />
@@ -116,7 +109,7 @@
   kind="collection_file"
   checkName={(name) => checkNewCollectionFileName(name, collection)}
   onAdd={({ name, label, path }) => {
-    selected = addField(collection, 'files', createCollectionFile({ name, label, path }));
+    selected = addCollectionFile(collection, createCollectionFile({ name, label, path }));
   }}
 />
 

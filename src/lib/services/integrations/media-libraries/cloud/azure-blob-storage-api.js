@@ -8,10 +8,7 @@ import { assertResponseOK } from '$lib/services/utils/networking';
 import { encodePathSegments, trimTrailingSlashes } from '$lib/services/utils/url';
 
 /**
- * @import {
- * ExternalAsset,
- * MediaLibraryFetchOptions,
- * } from '$lib/types/private';
+ * @import { ExternalAsset } from '$lib/types/private';
  * @import { AzureMediaLibrary } from '$lib/types/public';
  * @import {
  * ObjectStorageProvider,
@@ -63,17 +60,30 @@ const buildBlobRequestUrl = (config, key, token) =>
   buildRequestUrl({ url: `${buildContainerUrl(config)}/${encodePathSegments(key)}`, token });
 
 /**
- * Get the SAS token from the given fetch options.
- * @param {MediaLibraryFetchOptions} options Fetch options.
- * @returns {string} SAS token.
- * @throws {Error} When no token was provided.
+ * Write a block blob with a `PUT` request, creating it or overwriting any existing blob with the
+ * same name.
+ * @param {object} params Parameters.
+ * @param {AzureMediaLibrary} params.config Azure Blob Storage configuration.
+ * @param {string} params.key Blob name.
+ * @param {string} params.token SAS token.
+ * @param {Record<string, string>} params.headers Headers other than the blob type.
+ * @param {File} [params.body] Blob content.
+ * @param {string} params.errorMessage Message of the error thrown when the request fails.
+ * @returns {Promise<Response>} Response.
+ * @see https://learn.microsoft.com/en-us/rest/api/storageservices/put-blob
  */
-const requireToken = ({ apiKey: token }) => {
-  if (!token) {
-    throw new Error('Azure Blob Storage SAS token is required');
-  }
+const putBlockBlob = async ({ config, key, token, headers, body, errorMessage }) => {
+  const response = await fetch(buildBlobRequestUrl(config, key, token), {
+    method: 'PUT',
+    // The `x-ms-version` header is omitted on purpose: with a SAS, the token’s `sv` parameter
+    // determines the service version, and each extra header must be allowed by a CORS rule
+    headers: { 'x-ms-blob-type': 'BlockBlob', ...headers },
+    body,
+  });
 
-  return token;
+  await assertResponseOK(response, errorMessage);
+
+  return response;
 };
 
 /**
@@ -160,18 +170,14 @@ const listBlobPage = async ({ config, credential: token, prefix, cursor: marker,
  * @see https://learn.microsoft.com/en-us/rest/api/storageservices/put-blob
  */
 const putBlob = async ({ key, file, config, credential: token }) => {
-  const response = await fetch(buildBlobRequestUrl(config, key, token), {
-    method: 'PUT',
-    headers: {
-      // The `x-ms-version` header is omitted on purpose: with a SAS, the token’s `sv` parameter
-      // determines the service version, and each extra header must be allowed by a CORS rule
-      'x-ms-blob-type': 'BlockBlob',
-      'Content-Type': file.type || 'application/octet-stream',
-    },
+  await putBlockBlob({
+    config,
+    key,
+    token,
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
     body: file,
+    errorMessage: `Failed to upload file ${file.name}`,
   });
-
-  await assertResponseOK(response, `Failed to upload file ${file.name}`);
 
   return {
     Name: key,
@@ -216,16 +222,14 @@ const deleteBlob = async ({ key, config, credential: token, allowNotFound = fals
 const copyBlob = async ({ asset, key: newKey, config, credential: token }) => {
   const { id: key, size } = asset;
 
-  const response = await fetch(buildBlobRequestUrl(config, newKey, token), {
-    method: 'PUT',
-    headers: {
-      'x-ms-blob-type': 'BlockBlob',
-      // The source must be readable by the service, so the SAS token is appended
-      'x-ms-copy-source': buildBlobRequestUrl(config, key, token),
-    },
+  const response = await putBlockBlob({
+    config,
+    key: newKey,
+    token,
+    // The source must be readable by the service, so the SAS token is appended
+    headers: { 'x-ms-copy-source': buildBlobRequestUrl(config, key, token) },
+    errorMessage: `Failed to copy blob ${key}`,
   });
-
-  await assertResponseOK(response, `Failed to copy blob ${key}`);
 
   // With a SAS token issued for a service version older than 2020-04-08, the request is handled as
   // an asynchronous `Copy Blob` operation instead. Never remove the source while the copy is still
@@ -254,12 +258,13 @@ const copyBlob = async ({ asset, key: newKey, config, credential: token }) => {
  * @returns {Promise<void>}
  */
 const putFolderBlob = async ({ key, config, credential: token }) => {
-  const response = await fetch(buildBlobRequestUrl(config, key, token), {
-    method: 'PUT',
-    headers: { 'x-ms-blob-type': 'BlockBlob', 'Content-Type': 'application/x-directory' },
+  await putBlockBlob({
+    config,
+    key,
+    token,
+    headers: { 'Content-Type': 'application/x-directory' },
+    errorMessage: `Failed to create folder ${key}`,
   });
-
-  await assertResponseOK(response, `Failed to create folder ${key}`);
 };
 
 /**
@@ -267,7 +272,7 @@ const putFolderBlob = async ({ key, config, credential: token }) => {
  * @type {ObjectStorageProvider<AzureBlob, AzureMediaLibrary>}
  */
 const provider = {
-  requireCredential: requireToken,
+  credentialName: 'Azure Blob Storage SAS token',
   listPage: listBlobPage,
   /**
    * Get the name of a blob.

@@ -12,7 +12,7 @@
   import FieldTreeItem from '$lib/components/admin/config-editor/field-tree-item.svelte';
   import ListToolbar from '$lib/components/admin/config-editor/list-toolbar.svelte';
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
-  import { getItemDisplayName } from '$lib/services/config/editor/collections';
+  import { getItemLabel } from '$lib/services/config/editor/collections';
   import { createListDrag } from '$lib/services/config/editor/drag.svelte';
   import {
     addField,
@@ -62,16 +62,19 @@
   const topNodes = $derived(getFieldChildren({ item: holder, isType: true }));
   // The location changes when the item moves, which the tree doesn’t know about
   const location = $derived(selected ? findFieldLocation(holder, selected.item) : undefined);
+  // The single subfield of a List field has no list to be moved in
+  const listLocation = $derived(location?.key === 'field' ? undefined : location);
   const childListKey = $derived(selected ? getChildListKey(selected) : undefined);
   const formId = $props.id();
   // Fields and variable types can be dragged within the list they’re in. The selection follows
   // the item, as it’s kept as the item itself
   const drag = createListDrag({ onMove: moveListItemTo });
   /* v8 ignore start -- only read once an item is selected */
-  const selectedName = $derived(
-    selected ? (getItemDisplayName(selected.item) ?? _('config_editor.unnamed')) : '',
-  );
+  const selectedName = $derived(selected ? getItemLabel(selected.item) : '');
   const definitionName = $derived(selected ? getFieldDefinition(selected) : undefined);
+  /* v8 ignore stop */
+  /* v8 ignore start -- only read once an item in a list is selected, see `ListToolbar` */
+  const siblingCount = $derived(listLocation ? listLocation.list.length : 0);
   /* v8 ignore stop */
 
   /**
@@ -88,8 +91,8 @@
    * Open the dialog adding an item to the list holding the selected one, or to the top level.
    */
   const addSibling = () => {
-    if (location && location.key !== 'field') {
-      openAddDialog(location.parent, location.key);
+    if (listLocation) {
+      openAddDialog(listLocation.parent, listLocation.key);
     } else {
       openAddDialog(holder, 'fields');
     }
@@ -122,8 +125,8 @@
    */
   const moveSelected = (offset) => {
     /* v8 ignore next -- the buttons are disabled unless the item is in a list */
-    if (location && location.key !== 'field') {
-      moveListItemBy(location.list, location.index, offset);
+    if (listLocation) {
+      moveListItemBy(listLocation.list, listLocation.index, offset);
     }
   };
 </script>
@@ -132,10 +135,8 @@
   <div role="none" class="tree">
     <ListToolbar
       ariaLabel={_('config_editor.fields')}
-      canMoveUp={!!location && location.key !== 'field' && location.index > 0}
-      canMoveDown={!!location &&
-        location.key !== 'field' &&
-        location.index < location.list.length - 1}
+      index={listLocation ? listLocation.index : -1}
+      length={siblingCount}
       canDelete={!!selected}
       deleteMessage={_('config_editor.delete_field_confirm', { values: { name: selectedName } })}
       onMove={moveSelected}

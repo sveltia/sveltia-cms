@@ -1336,6 +1336,52 @@ describe('GitHub commits service', () => {
       expect(repositoryHead.current).toBe('sha-1');
     });
 
+    test('takes the last commit made as the head when the save started from a looked-up head', async () => {
+      // No head is known, so the branch is looked up, and the commits go on top of what it found
+      repositoryHead.current = '';
+
+      const half = 'a'.repeat(MAX_COMMIT_PAYLOAD_SIZE / 2 + 1);
+
+      vi.mocked(encodeBase64).mockImplementation(async (data) =>
+        typeof data === 'string' ? 'entry' : half,
+      );
+
+      const apiError = new Error('Failed to fetch');
+
+      vi.mocked(fetchGraphQL)
+        .mockResolvedValueOnce({
+          repository: {
+            ref: { target: { history: { nodes: [{ oid: 'fetched-head-sha', message: '' }] } } },
+          },
+        })
+        .mockResolvedValueOnce({
+          createCommitOnBranch: {
+            commit: { oid: 'sha-1', committedDate: '2023-01-01T00:00:00Z' },
+          },
+        })
+        .mockRejectedValueOnce(apiError)
+        // The check for a landed commit finds the branch still at the first commit
+        .mockResolvedValueOnce({ repository: { ref: { target: { oid: 'sha-1' } } } });
+
+      const changes = /** @type {any[]} */ ([
+        { action: 'update', path: 'content/entry.json', data: '{}' },
+        { action: 'create', path: 'images/image1.webp', data: new File(['1'], 'image1.webp') },
+        { action: 'create', path: 'images/image2.webp', data: new File(['2'], 'image2.webp') },
+      ]);
+
+      await expect(
+        commitChanges(changes, /** @type {any} */ ({ commitType: 'update' })),
+      ).rejects.toBe(apiError);
+      expect(
+        vi
+          .mocked(fetchGraphQL)
+          .mock.calls.filter(([query]) => query.includes('createCommitOnBranch'))
+          .map(([, variables]) => /** @type {any} */ (variables).input.expectedHeadOid),
+      ).toEqual(['fetched-head-sha', 'sha-1']);
+      // The first commit went on top of the head the save started from, which is no one else’s
+      expect(repositoryHead.current).toBe('sha-1');
+    });
+
     test('leaves the known head alone when a later commit on a workflow branch fails', async () => {
       repositoryHead.current = 'loaded-head-sha';
 

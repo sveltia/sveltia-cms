@@ -6,10 +6,9 @@ import {
 import {
   getScopedRootDirHandle,
   isTypeMismatchError,
-  readFile,
-  readFileIfExists,
 } from '$lib/services/backends/fs/shared/handles';
 import { loadFiles } from '$lib/services/backends/fs/shared/load';
+import { createFileReaders } from '$lib/services/backends/fs/shared/readers';
 import { saveChanges } from '$lib/services/backends/fs/shared/save';
 import { gitBackendServices } from '$lib/services/backends/git/services';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
@@ -21,7 +20,6 @@ import { getRepositoryDatabase } from '$lib/services/utils/database';
 /**
  * @import { IndexedDB } from '@sveltia/utils/storage';
  * @import {
- * Asset,
  * BackendService,
  * CommitOptions,
  * CommitResults,
@@ -248,30 +246,7 @@ const commitChanges = async (changes, options) => {
 export const checkLocalGitStatus = async () =>
   repoRootDirHandle ? getLocalGitStatus(repoRootDirHandle) : undefined;
 
-/**
- * Read an asset file from the file system. An asset uploaded or moved during the session has no
- * file handle of its own, so once the object URL it was given is revoked, the file is read from the
- * disk again.
- * @param {Asset} asset Asset to be fetched.
- * @returns {Promise<Blob>} Blob.
- * @throws {Error} If the root directory handle is not available or the file doesn’t exist.
- */
-const fetchBlob = async ({ path }) => {
-  if (!rootDirHandle) {
-    throw new Error('Root directory handle is not available');
-  }
-
-  return readFile(rootDirHandle, path);
-};
-
-/**
- * Read the text of a single file from the file system, e.g. the private configuration file.
- * @param {string} path File path, relative to the project’s root directory.
- * @returns {Promise<string | undefined>} File content, or `undefined` if the file doesn’t exist or
- * the root directory handle is not available.
- */
-const fetchFileText = async (path) =>
-  rootDirHandle ? (await readFileIfExists(rootDirHandle, path))?.text() : undefined;
+const { fetchBlob, fetchFileText } = createFileReaders(() => rootDirHandle);
 
 /**
  * @type {BackendService}

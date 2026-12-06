@@ -15,8 +15,9 @@
    * @typedef {object} Props
    * @property {string} ariaLabel Accessible name of the toolbar.
    * @property {Snippet} [children] Controls adding items, shown first.
-   * @property {boolean} canMoveUp Whether the selected item can be moved up.
-   * @property {boolean} canMoveDown Whether the selected item can be moved down.
+   * @property {number} index Index of the selected item in the list, or `-1` if no item is
+   * selected, or the selected one can’t be moved.
+   * @property {number} length Number of items in the list.
    * @property {boolean} canDelete Whether an item is selected, which can be deleted.
    * @property {string} deleteMessage Question asked before the selected item is deleted.
    * @property {(offset: -1 | 1) => void} onMove Function called to move the selected item up
@@ -25,8 +26,7 @@
    */
 
   /** @type {Props} */
-  let { ariaLabel, children, canMoveUp, canMoveDown, canDelete, deleteMessage, onMove, onDelete } =
-    $props();
+  let { ariaLabel, children, index, length, canDelete, deleteMessage, onMove, onDelete } = $props();
 
   let showDeleteDialog = $state(false);
 </script>
@@ -40,7 +40,7 @@
       variant="ghost"
       iconic
       aria-label={_('move_up')}
-      disabled={!canMoveUp}
+      disabled={index < 1}
       onclick={() => onMove(-1)}
     >
       {#snippet startIcon()}
@@ -51,7 +51,7 @@
       variant="ghost"
       iconic
       aria-label={_('move_down')}
-      disabled={!canMoveDown}
+      disabled={index === -1 || index >= length - 1}
       onclick={() => onMove(1)}
     >
       {#snippet startIcon()}

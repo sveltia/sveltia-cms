@@ -3,6 +3,7 @@
   import { Button, FilePicker, Radio, RadioGroup } from '@sveltia/ui';
   import { onMount } from 'svelte';
 
+  import DoneStatus from '$lib/components/additions/admin/done-status.svelte';
   import StatusLayout from '$lib/components/additions/admin/status-layout.svelte';
   import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
@@ -173,9 +174,7 @@
               {/each}
             </RadioGroup>
           {/key}
-          {#if runner.doneMessageKey === COMMIT_AUTHOR_SAVED}
-            <div role="status">{_(runner.doneMessageKey)}</div>
-          {/if}
+          <DoneStatus {runner} messageKey={COMMIT_AUTHOR_SAVED} />
         </section>
       {/if}
       {#if github.app}
@@ -201,9 +200,7 @@
                 onclick={() => filePicker?.open()}
               />
             </div>
-            {#if runner.doneMessageKey === PRIVATE_KEY_REPLACED}
-              <div role="status">{_(runner.doneMessageKey)}</div>
-            {/if}
+            <DoneStatus {runner} messageKey={PRIVATE_KEY_REPLACED} />
           {:else}
             <p>{_('additions.users.github.private_key_summary')}</p>
             <Button

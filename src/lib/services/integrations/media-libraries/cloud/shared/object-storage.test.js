@@ -33,13 +33,7 @@ describe('integrations/media-libraries/cloud/shared/object-storage', () => {
 
   /** @type {ObjectStorageProvider<TestObject, typeof config>} */
   const provider = {
-    requireCredential: vi.fn(({ apiKey }) => {
-      if (!apiKey) {
-        throw new Error('Credential is required');
-      }
-
-      return apiKey;
-    }),
+    credentialName: 'Credential',
     listPage: vi.fn(async ({ cursor }) => {
       const index = cursor ? Number(cursor) : 0;
 
@@ -247,7 +241,6 @@ describe('integrations/media-libraries/cloud/shared/object-storage', () => {
 
     it('should return an empty array when there is no file', async () => {
       expect(await uploadObjects(provider, [], config, { apiKey: '' })).toEqual([]);
-      expect(provider.requireCredential).not.toHaveBeenCalled();
       expect(provider.listPage).not.toHaveBeenCalled();
     });
 
@@ -266,7 +259,7 @@ describe('integrations/media-libraries/cloud/shared/object-storage', () => {
         config,
         credential: 'secret',
       });
-      expect(sleep).toHaveBeenCalledTimes(2);
+      expect(sleep).toHaveBeenCalledTimes(1);
     });
 
     it('should upload a single file to the prefix without waiting', async () => {
@@ -383,7 +376,7 @@ describe('integrations/media-libraries/cloud/shared/object-storage', () => {
         config,
         credential: 'secret',
       });
-      expect(sleep).toHaveBeenCalledTimes(2);
+      expect(sleep).toHaveBeenCalledTimes(1);
     });
 
     it('should not wait after deleting a single object', async () => {

@@ -13,7 +13,6 @@ import { encodePathSegments, encodeRFC3986, trimTrailingSlashes } from '$lib/ser
 /**
  * @import {
  * ExternalAsset,
- * MediaLibraryFetchOptions,
  * S3Config,
  * } from '$lib/types/private';
  * @import {
@@ -202,20 +201,6 @@ export const buildObjectApiUrl = (config, key) => {
  * @returns {Record<string, string>} Header, or an empty object.
  */
 const getAclHeader = ({ acl }) => (acl ? { 'x-amz-acl': acl } : {});
-
-/**
- * Get the secret access key from the given fetch options.
- * @param {MediaLibraryFetchOptions} options Fetch options.
- * @returns {string} Secret access key.
- * @throws {Error} When no key was provided.
- */
-const requireSecretAccessKey = ({ apiKey: secretAccessKey }) => {
-  if (!secretAccessKey) {
-    throw new Error('S3 secret access key is required');
-  }
-
-  return secretAccessKey;
-};
 
 /**
  * Parse S3 list response into ExternalAsset format.
@@ -437,7 +422,7 @@ const putS3FolderObject = async ({ key, config, credential: secretAccessKey }) =
  * @type {ObjectStorageProvider<S3Object, S3Config>}
  */
 const provider = {
-  requireCredential: requireSecretAccessKey,
+  credentialName: 'S3 secret access key',
   listPage: listS3Page,
   /**
    * Get the key of an object.

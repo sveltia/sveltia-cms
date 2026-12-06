@@ -139,13 +139,21 @@ export const getUserFormValues = (target) => ({
 });
 
 /**
+ * Check whether a user can sign in a certain way.
+ * @param {AdditionsUser} target User.
+ * @param {string} method Method: `password`, `email` for a link sent by email, or the provider ID.
+ * @returns {boolean} Result, `false` if an older release of the service doesn’t say.
+ */
+const hasSignInMethod = (target, method) => !!target.sign_in_methods?.includes(method);
+
+/**
  * Check whether a user can only sign in with their account on the Git host, so it can’t be removed
  * without locking them out. Resetting their password gives them another way in.
  * @param {AdditionsUser} target User.
  * @returns {boolean} Result.
  */
 export const isProviderOnly = (target) =>
-  !!getProviderAccount(target) && !target.sign_in_methods?.includes('password');
+  !!getProviderAccount(target) && !hasSignInMethod(target, 'password');
 
 /**
  * Check whether an active user could no longer sign in once signing in with a link sent by email is
@@ -156,7 +164,7 @@ export const isProviderOnly = (target) =>
 export const isLockedOutWithoutEmailLink = (target) =>
   !target.disabled &&
   !!target.sign_in_methods &&
-  !target.sign_in_methods.includes('password') &&
+  !hasSignInMethod(target, 'password') &&
   !getProviderAccount(target);
 
 /**
@@ -232,9 +240,7 @@ export const getSignInMethodsLabel = (target) => {
   const account = getProviderAccount(target);
 
   const labels = [
-    ...(target.sign_in_methods?.includes('password')
-      ? [_('additions.users.methods.password')]
-      : []),
+    ...(hasSignInMethod(target, 'password') ? [_('additions.users.methods.password')] : []),
     ...(account
       ? [
           _('additions.users.methods.provider', {
@@ -242,7 +248,7 @@ export const getSignInMethodsLabel = (target) => {
           }),
         ]
       : []),
-    ...(target.sign_in_methods?.includes('email') ? [_('additions.users.methods.email')] : []),
+    ...(hasSignInMethod(target, 'email') ? [_('additions.users.methods.email')] : []),
   ];
 
   if (!labels.length && target.sign_in_methods) {
@@ -323,6 +329,13 @@ export const parseAllowedDomains = (text) =>
     .filter(Boolean);
 
 /**
+ * Format the allowed domains to edit, one per line, as `parseAllowedDomains()` reads them back.
+ * @param {string[]} domains Hostnames.
+ * @returns {string} Text.
+ */
+export const formatAllowedDomains = (domains) => domains.join('\n');
+
+/**
  * Get the status of a user to show on the Users page.
  * @param {AdditionsUser} target User.
  * @returns {'disabled' | 'temporary_password' | 'waiting_for_sign_in' | 'active'} Status.
@@ -337,10 +350,7 @@ export const getUserStatus = (target) => {
   }
 
   // Someone who can only sign in with the account on the Git host an admin named
-  if (
-    getProviderAccount(target)?.waiting_for_sign_in &&
-    !target.sign_in_methods?.includes('password')
-  ) {
+  if (getProviderAccount(target)?.waiting_for_sign_in && !hasSignInMethod(target, 'password')) {
     return 'waiting_for_sign_in';
   }
 

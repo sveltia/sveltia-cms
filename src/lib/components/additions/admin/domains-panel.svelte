@@ -7,11 +7,12 @@
   import { Button, TextArea } from '@sveltia/ui';
   import { onMount } from 'svelte';
 
+  import DoneStatus from '$lib/components/additions/admin/done-status.svelte';
   import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
   import { saveAllowedDomains } from '$lib/services/additions/site-settings';
   import { TaskRunner } from '$lib/services/additions/task.svelte';
-  import { parseAllowedDomains } from '$lib/services/additions/user-form';
+  import { formatAllowedDomains, parseAllowedDomains } from '$lib/services/additions/user-form';
   import { additionsUsers, loadSiteSettings } from '$lib/services/additions/users.svelte';
 
   /**
@@ -24,7 +25,7 @@
 
   const runner = new TaskRunner();
 
-  let domainsText = $state(additionsUsers.allowedDomains.join('\n'));
+  let domainsText = $state(formatAllowedDomains(additionsUsers.allowedDomains));
 
   onMount(() => {
     const shown = domainsText;
@@ -35,7 +36,7 @@
       await loadSiteSettings();
 
       if (domainsText === shown) {
-        domainsText = additionsUsers.allowedDomains.join('\n');
+        domainsText = formatAllowedDomains(additionsUsers.allowedDomains);
       }
     });
   });
@@ -52,9 +53,7 @@
       spellcheck="false"
       oninput={runner.clearDone}
     />
-    {#if runner.doneMessageKey}
-      <div role="status">{_(runner.doneMessageKey)}</div>
-    {/if}
+    <DoneStatus {runner} />
     <Button
       variant="secondary"
       label={_('additions.users.save_allowed_domains')}
@@ -63,7 +62,7 @@
         runner.run(
           async () => {
             await saveAllowedDomains(parseAllowedDomains(domainsText));
-            domainsText = additionsUsers.allowedDomains.join('\n');
+            domainsText = formatAllowedDomains(additionsUsers.allowedDomains);
           },
           { doneMessageKey: 'additions.users.allowed_domains_saved' },
         )}

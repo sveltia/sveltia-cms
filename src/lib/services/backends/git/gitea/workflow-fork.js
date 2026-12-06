@@ -16,7 +16,6 @@ import { repository } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import {
   adoptForkPullRequest,
-  classifyForkBranch,
   createForkRequestWith,
   pruneForkBranches,
   toForkBranchEntry,
@@ -232,16 +231,14 @@ export const fetchForkPullRequests = async () => {
     (node) => {
       const pullRequest = pullRequests.get(node.name);
 
-      return classifyForkBranch(
-        {
-          branch: node.name,
-          headSHA: node.commit?.id,
-          merged: !!pullRequest?.merged,
-          mergedHeadSHA: pullRequest && mergedHeads.get(pullRequest.number),
-        },
-        () => parseForkBranch(node, pullRequest),
-      );
+      return {
+        branch: node.name,
+        headSHA: node.commit?.id,
+        merged: !!pullRequest?.merged,
+        mergedHeadSHA: pullRequest && mergedHeads.get(pullRequest.number),
+      };
     },
+    (node) => parseForkBranch(node, pullRequests.get(node.name)),
     deleteBranch,
   );
 

@@ -629,42 +629,31 @@ export const commitChanges = async (changes, options) => {
         // to sort out, because only the Editorial Workflow service can tell whether the branch is a
         // leftover to start over from or someone’s work in progress to commit onto. Only the first
         // commit of a split save creates the branch. Nothing is sent if the commit has landed
-        result ??= /** @type {CommitResponse} */ (
-          await fetchAPI(endpoint, {
-            method: 'POST',
-            body:
-              startBranch && !commitCount
-                ? { ...body, start_branch: startBranch, ...startProject }
-                : body,
-            // The commit can be sent again after a transient error: one that has already landed is
-            // refused, as a created file then exists and a changed file has a newer last commit,
-            // and the refusal is then reconciled with the commit that landed below
-            retryable: true,
-          })
+        result ??= await tracker.sendCommit(
+          async () =>
+            /** @type {CommitResponse} */ (
+              await fetchAPI(endpoint, {
+                method: 'POST',
+                body:
+                  startBranch && !commitCount
+                    ? { ...body, start_branch: startBranch, ...startProject }
+                    : body,
+                // The commit can be sent again after a transient error: one that has already
+                // landed is refused, as a created file then exists and a changed file has a newer
+                // last commit, and the refusal is then reconciled with the commit that landed
+                retryable: true,
+              })
+            ),
+          (ex) =>
+            findLandedCommit({ ex, branch, repoPath: target, previousHead, actions, additions }),
         );
       } catch (ex) {
-        // The commit may have landed even though the request has failed, in which case the save
-        // goes on from there rather than taking the commit for a colleague’s change
-        const { head, commit } = await findLandedCommit({
-          ex,
-          branch,
-          repoPath: target,
-          previousHead,
-          actions,
-          additions,
-        });
-
-        tracker.keepFailedHead(head);
-
-        if (!commit) {
-          if (isDeadlineExceeded(ex)) {
-            pendingDeadline = ex;
-          }
-
-          throw ex;
+        // GitLab may still make a commit that has timed out without landing while it’s retried
+        if (isDeadlineExceeded(ex)) {
+          pendingDeadline = ex;
         }
 
-        result = commit;
+        throw ex;
       }
 
       pendingDeadline = undefined;

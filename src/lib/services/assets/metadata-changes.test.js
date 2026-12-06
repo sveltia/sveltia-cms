@@ -10,7 +10,8 @@ import {
 import {
   applyAssetMetadataChanges,
   applyMergedAssetMetadata,
-  createMetadataWriteChange,
+  createMetadataMoveChanges,
+  createMetadataWriteChanges,
   getAssetMetadataChanges,
   isSameMetadataText,
 } from '$lib/services/assets/metadata-changes';
@@ -48,29 +49,64 @@ describe('isSameMetadataText()', () => {
   });
 });
 
-describe('createMetadataWriteChange()', () => {
+describe('createMetadataWriteChanges()', () => {
   const file = { path: '.sveltia/media/a.jpg.json', sha: 'abc', text: '{"a":1}' };
 
   test('creates, updates or deletes the file, or leaves it as it is', () => {
-    expect(createMetadataWriteChange(undefined, file.path, '{}')).toEqual({
-      action: 'create',
-      path: file.path,
-      data: '{}',
-    });
-    expect(createMetadataWriteChange(file, file.path, '{"a":2}')).toEqual({
-      action: 'update',
-      path: file.path,
-      previousSha: 'abc',
-      data: '{"a":2}',
-    });
-    expect(createMetadataWriteChange(file, file.path, undefined)).toEqual({
-      action: 'delete',
-      path: file.path,
-      previousSha: 'abc',
-    });
-    expect(createMetadataWriteChange(undefined, file.path, undefined)).toBe(undefined);
+    expect(createMetadataWriteChanges(undefined, file.path, '{}')).toEqual([
+      { action: 'create', path: file.path, data: '{}' },
+    ]);
+    expect(createMetadataWriteChanges(file, file.path, '{"a":2}')).toEqual([
+      { action: 'update', path: file.path, previousSha: 'abc', data: '{"a":2}' },
+    ]);
+    expect(createMetadataWriteChanges(file, file.path, undefined)).toEqual([
+      { action: 'delete', path: file.path, previousSha: 'abc' },
+    ]);
+    expect(createMetadataWriteChanges(undefined, file.path, undefined)).toEqual([]);
     // The same metadata, written by hand
-    expect(createMetadataWriteChange(file, file.path, '{\n  "a": 1\n}\n')).toBe(undefined);
+    expect(createMetadataWriteChanges(file, file.path, '{\n  "a": 1\n}\n')).toEqual([]);
+  });
+});
+
+describe('createMetadataMoveChanges()', () => {
+  const file = { path: '.sveltia/media/a.jpg.json', sha: 'abc' };
+  const leftover = { path: '.sveltia/media/b.jpg.json', sha: 'def', text: '{"b":1}' };
+  const { path } = leftover;
+
+  test('moves the file, or deletes it when no text is left', () => {
+    expect(createMetadataMoveChanges({ file, leftover: undefined, path, text: '{}' })).toEqual([
+      { action: 'move', previousPath: file.path, path, previousSha: 'abc', data: '{}' },
+    ]);
+    expect(createMetadataMoveChanges({ file, leftover: undefined, path, text: undefined })).toEqual(
+      [{ action: 'delete', path: file.path, previousSha: 'abc' }],
+    );
+  });
+
+  test('writes over a file left at the new path rather than moving onto it', () => {
+    expect(createMetadataMoveChanges({ file, leftover, path, text: '{}' })).toEqual([
+      { action: 'update', path, previousSha: 'def', data: '{}' },
+      { action: 'delete', path: file.path, previousSha: 'abc' },
+    ]);
+    // The file left there holds the same metadata already
+    expect(createMetadataMoveChanges({ file, leftover, path, text: '{\n  "b": 1\n}\n' })).toEqual([
+      { action: 'delete', path: file.path, previousSha: 'abc' },
+    ]);
+    expect(createMetadataMoveChanges({ file, leftover, path, text: undefined })).toEqual([
+      { action: 'delete', path, previousSha: 'def' },
+      { action: 'delete', path: file.path, previousSha: 'abc' },
+    ]);
+  });
+
+  test('writes the text at the new path for an asset without a file', () => {
+    expect(
+      createMetadataMoveChanges({ file: undefined, leftover: undefined, path, text: '{}' }),
+    ).toEqual([{ action: 'create', path, data: '{}' }]);
+    expect(createMetadataMoveChanges({ file: undefined, leftover, path, text: '{}' })).toEqual([
+      { action: 'update', path, previousSha: 'def', data: '{}' },
+    ]);
+    expect(
+      createMetadataMoveChanges({ file: undefined, leftover: undefined, path, text: undefined }),
+    ).toEqual([]);
   });
 });
 

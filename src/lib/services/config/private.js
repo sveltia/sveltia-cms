@@ -3,9 +3,8 @@ import { _ } from '@sveltia/i18n';
 
 import { cmsConfigErrors } from '$lib/services/config';
 import { applyRawConfig, getConfigErrors, getPublicRawConfig } from '$lib/services/config/init';
-import { parseConfigText } from '$lib/services/config/loader';
+import { loadConfigParser, parseConfigText } from '$lib/services/config/loader';
 import { getPrivateConfigFile } from '$lib/services/config/private-path';
-import { tomlLibrary } from '$lib/services/contents/file/toml';
 
 /**
  * @import { BackendService } from '$lib/types/private';
@@ -81,12 +80,10 @@ export const loadPrivateConfig = async (backend, { isStale = () => false } = {})
 
   // The TOML parser is fetched separately. A failure to load it is reported like a failure to read
   // the file, which offers to sign in again
-  if (type === 'application/toml') {
-    await tomlLibrary.load();
+  await loadConfigParser(type);
 
-    if (isStale()) {
-      return false;
-    }
+  if (isStale()) {
+    return false;
   }
 
   privateConfigApplied = true;

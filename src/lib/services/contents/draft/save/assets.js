@@ -471,11 +471,16 @@ export const replaceBlobURL = async ({
   });
 
   // The metadata of the file, e.g. the credit of a stock photo, goes in a file of its own. It takes
-  // the place of one left for the asset being replaced, or by an asset deleted outside the CMS
+  // the place of one left for the asset being replaced, or by an asset deleted outside the CMS.
+  // It’s written even if the file on the configured branch holds the same metadata, as the pull
+  // request branch the entry is saved to may hold other metadata
   if (metadata) {
+    const metadataFile = getAssetMetadataFile(assetPath);
+
     changes.push({
-      action: getAssetMetadataFile(assetPath) ? 'update' : 'create',
+      action: metadataFile ? 'update' : 'create',
       path: getAssetMetadataPath(assetPath),
+      ...(metadataFile ? { previousSha: metadataFile.sha } : {}),
       data: serializeAssetMetadata(metadata),
     });
   }

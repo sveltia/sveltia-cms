@@ -9,6 +9,7 @@ import {
   getFieldChildren,
   removeField,
 } from './field-tree';
+import { changeFieldType, getChildKind, getFieldDefinition } from './field-types';
 
 const { mockGetRawConfigSchema, registry } = vi.hoisted(() => ({
   mockGetRawConfigSchema: vi.fn(),
@@ -310,5 +311,100 @@ describe('addField()', () => {
     expect(addField(holder, 'fields', { name: 'b' })).toEqual({ name: 'b' });
     addField(holder, 'fields', { name: 'c' });
     expect(holder.fields).toEqual([{ name: 'b' }, { name: 'c' }]);
+  });
+});
+
+describe('child shapes of a field with invalid or conflicting options', () => {
+  /**
+   * Describe how each function of the field tree sees a List field.
+   * @param {Record<string, any>} options Options of the field other than its name and type.
+   * @returns {Record<string, any>} What each function returns.
+   */
+  const inspect = (options) => {
+    const node = { item: { name: 'a', widget: 'list', ...options }, isType: false };
+    const childList = getFieldChildList(node);
+
+    return {
+      kind: getChildKind(node),
+      children: getFieldChildren(node).map(({ item, isType }) => ({ name: item.name, isType })),
+      childList: Object.keys(options).find((key) => options[key] === childList),
+      childListKey: getChildListKey(node),
+      definition: getFieldDefinition(node),
+    };
+  };
+
+  const simpleList = {
+    kind: undefined,
+    children: [],
+    childList: undefined,
+    childListKey: 'fields',
+    definition: 'SimpleListField',
+  };
+
+  test.each([
+    { options: { types: {} }, expected: simpleList },
+    { options: { types: 'x' }, expected: simpleList },
+    { options: { fields: 'x' }, expected: simpleList },
+    { options: { fields: {} }, expected: simpleList },
+    { options: { field: [] }, expected: simpleList },
+    { options: { field: 'x' }, expected: simpleList },
+    {
+      options: { field: { name: 'b' }, fields: [{ name: 'c' }] },
+      expected: {
+        kind: 'field',
+        children: [{ name: 'b', isType: false }],
+        childList: undefined,
+        childListKey: undefined,
+        definition: 'ListFieldWithSubField',
+      },
+    },
+    {
+      options: { field: { name: 'b' }, types: [{ name: 't' }] },
+      expected: {
+        kind: 'types',
+        children: [{ name: 't', isType: true }],
+        childList: 'types',
+        childListKey: 'types',
+        definition: 'ListFieldWithTypes',
+      },
+    },
+    {
+      options: { fields: [{ name: 'c' }], types: [{ name: 't' }] },
+      expected: {
+        kind: 'types',
+        children: [{ name: 't', isType: true }],
+        childList: 'types',
+        childListKey: 'types',
+        definition: 'ListFieldWithTypes',
+      },
+    },
+    {
+      options: { field: [], fields: [{ name: 'c' }] },
+      expected: {
+        kind: 'fields',
+        children: [{ name: 'c', isType: false }],
+        childList: 'fields',
+        childListKey: 'fields',
+        definition: 'ListFieldWithSubFields',
+      },
+    },
+  ])('sees $options the same way everywhere', ({ options, expected }) => {
+    expect(inspect(options)).toEqual(expected);
+  });
+
+  test('removing the last subfield refits a List field left with invalid options only', () => {
+    const sub = { name: 'b' };
+    const item = { name: 'a', widget: 'list', fields: [sub], types: {}, summary: 's' };
+
+    removeField({ fields: [item] }, sub);
+    expect(item).toEqual({ name: 'a', widget: 'list' });
+  });
+
+  test('turning a List field into an Object field keeps the single subfield it shows', () => {
+    const sub = { name: 'b' };
+    const item = { name: 'a', widget: 'list', field: sub, fields: 'x' };
+
+    changeFieldType(item, 'object');
+    expect(item).toEqual({ name: 'a', widget: 'object', fields: [sub] });
   });
 });

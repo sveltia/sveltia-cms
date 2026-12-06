@@ -604,3 +604,31 @@ describe('checkFolderTemplateTags', () => {
     ]);
   });
 });
+
+describe('parseFieldMediaFolder', () => {
+  it('collects a field with a media folder of its own, and checks its folder options', async () => {
+    const { parseFieldMediaFolder } = await import('./media.js');
+    const collectors = createCollectors();
+    const context = { cmsConfig: {} };
+    const config = { name: 'image', widget: 'image', media_folder: '{{fields.title}}' };
+
+    parseFieldMediaFolder({ config, context: /** @type {any} */ (context), collectors });
+
+    expect([...collectors.mediaFields]).toEqual([{ fieldConfig: config, context }]);
+    expect(collectors.errors.size).toBe(1);
+  });
+
+  it('leaves out a field without a media folder', async () => {
+    const { parseFieldMediaFolder } = await import('./media.js');
+    const collectors = createCollectors();
+
+    parseFieldMediaFolder({
+      config: { name: 'image', widget: 'image' },
+      context: /** @type {any} */ ({ cmsConfig: {} }),
+      collectors,
+    });
+
+    expect(collectors.mediaFields.size).toBe(0);
+    expect(collectors.errors.size).toBe(0);
+  });
+});

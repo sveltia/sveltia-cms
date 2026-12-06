@@ -1,8 +1,10 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import { AssetMetadataForm } from '$lib/services/assets/data/metadata-form.svelte';
+import { getFocalPointImageURL } from '$lib/services/assets/focal-point-image';
 
 vi.mock('@sveltia/i18n', async () => (await import('$lib/test/i18n')).createI18nMock());
+vi.mock('$lib/services/assets/focal-point-image', () => ({ getFocalPointImageURL: vi.fn() }));
 
 /**
  * @import { NormalizedAssetMetadataField } from '$lib/services/assets/metadata-fields';
@@ -196,5 +198,22 @@ describe('AssetMetadataForm', () => {
     // An emptied number removes the value
     form.customFields.year = '';
     expect(form.getValues().fields?.year).toBe('');
+  });
+
+  test('loads the image to set the focal point on', async () => {
+    const form = new AssetMetadataForm({ metadata: undefined, fields: [], locales: ['_default'] });
+    const file = new File([], 'cow.jpg', { type: 'image/jpeg' });
+
+    vi.mocked(getFocalPointImageURL).mockResolvedValueOnce('blob:cow');
+    await form.loadImage({ file, value: 'blob:cow' });
+
+    expect(getFocalPointImageURL).toHaveBeenCalledWith({ file, value: 'blob:cow' });
+    expect(form.imageSrc).toBe('blob:cow');
+    // The image is only part of the dialog, not a value to save
+    expect(form.unchanged).toBe(true);
+
+    vi.mocked(getFocalPointImageURL).mockResolvedValueOnce(undefined);
+    await form.loadImage({ value: 'images/cow.txt' });
+    expect(form.imageSrc).toBeUndefined();
   });
 });

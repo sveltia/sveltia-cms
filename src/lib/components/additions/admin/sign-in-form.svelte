@@ -8,14 +8,17 @@
   import { _ } from '@sveltia/i18n';
   import { Button, Option, PasswordInput, Select, Switch, TextInput } from '@sveltia/ui';
 
-  import { getEmailProviderLabel, getEmailSettingsState } from '$lib/services/additions/email-form';
+  import DoneStatus from '$lib/components/additions/admin/done-status.svelte';
+  import {
+    countLockedOutUsers,
+    getEmailProviderLabel,
+    getEmailSettingsState,
+    getSignInSettingsChanges,
+    isSenderChanged,
+  } from '$lib/services/additions/email-form';
   import { EMAIL_SIGN_IN_METHOD } from '$lib/services/additions/email-link';
   import { saveSignInSettings, sendTestEmail } from '$lib/services/additions/site-settings';
-  import {
-    isLockedOutWithoutEmailLink,
-    isLockedOutWithoutProvider,
-    SIGN_UP_ROLES,
-  } from '$lib/services/additions/user-form';
+  import { SIGN_UP_ROLES } from '$lib/services/additions/user-form';
   import { additionsUsers } from '$lib/services/additions/users.svelte';
   import {
     getAdditionsProvider,
@@ -81,40 +84,21 @@
     }),
   );
 
-  /** Whether the sender has been edited since it was saved. */
-  const senderChanged = $derived(
-    senderAddress.trim() !== (additionsUsers.email?.sender?.address ?? '') ||
-      senderName.trim() !== (additionsUsers.email?.sender?.name ?? ''),
-  );
   /**
    * Whether the sender, or what sends email, has been edited since it was saved, which a test email
    * would leave out until it is.
    */
   const emailSettingsChanged = $derived(
-    senderChanged || emailState.providerChanged || !!emailApiKey.trim(),
+    isSenderChanged({ senderAddress, senderName }, additionsUsers.email) ||
+      emailState.providerChanged ||
+      !!emailApiKey.trim(),
   );
-
-  /**
-   * Number of active users who could no longer sign in once signing in with the Git host is turned
-   * off, as they have no password, and can’t get a link by email either.
-   */
-  const lockedOutCount = $derived(
-    !enabled && additionsUsers.signInMethods[provider]
-      ? additionsUsers.users.filter((target) =>
-          isLockedOutWithoutProvider(target, {
-            emailLink: emailEnabled && emailState.sendable && !!senderAddress.trim(),
-          }),
-        ).length
-      : 0,
-  );
-  /**
-   * Number of active users who could no longer sign in once signing in with a link sent by email is
-   * turned off, as they have neither a password nor an account on the Git host.
-   */
-  const emailLockedOutCount = $derived(
-    !emailEnabled && additionsUsers.signInMethods[EMAIL_SIGN_IN_METHOD]
-      ? additionsUsers.users.filter(isLockedOutWithoutEmailLink).length
-      : 0,
+  /** Number of active users who could no longer sign in once a sign-in method is turned off. */
+  const lockedOutCounts = $derived(
+    countLockedOutUsers({ enabled, emailEnabled, senderAddress }, additionsUsers, {
+      provider,
+      sendable: emailState.sendable,
+    }),
   );
   const orgLabel = $derived(
     _(isGroup ? 'additions.users.sign_in.provider_group' : 'additions.users.sign_in.provider_org', {
@@ -144,10 +128,10 @@
     onChange={runner.clearDone}
   />
   <p>{_('additions.users.sign_in.provider_description', { values: { service } })}</p>
-  {#if lockedOutCount}
+  {#if lockedOutCounts.provider}
     <p role="alert" class="warning">
       {_('additions.users.sign_in.provider_only_warning', {
-        values: { count: lockedOutCount, service },
+        values: { count: lockedOutCounts.provider, service },
       })}
     </p>
   {/if}
@@ -167,10 +151,10 @@
       <!-- E.g. turned on from another domain, such as the production site -->
       <p class="note">{_('additions.users.sign_in.email_page_unsaved')}</p>
     {/if}
-    {#if emailLockedOutCount}
+    {#if lockedOutCounts.email}
       <p role="alert" class="warning">
         {_('additions.users.sign_in.email_only_warning', {
-          values: { count: emailLockedOutCount },
+          values: { count: lockedOutCounts.email },
         })}
       </p>
     {/if}
@@ -319,9 +303,7 @@
       runner.clearDone();
     }}
   />
-  {#if runner.doneMessageKey}
-    <div role="status">{_(runner.doneMessageKey, { values: { email: testEmailSentTo } })}</div>
-  {/if}
+  <DoneStatus {runner} values={{ email: testEmailSentTo }} />
   <Button
     variant="secondary"
     label={_('additions.users.sign_in.save')}
@@ -329,26 +311,22 @@
     onclick={() =>
       runner.run(
         async () => {
-          const address = senderAddress.trim();
-
-          await saveSignInSettings({
-            signInMethods: {
-              [provider]: enabled,
-              ...(additionsUsers.email ? { [EMAIL_SIGN_IN_METHOD]: emailEnabled } : {}),
-            },
-            signUpRules: rules.map(({ org, ...rest }) => ({ ...rest, org: org.trim() })),
-            // Only once edited, so saving the other settings doesn’t log it as changed
-            ...(additionsUsers.email && senderChanged
-              ? { emailSender: address ? { address, name: senderName.trim() } : null }
-              : {}),
-            // Lets a link sent by email lead to this page, on this domain
-            ...(additionsUsers.email ? { cmsPage: getCmsPageURL() } : {}),
-            ...(additionsUsers.signInPage
-              ? { signInPage: emailOnlyPage ? 'email' : 'default' }
-              : {}),
-            ...(emailProviders && emailState.providerChanged ? { emailProvider } : {}),
-            ...(emailApiKey.trim() ? { emailApiKey: emailApiKey.trim() } : {}),
-          });
+          await saveSignInSettings(
+            getSignInSettingsChanges(
+              {
+                enabled,
+                rules,
+                emailEnabled,
+                senderAddress,
+                senderName,
+                emailOnlyPage,
+                emailProvider,
+                emailApiKey,
+              },
+              additionsUsers,
+              { provider, cmsPage: getCmsPageURL() },
+            ),
+          );
           emailApiKey = '';
           emailProvider = additionsUsers.email?.provider ?? 'platform';
           rules = getRules();

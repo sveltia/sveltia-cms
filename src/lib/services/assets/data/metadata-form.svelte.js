@@ -1,5 +1,6 @@
 import { getAssetMetadataLocales } from '$lib/services/assets/data/metadata';
 import { getStoredFocalPoint } from '$lib/services/assets/focal-point';
+import { getFocalPointImageURL } from '$lib/services/assets/focal-point-image';
 import {
   getAssetMetadataFields,
   getFieldEditValue,
@@ -10,7 +11,12 @@ import { isHttpURL } from '$lib/services/utils/string';
 
 /**
  * @import { NormalizedAssetMetadataField } from '$lib/services/assets/metadata-fields';
- * @import { AssetFocalPoint, AssetMetadata, EditableAssetMetadata } from '$lib/types/private';
+ * @import {
+ * Asset,
+ * AssetFocalPoint,
+ * AssetMetadata,
+ * EditableAssetMetadata,
+ * } from '$lib/types/private';
  */
 
 /**
@@ -214,6 +220,19 @@ export class AssetMetadataForm {
   canSave = $derived(
     !this.unchanged && !this.licenseURLInvalid && !this.invalidNumberFields.length,
   );
+
+  /**
+   * Retrieve the image to set the focal point on, if the asset being edited is one, and show it in
+   * the dialog. It’s called once the dialog has opened, so the dialog doesn’t wait for a download.
+   * See {@link getFocalPointImageURL}.
+   * @param {object} source Asset or file being edited.
+   * @param {Asset} [source.asset] Repository asset.
+   * @param {File} [source.file] File selected but not saved yet.
+   * @param {string} [source.value] Field value: the blob URL of an unsaved file.
+   */
+  loadImage = async (source) => {
+    this.imageSrc = await getFocalPointImageURL(source);
+  };
 
   /**
    * Add the tag typed in the New Tag box, unless the asset has it already, and clear the box.

@@ -10,8 +10,8 @@
   import { Button } from '@sveltia/ui';
   import { onMount } from 'svelte';
 
-  import GiteaConnectionFields from '$lib/components/additions/admin/gitea-connection-fields.svelte';
-  import GitLabConnectionFields from '$lib/components/additions/admin/gitlab-connection-fields.svelte';
+  import ConnectionFields from '$lib/components/additions/admin/connection-fields.svelte';
+  import DoneStatus from '$lib/components/additions/admin/done-status.svelte';
   import StatusLayout from '$lib/components/additions/admin/status-layout.svelte';
   import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
@@ -188,22 +188,21 @@
           aria-labelledby="connection-replace-heading"
         >
           <h3 id="connection-replace-heading">{_('additions.users.connection.replace_title')}</h3>
-          {#if isGitLab}
-            <p>{_('additions.users.connection.replace_tokens_description')}</p>
-            <GitLabConnectionFields bind:values replacing disabled={runner.busy} />
-          {:else}
-            <p>{_('additions.users.connection.replace_description')}</p>
-            <GiteaConnectionFields bind:values replacing disabled={runner.busy} />
-          {/if}
+          <p>
+            {_(
+              isGitLab
+                ? 'additions.users.connection.replace_tokens_description'
+                : 'additions.users.connection.replace_description',
+            )}
+          </p>
+          <ConnectionFields bind:values replacing disabled={runner.busy} />
           <Button
             type="submit"
             variant="primary"
             label={_('additions.users.connection.replace')}
             disabled={!ready || runner.busy}
           />
-          {#if runner.doneMessageKey === CONNECTION_REPLACED}
-            <div role="status">{_(runner.doneMessageKey)}</div>
-          {/if}
+          <DoneStatus {runner} messageKey={CONNECTION_REPLACED} />
         </form>
       {/if}
     {:else if runner.busy}

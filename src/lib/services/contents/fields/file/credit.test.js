@@ -9,12 +9,10 @@ import { getField } from '$lib/services/contents/entry/fields';
 import {
   convertCreditToMarkdown,
   formatCredit,
-  getCreditCaptionField,
-  getCreditSiblingField,
+  getCreditAdjacentField,
   getCreditTargetField,
   insertCredit,
-  insertCreditCaption,
-  insertCreditSibling,
+  insertCreditAdjacent,
 } from '$lib/services/contents/fields/file/credit';
 
 /**
@@ -252,7 +250,7 @@ describe('insertCredit()', () => {
   });
 });
 
-describe('getCreditCaptionField()', () => {
+describe('getCreditAdjacentField() in a component', () => {
   afterEach(() => {
     customComponentRegistry.clear();
   });
@@ -277,7 +275,13 @@ describe('getCreditCaptionField()', () => {
    * @returns {string | undefined} Key path.
    */
   const getKeyPath = (componentName, keyPath, valueStoreKey = 'extraValues') =>
-    getCreditCaptionField({ valueStoreKey, componentName, keyPath })?.keyPath;
+    getCreditAdjacentField({
+      draft: undefined,
+      locale: 'en',
+      valueStoreKey,
+      componentName,
+      keyPath,
+    })?.keyPath;
 
   test('returns the Caption field of a built-in image component', () => {
     expect(getKeyPath('image', 'body:c12:src')).toBe('body:c12:caption');
@@ -334,7 +338,7 @@ describe('getCreditCaptionField()', () => {
   });
 });
 
-describe('getCreditCaptionField() replacing credits', () => {
+describe('getCreditAdjacentField() replacing credits in a component', () => {
   afterEach(() => {
     customComponentRegistry.clear();
   });
@@ -351,7 +355,9 @@ describe('getCreditCaptionField() replacing credits', () => {
       /** @type {any} */ ({ id: 'figure', label: 'Figure', fields, pattern: /^<figure>$/ }),
     );
 
-    return getCreditCaptionField({
+    return getCreditAdjacentField({
+      draft: undefined,
+      locale: 'en',
       valueStoreKey: 'extraValues',
       componentName: 'figure',
       keyPath: `body:c1:${fileFieldName}`,
@@ -360,12 +366,14 @@ describe('getCreditCaptionField() replacing credits', () => {
 
   test('replaces the credits of a built-in image component', () => {
     expect(
-      getCreditCaptionField({
+      getCreditAdjacentField({
+        draft: undefined,
+        locale: 'en',
         valueStoreKey: 'extraValues',
         componentName: 'image',
         keyPath: 'body:c1:src',
       }),
-    ).toEqual({ keyPath: 'body:c1:caption', replace: true });
+    ).toEqual({ valueStoreKey: 'extraValues', keyPath: 'body:c1:caption', replace: true });
   });
 
   test('replaces the credits next to the only single-file field', () => {
@@ -386,14 +394,14 @@ describe('getCreditCaptionField() replacing credits', () => {
   });
 });
 
-describe('insertCreditCaption()', () => {
+describe('insertCreditAdjacent() in a component', () => {
   test('sets the credits as the caption, on a single line', () => {
     const draft = /** @type {EntryDraft} */ (/** @type {unknown} */ ({ extraValues: {} }));
 
-    insertCreditCaption({
+    insertCreditAdjacent({
       draft,
       locale: 'en',
-      target: { keyPath: 'body:c1:caption', replace: true },
+      target: { valueStoreKey: 'extraValues', keyPath: 'body:c1:caption', replace: true },
       credit: ` ${UNSPLASH_CREDIT} \n\nPhoto by Melvin`,
     });
 
@@ -407,10 +415,10 @@ describe('insertCreditCaption()', () => {
       /** @type {unknown} */ ({ extraValues: { en: { 'body:c1:caption': 'A cow. ' } } })
     );
 
-    insertCreditCaption({
+    insertCreditAdjacent({
       draft,
       locale: 'en',
-      target: { keyPath: 'body:c1:caption', replace: true },
+      target: { valueStoreKey: 'extraValues', keyPath: 'body:c1:caption', replace: true },
       credit: 'Photo by M',
     });
     expect(draft.extraValues.en['body:c1:caption']).toBe('A cow. Photo by M');
@@ -429,10 +437,10 @@ describe('insertCreditCaption()', () => {
         })
       );
 
-      insertCreditCaption({
+      insertCreditAdjacent({
         draft,
         locale: 'en',
-        target: { keyPath: 'body:c1:caption', replace: true },
+        target: { valueStoreKey: 'extraValues', keyPath: 'body:c1:caption', replace: true },
         credit: pexels,
       });
       // The caption’s own text is kept, including a `Photo by` that isn’t a credit
@@ -446,10 +454,10 @@ describe('insertCreditCaption()', () => {
       /** @type {unknown} */ ({ extraValues: { en: { 'body:c1:caption': UNSPLASH_CREDIT } } })
     );
 
-    insertCreditCaption({
+    insertCreditAdjacent({
       draft,
       locale: 'en',
-      target: { keyPath: 'body:c1:caption', replace: true },
+      target: { valueStoreKey: 'extraValues', keyPath: 'body:c1:caption', replace: true },
       credit: pixabay,
     });
     expect(draft.extraValues.en['body:c1:caption']).toBe(pixabay);
@@ -460,10 +468,10 @@ describe('insertCreditCaption()', () => {
       /** @type {unknown} */ ({ extraValues: { en: { 'body:c1:caption': UNSPLASH_CREDIT } } })
     );
 
-    insertCreditCaption({
+    insertCreditAdjacent({
       draft,
       locale: 'en',
-      target: { keyPath: 'body:c1:caption', replace: false },
+      target: { valueStoreKey: 'extraValues', keyPath: 'body:c1:caption', replace: false },
       credit: 'Photo by M',
     });
     expect(draft.extraValues.en['body:c1:caption']).toBe(`${UNSPLASH_CREDIT} Photo by M`);
@@ -474,17 +482,17 @@ describe('insertCreditCaption()', () => {
       /** @type {unknown} */ ({ extraValues: { en: { 'body:c1:caption': 'A cow.' } } })
     );
 
-    insertCreditCaption({
+    insertCreditAdjacent({
       draft,
       locale: 'en',
-      target: { keyPath: 'body:c1:caption', replace: true },
+      target: { valueStoreKey: 'extraValues', keyPath: 'body:c1:caption', replace: true },
       credit: '\n',
     });
     expect(draft.extraValues.en['body:c1:caption']).toBe('A cow.');
   });
 });
 
-describe('getCreditSiblingField()', () => {
+describe('getCreditAdjacentField() in an Object field or a List item', () => {
   afterEach(() => {
     Object.keys(draftFields).forEach((key) => {
       delete draftFields[key];
@@ -500,7 +508,7 @@ describe('getCreditSiblingField()', () => {
     draftFields['hero.credit'] = credit;
 
     expect(
-      getCreditSiblingField({
+      getCreditAdjacentField({
         draft: undefined,
         locale: 'en',
         valueStoreKey: 'currentValues',
@@ -508,7 +516,7 @@ describe('getCreditSiblingField()', () => {
       }),
     ).toBeUndefined();
     expect(
-      getCreditSiblingField({
+      getCreditAdjacentField({
         draft: createDraft([]),
         locale: 'en',
         valueStoreKey: 'extraValues',
@@ -523,7 +531,7 @@ describe('getCreditSiblingField()', () => {
 
     ['image', 'images.0'].forEach((keyPath) => {
       expect(
-        getCreditSiblingField({
+        getCreditAdjacentField({
           draft: createDraft([]),
           locale: 'en',
           valueStoreKey: 'currentValues',
@@ -538,13 +546,18 @@ describe('getCreditSiblingField()', () => {
     draftFields['slides.1.caption'] = caption;
 
     expect(
-      getCreditSiblingField({
+      getCreditAdjacentField({
         draft: createDraft([], { en: { 'slides.1.image': '' } }),
         locale: 'en',
         valueStoreKey: 'currentValues',
         keyPath: 'slides.1.image',
       }),
-    ).toEqual({ keyPath: 'slides.1.credit', fieldConfig: credit, replace: false });
+    ).toEqual({
+      valueStoreKey: 'currentValues',
+      keyPath: 'slides.1.credit',
+      fieldConfig: credit,
+      replace: false,
+    });
     expect(vi.mocked(getField)).toHaveBeenCalledWith({
       keyPath: 'slides.1.credit',
       valueMap: { 'slides.1.image': '' },
@@ -555,13 +568,18 @@ describe('getCreditSiblingField()', () => {
     draftFields['hero.caption'] = caption;
 
     expect(
-      getCreditSiblingField({
+      getCreditAdjacentField({
         draft: createDraft([], {}),
         locale: 'en',
         valueStoreKey: 'currentValues',
         keyPath: 'hero.image',
       }),
-    ).toEqual({ keyPath: 'hero.caption', fieldConfig: caption, replace: false });
+    ).toEqual({
+      valueStoreKey: 'currentValues',
+      keyPath: 'hero.caption',
+      fieldConfig: caption,
+      replace: false,
+    });
   });
 
   test('skips a field that can’t take the credit', () => {
@@ -580,7 +598,7 @@ describe('getCreditSiblingField()', () => {
       draftFields['hero.credit'] = field;
 
       expect(
-        getCreditSiblingField({
+        getCreditAdjacentField({
           draft: createDraft([]),
           locale: 'de',
           valueStoreKey: 'currentValues',
@@ -593,20 +611,25 @@ describe('getCreditSiblingField()', () => {
     draftFields['hero.credit'] = { name: 'credit', i18n: true };
 
     expect(
-      getCreditSiblingField({
+      getCreditAdjacentField({
         draft: createDraft([]),
         locale: 'de',
         valueStoreKey: 'currentValues',
         keyPath: 'hero.image',
       }),
-    ).toEqual({ keyPath: 'hero.credit', fieldConfig: draftFields['hero.credit'], replace: false });
+    ).toEqual({
+      valueStoreKey: 'currentValues',
+      keyPath: 'hero.credit',
+      fieldConfig: draftFields['hero.credit'],
+      replace: false,
+    });
     expect(vi.mocked(getFieldLocaleAccess)).toHaveBeenCalledWith(
       expect.objectContaining({ keyPath: 'hero.credit', locale: 'de', valueMap: {} }),
     );
   });
 });
 
-describe('getCreditSiblingField() replacing credits', () => {
+describe('getCreditAdjacentField() replacing credits in an Object field or a List item', () => {
   afterEach(() => {
     Object.keys(draftFields).forEach((key) => {
       delete draftFields[key];
@@ -623,7 +646,7 @@ describe('getCreditSiblingField() replacing credits', () => {
    * @returns {boolean | undefined} Whether the credits are replaced.
    */
   const getReplace = (keyPath, values = {}) =>
-    getCreditSiblingField({
+    getCreditAdjacentField({
       draft: createDraft([], { en: values }),
       locale: 'en',
       valueStoreKey: 'currentValues',
@@ -682,7 +705,7 @@ describe('getCreditSiblingField() replacing credits', () => {
   });
 });
 
-describe('insertCreditSibling()', () => {
+describe('insertCreditAdjacent() in an Object field or a List item', () => {
   /** @type {StringField} */
   const fieldConfig = { name: 'credit', widget: 'string', i18n: true };
 
@@ -691,10 +714,15 @@ describe('insertCreditSibling()', () => {
       en: { 'hero.credit': `A cow. ${UNSPLASH_CREDIT}` },
     });
 
-    insertCreditSibling({
+    insertCreditAdjacent({
       draft,
       locale: 'en',
-      target: { keyPath: 'hero.credit', fieldConfig, replace: true },
+      target: {
+        valueStoreKey: 'currentValues',
+        keyPath: 'hero.credit',
+        fieldConfig,
+        replace: true,
+      },
       credit: 'Photo by M\nPhoto by N',
     });
 
@@ -711,10 +739,15 @@ describe('insertCreditSibling()', () => {
   test('keeps the credits already in the field when not replacing them', () => {
     const draft = createDraft([], { en: { 'hero.credit': `${UNSPLASH_CREDIT} ` } });
 
-    insertCreditSibling({
+    insertCreditAdjacent({
       draft,
       locale: 'en',
-      target: { keyPath: 'hero.credit', fieldConfig, replace: false },
+      target: {
+        valueStoreKey: 'currentValues',
+        keyPath: 'hero.credit',
+        fieldConfig,
+        replace: false,
+      },
       credit: 'Photo by M',
     });
 
@@ -726,10 +759,15 @@ describe('insertCreditSibling()', () => {
   test('sets the credits as the value of a field without a value', () => {
     const draft = createDraft([], {});
 
-    insertCreditSibling({
+    insertCreditAdjacent({
       draft,
       locale: 'en',
-      target: { keyPath: 'hero.credit', fieldConfig, replace: true },
+      target: {
+        valueStoreKey: 'currentValues',
+        keyPath: 'hero.credit',
+        fieldConfig,
+        replace: true,
+      },
       credit: UNSPLASH_CREDIT,
     });
 
@@ -739,10 +777,15 @@ describe('insertCreditSibling()', () => {
   });
 
   test('does nothing with an empty credit', () => {
-    insertCreditSibling({
+    insertCreditAdjacent({
       draft: createDraft([]),
       locale: 'en',
-      target: { keyPath: 'hero.credit', fieldConfig, replace: true },
+      target: {
+        valueStoreKey: 'currentValues',
+        keyPath: 'hero.credit',
+        fieldConfig,
+        replace: true,
+      },
       credit: ' \n',
     });
 

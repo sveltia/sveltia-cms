@@ -51,26 +51,51 @@ export const createMetadataDeleteChange = ({ path, sha }) => ({
 });
 
 /**
- * Create the change that writes the given text to the metadata file at the given path: one that
+ * Create the changes that write the given text to the metadata file at the given path: one that
  * creates, updates or deletes the file, or none if it would stay as it is.
  * @param {{ path: string, sha: string, text?: string } | undefined} file Current file at the path,
  * if any.
  * @param {string} path File path.
  * @param {string | undefined} text New text, or `undefined` to delete the file.
- * @returns {FileChange | undefined} Change, if any.
+ * @returns {FileChange[]} Changes, empty if there are none.
  */
-export const createMetadataWriteChange = (file, path, text) => {
+export const createMetadataWriteChanges = (file, path, text) => {
   if (text === undefined) {
-    return file ? createMetadataDeleteChange(file) : undefined;
+    return file ? [createMetadataDeleteChange(file)] : [];
   }
 
   if (!file) {
-    return { action: 'create', path, data: text };
+    return [{ action: 'create', path, data: text }];
   }
 
   return isSameMetadataText(file.text, text)
-    ? undefined
-    : { action: 'update', path: file.path, previousSha: file.sha, data: text };
+    ? []
+    : [{ action: 'update', path: file.path, previousSha: file.sha, data: text }];
+};
+
+/**
+ * Create the changes that move the metadata file of an asset being moved to the metadata path of
+ * its new location, writing the given text. A file left at the new path, e.g. by an asset deleted
+ * outside the CMS, is written over rather than moved onto, which a Git service refuses.
+ * @param {object} args Arguments.
+ * @param {{ path: string, sha: string } | undefined} args.file Metadata file of the asset, if any.
+ * @param {{ path: string, sha: string, text?: string } | undefined} args.leftover Metadata file
+ * left at the new path, if any.
+ * @param {string} args.path Metadata path of the new location.
+ * @param {string | undefined} args.text Text to write, or `undefined` to leave no file.
+ * @returns {FileChange[]} Changes.
+ */
+export const createMetadataMoveChanges = ({ file, leftover, path, text }) => {
+  if (!file || leftover) {
+    return [
+      ...createMetadataWriteChanges(leftover, path, text),
+      ...(file ? [createMetadataDeleteChange(file)] : []),
+    ];
+  }
+
+  return text === undefined
+    ? [createMetadataDeleteChange(file)]
+    : [{ action: 'move', previousPath: file.path, path, previousSha: file.sha, data: text }];
 };
 
 /**
@@ -140,26 +165,12 @@ export const getAssetMetadataChanges = (changes, { branchFiles, clearOrphans = f
         return leftover && clearOrphans ? [createMetadataDeleteChange(leftover)] : [];
       }
 
-      // The file left behind is written over rather than moved onto, which a Git service refuses
-      return leftover
-        ? [
-            /** @type {FileChange} */ ({
-              action: 'update',
-              path: leftover.path,
-              previousSha: leftover.sha,
-              data: file.text,
-            }),
-            createMetadataDeleteChange(file),
-          ]
-        : [
-            /** @type {FileChange} */ ({
-              action: 'move',
-              path: getAssetMetadataPath(path),
-              previousPath: file.path,
-              previousSha: file.sha,
-              data: file.text,
-            }),
-          ];
+      return createMetadataMoveChanges({
+        file,
+        leftover,
+        path: getAssetMetadataPath(path),
+        text: file.text,
+      });
     }
 
     if (action === 'create' && clearOrphans) {

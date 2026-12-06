@@ -4,10 +4,15 @@ import { parseAiProviders } from '$lib/services/config/parser/ai-providers';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 
 vi.mock('$lib/services/config/parser/utils/validator');
-vi.mock('$lib/services/integrations/ai', () => ({
-  CUSTOM_VENDOR: 'customendpoint',
-  ENDPOINT_OPTIONS: ['url', 'apiType', 'reasoningEffortFormat', 'requestHeaders'],
-}));
+vi.mock('$lib/services/integrations/ai', async () => {
+  const { checkCustomProviderName } = await vi.importActual('$lib/services/integrations/ai');
+
+  return {
+    CUSTOM_VENDOR: 'customendpoint',
+    ENDPOINT_OPTIONS: ['url', 'apiType', 'reasoningEffortFormat', 'requestHeaders'],
+    checkCustomProviderName,
+  };
+});
 
 /** @type {any} */
 const collectors = { errors: new Set(), warnings: new Set() };

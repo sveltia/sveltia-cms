@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { fetchRawFile } from '$lib/services/backends/git/gitea/blobs';
+import { fetchRawFile, getRawFilePath } from '$lib/services/backends/git/gitea/blobs';
 import { getWorkflowRepository } from '$lib/services/backends/git/gitea/fork';
 import { repository } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
@@ -26,6 +26,21 @@ describe('Gitea blobs service', () => {
     vi.clearAllMocks();
     // A maintainer works on the configured repository unless a test says otherwise
     vi.mocked(getWorkflowRepository).mockReturnValue({ owner: 'test-owner', repo: 'test-repo' });
+  });
+
+  describe('getRawFilePath', () => {
+    test('encodes the repository, each path segment and the ref', () => {
+      expect(
+        getRawFilePath({
+          owner: 'my org',
+          repo: 'my#repo',
+          path: 'content/posts/a b?c#d.md',
+          ref: 'cms/posts/a&b',
+        }),
+      ).toBe(
+        '/repos/my%20org/my%23repo/raw/content/posts/a%20b%3Fc%23d.md?ref=cms%2Fposts%2Fa%26b',
+      );
+    });
   });
 
   describe('fetchRawFile', () => {

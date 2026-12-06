@@ -203,30 +203,106 @@ const canReplaceCredits = (fields, fileFieldName) => {
 };
 
 /**
- * @typedef {object} CreditCaptionField
- * @property {FieldKeyPath} keyPath Key path of the Caption field.
+ * @typedef {object} CreditAdjacentField
+ * @property {DraftValueStoreKey} valueStoreKey Value store key of the field.
+ * @property {FieldKeyPath} keyPath Key path of the field.
+ * @property {StringField | TextField} [fieldConfig] Field configuration, for a field outside a
+ * rich text editor component.
  * @property {boolean} replace Whether the credits already in the field are replaced. See
  * {@link canReplaceCredits}.
  */
 
 /**
- * Get the Caption field of the rich text editor component a file field belongs to, so a photo
- * credit can be inserted there, e.g. `body:c12:caption` for `body:c12:src`. The built-in image
- * components have one, and so can a custom component: a String or Text field named `caption` next
- * to the file field, which can be edited.
+ * Get the fields of the Object field or the List item at the given key path, taking the variable
+ * type of an Object field into account. The type of a List item is resolved by {@link getField}.
  * @param {object} args Arguments.
- * @param {DraftValueStoreKey} args.valueStoreKey Value store key of the file field.
- * @param {string | undefined} args.componentName Name of the component the field belongs to.
- * @param {FieldKeyPath} args.keyPath Key path of the file field.
- * @returns {CreditCaptionField | undefined} Field, or `undefined` if the file field doesn’t belong
- * to such a component, or is nested in another field of the component.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {FieldKeyPath} args.keyPath Key path of the Object field or the List item.
+ * @param {Record<string, any>} args.valueMap Values in the locale being edited.
+ * @returns {Field[]} Fields.
  */
-export const getCreditCaptionField = ({ valueStoreKey, componentName, keyPath }) => {
-  const target = findComponentTextField({ valueStoreKey, componentName, keyPath, name: 'caption' });
+const getSubFields = ({ draft, keyPath, valueMap }) => {
+  const parent = getField(getDraftFieldArgs(draft, { keyPath, valueMap }));
+  const { fields } = /** @type {FieldWithSubFields} */ (parent ?? {});
+  const { types, typeKey = 'type' } = /** @type {FieldWithTypes} */ (parent ?? {});
 
-  return target
-    ? { keyPath: target.keyPath, replace: canReplaceCredits(target.fields, target.fileFieldName) }
-    : undefined;
+  if (fields) {
+    return fields;
+  }
+
+  return types?.find(({ name }) => name === valueMap[`${keyPath}.${typeKey}`])?.fields ?? [];
+};
+
+/**
+ * Names of the fields next to a File or Image field in an Object field or a List item that can take
+ * its photo credits, in order of preference.
+ */
+const SIBLING_FIELD_NAMES = ['credit', 'caption'];
+
+/**
+ * Find the field next to a File or Image field that its photo credits can be inserted into. That’s
+ * the Caption field of the rich text editor component the file field belongs to, e.g.
+ * `body:c12:caption` for `body:c12:src`, which needs no draft to look up. The built-in image
+ * components have one, and so can a custom component: a String or Text field named `caption` next
+ * to the file field, which can be edited. A file field nested in another field of the component
+ * has none. Otherwise, it’s a String or Text field named `credit`, or else `caption`, in the same
+ * Object field or List item, which can be edited in the given locale. A top-level field is left
+ * out, as an entry can have several images with the body field taking the credits, and so is a List
+ * item holding the file itself.
+ * @param {object} args Arguments.
+ * @param {EntryDraft | null | undefined} args.draft Entry draft.
+ * @param {InternalLocaleCode} args.locale Locale being edited.
+ * @param {DraftValueStoreKey} args.valueStoreKey Value store key of the file field.
+ * @param {string} [args.componentName] Name of the component the field belongs to, if any.
+ * @param {FieldKeyPath} args.keyPath Key path of the file field.
+ * @returns {CreditAdjacentField | undefined} Field, if any.
+ */
+export const getCreditAdjacentField = ({
+  draft,
+  locale,
+  valueStoreKey,
+  componentName,
+  keyPath,
+}) => {
+  const componentField = findComponentTextField({
+    valueStoreKey,
+    componentName,
+    keyPath,
+    name: 'caption',
+  });
+
+  if (componentField) {
+    return {
+      valueStoreKey,
+      keyPath: componentField.keyPath,
+      replace: canReplaceCredits(componentField.fields, componentField.fileFieldName),
+    };
+  }
+
+  const nestedField = findNestedTextField({
+    draft,
+    locale,
+    valueStoreKey,
+    keyPath,
+    names: SIBLING_FIELD_NAMES,
+  });
+
+  if (!draft || !nestedField) {
+    return undefined;
+  }
+
+  const { parentKeyPath, fileFieldName } = nestedField;
+  const valueMap = draft.currentValues[locale] ?? {};
+
+  return {
+    valueStoreKey,
+    keyPath: nestedField.keyPath,
+    fieldConfig: nestedField.fieldConfig,
+    replace: canReplaceCredits(
+      getSubFields({ draft, keyPath: parentKeyPath, valueMap }),
+      fileFieldName,
+    ),
+  };
 };
 
 /**
@@ -254,117 +330,19 @@ const appendCreditText = (currentValue, credit, { replace }) => {
 };
 
 /**
- * Add photo credits to the Caption field of a rich text editor component, found with
- * {@link getCreditCaptionField}. See {@link appendCreditText} for how they’re added.
- * @param {object} args Arguments.
- * @param {EntryDraft} args.draft Entry draft.
- * @param {InternalLocaleCode} args.locale Locale being edited.
- * @param {CreditCaptionField} args.target Caption field to insert the credits into.
- * @param {string} args.credit Photo credits in HTML, one per line.
- */
-export const insertCreditCaption = ({ draft, locale, target, credit }) => {
-  const { keyPath, replace } = target;
-  const value = appendCreditText(draft.extraValues[locale]?.[keyPath], credit, { replace });
-
-  if (value !== undefined) {
-    setTextFieldValue({ draft, locale, valueStoreKey: 'extraValues', keyPath, value });
-  }
-};
-
-/**
- * @typedef {object} CreditSiblingField
- * @property {FieldKeyPath} keyPath Key path of the field.
- * @property {StringField | TextField} fieldConfig Field configuration.
- * @property {boolean} replace Whether the credits already in the field are replaced. See
- * {@link canReplaceCredits}.
- */
-
-/**
- * Get the fields of the Object field or the List item at the given key path, taking the variable
- * type of an Object field into account. The type of a List item is resolved by {@link getField}.
- * @param {object} args Arguments.
- * @param {EntryDraft} args.draft Entry draft.
- * @param {FieldKeyPath} args.keyPath Key path of the Object field or the List item.
- * @param {Record<string, any>} args.valueMap Values in the locale being edited.
- * @returns {Field[]} Fields.
- */
-const getSubFields = ({ draft, keyPath, valueMap }) => {
-  const parent = getField(getDraftFieldArgs(draft, { keyPath, valueMap }));
-  const { fields } = /** @type {FieldWithSubFields} */ (parent ?? {});
-  const { types, typeKey = 'type' } = /** @type {FieldWithTypes} */ (parent ?? {});
-
-  if (fields) {
-    return fields;
-  }
-
-  return types?.find(({ name }) => name === valueMap[`${keyPath}.${typeKey}`])?.fields ?? [];
-};
-
-/**
- * Names of the fields next to a File or Image field that can take its photo credits, in order of
- * preference.
- */
-const SIBLING_FIELD_NAMES = ['credit', 'caption'];
-
-/**
- * Find the field next to a File or Image field in an Object field or a List item that its photo
- * credits can be inserted into: a String or Text field named `credit`, or else `caption`, which can
- * be edited in the given locale. A top-level field is left out, as an entry can have several images
- * with the body field taking the credits, and so is a List item holding the file itself.
- * @param {object} args Arguments.
- * @param {EntryDraft | null | undefined} args.draft Entry draft.
- * @param {InternalLocaleCode} args.locale Locale being edited.
- * @param {DraftValueStoreKey} args.valueStoreKey Value store key of the file field.
- * @param {FieldKeyPath} args.keyPath Key path of the file field.
- * @returns {CreditSiblingField | undefined} Field, if any.
- */
-export const getCreditSiblingField = ({ draft, locale, valueStoreKey, keyPath }) => {
-  const target = findNestedTextField({
-    draft,
-    locale,
-    valueStoreKey,
-    keyPath,
-    names: SIBLING_FIELD_NAMES,
-  });
-
-  if (!draft || !target) {
-    return undefined;
-  }
-
-  const { parentKeyPath, fileFieldName } = target;
-  const valueMap = draft.currentValues[locale] ?? {};
-
-  return {
-    keyPath: target.keyPath,
-    fieldConfig: target.fieldConfig,
-    replace: canReplaceCredits(
-      getSubFields({ draft, keyPath: parentKeyPath, valueMap }),
-      fileFieldName,
-    ),
-  };
-};
-
-/**
- * Add photo credits to the field found with {@link getCreditSiblingField}. See
+ * Add photo credits to the field found with {@link getCreditAdjacentField}. See
  * {@link appendCreditText} for how they’re added.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
  * @param {InternalLocaleCode} args.locale Locale being edited.
- * @param {CreditSiblingField} args.target Field to insert the credits into.
+ * @param {CreditAdjacentField} args.target Field to insert the credits into.
  * @param {string} args.credit Photo credits in HTML, one per line.
  */
-export const insertCreditSibling = ({ draft, locale, target, credit }) => {
-  const { keyPath, fieldConfig, replace } = target;
-  const value = appendCreditText(draft.currentValues[locale]?.[keyPath], credit, { replace });
+export const insertCreditAdjacent = ({ draft, locale, target, credit }) => {
+  const { valueStoreKey, keyPath, fieldConfig, replace } = target;
+  const value = appendCreditText(draft[valueStoreKey][locale]?.[keyPath], credit, { replace });
 
   if (value !== undefined) {
-    setTextFieldValue({
-      draft,
-      locale,
-      valueStoreKey: 'currentValues',
-      keyPath,
-      fieldConfig,
-      value,
-    });
+    setTextFieldValue({ draft, locale, valueStoreKey, keyPath, fieldConfig, value });
   }
 };

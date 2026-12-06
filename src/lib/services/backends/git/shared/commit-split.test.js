@@ -517,6 +517,41 @@ describe('createCommitTracker', () => {
       ...overrides,
     });
 
+  /**
+   * Make a commit request fail, finding the given head after it.
+   * @param {ReturnType<typeof createCommitTracker>} tracker Tracker.
+   * @param {string | null | undefined} head Head found.
+   */
+  const failWithHead = async (tracker, head) => {
+    await tracker
+      .sendCommit(
+        () => Promise.reject(refused),
+        async () => ({ head }),
+      )
+      .catch(() => undefined);
+  };
+
+  test('sends a commit, taking one that has landed after a failure', async () => {
+    const tracker = createTracker();
+    const findLanded = vi.fn().mockResolvedValue({ head: 'c1', commit: { id: 'c1' } });
+
+    await expect(tracker.sendCommit(async () => ({ id: 'c0' }), findLanded)).resolves.toEqual({
+      id: 'c0',
+    });
+    expect(findLanded).not.toHaveBeenCalled();
+    await expect(tracker.sendCommit(() => Promise.reject(refused), findLanded)).resolves.toEqual({
+      id: 'c1',
+    });
+    expect(findLanded).toHaveBeenCalledWith(refused);
+    // The original error stands when the commit hasn’t landed
+    await expect(
+      tracker.sendCommit(
+        () => Promise.reject(refused),
+        async () => ({ head: 'head0' }),
+      ),
+    ).rejects.toBe(refused);
+  });
+
   test('reports a parent the save doesn’t know about', () => {
     const tracker = createTracker();
 
@@ -533,7 +568,7 @@ describe('createCommitTracker', () => {
     const fetchBranchHead = vi.fn().mockResolvedValue('head0');
     const tracker = createTracker({ fetchBranchHead });
 
-    tracker.keepFailedHead('moved');
+    await failWithHead(tracker, 'moved');
     expect(await tracker.isBranchUnmoved()).toBe(false);
     expect(fetchBranchHead).not.toHaveBeenCalled();
 
@@ -554,7 +589,7 @@ describe('createCommitTracker', () => {
   test('reports a refused commit as a moved branch when a colleague has committed', async () => {
     const tracker = createTracker();
 
-    tracker.keepFailedHead('colleague');
+    await failWithHead(tracker, 'colleague');
     await expect(tracker.onFailure(refused, { commitCount: 0 })).rejects.toThrow(
       'The branch has moved since the site data was loaded.',
     );
@@ -572,9 +607,9 @@ describe('createCommitTracker', () => {
     const fetchLastCommit = vi.fn();
     const tracker = createTracker({ fetchLastCommit });
 
-    tracker.keepFailedHead(null);
+    await failWithHead(tracker, null);
     await tracker.onFailure(refused, { commitCount: 0 });
-    tracker.keepFailedHead(undefined);
+    await failWithHead(tracker, undefined);
     await tracker.onFailure(new Error('Server error', { cause: { status: 500 } }), {
       commitCount: 0,
     });

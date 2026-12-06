@@ -214,23 +214,10 @@ export const loadSiteSettings = async () => {
 };
 
 /**
- * Load the users and the site settings, which the Users section needs to add and edit users.
- * @returns {Promise<void>}
- * @throws {Error} When the service refuses the request, e.g. because the user isn’t an admin.
- */
-export const loadUsers = async () => {
-  const isCurrent = generation.capture();
-  const [{ users }] = await Promise.all([fetchWithSession('/v1/users'), loadSiteSettings()]);
-
-  if (isCurrent()) {
-    additionsUsers.users = users;
-  }
-};
-
-/**
- * Load the users again after a change, whether it succeeded or not, so the page shows what the
+ * Load the users, and again after a change, whether it succeeded or not, so the page shows what the
  * service has, e.g. the previous role after a refused change.
  * @returns {Promise<void>}
+ * @throws {Error} When the service refuses the request, e.g. because the user isn’t an admin.
  */
 const refreshUsers = async () => {
   const isCurrent = generation.capture();
@@ -239,6 +226,15 @@ const refreshUsers = async () => {
   if (isCurrent()) {
     additionsUsers.users = users;
   }
+};
+
+/**
+ * Load the users and the site settings, which the Users section needs to add and edit users.
+ * @returns {Promise<void>}
+ * @throws {Error} When the service refuses the request, e.g. because the user isn’t an admin.
+ */
+export const loadUsers = async () => {
+  await Promise.all([refreshUsers(), loadSiteSettings()]);
 };
 
 /**

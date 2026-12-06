@@ -31,7 +31,7 @@
     createDivider,
     getCollectionItemDefinition,
     getCollectionItemKind,
-    getItemDisplayName,
+    getItemLabel,
     moveCollectionItem,
     removeCollectionItem,
   } from '$lib/services/config/editor/collections';
@@ -95,12 +95,12 @@
    * @param {CollectionListKey} listKey List the item is in.
    * @returns {string} Label.
    */
-  const getItemLabel = (item, listKey) => {
+  const getListItemLabel = (item, listKey) => {
     if (getCollectionItemKind(item, listKey) === 'divider') {
       return _('config_editor.divider');
     }
 
-    return getItemDisplayName(item) ?? _('config_editor.unnamed');
+    return getItemLabel(item);
   };
 
   /**
@@ -157,7 +157,7 @@
     }
 
     return _('config_editor.delete_confirm', {
-      values: { name: getItemLabel(selectedItem, selected.listKey) },
+      values: { name: getListItemLabel(selectedItem, selected.listKey) },
     });
   });
   /* v8 ignore stop */
@@ -167,8 +167,8 @@
   <div role="none" class="list">
     <ListToolbar
       ariaLabel={_('config_editor.collections')}
-      canMoveUp={selectedIndex > 0}
-      canMoveDown={selectedIndex !== -1 && selectedIndex < selectedList.length - 1}
+      index={selectedIndex}
+      length={selectedList.length}
       canDelete={!!selectedItem}
       {deleteMessage}
       onMove={moveSelected}
@@ -210,7 +210,7 @@
           <OptionGroup label={_(`config_editor.${listKey}`)}>
             {#each config[listKey] as item, index (item)}
               <Option
-                label={getItemLabel(item, listKey)}
+                label={getListItemLabel(item, listKey)}
                 selected={selected?.item === item}
                 onSelect={() => {
                   selected = { listKey, item };
@@ -226,10 +226,12 @@
   <div role="none" class="settings">
     {#if selectedItem && selectedKind}
       {#key selectedItem}
-        <h3>{getItemLabel(selectedItem, /** @type {CollectionListKey} */ (selected?.listKey))}</h3>
+        <h3>
+          {getListItemLabel(selectedItem, /** @type {CollectionListKey} */ (selected?.listKey))}
+        </h3>
         {#if definitionName}
           <TabList
-            ariaLabel={getItemLabel(
+            ariaLabel={getListItemLabel(
               selectedItem,
               /** @type {CollectionListKey} */ (selected?.listKey),
             )}

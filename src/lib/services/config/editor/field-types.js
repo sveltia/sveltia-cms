@@ -2,7 +2,7 @@ import { isObject } from '@sveltia/utils/object';
 
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
 import { DOCS_BASE_URL } from '$lib/services/app';
-import { getRawConfigSchema } from '$lib/services/config/schema/loader';
+import { findMemberDefinition, getSchemaDefinitions } from '$lib/services/config/editor/schema';
 import { BUILTIN_FIELD_TYPES } from '$lib/services/contents/fields';
 
 /**
@@ -24,6 +24,34 @@ export const PARENT_FIELD_TYPES = ['list', 'object'];
  */
 export const getFieldType = (field) =>
   typeof field.widget === 'string' && field.widget ? field.widget : 'string';
+
+/**
+ * Get the kind of children a node in the field tree has: the variable types of a List or Object
+ * field, the single subfield of a List field, or the subfields of any of them or of a variable
+ * type. Only a list of variable types or subfields, or an object as the single subfield, counts,
+ * and they’re looked for in that order, so the tree, the settings form and the editing functions
+ * agree on what a field holds even when its options are invalid or conflicting.
+ * @param {FieldNode} node Node.
+ * @returns {'types' | 'field' | 'fields' | undefined} Key of the children, or `undefined` if the
+ * node has none, or can’t have any.
+ */
+export const getChildKind = ({ item, isType }) => {
+  if (!isType) {
+    if (!PARENT_FIELD_TYPES.includes(getFieldType(item))) {
+      return undefined;
+    }
+
+    if (Array.isArray(item.types)) {
+      return 'types';
+    }
+
+    if (isObject(item.field)) {
+      return 'field';
+    }
+  }
+
+  return Array.isArray(item.fields) ? 'fields' : undefined;
+};
 
 /**
  * Get the field types a field can be changed to: the built-in ones and those registered with
@@ -88,34 +116,6 @@ export const getFieldTypeDocsURL = (type) =>
   BUILTIN_FIELD_TYPES.includes(type) ? `${DOCS_BASE_URL}/fields/${type}` : undefined;
 
 /**
- * Get the definitions of the built-in field types in the JSON schema, keyed by field type. List and
- * Object fields have more than one, and are left out.
- * @returns {Record<string, string>} Definition names, e.g. `{ string: 'StringField' }`.
- */
-const getSimpleFieldDefinitions = () => {
-  const definitions = getRawConfigSchema()?.definitions ?? {};
-  /** @type {Record<string, string>} */
-  const map = {};
-
-  ['VisibleField', 'HiddenField'].forEach((groupName) => {
-    const group = definitions[groupName];
-    /** @type {Record<string, any>[]} */
-    const members = group?.anyOf ?? [group];
-
-    members.forEach((member) => {
-      const name = String(member?.$ref ?? '').replace('#/definitions/', '') || groupName;
-      const type = definitions[name]?.properties?.widget?.const;
-
-      if (typeof type === 'string') {
-        map[type] = name;
-      }
-    });
-  });
-
-  return map;
-};
-
-/**
  * Get the name of the JSON schema definition describing a field or variable type, which the editor
  * builds its settings form from.
  * @param {FieldNode} node Node.
@@ -127,24 +127,26 @@ export const getFieldDefinition = ({ item, isType }) => {
   }
 
   const type = getFieldType(item);
+  const childKind = getChildKind({ item, isType: false });
 
   if (type === 'list') {
-    if (item.types) {
+    if (childKind === 'types') {
       return 'ListFieldWithTypes';
     }
 
-    if (item.field) {
+    if (childKind === 'field') {
       return 'ListFieldWithSubField';
     }
 
-    return item.fields ? 'ListFieldWithSubFields' : 'SimpleListField';
+    return childKind === 'fields' ? 'ListFieldWithSubFields' : 'SimpleListField';
   }
 
   if (type === 'object') {
-    return item.types ? 'ObjectFieldWithTypes' : 'ObjectFieldWithSubFields';
+    return childKind === 'types' ? 'ObjectFieldWithTypes' : 'ObjectFieldWithSubFields';
   }
 
-  return getSimpleFieldDefinitions()[type] ?? 'CustomField';
+  // List and Object fields, which have more than one definition, are handled above
+  return findMemberDefinition(['VisibleField', 'HiddenField'], 'widget', type) ?? 'CustomField';
 };
 
 /**
@@ -181,7 +183,7 @@ const getEmptyValue = (schema) => {
  * @param {string} definitionName Name of the definition in the JSON schema.
  */
 const addRequiredOptions = (field, definitionName) => {
-  const definition = getRawConfigSchema()?.definitions?.[definitionName];
+  const definition = getSchemaDefinitions()[definitionName];
   /** @type {string[]} */
   const required = definition?.required ?? [];
 
@@ -225,7 +227,7 @@ export const createField = ({ name, label, type = 'string', isType = false }) =>
 export const fitFieldOptions = (field) => {
   const definitionName = getFieldDefinition({ item: field, isType: false });
   /** @type {Record<string, any> | undefined} */
-  const properties = getRawConfigSchema()?.definitions?.[definitionName]?.properties;
+  const properties = getSchemaDefinitions()[definitionName]?.properties;
 
   // A custom type takes any option, and so does every type when the app was built without the
   // schema, so nothing can be removed
@@ -250,8 +252,12 @@ export const changeFieldType = (field, type) => {
   field.widget = type;
 
   // An Object field can’t have a single subfield, so a List field’s one becomes the first of its
-  // subfields rather than being removed
-  if (type === 'object' && isObject(field.field) && !field.fields && !field.types) {
+  // subfields rather than being removed, unless the field also has a list of subfields to keep
+  if (
+    type === 'object' &&
+    getChildKind({ item: field, isType: false }) === 'field' &&
+    !Array.isArray(field.fields)
+  ) {
     field.fields = [field.field];
     delete field.field;
   }

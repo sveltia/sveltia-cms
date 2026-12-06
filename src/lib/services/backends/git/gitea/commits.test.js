@@ -8,7 +8,13 @@ import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { getGitHash } from '$lib/services/utils/file';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
-import { _resetLandedFiles, commitChanges, fetchFileCommits, findLandedCommit } from './commits.js';
+import {
+  _resetLandedFiles,
+  buildCommitFiles,
+  commitChanges,
+  fetchFileCommits,
+  findLandedCommit,
+} from './commits.js';
 
 /**
  * @import { CommitAction, CommitOptions, CommitType, FileChange } from '$lib/types/private';
@@ -1480,6 +1486,160 @@ describe('Gitea Commits Service', () => {
         expect(getCommitBodies()[0].files[0].operation).toBe('create');
         expect(getGitHash).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('buildCommitFiles', () => {
+    beforeEach(() => {
+      encodeBase64Mock.mockImplementation(async (data) => `base64:${data}`);
+    });
+
+    test('maps the changes to file operations and splits them into the commits', async () => {
+      const asset = new File(['img'], 'a.png');
+
+      /** @type {FileChange[]} */
+      const changes = [
+        { action: 'create', slug: 'a', path: 'a.md', data: 'new' },
+        { action: 'create', path: 'a.png', data: asset },
+        { action: 'update', slug: 'b', path: 'b.md', previousSha: 'b-sha', data: 'changed' },
+        {
+          action: 'move',
+          slug: 'c',
+          path: 'c2.md',
+          previousPath: 'c.md',
+          previousSha: 'c-sha',
+          data: 'moved',
+        },
+        { action: 'delete', slug: 'd', path: 'd.md', previousSha: 'd-sha' },
+      ];
+
+      const { files, queue, addedAgain, lastIndexes, savedShas } = await buildCommitFiles({
+        changes,
+        landed: new Map(),
+      });
+
+      expect(files).toEqual([
+        {
+          operation: 'create',
+          path: 'a.md',
+          content: 'base64:new',
+          from_path: undefined,
+          sha: undefined,
+        },
+        {
+          operation: 'create',
+          path: 'a.png',
+          content: `base64:${asset}`,
+          from_path: undefined,
+          sha: undefined,
+        },
+        {
+          operation: 'update',
+          path: 'b.md',
+          content: 'base64:changed',
+          from_path: undefined,
+          sha: 'b-sha',
+        },
+        {
+          operation: 'update',
+          path: 'c2.md',
+          content: 'base64:moved',
+          from_path: 'c.md',
+          sha: 'c-sha',
+        },
+        {
+          operation: 'delete',
+          path: 'd.md',
+          content: 'base64:',
+          from_path: undefined,
+          sha: 'd-sha',
+        },
+      ]);
+      // The asset comes first, before the entries
+      expect(queue.map(({ index }) => index)).toEqual([1, 0, 2]);
+      expect(queue[0]).toEqual({
+        index: 1,
+        path: 'a.png',
+        contents: files[1].content,
+        data: asset,
+      });
+      expect(addedAgain).toEqual([]);
+      expect(lastIndexes).toEqual([3, 4]);
+      expect(savedShas.size).toBe(0);
+      expect(fetchAPIMock).not.toHaveBeenCalled();
+    });
+
+    test('sets aside a file created at a path a deletion or a move frees', async () => {
+      /** @type {FileChange[]} */
+      const changes = [
+        { action: 'delete', slug: 'a', path: 'a.md', previousSha: 'a-sha' },
+        { action: 'move', slug: 'b', path: 'b2.md', previousPath: 'b.md', previousSha: 'b-sha' },
+        { action: 'create', slug: 'a', path: 'a.md', data: 'new a' },
+        { action: 'create', slug: 'b', path: 'b.md', data: 'new b' },
+        { action: 'create', slug: 'c', path: 'c.md', data: 'new c' },
+      ];
+
+      const { queue, addedAgain, lastIndexes } = await buildCommitFiles({
+        changes,
+        landed: new Map(),
+      });
+
+      expect(queue.map(({ index }) => index)).toEqual([4]);
+      expect(addedAgain.map(({ index }) => index)).toEqual([2, 3]);
+      expect(lastIndexes).toEqual([0, 1]);
+    });
+
+    test('accounts for the files a failed save has left behind', async () => {
+      vi.mocked(getGitHash).mockImplementation(async (data) =>
+        data === 'same' ? 'landed-same' : 'other',
+      );
+
+      /** @type {FileChange[]} */
+      const changes = [
+        { action: 'create', path: 'same.png', data: 'same' },
+        { action: 'create', path: 'changed.png', data: 'changed' },
+        { action: 'delete', slug: 'd', path: 'd.md', previousSha: 'd-sha' },
+        { action: 'create', slug: 'e', path: 'e.md', data: 'entry' },
+      ];
+
+      const { files, queue, lastIndexes, savedShas } = await buildCommitFiles({
+        changes,
+        landed: new Map([
+          ['same.png', 'landed-same'],
+          ['changed.png', 'landed-changed'],
+          // A deletion is left as is
+          ['d.md', 'landed-d'],
+        ]),
+      });
+
+      // The file with the same content is left out, and the changed one is updated against the blob
+      // that landed
+      expect(savedShas).toEqual(new Map([['same.png', 'landed-same']]));
+      expect(files[0]).toMatchObject({ operation: 'create', sha: undefined });
+      expect(files[1]).toMatchObject({ operation: 'update', sha: 'landed-changed' });
+      expect(files[2]).toMatchObject({ operation: 'delete', sha: 'd-sha' });
+      expect(files[3]).toMatchObject({ operation: 'create', sha: undefined });
+      expect(queue.map(({ index }) => index)).toEqual([1, 3]);
+      expect(lastIndexes).toEqual([2]);
+      expect(getGitHash).toHaveBeenCalledTimes(2);
+    });
+
+    test('looks up a missing blob SHA on the workflow branch', async () => {
+      fetchAPIMock.mockResolvedValue({ sha: 'branch-blob-sha' });
+
+      /** @type {FileChange[]} */
+      const changes = [{ action: 'update', slug: 'a', path: 'a.md', data: 'x' }];
+
+      const { files } = await buildCommitFiles({
+        changes,
+        workflowBranch: 'cms/posts/a',
+        landed: new Map(),
+      });
+
+      expect(fetchAPIMock).toHaveBeenCalledWith(
+        `/repos/${mockOwner}/${mockRepo}/contents/a.md?ref=cms%2Fposts%2Fa`,
+      );
+      expect(files[0].sha).toBe('branch-blob-sha');
     });
   });
 

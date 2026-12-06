@@ -1,7 +1,3 @@
-/* eslint-disable no-await-in-loop */
-
-import { sleep } from '@sveltia/utils/misc';
-
 import { formatFileName } from '$lib/services/assets/file-name';
 import { getAssetKind } from '$lib/services/assets/kinds';
 import { filterAssetsByQuery } from '$lib/services/integrations/media-libraries/cloud/search';
@@ -14,6 +10,7 @@ import {
 import { getBaseName, getDirName } from '$lib/services/utils/file';
 import { isSecureURL } from '$lib/services/utils/networking';
 import { fetchPages } from '$lib/services/utils/paging';
+import { forEachSequential } from '$lib/services/utils/scheduling';
 
 /**
  * @import {
@@ -48,9 +45,8 @@ import { fetchPages } from '$lib/services/utils/paging';
  * @template T Object type returned by the service’s list operation.
  * @template {CloudStorageConfig} C Service configuration type.
  * @typedef {object} ObjectStorageProvider
- * @property {(options: MediaLibraryFetchOptions) => string} requireCredential Function to get the
- * credential, such as a SAS token or a secret access key, from the fetch options. It throws when no
- * credential was provided.
+ * @property {string} credentialName Name of the credential, such as a SAS token or a secret access
+ * key, given in the `apiKey` fetch option, for the error thrown when it’s missing.
  * @property {(params: ListPageParams<C>) => Promise<{ items: T[], cursor?: string }>} listPage
  * Function to fetch a page of objects under the given prefix, starting at the given continuation
  * cursor. The returned cursor is `undefined` on the last page.
@@ -89,7 +85,11 @@ const getCredential = (provider, config, options) => {
     throw new Error('Refusing to send credentials over an insecure connection');
   }
 
-  return provider.requireCredential(options);
+  if (!options.apiKey) {
+    throw new Error(`${provider.credentialName} is required`);
+  }
+
+  return options.apiKey;
 };
 
 /**
@@ -199,6 +199,20 @@ const filterByKind = (provider, files, { kind }) =>
   kind ? files.filter((item) => getAssetKind(provider.getKey(item)) === kind) : files;
 
 /**
+ * Parse the listed objects into assets, leaving out the ones of another kind than the one in the
+ * fetch options, if any.
+ * @template T
+ * @template {CloudStorageConfig} C
+ * @param {ObjectStorageProvider<T, C>} provider Service provider.
+ * @param {T[]} files Objects.
+ * @param {C} config Service configuration.
+ * @param {MediaLibraryFetchOptions} options Fetch options (`apiKey` contains the credential).
+ * @returns {ExternalAsset[]} Assets.
+ */
+const parseListing = (provider, files, config, options) =>
+  provider.parseResults(filterByKind(provider, files, options), config, options.apiKey);
+
+/**
  * List the files under the configured prefix.
  * @template T
  * @template {CloudStorageConfig} C
@@ -212,7 +226,7 @@ const filterByKind = (provider, files, { kind }) =>
 export const listObjects = async (provider, config, options, params = {}) => {
   const { files } = await fetchListing(provider, config, options, params);
 
-  return provider.parseResults(filterByKind(provider, files, options), config, options.apiKey);
+  return parseListing(provider, files, config, options);
 };
 
 /**
@@ -228,7 +242,7 @@ export const browseObjects = async (provider, config, options) => {
   const { files, folders, truncated } = await fetchListing(provider, config, options);
 
   return {
-    assets: provider.parseResults(filterByKind(provider, files, options), config, options.apiKey),
+    assets: parseListing(provider, files, config, options),
     folders,
     truncated,
   };
@@ -344,18 +358,12 @@ export const uploadObjects = async (provider, files, config, options) => {
     return getFileKey(config, dirPath ? `${dirPath}/${fileName}` : fileName);
   });
 
-  /** @type {T[]} */
-  const uploadedObjects = [];
-
-  // eslint-disable-next-line no-restricted-syntax
-  for (const [index, file] of files.entries()) {
-    uploadedObjects.push(await provider.putObject({ key: keys[index], file, config, credential }));
-
-    // Wait a bit between uploads
-    if (files.length > 1) {
-      await sleep(50);
-    }
-  }
+  // Upload the files one by one, waiting a bit between them
+  const uploadedObjects = await forEachSequential(
+    files,
+    (file, index) => provider.putObject({ key: keys[index], file, config, credential }),
+    { delay: 50 },
+  );
 
   return provider.parseResults(uploadedObjects, config, credential);
 };
@@ -373,15 +381,12 @@ export const uploadObjects = async (provider, files, config, options) => {
 export const deleteObjects = async (provider, assets, config, options) => {
   const credential = getCredential(provider, config, options);
 
-  // eslint-disable-next-line no-restricted-syntax
-  for (const { id: key } of assets) {
-    await provider.deleteObject({ key, config, credential });
-
-    // Wait a bit between requests
-    if (assets.length > 1) {
-      await sleep(50);
-    }
-  }
+  // Wait a bit between requests
+  await forEachSequential(
+    assets,
+    ({ id: key }) => provider.deleteObject({ key, config, credential }),
+    { delay: 50 },
+  );
 
   return undefined;
 };

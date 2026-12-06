@@ -8,6 +8,7 @@
   import { Button, SecretInput, TextInput } from '@sveltia/ui';
   import { onMount } from 'svelte';
 
+  import DoneStatus from '$lib/components/additions/admin/done-status.svelte';
   import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
   import {
@@ -137,9 +138,7 @@
           />
         </section>
       {/if}
-      {#if runner.doneMessageKey}
-        <div role="status">{_(runner.doneMessageKey)}</div>
-      {/if}
+      <DoneStatus {runner} />
       <Button
         variant="secondary"
         label={_('additions.credentials.save')}

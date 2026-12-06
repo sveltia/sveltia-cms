@@ -11,7 +11,6 @@
   import { getAssetByPath } from '$lib/services/assets';
   import { AssetMetadataForm } from '$lib/services/assets/data/metadata-form.svelte';
   import { formatFileName } from '$lib/services/assets/file-name';
-  import { getFocalPointImageURL } from '$lib/services/assets/focal-point-image';
   import {
     canEditDraftAssetMetadata,
     getDraftAssetMetadata,
@@ -252,14 +251,14 @@
    * edits made in the draft so far. An image is shown in it to set its focal point once it has been
    * retrieved, so the dialog doesn’t wait for a download.
    */
-  const openMetadataDialog = async () => {
+  const openMetadataDialog = () => {
     const draft = /** @type {EntryDraft} */ (entryDraft.current);
     const target = { value, asset };
     const form = new AssetMetadataForm({ metadata: getDraftAssetMetadata(draft, target) });
 
     metadataEditing = { target, form };
     metadataDialogOpen = true;
-    form.imageSrc = await getFocalPointImageURL({ asset, file, value });
+    form.loadImage({ asset, file, value });
   };
 
   /**

@@ -1,4 +1,3 @@
-import { createAssetMetadataText } from '$lib/services/assets/data/metadata';
 import { hasReadonlyAsset } from '$lib/services/assets/folders';
 import {
   getAssetMetadataPath,
@@ -7,10 +6,11 @@ import {
   serializeAssetMetadata,
 } from '$lib/services/assets/metadata';
 import {
-  createMetadataDeleteChange,
-  createMetadataWriteChange,
+  createMetadataMoveChanges,
+  createMetadataWriteChanges,
   isSameMetadataText,
 } from '$lib/services/assets/metadata-changes';
+import { createAssetMetadataText } from '$lib/services/assets/metadata-text';
 import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
 import { getUnpublishedEntryByDraft, isWorkflowDraft } from '$lib/services/workflow';
 import { getUsedAssetPaths } from '$lib/services/workflow/assets';
@@ -195,13 +195,6 @@ export const updateDraftAssetMetadata = (draft, { value, asset }, values) => {
 };
 
 /**
- * Wrap the given change in a list, which is empty if there’s no change.
- * @param {FileChange | undefined} change Change.
- * @returns {FileChange[]} Changes.
- */
-const toChanges = (change) => (change ? [change] : []);
-
-/**
  * Get the changes that save the metadata edits made in the given draft to the assets it uses. They
  * go to the pull request branch with the entry, if the entry has one. An asset the save moves, e.g.
  * one stored with the entry when the entry is renamed, has its metadata written at the new path,
@@ -236,29 +229,13 @@ export const getDraftAssetMetadataChanges = ({ draft, changes, savingEntry }) =>
     const targetMetadataPath = getAssetMetadataPath(targetPath);
 
     if (targetPath === assetPath) {
-      return toChanges(createMetadataWriteChange(base, targetMetadataPath, text));
+      return createMetadataWriteChanges(base, targetMetadataPath, text);
     }
 
-    // A file left at the new path is written over rather than moved onto, which a Git service
-    // refuses
-    const leftover = getBaseMetadataFile(draft, targetPath);
-
-    if (!base || leftover) {
-      return [
-        ...toChanges(createMetadataWriteChange(leftover, targetMetadataPath, text)),
-        ...(base ? [createMetadataDeleteChange(base)] : []),
-      ];
-    }
-
-    return text === undefined
-      ? [createMetadataDeleteChange(base)]
-      : [
-          {
-            action: 'move',
-            previousPath: base.path,
-            path: targetMetadataPath,
-            previousSha: base.sha,
-            data: text,
-          },
-        ];
+    return createMetadataMoveChanges({
+      file: base,
+      leftover: getBaseMetadataFile(draft, targetPath),
+      path: targetMetadataPath,
+      text,
+    });
   });

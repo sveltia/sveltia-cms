@@ -4,10 +4,9 @@ import { seedTestRepository } from '$lib/services/backends/fs/seed';
 import {
   getDirectoryHandle,
   getScopedRootDirHandle,
-  readFile,
-  readFileIfExists,
 } from '$lib/services/backends/fs/shared/handles';
 import { loadFiles } from '$lib/services/backends/fs/shared/load';
+import { createFileReaders } from '$lib/services/backends/fs/shared/readers';
 import { saveChanges } from '$lib/services/backends/fs/shared/save';
 import {
   TEST_BACKEND_NAME,
@@ -17,7 +16,7 @@ import { dataLoaded } from '$lib/services/contents';
 import { env } from '$lib/services/user/env.svelte';
 
 /**
- * @import { Asset, BackendService, CommitResults, FileChange, User } from '$lib/types/private';
+ * @import { BackendService, CommitResults, FileChange, User } from '$lib/types/private';
  */
 
 const label = 'Test';
@@ -92,31 +91,7 @@ const fetchFiles = async () => {
  * their blob SHAs.
  */
 const commitChanges = async (changes) => saveChanges(rootDirHandle, changes);
-
-/**
- * Read an asset file from the file system. An asset uploaded or moved during the session has no
- * file handle of its own, so once the object URL it was given is revoked, the file is read from the
- * disk again.
- * @param {Asset} asset Asset to be fetched.
- * @returns {Promise<Blob>} Blob.
- * @throws {Error} If the root directory handle is not available or the file doesn’t exist.
- */
-const fetchBlob = async ({ path }) => {
-  if (!rootDirHandle) {
-    throw new Error('Root directory handle is not available');
-  }
-
-  return readFile(rootDirHandle, path);
-};
-
-/**
- * Read the text of a single file from the file system, e.g. the private configuration file.
- * @param {string} path File path, relative to the project’s root directory.
- * @returns {Promise<string | undefined>} File content, or `undefined` if the file doesn’t exist or
- * the root directory handle is not available.
- */
-const fetchFileText = async (path) =>
-  rootDirHandle ? (await readFileIfExists(rootDirHandle, path))?.text() : undefined;
+const { fetchBlob, fetchFileText } = createFileReaders(() => rootDirHandle);
 
 /**
  * @type {BackendService}

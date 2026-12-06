@@ -1,6 +1,4 @@
-/* eslint-disable camelcase */
-
-import { checkFolderTemplateTags } from '$lib/services/config/parser/media';
+import { parseFieldMediaFolder } from '$lib/services/config/parser/media';
 import { parseMediaLibraries } from '$lib/services/config/parser/media-libraries';
 import { checkMultipleDefault } from '$lib/services/config/parser/utils/defaults';
 import { checkUnsupportedOptions } from '$lib/services/config/parser/utils/validator';
@@ -25,7 +23,7 @@ const UNSUPPORTED_OPTIONS = [
  */
 export const parseFileFieldConfig = (args) => {
   const { config, context, collectors } = args;
-  const { media_folder, default: defaultValue, multiple } = /** @type {FileField} */ (config);
+  const { default: defaultValue, multiple } = /** @type {FileField} */ (config);
 
   // Without the field’s own `multiple` option, whether the field takes several files depends on
   // the media library options, which are resolved at runtime, so the default is only checked
@@ -34,15 +32,7 @@ export const parseFileFieldConfig = (args) => {
     checkMultipleDefault({ defaultValue, multiple, context, collectors });
   }
 
-  // Collect media folder information for later processing
-  if (media_folder !== undefined) {
-    collectors.mediaFields.add({
-      fieldConfig: /** @type {FileField} */ (config),
-      context,
-    });
-  }
-
-  checkFolderTemplateTags({ config, context, collectors });
+  parseFieldMediaFolder(args);
   parseMediaLibraries({ config, context, collectors });
   checkUnsupportedOptions({ ...args, UNSUPPORTED_OPTIONS });
 };

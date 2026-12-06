@@ -1,6 +1,7 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import {
+  addCollectionFile,
   addCollectionItem,
   checkNewCollectionFileName,
   checkNewCollectionName,
@@ -10,11 +11,14 @@ import {
   getCollectionItemDefinition,
   getCollectionItemKind,
   getItemDisplayName,
+  getItemLabel,
   getTakenCollectionNames,
   moveCollectionItem,
   removeCollectionFile,
   removeCollectionItem,
 } from './collections';
+
+vi.mock('@sveltia/i18n', () => ({ _: vi.fn((key) => key) }));
 
 describe('getItemDisplayName()', () => {
   test('returns the label or name, skipping values that aren’t non-empty strings', () => {
@@ -23,6 +27,15 @@ describe('getItemDisplayName()', () => {
     expect(getItemDisplayName({ name: 'posts', label: { en: 'Posts' } })).toBe('posts');
     expect(getItemDisplayName({ name: 1 })).toBeUndefined();
     expect(getItemDisplayName(undefined)).toBeUndefined();
+  });
+});
+
+describe('getItemLabel()', () => {
+  test('returns the label or name, or a placeholder', () => {
+    expect(getItemLabel({ name: 'posts', label: 'Posts' })).toBe('Posts');
+    expect(getItemLabel({ name: 'posts' })).toBe('posts');
+    expect(getItemLabel({ name: '' })).toBe('config_editor.unnamed');
+    expect(getItemLabel(undefined)).toBe('config_editor.unnamed');
   });
 });
 
@@ -152,6 +165,22 @@ describe('checkNewCollectionFileName() and createCollectionFile()', () => {
       file: 'content/about.md',
       fields: [{ name: 'title', label: 'Title', widget: 'string' }],
     });
+  });
+});
+
+describe('addCollectionFile()', () => {
+  test('adds a file to a file collection, creating the list if needed', () => {
+    const collection = { name: 'pages', files: [{ name: 'home' }] };
+    const file = { name: 'about' };
+
+    expect(addCollectionFile(collection, file)).toBe(file);
+    expect(collection.files).toEqual([{ name: 'home' }, { name: 'about' }]);
+
+    /** @type {Record<string, any>} */
+    const empty = { name: 'pages', files: 'x' };
+
+    addCollectionFile(empty, { name: 'home' });
+    expect(empty.files).toEqual([{ name: 'home' }]);
   });
 });
 

@@ -137,7 +137,7 @@ const fetchBlobShas = async ({ repoPath, ref, changes }) => {
  * @param {string | undefined} args.baseHead Commit the branch pointed at before the request.
  * @param {string} args.message Commit message.
  * @param {FileChange[]} args.changes File changes being saved.
- * @returns {Promise<{ head?: string | null, response?: CommitResponse }>} Commit the branch points
+ * @returns {Promise<{ head?: string | null, commit?: CommitResponse }>} Commit the branch points
  * at, or `null` if the branch is gone, and the commit that has landed with the intended changes, in
  * the shape of a commit response, if any.
  * @see https://github.com/sveltia/sveltia-cms/issues/1202
@@ -158,18 +158,18 @@ export const findLandedCommit = async ({ ex, repoPath, branch, baseHead, message
     return { head };
   }
 
-  const commit = await fetchCommit(head, repoPath, { files: true });
+  const headCommit = await fetchCommit(head, repoPath, { files: true });
   /** @type {string[] | undefined} */
-  const changedPaths = commit.files?.map((/** @type {any} */ { filename }) => filename);
+  const changedPaths = headCommit.files?.map((/** @type {any} */ { filename }) => filename);
 
   const touchedPaths = new Set(
     changes.flatMap(({ path, previousPath }) => (previousPath ? [path, previousPath] : [path])),
   );
 
   const landed =
-    commit.parents?.length === 1 &&
-    commit.parents[0].sha === baseHead &&
-    String(commit.commit?.message).trim() === message.trim() &&
+    headCommit.parents?.length === 1 &&
+    headCommit.parents[0].sha === baseHead &&
+    String(headCommit.commit?.message).trim() === message.trim() &&
     !!changedPaths?.length &&
     changedPaths.every((path) => touchedPaths.has(path)) &&
     changes.every(({ action, path }) => action !== 'create' || changedPaths.includes(path));
@@ -192,8 +192,8 @@ export const findLandedCommit = async ({ ex, repoPath, branch, baseHead, message
 
   return {
     head,
-    response: {
-      commit: { sha: head, created: commit.created, parents: commit.parents },
+    commit: {
+      commit: { sha: head, created: headCommit.created, parents: headCommit.parents },
       files,
     },
   };
@@ -240,38 +240,30 @@ export const _resetLandedFiles = () => {
 };
 
 /**
- * Save entries or assets remotely. The changes normally go into a single commit, but a large
- * changeset, typically an entry with many new images, is split into several commits made one after
- * another, with the entry files, moves and deletions in the last one, like the GitHub and GitLab
- * backends do: a request over the body size limit of the instance, or of a proxy in front of it,
- * fails with 413 Content Too Large, which the browser typically reports as a network error. A
- * commit that is too large or times out is retried with half of its files, at which size the
- * following commits stay. A changeset of a usual size therefore still makes a single commit. The
- * commits are spaced out by a second, and one refused with 429 Too Many
- * Requests is sent again a couple of times after a wait before the save fails.
- * @param {FileChange[]} changes File changes to be saved.
- * @param {CommitOptions} options Commit options.
- * @returns {Promise<CommitResults>} Commit results, including the commit SHA and updated file SHAs.
- * The commit is the last one made when the changes have been split.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoChangeFiles
+ * @typedef {object} CommitFilePlan
+ * @property {Record<string, any>[]} files File operations for the commit API, in the same order as
+ * the changes.
+ * @property {FileAddition[]} queue File additions to be committed in order.
+ * @property {FileAddition[]} addedAgain File additions that go into the last commit, after the
+ * deletions and moves that free their paths.
+ * @property {number[]} lastIndexes Indexes of the moves and deletions, which go into the last
+ * commit.
+ * @property {Map<string, string>} savedShas Blob SHAs of the files saved so far, keyed by path,
+ * starting with those a failed save has left behind with the same content.
  */
-export const commitChanges = async (changes, options) => {
-  checkDirectCommitAllowed(options);
 
-  // A workflow branch lives in the contributor’s fork with Open Authoring, or in the fork of the
-  // contributor whose pull request a maintainer is editing, while the configured branch is only
-  // ever committed to by someone who can write to the configured repository
-  const target = options.branch ? getBranchRepository(options.branch) : undefined;
-  const repoPath = getRepositoryPath(target ?? repository);
-  // An Editorial Workflow change lands on a workflow branch rather than the configured one
-  const branch = /** @type {string} */ (target?.branch ?? repository.branch);
-  const { startBranch } = options;
-  const commitMessage = signOffCommitMessage(createCommitMessage(changes, options));
-  // With Sveltia CMS Additions, the token belongs to a bot account, and the service says how to
-  // name the person as the author instead
-  const { name, email } = user.account?.commitAuthor ?? /** @type {User} */ (user.account);
-  const date = new Date().toJSON();
-
+/**
+ * Plan the file operations for the given changes. Moves and deletions go into the last commit along
+ * with the entries, so a file isn’t removed before the entry stops referring to it.
+ * @param {object} args Arguments.
+ * @param {FileChange[]} args.changes File changes to be saved.
+ * @param {string} [args.workflowBranch] Workflow branch the commit lands on, if it isn’t the
+ * configured branch.
+ * @param {Map<string, string>} args.landed Blob SHAs of the files a failed save has left behind,
+ * keyed by path.
+ * @returns {Promise<CommitFilePlan>} Plan.
+ */
+export const buildCommitFiles = async ({ changes, workflowBranch, landed }) => {
   // The API has no branch-level guard like GitHub’s `expectedHeadOid`, but an update, a move or a
   // deletion carries the blob SHA of the file as the user knows it, taken from the cached file list
   // rather than looked up now, so the commit is refused if someone else has changed the file since.
@@ -282,7 +274,7 @@ export const commitChanges = async (changes, options) => {
 
       const [content, sha] = await Promise.all([
         encodeBase64(data),
-        getKnownSha(change, options.branch),
+        getKnownSha(change, workflowBranch),
       ]);
 
       return {
@@ -295,9 +287,6 @@ export const commitChanges = async (changes, options) => {
     }),
   );
 
-  // Files a failed save has left behind, which only the configured branch keeps track of, like the
-  // head. A workflow branch is reset from scratch when no pull request comes out of it
-  const landed = options.branch ? new Map() : landedFiles;
   /**
    * Blob SHAs of the files saved so far, keyed by path.
    * @type {Map<string, string>}
@@ -352,6 +341,51 @@ export const commitChanges = async (changes, options) => {
     ),
   );
 
+  return { files, queue, addedAgain, lastIndexes, savedShas };
+};
+
+/**
+ * Save entries or assets remotely. The changes normally go into a single commit, but a large
+ * changeset, typically an entry with many new images, is split into several commits made one after
+ * another, with the entry files, moves and deletions in the last one, like the GitHub and GitLab
+ * backends do: a request over the body size limit of the instance, or of a proxy in front of it,
+ * fails with 413 Content Too Large, which the browser typically reports as a network error. A
+ * commit that is too large or times out is retried with half of its files, at which size the
+ * following commits stay. A changeset of a usual size therefore still makes a single commit. The
+ * commits are spaced out by a second, and one refused with 429 Too Many
+ * Requests is sent again a couple of times after a wait before the save fails.
+ * @param {FileChange[]} changes File changes to be saved.
+ * @param {CommitOptions} options Commit options.
+ * @returns {Promise<CommitResults>} Commit results, including the commit SHA and updated file SHAs.
+ * The commit is the last one made when the changes have been split.
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoChangeFiles
+ */
+export const commitChanges = async (changes, options) => {
+  checkDirectCommitAllowed(options);
+
+  // A workflow branch lives in the contributor’s fork with Open Authoring, or in the fork of the
+  // contributor whose pull request a maintainer is editing, while the configured branch is only
+  // ever committed to by someone who can write to the configured repository
+  const target = options.branch ? getBranchRepository(options.branch) : undefined;
+  const repoPath = getRepositoryPath(target ?? repository);
+  // An Editorial Workflow change lands on a workflow branch rather than the configured one
+  const branch = /** @type {string} */ (target?.branch ?? repository.branch);
+  const { startBranch } = options;
+  const commitMessage = signOffCommitMessage(createCommitMessage(changes, options));
+  // With Sveltia CMS Additions, the token belongs to a bot account, and the service says how to
+  // name the person as the author instead
+  const { name, email } = user.account?.commitAuthor ?? /** @type {User} */ (user.account);
+  const date = new Date().toJSON();
+  // Files a failed save has left behind, which only the configured branch keeps track of, like the
+  // head. A workflow branch is reset from scratch when no pull request comes out of it
+  const landed = options.branch ? new Map() : landedFiles;
+
+  const { files, queue, addedAgain, lastIndexes, savedShas } = await buildCommitFiles({
+    changes,
+    workflowBranch: options.branch,
+    landed,
+  });
+
   // The guard is about the configured branch. A workflow branch is guarded by the Editorial
   // Workflow service instead, which checks it for someone else’s commit before the save and reads
   // the blob SHAs at the commit the entry was loaded or saved at
@@ -405,54 +439,38 @@ export const commitChanges = async (changes, options) => {
         return getCommitResponse(previousHead, target ?? repository);
       }
 
-      /** @type {CommitResponse} */
-      let result;
+      const body = {
+        // `new_branch` creates the target branch from `branch` as part of the commit. Gitea/Forgejo
+        // rejects it outright once the branch exists. That’s left to the caller to sort out,
+        // because only the Editorial Workflow service can tell whether the branch is a leftover to
+        // start over from or someone’s work in progress to commit onto. Only the first commit of a
+        // split save creates the branch
+        ...(startBranch && !commitCount ? { branch: startBranch, new_branch: branch } : { branch }),
+        author: { name, email },
+        committer: { name, email },
+        dates: { author: date, committer: date },
+        message: commitMessage,
+        files: indexes.map((index) => files[index]),
+      };
 
-      try {
-        result = /** @type {CommitResponse} */ (
-          await fetchAPI(`${repoPath}/contents`, {
-            method: 'POST',
-            body: {
-              // `new_branch` creates the target branch from `branch` as part of the commit.
-              // Gitea/Forgejo rejects it outright once the branch exists. That’s left to the caller
-              // to sort out, because only the Editorial Workflow service can tell whether the
-              // branch is a leftover to start over from or someone’s work in progress to commit
-              // onto. Only the first commit of a split save creates the branch
-              ...(startBranch && !commitCount
-                ? { branch: startBranch, new_branch: branch }
-                : { branch }),
-              author: { name, email },
-              committer: { name, email },
-              dates: { author: date, committer: date },
-              message: commitMessage,
-              files: indexes.map((index) => files[index]),
-            },
-            // The commit can be sent again after a transient error: one that has already landed is
-            // refused, as a created file then exists and a changed file no longer has the given
-            // SHA, and the refusal is then reconciled with the commit that landed below
-            retryable: true,
-          })
-        );
-      } catch (/** @type {any} */ ex) {
-        // The commit may have landed even though the request has failed, in which case the save
-        // goes on from there rather than taking the commit for a colleague’s change
-        const { head, response: landedResponse } = await findLandedCommit({
-          ex,
-          repoPath: target ?? repository,
-          branch,
-          baseHead: previousHead,
-          message: commitMessage,
-          changes: indexes.map((index) => changes[index]),
-        }).catch(() => ({ head: undefined, response: undefined }));
-
-        tracker.keepFailedHead(head);
-
-        if (!landedResponse) {
-          throw ex;
-        }
-
-        result = landedResponse;
-      }
+      const result = await tracker.sendCommit(
+        async () =>
+          /** @type {CommitResponse} */ (
+            // The commit can be sent again after a transient error: one that has already landed
+            // is refused, as a created file then exists and a changed file no longer has the given
+            // SHA, and the refusal is then reconciled with the commit that landed
+            await fetchAPI(`${repoPath}/contents`, { method: 'POST', body, retryable: true })
+          ),
+        (ex) =>
+          findLandedCommit({
+            ex,
+            repoPath: target ?? repository,
+            branch,
+            baseHead: previousHead,
+            message: commitMessage,
+            changes: indexes.map((index) => changes[index]),
+          }).catch(() => ({})),
+      );
 
       tracker.recordCommit({
         sha: result.commit.sha,

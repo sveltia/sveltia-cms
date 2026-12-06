@@ -1,3 +1,5 @@
+import { _ } from '@sveltia/i18n';
+
 import { moveListItemBy } from '$lib/services/config/editor/list';
 import { checkNewName, getTakenNames } from '$lib/services/config/editor/names';
 
@@ -20,6 +22,14 @@ import { checkNewName, getTakenNames } from '$lib/services/config/editor/names';
  */
 export const getItemDisplayName = (item) =>
   [item?.label, item?.name].find((value) => typeof value === 'string' && value !== '');
+
+/**
+ * Get the label to show for a collection, file, field or variable type: its label, or its name, or
+ * a placeholder if it has neither.
+ * @param {Record<string, any> | undefined} item Item.
+ * @returns {string} Label.
+ */
+export const getItemLabel = (item) => getItemDisplayName(item) ?? _('config_editor.unnamed');
 
 /**
  * Get the kind of an item in a collection list.
@@ -188,6 +198,23 @@ export const removeCollectionItem = (config, listKey, index) => {
   if (listKey === 'singletons' && list && !list.length) {
     delete config.singletons;
   }
+};
+
+/**
+ * Add a file to a file collection, creating the list if needed.
+ * @param {Record<string, any>} collection File collection.
+ * @param {Record<string, any>} file File.
+ * @returns {Record<string, any>} File as added to the list, which is a different object if the
+ * collection is a state: its proxy.
+ */
+export const addCollectionFile = (collection, file) => {
+  if (!Array.isArray(collection.files)) {
+    collection.files = [];
+  }
+
+  collection.files.push(file);
+
+  return collection.files.at(-1);
 };
 
 /**

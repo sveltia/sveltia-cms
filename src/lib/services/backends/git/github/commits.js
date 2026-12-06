@@ -10,7 +10,11 @@ import { fetchAliasedBatch } from '$lib/services/backends/git/github/graphql';
 import { repository } from '$lib/services/backends/git/github/repository';
 import { fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import { isRefusedBeforeCommit } from '$lib/services/backends/git/shared/commit-errors';
-import { runSplitCommits, sortAdditions } from '$lib/services/backends/git/shared/commit-split';
+import {
+  createCommitTracker,
+  runSplitCommits,
+  sortAdditions,
+} from '$lib/services/backends/git/shared/commit-split';
 import {
   addCommitTrailer,
   assertBranchNotMoved,
@@ -425,49 +429,42 @@ export const findLandedCommit = async ({
  * Additions.
  * @param {AdditionsCommitAuthor} [args.coAuthor] Person to credit in a `Co-authored-by` trailer,
  * since the author is the app whose token makes the commit.
- * @param {(head: string | null) => void} [args.onBranchHead] Function called with the commit the
- * branch was found to point at after the request failed, or `null` if the branch is gone, so the
- * caller doesn’t have to look it up again.
+ * @param {(send: () => Promise<Record<string, any>>, findLanded: (ex: any) => Promise<{
+ * head?: string | null, commit?: Record<string, any> }>) => Promise<Record<string, any>>}
+ * args.sendCommit Function to send the request, which keeps the head found after it has failed,
+ * from the commit tracker.
  * @returns {Promise<Record<string, any>>} Commit, including the new file SHAs aliased as
  * `file_{index}`.
  */
-const createCommit = async ({ onWorkflowBranch, author, coAuthor, onBranchHead, ...args }) => {
-  try {
-    return author
-      ? await createGitDataCommit({ ...args, author })
-      : await createGraphQLCommit({ ...args, coAuthor });
-  } catch (ex) {
-    // The commit may have landed even though the request has failed, in which case the save goes
-    // on from there rather than taking the commit for a colleague’s change. A request refused
-    // before it got to the repository hasn’t made the commit
-    const { head, commit } = isRefusedBeforeCommit(ex)
-      ? {}
-      : await findLandedCommit({ ...args, staleHead: isStaleHeadError(ex) }).catch(() => ({
-          head: undefined,
-          commit: undefined,
-        }));
+const createCommit = ({ onWorkflowBranch, author, coAuthor, sendCommit, ...args }) =>
+  sendCommit(
+    () =>
+      author
+        ? createGitDataCommit({ ...args, author })
+        : createGraphQLCommit({ ...args, coAuthor }),
+    async (ex) => {
+      // The commit may have landed even though the request has failed, in which case the save
+      // goes on from there rather than taking the commit for a colleague’s change. A request
+      // refused before it got to the repository hasn’t made the commit
+      /** @type {{ head?: string | null, commit?: Record<string, any> }} */
+      const { head, commit } = isRefusedBeforeCommit(ex)
+        ? {}
+        : await findLandedCommit({ ...args, staleHead: isStaleHeadError(ex) }).catch(() => ({}));
 
-    if (head !== undefined) {
-      onBranchHead?.(head);
-    }
+      // GitHub says so in the error message, but the head is looked up rather than the wording
+      // relied upon. The head has just been looked up, unless the lookup has failed. A branch that
+      // is gone is left to the original error. The branch is checked before a failure is retried,
+      // so a commit refused as someone else has committed since isn’t sent again
+      if (!commit && !onWorkflowBranch && head !== null) {
+        await assertBranchNotMoved(
+          args.expectedHeadOid,
+          head ? async () => ({ hash: head }) : fetchLastCommit,
+        );
+      }
 
-    if (commit) {
-      return commit;
-    }
-
-    // GitHub says so in the error message, but the head is looked up rather than the wording
-    // relied upon. The head has just been looked up, unless the lookup has failed. A branch that is
-    // gone is left to the original error
-    if (!onWorkflowBranch && head !== null) {
-      await assertBranchNotMoved(
-        args.expectedHeadOid,
-        head ? async () => ({ hash: head }) : fetchLastCommit,
-      );
-    }
-
-    throw ex;
-  }
-};
+      return { head, commit };
+    },
+  );
 
 /**
  * Save entries or assets remotely. The changes normally go into a single commit, but a large
@@ -520,13 +517,29 @@ export const commitChanges = async (changes, options) => {
   );
 
   const message = signOffCommitMessage(createCommitMessage(changes, options));
-  let expectedHeadOid = await getExpectedHeadOid(options);
-  /**
-   * Commit the branch was found to point at after the last commit request failed, or `null` if the
-   * branch was gone, or `undefined` if it wasn’t looked up.
-   * @type {string | null | undefined}
-   */
-  let failedCommitHead;
+  const startHead = await getExpectedHeadOid(options);
+
+  // Every commit goes on top of the previous one, guarded by its SHA, so it never lands on top of
+  // someone else’s commit, and the parent of the commits made is always the head the save started
+  // from. A workflow branch isn’t tracked; it’s reset from scratch when no pull request comes out
+  // of it. A refused commit is checked for a colleague’s commit as soon as it fails instead
+  const tracker = createCommitTracker({
+    expectedHead: options.branch ? undefined : startHead,
+    startHead,
+    /**
+     * Look the branch’s head up.
+     * @returns {Promise<string>} Commit SHA.
+     */
+    fetchBranchHead: async () => (await fetchLastCommit(options.branch)).hash,
+    fetchLastCommit,
+    /**
+     * Leave a refusal alone when a commit fails for good, as {@link createCommit} has checked the
+     * branch for a colleague’s commit already.
+     * @returns {boolean} Result.
+     */
+    isRefusal: () => false,
+  });
+
   /** @type {Record<string, any>} */
   const fileShas = {};
 
@@ -541,10 +554,13 @@ export const commitChanges = async (changes, options) => {
      * @param {object} args Arguments.
      * @param {FileAddition[]} args.group Additions.
      * @param {boolean} args.isLast Whether it’s the last commit.
+     * @param {number} args.commitCount Number of the commits made so far.
      * @returns {Promise<Record<string, any>>} Commit.
      */
-    commitGroup: async ({ group, isLast }) => {
-      failedCommitHead = undefined;
+    commitGroup: async ({ group, isLast, commitCount }) => {
+      const expectedHeadOid = /** @type {string} */ (tracker.previousHead);
+
+      tracker.startCommit();
 
       const result = await createCommit({
         owner,
@@ -557,42 +573,16 @@ export const commitChanges = async (changes, options) => {
         onWorkflowBranch: !!options.branch,
         author,
         coAuthor: commitAuthor,
-        /**
-         * Keep the head the failed commit found, so it isn’t looked up again.
-         * @param {string | null} head Commit the branch points at, or `null` if it’s gone.
-         */
-        onBranchHead: (head) => {
-          failedCommitHead = head;
-        },
+        sendCommit: tracker.sendCommit,
       });
 
       Object.assign(fileShas, result);
-      expectedHeadOid = result.oid;
+      tracker.recordCommit({ sha: result.oid, parentSha: expectedHeadOid, commitCount });
 
       return result;
     },
-    /**
-     * Check whether the branch is still where it was before the failed commit.
-     * @returns {Promise<boolean>} Result.
-     */
-    isBranchUnmoved: async () =>
-      (failedCommitHead !== undefined
-        ? failedCommitHead
-        : (await fetchLastCommit(options.branch).catch(() => undefined))?.hash) === expectedHeadOid,
-    /**
-     * Take the last commit made as the known head when some of the assets have landed on the
-     * configured branch, but the entry hasn’t, so the check before the retry doesn’t load those
-     * assets, which would then be saved again under different names. The retry saves them under
-     * the same paths instead, with the same content, along with the entry. A workflow branch isn’t
-     * tracked this way; it’s reset from scratch when no pull request comes out of it.
-     * @param {any} _ex Error.
-     * @param {{ commitCount: number }} args Number of the commits made.
-     */
-    onFailure: (_ex, { commitCount }) => {
-      if (commitCount && !options.branch) {
-        repositoryHead.current = expectedHeadOid;
-      }
-    },
+    isBranchUnmoved: tracker.isBranchUnmoved,
+    onFailure: tracker.onFailure,
     /**
      * Size the next commit to the upload speed measured on the last one.
      * @param {{ groupSize: number, duration: number, timedOutSize: number }} args Arguments.

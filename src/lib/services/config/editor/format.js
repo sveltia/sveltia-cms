@@ -1,5 +1,7 @@
+import { escapeRegExp } from '@sveltia/utils/string';
 import { parseDocument, stringify, visit } from 'yaml';
 
+import { SCHEMA_COMMENT_PREFIXES } from '$lib/services/config/constants';
 import { parseConfigText } from '$lib/services/config/loader';
 import { tomlLibrary } from '$lib/services/contents/file/toml';
 
@@ -8,7 +10,9 @@ import { tomlLibrary } from '$lib/services/contents/file/toml';
  * editor to the JSON schema, e.g. `# yaml-language-server: $schema=…` or `#:schema …`. Such a line
  * anywhere else is an ordinary comment.
  */
-const SCHEMA_COMMENT_REGEX = /^#(?: yaml-language-server: \$schema=|:schema )[^\r\n]*/;
+const SCHEMA_COMMENT_REGEX = new RegExp(
+  `^(?:${Object.values(SCHEMA_COMMENT_PREFIXES).map(escapeRegExp).join('|')})[^\\r\\n]*`,
+);
 
 /**
  * Parse a YAML document without resolving it, to look at how it’s written.

@@ -105,47 +105,52 @@ export const getConfigErrors = (ex) => {
 };
 
 /**
- * Validate and parse a raw configuration, then make it the current one.
- * @param {Record<string, any>} rawConfig Raw configuration.
- * @param {object} [options] Options.
- * @param {boolean} [options.partial] Whether the configuration is the public part of one whose
- * rest is in a private configuration file, which is read once the user has signed in. Only the
- * options needed until then are checked.
- * @throws {Error} When the configuration has errors, which are collected in `collectors.errors`.
- * The current configuration is then unset.
+ * Create the exception thrown when a configuration has errors. The errors are collected in
+ * `collectors.errors`, which {@link getConfigErrors} shows instead of its message.
+ * @returns {Error} Exception.
  */
-export const applyRawConfig = async (rawConfig, { partial = false } = {}) => {
-  resetCollectors();
+const createConfigError = () => new Error('Errors found in configuration');
 
-  // Store the raw config so it can be used in the config viewer. It replaces the one applied
-  // before, if any, which may hold the options of a private configuration file
+/**
+ * Store a raw configuration so it can be used in the configuration viewer. It replaces the one
+ * applied before, if any, which may hold the options of a private configuration file.
+ * @param {Record<string, any>} rawConfig Raw configuration.
+ */
+const replaceRawConfig = (rawConfig) => {
   Object.keys(rawCmsConfig).forEach((key) => {
     delete (/** @type {Record<string, any>} */ (rawCmsConfig)[key]);
   });
   Object.assign(rawCmsConfig, rawConfig);
+};
 
-  // The copy is what the app reads, with the template tags in their canonical form, e.g.
-  // `{{ slug }}` as `{{slug}}`. The user’s object is kept as it is
-  const config = /** @type {InternalCmsConfig} */ (
-    checkConfig(/** @type {CmsConfig} */ (rawConfig), collectors, { partial })
-  );
-
+/**
+ * Log the errors the parser has collected to the console, or the warnings if there are no errors.
+ * @returns {boolean} Whether there are errors.
+ */
+const logCollectedMessages = () => {
   if (collectors.errors.size) {
-    collectors.errors.forEach((warning) => {
+    collectors.errors.forEach((error) => {
       // eslint-disable-next-line no-console
-      console.error(warning);
+      console.error(error);
     });
 
-    throw new Error('Errors found in configuration');
+    return true;
   }
 
-  if (collectors.warnings.size) {
-    collectors.warnings.forEach((warning) => {
-      // eslint-disable-next-line no-console
-      console.warn(warning);
-    });
-  }
+  collectors.warnings.forEach((warning) => {
+    // eslint-disable-next-line no-console
+    console.warn(warning);
+  });
 
+  return false;
+};
+
+/**
+ * Fill in the options of a parsed configuration that the app derives from others, and bring the
+ * collection folders to their canonical form.
+ * @param {InternalCmsConfig} config Parsed configuration, which is modified in place.
+ */
+const normalizeConfig = (config) => {
   // Set the site URL for development or production. See also `/src/lib/components/app.svelte`
   config._siteURL =
     config.site_url?.trim() || (DEV ? DEV_SITE_URL : /* v8 ignore next */ window.location.origin);
@@ -163,6 +168,44 @@ export const applyRawConfig = async (rawConfig, { partial = false } = {}) => {
       collection.folder = folder === '/' ? '' : folder;
     }
   });
+};
+
+/**
+ * Clear the collections, fields and Relation field options resolved from a configuration applied
+ * before, e.g. the public part of one whose private configuration file has just been read, which
+ * mustn’t be used with a new one.
+ */
+const clearConfigCaches = () => {
+  collectionCacheMap.clear();
+  fieldConfigCacheMap.clear();
+  optionCacheMap.clear();
+};
+
+/**
+ * Validate and parse a raw configuration, then make it the current one.
+ * @param {Record<string, any>} rawConfig Raw configuration.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.partial] Whether the configuration is the public part of one whose
+ * rest is in a private configuration file, which is read once the user has signed in. Only the
+ * options needed until then are checked.
+ * @throws {Error} When the configuration has errors, which are collected in `collectors.errors`.
+ * The current configuration is then unset if it was this one.
+ */
+export const applyRawConfig = async (rawConfig, { partial = false } = {}) => {
+  resetCollectors();
+  replaceRawConfig(rawConfig);
+
+  // The copy is what the app reads, with the template tags in their canonical form, e.g.
+  // `{{ slug }}` as `{{slug}}`. The user’s object is kept as it is
+  const config = /** @type {InternalCmsConfig} */ (
+    checkConfig(/** @type {CmsConfig} */ (rawConfig), collectors, { partial })
+  );
+
+  if (logCollectedMessages()) {
+    throw createConfigError();
+  }
+
+  normalizeConfig(config);
 
   // DateTime field values are parsed and formatted synchronously, so the locales they’re written
   // in have to be ready before the content is loaded. So does the library cleaning the accents of
@@ -172,13 +215,9 @@ export const applyRawConfig = async (rawConfig, { partial = false } = {}) => {
     config.slug?.clean_accents ? loadTransliterator() : undefined,
   ]);
 
+  // The configuration is set before the folders, which are resolved from it
   cmsConfig.current = config;
-  // The collections, fields and Relation field options resolved from a configuration applied
-  // before, e.g. the public part of one whose private configuration file has just been read,
-  // mustn’t be used with this one
-  collectionCacheMap.clear();
-  fieldConfigCacheMap.clear();
-  optionCacheMap.clear();
+  clearConfigCaches();
   updateFolders(config);
 
   // The paths can only be told once they’re resolved to folders, after the parser has run
@@ -192,7 +231,7 @@ export const applyRawConfig = async (rawConfig, { partial = false } = {}) => {
   if (collectors.errors.size) {
     cmsConfig.current = undefined;
 
-    throw new Error('Errors found in configuration');
+    throw createConfigError();
   }
 
   // JSON is serialized far faster than YAML, which takes tens of milliseconds for a configuration

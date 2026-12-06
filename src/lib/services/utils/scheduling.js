@@ -53,6 +53,34 @@ export const runInChunks = async (items, task, { budget = 50 } = {}) => {
 };
 
 /**
+ * Run the given task for each item, one after another, optionally waiting a bit between them. Use
+ * this for requests that a service would throttle if they were sent all at once, like uploads.
+ * @template T, R
+ * @param {T[]} items Items to process.
+ * @param {(item: T, index: number) => Promise<R>} task Task to be performed for each item.
+ * @param {object} [options] Options.
+ * @param {number} [options.delay] How long to wait between two tasks, in milliseconds. There is no
+ * wait before the first task or after the last one.
+ * @returns {Promise<R[]>} Results, in the same order as the given items.
+ */
+export const forEachSequential = async (items, task, { delay = 0 } = {}) => {
+  /** @type {R[]} */
+  const results = [];
+
+  for (let index = 0; index < items.length; index += 1) {
+    if (index > 0 && delay > 0) {
+      // eslint-disable-next-line no-await-in-loop
+      await sleep(delay);
+    }
+
+    // eslint-disable-next-line no-await-in-loop
+    results.push(await task(items[index], index));
+  }
+
+  return results;
+};
+
+/**
  * Create a guard telling whether an async call is still the latest one. A slow call made earlier,
  * e.g. a lookup for an asset focused before, can finish after a later one, and its result must not
  * replace the later one’s. Call `next()` at the start of each call, and check the function it

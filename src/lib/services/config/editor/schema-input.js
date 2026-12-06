@@ -1,7 +1,7 @@
 import { unique } from '@sveltia/utils/array';
 import { isObject } from '@sveltia/utils/object';
 
-import { getRawConfigSchema } from '$lib/services/config/schema/loader';
+import { getDefinitionName, getSchemaDefinitions } from '$lib/services/config/editor/schema';
 
 /**
  * An option of the configuration that the configuration editor offers a simple input for, as its
@@ -41,9 +41,7 @@ import { getRawConfigSchema } from '$lib/services/config/schema/loader';
  * @returns {Record<string, any> | undefined} Schema the reference points to, or the schema itself.
  */
 const resolveSchema = (schema, definitions) =>
-  typeof schema?.$ref === 'string'
-    ? definitions[schema.$ref.replace('#/definitions/', '')]
-    : schema;
+  typeof schema?.$ref === 'string' ? definitions[getDefinitionName(schema.$ref)] : schema;
 
 /**
  * Check if a schema describes a list whose items can be strings.
@@ -74,13 +72,6 @@ const isObjectDefinition = (schema, definitions) => {
     typeof schema?.$ref === 'string' && resolved?.type === 'object' && isObject(resolved.properties)
   );
 };
-
-/**
- * Get the definition name a reference points to.
- * @param {{ $ref: string }} schema Reference.
- * @returns {string} Definition name.
- */
-const getDefinitionName = (schema) => schema.$ref.replace('#/definitions/', '');
 
 /**
  * Get the values to choose from, other than an object, for an option that can be one of several
@@ -201,7 +192,7 @@ export const getSchemaInput = (schema, definitions) => {
         values: choice.values,
         ...(choice.text ? { text: true } : {}),
         ...(choice.list ? { list: true } : {}),
-        ...(objects.length ? { definition: getDefinitionName(objects[0]) } : {}),
+        ...(objects.length ? { definition: getDefinitionName(objects[0].$ref) } : {}),
       };
     }
   }
@@ -219,7 +210,7 @@ export const getSchemaInput = (schema, definitions) => {
 
   // An object described by a definition of its own, like the `i18n` options, gets a form of its own
   if (isObjectDefinition(schema, definitions)) {
-    return { kind: 'object', definition: getDefinitionName(schema) };
+    return { kind: 'object', definition: getDefinitionName(schema.$ref) };
   }
 
   if (resolved.type === 'string') {
@@ -267,7 +258,7 @@ const getLeadingIndex = (key) => {
  * @returns {SchemaFormOption[]} Options. Empty if the app was built without the schema.
  */
 export const getSchemaFormOptions = (definitionName, { exclude = [] } = {}) => {
-  const definitions = getRawConfigSchema()?.definitions ?? {};
+  const definitions = getSchemaDefinitions();
   /** @type {Record<string, Record<string, any>>} */
   const properties = definitions[definitionName]?.properties ?? {};
   /** @type {string[]} */

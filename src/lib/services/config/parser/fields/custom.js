@@ -1,8 +1,7 @@
-import { checkFolderTemplateTags } from '$lib/services/config/parser/media';
+import { parseFieldMediaFolder } from '$lib/services/config/parser/media';
 
 /**
  * @import { FieldParserArgs } from '$lib/types/private';
- * @import { CustomField } from '$lib/types/public';
  */
 
 /**
@@ -14,12 +13,6 @@ import { checkFolderTemplateTags } from '$lib/services/config/parser/media';
  * field.
  * @param {FieldParserArgs} args Arguments.
  */
-export const parseCustomFieldConfig = ({ config, context, collectors }) => {
-  const { media_folder: mediaFolder } = /** @type {CustomField} */ (config);
-
-  if (mediaFolder !== undefined) {
-    collectors.mediaFields.add({ fieldConfig: /** @type {CustomField} */ (config), context });
-  }
-
-  checkFolderTemplateTags({ config, context, collectors });
+export const parseCustomFieldConfig = (args) => {
+  parseFieldMediaFolder(args);
 };

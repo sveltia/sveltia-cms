@@ -6,6 +6,7 @@ import deepseek from '$lib/services/integrations/ai/deepseek';
 import google from '$lib/services/integrations/ai/google';
 import mistral from '$lib/services/integrations/ai/mistral';
 import openai from '$lib/services/integrations/ai/openai';
+import { isNonEmptyString } from '$lib/services/utils/string';
 
 /**
  * @import { AiModel, AiService, InternalCmsConfig } from '$lib/types/private';
@@ -16,6 +17,28 @@ import openai from '$lib/services/integrations/ai/openai';
  * `vendor` of a custom endpoint in the `ai_providers` option, as in VS Code.
  */
 export const CUSTOM_VENDOR = 'customendpoint';
+
+/**
+ * Check the name of a custom endpoint provider in the `ai_providers` option, and record it. A
+ * provider without a name, or with the name of an earlier one, is left out of the services, and
+ * the configuration parser reports it, so both go by this check.
+ * @param {unknown} name Provider name.
+ * @param {Set<string>} names Names of the earlier custom endpoint providers. A valid name is added.
+ * @returns {'missing' | 'duplicate' | undefined} Problem with the name, if any.
+ */
+export const checkCustomProviderName = (name, names) => {
+  if (!isNonEmptyString(name)) {
+    return 'missing';
+  }
+
+  if (names.has(name)) {
+    return 'duplicate';
+  }
+
+  names.add(name);
+
+  return undefined;
+};
 
 /**
  * Built-in AI services, keyed by service ID. Alphabetical order by service name.
@@ -162,11 +185,10 @@ const mergeAiServices = (providers) => {
     const { vendor, name, models = [] } = provider;
 
     if (vendor === CUSTOM_VENDOR) {
-      if (name && !customNames.has(name)) {
+      if (!checkCustomProviderName(name, customNames)) {
         const service = createCustomService(provider);
 
-        customNames.add(name);
-
+        // A provider without a valid model is left out
         if (service.models.length) {
           services[service.serviceId] = service;
         }

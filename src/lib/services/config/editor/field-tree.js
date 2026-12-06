@@ -2,6 +2,7 @@ import { isObject } from '@sveltia/utils/object';
 
 import {
   fitFieldOptions,
+  getChildKind,
   getFieldType,
   PARENT_FIELD_TYPES,
 } from '$lib/services/config/editor/field-types';
@@ -37,22 +38,17 @@ export const FIELD_TREE_OPTIONS = ['widget', 'fields', 'types', 'field'];
  * @param {FieldNode} node Node.
  * @returns {FieldNode[]} Children: the subfields, or the variable types.
  */
-export const getFieldChildren = ({ item, isType }) => {
-  if (!isType && !PARENT_FIELD_TYPES.includes(getFieldType(item))) {
-    return [];
-  }
+export const getFieldChildren = (node) => {
+  const { item } = node;
+  const kind = getChildKind(node);
 
-  if (!isType && Array.isArray(item.types)) {
-    return item.types.filter(isObject).map((type) => ({ item: type, isType: true }));
-  }
-
-  if (!isType && isObject(item.field)) {
+  if (kind === 'field') {
     return [{ item: item.field, isType: false }];
   }
 
-  return (Array.isArray(item.fields) ? item.fields : [])
+  return /** @type {any[]} */ (kind ? item[kind] : [])
     .filter(isObject)
-    .map((field) => ({ item: field, isType: false }));
+    .map((child) => ({ item: child, isType: kind === 'types' }));
 };
 
 /**
@@ -61,16 +57,10 @@ export const getFieldChildren = ({ item, isType }) => {
  * @returns {Record<string, any>[] | undefined} List of the subfields or variable types, or
  * `undefined` if the node has none, or only the single subfield of a List field, which has no list.
  */
-export const getFieldChildList = ({ item, isType }) => {
-  if (!isType && !PARENT_FIELD_TYPES.includes(getFieldType(item))) {
-    return undefined;
-  }
+export const getFieldChildList = (node) => {
+  const kind = getChildKind(node);
 
-  if (!isType && Array.isArray(item.types)) {
-    return item.types;
-  }
-
-  return Array.isArray(item.fields) ? item.fields : undefined;
+  return kind === 'types' || kind === 'fields' ? node.item[kind] : undefined;
 };
 
 /**
@@ -82,17 +72,17 @@ export const getFieldChildList = ({ item, isType }) => {
  * subfield.
  */
 export const getChildListKey = (node) => {
-  if (!node || node.isType) {
+  if (!node) {
     return 'fields';
   }
 
-  const { item } = node;
+  const kind = getChildKind(node);
 
-  if (!PARENT_FIELD_TYPES.includes(getFieldType(item)) || item.field) {
+  if (kind === 'field' || (!node.isType && !PARENT_FIELD_TYPES.includes(getFieldType(node.item)))) {
     return undefined;
   }
 
-  return item.types ? 'types' : 'fields';
+  return kind === 'types' ? 'types' : 'fields';
 };
 
 /**
@@ -142,9 +132,9 @@ export const checkNewFieldName = (name, siblings) =>
   checkNewName(name, { takenNames: getTakenNames([siblings ?? []]), isValid: isValidName });
 
 /**
- * Add a field or variable type to a node, or to the top level, or a file to a file collection.
+ * Add a field or variable type to a node, or to the top level.
  * @param {Record<string, any>} holder Collection, file or field holding the list.
- * @param {'fields' | 'types' | 'files'} key Key of the list.
+ * @param {'fields' | 'types'} key Key of the list.
  * @param {Record<string, any>} item Field or variable type.
  * @returns {Record<string, any>} Item as added to the list, which is a different object if the
  * holder is a state: its proxy.
@@ -192,7 +182,7 @@ export const removeField = (holder, target) => {
   }
 
   // A plain list doesn’t take the options of a list with subfields, such as `summary`
-  if (getFieldType(parent) === 'list' && !parent.field && !parent.fields && !parent.types) {
+  if (getFieldType(parent) === 'list' && !getChildKind({ item: parent, isType: false })) {
     fitFieldOptions(parent);
   }
 

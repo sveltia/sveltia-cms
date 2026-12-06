@@ -11,7 +11,6 @@
   import { runAssetCommit } from '$lib/services/assets/data/commit';
   import { canEditAssetMetadata, saveAssetMetadata } from '$lib/services/assets/data/metadata';
   import { AssetMetadataForm } from '$lib/services/assets/data/metadata-form.svelte';
-  import { getFocalPointImageURL } from '$lib/services/assets/focal-point-image';
   import { getAssetMetadata } from '$lib/services/assets/metadata';
 
   /**
@@ -38,13 +37,13 @@
    * Open the Edit Metadata dialog with the current values. An image is shown in it to set its focal
    * point once it has been retrieved, so the dialog doesn’t wait for a download.
    */
-  const openDialog = async () => {
+  const openDialog = () => {
     const target = asset;
     const form = new AssetMetadataForm({ metadata: getAssetMetadata(target) });
 
     editing = { asset: target, form };
     open = true;
-    form.imageSrc = await getFocalPointImageURL({ asset: target });
+    form.loadImage({ asset: target });
   };
 
   /**

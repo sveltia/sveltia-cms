@@ -2,9 +2,8 @@ import { backend } from '$lib/services/backends';
 import { getConfigEditBlocker } from '$lib/services/config/editor/blocker';
 import { hasComments, hasYAMLAliases } from '$lib/services/config/editor/format';
 import { locateConfigFile, readConfigFile } from '$lib/services/config/editor/locator';
-import { parseConfigText } from '$lib/services/config/loader';
+import { loadConfigParser, parseConfigText } from '$lib/services/config/loader';
 import { getSingleConfigFileSource } from '$lib/services/config/source';
-import { tomlLibrary } from '$lib/services/contents/file/toml';
 
 /**
  * @import { ConfigEditBlocker } from '$lib/services/config/editor/blocker';
@@ -70,12 +69,10 @@ export const prepareConfigFile = async (source, file) => {
 
   // Loaded along with the served file, which has the same format, but it may have been dropped
   // since, e.g. in a test, so it’s loaded again, which may fail when the user is offline
-  if (type === 'application/toml') {
-    try {
-      await tomlLibrary.load();
-    } catch {
-      return { status: 'load_failed', source, file };
-    }
+  try {
+    await loadConfigParser(type);
+  } catch {
+    return { status: 'load_failed', source, file };
   }
 
   try {

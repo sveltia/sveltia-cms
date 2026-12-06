@@ -9,8 +9,12 @@ import { FOLDER_OPTIONS } from '$lib/services/config/templates';
 import { CLOUD_MEDIA_LIBRARY_NAMES } from '$lib/services/integrations/media-libraries/cloud';
 
 /**
- * @import { CmsConfig } from '$lib/types/public';
- * @import { ConfigParserCollectors, ConfigParserContext } from '$lib/types/private';
+ * @import { CmsConfig, CustomField, FileField } from '$lib/types/public';
+ * @import {
+ * ConfigParserCollectors,
+ * ConfigParserContext,
+ * FieldParserArgs,
+ * } from '$lib/types/private';
  */
 
 /**
@@ -68,6 +72,22 @@ export const checkFolderTemplateTags = ({ config, isGlobal = false, context, col
       });
     });
   });
+};
+
+/**
+ * Collect a field that has a `media_folder` option of its own, which the folders are resolved from
+ * later, and check the template tags of its folder options.
+ * @param {FieldParserArgs} args Arguments.
+ */
+export const parseFieldMediaFolder = ({ config, context, collectors }) => {
+  if (/** @type {FileField | CustomField} */ (config).media_folder !== undefined) {
+    collectors.mediaFields.add({
+      fieldConfig: /** @type {FileField | CustomField} */ (config),
+      context,
+    });
+  }
+
+  checkFolderTemplateTags({ config, context, collectors });
 };
 
 /**

@@ -9,6 +9,20 @@ import { encodePathSegments } from '$lib/services/utils/url';
  */
 
 /**
+ * Get the API path to read the raw content of a repository file.
+ * @param {object} args Arguments.
+ * @param {string} args.owner Repository owner.
+ * @param {string} args.repo Repository name.
+ * @param {string} args.path File path.
+ * @param {string} args.ref Branch name or commit SHA to read the file at.
+ * @returns {string} API path.
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetRawFile
+ */
+export const getRawFilePath = ({ owner, repo, path, ref }) =>
+  `${getRepositoryPath({ owner, repo })}/raw/${encodePathSegments(path)}` +
+  `?ref=${encodeURIComponent(ref)}`;
+
+/**
  * Request the text content of a single file with the raw endpoint.
  * @param {object} args Arguments.
  * @param {string} args.owner Repository owner.
@@ -19,13 +33,7 @@ import { encodePathSegments } from '$lib/services/utils/url';
  */
 export const requestRawFile = async ({ owner, repo, path, ref }) =>
   /** @type {Promise<string>} */ (
-    fetchAPI(
-      `${getRepositoryPath({ owner, repo })}/raw/${encodePathSegments(path)}` +
-        `?ref=${encodeURIComponent(ref)}`,
-      {
-        responseType: 'text',
-      },
-    )
+    fetchAPI(getRawFilePath({ owner, repo, path, ref }), { responseType: 'text' })
   );
 
 /**
