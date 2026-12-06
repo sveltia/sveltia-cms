@@ -8,7 +8,10 @@ import { createSubfolder } from '$lib/services/assets/data/subfolder';
 import { globalAssetFolder } from '$lib/services/assets/folders';
 import { selectAssetsView, showContentOverlay } from '$lib/services/contents/editor';
 import { duplicatesRequest } from '$lib/services/contents/fields/file/duplicates.svelte';
-import { listAssets } from '$lib/services/contents/fields/file/helpers';
+import {
+  getResolvedFolderPublicPath,
+  listAssets,
+} from '$lib/services/contents/fields/file/helpers';
 import {
   convertFileItemToAsset,
   getUnsavedAssets,
@@ -192,6 +195,30 @@ describe('SelectAssetsDialog', () => {
   });
 
   describe('with subfolders', () => {
+    /**
+     * Create a folder with template tags below the global folder, like that of a collection with
+     * the `{{media_folder}}/{{year}}/{{month}}` media folder.
+     * @returns {any} Folder.
+     */
+    const createDatedFolder = () => ({
+      ...globalAssetFolder.current,
+      collectionName: 'posts',
+      internalPath: 'static/uploads/{{year}}/{{month}}',
+      publicPath: '/uploads/{{year}}/{{month}}',
+      hasTemplateTags: true,
+    });
+
+    /**
+     * Create the folder map of a field storing its files in the given dated folder, which isn’t
+     * offered on its own, as Global Assets lists its assets.
+     * @param {any} datedFolder Dated folder.
+     * @returns {any} Folder map.
+     */
+    const createDatedFolderMap = (datedFolder) => ({
+      entry: { folder: datedFolder, enabled: false },
+      global: { folder: globalAssetFolder.current, enabled: true },
+    });
+
     beforeEach(async () => {
       const folder = globalAssetFolder.current;
 
@@ -390,6 +417,125 @@ describe('SelectAssetsDialog', () => {
       await vi.waitFor(() =>
         expect(onSelect).toHaveBeenCalledWith([
           { file, folder: globalAssetFolder.current, subfolderPath: '2024', replace: false },
+        ]),
+      );
+    });
+
+    test('saves a file uploaded at the root of Global Assets to the field’s dated folder', async () => {
+      // A collection `media_folder` like `{{media_folder}}/{{year}}/{{month}}` isn’t offered on its
+      // own, as Global Assets lists its assets, but it’s still where new files go (#1219)
+      const datedFolder = createDatedFolder();
+
+      vi.mocked(getResolvedFolderPublicPath).mockReturnValue('/uploads/2026/12');
+      onTestFinished(() => {
+        vi.mocked(getResolvedFolderPublicPath).mockReset();
+      });
+
+      const { props, onSelect } = await renderDialog({
+        draft: { originalEntry: undefined, files: {} },
+        assetLibraryFolderMap: createDatedFolderMap(datedFolder),
+      });
+
+      const dialog = page.getByRole('dialog', { name: 'Select Image' });
+      const folders = dialog.getByRole('listbox', { name: 'Folders' });
+      const destination = dialog.getByText(/^Files uploaded here are saved to .+\.$/);
+
+      await waitForGrid(2);
+      await expect.element(destination).toMatchTextContent(/\/uploads\/2026\/12/);
+
+      // The file doesn’t replace an asset of the same name at the root, as it’s not saved there
+      const atRoot = await createMockImageFile({ name: 'a.png', width: 5 });
+
+      dropFiles([atRoot]);
+      await waitForGrid(3);
+      expect(duplicatesRequest.current).toBeUndefined();
+      await dialog.getByRole('button', { name: 'Insert' }).click();
+
+      await vi.waitFor(() =>
+        expect(onSelect).toHaveBeenLastCalledWith([
+          { file: atRoot, folder: datedFolder, subfolderPath: '', replace: false },
+        ]),
+      );
+
+      // A file uploaded in a subfolder the user has opened goes there
+      props.open = true;
+      await folders.getByRole('option', { name: '2024' }).click();
+      await waitForGrid(1);
+      await expect.element(destination).not.toBeInTheDocument();
+
+      const inSubfolder = await createMockImageFile({ name: 'new.png' });
+
+      dropFiles([inSubfolder]);
+      await waitForGrid(2);
+      await dialog.getByRole('button', { name: 'Insert' }).click();
+
+      await vi.waitFor(() =>
+        expect(onSelect).toHaveBeenLastCalledWith([
+          {
+            file: inSubfolder,
+            folder: globalAssetFolder.current,
+            subfolderPath: '2024',
+            replace: false,
+          },
+        ]),
+      );
+    });
+
+    test('saves a file to the dated folder without telling where if there is no draft', async () => {
+      const datedFolder = createDatedFolder();
+
+      const { onSelect } = await renderDialog({
+        assetLibraryFolderMap: createDatedFolderMap(datedFolder),
+      });
+
+      const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+      await waitForGrid(2);
+
+      const file = await createMockImageFile({ name: 'new.png' });
+
+      dropFiles([file]);
+      await waitForGrid(3);
+      expect(dialog.getByText(/^Files uploaded here are saved to/).elements()).toHaveLength(0);
+      await dialog.getByRole('button', { name: 'Insert' }).click();
+
+      await vi.waitFor(() =>
+        expect(onSelect).toHaveBeenCalledWith([
+          { file, folder: datedFolder, subfolderPath: '', replace: false },
+        ]),
+      );
+    });
+
+    test('doesn’t take a file pending for a dated folder as a clash at the root', async () => {
+      // A file another field put in a folder with template tags is listed at the root of Global
+      // Assets, but it isn’t saved there, so a dropped file of the same name doesn’t replace it
+      const datedFolder = createDatedFolder();
+      const pending = await createMockImageFile({ name: 'z.png' });
+      const draftURL = URL.createObjectURL(pending);
+
+      onTestFinished(() => URL.revokeObjectURL(draftURL));
+
+      const { onSelect } = await renderDialog({
+        draft: {
+          originalEntry: undefined,
+          files: { [draftURL]: { file: pending, folder: datedFolder } },
+        },
+      });
+
+      const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+      await waitForGrid(3);
+
+      const file = await createMockImageFile({ name: 'z.png', width: 5 });
+
+      dropFiles([file]);
+      await waitForGrid(4);
+      expect(duplicatesRequest.current).toBeUndefined();
+      await dialog.getByRole('button', { name: 'Insert' }).click();
+
+      await vi.waitFor(() =>
+        expect(onSelect).toHaveBeenCalledWith([
+          { file, folder: globalAssetFolder.current, subfolderPath: '', replace: false },
         ]),
       );
     });

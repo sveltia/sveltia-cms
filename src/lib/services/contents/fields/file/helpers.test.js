@@ -9,10 +9,12 @@ import {
   getFieldAssetFolder,
   getFieldReferenceFolder,
   getFileDisplayPath,
+  getResolvedFolderPublicPath,
   getTargetFolderPath,
   getUnsavedFileDisplayPath,
   getUnsavedFileName,
   isAssetInSelectedFolder,
+  isAssetSavedElsewhere,
   listAssets,
   resolveUnsavedAssetPaths,
 } from './helpers';
@@ -1381,6 +1383,85 @@ describe('contents/fields/file/helpers', () => {
     });
   });
 
+  describe('isAssetSavedElsewhere', () => {
+    const globalFolder = createMockAssetFolder({ internalPath: 'static/uploads' });
+
+    const datedFolder = createMockAssetFolder({
+      internalPath: 'static/uploads/{{year}}/{{month}}',
+      hasTemplateTags: true,
+    });
+
+    it('should tell if an unsaved asset goes to a folder with template tags listed elsewhere', () => {
+      /** @type {any} */
+      const asset = { unsaved: true, folder: datedFolder };
+
+      expect(isAssetSavedElsewhere({ asset, folder: globalFolder })).toBe(true);
+      expect(isAssetSavedElsewhere({ asset, folder: datedFolder })).toBe(false);
+      expect(isAssetSavedElsewhere({ asset, folder: undefined })).toBe(true);
+
+      /** @type {any[]} */
+      const others = [
+        // A saved asset
+        { ...asset, unsaved: false },
+        // One saved right here
+        { unsaved: true, folder: globalFolder },
+        // One without a folder
+        { unsaved: true },
+      ];
+
+      others.forEach((other) => {
+        expect(isAssetSavedElsewhere({ asset: other, folder: globalFolder })).toBe(false);
+      });
+    });
+  });
+
+  describe('getResolvedFolderPublicPath', () => {
+    it('should return the public path of a folder with template tags resolved', () => {
+      /** @type {any} */
+      const draft = { files: {} };
+
+      /** @type {any} */
+      const folder = {
+        entryRelative: false,
+        internalPath: 'static/uploads/{{year}}/{{month}}',
+        publicPath: '/uploads/{{year}}/{{month}}',
+        hasTemplateTags: true,
+      };
+
+      vi.mocked(getSlugs).mockReturnValue({
+        defaultLocaleSlug: 'spring',
+        localizedSlugs: undefined,
+        canonicalSlug: undefined,
+      });
+
+      vi.mocked(getAssetFolderPaths).mockReturnValue({
+        resolvedInternalPath: 'static/uploads/2026/12',
+        resolvedPublicPath: '/uploads/2026/12',
+      });
+
+      expect(getResolvedFolderPublicPath({ draft, folder })).toBe('/uploads/2026/12');
+      expect(getAssetFolderPaths).toHaveBeenCalledWith({
+        draft,
+        defaultLocaleSlug: 'spring',
+        folder,
+      });
+    });
+
+    it('should return the public path as is when it has no template tags', () => {
+      /** @type {any} */
+      const draft = { files: {} };
+
+      expect(
+        getResolvedFolderPublicPath({
+          draft,
+          folder: /** @type {any} */ ({ entryRelative: false, publicPath: '/images' }),
+        }),
+      ).toBe('/images');
+      expect(getResolvedFolderPublicPath({ draft, folder: undefined })).toBe('');
+      expect(getSlugs).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getUnsavedFileDisplayPath', () => {
     /**
      * Create a mock entry draft holding a single unsaved file.
@@ -1956,6 +2037,52 @@ describe('contents/fields/file/helpers', () => {
       });
 
       expect(result.map(({ name }) => name)).toEqual(['own.jpg']);
+    });
+
+    it('should not rename or hide an asset after a file saved to a folder with template tags', () => {
+      allAssets.current = [makeAsset('photo.jpg'), makeAsset('logo.png')];
+
+      const datedFolder = createMockAssetFolder({
+        collectionName: 'posts',
+        internalPath: 'content/posts/images/{{year}}/{{month}}',
+        publicPath: '/images/{{year}}/{{month}}',
+        hasTemplateTags: true,
+      });
+
+      /**
+       * Create an unsaved asset listed at the folder root.
+       * @param {string} name File name.
+       * @param {import('$lib/types/private').AssetFolderInfo} assetFolder Folder it’s saved to.
+       * @param {boolean} [replace] Whether it replaces an asset of the same name.
+       * @returns {import('$lib/types/private').Asset} Asset.
+       */
+      const makeUnsavedAsset = (name, assetFolder, replace = false) => ({
+        ...makeAsset(name),
+        folder: assetFolder,
+        unsaved: true,
+        replace,
+        blobURL: `blob:${name}-${assetFolder.internalPath}`,
+      });
+
+      const result = listAssets({
+        kind: undefined,
+        folder,
+        folderPath: 'content/posts/images',
+        unsavedAssets: [
+          makeUnsavedAsset('photo.jpg', datedFolder),
+          makeUnsavedAsset('logo.png', datedFolder, true),
+          // A file saved right here is still renamed
+          makeUnsavedAsset('photo.jpg', folder),
+        ],
+      });
+
+      expect(result.map(({ path, unsaved }) => [path, !!unsaved])).toEqual([
+        ['content/posts/images/logo.png', true],
+        ['content/posts/images/photo-1.jpg', true],
+        ['content/posts/images/photo.jpg', true],
+        ['content/posts/images/logo.png', false],
+        ['content/posts/images/photo.jpg', false],
+      ]);
     });
 
     it('should include matching assets from the allAssets store', () => {

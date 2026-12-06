@@ -258,6 +258,30 @@ export const getUnsavedFileName = ({ draft, blobURL }) => {
 };
 
 /**
+ * Get the public path of the folder a file that has not been saved to the repository yet will be
+ * saved to, with any template tags like `{{year}}` or `{{slug}}` and entry-relative paths resolved
+ * with the current draft content, the same way as when the entry is saved.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {AssetFolderInfo | undefined} args.folder Folder the file is saved to.
+ * @returns {string} Public path, e.g. `/uploads/2026/12`. Empty if the folder is unknown or has an
+ * empty public path.
+ */
+export const getResolvedFolderPublicPath = ({ draft, folder }) => {
+  const { entryRelative, publicPath = '' } = folder ?? {};
+
+  // Nothing has to be resolved if the path is absolute and has no template tags
+  if (!folder || (!entryRelative && !hasTemplateTags(publicPath))) {
+    return publicPath;
+  }
+
+  const { defaultLocaleSlug } = getSlugs({ draft });
+  const { resolvedPublicPath } = getAssetFolderPaths({ draft, defaultLocaleSlug, folder });
+
+  return resolvedPublicPath.replace(EMPTY_PATH_SEGMENT_REGEX, '');
+};
+
+/**
  * Get the public path to be displayed for a file that has not been saved to the repository yet. An
  * unsaved file is a pending upload cached in the draft and referenced with a temporary blob URL, so
  * the path has to be resolved the same way as it will be when the entry is saved, including any
@@ -271,19 +295,12 @@ export const getUnsavedFileName = ({ draft, blobURL }) => {
  */
 export const getUnsavedFileDisplayPath = ({ draft, blobURL, fileName }) => {
   const { folder, subfolderPath } = draft.files[blobURL] ?? {};
-  const { entryRelative, publicPath = '' } = folder ?? {};
+
   // The file sits in the subfolder it was picked for, if any
-  const subPath = createPath([subfolderPath, fileName]);
-
-  // Nothing has to be resolved if the path is absolute and has no template tags
-  if (!folder || (!entryRelative && !hasTemplateTags(publicPath))) {
-    return createPublicURL(publicPath, subPath);
-  }
-
-  const { defaultLocaleSlug } = getSlugs({ draft });
-  const { resolvedPublicPath } = getAssetFolderPaths({ draft, defaultLocaleSlug, folder });
-
-  return createPublicURL(resolvedPublicPath.replace(EMPTY_PATH_SEGMENT_REGEX, ''), subPath);
+  return createPublicURL(
+    getResolvedFolderPublicPath({ draft, folder }),
+    createPath([subfolderPath, fileName]),
+  );
 };
 
 /**
@@ -338,6 +355,17 @@ export const getFileDisplayPath = ({ draft, value, unsavedFileName }) => {
 };
 
 /**
+ * Check if an asset is filed under a folder with template tags, like `{{media_folder}}/{{year}}`,
+ * while it’s listed by a folder without any, e.g. Global Assets. Such a folder isn’t offered in the
+ * asset browser, so its assets are listed by the folder they’re stored below.
+ * @param {Asset} asset Asset.
+ * @param {AssetFolderInfo | undefined} folder Folder listing the asset.
+ * @returns {boolean} Result.
+ */
+const isFiledUnderTemplateFolder = (asset, folder) =>
+  !!asset.folder?.hasTemplateTags && !folder?.hasTemplateTags;
+
+/**
  * Check if an asset is in the selected folder.
  * @param {object} args Arguments.
  * @param {Asset} args.asset Asset to check.
@@ -354,10 +382,7 @@ export const isAssetInSelectedFolder = ({ asset, folder, folderPath }) => {
     return (
       !asset.folder?.entryRelative &&
       (asset.folder?.internalPath === folder.internalPath ||
-        // An asset filed under a folder with template tags, like `{{media_folder}}/{{year}}`,
-        // which isn’t offered in the asset browser, is listed by the folder it’s stored below,
-        // e.g. Global Assets
-        (!!asset.folder?.hasTemplateTags && !folder.hasTemplateTags)) &&
+        isFiledUnderTemplateFolder(asset, folder)) &&
       isInTargetFolder({ path: asset.path, folderPath })
     );
   }
@@ -368,6 +393,19 @@ export const isAssetInSelectedFolder = ({ asset, folder, folderPath }) => {
   // and an asset may be filed under an enclosing global folder instead
   return isInTargetFolder({ path: getDirName(asset.path), folderPath });
 };
+
+/**
+ * Check if an unsaved asset listed in a folder is saved to another folder: one with template tags,
+ * which the folder lists; see {@link isFiledUnderTemplateFolder}. The file is listed at the folder
+ * root, while the directory it goes to is only resolved on save, so it neither clashes with nor
+ * replaces an asset listed beside it.
+ * @param {object} args Arguments.
+ * @param {Asset} args.asset Asset.
+ * @param {AssetFolderInfo | undefined} args.folder Folder the asset is listed in.
+ * @returns {boolean} Result.
+ */
+export const isAssetSavedElsewhere = ({ asset, folder }) =>
+  !!asset.unsaved && isFiledUnderTemplateFolder(asset, folder);
 
 /**
  * Give unsaved assets the file names these will actually get once the entry is saved, so no two
@@ -459,6 +497,13 @@ export const listAssets = ({
    * @returns {boolean} `true` if the asset is in the selected folder.
    */
   const isInSelectedFolder = (asset) => isAssetInSelectedFolder({ asset, folder, folderPath });
+  /**
+   * Check if an unsaved asset is saved to another folder than the selected one.
+   * @param {Asset} asset Unsaved asset.
+   * @returns {boolean} Result.
+   */
+  const isSavedElsewhere = (asset) => isAssetSavedElsewhere({ asset, folder });
+  const listedUnsavedAssets = unsavedAssets.filter(isInSelectedFolder);
 
   const resolved = resolveUnsavedAssetPaths({
     // An asset from a contributor’s pull request is theirs to show with their entry, not one to
@@ -466,12 +511,20 @@ export const listAssets = ({
     savedAssets: allAssets.current.filter(
       (asset) => isInSelectedFolder(asset) && !parseForkBranchName(asset.workflow?.branch ?? ''),
     ),
-    unsavedAssets: unsavedAssets.filter(isInSelectedFolder),
+    unsavedAssets: listedUnsavedAssets.filter((asset) => !isSavedElsewhere(asset)),
+    slugificationEnabled,
+  });
+
+  // A file saved to another folder is neither renamed after, nor takes the place of, an asset
+  // listed beside it, as it’s not saved there
+  const { unsavedAssets: unsavedAssetsSavedElsewhere } = resolveUnsavedAssetPaths({
+    savedAssets: [],
+    unsavedAssets: listedUnsavedAssets.filter(isSavedElsewhere),
     slugificationEnabled,
   });
 
   return (
-    [...resolved.unsavedAssets, ...resolved.savedAssets]
+    [...unsavedAssetsSavedElsewhere, ...resolved.unsavedAssets, ...resolved.savedAssets]
       .filter(
         (asset) =>
           (!!asset.file && uncheckedFiles.includes(asset.file)) ||

@@ -14,6 +14,7 @@ import {
   getInsertedResources,
   getLocationResources,
   getPickedFolderPublicPaths,
+  getRedirectedUploadFolder,
   getRetrievalLibraryName,
   getSelectionWithResource,
   getStockAssetProviderEntries,
@@ -248,6 +249,96 @@ describe('getInitialLibraryName()', () => {
   });
 });
 
+describe('getRedirectedUploadFolder()', () => {
+  const datedFolder = createMockAssetFolder({
+    collectionName: 'posts',
+    internalPath: 'static/uploads/{{year}}/{{month}}',
+    hasTemplateTags: true,
+  });
+
+  /** @type {AssetLibraryFolderMap} */
+  const assetLibraryFolderMap = {
+    field: { folder: undefined, enabled: false },
+    entry: { folder: datedFolder, enabled: false },
+    collection: { folder: datedFolder, enabled: false },
+    global: { folder: browsableFolder, enabled: true },
+  };
+
+  test('redirects a file uploaded at the root of Global Assets to the dated folder', () => {
+    expect(getRedirectedUploadFolder({ assetLibraryFolderMap, folderKey: 'global' })).toBe(
+      datedFolder,
+    );
+    expect(
+      getRedirectedUploadFolder({ assetLibraryFolderMap, folderKey: 'global', subfolderPath: '' }),
+    ).toBe(datedFolder);
+  });
+
+  test('uploads to the directory being browsed otherwise', () => {
+    // A subfolder the user has opened
+    expect(
+      getRedirectedUploadFolder({
+        assetLibraryFolderMap,
+        folderKey: 'global',
+        subfolderPath: '2025',
+      }),
+    ).toBeUndefined();
+    // Another folder
+    expect(
+      getRedirectedUploadFolder({ assetLibraryFolderMap, folderKey: 'collection' }),
+    ).toBeUndefined();
+    expect(getRedirectedUploadFolder({ assetLibraryFolderMap, folderKey: undefined })).toBe(
+      undefined,
+    );
+    // The dated folder is offered on its own
+    expect(
+      getRedirectedUploadFolder({
+        assetLibraryFolderMap: {
+          ...assetLibraryFolderMap,
+          entry: { folder: datedFolder, enabled: true },
+        },
+        folderKey: 'global',
+      }),
+    ).toBeUndefined();
+    // The field’s folder has no template tags
+    expect(
+      getRedirectedUploadFolder({
+        assetLibraryFolderMap: {
+          ...assetLibraryFolderMap,
+          entry: { folder: undefined, enabled: false },
+          collection: { folder: undefined, enabled: false },
+        },
+        folderKey: 'global',
+      }),
+    ).toBeUndefined();
+    // Global Assets isn’t offered
+    expect(
+      getRedirectedUploadFolder({
+        assetLibraryFolderMap: {
+          ...assetLibraryFolderMap,
+          global: { folder: browsableFolder, enabled: false },
+        },
+        folderKey: 'global',
+      }),
+    ).toBeUndefined();
+    expect(
+      getRedirectedUploadFolder({
+        assetLibraryFolderMap: { entry: assetLibraryFolderMap.entry },
+        folderKey: 'global',
+      }),
+    ).toBeUndefined();
+    // The field has a folder of its own
+    expect(
+      getRedirectedUploadFolder({
+        assetLibraryFolderMap: {
+          ...assetLibraryFolderMap,
+          field: { folder: browsableFolder, enabled: true },
+        },
+        folderKey: 'global',
+      }),
+    ).toBeUndefined();
+  });
+});
+
 describe('getRetrievalLibraryName()', () => {
   const collectionFolder = createMockAssetFolder({
     collectionName: 'posts',
@@ -291,13 +382,24 @@ describe('getRetrievalLibraryName()', () => {
         },
       }),
     ).toBe('default-entry');
-    // Not offered in the dialog
+    // Not offered in the dialog, as Global Assets lists its assets, where the file goes then
     expect(
       getRetrievalLibraryName({
         ...args,
         assetLibraryFolderMap: {
           ...assetLibraryFolderMap,
           entry: { folder: entryFolder, enabled: false },
+        },
+      }),
+    ).toBe('default-global');
+    // Nor Global Assets
+    expect(
+      getRetrievalLibraryName({
+        ...args,
+        assetLibraryFolderMap: {
+          ...assetLibraryFolderMap,
+          entry: { folder: entryFolder, enabled: false },
+          global: { folder: browsableFolder, enabled: false },
         },
       }),
     ).toBeUndefined();

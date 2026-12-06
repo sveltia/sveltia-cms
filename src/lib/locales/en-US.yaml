@@ -2389,6 +2389,9 @@ assets_dialog:
       one {{ {$count} folder selected }}
       *   {{ {$count} folders selected }}
   no_subfolders: This folder has no subfolders.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: Files uploaded here are saved to {$path}.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: Fill in the fields this location depends on to browse and upload its files.
 

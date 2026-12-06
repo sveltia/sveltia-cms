@@ -2281,6 +2281,9 @@ assets_dialog:
   selected_folder: '選択中のフォルダー: {$path}'
   selected_folders: '{$count} 個のフォルダーを選択中'
   no_subfolders: このフォルダーにはサブフォルダーがありません。
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: ここでアップロードしたファイルは {$path} に保存されます。
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: このロケーションのファイルを参照またはアップロードするには、関連するフィールドに入力してください。
 

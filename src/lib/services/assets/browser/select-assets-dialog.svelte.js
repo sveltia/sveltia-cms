@@ -163,6 +163,37 @@ export const getInitialLibraryName = ({
 };
 
 /**
+ * Get the folder a file uploaded in the dialog goes to instead of the directory being browsed. The
+ * field’s default folder may have template tags, like `{{media_folder}}/{{year}}/{{month}}`, and
+ * not be offered on its own, as Global Assets lists its assets; see `getAssetLibraryFolderMap()`.
+ * A file uploaded at the root of Global Assets then goes to that folder, as if it was added to the
+ * field, while one uploaded in a subfolder the user has opened goes there.
+ * @param {object} args Arguments.
+ * @param {AssetLibraryFolderMap} args.assetLibraryFolderMap Asset library folder map.
+ * @param {string | undefined} args.folderKey Key of the selected repository folder in the map.
+ * @param {string} [args.subfolderPath] Path of the subfolder being browsed, relative to the
+ * selected folder. Empty at its root.
+ * @returns {AssetFolderInfo | undefined} Folder, or `undefined` if the file goes to the directory
+ * being browsed.
+ */
+export const getRedirectedUploadFolder = ({
+  assetLibraryFolderMap,
+  folderKey,
+  subfolderPath = '',
+}) => {
+  if (folderKey !== 'global' || subfolderPath || !assetLibraryFolderMap.global?.enabled) {
+    return undefined;
+  }
+
+  const folder = getDefaultAssetFolder(assetLibraryFolderMap);
+
+  return folder?.hasTemplateTags &&
+    !Object.values(assetLibraryFolderMap).some((entry) => entry.enabled && entry.folder === folder)
+    ? folder
+    : undefined;
+};
+
+/**
  * Get the name of the location a file retrieved from a URL goes to: the one files dropped on the
  * field go to, which is the field’s default repository folder or a cloud storage service that can
  * upload them. Like dropping, retrieving isn’t offered if no location can take the file, or if
@@ -185,13 +216,17 @@ export const getRetrievalLibraryName = ({
 }) => {
   const folder = isDefaultLibraryEnabled ? getDefaultAssetFolder(assetLibraryFolderMap) : undefined;
 
-  // The folder has to be offered in the dialog, and writable: a folder the CMS itself is served
-  // from, such as `admin`, can’t be changed either
+  // The folder has to be offered in the dialog, or be the one a file uploaded at the root of Global
+  // Assets goes to, and writable: a folder the CMS itself is served from, such as `admin`, can’t be
+  // changed either
   const folderKey =
     folder && !folder.readonly && !isCmsFolderPath(folder.internalPath ?? '')
-      ? Object.entries(assetLibraryFolderMap).find(
+      ? (Object.entries(assetLibraryFolderMap).find(
           ([, entry]) => entry.enabled && entry.folder === folder,
-        )?.[0]
+        )?.[0] ??
+        (getRedirectedUploadFolder({ assetLibraryFolderMap, folderKey: 'global' })
+          ? 'global'
+          : undefined))
       : undefined;
 
   const { destination, ambiguous } = getDroppedFileDestination({

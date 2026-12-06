@@ -1,7 +1,7 @@
-import { MEDIA_CONFIG, MEDIA_FILES } from '../../fixtures/configs/media.js';
+import { MEDIA_CONFIG, MEDIA_FILES, MEDIA_IMAGES } from '../../fixtures/configs/media.js';
 import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
-import { getEditor, getField } from '../../fixtures/ui.js';
+import { chooseFiles, getEditor, getField } from '../../fixtures/ui.js';
 
 /**
  * A collection whose media folder has template tags, resolving to a dated folder below the global
@@ -80,4 +80,49 @@ test('browses Global Assets but uploads to the dated folder', async ({ cms, page
 
   expect(path).toMatch(/^static\/uploads\/\d{4}\/\d{2}\/blossom\.png$/);
   expect(await cms.readRepoFile(path)).toEqual(blossom);
+});
+
+test('uploads a file chosen in the dialog to the dated folder (#1219)', async ({ cms, page }) => {
+  await page.getByRole('button', { name: 'Create New Entry' }).first().click();
+
+  const editor = getEditor(page);
+  const image = getField(editor, 'Image', { exact: true });
+
+  await editor.getByRole('textbox', { name: 'Title' }).fill('Summer');
+  await image.getByRole('button', { name: 'Browse' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+  // The root of Global Assets is browsed, but a file uploaded there goes to the dated folder
+  await expect(dialog.getByText(/^Files uploaded here are saved to .+\.$/)).toContainText(
+    /\/uploads\/\d{4}\/\d{2}/,
+  );
+
+  // Not a replacement for the image of the same name at the root, which is left alone
+  const forest = createPNG({ color: [30, 120, 60] });
+
+  await chooseFiles(dialog.getByRole('button', { name: 'Upload' }), {
+    name: 'forest.png',
+    mimeType: 'image/png',
+    buffer: forest,
+  });
+  await expect(dialog.getByText('Unsaved')).toBeVisible();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Insert' }).click();
+  await expect(dialog).toBeHidden();
+  await editor.getByRole('button', { name: 'Save' }).click();
+
+  await expect
+    .poll(async () => (await cms.readRepo())['content/articles/summer.md'])
+    .toMatch(/^---\ntitle: Summer\nimage: \/uploads\/\d{4}\/\d{2}\/forest\.png\n---\n$/);
+
+  const repo = await cms.readRepo();
+
+  const [path] = Object.keys(repo).filter((p) =>
+    /^static\/uploads\/\d{4}\/\d{2}\/forest\.png$/.test(p),
+  );
+
+  expect(path).toBeDefined();
+  expect(await cms.readRepoFile(path)).toEqual(forest);
+  expect(await cms.readRepoFile('static/uploads/forest.png')).toEqual(MEDIA_IMAGES.forest);
 });
