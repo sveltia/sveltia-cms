@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 
 import { assetMetadataFiles, serializeAssetMetadata } from '$lib/services/assets/metadata';
 import {
@@ -10,7 +10,13 @@ import {
 } from '$lib/services/contents/draft/save/assets';
 import { createEntryPath } from '$lib/services/contents/draft/save/entry-path';
 import { getFillSlugOptions } from '$lib/services/contents/draft/slugs';
+import { getUnpublishedEntryByDraft } from '$lib/services/workflow';
 import { createMockAssetFolder } from '$lib/test/factories';
+
+vi.mock('$lib/services/workflow', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getUnpublishedEntryByDraft: vi.fn(),
+}));
 
 vi.mock('$lib/services/assets', () => {
   const getAssetsByDirName = vi.fn((/** @type {string} */ _dirPath) => /** @type {any[]} */ ([]));
@@ -2091,7 +2097,7 @@ describe('Test replaceBlobURL()', () => {
         data: serializeAssetMetadata(metadata),
       });
 
-      // Even with the same metadata, as a pull request branch may hold other metadata
+      // A file with the same metadata is left as it is
       assetMetadataFiles.current = /** @type {any[]} */ ([
         {
           path: '.sveltia/media/static/images/photo.jpg.json',
@@ -2100,9 +2106,51 @@ describe('Test replaceBlobURL()', () => {
         },
       ]);
 
-      expect((await save())[1]).toEqual(expect.objectContaining({ action: 'update' }));
+      expect(await save()).toHaveLength(1);
 
+      // On a pull request branch, the file is looked up there: one added by an earlier save is
+      // written over rather than created again, which GitLab and Gitea/Forgejo would refuse
       assetMetadataFiles.current = [];
+      onTestFinished(() => {
+        vi.mocked(getUnpublishedEntryByDraft).mockReset();
+        assetMetadataFiles.current = [];
+      });
+      vi.mocked(getUnpublishedEntryByDraft).mockReturnValue(
+        /** @type {any} */ ({
+          workflow: {
+            pullRequest: {
+              files: [
+                { path: '.sveltia/media/static/images/photo.jpg.json', sha: 'branch', text: '{}' },
+              ],
+            },
+          },
+        }),
+      );
+
+      expect((await save())[1]).toEqual({
+        action: 'update',
+        path: '.sveltia/media/static/images/photo.jpg.json',
+        previousSha: 'branch',
+        data: serializeAssetMetadata(metadata),
+      });
+
+      // One the pull request has deleted is created again, though the configured branch has it
+      assetMetadataFiles.current = /** @type {any[]} */ ([
+        { path: '.sveltia/media/static/images/photo.jpg.json', sha: 'old', text: '{}' },
+      ]);
+      vi.mocked(getUnpublishedEntryByDraft).mockReturnValue(
+        /** @type {any} */ ({
+          workflow: {
+            pullRequest: {
+              files: [
+                { path: '.sveltia/media/static/images/photo.jpg.json', sha: 'old', deleted: true },
+              ],
+            },
+          },
+        }),
+      );
+
+      expect((await save())[1]).toEqual(expect.objectContaining({ action: 'create' }));
     });
 
     test('saves a file used in several locales once, under one name', async () => {

@@ -241,6 +241,16 @@ describe('GitLab Open Authoring workflow', () => {
       });
     });
 
+    test('drops a draft prefix from the head commit’s message', () => {
+      const branch = createBranch();
+
+      branch.commit.message = 'Draft: [Draft] Create Post “hello”';
+
+      // The title is that of the merge request opened when the entry moves to review, which GitLab
+      // would otherwise take for a draft
+      expect(parseForkBranch(branch).title).toBe('Create Post “hello”');
+    });
+
     test('handles a branch without commit details', () => {
       const result = parseForkBranch(createBranch({ commit: undefined }));
 

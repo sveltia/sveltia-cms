@@ -170,12 +170,14 @@ export const parseForkBranch = (branchInfo, mergeRequest) => {
     },
     /**
      * Work out the title. Without a merge request there’s no title to show, so the head commit’s
-     * message stands in. It’s the message the merge request would be opened with anyway.
+     * message stands in. It’s the message the merge request would be opened with anyway. The prefix
+     * that marks a draft is dropped, from the message as well, because it’s written back when the
+     * entry returns to the drafting stage — keeping it would open the merge request as a draft on
+     * the way out of that stage.
      * @param {ForkBranchRequest} [request] Merge request that counts, if any.
      * @returns {string} Title.
      */
-    getTitle: (request) =>
-      request ? draftTitle.strip(/** @type {string} */ (request.title)) : (message ?? ''),
+    getTitle: (request) => draftTitle.strip(request?.title ?? message ?? ''),
   });
 };
 

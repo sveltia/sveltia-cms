@@ -42,7 +42,6 @@ describe('removeEmptyValues()', () => {
         { name: 'posts', folder: 'content/posts', files: null, file: null },
         { name: 'pages', files: [], folder: null },
         { divider: null },
-        'posts',
       ],
     };
 
@@ -52,9 +51,38 @@ describe('removeEmptyValues()', () => {
         { name: 'posts', folder: 'content/posts' },
         { name: 'pages', files: [] },
         { divider: null },
-        'posts',
       ],
     });
+  });
+
+  test('removes the collection lists of another type, and their items that aren’t objects', () => {
+    /** @type {Record<string, any>} */
+    const config = {
+      collections: [
+        'posts',
+        1,
+        ['pages'],
+        { name: 'pages', files: ['about', { name: 'home', file: 'home.md' }] },
+        { name: 'docs', files: 'docs' },
+      ],
+      singletons: [true, { name: 'settings', file: 'settings.md' }],
+    };
+
+    removeEmptyValues(config);
+    expect(config).toEqual({
+      collections: [
+        { name: 'pages', files: [{ name: 'home', file: 'home.md' }] },
+        // Reported against the JSON schema, and skipped by the parser
+        { name: 'docs', files: 'docs' },
+      ],
+      singletons: [{ name: 'settings', file: 'settings.md' }],
+    });
+
+    /** @type {Record<string, any>} */
+    const other = { collections: 'posts', singletons: { name: 'settings' } };
+
+    removeEmptyValues(other);
+    expect(other).toEqual({});
   });
 
   test('leaves other values and lists as they are', () => {
@@ -73,11 +101,5 @@ describe('removeEmptyValues()', () => {
       ],
       media_folder: 'static',
     });
-
-    /** @type {Record<string, any>} */
-    const other = { collections: 'posts' };
-
-    removeEmptyValues(other);
-    expect(other).toEqual({ collections: 'posts' });
   });
 });

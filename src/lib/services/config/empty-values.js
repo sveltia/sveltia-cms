@@ -38,6 +38,34 @@ const removeEmptyListItems = (value) => {
 };
 
 /**
+ * Remove the collection lists that aren’t lists, and the items of them that aren’t objects, like
+ * `- posts` in YAML, in place. The collections, singletons and collection files are read all over
+ * the parser, e.g. to tell a divider by `'divider' in collection`, which throws on a string.
+ * @param {Record<string, any>} config Configuration, without empty list items.
+ */
+const removeInvalidCollectionItems = (config) => {
+  ['collections', 'singletons'].forEach((option) => {
+    if (option in config && !Array.isArray(config[option])) {
+      delete config[option];
+    }
+  });
+
+  if (Array.isArray(config.singletons)) {
+    config.singletons = config.singletons.filter(isObject);
+  }
+
+  if (Array.isArray(config.collections)) {
+    config.collections = config.collections.filter(isObject);
+
+    config.collections.forEach((collection) => {
+      if (Array.isArray(collection.files)) {
+        collection.files = collection.files.filter(isObject);
+      }
+    });
+  }
+};
+
+/**
  * Remove the options telling the types of collections apart from the collections that have them
  * empty, in place, so a `folder` collection with an empty `files` is an entry collection. The
  * parser and the rest of the app tell the types apart by the options a collection has, e.g.
@@ -62,10 +90,12 @@ const removeEmptyCollectionOptions = (config) => {
  * Remove the empty values from a configuration, in place, once the JSON schema has reported them:
  * the empty items of its lists of objects, e.g. a stray `-` in YAML, and the empty options telling
  * the types of collections apart, like `files:` with nothing under it, which the schema takes as
- * missing. Everything else reads the configuration that is left, so it doesn’t have to skip them.
+ * missing. The collection lists of another type, and their items that aren’t objects, go as well.
+ * Everything else reads the configuration that is left, so it doesn’t have to skip them.
  * @param {Record<string, any>} config Configuration.
  */
 export const removeEmptyValues = (config) => {
   removeEmptyListItems(config);
+  removeInvalidCollectionItems(config);
   removeEmptyCollectionOptions(config);
 };

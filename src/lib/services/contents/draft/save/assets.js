@@ -8,10 +8,11 @@ import {
 import { formatFileName, isSameFileName } from '$lib/services/assets/file-name';
 import { getAssetKind } from '$lib/services/assets/kinds';
 import {
-  getAssetMetadataFile,
   getAssetMetadataPath,
+  getBranchAssetMetadataFile,
   serializeAssetMetadata,
 } from '$lib/services/assets/metadata';
+import { createMetadataWriteChanges } from '$lib/services/assets/metadata-changes';
 import { getPendingFileName } from '$lib/services/assets/name';
 import { assertOutsideCmsFolders } from '$lib/services/assets/reserved';
 import { advancePreparing } from '$lib/services/backends/commit-progress';
@@ -27,6 +28,7 @@ import {
   getGitHash,
   resolvePath,
 } from '$lib/services/utils/file';
+import { getUnpublishedEntryByDraft } from '$lib/services/workflow';
 
 /**
  * @import {
@@ -471,18 +473,20 @@ export const replaceBlobURL = async ({
   });
 
   // The metadata of the file, e.g. the credit of a stock photo, goes in a file of its own. It takes
-  // the place of one left for the asset being replaced, or by an asset deleted outside the CMS.
-  // It’s written even if the file on the configured branch holds the same metadata, as the pull
-  // request branch the entry is saved to may hold other metadata
+  // the place of one left for the asset being replaced, or by an asset deleted outside the CMS,
+  // which is looked up on the pull request branch the entry is saved to, if any, as the file may
+  // have been added or changed there since the configured branch
   if (metadata) {
-    const metadataFile = getAssetMetadataFile(assetPath);
-
-    changes.push({
-      action: metadataFile ? 'update' : 'create',
-      path: getAssetMetadataPath(assetPath),
-      ...(metadataFile ? { previousSha: metadataFile.sha } : {}),
-      data: serializeAssetMetadata(metadata),
-    });
+    changes.push(
+      ...createMetadataWriteChanges(
+        getBranchAssetMetadataFile(
+          assetPath,
+          getUnpublishedEntryByDraft(draft)?.workflow.pullRequest.files,
+        ),
+        getAssetMetadataPath(assetPath),
+        serializeAssetMetadata(metadata),
+      ),
+    );
   }
 
   savingAssets.push({
