@@ -54,6 +54,48 @@ describe('workflow/branch', () => {
       expect(getBranchName({ collectionName: 'posts', slug: 'a%2Fb' })).toBe('cms/posts/a%252Fb');
     });
 
+    test('encodes characters Git doesn’t allow in a branch name', () => {
+      /**
+       * Get the branch name for an entry in the `posts` collection.
+       * @param {string} slug Entry slug.
+       * @returns {string} Branch name.
+       */
+      const name = (slug) => getBranchName({ collectionName: 'posts', slug });
+
+      expect(name('wait..-what')).toBe('cms/posts/wait%2E.-what');
+      expect(name('a...b')).toBe('cms/posts/a%2E%2E.b');
+      expect(name('rust-~-tips')).toBe('cms/posts/rust-%7E-tips');
+      expect(name('poetry.lock')).toBe('cms/posts/poetry%2Elock');
+      expect(name('.hidden')).toBe('cms/posts/%2Ehidden');
+      expect(name('end.')).toBe('cms/posts/end%2E');
+      expect(name('a b:c?d*e[f\\g^h')).toBe('cms/posts/a%20b%3Ac%3Fd%2Ae%5Bf%5Cg%5Eh');
+      expect(name('tab\tnul\u0000del\u007F')).toBe('cms/posts/tab%09nul%00del%7F');
+      expect(name('x@{y}')).toBe('cms/posts/x%40{y}');
+    });
+
+    test('encodes characters Git doesn’t allow in a collection name', () => {
+      expect(getBranchName({ collectionName: 'tips~tricks', slug: 'hello' })).toBe(
+        'cms/tips%7Etricks/hello',
+      );
+      expect(getBranchName({ collectionName: 'a^b?c[d]', slug: 'hello' })).toBe(
+        'cms/a%5Eb%3Fc%5Bd]/hello',
+      );
+      expect(getBranchName({ collectionName: 'docs/api', slug: 'hello' })).toBe(
+        'cms/docs%2Fapi/hello',
+      );
+    });
+
+    test('leaves a percent sign in a collection name as it is', () => {
+      // A draft created before collection names were encoded keeps its branch
+      expect(getBranchName({ collectionName: '100%', slug: '50%' })).toBe('cms/100%/50%25');
+    });
+
+    test('keeps a slug that already makes a valid branch name as it is', () => {
+      ['hello.world', 'a.lock-b', 'lock', 'user@example', '日本語', 'a{b}'].forEach((slug) => {
+        expect(getBranchName({ collectionName: 'posts', slug })).toBe(`cms/posts/${slug}`);
+      });
+    });
+
     test('includes the fork path with Open Authoring', () => {
       forkedRepository.current = { owner: 'contributor', repo: 'repo' };
 
@@ -127,6 +169,13 @@ describe('workflow/branch', () => {
       });
     });
 
+    test('leaves a percent sequence the encoding doesn’t produce as it is', () => {
+      expect(parseBranchName('cms/posts/a%41b')).toEqual({
+        collectionName: 'posts',
+        slug: 'a%41b',
+      });
+    });
+
     test('parses a slug containing slashes', () => {
       // A branch created by Netlify/Decap CMS, or by an earlier version, keeps the slashes
       expect(parseBranchName('cms/posts/2024/hello')).toEqual({
@@ -135,8 +184,35 @@ describe('workflow/branch', () => {
       });
     });
 
+    test('decodes an encoded collection name', () => {
+      ['tips~tricks', 'a^b?c[d]', 'docs/api', '100%', 'x@{y}', 'posts'].forEach(
+        (collectionName) => {
+          expect(parseBranchName(getBranchName({ collectionName, slug: 'x' }))).toEqual({
+            collectionName,
+            slug: 'x',
+          });
+        },
+      );
+      expect(parseBranchName('cms/100%25/x')).toEqual({ collectionName: '100%25', slug: 'x' });
+    });
+
     test('round-trips a slug', () => {
-      ['hello', '2024/hello', 'a/b/c', '100%', '%2F', '%25/x', 'a%252Fb'].forEach((slug) => {
+      [
+        'hello',
+        '2024/hello',
+        'a/b/c',
+        '100%',
+        '%2F',
+        '%25/x',
+        'a%252Fb',
+        'wait..-what',
+        'a...b',
+        'rust-~-tips',
+        'poetry.lock',
+        '.x.',
+        'x%2Ey',
+        'a b@{c}',
+      ].forEach((slug) => {
         expect(parseBranchName(getBranchName({ collectionName: 'posts', slug }))?.slug).toBe(slug);
       });
     });
@@ -261,9 +337,11 @@ describe('workflow/branch', () => {
       expect(getSlugByteLength('😀')).toBe(4);
     });
 
-    test('counts a slash or percent sign as encoded in a branch name', () => {
+    test('counts an encoded character as three bytes, as in a branch name', () => {
       expect(getSlugByteLength('about/us')).toBe(10);
       expect(getSlugByteLength('100%')).toBe(6);
+      expect(getSlugByteLength('wait..-what')).toBe(13);
+      expect(getSlugByteLength('poetry.lock')).toBe(13);
     });
   });
 
@@ -278,6 +356,9 @@ describe('workflow/branch', () => {
       // 244 bytes for the branch name after `refs/heads/`, minus `cms/` and the name with a slash
       expect(getMaxSlugBytes({ collectionName: longName })).toBe(179);
       expect(getMaxSlugBytes({ collectionName: '日'.repeat(20) })).toBe(179);
+      // `~` in the name is encoded in 3 bytes, but `%` is left as it is
+      expect(getMaxSlugBytes({ collectionName: `${'c'.repeat(59)}~` })).toBe(177);
+      expect(getMaxSlugBytes({ collectionName: `${'c'.repeat(59)}%` })).toBe(179);
     });
 
     test('counts the fork and the root directory in the branch name prefix', () => {
@@ -308,6 +389,17 @@ describe('workflow/branch', () => {
 
     test('cuts an ASCII slug at the given number of bytes', () => {
       expect(truncateSlugBytes('hello-world', 7)).toBe('hello-w');
+    });
+
+    test('counts a character encoded because of the next one', () => {
+      // `@` is encoded before `{`, so `x@{` takes 5 bytes in a branch name, not 3
+      expect(truncateSlugBytes('x@{y', 4)).toBe('x@');
+      expect(truncateSlugBytes('x@{y', 5)).toBe('x@{');
+      // `ab.` takes 5 bytes, as a dot at the end is encoded, but `ab.c` takes 4
+      expect(truncateSlugBytes('ab.cd', 4)).toBe('ab.c');
+      // `a.lock` takes 8 bytes, but `a.loc` 5 and `a.locks` 7
+      expect(truncateSlugBytes('a.locks', 6)).toBe('a.loc');
+      expect(truncateSlugBytes('a.locksmith', 7)).toBe('a.locks');
     });
 
     test('never cuts inside a multi-byte character', () => {

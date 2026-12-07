@@ -135,8 +135,8 @@ export const fillTemplate = (template, options) => {
   }
 
   // A cut may leave the replacement character at the end, which is a hyphen by default but can be
-  // configured with `slug.sanitize_replacement`, and dots, which a branch name can’t end with; they
-  // go with `trimSlugEnd()`
+  // configured with `slug.sanitize_replacement`, and dots, which Windows drops from a file name;
+  // they go with `trimSlugEnd()`
   let maxBytes = Infinity;
 
   // Truncate a long slug if the `slug.maxlength` option is set. Leave the end alone if the slug
@@ -156,7 +156,7 @@ export const fillTemplate = (template, options) => {
   }
 
   // `slugify` removes the trailing dots of a value, but the template may still end with one, as in
-  // `{{title}}.`, which a branch name can’t end with. A replacement character in front of it goes
+  // `{{title}}.`, which Windows drops from a file name. A replacement character in front of it goes
   // as well, like after a cut
   if (slug.endsWith('.')) {
     slug = trimSlugEnd(slug);

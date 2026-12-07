@@ -96,27 +96,70 @@ const getBranchPrefix = () => joinPrefix(getRootDir());
 export const getBranchListPrefix = () => joinPrefix('');
 
 /**
- * Encode an entry slug for use in a branch name. A slug in a collection with nested entries is a
- * path, and Git can’t hold a branch `cms/pages/about` alongside `cms/pages/about/us`, because the
- * former would have to be both a ref and a directory. So the slashes are percent-encoded, which
- * keeps each entry to a single path segment. `%` is encoded as well, so the encoding can be
- * reversed exactly.
- * @param {string} slug Entry slug, e.g. `about/us`.
- * @returns {string} Encoded slug, e.g. `about%2Fus`.
+ * Pattern matching the characters of an entry slug or collection name that have to be
+ * percent-encoded in a branch name. Git can’t hold a branch `cms/pages/about` alongside
+ * `cms/pages/about/us`, because the former would have to be both a ref and a directory, so a slash
+ * is encoded, which keeps each entry to a single path segment. The other characters are those Git
+ * doesn’t allow in a ref, as `git check-ref-format` documents: control characters, space, `~`, `^`,
+ * `:`, `?`, `*`, `[` and `\`, a dot at the start or end or followed by another dot, the dot of a
+ * `.lock` suffix, and `@` followed by `{`. In a slug, `%` is encoded as well, so the encoding can
+ * be reversed exactly; a collection name keeps it, see {@link encodeCollectionName}. A slug that
+ * already makes a valid branch name, with only slashes encoded, is encoded the same as before, so
+ * the branch of an existing draft is still found.
+ * @see https://git-scm.com/docs/git-check-ref-format
  */
-const encodeSlug = (slug) => slug.replaceAll('%', '%25').replaceAll('/', '%2F');
-/**
- * Reverse {@link encodeSlug}. A slash that wasn’t encoded, as in a branch created by Netlify/Decap
- * CMS or an earlier version of Sveltia CMS, is left as it is, so such a branch still addresses its
- * entry.
- * @param {string} slug Encoded slug, e.g. `about%2Fus`.
- * @returns {string} Entry slug, e.g. `about/us`.
- */
-const decodeSlug = (slug) => slug.replaceAll('%2F', '/').replaceAll('%25', '%');
+// eslint-disable-next-line no-control-regex
+const UNSAFE_SLUG_CHAR_REGEX = /[\x00-\x20%/:?[\\^~*\x7F]|^\.|\.(?=\.|lock$|$)|@(?=\{)/g;
 
 /**
- * Count the UTF-8 bytes the given slug takes up in an Editorial Workflow branch name, where a slash
- * or percent sign is encoded in three bytes.
+ * Encode an entry slug for use in a branch name. See {@link UNSAFE_SLUG_CHAR_REGEX} for the
+ * characters that are percent-encoded.
+ * @param {string} slug Entry slug, e.g. `about/us` or `wait..what`.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.keepPercent] Whether to leave `%` as it is, for a collection name.
+ * @returns {string} Encoded slug, e.g. `about%2Fus` or `wait%2E.what`.
+ */
+const encodeSlug = (slug, { keepPercent = false } = {}) =>
+  slug.replaceAll(UNSAFE_SLUG_CHAR_REGEX, (char) =>
+    keepPercent && char === '%'
+      ? char
+      : `%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`,
+  );
+
+/**
+ * Reverse {@link encodeSlug}. A character that wasn’t encoded, like a slash in a branch created by
+ * Netlify/Decap CMS or an earlier version of Sveltia CMS, is left as it is, so such a branch still
+ * addresses its entry.
+ * @param {string} slug Encoded slug, e.g. `about%2Fus`.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.keepPercent] Whether `%` was left as it is, for a collection name.
+ * @returns {string} Entry slug, e.g. `about/us`.
+ */
+const decodeSlug = (slug, { keepPercent = false } = {}) =>
+  slug.replaceAll(/%(0[0-9A-F]|1[0-9A-F]|2[05AEF]|3[AF]|40|5[BCE]|7[EF])/g, (match, hex) =>
+    keepPercent && hex === '25' ? match : String.fromCharCode(Number.parseInt(hex, 16)),
+  );
+
+/**
+ * Encode a collection name for use in a branch name, like {@link encodeSlug}, but with `%` left as
+ * it is. A collection name has always been used as it is, by Netlify/Decap CMS too, and `%` is
+ * valid in a branch name, so a draft in a collection with the sign in its name keeps its branch.
+ * The encoding then can’t tell a sequence like `%7E` in a name from an encoded `~`, but neither is
+ * likely in a collection name.
+ * @param {string} name Collection name, e.g. `a~b`.
+ * @returns {string} Encoded name, e.g. `a%7Eb`.
+ */
+const encodeCollectionName = (name) => encodeSlug(name, { keepPercent: true });
+/**
+ * Reverse {@link encodeCollectionName}.
+ * @param {string} name Encoded collection name, e.g. `a%7Eb`.
+ * @returns {string} Collection name, e.g. `a~b`.
+ */
+const decodeCollectionName = (name) => decodeSlug(name, { keepPercent: true });
+
+/**
+ * Count the UTF-8 bytes the given slug takes up in an Editorial Workflow branch name, where a
+ * character encoded by {@link encodeSlug}, like a slash or percent sign, takes three bytes.
  * @param {string} slug Entry slug.
  * @returns {number} Number of bytes.
  */
@@ -138,7 +181,7 @@ export const getSlugByteLength = (slug) => encoder.encode(encodeSlug(slug)).leng
  * @returns {number} Number of bytes.
  */
 export const getMaxSlugBytes = ({ collectionName, dirPath }) => {
-  const prefix = `${getBranchPrefix()}${collectionName}/`;
+  const prefix = `${getBranchPrefix()}${encodeCollectionName(collectionName)}/`;
   const dirBytes = dirPath ? getSlugByteLength(`${dirPath}/`) : 0;
   const budget = MAX_BRANCH_BYTES - encoder.encode(prefix).length - dirBytes;
 
@@ -153,27 +196,43 @@ export const getMaxSlugBytes = ({ collectionName, dirPath }) => {
  * @returns {string} Slug, which is the given one if it’s short enough.
  */
 export const truncateSlugBytes = (slug, maxBytes) => {
-  const segments = Array.from(segmenter.segment(slug), ({ segment }) => segment);
-  let bytes = 0;
+  if (getSlugByteLength(slug) <= maxBytes) {
+    return slug;
+  }
 
-  const index = segments.findIndex((segment) => {
-    bytes += getSlugByteLength(segment);
+  let prefix = '';
+  let result = '';
 
-    return bytes > maxBytes;
+  // Measure each prefix as a whole, as whether a character is encoded can depend on the next one,
+  // e.g. `@` followed by `{`. A dot at the end of a prefix, or the dot of a `.lock` suffix, is
+  // encoded, but may not be once more follows, so a longer prefix can take up to 2 bytes fewer than
+  // a shorter one
+  Array.from(segmenter.segment(slug)).some(({ segment }) => {
+    prefix += segment;
+
+    const bytes = getSlugByteLength(prefix);
+
+    if (bytes <= maxBytes) {
+      result = prefix;
+    }
+
+    return bytes > maxBytes + 2;
   });
 
-  return index === -1 ? slug : segments.slice(0, index).join('');
+  return result;
 };
 
 /**
  * Get the Editorial Workflow branch name for the given entry.
  * @param {object} args Arguments.
  * @param {string} args.collectionName Collection name.
- * @param {string} args.slug Entry slug. It can be a path containing slashes, which are encoded.
- * @returns {string} Branch name, e.g. `cms/posts/hello-world` or `cms/pages/about%2Fus`.
+ * @param {string} args.slug Entry slug. It can be a path containing slashes.
+ * @returns {string} Branch name, e.g. `cms/posts/hello-world` or `cms/pages/about%2Fus`. The
+ * collection name and slug are encoded with {@link encodeCollectionName} and {@link encodeSlug},
+ * so slashes and the characters Git doesn’t allow in a branch name are percent-encoded.
  */
 export const getBranchName = ({ collectionName, slug }) =>
-  `${getBranchPrefix()}${collectionName}/${encodeSlug(slug)}`;
+  `${getBranchPrefix()}${encodeCollectionName(collectionName)}/${encodeSlug(slug)}`;
 
 /**
  * Parse an Editorial Workflow branch name to get the collection name and entry slug. The slug part
@@ -203,7 +262,7 @@ export const parseBranchName = (branch) => {
   }
 
   return {
-    collectionName: rest.slice(0, index),
+    collectionName: decodeCollectionName(rest.slice(0, index)),
     slug: decodeSlug(rest.slice(index + 1)),
     ...(legacy && { legacy }),
   };

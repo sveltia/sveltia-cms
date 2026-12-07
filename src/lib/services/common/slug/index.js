@@ -59,8 +59,8 @@ const getReplacementRegexes = (replacement) => {
 };
 
 /**
- * Get the regular expression that matches what a slug can’t end with: dots, which a Git branch name
- * can’t end with, and replacement characters, unless the `slug.trim` option is turned off, so a
+ * Get the regular expression that matches what a slug can’t end with: dots, which Windows drops
+ * from a file name, and replacement characters, unless the `slug.trim` option is turned off, so a
  * slug can still end with a replacement character then.
  * @param {InternalCmsConfig['slug']} [slugOptions] Global slug options.
  * @returns {RegExp} Regular expression.
@@ -170,9 +170,8 @@ export const slugify = (
   // the replacement characters a dot leaves at the beginning go too, as in `. NET` or `.-.NET`
   slug = slug.replace(leadingDotsPattern, '');
 
-  // Remove trailing dots as well, e.g. from a title like `Hello world.`: a Git branch name can’t
-  // end with one, so the entry couldn’t be saved with Editorial Workflow, and Windows drops it from
-  // a file name, which would no longer match the path in the repository. When trimming is enabled,
+  // Remove trailing dots as well, e.g. from a title like `Hello world.`: Windows drops one from a
+  // file name, which would no longer match the path in the repository. When trimming is enabled,
   // the replacement characters a dot leaves at the end go too, as in `Wait .`
   slug = slug.replace(trailingDotsPattern, '');
 
