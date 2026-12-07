@@ -1,8 +1,10 @@
 import { createInlineMatcher } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
+import { getPropsFromMatch } from '$lib/services/contents/fields/rich-text/components/props';
 import {
   isInlineComponentDef,
   normalizeProps,
 } from '$lib/services/contents/fields/rich-text/components/utils';
+import { getRegex } from '$lib/services/utils/regex';
 
 /**
  * @import { LexicalNode } from 'lexical';
@@ -34,14 +36,9 @@ import {
  * @see https://github.com/facebook/lexical/blob/main/packages/lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts#L117-L224
  */
 export const createTransformer = ({ componentDef, CustomNode }) => {
-  const { id: componentName, pattern, fromBlock, toBlock, inlinePattern } = componentDef;
-  const nonGlobalPattern = new RegExp(pattern.source, pattern.flags.replace('g', ''));
-  /**
-   * Get node properties from the given regex match array.
-   * @param {RegExpMatchArray} matchArray Match array.
-   * @returns {Record<string, any>} Properties.
-   */
-  const getProps = (matchArray) => fromBlock?.(matchArray) ?? matchArray.groups ?? {};
+  const { id: componentName, pattern, toBlock, inlinePattern } = componentDef;
+  // Neither global nor sticky, so `lastIndex` isn’t carried over from one match to the next
+  const nonGlobalPattern = /** @type {RegExp} */ (getRegex(pattern));
   /**
    * Whether the given node is an instance of {@link CustomNode}.
    * @param {LexicalNode} node Node.
@@ -96,7 +93,14 @@ export const createTransformer = ({ componentDef, CustomNode }) => {
           return [false, endLineIndex];
         }
 
-        rootNode.append(new CustomNode(getProps(matchArray)));
+        const props = getPropsFromMatch(componentDef, matchArray);
+
+        // `fromBlock` has thrown, so leave the lines as text
+        if (!props) {
+          return null;
+        }
+
+        rootNode.append(new CustomNode(props));
 
         return [true, endLineIndex];
       },
@@ -120,7 +124,12 @@ export const createTransformer = ({ componentDef, CustomNode }) => {
       : nonGlobalPattern,
     regExp: nonGlobalPattern,
     replace: (textNode, matchArray) => {
-      textNode.replace(new CustomNode(getProps(matchArray)));
+      const props = getPropsFromMatch(componentDef, matchArray);
+
+      // `fromBlock` has thrown, so leave the text as is
+      if (props) {
+        textNode.replace(new CustomNode(props));
+      }
     },
     export: exportNode,
     /* eslint-enable jsdoc/require-jsdoc */

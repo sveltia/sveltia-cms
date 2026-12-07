@@ -1,4 +1,5 @@
 import { getOrCreate } from '$lib/services/utils/cache';
+import { getRegex } from '$lib/services/utils/regex';
 
 /**
  * @import { InlinePatternOptions, ResolvedEditorComponentDefinition } from '$lib/types/private';
@@ -25,7 +26,9 @@ export const isInlinePatternComponent = (definition) =>
  * @returns {RegExp} Pattern.
  */
 export const getInlinePattern = ({ source, flags }) =>
-  new RegExp(source.startsWith('^') ? source.slice(1) : source, flags.replace(/[gy]/g, ''));
+  /** @type {RegExp} */ (
+    getRegex(new RegExp(source.startsWith('^') ? source.slice(1) : source, flags))
+  );
 
 /**
  * Convert a pattern-based inline component definition to the shape of a field-based one, so the

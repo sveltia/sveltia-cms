@@ -1,6 +1,10 @@
 import { getImmutable, immutableLoaded } from '$lib/services/api/immutable';
 import { IMAGE_COMPONENT_IDS } from '$lib/services/contents/fields/rich-text/components/definitions';
 import { findInlineMatches } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
+import {
+  getPropsFromElement,
+  getPropsFromMatch,
+} from '$lib/services/contents/fields/rich-text/components/props';
 import { supportsHTML } from '$lib/services/contents/fields/rich-text/components/utils';
 import {
   getImageTitle,
@@ -13,6 +17,7 @@ import {
   startsHTMLBlock,
 } from '$lib/services/contents/fields/rich-text/previews/syntax';
 import { getOrCreate } from '$lib/services/utils/cache';
+import { getRegex } from '$lib/services/utils/regex';
 
 /**
  * @import { List, MapOf } from 'immutable';
@@ -182,16 +187,19 @@ const collectStringValues = (props) => {
 };
 
 /**
- * Get the global-flag version of a component pattern, so `matchAll()` can be used.
+ * Get the global-flag version of a component pattern, so `matchAll()` can be used. The sticky flag
+ * is dropped, as it would only find matches that directly follow one another from the start.
  * @param {RegExp} pattern Component pattern.
  * @returns {RegExp} Global pattern.
  */
 const getGlobalPattern = (pattern) => {
   const cacheKey = `${pattern.source}|${pattern.flags}`;
 
-  return getOrCreate(globalPatternCache, cacheKey, () =>
-    pattern.global ? pattern : new RegExp(pattern.source, `${pattern.flags}g`),
-  );
+  return getOrCreate(globalPatternCache, cacheKey, () => {
+    const { source, flags } = /** @type {RegExp} */ (getRegex(pattern));
+
+    return new RegExp(source, `${flags}g`);
+  });
 };
 
 /**
@@ -459,7 +467,13 @@ const substituteMatches = (context, { string, matches }) => {
   };
 
   matches.forEach(({ def, match, index, end }) => {
-    const fieldProps = def.fromBlock?.(match) ?? match.groups ?? {};
+    const fieldProps = getPropsFromMatch(def, match);
+
+    // `fromBlock` has thrown, so leave the syntax as text
+    if (!fieldProps) {
+      return;
+    }
+
     const { key, preview } = addComponentPreview(context, { def, fieldProps, source: match[0] });
 
     addText(index);
@@ -543,11 +557,7 @@ const buildHTMLWithPreviews = (html, componentDefs, previousPreviewMap, getAsset
       let fieldProps;
 
       const def = defs.find((d) => {
-        fieldProps = element.matches(/** @type {string} */ (d.htmlSelector))
-          ? /** @type {NonNullable<EditorComponentDefinition['fromBlockHTML']>} */ (
-              d.fromBlockHTML
-            )(/** @type {HTMLElement} */ (element))
-          : undefined;
+        fieldProps = getPropsFromElement(d, element);
 
         return !!fieldProps;
       });

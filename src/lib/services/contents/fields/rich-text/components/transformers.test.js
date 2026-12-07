@@ -133,6 +133,38 @@ describe('createTransformer', () => {
       expect(mockTextNode.replace).toHaveBeenCalledWith(expect.any(mockCustomNode));
     });
 
+    it('should leave the text as is if fromBlock throws', () => {
+      const transformer = createTransformer({
+        componentDef: {
+          ...mockComponentDef,
+          /**
+           * Fail to convert the match, like `decodeURI()` on a malformed URL.
+           * @throws {URIError} Always.
+           */
+          fromBlock: () => {
+            throw new URIError('URI malformed');
+          },
+        },
+        CustomNode: mockCustomNode,
+      });
+
+      const mockTextNode = { replace: vi.fn() };
+      const matchArray = ['{% test %E0 %}', '%E0'];
+
+      transformer.replace(mockTextNode, matchArray);
+
+      expect(mockTextNode.replace).not.toHaveBeenCalled();
+    });
+
+    it('should strip the sticky flag from pattern regex', () => {
+      const transformer = createTransformer({
+        componentDef: { ...mockComponentDef, pattern: /{% test (.+?) %}/y },
+        CustomNode: mockCustomNode,
+      });
+
+      expect(transformer.regExp.sticky).toBe(false);
+    });
+
     it('should use fromBlock when available', () => {
       const transformer = createTransformer({
         componentDef: mockComponentDef,
@@ -557,6 +589,56 @@ describe('createTransformer', () => {
         ).toEqual({ markdown: '<aside>Note</aside>\n\nNext', nodes: ['aside', 'paragraph'] });
       });
 
+      it('should convert every match of a sticky pattern', () => {
+        expect(
+          roundTrip(/^<aside>(?<text>[\s\S]*?)<\/aside>/y, '<aside>A</aside>\n\n<aside>B</aside>'),
+        ).toEqual({
+          markdown: '<aside>A</aside>\n\n<aside>B</aside>',
+          nodes: ['aside', 'aside'],
+        });
+      });
+
+      it('should leave the lines as text if fromBlock throws', () => {
+        const { editor } = createAsideEditor(/^<aside>([\s\S]*?)<\/aside>/);
+
+        const transformer = createTransformer({
+          componentDef: {
+            id: 'aside',
+            label: 'Aside',
+            fields: [{ name: 'text', widget: 'string' }],
+            pattern: /^<aside>([\s\S]*?)<\/aside>/,
+            /**
+             * Fail to convert the match, like `decodeURI()` on a malformed URL.
+             * @throws {URIError} Always.
+             */
+            fromBlock: () => {
+              throw new URIError('URI malformed');
+            },
+            /**
+             * Convert properties to block.
+             * @param {Record<string, any>} props Properties.
+             * @returns {string} Block string.
+             */
+            toBlock: ({ text }) => `<aside>${text}</aside>`,
+          },
+          CustomNode: AsideNode,
+        });
+
+        /** @type {string[]} */
+        let nodes = [];
+
+        editor.update(() => $convertFromMarkdownString('<aside>%E0</aside>', [transformer]), {
+          discrete: true,
+        });
+        editor.read(() => {
+          nodes = $getRoot()
+            .getChildren()
+            .map((node) => node.getType());
+        });
+
+        expect(nodes).toEqual(['paragraph']);
+      });
+
       it('should leave a match followed by text on its last line as text', () => {
         const pattern = /^<aside>(?<text>[\s\S]*?)<\/aside>/;
 
@@ -697,10 +779,12 @@ describe('createTransformer', () => {
      * Import the given Markdown with a mention component, then export it again.
      * @param {string} markdown Markdown.
      * @param {string} [trigger] Trigger text.
+     * @param {(match: RegExpMatchArray) => Record<string, any>} [fromBlock] Function to convert a
+     * match to properties.
      * @returns {{ markdown: string, nodes: string[][], props: Record<string, any>[] }} Exported
      * Markdown, the types of the nodes in each paragraph and the properties of the mentions.
      */
-    const roundTrip = (markdown, trigger) => {
+    const roundTrip = (markdown, trigger, fromBlock = undefined) => {
       const transformer = createTransformer({
         componentDef: {
           id: 'x-mention',
@@ -708,6 +792,7 @@ describe('createTransformer', () => {
           fields: [],
           // Without the trigger, any word would be a mention
           pattern: /@?(?<user>[a-z]+)/,
+          fromBlock,
           // eslint-disable-next-line jsdoc/require-jsdoc
           toBlock: ({ user = '' }) => `@${user}`,
           inlinePattern: { trigger },
@@ -766,6 +851,28 @@ describe('createTransformer', () => {
 
     it('should match the pattern across the text without a trigger', () => {
       expect(roundTrip('hi @bob', undefined).props).toEqual([{ user: 'hi' }, { user: 'bob' }]);
+    });
+
+    it('should keep an instance as text if fromBlock throws on it', () => {
+      /**
+       * Fail to convert one of the mentions.
+       * @param {RegExpMatchArray} match Match.
+       * @returns {Record<string, any>} Properties.
+       * @throws {Error} For `bob`.
+       */
+      const fromBlock = ({ groups: { user } }) => {
+        if (user === 'bob') {
+          throw new Error('Unknown user');
+        }
+
+        return { user };
+      };
+
+      expect(roundTrip('hi @bob, meet @alice', '@', fromBlock)).toEqual({
+        markdown: 'hi @bob, meet @alice',
+        nodes: [['text', 'x-mention']],
+        props: [{ user: 'alice' }],
+      });
     });
 
     it('should keep the text around an instance', () => {

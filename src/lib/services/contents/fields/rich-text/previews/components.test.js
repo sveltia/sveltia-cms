@@ -400,6 +400,20 @@ describe('buildMarkdownWithPreviews', () => {
       expect(markdown).toBe('<p>New</p><b>preview</b>');
     });
 
+    it('should leave the HTML as is if fromBlockHTML throws', () => {
+      const { markdown, previewMap } = build('<aside class="note">Hi</aside>', [
+        {
+          ...componentDefs[0],
+          fromBlockHTML: () => {
+            throw new URIError('URI malformed');
+          },
+        },
+      ]);
+
+      expect(markdown).toBe('<aside class="note">Hi</aside>');
+      expect(previewMap.size).toBe(0);
+    });
+
     it('should leave the HTML of a component without a preview as is', () => {
       const html = '<p><aside class="note">Hi</aside></p>';
       const { markdown, previewMap } = build(html, [{ ...componentDefs[0], toPreview: undefined }]);
@@ -879,6 +893,50 @@ describe('buildMarkdownWithPreviews', () => {
 
     expect(previewMap.size).toBe(2);
     expect(markdown).toBe('<div class="note">A</div> <div class="note">B</div>');
+  });
+
+  it('should find every instance with a sticky pattern', () => {
+    /** @type {import('$lib/types/public').EditorComponentDefinition[]} */
+    const componentDefs = [
+      {
+        id: 'note',
+        label: 'Note',
+        fields: [],
+        pattern: /\[note\](?<content>.*?)\[\/note\]/y,
+        toBlock: ({ content }) => `[note]${content}[/note]`,
+        toPreview: ({ content }) => `<div class="note">${content}</div>`,
+      },
+    ];
+
+    const { markdown } = buildMarkdownWithPreviews(
+      'Text [note]A[/note] [note]B[/note]',
+      componentDefs,
+    );
+
+    expect(markdown).toBe('Text <div class="note">A</div> <div class="note">B</div>');
+  });
+
+  it('should leave the syntax as text if fromBlock throws', () => {
+    /** @type {import('$lib/types/public').EditorComponentDefinition[]} */
+    const componentDefs = [
+      {
+        id: 'link',
+        label: 'Link',
+        fields: [],
+        pattern: /\[link (\S+)\]/,
+        fromBlock: (match) => ({ url: decodeURI(match[1]) }),
+        toBlock: ({ url }) => `[link ${url}]`,
+        toPreview: ({ url }) => `<a href="${url}">${url}</a>`,
+      },
+    ];
+
+    const { markdown, previewMap } = buildMarkdownWithPreviews(
+      '[link /a%E0.pdf] [link /b.pdf]',
+      componentDefs,
+    );
+
+    expect(markdown).toBe('[link /a%E0.pdf] <a href="/b.pdf">/b.pdf</a>');
+    expect(previewMap.size).toBe(1);
   });
 
   it('should reuse the cached global pattern across calls (globalPatternCache)', () => {
