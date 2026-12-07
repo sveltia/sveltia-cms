@@ -1,6 +1,6 @@
 {
   "name": "@sveltia/cms",
-  "version": "5.6.3",
+  "version": "5.6.4",
   "description": "A modern, lightweight, Git-based headless CMS. The successor to Netlify CMS and Decap CMS.",
   "keywords": [
     "cms",
