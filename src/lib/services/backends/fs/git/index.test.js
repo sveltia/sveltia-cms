@@ -735,6 +735,9 @@ describe('saveAndCommitChanges()', () => {
       ['ignoreCase = 1', true],
       ['ignoreCase = 0', false],
       ['ignorecase = 0', false],
+      ['ignorecase = 1', true],
+      // Git reads an empty value as false; isomorphic-git throws on it
+      ['ignorecase =', false],
     ])('%s: tracked with Git LFS: %s', async (line, tracked) => {
       setIgnoreCase(line);
       // The expectation is the same as Git’s
@@ -754,17 +757,6 @@ describe('saveAndCommitChanges()', () => {
         expect(git('show', '--name-status', '--format=', 'HEAD')).toBe(`A\t${path}`);
         expect(localGitNotice.current).toBeUndefined();
       }
-    });
-
-    test('reads a number isomorphic-git can’t convert as false (known issue)', async () => {
-      // Git reads it as true, but never writes it itself
-      setIgnoreCase('ignorecase = 1');
-      expect(git('check-attr', 'filter', '--', path)).toBe(`${path}: filter: lfs`);
-
-      const results = await saveAndCommit([{ action: 'create', path, data: 'JPEG\n' }]);
-
-      expect(results.sha).toBe(git('rev-parse', 'HEAD'));
-      expect(localGitNotice.current).toBeUndefined();
     });
   });
 

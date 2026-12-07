@@ -172,8 +172,8 @@ const isTrueConfigValue = (value) =>
  * Read a boolean option from the repository’s configuration the way Git does: `true`, `yes`, `on`
  * and a number other than zero are true, in any case, and an option that isn’t set is false.
  * The isomorphic-git library converts the value of a few options, such as `core.ignorecase`, to a
- * boolean, but throws on a number or an empty value, which Git never writes itself; such a value is
- * read as false.
+ * boolean, but throws on an empty value, which Git never writes itself, or any other it can’t
+ * convert; such a value is read as false, as Git reads an empty one.
  * @param {any} git Isomorphic-git module.
  * @param {GitFileSystem} fs File system.
  * @param {string} path Name of the option.
