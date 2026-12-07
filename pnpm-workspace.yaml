@@ -13,3 +13,9 @@ overrides:
   # Only the `legacy` entry point of `eslint-config-airbnb-extended` loads this unmaintained plugin;
   # its flat config uses `eslint-plugin-import-x` instead
   eslint-plugin-import: '-'
+
+patchedDependencies:
+  # Find the test iframe from its element rather than by its name, which Playwright may not have
+  # caught up with when the first command of a test file arrives: a random component test failed
+  # with “Frame was detached” or “Cannot find "vitest-iframe"”. Not fixed as of 5.2.0-beta.1
+  '@vitest/browser-playwright@5.1.2': patches/@vitest__browser-playwright@5.1.2.patch

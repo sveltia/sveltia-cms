@@ -1,0 +1,41 @@
+diff --git a/dist/index.js b/dist/index.js
+index 08671d52813ae3435b09a60ac5bdac3c6867d117..fc739b25fa77f35e229df3acef7a73372ea4c705 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1434,21 +1434,23 @@ class PlaywrightBrowserProvider {
+ 		return {
+ 			page,
+ 			context: this.contexts.get(sessionId),
+-			frame() {
+-				return new Promise((resolve, reject) => {
+-					const frame = page.frame("vitest-iframe");
++			async frame() {
++				// Look the test iframe up from its element rather than by its name. Playwright learns
++				// about frames from browser events, which can arrive after the first command the
++				// tester in a new iframe sends, as the two take different routes: the frame named
++				// `vitest-iframe` may then still be the one of the previous test file, already
++				// removed, or there may be none yet. Querying the page goes through the same route
++				// as those events, so by the time it answers, they have been handled
++				const element = await page.locator("iframe[data-vitest=\"true\"]").elementHandle({ timeout: 5e3 });
++				try {
++					const frame = await element.contentFrame();
+ 					if (frame) {
+-						return resolve(frame);
++						return frame;
+ 					}
+-					const timeout = setTimeout(() => {
+-						const err = new Error(`Cannot find "vitest-iframe" on the page. This is a bug in Vitest, please report it.`);
+-						reject(err);
+-					}, 1e3).unref();
+-					page.on("frameattached", (frame) => {
+-						clearTimeout(timeout);
+-						resolve(frame);
+-					});
+-				});
++				} finally {
++					await element.dispose();
++				}
++				throw new Error(`Cannot find "vitest-iframe" on the page. This is a bug in Vitest, please report it.`);
+ 			},
+ 			get iframe() {
+ 				return page.frameLocator("[data-vitest=\"true\"]");
