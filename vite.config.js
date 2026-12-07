@@ -1,3 +1,4 @@
+import { globSync, readFileSync } from 'fs';
 import { availableParallelism } from 'os';
 import path from 'path';
 
@@ -38,6 +39,42 @@ const TEST_EXCLUDE = [...defaultExclude, '.claude/**', 'e2e/**', 'scripts/real-c
  * that memory. A CI runner has fewer cores than the cap and is left alone.
  */
 const BROWSER_WORKERS = Math.max(Math.min(availableParallelism() - 1, 6), 1);
+
+/**
+ * Unit tests that switch the time zone. The other unit tests run in worker threads, which take
+ * about a third less time than the default child processes on this suite, but the time zone
+ * belongs to the whole process, and Node only applies a new `TZ` set on the main thread, so these
+ * files run in child processes of their own instead (`vitest doctor` reports threads as failing
+ * without this split). They’re found by any mention of the `TZ` variable, `process.env.TZ` or
+ * `vi.stubEnv('TZ', …)`, in the test file itself, so a new test that changes the time zone doesn’t
+ * have to be listed here, but one that leaves it to a helper module does. The list is made when
+ * the configuration loads, so restart watch mode after a test starts changing the time zone.
+ */
+const TIME_ZONE_TESTS = process.env.VITEST
+  ? globSync('src/**/*.test.js', { exclude: TEST_EXCLUDE })
+      .filter(
+        (file) =>
+          !file.endsWith('.svelte.test.js') &&
+          /env(?:\.TZ\b|\[\s*['"`]TZ['"`]\s*\])|stubEnv\(\s*['"`]TZ['"`]/.test(
+            readFileSync(file, 'utf8'),
+          ),
+      )
+      // Vitest takes the paths as globs, which need forward slashes on Windows too, and any glob
+      // character in a file name matched literally: a bracket class does that on every platform,
+      // where a backslash escape would be read as a path separator on Windows
+      .map((file) =>
+        file
+          .split(path.sep)
+          .join('/')
+          .replace(/[[{(*?]/g, '[$&]'),
+      )
+  : [];
+
+if (process.env.VITEST) {
+  // Format dates in UTC wherever the tests run. Set on the main thread rather than with the `env`
+  // test option, so it applies to the worker threads as well: a worker can’t change the time zone
+  process.env.TZ = 'UTC';
+}
 
 /**
  * Module resolution options shared by the CDN builds and the npm build.
@@ -192,16 +229,22 @@ export default defineConfig({
         lines: 100,
       },
     },
-    env: {
-      TZ: 'UTC',
-    },
     silent: true,
     projects: [
       {
         extends: true,
         test: {
           name: 'unit',
-          exclude: [...TEST_EXCLUDE, COMPONENT_TESTS],
+          exclude: [...TEST_EXCLUDE, COMPONENT_TESTS, ...TIME_ZONE_TESTS],
+          pool: 'threads',
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'unit-tz',
+          include: TIME_ZONE_TESTS,
+          pool: 'forks',
         },
       },
       {

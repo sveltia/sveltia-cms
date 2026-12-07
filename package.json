@@ -55,8 +55,8 @@
     "test:components:coverage": "NODE_OPTIONS=--no-experimental-webstorage vitest run --coverage --project browser --coverage.include='src/lib/components/**/*.svelte' --coverage.thresholds.branches=98.4",
     "test:e2e": "playwright test -c e2e/playwright.config.js",
     "test:e2e:ui": "playwright test -c e2e/playwright.config.js --ui",
-    "test:unit": "NODE_OPTIONS=--no-experimental-webstorage vitest run --project unit",
-    "test:unit:coverage": "NODE_OPTIONS=--no-experimental-webstorage vitest run --coverage --project unit",
+    "test:unit": "NODE_OPTIONS=--no-experimental-webstorage vitest run --project 'unit*'",
+    "test:unit:coverage": "NODE_OPTIONS=--no-experimental-webstorage vitest run --coverage --project 'unit*'",
     "test:watch": "NODE_OPTIONS=--no-experimental-webstorage vitest"
   },
   "dependencies": {
