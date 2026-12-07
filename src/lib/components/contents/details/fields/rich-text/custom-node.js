@@ -106,6 +106,8 @@ export const createCustomNodeClass = (componentDef) => {
     summary,
     thumbnail,
     fields,
+    pattern,
+    fromBlock,
     toBlock,
     toPreview,
     htmlSelector,
@@ -133,22 +135,74 @@ export const createCustomNodeClass = (componentDef) => {
   const block = guessTagName ? callWithEmptyProps(toBlock) : undefined;
   const tagName = guessTagName ? getTagName(preview, block) : undefined;
 
+  // Used to check whether a pasted element of that type is an instance of the component. Neither
+  // global nor sticky, so `lastIndex` isn’t carried over from one element to the next
+  const pastedElementPattern = tagName
+    ? new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, ''))
+    : undefined;
+
   /**
    * Get the field values of the component from the given element, using the `htmlSelector` and
    * `fromBlockHTML` options.
    * @param {HTMLElement} element Element.
    * @returns {Record<string, any> | undefined} Values, or `undefined` if the element is not an
-   * instance of the component.
+   * instance of the component, including when `fromBlockHTML` throws.
    */
-  const getPropsFromElement = (element) =>
-    element.matches(/** @type {string} */ (htmlSelector))
-      ? /** @type {(element: HTMLElement) => Record<string, any> | undefined} */ (fromBlockHTML)(
-          element,
-        )
-      : undefined;
+  const getPropsFromElement = (element) => {
+    if (!element.matches(/** @type {string} */ (htmlSelector))) {
+      return undefined;
+    }
+
+    try {
+      return /** @type {(element: HTMLElement) => Record<string, any> | undefined} */ (
+        fromBlockHTML
+      )(element);
+    } catch {
+      // Developer code can throw on unexpected HTML, e.g. `decodeURI()` on a malformed URL; leave
+      // the element to the editor rather than failing the whole import
+      return undefined;
+    }
+  };
 
   /**
-   * Genetic custom node.
+   * Get the field values of the component from a pasted element of the type its preview renders,
+   * for a component without the HTML syntax. The element is an instance of the component if its
+   * whole HTML matches the component’s `pattern`, or if every field is a primitive property of the
+   * element, e.g. `src` and `alt` of an `<img>`. Otherwise, it’s left to the editor, so a plain
+   * link stays a link rather than becoming a component that has lost the URL (#1225).
+   * @param {HTMLElement} element Element.
+   * @returns {Record<string, any> | undefined} Values, or `undefined` if the element is not an
+   * instance of the component.
+   */
+  const getPropsFromPastedElement = (element) => {
+    const html = element.outerHTML.trim();
+    const match = html.match(/** @type {RegExp} */ (pastedElementPattern));
+
+    if (match?.[0] === html) {
+      try {
+        return fromBlock?.(match) ?? match.groups ?? {};
+      } catch {
+        // `fromBlock` was written for Markdown, and can throw on the HTML; leave it to the editor
+        return undefined;
+      }
+    }
+
+    const values = /** @type {Record<string, any>} */ (element);
+
+    // Only a primitive property can be a field value, not a method like `click` or an object like
+    // `style`. A component without fields can’t tell its element from any other
+    if (
+      fields.length &&
+      fields.every(({ name }) => ['string', 'number', 'boolean'].includes(typeof values[name]))
+    ) {
+      return Object.fromEntries(fields.map(({ name }) => [name, values[name]]));
+    }
+
+    return undefined;
+  };
+
+  /**
+   * Generic custom node.
    * @augments {DecoratorNode<null>}
    * @see https://lexical.dev/docs/concepts/nodes#extending-decoratornode
    * @see https://github.com/facebook/lexical/blob/main/packages/lexical-playground/src/nodes/ImageNode.tsx
@@ -545,26 +599,31 @@ export const createCustomNodeClass = (componentDef) => {
       if (tagName) {
         /**
          * Conversion map item.
-         * @returns {DOMConversion} Conversion.
+         * @param {HTMLElement} element Element.
+         * @returns {DOMConversion | null} Conversion, or `null` if the element is not an
+         * instance of the component.
          */
-        conversionMap[tagName] = () => ({
-          /**
-           * Conversion.
-           * @param {HTMLElement} element Element.
-           * @returns {DOMConversionOutput} Output.
-           */
-          conversion: (element) => ({
-            node: new CustomNode(
-              Object.fromEntries(
-                fields.map(({ name }) => [
-                  name,
-                  /** @type {Record<string, any>} */ (element)[name] ?? '',
-                ]),
-              ),
-            ),
-          }),
-          priority: 3,
-        });
+        conversionMap[tagName] = (element) => {
+          const props = getPropsFromPastedElement(element);
+
+          if (!props) {
+            return null;
+          }
+
+          return {
+            /**
+             * Conversion.
+             * @returns {DOMConversionOutput} Output.
+             */
+            conversion: () => ({
+              node: new CustomNode(props),
+              // The content of the element is part of the component
+              // eslint-disable-next-line jsdoc/require-jsdoc
+              after: () => [],
+            }),
+            priority: 3,
+          };
+        };
       }
 
       return conversionMap;

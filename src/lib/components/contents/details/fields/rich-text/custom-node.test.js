@@ -665,6 +665,8 @@ describe('createCustomNodeClass', () => {
           { name: 'src', label: 'Source', widget: 'string' },
           { name: 'alt', label: 'Alt text', widget: 'string' },
         ],
+        pattern: /!\[(.*?)\]\((.*?)\)/,
+        fromBlock: (match) => ({ alt: match[1], src: match[2] }),
         /**
          * Convert properties to preview format.
          * @returns {string} Preview HTML.
@@ -683,58 +685,208 @@ describe('createCustomNodeClass', () => {
 
       expect(importDOM.img).toBeDefined();
 
-      const conversion = importDOM.img();
-
-      expect(conversion).toBeDefined();
-      expect(conversion.priority).toBe(3);
-
+      // The fields are properties of the element, though its HTML doesn’t match the pattern
       const mockElement = {
+        outerHTML: '<img src="test.jpg" alt="Test image">',
         src: 'test.jpg',
         alt: 'Test image',
       };
 
-      const result = conversion.conversion(mockElement);
+      const conversion = importDOM.img(mockElement);
+
+      expect(conversion).toBeDefined();
+      expect(conversion.priority).toBe(3);
+
+      const result = conversion.conversion();
 
       expect(result.node).toBeInstanceOf(CustomNode);
       expect(result.node.__props).toEqual({
         src: 'test.jpg',
         alt: 'Test image',
       });
+      // The content of the element is part of the component
+      expect(result.after()).toEqual([]);
     });
 
-    it('should handle fields with missing values in DOM conversion', () => {
+    it('should not take an object property of the element as a field value', () => {
       const componentWithTag = {
         ...mockComponentDef,
         fields: [
           { name: 'title', label: 'Title', widget: 'string' },
-          { name: 'missing', label: 'Missing', widget: 'string' },
+          { name: 'style', label: 'Style', widget: 'string' },
         ],
-        /**
-         * Convert properties to preview format.
-         * @returns {string} Preview HTML.
-         */
         toPreview: () => '<div>Test</div>',
-        /**
-         * Convert properties to block format.
-         * @returns {string} Block string.
-         */
         toBlock: () => '{% test %}',
       };
 
       const CustomNode = createCustomNodeClass(componentWithTag);
-      const importDOM = CustomNode.importDOM();
-      const conversion = importDOM.div();
 
       const mockElement = {
+        outerHTML: '<div title="Present">Test</div>',
         title: 'Present',
+        style: {},
       };
 
-      const result = conversion.conversion(mockElement);
+      expect(CustomNode.importDOM().div(mockElement)).toBeNull();
+    });
 
-      expect(result.node.__props).toEqual({
-        title: 'Present',
-        missing: '',
+    describe('File Link component from the docs (#1225)', () => {
+      const fileLinkDef = {
+        id: 'file-link',
+        label: 'File Link',
+        fields: [
+          { name: 'file', label: 'File', widget: 'file' },
+          { name: 'text', label: 'Text to Display', default: '{{file}}' },
+        ],
+        pattern: /<a href="([^"]+?)" data-file-link>([^\n]+?)<\/a>/,
+        fromBlock: (match) => ({ file: decodeURI(match[1]), text: match[2] }),
+        toBlock: (data) => `<a href="${data.file}" data-file-link>${data.text}</a>`,
+        toPreview: (data) => `<a href="${data.file}" data-file-link>${data.text}</a>`,
+      };
+
+      it('should leave a pasted plain link to the editor', () => {
+        const CustomNode = createCustomNodeClass(fileLinkDef);
+        const importDOM = CustomNode.importDOM();
+
+        expect(importDOM.a).toBeDefined();
+
+        // `text` is a property of an anchor, but `file` isn’t
+        const link = {
+          outerHTML: '<a href="https://example.com/">Example</a>',
+          href: 'https://example.com/',
+          text: 'Example',
+        };
+
+        expect(importDOM.a(link)).toBeNull();
       });
+
+      it('should convert a pasted element whose HTML matches the pattern', () => {
+        const CustomNode = createCustomNodeClass(fileLinkDef);
+        const importDOM = CustomNode.importDOM();
+
+        const link = {
+          outerHTML: '<a href="/files/my%20report.pdf" data-file-link>Report</a>',
+          href: 'https://example.com/files/my%20report.pdf',
+          text: 'Report',
+        };
+
+        const conversion = importDOM.a(link);
+
+        expect(conversion.priority).toBe(3);
+
+        const result = conversion.conversion();
+
+        expect(result.node).toBeInstanceOf(CustomNode);
+        expect(result.node.__props).toEqual({ file: '/files/my report.pdf', text: 'Report' });
+        // The content of the element is part of the component
+        expect(result.after()).toEqual([]);
+      });
+
+      it('should pass the capture groups to fromBlock with a global pattern', () => {
+        const CustomNode = createCustomNodeClass({
+          ...fileLinkDef,
+          pattern: /<a href="([^"]+?)" data-file-link>([^\n]+?)<\/a>/g,
+        });
+
+        const link = { outerHTML: '<a href="/a.pdf" data-file-link>A</a>' };
+        const result = CustomNode.importDOM().a(link).conversion();
+
+        expect(result.node.__props).toEqual({ file: '/a.pdf', text: 'A' });
+      });
+
+      it('should not convert an element that only contains a match', () => {
+        const CustomNode = createCustomNodeClass({
+          ...fileLinkDef,
+          toPreview: () => '<span>preview</span>',
+          pattern: /<a href="([^"]+?)" data-file-link>([^\n]+?)<\/a>/g,
+        });
+
+        const importDOM = CustomNode.importDOM();
+
+        const span = {
+          outerHTML: '<span><a href="/a.pdf" data-file-link>A</a></span>',
+        };
+
+        expect(importDOM.span(span)).toBeNull();
+      });
+    });
+
+    it('should leave an element to the editor if fromBlock throws', () => {
+      const CustomNode = createCustomNodeClass({
+        ...mockComponentDef,
+        fromBlock: (match) => ({ title: match.groups.missing.trim() }),
+        pattern: /<mark>(.*)<\/mark>/,
+        toPreview: () => '<mark></mark>',
+      });
+
+      expect(CustomNode.importDOM().mark({ outerHTML: '<mark>x</mark>' })).toBeNull();
+    });
+
+    it('should not take a method of the element as a field value', () => {
+      const CustomNode = createCustomNodeClass({
+        ...mockComponentDef,
+        fields: [
+          { name: 'title', label: 'Title', widget: 'string' },
+          { name: 'click', label: 'Click', widget: 'string' },
+        ],
+        toPreview: () => '<button></button>',
+      });
+
+      const button = { outerHTML: '<button title="t"></button>', title: 't', click: () => {} };
+
+      expect(CustomNode.importDOM().button(button)).toBeNull();
+    });
+
+    it('should convert every matching element with a sticky pattern', () => {
+      const CustomNode = createCustomNodeClass({
+        ...mockComponentDef,
+        pattern: /<mark>(.+)<\/mark>/y,
+        toPreview: () => '<mark></mark>',
+      });
+
+      const importDOM = CustomNode.importDOM();
+
+      expect(importDOM.mark({ outerHTML: '<mark>first</mark>' })).not.toBeNull();
+      expect(importDOM.mark({ outerHTML: '<mark>second</mark>' })).not.toBeNull();
+    });
+
+    it('should not convert an element to a component without fields', () => {
+      const CustomNode = createCustomNodeClass({
+        ...mockComponentDef,
+        fields: [],
+        pattern: /^---divider---$/,
+        toPreview: () => '<div class="divider"></div>',
+      });
+
+      expect(CustomNode.importDOM().div({ outerHTML: '<div>Pasted text</div>' })).toBeNull();
+    });
+
+    it('should use named capture groups without fromBlock', () => {
+      const CustomNode = createCustomNodeClass({
+        ...mockComponentDef,
+        fromBlock: undefined,
+        pattern: /<mark data-id="(?<title>[^"]+)"><\/mark>/,
+        toPreview: () => '<mark></mark>',
+      });
+
+      const result = CustomNode.importDOM()
+        .mark({ outerHTML: '<mark data-id="abc"></mark>' })
+        .conversion();
+
+      expect(result.node.__props).toEqual({ title: 'abc' });
+    });
+
+    it('should fall back to empty values without fromBlock or capture groups', () => {
+      const CustomNode = createCustomNodeClass({
+        ...mockComponentDef,
+        fromBlock: undefined,
+        pattern: /<hr class="break">/,
+        toPreview: () => '<hr>',
+      });
+
+      const result = CustomNode.importDOM().hr({ outerHTML: '<hr class="break">' }).conversion();
+
+      expect(result.node.__props).toEqual({});
     });
   });
 
@@ -860,6 +1012,19 @@ describe('createCustomNodeClass', () => {
       expect(
         conversionMap.img(mockElement(['figure.photo, p > img'], { dataset: { skip: '1' } })),
       ).toBeNull();
+    });
+
+    it('should skip an element fromBlockHTML throws on', () => {
+      const CustomNode = createCustomNodeClass({
+        ...htmlComponentDef,
+        fromBlockHTML: () => {
+          throw new URIError('URI malformed');
+        },
+      });
+
+      const conversionMap = CustomNode.importDOM();
+
+      expect(conversionMap.img(mockElement(['figure.photo, p > img']))).toBeNull();
     });
 
     it('should guess the element from the preview without the HTML options', () => {

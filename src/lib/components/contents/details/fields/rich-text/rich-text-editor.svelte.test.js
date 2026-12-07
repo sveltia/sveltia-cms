@@ -201,6 +201,47 @@ describe('RichTextEditor', () => {
     expect(props.currentValue).toContain('<a href="/about"><img src="/a.png" alt="A &amp; B"></a>');
   });
 
+  test('keeps a pasted link as a link with a component rendering a link (#1225)', async () => {
+    // The File Link example in the documentation, which has no HTML syntax
+    customComponentRegistry.set('file-link', {
+      id: 'file-link',
+      label: 'File Link',
+      fields: [
+        { name: 'file', label: 'File', widget: 'file' },
+        { name: 'text', label: 'Text to Display' },
+      ],
+      pattern: /<a href="([^"]+?)" data-file-link>([^\n]+?)<\/a>/,
+      // eslint-disable-next-line jsdoc/require-jsdoc
+      fromBlock: (match) => ({ file: decodeURI(match[1]), text: match[2] }),
+      // eslint-disable-next-line jsdoc/require-jsdoc
+      toBlock: (data) => `<a href="${data.file}" data-file-link>${data.text}</a>`,
+      // eslint-disable-next-line jsdoc/require-jsdoc
+      toPreview: (data) => `<a href="${data.file}" data-file-link>${data.text}</a>`,
+    });
+
+    try {
+      const { props } = await renderEditor('Hello');
+      const editor = page.getByRole('textbox');
+
+      await expect.poll(() => editor.element().textContent).toBe('Hello');
+      await userEvent.click(editor);
+      await userEvent.keyboard('{End}');
+
+      const clipboardData = new DataTransfer();
+
+      clipboardData.setData('text/html', '<p>See <a href="https://example.com/">Example</a></p>');
+      editor
+        .element()
+        .dispatchEvent(
+          new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }),
+        );
+      await expect.poll(() => props.currentValue).toContain('[Example](https://example.com/)');
+      expect(props.currentValue).not.toContain('data-file-link');
+    } finally {
+      customComponentRegistry.delete('file-link');
+    }
+  });
+
   test('follows an external change to the value', async () => {
     const { props } = await renderEditor('Hello');
 
