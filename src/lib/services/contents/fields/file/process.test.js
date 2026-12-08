@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { createDisplayBlobURL } from '$lib/services/assets/info';
 import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { allAssets } from '$lib/services/assets/state';
+import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
 
 import { processResource } from './process';
 
@@ -27,6 +28,7 @@ vi.mock('$lib/services/assets/info', () => ({
 
 vi.mock('$lib/services/integrations/media-libraries/default', async (importOriginal) => ({
   canConvertHEIC: vi.fn(() => false),
+  getAssetMetadataOptions: vi.fn(() => ({ enabled: false })),
   transformFile: vi.fn(),
   isAcceptedFile: /** @type {any} */ (await importOriginal()).isAcceptedFile,
   keepsFileFormat: /** @type {any} */ (await importOriginal()).keepsFileFormat,
@@ -389,6 +391,7 @@ describe('Test processResource()', () => {
     const source = { service: 'pexels', id: '1', url: 'https://www.pexels.com/photo/1/' };
 
     getGitHashMock.mockResolvedValue('git-hash');
+    vi.mocked(getAssetMetadataOptions).mockReturnValueOnce({ enabled: true });
 
     /** @type {any} */
     const draft = { files: {} };
@@ -397,7 +400,7 @@ describe('Test processResource()', () => {
       /** @type {any} */ ({
         draft,
         resource: { file: mockFile, folder: { name: 'uploads' }, credit, source },
-        libraryConfig: { metadata: true },
+        libraryConfig: {},
       }),
     );
 
@@ -418,11 +421,12 @@ describe('Test processResource()', () => {
     expect(otherDraft.files['blob:mock-url']).not.toHaveProperty('metadata');
 
     // Nothing to keep
+    vi.mocked(getAssetMetadataOptions).mockReturnValueOnce({ enabled: true });
     await processResource(
       /** @type {any} */ ({
         draft: otherDraft,
         resource: { file: mockFile, folder: { name: 'uploads' } },
-        libraryConfig: { metadata: true },
+        libraryConfig: {},
       }),
     );
 

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { assetUpdatesToast } from '$lib/services/assets/data';
 import {
   canEditAssetMetadata,
+  getAssetMetadataDefaultLocale,
   getAssetMetadataLocales,
   getAssetMetadataUpdates,
   saveAssetMetadata,
@@ -13,11 +14,11 @@ import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { lockedBranch } from '$lib/services/backends/branch-access';
 import { saveChanges } from '$lib/services/backends/save';
 import { cmsConfig } from '$lib/services/config';
-import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
+import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
 
 vi.mock('$lib/services/backends/save', () => ({ saveChanges: vi.fn() }));
 vi.mock('$lib/services/integrations/media-libraries/default', () => ({
-  getDefaultMediaLibraryOptions: vi.fn(() => ({ config: { metadata: false } })),
+  getAssetMetadataOptions: vi.fn(() => ({ enabled: false })),
 }));
 
 /**
@@ -46,18 +47,14 @@ describe('canEditAssetMetadata()', () => {
     const asset = /** @type {any} */ ({ path: 'static/a.jpg', folder: {} });
 
     expect(canEditAssetMetadata(asset)).toBe(false);
-    vi.mocked(getDefaultMediaLibraryOptions).mockReturnValue(
-      /** @type {any} */ ({ config: { metadata: true } }),
-    );
+    vi.mocked(getAssetMetadataOptions).mockReturnValue(/** @type {any} */ ({ enabled: true }));
     expect(canEditAssetMetadata(asset)).toBe(true);
     // A read-only folder
     expect(canEditAssetMetadata({ ...asset, folder: { readonly: true } })).toBe(false);
     // A user who can’t push to the branch, or an Open Authoring contributor
     lockedBranch.current = /** @type {any} */ ({ name: 'main' });
     expect(canEditAssetMetadata(asset)).toBe(false);
-    vi.mocked(getDefaultMediaLibraryOptions).mockReturnValue(
-      /** @type {any} */ ({ config: { metadata: false } }),
-    );
+    vi.mocked(getAssetMetadataOptions).mockReturnValue(/** @type {any} */ ({ enabled: false }));
   });
 });
 
@@ -72,6 +69,27 @@ describe('getAssetMetadataLocales()', () => {
     expect(getAssetMetadataLocales()).toEqual(['_default']);
     cmsConfig.current = /** @type {any} */ ({ i18n: { locales: ['en', 'ja'] } });
     expect(getAssetMetadataLocales()).toEqual(['en', 'ja']);
+  });
+});
+
+describe('getAssetMetadataDefaultLocale()', () => {
+  afterEach(() => {
+    cmsConfig.current = undefined;
+  });
+
+  test('gets the site’s default locale, or the default locale key', () => {
+    expect(getAssetMetadataDefaultLocale()).toBe('_default');
+    cmsConfig.current = /** @type {any} */ ({ i18n: { locales: ['en', 'ja'] } });
+    expect(getAssetMetadataDefaultLocale()).toBe('en');
+    cmsConfig.current = /** @type {any} */ ({
+      i18n: { locales: ['en', 'ja'], default_locale: 'ja' },
+    });
+    expect(getAssetMetadataDefaultLocale()).toBe('ja');
+    // Not one of the site’s locales
+    cmsConfig.current = /** @type {any} */ ({
+      i18n: { locales: ['en', 'ja'], default_locale: 'fr' },
+    });
+    expect(getAssetMetadataDefaultLocale()).toBe('en');
   });
 });
 

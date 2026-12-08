@@ -7,6 +7,7 @@ import {
 import { getAssetBlob } from '$lib/services/assets/info';
 import { backend } from '$lib/services/backends';
 import { FILE_READ_CONCURRENCY } from '$lib/services/utils/scheduling';
+import { createConcurrencyProbe } from '$lib/test/concurrency';
 
 vi.mock('$lib/services/assets/info', () => ({ getAssetBlob: vi.fn() }));
 vi.mock('$lib/services/backends', () => ({ backend: { current: undefined } }));
@@ -75,19 +76,11 @@ describe('createAssetMoveChanges()', () => {
   });
 
   test('reads a few assets at a time, keeping the order', async () => {
-    let reading = 0;
-    let maxReading = 0;
+    const probe = createConcurrencyProbe();
 
-    vi.mocked(getAssetBlob).mockImplementation(async (asset) => {
-      reading += 1;
-      maxReading = Math.max(maxReading, reading);
-      await new Promise((resolve) => {
-        setTimeout(resolve, 0);
-      });
-      reading -= 1;
-
-      return new Blob([asset.path]);
-    });
+    vi.mocked(getAssetBlob).mockImplementation(
+      probe.track(async (asset) => new Blob([asset.path])),
+    );
 
     const moves = Array.from({ length: FILE_READ_CONCURRENCY * 3 }, (_, index) => ({
       asset: createAsset({ path: `images/${index}.jpg` }),
@@ -96,7 +89,7 @@ describe('createAssetMoveChanges()', () => {
 
     const changes = await createAssetMoveChanges(moves);
 
-    expect(maxReading).toBe(FILE_READ_CONCURRENCY);
+    expect(probe.max).toBe(FILE_READ_CONCURRENCY);
     expect(changes.map(({ path }) => path)).toEqual(moves.map(({ path }) => path));
     expect(await /** @type {File} */ (changes[1].data).text()).toBe('images/1.jpg');
     expect(/** @type {File} */ (changes[1].data).name).toBe('photo.jpg');

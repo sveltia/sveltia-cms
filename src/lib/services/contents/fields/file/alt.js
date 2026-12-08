@@ -1,3 +1,4 @@
+import { getAssetMetadataDefaultLocale } from '$lib/services/assets/data/metadata';
 import {
   findComponentTextField,
   findNestedTextField,
@@ -73,12 +74,18 @@ export const getAltTextField = ({ draft, locale, valueStoreKey, componentName, k
  * @param {InternalLocaleCode} args.locale Locale being edited.
  * @param {AltTextField} args.target Field found with {@link getAltTextField}.
  * @param {Record<string, string>} args.alt Alternative text, keyed by locale. That of a monolingual
- * site is keyed by {@link DEFAULT_LOCALE_KEY}, which a multilingual site falls back to.
+ * site is keyed by {@link DEFAULT_LOCALE_KEY}, which a multilingual site falls back to. An entry
+ * without i18n on a multilingual site falls back to the site’s default locale.
  * @returns {boolean} Whether the field has been filled.
  */
 export const fillAltText = ({ draft, locale, target, alt }) => {
   const { valueStoreKey, keyPath, fieldConfig } = target;
-  const text = alt[locale] ?? alt[DEFAULT_LOCALE_KEY];
+
+  const text =
+    alt[locale] ??
+    alt[DEFAULT_LOCALE_KEY] ??
+    (locale === DEFAULT_LOCALE_KEY ? alt[getAssetMetadataDefaultLocale()] : undefined);
+
   const currentValue = draft[valueStoreKey][locale]?.[keyPath];
 
   if (!text || (typeof currentValue === 'string' && currentValue.trim())) {

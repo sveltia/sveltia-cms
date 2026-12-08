@@ -260,6 +260,22 @@ describe('getAiServices', () => {
     ]);
   });
 
+  it('should use the provider URL for a model with an empty URL', () => {
+    setProviders([
+      {
+        vendor: 'customendpoint',
+        name: 'Proxy',
+        url: 'https://llm.example/v1',
+        models: [{ id: 'm', url: '' }],
+      },
+    ]);
+
+    const service = getAiServices()['customendpoint:Proxy@https://llm.example'];
+
+    expect(service).toBeDefined();
+    expect(service.models[0].url ?? service.url).toBe('https://llm.example/v1');
+  });
+
   it('should append models to a built-in service and replace one with the same ID', () => {
     const [firstModel, ...otherModels] = builtInAiServices.anthropic.models;
 

@@ -8,7 +8,7 @@ import { saveChanges } from '$lib/services/backends/save';
 import { cmsConfig } from '$lib/services/config';
 import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/contents/collection/data';
 import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants';
-import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
+import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
 
 /**
  * @import {
@@ -30,9 +30,7 @@ import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-
  * @returns {boolean} Result.
  */
 export const canEditAssetMetadata = (asset) =>
-  getDefaultMediaLibraryOptions().config.metadata === true &&
-  !assetsLocked.current &&
-  !hasReadonlyAsset([asset]);
+  getAssetMetadataOptions().enabled && !assetsLocked.current && !hasReadonlyAsset([asset]);
 
 /**
  * Get the locales the alternative text of an asset is written in: the site’s locales, or
@@ -43,6 +41,18 @@ export const getAssetMetadataLocales = () => {
   const locales = cmsConfig.current?.i18n?.locales;
 
   return Array.isArray(locales) && locales.length ? locales : [DEFAULT_LOCALE_KEY];
+};
+
+/**
+ * Get the locale the alternative text of an asset is written in first, which an entry without i18n
+ * falls back to: the site’s default locale, or {@link DEFAULT_LOCALE_KEY} for a monolingual site.
+ * @returns {LocaleCode | typeof DEFAULT_LOCALE_KEY} Locale.
+ */
+export const getAssetMetadataDefaultLocale = () => {
+  const locales = getAssetMetadataLocales();
+  const defaultLocale = cmsConfig.current?.i18n?.default_locale;
+
+  return defaultLocale && locales.includes(defaultLocale) ? defaultLocale : locales[0];
 };
 
 /**

@@ -163,17 +163,6 @@
  * This option is available for compatibility with the Cloudinary and Uploadcare media storage
  * providers, but you can simply use the `multiple` option for the File/Image field types instead,
  * which takes precedence over this option.
- * @property {boolean} [metadata] Whether to keep the metadata of an asset, such as the credit and
- * source of a stock photo, in a JSON file of its own in the `.sveltia/media` folder, which mirrors
- * the repository, e.g. `.sveltia/media/static/images/photo.jpg.json`. The files are written when a
- * stock photo is imported. Whether or not the option is enabled, an existing metadata file is moved
- * or deleted along with its asset. Default: `false`.
- * @property {AssetMetadataField[]} [fields] Custom properties of the asset metadata, which are
- * shown and edited along with the credit, alternative text and the rest, and stored in the `fields`
- * object of the metadata file of an asset.
- * @property {AssetTagOptions} [tags] Collection whose entries are the tags an asset can be given
- * in its metadata, like the options of a Relation field. Without it, any tag can be entered, and
- * the tags already given to the other assets are suggested.
  * @see https://decapcms.org/docs/widgets/#File
  * @see https://decapcms.org/docs/widgets/#Image
  * @see https://sveltiacms.app/docs/fields/file
@@ -214,6 +203,35 @@
 /**
  * Configuration for the default media storage.
  * @typedef {SharedMediaLibraryOptions & DefaultMediaLibraryBaseConfig} DefaultMediaLibraryConfig
+ */
+
+/**
+ * Asset metadata options of the default media storage. They’re only available at the site level,
+ * as the metadata of an asset is shared by every field using the asset.
+ * @typedef {object} AssetMetadataOptions
+ * @property {boolean} [metadata] Whether to keep the metadata of an asset, such as the credit and
+ * source of a stock photo, in a JSON file of its own in the `.sveltia/media` folder, which mirrors
+ * the repository, e.g. `.sveltia/media/static/images/photo.jpg.json`. The files are written when a
+ * stock photo is imported. Whether or not the option is enabled, an existing metadata file is moved
+ * or deleted along with its asset. Default: `false`.
+ * @property {AssetMetadataField[]} [fields] Custom properties of the asset metadata, which are
+ * shown and edited along with the credit, alternative text and the rest, and stored in the `fields`
+ * object of the metadata file of an asset.
+ * @property {AssetTagOptions} [tags] Collection whose entries are the tags an asset can be given
+ * in its metadata, like the options of a Relation field. Without it, any tag can be entered, and
+ * the tags already given to the other assets are suggested.
+ */
+
+/**
+ * Site-level configuration for the default media storage.
+ * @typedef {DefaultMediaLibraryConfig & AssetMetadataOptions} GlobalDefaultMediaLibraryConfig
+ */
+
+/**
+ * Site-level options for the default media storage.
+ * @typedef {object} GlobalDefaultMediaLibrary
+ * @property {GlobalDefaultMediaLibraryConfig} [config] Configuration for the default media
+ * storage.
  */
 
 /**
@@ -390,7 +408,7 @@
 
 /**
  * Global legacy media storage option, which applies to the default media storage without a `name`.
- * @typedef {(DefaultMediaLibrary & { name?: 'default' }) | NamedLegacyMediaLibrary}
+ * @typedef {(GlobalDefaultMediaLibrary & { name?: 'default' }) | NamedLegacyMediaLibrary}
  * GlobalLegacyMediaLibrary
  */
 
@@ -438,8 +456,6 @@
  * its own widget. For the default media storage, these options can be overridden by the options in
  * `default.config` at the same level. Field-level `all` options take precedence over global
  * `default.config` options.
- * @property {(DefaultMediaLibrary & MediaLibrarySelectionOptions) | false} [default] Options for
- * the default media storage. Set to `false` to explicitly disable the default (internal) storage.
  * @property {(CloudinaryMediaLibrary & MediaLibrarySelectionOptions) | false} [cloudinary]
  * Options for the Cloudinary media storage. Set to `false` to explicitly disable.
  * @property {(UploadcareMediaLibrary & MediaLibrarySelectionOptions) | false} [uploadcare]
@@ -449,8 +465,12 @@
  */
 
 /**
- * Options of the cloud storages in the global `media_libraries` option.
+ * Options of the default and cloud storages in the global `media_libraries` option, which differ
+ * from the field-level ones.
  * @typedef {object} GlobalCloudMediaLibraries
+ * @property {(GlobalDefaultMediaLibrary & MediaLibrarySelectionOptions) | false} [default] Options
+ * for the default media storage. Set to `false` to explicitly disable the default (internal)
+ * storage.
  * @property {(S3MediaLibrary & MediaLibrarySelectionOptions) | false} [aws_s3] Options for the
  * Amazon S3 media storage. Set to `false` to explicitly disable.
  * @property {(AzureMediaLibrary & MediaLibrarySelectionOptions) | false} [azure_blob_storage]
@@ -472,9 +492,12 @@
  */
 
 /**
- * Options of the cloud storages in the field-level `media_libraries` option. Unlike the global
- * ones, they’re all optional.
+ * Options of the default and cloud storages in the field-level `media_libraries` option. Unlike
+ * the global ones, the cloud storage options are all optional, and the asset metadata options of
+ * the default storage aren’t available.
  * @typedef {object} FieldCloudMediaLibraries
+ * @property {(DefaultMediaLibrary & MediaLibrarySelectionOptions) | false} [default] Options for
+ * the default media storage. Set to `false` to explicitly disable the default (internal) storage.
  * @property {(Partial<S3MediaLibrary> & MediaLibrarySelectionOptions) | false} [aws_s3] Options
  * for the Amazon S3 media storage. Set to `false` to explicitly disable.
  * @property {(Partial<AzureMediaLibrary> & MediaLibrarySelectionOptions) | false}

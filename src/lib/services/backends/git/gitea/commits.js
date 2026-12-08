@@ -290,8 +290,10 @@ export const buildCommitFiles = async ({ changes, workflowBranch, landed }) => {
    */
   const savedShas = new Map();
 
-  await Promise.all(
-    changes.map(async ({ action, path, data }, index) => {
+  await runConcurrently(
+    [...changes.keys()],
+    async (index) => {
+      const { action, path, data } = changes[index];
       const landedSha = landed.get(path);
 
       if (landedSha === undefined || (action !== 'create' && action !== 'update')) {
@@ -305,7 +307,8 @@ export const buildCommitFiles = async ({ changes, workflowBranch, landed }) => {
       } else {
         files[index] = { ...files[index], operation: 'update', sha: landedSha };
       }
-    }),
+    },
+    { concurrency: FILE_READ_CONCURRENCY },
   );
 
   /** @type {FileAddition[]} */

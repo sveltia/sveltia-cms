@@ -1,7 +1,8 @@
 import { getAssetReferenceTarget } from '$lib/services/assets/reference-target';
 import { findEntriesByAssets } from '$lib/services/assets/references';
 import { allEntries } from '$lib/services/contents';
-import { getOrCreate } from '$lib/services/utils/cache';
+import { getOrCreate, memoizeOnSources } from '$lib/services/utils/cache';
+import { allUnpublishedEntries } from '$lib/services/workflow';
 
 /**
  * @import { Asset, Entry } from '$lib/types/private';
@@ -43,17 +44,40 @@ const lookUpUsage = (assets, entries) =>
     : [];
 
 /**
+ * Get every entry an asset may be used by: the entries on the configured branch, and the drafts on
+ * the Editorial Workflow pull requests along with the entries riding along with them, which would
+ * break when published if the asset were deleted in the meantime. The drafts of the pull requests
+ * contributors have opened from their forks are included too: they’re only searched, never shown or
+ * changed, so the worst they can do is keep an asset from being listed as unused. A list is only
+ * built again once either of them has changed, so the usage cache keyed by it stays valid.
+ * @returns {Entry[]} Entries.
+ */
+const getSearchedEntries = memoizeOnSources(
+  () => [allEntries.current, allUnpublishedEntries.current],
+  (entries, drafts) =>
+    drafts.length
+      ? [
+          ...entries,
+          ...drafts.flatMap((draft) => [
+            draft,
+            ...(draft.workflow.companions ?? []).map(({ entry }) => entry),
+          ]),
+        ]
+      : entries,
+);
+
+/**
  * Filter the given assets down to those no entry uses. Every entry is searched, including one no
- * collection lists, which the Info pane’s Used in list leaves out, but only in the field values
- * that list searches, so a file linked from a body, or used by the site’s templates, still counts
- * as unused.
+ * collection lists and an unpublished one, which the Info pane’s Used in list leaves out, but only
+ * in the field values that list searches, so a file linked from a body, or used by the site’s
+ * templates, still counts as unused.
  * @param {Asset[]} assets Assets.
  * @param {object} [options] Options.
  * @param {Entry[]} [options.entries] Entries to be searched.
  * @returns {Asset[]} Unused assets, in the order given, or {@link UNUSED_LOOKUP_FAILED} if the
  * lookup fails, so that no asset is offered for deletion without knowing whether it’s used.
  */
-export const filterUnusedAssets = (assets, { entries = allEntries.current } = {}) => {
+export const filterUnusedAssets = (assets, { entries = getSearchedEntries() } = {}) => {
   const cache = getOrCreate(usageCache, entries, () => new WeakMap());
   const uncached = assets.filter((asset) => !cache.has(asset));
   /** @type {boolean[]} */

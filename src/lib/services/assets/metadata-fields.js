@@ -1,7 +1,7 @@
 import { _ } from '@sveltia/i18n';
 import { isObject } from '@sveltia/utils/object';
 
-import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
+import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
 import { getOrCreate } from '$lib/services/utils/cache';
 
 /**
@@ -61,7 +61,7 @@ const fieldCache = new WeakMap();
  * @returns {NormalizedAssetMetadataField[]} Properties.
  */
 export const getAssetMetadataFields = () => {
-  const { fields } = getDefaultMediaLibraryOptions().config;
+  const { fields } = getAssetMetadataOptions();
 
   if (!fields?.length) {
     return [];

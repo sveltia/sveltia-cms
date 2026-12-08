@@ -4,6 +4,7 @@ import {
   canConvertHEIC,
   getAcceptedFileTypes,
   getAcceptedImageTypes,
+  getAssetMetadataOptions,
   getDefaultMediaLibraryOptions,
   isAcceptedFile,
   keepsFileFormat,
@@ -53,27 +54,29 @@ describe('integrations/media-libraries/default', () => {
     );
   });
 
-  describe('getDefaultMediaLibraryOptions', () => {
-    it('should return default options when no field config is provided', async () => {
+  describe('getAssetMetadataOptions', () => {
+    it('should read the site-level options only', async () => {
+      const { getMediaLibraryOptions } = await import('$lib/services/integrations/media-libraries');
+
+      vi.mocked(getMediaLibraryOptions).mockReturnValue({});
+      expect(getAssetMetadataOptions()).toEqual({
+        enabled: false,
+        fields: undefined,
+        tags: undefined,
+      });
+      expect(getMediaLibraryOptions).toHaveBeenCalledExactlyOnceWith();
+      vi.mocked(getMediaLibraryOptions).mockReturnValue(false);
+      expect(getAssetMetadataOptions().enabled).toBe(false);
+    });
+
+    it('should only enable the metadata when it’s set to true', async () => {
       const { getMediaLibraryOptions } = await import('$lib/services/integrations/media-libraries');
       const getMock = vi.mocked(getMediaLibraryOptions);
 
-      getMock.mockReturnValue({});
-
-      const result = getDefaultMediaLibraryOptions();
-
-      expect(result).toEqual({
-        enabled: true,
-        config: {
-          max_file_size: Infinity,
-          multiple: false,
-          slugify_filename: false,
-          transformations: undefined,
-          metadata: false,
-          fields: undefined,
-          tags: undefined,
-        },
-      });
+      getMock.mockReturnValue({ config: { metadata: true } });
+      expect(getAssetMetadataOptions().enabled).toBe(true);
+      getMock.mockReturnValue({ config: { metadata: 'yes' } });
+      expect(getAssetMetadataOptions().enabled).toBe(false);
     });
 
     it('should keep the custom metadata properties with a name and a known type', async () => {
@@ -91,14 +94,12 @@ describe('integrations/media-libraries/default', () => {
           ],
         },
       });
-      expect(getDefaultMediaLibraryOptions().config.fields).toEqual([
+      expect(getAssetMetadataOptions().fields).toEqual([
         { name: 'photographer' },
         { name: 'year', widget: 'number' },
       ]);
       // The same list for the same configuration
-      expect(getDefaultMediaLibraryOptions().config.fields).toBe(
-        getDefaultMediaLibraryOptions().config.fields,
-      );
+      expect(getAssetMetadataOptions().fields).toBe(getAssetMetadataOptions().fields);
     });
 
     it('should keep the tags option only when it names a collection', async () => {
@@ -107,21 +108,32 @@ describe('integrations/media-libraries/default', () => {
       const tags = { collection: 'tags' };
 
       getMock.mockReturnValue({ config: { tags } });
-      expect(getDefaultMediaLibraryOptions().config.tags).toBe(tags);
+      expect(getAssetMetadataOptions().tags).toBe(tags);
       getMock.mockReturnValue({ config: { tags: { collection: 1 } } });
-      expect(getDefaultMediaLibraryOptions().config.tags).toBeUndefined();
+      expect(getAssetMetadataOptions().tags).toBeUndefined();
       getMock.mockReturnValue({ config: { tags: 'tags' } });
-      expect(getDefaultMediaLibraryOptions().config.tags).toBeUndefined();
+      expect(getAssetMetadataOptions().tags).toBeUndefined();
     });
+  });
 
-    it('should only enable the metadata when it’s set to true', async () => {
+  describe('getDefaultMediaLibraryOptions', () => {
+    it('should return default options when no field config is provided', async () => {
       const { getMediaLibraryOptions } = await import('$lib/services/integrations/media-libraries');
       const getMock = vi.mocked(getMediaLibraryOptions);
 
-      getMock.mockReturnValue({ config: { metadata: true } });
-      expect(getDefaultMediaLibraryOptions().config.metadata).toBe(true);
-      getMock.mockReturnValue({ config: { metadata: 'yes' } });
-      expect(getDefaultMediaLibraryOptions().config.metadata).toBe(false);
+      getMock.mockReturnValue({});
+
+      const result = getDefaultMediaLibraryOptions();
+
+      expect(result).toEqual({
+        enabled: true,
+        config: {
+          max_file_size: Infinity,
+          multiple: false,
+          slugify_filename: false,
+          transformations: undefined,
+        },
+      });
     });
 
     it('should keep the string items of the folders option', async () => {
@@ -203,7 +215,6 @@ describe('integrations/media-libraries/default', () => {
           max_file_size: 500000,
           multiple: false,
           slugify_filename: true,
-          metadata: false,
           transformations: {
             jpeg: { format: 'webp' },
           },
@@ -242,9 +253,6 @@ describe('integrations/media-libraries/default', () => {
           multiple: false,
           slugify_filename: false,
           transformations: undefined,
-          metadata: false,
-          fields: undefined,
-          tags: undefined,
         },
       });
     });
@@ -264,9 +272,6 @@ describe('integrations/media-libraries/default', () => {
           multiple: false,
           slugify_filename: false,
           transformations: undefined,
-          metadata: false,
-          fields: undefined,
-          tags: undefined,
         },
       });
     });
@@ -294,7 +299,6 @@ describe('integrations/media-libraries/default', () => {
           max_file_size: 1024000,
           multiple: false,
           slugify_filename: true,
-          metadata: false,
           transformations: {
             jpeg: { format: 'webp', quality: 80 },
           },
@@ -323,9 +327,6 @@ describe('integrations/media-libraries/default', () => {
           multiple: false,
           slugify_filename: false,
           transformations: undefined,
-          metadata: false,
-          fields: undefined,
-          tags: undefined,
         },
       });
     });
@@ -351,9 +352,6 @@ describe('integrations/media-libraries/default', () => {
           multiple: false,
           slugify_filename: false,
           transformations: undefined,
-          metadata: false,
-          fields: undefined,
-          tags: undefined,
         },
       });
     });
@@ -379,9 +377,6 @@ describe('integrations/media-libraries/default', () => {
           multiple: false,
           slugify_filename: false,
           transformations: undefined,
-          metadata: false,
-          fields: undefined,
-          tags: undefined,
         },
       });
     });
@@ -417,9 +412,6 @@ describe('integrations/media-libraries/default', () => {
           multiple: false,
           slugify_filename: false,
           transformations: undefined,
-          metadata: false,
-          fields: undefined,
-          tags: undefined,
         },
       });
     });
@@ -457,9 +449,6 @@ describe('integrations/media-libraries/default', () => {
           multiple: false,
           slugify_filename: false,
           transformations: undefined,
-          metadata: false,
-          fields: undefined,
-          tags: undefined,
         },
       });
     });
@@ -495,9 +484,6 @@ describe('integrations/media-libraries/default', () => {
           multiple: true,
           slugify_filename: false,
           transformations: undefined,
-          metadata: false,
-          fields: undefined,
-          tags: undefined,
         },
       });
     });
@@ -510,9 +496,6 @@ describe('integrations/media-libraries/default', () => {
         config: {
           multiple: false,
           slugify_filename: true,
-          metadata: false,
-          fields: undefined,
-          tags: undefined,
         },
       });
 
@@ -535,7 +518,6 @@ describe('integrations/media-libraries/default', () => {
           max_file_size: Infinity,
           multiple: false,
           slugify_filename: true,
-          metadata: false,
           transformations: undefined,
         },
       });
@@ -570,9 +552,6 @@ describe('integrations/media-libraries/default', () => {
           multiple: false,
           slugify_filename: false,
           transformations: undefined,
-          metadata: false,
-          fields: undefined,
-          tags: undefined,
         },
       });
     });

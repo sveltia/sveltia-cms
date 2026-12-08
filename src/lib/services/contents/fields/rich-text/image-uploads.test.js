@@ -9,6 +9,7 @@ import {
   insertSelectedImages,
   sortDroppedImages,
 } from '$lib/services/contents/fields/rich-text/image-uploads';
+import { createConcurrencyProbe } from '$lib/test/concurrency';
 
 vi.mock('$lib/services/contents/fields/file/process', () => ({ processResource: vi.fn() }));
 vi.mock('$lib/services/contents/fields/file/resources', async (importOriginal) => ({
@@ -161,19 +162,15 @@ describe('image insertion', () => {
       const files = [...Array(6).keys()].map((i) => new File([`${i}`], `${i}.png`));
       /** @type {Map<File, (value: any) => void>} */
       const resolvers = new Map();
-      let inFlight = 0;
-      let maxInFlight = 0;
+      const probe = createConcurrencyProbe();
 
       vi.mocked(processResource).mockImplementation(
-        ({ resource }) =>
-          new Promise((resolve) => {
-            inFlight += 1;
-            maxInFlight = Math.max(maxInFlight, inFlight);
-            resolvers.set(/** @type {File} */ (resource.file), (value) => {
-              inFlight -= 1;
-              resolve(value);
-            });
-          }),
+        probe.track(
+          ({ resource }) =>
+            new Promise((resolve) => {
+              resolvers.set(/** @type {File} */ (resource.file), resolve);
+            }),
+        ),
       );
 
       const promise = insertInlineImages({
@@ -193,7 +190,7 @@ describe('image insertion', () => {
       });
 
       expect(await promise).toBe(true);
-      expect(maxInFlight).toBe(4);
+      expect(probe.max).toBe(4);
       expect(insertImage.mock.calls).toEqual(files.map((f, i) => [`/uploads/${i}.png`, f.name]));
     });
 

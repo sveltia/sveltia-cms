@@ -9,13 +9,13 @@ import {
   getSelectOptions,
   parseNumberText,
 } from '$lib/services/assets/metadata-fields';
-import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
+import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
 
 vi.mock('@sveltia/i18n', async () =>
   (await import('$lib/test/i18n')).createI18nMock({ values: true }),
 );
 vi.mock('$lib/services/integrations/media-libraries/default', () => ({
-  getDefaultMediaLibraryOptions: vi.fn(() => ({ config: {} })),
+  getAssetMetadataOptions: vi.fn(() => ({})),
 }));
 
 const FIELDS = [
@@ -44,15 +44,13 @@ const FIELDS = [
 
 describe('getAssetMetadataFields()', () => {
   afterEach(() => {
-    vi.mocked(getDefaultMediaLibraryOptions).mockReturnValue(/** @type {any} */ ({ config: {} }));
+    vi.mocked(getAssetMetadataOptions).mockReturnValue(/** @type {any} */ ({}));
   });
 
   test('gets the custom properties with their defaults filled in', () => {
     expect(getAssetMetadataFields()).toEqual([]);
 
-    vi.mocked(getDefaultMediaLibraryOptions).mockReturnValue(
-      /** @type {any} */ ({ config: { fields: FIELDS } }),
-    );
+    vi.mocked(getAssetMetadataOptions).mockReturnValue(/** @type {any} */ ({ fields: FIELDS }));
 
     const fields = getAssetMetadataFields();
 
@@ -185,13 +183,11 @@ describe('getSelectOptions()', () => {
 
 describe('getCustomFieldSearchText()', () => {
   afterEach(() => {
-    vi.mocked(getDefaultMediaLibraryOptions).mockReturnValue(/** @type {any} */ ({ config: {} }));
+    vi.mocked(getAssetMetadataOptions).mockReturnValue(/** @type {any} */ ({}));
   });
 
   test('gets the text values and the labels of the options', () => {
-    vi.mocked(getDefaultMediaLibraryOptions).mockReturnValue(
-      /** @type {any} */ ({ config: { fields: FIELDS } }),
-    );
+    vi.mocked(getAssetMetadataOptions).mockReturnValue(/** @type {any} */ ({ fields: FIELDS }));
 
     expect(getCustomFieldSearchText(undefined)).toEqual([]);
     expect(
@@ -211,9 +207,7 @@ describe('getCustomFieldSearchText()', () => {
 
     expect(fields).toEqual([]);
 
-    vi.mocked(getDefaultMediaLibraryOptions).mockReturnValue(
-      /** @type {any} */ ({ config: { fields: FIELDS } }),
-    );
+    vi.mocked(getAssetMetadataOptions).mockReturnValue(/** @type {any} */ ({ fields: FIELDS }));
 
     // The given empty list wins over the configured properties
     expect(getCustomFieldSearchText({ notes: 'Shot at dawn' }, fields)).toEqual([]);

@@ -3,9 +3,11 @@ import { isMediaKind } from '$lib/services/assets/kinds';
 import { getAssetReferenceTarget } from '$lib/services/assets/reference-target';
 import { getEntriesByAssets } from '$lib/services/assets/references';
 import { backend } from '$lib/services/backends';
+import { allEntries } from '$lib/services/contents';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
 import { getMediaMetadata } from '$lib/services/utils/media';
 import { encodePathSegments } from '$lib/services/utils/url';
+import { getPublishedVersion, unpublishedEntries } from '$lib/services/workflow';
 
 /**
  * @import { Asset, AssetDetails, Entry } from '$lib/types/private';
@@ -110,10 +112,25 @@ export const getAssetDetails = async (asset) => {
  * where a value like `images/photo.jpg` refers to a different file in each entry’s folder, so only
  * a value resolving to the asset refers to it.
  * @param {Asset} asset Asset.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.includeDrafts] Whether to search the unpublished entries on the
+ * Editorial Workflow pull requests as well, the ones the CMS shows in place of the published ones.
+ * An entry using the asset both as published and as a draft is listed once, as the draft, which is
+ * what the entry editor opens.
  * @returns {Promise<Entry[]>} List of entries using the asset.
  */
-export const getAssetUsedEntries = async (asset) => {
-  const [entries] = await getEntriesByAssets([getAssetReferenceTarget(asset)]);
+export const getAssetUsedEntries = async (asset, { includeDrafts = false } = {}) => {
+  const drafts = includeDrafts ? unpublishedEntries.current : [];
 
-  return entries;
+  const [entries] = await getEntriesByAssets([getAssetReferenceTarget(asset)], {
+    entries: drafts.length ? [...allEntries.current, ...drafts] : allEntries.current,
+  });
+
+  if (!drafts.length) {
+    return entries;
+  }
+
+  const replaced = new Set(entries.map(getPublishedVersion).filter(Boolean));
+
+  return entries.filter((entry) => !replaced.has(entry));
 };

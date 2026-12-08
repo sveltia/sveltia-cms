@@ -245,9 +245,12 @@ export const runSplitCommits = async ({
   let failureCount = 0;
   /** @type {R} */
   let result = /** @type {any} */ (undefined);
+  // Whether the last commit has gone through. A retry may leave the queue empty, e.g. when a commit
+  // with deletions only is sent again, so the queue alone can’t tell
+  let done = false;
 
   try {
-    do {
+    while (!done) {
       // The files still waiting, at the current commit size, make up the commits yet to be made
       reportCommits(
         commitCount,
@@ -278,8 +281,14 @@ export const runSplitCommits = async ({
           }
         }
 
-        // eslint-disable-next-line no-await-in-loop
-        if (group.length > 1 && isUploadFailure(ex) && (await isBranchUnmoved())) {
+        // Halving can’t make a group of empty files any smaller, which would be sent again forever
+        if (
+          group.length > 1 &&
+          groupSize > 0 &&
+          isUploadFailure(ex) &&
+          // eslint-disable-next-line no-await-in-loop
+          (await isBranchUnmoved())
+        ) {
           queue.unshift(...group);
           timedOutSize = Math.min(timedOutSize, groupSize);
           payloadSize = Math.floor(groupSize / 2);
@@ -297,6 +306,7 @@ export const runSplitCommits = async ({
 
       commitCount += 1;
       failureCount = 0;
+      done = isLast;
 
       if (getNextPayloadSize) {
         payloadSize = getNextPayloadSize({
@@ -310,7 +320,7 @@ export const runSplitCommits = async ({
         // eslint-disable-next-line no-await-in-loop
         await sleep(cooldown);
       }
-    } while (queue.length);
+    }
   } finally {
     clearSaveProgress();
   }

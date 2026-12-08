@@ -200,6 +200,15 @@ describe('pending configuration', () => {
     await expect(getPendingConfig(getSource(NEW_TEXT), SERVED)).resolves.toBeUndefined();
   });
 
+  test('ignores a failure to store it, as the change has been saved', async () => {
+    mockStorage.set.mockRejectedValueOnce(new Error('QuotaExceededError'));
+
+    await expect(
+      storePendingConfig({ url: URL, baseText: OLD_TEXT, repoText: OLD_TEXT, text: NEW_TEXT }),
+    ).resolves.toBeUndefined();
+    expect(store.has(PENDING_CONFIG_STORAGE_KEY)).toBe(false);
+  });
+
   test('is dropped when it fails to apply', async () => {
     await storePendingConfig({ url: URL, baseText: OLD_TEXT, repoText: OLD_TEXT, text: NEW_TEXT });
     await getPendingConfig(getSource(OLD_TEXT), SERVED);

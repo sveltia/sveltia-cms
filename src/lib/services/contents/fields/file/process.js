@@ -12,6 +12,7 @@ import { createAssetNameTemplate, getPendingFileName } from '$lib/services/asset
 import { processFile } from '$lib/services/assets/process';
 import { getSlugs } from '$lib/services/contents/draft/slugs';
 import {
+  getAssetMetadataOptions,
   isAcceptedFile,
   keepsFileFormat,
 } from '$lib/services/integrations/media-libraries/default';
@@ -461,7 +462,7 @@ const resolveFileResource = async ({ draft, resource, libraryConfig, accept, loc
   const template = replace ? undefined : libraryConfig?.filename_template;
 
   // The credit, source and license of a stock photo are saved along with the file if enabled
-  const metadata = libraryConfig?.metadata
+  const metadata = getAssetMetadataOptions().enabled
     ? createAssetMetadata({ credit, source, license })
     : undefined;
 

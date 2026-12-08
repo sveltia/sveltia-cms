@@ -10,6 +10,7 @@ import {
 } from '$lib/services/backends/git/gitlab/blobs';
 import { repository } from '$lib/services/backends/git/gitlab/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
+import { createConcurrencyProbe } from '$lib/test/concurrency';
 
 vi.mock('$lib/services/backends/git/gitlab/repository');
 vi.mock('$lib/services/backends/git/shared/api');
@@ -324,18 +325,10 @@ describe('GitLab blobs service', () => {
         vi.mocked(repository).isSelfHosted = isSelfHosted;
 
         const paths = Array.from({ length: batchSize * 10 }, (_, i) => `file${i}.md`);
-        let inFlight = 0;
-        let maxInFlight = 0;
+        const probe = createConcurrencyProbe();
 
-        vi.mocked(fetchGraphQL).mockImplementation(async (_query, variables) => {
-          inFlight += 1;
-          maxInFlight = Math.max(maxInFlight, inFlight);
-          await new Promise((resolve) => {
-            setTimeout(resolve, 0);
-          });
-          inFlight -= 1;
-
-          return {
+        vi.mocked(fetchGraphQL).mockImplementation(
+          probe.track(async (_query, variables) => ({
             project: {
               repository: {
                 blobs: {
@@ -348,13 +341,13 @@ describe('GitLab blobs service', () => {
                 },
               },
             },
-          };
-        });
+          })),
+        );
 
         const nodes = await fetchBlobNodes(paths, 'query { test }');
 
         expect(fetchGraphQL).toHaveBeenCalledTimes(10);
-        expect(maxInFlight).toBe(concurrency);
+        expect(probe.max).toBe(concurrency);
         expect(nodes.map(({ path }) => path)).toEqual(paths);
       },
     );

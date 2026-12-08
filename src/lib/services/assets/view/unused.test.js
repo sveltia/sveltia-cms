@@ -10,6 +10,7 @@ import { filterUnusedAssets, UNUSED_LOOKUP_FAILED } from './unused';
  */
 
 const mockAllEntries = vi.hoisted(() => ({ current: /** @type {any[]} */ ([]) }));
+const mockUnpublishedEntries = vi.hoisted(() => ({ current: /** @type {any[]} */ ([]) }));
 
 vi.mock('$lib/services/assets/reference-target', () => ({
   getAssetReferenceTarget: vi.fn(),
@@ -21,6 +22,10 @@ vi.mock('$lib/services/assets/references', () => ({
 
 vi.mock('$lib/services/contents', () => ({
   allEntries: mockAllEntries,
+}));
+
+vi.mock('$lib/services/workflow', () => ({
+  allUnpublishedEntries: mockUnpublishedEntries,
 }));
 
 /**
@@ -42,6 +47,7 @@ describe('assets/view/unused', () => {
   beforeEach(() => {
     usedPaths = new Set();
     mockAllEntries.current = [entry];
+    mockUnpublishedEntries.current = [];
 
     vi.mocked(getAssetReferenceTarget).mockImplementation((asset) =>
       asset.folder.entryRelative ? { asset } : { url: `/${asset.path}` },
@@ -111,6 +117,34 @@ describe('assets/view/unused', () => {
     mockAllEntries.current = [entry];
     expect(filterUnusedAssets(assets)).toEqual([]);
     expect(findEntriesByAssets).toHaveBeenCalledTimes(2);
+  });
+
+  it('searches the unpublished entries, including those from forks, and their companions too', () => {
+    const companion = /** @type {any} */ ({ id: 'author' });
+
+    const draft = /** @type {any} */ ({
+      id: 'draft',
+      workflow: { companions: [{ entry: companion }] },
+    });
+
+    const otherDraft = /** @type {any} */ ({ id: 'other-draft', workflow: {} });
+    const assets = [createAsset('a.jpg')];
+
+    mockUnpublishedEntries.current = [draft, otherDraft];
+    filterUnusedAssets(assets);
+    expect(findEntriesByAssets).toHaveBeenLastCalledWith([{ url: '/a.jpg' }], {
+      entries: [entry, draft, companion, otherDraft],
+    });
+
+    // The same list is searched, so nothing is looked up again until the drafts change
+    filterUnusedAssets(assets);
+    expect(findEntriesByAssets).toHaveBeenCalledTimes(1);
+    mockUnpublishedEntries.current = [draft];
+    filterUnusedAssets(assets);
+    expect(findEntriesByAssets).toHaveBeenCalledTimes(2);
+    expect(findEntriesByAssets).toHaveBeenLastCalledWith([{ url: '/a.jpg' }], {
+      entries: [entry, draft, companion],
+    });
   });
 
   it('searches the given entries', () => {

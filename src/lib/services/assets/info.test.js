@@ -2122,7 +2122,9 @@ describe('assets/info', () => {
       // A path relative to the entry would match the same path in any entry, so a value only
       // refers to the asset when it resolves to it
       expect(result).toEqual([]);
-      expect(vi.mocked(getEntriesByAssets)).toHaveBeenCalledWith([{ asset: entryRelativeAsset }]);
+      expect(vi.mocked(getEntriesByAssets)).toHaveBeenCalledWith([{ asset: entryRelativeAsset }], {
+        entries: expect.any(Array),
+      });
     });
 
     it('should look up the used entries by the public path of the asset', async () => {
@@ -2148,7 +2150,9 @@ describe('assets/info', () => {
 
       const result = await getAssetUsedEntries(assetWithHandle);
 
-      expect(vi.mocked(getEntriesByAssets)).toHaveBeenCalledWith([{ url: expect.any(String) }]);
+      expect(vi.mocked(getEntriesByAssets)).toHaveBeenCalledWith([{ url: expect.any(String) }], {
+        entries: expect.any(Array),
+      });
       expect(result).toContain(mockUsedEntry);
     });
 

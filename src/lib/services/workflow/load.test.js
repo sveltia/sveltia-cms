@@ -47,12 +47,31 @@ vi.mock('$lib/services/workflow/open-authoring', () => ({
   openAuthoringInitialized: { current: false },
 }));
 vi.mock('$lib/services/workflow/assets');
+
+const { loadingState, loadedState, finishLoading } = vi.hoisted(() => {
+  const loading = { current: false };
+  const loaded = { current: false };
+
+  return {
+    loadingState: loading,
+    loadedState: loaded,
+    /**
+     * Mark the entries as loaded, like `finishLoadingUnpublishedEntries()`.
+     */
+    finishLoading: () => {
+      loading.current = false;
+      loaded.current = true;
+    },
+  };
+});
+
 vi.mock('$lib/services/workflow', () => ({
   publishingBranches: { current: [] },
   allUnpublishedEntries: { current: [] },
-  unpublishedEntriesLoading: { current: false },
-  unpublishedEntriesLoaded: { current: false },
+  unpublishedEntriesLoading: loadingState,
+  unpublishedEntriesLoaded: loadedState,
   workflowEnabled: { current: undefined },
+  finishLoadingUnpublishedEntries: finishLoading,
 }));
 vi.mock('$lib/services/workflow/entries');
 
