@@ -131,6 +131,65 @@ describe('FieldPreview', () => {
     expect(getMargins('p:not([id])')).not.toEqual(['-16px', '-16px']);
   });
 
+  test('tints only the innermost field under the pointer', async () => {
+    const container = await renderPreview({
+      fieldConfig: {
+        name: 'author',
+        widget: 'object',
+        label: 'Author',
+        fields: [{ name: 'name', widget: 'string', label: 'Name' }],
+      },
+      values: { 'author.name': 'Jane' },
+    });
+
+    container.setAttribute('role', 'document');
+    container.style.setProperty('--sui-hover-background-color', 'black');
+    container.style.setProperty('--entry-preview-padding-inline', '16px');
+
+    const outer = page.getByRole('group').filter({ hasText: 'Author' }).first();
+    const inner = page.getByRole('group').filter({ hasText: 'Name' }).last();
+
+    await expect.element(inner).toBeInTheDocument();
+
+    /**
+     * Get the background color of a field preview.
+     * @param {string} keyPath Key path of the field.
+     * @returns {string} Color.
+     */
+    const getBackground = (keyPath) =>
+      getComputedStyle(
+        /** @type {Element} */ (container.querySelector(`section[data-key-path="${keyPath}"]`)),
+      ).backgroundColor;
+
+    await inner.hover();
+    await expect.poll(() => getBackground('author.name')).toBe('color(srgb 0 0 0 / 0.5)');
+    await expect.poll(() => getBackground('author')).toBe('rgba(0, 0, 0, 0)');
+
+    await outer.getByRole('heading', { name: 'Author' }).hover();
+    await expect.poll(() => getBackground('author')).toBe('color(srgb 0 0 0 / 0.5)');
+    await expect.poll(() => getBackground('author.name')).toBe('rgba(0, 0, 0, 0)');
+
+    // The subfields have the inline padding of their own, so the box has none
+    expect(
+      getComputedStyle(/** @type {Element} */ (container.querySelector('.items'))).paddingInline,
+    ).toBe('0px');
+
+    // A section in the content isn’t a field, so the field around it is tinted, and it isn’t padded
+    // like a field
+    container
+      .querySelector('section[data-key-path="author.name"]')
+      ?.insertAdjacentHTML('beforeend', '<section id="content">Content</section>');
+    await page.getByText('Content', { exact: true }).hover();
+    await expect.poll(() => getBackground('author.name')).toBe('color(srgb 0 0 0 / 0.5)');
+    expect(
+      getComputedStyle(/** @type {Element} */ (container.querySelector('#content')))
+        .backgroundColor,
+    ).toBe('rgba(0, 0, 0, 0)');
+    expect(
+      getComputedStyle(/** @type {Element} */ (container.querySelector('#content'))).paddingInline,
+    ).toBe('0px');
+  });
+
   test('falls back to the field name as the label, or hides it', async () => {
     expect(
       (await renderPreview({ fieldConfig: { name: 'title', widget: 'string' } })).querySelector(

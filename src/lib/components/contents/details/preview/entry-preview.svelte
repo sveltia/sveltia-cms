@@ -96,8 +96,8 @@
   [role='document'] {
     --entry-preview-padding-block: 8px;
     --entry-preview-padding-inline: 16px;
+    /* The inline padding is on each field, so the hover background covers the width */
     padding-block: var(--entry-preview-padding-block);
-    padding-inline: var(--entry-preview-padding-inline);
     /* Keep the content written by other users within the preview, even if it’s positioned */
     contain: paint;
   }

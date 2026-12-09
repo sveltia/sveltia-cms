@@ -96,8 +96,19 @@
 <style>
   :global([role='document']) section {
     overflow: hidden;
-    /* Don’t set margin here because it makes scroll sync bumpy */
-    padding: 12px 0;
+    /* Don’t set margin here because it makes scroll sync bumpy. The inline padding is here rather
+      than on the document, so the hover background covers the width */
+    padding: 12px var(--entry-preview-padding-inline);
+    transition: background-color 200ms;
+
+    /* Show which field a click would highlight: only the innermost one under the pointer, as a
+      click picks that one. Not on a touch screen, where the hover state sticks after a tap */
+
+    @media (hover: hover) {
+      &:hover:not(:has([data-key-path]:hover)) {
+        background-color: color-mix(in srgb, var(--sui-hover-background-color) 50%, transparent);
+      }
+    }
 
     h4 {
       color: var(--sui-secondary-foreground-color);
