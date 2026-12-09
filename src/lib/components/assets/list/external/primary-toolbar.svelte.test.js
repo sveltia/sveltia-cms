@@ -224,6 +224,21 @@ describe('PrimaryToolbar', () => {
     expect(page.getByRole('button', { name: 'Upload New Assets' }).elements()).toHaveLength(0);
   });
 
+  test('shows no actions for a service with its own widget', async () => {
+    selectedCloudService.current = createMockCloudService({
+      serviceId: 'imagekit',
+      serviceLabel: 'ImageKit',
+      authType: 'widget',
+    });
+
+    await render(PrimaryToolbar);
+
+    const toolbar = page.getByRole('toolbar', { name: 'Folder' });
+
+    await expect.element(toolbar).toHaveTextContent('ImageKit');
+    expect(toolbar.getByRole('button').elements()).toHaveLength(0);
+  });
+
   test('hides the upload button on a small screen until the list is loaded', async () => {
     env.isSmallScreen = true;
     externalAssets.current = undefined;
