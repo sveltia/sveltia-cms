@@ -1,8 +1,8 @@
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Modal } from '@sveltia/ui';
   import { onMount } from 'svelte';
 
+  import WidgetFrameModal from '$lib/components/assets/browser/widget-frame-modal.svelte';
   import {
     CONSOLE_BASE_URL,
     consoleLoaded,
@@ -64,31 +64,14 @@
 <svelte:window onmessage={onMessage} />
 
 {#if src}
-  <!-- Keep the content so that the iframe is not destroyed when the modal is closed -->
-  <Modal bind:open={dialogOpen.current} keepContent>
-    <iframe
-      {src}
-      id="cloudinary-iframe"
-      title={_('cloud_storage.cloudinary.iframe_title')}
-      allow="camera; storage-access"
-      sandbox="allow-same-origin allow-scripts allow-popups allow-forms
-        allow-storage-access-by-user-activation"
-      data-ml-id={mlId}
-    >
-    </iframe>
-  </Modal>
+  <WidgetFrameModal
+    bind:open={dialogOpen.current}
+    {src}
+    id="cloudinary-iframe"
+    title={_('cloud_storage.cloudinary.iframe_title')}
+    allow="camera; storage-access"
+    sandbox="allow-same-origin allow-scripts allow-popups allow-forms
+      allow-storage-access-by-user-activation"
+    data-ml-id={mlId}
+  />
 {/if}
-
-<style>
-  iframe {
-    display: block;
-    width: calc(100% - 32px);
-    height: calc(100% - 32px);
-    border: none;
-  }
-
-  /* Avoid scrolling issue https://github.com/sveltia/sveltia-cms/issues/824 */
-  :global(dialog[inert]) > iframe {
-    display: none;
-  }
-</style>

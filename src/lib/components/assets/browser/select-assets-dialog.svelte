@@ -13,11 +13,10 @@
   } from '@sveltia/ui';
   import { untrack } from 'svelte';
 
-  import CloudinaryPanel from '$lib/components/assets/browser/cloudinary-panel.svelte';
   import ExternalAssetsPanel from '$lib/components/assets/browser/external-assets-panel.svelte';
-  import ImagekitPanel from '$lib/components/assets/browser/imagekit-panel.svelte';
   import InternalAssetsPanel from '$lib/components/assets/browser/internal-assets-panel.svelte';
   import LocationSelector from '$lib/components/assets/browser/location-selector.svelte';
+  import WidgetPanel from '$lib/components/assets/browser/widget-panel.svelte';
   import CreateSubfolderDialog from '$lib/components/assets/list/create-subfolder-dialog.svelte';
   import NewFolderButton from '$lib/components/assets/list/new-folder-button.svelte';
   import ViewSwitcher from '$lib/components/common/page-toolbar/view-switcher.svelte';
@@ -839,19 +838,13 @@
         </EmptyState>
       {/if}
       {#each enabledExternalServiceEntries as [serviceId, serviceProps] (serviceId)}
-        {#if serviceId === 'cloudinary'}
-          <CloudinaryPanel
+        {#if serviceProps.authType === 'widget'}
+          <WidgetPanel
+            {serviceId}
             {kind}
             {fieldConfig}
             {multiple}
-            hidden={libraryName !== 'cloudinary'}
-            onSelect={onWidgetSelect}
-          />
-        {:else if serviceId === 'imagekit'}
-          <ImagekitPanel
-            {fieldConfig}
-            {multiple}
-            hidden={libraryName !== 'imagekit'}
+            hidden={libraryName !== serviceId}
             onSelect={onWidgetSelect}
           />
         {:else if libraryName === serviceId && filledPrefix.unresolved}

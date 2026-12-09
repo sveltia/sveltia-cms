@@ -7,6 +7,8 @@ import cloudinaryService, {
   getCloudConfig,
   getLibraryOptions,
   getMergedLibraryOptions,
+  getSelectedResources,
+  getWidgetConfig,
   isAssetURL,
   isEnabled,
   optionCacheMap,
@@ -253,6 +255,139 @@ describe('integrations/media-libraries/cloud/cloudinary', () => {
       cmsConfig.current = undefined;
 
       expect(getLibraryOptions()).toBeUndefined();
+    });
+  });
+
+  describe('getWidgetConfig', () => {
+    beforeEach(() => {
+      optionCacheMap.clear();
+    });
+
+    it('passes the supported options on, with the field’s options taking precedence', () => {
+      cmsConfig.current = /** @type {any} */ ({
+        media_libraries: {
+          cloudinary: {
+            config: {
+              cloud_name: mockCloudName,
+              api_key: mockApiKey,
+              multiple: false,
+              max_files: 5,
+              folder: { path: 'photos' },
+              theme: { palette: {} },
+            },
+          },
+        },
+      });
+
+      const fieldConfig = /** @type {any} */ ({ name: 'image', widget: 'image', max: 3 });
+
+      // An Image field shows images only
+      expect(getWidgetConfig({ fieldConfig, kind: 'image', multiple: true })).toEqual({
+        theme: { palette: {} },
+        multiple: true,
+        max_files: 3,
+        folder: { path: 'photos', resource_type: 'image' },
+      });
+      // The site’s limit applies without the field’s own
+      expect(getWidgetConfig()).toEqual({
+        theme: { palette: {} },
+        multiple: false,
+        max_files: 5,
+        folder: { path: 'photos', resource_type: undefined },
+      });
+    });
+
+    it('falls back to the defaults', () => {
+      // A File field shows every type of file, rather than the raw files only
+      expect(getWidgetConfig()).toEqual({
+        multiple: false,
+        max_files: 20,
+        folder: { path: '', resource_type: undefined },
+      });
+    });
+
+    it('keeps the configured resource type', () => {
+      cmsConfig.current = /** @type {any} */ ({
+        media_libraries: {
+          cloudinary: { config: { cloud_name: mockCloudName, folder: { resource_type: 'video' } } },
+        },
+      });
+
+      // Even for an Image field, the configured type wins
+      expect(getWidgetConfig({ kind: 'image' }).folder).toEqual({
+        path: '',
+        resource_type: 'video',
+      });
+    });
+  });
+
+  describe('getSelectedResources', () => {
+    beforeEach(() => {
+      optionCacheMap.clear();
+    });
+
+    it('prefers the transformed URL by default', () => {
+      expect(
+        getSelectedResources([
+          {
+            public_id: 'a',
+            secure_url: 'https://res.cloudinary.com/demo/a.png',
+            derived: [{ secure_url: 'https://res.cloudinary.com/demo/c_fill/a.png' }],
+          },
+          { public_id: 'b', secure_url: 'https://res.cloudinary.com/demo/b.png' },
+        ]),
+      ).toEqual([
+        { url: 'https://res.cloudinary.com/demo/c_fill/a.png' },
+        { url: 'https://res.cloudinary.com/demo/b.png' },
+      ]);
+    });
+
+    it('outputs the file name only, as configured for the field', () => {
+      const fieldConfig = /** @type {any} */ ({
+        name: 'image',
+        widget: 'image',
+        media_libraries: { cloudinary: { output_filename_only: true } },
+      });
+
+      // The folder is kept, and the name isn’t percent-encoded, as with Decap CMS
+      expect(
+        getSelectedResources(
+          [
+            {
+              public_id: 'blog/my hero',
+              format: 'png',
+              secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/blog/my%20hero.png',
+            },
+            // A raw file has no format, as its public ID has the extension already
+            {
+              public_id: 'docs/guide.txt',
+              secure_url: 'https://res.cloudinary.com/demo/raw/upload/v1/docs/guide.txt',
+            },
+          ],
+          fieldConfig,
+        ),
+      ).toEqual([{ url: 'blog/my hero.png' }, { url: 'docs/guide.txt' }]);
+    });
+
+    it('outputs the original URL if transformations aren’t used', () => {
+      const fieldConfig = /** @type {any} */ ({
+        name: 'photo',
+        widget: 'image',
+        media_libraries: { cloudinary: { use_transformations: false } },
+      });
+
+      expect(
+        getSelectedResources(
+          [
+            {
+              public_id: 'b',
+              secure_url: 'https://res.cloudinary.com/demo/b.png',
+              derived: [{ secure_url: 'https://res.cloudinary.com/demo/c_fill/b.png' }],
+            },
+          ],
+          fieldConfig,
+        ),
+      ).toEqual([{ url: 'https://res.cloudinary.com/demo/b.png' }]);
     });
   });
 

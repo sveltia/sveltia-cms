@@ -8,7 +8,11 @@ import {
 import { createRawState } from '$lib/services/utils/state.svelte';
 
 /**
- * @import { MediaLibraryService } from '$lib/types/private';
+ * @import {
+ * MediaLibraryAssetKind,
+ * MediaLibraryService,
+ * SelectedResource,
+ * } from '$lib/types/private';
  * @import { CloudinaryMediaLibrary, CmsConfig, MediaField } from '$lib/types/public';
  */
 
@@ -143,6 +147,78 @@ export const isAssetURL = (url) => {
   const { cloudName } = getCloudConfig();
 
   return !!cloudName && url.startsWith(`https://res.cloudinary.com/${cloudName}/`);
+};
+
+/**
+ * Get the configuration to send to the Cloudinary Media Library widget for a field: the supported
+ * `config` options, with the `multiple` and `max_files` options taken from the field.
+ * @param {object} [args] Arguments.
+ * @param {MediaField} [args.fieldConfig] Field configuration.
+ * @param {MediaLibraryAssetKind} [args.kind] Asset kind.
+ * @param {boolean} [args.multiple] Whether to allow selecting multiple files.
+ * @returns {Record<string, any>} Widget configuration.
+ * @see https://cloudinary.com/documentation/media_library_widget#options
+ */
+export const getWidgetConfig = ({ fieldConfig, kind, multiple = false } = {}) => {
+  // The merged options always have the `config` object
+  const { config } = /** @type {{ config: Record<string, any> }} */ (
+    getMergedLibraryOptions(fieldConfig)
+  );
+
+  const { folder } = config;
+
+  return {
+    ...Object.fromEntries(Object.entries(config).filter(([key]) => CONFIG_PROPS.includes(key))),
+    multiple,
+    max_files: fieldConfig?.max ?? config.max_files ?? 20,
+    folder: {
+      path: folder?.path ?? '',
+      // The resource type filters the view. The configured one wins; otherwise an Image field shows
+      // images only, while a File field shows every type, as a PDF file is an image and a video
+      // file a video on Cloudinary. An `undefined` type is left out of the message
+      resource_type: folder?.resource_type ?? kind,
+    },
+  };
+};
+
+/**
+ * @typedef {object} CloudinaryAsset
+ * @property {string} public_id Public ID, including the folder.
+ * @property {string} [format] File format, which a raw file doesn’t have.
+ * @property {string} secure_url HTTPS URL.
+ * @property {{ secure_url: string }[]} [derived] Transformed versions of the asset.
+ */
+
+/**
+ * Get the files to insert from the assets picked in the Cloudinary Media Library widget, as the
+ * `output_filename_only` and `use_transformations` options say.
+ * @param {CloudinaryAsset[]} assets Picked assets.
+ * @param {MediaField} [fieldConfig] Field configuration.
+ * @returns {SelectedResource[]} Files to insert.
+ */
+export const getSelectedResources = (assets, fieldConfig) => {
+  const {
+    output_filename_only: outputFilenameOnly = false,
+    use_transformations: useTransformations = true,
+  } = getMergedLibraryOptions(fieldConfig);
+
+  return assets.map((asset) => {
+    const { secure_url: url } = asset;
+
+    if (outputFilenameOnly) {
+      // Like Decap CMS, output the public ID, which includes the folder, with the format as the
+      // extension. A raw file has no format, as its public ID ends with the extension already
+      const { public_id: publicId, format } = asset;
+
+      return { url: format ? `${publicId}.${format}` : publicId };
+    }
+
+    if (useTransformations) {
+      return { url: asset.derived?.[0]?.secure_url ?? url };
+    }
+
+    return { url };
+  });
 };
 
 /**

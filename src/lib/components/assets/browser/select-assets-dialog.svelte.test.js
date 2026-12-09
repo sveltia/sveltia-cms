@@ -1764,7 +1764,11 @@ describe('SelectAssetsDialog', () => {
         enabledCloudServiceEntries: [
           [
             'cloudinary',
-            createMockCloudService({ serviceId: 'cloudinary', serviceLabel: 'Cloudinary' }),
+            createMockCloudService({
+              serviceId: 'cloudinary',
+              serviceLabel: 'Cloudinary',
+              authType: 'widget',
+            }),
           ],
         ],
       });
