@@ -12,7 +12,7 @@
     getNumberInputValue,
     isFloatType,
   } from '$lib/services/contents/fields/number/helpers';
-  import { syncValues } from '$lib/services/utils/state.svelte';
+  import { deferUnlessDestroyed, syncValues } from '$lib/services/utils/state.svelte';
 
   /**
    * @import { FieldEditorProps } from '$lib/types/private';
@@ -67,6 +67,9 @@
     (value) => getNumberInputValue({ currentValue: value, fieldConfig, inputValue: getInput() }),
     (input) => getNumberFieldValue({ inputValue: input, fieldConfig }),
   );
+
+  // Ensure synchronization on blur, unless the blur comes from the editor being torn down
+  const handleBlur = deferUnlessDestroyed(updateInput);
 </script>
 
 <NumberInput
@@ -83,8 +86,5 @@
   oninput={(event) => {
     inputText = /** @type {HTMLInputElement} */ (event.target).value;
   }}
-  onblur={() => {
-    // Ensure synchronization on blur
-    updateInput();
-  }}
+  onblur={handleBlur}
 />

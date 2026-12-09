@@ -153,6 +153,27 @@ describe('DateTimeEditor', () => {
     await expect.poll(() => input.value).toBe('2024-02-01');
   });
 
+  test('leaves the input alone if it’s focused again right after losing focus', async () => {
+    const { props, container } = await renderEditor({
+      config: { time_format: false },
+      currentValue: '2024-01-15',
+    });
+
+    const input = getInput(container);
+
+    input.focus();
+    props.currentValue = '2024-02-01';
+    await tick();
+    // The sync on blur runs after the input has been focused again
+    input.blur();
+    input.focus();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    expect(input.value).toBe('2024-01-15');
+    input.blur();
+  });
+
   test('fills in the current date', async () => {
     vi.setSystemTime(new Date('2024-06-01T12:00:00Z'));
 
