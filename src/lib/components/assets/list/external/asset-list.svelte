@@ -3,6 +3,7 @@
   import { EmptyState } from '@sveltia/ui';
 
   import CloudinaryPanel from '$lib/components/assets/browser/cloudinary-panel.svelte';
+  import ImagekitPanel from '$lib/components/assets/browser/imagekit-panel.svelte';
   import AssetListContainer from '$lib/components/assets/list/asset-list-container.svelte';
   import AssetListItem from '$lib/components/assets/list/external/asset-list-item.svelte';
   import SubfolderListItem from '$lib/components/assets/list/external/subfolder-list-item.svelte';
@@ -37,10 +38,13 @@
 </script>
 
 {#if service.authType === 'widget'}
-  <!-- Cloudinary doesn’t allow API access from the browser, so its own widget is used instead -->
+  <!-- Cloudinary and ImageKit don’t allow API access from the browser, so their own widgets are
+  used instead -->
   <ListContainer aria-label={_('asset_list')}>
     {#if service.serviceId === 'cloudinary'}
       <CloudinaryPanel onSelect={() => undefined} />
+    {:else if service.serviceId === 'imagekit'}
+      <ImagekitPanel onSelect={() => undefined} />
     {/if}
   </ListContainer>
 {:else if !hasAuthInfo(service) || externalAssetsError.current}

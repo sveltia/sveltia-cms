@@ -44,7 +44,7 @@
 
 /**
  * Cloud media storage name.
- * @typedef {'cloudinary' | 'uploadcare' | 'azure_blob_storage' | S3MediaLibraryName}
+ * @typedef {'cloudinary' | 'imagekit' | 'uploadcare' | 'azure_blob_storage' | S3MediaLibraryName}
  * CloudMediaLibraryName
  */
 
@@ -265,6 +265,22 @@
  */
 
 /**
+ * Options for the [ImageKit media storage](https://sveltiacms.app/docs/media/imagekit).
+ * @typedef {object} ImageKitMediaLibrary
+ * @property {string} [url_endpoint] URL endpoint of the ImageKit account, e.g.
+ * `https://ik.imagekit.io/your_imagekit_id`, found on the URL Endpoints page of the ImageKit
+ * dashboard. Required. It tells the files on ImageKit apart from those linked from elsewhere.
+ * @property {Record<string, any>} [config] Settings to be passed to the ImageKit Media Library
+ * widget as its `mlSettings`, such as `initialView`, `toolbar`, `loginViaSSO` and
+ * `widgetImagekitId`. A field-level `config` is merged over the site-level one. See the [ImageKit
+ * documentation](https://github.com/imagekit-developer/embeddable-media-library#usage) for a full
+ * list of available settings. The `multiple` setting is overridden by the field’s own `multiple`
+ * option, and `maxFiles` by the field’s `max` option. Default `maxFiles`: `20`. The widget opens
+ * the root folder unless `initialView` is set; a `searchQuery` or `fileType` view is a search,
+ * which offers no way to upload files.
+ */
+
+/**
  * Settings for the [Uploadcare media storage](https://sveltiacms.app/docs/media/uploadcare).
  * @typedef {object} UploadcareMediaLibrarySettings
  * @property {boolean} [autoFilename] Whether to append a file name to an output URL. Default:
@@ -387,8 +403,8 @@
 
 /**
  * Supported cloud media storage options.
- * @typedef {CloudinaryMediaLibrary | UploadcareMediaLibrary | S3MediaLibrary | AzureMediaLibrary}
- * CloudMediaLibrary
+ * @typedef {CloudinaryMediaLibrary | ImageKitMediaLibrary | UploadcareMediaLibrary |
+ * S3MediaLibrary | AzureMediaLibrary} CloudMediaLibrary
  */
 
 /**
@@ -400,6 +416,7 @@
  * Options of a named media storage in the legacy `media_library` option, identified by its `name`,
  * so the options are checked against those of that storage.
  * @typedef {(CloudinaryMediaLibrary & { name: 'cloudinary' }) |
+ * (ImageKitMediaLibrary & { name: 'imagekit' }) |
  * (UploadcareMediaLibrary & { name: 'uploadcare' }) |
  * (S3MediaLibrary & { name: S3MediaLibraryName }) |
  * (AzureMediaLibrary & { name: 'azure_blob_storage' }) |
@@ -423,6 +440,7 @@
  * over the global options of the same storage, so the options the storage requires, such as an S3
  * `bucket`, can be left to the global ones.
  * @typedef {(CloudinaryMediaLibrary & { name: 'cloudinary' }) |
+ * (ImageKitMediaLibrary & { name: 'imagekit' }) |
  * (UploadcareMediaLibrary & { name: 'uploadcare' }) |
  * (Partial<S3MediaLibrary> & { name: S3MediaLibraryName }) |
  * (Partial<AzureMediaLibrary> & { name: 'azure_blob_storage' }) |
@@ -452,12 +470,14 @@
  * field levels.
  * @typedef {object} CommonMediaLibraries
  * @property {SharedMediaLibraryOptions} [all] Default options that apply to the default media
- * storage and to files uploaded to the cloud storage services, except for Cloudinary, which uses
- * its own widget. For the default media storage, these options can be overridden by the options in
- * `default.config` at the same level. Field-level `all` options take precedence over global
- * `default.config` options.
+ * storage and to files uploaded to the cloud storage services, except for Cloudinary and ImageKit,
+ * which use their own widgets. For the default media storage, these options can be overridden by
+ * the options in `default.config` at the same level. Field-level `all` options take precedence over
+ * global `default.config` options.
  * @property {(CloudinaryMediaLibrary & MediaLibrarySelectionOptions) | false} [cloudinary]
  * Options for the Cloudinary media storage. Set to `false` to explicitly disable.
+ * @property {(ImageKitMediaLibrary & MediaLibrarySelectionOptions) | false} [imagekit] Options for
+ * the ImageKit media storage. Set to `false` to explicitly disable.
  * @property {(UploadcareMediaLibrary & MediaLibrarySelectionOptions) | false} [uploadcare]
  * Options for the Uploadcare media storage. Set to `false` to explicitly disable.
  * @property {StockMediaLibrary | false} [stock_assets] Options for the unified stock photo/video

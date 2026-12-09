@@ -15,6 +15,7 @@
 
   import CloudinaryPanel from '$lib/components/assets/browser/cloudinary-panel.svelte';
   import ExternalAssetsPanel from '$lib/components/assets/browser/external-assets-panel.svelte';
+  import ImagekitPanel from '$lib/components/assets/browser/imagekit-panel.svelte';
   import InternalAssetsPanel from '$lib/components/assets/browser/internal-assets-panel.svelte';
   import LocationSelector from '$lib/components/assets/browser/location-selector.svelte';
   import CreateSubfolderDialog from '$lib/components/assets/list/create-subfolder-dialog.svelte';
@@ -357,6 +358,12 @@
   const isCloudLibrary = $derived(
     cloudServiceEntries.map(([serviceId]) => serviceId).includes(libraryName),
   );
+  /** Whether the selected cloud storage service provides its own widget, like Cloudinary. */
+  const isWidgetLibrary = $derived(
+    cloudServiceEntries.some(
+      ([serviceId, { authType }]) => serviceId === libraryName && authType === 'widget',
+    ),
+  );
   /** Field configuration for the selected service, with its `prefix` option filled, if any. */
   const filledPrefix = $derived(
     fillLibraryPrefix({
@@ -368,7 +375,7 @@
   );
   /** Whether the files on the selected cloud storage service can be browsed and uploaded here. */
   const canBrowseCloudLibrary = $derived(
-    isCloudLibrary && libraryName !== 'cloudinary' && !filledPrefix.unresolved,
+    isCloudLibrary && !isWidgetLibrary && !filledPrefix.unresolved,
   );
   const isStockLibrary = $derived(
     enabledStockAssetProviderEntries
@@ -591,6 +598,17 @@
     // A stock asset service may need to know which of its assets have been used
     externalAssetsPanel?.trackDownloads();
     onSelect?.(getInsertedResources({ resources: selectedResources, targetFolderPath }));
+  };
+
+  /**
+   * Insert the files picked in a cloud storage service’s own widget, like Cloudinary’s, and close
+   * the dialog.
+   * @param {SelectedResource[]} resources Picked files.
+   */
+  const onWidgetSelect = (resources) => {
+    selectedResources = resources;
+    onOk();
+    open = false;
   };
 
   $effect(() => {
@@ -827,12 +845,14 @@
             {fieldConfig}
             {multiple}
             hidden={libraryName !== 'cloudinary'}
-            onSelect={(resources) => {
-              // Close the dialog after selection
-              selectedResources = resources;
-              onOk();
-              open = false;
-            }}
+            onSelect={onWidgetSelect}
+          />
+        {:else if serviceId === 'imagekit'}
+          <ImagekitPanel
+            {fieldConfig}
+            {multiple}
+            hidden={libraryName !== 'imagekit'}
+            onSelect={onWidgetSelect}
           />
         {:else if libraryName === serviceId && filledPrefix.unresolved}
           <EmptyState>

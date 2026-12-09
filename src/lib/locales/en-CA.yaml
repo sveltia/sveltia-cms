@@ -2553,6 +2553,10 @@ cloud_storage:
     auth_key_label: API Secret
     open_library: Open Cloudinary
 
+  imagekit:
+    iframe_title: ImageKit media library
+    open_library: Open ImageKit
+
   uploadcare:
     auth_key_label: API Secret Key
 

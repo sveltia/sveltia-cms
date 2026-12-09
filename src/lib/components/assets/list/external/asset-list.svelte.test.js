@@ -18,6 +18,7 @@ import {
   activated as cloudinaryActivated,
   dialogOpen as cloudinaryDialogOpen,
 } from '$lib/services/integrations/media-libraries/cloud/cloudinary';
+import { widgetRequest } from '$lib/services/integrations/media-libraries/cloud/imagekit';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { createMockCloudService, createMockExternalAsset } from '$lib/test/config';
 import { createFileDropEvent } from '$lib/test/drop';
@@ -224,5 +225,16 @@ describe('AssetList', () => {
     );
     await expect.poll(() => cloudinaryDialogOpen.current).toBe(false);
     cloudinaryActivated.current = false;
+
+    // So does ImageKit, whose selection is of no interest either
+    selectedCloudService.current = createMockCloudService({
+      authType: 'widget',
+      serviceId: 'imagekit',
+    });
+    await page.getByRole('button', { name: 'Open ImageKit' }).click();
+    expect(
+      widgetRequest.current?.onSelect([{ url: 'https://ik.imagekit.io/demo/a.jpg' }]),
+    ).toBeUndefined();
+    widgetRequest.current = undefined;
   });
 });

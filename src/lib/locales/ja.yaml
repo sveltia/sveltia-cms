@@ -2442,6 +2442,10 @@ cloud_storage:
     auth_key_label: API Secret
     open_library: Cloudinary を開く
 
+  imagekit:
+    iframe_title: ImageKit メディアライブラリ
+    open_library: ImageKit を開く
+
   uploadcare:
     auth_key_label: API Secret Key
 

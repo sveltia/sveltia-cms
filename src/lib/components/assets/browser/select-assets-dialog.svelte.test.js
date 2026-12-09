@@ -21,6 +21,7 @@ import {
   activated as cloudinaryActivated,
   dialogOpen as cloudinaryDialogOpen,
 } from '$lib/services/integrations/media-libraries/cloud/cloudinary';
+import { widgetRequest as imagekitWidgetRequest } from '$lib/services/integrations/media-libraries/cloud/imagekit';
 import { allStockAssetProviders } from '$lib/services/integrations/media-libraries/stock';
 import { env } from '$lib/services/user/env.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
@@ -1790,6 +1791,41 @@ describe('SelectAssetsDialog', () => {
     } finally {
       cloudinaryActivated.current = false;
     }
+  });
+
+  test('opens the ImageKit widget, and closes once assets are picked', async () => {
+    await initTestConfig({
+      media_libraries: { imagekit: { url_endpoint: 'https://ik.imagekit.io/demo' } },
+    });
+    imagekitWidgetRequest.current = undefined;
+
+    const { props, onSelect } = await renderDialog({
+      enabledCloudServiceEntries: [
+        [
+          'imagekit',
+          createMockCloudService({
+            serviceId: 'imagekit',
+            serviceLabel: 'ImageKit',
+            authType: 'widget',
+          }),
+        ],
+      ],
+    });
+
+    const dialog = page.getByRole('dialog');
+
+    await dialog.getByRole('option', { name: 'ImageKit' }).click();
+    // The widget lists the files, so there is nothing to search, view or upload in the dialog
+    expect(dialog.getByRole('searchbox').elements()).toHaveLength(0);
+    await dialog.getByRole('button', { name: 'Open ImageKit' }).click();
+    expect(imagekitWidgetRequest.current?.settings).toEqual({ multiple: false });
+
+    imagekitWidgetRequest.current?.onSelect([{ url: 'https://ik.imagekit.io/demo/a.jpg' }]);
+    await vi.waitFor(() =>
+      expect(onSelect).toHaveBeenCalledWith([{ url: 'https://ik.imagekit.io/demo/a.jpg' }]),
+    );
+    expect(props.open).toBe(false);
+    imagekitWidgetRequest.current = undefined;
   });
 
   test('opens the file picker to upload', async () => {
