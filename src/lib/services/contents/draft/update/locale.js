@@ -7,7 +7,6 @@ import { getRenewedUniqueValue } from '$lib/services/contents/draft/create/uniqu
 import { getDefaultValues } from '$lib/services/contents/draft/defaults';
 import { getAliasesKey, removeAliases } from '$lib/services/contents/entry/aliases';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
-import { isKeyPathWithin } from '$lib/services/contents/entry/key-paths';
 import { TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getDuplicateKeysFieldKeyPaths } from '$lib/services/contents/fields/key-value/duplicate-keys';
 import { getPairsFromContent, setPairs } from '$lib/services/contents/fields/key-value/pairs';
@@ -15,12 +14,11 @@ import { getLocalizedFieldValue } from '$lib/services/contents/fields/locale';
 import { getInitialValue as getInitialUuidValue } from '$lib/services/contents/fields/uuid/helpers';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import {
-  isFieldI18nDisabled,
   isFieldLocalized,
   isFieldMirrored,
   isFieldTranslatable,
 } from '$lib/services/contents/i18n/fields';
-import { isDuplicatedField } from '$lib/services/contents/i18n/shared-values';
+import { isDuplicatedField, isFieldInLocale } from '$lib/services/contents/i18n/shared-values';
 
 /**
  * @import { EntryDraft, FlattenedEntryContent, InternalLocaleCode } from '$lib/types/private';
@@ -46,7 +44,8 @@ import { isDuplicatedField } from '$lib/services/contents/i18n/shared-values';
  *
  * A field nested in a List or Object field with the `duplicate` strategy is duplicated along with
  * it, even without the strategy of its own. Pass the draft and the key path to have that taken into
- * account, so that a list item or object added to such a field reaches every locale.
+ * account, so that a list item or object added to such a field reaches every locale. The default
+ * locale then comes first, so the callback can use its updated values for the other locales.
  * @param {object} args Arguments.
  * @param {Record<InternalLocaleCode, FlattenedEntryContent> | undefined} args.valueStore Value
  * store to update, e.g. `draft.currentValues`, keyed by locale.
@@ -83,8 +82,12 @@ export const forEachTargetLocale = ({ valueStore, locale, i18n, draft, keyPath }
   const matchesListItems =
     duplicated && getFieldArgs ? getListItemMatcher({ fieldConfig, getFieldArgs }) : () => true;
 
+  const entries = Object.entries(valueStore ?? {}).sort(
+    ([a], [b]) => Number(b === draft?.defaultLocale) - Number(a === draft?.defaultLocale),
+  );
+
   suspendAutoDuplication(() => {
-    Object.entries(valueStore ?? {}).forEach(([_locale, valueMap]) => {
+    entries.forEach(([_locale, valueMap]) => {
       if (_locale === locale || (duplicated && matchesListItems(valueMap))) {
         callback(valueMap, _locale);
       }
@@ -209,11 +212,20 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
 
   const newContent = { ...toRaw(content), ...sourceContent };
   const getFieldArgs = getDraftFieldArgs(draft, { valueMap: newContent });
-  /** @type {string[]} */
-  const noI18nFieldKeys = [];
 
   // Process the merged content
   Object.keys(newContent).forEach((keyPath) => {
+    // Remove the value of a field that isn’t localized, or belongs to a List or Object field that
+    // isn’t. A property that isn’t in the configuration at all is copied as is
+    if (
+      getField({ ...getFieldArgs, keyPath: keyPath.split('.')[0] }) &&
+      !isFieldInLocale({ getFieldArgs, locale: targetLanguage, defaultLocale, keyPath })
+    ) {
+      delete newContent[keyPath];
+
+      return;
+    }
+
     const field = getField({ ...getFieldArgs, keyPath });
 
     if (!field) {
@@ -223,8 +235,7 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
     const { widget: fieldType = 'text' } = field;
 
     // A field without an `i18n` option of its own is duplicated along with a List or Object field
-    // using the `duplicate` or `sync` strategy, so it has to be kept rather than removed as
-    // non-i18n
+    // using the `duplicate` or `sync` strategy
     const i18n =
       field.i18n ??
       (isDuplicatedField({ fieldConfig: field, getFieldArgs: { ...getFieldArgs, keyPath } })
@@ -282,12 +293,6 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
     // source locale, otherwise the subfields will not be saved in the current locale
     if (fieldType === 'object' && isFieldLocalized(i18n) && sourceContent[keyPath] !== null) {
       delete newContent[keyPath];
-    }
-
-    // Remove the field if i18n is disabled
-    if (isFieldI18nDisabled(i18n) || noI18nFieldKeys.some((key) => isKeyPathWithin(keyPath, key))) {
-      delete newContent[keyPath];
-      noI18nFieldKeys.push(keyPath);
     }
   });
 

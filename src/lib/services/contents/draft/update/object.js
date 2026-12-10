@@ -93,46 +93,33 @@ export const addObjectFields = ({
         });
   };
 
-  /** @type {[FlattenedEntryContent, InternalLocaleCode][]} */
-  const targets = [];
-
+  // The default locale comes first, which the values of the other locales are copied from
   forEachTargetLocale({ valueStore, locale, i18n, draft, keyPath }, (valueMap, targetLocale) => {
-    targets.push([valueMap, targetLocale]);
-  });
+    // The type has to be there first, as the subfields are resolved from it
+    if (type) {
+      valueMap[`${keyPath}.${typeKey}`] = type;
+    }
 
-  // Start with the default locale, which the values of the other locales are copied from
-  targets.sort(([, a], [, b]) => Number(b === defaultLocale) - Number(a === defaultLocale));
+    const newValueMap = componentValues ?? getNewValues(targetLocale);
+    const existingKeys = Object.keys(valueMap).filter((key) => key.startsWith(`${keyPath}.`));
 
-  // Avoid triggering the Proxy’s i18n duplication strategy for descendant fields
-  suspendAutoDuplication(() => {
-    targets.forEach(([valueMap, targetLocale]) => {
-      // The type has to be there first, as the subfields are resolved from it
-      if (type) {
-        valueMap[`${keyPath}.${typeKey}`] = type;
-      }
+    // A locale may already hold the object, so leave out the `null` or placeholder of a nested
+    // object or list that has values there, which would be lost on save, and the values of one
+    // that has been left empty there
+    const newValues = Object.fromEntries(
+      Object.entries(newValueMap).filter(
+        ([key]) =>
+          !existingKeys.some(
+            (existingKey) => isKeyPathWithin(existingKey, key) || isKeyPathWithin(key, existingKey),
+          ),
+      ),
+    );
 
-      const newValueMap = componentValues ?? getNewValues(targetLocale);
-      const existingKeys = Object.keys(valueMap).filter((key) => key.startsWith(`${keyPath}.`));
+    // Apply the new values through the Proxy, keeping any value already there
+    Object.assign(valueMap, toRaw({ ...newValues, ...valueMap }));
 
-      // A locale may already hold the object, so leave out the `null` or placeholder of a nested
-      // object or list that has values there, which would be lost on save, and the values of one
-      // that has been left empty there
-      const newValues = Object.fromEntries(
-        Object.entries(newValueMap).filter(
-          ([key]) =>
-            !existingKeys.some(
-              (existingKey) =>
-                isKeyPathWithin(existingKey, key) || isKeyPathWithin(key, existingKey),
-            ),
-        ),
-      );
-
-      // Apply the new values through the Proxy, keeping any value already there
-      Object.assign(valueMap, toRaw({ ...newValues, ...valueMap }));
-
-      // Disable validation
-      delete valueMap[keyPath];
-    });
+    // Disable validation
+    delete valueMap[keyPath];
   });
 };
 

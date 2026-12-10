@@ -1918,6 +1918,7 @@ describe('Test serializeContent()', () => {
         kvt: { name: 'kvt', widget: 'keyvalue', i18n: true },
         o: { name: 'o', widget: 'object', i18n: true },
         'o.kv': { name: 'kv', widget: 'keyvalue' },
+        'o.on': { name: 'on', widget: 'keyvalue', i18n: true },
         'o.off': { name: 'off', widget: 'keyvalue', i18n: false },
         p: { name: 'p', widget: 'object' },
         'p.kv': { name: 'kv', widget: 'keyvalue', i18n: true },
@@ -1926,7 +1927,7 @@ describe('Test serializeContent()', () => {
         'items.0.kv': { name: 'kv', widget: 'keyvalue' },
       };
 
-      const keyPaths = ['kv', 'kvt', 'o.kv', 'o.off', 'p.kv', 'items.*.kv'];
+      const keyPaths = ['kv', 'kvt', 'o.kv', 'o.on', 'o.off', 'p.kv', 'items.*.kv'];
 
       getField.mockImplementation(({ keyPath }) => fieldMap[keyPath]);
 
@@ -1938,7 +1939,7 @@ describe('Test serializeContent()', () => {
       expect(serializeContent({ draft, locale: 'en', valueMap: { ...valueMap } })).toEqual({
         kv: {},
         kvt: {},
-        o: { kv: {}, off: {} },
+        o: { kv: {}, on: {}, off: {} },
         p: { kv: {} },
         items: [{ kv: {} }],
       });
@@ -1948,7 +1949,7 @@ describe('Test serializeContent()', () => {
       vi.mocked(createKeyPathList).mockReturnValueOnce(keyPaths);
       expect(serializeContent({ draft, locale: 'fr', valueMap: { ...valueMap } })).toEqual({
         kvt: {},
-        o: { kv: {} },
+        o: { on: {} },
         items: [{ kv: {} }],
       });
 

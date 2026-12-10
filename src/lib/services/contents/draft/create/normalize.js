@@ -13,7 +13,8 @@ import { MEDIA_FIELD_TYPES, STRING_VALUE_FIELD_TYPES } from '$lib/services/conte
 import { syncDuplicateKeys } from '$lib/services/contents/fields/key-value/duplicate-keys';
 import { alignPairOrder } from '$lib/services/contents/fields/key-value/pairs';
 import { hasRequiredSingleItem } from '$lib/services/contents/fields/list/defaults';
-import { getListFieldInfo, isPairedList } from '$lib/services/contents/fields/list/helpers';
+import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
+import { isPairedList } from '$lib/services/contents/fields/list/pairing';
 import { getFlatSubFields } from '$lib/services/contents/fields/list/subfields';
 import { getLocalizedFieldValue } from '$lib/services/contents/fields/locale';
 import {
@@ -650,6 +651,7 @@ export const normalizeContent = ({
   defaultLocale,
   defaultLocaleContent,
   fillDefaults = true,
+  inheritedI18n,
 }) => {
   const index = indexContent(content);
 
@@ -658,6 +660,7 @@ export const normalizeContent = ({
       field,
       keyPath: field.name,
       fillDefaults,
+      inheritedI18n,
       content,
       index,
       locale,

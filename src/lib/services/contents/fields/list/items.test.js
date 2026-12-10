@@ -86,6 +86,58 @@ describe('createListItem()', () => {
     expect(valueList).toEqual([{ name: 'Alice', __sc_item_original_key_path: 'authors.0' }]);
   });
 
+  test('shares the values of the default locale’s new item in a duplicated list', () => {
+    /** @type {import('$lib/types/public').Field[]} */
+    const fields = [
+      { name: 'title', widget: 'string', i18n: true, default: 'Untitled' },
+      { name: 'order', widget: 'number', i18n: false, default: 1 },
+      { name: 'icon', widget: 'string', default: 'star' },
+      { name: 'id', widget: 'hidden', default: '{{uuid}}', i18n: 'duplicate' },
+      { name: 'link', widget: 'object', fields: [{ name: 'url', widget: 'string', default: '/' }] },
+      {
+        name: 'alt',
+        widget: 'string',
+        i18n: 'duplicate_if_empty',
+        default_localized: { en: 'None', de: 'Keine' },
+      },
+      { name: 'note', widget: 'string', i18n: 'duplicate_if_empty' },
+    ];
+
+    const _args = { ...args, subFields: fields, valueList: [], type: 'a' };
+    const defaultItem = createListItem(_args);
+
+    expect(createListItem({ ..._args, locale: 'de', defaultItem, i18n: 'duplicate' })).toEqual({
+      title: 'Untitled',
+      icon: 'star',
+      id: defaultItem.id,
+      link: { url: '/' },
+      // A default value of its own isn’t replaced
+      alt: 'Keine',
+      note: '',
+      type: 'a',
+      __sc_item_id: expect.any(String),
+    });
+
+    // Only the subfields duplicated on their own are shared in a translatable list
+    expect(createListItem({ ..._args, locale: 'de', defaultItem, i18n: true })).toEqual({
+      title: 'Untitled',
+      id: defaultItem.id,
+      alt: 'Keine',
+      note: '',
+      type: 'a',
+      __sc_item_id: expect.any(String),
+    });
+  });
+
+  test('shares the default locale’s new item in a duplicated list with a single subfield', () => {
+    const field = { name: 'tag', widget: 'string' };
+    const _args = { ...args, subFields: [field], hasSingleSubField: true, field, valueList: [] };
+
+    expect(createListItem({ ..._args, locale: 'de', defaultItem: 'New', i18n: 'duplicate' })).toBe(
+      'New',
+    );
+  });
+
   test('creates an item of the given type', () => {
     expect(createListItem({ ...args, valueList: [], type: 'author' })).toEqual(
       expect.objectContaining({ name: 'Anonymous', type: 'author' }),

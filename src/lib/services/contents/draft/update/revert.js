@@ -5,7 +5,7 @@ import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields
 import { isKeyPathWithin } from '$lib/services/contents/entry/key-paths';
 import { getValueOwnerField } from '$lib/services/contents/entry/owner-field';
 import { syncAllDuplicateKeys } from '$lib/services/contents/fields/key-value/duplicate-keys';
-import { getPairedListKeyPaths } from '$lib/services/contents/fields/list/helpers';
+import { getPairedListKeyPaths } from '$lib/services/contents/fields/list/pairing';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import { isFieldTranslatable } from '$lib/services/contents/i18n/fields';
 import { isSyncedField } from '$lib/services/contents/i18n/shared-values';

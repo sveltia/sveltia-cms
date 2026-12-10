@@ -140,6 +140,21 @@ describe('draft/update/locale', () => {
       });
     });
 
+    it('should visit the default locale first', () => {
+      const draft = /** @type {any} */ ({ defaultLocale: 'ja', currentValues: {} });
+      /** @type {string[]} */
+      const visited = [];
+
+      forEachTargetLocale(
+        { valueStore, locale: 'fr', i18n: 'sync', draft, keyPath: 'title' },
+        (_valueMap, _locale) => {
+          visited.push(_locale);
+        },
+      );
+
+      expect(visited).toEqual(['ja', 'en', 'fr']);
+    });
+
     it('should visit every locale for a field in a duplicated List or Object field', () => {
       const draft = {
         collectionName: 'posts',
@@ -279,7 +294,7 @@ describe('draft/update/locale', () => {
   describe('copyDefaultLocaleValues', () => {
     it('should copy values from default locale', () => {
       const content = {};
-      const result = copyDefaultLocaleValues(content, 'en');
+      const result = copyDefaultLocaleValues(content, 'fr');
 
       // Translatable fields should be empty when not provided in content
       expect(result.title).toBe('');
@@ -307,7 +322,7 @@ describe('draft/update/locale', () => {
 
     it('should not copy non-translatable fields to other locales', () => {
       const content = {};
-      const result = copyDefaultLocaleValues(content, 'en');
+      const result = copyDefaultLocaleValues(content, 'fr');
 
       // Fields with i18n: false should NOT be copied to new locales
       expect(result.date).toBeUndefined();
@@ -424,7 +439,7 @@ describe('draft/update/locale', () => {
       });
 
       const content = { title: 'Title' };
-      const result = copyDefaultLocaleValues(content, 'en');
+      const result = copyDefaultLocaleValues(content, 'fr');
 
       expect(result.title).toBeUndefined();
     });
@@ -503,7 +518,7 @@ describe('draft/update/locale', () => {
         'date.timestamp': '123456',
       };
 
-      const result = copyDefaultLocaleValues(content, 'en');
+      const result = copyDefaultLocaleValues(content, 'fr');
 
       // date is i18n: false, so it should be removed
       expect(result.date).toBeUndefined();
@@ -598,7 +613,7 @@ describe('draft/update/locale', () => {
       mockEntryDraft.currentValues.en.metadata = { key: 'value' };
 
       const content = { metadata: { key: 'value' } };
-      const result = copyDefaultLocaleValues(content, 'en');
+      const result = copyDefaultLocaleValues(content, 'fr');
 
       // Object field with i18n: false should be removed by i18n disabled rule, not object rule
       expect(result.metadata).toBeUndefined();

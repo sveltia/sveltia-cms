@@ -15,12 +15,13 @@ import { revokeDraftFileURLs, STATIC_DRAFT_KEYS } from '$lib/services/contents/d
 import { cancelRestoreCheck, restoreBackupIfNeeded } from '$lib/services/contents/draft/backup';
 import { normalizeContentMap } from '$lib/services/contents/draft/create/normalize';
 import { createProxy } from '$lib/services/contents/draft/create/proxy.svelte';
-import { fillUuidValues } from '$lib/services/contents/draft/create/unique-values';
+import {
+  fillDuplicatedHiddenValues,
+  fillUuidValues,
+} from '$lib/services/contents/draft/create/unique-values';
 import { createValueMap } from '$lib/services/contents/draft/create/versioned-map.svelte';
 import { getDefaultValues } from '$lib/services/contents/draft/defaults';
 import { resetCustomFieldValidation } from '$lib/services/contents/draft/validate/custom-fields';
-import { getField } from '$lib/services/contents/entry/fields';
-import { isDuplicatedField } from '$lib/services/contents/i18n/shared-values';
 import { createState, getSnapshot } from '$lib/services/utils/state.svelte';
 import { isPendingDeletion } from '$lib/services/workflow';
 
@@ -28,11 +29,9 @@ import { isPendingDeletion } from '$lib/services/workflow';
  * @import { EntryDraftState } from '$lib/services/contents/draft/state.svelte';
  * @import {
  * EntryDraft,
- * GetFieldArgs,
  * InternalCollection,
  * InternalCollectionFile,
  * InternalEntryCollection,
- * InternalLocaleCode,
  * LocaleContentMap,
  * LocaleExpanderMap,
  * LocaleSlugMap,
@@ -156,45 +155,6 @@ export const getOriginalPath = ({ collection, originalEntry, initialPath }) => {
   }
 
   return stripSlashes(initialPath ?? nestedFilterPath.current);
-};
-
-/**
- * Give the Hidden fields that hold the same value in every locale, with the `duplicate` or `sync`
- * i18n strategy of their own or along with an ancestor, the default locale’s value in the other
- * locales of a new entry draft. The default values of each locale are created separately, so a
- * default value like `{{uuid}}` would otherwise differ from one locale to another, just like the
- * value of a UUID field, which `fillUuidValues()` takes care of.
- * @param {object} args Arguments.
- * @param {LocaleContentMap} args.contentMap Flattened content of each locale, modified in place.
- * @param {InternalLocaleCode} args.defaultLocale Default locale.
- * @param {Omit<GetFieldArgs, 'keyPath' | 'valueMap'>} args.getFieldArgs Arguments for
- * {@link getField}, except the key path and value map.
- */
-export const fillDuplicatedHiddenValues = ({ contentMap, defaultLocale, getFieldArgs }) => {
-  const defaultContent = contentMap[defaultLocale];
-
-  if (!defaultContent) {
-    return;
-  }
-
-  Object.entries(defaultContent).forEach(([keyPath, value]) => {
-    const args = { ...getFieldArgs, keyPath, valueMap: defaultContent };
-    const fieldConfig = getField(args);
-
-    if (
-      fieldConfig?.widget !== 'hidden' ||
-      !isDuplicatedField({ fieldConfig, getFieldArgs: args })
-    ) {
-      return;
-    }
-
-    Object.entries(contentMap).forEach(([locale, content]) => {
-      // Only a locale holding the field gets the value, as one that doesn’t isn’t meant to
-      if (locale !== defaultLocale && keyPath in content) {
-        content[keyPath] = structuredClone(value);
-      }
-    });
-  });
 };
 
 /**

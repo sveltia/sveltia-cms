@@ -2432,6 +2432,8 @@
  * Default: `true`. Set to `false` to only reconcile the values that are already there, which is
  * what rich text editor components need: their values live in the document text, so filling in
  * defaults would rewrite the document just by opening the entry.
+ * @property {Field['i18n']} [inheritedI18n] `i18n` option that applies to the fields without one of
+ * their own, if they’re the subfields of a List or Object field.
  */
 
 /**

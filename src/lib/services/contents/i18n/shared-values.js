@@ -1,4 +1,5 @@
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
+import { isPairedList } from '$lib/services/contents/fields/list/pairing';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import { isFieldLocalized, isFieldMirrored } from '$lib/services/contents/i18n/fields';
 import { getOrCreate } from '$lib/services/utils/cache';
@@ -87,7 +88,9 @@ export const isSyncedField = (args) => getInheritedI18nOption(args) === 'sync';
 /**
  * Check whether the field at the given key path belongs in a locale’s content. Every field does in
  * the default locale, but in another locale, only one that is localized along with all of its
- * ancestors, as the others are left out of that locale’s content when it’s saved.
+ * ancestors. A subfield without an `i18n` option of its own goes along with a List or Object field
+ * using the `duplicate` or `sync` strategy, but not with a translatable one: it’s hidden in the
+ * other locales.
  * @param {object} args Arguments.
  * @param {Omit<GetFieldArgs, 'keyPath'>} args.getFieldArgs Arguments for the `getField` function,
  * without the key path.
@@ -95,6 +98,7 @@ export const isSyncedField = (args) => getInheritedI18nOption(args) === 'sync';
  * @param {InternalLocaleCode} args.defaultLocale Default locale.
  * @param {string} args.keyPath Concrete key path of the field.
  * @returns {boolean} Result.
+ * @see https://sveltiacms.app/docs/i18n/options#field-level-configuration
  */
 export const isFieldInLocale = ({ getFieldArgs, locale, defaultLocale, keyPath }) => {
   if (locale === defaultLocale) {
@@ -104,8 +108,8 @@ export const isFieldInLocale = ({ getFieldArgs, locale, defaultLocale, keyPath }
   const segments = keyPath.split('.');
   let hasAncestor = false;
   /**
-   * `i18n` option of the nearest field so far that has one, which a field without one of its own
-   * goes along with. See {@link getInheritedI18nOption}, which looks the ancestors up instead.
+   * `i18n` option of the nearest field so far that has one. See {@link getInheritedI18nOption},
+   * which looks the ancestors up instead.
    * @type {Field['i18n']}
    */
   let inheritedI18n;
@@ -129,12 +133,54 @@ export const isFieldInLocale = ({ getFieldArgs, locale, defaultLocale, keyPath }
     }
 
     hasAncestor = true;
-    inheritedI18n = fieldConfig.i18n !== undefined ? fieldConfig.i18n : inheritedI18n;
 
-    return isFieldLocalized(inheritedI18n);
+    if (fieldConfig.i18n === undefined) {
+      return isFieldMirrored(inheritedI18n);
+    }
+
+    inheritedI18n = fieldConfig.i18n;
+
+    // A KeyValue field with the `duplicate_keys` strategy has values of its own in each locale
+    return isFieldLocalized(inheritedI18n) || inheritedI18n === 'duplicate_keys';
   });
 };
 
+/**
+ * Check whether the given key path belongs to an item of a translatable List field, whose items are
+ * independent of those in the default locale, so a value at the same position there belongs to
+ * another item. The items of a List field using the `duplicate` or `sync` strategy, or having a
+ * subfield that does, line up across the locales.
+ * @param {Parameters<typeof isFieldInLocale>[0]} args Arguments.
+ * @returns {boolean} Result.
+ */
+const isInIndependentItem = ({ keyPath, ...args }) => {
+  const segments = keyPath.split('.');
+
+  return segments.some((segment, index) => {
+    if (!index || !isNumeric(segment)) {
+      return false;
+    }
+
+    const listKeyPath = segments.slice(0, index).join('.');
+    const getFieldArgs = { ...args.getFieldArgs, keyPath: listKeyPath };
+    const fieldConfig = getField(getFieldArgs);
+
+    return (
+      fieldConfig?.widget === 'list' &&
+      isFieldInLocale({ ...args, keyPath: listKeyPath }) &&
+      !isDuplicatedField({ fieldConfig, getFieldArgs }) &&
+      !isPairedList(fieldConfig)
+    );
+  });
+};
+
+/**
+ * Check whether the value at the given key path is only stored in the default locale and shared by
+ * the given locale.
+ * @param {Parameters<typeof isFieldInLocale>[0]} args Arguments.
+ * @returns {boolean} Result.
+ */
+const isSharedValue = (args) => !isFieldInLocale(args) && !isInIndependentItem(args);
 /**
  * Cache of the values {@link addSharedValues} takes from the default locale, keyed by the content
  * of the default locale, then by the collection, file and locale. The content is a saved entry’s or
@@ -181,8 +227,8 @@ export const addSharedValues = ({
       const args = { ...getFieldArgs, valueMap: defaultContent };
 
       return Object.fromEntries(
-        Object.entries(defaultContent).filter(
-          ([keyPath]) => !isFieldInLocale({ getFieldArgs: args, locale, defaultLocale, keyPath }),
+        Object.entries(defaultContent).filter(([keyPath]) =>
+          isSharedValue({ getFieldArgs: args, locale, defaultLocale, keyPath }),
         ),
       );
     },
@@ -216,6 +262,6 @@ export const getDraftSharedValues = (draft, locale) => {
      * @param {string} keyPath Key path.
      * @returns {boolean} Result.
      */
-    isShared: (keyPath) => !isFieldInLocale({ getFieldArgs, locale, defaultLocale, keyPath }),
+    isShared: (keyPath) => isSharedValue({ getFieldArgs, locale, defaultLocale, keyPath }),
   };
 };

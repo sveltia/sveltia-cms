@@ -57,7 +57,6 @@ describe('draft/update/object', () => {
       expect(draft.currentValues.en).toEqual({ 'obj.title': 'Untitled', 'obj.count': 1 });
       expect(draft.currentValues.fr).toEqual({ obj: null });
       expect(copyDefaultLocaleValues).not.toHaveBeenCalled();
-      expect(suspendAutoDuplication).toHaveBeenCalledOnce();
     });
 
     it('keeps the values already there', () => {
