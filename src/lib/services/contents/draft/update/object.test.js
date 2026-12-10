@@ -16,6 +16,7 @@ const { suspendAutoDuplication, copyDefaultLocaleValues, forEachTargetLocale } =
   }),
 }));
 
+vi.mock('$lib/services/user/account.svelte', () => ({ user: { account: {} } }));
 vi.mock('$lib/services/contents/draft', () => ({ suspendAutoDuplication }));
 vi.mock('$lib/services/contents/draft/update/locale', () => ({
   copyDefaultLocaleValues,
@@ -144,7 +145,46 @@ describe('draft/update/object', () => {
       });
 
       expect(draft.currentValues.en).toEqual({ 'obj.type': 'image', 'obj.src': 'a.png' });
-      expect(draft.currentValues.fr).toEqual({ 'obj.type': 'image', 'obj.src': 'a.png' });
+      // The other locales take their values from the default locale
+      expect(copyDefaultLocaleValues).toHaveBeenCalledExactlyOnceWith({
+        draft,
+        content: {},
+        targetLanguage: 'fr',
+        keyPathPrefix: 'obj',
+      });
+      expect(draft.currentValues.fr).toEqual({ 'obj.type': 'image', copied: true });
+    });
+
+    it('writes every locale of another value store with the duplicate strategy', () => {
+      addObjectFields({
+        draft,
+        valueStoreKey: 'extraValues',
+        locale: 'fr',
+        keyPath: 'obj',
+        fieldConfig: { name: 'obj', widget: 'object', i18n: 'duplicate', fields },
+      });
+
+      expect(draft.extraValues.en).toEqual({ 'obj.title': 'Untitled', 'obj.count': 1 });
+      expect(draft.extraValues.fr).toEqual({ 'obj.title': 'Untitled', 'obj.count': 1 });
+      expect(copyDefaultLocaleValues).not.toHaveBeenCalled();
+    });
+
+    it('shares a generated default value between the locales of another value store', () => {
+      addObjectFields({
+        draft,
+        valueStoreKey: 'extraValues',
+        locale: 'en',
+        keyPath: 'obj',
+        fieldConfig: {
+          name: 'obj',
+          widget: 'object',
+          i18n: 'duplicate',
+          fields: [{ name: 'id', widget: 'hidden', default: '{{uuid}}' }],
+        },
+      });
+
+      expect(draft.extraValues.en['obj.id']).toMatch(/^[0-9a-f-]{36}$/);
+      expect(draft.extraValues.fr).toEqual(draft.extraValues.en);
     });
 
     it('writes to another value store', () => {

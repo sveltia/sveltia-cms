@@ -13,14 +13,14 @@ import { MEDIA_FIELD_TYPES, STRING_VALUE_FIELD_TYPES } from '$lib/services/conte
 import { syncDuplicateKeys } from '$lib/services/contents/fields/key-value/duplicate-keys';
 import { alignPairOrder } from '$lib/services/contents/fields/key-value/pairs';
 import { hasRequiredSingleItem } from '$lib/services/contents/fields/list/defaults';
-import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
+import { getListFieldInfo, isPairedList } from '$lib/services/contents/fields/list/helpers';
 import { getFlatSubFields } from '$lib/services/contents/fields/list/subfields';
 import { getLocalizedFieldValue } from '$lib/services/contents/fields/locale';
 import {
   isDuplicateIfEmptyField,
   isFieldEmpty,
 } from '$lib/services/contents/i18n/duplicate-if-empty';
-import { isFieldMirrored } from '$lib/services/contents/i18n/fields';
+import { isFieldMirrored, isFieldTranslatable } from '$lib/services/contents/i18n/fields';
 
 /**
  * @import {
@@ -57,6 +57,8 @@ import { isFieldMirrored } from '$lib/services/contents/i18n/fields';
  * and list items along the key path, keyed by the key path of their type key, e.g.
  * `{ 'blocks.1.type': 'latest' }`. The field resolves to the same configuration in the default
  * locale only if it holds the same types there.
+ * @property {boolean} [copied] Whether the content at the key path has just been copied from the
+ * default locale along with the List or Object field it belongs to.
  */
 
 /**
@@ -414,7 +416,7 @@ const getSubFields = ({ field, content, keyPath, variableTypes }) => {
  */
 const normalizeField = (args) => {
   const { field, keyPath, content, index, locale, defaultLocale, defaultLocaleContent } = args;
-  const { fillDefaults = true, inheritedI18n, variableTypes = {} } = args;
+  const { fillDefaults = true, inheritedI18n, variableTypes = {}, copied = false } = args;
   const i18n = field.i18n ?? inheritedI18n;
 
   // Content of the default locale a duplicated field mirrors. The value at the same key path there
@@ -426,6 +428,21 @@ const normalizeField = (args) => {
     hasSameVariableTypes({ defaultLocaleContent, variableTypes })
       ? defaultLocaleContent
       : undefined;
+
+  // A subfield with an `i18n` option of its own doesn’t necessarily mirror the default locale when
+  // the List or Object field it belongs to does, so discard the value copied along with that field.
+  // A translatable object is kept, as its subfields, which can be mirrored, are checked below, and
+  // so is a translatable list whose items are paired with those of the default locale
+  // @see https://github.com/sveltia/sveltia-cms/issues/1230
+  const discarded =
+    copied &&
+    !isFieldMirrored(i18n) &&
+    !(field.widget === 'object' && isFieldTranslatable(i18n)) &&
+    !isPairedList(field);
+
+  if (discarded) {
+    deleteSubtree(content, keyPath);
+  }
 
   // A `duplicate_keys` KeyValue field mirrors the default locale’s keys, so line its pairs up with
   // them whether or not the locale holds any, keeping the values it does have
@@ -459,7 +476,7 @@ const normalizeField = (args) => {
     return;
   }
 
-  const occupied = Object.hasOwn(content, keyPath) || hasChildKeys(index, keyPath);
+  const occupied = !discarded && (Object.hasOwn(content, keyPath) || hasChildKeys(index, keyPath));
 
   if (
     !occupied ||
@@ -489,6 +506,17 @@ const normalizeField = (args) => {
         defaultLocale,
       })
     ) {
+      // The copy includes the subfields that aren’t mirrored, which need values of their own
+      if (field.widget === 'object' || field.widget === 'list') {
+        // eslint-disable-next-line no-use-before-define
+        normalizeSubFields({
+          ...args,
+          index: indexContent(content),
+          inheritedI18n: i18n,
+          copied: true,
+        });
+      }
+
       return;
     }
 
@@ -523,6 +551,20 @@ const normalizeField = (args) => {
     return;
   }
 
+  // eslint-disable-next-line no-use-before-define
+  normalizeSubFields({ ...args, inheritedI18n: i18n });
+};
+
+/**
+ * Normalize the sub-fields of an Object or List field with {@link normalizeField}. A field of any
+ * other type is left alone.
+ * @param {NormalizeFieldArgs} args Arguments. `inheritedI18n` is the `i18n` option that applies to
+ * the field itself, which its sub-fields inherit.
+ */
+const normalizeSubFields = (args) => {
+  const { field, keyPath, content, index, variableTypes = {} } = args;
+  const { widget: fieldType = 'string' } = field;
+
   if (fieldType === 'object') {
     // A `null` value means the optional Object field is collapsed, so it has no sub-values to fill
     if (content[keyPath] === null) {
@@ -536,7 +578,6 @@ const normalizeField = (args) => {
         ...args,
         field: subField,
         keyPath: `${keyPath}.${subField.name}`,
-        inheritedI18n: i18n,
         variableTypes: subFieldInfo.variableTypes,
       });
     });
@@ -565,7 +606,7 @@ const normalizeField = (args) => {
     // A single-subfield List field stores the item itself at the item key path, so hand the item
     // over to the sub-field as-is; it recurses further only if the sub-field is an Object or List
     if (subField) {
-      normalizeField({ ...args, field: subField, keyPath: itemKeyPath, inheritedI18n: i18n });
+      normalizeField({ ...args, field: subField, keyPath: itemKeyPath });
 
       return;
     }
@@ -581,7 +622,6 @@ const normalizeField = (args) => {
         ...args,
         field: itemField,
         keyPath: `${itemKeyPath}.${itemField.name}`,
-        inheritedI18n: i18n,
         variableTypes: itemFieldInfo.variableTypes,
       });
     });

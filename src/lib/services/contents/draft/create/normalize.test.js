@@ -734,6 +734,128 @@ describe('contents/draft/create/normalize', () => {
       expect(content).toEqual({ 'author.name': 'Me' });
     });
 
+    it('should respect the i18n option of the subfields of a copied field', () => {
+      // https://github.com/sveltia/sveltia-cms/issues/1230
+      const subFields = [
+        { name: 'title', widget: 'string', i18n: true },
+        { name: 'order', widget: 'number', i18n: false },
+        { name: 'icon', widget: 'string' },
+        { name: 'color', widget: 'string', i18n: 'sync' },
+        { name: 'alt', widget: 'string', i18n: 'duplicate_if_empty' },
+        { name: 'attrs', widget: 'keyvalue', i18n: 'duplicate_keys' },
+        {
+          name: 'link',
+          widget: 'object',
+          i18n: true,
+          fields: [
+            { name: 'url', widget: 'string', i18n: true },
+            { name: 'rel', widget: 'string', i18n: 'duplicate' },
+            { name: 'note', widget: 'string' },
+          ],
+        },
+        // The items of this list are paired with those of the default locale
+        {
+          name: 'pairs',
+          widget: 'list',
+          i18n: true,
+          fields: [
+            { name: 'label', widget: 'string', i18n: true },
+            { name: 'icon', widget: 'string', i18n: 'duplicate' },
+          ],
+        },
+        { name: 'own', widget: 'list', i18n: true, fields: [{ name: 'label', i18n: true }] },
+        { name: 'private', widget: 'object', i18n: false, fields: [{ name: 'a', i18n: true }] },
+      ];
+
+      const fields = [
+        {
+          name: 'nav',
+          widget: 'object',
+          required: false,
+          i18n: 'duplicate',
+          fields: [
+            ...subFields,
+            // Not an option of its own, so it’s copied along with the parent
+            { name: 'meta', widget: 'object', fields: subFields.slice(0, 3) },
+          ],
+        },
+        { name: 'items', widget: 'list', i18n: 'duplicate', fields: subFields.slice(0, 3) },
+        {
+          name: 'blocks',
+          widget: 'list',
+          i18n: 'sync',
+          types: [{ name: 'text', fields: subFields.slice(0, 3) }],
+        },
+        { name: 'names', widget: 'list', i18n: 'duplicate', field: { name: 'n', i18n: true } },
+        { name: 'tags', widget: 'list', i18n: 'duplicate' },
+      ];
+
+      const content = normalizeContent({
+        fields,
+        content: {},
+        locale: 'de',
+        defaultLocale: 'en',
+        defaultLocaleContent: {
+          'nav.title': 'Nav',
+          'nav.order': 1,
+          'nav.icon': 'star',
+          'nav.color': 'red',
+          'nav.alt': 'Alt',
+          'nav.attrs.a': 'A',
+          'nav.link.url': '/nav',
+          'nav.link.rel': 'me',
+          'nav.link.note': 'Note',
+          'nav.pairs.0.label': 'One',
+          'nav.pairs.0.icon': 'a',
+          'nav.pairs.1.label': 'Two',
+          'nav.pairs.1.icon': 'b',
+          'nav.own.0.label': 'Own',
+          'nav.private.a': 'A',
+          'nav.meta.title': 'Meta',
+          'nav.meta.order': 2,
+          'nav.meta.icon': 'moon',
+          'items.0.title': 'One',
+          'items.0.order': 3,
+          'items.0.icon': 'sun',
+          'items.1.title': 'Two',
+          'items.1.order': 4,
+          'items.1.icon': 'sky',
+          'blocks.0.type': 'text',
+          'blocks.0.title': 'Block',
+          'blocks.0.order': 5,
+          'blocks.0.icon': 'box',
+          'names.0': 'Name',
+          'tags.0': 'Tag',
+        },
+      });
+
+      expect(content).toEqual({
+        'nav.title': '',
+        'nav.icon': 'star',
+        'nav.color': 'red',
+        'nav.alt': 'Alt',
+        'nav.attrs.a': '',
+        'nav.link.url': '',
+        'nav.link.rel': 'me',
+        'nav.pairs.0.label': '',
+        'nav.pairs.0.icon': 'a',
+        'nav.pairs.1.label': '',
+        'nav.pairs.1.icon': 'b',
+        'nav.own': [],
+        'nav.meta.title': '',
+        'nav.meta.icon': 'moon',
+        'items.0.title': '',
+        'items.0.icon': 'sun',
+        'items.1.title': '',
+        'items.1.icon': 'sky',
+        'blocks.0.type': 'text',
+        'blocks.0.title': '',
+        'blocks.0.icon': 'box',
+        'names.0': '',
+        'tags.0': 'Tag',
+      });
+    });
+
     it('should copy a `sync` field missing in another locale from the default locale', () => {
       // https://github.com/sveltia/sveltia-cms/issues/1128
       const fields = [
