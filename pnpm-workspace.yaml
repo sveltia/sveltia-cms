@@ -9,6 +9,7 @@ minimumReleaseAgeExclude:
   - '@sveltia/*'
 
 overrides:
+  css-what@>=2.0.0 <8.1.0: ^8.1.0
   glob@>=9.0.0 <=14.0.1: ^14.0.2
   # Only the `legacy` entry point of `eslint-config-airbnb-extended` loads this unmaintained plugin;
   # its flat config uses `eslint-plugin-import-x` instead
