@@ -42,9 +42,11 @@ describe('SubfieldPreviews', () => {
       { fields },
     );
 
-    const group = /** @type {Element} */ (container.querySelector('[role="group"].subsection'));
+    const group = /** @type {Element} */ (container.querySelector('.subsection'));
     const sections = group.querySelectorAll('section');
 
+    // Not announced as a group without a name
+    expect(group).toHaveAttribute('role', 'none');
     expect(group).not.toHaveAttribute('aria-labelledby');
     expect(container.querySelector('.header')).toBeNull();
     expect(sections).toHaveLength(2);
@@ -78,7 +80,7 @@ describe('SubfieldPreviews', () => {
   test('renders nothing for an unknown type', async () => {
     const container = await renderPreviews({ 'author.url': 'x' }, { types, type: 'video' });
 
-    expect(container.querySelector('[role="group"]')).toBeNull();
+    expect(container.querySelector('.subsection')).toBeNull();
   });
 
   test('hides the items when no subfield is shown', async () => {

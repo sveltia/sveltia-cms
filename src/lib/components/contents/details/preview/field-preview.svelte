@@ -52,20 +52,15 @@
 <!-- Render nothing for a missing field configuration, e.g. when a custom preview template asks
   for a key path that isn’t a configured field. The derived values above are read past the check -->
 {#if fieldConfig && fieldType !== 'hidden' && preview && isShown}
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <!-- A click is only a shortcut to the field in the Edit Pane, which the keyboard reaches with the
+    Tab key anyway, so the field is neither a tab stop nor a group here. The label, if shown, is a
+    heading that tells which field it is -->
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
   <section
-    role="group"
+    role="none"
     data-field-type={fieldType}
     data-key-path={keyPath}
     data-typed-key-path={typedKeyPath}
-    tabindex="0"
-    onkeydown={(event) => {
-      if (event.key === 'Enter') {
-        event.stopPropagation();
-        highlightEditorField({ locale, keyPath });
-      }
-    }}
     onmousedowncapture={rememberSelection}
     onclick={(event) => {
       event.stopPropagation();

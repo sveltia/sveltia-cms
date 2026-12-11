@@ -146,10 +146,17 @@ describe('FieldPreview', () => {
     container.style.setProperty('--sui-hover-background-color', 'black');
     container.style.setProperty('--entry-preview-padding-inline', '16px');
 
-    const outer = page.getByRole('group').filter({ hasText: 'Author' }).first();
-    const inner = page.getByRole('group').filter({ hasText: 'Name' }).last();
+    const outer = page.elementLocator(
+      /** @type {Element} */ (container.querySelector('section[data-key-path="author"]')),
+    );
 
-    await expect.element(inner).toBeInTheDocument();
+    await expect
+      .poll(() => container.querySelector('section[data-key-path="author.name"]'))
+      .not.toBeNull();
+
+    const inner = page.elementLocator(
+      /** @type {Element} */ (container.querySelector('section[data-key-path="author.name"]')),
+    );
 
     /**
      * Get the background color of a field preview.
@@ -322,7 +329,7 @@ describe('FieldPreview', () => {
     await expect.element(page.getByText('Hall')).toBeVisible();
   });
 
-  test('highlights the editor field when activated', async () => {
+  test('highlights the editor field when clicked', async () => {
     const container = await renderPreview({
       fieldConfig: { name: 'title', widget: 'string' },
       values: { title: 'Hello' },
@@ -334,21 +341,19 @@ describe('FieldPreview', () => {
 
     await section.click();
     expect(highlightEditorField).toHaveBeenCalledWith({ locale: 'en', keyPath: 'title' });
+  });
 
-    vi.mocked(highlightEditorField).mockClear();
-    /** @type {HTMLElement} */ (container.querySelector('section')).focus();
-    await page
-      .getByRole('group')
-      .element()
-      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    expect(highlightEditorField).toHaveBeenCalledOnce();
+  test('is neither a tab stop nor an unnamed group', async () => {
+    const container = await renderPreview({
+      fieldConfig: { name: 'title', widget: 'string', label: 'Title' },
+      values: { title: 'Hello' },
+    });
 
-    // Any other key is left alone
-    await page
-      .getByRole('group')
-      .element()
-      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
-    expect(highlightEditorField).toHaveBeenCalledOnce();
+    const section = /** @type {HTMLElement} */ (container.querySelector('section'));
+
+    expect(section.tabIndex).toBe(-1);
+    expect(page.getByRole('group').elements()).toHaveLength(0);
+    await expect.element(page.getByRole('heading', { name: 'Title' })).toBeVisible();
   });
 
   test('leaves selected text alone instead of highlighting the editor field', async () => {

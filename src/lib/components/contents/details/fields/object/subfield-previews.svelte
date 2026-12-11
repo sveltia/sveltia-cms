@@ -45,7 +45,12 @@
 </script>
 
 {#if !unknownType}
-  <div role="group" class="subsection" aria-labelledby={label ? headerId : undefined}>
+  <!-- Not a group without a label to name it after -->
+  <div
+    role={label ? 'group' : 'none'}
+    class="subsection"
+    aria-labelledby={label ? headerId : undefined}
+  >
     {#if label}
       <div role="none" id={headerId} class="header">
         {label}

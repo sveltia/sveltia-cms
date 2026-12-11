@@ -60,7 +60,7 @@ test('saves the result of an arithmetic expression as a number', async ({ cms, p
 
   const total = editor
     .getByRole('document', { name: 'Content Preview' })
-    .getByRole('group')
+    .locator('section')
     .filter({ has: page.getByRole('heading', { name: 'Total' }) });
 
   await editor.getByRole('textbox', { name: 'Title' }).fill('Coffee');
@@ -184,7 +184,7 @@ test.describe('list items', () => {
 
     const total = editor
       .getByRole('document', { name: 'Content Preview' })
-      .getByRole('group')
+      .locator('section')
       .filter({ has: page.getByRole('heading', { name: 'Total' }) });
 
     await expect(total.getByRole('paragraph')).toHaveText('37.75');

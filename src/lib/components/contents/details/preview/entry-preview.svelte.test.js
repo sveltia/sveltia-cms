@@ -73,6 +73,17 @@ describe('EntryPreview', () => {
     await expect.element(document).toHaveClass('selectable-text');
   });
 
+  test('is a single named tab stop', async () => {
+    await renderPreview();
+
+    const document = page.getByRole('document', { name: 'Content Preview' });
+
+    await expect.element(document.getByText('World')).toBeInTheDocument();
+    // The preview can be scrolled with the keyboard, but the fields in it are skipped
+    expect(document.element()).toHaveProperty('tabIndex', 0);
+    expect(document.element().querySelectorAll('[tabindex]')).toHaveLength(0);
+  });
+
   test('marks each field outside its lazily rendered preview', async () => {
     await renderPreview();
 

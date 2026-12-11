@@ -99,7 +99,7 @@ test.describe('with entries', () => {
     await expect(previewButton).toHaveAttribute('aria-pressed', 'true');
     await expect(editPane).toHaveCount(0);
     await expect(
-      previewPane.getByRole('document', { name: 'Content Preview' }).getByRole('group').first(),
+      previewPane.getByRole('document', { name: 'Content Preview' }).locator('section').first(),
     ).toMatchAriaSnapshot(`
       - heading "Title" [level=4]
       - paragraph: First Light, Revisited
