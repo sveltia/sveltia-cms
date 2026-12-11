@@ -54,36 +54,47 @@ export const getPaneStateKey = ({ collection, collectionFile }) =>
   collectionFile?.name ? [collection?.name, collectionFile.name].join('|') : collection?.name;
 
 /**
- * Get the sizes of the editor panes, in percent. The saved widths are used when both panes are
- * shown and the widths are sound; otherwise the panes are split evenly, or a lone pane takes it
- * all.
+ * Check whether the given value is a pane split that leaves enough room for both panes.
+ * @param {number | undefined} split Percentage width of the first pane.
+ * @returns {split is number} Result.
+ */
+const isValidSplit = (split) =>
+  typeof split === 'number' && split >= MIN_PANE_SIZE && split <= 100 - MIN_PANE_SIZE;
+
+/**
+ * Get the saved position of the split between the editor panes.
+ * @param {string | undefined} key Key from {@link getPaneStateKey}.
+ * @returns {number | undefined} Percentage width of the first pane, or `undefined` if it’s not
+ * saved or is out of range.
+ */
+export const getPaneSplit = (key) => {
+  if (key === undefined) {
+    return undefined;
+  }
+
+  const { paneSplits, paneStates } = entryEditorSettings.current ?? {};
+  // An earlier version saved the width of each pane instead
+  const split = paneSplits?.[key] ?? paneStates?.[key]?.[0]?.width;
+
+  return isValidSplit(split) ? split : undefined;
+};
+
+/**
+ * Get the sizes of the editor panes, in percent. The panes are split evenly by default, and a lone
+ * pane takes it all.
  * @param {object} args Arguments.
  * @param {?EntryEditorPane} args.firstPane First pane.
  * @param {?EntryEditorPane} args.secondPane Second pane.
+ * @param {number} [args.split] Percentage width of the first pane when both panes are shown.
  * @returns {[number, number, number]} Sizes of the first and second panes, and the minimum size
  * of a pane, which is `0` when a pane can’t be resized.
  */
-export const getPaneSizes = ({ firstPane, secondPane }) => {
-  if (!firstPane && !secondPane) {
-    return [0, 0, 0];
+export const getPaneSizes = ({ firstPane, secondPane, split = 50 }) => {
+  if (firstPane && secondPane) {
+    return [split, 100 - split, MIN_PANE_SIZE];
   }
 
-  if (!firstPane || !secondPane) {
-    return [firstPane ? 100 : 0, secondPane ? 100 : 0, 0];
-  }
-
-  if (
-    typeof firstPane.width === 'number' &&
-    typeof secondPane.width === 'number' &&
-    firstPane.width >= MIN_PANE_SIZE &&
-    secondPane.width >= MIN_PANE_SIZE &&
-    // Each width is rounded to one decimal place, so the total can be off, e.g. 50.3 + 49.8
-    Math.abs(firstPane.width + secondPane.width - 100) < 0.15
-  ) {
-    return [firstPane.width, 100 - firstPane.width, MIN_PANE_SIZE];
-  }
-
-  return [50, 50, MIN_PANE_SIZE];
+  return [firstPane ? 100 : 0, secondPane ? 100 : 0, 0];
 };
 
 /**
@@ -231,12 +242,37 @@ export const getPanesEditingLocale = ({ firstPane, secondPane, locale }) => {
  * @param {string} key Key from {@link getPaneStateKey}.
  * @param {[EntryEditorPane, EntryEditorPane]} panes Panes.
  */
-export const savePaneState = (key, panes) => {
+export const savePaneState = (key, [firstPane, secondPane]) => {
   // Don’t track the settings being updated, as this is called from an effect
-  const settings = untrack(() => entryEditorSettings.current);
+  untrack(() => {
+    const settings = entryEditorSettings.current;
+    // Keep the width saved by an earlier version, as it’s about to be removed from the panes
+    const split = getPaneSplit(key);
+
+    entryEditorSettings.current = {
+      ...settings,
+      paneStates: {
+        ...settings?.paneStates,
+        [key]: [
+          { mode: firstPane.mode, locale: firstPane.locale },
+          { mode: secondPane.mode, locale: secondPane.locale },
+        ],
+      },
+      ...(split !== undefined && { paneSplits: { ...settings?.paneSplits, [key]: split } }),
+    };
+  });
+};
+
+/**
+ * Save the position of the split between the editor panes of a collection to the editor settings.
+ * @param {string} key Key from {@link getPaneStateKey}.
+ * @param {number} split Percentage width of the first pane.
+ */
+export const savePaneSplit = (key, split) => {
+  const settings = entryEditorSettings.current;
 
   entryEditorSettings.current = {
     ...settings,
-    paneStates: { ...settings?.paneStates, [key]: panes },
+    paneSplits: { ...settings?.paneSplits, [key]: split },
   };
 };

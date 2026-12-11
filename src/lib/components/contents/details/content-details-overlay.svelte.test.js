@@ -665,7 +665,7 @@ describe('ContentDetailsOverlay', () => {
       .toBeInTheDocument();
   });
 
-  test('remembers the pane widths once resized', async () => {
+  test('remembers where the panes are split, also once they are swapped', async () => {
     await renderOverlay(createDraft());
 
     await expect.element(page.getByRole('button', { name: 'Swap Panes' })).toBeInTheDocument();
@@ -686,8 +686,24 @@ describe('ContentDetailsOverlay', () => {
       new PointerEvent('pointerup', { bubbles: true, pointerId: 1, screenX: 140, screenY: 10 }),
     );
 
-    await expect.poll(() => editorFirstPane.current?.width).toBeGreaterThan(50);
-    expect(editorSecondPane.current?.width).toBeLessThan(50);
+    await expect.poll(() => entryEditorSettings.current?.paneSplits?.posts).toBeGreaterThan(50);
+
+    const split = entryEditorSettings.current?.paneSplits?.posts;
+
+    // The split stays where it is when the panes are swapped, and the next time they are shown
+    await page.getByRole('button', { name: 'Swap Panes' }).click();
+    await expect.poll(() => editorFirstPane.current?.mode).toBe('preview');
+    expect(entryEditorSettings.current?.paneSplits?.posts).toBe(split);
+
+    const [firstPane, secondPane] = [editorFirstPane.current, editorSecondPane.current];
+    const separator = page.getByRole('separator');
+
+    editorSecondPane.current = null;
+    await expect.element(separator).not.toBeInTheDocument();
+    [editorFirstPane.current, editorSecondPane.current] = [firstPane, secondPane];
+    await expect
+      .element(separator)
+      .toHaveAttribute('aria-valuenow', String(Math.round(Number(split))));
   });
 
   test('restores the saved panes', async () => {

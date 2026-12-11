@@ -2238,8 +2238,8 @@
  * @typedef {object} EntryEditorPane
  * @property {'edit' | 'preview'} mode Mode.
  * @property {InternalLocaleCode} locale Locale.
- * @property {number} [width] Percentage width of the pane in the editor layout. The sum of the
- * widths of all panes should be 100.
+ * @property {number} [width] Percentage width of the pane saved by an earlier version. It’s
+ * replaced with `paneSplits` in {@link EntryEditorView} the next time the pane state is saved.
  */
 
 /**
@@ -2269,6 +2269,8 @@
  * @property {Record<string, [?EntryEditorPane, ?EntryEditorPane]>} [paneStates] Key is a collection
  * name (and a file name joined by `|`), value is the left and right pane states. The state can be
  * `null` if preview is disabled.
+ * @property {Record<string, number>} [paneSplits] Key is the same as in `paneStates`, value is the
+ * percentage width of the first pane. It stays the same when the panes are swapped.
  * @property {SelectAssetsView} [selectAssetsView] View settings for the Select Assets dialog.
  * @property {string | null} [sidebarPanel] Active sidebar panel key, e.g. `validation`.
  */

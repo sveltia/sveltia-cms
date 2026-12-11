@@ -49,8 +49,10 @@
     getPaneLabel,
     getPanesEditingLocale,
     getPaneSizes,
+    getPaneSplit,
     getPaneStateKey,
     getRestoredPanes,
+    savePaneSplit,
     savePaneState,
   } from '$lib/services/contents/editor/panes';
   import {
@@ -164,7 +166,11 @@
   // editing it. A viewer, or anyone else who can’t, only sees whether someone else is editing it
   const holdsLock = $derived(!readonly && !isLockedForkEntry(entryDraft.current?.originalEntry));
   const [firstPaneSize, secondPaneSize, minPaneSize] = $derived(
-    getPaneSizes({ firstPane: editorFirstPane.current, secondPane: editorSecondPane.current }),
+    getPaneSizes({
+      firstPane: editorFirstPane.current,
+      secondPane: editorSecondPane.current,
+      split: getPaneSplit(paneStateKey),
+    }),
   );
 
   /**
@@ -568,16 +574,9 @@
             {#if editorFirstPane.current && editorSecondPane.current}
               <ResizablePaneGroup
                 onResize={({ sizes }) => {
-                  /* v8 ignore next -- the group is only rendered with both panes */
-                  if (editorFirstPane.current && editorSecondPane.current) {
-                    const [firstWidth, secondWidth] = sizes;
-
-                    // Replace the objects rather than mutating them, so the change is noticed
-                    editorFirstPane.current = { ...editorFirstPane.current, width: firstWidth };
-                    editorSecondPane.current = {
-                      ...editorSecondPane.current,
-                      width: secondWidth,
-                    };
+                  /* v8 ignore next -- there’s no key without a collection, and then no draft */
+                  if (paneStateKey) {
+                    savePaneSplit(paneStateKey, sizes[0]);
                   }
                 }}
               >

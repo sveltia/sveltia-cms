@@ -6,8 +6,10 @@ import {
   getPaneLabel,
   getPanesEditingLocale,
   getPaneSizes,
+  getPaneSplit,
   getPaneStateKey,
   getRestoredPanes,
+  savePaneSplit,
   savePaneState,
 } from '$lib/services/contents/editor/panes';
 import { entryEditorSettings } from '$lib/services/contents/editor/settings';
@@ -84,49 +86,61 @@ describe('getPaneLabel()', () => {
   });
 });
 
+describe('getPaneSplit()', () => {
+  beforeEach(() => {
+    entryEditorSettings.current = undefined;
+  });
+
+  test('is undefined without a saved split', () => {
+    expect(getPaneSplit('posts')).toBeUndefined();
+    expect(getPaneSplit(undefined)).toBeUndefined();
+
+    entryEditorSettings.current = { paneStates: { posts: [null, null] } };
+    expect(getPaneSplit('posts')).toBeUndefined();
+  });
+
+  test('uses the saved split of the collection', () => {
+    entryEditorSettings.current = { paneSplits: { posts: 40, pages: 60 } };
+    expect(getPaneSplit('posts')).toBe(40);
+    expect(getPaneSplit('pages')).toBe(60);
+  });
+
+  test('falls back to the width saved by an earlier version', () => {
+    entryEditorSettings.current = {
+      paneStates: {
+        posts: [
+          { ...editEn, width: 40 },
+          { ...previewEn, width: 60 },
+        ],
+      },
+    };
+    expect(getPaneSplit('posts')).toBe(40);
+
+    entryEditorSettings.current = { ...entryEditorSettings.current, paneSplits: { posts: 70 } };
+    expect(getPaneSplit('posts')).toBe(70);
+  });
+
+  test('ignores a split that leaves too little room for a pane', () => {
+    entryEditorSettings.current = { paneSplits: { a: 29.9, b: 30, c: 70, d: 70.1 } };
+    expect(['a', 'b', 'c', 'd'].map(getPaneSplit)).toEqual([undefined, 30, 70, undefined]);
+  });
+});
+
 describe('getPaneSizes()', () => {
   test('is empty without panes', () => {
     expect(getPaneSizes({ firstPane: null, secondPane: null })).toEqual([0, 0, 0]);
   });
 
   test('gives a lone pane the whole width', () => {
-    expect(getPaneSizes({ firstPane: editEn, secondPane: null })).toEqual([100, 0, 0]);
+    expect(getPaneSizes({ firstPane: editEn, secondPane: null, split: 40 })).toEqual([100, 0, 0]);
     expect(getPaneSizes({ firstPane: null, secondPane: previewEn })).toEqual([0, 100, 0]);
   });
 
-  test('uses sound saved widths', () => {
-    expect(
-      getPaneSizes({
-        firstPane: { ...editEn, width: 40 },
-        secondPane: { ...previewEn, width: 60 },
-      }),
-    ).toEqual([40, 60, 30]);
-  });
-
-  test('allows for the rounding of the saved widths', () => {
-    const [firstSize, secondSize] = getPaneSizes({
-      firstPane: { ...editEn, width: 50.3 },
-      secondPane: { ...previewEn, width: 49.8 },
-    });
-
-    expect(firstSize).toBe(50.3);
-    expect(secondSize).toBeCloseTo(49.7);
-  });
-
-  test('splits evenly without saved widths, or when they don’t add up or are too small', () => {
+  test('splits two panes at the given position, or evenly', () => {
+    expect(getPaneSizes({ firstPane: editEn, secondPane: previewEn, split: 40 })).toEqual([
+      40, 60, 30,
+    ]);
     expect(getPaneSizes({ firstPane: editEn, secondPane: previewEn })).toEqual([50, 50, 30]);
-    expect(
-      getPaneSizes({
-        firstPane: { ...editEn, width: 40 },
-        secondPane: { ...previewEn, width: 50 },
-      }),
-    ).toEqual([50, 50, 30]);
-    expect(
-      getPaneSizes({
-        firstPane: { ...editEn, width: 20 },
-        secondPane: { ...previewEn, width: 80 },
-      }),
-    ).toEqual([50, 50, 30]);
   });
 });
 
@@ -322,6 +336,48 @@ describe('savePaneState()', () => {
     expect(entryEditorSettings.current).toEqual({
       showPreview: false,
       paneStates: { pages: [editFr, editEn], posts: [editEn, previewEn] },
+    });
+  });
+
+  test('replaces the widths saved by an earlier version with the split', () => {
+    entryEditorSettings.current = {
+      paneStates: {
+        posts: [
+          { ...editEn, width: 40 },
+          { ...previewEn, width: 60 },
+        ],
+      },
+      paneSplits: { pages: 70 },
+    };
+
+    // The panes have been swapped along with their widths
+    savePaneState('posts', [
+      { ...previewEn, width: 60 },
+      { ...editEn, width: 40 },
+    ]);
+
+    expect(entryEditorSettings.current).toEqual({
+      paneStates: { posts: [previewEn, editEn] },
+      paneSplits: { pages: 70, posts: 40 },
+    });
+  });
+});
+
+describe('savePaneSplit()', () => {
+  test('adds the split to empty settings', () => {
+    entryEditorSettings.current = undefined;
+    savePaneSplit('posts', 40);
+
+    expect(entryEditorSettings.current).toEqual({ paneSplits: { posts: 40 } });
+  });
+
+  test('keeps the other settings and collections', () => {
+    entryEditorSettings.current = { showPreview: false, paneSplits: { pages: 60, posts: 50 } };
+    savePaneSplit('posts', 40);
+
+    expect(entryEditorSettings.current).toEqual({
+      showPreview: false,
+      paneSplits: { pages: 60, posts: 40 },
     });
   });
 });
