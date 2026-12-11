@@ -28,8 +28,6 @@ const mockParseLocation = vi.fn();
 const mockGetLocaleText = vi.fn();
 const mockBackendName = { current: /** @type {string | undefined} */ (undefined) };
 const mockCmsConfig = { backend: { name: 'github' } };
-const mockLoadUnpublishedEntries = vi.fn();
-const mockStartLoadingPullRequests = vi.fn();
 const mockResetDeployingEntries = vi.fn();
 const mockUnpublishedEntries = { current: /** @type {any[]} */ ([]) };
 const mockUnpublishedEntriesLoaded = { current: false };
@@ -66,18 +64,10 @@ vi.mock('$lib/services/config', () => ({
   cmsConfig: mockCmsConfigStore,
 }));
 
-const mockLoadPrivateConfig = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 const mockResetPrivateConfig = vi.hoisted(() => vi.fn());
 
 vi.mock('$lib/services/config/private', () => ({
-  loadPrivateConfig: mockLoadPrivateConfig,
   resetPrivateConfig: mockResetPrivateConfig,
-}));
-
-const mockCheckLocalConfigFile = vi.hoisted(() => vi.fn(async () => {}));
-
-vi.mock('$lib/services/config/editor-availability', () => ({
-  checkLocalConfigFile: mockCheckLocalConfigFile,
 }));
 
 vi.mock('$lib/services/contents', () => ({
@@ -107,25 +97,20 @@ vi.mock('$lib/services/workflow', () => ({
   publishingBranches: mockPublishingBranches,
 }));
 
-vi.mock('$lib/services/workflow/operations', () => ({
-  loadUnpublishedEntries: mockLoadUnpublishedEntries,
-}));
-
-vi.mock('$lib/services/workflow/ready', () => ({
-  startLoadingPullRequests: mockStartLoadingPullRequests,
-}));
-
 vi.mock('$lib/services/workflow/deploy', () => ({
   resetDeployingEntries: mockResetDeployingEntries,
 }));
 
-const { mockStartRemoteChangePolling, mockStopRemoteChangePolling } = vi.hoisted(() => ({
-  mockStartRemoteChangePolling: vi.fn(),
-  mockStopRemoteChangePolling: vi.fn(),
+/** Load the files only. The rest has its own tests. */
+const mockLoadRepositoryData = vi.hoisted(() => vi.fn());
+
+vi.mock('$lib/services/backends/load', () => ({
+  loadRepositoryData: mockLoadRepositoryData,
 }));
 
+const mockStopRemoteChangePolling = vi.hoisted(() => vi.fn());
+
 vi.mock('$lib/services/backends/poll', () => ({
-  startRemoteChangePolling: mockStartRemoteChangePolling,
   stopRemoteChangePolling: mockStopRemoteChangePolling,
 }));
 
@@ -146,15 +131,6 @@ vi.mock('$lib/services/backends/branch-access', () => ({
 }));
 
 vi.mock('$lib/services/backends/git/shared/head', () => ({
-  /**
-   * Like the real one, compare the generation at creation with the current one.
-   * @returns {() => boolean} Check.
-   */
-  createStaleCheck: () => {
-    const generation = mockDataGeneration.current;
-
-    return () => generation !== mockDataGeneration.current;
-  },
   dataGeneration: mockDataGeneration,
   repositoryHead: mockRepositoryHead,
 }));
@@ -171,6 +147,7 @@ describe('auth service', () => {
     mockUser.account = undefined;
     Object.keys(mockPrefs).forEach((k) => delete mockPrefs[k]);
 
+    mockLoadRepositoryData.mockImplementation((backend) => backend.fetchFiles());
     mockBackendStore.current = mockBackend;
     mockCmsConfigStore.current = mockCmsConfig;
 
@@ -1090,104 +1067,8 @@ describe('auth service', () => {
       expect(auth.signingIn).toBe(false);
       expect(auth.unauthenticated).toBe(false);
       expect(mockUser.account).toEqual(cachedUser);
-      expect(mockBackend.fetchFiles).toHaveBeenCalled();
-      // The checks for someone else’s commits start once the data is there
-      expect(mockStartRemoteChangePolling).toHaveBeenCalledAfter(mockBackend.fetchFiles);
+      expect(mockLoadRepositoryData).toHaveBeenCalledExactlyOnceWith(mockBackend);
     });
-
-    it('should request the pull requests while the files are being fetched', async () => {
-      const cachedUser = { backendName: 'github', token: 'cached-token', login: 'user' };
-      const pullRequests = Promise.resolve([]);
-
-      mockLocalStorage.get.mockImplementation((key) =>
-        Promise.resolve(key === 'sveltia-cms.user' ? cachedUser : null),
-      );
-      mockBackendStore.current = mockBackend;
-      mockCmsConfigStore.current = mockCmsConfig;
-      mockBackend.signIn.mockResolvedValue(cachedUser);
-      mockBackend.fetchFiles.mockResolvedValue(undefined);
-      mockStartLoadingPullRequests.mockReturnValue(pullRequests);
-
-      await authModule.signInAutomatically();
-
-      // Started before the files, so the two requests overlap, and handed over afterwards
-      expect(mockStartLoadingPullRequests).toHaveBeenCalledBefore(mockBackend.fetchFiles);
-      expect(mockLoadUnpublishedEntries).toHaveBeenCalledWith(pullRequests);
-    });
-
-    describe('when signed out while the data is being loaded', () => {
-      const cachedUser = { backendName: 'github', token: 'cached-token', login: 'user' };
-
-      beforeEach(() => {
-        mockLocalStorage.get.mockImplementation((key) =>
-          Promise.resolve(key === 'sveltia-cms.user' ? cachedUser : null),
-        );
-        mockBackendStore.current = mockBackend;
-        mockCmsConfigStore.current = mockCmsConfig;
-        mockBackend.signIn.mockResolvedValue(cachedUser);
-        mockBackend.fetchFiles.mockResolvedValue(undefined);
-        mockStartLoadingPullRequests.mockReturnValue(Promise.resolve([]));
-      });
-
-      it('should drop the pull requests after the file fetch', async () => {
-        mockBackend.fetchFiles.mockImplementationOnce(async () => {
-          mockDataGeneration.current += 1;
-        });
-
-        await authModule.signInAutomatically();
-
-        expect(mockLoadUnpublishedEntries).not.toHaveBeenCalled();
-        // The polling stopped by the sign-out isn’t started again
-        expect(mockStartRemoteChangePolling).not.toHaveBeenCalled();
-      });
-
-      it('should not start the polling after the unpublished entries', async () => {
-        mockLoadUnpublishedEntries.mockImplementationOnce(async () => {
-          mockDataGeneration.current += 1;
-        });
-
-        await authModule.signInAutomatically();
-
-        expect(mockLoadUnpublishedEntries).toHaveBeenCalled();
-        expect(mockStartRemoteChangePolling).not.toHaveBeenCalled();
-      });
-    });
-
-    it.each([
-      { branch: 'main', early: true },
-      { branch: '', early: false },
-      { branch: undefined, early: false },
-    ])(
-      'should request the pull requests early only if the branch is known ($branch)',
-      async ({ branch, early }) => {
-        const cachedUser = { backendName: 'github', token: 'cached-token', login: 'user' };
-        const pullRequests = Promise.resolve([]);
-        const backendWithRepository = { ...mockBackend, repository: { branch } };
-
-        mockLocalStorage.get.mockImplementation((key) =>
-          Promise.resolve(key === 'sveltia-cms.user' ? cachedUser : null),
-        );
-        mockBackendStore.current = backendWithRepository;
-        mockCmsConfigStore.current = mockCmsConfig;
-        mockBackend.signIn.mockResolvedValue(cachedUser);
-        mockBackend.fetchFiles.mockResolvedValue(undefined);
-        mockStartLoadingPullRequests.mockReturnValue(pullRequests);
-
-        await authModule.signInAutomatically();
-
-        expect(mockBackend.fetchFiles).toHaveBeenCalled();
-
-        if (early) {
-          expect(mockStartLoadingPullRequests).toHaveBeenCalledBefore(mockBackend.fetchFiles);
-          expect(mockLoadUnpublishedEntries).toHaveBeenCalledWith(pullRequests);
-        } else {
-          // Without a configured branch, the default branch is only known once the files are
-          // being fetched, so the pull requests are left for `loadUnpublishedEntries()` to request
-          expect(mockStartLoadingPullRequests).not.toHaveBeenCalled();
-          expect(mockLoadUnpublishedEntries).toHaveBeenCalledWith(undefined);
-        }
-      },
-    );
 
     it('should handle QR code authentication', async () => {
       const encodedData = btoa(JSON.stringify({ token: 'qr-token', prefs: { theme: 'dark' } }));
@@ -1692,32 +1573,14 @@ describe('auth service', () => {
         auto: false,
       });
       expect(auth.signingIn).toBe(false);
-      expect(mockStartRemoteChangePolling).toHaveBeenCalledAfter(mockBackend.fetchFiles);
       expect(auth.unauthenticated).toBe(false);
       expect(mockUser.account).toEqual(user);
-      expect(mockBackend.fetchFiles).toHaveBeenCalled();
-      // The private config file tells which files to fetch
-      expect(mockLoadPrivateConfig).toHaveBeenCalledExactlyOnceWith(mockBackend, {
-        isStale: expect.any(Function),
-      });
-      expect(mockLoadPrivateConfig).toHaveBeenCalledBefore(mockBackend.fetchFiles);
+      expect(mockLoadRepositoryData).toHaveBeenCalledExactlyOnceWith(mockBackend);
     });
 
-    it('should not fetch the files when the private config file has errors', async () => {
+    it('should report a failure to load the data', async () => {
       mockBackend.signIn.mockResolvedValue({ token: 'manual-token' });
-      mockLoadPrivateConfig.mockResolvedValueOnce(false);
-
-      await authModule.signInManually('github', 'manual-token');
-
-      expect(mockBackend.fetchFiles).not.toHaveBeenCalled();
-      expect(mockStartLoadingPullRequests).not.toHaveBeenCalled();
-      expect(mockStartRemoteChangePolling).not.toHaveBeenCalled();
-      expect(auth.signInError.message).toBe('');
-    });
-
-    it('should report a failure to read the private config file like the other files', async () => {
-      mockBackend.signIn.mockResolvedValue({ token: 'manual-token' });
-      mockLoadPrivateConfig.mockRejectedValueOnce(
+      mockLoadRepositoryData.mockRejectedValueOnce(
         new Error('Server error', { cause: { message: 'Server error' } }),
       );
 
@@ -1725,42 +1588,6 @@ describe('auth service', () => {
 
       expect(mockBackend.fetchFiles).not.toHaveBeenCalled();
       expect(auth.signInError).toEqual({ message: 'Server error', context: 'dataFetch' });
-    });
-
-    it('should look for the config file before loading the content', async () => {
-      /** @type {string[]} */
-      const steps = [];
-
-      mockBackend.signIn.mockResolvedValue({ token: 'manual-token' });
-      mockCheckLocalConfigFile.mockImplementationOnce(async () => {
-        // Longer than it takes to get to the files if this isn’t awaited
-        await new Promise((resolve) => {
-          setTimeout(resolve);
-        });
-        steps.push('config file');
-      });
-      mockBackend.fetchFiles.mockImplementationOnce(async () => {
-        steps.push('files');
-      });
-
-      await authModule.signInManually('github', 'manual-token');
-
-      expect(mockCheckLocalConfigFile).toHaveBeenCalledWith(mockBackend, {
-        isStale: expect.any(Function),
-      });
-      expect(steps).toEqual(['config file', 'files']);
-    });
-
-    it('should not load the content once the user has signed out', async () => {
-      mockBackend.signIn.mockResolvedValue({ token: 'manual-token' });
-      mockCheckLocalConfigFile.mockImplementationOnce(async () => {
-        mockDataGeneration.current += 1;
-      });
-
-      await authModule.signInManually('github', 'manual-token');
-
-      expect(mockCheckLocalConfigFile).toHaveBeenCalledOnce();
-      expect(mockBackend.fetchFiles).not.toHaveBeenCalled();
     });
 
     it('should change a temporary password, then sign in with the new session', async () => {

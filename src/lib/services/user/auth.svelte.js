@@ -12,20 +12,15 @@ import { goto, parseLocation } from '$lib/services/app/navigation';
 import { backend, backendName, selectBackend } from '$lib/services/backends';
 import { lockedBranch, mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { NOT_COLLABORATOR_ERROR_MESSAGE } from '$lib/services/backends/git/shared/errors';
-import {
-  createStaleCheck,
-  dataGeneration,
-  repositoryHead,
-} from '$lib/services/backends/git/shared/head';
-import { startRemoteChangePolling, stopRemoteChangePolling } from '$lib/services/backends/poll';
+import { dataGeneration, repositoryHead } from '$lib/services/backends/git/shared/head';
+import { loadRepositoryData } from '$lib/services/backends/load';
+import { stopRemoteChangePolling } from '$lib/services/backends/poll';
 import { cmsConfig } from '$lib/services/config';
-import { checkLocalConfigFile } from '$lib/services/config/editor-availability';
-import { loadPrivateConfig, resetPrivateConfig } from '$lib/services/config/private';
+import { resetPrivateConfig } from '$lib/services/config/private';
 import { dataLoaded } from '$lib/services/contents';
 import { arrayFileItems } from '$lib/services/contents/file/process';
 import { resetDeployments } from '$lib/services/deployments';
 import { resetPageLiveness } from '$lib/services/deployments/ping';
-import { initDeployments } from '$lib/services/deployments/resolve';
 import { user } from '$lib/services/user/account.svelte';
 import { LEGACY_USER_STORAGE_KEYS, USER_STORAGE_KEY } from '$lib/services/user/constants';
 import { decodeMagicLinkData } from '$lib/services/user/magic-link';
@@ -42,8 +37,6 @@ import {
   forkPermissionRequest,
   openAuthoringInitialized,
 } from '$lib/services/workflow/open-authoring';
-import { loadUnpublishedEntries } from '$lib/services/workflow/operations';
-import { startLoadingPullRequests } from '$lib/services/workflow/ready';
 
 /**
  * @import {
@@ -376,55 +369,6 @@ export const copyMagicLinkPrefs = (copiedPrefs, account) => {
   Object.assign(prefs, copiedPrefs, {
     magicLinkAccount: { backendName: account.backendName, id: account.id, login: account.login },
   });
-};
-
-/**
- * Load the files and unpublished entries from the backend the user has just signed in to, then
- * start keeping them up to date.
- * @param {BackendService} _backend Backend.
- */
-const loadRepositoryData = async (_backend) => {
-  // Signing out while the data is being loaded discards it, and stops the polling started below
-  const isStale = createStaleCheck();
-
-  // The collections in the private configuration file, if any, tell which files to fetch. A file
-  // with errors leaves them on screen instead of the content. Whether the CMS Configuration section
-  // is offered has to be known before the content is shown, as the URL may point to it
-  const [configLoaded] = await Promise.all([
-    loadPrivateConfig(_backend, { isStale }),
-    checkLocalConfigFile(_backend, { isStale }),
-  ]);
-
-  if (!configLoaded || isStale()) {
-    return;
-  }
-
-  // The pull requests don’t depend on the files, so they’re requested at the same time. That needs
-  // the branch they target, though: without one configured, the default branch is only known once
-  // the files are being fetched, and every pull request would be dropped as targeting another
-  // branch. They’re then requested once the files are there
-  const branchKnown = !_backend.repository || !!_backend.repository.branch;
-  const pullRequests = branchKnown ? startLoadingPullRequests() : undefined;
-
-  await _backend.fetchFiles();
-
-  // The pull requests requested early belong to the previous session as well, and are dropped
-  if (isStale()) {
-    return;
-  }
-
-  await loadUnpublishedEntries(pullRequests);
-
-  if (isStale()) {
-    return;
-  }
-
-  // The deploy state is a nicety, so it’s resolved in the background rather than delaying the UI.
-  // The files were loaded from the branch head, which is the commit the production site is built
-  // from, so it isn’t fetched again
-  initDeployments({ head: repositoryHead.current });
-  // From here on, someone else’s commits are picked up as they land
-  startRemoteChangePolling();
 };
 
 /**
