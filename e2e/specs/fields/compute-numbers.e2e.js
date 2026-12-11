@@ -1,5 +1,5 @@
 import { expect, test } from '../../fixtures/test.js';
-import { getEditor } from '../../fixtures/ui.js';
+import { getEditor, getPreviewField } from '../../fixtures/ui.js';
 
 /**
  * Orders whose total is computed from the price and the quantity, and whose lines are numbered from
@@ -57,11 +57,7 @@ test('saves the result of an arithmetic expression as a number', async ({ cms, p
   await page.getByRole('button', { name: 'Create New Entry' }).first().click();
 
   const editor = getEditor(page);
-
-  const total = editor
-    .getByRole('document', { name: 'Content Preview' })
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: 'Total' }) });
+  const total = getPreviewField(editor, 'Total');
 
   await editor.getByRole('textbox', { name: 'Title' }).fill('Coffee');
   await editor.getByRole('spinbutton', { name: 'Price' }).fill('1234.5');
@@ -182,10 +178,7 @@ test.describe('list items', () => {
     await addLine(0, 'Beans', '12.5', '2');
     await addLine(1, 'Filters', '4.25', '3');
 
-    const total = editor
-      .getByRole('document', { name: 'Content Preview' })
-      .locator('section')
-      .filter({ has: page.getByRole('heading', { name: 'Total' }) });
+    const total = getPreviewField(editor, 'Total');
 
     await expect(total.getByRole('paragraph')).toHaveText('37.75');
     await editor.getByRole('button', { name: 'Save' }).click();

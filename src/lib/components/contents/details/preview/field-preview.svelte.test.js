@@ -109,7 +109,7 @@ describe('FieldPreview', () => {
 
     const section = /** @type {HTMLElement} */ (container.querySelector('section'));
 
-    container.setAttribute('role', 'document');
+    container.classList.add('entry-preview');
     container.style.setProperty('--entry-preview-padding-inline', '16px');
     section.insertAdjacentHTML('beforeend', '<p id="image"><img alt=""></p>');
     section.insertAdjacentHTML('beforeend', '<p id="video"><iframe title="Video"></iframe></p>');
@@ -142,7 +142,7 @@ describe('FieldPreview', () => {
       values: { 'author.name': 'Jane' },
     });
 
-    container.setAttribute('role', 'document');
+    container.classList.add('entry-preview');
     container.style.setProperty('--sui-hover-background-color', 'black');
     container.style.setProperty('--entry-preview-padding-inline', '16px');
 

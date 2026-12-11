@@ -382,7 +382,7 @@ export const revealEditorField = async ({ draft, locale, keyPath, isOutdated = (
       anchorNode instanceof Element ? anchorNode : anchorNode.parentElement
     );
 
-    if (anchorElement.closest('[role="document"]')) {
+    if (anchorElement.closest('.entry-preview')) {
       return;
     }
   }

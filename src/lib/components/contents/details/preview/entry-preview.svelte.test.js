@@ -71,6 +71,8 @@ describe('EntryPreview', () => {
     await expect.element(document.getByText('World')).toBeInTheDocument();
     // The whole preview, field labels, lists and tables included, can be selected to copy
     await expect.element(document).toHaveClass('selectable-text');
+    // What the styles of the field previews and the check for a text selection look for
+    await expect.element(document).toHaveClass('entry-preview');
   });
 
   test('is a single named tab stop', async () => {

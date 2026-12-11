@@ -397,7 +397,7 @@ describe('revealEditorField', () => {
     const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {});
     const preview = document.createElement('div');
 
-    preview.setAttribute('role', 'document');
+    preview.classList.add('entry-preview');
     preview.innerHTML = '<section><h4>Title</h4></section>';
     document.body.append(preview);
     window.getSelection()?.selectAllChildren(/** @type {Element} */ (preview.querySelector('h4')));

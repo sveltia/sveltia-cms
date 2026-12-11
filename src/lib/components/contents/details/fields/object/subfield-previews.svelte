@@ -115,7 +115,7 @@
   /* In the default preview, each subfield has the inline padding of its own, so the hover
     background covers the width of the box */
 
-  :global([role='document']) .items {
+  :global(.entry-preview) .items {
     padding-inline: 0;
   }
 </style>

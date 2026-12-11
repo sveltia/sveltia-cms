@@ -1,6 +1,6 @@
 import { MONOLINGUAL_CONFIG, MONOLINGUAL_FILES } from '../../fixtures/configs/monolingual.js';
 import { expect, test } from '../../fixtures/test.js';
-import { getEditor } from '../../fixtures/ui.js';
+import { getEditor, getPreviewField } from '../../fixtures/ui.js';
 
 import { PHONE, signIn } from './helpers.js';
 
@@ -98,9 +98,7 @@ test.describe('with entries', () => {
     await previewButton.click();
     await expect(previewButton).toHaveAttribute('aria-pressed', 'true');
     await expect(editPane).toHaveCount(0);
-    await expect(
-      previewPane.getByRole('document', { name: 'Content Preview' }).locator('section').first(),
-    ).toMatchAriaSnapshot(`
+    await expect(getPreviewField(previewPane, 'Title')).toMatchAriaSnapshot(`
       - heading "Title" [level=4]
       - paragraph: First Light, Revisited
     `);

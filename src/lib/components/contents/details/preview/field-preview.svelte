@@ -89,7 +89,7 @@
 {/if}
 
 <style>
-  :global([role='document']) section {
+  :global(.entry-preview) section {
     overflow: hidden;
     /* Don’t set margin here because it makes scroll sync bumpy. The inline padding is here rather
       than on the document, so the hover background covers the width */
@@ -136,12 +136,12 @@
 
   @media (width < 768px) {
     /* Remove the padding to make an image or an embedded video full-width */
-    :global([role='document']) section > :global(p:has(img, iframe)) {
+    :global(.entry-preview) section > :global(p:has(img, iframe)) {
       margin-inline: calc(var(--entry-preview-padding-inline) * -1);
     }
 
     /* A top-level field, which is wrapped for the Edit Pane to find it before it’s rendered */
-    :global([role='document'] > [data-lazy-key-path]) {
+    :global(.entry-preview > [data-lazy-key-path]) {
       & > section:is([data-field-type='file'], [data-field-type='image']):has(:global(img)),
       & > section:is([data-field-type='string']):has(:global(iframe)) {
         overflow: visible;
