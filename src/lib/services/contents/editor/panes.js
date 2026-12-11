@@ -36,6 +36,14 @@ export const getLocaleContentLabel = (key, locale) =>
     : _(key, { values: { locale: getLocaleLabel(locale) ?? locale } });
 
 /**
+ * Get the accessible name of an editor pane.
+ * @param {EntryEditorPane} pane Pane.
+ * @returns {string} Localized name, e.g. “Edit English Content”.
+ */
+export const getPaneLabel = ({ locale, mode }) =>
+  getLocaleContentLabel(mode === 'edit' ? 'edit_x_locale' : 'preview_x_locale', locale);
+
+/**
  * Get the key under which the pane state of the given collection or collection file is saved.
  * @param {object} args Arguments.
  * @param {InternalCollection} [args.collection] Collection.
@@ -69,9 +77,10 @@ export const getPaneSizes = ({ firstPane, secondPane }) => {
     typeof secondPane.width === 'number' &&
     firstPane.width >= MIN_PANE_SIZE &&
     secondPane.width >= MIN_PANE_SIZE &&
-    firstPane.width + secondPane.width === 100
+    // Each width is rounded to one decimal place, so the total can be off, e.g. 50.3 + 49.8
+    Math.abs(firstPane.width + secondPane.width - 100) < 0.15
   ) {
-    return [firstPane.width, secondPane.width, MIN_PANE_SIZE];
+    return [firstPane.width, 100 - firstPane.width, MIN_PANE_SIZE];
   }
 
   return [50, 50, MIN_PANE_SIZE];

@@ -890,6 +890,8 @@ asset_library: アセットライブラリ
 collections: コレクション
 entries: エントリー
 files: ファイル
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: サイドバー
 
 # Asset location selector: option group labels
 asset_location:

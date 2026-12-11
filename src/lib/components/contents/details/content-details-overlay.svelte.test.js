@@ -643,6 +643,28 @@ describe('ContentDetailsOverlay', () => {
     expect(editorFirstPane.current).toEqual({ mode: 'edit', locale: 'en' });
   });
 
+  test('makes the handle between the panes accessible', async () => {
+    await renderOverlay(createDraft());
+
+    const handle = page.getByRole('separator', { name: 'Edit \u2068English\u2069 Content' });
+
+    await expect.element(handle).toBeInTheDocument();
+
+    // The focus ring is visible
+    /** @type {HTMLElement} */ (handle.element()).focus({ focusVisible: true });
+
+    const { outlineStyle, outlineColor } = getComputedStyle(handle.element());
+
+    expect(outlineStyle).toBe('solid');
+    expect(outlineColor).not.toBe('rgba(0, 0, 0, 0)');
+
+    // The handle is named after the pane before it
+    await page.getByRole('button', { name: 'Swap Panes' }).click();
+    await expect
+      .element(page.getByRole('separator', { name: 'Preview \u2068English\u2069 Content' }))
+      .toBeInTheDocument();
+  });
+
   test('remembers the pane widths once resized', async () => {
     await renderOverlay(createDraft());
 

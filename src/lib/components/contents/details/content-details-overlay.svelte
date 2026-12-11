@@ -46,7 +46,7 @@
   import { revealEditorField } from '$lib/services/contents/editor/fields';
   import {
     getDefaultPanes,
-    getLocaleContentLabel,
+    getPaneLabel,
     getPanesEditingLocale,
     getPaneSizes,
     getPaneStateKey,
@@ -478,10 +478,7 @@
   <div class="pane-wrapper">
     <Group
       class="pane"
-      ariaLabel={getLocaleContentLabel(
-        mode === 'edit' ? 'edit_x_locale' : 'preview_x_locale',
-        locale,
-      )}
+      ariaLabel={getPaneLabel({ locale, mode })}
       data-locale={locale}
       data-mode={mode}
     >
@@ -589,7 +586,7 @@
                     {@render pane('first', editorFirstPane.current)}
                   </div>
                 </ResizablePane>
-                <ResizableHandle />
+                <ResizableHandle ariaLabel={getPaneLabel(editorFirstPane.current)} />
                 <ResizablePane defaultSize={secondPaneSize} minSize={minPaneSize}>
                   {@render pane('second', editorSecondPane.current)}
                 </ResizablePane>

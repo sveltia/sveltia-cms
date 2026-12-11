@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   getDefaultPanes,
   getLocaleContentLabel,
+  getPaneLabel,
   getPanesEditingLocale,
   getPaneSizes,
   getPaneStateKey,
@@ -76,6 +77,13 @@ describe('getPaneStateKey()', () => {
   });
 });
 
+describe('getPaneLabel()', () => {
+  test('names the mode and the locale', () => {
+    expect(getPaneLabel(editEn)).toBe('edit_x_locale(English)');
+    expect(getPaneLabel(previewEn)).toBe('preview_x_locale(English)');
+  });
+});
+
 describe('getPaneSizes()', () => {
   test('is empty without panes', () => {
     expect(getPaneSizes({ firstPane: null, secondPane: null })).toEqual([0, 0, 0]);
@@ -93,6 +101,16 @@ describe('getPaneSizes()', () => {
         secondPane: { ...previewEn, width: 60 },
       }),
     ).toEqual([40, 60, 30]);
+  });
+
+  test('allows for the rounding of the saved widths', () => {
+    const [firstSize, secondSize] = getPaneSizes({
+      firstPane: { ...editEn, width: 50.3 },
+      secondPane: { ...previewEn, width: 49.8 },
+    });
+
+    expect(firstSize).toBe(50.3);
+    expect(secondSize).toBeCloseTo(49.7);
   });
 
   test('splits evenly without saved widths, or when they don’t add up or are too small', () => {
