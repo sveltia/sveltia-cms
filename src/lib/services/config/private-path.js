@@ -16,7 +16,7 @@ import { getBaseName, isPlainPath, stripLeadingDotSlash } from '$lib/services/ut
 export const parsePrivateConfigPath = (path) => {
   const normalized = stripLeadingDotSlash(path.trim());
 
-  if (normalized.includes('\\') || !isPlainPath(normalized)) {
+  if (!isPlainPath(normalized)) {
     return undefined;
   }
 

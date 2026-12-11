@@ -79,20 +79,21 @@ export const normalizeFolderPath = (path) => stripLeadingDotSlash(stripSlashes(p
 
 /**
  * Check if the given path is made of plain file and folder names, relative to the project’s root
- * directory: it isn’t empty, doesn’t start or end with a slash, and has no empty, `.` or `..`
- * segment, so it can’t lead out of the directory.
+ * directory: it isn’t empty, doesn’t start or end with a slash, has no empty, `.` or `..` segment,
+ * so it can’t lead out of the directory, and has no backslash, which isn’t taken as a separator.
  * @param {string} path Path.
  * @returns {boolean} Result.
  */
 export const isPlainPath = (path) =>
+  !path.includes('\\') &&
   path.split('/').every((segment) => segment && segment !== '.' && segment !== '..');
 
 /**
  * Normalize a file or folder path entered by the user: without leading and trailing slashes, and
  * without a leading `./`.
  * @param {string} path Path.
- * @returns {string | undefined} Normalized path, or `undefined` if it’s empty or leads out of the
- * project’s root directory.
+ * @returns {string | undefined} Normalized path, or `undefined` if it isn’t a path in the project’s
+ * root directory, see {@link isPlainPath}.
  */
 export const normalizeEnteredPath = (path) => {
   const normalized = stripSlashes(path.trim()).replace(/^(?:\.\/)+/, '');

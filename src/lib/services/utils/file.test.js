@@ -897,6 +897,11 @@ describe('isPlainPath()', () => {
     expect(isPlainPath('static/.hidden/config..yml')).toBe(true);
   });
 
+  test('rejects backslashes', () => {
+    expect(isPlainPath('content\\posts')).toBe(false);
+    expect(normalizeEnteredPath('content\\posts')).toBeUndefined();
+  });
+
   test('rejects an empty path, and empty, `.` and `..` segments', () => {
     ['', '/a', 'a/', 'a//b', '.', './a', 'a/./b', '..', '../a', 'a/..'].forEach((path) => {
       expect(isPlainPath(path)).toBe(false);
