@@ -19,6 +19,7 @@ import {
 } from '$lib/services/backends/git/shared/head';
 import { startRemoteChangePolling, stopRemoteChangePolling } from '$lib/services/backends/poll';
 import { cmsConfig } from '$lib/services/config';
+import { checkLocalConfigFile } from '$lib/services/config/editor-availability';
 import { loadPrivateConfig, resetPrivateConfig } from '$lib/services/config/private';
 import { dataLoaded } from '$lib/services/contents';
 import { arrayFileItems } from '$lib/services/contents/file/process';
@@ -387,8 +388,14 @@ const loadRepositoryData = async (_backend) => {
   const isStale = createStaleCheck();
 
   // The collections in the private configuration file, if any, tell which files to fetch. A file
-  // with errors leaves them on screen instead of the content
-  if (!(await loadPrivateConfig(_backend, { isStale }))) {
+  // with errors leaves them on screen instead of the content. Whether the CMS Configuration section
+  // is offered has to be known before the content is shown, as the URL may point to it
+  const [configLoaded] = await Promise.all([
+    loadPrivateConfig(_backend, { isStale }),
+    checkLocalConfigFile(_backend, { isStale }),
+  ]);
+
+  if (!configLoaded || isStale()) {
     return;
   }
 

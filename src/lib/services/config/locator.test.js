@@ -217,6 +217,7 @@ describe('locateConfigFile()', () => {
       path: 'site/cms.yml',
       text: 'other: 1',
       matched: false,
+      remembered: true,
     });
     expect(fetchFileText).toHaveBeenCalledTimes(1);
   });
@@ -302,7 +303,9 @@ describe('locateConfigFile()', () => {
 
     const fetchFileText = createReader({ 'static/admin/config.yml': TEXT });
 
-    await locateConfigFile({ source: SOURCE, fetchFileText });
+    await expect(locateConfigFile({ source: SOURCE, fetchFileText })).resolves.toMatchObject({
+      remembered: true,
+    });
 
     expect(mockStorage.set).toHaveBeenCalledWith(CONFIG_FILE_PATHS_STORAGE_KEY, {
       'https://example.com/other.yml': 'other.yml',
@@ -322,6 +325,19 @@ describe('locateConfigFile()', () => {
     });
   });
 
+  test('remembers the source in `static` even if it has changed since it was built', async () => {
+    const fetchFileText = createReader({
+      'public/admin/config.yml': TEXT,
+      'static/admin/config.yml': 'other: 1',
+    });
+
+    await expect(locateConfigFile({ source: SOURCE, fetchFileText })).resolves.toMatchObject({
+      path: 'static/admin/config.yml',
+      matched: false,
+      remembered: true,
+    });
+  });
+
   test('falls back to the first file found', async () => {
     const fetchFileText = createReader({
       'public/admin/config.yml': 'other: 1',
@@ -332,6 +348,7 @@ describe('locateConfigFile()', () => {
       path: 'public/admin/config.yml',
       matched: false,
     });
+    expect((await locateConfigFile({ source: SOURCE, fetchFileText }))?.remembered).toBeUndefined();
     // A file that doesn’t match isn’t remembered, as a matching one may turn up later
     expect(mockStorage.set).not.toHaveBeenCalled();
   });

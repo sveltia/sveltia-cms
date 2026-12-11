@@ -8,7 +8,7 @@
   import { TextInput } from '@sveltia/ui';
 
   import AddItemDialog from '$lib/components/admin/config-editor/add-item-dialog.svelte';
-  import { normalizeEnteredPath } from '$lib/services/config/editor/locator';
+  import { normalizeEnteredPath } from '$lib/services/config/locator';
 
   /**
    * @import { CollectionItemKind } from '$lib/services/config/editor/collections';

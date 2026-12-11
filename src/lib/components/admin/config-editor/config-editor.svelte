@@ -25,7 +25,6 @@
   import MainArea from '$lib/components/admin/main-area.svelte';
   import { backend } from '$lib/services/backends';
   import { getKeptDraft, keepDraft } from '$lib/services/config/editor/draft';
-  import { normalizeEnteredPath } from '$lib/services/config/editor/locator';
   import {
     checkConfigBeforeSave,
     getSaveErrorMessage,
@@ -36,6 +35,7 @@
     openConfigFile,
     openConfigFileAt,
   } from '$lib/services/config/editor/session';
+  import { normalizeEnteredPath } from '$lib/services/config/locator';
 
   /**
    * @import { ConfigEditorSession } from '$lib/services/config/editor/session';

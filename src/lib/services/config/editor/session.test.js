@@ -22,7 +22,7 @@ vi.mock('$lib/services/backends', () => ({ backend: mockBackend }));
 vi.mock('$lib/services/config/editor/blocker', () => ({
   getConfigEditBlocker: mockGetConfigEditBlocker,
 }));
-vi.mock('$lib/services/config/editor/locator', () => ({
+vi.mock('$lib/services/config/locator', () => ({
   locateConfigFile: mockLocateConfigFile,
   readConfigFile: mockReadConfigFile,
 }));

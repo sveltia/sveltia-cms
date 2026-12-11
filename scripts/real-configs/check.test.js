@@ -18,10 +18,10 @@ import equal from 'fast-deep-equal';
 import { expect, test } from 'vitest';
 
 import { serializeConfig } from '$lib/services/config/editor/format';
-import { locateConfigFile } from '$lib/services/config/editor/locator';
 import { cloneConfig, prepareConfigFile } from '$lib/services/config/editor/session';
 import { validateConfig } from '$lib/services/config/editor/validate';
 import { getConfigFileType, parseConfigText } from '$lib/services/config/loader';
+import { locateConfigFile } from '$lib/services/config/locator';
 import { tomlLibrary } from '$lib/services/contents/file/toml';
 
 import { CACHE_DIR } from './shared.js';

@@ -23,7 +23,7 @@ const {
 }));
 
 vi.mock('$lib/services/backends', () => ({ backend: mockBackend }));
-vi.mock('$lib/services/config/editor/locator', () => ({
+vi.mock('$lib/services/config/locator', () => ({
   rememberConfigFilePath: mockRememberConfigFilePath,
 }));
 vi.mock('$lib/services/config/pending', () => ({ storePendingConfig: mockStorePendingConfig }));

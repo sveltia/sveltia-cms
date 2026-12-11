@@ -17,6 +17,9 @@ import { getActivePendingConfigText } from '$lib/services/config/pending';
  * @property {boolean} matched Whether the file holds the configuration the site serves. A file
  * that doesn’t may be a copy, e.g. in the build output, or hold a change that hasn’t been deployed
  * yet.
+ * @property {boolean} [remembered] Whether the file is at the remembered path: it has been found to
+ * hold that configuration, or saved with the configuration editor. Only told by
+ * {@link locateConfigFile}.
  */
 
 /**
@@ -280,7 +283,7 @@ export const locateConfigFile = async ({ source, fetchFileText }) => {
     const file = await readConfigFile(rememberedPath, context);
 
     if (file) {
-      return file;
+      return { ...file, remembered: true };
     }
   }
 
@@ -302,7 +305,7 @@ export const locateConfigFile = async ({ source, fetchFileText }) => {
       // eslint-disable-next-line no-await-in-loop
       await rememberConfigFilePath(source.url, file.path);
 
-      return file;
+      return { ...file, remembered: true };
     }
 
     unmatched ??= files.find(Boolean);

@@ -1,13 +1,13 @@
 import { backend } from '$lib/services/backends';
 import { getConfigEditBlocker } from '$lib/services/config/editor/blocker';
 import { hasComments, hasYAMLAliases } from '$lib/services/config/editor/format';
-import { locateConfigFile, readConfigFile } from '$lib/services/config/editor/locator';
 import { loadConfigParser, parseConfigText } from '$lib/services/config/loader';
+import { locateConfigFile, readConfigFile } from '$lib/services/config/locator';
 import { getSingleConfigFileSource } from '$lib/services/config/source';
 
 /**
  * @import { ConfigEditBlocker } from '$lib/services/config/editor/blocker';
- * @import { LocatedConfigFile } from '$lib/services/config/editor/locator';
+ * @import { LocatedConfigFile } from '$lib/services/config/locator';
  * @import { ConfigFileSource } from '$lib/services/config/source';
  */
 

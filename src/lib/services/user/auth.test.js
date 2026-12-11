@@ -74,6 +74,12 @@ vi.mock('$lib/services/config/private', () => ({
   resetPrivateConfig: mockResetPrivateConfig,
 }));
 
+const mockCheckLocalConfigFile = vi.hoisted(() => vi.fn(async () => {}));
+
+vi.mock('$lib/services/config/editor-availability', () => ({
+  checkLocalConfigFile: mockCheckLocalConfigFile,
+}));
+
 vi.mock('$lib/services/contents', () => ({
   dataLoaded: mockDataLoaded,
 }));
@@ -1719,6 +1725,42 @@ describe('auth service', () => {
 
       expect(mockBackend.fetchFiles).not.toHaveBeenCalled();
       expect(auth.signInError).toEqual({ message: 'Server error', context: 'dataFetch' });
+    });
+
+    it('should look for the config file before loading the content', async () => {
+      /** @type {string[]} */
+      const steps = [];
+
+      mockBackend.signIn.mockResolvedValue({ token: 'manual-token' });
+      mockCheckLocalConfigFile.mockImplementationOnce(async () => {
+        // Longer than it takes to get to the files if this isn’t awaited
+        await new Promise((resolve) => {
+          setTimeout(resolve);
+        });
+        steps.push('config file');
+      });
+      mockBackend.fetchFiles.mockImplementationOnce(async () => {
+        steps.push('files');
+      });
+
+      await authModule.signInManually('github', 'manual-token');
+
+      expect(mockCheckLocalConfigFile).toHaveBeenCalledWith(mockBackend, {
+        isStale: expect.any(Function),
+      });
+      expect(steps).toEqual(['config file', 'files']);
+    });
+
+    it('should not load the content once the user has signed out', async () => {
+      mockBackend.signIn.mockResolvedValue({ token: 'manual-token' });
+      mockCheckLocalConfigFile.mockImplementationOnce(async () => {
+        mockDataGeneration.current += 1;
+      });
+
+      await authModule.signInManually('github', 'manual-token');
+
+      expect(mockCheckLocalConfigFile).toHaveBeenCalledOnce();
+      expect(mockBackend.fetchFiles).not.toHaveBeenCalled();
     });
 
     it('should change a temporary password, then sign in with the new session', async () => {
