@@ -1,6 +1,6 @@
 import { createPNG } from '../fixtures/files.js';
 import { expect, test } from '../fixtures/test.js';
-import { getEditor, getEntryRows } from '../fixtures/ui.js';
+import { getEditor, getEntryRows, saveEntry } from '../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -111,7 +111,9 @@ test('keeps the changes to a seeded repository after a reload', async ({ cms, pa
   const editor = getEditor(page);
 
   await editor.getByRole('textbox', { name: 'Title' }).fill('Edited Post');
-  await editor.getByRole('button', { name: 'Save' }).click();
+  // Wait for the editor to be closed: the file is written before that, and going back to the list
+  // would abort the navigation below
+  await saveEntry(editor);
   await expect
     .poll(async () => (await cms.readRepo())['content/posts/first-post.md'])
     .toBe('---\ntitle: Edited Post\n---\n\nHello, world!\n');
