@@ -75,6 +75,7 @@ vi.mock('$lib/services/config', () => ({
   cmsConfig: mockCmsConfigState,
 }));
 vi.mock('$lib/services/assets/folders', () => ({
+  allAssetFolders: { current: [] },
   getAssetFoldersByPath: vi.fn(),
   globalAssetFolder: mockGlobalAssetFolder,
   selectedAssetFolder: { current: undefined },

@@ -96,5 +96,41 @@ import { getEditor, getField } from '../../fixtures/ui.js';
           .toBe(`---\ntitle: Sunset\nimage: ${publicFolder}/photo.png\n---\n`);
       });
     });
+
+    test('updates the references in either form when the image is renamed', async ({
+      cms,
+      page,
+    }) => {
+      const dawnPath = `src/content/artworks/dawn${path ? '/index' : ''}.md`;
+
+      await cms.open();
+      await cms.seed({
+        // The field’s public path, and the global one
+        [entryPath]: `---\ntitle: Sunset\nimage: ${publicFolder}/photo.png\n---\n`,
+        [dawnPath]: '---\ntitle: Dawn\nimage: /src/content/media/images/photo.png\n---\n',
+        'src/content/media/images/photo.png': createPNG({ color: [200, 100, 50] }),
+      });
+      await cms.signIn();
+      await page.getByRole('radio', { name: 'Assets' }).click();
+      await page.getByRole('option', { name: /Global Assets/ }).click();
+      await page.getByRole('row', { name: 'photo.png' }).click();
+      await cms.chooseMenuItem(
+        page.getByRole('button', { name: 'Show Edit Options' }),
+        page.getByRole('menuitem', { name: 'Rename Asset' }),
+      );
+
+      const dialog = page.getByRole('dialog', { name: /Rename.*photo\.png/ });
+
+      await expect(dialog).toContainText(/\b2\W* entries using the asset will also be updated\./);
+      await dialog.getByRole('textbox').fill('sunset.png');
+      await dialog.getByRole('button', { name: 'Rename' }).click();
+
+      await expect
+        .poll(async () => (await cms.readRepo())[entryPath])
+        .toBe(`---\ntitle: Sunset\nimage: ${publicFolder}/sunset.png\n---\n`);
+      await expect
+        .poll(async () => (await cms.readRepo())[dawnPath])
+        .toBe('---\ntitle: Dawn\nimage: /src/content/media/images/sunset.png\n---\n');
+    });
   });
 });

@@ -186,8 +186,10 @@ export const rewriteEntryReferences = async ({
  * worked out the same way as the current one, so that the public folder, the `encode_file_path`
  * option and template tags are all dealt with alike. A move to another folder takes that folder’s
  * public path; otherwise the asset’s own folder still applies.
- * @param {MovingAsset & { _globalAssetFolder: AssetFolderInfo | undefined }} args Asset being
- * moved, its new path and folder, and the global asset folder, if any.
+ * @param {MovingAsset & { _globalAssetFolder: AssetFolderInfo | undefined, byAsset: boolean }} args
+ * Asset being moved, its new path and folder, the global asset folder, if any, and whether its
+ * references are matched by the asset itself rather than by its public path, see
+ * `getAssetReferenceTarget()`.
  * @returns {AssetReferenceTarget['newURL']} New reference, or a function rewriting a reference
  * relative to the entry holding it.
  */
@@ -196,18 +198,19 @@ const getNewAssetReference = ({
   asset,
   path: newPath,
   folder = asset.folder,
+  byAsset,
 }) => {
+  const oldName = getBaseName(asset.path);
   const newName = getBaseName(newPath);
 
-  // A rename of an entry-relative asset is applied to each reference as the entry holding it has
-  // it, which is the form it was saved in, e.g. `./photo.jpg` with `public_folder: ./`, or an
-  // encoded name with the `encode_file_path` option. The path `getAssetPublicURL()` gives such an
-  // asset is relative to its folder, regardless of the public folder, and isn’t encoded
-  if (
-    asset.folder.entryRelative &&
-    newPath.slice(0, -newName.length) === asset.path.slice(0, -asset.name.length)
-  ) {
-    return getRenamedReference(asset.name, newName);
+  // A rename of an asset matched by itself rather than by its public path, as in an entry-relative
+  // folder, is applied to each reference as the entry holding it has it, which is the form it was
+  // saved in, e.g. `./photo.jpg` with `public_folder: ./`, a path relative to the entry stored by a
+  // field whose folder is the same as the asset’s, or an encoded name with the `encode_file_path`
+  // option. The path `getAssetPublicURL()` gives an entry-relative asset is relative to its folder,
+  // regardless of the public folder, and isn’t encoded
+  if (byAsset && newPath.slice(0, -newName.length) === asset.path.slice(0, -oldName.length)) {
+    return getRenamedReference(oldName, newName);
   }
 
   return (
@@ -233,15 +236,20 @@ export const collectEntryChangesFromAssets = async ({
   movingAssets,
   updatingEntryMap,
 }) => {
+  // Matched the same way as everywhere else, e.g. the count of the entries using an asset: by its
+  // public path, or else by the asset itself, as in an entry-relative folder, which works whether
+  // or not the asset has been loaded
+  const targets = movingAssets.map(({ asset }) => getAssetReferenceTarget(asset));
+
   await rewriteEntryReferences({
-    // Matched the same way as everywhere else, e.g. the count of the entries using an asset: by its
-    // public path, or else by the asset itself, as in an entry-relative folder, which works whether
-    // or not the asset has been loaded
-    plan: await planReferenceRewrite(
-      movingAssets.map(({ asset }) => getAssetReferenceTarget(asset)),
-    ),
+    plan: await planReferenceRewrite(targets),
     // eslint-disable-next-line jsdoc/require-jsdoc
-    getNewURL: (index) => getNewAssetReference({ _globalAssetFolder, ...movingAssets[index] }),
+    getNewURL: (index) =>
+      getNewAssetReference({
+        _globalAssetFolder,
+        ...movingAssets[index],
+        byAsset: !targets[index].url,
+      }),
     updatingEntryMap,
   });
 };
