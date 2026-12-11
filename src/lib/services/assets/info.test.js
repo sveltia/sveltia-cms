@@ -9,6 +9,7 @@ import {
   _resetThumbnailStore,
   cacheAssetBlob,
   createDisplayBlobURL,
+  encodePublicPath,
   getAssetBlob,
   getAssetBlobURL,
   getAssetPublicURL,
@@ -1040,6 +1041,16 @@ describe('assets/info', () => {
       const result = getAssetPublicURL(mockAsset);
 
       expect(result).toBe('https://example.com/assets/images/test.jpg');
+    });
+
+    it('should use the public path of the given folder', () => {
+      const result = getAssetPublicURL(mockAsset, {
+        pathOnly: true,
+        allowSpecial: true,
+        folder: { ...mockAsset.folder, publicPath: '../media' },
+      });
+
+      expect(result).toBe('../media/test.jpg');
     });
 
     it('should return path only when pathOnly is true', () => {
@@ -2719,6 +2730,25 @@ describe('assets/info', () => {
 
       // blobURL is undefined (createObjectURL returned undefined), falls back to publicURL
       expect(result).toBe('https://example.com/assets/images/test.jpg');
+    });
+  });
+
+  describe('encodePublicPath', () => {
+    it('should return the path as is unless the encoding is enabled', async () => {
+      const { encodeFilePath } = await import('$lib/services/utils/file');
+
+      mockCmsConfigState.current = {};
+      expect(encodePublicPath('/images/a b.jpg')).toBe('/images/a b.jpg');
+      expect(encodeFilePath).not.toHaveBeenCalled();
+    });
+
+    it('should encode the path if the encoding is enabled', async () => {
+      const { encodeFilePath } = await import('$lib/services/utils/file');
+
+      vi.mocked(encodeFilePath).mockReturnValueOnce('/images/a%20b.jpg');
+      mockCmsConfigState.current = { output: { encode_file_path: true } };
+      expect(encodePublicPath('/images/a b.jpg')).toBe('/images/a%20b.jpg');
+      expect(encodeFilePath).toHaveBeenCalledWith('/images/a b.jpg');
     });
   });
 

@@ -3,10 +3,12 @@ import { getPathInfo } from '@sveltia/utils/file';
 import { getCollection } from '$lib/services/contents/collection';
 import { getSharedEntryFileName } from '$lib/services/contents/collection/nested';
 import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
-import { getBaseName, getDirName } from '$lib/services/utils/file';
+import { buildPathByStructure } from '$lib/services/contents/i18n/structure-path';
+import { createPath, getBaseName, getDirName } from '$lib/services/utils/file';
 
 /**
  * @import {
+ * AssetFolderInfo,
  * Entry,
  * InternalCollection,
  * InternalEntryCollection,
@@ -122,6 +124,16 @@ export const getEntryAssetFolderPath = ({ collection, entryFilePath, internalPat
     : internalPath);
 
 /**
+ * Check if an entry-relative folder is outside the folder holding the entry, e.g.
+ * `../media/images`, so it’s typically shared with other entries and can be the same directory as
+ * another folder.
+ * @param {AssetFolderInfo} folder Folder.
+ * @returns {boolean} Result.
+ */
+export const isOutsideEntryFolder = ({ entryRelative, internalSubPath = '' }) =>
+  entryRelative && /^\.\.(?:\/|$)/.test(internalSubPath);
+
+/**
  * Get the folder that holds the relative assets of an existing entry, like
  * {@link getEntryAssetFolderPath} does when they are saved, so an asset is listed, referenced and
  * found in the same place it’s stored.
@@ -143,3 +155,75 @@ export const getExistingEntryAssetFolderPath = ({ entry, locale, collectionName 
     ? getEntryAssetFolderPath({ collection, entryFilePath, internalPath: entryFolderPath })
     : entryFolderPath;
 };
+
+/**
+ * Get the folder that a new entry’s relative assets will be stored in, like
+ * {@link getExistingEntryAssetFolderPath} does for an existing entry. The folders named after the
+ * entry aren’t known until it’s saved, so any template tags, like `{{slug}}`, are left as is,
+ * which is enough to resolve a path outside the entry’s folder, like `../../images`.
+ * @param {object} args Arguments.
+ * @param {AssetFolderInfo} args.folder Entry-relative asset folder.
+ * @param {string} [args.collectionName] Name of the collection the entry belongs to. Default: the
+ * collection of the asset folder. A field-level folder in a custom editor component has none.
+ * @param {InternalLocaleCode} [args.locale] Locale whose entry file is used. Default: the
+ * collection’s default locale.
+ * @returns {string} Folder path.
+ */
+export const getNewEntryAssetFolderPath = ({
+  folder,
+  collectionName = folder.collectionName,
+  locale: _locale,
+}) => {
+  const collection = collectionName ? getCollection(collectionName) : undefined;
+
+  // The folder of a collection file is known already
+  if (collection?._type !== 'entry') {
+    return folder.internalPath ?? '';
+  }
+
+  const {
+    _file: { basePath: collectionFolderPath = '', subPath: _subPath },
+    _i18n: { structure, defaultLocale, omitDefaultLocaleFromFilePath },
+  } = /** @type {InternalEntryCollection} */ (collection);
+
+  const internalPath = folder.internalPath || collectionFolderPath;
+  const indexFileName = getSharedEntryFileName(collection);
+  const locale = _locale ?? defaultLocale;
+
+  // Unnecessary slashes are removed in case the collection folder is empty, as `createEntryPath()`
+  // does
+  const entryFilePath = createPath(
+    buildPathByStructure({
+      basePath: internalPath,
+      path: _subPath ?? (indexFileName ? `{{slug}}/${indexFileName}` : '{{slug}}'),
+      extension: 'md',
+      locale,
+      omitLocale: omitDefaultLocaleFromFilePath && locale === defaultLocale,
+      structure,
+    }).split('/'),
+  );
+
+  return getEntryAssetFolderPath({
+    collection,
+    entryFilePath,
+    internalPath: getDirName(entryFilePath),
+  });
+};
+
+/**
+ * Get the folder an asset folder’s subfolder path is relative to when there is no entry to resolve
+ * it against: the folder’s internal path, which is the collection folder for an entry-relative
+ * folder, or, for a folder outside the entry’s, like `../images`, the folder that a new entry’s
+ * relative assets will be stored in, which the path depends on.
+ * @param {object} args Arguments.
+ * @param {AssetFolderInfo} args.folder Asset folder.
+ * @param {string} [args.collectionName] Name of the collection the entry belongs to. Default: the
+ * collection of the asset folder.
+ * @param {InternalLocaleCode} [args.locale] Locale whose entry file is used. Default: the
+ * collection’s default locale.
+ * @returns {string | undefined} Folder path.
+ */
+export const getAssetFolderBasePath = ({ folder, collectionName, locale }) =>
+  isOutsideEntryFolder(folder)
+    ? getNewEntryAssetFolderPath({ folder, collectionName, locale })
+    : folder.internalPath;

@@ -309,7 +309,12 @@ describe('contents/fields/custom/files', () => {
         mismatchedFileNames: [],
       });
 
-      expect(processResource).toHaveBeenCalledWith({ draft, resource: { asset }, libraryConfig });
+      expect(processResource).toHaveBeenCalledWith({
+        draft,
+        resource: { asset },
+        folder,
+        libraryConfig,
+      });
       expect(getAssetBlob).toHaveBeenCalledWith(asset);
       expect(getAssetByPath).not.toHaveBeenCalled();
     });
@@ -338,6 +343,7 @@ describe('contents/fields/custom/files', () => {
       expect(processResource).toHaveBeenCalledWith({
         draft,
         resource: { file: original, folder },
+        folder,
         libraryConfig,
       });
       expect(getAssetBlob).not.toHaveBeenCalled();
@@ -359,6 +365,7 @@ describe('contents/fields/custom/files', () => {
       expect(processResource).toHaveBeenCalledWith({
         draft,
         resource: { file, folder: stockFolder, credit: 'x' },
+        folder,
         libraryConfig,
       });
       expect(files[0].credit).toBe('<a href="https://example.com">Photographer</a>');

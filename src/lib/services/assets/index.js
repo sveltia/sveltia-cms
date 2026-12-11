@@ -1,6 +1,7 @@
 import { getPathInfo } from '@sveltia/utils/file';
 import { stripSlashes } from '@sveltia/utils/string';
 
+import { getAssetFolderBasePath } from '$lib/services/assets/entry-folder';
 import {
   fillInternalPathTemplate,
   fillMediaFolderTemplate,
@@ -294,9 +295,14 @@ export const getAssetByRelativePath = ({
         // internally rather than `uploads/uploads/photo.jpg`.
         const localPath = stripPathPrefix(path, folder.publicPath?.replace(/^\//, ''));
 
-        return getAssetPathMap().get(
-          createPath([folder.internalPath, folder.internalSubPath ?? '', localPath]),
-        );
+        const assetPath = createPath([
+          // A subfolder like `../images` depends on where the entry will be
+          getAssetFolderBasePath({ folder, collectionName, locale }),
+          folder.internalSubPath ?? '',
+          localPath,
+        ]);
+
+        return getAssetPathMap().get(folder.entryRelative ? resolvePath(assetPath) : assetPath);
       })
       .find(Boolean);
 
@@ -448,7 +454,14 @@ export const getAssetByAbsolutePath = ({
       }
     }
 
-    return getAssetPathMap().get(createPath([internalPath, baseName]));
+    return (
+      getAssetPathMap().get(createPath([internalPath, baseName])) ??
+      // A public path starting with `@` can stand for the folder holding the entry’s relative
+      // assets as well as the collection folder
+      (folder.entryRelative && publicPath
+        ? findInEntryRelativeFolder({ path, folder, entry, locale })
+        : undefined)
+    );
   };
 
   const scanningFolders = getCandidateAssetFolders({

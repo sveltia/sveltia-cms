@@ -123,11 +123,12 @@ export const getDroppedFileDestination = ({
 /**
  * Process the resources selected in the Select Assets dialog, or dropped or pasted into a field.
  * A file to be uploaded that doesn’t come with a folder of its own, including a stock photo that
- * isn’t hotlinked, goes to the given folder.
+ * isn’t hotlinked, goes to the given folder, whose public path also applies to an existing asset
+ * stored there.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
  * @param {SelectedResource[]} args.resources Resources. A missing `folder` is filled in.
- * @param {AssetFolderInfo | undefined} args.folder Default folder for uploads.
+ * @param {AssetFolderInfo | undefined} args.folder Field’s folder.
  * @param {DefaultMediaLibraryConfig} args.libraryConfig Default media library configuration.
  * @param {string} [args.accept] File types a file to be uploaded is checked against once processed.
  * @param {InternalLocaleCode} [args.locale] Locale the resources are selected for.
@@ -140,7 +141,7 @@ export const processResources = ({ draft, resources, folder, libraryConfig, acce
         resource.folder = folder;
       }
 
-      return processResource({ draft, resource, libraryConfig, accept, locale });
+      return processResource({ draft, resource, folder, libraryConfig, accept, locale });
     }),
   );
 

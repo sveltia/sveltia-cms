@@ -68,6 +68,7 @@ export const createFolderAssetListing = (getOptions) => {
 
   const targetFolderPath = $derived(
     getTargetFolderPath({
+      draft,
       entry: draft?.originalEntry,
       folder: options.folder,
       locale: options.locale,

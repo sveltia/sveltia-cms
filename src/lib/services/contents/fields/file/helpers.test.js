@@ -9,6 +9,8 @@ import {
   getFieldAssetFolder,
   getFieldReferenceFolder,
   getFileDisplayPath,
+  getOutsideEntryFolderPath,
+  getResolvedFolderPaths,
   getResolvedFolderPublicPath,
   getTargetFolderPath,
   getUnsavedFileDisplayPath,
@@ -1336,6 +1338,84 @@ describe('contents/fields/file/helpers', () => {
 
         expect(result).toBe('content/posts/images/-');
       });
+
+      // https://github.com/sveltia/sveltia-cms/issues/1239
+      it('should resolve a folder outside the entry folder, even for a new entry', () => {
+        /** @type {any} */
+        const draft = { files: {} };
+
+        /** @type {any} */
+        const folder = {
+          entryRelative: true,
+          internalPath: 'content/posts',
+          internalSubPath: '../media/images',
+        };
+
+        vi.mocked(getSlugs).mockReturnValue(/** @type {any} */ ({ defaultLocaleSlug: 'hello' }));
+        vi.mocked(getAssetFolderPaths).mockReturnValue({
+          resolvedInternalPath: 'content/media/images',
+          resolvedPublicPath: '../media/images',
+        });
+
+        expect(getTargetFolderPath({ draft, entry: undefined, folder })).toBe(
+          'content/media/images',
+        );
+      });
+    });
+  });
+
+  describe('getResolvedFolderPaths', () => {
+    it('should use the slug of the given locale', () => {
+      /** @type {any} */
+      const draft = { files: {} };
+      const folder = createMockAssetFolder({ entryRelative: true });
+
+      vi.mocked(getSlugs).mockReturnValue({
+        defaultLocaleSlug: 'hello',
+        localizedSlugs: { fr: 'bonjour' },
+        canonicalSlug: undefined,
+      });
+      getResolvedFolderPaths({ draft, folder, locale: 'fr' });
+
+      expect(getAssetFolderPaths).toHaveBeenCalledWith({
+        draft,
+        locale: 'fr',
+        slug: 'bonjour',
+        defaultLocaleSlug: 'hello',
+        folder,
+      });
+    });
+  });
+
+  describe('getOutsideEntryFolderPath', () => {
+    /** @type {any} */
+    const draft = { files: {} };
+
+    it('should resolve a folder outside the entry’s', () => {
+      vi.mocked(getSlugs).mockReturnValue({
+        defaultLocaleSlug: 'hello',
+        localizedSlugs: undefined,
+        canonicalSlug: undefined,
+      });
+      vi.mocked(getAssetFolderPaths).mockReturnValue({
+        resolvedInternalPath: 'content/media/images',
+        resolvedPublicPath: '../media/images',
+      });
+
+      const folder = createMockAssetFolder({
+        entryRelative: true,
+        internalPath: 'content/blog',
+        internalSubPath: '../media/images',
+      });
+
+      expect(getOutsideEntryFolderPath({ draft, folder })).toBe('content/media/images');
+    });
+
+    it('should return `undefined` for any other folder', () => {
+      const folder = createMockAssetFolder({ entryRelative: true, internalSubPath: 'images' });
+
+      expect(getOutsideEntryFolderPath({ draft, folder })).toBeUndefined();
+      expect(getAssetFolderPaths).not.toHaveBeenCalled();
     });
   });
 

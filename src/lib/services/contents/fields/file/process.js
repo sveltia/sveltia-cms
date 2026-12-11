@@ -4,13 +4,15 @@ import { sanitize } from 'isomorphic-dompurify';
 import { isAssetInFolder } from '$lib/services/assets';
 import { getEntryAssetFolderPath } from '$lib/services/assets/entry-folder';
 import { formatFileName, isSameFileName } from '$lib/services/assets/file-name';
-import { createDisplayBlobURL, getAssetPublicURL } from '$lib/services/assets/info';
+import { createDisplayBlobURL } from '$lib/services/assets/info';
 import { getAssetKind } from '$lib/services/assets/kinds';
 import { getAssetsBySha } from '$lib/services/assets/lookup';
 import { createAssetMetadata, getAssetMetadata } from '$lib/services/assets/metadata';
 import { createAssetNameTemplate, getPendingFileName } from '$lib/services/assets/name';
 import { processFile } from '$lib/services/assets/process';
 import { getSlugs } from '$lib/services/contents/draft/slugs';
+import { getOutsideEntryFolderPath } from '$lib/services/contents/fields/file/helpers';
+import { getPickedAssetPath } from '$lib/services/contents/fields/file/picked-asset';
 import {
   getAssetMetadataOptions,
   isAcceptedFile,
@@ -179,9 +181,16 @@ export const getUnsavedAssets = async ({ draft, targetFolderPath, sha }) => {
  * @param {InternalLocaleCode} [locale] Locale being edited, whose entry file the assets are stored
  * beside. Default: the default locale.
  * @returns {string | undefined} Folder path, or `undefined` for a new entry, which has no folder
- * yet.
+ * yet, unless the folder is outside the entry’s.
  */
 const getEntryAssetBasePath = (draft, folder, locale) => {
+  // A folder like `../images` is shared with other entries, so it’s there for a new entry as well
+  const outsidePath = getOutsideEntryFolderPath({ draft, folder, locale });
+
+  if (outsidePath !== undefined) {
+    return outsidePath;
+  }
+
   const { originalEntry, defaultLocale, collection } = draft;
 
   const entryFilePath = (
@@ -489,6 +498,8 @@ const resolveFileResource = async ({ draft, resource, libraryConfig, accept, loc
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft containing the resource.
  * @param {SelectedResource} args.resource Resource to be processed.
+ * @param {AssetFolderInfo} [args.folder] Folder of the field, whose public path applies to an
+ * existing asset stored there.
  * @param {DefaultMediaLibraryConfig} args.libraryConfig Configuration for the media library.
  * @param {string} [args.accept] File types the field accepts, as given by `getAcceptedFileTypes()`.
  * A file to be uploaded is checked against them once it’s transformed, which can change its format,
@@ -499,7 +510,14 @@ const resolveFileResource = async ({ draft, resource, libraryConfig, accept, loc
  * Default: the default locale.
  * @returns {Promise<ProcessResourceResult>} Result of processing the resource.
  */
-export const processResource = async ({ draft, resource, libraryConfig, accept, locale }) => {
+export const processResource = async ({
+  draft,
+  resource,
+  folder,
+  libraryConfig,
+  accept,
+  locale,
+}) => {
   const { url, folderPath, credit, file } = resource;
   let { asset } = resource;
   /** @type {string | undefined} */
@@ -527,10 +545,11 @@ export const processResource = async ({ draft, resource, libraryConfig, accept, 
 
   if (asset) {
     if (!asset.unsaved) {
-      value = getAssetPublicURL(asset, {
-        pathOnly: true,
-        allowSpecial: true,
-        entry: draft.originalEntry,
+      value = getPickedAssetPath({
+        draft,
+        asset,
+        // A file identical to an existing asset is referenced as if it was uploaded
+        folder: file ? resource.folder : folder,
         locale,
       });
     } else if (asset.blobURL) {

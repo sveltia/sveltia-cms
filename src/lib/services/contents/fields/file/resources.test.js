@@ -122,6 +122,7 @@ describe('processResources', () => {
     expect(processResource).toHaveBeenCalledWith({
       draft,
       resource: resources[0],
+      folder,
       libraryConfig,
       accept,
       locale,

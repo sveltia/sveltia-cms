@@ -1,4 +1,5 @@
 import {
+  getAssetFolderBasePath,
   getEntryAssetFolderPath,
   getExistingEntryAssetFolderPath,
 } from '$lib/services/assets/entry-folder';
@@ -259,7 +260,7 @@ export const getEntryRelativePublicPath = ({ asset, folder, entry, locale }) => 
  * @returns {Asset | undefined} Asset, if found.
  */
 export const findInEntryRelativeFolder = ({ path, folder, entry, locale }) => {
-  const { collectionName, internalPath, internalSubPath = '' } = folder;
+  const { collectionName, internalSubPath = '' } = folder;
 
   /**
    * Look for the asset beside the given locale’s entry file.
@@ -286,7 +287,9 @@ export const findInEntryRelativeFolder = ({ path, folder, entry, locale }) => {
     // Normalized the same way as the path is when the asset is saved, so an empty segment left by
     // a tag, e.g. `/blog//images`, or a `.` or `..` segment matches the saved value
     const basePath = resolvePath(publicPath);
-    const prefix = basePath ? `/${basePath}/` : '/';
+    // `resolvePath()` removes the leading slash, which a path starting with `@` doesn’t have
+    const slash = /** @type {string} */ (folder.publicPath).startsWith('/') ? '/' : '';
+    const prefix = basePath ? `${slash}${basePath}/` : '/';
 
     if (!path.startsWith(prefix)) {
       return undefined;
@@ -297,7 +300,11 @@ export const findInEntryRelativeFolder = ({ path, folder, entry, locale }) => {
     // Without an entry, the collection folder, which an entry-relative folder always has
     return context
       ? findInEntryBaseFolders(context, [subPath, localPath])
-      : getAssetPathMap().get(resolvePath(createPath([internalPath, subPath, localPath])));
+      : getAssetPathMap().get(
+          resolvePath(
+            createPath([getAssetFolderBasePath({ folder, locale: _locale }), subPath, localPath]),
+          ),
+        );
   };
 
   return (

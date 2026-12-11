@@ -3151,6 +3151,40 @@ describe('assets/index', () => {
       await useFolder({ ...folder, publicPath: '@assets/images' });
 
       expect(find('@assets/images/photo.jpg')).toBe(sharedPhoto);
+
+      // The folder holding the entry’s relative assets is searched as well
+      allAssets.current = [photo];
+
+      expect(find('@assets/images/photo.jpg')).toBe(photo);
+      expect(find('@assets/images/other.jpg')).toBeUndefined();
+    });
+
+    // https://github.com/sveltia/sveltia-cms/issues/1239
+    it('should find an asset in a folder outside the collection folder without an entry', async () => {
+      const sharedPhoto = createAsset('content/media/photo.jpg');
+
+      allAssets.current = [sharedPhoto];
+      // The entry will have a folder of its own, as with the `{{slug}}/index` path
+      await useFolder({ ...folder, internalSubPath: '../../media', publicPath: '../../media' });
+
+      expect(find('../../media/photo.jpg', { entry: undefined })).toBe(sharedPhoto);
+
+      await useFolder({ ...folder, internalSubPath: '../../media', publicPath: '@media' });
+
+      expect(find('@media/photo.jpg', { entry: undefined })).toBe(sharedPhoto);
+    });
+
+    it('should not resolve a relative path against a folder that is not entry-relative', async () => {
+      allAssets.current = [createAsset('static/icons/photo.jpg')];
+      await useFolder({
+        ...folder,
+        entryRelative: false,
+        internalPath: 'static/images',
+        internalSubPath: undefined,
+        publicPath: '/images',
+      });
+
+      expect(find('../icons/photo.jpg', { entry: undefined })).toBeUndefined();
     });
 
     describe('with a locale folder per locale', () => {
