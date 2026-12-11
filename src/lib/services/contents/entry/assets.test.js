@@ -1777,6 +1777,7 @@ describe('getEntryRelativeAssets', () => {
       mockGetOwnedEntryFolderPath.mockReset();
       mockGetAssetByPath.mockReset();
       mockGetEntriesByCollection.mockReset();
+      mockAllEntries.current = [];
     });
 
     test('leaves out an asset another entry uses too', () => {
@@ -1790,9 +1791,9 @@ describe('getEntryRelativeAssets', () => {
       });
     });
 
-    test('looks at the entries of other collections stored in the same folder', () => {
-      // Another collection can list the entries of the folder, filtered by a field, and a page
-      // elsewhere has nothing to do with them
+    test('looks at the entries of every collection', () => {
+      // Another collection can list the entries of the folder, filtered by a field, and a page of
+      // any other collection can refer to an asset there, e.g. as `../posts/photo.jpg`
       /** @type {any} */
       const translation = {
         id: 'bonjour',
@@ -1802,19 +1803,16 @@ describe('getEntryRelativeAssets', () => {
       /** @type {any} */
       const page = {
         id: 'about',
-        locales: { _default: { path: 'content/about.md', content: {} } },
+        locales: { _default: { path: 'content/pages/about.md', content: {} } },
       };
 
       mockAllEntries.current = [original, copy, translation, page];
-      mockFindEntriesByAssets.mockReturnValue([[original]]);
+      mockFindEntriesByAssets.mockReturnValue([[original, page]]);
 
-      getEntryRelativeAssets({ entry: original, collectionName: 'posts' });
-
+      expect(getEntryRelativeAssets({ entry: original, collectionName: 'posts' })).toEqual([]);
       expect(mockFindEntriesByAssets).toHaveBeenCalledWith([{ asset: photo }], {
-        entries: [original, copy, translation],
+        entries: [original, copy, translation, page],
       });
-
-      mockAllEntries.current = [];
     });
 
     test('returns an asset only the entry uses', () => {

@@ -301,14 +301,6 @@ const getOwnedEntryFolderPaths = (collection, entry) =>
   mapEntryFolderPaths(entry, (path) => getOwnedEntryFolderPath(collection, path));
 
 /**
- * Get the folders the given entry’s files are stored in.
- * @param {Entry} entry Entry.
- * @returns {string[]} Folder paths.
- */
-const getEntryFolderPaths = (entry) =>
-  mapEntryFolderPaths(entry, (path) => getPathInfo(path).dirname);
-
-/**
  * Get a list of assets associated with the given entry.
  * @param {object} args Arguments.
  * @param {Entry} args.entry Entry.
@@ -456,27 +448,20 @@ const collectSharedAssets = (collection, entries, assetLists) => {
 
 /**
  * Find the entries referring to each of the given assets. One pass for all the assets, however many
- * entries are being deleted, over the collection and any other entry stored in the same folders as
- * the given entries, e.g. that of another collection filtering them.
+ * entries are being deleted, over every entry: an entry of the same collection, or of another one
+ * filtering the same folder, can refer to an asset stored beside the given entries, and so can an
+ * entry of any other collection, through the global media folder or a relative path, e.g.
+ * `../posts/photo.jpg`.
  * @param {Asset[]} assets Assets.
- * @param {Entry[]} entries Entries the assets belong to.
  * @param {string} collectionName Name of a collection that the entries belong to.
  * @returns {Map<string, string[]>} IDs of the referring entries, keyed with the asset path.
  */
-const getReferringEntryIds = (assets, entries, collectionName) => {
-  const folderPaths = new Set(entries.flatMap(getEntryFolderPaths));
-
+const getReferringEntryIds = (assets, collectionName) => {
   const referringEntries = findEntriesByAssets(
     assets.map((asset) => ({ asset })),
     {
-      entries: [
-        ...new Set([
-          ...getEntriesByCollection(collectionName),
-          ...allEntries.current.filter((entry) =>
-            getEntryFolderPaths(entry).some((dirPath) => folderPaths.has(dirPath)),
-          ),
-        ]),
-      ],
+      // The collection’s entries include any that another collection claims in its folder
+      entries: [...new Set([...getEntriesByCollection(collectionName), ...allEntries.current])],
     },
   );
 
@@ -490,11 +475,11 @@ const getReferringEntryIds = (assets, entries, collectionName) => {
  * collection whose asset folder is entry-relative stores assets with its entries.
  *
  * An asset outside the folders an entry occupies by itself, as when the entries are files sharing a
- * folder, is left out if another entry of the collection refers to it too: a duplicated entry keeps
- * referring to the original’s files there, and would be left with broken links. That includes
- * another of the given entries, so a file shared by two entries deleted together stays behind
- * rather than being deleted with either, which the other may still need, e.g. while its deletion
- * awaits review.
+ * folder, is left out if any other entry refers to it too: a duplicated entry keeps referring to
+ * the original’s files there, and an entry of another collection can refer to them as well, either
+ * of which would be left with broken links. That includes another of the given entries, so a file
+ * shared by two entries deleted together stays behind rather than being deleted with either, which
+ * the other may still need, e.g. while its deletion awaits review.
  * @param {object} args Arguments.
  * @param {Entry[]} args.entries Entries.
  * @param {string} args.collectionName Name of a collection that the entries belong to.
@@ -524,7 +509,7 @@ export const getEntriesRelativeAssets = ({ entries, collectionName, fileName }) 
     return assetLists;
   }
 
-  const referringIds = getReferringEntryIds(sharedAssets, entries, collectionName);
+  const referringIds = getReferringEntryIds(sharedAssets, collectionName);
 
   return assetLists.map((list, index) =>
     list.filter((asset) =>
