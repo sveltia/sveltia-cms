@@ -14,7 +14,9 @@ import {
   getGitHash,
   getTimestampFileName,
   isEquivalentFileExtension,
+  isPlainPath,
   matchFileExtensionToType,
+  normalizeEnteredPath,
   normalizeFolderPath,
   processUniqueFiles,
   readBlobAsFile,
@@ -886,5 +888,32 @@ describe('matchFileExtensionToType()', () => {
   test('adds an extension to a name without one, or with an unknown one', () => {
     expect(matchFileExtensionToType('cat', 'image/png')).toBe('cat.png');
     expect(matchFileExtensionToType('photo.2026', 'image/jpeg')).toBe('photo.2026.jpg');
+  });
+});
+
+describe('isPlainPath()', () => {
+  test('accepts file and folder names', () => {
+    expect(isPlainPath('config.yml')).toBe(true);
+    expect(isPlainPath('static/.hidden/config..yml')).toBe(true);
+  });
+
+  test('rejects an empty path, and empty, `.` and `..` segments', () => {
+    ['', '/a', 'a/', 'a//b', '.', './a', 'a/./b', '..', '../a', 'a/..'].forEach((path) => {
+      expect(isPlainPath(path)).toBe(false);
+    });
+  });
+});
+
+describe('normalizeEnteredPath()', () => {
+  test('cleans up a path', () => {
+    expect(normalizeEnteredPath(' /static/admin/config.yml/ ')).toBe('static/admin/config.yml');
+    expect(normalizeEnteredPath('./././config.yml')).toBe('config.yml');
+  });
+
+  test('rejects an empty path or one leading out of the folder', () => {
+    expect(normalizeEnteredPath('  ')).toBeUndefined();
+    expect(normalizeEnteredPath('../config.yml')).toBeUndefined();
+    expect(normalizeEnteredPath('a//config.yml')).toBeUndefined();
+    expect(normalizeEnteredPath('a/./config.yml')).toBeUndefined();
   });
 });

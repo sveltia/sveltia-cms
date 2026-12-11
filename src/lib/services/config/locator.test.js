@@ -7,7 +7,6 @@ import {
   getCandidatePaths,
   isSameConfig,
   locateConfigFile,
-  normalizeEnteredPath,
   readConfigFile,
   rememberConfigFilePath,
   STATIC_FOLDERS,
@@ -150,20 +149,6 @@ describe('rememberConfigFilePath()', () => {
     mockStorage.set.mockRejectedValue(new Error('unavailable'));
 
     await expect(rememberConfigFilePath(URL, 'a.yml')).resolves.toBeUndefined();
-  });
-});
-
-describe('normalizeEnteredPath()', () => {
-  test('cleans up a path', () => {
-    expect(normalizeEnteredPath(' /static/admin/config.yml/ ')).toBe('static/admin/config.yml');
-    expect(normalizeEnteredPath('./././config.yml')).toBe('config.yml');
-  });
-
-  test('rejects an empty path or one leading out of the folder', () => {
-    expect(normalizeEnteredPath('  ')).toBeUndefined();
-    expect(normalizeEnteredPath('../config.yml')).toBeUndefined();
-    expect(normalizeEnteredPath('a//config.yml')).toBeUndefined();
-    expect(normalizeEnteredPath('a/./config.yml')).toBeUndefined();
   });
 });
 

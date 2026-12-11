@@ -1,9 +1,9 @@
 import { LocalStorage } from '@sveltia/utils/storage';
-import { stripSlashes } from '@sveltia/utils/string';
 import equal from 'fast-deep-equal';
 
 import { parseConfigText } from '$lib/services/config/loader';
 import { getActivePendingConfigText } from '$lib/services/config/pending';
+import { normalizeEnteredPath } from '$lib/services/utils/file';
 
 /**
  * @import { ConfigFileSource } from '$lib/services/config/source';
@@ -187,24 +187,6 @@ export const rememberConfigFilePath = async (url, path) => {
   } catch {
     // Storage is not available
   }
-};
-
-/**
- * Normalize a file path entered by the user: without leading and trailing slashes, and without a
- * leading `./`.
- * @param {string} path File path.
- * @returns {string | undefined} Normalized path, or `undefined` if it’s empty or leads out of the
- * project’s root directory.
- */
-export const normalizeEnteredPath = (path) => {
-  const normalized = stripSlashes(path.trim()).replace(/^(?:\.\/)+/, '');
-  const segments = normalized.split('/');
-
-  if (!normalized || segments.some((segment) => !segment || segment === '.' || segment === '..')) {
-    return undefined;
-  }
-
-  return normalized;
 };
 
 /**

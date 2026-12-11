@@ -1,5 +1,5 @@
 import { CONFIG_FILE_TYPES } from '$lib/services/config/constants';
-import { stripLeadingDotSlash } from '$lib/services/utils/file';
+import { getBaseName, isPlainPath, stripLeadingDotSlash } from '$lib/services/utils/file';
 
 /**
  * @import { CmsConfig } from '$lib/types/public';
@@ -15,17 +15,12 @@ import { stripLeadingDotSlash } from '$lib/services/utils/file';
  */
 export const parsePrivateConfigPath = (path) => {
   const normalized = stripLeadingDotSlash(path.trim());
-  const segments = normalized.split('/');
 
-  if (
-    normalized.startsWith('/') ||
-    normalized.includes('\\') ||
-    segments.some((segment) => segment === '' || segment === '.' || segment === '..')
-  ) {
+  if (normalized.includes('\\') || !isPlainPath(normalized)) {
     return undefined;
   }
 
-  const fileName = /** @type {string} */ (segments.at(-1));
+  const fileName = getBaseName(normalized);
   const dotIndex = fileName.lastIndexOf('.');
 
   // A file name that is all extension, e.g. `.yml`, is a hidden file without one

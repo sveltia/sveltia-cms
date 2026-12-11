@@ -78,6 +78,29 @@ export const stripLeadingDotSlash = (path) => path.replace(/^\.(?:\/|$)/, '');
 export const normalizeFolderPath = (path) => stripLeadingDotSlash(stripSlashes(path));
 
 /**
+ * Check if the given path is made of plain file and folder names, relative to the project’s root
+ * directory: it isn’t empty, doesn’t start or end with a slash, and has no empty, `.` or `..`
+ * segment, so it can’t lead out of the directory.
+ * @param {string} path Path.
+ * @returns {boolean} Result.
+ */
+export const isPlainPath = (path) =>
+  path.split('/').every((segment) => segment && segment !== '.' && segment !== '..');
+
+/**
+ * Normalize a file or folder path entered by the user: without leading and trailing slashes, and
+ * without a leading `./`.
+ * @param {string} path Path.
+ * @returns {string | undefined} Normalized path, or `undefined` if it’s empty or leads out of the
+ * project’s root directory.
+ */
+export const normalizeEnteredPath = (path) => {
+  const normalized = stripSlashes(path.trim()).replace(/^(?:\.\/)+/, '');
+
+  return isPlainPath(normalized) ? normalized : undefined;
+};
+
+/**
  * Check if the given file name or slug is already taken in the other names. If so, rename it by
  * appending a number higher than any variant already used, like `summer-beach-2.jpg`. A name that
  * is free is returned as is, even if numbered variants of it exist.

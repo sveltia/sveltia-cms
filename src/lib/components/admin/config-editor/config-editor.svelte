@@ -35,7 +35,7 @@
     openConfigFile,
     openConfigFileAt,
   } from '$lib/services/config/editor/session';
-  import { normalizeEnteredPath } from '$lib/services/config/locator';
+  import { normalizeEnteredPath } from '$lib/services/utils/file';
 
   /**
    * @import { ConfigEditorSession } from '$lib/services/config/editor/session';
