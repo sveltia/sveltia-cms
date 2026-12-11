@@ -11,6 +11,7 @@ import {
   getBlob,
   getByteSize,
   getDirName,
+  getDirPrefix,
   getGitHash,
   getTimestampFileName,
   isEquivalentFileExtension,
@@ -616,6 +617,17 @@ describe('Test createPath()', () => {
 
   test('should handle array with only falsy values', () => {
     expect(createPath([null, undefined, ''])).toBe('');
+  });
+});
+
+describe('Test getDirPrefix()', () => {
+  test('returns the directory path with a trailing slash', () => {
+    expect(getDirPrefix('static/images')).toBe('static/images/');
+  });
+
+  test('returns an empty string for the root', () => {
+    expect(getDirPrefix('')).toBe('');
+    expect(getDirPrefix(undefined)).toBe('');
   });
 });
 

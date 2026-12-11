@@ -277,6 +277,14 @@ export const matchFileExtensionToType = (name, type) => {
 export const createPath = (segments) => segments.filter(Boolean).join('/');
 
 /**
+ * Get what the paths below the given directory start with, to tell whether a path is in it or to
+ * get a path relative to it.
+ * @param {string | undefined} dirPath Directory path, which is empty for the root.
+ * @returns {string} Directory path with a trailing slash, or an empty string for the root.
+ */
+export const getDirPrefix = (dirPath) => (dirPath ? `${dirPath}/` : '');
+
+/**
  * Get the directory part of a file path. Unlike `getPathInfo()`, which has no directory for a file
  * at the root, this is always a string, so a root file’s directory compares equal to the root path.
  * @param {string} path File path.

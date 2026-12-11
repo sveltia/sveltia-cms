@@ -5,6 +5,7 @@ import {
   readCacheEntries,
   updateCacheEntries,
 } from '$lib/services/utils/database';
+import { getDirPrefix } from '$lib/services/utils/file';
 import { mapConcurrently } from '$lib/services/utils/scheduling';
 
 /**
@@ -116,7 +117,7 @@ export const listTrees = async ({
 
       level = listings.flatMap(({ trees, blobs: files }, index) => {
         const { path } = currentLevel[index];
-        const prefix = path ? `${path}/` : '';
+        const prefix = getDirPrefix(path);
 
         files.forEach(([name, sha]) => {
           blobs.push({ type: 'blob', path: `${prefix}${name}`, sha });

@@ -30,6 +30,7 @@ import { toFileListItems } from '$lib/services/backends/git/shared/tree';
 import { getRootDir } from '$lib/services/backends/root-dir';
 import { dataLoadedProgress } from '$lib/services/contents';
 import { splitIntoSizedChunks } from '$lib/services/utils/array';
+import { getDirPrefix } from '$lib/services/utils/file';
 import { awaitLater, mapConcurrently, runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
 
@@ -133,7 +134,7 @@ export const fetchFileList = async (lastHash) => {
 
   const treePath = encodePathSegments(treeSHA);
   const requestPath = `${getRepositoryPath(repository)}/git/trees/${treePath}?recursive=1`;
-  const prefix = rootDir ? `${rootDir}/` : '';
+  const prefix = getDirPrefix(rootDir);
 
   /**
    * Fetch a page of the tree, 1000 items per page by default.

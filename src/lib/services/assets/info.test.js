@@ -84,10 +84,12 @@ vi.mock('$lib/services/contents/collection', () => ({ getCollection: vi.fn() }))
 vi.mock('$lib/services/utils/file', async (importOriginal) => {
   const actual = /** @type {Record<string, any>} */ (await importOriginal());
 
-  // Mock every function but the directory name helper, which calls the mocked `getPathInfo()`
+  // Mock every function but the directory name helper, which calls the mocked `getPathInfo()`, and
+  // the directory prefix helper
   return {
     ...Object.fromEntries(Object.keys(actual).map((key) => [key, vi.fn()])),
     getDirName: actual.getDirName,
+    getDirPrefix: actual.getDirPrefix,
   };
 });
 vi.mock('$lib/services/utils/media');

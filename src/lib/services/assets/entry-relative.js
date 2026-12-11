@@ -10,7 +10,7 @@ import { getCollection } from '$lib/services/contents/collection';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { getAssociatedCollections } from '$lib/services/contents/entry/collections';
 import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
-import { createPath, getDirName, resolvePath } from '$lib/services/utils/file';
+import { createPath, getDirName, getDirPrefix, resolvePath } from '$lib/services/utils/file';
 
 /**
  * @import {
@@ -160,7 +160,7 @@ const getEntryRelativePath = (asset, entry, locale, collectionName) => {
 
     // Return the path relative to the entry’s folder, e.g. `images/photo.jpg`, or `undefined` if
     // the path cannot be determined
-    const prefix = entryFolderPath ? `${entryFolderPath}/` : '';
+    const prefix = getDirPrefix(entryFolderPath);
 
     return asset.path.startsWith(prefix) ? asset.path.slice(prefix.length) : undefined;
   }
@@ -203,7 +203,7 @@ const getEntryRelativeAbsolutePath = ({ relativePath, folder, entry, locale }) =
   // Normalized like the folder the asset is saved to, so a tag that leaves an empty segment, e.g.
   // `{{dirname}}/images` for an entry at the collection root, still matches
   const resolvedSubPath = resolvePath(subPath);
-  const prefix = resolvedSubPath ? `${resolvedSubPath}/` : '';
+  const prefix = getDirPrefix(resolvedSubPath);
 
   // The asset is somewhere else in the entry’s folder, which the public path doesn’t stand for
   if (!relativePath.startsWith(prefix)) {

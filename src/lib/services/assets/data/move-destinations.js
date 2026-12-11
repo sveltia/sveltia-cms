@@ -5,6 +5,7 @@ import { publishedAssets } from '$lib/services/assets/state';
 import { getSubfolderTree } from '$lib/services/assets/subfolders';
 import { getFolderLabelByCollection } from '$lib/services/assets/view';
 import { getAssetFolderIcon, getListedAssetFolders } from '$lib/services/assets/view/folder-list';
+import { getDirPrefix } from '$lib/services/utils/file';
 
 /**
  * @import { AssetMoveDestination } from '$lib/types/private';
@@ -119,7 +120,7 @@ export const isBelowMoveDestination = (ancestor, destination) =>
   !!destination &&
   isInSameTree(ancestor, destination) &&
   destination.dirPath !== ancestor.dirPath &&
-  destination.dirPath.startsWith(ancestor.dirPath ? `${ancestor.dirPath}/` : '');
+  destination.dirPath.startsWith(getDirPrefix(ancestor.dirPath));
 
 /**
  * Get the icon of a destination: a cloud for a cloud storage service, the folder’s own for the

@@ -66,6 +66,12 @@ vi.mock('$lib/services/utils/file', () => ({
    * @returns {string} Directory path.
    */
   getDirName: (path) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''),
+  /**
+   * Get the directory path with a trailing slash, as the real function does.
+   * @param {string | undefined} dirPath Directory path.
+   * @returns {string} Prefix.
+   */
+  getDirPrefix: (dirPath) => (dirPath ? `${dirPath}/` : ''),
 }));
 
 vi.mock('$lib/services/assets/file-name', () => ({

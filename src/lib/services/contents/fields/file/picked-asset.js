@@ -2,6 +2,7 @@ import { isOutsideEntryFolder } from '$lib/services/assets/entry-folder';
 import { encodePublicPath, getAssetPublicURL } from '$lib/services/assets/info';
 import { createPublicURL } from '$lib/services/contents/draft/save/assets';
 import { getResolvedFolderPaths } from '$lib/services/contents/fields/file/helpers';
+import { getDirPrefix } from '$lib/services/utils/file';
 
 /**
  * @import {
@@ -11,13 +12,6 @@ import { getResolvedFolderPaths } from '$lib/services/contents/fields/file/helpe
  * InternalLocaleCode,
  * } from '$lib/types/private';
  */
-
-/**
- * Get what the paths below the given folder start with.
- * @param {string | undefined} folderPath Folder path, which is empty for the repository root.
- * @returns {string} Prefix.
- */
-const getPathPrefix = (folderPath) => (folderPath ? `${folderPath}/` : '');
 
 /**
  * Get the public path of an existing asset stored in an entry-relative folder, resolved with the
@@ -37,12 +31,12 @@ const getPathInEntryRelativeFolder = ({ draft, asset, folder, locale }) => {
     locale,
   });
 
-  const prefix = getPathPrefix(resolvedInternalPath);
+  const prefix = getDirPrefix(resolvedInternalPath);
 
   // The asset may be in a subfolder that another folder stands for, whose public path then applies
   if (
     !asset.path.startsWith(prefix) ||
-    !prefix.startsWith(getPathPrefix(asset.folder.internalPath))
+    !prefix.startsWith(getDirPrefix(asset.folder.internalPath))
   ) {
     return undefined;
   }

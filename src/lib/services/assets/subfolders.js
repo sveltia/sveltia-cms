@@ -14,6 +14,7 @@ import {
   createPath,
   getBaseName,
   getDirName,
+  getDirPrefix,
   renameReservedFileName,
   sanitizeFileName,
 } from '$lib/services/utils/file';
@@ -162,7 +163,7 @@ export const browsingCmsFolder = createDerivedState(() =>
  * @returns {AssetSubfolder[]} Subfolders, sorted by name.
  */
 export const listSubfolders = ({ dirPath, paths }) => {
-  const prefix = dirPath ? `${dirPath}/` : '';
+  const prefix = getDirPrefix(dirPath);
   /** @type {Set<string>} */
   const names = new Set();
 
@@ -226,7 +227,7 @@ export const getTakenNames = ({
 const buildFolderTree = ({ dirPath, paths }) => {
   /** @type {Map<string, Set<string>>} */
   const tree = new Map();
-  const prefix = dirPath ? `${dirPath}/` : '';
+  const prefix = getDirPrefix(dirPath);
 
   paths.forEach((path) => {
     if (!path.startsWith(prefix)) {

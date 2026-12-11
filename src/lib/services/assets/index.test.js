@@ -98,6 +98,7 @@ vi.mock('$lib/services/utils/file', async (importOriginal) => {
     stripLeadingDotSlash: actual.stripLeadingDotSlash,
     getBaseName: actual.getBaseName,
     getDirName: actual.getDirName,
+    getDirPrefix: actual.getDirPrefix,
     sanitizeFileName: actual.sanitizeFileName,
   };
 });

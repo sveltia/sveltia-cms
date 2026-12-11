@@ -8,7 +8,7 @@ import {
   getMovedFolders,
   getPathInMovedFolder,
 } from '$lib/services/contents/draft/save/asset-move';
-import { getBaseName } from '$lib/services/utils/file';
+import { getBaseName, getDirPrefix } from '$lib/services/utils/file';
 import { getEntryAssetVersion } from '$lib/services/workflow/assets';
 
 /**
@@ -59,7 +59,7 @@ const getLocaleTargets = ({ movedFolders, collectionName, originalEntry, savingE
     collectionName,
   });
 
-  const prefix = folderPath ? `${folderPath}/` : '';
+  const prefix = getDirPrefix(folderPath);
 
   // Only the versions of the assets this entry has, as in `buildEntryAssetMoveChanges()`. Those
   // outside the entry’s folder are left out first, so the asset list isn’t mapped on every save
