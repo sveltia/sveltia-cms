@@ -38,8 +38,8 @@ importers:
         specifier: ^1.5.0
         version: 1.5.0(svelte@5.60.2(@typescript-eslint/types@8.75.0))
       '@sveltia/ui':
-        specifier: ^0.99.3
-        version: 0.99.3(svelte@5.60.2(@typescript-eslint/types@8.75.0))(typescript@6.0.3)
+        specifier: ^0.99.4
+        version: 0.99.4(svelte@5.60.2(@typescript-eslint/types@8.75.0))(typescript@6.0.3)
       '@sveltia/utils':
         specifier: ^0.13.2
         version: 0.13.2
@@ -235,7 +235,7 @@ importers:
         version: 8.4.2(@types/node@26.6.12)(yaml@2.9.1)
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.1.0(@napi-rs/canvas@1.2.1))(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
+        version: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.2.0(@napi-rs/canvas@1.2.1))(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
       vitest-browser-svelte:
         specifier: ^3.1.0
         version: 3.1.0(svelte@5.60.2(@typescript-eslint/types@8.75.0))(vitest@5.1.2)
@@ -1256,8 +1256,8 @@ packages:
     peerDependencies:
       svelte: ^5.0.0
 
-  '@sveltia/ui@0.99.3':
-    resolution: {integrity: sha512-JyMrRtOEfB2gfrJ5DzgYmaW8t+bPhICByphn1dXeMaQ1qmo5S26w2A8jtAm8OB38qWMxQKOQQftz3RGVKao1MA==}
+  '@sveltia/ui@0.99.4':
+    resolution: {integrity: sha512-yTdHADyFIxecGC/qsbuT2KOdnC+ujhJsZnDnx1g79tXCkJZJtlD0h6Ba27sWbtBfgwZdExkvi6+RF+2FcYNYkw==}
     peerDependencies:
       svelte: ^5.0.0
 
@@ -1993,8 +1993,8 @@ packages:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
     engines: {node: '>= 0.4'}
 
-  electron-to-chromium@1.5.505:
-    resolution: {integrity: sha512-kxiBs+FZMQyYMRjM1JMxwC374KRfarCiFnNSlCkFPEUqFOn2oDc8l3Nq2fEEkCuZ/L67GLJiPlVJkcGQcmnCEQ==}
+  electron-to-chromium@1.5.506:
+    resolution: {integrity: sha512-JhFskueBono6E/zOUXtRaCigBZ/jMcHXk5xhm3yIoQxTTSjmtff89uj8JbI7xUxRYuTJ5FhArUlfqF1MkD+wjw==}
 
   emoji-regex@8.0.0:
     resolution: {integrity: sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==}
@@ -2147,8 +2147,8 @@ packages:
     peerDependencies:
       eslint: '>=8'
 
-  eslint-plugin-import-x@4.19.0:
-    resolution: {integrity: sha512-s02TswBLKaJML77vJAUNJuB1BUKbXJUzvdWXN5tiWrSfJ7m43vpPkEh2TsgUP5UR8gTL+Ywuydcw4ndkun5vAQ==}
+  eslint-plugin-import-x@4.19.1:
+    resolution: {integrity: sha512-GQ8Lf0NIQn1y3Yzd1mTRpJ1OZskhlp9kaOIM0h62aWRQo9tDCyGNBral+ozhfgqCfqrlLFRVaJXT9IpZwLnXoA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       '@typescript-eslint/parser': '*'
@@ -2313,8 +2313,8 @@ packages:
   fast-deep-equal@3.1.3:
     resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
 
-  fast-equals@6.4.3:
-    resolution: {integrity: sha512-dn8YBkGiKgFpSyBywebzp7gOG/gTOTTxuFVTyaTM8QtDwUimT/vB5CIOhXYO7abvEXQ5yUAInd79VT7XFNcpcw==}
+  fast-equals@6.4.4:
+    resolution: {integrity: sha512-/vnng5tjhhCKynETvbDGPQi8hYr1owoZLZZTjQ9+xnTKC55Fhz1MQBo79O4vyaFI3kR8AfkN1BpLpGq8LGPkkQ==}
     engines: {node: '>=6.0.0'}
 
   fast-glob@3.3.1:
@@ -2786,8 +2786,8 @@ packages:
     resolution: {integrity: sha512-kdYJpnvQhLMYvnVVvRjn8SC/o/7bBF3sh6L+ByjLcmc+14XTAZSjJYrIUP8QFcbbhQmwPWzIWTOEHcUoXaiO3A==}
     engines: {node: ^22.22.2 || >=24.15.0}
 
-  jsdom@31.1.0:
-    resolution: {integrity: sha512-as/5l6LvvkNodvftPSSdEC3S5kcM5SUi6YV9fl7DnXaAEninZ/qtTfqRu8t7y/KAafQSzdqoCf0YjucP7UHEvA==}
+  jsdom@31.2.0:
+    resolution: {integrity: sha512-caXr7Roz//+6iDEMOs+qZr0Fs9CPMx2AErFoDQmmGA14mM4iefbbcikeY5odc8OtlqLaObaB/5P1nlgNzkh9RA==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
     peerDependencies:
       '@napi-rs/canvas': ^1.0.13
@@ -3049,8 +3049,8 @@ packages:
     resolution: {integrity: sha512-kXs9Go0cah0qHVV2v389IXQLdLCeE1xfFtjOAF+iobu0OIoG1pje8At2vMHyaPMiPMnG/LWP50twML21eMcAag==}
     engines: {node: '>= 0.4'}
 
-  node-releases@2.0.68:
-    resolution: {integrity: sha512-lZJDB8ekFEoJtlzAyNZnUXcMYT+bXeLvC4IwVJf4J1rCUfDlMPphEVPzj9b7ysEJqIglwP5qS92CXFqDCg5VxA==}
+  node-releases@2.0.69:
+    resolution: {integrity: sha512-d5F42lBs2joQkGNrIMVwWvM9wfSqvU/a3Lg+1GJMbNhflgOE6riYjwjkfCyNzNpvblWPeLIUn5Z78Rx6mAGXBg==}
     engines: {node: '>=18'}
 
   normalize-path@3.0.0:
@@ -4871,7 +4871,7 @@ snapshots:
       messageformat: 4.1.0
       svelte: 5.60.2(@typescript-eslint/types@8.75.0)
 
-  '@sveltia/ui@0.99.3(svelte@5.60.2(@typescript-eslint/types@8.75.0))(typescript@6.0.3)':
+  '@sveltia/ui@0.99.4(svelte@5.60.2(@typescript-eslint/types@8.75.0))(typescript@6.0.3)':
     dependencies:
       '@lexical/code-core': 0.54.0(typescript@6.0.3)
       '@lexical/dragon': 0.54.0(typescript@6.0.3)
@@ -5113,7 +5113,7 @@ snapshots:
       '@vitest/mocker': 5.1.2(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
       playwright: 1.65.0
       tinyrainbow: 3.2.1
-      vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.1.0(@napi-rs/canvas@1.2.1))(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.2.0(@napi-rs/canvas@1.2.1))(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
     transitivePeerDependencies:
       - bufferutil
       - msw
@@ -5130,7 +5130,7 @@ snapshots:
       pngjs: 7.0.0
       sirv: 3.0.2
       tinyrainbow: 3.2.1
-      vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.1.0(@napi-rs/canvas@1.2.1))(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.2.0(@napi-rs/canvas@1.2.1))(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
       ws: 8.23.2
     transitivePeerDependencies:
       - bufferutil
@@ -5148,7 +5148,7 @@ snapshots:
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.1
-      vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.1.0(@napi-rs/canvas@1.2.1))(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.2.0(@napi-rs/canvas@1.2.1))(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
     optionalDependencies:
       '@vitest/browser': 5.1.2(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))(vitest@5.1.2)
 
@@ -5181,7 +5181,7 @@ snapshots:
       pathe: 2.0.3
       sirv: 3.0.2
       tinyrainbow: 3.2.1
-      vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.1.0(@napi-rs/canvas@1.2.1))(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.2.0(@napi-rs/canvas@1.2.1))(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
 
   '@vitest/utils@5.1.2':
     dependencies:
@@ -5336,8 +5336,8 @@ snapshots:
     dependencies:
       baseline-browser-mapping: 2.11.43
       caniuse-lite: 1.0.30001832
-      electron-to-chromium: 1.5.505
-      node-releases: 2.0.68
+      electron-to-chromium: 1.5.506
+      node-releases: 2.0.69
       update-browserslist-db: 1.4.0(browserslist@4.29.6)
 
   buffer-image-size@0.6.4:
@@ -5470,7 +5470,7 @@ snapshots:
       '@cspell/cspell-types': 10.7.0
       '@streetsidesoftware/auto-resolve-map': 1.0.0
       cspell-trie-lib: 10.7.0(@cspell/cspell-types@10.7.0)
-      fast-equals: 6.4.3
+      fast-equals: 6.4.4
 
   cspell-gitignore@10.7.0:
     dependencies:
@@ -5678,7 +5678,7 @@ snapshots:
       es-errors: 1.3.0
       gopd: 1.2.0
 
-  electron-to-chromium@1.5.505: {}
+  electron-to-chromium@1.5.506: {}
 
   emoji-regex@8.0.0: {}
 
@@ -5833,8 +5833,8 @@ snapshots:
       '@stylistic/eslint-plugin': 5.10.0(eslint@9.39.5(supports-color@7.2.0))
       confusing-browser-globals: 1.0.11
       eslint: 9.39.5(supports-color@7.2.0)
-      eslint-import-resolver-typescript: 4.4.6(@typescript-eslint/utils@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-plugin-import-x@4.19.0(@typescript-eslint/parser@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(@typescript-eslint/utils@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0))(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)
-      eslint-plugin-import-x: 4.19.0(@typescript-eslint/parser@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(@typescript-eslint/utils@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)
+      eslint-import-resolver-typescript: 4.4.6(@typescript-eslint/utils@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-plugin-import-x@4.19.1(@typescript-eslint/parser@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(@typescript-eslint/utils@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0))(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)
+      eslint-plugin-import-x: 4.19.1(@typescript-eslint/parser@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(@typescript-eslint/utils@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)
       eslint-plugin-jsx-a11y: 6.10.2(eslint@9.39.5(supports-color@7.2.0))
       eslint-plugin-n: 18.6.0(eslint@9.39.5(supports-color@7.2.0))(typescript@6.0.3)
       eslint-plugin-react: 7.37.5(eslint@9.39.5(supports-color@7.2.0))
@@ -5869,7 +5869,7 @@ snapshots:
       '@typescript-eslint/utils': 8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       unrs-resolver: 1.13.0
 
-  eslint-import-resolver-typescript@4.4.6(@typescript-eslint/utils@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-plugin-import-x@4.19.0(@typescript-eslint/parser@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(@typescript-eslint/utils@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0))(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0):
+  eslint-import-resolver-typescript@4.4.6(@typescript-eslint/utils@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-plugin-import-x@4.19.1(@typescript-eslint/parser@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(@typescript-eslint/utils@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0))(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0):
     dependencies:
       debug: 4.4.3(supports-color@7.2.0)
       eslint: 9.39.5(supports-color@7.2.0)
@@ -5880,7 +5880,7 @@ snapshots:
       tinyglobby: 0.2.17
       unrs-resolver: 1.13.0
     optionalDependencies:
-      eslint-plugin-import-x: 4.19.0(@typescript-eslint/parser@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(@typescript-eslint/utils@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)
+      eslint-plugin-import-x: 4.19.1(@typescript-eslint/parser@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(@typescript-eslint/utils@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)
     transitivePeerDependencies:
       - '@typescript-eslint/utils'
       - supports-color
@@ -5898,7 +5898,7 @@ snapshots:
       eslint: 9.39.5(supports-color@7.2.0)
       eslint-compat-utils: 0.5.1(eslint@9.39.5(supports-color@7.2.0))
 
-  eslint-plugin-import-x@4.19.0(@typescript-eslint/parser@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(@typescript-eslint/utils@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0):
+  eslint-plugin-import-x@4.19.1(@typescript-eslint/parser@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(@typescript-eslint/utils@8.75.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0):
     dependencies:
       '@typescript-eslint/types': 8.75.0
       cjs-module-lexer: 2.3.0
@@ -6145,7 +6145,7 @@ snapshots:
 
   fast-deep-equal@3.1.3: {}
 
-  fast-equals@6.4.3: {}
+  fast-equals@6.4.4: {}
 
   fast-glob@3.3.1:
     dependencies:
@@ -6529,7 +6529,7 @@ snapshots:
   isomorphic-dompurify@4.10.0(@napi-rs/canvas@1.2.1):
     dependencies:
       dompurify: 3.5.1
-      jsdom: 31.1.0(@napi-rs/canvas@1.2.1)
+      jsdom: 31.2.0(@napi-rs/canvas@1.2.1)
     transitivePeerDependencies:
       - '@napi-rs/canvas'
       - '@noble/hashes'
@@ -6608,7 +6608,7 @@ snapshots:
     dependencies:
       '@types/estree': 1.0.11
 
-  jsdom@31.1.0(@napi-rs/canvas@1.2.1):
+  jsdom@31.2.0(@napi-rs/canvas@1.2.1):
     dependencies:
       '@exodus/bytes': 1.16.0
       bcp-47: 3.0.1
@@ -6828,7 +6828,7 @@ snapshots:
       object.entries: 1.1.9
       semver: 6.3.2
 
-  node-releases@2.0.68: {}
+  node-releases@2.0.69: {}
 
   normalize-path@3.0.0: {}
 
@@ -7679,9 +7679,9 @@ snapshots:
     dependencies:
       '@testing-library/svelte-core': 1.1.3(svelte@5.60.2(@typescript-eslint/types@8.75.0))
       svelte: 5.60.2(@typescript-eslint/types@8.75.0)
-      vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.1.0(@napi-rs/canvas@1.2.1))(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.2.0(@napi-rs/canvas@1.2.1))(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
 
-  vitest@5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.1.0(@napi-rs/canvas@1.2.1))(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1)):
+  vitest@5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.2.0(@napi-rs/canvas@1.2.1))(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
@@ -7703,7 +7703,7 @@ snapshots:
       '@vitest/coverage-v8': 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       '@vitest/ui': 5.1.2(vitest@5.1.2)
       happy-dom: 21.0.4
-      jsdom: 31.1.0(@napi-rs/canvas@1.2.1)
+      jsdom: 31.2.0(@napi-rs/canvas@1.2.1)
     transitivePeerDependencies:
       - msw
 
