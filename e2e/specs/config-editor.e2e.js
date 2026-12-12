@@ -23,6 +23,9 @@ const enableDevMode = async (page) => {
  * @param {Page} page Page.
  */
 const openConfigSection = async (page) => {
+  // Sveltia UI animates every scroll, so the page may still be moving when Playwright clicks an
+  // element it has just scrolled into view, and a popup opened by the click then closes
+  await page.addStyleTag({ content: '* { scroll-behavior: auto !important; }' });
   await page.evaluate(() => {
     window.location.hash = '/admin/config';
   });
