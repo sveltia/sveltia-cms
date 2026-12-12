@@ -91,3 +91,34 @@ export const sanitizeHelpText = (str) =>
   sanitizeInlineMarkdown(str.replaceAll('\\n', '<br>'), {
     allowedTags: ['strong', 'em', 'del', 'code', 'a', 'br'],
   });
+
+/**
+ * Regular expression to match a decimal or hexadecimal numeric character reference, as CommonMark
+ * reads one.
+ * @see https://spec.commonmark.org/0.31.2/#decimal-numeric-character
+ * @see https://spec.commonmark.org/0.31.2/#hexadecimal-numeric-character
+ */
+const NUMERIC_CHARACTER_REFERENCE_REGEX = /&#(?:(\d{1,7})|[Xx]([\dA-Fa-f]{1,6}));/g;
+
+/**
+ * Decode the numeric character references in the given string, like `&#12399;` and `&#x306F;`,
+ * which the rich text editor writes in Markdown for a character next to a delimiter run, so the
+ * run can open or close emphasis, as in `これ&#12399;**「大事なこと」**&#12391;す。`. A reference to
+ * U+0000, a surrogate or a code point beyond U+10FFFF becomes U+FFFD, as CommonMark reads it. A
+ * named reference is left as is.
+ * @param {string} str Original string.
+ * @returns {string} Decoded string.
+ * @see https://github.com/sveltia/sveltia-cms/issues/1244
+ */
+export const decodeNumericCharacterReferences = (str) =>
+  str.includes('&#')
+    ? str.replace(NUMERIC_CHARACTER_REFERENCE_REGEX, (_match, dec, hex) => {
+        const codePoint = dec ? Number(dec) : Number.parseInt(hex, 16);
+
+        return codePoint === 0 ||
+          codePoint > 0x10ffff ||
+          (codePoint >= 0xd800 && codePoint <= 0xdfff)
+          ? '\uFFFD'
+          : String.fromCodePoint(codePoint);
+      })
+    : str;

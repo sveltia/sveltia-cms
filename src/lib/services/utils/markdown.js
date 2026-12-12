@@ -3,10 +3,14 @@ import { Marked } from 'marked';
 import { parseEntities } from 'parse-entities';
 
 import { getOrCreateBounded } from '$lib/services/utils/cache';
+import { decodeNumericCharacterReferences } from '$lib/services/utils/string';
 
 /**
  * Remove some inline Markdown syntax from the given string. This covers bold, italic, strikethrough
  * and code. This function does not remove single characters like the `_` prefix in `_redirects`.
+ * Then decode the numeric character references, like the `&#12399;` (`は`) the rich text editor
+ * writes next to emphasis in `これ&#12399;**「大事なこと」**`, after the syntax is removed, so a
+ * reference to `*` isn’t taken for syntax.
  * @param {string} str Original string.
  * @returns {string} Modified string.
  */
@@ -31,7 +35,7 @@ export const removeMarkdownSyntax = (str) => {
     changed = result !== before;
   }
 
-  return result;
+  return decodeNumericCharacterReferences(result);
 };
 
 /**

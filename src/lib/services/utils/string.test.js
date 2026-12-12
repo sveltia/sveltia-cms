@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  decodeNumericCharacterReferences,
   escapeAttr,
   escapeHTML,
   isHttpURL,
@@ -260,5 +261,30 @@ describe('sanitizeHelpText', () => {
     expect(sanitizeHelpText('**a**\\n[b](/b) <i>c</i><script>alert(1)</script>')).toBe(
       '<strong>a</strong><br><a href="/b">b</a> c',
     );
+  });
+});
+
+describe('decodeNumericCharacterReferences', () => {
+  it('decodes decimal and hexadecimal references', () => {
+    expect(decodeNumericCharacterReferences('これ&#12399;**「大事なこと」**&#12391;す。')).toBe(
+      'これは**「大事なこと」**です。',
+    );
+    expect(decodeNumericCharacterReferences('&#97;**"quoted"**&#x62;&#X63;')).toBe(
+      'a**"quoted"**bc',
+    );
+    expect(decodeNumericCharacterReferences('&#x1F600; &#0000097;')).toBe('\u{1F600} a');
+  });
+
+  it('reads an invalid code point as U+FFFD, as CommonMark does', () => {
+    expect(decodeNumericCharacterReferences('&#0; &#xD800; &#1114112;')).toBe(
+      '\uFFFD \uFFFD \uFFFD',
+    );
+  });
+
+  it('leaves named references and what isn’t a reference as is', () => {
+    expect(decodeNumericCharacterReferences('&amp; &#; &#x; &#97 &#12345678; &#x1234567;')).toBe(
+      '&amp; &#; &#x; &#97 &#12345678; &#x1234567;',
+    );
+    expect(decodeNumericCharacterReferences('plain text')).toBe('plain text');
   });
 });

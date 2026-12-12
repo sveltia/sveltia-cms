@@ -20,6 +20,14 @@ describe('removeMarkdownSyntax', () => {
     expect(removeMarkdownSyntax('__bold__')).toBe('bold');
   });
 
+  test('should decode numeric character references after removing the syntax', () => {
+    expect(removeMarkdownSyntax('これ&#12399;**「大事なこと」**&#12391;す。')).toBe(
+      'これは「大事なこと」です。',
+    );
+    // A reference to `*` is text, not syntax
+    expect(removeMarkdownSyntax('&#42;a&#42; **b**')).toBe('*a* b');
+  });
+
   test('should remove matching italic markdown characters', () => {
     expect(removeMarkdownSyntax('*italic text*')).toBe('italic text');
     expect(removeMarkdownSyntax('*italic*')).toBe('italic');
