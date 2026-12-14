@@ -14,6 +14,7 @@ import {
 } from '$lib/services/contents/entry/fields';
 import { getWildcardKeyPathPattern } from '$lib/services/contents/entry/key-paths';
 import { getPermalinkKey } from '$lib/services/contents/entry/permalink';
+import { isPlaceholder } from '$lib/services/contents/entry/subtree';
 import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
 import { convertMapLists, getMapKeyField } from '$lib/services/contents/fields/list/map';
 import { resolveFileConfig } from '$lib/services/contents/file/config';
@@ -107,6 +108,32 @@ const keepArrayItem = (key, sortedMap) => {
 };
 
 /**
+ * Move the placeholders at the ancestor key paths of the given key path, if any, from the unsorted
+ * property map to the sorted one, so they precede the key path, as {@link isPlaceholder} explains.
+ * Such a value, e.g. the `{}` of a list item read from a file where its subfields were all empty,
+ * would otherwise overwrite its children, and a value later entered in a subfield would be silently
+ * lost on save. A field’s own key path is listed in the configured fields, so it’s copied before
+ * its children, but a list item’s isn’t, so it would only be copied with the remainder, after them.
+ * @param {string} key Key path.
+ * @param {FlattenedEntryContent} unsortedMap Unsorted property map.
+ * @param {FlattenedEntryContent} sortedMap Sorted property map.
+ * @see https://github.com/sveltia/sveltia-cms/issues/1247
+ */
+const copyAncestorPlaceholders = (key, unsortedMap, sortedMap) => {
+  const segments = key.split('.');
+
+  for (let index = 1; index < segments.length; index += 1) {
+    const ancestorKey = segments.slice(0, index).join('.');
+    const value = unsortedMap[ancestorKey];
+
+    if (isPlaceholder(value)) {
+      sortedMap[ancestorKey] = value;
+      delete unsortedMap[ancestorKey];
+    }
+  }
+};
+
+/**
  * Move a property name/value from a unsorted property map to a sorted property map.
  * @param {object} args Arguments.
  * @param {string} args.key Property name.
@@ -132,6 +159,8 @@ export const copyProperty = ({
     delete unsortedMap[key];
     return;
   }
+
+  copyAncestorPlaceholders(key, unsortedMap, sortedMap);
 
   let value = unsortedMap[key];
 

@@ -1795,6 +1795,54 @@ describe('Test serializeContent()', () => {
     });
   });
 
+  describe('list item placeholder', () => {
+    /** @type {any} */
+    const draft = {
+      collectionName: 'posts',
+      collection: { _file: { format: 'json' }, _i18n: { canonicalSlug: { key: '' } } },
+      fields: [],
+      isIndexFile: false,
+    };
+
+    // @see https://github.com/sveltia/sveltia-cms/issues/1247
+    test('keeps subfield values entered in a list item read from a file as empty', async () => {
+      const { createKeyPathList } = await import('$lib/services/contents/draft/save/key-path');
+
+      vi.mocked(createKeyPathList).mockReturnValueOnce([
+        'strings',
+        'strings.*.title',
+        'groups',
+        'groups.*.items',
+        'groups.*.items.*.label',
+      ]);
+      getField.mockImplementation(({ keyPath }) => ({
+        name: keyPath,
+        widget: /^(?:strings|groups|groups\.\d+\.items)$/.test(keyPath) ? 'list' : 'string',
+      }));
+
+      // The empty item or list read from the file comes after the values below it, as no field
+      // lists its key path
+      const result = serializeContent({
+        draft,
+        locale: 'en',
+        valueMap: {
+          'strings.0.title': 'a',
+          'strings.1.title': 'b',
+          'groups.0.items.0.label': 'c',
+          'strings.0': {},
+          'groups.0': {},
+          'groups.0.items': [],
+          'strings.2': {},
+        },
+      });
+
+      expect(result).toEqual({
+        strings: [{ title: 'a' }, { title: 'b' }, {}],
+        groups: [{ items: [{ label: 'c' }] }],
+      });
+    });
+  });
+
   describe('code field', () => {
     /** @type {any} */
     const draft = {
