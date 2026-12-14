@@ -1023,9 +1023,6 @@ edit_asset: Modifica File Multimediale
 # {$name} is the selected asset name
 edit_x: Modifica {$name}
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: Manda a capo le righe lunghe
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: Sposta
 move_asset: Sposta File Multimediale

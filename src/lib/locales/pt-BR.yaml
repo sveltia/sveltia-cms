@@ -1023,9 +1023,6 @@ edit_asset: Editar Recurso
 # {$name} is the selected asset name
 edit_x: Editar {$name}
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: Quebrar Linhas Longas
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: Mover
 move_asset: Mover Recurso

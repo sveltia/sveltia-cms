@@ -1023,9 +1023,6 @@ edit_asset: Redigera resurs
 # {$name} is the selected asset name
 edit_x: Redigera {$name}
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: Radbryt långa rader
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: Flytta
 move_asset: Flytta resurs

@@ -1194,9 +1194,6 @@ edit_asset: एसेट संपादित करें
 # {$name} is the selected asset name
 edit_x: '{$name} संपादित करें'
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: लंबी पंक्तियों को रैप करें
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: ले जाएँ
 move_asset: एसेट ले जाएँ

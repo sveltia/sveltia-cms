@@ -52,6 +52,7 @@
     allow_language_selection: showLanguageSwitcher = true,
     output_code_only: outputCodeOnly = false,
     keys: outputKeys = { code: 'code', lang: 'lang' },
+    wrap = false,
   } = $derived(fieldConfig);
   const valueMap = $derived(
     getFieldValueMapSnapshot(entryDraft.current, locale, keyPath, valueStoreKey),
@@ -186,6 +187,7 @@
       bind:lang
       bind:pending
       {showLanguageSwitcher}
+      {wrap}
       flex
       {readonly}
       {required}

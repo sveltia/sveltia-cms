@@ -1023,9 +1023,6 @@ edit_asset: ویرایش دارایی
 # {$name} is the selected asset name
 edit_x: ویرایش {$name}
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: شکستن خطوط طولانی
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: انتقال
 move_asset: انتقال دارایی

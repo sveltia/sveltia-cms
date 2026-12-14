@@ -1055,9 +1055,6 @@ edit_asset: Редагувати ресурс
 # {$name} is the selected asset name
 edit_x: Редагувати {$name}
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: Переносити довгі рядки
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: Перемістити
 move_asset: Перемістити ресурс

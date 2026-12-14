@@ -857,6 +857,8 @@
  * object containing the code and the language. Default: `false`.
  * @property {{ code: string, lang: string }} [keys] Output property names. It has no effect if
  * `output_code_only` is `true`. Default: `{ code: 'code', lang: 'lang' }`.
+ * @property {boolean} [wrap] Whether to wrap long lines in the editor. Users can still turn it on
+ * or off with the switch on the editor’s toolbar. Default: `false`.
  * @see https://decapcms.org/docs/widgets/#Code
  * @see https://sveltiacms.app/docs/fields/code
  */

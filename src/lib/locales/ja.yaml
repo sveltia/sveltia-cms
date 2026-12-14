@@ -1199,9 +1199,6 @@ edit_asset: アセットを編集
 # {$name} is the selected asset name
 edit_x: '{$name} を編集'
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: 長い行を折り返す
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: 移動
 move_asset: アセットを移動

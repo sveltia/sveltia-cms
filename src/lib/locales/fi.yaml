@@ -1023,9 +1023,6 @@ edit_asset: Muokkaa assettia
 # {$name} is the selected asset name
 edit_x: 'Muokkaa: {$name}'
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: Rivitä pitkät rivit
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: Siirrä
 move_asset: Siirrä assetti

@@ -53,6 +53,26 @@ describe('CodeEditor', () => {
     await expect.poll(() => draft.currentValues._default['snippet.code']).toBe('console.log(2);');
   });
 
+  test('leaves long lines unwrapped by default', async () => {
+    await renderEditor({ values: { snippet: {}, 'snippet.code': 'x' } });
+    await expect.element(page.getByRole('switch', { name: 'Wrap Long Lines' })).not.toBeChecked();
+  });
+
+  test('wraps long lines with the `wrap` option set to `true`', async () => {
+    const { draft } = await renderEditor({
+      config: { wrap: true },
+      values: { snippet: {}, 'snippet.code': 'x' },
+    });
+
+    const toggle = page.getByRole('switch', { name: 'Wrap Long Lines' });
+
+    await expect.element(toggle).toBeChecked();
+    // The user can still turn it off, which changes nothing in the draft
+    await toggle.click();
+    await expect.element(toggle).not.toBeChecked();
+    expect(draft.currentValues._default.snippet).toEqual({});
+  });
+
   test('registers a change as pending until it reaches the draft', async () => {
     const { draft } = await renderEditor({
       values: { snippet: {}, 'snippet.code': 'one', 'snippet.lang': 'plain' },

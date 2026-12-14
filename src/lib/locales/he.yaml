@@ -1052,9 +1052,6 @@ edit_asset: עריכת קובץ מדיה
 # {$name} is the selected asset name
 edit_x: עריכת {$name}
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: גלישת שורות ארוכות
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: העברה
 move_asset: העברת קובץ המדיה
