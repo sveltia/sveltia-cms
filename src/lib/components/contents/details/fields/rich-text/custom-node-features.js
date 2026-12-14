@@ -42,17 +42,17 @@ export const createLexicalNodeFeatures = (componentDef) => {
   return {
     node: CustomNode,
     /**
-     * Create a new node. A pattern-based inline component with the `onInsert` option, created
-     * without data when it’s inserted from the toolbar, remembers the selected text it replaces,
-     * which `onInsert` receives. The function runs within the editor update that inserts the node,
-     * where the selection can still be read.
+     * Create a new node. A component with the `onInsert` option, created without data when it’s
+     * inserted from the toolbar, remembers the selected text it replaces, which `onInsert`
+     * receives. The function runs within the editor update that inserts the node, where the
+     * selection can still be read.
      * @param {Record<string, any>} [props] Field properties.
      * @returns {LexicalNode} Node.
      */
     createNode: (props) => {
       const node = new CustomNode(props);
 
-      if (!props && componentDef.inlinePattern?.onInsert) {
+      if (!props && (componentDef.inlinePattern?.onInsert ?? componentDef.onInsert)) {
         node.__selectedText = getSelection()?.getTextContent() ?? '';
       }
 
@@ -76,6 +76,10 @@ export class EditorComponent {
       createLexicalNodeFeatures(componentDef),
     );
 
-    Object.assign(this, { ...componentDef, ...features });
+    // The editor calls a component’s own `onInsert` function in place of inserting a node, while a
+    // field-based component’s one only fills in the node, so it’s left to the node
+    const { onInsert: _onInsert, ...options } = componentDef;
+
+    Object.assign(this, { ...options, ...features });
   }
 }

@@ -1,9 +1,10 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import {
   deleteKeysByPrefix,
   deleteOwnKeysByPrefix,
   flattenWithPrefix,
+  getInitialComponentValues,
   getValuesByPrefix,
   reconcileComponentValues,
 } from '$lib/services/contents/fields/rich-text/components/values';
@@ -108,6 +109,20 @@ describe('contents/fields/rich-text/components/values', () => {
       });
     });
 
+    test('gives a new component the initial values over the default values', () => {
+      expect(
+        reconcileComponentValues({ ...args, values: undefined, initialValues: { alt: 'Text' } }),
+      ).toEqual({ src: 'default.jpg', alt: 'Text', __sc_component_name: 'image' });
+    });
+
+    test('ignores the initial values of a component that has values', () => {
+      const values = { src: 'a.jpg', alt: 'A' };
+
+      expect(reconcileComponentValues({ ...args, values, initialValues: { alt: 'B' } })).toBe(
+        values,
+      );
+    });
+
     test('gives a new component the default values in a non-default locale as well', () => {
       expect(
         reconcileComponentValues({
@@ -151,6 +166,65 @@ describe('contents/fields/rich-text/components/values', () => {
       const values = { src: 'a.jpg' };
 
       expect(reconcileComponentValues({ ...args, values })).toBe(values);
+    });
+  });
+
+  describe('getInitialComponentValues()', () => {
+    /**
+     * Call the function with a function of any type, as a site may give one.
+     * @param {any} onInsert Function.
+     * @returns {Record<string, any> | undefined} Values.
+     */
+    const getValues = (onInsert) => getInitialComponentValues(onInsert, 'Hello');
+
+    test('calls the function with the selected text and returns the object it returns', () => {
+      const onInsert = vi.fn(({ selectedText }) => ({ text: selectedText }));
+
+      expect(getInitialComponentValues(onInsert, 'Hello')).toEqual({ text: 'Hello' });
+      expect(onInsert).toHaveBeenCalledExactlyOnceWith({ selectedText: 'Hello' });
+    });
+
+    test('returns `undefined` without a function or a plain object', () => {
+      expect(getInitialComponentValues(undefined, 'Hello')).toBeUndefined();
+      expect(getInitialComponentValues(() => null, 'Hello')).toBeUndefined();
+      expect(getInitialComponentValues(() => undefined, 'Hello')).toBeUndefined();
+      expect(getValues(() => ['a'])).toBeUndefined();
+      expect(getValues(() => new Map())).toBeUndefined();
+      expect(getInitialComponentValues(() => Object.create(null), 'Hello')).toEqual({});
+    });
+
+    test('returns `undefined` and logs an error if the function throws', () => {
+      const error = new Error('Failed');
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      expect(
+        getInitialComponentValues(() => {
+          throw error;
+        }, 'Hello'),
+      ).toBeUndefined();
+      expect(consoleError).toHaveBeenCalledExactlyOnceWith(error);
+      consoleError.mockRestore();
+    });
+
+    test('returns `undefined` and logs an error if the function is asynchronous', () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      expect(getValues(async () => ({ text: 'A' }))).toBeUndefined();
+      // Any thenable, not only a native promise
+      expect(
+        getValues(() => ({
+          /**
+           * Never settle.
+           * @returns {void}
+           */
+          then: () => undefined,
+        })),
+      ).toBeUndefined();
+      expect(consoleError).toHaveBeenCalledTimes(2);
+      consoleError.mock.calls.forEach(([error]) => {
+        expect(error).toMatchObject({ message: expect.stringContaining('must be synchronous') });
+      });
+      consoleError.mockRestore();
     });
   });
 });

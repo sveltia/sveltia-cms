@@ -83,6 +83,15 @@ describe('EditorComponent', () => {
       expect(component.fromBlock).toBe(mockComponentDef.fromBlock);
     });
 
+    it('should leave out the `onInsert` function, which the node calls itself', () => {
+      const onInsert = vi.fn(() => ({ title: 'A' }));
+      const component = /** @type {any} */ (new EditorComponent({ ...mockComponentDef, onInsert }));
+
+      // The editor would call it in place of inserting the node
+      expect(component).not.toHaveProperty('onInsert');
+      expect(component.toBlock).toBe(mockComponentDef.toBlock);
+    });
+
     it('should include node features from createLexicalNodeFeatures', () => {
       const component = /** @type {any} */ (new EditorComponent(mockComponentDef));
 

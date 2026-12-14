@@ -7,6 +7,7 @@ import {
   $getNodeByKey as getNodeByKey,
   HISTORY_MERGE_TAG,
   SKIP_DOM_SELECTION_TAG,
+  UNDO_COMMAND,
 } from 'lexical';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -20,6 +21,7 @@ import {
   normalizeProps,
   supportsHTML,
 } from '$lib/services/contents/fields/rich-text/components/utils';
+import { getInitialComponentValues } from '$lib/services/contents/fields/rich-text/components/values';
 
 /**
  * @import {
@@ -61,6 +63,7 @@ export const createCustomNodeClass = (componentDef) => {
     toPreview,
     htmlSelector,
     toBlockHTML,
+    onInsert: onInsertFields,
     inlinePattern,
   } = componentDef;
 
@@ -94,8 +97,8 @@ export const createCustomNodeClass = (componentDef) => {
     __props;
 
     /**
-     * Text that was selected when a pattern-based inline component with the `onInsert` option
-     * was inserted from the toolbar, which the component replaces once `onInsert` has returned its
+     * Text that was selected when a component with the `onInsert` option was inserted from the
+     * toolbar. A pattern-based inline component replaces it once `onInsert` has returned its
      * data. It’s only set on the node created for the insertion, and not copied to a clone, so
      * `onInsert` is called once.
      * @type {string | undefined}
@@ -201,13 +204,48 @@ export const createCustomNodeClass = (componentDef) => {
       };
 
       /**
-       * Custom `Change` event handler.
+       * Undo the insertion of a new component that has been cancelled in the dialog mode. Such a
+       * component hasn’t changed the document since it was inserted. Unlike a removal, this brings
+       * back the text the component has replaced, along with the selection and the paragraph it
+       * split.
+       * @returns {boolean} Whether the insertion has been undone. It hasn’t if there is no history
+       * to undo, which leaves the component to be removed.
+       */
+      const cancelInsertion = () => {
+        if (!editor) {
+          return false;
+        }
+
+        const key = this.getKey();
+
+        editor.dispatchCommand(UNDO_COMMAND, undefined);
+
+        // `read()` commits the undone state first
+        if (editor.read(() => getNodeByKey(key))) {
+          return false;
+        }
+
+        cleanup();
+        editor.focus();
+
+        return true;
+      };
+
+      /**
+       * Custom `Change` event handler. An `update` event gives the node new values, while a
+       * `remove` event removes it, or undoes its insertion if the detail is `{ cancelled: true }`,
+       * which brings back the text it has replaced. Only send that for a component that hasn’t
+       * changed the document since it was inserted, as the last change in the history is undone.
        * @param {CustomEvent} event `Change` event.
        */
       const onChange = async ({ type, detail }) => {
         await tick();
 
         editor ??= getNearestEditorFromDOMNode(wrapper);
+
+        if (type === 'remove' && detail?.cancelled && cancelInsertion()) {
+          return;
+        }
 
         // Save the currently focused element and selection to restore after the update, in case
         // the parent Lexical editor takes the focus while updating the node.
@@ -345,6 +383,12 @@ export const createCustomNodeClass = (componentDef) => {
               thumbnail,
               fields,
               values: this.__props,
+              // A field-based component inserted from the toolbar with the `onInsert` option starts
+              // with the values the function returns for the selected text it has replaced
+              initialValues:
+                isAddedByUser && selectedText !== undefined
+                  ? getInitialComponentValues(onInsertFields, selectedText)
+                  : undefined,
               onChange,
             },
           });

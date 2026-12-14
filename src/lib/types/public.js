@@ -3105,8 +3105,26 @@
  * field with the `html` format if the function is omitted. The value of a nested RichText or
  * Markdown field is passed verbatim, including any nested component syntax; use
  * `CMS.renderRichText()` to render it within an `HTMLElement` preview.
+ * @property {(context: EditorComponentInsertContext) => Record<string, any> | null | undefined}
+ * [onInsert] Function called when the component is inserted from the toolbar in the rich text
+ * mode, returning the values the new component starts with, e.g. `{ text: selectedText }` to use
+ * the selected text, which the component replaces, as the value of the `text` field. A top-level
+ * field that’s not in the returned object gets its default value, and so do all the fields if the
+ * function returns `null` or `undefined`. Unlike the `onInsert` function of an
+ * {@link InlineEditorComponentDefinition}, it must be synchronous and can’t cancel the insertion,
+ * as the component’s own fields are there to edit the values, in a dialog in the `dialog` mode.
+ * Not called in the plain text mode.
  * @see https://decapcms.org/docs/custom-widgets/#registereditorcomponent
  * @see https://sveltiacms.app/docs/api/editor-components
+ */
+
+/**
+ * Context passed to the `onInsert` function of a field-based editor component.
+ * @typedef {object} EditorComponentInsertContext
+ * @property {string} selectedText Text selected in the rich text editor when the component is
+ * inserted, which the component replaces. An empty string if nothing is selected. Any formatting,
+ * like bold or a link, is left out, and paragraphs are separated by line breaks, which a field
+ * matched by a single-line `pattern` can’t have.
  */
 
 /**
