@@ -8,7 +8,7 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { AlertDialog, Button, Icon, Listbox, Option, SearchBar } from '@sveltia/ui';
+  import { AlertDialog, Button, Combobox, Icon, Option } from '@sveltia/ui';
   import { onDestroy, tick, untrack } from 'svelte';
 
   import LeafletMap from '$lib/components/common/leaflet-map.svelte';
@@ -49,7 +49,16 @@
   let draw = $state.raw(undefined);
   /** @type {string} */
   let inputValue = $state('');
-  /** @type {string} */
+  /**
+   * Text in the place search box: what the user has typed, or the name of the place picked.
+   * @type {string | undefined}
+   */
+  let searchText = $state();
+  /**
+   * What the user has typed in the place search box, taken once they pause typing. The places
+   * matching it are searched for.
+   * @type {string}
+   */
   let searchQuery = $state('');
   /** @type {LocationSearchResult[] | undefined} */
   let searchResults = $state(undefined);
@@ -62,6 +71,11 @@
 
   /** Whether the component has been destroyed, possibly before the drawing tools are loaded. */
   let destroyed = false;
+  /** Timer that takes the search query once the user pauses typing. */
+  let searchTimer = 0;
+
+  /** How long the user pauses typing before the places are searched for, in milliseconds. */
+  const SEARCH_DEBOUNCE = 300;
 
   // Fetch the services while Leaflet is loading, rather than once the map is ready
   mapServices.preload();
@@ -162,12 +176,37 @@
   };
 
   /**
-   * Handle the selection of a search result. Move the map to the selected location and add a point
-   * feature to the map.
-   * @param {LocationSearchResult} result Selected search result.
+   * Take what the user has typed in the place search box as the search query once they pause
+   * typing.
+   * @param {Event} event The `input` event.
    */
-  const onSearchResultSelect = ({ lat, lon }) => {
-    setLocation({ latitude: parseFloat(lat), longitude: parseFloat(lon) });
+  const onSearchInput = ({ target }) => {
+    const { value } = /** @type {HTMLInputElement} */ (target);
+
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      searchQuery = value;
+    }, SEARCH_DEBOUNCE);
+  };
+
+  /**
+   * Handle the selection of a search result. Move the map to the selected location and add a point
+   * feature to the map. The option goes by the place name, which is what the search box shows once
+   * it’s picked.
+   * @param {CustomEvent} event The `Select` event.
+   */
+  const onSearchResultSelect = ({ detail: { value } }) => {
+    // The place has been picked, so what was typed since is not searched for anymore
+    window.clearTimeout(searchTimer);
+
+    const result = searchResults?.find(({ display_name: name }) => name === value);
+
+    /* v8 ignore next 3 -- the options are the search results */
+    if (!result) {
+      return;
+    }
+
+    setLocation({ latitude: parseFloat(result.lat), longitude: parseFloat(result.lon) });
   };
 
   /**
@@ -219,6 +258,7 @@
 
   onDestroy(() => {
     destroyed = true;
+    window.clearTimeout(searchTimer);
     draw?.stop();
   });
 
@@ -236,14 +276,16 @@
     },
   );
 
-  // Search for locations matching the query. The debounced search bar can send another query
-  // before the results for the previous one arrive, which `watchAsync` takes care of
+  // Search for locations matching the query. The user can type another query before the results
+  // for the previous one arrive, which `watchAsync` takes care of
   watchAsync(
     () => {
       const query = searchQuery;
 
       if (!query.trim()) {
         searching = false;
+        // Don’t offer the places found for an earlier query once the user starts typing again
+        searchResults = undefined;
 
         return undefined;
       }
@@ -265,15 +307,21 @@
 </script>
 
 <div role="none" class="toolbar" bind:this={toolbar}>
-  <!-- @todo Replace this with `<Combobox>` -->
-  <SearchBar
-    bind:value={searchQuery}
-    debounce
+  <!-- The results come from a remote search, which has matched them against the text already -->
+  <Combobox
+    bind:value={searchText}
+    editable
+    autocomplete="none"
     {readonly}
-    flex
     placeholder={_('find_place')}
     aria-label={_('find_place')}
-  />
+    oninput={onSearchInput}
+    onSelect={onSearchResultSelect}
+  >
+    {#each searchResults ?? [] as result (result.place_id)}
+      <Option label={result.display_name} />
+    {/each}
+  </Combobox>
   <Button
     variant="tertiary"
     iconic
@@ -300,23 +348,8 @@
 
 {#if searching}
   <div role="alert" class="search-result searching">{_('searching')}</div>
-{:else if searchQuery}
-  {#if searchResults}
-    {#if searchResults.length}
-      <Listbox ariaLabel={_('search_results')}>
-        {#each searchResults as result (result.place_id)}
-          <Option
-            label={result.display_name}
-            onSelect={() => {
-              onSearchResultSelect(result);
-            }}
-          />
-        {/each}
-      </Listbox>
-    {:else}
-      <div role="alert" class="search-result no-result">{_('no_results')}</div>
-    {/if}
-  {/if}
+{:else if searchQuery && searchResults?.length === 0}
+  <div role="alert" class="search-result no-result">{_('no_results')}</div>
 {/if}
 
 <div class="map-wrapper">
@@ -332,6 +365,10 @@
     display: flex;
     align-items: center;
     margin-bottom: var(--sui-spacing-2x);
+
+    :global(.combobox) {
+      flex: auto;
+    }
   }
 
   .search-result {
