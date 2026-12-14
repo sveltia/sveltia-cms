@@ -3,7 +3,11 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { customComponentRegistry } from '$lib/services/api/registries';
 import { getAssetMetadataDefaultLocale } from '$lib/services/assets/data/metadata';
 import { updateFieldValue } from '$lib/services/contents/draft/update';
-import { fillAltText, getAltTextField } from '$lib/services/contents/fields/file/alt';
+import {
+  fillAltText,
+  getAltTextField,
+  getAltTextForLocale,
+} from '$lib/services/contents/fields/file/alt';
 
 /**
  * @import { EntryDraft } from '$lib/types/private';
@@ -122,6 +126,15 @@ describe('getAltTextField()', () => {
     expect(
       getAltTextField({ ...args, draft: undefined, locale: 'en', keyPath: 'hero.image' }),
     ).toBe(undefined);
+  });
+});
+
+describe('getAltTextForLocale()', () => {
+  test('gets the text of the locale, or the fallback', () => {
+    expect(getAltTextForLocale({ en: 'Cat', fr: 'Chat' }, 'fr')).toBe('Chat');
+    expect(getAltTextForLocale({ _default: 'Cat' }, 'fr')).toBe('Cat');
+    expect(getAltTextForLocale({ ja: 'Neko' }, 'fr')).toBeUndefined();
+    expect(getAltTextForLocale(undefined, 'en')).toBeUndefined();
   });
 });
 

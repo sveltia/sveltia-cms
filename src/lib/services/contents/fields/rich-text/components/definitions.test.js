@@ -817,9 +817,11 @@ describe('definitions', () => {
       ]);
     });
 
-    it('should insert an empty image in the plain text mode', () => {
+    it('should leave the Markdown of a new image to the editor', () => {
+      // The Image button asks for the image first, and the editor exports the new node, with its
+      // source, with the component’s transformer
       getBuiltInComponentDefs().forEach((def) => {
-        expect(/** @type {any} */ (def).createMarkdown()).toBe('![]()');
+        expect(def).not.toHaveProperty('createMarkdown');
       });
     });
 

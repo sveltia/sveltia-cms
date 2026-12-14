@@ -146,6 +146,15 @@ export const processResources = ({ draft, resources, folder, libraryConfig, acce
   );
 
 /**
+ * Collect the credits of the stock photos among the resources that can be used, so they can be
+ * shown to the user. A photo that couldn’t be used needs no credit.
+ * @param {ProcessResourceResult[]} results Results of {@link processResources}.
+ * @returns {string} Photo credits in HTML, one per line. Empty if there is none.
+ */
+export const getCredits = (results) =>
+  results.flatMap(({ value, credit }) => (value && credit) || []).join('\n');
+
+/**
  * Collect the names of the files that couldn’t be used, so they can be reported to the user.
  * @param {ProcessResourceResult[]} results Results of {@link processResources}.
  * @returns {RejectedFileNames} File names.
@@ -209,7 +218,7 @@ export const resolveSelectionResult = ({
   return {
     values,
     value,
-    credit: resources.flatMap(({ credit }) => credit || []).join('\n'),
+    credit: getCredits(resources),
     alt: multiple ? undefined : resources.findLast(({ value: v }) => !!v)?.alt,
     rejected: getRejectedFileNames(resources),
   };

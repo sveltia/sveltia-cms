@@ -279,6 +279,63 @@ test.describe('photo credit next to the image', () => {
   });
 });
 
+test.describe('photo credit in a rich text field', () => {
+  test.use({
+    config: {
+      ...CONFIG,
+      collections: [
+        {
+          ...CONFIG.collections[0],
+          fields: [
+            { name: 'title', label: 'Title' },
+            { name: 'body', label: 'Body', widget: 'markdown', required: false },
+          ],
+        },
+      ],
+    },
+  });
+
+  test('inserts an image with the Image button, then its credit into the same field', async ({
+    cms,
+    page,
+  }) => {
+    await mockPexels(page);
+    await page.getByRole('button', { name: 'Create New Entry' }).first().click();
+
+    const editor = getEditor(page);
+    const body = editor.getByRole('group', { name: '“\u2068Body\u2069” Field' });
+
+    await editor.getByRole('textbox', { name: 'Title' }).fill('Barn');
+    await body.getByRole('textbox', { name: 'Body' }).fill('A barn.');
+    await body.getByRole('button', { name: 'Image', exact: true }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+    await selectOption(dialog.getByRole('option', { name: 'Pexels' }));
+    await dialog.getByRole('textbox', { name: /API Key/ }).fill(PEXELS_API_KEY);
+    await selectOption(
+      dialog
+        .getByRole('listbox', { name: 'Available Images' })
+        .getByRole('option', { name: 'red barn' }),
+    );
+    await dialog.getByRole('button', { name: 'Insert' }).click();
+
+    // The credit dialog follows the image, and the credit goes after it, without losing it
+    await page
+      .getByRole('alertdialog', { name: 'Photo Credit' })
+      .getByRole('button', { name: 'Insert to \u2068Body\u2069' })
+      .click();
+    await editor.getByRole('button', { name: 'Save' }).click();
+
+    await expect
+      .poll(async () => (await cms.readRepo())['content/posts/barn.md'])
+      .toBe(
+        '---\ntitle: Barn\n---\n\nA barn.![](/images/pexels-ana-lima-101.jpg)\n\n' +
+          '[Photo by Ana Lima on Pexels](https://www.pexels.com/photo/red-barn-101/)\n',
+      );
+  });
+});
+
 test.describe('asset metadata', () => {
   test.use({
     config: { ...CONFIG, media_libraries: { default: { config: { metadata: true } } } },

@@ -379,12 +379,6 @@ export const getBuiltInComponentDefs = () =>
     ...createImageComponentDef({ ...variant, getLabel: getLocalizedImageLabel }),
     icon: 'image',
     trigger: /** @type {'button'} */ ('button'),
-    /**
-     * Create the Markdown inserted in the plain text mode. A new image has no source yet, for which
-     * `toBlock()` returns an empty string, so nothing would be inserted.
-     * @returns {string} Empty image.
-     */
-    createMarkdown: () => '![]()',
   }));
 
 /**
