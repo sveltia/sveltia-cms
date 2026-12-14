@@ -38,8 +38,8 @@ importers:
         specifier: ^1.5.0
         version: 1.5.0(svelte@5.61.0(@typescript-eslint/types@8.75.0))
       '@sveltia/ui':
-        specifier: ^0.99.5
-        version: 0.99.5(svelte@5.61.0(@typescript-eslint/types@8.75.0))(typescript@6.0.3)
+        specifier: ^0.100.0
+        version: 0.100.0(svelte@5.61.0(@typescript-eslint/types@8.75.0))(typescript@6.0.3)
       '@sveltia/utils':
         specifier: ^0.13.2
         version: 0.13.2
@@ -71,8 +71,8 @@ importers:
         specifier: ^4.10.0
         version: 4.10.0(@napi-rs/canvas@1.2.1)
       isomorphic-git:
-        specifier: ^1.45.10
-        version: 1.45.10
+        specifier: ^1.45.11
+        version: 1.45.11
       leaflet:
         specifier: ^1.9.4
         version: 1.9.4
@@ -1256,8 +1256,8 @@ packages:
     peerDependencies:
       svelte: ^5.0.0
 
-  '@sveltia/ui@0.99.5':
-    resolution: {integrity: sha512-tImF1TkzHa+geEYRpGVfwcrj/rA3qOIXz2L1EZRo7ee6HAhGfQQpOywXp2YxBYPcu0Zkn8xwSzMbwD0QFaGbog==}
+  '@sveltia/ui@0.100.0':
+    resolution: {integrity: sha512-UAOXsLXxR5BKc0Legdy51lLwweAqxBLRB11mOtWn08YHdn4aCrI6zMz7rr8QJ5lOiXa3amBNrwBdppasaaKqLA==}
     peerDependencies:
       svelte: ^5.0.0
 
@@ -2707,8 +2707,8 @@ packages:
     resolution: {integrity: sha512-MBjPsm6nXPjhsKevHmS4f4QewSrplcjJbBEXG96rb//NSMSGoBqKcFAaC3E66BL86qMIppLwA9evMCE3Dw+CCA==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
-  isomorphic-git@1.45.10:
-    resolution: {integrity: sha512-rBt+kWnHyLiBJ6Tmxq9KRG4GoxXt54XVZLR7PW7KLQrku8pqPsK2+5Ju2Tppp/weynjSSv67YyYcRgtxF6AL/A==}
+  isomorphic-git@1.45.11:
+    resolution: {integrity: sha512-LIk2dSOQU8bnuJ6PbTHUxUmjbKN1XqooARR+0BHdTCPZUwn45ei+TZVG+Q697Vjlc8e8XN7EbKppODLFyWpR+w==}
     engines: {node: '>=14.17'}
     hasBin: true
 
@@ -4871,7 +4871,7 @@ snapshots:
       messageformat: 4.1.0
       svelte: 5.61.0(@typescript-eslint/types@8.75.0)
 
-  '@sveltia/ui@0.99.5(svelte@5.61.0(@typescript-eslint/types@8.75.0))(typescript@6.0.3)':
+  '@sveltia/ui@0.100.0(svelte@5.61.0(@typescript-eslint/types@8.75.0))(typescript@6.0.3)':
     dependencies:
       '@lexical/code-core': 0.54.0(typescript@6.0.3)
       '@lexical/dragon': 0.54.0(typescript@6.0.3)
@@ -6533,7 +6533,7 @@ snapshots:
       - '@napi-rs/canvas'
       - '@noble/hashes'
 
-  isomorphic-git@1.45.10:
+  isomorphic-git@1.45.11:
     dependencies:
       async-lock: 1.5.0
       clean-git-ref: 2.0.1
