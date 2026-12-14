@@ -22,6 +22,8 @@ import FieldEditor from './field-editor.svelte';
  * @param {string} [args.locale] Current locale.
  * @param {boolean} [args.i18nEnabled] Whether the collection has i18n enabled.
  * @param {string[]} [args.locales] Locales, when i18n is enabled.
+ * @param {boolean} [args.fallbackPlaceholders] Whether the `fallback_placeholders` i18n option is
+ * enabled.
  * @param {Partial<EntryDraft>} [args.draft] Extra draft properties.
  * @returns {Promise<{ container: HTMLElement, draft: any }>} Container and draft.
  */
@@ -31,13 +33,14 @@ const renderEditor = async ({
   locale = 'en',
   i18nEnabled = false,
   locales = ['en', 'ja'],
+  fallbackPlaceholders = false,
   draft: draftProps = {},
 }) => {
   const allLocales = i18nEnabled ? locales : ['en'];
 
   const draft = createMockDraft({
     fields: [fieldConfig],
-    i18n: { i18nEnabled, defaultLocale: 'en', allLocales },
+    i18n: { i18nEnabled, defaultLocale: 'en', allLocales, fallbackPlaceholders },
     values: Object.fromEntries(allLocales.map((l) => [l, l === 'en' ? values : {}])),
     draft: draftProps,
   });
@@ -660,6 +663,129 @@ describe('FieldEditor', () => {
     await expect.element(parent).toBeInTheDocument();
     await parent.click();
     await expect.element(page.getByRole('menuitem', { name: 'English' })).toBeInTheDocument();
+  });
+
+  test('shows the default locale’s value in an empty optional field in another locale', async () => {
+    const { draft } = await renderEditor({
+      fieldConfig: { name: 'title', widget: 'string', i18n: true, required: false },
+      locale: 'ja',
+      i18nEnabled: true,
+      fallbackPlaceholders: true,
+      values: { title: 'Hello' },
+    });
+
+    const input = page.getByRole('textbox');
+
+    await expect.element(input).toHaveValue('');
+    await expect.element(input).toHaveAttribute('placeholder', 'Hello');
+
+    // The hint follows the default locale’s value
+    draft.currentValues.en.title = 'Hi';
+    await expect.element(input).toHaveAttribute('placeholder', 'Hi');
+
+    // A value of the locale’s own replaces the hint, which isn’t copied into the draft
+    await input.fill('Konnichiwa');
+    await expect.poll(() => draft.currentValues.ja.title).toBe('Konnichiwa');
+    await expect.element(input).not.toHaveAttribute('placeholder');
+  });
+
+  test('shows the default locale’s value in an empty Text or Number field', async () => {
+    await renderEditor({
+      fieldConfig: { name: 'body', widget: 'text', i18n: true, required: false },
+      locale: 'ja',
+      i18nEnabled: true,
+      fallbackPlaceholders: true,
+      values: { body: 'Hello' },
+    });
+
+    await expect.element(page.getByRole('textbox')).toHaveAttribute('placeholder', 'Hello');
+
+    await renderEditor({
+      fieldConfig: { name: 'count', widget: 'number', i18n: true, required: false },
+      locale: 'ja',
+      i18nEnabled: true,
+      fallbackPlaceholders: true,
+      values: { count: 3 },
+    });
+
+    await expect.element(page.getByRole('spinbutton')).toHaveAttribute('placeholder', '3');
+  });
+
+  test('shows no hint in a read-only field, where it would read like a saved value', async () => {
+    const fieldConfig = { name: 'title', widget: 'string', i18n: true, required: false };
+
+    const draft = createMockDraft({
+      fields: [fieldConfig],
+      i18n: {
+        i18nEnabled: true,
+        defaultLocale: 'en',
+        allLocales: ['en', 'ja'],
+        fallbackPlaceholders: true,
+      },
+      values: { en: { title: 'Hello' }, ja: {} },
+    });
+
+    /** @type {any} */ (draft.collection).readonly = true;
+
+    await renderWithDraft(FieldEditor, {
+      draft,
+      props: { locale: 'ja', keyPath: 'title', typedKeyPath: 'title', fieldConfig },
+    });
+
+    await expect.element(page.getByRole('textbox')).toHaveAttribute('aria-readonly', 'true');
+    await expect.element(page.getByRole('textbox')).not.toHaveAttribute('placeholder');
+  });
+
+  test('shows no hint in a List item, whose position may differ between locales', async () => {
+    /** @type {Field} */
+    const fieldConfig = {
+      name: 'items',
+      widget: 'list',
+      i18n: true,
+      fields: [{ name: 'title', widget: 'string', i18n: true, required: false }],
+    };
+
+    const draft = createMockDraft({
+      fields: [fieldConfig],
+      i18n: {
+        i18nEnabled: true,
+        defaultLocale: 'en',
+        allLocales: ['en', 'ja'],
+        fallbackPlaceholders: true,
+      },
+      values: { en: { 'items.0.title': 'Hello' }, ja: { 'items.0.title': '' } },
+    });
+
+    await renderWithDraft(FieldEditor, {
+      draft,
+      props: { locale: 'ja', keyPath: 'items', typedKeyPath: 'items', fieldConfig },
+    });
+
+    await expect.element(page.getByRole('textbox')).toBeInTheDocument();
+    await expect.element(page.getByRole('textbox')).not.toHaveAttribute('placeholder');
+  });
+
+  test('shows no hint without the `fallback_placeholders` option', async () => {
+    await renderEditor({
+      fieldConfig: { name: 'title', widget: 'string', i18n: true, required: false },
+      locale: 'ja',
+      i18nEnabled: true,
+      values: { title: 'Hello' },
+    });
+
+    await expect.element(page.getByRole('textbox')).not.toHaveAttribute('placeholder');
+  });
+
+  test('shows no hint in a required field, which can’t be saved empty', async () => {
+    await renderEditor({
+      fieldConfig: { name: 'title', widget: 'string', i18n: true },
+      locale: 'ja',
+      i18nEnabled: true,
+      fallbackPlaceholders: true,
+      values: { title: 'Hello' },
+    });
+
+    await expect.element(page.getByRole('textbox')).not.toHaveAttribute('placeholder');
   });
 
   test('compares the items of a list field to tell whether it has changed', async () => {

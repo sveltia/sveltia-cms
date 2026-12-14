@@ -33,6 +33,7 @@
     required = true,
     readonly = false,
     invalid = false,
+    placeholder = undefined,
   } = $props();
 
   /** @type {number | undefined} */
@@ -81,6 +82,7 @@
   {readonly}
   {required}
   {invalid}
+  {placeholder}
   aria-labelledby="{fieldId}-label"
   aria-errormessage="{fieldId}-error"
   oninput={(event) => {

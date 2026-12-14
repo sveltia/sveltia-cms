@@ -1165,6 +1165,8 @@
  * entry file paths.
  * @property {boolean} omitDefaultLocaleFromPreviewPath Whether to exclude the default locale from
  * preview URL paths.
+ * @property {boolean} fallbackPlaceholders Whether to show the default locale’s value as the
+ * placeholder of an optional field left empty in another locale. See `fallback_placeholders` above.
  */
 
 /**
@@ -2347,6 +2349,8 @@
  * @property {boolean} [required] Whether to mark the field required.
  * @property {boolean} [readonly] Whether to mark the field read-only.
  * @property {boolean} [invalid] Whether to mark the field invalid.
+ * @property {string} [placeholder] Default locale’s value to be shown as the placeholder of an
+ * empty input in another locale. Only the String, Text and Number field editors show it.
  */
 
 /**

@@ -18,6 +18,10 @@
   import { isFieldChanged, revertChanges } from '$lib/services/contents/draft/update/revert';
   import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
   import {
+    canShowFallbackPlaceholder,
+    getFallbackPlaceholder,
+  } from '$lib/services/contents/editor/fallback-placeholder';
+  import {
     getFieldEditorContext,
     isInEditorComponent,
     setFieldEditorContext,
@@ -130,7 +134,9 @@
   );
   const isList = $derived(fieldType === 'list' || multiple);
   const originalValues = $derived(entryDraft.current?.originalValues);
-  const { allLocales } = $derived(getDraftI18nConfig(entryDraft.current));
+  const { allLocales, defaultLocale, fallbackPlaceholders } = $derived(
+    getDraftI18nConfig(entryDraft.current),
+  );
   // Without i18n, the only locale is the one being edited, which leaves none
   const otherLocales = $derived(allLocales.filter((l) => l !== locale));
   // Only the field’s own values are depended on, so the editor isn’t updated whenever another
@@ -205,6 +211,33 @@
       isNew: !!entryDraft.current?.isNew,
       parentReadonly: !!parent.readonly,
     }),
+  );
+  // With the `fallback_placeholders` i18n option, the default locale’s value is shown as the
+  // placeholder of an optional field left empty in another locale, to tell what the site falls back
+  // to there. Only the field’s own values in the default locale are depended on, and only for a
+  // field that qualifies
+  const fallbackPlaceholder = $derived(
+    canShowFallbackPlaceholder({
+      fieldConfig,
+      keyPath,
+      typedKeyPath,
+      locale,
+      defaultLocale,
+      fallbackPlaceholders,
+      valueMap,
+      inEditorComponent,
+      readonly,
+    })
+      ? getFallbackPlaceholder({
+          fieldConfig,
+          value: getFieldValueMapSnapshot(
+            entryDraft.current,
+            defaultLocale,
+            keyPath,
+            valueStoreKey,
+          )[keyPath],
+        })
+      : undefined,
   );
 
   setFieldEditorContext(
@@ -379,6 +412,7 @@
           {@render beforeInput()}
           <Editor
             {...editorProps}
+            placeholder={fallbackPlaceholder}
             bind:currentValue={() => currentValue, (value) => writeValue(value)}
           />
           {@render afterInput()}

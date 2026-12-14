@@ -38,6 +38,7 @@
     required = true,
     readonly = false,
     invalid = false,
+    placeholder = undefined,
     multiline = false,
   } = $props();
 
@@ -87,6 +88,7 @@
     {readonly}
     {required}
     {invalid}
+    {placeholder}
     aria-labelledby="{fieldId}-label"
     aria-errormessage="{fieldId}-error"
     {useEmojiAutocomplete}
@@ -101,6 +103,7 @@
     {readonly}
     {required}
     {invalid}
+    {placeholder}
     aria-labelledby="{fieldId}-label"
     aria-errormessage="{fieldId}-error"
     {useEmojiAutocomplete}

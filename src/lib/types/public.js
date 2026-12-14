@@ -1791,6 +1791,13 @@
  * placeholder is removed in the same positions as with the `omit_default_locale_from_file_path`
  * option, e.g. `/{{locale}}/posts/{{slug}}` becomes `/posts/{{slug}}` and `/{{locale}}` becomes
  * `/`; anywhere else, the locale is kept.
+ * @property {boolean} [fallback_placeholders] Whether to show the default locale’s value as the
+ * placeholder of a String, Text or Number field with the `i18n` option set to `true` that is left
+ * empty in another locale where it’s not required. Default: `false`. This is useful when the site
+ * falls back to the default locale’s value for an empty translation: the placeholder shows what the
+ * site displays there, while the field stays empty. It doesn’t apply to a field in a List item, a
+ * variable-type Object field or a rich text editor component, or to a read-only field. See the
+ * [documentation](https://sveltiacms.app/docs/i18n/options#showing-fallback-values) for details.
  * @see https://decapcms.org/docs/i18n/
  * @see https://sveltiacms.app/docs/i18n
  * @see https://github.com/decaporg/decap-cms/issues/6932

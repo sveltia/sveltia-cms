@@ -140,6 +140,39 @@ describe('Test normalizeI18nConfig()', () => {
     );
   });
 
+  test('config with the fallback_placeholders option', async () => {
+    // @ts-ignore
+    (await import('$lib/services/config')).cmsConfig = {
+      current: {
+        ...cmsConfigBase,
+        i18n: { locales: ['en', 'fr'], fallback_placeholders: true },
+        collections: [collectionWithI18n],
+      },
+    };
+
+    expect(normalizeI18nConfig(collectionWithI18n).fallbackPlaceholders).toBe(true);
+
+    // A collection can turn it off
+    const collectionWithoutPlaceholders = /** @type {any} */ ({
+      ...collectionWithI18n,
+      i18n: { fallback_placeholders: false },
+    });
+
+    expect(normalizeI18nConfig(collectionWithoutPlaceholders).fallbackPlaceholders).toBe(false);
+
+    // Without locales, i18n isn’t enabled, so neither is the option
+    // @ts-ignore
+    (await import('$lib/services/config')).cmsConfig = {
+      current: {
+        ...cmsConfigBase,
+        i18n: { locales: [], fallback_placeholders: true },
+        collections: [collectionWithI18n],
+      },
+    };
+
+    expect(normalizeI18nConfig(collectionWithI18n).fallbackPlaceholders).toBe(false);
+  });
+
   test('config with locales, no structure, no default_locale', async () => {
     // @ts-ignore
     (await import('$lib/services/config')).cmsConfig = {
@@ -169,6 +202,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
 
     expect(normalizeI18nConfig(collectionWithI18n, collectionFileWithI18n)).toEqual({
@@ -188,6 +222,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
 
     expect(normalizeI18nConfig(collectionWithI18n, collectionFileWithoutI18n)).toEqual({
@@ -207,6 +242,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
   });
 
@@ -241,6 +277,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
 
     expect(normalizeI18nConfig(collectionWithI18n, collectionFileWithI18n)).toEqual({
@@ -260,6 +297,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
 
     expect(normalizeI18nConfig(collectionWithI18n, collectionFileWithoutI18n)).toEqual({
@@ -279,6 +317,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
 
     expect(normalizeI18nConfig(collectionWithoutI18n, collectionFileWithI18n)).toEqual(
@@ -322,6 +361,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
   });
 
@@ -356,6 +396,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
   });
 
@@ -390,6 +431,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
 
     expect(
@@ -415,6 +457,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
 
     expect(
@@ -439,6 +482,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
   });
 
@@ -474,6 +518,7 @@ describe('Test normalizeI18nConfig()', () => {
         canonicalSlug,
         omitDefaultLocaleFromFilePath: false,
         omitDefaultLocaleFromPreviewPath: false,
+        fallbackPlaceholders: false,
       },
     );
 
@@ -503,6 +548,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
 
     expect(
@@ -527,6 +573,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
   });
 
@@ -560,6 +607,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
   });
 
@@ -593,6 +641,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
   });
 
@@ -626,6 +675,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
   });
 
@@ -659,6 +709,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
   });
 
@@ -694,6 +745,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: true,
       omitDefaultLocaleFromPreviewPath: false, // Should be true because i18nMultiFile is true
+      fallbackPlaceholders: false,
     });
   });
 
@@ -729,6 +781,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false, // Should be false because i18nMultiFile is false
+      fallbackPlaceholders: false,
     });
   });
 
@@ -771,6 +824,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false, // False because regex doesn't match (line 223)
+      fallbackPlaceholders: false,
     });
   });
 
@@ -812,6 +866,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: true,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
   });
 
@@ -854,6 +909,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: true,
       omitDefaultLocaleFromPreviewPath: false, // Regex matches folder pattern ({{locale}}/)
+      fallbackPlaceholders: false,
     });
   });
 
@@ -896,6 +952,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: true,
       omitDefaultLocaleFromPreviewPath: false, // Regex matches root folder pattern ({{locale}}/)
+      fallbackPlaceholders: false,
     });
   });
 
@@ -935,6 +992,7 @@ describe('Test normalizeI18nConfig()', () => {
       canonicalSlug,
       omitDefaultLocaleFromFilePath: true,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     });
   });
 });
