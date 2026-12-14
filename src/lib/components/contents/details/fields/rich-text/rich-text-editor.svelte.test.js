@@ -691,28 +691,6 @@ describe('RichTextEditor', () => {
     expect(editor.element().querySelectorAll('[data-key-path-prefix]')).toHaveLength(1);
   });
 
-  test('inserts nothing when the selected image can’t be processed, and asks again', async () => {
-    await initPostsConfig();
-
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { props } = await renderEditor('Hello');
-    const editor = page.getByRole('textbox');
-    const imageButton = page.getByRole('button', { name: 'Image', exact: true });
-
-    await expect.poll(() => editor.element().textContent).toBe('Hello');
-    vi.mocked(processResource).mockRejectedValueOnce(new Error('Failed'));
-    await imageButton.click();
-    await selectImageByURL('https://example.com/failed.png');
-    await expect.poll(() => consoleError.mock.calls.length).toBe(1);
-    expect(props.currentValue).toBe('Hello');
-
-    // The editor doesn’t keep waiting for the failed request
-    await imageButton.click();
-    await selectImageByURL('https://example.com/selected.png');
-    await expect.poll(() => props.currentValue).toContain('![](https://example.com/selected.png)');
-    consoleError.mockRestore();
-  });
-
   test('reports a rejected file, and inserts the alternative text of a selected asset', async () => {
     await initPostsConfig();
 
@@ -817,22 +795,6 @@ describe('RichTextEditor', () => {
 
       expect(await getAccept()).toContain('image/heic');
     });
-  });
-
-  test('opens one dialog for clicks on the Image button before it opens', async () => {
-    await initPostsConfig();
-
-    const { props } = await renderEditor('Hello');
-    const imageButton = page.getByRole('button', { name: 'Image', exact: true });
-
-    await expect.poll(() => page.getByRole('textbox').element().textContent).toBe('Hello');
-    // Both clicks arrive before the dialog opens
-    imageButton.element().click();
-    imageButton.element().click();
-    await selectImageByURL('https://example.com/selected.png');
-    await expect.poll(() => props.currentValue).toContain('![](https://example.com/selected.png)');
-    expect(props.currentValue.match(/!\[\]/g)).toHaveLength(1);
-    expect(page.getByRole('dialog', { name: 'Select Image' }).elements()).toHaveLength(0);
   });
 
   test('asks for an image with the Image button in the Markdown mode', async () => {

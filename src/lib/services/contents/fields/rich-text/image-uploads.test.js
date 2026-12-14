@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { cmsConfig } from '$lib/services/config/state';
 import { processResource } from '$lib/services/contents/fields/file/process';
-import { processResources } from '$lib/services/contents/fields/file/resources';
+import {
+  getRejectedFileNames,
+  processResources,
+} from '$lib/services/contents/fields/file/resources';
 import {
   getImageSrcFieldConfig,
   insertInlineImages,
@@ -308,7 +311,7 @@ describe('image insertion', () => {
   describe('processSelectedImages()', () => {
     /** @type {any[]} */
     const resources = [{ file }, { url: 'https://example.com/c.png' }, { file }];
-    const noRejections = { oversizedFileNames: [], invalidFileNames: [], mismatchedFileNames: [] };
+    const noRejections = getRejectedFileNames([]);
 
     test('processes the resources and returns the props of the images that have a URL', async () => {
       vi.mocked(processResources).mockResolvedValue(

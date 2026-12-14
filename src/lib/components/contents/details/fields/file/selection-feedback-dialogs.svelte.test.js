@@ -1,17 +1,13 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 
+import { getRejectedFileNames } from '$lib/services/contents/fields/file/resources';
 import { initTestConfig } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 
 import SelectionFeedbackDialogs from './selection-feedback-dialogs.svelte';
 
-/**
- * @import { RejectedFileNames } from '$lib/services/contents/fields/file/resources';
- */
-
-/** @type {RejectedFileNames} */
-const NO_REJECTIONS = { oversizedFileNames: [], invalidFileNames: [], mismatchedFileNames: [] };
+const NO_REJECTIONS = getRejectedFileNames([]);
 
 /**
  * Render the dialogs for an Image field within a draft.

@@ -29,22 +29,8 @@
     NODE_NAME_MAP,
   } from '$lib/services/contents/fields/rich-text';
   import { IMAGE_COMPONENT_IDS } from '$lib/services/contents/fields/rich-text/components/definitions';
-  import {
-    acceptsDroppedFiles,
-    prepareImageInsertion,
-  } from '$lib/services/contents/fields/rich-text/editor-targets';
-  import {
-    getImageSrcFieldConfig,
-    insertInlineImages,
-    processSelectedImages,
-    sortDroppedImages,
-  } from '$lib/services/contents/fields/rich-text/image-uploads';
-  import {
-    getDroppedImages,
-    getPastedImages,
-    hasDroppedImages,
-    hasPastedImages,
-  } from '$lib/services/contents/fields/rich-text/images';
+  import { createImageInsertion } from '$lib/services/contents/fields/rich-text/image-insertion.svelte';
+  import { getImageSrcFieldConfig } from '$lib/services/contents/fields/rich-text/image-uploads';
   import {
     getAvailableComponentDefs,
     getEditorComponentNames,
@@ -59,14 +45,10 @@
 
   /**
    * @import { TextEditorComponent } from '@sveltia/ui';
-   * @import { ImageEventOptions } from '$lib/services/contents/fields/rich-text/editor-targets';
    * @import {
-   * ImageProcessingArgs,
-   * ImageProps,
-   * SelectedImageResult,
-   * } from '$lib/services/contents/fields/rich-text/image-uploads';
-   * @import { ImageEntry } from '$lib/services/contents/fields/rich-text/images';
-   * @import { EntryDraft, FieldEditorProps, SelectedResource } from '$lib/types/private';
+   * ImageInsertionOptions,
+   * } from '$lib/services/contents/fields/rich-text/image-insertion.svelte';
+   * @import { FieldEditorProps } from '$lib/types/private';
    * @import {
    * EditorComponentDefinition,
    * ImageField,
@@ -116,29 +98,6 @@
    * Whether the editor has yet to write a change made by the user back to {@link inputValue}.
    */
   let pending = $state(false);
-  /**
-   * Number of dropped or pasted image batches being processed before they’re inserted.
-   */
-  let processingImages = $state(0);
-  let showSelectAssetsDialog = $state(false);
-  /**
-   * Files dropped or pasted into the editor, to be uploaded to a cloud storage service in the
-   * Select Assets dialog.
-   * @type {File[]}
-   */
-  let pendingFiles = $state([]);
-  /**
-   * Request handled by the Select Assets dialog: insert the files dropped or pasted into the editor
-   * once uploaded, or pass the images chosen after the Image button was clicked to the editor.
-   * `select` is called with the selected images, `cancel` if the dialog is closed without any.
-   * @type {{
-   * select: (resources: SelectedResource[]) => Promise<void>,
-   * cancel?: () => void,
-   * } | undefined}
-   */
-  let imageRequest = undefined;
-  /** Whether dropped or pasted files have been rejected, as no location can take them. */
-  let filesRejected = $state(false);
 
   const {
     // Field type-specific options
@@ -213,277 +172,29 @@
     }),
   );
 
-  /**
-   * Run the given image processing task, during which a save waits for the images to be inserted.
-   * @template T
-   * @param {() => Promise<T>} task Task.
-   * @returns {Promise<T>} Result of the task.
-   */
-  const trackImageProcessing = async (task) => {
-    processingImages += 1;
-
-    try {
-      return await task();
-    } finally {
-      processingImages -= 1;
-    }
-  };
-
-  /**
-   * Get the arguments to process images for the content the editor shows now.
-   * @returns {ImageProcessingArgs} Arguments.
-   */
-  const getImageProcessingArgs = () => {
-    const { folder, libraryConfig } = assetOptions;
-    const draft = /** @type {EntryDraft} */ (entryDraft.current);
-    const _locale = locale;
-
-    return {
-      draft,
-      folder,
-      libraryConfig,
-      locale: _locale,
-      /**
-       * Whether the editor still shows the content the images are meant for.
-       * @returns {boolean} Result.
-       */
-      isCurrent: () => entryDraft.current === draft && locale === _locale,
-    };
-  };
-
-  /**
-   * Set the request the Select Assets dialog handles next. A request still open, like the images
-   * selected after the Image button was clicked while dropped images were being read, is cancelled,
-   * so the editor doesn’t keep waiting for it.
-   * @param {typeof imageRequest} request Request.
-   */
-  const setImageRequest = (request) => {
-    const previous = imageRequest;
-
-    imageRequest = request;
-    previous?.cancel?.();
-  };
-
-  /**
-   * Process the images selected in the Select Assets dialog, and insert them. Then follow up on the
-   * selection like the Image field does: report the files that couldn’t be used, and show the
-   * credits of stock photos, which can be inserted into this field. Nothing is inserted if the
-   * images couldn’t be processed.
-   * @param {ImageProcessingArgs} args Arguments to process the images.
-   * @param {SelectedResource[]} resources Selected resources.
-   * @param {(images: ImageProps[]) => Promise<void>} insert Function inserting the images, called
-   * with none if they couldn’t be processed. A save waits for it.
-   */
-  const handleSelectedImages = async (args, resources, insert) => {
-    /** @type {SelectedImageResult | undefined} */
-    let result;
-
-    try {
-      result = await trackImageProcessing(async () => {
-        const _result = await processSelectedImages({
-          ...args,
-          resources,
-          accept: acceptedTypes,
-        });
-
-        await insert(_result.images);
-
-        return _result;
-      });
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error(error);
-      await insert([]);
-
-      return;
-    }
-
-    // The editor passes the images on to the draft as soon as a dialog takes the focus, before the
-    // credit can be inserted into this field. The dialogs are gone if the field has been removed in
-    // the meantime
-    /* v8 ignore next */
-    selectionFeedback?.report(result);
-  };
-
-  /**
-   * Components passed to the editor. The image components let the user select images in the Select
-   * Assets dialog before inserting them, like the Link button asks for a URL, rather than inserting
-   * an empty image to be filled in.
-   */
-  const editorComponents = $derived(
-    components.map((component) =>
-      IMAGE_COMPONENT_IDS.includes(component.id)
-        ? // eslint-disable-next-line no-use-before-define
-          { ...component, onInsert: selectImages }
-        : component,
-    ),
-  );
-
-  /**
-   * Insert images into the editor shown now, which is replaced when the field configuration changes
-   * while the images are processed, with the image component the editor has been given. The editor
-   * inserts them where the caret was when it lost the focus, e.g. to the Select Assets dialog.
-   * @param {ImageProps[]} images Image properties.
-   * @param {{ block?: boolean, focus?: boolean }} [options] Options for the editor’s
-   * `insertComponent()`.
-   * @returns {Promise<void>} Nothing.
-   */
-  const insertImageProps = async (images, options) => {
-    const editor = textEditor;
-    const component = editorComponents.find(({ id }) => IMAGE_COMPONENT_IDS.includes(id));
-
-    // The editor is only missing for a moment while it’s being replaced, and the images only come
-    // from a field with an image component
-    /* v8 ignore next 3 */
-    if (!editor || !component) {
-      return;
-    }
-
-    await editor.insertComponent(component, images, options);
-  };
-
-  /**
-   * Let the user select images in the Select Assets dialog, after the Image button has been
-   * clicked, and insert them. Another click before the dialog opens replaces the request. The focus
-   * moves back to the editor once the images are inserted, or the dialog is cancelled.
-   */
-  const selectImages = () => {
-    const args = getImageProcessingArgs();
-
-    setImageRequest({
-      /**
-       * Insert the selected images, or move the focus back to the editor if there are none.
-       * @param {SelectedResource[]} resources Selected resources.
-       * @returns {Promise<void>} Nothing.
-       */
-      select: (resources) =>
-        handleSelectedImages(args, resources, async (images) => {
-          if (images.length) {
-            await insertImageProps(images, { focus: true });
-          } else {
-            await textEditor?.focus();
-          }
-        }),
-      /**
-       * Move the focus back to the editor.
-       */
-      cancel: () => {
-        textEditor?.focus();
-      },
-    });
-
-    showSelectAssetsDialog = true;
-  };
-
-  /**
-   * Options to tell whether the images of a paste or drop event go into this field’s editor.
-   * @returns {ImageEventOptions} Options.
-   */
-  const getImageEventOptions = () => ({ wrapper, canInsert: !readonly && !!imageComponent });
-
-  /**
-   * Insert images to the editor content, in the mode the editor is in once they’re processed. In a
-   * multiline field, each image is inserted as a separate block.
-   * @param {ImageEntry[]} images Image list.
-   */
-  const insertImages = async (images) => {
-    // The handler only calls this while the field is shown within the draft
-    /* v8 ignore next 3 */
-    if (!entryDraft.current) {
-      return;
-    }
-
-    const { inlineImages, uploadFiles, rejected } = sortDroppedImages({
-      images,
-      srcFieldConfig,
+  const imageInsertion = createImageInsertion(
+    /**
+     * Get the editor components.
+     * @returns {TextEditorComponent[]} Components.
+     */
+    () => components,
+    /**
+     * Get the options for inserting images.
+     * @returns {ImageInsertionOptions} Options.
+     */
+    () => ({
+      draft: entryDraft.current,
+      locale,
       assetOptions,
-    });
-
-    const args = getImageProcessingArgs();
-
-    const { done, ...feedback } = await trackImageProcessing(() =>
-      insertInlineImages({
-        ...args,
-        images: inlineImages,
-        /**
-         * Insert an image.
-         * @param {string} src Image URL.
-         * @param {string} alt Alternative text.
-         * @returns {Promise<void>} Nothing.
-         */
-        insertImage: (src, alt) => insertImageProps([{ src, alt }], { block: multiline }),
-      }),
-    );
-
-    if (!done) {
-      return;
-    }
-
-    // Report the files that couldn’t be used, like an oversized one, as for the images selected in
-    // the Select Assets dialog. The dialogs are gone if the field has been removed in the meantime
-    /* v8 ignore next */
-    selectionFeedback?.report(feedback);
-
-    if (rejected) {
-      filesRejected = true;
-    }
-
-    if (!uploadFiles.length) {
-      return;
-    }
-
-    setImageRequest({
-      /**
-       * Insert the images the user has selected in the Select Assets dialog, which uploads the
-       * files to the cloud storage service, asking for the credentials if needed.
-       * @param {SelectedResource[]} resources Selected resources.
-       * @returns {Promise<void>} Nothing.
-       */
-      select: (resources) =>
-        handleSelectedImages(args, resources, (imageProps) =>
-          insertImageProps(imageProps, { block: multiline }),
-        ),
-    });
-
-    pendingFiles = uploadFiles;
-    showSelectAssetsDialog = true;
-  };
-
-  /**
-   * Create a handler for pasted or dropped content. If it includes images, they’re inserted to the
-   * editor content; see {@link prepareImageInsertion} for what’s left to the browser.
-   * @template {ClipboardEvent | DragEvent} E
-   * @param {(event: E) => Promise<ImageEntry[]>} getImages Function getting the images from the
-   * event.
-   * @param {(event: E) => boolean} hasImages Function checking whether the event has any image,
-   * without reading it.
-   * @returns {(event: E) => Promise<void>} Event handler.
-   */
-  const createImageHandler = (getImages, hasImages) => async (event) => {
-    if (!prepareImageInsertion(event, { ...getImageEventOptions(), hasImages })) {
-      return;
-    }
-
-    const images = await getImages(event);
-
-    if (images.length) {
-      await insertImages(images);
-    }
-  };
-
-  const onPaste = createImageHandler(getPastedImages, hasPastedImages);
-  const onDrop = createImageHandler(getDroppedImages, hasDroppedImages);
-
-  /**
-   * Handle the `dragover` event. A `<textarea>` only accepts dropped text by default, so allow
-   * files to be dropped on the one of the plain text mode, where images can be inserted.
-   * @param {DragEvent} event `dragover` event.
-   */
-  const onDragOver = (event) => {
-    if (acceptsDroppedFiles(event, getImageEventOptions())) {
-      event.preventDefault();
-    }
-  };
+      srcFieldConfig,
+      acceptedTypes,
+      multiline,
+      readonly,
+      wrapper,
+      editor: textEditor,
+      feedback: selectionFeedback,
+    }),
+  );
 
   /**
    * Remove the extra values of the components that are no longer present in the editor, shortly
@@ -545,7 +256,7 @@
   // otherwise validate and write the previous value. A dropped or pasted image is only inserted
   // once it has been processed, which can take a while, e.g. converting a large HEIC photo, so a
   // save or a locale switch has to wait for that as well
-  trackPendingWhile(() => pending || !!processingImages);
+  trackPendingWhile(() => pending || imageInsertion.processing);
 </script>
 
 <div role="none" class="wrapper" bind:this={wrapper}>
@@ -562,7 +273,7 @@
         {format}
         {modes}
         {buttons}
-        components={editorComponents}
+        components={imageInsertion.editorComponents}
         {useEmojiAutocomplete}
         {useMarkdownShortcuts}
         {minimal}
@@ -578,13 +289,13 @@
         autoResize={true}
         onpastecapture={(/** @type {ClipboardEvent} */ event) => {
           // Use `capture` to handle the event before Lexical does
-          onPaste(event);
+          imageInsertion.onPaste(event);
         }}
         ondragover={(/** @type {DragEvent} */ event) => {
-          onDragOver(event);
+          imageInsertion.onDragOver(event);
         }}
         ondrop={(/** @type {DragEvent} */ event) => {
-          onDrop(event);
+          imageInsertion.onDrop(event);
         }}
       />
     {/key}
@@ -601,16 +312,13 @@
     fieldConfig={srcFieldConfig}
     assetLibraryFolderMap={assetOptions.folderMap}
     enabledCloudServiceEntries={assetOptions.cloudServiceEntries}
-    bind:open={showSelectAssetsDialog}
-    bind:pendingFiles
+    bind:open={imageInsertion.showDialog}
+    bind:pendingFiles={imageInsertion.pendingFiles}
     onSelect={(resources) => {
-      const request = imageRequest;
-
-      imageRequest = undefined;
-      request?.select(resources);
+      imageInsertion.onDialogSelect(resources);
     }}
     onClose={() => {
-      setImageRequest(undefined);
+      imageInsertion.onDialogClose();
     }}
   />
   <SelectionFeedbackDialogs
@@ -624,7 +332,7 @@
   />
 {/if}
 
-<Toast bind:show={filesRejected}>
+<Toast bind:show={imageInsertion.filesRejected}>
   <Alert status="error">{_('uploading_files_failed')}</Alert>
 </Toast>
 
