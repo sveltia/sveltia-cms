@@ -967,6 +967,43 @@ describe('RichTextEditor', () => {
     nested.remove();
   });
 
+  test('inserts no images into HTML source', async () => {
+    await initPostsConfig();
+
+    const { props } = await renderEditor('<p>Hello</p>', { modes: ['raw'], format: 'html' });
+    const source = page.getByRole('textbox');
+
+    await expect.element(source).toHaveValue('<p>Hello</p>');
+
+    // A pasted image is left to the `<textarea>`, as its Markdown doesn’t belong in HTML
+    const pasted = new DataTransfer();
+
+    pasted.items.add(await createMockImageFile({ name: 'pasted.png' }));
+
+    const paste = new ClipboardEvent('paste', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: pasted,
+    });
+
+    source.element().dispatchEvent(paste);
+    expect(paste.defaultPrevented).toBe(false);
+
+    // A dropped file is kept from being opened in the browser, but isn’t inserted either
+    const dropped = new DataTransfer();
+
+    dropped.items.add(await createMockImageFile({ name: 'dropped.png' }));
+
+    const drop = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dropped });
+
+    source.element().dispatchEvent(drop);
+    expect(drop.defaultPrevented).toBe(true);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 500);
+    });
+    expect(props.currentValue).toBe('<p>Hello</p>');
+  });
+
   test('leaves images dropped into a read-only Markdown mode alone', async () => {
     const { props } = await renderEditor(
       'Hello',

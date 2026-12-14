@@ -231,6 +231,19 @@ describe('prepareImageInsertion()', () => {
     expect(textArea.selectionStart).toBe(1);
   });
 
+  test('takes no images into HTML source, while keeping the browser from opening a file', () => {
+    const { wrapper, textArea } = renderEditor();
+    const options = { wrapper, canInsert: true, markdownSource: false, hasImages: withImages };
+    const paste = createEvent('paste', textArea);
+    const drop = createEvent('drop', textArea, ['Files']);
+
+    // The `<textarea>` handles the paste, as the image’s Markdown doesn’t belong in HTML source
+    expect(prepareImageInsertion(paste, options)).toBe(false);
+    expect(paste.preventDefault).not.toHaveBeenCalled();
+    expect(prepareImageInsertion(drop, options)).toBe(false);
+    expect(drop.preventDefault).toHaveBeenCalledOnce();
+  });
+
   test('keeps the browser from opening a dropped file that isn’t an image', () => {
     const { wrapper, textArea } = renderEditor();
     const file = createEvent('drop', textArea, ['Files']);

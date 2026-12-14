@@ -66,6 +66,7 @@ const createOptions = () => ({
   acceptedTypes: 'image/png',
   multiline: true,
   readonly: false,
+  format: /** @type {'markdown' | 'html'} */ ('markdown'),
   wrapper: document.createElement('div'),
   editor: { insertComponent: vi.fn(async () => undefined), focus: vi.fn(async () => undefined) },
   feedback: { report: vi.fn() },
@@ -294,6 +295,14 @@ describe('createImageInsertion()', () => {
       await insertion.onDrop(/** @type {any} */ ({}));
       expect(getDroppedImages).toHaveBeenCalledOnce();
       expect(sortDroppedImages).not.toHaveBeenCalled();
+    });
+
+    test('takes no images into HTML source', async () => {
+      await insertion.onPaste(/** @type {any} */ ({}));
+      expect(vi.mocked(prepareImageInsertion).mock.calls[0][1].markdownSource).toBe(true);
+      options.format = 'html';
+      await insertion.onDrop(/** @type {any} */ ({}));
+      expect(vi.mocked(prepareImageInsertion).mock.calls[1][1].markdownSource).toBe(false);
     });
 
     test('takes images only while the field is editable and has an image component', async () => {

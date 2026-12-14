@@ -49,6 +49,8 @@ export const isEditorTarget = (target, wrapper) => {
  * @property {boolean} canInsert Whether images can be inserted: the field is editable, and has an
  * image component. Lexical applies an update even while the editor isn’t editable, so a read-only
  * field must not take any.
+ * @property {boolean} [markdownSource] Whether the plain text mode shows Markdown, into which
+ * images can be inserted, rather than HTML. Only used by {@link prepareImageInsertion}.
  */
 
 /**
@@ -72,13 +74,17 @@ export const acceptsDroppedFiles = ({ target, dataTransfer }, { wrapper, canInse
  * text mode, the `<textarea>` would insert nothing, or just the URL of a dropped image, so its
  * default action is prevented, and the caret moves to where an image is dropped. Anything else is
  * left to the `<textarea>`, except a dropped file, which the browser would open, leaving the CMS.
+ * HTML source takes no images, as their Markdown doesn’t belong there.
  * @template {ClipboardEvent | DragEvent} E
  * @param {E} event `paste` or `drop` event.
  * @param {ImageEventOptions & { hasImages: (event: E) => boolean }} options Options. `hasImages`
  * checks whether the event has any image, without reading it.
  * @returns {boolean} Whether to read the images from the event and insert them.
  */
-export const prepareImageInsertion = (event, { wrapper, canInsert, hasImages }) => {
+export const prepareImageInsertion = (
+  event,
+  { wrapper, canInsert, markdownSource = true, hasImages },
+) => {
   const { target } = event;
 
   if (!canInsert || !isEditorTarget(target, wrapper)) {
@@ -96,7 +102,7 @@ export const prepareImageInsertion = (event, { wrapper, canInsert, hasImages }) 
     event.preventDefault();
   }
 
-  if (!hasImages(event)) {
+  if (!markdownSource || !hasImages(event)) {
     return false;
   }
 

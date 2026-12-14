@@ -58,6 +58,8 @@ import {
  * @property {boolean} multiline Whether the field takes multiple lines, in which case each dropped
  * or pasted image is inserted as a separate block.
  * @property {boolean} readonly Whether the field is read-only.
+ * @property {'markdown' | 'html'} format Format of the field’s value, which the plain text mode
+ * shows. Images can’t be inserted into HTML source.
  * @property {HTMLElement | undefined} wrapper Element wrapping the editor.
  * @property {ImageEditor | undefined} editor `TextEditor`, which is replaced when the field
  * configuration changes.
@@ -308,9 +310,9 @@ export const createImageInsertion = (getComponents, getOptions) => {
    * @returns {ImageEventOptions} Options.
    */
   const getEventOptions = () => {
-    const { wrapper, readonly } = getOptions();
+    const { wrapper, readonly, format } = getOptions();
 
-    return { wrapper, canInsert: !readonly && !!imageComponent };
+    return { wrapper, canInsert: !readonly && !!imageComponent, markdownSource: format !== 'html' };
   };
 
   /**

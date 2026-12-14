@@ -190,6 +190,7 @@
       acceptedTypes,
       multiline,
       readonly,
+      format,
       wrapper,
       editor: textEditor,
       feedback: selectionFeedback,
