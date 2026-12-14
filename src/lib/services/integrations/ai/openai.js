@@ -33,8 +33,8 @@ const models = [
     supportsReasoningEffort: ['low', 'medium', 'high', 'xhigh', 'max'],
   },
   {
-    id: 'gpt-6.2-astra',
-    name: 'GPT-6.2 Astra',
+    id: 'gpt-6.3-astra',
+    name: 'GPT-6.3 Astra',
     maxOutputTokens: 128_000,
     supportsReasoningEffort: ['low', 'medium', 'high', 'xhigh', 'max'],
   },
