@@ -1,4 +1,5 @@
 import { getField } from '$lib/services/contents/entry/fields';
+import { getAncestorKeyPaths, hasChildKeyPaths } from '$lib/services/contents/entry/key-paths';
 import { hasUuidTag } from '$lib/services/contents/fields/compute/helpers';
 import { getDefaultValueMap as getHiddenFieldDefaultValueMap } from '$lib/services/contents/fields/hidden/defaults';
 import { getInitialValue } from '$lib/services/contents/fields/uuid/helpers';
@@ -61,18 +62,6 @@ export const getRenewedUniqueValue = ({ fieldConfig, keyPath, value, locale, def
 const LIST_ITEM_KEY_PATH_REGEX = /^.*\.\d+(?=\.)/;
 
 /**
- * Get the key path of every object and list item the given key path belongs to, e.g. `blocks`,
- * `blocks.0` and `blocks.0.meta` for `blocks.0.meta.id`.
- * @param {FieldKeyPath} keyPath Key path.
- * @returns {FieldKeyPath[]} Key paths.
- */
-const getAncestorKeyPaths = (keyPath) => {
-  const segments = keyPath.split('.').slice(0, -1);
-
-  return segments.map((_segment, index) => segments.slice(0, index + 1).join('.'));
-};
-
-/**
  * Give the fields of the given type that hold the same value in every locale, with the `duplicate`
  * or `sync` i18n strategy of their own or along with an ancestor, the default locale’s value in the
  * other locales. A field nested in a duplicated List or Object field isn’t among a locale’s default
@@ -119,8 +108,7 @@ const copyDuplicatedValues = ({
       isFieldInLocale({ getFieldArgs, locale, defaultLocale, keyPath }) &&
       // A `null` value means the optional object is collapsed
       !getAncestorKeyPaths(keyPath).some((_keyPath) => content[_keyPath] === null) &&
-      (!listItemKeyPath ||
-        Object.keys(content).some((key) => key.startsWith(`${listItemKeyPath}.`)));
+      (!listItemKeyPath || hasChildKeyPaths(content, listItemKeyPath));
 
     Object.entries(contentMap).forEach(([locale, content]) => {
       if (

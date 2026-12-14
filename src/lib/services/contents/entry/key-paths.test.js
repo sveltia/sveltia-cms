@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+  getAncestorKeyPaths,
   getKeysByPrefix,
+  getListItemKeyPaths,
   getListItemKeys,
   getWildcardKeyPathPattern,
+  hasChildKeyPaths,
   isKeyPathWithin,
   ITEM_INDEX_SUFFIX_REGEX,
 } from '$lib/services/contents/entry/key-paths';
@@ -132,6 +135,61 @@ describe('isKeyPathWithin()', () => {
     expect(isKeyPathWithin('tags', 'tag')).toBe(false);
     expect(isKeyPathWithin('tagline', 'tag')).toBe(false);
     expect(isKeyPathWithin('title_suffix', 'title')).toBe(false);
+  });
+});
+
+describe('getAncestorKeyPaths()', () => {
+  test('returns the key paths above the given one, from the outermost one', () => {
+    expect(getAncestorKeyPaths('blocks.0.meta.id')).toEqual([
+      'blocks',
+      'blocks.0',
+      'blocks.0.meta',
+    ]);
+    expect(getAncestorKeyPaths('tags.0')).toEqual(['tags']);
+  });
+
+  test('returns nothing for a top-level key path', () => {
+    expect(getAncestorKeyPaths('title')).toEqual([]);
+  });
+});
+
+describe('getListItemKeyPaths()', () => {
+  test('returns each list and item along the key path, from the outermost one', () => {
+    expect(getListItemKeyPaths('blocks.1.images.0.alt')).toEqual([
+      { listKeyPath: 'blocks', itemKeyPath: 'blocks.1' },
+      { listKeyPath: 'blocks.1.images', itemKeyPath: 'blocks.1.images.0' },
+    ]);
+  });
+
+  test('includes the key path itself if it ends with an index', () => {
+    expect(getListItemKeyPaths('tags.10')).toEqual([
+      { listKeyPath: 'tags', itemKeyPath: 'tags.10' },
+    ]);
+  });
+
+  test('ignores a numeric first segment and non-numeric segments', () => {
+    expect(getListItemKeyPaths('2024.title')).toEqual([]);
+    expect(getListItemKeyPaths('meta.1a.title')).toEqual([]);
+    expect(getListItemKeyPaths('title')).toEqual([]);
+  });
+});
+
+describe('hasChildKeyPaths()', () => {
+  test('tells whether the map has a key path below the given one', () => {
+    const valueMap = { tag: 'a', 'tags.0': 'b', title: '' };
+
+    expect(hasChildKeyPaths(valueMap, 'tags')).toBe(true);
+    expect(hasChildKeyPaths(valueMap, 'tag')).toBe(false);
+    expect(hasChildKeyPaths(valueMap, 'title')).toBe(false);
+  });
+
+  test('sees a key path added after a previous call', () => {
+    /** @type {Record<string, any>} */
+    const valueMap = {};
+
+    expect(hasChildKeyPaths(valueMap, 'list')).toBe(false);
+    valueMap['list.0.title'] = 'a';
+    expect(hasChildKeyPaths(valueMap, 'list')).toBe(true);
   });
 });
 

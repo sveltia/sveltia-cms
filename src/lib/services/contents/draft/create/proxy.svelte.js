@@ -5,6 +5,7 @@ import { isAutoDuplicationEnabled, suspendAutoDuplication } from '$lib/services/
 import { createValueMap } from '$lib/services/contents/draft/create/versioned-map.svelte';
 import { revalidateField } from '$lib/services/contents/draft/validate/fields';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
+import { getListItemKeyPaths, hasChildKeyPaths } from '$lib/services/contents/entry/key-paths';
 import { getValueOwnerField } from '$lib/services/contents/entry/owner-field';
 import { getLocalizedFieldValue } from '$lib/services/contents/fields/locale';
 import {
@@ -13,7 +14,6 @@ import {
   getMainValueKeyPath,
 } from '$lib/services/contents/i18n/duplicate-if-empty';
 import { isDuplicatedField, isSyncedField } from '$lib/services/contents/i18n/shared-values';
-import { isNumeric } from '$lib/services/utils/number';
 
 /**
  * @import {
@@ -46,29 +46,19 @@ const PATH_MATCH_REGEX = /(?<path>.+?)\.[^.]*$/;
  */
 export const getListItemMatcher = ({ fieldConfig, getFieldArgs }) => {
   const { keyPath } = getFieldArgs;
-  const segments = keyPath.split('.');
 
-  const itemKeyPaths = segments
-    .map((segment, index) => {
-      if (index === 0 || !isNumeric(segment)) {
-        return undefined;
-      }
-
-      const listKeyPath = segments.slice(0, index).join('.');
+  const itemKeyPaths = getListItemKeyPaths(keyPath)
+    .filter(({ listKeyPath }) => {
       const listGetFieldArgs = { ...getFieldArgs, keyPath: listKeyPath };
       const listField = getField(listGetFieldArgs);
 
       // An index of a multi-value field such as `images.0` is not an item of its own
-      if (
-        listField?.widget !== 'list' ||
-        isDuplicatedField({ fieldConfig: listField, getFieldArgs: listGetFieldArgs })
-      ) {
-        return undefined;
-      }
-
-      return `${listKeyPath}.${segment}`;
+      return (
+        listField?.widget === 'list' &&
+        !isDuplicatedField({ fieldConfig: listField, getFieldArgs: listGetFieldArgs })
+      );
     })
-    .filter((itemKeyPath) => itemKeyPath !== undefined);
+    .map(({ itemKeyPath }) => itemKeyPath);
 
   if (!itemKeyPaths.length) {
     return () => true;
@@ -82,9 +72,7 @@ export const getListItemMatcher = ({ fieldConfig, getFieldArgs }) => {
      * @returns {boolean} Result.
      */
     const hasItem = (itemKeyPath) =>
-      keyPath in content ||
-      itemKeyPath in content ||
-      Object.keys(content).some((_keyPath) => _keyPath.startsWith(`${itemKeyPath}.`));
+      keyPath in content || itemKeyPath in content || hasChildKeyPaths(content, itemKeyPath);
 
     // A variable type resolves to the same field only if the item has the same type in both
     // locales. That’s checked first, as it rules out a missing variable type item without the scan
@@ -118,7 +106,7 @@ const hasParentInLocale = ({ getFieldArgs, content }) => {
   // `$state` proxy, so a configured parent — the usual case — never pays for the scan
   return (
     !!getField({ ...getFieldArgs, keyPath: parentKeyPath }) ||
-    Object.keys(content).some((_keyPath) => _keyPath.startsWith(`${parentKeyPath}.`))
+    hasChildKeyPaths(content, parentKeyPath)
   );
 };
 

@@ -12,7 +12,11 @@ import {
   hasRootField,
   isFieldRequired,
 } from '$lib/services/contents/entry/fields';
-import { getWildcardKeyPathPattern } from '$lib/services/contents/entry/key-paths';
+import {
+  getAncestorKeyPaths,
+  getWildcardKeyPathPattern,
+  hasChildKeyPaths,
+} from '$lib/services/contents/entry/key-paths';
 import { getPermalinkKey } from '$lib/services/contents/entry/permalink';
 import { isPlaceholder } from '$lib/services/contents/entry/subtree';
 import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
@@ -89,21 +93,14 @@ const isArrayItemKeyPath = (key, sortedMap) => {
  * @param {FlattenedEntryContent} sortedMap Sorted property map.
  */
 const keepArrayItem = (key, sortedMap) => {
-  const segments = key.split('.');
+  const itemKey = getAncestorKeyPaths(key).findLast((_key) => isArrayItemKeyPath(_key, sortedMap));
 
-  for (let index = segments.length - 1; index > 0; index -= 1) {
-    const itemKey = segments.slice(0, index).join('.');
-
-    if (isArrayItemKeyPath(itemKey, sortedMap)) {
-      if (
-        !Object.hasOwn(sortedMap, itemKey) &&
-        !Object.keys(sortedMap).some((_key) => _key.startsWith(`${itemKey}.`))
-      ) {
-        sortedMap[itemKey] = {};
-      }
-
-      return;
-    }
+  if (
+    itemKey !== undefined &&
+    !Object.hasOwn(sortedMap, itemKey) &&
+    !hasChildKeyPaths(sortedMap, itemKey)
+  ) {
+    sortedMap[itemKey] = {};
   }
 };
 
@@ -120,17 +117,14 @@ const keepArrayItem = (key, sortedMap) => {
  * @see https://github.com/sveltia/sveltia-cms/issues/1247
  */
 const copyAncestorPlaceholders = (key, unsortedMap, sortedMap) => {
-  const segments = key.split('.');
-
-  for (let index = 1; index < segments.length; index += 1) {
-    const ancestorKey = segments.slice(0, index).join('.');
+  getAncestorKeyPaths(key).forEach((ancestorKey) => {
     const value = unsortedMap[ancestorKey];
 
     if (isPlaceholder(value)) {
       sortedMap[ancestorKey] = value;
       delete unsortedMap[ancestorKey];
     }
-  }
+  });
 };
 
 /**

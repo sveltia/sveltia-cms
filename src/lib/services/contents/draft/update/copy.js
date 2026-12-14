@@ -6,7 +6,11 @@ import { loadModule } from '$lib/services/app/dependencies';
 import { getListItemMatcher } from '$lib/services/contents/draft/create/proxy.svelte';
 import { copyFromLocaleToast, translatorApiKeyDialogState } from '$lib/services/contents/editor';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
-import { isKeyPathWithin } from '$lib/services/contents/entry/key-paths';
+import {
+  getListItemKeyPaths,
+  hasChildKeyPaths,
+  isKeyPathWithin,
+} from '$lib/services/contents/entry/key-paths';
 import { RICH_TEXT_FIELD_TYPES, TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
 import { getValueFormat } from '$lib/services/contents/fields/rich-text';
@@ -14,7 +18,6 @@ import { isDuplicateIfEmptyField } from '$lib/services/contents/i18n/duplicate-i
 import { isFieldTranslatable } from '$lib/services/contents/i18n/fields';
 import { translator } from '$lib/services/integrations/translators';
 import { getApiKey } from '$lib/services/user/api-keys';
-import { isNumeric } from '$lib/services/utils/number';
 import { escapeHTML } from '$lib/services/utils/string';
 
 /**
@@ -158,28 +161,12 @@ const decodeHTMLEntities = (text) =>
  * @param {FieldKeyPath} keyPath Key path of a value, e.g. `faq.1.question`.
  * @returns {ListItemState[]} Item states. Empty if the key path is not in a list.
  */
-export const getListItemStates = (content, keyPath) => {
-  const segments = keyPath.split('.');
-
-  return segments.flatMap((segment, index) => {
-    if (index === 0 || !isNumeric(segment)) {
-      return [];
-    }
-
-    const itemKeyPath = segments.slice(0, index + 1).join('.');
-
-    return [
-      {
-        exists:
-          keyPath in content ||
-          itemKeyPath in content ||
-          Object.keys(content).some((_keyPath) => _keyPath.startsWith(`${itemKeyPath}.`)),
-        id: content[`${itemKeyPath}.__sc_item_id`],
-        originalKeyPath: content[`${itemKeyPath}.__sc_item_original_key_path`],
-      },
-    ];
-  });
-};
+export const getListItemStates = (content, keyPath) =>
+  getListItemKeyPaths(keyPath).map(({ itemKeyPath }) => ({
+    exists: keyPath in content || itemKeyPath in content || hasChildKeyPaths(content, itemKeyPath),
+    id: content[`${itemKeyPath}.__sc_item_id`],
+    originalKeyPath: content[`${itemKeyPath}.__sc_item_original_key_path`],
+  }));
 
 /**
  * Check if the list items a key path is in are still the same ones: none of them has been removed,
@@ -193,11 +180,7 @@ export const getListItemStates = (content, keyPath) => {
  * @returns {boolean} Result.
  */
 export const isSameListItems = (before, after, keyPath) => {
-  const segments = keyPath.split('.');
-
-  const itemKeyPaths = segments
-    .map((segment, index) => segments.slice(0, index + 1).join('.'))
-    .filter((_keyPath, index) => index > 0 && isNumeric(segments[index]));
+  const itemKeyPaths = getListItemKeyPaths(keyPath).map(({ itemKeyPath }) => itemKeyPath);
 
   return before.every((state, index) => {
     const { exists, id, originalKeyPath } = after[index];

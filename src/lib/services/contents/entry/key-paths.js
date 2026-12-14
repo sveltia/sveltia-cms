@@ -1,5 +1,7 @@
 import { escapeRegExp } from '@sveltia/utils/string';
 
+import { isNumeric } from '$lib/services/utils/number';
+
 /**
  * @import { FlattenedEntryContent } from '$lib/types/private';
  * @import { FieldKeyPath } from '$lib/types/public';
@@ -41,6 +43,58 @@ export const getWildcardKeyPathPattern = (keyPath) =>
  */
 export const isKeyPathWithin = (keyPath, root) =>
   keyPath === root || keyPath.startsWith(`${root}.`);
+
+/**
+ * Get the key path of every object and list item the given key path belongs to, from the outermost
+ * one, e.g. `blocks`, `blocks.0` and `blocks.0.meta` for `blocks.0.meta.id`.
+ * @param {FieldKeyPath} keyPath Key path.
+ * @returns {FieldKeyPath[]} Key paths, without the given one. Empty for a top-level key path.
+ */
+export const getAncestorKeyPaths = (keyPath) => {
+  const segments = keyPath.split('.');
+
+  return segments.slice(1).map((_segment, index) => segments.slice(0, index + 1).join('.'));
+};
+
+/**
+ * Get the list items the given key path belongs to, from the outermost one: each numeric segment
+ * after the first is taken as the index of an item, e.g. `blocks.1` of the `blocks` list and
+ * `blocks.1.images.0` of the `blocks.1.images` list for `blocks.1.images.0.alt`. The key path
+ * itself is one if it ends with an index. A numeric segment may also be a key of an Object or
+ * KeyValue field, or an index of a multi-value field, so a caller checks the field of the list if
+ * it matters.
+ * @param {FieldKeyPath} keyPath Key path.
+ * @returns {{ listKeyPath: FieldKeyPath, itemKeyPath: FieldKeyPath }[]} Key paths of each list and
+ * its item.
+ */
+export const getListItemKeyPaths = (keyPath) => {
+  const segments = keyPath.split('.');
+
+  return segments.flatMap((segment, index) => {
+    if (!index || !isNumeric(segment)) {
+      return [];
+    }
+
+    const listKeyPath = segments.slice(0, index).join('.');
+
+    return [{ listKeyPath, itemKeyPath: `${listKeyPath}.${segment}` }];
+  });
+};
+
+/**
+ * Check whether the given value map holds any key path below the given one, e.g. `tags.0` for
+ * `tags`, which tells whether an Object or List field has a value when there is none at its own key
+ * path. Unlike {@link getKeysByPrefix}, it only tells whether there is a match, stopping at the
+ * first one, and never builds or reads the index, so the map can change between calls.
+ * @param {FlattenedEntryContent} valueMap Flattened entry content.
+ * @param {FieldKeyPath} keyPath Key path.
+ * @returns {boolean} Result.
+ */
+export const hasChildKeyPaths = (valueMap, keyPath) => {
+  const prefix = `${keyPath}.`;
+
+  return Object.keys(valueMap).some((key) => key.startsWith(prefix));
+};
 
 /**
  * Cache of key path indexes, keyed by the value map object. Each entry is the map’s key paths

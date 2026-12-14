@@ -1,4 +1,5 @@
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
+import { getAncestorKeyPaths, getListItemKeyPaths } from '$lib/services/contents/entry/key-paths';
 import { isPairedList } from '$lib/services/contents/fields/list/pairing';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import { isFieldLocalized, isFieldMirrored } from '$lib/services/contents/i18n/fields';
@@ -39,13 +40,14 @@ export const getInheritedI18nOption = ({ fieldConfig, getFieldArgs }) => {
   }
 
   const segments = getFieldArgs.keyPath.split('.');
+  const ancestorKeyPaths = getAncestorKeyPaths(getFieldArgs.keyPath);
 
   // Look at the ancestors from the nearest one, skipping the list item indexes, which aren’t fields
-  // of their own, e.g. `items` for `items.0.name`
-  for (let index = segments.length - 2; index >= 0; index -= 1) {
+  // of their own, e.g. `items` for `items.0.name`. Stop at the first option found, as `getField()`
+  // doesn’t cache a key path that goes through a variable type field, and this runs on every write
+  for (let index = ancestorKeyPaths.length - 1; index >= 0; index -= 1) {
     if (!isNumeric(segments[index])) {
-      const { i18n } =
-        getField({ ...getFieldArgs, keyPath: segments.slice(0, index + 1).join('.') }) ?? {};
+      const { i18n } = getField({ ...getFieldArgs, keyPath: ancestorKeyPaths[index] }) ?? {};
 
       if (i18n !== undefined) {
         return i18n;
@@ -153,15 +155,8 @@ export const isFieldInLocale = ({ getFieldArgs, locale, defaultLocale, keyPath }
  * @param {Parameters<typeof isFieldInLocale>[0]} args Arguments.
  * @returns {boolean} Result.
  */
-const isInIndependentItem = ({ keyPath, ...args }) => {
-  const segments = keyPath.split('.');
-
-  return segments.some((segment, index) => {
-    if (!index || !isNumeric(segment)) {
-      return false;
-    }
-
-    const listKeyPath = segments.slice(0, index).join('.');
+const isInIndependentItem = ({ keyPath, ...args }) =>
+  getListItemKeyPaths(keyPath).some(({ listKeyPath }) => {
     const getFieldArgs = { ...args.getFieldArgs, keyPath: listKeyPath };
     const fieldConfig = getField(getFieldArgs);
 
@@ -172,7 +167,6 @@ const isInIndependentItem = ({ keyPath, ...args }) => {
       !isPairedList(fieldConfig)
     );
   });
-};
 
 /**
  * Check whether the value at the given key path is only stored in the default locale and shared by
