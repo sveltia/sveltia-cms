@@ -397,6 +397,9 @@ test('signs in again on its own with the stored session', async ({ cms, page }) 
   await cms.open();
   await signIn(page, 'editor', 'editor password');
   await expect(page.getByRole('row', { name: /First Post/ })).toBeVisible();
+  // Wait for the comment counts, loaded once the socket is open, so they aren’t counted after the
+  // reload
+  await expect.poll(() => additions.requests).toContain('GET /v1/comments/counts');
 
   additions.requests = [];
   await page.reload();
