@@ -736,35 +736,6 @@ describe('FieldEditor', () => {
     await expect.element(page.getByRole('textbox')).not.toHaveAttribute('placeholder');
   });
 
-  test('shows no hint in a List item, whose position may differ between locales', async () => {
-    /** @type {Field} */
-    const fieldConfig = {
-      name: 'items',
-      widget: 'list',
-      i18n: true,
-      fields: [{ name: 'title', widget: 'string', i18n: true, required: false }],
-    };
-
-    const draft = createMockDraft({
-      fields: [fieldConfig],
-      i18n: {
-        i18nEnabled: true,
-        defaultLocale: 'en',
-        allLocales: ['en', 'ja'],
-        fallbackPlaceholders: true,
-      },
-      values: { en: { 'items.0.title': 'Hello' }, ja: { 'items.0.title': '' } },
-    });
-
-    await renderWithDraft(FieldEditor, {
-      draft,
-      props: { locale: 'ja', keyPath: 'items', typedKeyPath: 'items', fieldConfig },
-    });
-
-    await expect.element(page.getByRole('textbox')).toBeInTheDocument();
-    await expect.element(page.getByRole('textbox')).not.toHaveAttribute('placeholder');
-  });
-
   test('shows no hint without the `fallback_placeholders` option', async () => {
     await renderEditor({
       fieldConfig: { name: 'title', widget: 'string', i18n: true, required: false },
@@ -1009,5 +980,73 @@ describe('FieldEditor (nested in a duplicated field)', () => {
 
     await expect.element(page.getByRole('textbox')).toHaveValue('大');
     await expect.element(page.getByRole('textbox')).not.toHaveAttribute('aria-readonly', 'true');
+  });
+});
+
+describe('FieldEditor (fallback placeholder in a List item)', () => {
+  /** @type {Field[]} */
+  const subFields = [{ name: 'title', widget: 'string', i18n: true, required: false }];
+  /** @type {Field} */
+  const alignedField = { name: 'aligned', widget: 'list', i18n: 'duplicate', fields: subFields };
+  /** @type {Field} */
+  const separateField = { name: 'separate', widget: 'list', i18n: true, fields: subFields };
+
+  beforeAll(async () => {
+    // The List field an item belongs to is looked up in the configuration
+    await initTestConfig({
+      i18n: { structure: 'multiple_files', locales: ['en', 'ja'], fallback_placeholders: true },
+      collections: [
+        {
+          name: 'posts',
+          label: 'Posts',
+          folder: 'content/posts',
+          i18n: true,
+          fields: [alignedField, separateField],
+        },
+      ],
+    });
+  });
+
+  /**
+   * Render the editor of a List field with an item left empty in Japanese.
+   * @param {Field} fieldConfig Field configuration.
+   * @returns {Promise<any>} Draft.
+   */
+  const renderList = async (fieldConfig) => {
+    const { name } = fieldConfig;
+
+    const draft = createMockDraft({
+      fields: [alignedField, separateField],
+      i18n: {
+        i18nEnabled: true,
+        defaultLocale: 'en',
+        allLocales: ['en', 'ja'],
+        fallbackPlaceholders: true,
+      },
+      values: { en: { [`${name}.0.title`]: 'Hello' }, ja: { [`${name}.0.title`]: '' } },
+    });
+
+    await renderWithDraft(FieldEditor, {
+      draft,
+      props: { locale: 'ja', keyPath: name, typedKeyPath: name, fieldConfig },
+    });
+
+    return draft;
+  };
+
+  test('shows the value of the same item if the List field is duplicated', async () => {
+    const draft = await renderList(alignedField);
+    const input = page.getByRole('textbox');
+
+    await expect.element(input).toHaveAttribute('placeholder', 'Hello');
+    draft.currentValues.en['aligned.0.title'] = 'Hi';
+    await expect.element(input).toHaveAttribute('placeholder', 'Hi');
+  });
+
+  test('shows no hint if each locale has its own items', async () => {
+    await renderList(separateField);
+
+    await expect.element(page.getByRole('textbox')).toBeInTheDocument();
+    await expect.element(page.getByRole('textbox')).not.toHaveAttribute('placeholder');
   });
 });

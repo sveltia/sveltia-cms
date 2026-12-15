@@ -155,7 +155,7 @@ export const isFieldInLocale = ({ getFieldArgs, locale, defaultLocale, keyPath }
  * @param {Parameters<typeof isFieldInLocale>[0]} args Arguments.
  * @returns {boolean} Result.
  */
-const isInIndependentItem = ({ keyPath, ...args }) =>
+export const isInIndependentItem = ({ keyPath, ...args }) =>
   getListItemKeyPaths(keyPath).some(({ listKeyPath }) => {
     const getFieldArgs = { ...args.getFieldArgs, keyPath: listKeyPath };
     const fieldConfig = getField(getFieldArgs);

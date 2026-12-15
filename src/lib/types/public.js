@@ -1797,8 +1797,10 @@
  * placeholder of a String, Text or Number field with the `i18n` option set to `true` that is left
  * empty in another locale where it’s not required. Default: `false`. This is useful when the site
  * falls back to the default locale’s value for an empty translation: the placeholder shows what the
- * site displays there, while the field stays empty. It doesn’t apply to a field in a List item, a
- * variable-type Object field or a rich text editor component, or to a read-only field. See the
+ * site displays there, while the field stays empty. In a List item, it requires the items to be the
+ * same in every locale, e.g. with the `i18n` option of the List field set to `duplicate`, and in a
+ * value with a variable type, the type to be the same as in the default locale. It doesn’t apply to
+ * a field in a rich text editor component or a read-only field. See the
  * [documentation](https://sveltiacms.app/docs/i18n/options#showing-fallback-values) for details.
  * @see https://decapcms.org/docs/i18n/
  * @see https://sveltiacms.app/docs/i18n

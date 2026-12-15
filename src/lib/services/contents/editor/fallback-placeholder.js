@@ -1,9 +1,17 @@
-import { isFieldRequired } from '$lib/services/contents/entry/fields';
+import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
+import {
+  getDraftFieldArgs,
+  getTypedKeyPath,
+  isFieldRequired,
+} from '$lib/services/contents/entry/fields';
 import { getStringInputValue } from '$lib/services/contents/fields/string/helpers';
+import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
+import { isInIndependentItem } from '$lib/services/contents/i18n/shared-values';
 import { isValueEmpty } from '$lib/services/utils/object';
 
 /**
  * @import {
+ * EntryDraft,
  * FlattenedEntryContent,
  * InternalLocaleCode,
  * TypedFieldKeyPath,
@@ -13,79 +21,81 @@ import { isValueEmpty } from '$lib/services/utils/object';
 
 /**
  * Field types whose editor shows the default locale’s value as the placeholder of its input. See
- * {@link canShowFallbackPlaceholder}.
+ * {@link getFallbackPlaceholder}.
  */
 export const FALLBACK_PLACEHOLDER_FIELD_TYPES = ['number', 'string', 'text'];
 
 /**
- * Check if a translatable field left empty in another locale shows the default locale’s value as
- * its placeholder, which the `fallback_placeholders` i18n option turns on. Many frameworks fall
+ * Get the default locale’s value to be shown as the placeholder of a translatable field left empty
+ * in another locale, which the `fallback_placeholders` i18n option turns on. Many frameworks fall
  * back to the default locale’s value when a translation is empty, so the placeholder tells editors
  * what the site will show there, without copying the value into the entry as the
  * `duplicate_if_empty` i18n strategy does. The placeholder is only shown for an optional field,
- * which can be saved empty, at a key path that means the same in every locale. That rules out a
- * field in a List item, whose position may differ between locales, and a subfield of a
- * variable-type Object field, whose type may differ: either one makes the typed key path differ
- * from the key path. The default locale’s value isn’t looked at here, so a reactive caller only
- * depends on it for a field that qualifies.
+ * which can be saved empty, and if the key path means the same field in both locales. That rules
+ * out an item of a List field whose items are independent in each locale, and a subfield of a value
+ * with another variable type in the default locale. The default locale’s value is only read for a
+ * field that otherwise qualifies, so a reactive caller doesn’t depend on it needlessly.
  * @param {object} args Arguments.
+ * @param {EntryDraft | null | undefined} args.draft Entry draft.
  * @param {Field} args.fieldConfig Field configuration.
  * @param {FieldKeyPath} args.keyPath Field key path.
- * @param {TypedFieldKeyPath} args.typedKeyPath Typed field key path.
+ * @param {TypedFieldKeyPath} args.typedKeyPath Typed field key path in the locale of the pane.
  * @param {InternalLocaleCode} args.locale Locale of the pane.
- * @param {InternalLocaleCode} args.defaultLocale Default locale.
- * @param {boolean} args.fallbackPlaceholders Whether the `fallback_placeholders` i18n option is
- * enabled for the entry, which implies that i18n is enabled.
  * @param {FlattenedEntryContent} args.valueMap Values in the locale of the pane.
  * @param {boolean} [args.inEditorComponent] Whether the field is a subfield of a rich text editor
  * component, whose values live in each locale’s text.
  * @param {boolean} [args.readonly] Whether the field can’t be edited. A placeholder in its greyed
  * input would read like a saved value, so none is shown.
- * @returns {boolean} Result.
+ * @returns {string | undefined} Placeholder, or `undefined` if there’s none to show.
  * @see https://github.com/sveltia/sveltia-cms/issues/1231
  */
-export const canShowFallbackPlaceholder = ({
+export const getFallbackPlaceholder = ({
+  draft,
   fieldConfig,
   keyPath,
   typedKeyPath,
   locale,
-  defaultLocale,
-  fallbackPlaceholders,
   valueMap,
   inEditorComponent = false,
   readonly = false,
 }) => {
   const { widget: fieldType = 'string', i18n } = fieldConfig;
+  const { defaultLocale, fallbackPlaceholders } = getDraftI18nConfig(draft);
 
-  return (
-    fallbackPlaceholders &&
-    !inEditorComponent &&
-    !readonly &&
-    locale !== defaultLocale &&
-    (i18n === true || i18n === 'translate') &&
-    FALLBACK_PLACEHOLDER_FIELD_TYPES.includes(fieldType) &&
-    !isFieldRequired({ fieldConfig, locale }) &&
-    typedKeyPath === keyPath &&
-    isValueEmpty(valueMap[keyPath])
-  );
-};
+  if (
+    !draft ||
+    !fallbackPlaceholders ||
+    inEditorComponent ||
+    readonly ||
+    locale === defaultLocale ||
+    (i18n !== true && i18n !== 'translate') ||
+    !FALLBACK_PLACEHOLDER_FIELD_TYPES.includes(fieldType) ||
+    isFieldRequired({ fieldConfig, locale }) ||
+    !isValueEmpty(valueMap[keyPath]) ||
+    isInIndependentItem({
+      getFieldArgs: getDraftFieldArgs(draft, { valueMap }),
+      locale,
+      defaultLocale,
+      keyPath,
+    })
+  ) {
+    return undefined;
+  }
 
-/**
- * Get the placeholder to be shown for the given default locale’s value of a field that qualifies
- * for it. See {@link canShowFallbackPlaceholder}.
- * @param {object} args Arguments.
- * @param {Field} args.fieldConfig Field configuration.
- * @param {any} args.value Default locale’s value of the field.
- * @returns {string | undefined} Placeholder, or `undefined` if there’s none to show.
- */
-export const getFallbackPlaceholder = ({ fieldConfig, value }) => {
-  if (isValueEmpty(value)) {
+  const defaultValueMap = getFieldValueMapSnapshot(draft, defaultLocale, keyPath);
+  const value = defaultValueMap[keyPath];
+
+  if (
+    isValueEmpty(value) ||
+    getTypedKeyPath(getDraftFieldArgs(draft, { keyPath, valueMap: defaultValueMap })) !==
+      typedKeyPath
+  ) {
     return undefined;
   }
 
   // A String field’s input doesn’t include the prefix and suffix, which are shown around it
   const placeholder =
-    (fieldConfig.widget ?? 'string') === 'string'
+    fieldType === 'string'
       ? getStringInputValue({
           currentValue: value,
           fieldConfig: /** @type {StringField} */ (fieldConfig),
