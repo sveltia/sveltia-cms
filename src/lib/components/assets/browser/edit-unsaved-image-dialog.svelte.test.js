@@ -29,7 +29,10 @@ describe('EditUnsavedImageDialog', () => {
     await userEvent.tab();
     await page.getByRole('button', { name: 'Save' }).click();
     await vi.waitFor(() => expect(onSave).toHaveBeenCalledOnce());
-    expect(onSave).toHaveBeenCalledWith(asset, expect.any(File));
+    expect(onSave).toHaveBeenCalledWith(asset, expect.any(File), {
+      size: { width: 200, height: 100 },
+      region: { x: 0, y: 0, width: 50, height: 100, angle: 0 },
+    });
     await expect.poll(() => page.getByRole('dialog').elements().length).toBe(0);
 
     // The edited image has yet to be listed

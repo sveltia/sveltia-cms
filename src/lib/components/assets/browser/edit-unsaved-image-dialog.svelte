@@ -7,12 +7,13 @@
 
   /**
    * @import { Asset } from '$lib/types/private';
+   * @import { ImageEdit } from '$lib/services/assets/image-editor/geometry';
    */
 
   /**
    * @typedef {object} Props
-   * @property {(asset: Asset, file: File) => Promise<void>} onSave Called with the original asset
-   * and the edited image to have it listed.
+   * @property {(asset: Asset, file: File, edit: ImageEdit) => Promise<void>} onSave Called with
+   * the original asset, the edited image and what has been done to it, to have it listed.
    */
 
   /** @type {Props} */
@@ -54,12 +55,13 @@
   /**
    * Have the edited image listed.
    * @param {File} file Edited image.
+   * @param {ImageEdit} edits What has been done to the image.
    */
-  const save = async (file) => {
+  const save = async (file, edits) => {
     saving = true;
 
     try {
-      await onSave(/** @type {Asset} */ (asset), file);
+      await onSave(/** @type {Asset} */ (asset), file, edits);
     } finally {
       saving = false;
     }

@@ -25,6 +25,7 @@ import { LINK_SANITIZE_OPTIONS } from '$lib/services/utils/string';
  * @import {
  * Asset,
  * AssetFolderInfo,
+ * AssetMetadata,
  * EntryDraft,
  * InternalLocaleCode,
  * SelectedResource,
@@ -101,6 +102,7 @@ export const getExistingBlobURL = async ({
  * @param {string} [args.targetFolderPath] Target folder path.
  * @param {string} [args.subfolderPath] Subfolder below the target folder the file is saved to.
  * @param {boolean} [args.replace] Whether the file overwrites an existing asset with the same name.
+ * @param {AssetMetadata} [args.metadata] Metadata to be saved along with the file, if any.
  * @returns {Promise<Asset>} Asset.
  */
 export const convertFileItemToAsset = async ({
@@ -111,6 +113,7 @@ export const convertFileItemToAsset = async ({
   targetFolderPath,
   subfolderPath,
   replace,
+  metadata,
 }) => {
   const { size } = file;
 
@@ -127,6 +130,7 @@ export const convertFileItemToAsset = async ({
     size,
     kind: getAssetKind(name),
     folder,
+    ...(metadata ? { unsavedMetadata: metadata } : {}),
   });
 };
 
@@ -156,7 +160,7 @@ export const getUnsavedAssets = async ({ draft, targetFolderPath, sha }) => {
 
   return Promise.all(
     items.map(async ([blobURL, item]) => {
-      const { file, folder, replace, subfolderPath } = item;
+      const { file, folder, replace, subfolderPath, metadata } = item;
       const name = getPendingFileName({ draft, item, defaultLocaleSlug });
 
       return convertFileItemToAsset({
@@ -167,6 +171,7 @@ export const getUnsavedAssets = async ({ draft, targetFolderPath, sha }) => {
         targetFolderPath,
         subfolderPath,
         replace,
+        metadata,
       });
     }),
   );
@@ -470,9 +475,10 @@ const resolveFileResource = async ({ draft, resource, libraryConfig, accept, loc
   // Cache the file itself for later upload. A file replacing an existing one keeps its name
   const template = replace ? undefined : libraryConfig?.filename_template;
 
-  // The credit, source and license of a stock photo are saved along with the file if enabled
+  // The credit, source and license of a stock photo are saved along with the file if enabled. The
+  // edited copy of a file in the draft comes with the metadata of that file
   const metadata = getAssetMetadataOptions().enabled
-    ? createAssetMetadata({ credit, source, license })
+    ? (resource.metadata ?? createAssetMetadata({ credit, source, license }))
     : undefined;
 
   draft.files[value] = {
@@ -574,7 +580,9 @@ export const processResource = async ({
   // one imported in this draft and not saved yet
   const metadata = asset?.unsaved
     ? draft.files[asset.blobURL ?? '']?.metadata
-    : asset && getAssetMetadata(asset);
+    : asset
+      ? getAssetMetadata(asset)
+      : resource.metadata;
 
   const resolvedCredit = credit || metadata?.credit;
 

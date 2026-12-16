@@ -451,6 +451,29 @@ describe('Test processResource()', () => {
     expect(otherDraft.files['blob:mock-url']).not.toHaveProperty('metadata');
   });
 
+  test('should keep the metadata of the original for an edited image', async () => {
+    const mockFile = new File(['content'], 'photo.jpg', { type: 'image/jpeg' });
+    const metadata = { credit: 'Photo by Jane', alt: { en: 'Kite' }, focus: { x: 10, y: 20 } };
+
+    getGitHashMock.mockResolvedValue('git-hash');
+    vi.mocked(getAssetMetadataOptions).mockReturnValueOnce({ enabled: true });
+
+    /** @type {any} */
+    const draft = { files: {} };
+
+    const result = await processResource(
+      /** @type {any} */ ({
+        draft,
+        resource: { file: mockFile, folder: { name: 'uploads' }, metadata },
+        libraryConfig: {},
+      }),
+    );
+
+    expect(draft.files['blob:mock-url'].metadata).toEqual(metadata);
+    // Offered to be inserted again, like with the original
+    expect(result).toMatchObject({ credit: 'Photo by Jane', alt: { en: 'Kite' } });
+  });
+
   test('should not attach the file name template to a replacing file', async () => {
     const mockFile = new File(['content'], 'test.jpg', { type: 'image/jpeg' });
     /** @type {any} */
@@ -2146,6 +2169,23 @@ describe('Test convertFileItemToAsset()', () => {
 });
 
 describe('Test getUnsavedAssets()', () => {
+  test('should give the metadata held in the draft', async () => {
+    const { getUnsavedAssets } = await import('./process');
+    const metadata = { credit: 'Photo by Jane' };
+    const file = new File(['content'], 'photo.jpg', { type: 'image/jpeg' });
+    const folder = { internalPath: 'uploads' };
+
+    const result = await getUnsavedAssets({
+      draft: /** @type {any} */ ({
+        files: { 'blob:a': { file, folder, metadata }, 'blob:b': { file, folder } },
+      }),
+      targetFolderPath: 'uploads',
+    });
+
+    expect(result[0].unsavedMetadata).toEqual(metadata);
+    expect(result[1]).not.toHaveProperty('unsavedMetadata');
+  });
+
   /** @type {import('vitest').MockedFunction<any>} */
   let getGitHashMock;
   /** @type {import('vitest').MockedFunction<any>} */

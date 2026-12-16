@@ -61,6 +61,7 @@
    * SelectedResource,
    * } from '$lib/types/private';
    * @import { MediaField, MediaLibraries, StockAssetProviderName } from '$lib/types/public';
+   * @import { ImageEdit } from '$lib/services/assets/image-editor/geometry';
    * @import { FolderBrowserOptions } from '$lib/services/assets/browser/folder-browser.svelte';
    */
 
@@ -282,9 +283,10 @@
    * List the edited image and select it.
    * @param {Asset} asset Original asset.
    * @param {File} file Edited image.
+   * @param {ImageEdit} edit What has been done to the image.
    */
-  const onImageEdited = async (asset, file) => {
-    const editedAsset = await folderBrowser.addEditedImage(asset, file);
+  const onImageEdited = async (asset, file, edit) => {
+    const editedAsset = await folderBrowser.addEditedImage(asset, file, edit);
 
     // The dialog has been closed in the meantime
     if (!editedAsset) {

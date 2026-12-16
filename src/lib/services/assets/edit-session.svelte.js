@@ -2,12 +2,21 @@ import { untrack } from 'svelte';
 
 import { runAssetCommit } from '$lib/services/assets/data/commit';
 import { saveAssets } from '$lib/services/assets/data/create';
+import { getAssetMetadataUpdates } from '$lib/services/assets/data/metadata';
 import { getAssetBlob } from '$lib/services/assets/info';
 import { editingAsset } from '$lib/services/assets/state';
 import { showAssetOverlay } from '$lib/services/assets/view';
 
 /**
- * @import { Asset } from '$lib/types/private';
+ * @import { Asset, EditableAssetMetadata } from '$lib/types/private';
+ */
+
+/**
+ * Edited file.
+ * @typedef {object} AssetEdit
+ * @property {File} file New file.
+ * @property {EditableAssetMetadata} [metadata] New metadata values to be committed along with the
+ * file, if any.
  */
 
 /**
@@ -19,7 +28,7 @@ import { showAssetOverlay } from '$lib/services/assets/view';
  * @property {T | undefined} content Content of the file. It’s a new object each time a file is
  * opened, and the same one while the dialog is reopened for a retry.
  * @property {boolean} open Whether the dialog is open, to be bound.
- * @property {(getFile: (asset: Asset) => Promise<File | undefined>) => Promise<void>} save
+ * @property {(getEdit: (asset: Asset) => Promise<AssetEdit | undefined>) => Promise<void>} save
  * Commit the edited file in place of the original. To be called when the dialog is closed with the
  * Save button. The given function makes the file for the original asset, or returns `undefined` if
  * there is nothing to save.
@@ -125,19 +134,26 @@ export const createAssetEditSession = ({ canEdit, read }) => {
     set open(value) {
       open = value;
     },
-    save: async (getFile) => {
+    save: async (getEdit) => {
       const originalAsset = /** @type {Asset} */ (openedAsset);
 
       // Set right away, as `onClose` is called before the file is made
       savingAsset = originalAsset;
 
-      const file = await getFile(originalAsset);
+      const edit = await getEdit(originalAsset);
 
-      const { ok } = file
+      const { ok } = edit
         ? await runAssetCommit(
             () =>
               saveAssets(
-                { folder: originalAsset.folder, files: [file], originalAssets: [originalAsset] },
+                {
+                  folder: originalAsset.folder,
+                  files: [edit.file],
+                  originalAssets: [originalAsset],
+                  ...(edit.metadata
+                    ? { metadataChanges: getAssetMetadataUpdates(originalAsset, edit.metadata) }
+                    : {}),
+                },
                 { commitType: 'uploadMedia' },
               ),
             { failure: 'saving_asset_failed' },

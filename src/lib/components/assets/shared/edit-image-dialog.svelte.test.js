@@ -54,12 +54,16 @@ describe('EditImageDialog', () => {
     await saveButton.click();
     await vi.waitFor(() => expect(props.onSave).toHaveBeenCalledOnce());
 
-    const [file] = props.onSave.mock.calls[0];
+    const [file, edit] = props.onSave.mock.calls[0];
     const bitmap = await createImageBitmap(file);
 
     expect(file.name).toBe('photo.png');
     expect(file.type).toBe('image/png');
     expect([bitmap.width, bitmap.height]).toEqual([500, 1000]);
+    expect(edit).toEqual({
+      size: { width: 2000, height: 1000 },
+      region: { x: 0, y: 0, width: 500, height: 1000, angle: 0 },
+    });
     expect(props.onClose).toHaveBeenCalledOnce();
     expect(props.open).toBe(false);
 

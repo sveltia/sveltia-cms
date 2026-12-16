@@ -11,6 +11,8 @@ import { chooseFiles, getEditor, openCollection, openFolder } from '../../fixtur
 test.use({ config: MEDIA_CONFIG });
 
 const IMAGE = createPNG({ width: 400, height: 200 });
+/** Metadata of the image, with the focal point in the left half. */
+const METADATA = `${JSON.stringify({ credit: 'Jane', focus: { x: 20, y: 30 } })}\n`;
 /**
  * Get the size of a PNG image from its header.
  * @param {Buffer | undefined} bytes File content, if the file exists.
@@ -60,7 +62,11 @@ const cropAndRotate = async (dialog) => {
 };
 
 test.beforeEach(async ({ cms }) => {
-  await cms.start({ ...MEDIA_FILES, 'static/uploads/wide.png': IMAGE });
+  await cms.start({
+    ...MEDIA_FILES,
+    'static/uploads/wide.png': IMAGE,
+    '.sveltia/media/static/uploads/wide.png.json': METADATA,
+  });
 });
 
 /**
@@ -98,6 +104,20 @@ test('edits an image in the Asset Library', async ({ cms }) => {
   await expect
     .poll(async () => getSize(await cms.readRepoFile('static/uploads/wide.png')))
     .toEqual([100, 100]);
+});
+
+test('keeps the focal point over the same spot', async ({ cms }) => {
+  const metadataPath = '.sveltia/media/static/uploads/wide.png.json';
+  const dialog = await openDialog(cms);
+
+  // The left half is kept and turned clockwise
+  await cropAndRotate(dialog);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect
+    .poll(async () => JSON.parse((await cms.readRepo())[metadataPath]))
+    .toEqual({ credit: 'Jane', focus: { x: 70, y: 40 } });
 });
 
 test('resizes the crop area after the area around it has been clicked', async ({ cms, page }) => {

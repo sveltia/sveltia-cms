@@ -136,7 +136,7 @@ export const prepareAssetChanges = (uploadingAssets) => {
 
         return file ? [createMetadataDeleteChange(file)] : [];
       })
-    : [];
+    : (uploadingAssets.metadataChanges ?? []);
 
   return {
     savingAssets: fileList.map(

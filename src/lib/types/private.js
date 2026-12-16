@@ -1872,6 +1872,8 @@
  * asset in the target folder overwrites it. Otherwise the file is saved under a unique name.
  * @property {boolean} [clearMetadata] Whether to delete the metadata of the assets being replaced,
  * such as the credit of a stock photo, which is kept otherwise.
+ * @property {FileChange[]} [metadataChanges] Changes to the metadata files of the assets being
+ * replaced, to be committed along with the files.
  */
 
 /**
@@ -1902,6 +1904,8 @@
  * @property {boolean} [unsaved] Whether the asset is unsaved.
  * @property {boolean} [replace] Whether the asset overwrites an existing asset with the same name
  * once the entry is saved. Unsaved files only.
+ * @property {AssetMetadata} [unsavedMetadata] Metadata to be saved along with the asset, e.g. the
+ * credit of a stock photo. Unsaved files only.
  * @property {UnpublishedAssetProps} [workflow] Editorial Workflow information. It’s only set while
  * the asset lives on a workflow branch, and removed once the entry has been published.
  */
@@ -1923,8 +1927,10 @@
 /**
  * Values of the asset metadata the user can edit.
  * @typedef {object} EditableAssetMetadata
- * @property {string} credit Attribution HTML, containing only text and links.
- * @property {Record<string, string>} alt Alternative text, keyed by locale.
+ * @property {string} [credit] Attribution HTML, containing only text and links. Left as it is if
+ * omitted.
+ * @property {Record<string, string>} [alt] Alternative text, keyed by locale. Left as it is if
+ * omitted.
  * @property {Record<string, string>} [description] Description, keyed by locale. Left as it is if
  * omitted.
  * @property {{ name: string, url: string }} [license] License name and URL. Left as it is if
@@ -2142,6 +2148,8 @@
  * name/link and service name/link.
  * @property {AssetMetadataSource} [source] Stock asset service the `file` comes from.
  * @property {AssetMetadataLicense} [license] License of the stock asset.
+ * @property {AssetMetadata} [metadata] Metadata to save along with the `file`, in place of the
+ * credit, source and license, for the edited copy of an image in the entry draft.
  * @property {boolean} [replace] Whether to replace an existing file.
  */
 

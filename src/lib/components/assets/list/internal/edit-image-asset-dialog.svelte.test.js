@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-svelte';
 import AssetUpdatesToast from '$lib/components/assets/shared/asset-updates-toast.svelte';
 import { saveAssets } from '$lib/services/assets/data/create';
 import { getAssetBlob } from '$lib/services/assets/info';
+import { assetMetadataFiles, getAssetMetadataPath } from '$lib/services/assets/metadata';
 import { editingAsset } from '$lib/services/assets/state';
 import { showAssetOverlay } from '$lib/services/assets/view';
 import { createMockAsset, createMockImageFile } from '$lib/test/config';
@@ -71,6 +72,36 @@ describe('EditImageAssetDialog', () => {
     expect((await createImageBitmap(files[0])).width).toBe(100);
     expect(options).toEqual({ commitType: 'uploadMedia' });
     await expect.poll(() => editingAsset.current).toBeUndefined();
+  });
+
+  test.each([
+    // The middle 100 pixels of 400 are kept
+    { focus: { x: 55, y: 20 }, expected: { x: 70, y: 20 } },
+    // The spot has been cropped out, so the point goes back to the center
+    { focus: { x: 90, y: 20 }, expected: undefined },
+  ])('converts the focal point $focus of the image', async ({ focus, expected }) => {
+    const path = getAssetMetadataPath(asset.path);
+    const text = JSON.stringify({ credit: 'Jane', focus });
+
+    assetMetadataFiles.current = [
+      { path, name: 'photo.png.json', sha: 'meta', size: 1, text, type: 'assetMetadata' },
+    ];
+    onTestFinished(() => {
+      assetMetadataFiles.current = [];
+    });
+
+    await render(EditImageAssetDialog);
+    editingAsset.current = asset;
+    await cropAndSave();
+    await vi.waitFor(() => expect(saveAssets).toHaveBeenCalledOnce());
+
+    const [change] = vi.mocked(saveAssets).mock.calls[0][0].metadataChanges ?? [];
+
+    expect(change).toMatchObject({ action: 'update', path, previousSha: 'meta' });
+    expect(JSON.parse(/** @type {string} */ (change.data))).toEqual({
+      credit: 'Jane',
+      ...(expected ? { focus: expected } : {}),
+    });
   });
 
   test('leaves a text file to the other dialog', async () => {

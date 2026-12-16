@@ -1,9 +1,11 @@
 import { isObject } from '@sveltia/utils/object';
 
+import { rotatePoint } from '$lib/services/assets/image-editor/geometry';
 import { getArrowKeyDirection, hasShortcutModifier } from '$lib/services/utils/keyboard';
 
 /**
  * @import { AssetFocalPoint } from '$lib/types/private';
+ * @import { ImageEdit } from '$lib/services/assets/image-editor/geometry';
  */
 
 /**
@@ -46,6 +48,28 @@ export const isCenterFocalPoint = ({ x, y }) =>
  */
 export const getStoredFocalPoint = (focus) =>
   focus && !isCenterFocalPoint(focus) ? focus : undefined;
+
+/**
+ * Get the focal point of an image that has been cropped or rotated, over the same spot as before.
+ * @param {AssetFocalPoint} focus Focal point in the original image.
+ * @param {ImageEdit} edit What has been done to the image.
+ * @returns {AssetFocalPoint | undefined} Focal point in the new image, as it’s stored, or
+ * `undefined` for the center, which is also where it goes if the spot has been cropped out.
+ */
+export const getFocalPointInRegion = (focus, { size, region }) => {
+  const point = rotatePoint(
+    { x: (focus.x / 100 - 0.5) * size.width, y: (focus.y / 100 - 0.5) * size.height },
+    region.angle,
+  );
+
+  const x = ((point.x - region.x) / region.width + 0.5) * 100;
+  const y = ((point.y - region.y) / region.height + 0.5) * 100;
+
+  // A spot right on the edge may be slightly off it due to a rounding error
+  return [x, y].every((value) => value > -0.05 && value < 100.05)
+    ? getStoredFocalPoint(normalizeFocalPoint({ x, y }))
+    : undefined;
+};
 
 /**
  * Get the given value if it’s a focal point: an object with an `x` and a `y` position, numbers from

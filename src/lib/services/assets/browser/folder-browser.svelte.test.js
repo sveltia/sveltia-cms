@@ -49,6 +49,12 @@ const datedFolder = createMockAssetFolder({
 const photo = /** @type {Asset} */ ({ path: 'static/images/photo.png', name: 'photo.png' });
 const summer = /** @type {Asset} */ ({ path: 'static/images/summer/a.png', name: 'a.png' });
 const file = new File(['new'], 'new.png', { type: 'image/png' });
+
+const edit = {
+  size: { width: 2, height: 1 },
+  region: { x: 0, y: 0, width: 1, height: 1, angle: 0 },
+};
+
 /** @type {FolderBrowserOptions} */
 let options;
 /** @type {{ options: any, reset: any }[]} */
@@ -257,6 +263,7 @@ describe('createFolderBrowser()', () => {
     const edited = await browser.addEditedImage(
       /** @type {Asset} */ (asset),
       new File(['edited'], 'new.png', { type: 'image/png' }),
+      edit,
     );
 
     expect(browser.assets).toEqual([photo, edited]);
@@ -273,7 +280,7 @@ describe('createFolderBrowser()', () => {
       file,
     });
 
-    const edited = await browser.addEditedImage(asset, new File(['edited'], 'new.png'));
+    const edited = await browser.addEditedImage(asset, new File(['edited'], 'new.png'), edit);
 
     expect(browser.assets).toEqual([photo, edited]);
     expect(revokeBlobURLIfNeeded).not.toHaveBeenCalled();
@@ -285,7 +292,11 @@ describe('createFolderBrowser()', () => {
 
     options.open = false;
     expect(
-      await browser.addEditedImage(/** @type {Asset} */ (asset), new File(['edited'], 'new.png')),
+      await browser.addEditedImage(
+        /** @type {Asset} */ (asset),
+        new File(['edited'], 'new.png'),
+        edit,
+      ),
     ).toBeUndefined();
     expect(revokeBlobURLIfNeeded).toHaveBeenCalledExactlyOnceWith('blob:new.png-6');
   });

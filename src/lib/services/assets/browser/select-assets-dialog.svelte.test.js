@@ -646,6 +646,11 @@ describe('getDroppedResources()', () => {
 describe('createEditedAsset()', () => {
   const file = new File(['edited'], 'a.png', { type: 'image/png' });
 
+  const edit = {
+    size: { width: 2, height: 1 },
+    region: { x: 0, y: 0, width: 1, height: 1, angle: 0 },
+  };
+
   const dropped = /** @type {any} */ ({
     unsaved: true,
     blobURL: 'blob:dropped',
@@ -669,6 +674,7 @@ describe('createEditedAsset()', () => {
       // The asset is listed under another name
       asset: { ...dropped, path: 'images/a-1.png', name: 'a-1.png' },
       file,
+      edit,
       droppedAssets: [{ ...dropped, blobURL: 'blob:another' }, dropped],
     });
 
@@ -682,12 +688,49 @@ describe('createEditedAsset()', () => {
     const result = await createEditedAsset({
       asset: pending,
       file: new File([file], '2026-a.png', { type: 'image/png' }),
+      edit,
       droppedAssets: [dropped],
     });
 
     expect(result).toEqual({ ...pending, ...edited, replace: false });
     expect(result.file?.name).toBe('a.png');
     expect(await result.file?.text()).toBe('edited');
+  });
+});
+
+describe('createEditedAsset() with metadata', () => {
+  const file = new File(['edited'], 'a.png', { type: 'image/png' });
+  const credit = 'Photo by Jane';
+
+  const edit = {
+    size: { width: 400, height: 200 },
+    // The right half
+    region: { x: 100, y: 0, width: 200, height: 200, angle: 0 },
+  };
+
+  test.each([
+    [
+      { credit, focus: { x: 80, y: 20 } },
+      { credit, focus: { x: 60, y: 20 } },
+    ],
+    // The spot has been cropped out
+    [{ credit, focus: { x: 20, y: 20 } }, { credit }],
+    [{ credit }, { credit }],
+  ])('keeps the metadata %o', async (unsavedMetadata, expected) => {
+    const asset = /** @type {any} */ ({
+      unsaved: true,
+      blobURL: 'blob:a',
+      path: 'a.png',
+      file,
+      unsavedMetadata,
+    });
+
+    const copy = await createEditedAsset({ asset, file, edit, droppedAssets: [] });
+
+    expect(copy.unsavedMetadata).toEqual(expected);
+    expect(
+      getInsertedResources({ resources: [{ asset: copy }], targetFolderPath: '' })[0].metadata,
+    ).toEqual(expected);
   });
 });
 

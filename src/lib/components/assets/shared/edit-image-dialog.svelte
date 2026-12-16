@@ -16,6 +16,7 @@
 
   /**
    * @import { EditableImage } from '$lib/services/assets/image-editor/file';
+   * @import { ImageEdit } from '$lib/services/assets/image-editor/geometry';
    */
 
   /**
@@ -23,8 +24,8 @@
    * @property {boolean} [open] Whether to open the dialog.
    * @property {Blob | undefined} blob Image file.
    * @property {string} name File name.
-   * @property {(file: File) => void} onSave Called with the edited image when the dialog is closed
-   * with the Save button.
+   * @property {(file: File, edit: ImageEdit) => void} onSave Called with the edited image and
+   * what has been done to it when the dialog is closed with the Save button.
    * @property {() => void} [onClose] Called whenever the dialog is closed, after `onSave`.
    */
 
@@ -40,10 +41,10 @@
   let saveFailed = $state(false);
   let toolbarHeight = $state(0);
   /**
-   * Edited image to be handed over once the dialog is closed.
-   * @type {File | undefined}
+   * Arguments of the `onSave` handler, to be called once the dialog is closed.
+   * @type {Parameters<Props['onSave']> | undefined}
    */
-  let editedFile;
+  let result;
 
   const minPercentage = $derived(Math.round(viewport.minZoom * 100));
   const percentage = $derived(Math.round(viewport.zoom * 100));
@@ -117,7 +118,7 @@
         return false;
       }
 
-      editedFile = file;
+      result = [file, { size: { width: source.width, height: source.height }, region }];
 
       return true;
     } catch {
@@ -138,10 +139,10 @@
   okDisabled={!image || !editor.modified}
   onBeforeOk={render}
   onOk={() => {
-    onSave(/** @type {File} */ (editedFile));
+    onSave(.../** @type {Parameters<Props['onSave']>} */ (result));
   }}
   onClose={() => {
-    editedFile = undefined;
+    result = undefined;
     onClose?.();
   }}
 >

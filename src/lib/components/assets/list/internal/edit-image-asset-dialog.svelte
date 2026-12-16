@@ -5,7 +5,9 @@
 <script>
   import EditImageDialog from '$lib/components/assets/shared/edit-image-dialog.svelte';
   import { createAssetEditSession } from '$lib/services/assets/edit-session.svelte';
+  import { getFocalPointInRegion } from '$lib/services/assets/focal-point';
   import { isEditableImage } from '$lib/services/assets/kinds';
+  import { getAssetMetadata } from '$lib/services/assets/metadata';
 
   /**
    * @import { Asset } from '$lib/types/private';
@@ -31,8 +33,15 @@
   bind:open={session.open}
   blob={session.content}
   name={session.asset?.name ?? ''}
-  onSave={(file) => {
-    session.save(async () => file);
+  onSave={(file, edit) => {
+    session.save(async (asset) => {
+      const { focus } = getAssetMetadata(asset) ?? {};
+
+      // Keep the focal point over the same spot. It’s removed if it ends up at the center
+      return focus
+        ? { file, metadata: { focus: getFocalPointInRegion(focus, edit) ?? null } }
+        : { file };
+    });
   }}
   onClose={session.onClose}
 />

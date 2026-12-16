@@ -29,6 +29,7 @@ import { createPath, getDirName, getGitHash, processUniqueFiles } from '$lib/ser
  * MediaLibraryAssetKind,
  * SelectedResource,
  * } from '$lib/types/private';
+ * @import { ImageEdit } from '$lib/services/assets/image-editor/geometry';
  */
 
 /**
@@ -86,9 +87,9 @@ import { createPath, getDirName, getGitHash, processUniqueFiles } from '$lib/ser
  * @property {(files: File[], replace: boolean) => Promise<SelectedResource[]>} addFiles List
  * dropped files, which replace existing assets with the same names if asked, and get the resources
  * to select.
- * @property {(asset: Asset, file: File) => Promise<Asset | undefined>} addEditedImage List an
- * edited image in place of the original, and get its asset, or `undefined` if the dialog has been
- * closed in the meantime.
+ * @property {(asset: Asset, file: File, edit: ImageEdit) => Promise<Asset | undefined>}
+ * addEditedImage List an edited image in place of the original, and get its asset, or `undefined`
+ * if the dialog has been closed in the meantime.
  * @property {() => void} reset Forget the dropped files and go back to the folder root.
  */
 
@@ -317,8 +318,8 @@ export const createFolderBrowser = (getOptions) => {
     goToRoot,
     addFiles: async (files, replace) =>
       getDroppedResources(await processUniqueFiles(files, (file) => addFile(file, replace))),
-    addEditedImage: async (asset, file) => {
-      const editedAsset = await createEditedAsset({ asset, file, droppedAssets });
+    addEditedImage: async (asset, file, edit) => {
+      const editedAsset = await createEditedAsset({ asset, file, edit, droppedAssets });
 
       // The dropped files are gone
       if (!open) {

@@ -985,6 +985,26 @@ describe('assets/data/create', () => {
         { action: 'delete', path: '.sveltia/media/images/a.jpg.json', previousSha: 'meta' },
       ]);
 
+      // Or changed along with the file
+      const metadataChange = /** @type {any} */ ({
+        action: 'update',
+        path: '.sveltia/media/images/a.jpg.json',
+      });
+
+      await saveAssets(
+        {
+          files: [mockFile],
+          folder,
+          originalAssets: [original],
+          metadataChanges: [metadataChange],
+        },
+        { commitType: 'uploadMedia' },
+      );
+      expect(vi.mocked(saveChanges).mock.lastCall?.[0].changes).toEqual([
+        { action: 'update', path: 'images/a.jpg', previousSha: 'a', data: mockFile },
+        metadataChange,
+      ]);
+
       // A new file has no metadata to delete, nor an asset without any
       assetMetadataFiles.current = [];
       await saveAssets(

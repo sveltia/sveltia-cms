@@ -26,6 +26,11 @@
  */
 
 /**
+ * What has been done to an image: the size of the original, and the region of it that’s been kept.
+ * @typedef {{ size: MediaDimensions, region: ImageRegion }} ImageEdit
+ */
+
+/**
  * Tolerance for the rounding errors of the trigonometric functions, in pixels.
  */
 const EPSILON = 1e-6;

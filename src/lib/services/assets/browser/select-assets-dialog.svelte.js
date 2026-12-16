@@ -1,5 +1,6 @@
 import { getAssetKey } from '$lib/services/assets';
 import { hasFixedPath } from '$lib/services/assets/fixed-path';
+import { getFocalPointInRegion } from '$lib/services/assets/focal-point';
 import { createDisplayBlobURL, getFolderPublicPath } from '$lib/services/assets/info';
 import { isCmsFolderPath } from '$lib/services/assets/reserved';
 import { getRelativePath } from '$lib/services/assets/subfolders';
@@ -29,6 +30,7 @@ import { getDirName, getGitHash } from '$lib/services/utils/file';
  * SelectedResource,
  * } from '$lib/types/private';
  * @import { MediaField, StockAssetProviderName } from '$lib/types/public';
+ * @import { ImageEdit } from '$lib/services/assets/image-editor/geometry';
  */
 
 /**
@@ -384,20 +386,26 @@ export const getDroppedResources = (resources) => {
  * @param {object} args Arguments.
  * @param {Asset} args.asset Asset that has been edited.
  * @param {File} args.file Edited image.
+ * @param {ImageEdit} args.edit What has been done to the image.
  * @param {Asset[]} args.droppedAssets Assets for the files dropped in the dialog.
  * @returns {Promise<Asset>} Asset for the edited image.
  */
-export const createEditedAsset = async ({ asset, file, droppedAssets }) => {
+export const createEditedAsset = async ({ asset, file, edit, droppedAssets }) => {
   const key = getAssetKey(asset);
   const original = droppedAssets.find((droppedAsset) => getAssetKey(droppedAsset) === key);
   // The listed asset can have another name than its file, e.g. with a `filename_template` filled.
   // The template is applied to the name of the file once inserted, so the original name is kept
   const { name } = /** @type {File} */ (asset.file);
   const editedFile = new File([file], name, { type: file.type });
+  // E.g. the credit of a stock photo. The focal point is kept over the same spot
+  const { unsavedMetadata: metadata, ...rest } = original ?? { ...asset, replace: false };
+  const { focus: oldFocus, ...otherMetadata } = metadata ?? {};
+  const focus = oldFocus ? getFocalPointInRegion(oldFocus, edit) : undefined;
 
   return {
     // The listed asset can have another name than the dropped file, not to clash with a saved one
-    ...(original ?? { ...asset, replace: false }),
+    ...rest,
+    ...(metadata ? { unsavedMetadata: { ...otherMetadata, ...(focus ? { focus } : {}) } } : {}),
     file: editedFile,
     blobURL: await createDisplayBlobURL(editedFile),
     sha: await getGitHash(editedFile),
@@ -471,6 +479,7 @@ export const getInsertedResources = ({ resources, targetFolderPath }) =>
       folder: $state.snapshot(asset.folder),
       subfolderPath: getUnsavedAssetSubfolderPath(asset, targetFolderPath),
       replace,
+      ...(asset.unsavedMetadata ? { metadata: $state.snapshot(asset.unsavedMetadata) } : {}),
     };
   });
 

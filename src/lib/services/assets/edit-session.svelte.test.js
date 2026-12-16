@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { runAssetCommit } from '$lib/services/assets/data/commit';
 import { saveAssets } from '$lib/services/assets/data/create';
+import { getAssetMetadataUpdates } from '$lib/services/assets/data/metadata';
 import { getAssetBlob } from '$lib/services/assets/info';
 import { editingAsset } from '$lib/services/assets/state';
 import { showAssetOverlay } from '$lib/services/assets/view';
@@ -18,6 +19,10 @@ import { createAssetEditSession } from './edit-session.svelte';
 
 vi.mock('$lib/services/assets/data/commit', () => ({ runAssetCommit: vi.fn() }));
 vi.mock('$lib/services/assets/data/create', () => ({ saveAssets: vi.fn() }));
+vi.mock('$lib/services/assets/data/metadata', () => ({
+  getAssetMetadataUpdates: vi.fn(() => [{ action: 'update', path: 'a.json' }]),
+}));
+
 vi.mock('$lib/services/assets/info', () => ({ getAssetBlob: vi.fn() }));
 
 vi.mock('$lib/services/assets/state', async () => {
@@ -154,15 +159,15 @@ describe('createAssetEditSession()', () => {
   test('saves the file in place of the original', async () => {
     await pick(a);
 
-    const getFile = vi.fn(async () => file);
-    const saving = session.save(getFile);
+    const getEdit = vi.fn(async () => ({ file }));
+    const saving = session.save(getEdit);
 
     close();
     // Kept for a retry
     expect(session.content).toBeDefined();
     await saving;
 
-    expect(getFile).toHaveBeenCalledWith(a);
+    expect(getEdit).toHaveBeenCalledWith(a);
     expect(saveAssets).toHaveBeenCalledWith(
       { folder: a.folder, files: [file], originalAssets: [a] },
       { commitType: 'uploadMedia' },
@@ -170,6 +175,17 @@ describe('createAssetEditSession()', () => {
     expect(editingAsset.current).toBeUndefined();
     expect(session.content).toBeUndefined();
     expect(session.open).toBe(false);
+  });
+
+  test('saves the metadata along with the file', async () => {
+    const metadata = { focus: { x: 10, y: 20 } };
+
+    await pick(a);
+    await session.save(async () => ({ file, metadata }));
+    expect(getAssetMetadataUpdates).toHaveBeenCalledWith(a, metadata);
+    expect(vi.mocked(saveAssets).mock.calls[0][0].metadataChanges).toEqual([
+      { action: 'update', path: 'a.json' },
+    ]);
   });
 
   test('saves nothing without a change', async () => {
@@ -187,7 +203,7 @@ describe('createAssetEditSession()', () => {
     const { content } = session;
     const settleSave = holdSave();
 
-    session.save(async () => file);
+    session.save(async () => ({ file }));
     close();
     await settleSave(false);
     expect(session.open).toBe(true);
@@ -204,7 +220,7 @@ describe('createAssetEditSession()', () => {
 
     const settleSave = holdSave();
 
-    session.save(async () => file);
+    session.save(async () => ({ file }));
     showAssetOverlay.current = false;
     flushSync();
     expect(session.open).toBe(false);
@@ -222,7 +238,7 @@ describe('createAssetEditSession()', () => {
 
     const settleSave = holdSave();
 
-    session.save(async () => file);
+    session.save(async () => ({ file }));
     close();
     await settleSave(false);
     expect(session.open).toBe(true);
@@ -259,7 +275,7 @@ describe('createAssetEditSession()', () => {
 
       const settleSave = holdSave();
 
-      session.save(async () => file);
+      session.save(async () => ({ file }));
       close();
       await pick(b);
       expect(session.open).toBe(true);
@@ -275,7 +291,7 @@ describe('createAssetEditSession()', () => {
 
     const settleSave = holdSave();
 
-    session.save(async () => file);
+    session.save(async () => ({ file }));
     close();
     await pick(b);
     close();
@@ -288,7 +304,7 @@ describe('createAssetEditSession()', () => {
     await pick(a);
     session.open = false;
     await pick(image);
-    session.save(async () => file);
+    session.save(async () => ({ file }));
     session.onClose();
     // Still needed to make the file
     expect(session.content).toEqual({ text: 'a.txt' });

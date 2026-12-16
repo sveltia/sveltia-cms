@@ -182,6 +182,21 @@ describe('createAssetMetadataText()', () => {
     expect(write({ x: 50, y: 50 })).toBe(undefined);
   });
 
+  test('writes the focal point alone, keeping the credit and alternative text as they are', () => {
+    const data = { credit: '<b>Jane</b>', alt: { en: 'Kite' } };
+
+    expect(
+      JSON.parse(
+        /** @type {string} */ (
+          createAssetMetadataText({
+            text: JSON.stringify(data),
+            values: { focus: { x: 10, y: 20 } },
+          })
+        ),
+      ),
+    ).toEqual({ ...data, focus: { x: 10, y: 20 } });
+  });
+
   test('writes the tags, or keeps them if not given', () => {
     const text = JSON.stringify({ credit: 'A', tags: ['barn'] });
 

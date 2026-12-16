@@ -45,9 +45,10 @@
   /**
    * Make the edited file.
    * @param {Asset} originalAsset Original file.
-   * @returns {Promise<File | undefined>} File, or `undefined` if the change has been undone.
+   * @returns {Promise<{ file: File } | undefined>} File, or `undefined` if the change has been
+   * undone.
    */
-  const getFile = async ({ name }) => {
+  const getEdit = async ({ name }) => {
     const { text, type } = /** @type {{ text: string, type: string }} */ (content);
 
     // The dialog closes before the change made just now is settled
@@ -55,7 +56,7 @@
 
     return currentValue === text
       ? undefined
-      : new File([/** @type {string} */ (currentValue)], name, { type });
+      : { file: new File([/** @type {string} */ (currentValue)], name, { type }) };
   };
 
   /* v8 ignore start -- read while the dialog is open, or closing with the text already reset */
@@ -95,7 +96,7 @@
   okDisabled={!pending && currentValue === content?.text}
   okShortcuts="Accel+S"
   onOk={() => {
-    session.save(getFile);
+    session.save(getEdit);
   }}
   onClose={session.onClose}
 >
