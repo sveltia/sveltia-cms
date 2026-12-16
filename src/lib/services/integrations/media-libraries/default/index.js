@@ -291,12 +291,12 @@ export const transformFile = async (file, transformations) => {
     return file;
   }
 
-  const { format = 'webp', quality = 85, width, height } = transformation;
+  const { format = 'webp', quality = 85, width, height, fit } = transformation;
   /** @type {Blob} */
   let blob;
 
   try {
-    blob = await transformImage(file, { format, quality, width, height });
+    blob = await transformImage(file, { format, quality, width, height, fit });
   } catch (error) {
     if (sourceFormat === 'heic') {
       throw new Error('Failed to decode HEIC image', { cause: error });

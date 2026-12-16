@@ -74,6 +74,24 @@
  */
 
 /**
+ * How an image is fitted to the `width` and `height` of a transformation:
+ * - `scale-down`: The whole image is scaled down to fit within the size.
+ * - `contain`: Same as `scale-down`, but a smaller image is scaled up.
+ * - `scale-up`: A smaller image is scaled up to fit within the size, while a larger one is kept as
+ * is.
+ * - `cover`: The image is scaled to fill the size, and what’s left outside is cropped.
+ * - `crop`: Same as `cover`, but a smaller image is never scaled up, so it can end up smaller than
+ * the size.
+ * - `aspect-crop`: Same as `crop`, but a smaller image is also cropped to the aspect ratio of the
+ * size.
+ * - `pad`: Same as `scale-down`, but transparent space is added around the image to fill the size.
+ * - `squeeze`: The image is stretched to the size, without keeping the aspect ratio.
+ * @typedef {'scale-down' | 'contain' | 'scale-up' | 'cover' | 'crop' | 'aspect-crop' | 'pad' |
+ * 'squeeze'} ImageFit
+ * @see https://developers.cloudflare.com/images/optimization/features/#fit
+ */
+
+/**
  * Raster image transformation options. See the
  * [documentation](https://sveltiacms.app/docs/media#image-optimization) for details.
  * @typedef {object} RasterImageTransformationOptions
@@ -81,10 +99,15 @@
  * can’t encode WebP, the image may be saved as PNG instead, with the file extension changed
  * accordingly.
  * @property {number} [quality] Image quality as an integer between 0 and 100. Default: `85`.
- * @property {number} [width] Maximum width in pixels. A wider image is scaled down, keeping the
- * aspect ratio, while a smaller one is never scaled up. Default: original width.
- * @property {number} [height] Maximum height in pixels. A taller image is scaled down, keeping the
- * aspect ratio, while a smaller one is never scaled up. Default: original height.
+ * @property {number} [width] Width in pixels, which is the maximum width unless the `fit` option is
+ * set. If only one of `width` and `height` is given, the other follows from the aspect ratio.
+ * Default: original width.
+ * @property {number} [height] Height in pixels, which is the maximum height unless the `fit` option
+ * is set. Default: original height.
+ * @property {ImageFit} [fit] How the image is fitted to the `width` and `height`. The part kept by
+ * the options that crop the image is its center. Both `width` and `height` are needed to change the
+ * aspect ratio. Default: `scale-down`, with which a larger image is scaled down, keeping the aspect
+ * ratio, while a smaller one is never scaled up.
  */
 
 /**

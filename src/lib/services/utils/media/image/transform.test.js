@@ -19,6 +19,7 @@ vi.mock('$lib/services/utils/media/image/sniff', () => ({
 }));
 
 vi.mock('$lib/services/utils/media/image/resize', () => ({
+  getDrawArea: vi.fn(() => [-10, 0, 820, 600]),
   resizeCanvas: vi.fn(),
 }));
 
@@ -379,14 +380,14 @@ describe('Image Transform Functions', () => {
     const mockBlob = new Blob(['image data'], { type: 'image/png' });
     const mockResultBlob = new Blob(['transformed'], { type: 'image/png' });
     const { exportCanvasAsBlob } = await import('$lib/services/utils/media/image/encode');
-    const { resizeCanvas } = await import('$lib/services/utils/media/image/resize');
+    const { getDrawArea, resizeCanvas } = await import('$lib/services/utils/media/image/resize');
     const { transformImage } = await import('./transform.js');
 
     vi.mocked(exportCanvasAsBlob).mockResolvedValue(mockResultBlob);
     vi.mocked(resizeCanvas).mockReturnValue({ scale: 1, width: 800, height: 600 });
 
     const { limitImageDecoding } = await import('$lib/services/utils/media/image/decode');
-    const result = await transformImage(mockBlob, { format: 'jpeg', quality: 90 });
+    const result = await transformImage(mockBlob, { format: 'jpeg', quality: 90, fit: 'cover' });
     const bitmap = await vi.mocked(global.createImageBitmap).mock.results[0].value;
 
     // The decoding waits for its turn among the other full-size decodes
@@ -395,6 +396,11 @@ describe('Image Transform Functions', () => {
     // The decoded pixels are released once drawn
     expect(bitmap.close).toHaveBeenCalledOnce();
     expect(resizeCanvas).toHaveBeenCalled();
+    expect(getDrawArea).toHaveBeenCalledWith(
+      expect.anything(),
+      { width: bitmap.width, height: bitmap.height },
+      { scale: 1, fit: 'cover' },
+    );
     expect(exportCanvasAsBlob).toHaveBeenCalledWith(expect.any(Object), {
       format: 'jpeg',
       quality: 90,

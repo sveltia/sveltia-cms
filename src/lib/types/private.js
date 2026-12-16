@@ -26,6 +26,7 @@
  * FrontMatterFormat,
  * GitBackendName,
  * I18nFileStructure,
+ * ImageFit,
  * InlineEditorComponentDefinition,
  * LocaleCode,
  * MediaField,
@@ -2522,18 +2523,13 @@
  */
 
 /**
- * Supported image fit option.
- * @typedef {'scale-down' | 'contain'} ImageFitOption
- */
-
-/**
  * Image transformation options used internally.
  * @typedef {object} InternalImageTransformationOptions
  * @property {RasterImageFormat} [format] New image format. Default: original format.
  * @property {number} [quality] Image quality between 0 and 100. Default: 85.
  * @property {number} [width] Width. Default: original width.
  * @property {number} [height] Height. Default: original height.
- * @property {ImageFitOption} [fit] Fit option. Default: `scale-down`.
+ * @property {ImageFit} [fit] Fit option. Default: `scale-down`.
  * @property {boolean} [nativeOnly] Whether to use a format the browser encodes natively when it
  * can’t encode the given `format`, such as WebP in Safari, rather than load an encoder for it:
  * JPEG, or PNG for an image with transparency. For an image that’s only shown in the CMS, like a

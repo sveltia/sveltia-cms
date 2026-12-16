@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { calculateResize, resizeCanvas } from '$lib/services/utils/media/image/resize';
+import { calculateResize, getDrawArea, resizeCanvas } from '$lib/services/utils/media/image/resize';
 
 describe('Test calculateResize()', () => {
   test('scale-down', () => {
@@ -191,16 +191,62 @@ describe('Test calculateResize()', () => {
       height: 50,
     });
 
-    // Unknown fit option - should return with scale 1 and newWidth/newHeight as 0
+    // Unknown fit option - should be taken as the default
     expect(
       calculateResize(
         { width: 100, height: 50 },
         { width: 50, height: 25, fit: /** @type {'contain'} */ ('unknown') },
       ),
     ).toEqual({
-      scale: 1,
-      width: 0,
-      height: 0,
+      scale: 0.5,
+      width: 50,
+      height: 25,
+    });
+  });
+
+  // The results given in the Cloudflare documentation
+  test.each(
+    /** @type {const} */ ([
+      ['scale-down', [1080, 720], [500, 500], [500, 333.33]],
+      ['scale-down', [1080, 720], [2000, 2000], [1080, 720]],
+      ['contain', [1080, 720], [2160, 2160], [2160, 1440]],
+      ['scale-up', [1080, 720], [2160, 2160], [2160, 1440]],
+      ['scale-up', [1080, 720], [500, 500], [1080, 720]],
+      ['cover', [1080, 720], [500, 500], [500, 500]],
+      ['cover', [100, 100], [500, 300], [500, 300]],
+      ['crop', [1080, 720], [500, 500], [500, 500]],
+      ['crop', [1080, 720], [1296, 1296], [1080, 720]],
+      // Larger on one side only
+      ['crop', [2000, 500], [1000, 1000], [1000, 500]],
+      ['aspect-crop', [1080, 720], [500, 500], [500, 500]],
+      ['aspect-crop', [612, 613], [1920, 1120], [612, 357]],
+      ['pad', [1080, 720], [1080, 1080], [1080, 1080]],
+      ['squeeze', [1080, 720], [500, 500], [500, 500]],
+    ]),
+  )('%s: %o to %o', (fit, [w, h], [width, height], [newWidth, newHeight]) => {
+    const result = calculateResize({ width: w, height: h }, { width, height, fit });
+
+    expect(result.width).toBeCloseTo(newWidth);
+    expect(result.height).toBeCloseTo(newHeight);
+  });
+
+  test.each(
+    /** @type {const} */ ([
+      'scale-down',
+      'contain',
+      'cover',
+      'crop',
+      'aspect-crop',
+      'pad',
+      'squeeze',
+    ]),
+  )('%s keeps the aspect ratio with a single dimension', (fit) => {
+    const source = { width: 800, height: 600 };
+
+    expect(calculateResize(source, { width: 400, fit })).toMatchObject({ width: 400, height: 300 });
+    expect(calculateResize(source, { height: 300, fit })).toMatchObject({
+      width: 400,
+      height: 300,
     });
   });
 
@@ -247,6 +293,19 @@ describe('Test resizeCanvas()', () => {
     expect(result.scale).toBeLessThan(1);
   });
 
+  test.each(
+    /** @type {const} */ ([
+      ['scale-down', [871, 1307], [599, 900]],
+      ['contain', [507, 380], [1200, 900]],
+      ['crop', [2327, 1745], [1600, 900]],
+    ]),
+  )('isn’t a pixel short due to a rounding error with %s', (fit, [w, h], [width, height]) => {
+    const mockCanvas = /** @type {any} */ ({ width: 0, height: 0 });
+
+    resizeCanvas(mockCanvas, { width: w, height: h }, { width: 1600, height: 900, fit });
+    expect(mockCanvas).toEqual({ width, height });
+  });
+
   test('should handle no target dimensions', () => {
     const mockCanvas = /** @type {any} */ ({
       width: 0,
@@ -259,5 +318,39 @@ describe('Test resizeCanvas()', () => {
     expect(mockCanvas.width).toBe(150);
     expect(mockCanvas.height).toBe(100);
     expect(result).toEqual({ scale: 1, width: 150, height: 100 });
+  });
+});
+
+describe('Test getDrawArea()', () => {
+  const source = { width: 1080, height: 720 };
+
+  /**
+   * Get the area for a target size.
+   * @param {{ width: number, height: number }} target Target size.
+   * @param {any} [fit] Fit option.
+   * @returns {number[]} Area.
+   */
+  const getArea = (target, fit) => {
+    const { scale, ...canvas } = calculateResize(source, { ...target, fit });
+
+    return getDrawArea(canvas, source, { scale, fit });
+  };
+
+  test('fills the canvas with the whole image', () => {
+    expect(getArea({ width: 540, height: 540 })).toEqual([0, 0, 540, 360]);
+    expect(getArea({ width: 540, height: 540 }, 'contain')).toEqual([0, 0, 540, 360]);
+    expect(getArea({ width: 540, height: 540 }, 'squeeze')).toEqual([0, 0, 540, 540]);
+  });
+
+  test('crops the image around its center', () => {
+    expect(getArea({ width: 360, height: 360 }, 'cover')).toEqual([-90, 0, 540, 360]);
+    expect(getArea({ width: 360, height: 360 }, 'crop')).toEqual([-90, 0, 540, 360]);
+    // Not scaled up
+    expect(getArea({ width: 2000, height: 2000 }, 'aspect-crop')).toEqual([-180, 0, 1080, 720]);
+  });
+
+  test('centers the image in the added space', () => {
+    expect(getArea({ width: 540, height: 540 }, 'pad')).toEqual([0, 90, 540, 360]);
+    expect(getArea({ width: 1280, height: 1280 }, 'pad')).toEqual([100, 280, 1080, 720]);
   });
 });
