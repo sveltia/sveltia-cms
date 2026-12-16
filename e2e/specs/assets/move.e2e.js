@@ -93,9 +93,9 @@ test('moves an asset out of an entry’s folder, turning the relative path absol
 
   await expect.poll(() => cms.readRepoFile('static/uploads/hero.png')).toEqual(MEDIA_IMAGES.hero);
   expect(await cms.readRepoFile('content/posts/hello/hero.png')).toBeUndefined();
-  expect((await cms.readRepo())['content/posts/hello/index.md']).toBe(
-    '---\ntitle: Hello\ncover: /uploads/hero.png\n---\n',
-  );
+  await expect
+    .poll(async () => (await cms.readRepo())['content/posts/hello/index.md'])
+    .toBe('---\ntitle: Hello\ncover: /uploads/hero.png\n---\n');
 });
 
 test('moves the selected assets dropped on a folder in the sidebar', async ({ cms, page }) => {

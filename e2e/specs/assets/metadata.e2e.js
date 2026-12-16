@@ -452,10 +452,15 @@ test('copies the metadata of an image stored with an entry when duplicating it',
     .poll(async () => (await cms.readRepo())['content/posts/hello-again/index.md'])
     .toBe('---\ntitle: Hello Again\ncover: hero.png\n---\n');
 
-  const files = await cms.readRepo();
+  await expect
+    .poll(async () => {
+      const path = '.sveltia/media/content/posts/hello-again/hero.png.json';
+      const text = (await cms.readRepo())[path];
 
-  expect(JSON.parse(files['.sveltia/media/content/posts/hello-again/hero.png.json'])).toEqual(
-    JSON.parse(heroMetadata),
+      return text ? JSON.parse(text) : undefined;
+    })
+    .toEqual(JSON.parse(heroMetadata));
+  expect((await cms.readRepo())['.sveltia/media/content/posts/hello/hero.png.json']).toBe(
+    heroMetadata,
   );
-  expect(files['.sveltia/media/content/posts/hello/hero.png.json']).toBe(heroMetadata);
 });
