@@ -8,57 +8,38 @@
     FilePicker,
     Icon,
     SearchBar,
-    TextInput,
     Toast,
   } from '@sveltia/ui';
   import { untrack } from 'svelte';
 
+  import EditUnsavedImageDialog from '$lib/components/assets/browser/edit-unsaved-image-dialog.svelte';
+  import EnterUrlPanel from '$lib/components/assets/browser/enter-url-panel.svelte';
   import ExternalAssetsPanel from '$lib/components/assets/browser/external-assets-panel.svelte';
   import InternalAssetsPanel from '$lib/components/assets/browser/internal-assets-panel.svelte';
   import LocationSelector from '$lib/components/assets/browser/location-selector.svelte';
   import WidgetPanel from '$lib/components/assets/browser/widget-panel.svelte';
   import CreateSubfolderDialog from '$lib/components/assets/list/create-subfolder-dialog.svelte';
   import NewFolderButton from '$lib/components/assets/list/new-folder-button.svelte';
-  import EditImageDialog from '$lib/components/assets/shared/edit-image-dialog.svelte';
   import ViewSwitcher from '$lib/components/common/page-toolbar/view-switcher.svelte';
   import { keepFocusIn } from '$lib/services/app/focus';
+  import { createFolderBrowser } from '$lib/services/assets/browser/folder-browser.svelte';
   import { getPendingUploadAction } from '$lib/services/assets/browser/pending-uploads';
   import {
-    createEditedAsset,
     getDefaultLibraryFolderKey,
-    getDroppedAssetsWithEdited,
-    getDroppedResources,
     getInitialLibraryName,
     getInsertedResources,
     getLocationResources,
-    getPickedFolderPublicPaths,
-    getRedirectedUploadFolder,
     getRetrievalLibraryName,
     getSelectionWithEditedAsset,
     getStockAssetProviderEntries,
-    getUploadTarget,
     isFolderOffered,
     sortServicesByName,
   } from '$lib/services/assets/browser/select-assets-dialog.svelte';
-  import {
-    getRetrievalErrorKey,
-    isRetrievableURL,
-    retrieveFileFromURL,
-  } from '$lib/services/assets/browser/url-retrieval';
   import { fillLibraryPrefix } from '$lib/services/assets/external/prefix';
-  import { hasFixedPath } from '$lib/services/assets/fixed-path';
   import { assetsLocked } from '$lib/services/assets/folders';
-  import { revokeBlobURLIfNeeded } from '$lib/services/assets/info';
-  import { isCmsFolderPath } from '$lib/services/assets/reserved';
-  import { getRelativePath, getSubfolders, getTakenNames } from '$lib/services/assets/subfolders';
+  import { getRelativePath } from '$lib/services/assets/subfolders';
   import { selectAssetsView, showContentOverlay } from '$lib/services/contents/editor';
   import { checkDuplicates } from '$lib/services/contents/fields/file/duplicates.svelte';
-  import {
-    findSameUnsavedAsset,
-    getResolvedFolderPublicPath,
-  } from '$lib/services/contents/fields/file/helpers';
-  import { createFolderAssetListing } from '$lib/services/contents/fields/file/listing.svelte';
-  import { convertFileItemToAsset } from '$lib/services/contents/fields/file/process';
   import { getMediaLibraryOptions } from '$lib/services/integrations/media-libraries';
   import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
   import { getPreferredLibraryNames } from '$lib/services/integrations/media-libraries/options';
@@ -66,14 +47,12 @@
   import { normalize } from '$lib/services/search/util';
   import { getApiKey } from '$lib/services/user/api-keys';
   import { env } from '$lib/services/user/env.svelte';
-  import { createPath, getDirName, getGitHash, processUniqueFiles } from '$lib/services/utils/file';
   import { SUPPORTED_IMAGE_TYPES } from '$lib/services/utils/media/image';
 
   /**
    * @import {
    * Asset,
    * AssetLibraryFolderMap,
-   * AssetSubfolder,
    * EntryDraft,
    * InternalLocaleCode,
    * MediaLibraryAssetKind,
@@ -82,8 +61,7 @@
    * SelectedResource,
    * } from '$lib/types/private';
    * @import { MediaField, MediaLibraries, StockAssetProviderName } from '$lib/types/public';
-   * @import { FolderAssetListingOptions } from '$lib/services/contents/fields/file/listing.svelte';
-   * @import { URLRetrievalError } from '$lib/services/assets/browser/url-retrieval';
+   * @import { FolderBrowserOptions } from '$lib/services/assets/browser/folder-browser.svelte';
    */
 
   /**
@@ -136,30 +114,9 @@
 
   let enteredURL = $state('');
   let rawSearchTerms = $state('');
-  /**
-   * Path of the subfolder being browsed below the selected folder, relative to it. Empty at the
-   * folder root.
-   */
-  let subfolderPath = $state('');
-  /**
-   * Paths of the subfolders selected when a folder is to be picked. Without any, the directory
-   * being browsed is what gets picked. A single selection is cleared on going to another directory,
-   * while a multiple selection is kept, like the selected assets, so folders can be picked from
-   * anywhere.
-   * @type {string[]}
-   */
-  let selectedSubfolderPaths = $state([]);
   let showNewFolderDialog = $state(false);
-  /** @type {Asset[]} */
-  let droppedAssets = $state([]);
-  /**
-   * Unsaved image being edited in the Edit Image dialog.
-   * @type {Asset | undefined}
-   */
-  let editingAsset = $state.raw();
-  let showEditImageDialog = $state(false);
-  /** Whether the edited image is taking the place of the original. */
-  let replacingEditedAsset = $state(false);
+  /** @type {EditUnsavedImageDialog | undefined} */
+  let editImageDialog = $state();
   /** @type {HTMLElement | undefined} */
   let contentPane = $state();
   /** @type {FilePicker | undefined} */
@@ -170,18 +127,6 @@
   let externalAssetsPanel = $state();
   /** Whether the pending files have been rejected, as the location offered can’t take them. */
   let pendingFilesRejected = $state(false);
-  /** Whether the file at the URL entered is being retrieved. */
-  let retrieving = $state(false);
-  /**
-   * Why the file at the URL entered couldn’t be retrieved, if it couldn’t.
-   * @type {URLRetrievalError | undefined}
-   */
-  let retrievalError = $state();
-  /**
-   * Controller to cancel the retrieval in progress, if any.
-   * @type {AbortController | undefined}
-   */
-  let retrievalController = undefined;
 
   /**
    * View of the asset list, given to the view switcher, which is only rendered once it’s set.
@@ -244,121 +189,35 @@
   /** Key of the selected repository folder in the folder map, if one is selected. */
   const selectedFolderKey = $derived(getDefaultLibraryFolderKey(libraryName));
   const isDefaultLibrary = $derived(selectedFolderKey !== undefined);
-  const selectedFolder = $derived(
-    selectedFolderKey === undefined ? undefined : assetLibraryFolderMap[selectedFolderKey].folder,
-  );
-  const slugificationEnabled = $derived(
-    getDefaultMediaLibraryOptions({ fieldConfig }).config.slugify_filename,
-  );
-  // Existing files are limited to the accepted types, while the files dropped or picked here are
-  // only checked once inserted and processed, as a transformation can change their format
-  const assetListing = createFolderAssetListing(
+  const { config: libraryConfig } = $derived(getDefaultMediaLibraryOptions({ fieldConfig }));
+  const folderBrowser = createFolderBrowser(
     /**
-     * Get the listing options.
-     * @returns {FolderAssetListingOptions} Options.
+     * Get the options of the folder browser.
+     * @returns {FolderBrowserOptions} Options.
      */
     () => ({
+      open,
+      assetLibraryFolderMap,
+      folderKey: selectedFolderKey,
       draft,
-      folder: selectedFolder,
       locale,
       kind,
       accept,
-      slugificationEnabled,
-      droppedAssets,
+      slugificationEnabled: libraryConfig.slugify_filename,
+      searchTerms,
+      multiple,
+      selectFolder,
     }),
   );
-  const targetFolderPath = $derived(assetListing.targetFolderPath);
-  const listedAssets = $derived(assetListing.listedAssets);
-  /**
-   * Whether the selected folder is browsed by subfolder, like in the Asset Library. A search looks
-   * through the whole folder instead, listing the matches with their paths.
-   */
-  const browsingSubfolders = $derived(
-    hasFixedPath(selectedFolder) && targetFolderPath !== undefined && !searchTerms,
-  );
-  /** Path of the directory being browsed, which is where uploaded files go. */
-  const browsedPath = $derived(createPath([targetFolderPath, subfolderPath]));
-  /**
-   * Whether the directory being browsed is, or is below, a folder the CMS itself is usually served
-   * from, such as `admin`, whose files are read-only. Nothing can be uploaded or created there.
-   */
-  const browsingCmsFolder = $derived(isDefaultLibrary && isCmsFolderPath(browsedPath));
-  /**
-   * Whether nothing can be uploaded to the directory being browsed: one the CMS is served from, or
-   * one in a read-only folder, such as a read-only asset collection offered to every field.
-   */
-  const uploadDisabled = $derived(browsingCmsFolder || !!selectedFolder?.readonly);
-  /**
-   * Folder a file uploaded here goes to instead of the directory being browsed: the field’s folder
-   * with template tags, like `{{media_folder}}/{{year}}/{{month}}`, while the root of Global Assets
-   * that lists its assets is browsed. Not when a folder is to be picked, as nothing is uploaded, or
-   * when nothing can be uploaded here.
-   */
-  const redirectedUploadFolder = $derived(
-    selectFolder || uploadDisabled
-      ? undefined
-      : getRedirectedUploadFolder({
-          assetLibraryFolderMap,
-          folderKey: selectedFolderKey,
-          subfolderPath,
-        }),
-  );
-  // The assets in that folder, which a file uploaded there could replace, as with a file dropped
-  // on the field. The draft’s files are only read while files can go there, as the dialog stays
-  // mounted while closed
-  const redirectedUploadListing = createFolderAssetListing(
-    /**
-     * Get the listing options.
-     * @returns {FolderAssetListingOptions} Options.
-     */
-    () => ({
-      draft: open && redirectedUploadFolder ? draft : undefined,
-      folder: redirectedUploadFolder,
-      locale,
-      kind,
-      accept,
-      slugificationEnabled,
-    }),
-  );
-  /** Public path of that folder, resolved for the entry, to tell the user where files go. */
-  const redirectedUploadPath = $derived(
-    redirectedUploadFolder && draft
-      ? getResolvedFolderPublicPath({ draft, folder: redirectedUploadFolder })
-      : '',
-  );
-  /**
-   * Assets right in the browsed directory. Dropped files go there, even during a search, so only
-   * these can be replaced by one.
-   */
-  const browsedDirAssets = $derived(
-    listedAssets.filter(({ path }) => getDirName(path) === browsedPath),
-  );
-  /** Where a file uploaded here goes, and the listed assets it could replace. */
-  const uploadTarget = $derived(
-    getUploadTarget({
-      selectedFolder,
-      redirectedFolder: redirectedUploadFolder,
-      browsedDirAssets,
-      redirectedFolderAssets: redirectedUploadListing.listedAssets,
-    }),
-  );
-  /** Assets shown in the panel: those right in the browsed directory, or every asset listed. */
-  const panelAssets = $derived(browsingSubfolders ? browsedDirAssets : listedAssets);
-  const subfolders = $derived(
-    browsingSubfolders ? getSubfolders({ dirPath: browsedPath, assets: listedAssets }) : [],
-  );
-  /**
-   * Names already taken in the browsed directory, which a new folder can’t be given, including the
-   * names of the folders leading to another asset folder nested in it.
-   */
-  const takenNames = $derived(
-    getTakenNames({
-      subfolders,
-      fileNames: panelAssets.map(({ name }) => name),
-      // Only read by the new folder dialog, which is there while subfolders are browsed
-      dirPath: browsedPath,
-    }),
-  );
+  const {
+    folder: selectedFolder,
+    folderPath,
+    browsingSubfolders,
+    browsedPath,
+    uploadDisabled,
+    pickedPublicPaths,
+    redirectedUploadPath,
+  } = $derived(folderBrowser);
   /** Label of the selected folder, at the start of the breadcrumb. */
   const selectedFolderLabel = $derived(
     selectedFolder?.label || _(`assets_dialog.folder.${selectedFolderKey}`),
@@ -396,82 +255,6 @@
       .map(([serviceId]) => serviceId)
       .includes(/** @type {any} */ (libraryName)),
   );
-  /**
-   * Public paths of the folders to be picked: the selected subfolders, or the directory being
-   * browsed. Empty unless a folder is to be picked from a folder that can be browsed.
-   */
-  const pickedFolderPublicPaths = $derived(
-    getPickedFolderPublicPaths({
-      selectFolder,
-      browsingSubfolders,
-      folder: selectedFolder,
-      basePath: targetFolderPath,
-      subfolderPath,
-      selectedSubfolderPaths,
-    }),
-  );
-
-  /**
-   * Select or deselect a subfolder when a folder is to be picked.
-   * @param {AssetSubfolder} subfolder Subfolder.
-   * @param {boolean} selected Whether the subfolder is now selected.
-   */
-  const onSelectSubfolder = ({ path }, selected) => {
-    const otherPaths = selectedSubfolderPaths.filter((p) => p !== path);
-
-    // The list box reports the folder that loses a single selection after the one that gets it, if
-    // it comes later in the list, so only the given folder is removed on deselection
-    selectedSubfolderPaths = selected ? [...(multiple ? otherPaths : []), path] : otherPaths;
-  };
-
-  /**
-   * Go to another directory within the selected folder, clearing a single subfolder selection.
-   * @param {string} path Subfolder path relative to the selected folder. Empty for its root.
-   */
-  const navigate = (path) => {
-    subfolderPath = path;
-
-    if (!multiple) {
-      selectedSubfolderPaths = [];
-    }
-  };
-
-  /**
-   * Process a dropped file.
-   * @param {File} file File to be processed.
-   * @param {boolean} replace Whether the file replaces an existing asset with the same name.
-   * @returns {Promise<{ asset: Asset, replace: boolean }>} Asset for the file, which is the one
-   * already pending upload if the same file is, and whether it replaces an existing asset.
-   */
-  const processFile = async (file, replace) => {
-    const sha = await getGitHash(file);
-    // The file is listed in the directory being browsed, but saved to the redirected folder if any
-    const { folder } = uploadTarget;
-
-    const pendingAsset = findSameUnsavedAsset({
-      sha,
-      folder,
-      unsavedAssets: assetListing.unsavedAssets,
-    });
-
-    if (pendingAsset) {
-      // The pending file is selected rather than listed twice, and keeps its own way of saving
-      return { asset: pendingAsset, replace: !!pendingAsset.replace };
-    }
-
-    const asset = await convertFileItemToAsset({
-      file,
-      folder,
-      targetFolderPath,
-      // The file goes to the subfolder being browsed, or the one the search started from
-      subfolderPath,
-      replace,
-    });
-
-    droppedAssets.push(asset);
-
-    return { asset, replace };
-  };
 
   /**
    * Handle dropped files.
@@ -485,52 +268,29 @@
       return;
     }
 
-    const replace = await checkDuplicates({ files, listedAssets: uploadTarget.clashCandidates });
+    const replace = await checkDuplicates({ files, listedAssets: folderBrowser.clashCandidates });
 
     if (replace === undefined) {
       // User cancelled the dialog
       return;
     }
 
-    selectedResources = getDroppedResources(
-      await processUniqueFiles(files, (file) => processFile(file, replace)),
-    );
+    selectedResources = await folderBrowser.addFiles(files, replace);
   };
 
   /**
    * List the edited image and select it.
+   * @param {Asset} asset Original asset.
    * @param {File} file Edited image.
    */
-  const onImageEdited = async (file) => {
-    const asset = /** @type {Asset} */ (editingAsset);
+  const onImageEdited = async (asset, file) => {
+    const editedAsset = await folderBrowser.addEditedImage(asset, file);
 
-    replacingEditedAsset = true;
-
-    /** @type {Asset} */
-    let editedAsset;
-
-    try {
-      editedAsset = await createEditedAsset({ asset, file, droppedAssets });
-    } finally {
-      replacingEditedAsset = false;
-    }
-
-    // The dialog has been closed in the meantime, and the dropped files are gone
-    if (!open) {
-      revokeBlobURLIfNeeded(editedAsset.blobURL);
-
+    // The dialog has been closed in the meantime
+    if (!editedAsset) {
       return;
     }
 
-    // Other files may have been dropped in the meantime
-    const assets = getDroppedAssetsWithEdited({ droppedAssets, asset, editedAsset });
-
-    if (assets.length === droppedAssets.length) {
-      // The original has been replaced
-      revokeBlobURLIfNeeded(asset.blobURL);
-    }
-
-    droppedAssets = assets;
     selectedResources = getSelectionWithEditedAsset({
       resources: selectedResources,
       asset,
@@ -543,60 +303,16 @@
   };
 
   /**
-   * Cancel the retrieval in progress, if any, and clear the result of the last one.
+   * Store the file retrieved from the URL entered where a file dropped on the field goes: add it to
+   * the field’s default folder and select it, or upload it to the cloud storage service.
+   * @param {File} file File.
    */
-  const resetRetrieval = () => {
-    retrievalController?.abort();
-    retrievalController = undefined;
-    retrieving = false;
-    retrievalError = undefined;
-  };
-
-  /**
-   * Retrieve the file at the URL entered and store it where a file dropped on the field goes: add
-   * it to the field’s default folder and select it, or upload it to the cloud storage service. If
-   * it can’t be retrieved, typically because the server doesn’t allow cross-origin requests, tell
-   * the user why; the URL can still be inserted as is.
-   */
-  const retrieveURL = async () => {
-    const destination = retrievalLibraryName;
-
-    /* v8 ignore next 3 -- the button is only shown with a destination */
-    if (!destination) {
-      return;
-    }
-
-    resetRetrieval();
-
-    const controller = new AbortController();
-
-    retrievalController = controller;
-    retrieving = true;
-
-    const { file, error } = await retrieveFileFromURL({
-      url: enteredURL,
-      kind,
-      maxSize: getDefaultMediaLibraryOptions({ fieldConfig }).config.max_file_size,
-      signal: controller.signal,
-    });
-
-    // The URL or the location has been changed, or the dialog closed, in the meantime
-    if (controller.signal.aborted) {
-      return;
-    }
-
-    retrievalController = undefined;
-    retrieving = false;
-
-    if (!file) {
-      retrievalError = error;
-
-      return;
-    }
+  const onRetrieve = async (file) => {
+    // Retrieving isn’t offered without a destination
+    const destination = /** @type {string} */ (retrievalLibraryName);
 
     libraryName = destination;
-    subfolderPath = '';
-    selectedSubfolderPaths = [];
+    folderBrowser.goToRoot();
     selectedResources = [];
 
     if (getDefaultLibraryFolderKey(destination) !== undefined) {
@@ -618,17 +334,9 @@
    * Reset all the values.
    */
   const resetValues = () => {
-    resetRetrieval();
     enteredURL = '';
     rawSearchTerms = '';
-    subfolderPath = '';
-    selectedSubfolderPaths = [];
-    // The blob URLs of dropped files belong to the dialog, since the field takes the file itself on
-    // Insert
-    droppedAssets.forEach((asset) => revokeBlobURLIfNeeded(asset.blobURL));
-    droppedAssets = [];
-    assetListing.reset();
-    redirectedUploadListing.reset();
+    folderBrowser.reset();
     selectedResources = [];
     // Files that couldn’t be uploaded mustn’t go up the next time the dialog is opened
     pendingFiles = [];
@@ -640,11 +348,11 @@
   const onOk = () => {
     if (selectFolder) {
       /* v8 ignore next 3 -- the Select button is disabled until a folder is browsed */
-      if (!pickedFolderPublicPaths.length) {
+      if (!pickedPublicPaths.length) {
         return;
       }
 
-      onSelect?.(pickedFolderPublicPaths.map((folderPath) => ({ folderPath })));
+      onSelect?.(pickedPublicPaths.map((path) => ({ folderPath: path })));
 
       return;
     }
@@ -656,7 +364,9 @@
 
     // A stock asset service may need to know which of its assets have been used
     externalAssetsPanel?.trackDownloads();
-    onSelect?.(getInsertedResources({ resources: selectedResources, targetFolderPath }));
+    onSelect?.(
+      getInsertedResources({ resources: selectedResources, targetFolderPath: folderPath }),
+    );
   };
 
   /**
@@ -673,7 +383,7 @@
   $effect(() => {
     if (!showContentOverlay.current) {
       open = false;
-      showEditImageDialog = false;
+      editImageDialog?.close();
     }
   });
 
@@ -763,8 +473,8 @@
   size="x-large"
   okLabel={selectFolder ? _('select') : _('insert')}
   okDisabled={selectFolder
-    ? !pickedFolderPublicPaths.length
-    : !selectedResources.length || !!editingAsset || replacingEditedAsset}
+    ? !pickedPublicPaths.length
+    : !selectedResources.length || !!editImageDialog?.isBusy()}
   focusInput={false}
   bind:open
   {onOk}
@@ -779,13 +489,13 @@
     {/if}
   {/snippet}
   {#snippet footerExtra()}
-    {#if pickedFolderPublicPaths.length}
+    {#if pickedPublicPaths.length}
       <div role="status" class="selected-folder" dir="auto">
-        {#if pickedFolderPublicPaths.length === 1}
-          {_('assets_dialog.selected_folder', { values: { path: pickedFolderPublicPaths[0] } })}
+        {#if pickedPublicPaths.length === 1}
+          {_('assets_dialog.selected_folder', { values: { path: pickedPublicPaths[0] } })}
         {:else}
           {_('assets_dialog.selected_folders', {
-            values: { count: pickedFolderPublicPaths.length },
+            values: { count: pickedPublicPaths.length },
           })}
         {/if}
       </div>
@@ -818,11 +528,9 @@
         controlsId="{elementIdPrefix}-content-pane"
         onChange={(name) => {
           libraryName = name;
-          resetRetrieval();
           // Files dropped on the field were meant for the location first offered
           pendingFiles = [];
-          subfolderPath = '';
-          selectedSubfolderPaths = [];
+          folderBrowser.goToRoot();
           // The URL entered earlier is still in the text box, so it’s selected again
           selectedResources = getLocationResources({ libraryName, enteredURL });
         }}
@@ -848,70 +556,37 @@
           {kind}
           {selectFolder}
           {uploadDisabled}
-          assets={selectFolder ? [] : panelAssets}
+          assets={selectFolder ? [] : folderBrowser.assets}
           bind:selectedResources
           {searchTerms}
           basePath={browsingSubfolders ? browsedPath : selectedFolder.internalPath}
           folderLabel={selectedFolderLabel}
-          subfolderPath={browsingSubfolders ? subfolderPath : ''}
-          {subfolders}
+          subfolderPath={browsingSubfolders ? folderBrowser.subfolderPath : ''}
+          subfolders={folderBrowser.subfolders}
           onDrop={({ files }) => {
             onDrop(files);
           }}
-          {selectedSubfolderPaths}
-          onSelectSubfolder={selectFolder ? onSelectSubfolder : undefined}
-          onNavigate={navigate}
+          selectedSubfolderPaths={folderBrowser.selectedSubfolderPaths}
+          onSelectSubfolder={selectFolder ? folderBrowser.selectSubfolder : undefined}
+          onNavigate={folderBrowser.navigate}
           onEdit={(asset) => {
-            // The image edited just before has yet to be taken over while its dialog is closing
-            if (!editingAsset && !replacingEditedAsset) {
-              editingAsset = asset;
-              showEditImageDialog = true;
-            }
+            editImageDialog?.edit(asset);
           }}
           onOpenSubfolder={({ path }) => {
-            navigate(getRelativePath(path, /** @type {string} */ (targetFolderPath)));
+            folderBrowser.navigate(getRelativePath(path, /** @type {string} */ (folderPath)));
           }}
         />
       {/if}
       {#if showURLInput && libraryName === 'enter-url'}
-        <EmptyState>
-          <div role="none" id="{elementIdPrefix}-url-label">
-            {kind === 'image'
-              ? _('assets_dialog.enter_image_url')
-              : _('assets_dialog.enter_file_url')}
-          </div>
-          <TextInput
-            dir="ltr"
-            bind:value={enteredURL}
-            flex
-            aria-labelledby="{elementIdPrefix}-url-label"
-            oninput={() => {
-              resetRetrieval();
-              selectedResources = getLocationResources({ libraryName, enteredURL });
-            }}
-          />
-          {#if retrievalLibraryName}
-            <div role="none" class="retrieval">
-              <Button
-                variant="tertiary"
-                label={_('assets_dialog.retrieve_url')}
-                disabled={retrieving || !isRetrievableURL(enteredURL)}
-                onclick={retrieveURL}
-              />
-              <div role="status" class="retrieval-status">
-                {#if retrieving}
-                  {_('assets_dialog.retrieving_url')}
-                {/if}
-              </div>
-              {#if retrievalError}
-                {@const key = getRetrievalErrorKey(retrievalError, kind)}
-                <Alert status="error">
-                  {_(`assets_dialog.retrieve_url_error.${key}`)}
-                </Alert>
-              {/if}
-            </div>
-          {/if}
-        </EmptyState>
+        <EnterUrlPanel
+          bind:url={enteredURL}
+          {kind}
+          maxSize={libraryConfig.max_file_size}
+          onInput={() => {
+            selectedResources = getLocationResources({ libraryName, enteredURL });
+          }}
+          onRetrieve={retrievalLibraryName ? onRetrieve : undefined}
+        />
       {/if}
       {#each enabledExternalServiceEntries as [serviceId, serviceProps] (serviceId)}
         {#if serviceProps.authType === 'widget'}
@@ -946,18 +621,14 @@
 </Dialog>
 
 {#if browsingSubfolders}
-  <CreateSubfolderDialog bind:open={showNewFolderDialog} dirPath={browsedPath} {takenNames} />
+  <CreateSubfolderDialog
+    bind:open={showNewFolderDialog}
+    dirPath={browsedPath}
+    takenNames={folderBrowser.takenNames}
+  />
 {/if}
 
-<EditImageDialog
-  bind:open={showEditImageDialog}
-  blob={editingAsset?.file}
-  name={editingAsset?.name ?? ''}
-  onSave={onImageEdited}
-  onClose={() => {
-    editingAsset = undefined;
-  }}
-/>
+<EditUnsavedImageDialog bind:this={editImageDialog} onSave={onImageEdited} />
 
 <Toast bind:show={pendingFilesRejected}>
   <Alert status="error">{_('uploading_files_failed')}</Alert>
@@ -1028,17 +699,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .retrieval {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .retrieval-status {
-    font-size: var(--sui-font-size-small);
   }
 
   .filter-tools {
