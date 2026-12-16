@@ -21,7 +21,7 @@
   import {
     getSelectionWithResource,
     trackInsertedExternalAssets,
-  } from '$lib/services/assets/browser/select-assets-dialog.svelte';
+  } from '$lib/services/assets/browser/selection.svelte';
   import { runAssetCommit } from '$lib/services/assets/data/commit';
   import { getFetchOptions, mergeUploadedExternalAssets } from '$lib/services/assets/external';
   import {

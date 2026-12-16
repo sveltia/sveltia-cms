@@ -8,7 +8,7 @@
   import SimpleImageGrid from '$lib/components/assets/browser/simple-image-grid.svelte';
   import AssetPreview from '$lib/components/assets/shared/asset-preview.svelte';
   import { getAssetKey } from '$lib/services/assets';
-  import { getSelectionWithResource } from '$lib/services/assets/browser/select-assets-dialog.svelte';
+  import { getSelectionWithResource } from '$lib/services/assets/browser/selection.svelte';
   import { isEditableImage } from '$lib/services/assets/kinds';
   import { getAssetSearchContext, getAssetSearchText } from '$lib/services/assets/search-text';
   import { getNormalizedValueCache, hasAllMatches, tokenize } from '$lib/services/search/util';

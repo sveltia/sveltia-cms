@@ -10,7 +10,6 @@
     SearchBar,
     Toast,
   } from '@sveltia/ui';
-  import { untrack } from 'svelte';
 
   import EditUnsavedImageDialog from '$lib/components/assets/browser/edit-unsaved-image-dialog.svelte';
   import EnterUrlPanel from '$lib/components/assets/browser/enter-url-panel.svelte';
@@ -23,29 +22,23 @@
   import ViewSwitcher from '$lib/components/common/page-toolbar/view-switcher.svelte';
   import { keepFocusIn } from '$lib/services/app/focus';
   import { createFolderBrowser } from '$lib/services/assets/browser/folder-browser.svelte';
+  import {
+    createLocations,
+    getDefaultLibraryFolderKey,
+  } from '$lib/services/assets/browser/locations.svelte';
   import { getPendingUploadAction } from '$lib/services/assets/browser/pending-uploads';
   import {
-    getDefaultLibraryFolderKey,
-    getInitialLibraryName,
     getInsertedResources,
     getLocationResources,
-    getRetrievalLibraryName,
     getSelectionWithEditedAsset,
-    getStockAssetProviderEntries,
-    isFolderOffered,
-    sortServicesByName,
-  } from '$lib/services/assets/browser/select-assets-dialog.svelte';
-  import { fillLibraryPrefix } from '$lib/services/assets/external/prefix';
+  } from '$lib/services/assets/browser/selection.svelte';
   import { assetsLocked } from '$lib/services/assets/folders';
   import { getRelativePath } from '$lib/services/assets/subfolders';
   import { selectAssetsView, showContentOverlay } from '$lib/services/contents/editor';
   import { checkDuplicates } from '$lib/services/contents/fields/file/duplicates.svelte';
-  import { getMediaLibraryOptions } from '$lib/services/integrations/media-libraries';
   import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
-  import { getPreferredLibraryNames } from '$lib/services/integrations/media-libraries/options';
   import { allStockAssetProviders } from '$lib/services/integrations/media-libraries/stock';
   import { normalize } from '$lib/services/search/util';
-  import { getApiKey } from '$lib/services/user/api-keys';
   import { env } from '$lib/services/user/env.svelte';
   import { SUPPORTED_IMAGE_TYPES } from '$lib/services/utils/media/image';
 
@@ -60,8 +53,9 @@
    * SelectAssetsView,
    * SelectedResource,
    * } from '$lib/types/private';
-   * @import { MediaField, MediaLibraries, StockAssetProviderName } from '$lib/types/public';
+   * @import { MediaField, StockAssetProviderName } from '$lib/types/public';
    * @import { ImageEdit } from '$lib/services/assets/image-editor/geometry';
+   * @import { LocationsOptions } from '$lib/services/assets/browser/locations.svelte';
    * @import { FolderBrowserOptions } from '$lib/services/assets/browser/folder-browser.svelte';
    */
 
@@ -142,53 +136,34 @@
         : _('assets_dialog.title.file'),
   );
   const searchTerms = $derived(normalize(rawSearchTerms));
-  const isDefaultLibraryEnabled = $derived(
-    getMediaLibraryOptions({ fieldConfig }) !== false &&
-      Object.values(assetLibraryFolderMap).some((entry) => isFolderOffered(entry, selectFolder)),
-  );
   /** Whether the URL input is offered. A folder can only be picked from the repository. */
   const showURLInput = $derived(canEnterURL && !selectFolder);
-  /** Cloud storage services offered in the dialog. */
-  const cloudServiceEntries = $derived(selectFolder ? [] : enabledCloudServiceEntries);
-  const enabledStockAssetProviderEntries = $derived(
-    getStockAssetProviderEntries({ fieldConfig, selectFolder, isDefaultLibraryEnabled }),
-  );
-  const enabledExternalServiceEntries = $derived(
-    [...cloudServiceEntries, ...enabledStockAssetProviderEntries].sort(sortServicesByName),
-  );
-  /** Names of the media libraries marked with the `default` option, in order of precedence. */
-  const preferredLibraryNames = $derived(getPreferredLibraryNames(fieldConfig));
-  /**
-   * Location a file retrieved from the URL entered goes to, the same as a file dropped on the
-   * field. Retrieving isn’t offered without one.
-   */
-  const retrievalLibraryName = $derived(
-    getRetrievalLibraryName({
+  const locations = createLocations(
+    /**
+     * Get the options of the locations.
+     * @returns {LocationsOptions} Options.
+     */
+    () => ({
       assetLibraryFolderMap,
-      isDefaultLibraryEnabled,
-      cloudServiceEntries: enabledCloudServiceEntries,
-      preferredLibraryNames,
-    }),
-  );
-  /**
-   * Name of the selected location: the first location marked with the `default` option that’s
-   * offered, or else the first location offered, until the user picks another, and again whenever
-   * the locations offered change.
-   */
-  let libraryName = $derived(
-    getInitialLibraryName({
-      assetLibraryFolderMap,
-      isDefaultLibraryEnabled,
+      enabledCloudServiceEntries,
+      fieldConfig,
+      draft,
+      locale,
       selectFolder,
-      // The files are taken over by the location, so their removal doesn’t change it
-      hasPendingFiles: untrack(() => !!pendingFiles.length),
-      cloudServiceEntries,
-      externalServiceEntries: enabledExternalServiceEntries,
-      preferredLibraryNames,
+      hasPendingFiles: !!pendingFiles.length,
     }),
   );
-  /** Key of the selected repository folder in the folder map, if one is selected. */
-  const selectedFolderKey = $derived(getDefaultLibraryFolderKey(libraryName));
+  const {
+    current: libraryName,
+    cloudServiceEntries,
+    preferredNames,
+    retrievalName,
+    folderKey: selectedFolderKey,
+    isCloud: isCloudLibrary,
+    canBrowseCloud: canBrowseCloudLibrary,
+    isStock: isStockLibrary,
+    filledPrefix,
+  } = $derived(locations);
   const isDefaultLibrary = $derived(selectedFolderKey !== undefined);
   const { config: libraryConfig } = $derived(getDefaultMediaLibraryOptions({ fieldConfig }));
   const folderBrowser = createFolderBrowser(
@@ -222,39 +197,6 @@
   /** Label of the selected folder, at the start of the breadcrumb. */
   const selectedFolderLabel = $derived(
     selectedFolder?.label || _(`assets_dialog.folder.${selectedFolderKey}`),
-  );
-  const isEnabledMediaService = $derived(
-    enabledStockAssetProviderEntries.some(
-      ([serviceId, { authType }]) =>
-        serviceId === libraryName && (authType === 'none' || !!getApiKey(libraryName)),
-    ),
-  );
-  const isCloudLibrary = $derived(
-    cloudServiceEntries.map(([serviceId]) => serviceId).includes(libraryName),
-  );
-  /** Whether the selected cloud storage service provides its own widget, like Cloudinary. */
-  const isWidgetLibrary = $derived(
-    cloudServiceEntries.some(
-      ([serviceId, { authType }]) => serviceId === libraryName && authType === 'widget',
-    ),
-  );
-  /** Field configuration for the selected service, with its `prefix` option filled, if any. */
-  const filledPrefix = $derived(
-    fillLibraryPrefix({
-      serviceId: /** @type {keyof MediaLibraries} */ (libraryName),
-      fieldConfig,
-      draft,
-      locale,
-    }),
-  );
-  /** Whether the files on the selected cloud storage service can be browsed and uploaded here. */
-  const canBrowseCloudLibrary = $derived(
-    isCloudLibrary && !isWidgetLibrary && !filledPrefix.unresolved,
-  );
-  const isStockLibrary = $derived(
-    enabledStockAssetProviderEntries
-      .map(([serviceId]) => serviceId)
-      .includes(/** @type {any} */ (libraryName)),
   );
 
   /**
@@ -311,9 +253,9 @@
    */
   const onRetrieve = async (file) => {
     // Retrieving isn’t offered without a destination
-    const destination = /** @type {string} */ (retrievalLibraryName);
+    const destination = /** @type {string} */ (retrievalName);
 
-    libraryName = destination;
+    locations.current = destination;
     folderBrowser.goToRoot();
     selectedResources = [];
 
@@ -323,7 +265,7 @@
       // The user declined to replace an existing file with the same name, so the URL entered is
       // selected again, to be inserted as is or retrieved under another name later
       if (!selectedResources.length) {
-        libraryName = 'enter-url';
+        locations.current = 'enter-url';
         selectedResources = getLocationResources({ libraryName, enteredURL });
       }
     } else {
@@ -398,7 +340,7 @@
       libraryName,
       cloudServiceEntries,
       canUpload: !!externalAssetsPanel?.canUpload(),
-      preferredLibraryNames,
+      preferredLibraryNames: preferredNames,
     });
 
     if (action.type === 'upload') {
@@ -406,7 +348,7 @@
       /** @type {ExternalAssetsPanel} */ (externalAssetsPanel).uploadFiles(pendingFiles);
       pendingFiles = [];
     } else if (action.type === 'switch') {
-      libraryName = action.serviceId;
+      locations.current = action.serviceId;
     } else if (action.type === 'reject') {
       pendingFiles = [];
       pendingFilesRejected = true;
@@ -507,7 +449,7 @@
         {_('assets_dialog.upload_destination', { values: { path: redirectedUploadPath } })}
       </div>
     {/if}
-    {#if isEnabledMediaService}
+    {#if locations.isStockReady}
       {@const { showServiceLink, serviceLabel, serviceURL } =
         allStockAssetProviders[/** @type {StockAssetProviderName} */ (libraryName)]}
       {#if showServiceLink}
@@ -522,14 +464,14 @@
       <LocationSelector
         {libraryName}
         {assetLibraryFolderMap}
-        showRepository={isDefaultLibraryEnabled}
+        showRepository={locations.repositoryEnabled}
         {selectFolder}
         {cloudServiceEntries}
         {showURLInput}
-        stockAssetProviderEntries={enabledStockAssetProviderEntries}
+        stockAssetProviderEntries={locations.stockProviderEntries}
         controlsId="{elementIdPrefix}-content-pane"
         onChange={(name) => {
-          libraryName = name;
+          locations.current = name;
           // Files dropped on the field were meant for the location first offered
           pendingFiles = [];
           folderBrowser.goToRoot();
@@ -587,10 +529,10 @@
           onInput={() => {
             selectedResources = getLocationResources({ libraryName, enteredURL });
           }}
-          onRetrieve={retrievalLibraryName ? onRetrieve : undefined}
+          onRetrieve={retrievalName ? onRetrieve : undefined}
         />
       {/if}
-      {#each enabledExternalServiceEntries as [serviceId, serviceProps] (serviceId)}
+      {#each locations.externalServiceEntries as [serviceId, serviceProps] (serviceId)}
         {#if serviceProps.authType === 'widget'}
           <WidgetPanel
             {serviceId}

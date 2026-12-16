@@ -5,7 +5,7 @@ import {
   getPickedFolderPublicPaths,
   getRedirectedUploadFolder,
   getUploadTarget,
-} from '$lib/services/assets/browser/select-assets-dialog.svelte';
+} from '$lib/services/assets/browser/folder-helpers';
 import { hasFixedPath } from '$lib/services/assets/fixed-path';
 import { revokeBlobURLIfNeeded } from '$lib/services/assets/info';
 import { isCmsFolderPath } from '$lib/services/assets/reserved';

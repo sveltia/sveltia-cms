@@ -11,7 +11,7 @@
   import {
     getDefaultLibraryName,
     isFolderOffered,
-  } from '$lib/services/assets/browser/select-assets-dialog.svelte';
+  } from '$lib/services/assets/browser/locations.svelte';
   import {
     activated as cloudinaryActivated,
     dialogOpen as cloudinaryDialogOpen,
