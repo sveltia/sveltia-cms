@@ -50,6 +50,20 @@ describe('getEntryCollectionContexts()', () => {
     expect(getCollectionFilesByEntry).toHaveBeenCalledOnce();
   });
 
+  test('looks in the given collections only', () => {
+    const posts = /** @type {any} */ ({ name: 'posts' });
+    const pages = /** @type {any} */ ({ name: 'pages' });
+
+    vi.mocked(getAssociatedCollections).mockReturnValue([posts, pages]);
+    vi.mocked(getCollectionFilesByEntry).mockReturnValue([]);
+    vi.mocked(isCollectionIndexFile).mockReturnValue(false);
+
+    expect(getEntryCollectionContexts(entry, [pages]).toArray()).toEqual([
+      { collection: pages, isIndexFile: false },
+    ]);
+    expect(getAssociatedCollections).not.toHaveBeenCalled();
+  });
+
   test('gives nothing for an entry in no collection', () => {
     vi.mocked(getAssociatedCollections).mockReturnValue([]);
     expect(getEntryCollectionContexts(entry).toArray()).toEqual([]);

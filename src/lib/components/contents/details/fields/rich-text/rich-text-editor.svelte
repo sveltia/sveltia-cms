@@ -19,6 +19,7 @@
     getFieldEditorContext,
     isInEditorComponent,
   } from '$lib/services/contents/editor/field-context';
+  import { trackInlineEditing } from '$lib/services/contents/editor/inline-editing.svelte';
   import { trackPendingWhile } from '$lib/services/contents/editor/pending.svelte';
   import { getField } from '$lib/services/contents/entry/fields';
   import { getMediaFieldAssetOptions } from '$lib/services/contents/fields/file/resources';
@@ -31,6 +32,10 @@
   import { IMAGE_COMPONENT_IDS } from '$lib/services/contents/fields/rich-text/components/definitions';
   import { createImageInsertion } from '$lib/services/contents/fields/rich-text/image-insertion.svelte';
   import { getImageSrcFieldConfig } from '$lib/services/contents/fields/rich-text/image-uploads';
+  import {
+    getLinkSuggestions,
+    hasLinkablePages,
+  } from '$lib/services/contents/fields/rich-text/link-suggestions';
   import {
     getAvailableComponentDefs,
     getEditorComponentNames,
@@ -98,6 +103,10 @@
    * Whether the editor has yet to write a change made by the user back to {@link inputValue}.
    */
   let pending = $state(false);
+  /**
+   * Whether the focus is in the floating link editor, shown below a link or the selected text.
+   */
+  let linkEditorFocused = $state(false);
 
   const {
     // Field type-specific options
@@ -258,9 +267,23 @@
   // once it has been processed, which can take a while, e.g. converting a large HEIC photo, so a
   // save or a locale switch has to wait for that as well
   trackPendingWhile(() => pending || imageInsertion.processing);
+
+  // Let the Escape key dismiss the link suggestions or the link editor instead of closing the entry
+  // editor
+  trackInlineEditing(() => linkEditorFocused);
 </script>
 
-<div role="none" class="wrapper" bind:this={wrapper}>
+<div
+  role="none"
+  class="wrapper"
+  bind:this={wrapper}
+  onfocusin={({ target }) => {
+    linkEditorFocused = !!(/** @type {HTMLElement} */ (target).closest('.floating-link-editor'));
+  }}
+  onfocusout={() => {
+    linkEditorFocused = false;
+  }}
+>
   {#await sleep() then}
     <!--
       Reset the editor when the configuration changes. It happens when fields are reordered or
@@ -277,6 +300,9 @@
         components={imageInsertion.editorComponents}
         {useEmojiAutocomplete}
         {useMarkdownShortcuts}
+        getLinkSuggestions={hasLinkablePages(cmsConfig.current)
+          ? (/** @type {string} */ query) => getLinkSuggestions({ query, locale })
+          : undefined}
         {minimal}
         {multiline}
         bind:value={inputValue}

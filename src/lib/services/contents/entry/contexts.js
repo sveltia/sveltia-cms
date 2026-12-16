@@ -23,16 +23,16 @@ import { getAssociatedCollections } from '$lib/services/contents/entry/collectio
  * looked up in each of them. The contexts are produced lazily, so a caller looking for the first
  * one that matches doesn’t look up the files of the remaining collections.
  * @param {Entry} entry Entry.
+ * @param {InternalCollection[]} [collections] Collections to look in. Defaults to all the ones the
+ * entry belongs to.
  * @returns {IteratorObject<EntryCollectionContext>} Contexts.
  */
-export const getEntryCollectionContexts = (entry) =>
-  getAssociatedCollections(entry)
-    .values()
-    .flatMap((collection) => {
-      const isIndexFile = isCollectionIndexFile(collection, entry);
-      const collectionFiles = getCollectionFilesByEntry(collection, entry);
+export const getEntryCollectionContexts = (entry, collections = getAssociatedCollections(entry)) =>
+  collections.values().flatMap((collection) => {
+    const isIndexFile = isCollectionIndexFile(collection, entry);
+    const collectionFiles = getCollectionFilesByEntry(collection, entry);
 
-      return collectionFiles.length
-        ? collectionFiles.map((collectionFile) => ({ collection, collectionFile, isIndexFile }))
-        : [{ collection, isIndexFile }];
-    });
+    return collectionFiles.length
+      ? collectionFiles.map((collectionFile) => ({ collection, collectionFile, isIndexFile }))
+      : [{ collection, isIndexFile }];
+  });

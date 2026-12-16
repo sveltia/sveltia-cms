@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { customComponentRegistry } from '$lib/services/api/registries';
@@ -7,7 +7,7 @@ import { cmsConfig } from '$lib/services/config';
 import { trackPendingFieldUpdate } from '$lib/services/contents/editor/pending';
 import { processResource } from '$lib/services/contents/fields/file/process';
 import { allCloudStorageServices } from '$lib/services/integrations/media-libraries/cloud';
-import { createMockImageFile, initTestConfig } from '$lib/test/config';
+import { createMockEntry, createMockImageFile, initTestConfig, setEntries } from '$lib/test/config';
 import { createMockDraft } from '$lib/test/draft';
 import { createMockCloudService, createMockExternalAsset } from '$lib/test/factories';
 import { renderFieldEditor } from '$lib/test/field.svelte';
@@ -144,6 +144,50 @@ describe('RichTextEditor', () => {
     const textarea = /** @type {HTMLTextAreaElement} */ (container.querySelector('textarea'));
 
     expect(textarea.dir).toBe('rtl');
+  });
+
+  test('suggests the pages of the site for a link', async () => {
+    await initTestConfig({
+      collections: [
+        {
+          name: 'posts',
+          folder: 'content/posts',
+          preview_path: 'blog/{{slug}}',
+          fields: [
+            { name: 'title', widget: 'string' },
+            { name: 'body', widget: 'richtext' },
+          ],
+        },
+      ],
+    });
+    setEntries([
+      createMockEntry({ slug: 'hello', content: { _default: { title: 'Hello World' } } }),
+    ]);
+    onTestFinished(() => {
+      setEntries([]);
+    });
+
+    const { props } = await renderEditor('');
+
+    await page.getByRole('textbox').click();
+    await page.getByRole('button', { name: 'Link' }).click();
+
+    const url = page.getByRole('combobox', { name: 'URL' });
+
+    await expect.element(url).toHaveFocus();
+    await url.fill('world');
+    await page.getByRole('option', { name: /Hello World/ }).click();
+    await expect.element(url).toHaveValue('/blog/hello');
+    await page.getByRole('button', { name: 'Insert', exact: true }).click();
+    await expect.poll(() => props.currentValue).toBe('[Hello World](/blog/hello)');
+  });
+
+  test('has a plain URL field for a link without pages to suggest', async () => {
+    await renderEditor('');
+    await page.getByRole('textbox').click();
+    await page.getByRole('button', { name: 'Link' }).click();
+    await expect.element(page.getByRole('textbox', { name: 'URL' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
   });
 
   test('stores the edited content as Markdown', async () => {

@@ -7,9 +7,9 @@
 <script>
   import { _ } from '@sveltia/i18n';
   import { Button, Icon, TextInput } from '@sveltia/ui';
-  import { tick, untrack } from 'svelte';
+  import { tick } from 'svelte';
 
-  import { activeInlineEditors } from '$lib/services/contents/editor';
+  import { trackInlineEditing } from '$lib/services/contents/editor/inline-editing.svelte';
 
   /**
    * @typedef {object} Props
@@ -105,21 +105,8 @@
     }
   };
 
-  $effect(() => {
-    if (!editing) {
-      return undefined;
-    }
-
-    // Let the Escape key cancel the editing instead of closing the entry editor. The count is read
-    // to be updated, which must not make it a dependency, or the effect would loop
-    untrack(() => {
-      activeInlineEditors.current += 1;
-    });
-
-    return () => {
-      activeInlineEditors.current -= 1;
-    };
-  });
+  // Let the Escape key cancel the editing instead of closing the entry editor
+  trackInlineEditing(() => editing);
 </script>
 
 <div role="none" class="editable-text">

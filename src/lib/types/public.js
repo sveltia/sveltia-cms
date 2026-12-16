@@ -1847,7 +1847,8 @@
  * option.
  * @property {string} [preview_path] Preview URL path template, appended to the site URL or the
  * deploy preview URL to link to the entry. Without it, a published entry has no link, while an
- * unpublished Editorial Workflow entry links to the root of its deploy preview. See the
+ * unpublished Editorial Workflow entry links to the root of its deploy preview. The entry’s path is
+ * also suggested when a link is added in a rich text editor. See the
  * [documentation](https://sveltiacms.app/docs/workflows/deploy-previews) for details.
  * @property {string} [preview_path_date_field] Name of a top-level DateTime field used to fill the
  * date and time tags in `preview_path`. Default: the first DateTime field.
@@ -2197,8 +2198,9 @@
  * @property {I18nOptions | boolean} [i18n] I18n options. Default: `false`.
  * @property {string} [preview_path] Preview URL path template, appended to the site URL or the
  * deploy preview URL to link to the entry. Without it, a published entry has no link, while an
- * unpublished Editorial Workflow entry links to the root of its deploy preview. For a file
- * collection, define it on each file instead. See the
+ * unpublished Editorial Workflow entry links to the root of its deploy preview. The paths of the
+ * entries are also suggested when a link is added in a rich text editor. For a file collection,
+ * define it on each file instead. See the
  * [documentation](https://sveltiacms.app/docs/workflows/deploy-previews) for details.
  * @property {string} [preview_path_date_field] Name of a top-level DateTime field used to fill the
  * date and time tags in `preview_path`. Default: the first DateTime field. For a file collection,
