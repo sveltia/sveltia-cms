@@ -159,7 +159,7 @@ test('moves a file to another folder of the bucket', async ({ cms, page }) => {
   await dialog.getByRole('button', { name: 'Move' }).click();
 
   await expect.poll(() => s3.objects.get('uploads/trips/forest.png')?.body).toEqual(FOREST);
-  expect(s3.objects.has('uploads/forest.png')).toBe(false);
+  await expect.poll(() => s3.objects.has('uploads/forest.png')).toBe(false);
   await expect.poll(() => listedAssets(page)).toEqual(['trips']);
 });
 
@@ -218,5 +218,5 @@ test('moves a file dropped on a subfolder of the bucket', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Move' }).click();
 
   await expect.poll(() => s3.objects.get('uploads/trips/forest.png')?.body).toEqual(FOREST);
-  expect(s3.objects.has('uploads/forest.png')).toBe(false);
+  await expect.poll(() => s3.objects.has('uploads/forest.png')).toBe(false);
 });

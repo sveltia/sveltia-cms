@@ -146,7 +146,9 @@ test('deletes the metadata left behind where a new asset is uploaded', async ({ 
 
   await expect.poll(() => cms.readRepoFile('static/uploads/kite.png')).toEqual(kite);
   // The new image doesn’t take over the credit of the one deleted outside the CMS
-  expect((await cms.readRepo())['.sveltia/media/static/uploads/kite.png.json']).toBeUndefined();
+  await expect
+    .poll(async () => (await cms.readRepo())['.sveltia/media/static/uploads/kite.png.json'])
+    .toBeUndefined();
   expect((await cms.readRepo())['.sveltia/media/static/uploads/sunset.png.json']).toBe(
     SUNSET_METADATA,
   );
@@ -272,7 +274,9 @@ test.describe('with the metadata option', () => {
     await dialog.getByRole('button', { name: 'Replace' }).click();
 
     await expect.poll(() => cms.readRepoFile('static/uploads/sunset.png')).toEqual(newSunset);
-    expect((await cms.readRepo())['.sveltia/media/static/uploads/sunset.png.json']).toBeUndefined();
+    await expect
+      .poll(async () => (await cms.readRepo())['.sveltia/media/static/uploads/sunset.png.json'])
+      .toBeUndefined();
   });
 });
 

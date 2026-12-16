@@ -230,7 +230,7 @@ test.describe('Amazon S3', () => {
       await dialog.getByRole('button', { name: 'Rename' }).click();
 
       await expect.poll(() => s3.objects.get('uploads/dusk.png')?.body).toEqual(SUNSET);
-      expect(s3.objects.has('uploads/sunset.png')).toBe(false);
+      await expect.poll(() => s3.objects.has('uploads/sunset.png')).toBe(false);
       await expect(page.getByRole('row', { name: 'dusk.png' })).toBeVisible();
     });
 
@@ -246,7 +246,7 @@ test.describe('Amazon S3', () => {
       await dialog.getByRole('textbox').fill('route.png');
       await dialog.getByRole('button', { name: 'Rename' }).click();
       await expect.poll(() => s3.objects.has('uploads/trips/route.png')).toBe(true);
-      expect(s3.objects.has('uploads/trips/map.png')).toBe(false);
+      await expect.poll(() => s3.objects.has('uploads/trips/map.png')).toBe(false);
       await expect
         .poll(async () => (await cms.readRepo())['content/posts/hike.md'])
         .toBe(`---\ntitle: Hike\ncover: ${S3_URL}/uploads/trips/route.png\n---\n`);
@@ -271,7 +271,7 @@ test.describe('Amazon S3', () => {
       await dialog.getByRole('textbox').fill('travel');
       await dialog.getByRole('button', { name: 'Rename' }).click();
       await expect.poll(() => s3.objects.has('uploads/travel/map.png')).toBe(true);
-      expect(s3.objects.has('uploads/trips/map.png')).toBe(false);
+      await expect.poll(() => s3.objects.has('uploads/trips/map.png')).toBe(false);
       await expect
         .poll(async () => (await cms.readRepo())['content/posts/hike.md'])
         .toBe(`---\ntitle: Hike\ncover: ${S3_URL}/uploads/travel/map.png\n---\n`);
@@ -695,7 +695,7 @@ test.describe('Azure Blob Storage', () => {
       .getByRole('button', { name: 'Rename' })
       .click();
     await expect.poll(() => azure.objects.get('blog/dusk.png')?.body).toEqual(SUNSET);
-    expect(azure.objects.has('blog/sunset.png')).toBe(false);
+    await expect.poll(() => azure.objects.has('blog/sunset.png')).toBe(false);
 
     await page.getByRole('row', { name: 'dusk.png' }).click();
     await page.getByRole('button', { name: 'Delete Selected Asset' }).click();
