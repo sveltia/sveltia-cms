@@ -3,7 +3,6 @@ import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { globalAssetFolder } from '$lib/services/assets/folders';
-import { activeInlineEditors } from '$lib/services/contents/editor';
 import { createMockAsset, createMockImageFile, initTestConfig, setAssets } from '$lib/test/config';
 import { expectFileNameSelected } from '$lib/test/dialog';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
@@ -134,9 +133,6 @@ describe('FileEditorItem', () => {
     const input = page.getByRole('textbox');
 
     await expectFileNameSelected(input, 'new photo.png');
-    // The Escape key is for the editor
-    expect(activeInlineEditors.current).toBe(1);
-
     await input.fill('Renamed Photo.png');
     await userEvent.keyboard('{Enter}');
 
@@ -145,7 +141,6 @@ describe('FileEditorItem', () => {
       .element(page.getByRole('textbox'))
       .toHaveTextContent('/static/uploads/Renamed Photo.png');
     expect(draft.files[blobURL].file.name).toBe('Renamed Photo.png');
-    expect(activeInlineEditors.current).toBe(0);
   });
 
   test('slugifies the new name with the `slugify_filename` option', async () => {

@@ -1,8 +1,6 @@
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-
-import { activeInlineEditors } from '$lib/services/contents/editor';
 
 import EditableText from './editable-text.svelte';
 
@@ -45,15 +43,12 @@ describe('EditableText', () => {
     await expect.element(input).toHaveValue('photo.png');
     await expect.element(input).toHaveFocus();
     expect(props.editing).toBe(true);
-    // The Escape key cancels the editing rather than closing the entry editor
-    expect(activeInlineEditors.current).toBe(1);
 
     await input.fill('image.png');
     await page.getByRole('button', { name: 'Done' }).click();
 
     expect(props.onApply).toHaveBeenCalledExactlyOnceWith('image.png');
     await expect.poll(() => props.editing).toBe(false);
-    expect(activeInlineEditors.current).toBe(0);
   });
 
   test('starts editing with the given text and selection', async () => {
@@ -77,6 +72,69 @@ describe('EditableText', () => {
     const element = /** @type {HTMLInputElement} */ (input.element());
 
     expect([element.selectionStart, element.selectionEnd]).toEqual([0, 5]);
+  });
+
+  test('uses up the Escape key on its buttons as well, then leaves it alone', async () => {
+    const props = await renderEditableText();
+    const onKeyDown = vi.fn();
+
+    // The Back button of the entry editor
+    window.addEventListener('keydown', onKeyDown);
+    onTestFinished(() => {
+      window.removeEventListener('keydown', onKeyDown);
+    });
+
+    await page.getByRole('button', { name: 'Rename' }).click();
+
+    /** @type {HTMLElement} */ (page.getByRole('button', { name: 'Done' }).element()).focus();
+    await userEvent.keyboard('{Escape}');
+    await expect.poll(() => props.editing).toBe(false);
+    expect(props.onApply).not.toHaveBeenCalled();
+    expect(onKeyDown).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Escape}');
+    expect(onKeyDown).toHaveBeenCalledOnce();
+  });
+
+  test('cancels with the Escape key once the focus has left, unless it’s in a dialog', async () => {
+    const props = await renderEditableText();
+    const onKeyDown = vi.fn();
+    const dialog = document.createElement('dialog');
+
+    window.addEventListener('keydown', onKeyDown);
+    document.body.append(dialog);
+    onTestFinished(() => {
+      window.removeEventListener('keydown', onKeyDown);
+      dialog.remove();
+    });
+
+    await page.getByRole('button', { name: 'Rename' }).click();
+    await expect.element(page.getByRole('textbox')).toHaveFocus();
+
+    // A confirmation dialog, say
+    dialog.showModal();
+    await userEvent.keyboard('{Escape}');
+    expect(props.editing).toBe(true);
+    expect(onKeyDown).toHaveBeenCalledOnce();
+
+    /** @type {HTMLElement} */ (document.activeElement).blur();
+    expect(document.activeElement).toBe(document.body);
+    await userEvent.keyboard('{Escape}');
+    await expect.poll(() => props.editing).toBe(false);
+    expect(onKeyDown).toHaveBeenCalledOnce();
+  });
+
+  test('doesn’t apply the text with the Enter key that commits an IME conversion', async () => {
+    const props = await renderEditableText();
+
+    await page.getByRole('button', { name: 'Rename' }).click();
+
+    // Safari sends it once the composition has ended, with the `keyCode` of `229`
+    page
+      .getByRole('textbox')
+      .element()
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true }));
+    expect(props.onApply).not.toHaveBeenCalled();
+    expect(props.editing).toBe(true);
   });
 
   test('applies the text with the Enter key, and cancels with the Escape key', async () => {

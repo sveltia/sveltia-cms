@@ -38,11 +38,7 @@
   import { getReferencedPendingEntrySet } from '$lib/services/contents/draft/pending-entries';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { canResetEntry } from '$lib/services/contents/draft/update/reset';
-  import {
-    activeInlineEditors,
-    copyFromLocaleToast,
-    listItemClipboardToast,
-  } from '$lib/services/contents/editor';
+  import { copyFromLocaleToast, listItemClipboardToast } from '$lib/services/contents/editor';
   import { goBackFromEntryEditor } from '$lib/services/contents/editor/back';
   import { fieldUpdatePending } from '$lib/services/contents/editor/pending';
   import { createResetMenuState } from '$lib/services/contents/editor/reset-menu.svelte';
@@ -374,7 +370,7 @@
 <Toolbar variant="primary" ariaLabel={_('primary')}>
   <BackButton
     aria-label={_('cancel_editing')}
-    useShortcut={prefs.closeWithEscape && !activeInlineEditors.current}
+    useShortcut={prefs.closeWithEscape}
     onclick={() => {
       goBackFromEntryEditor(collectionName);
     }}

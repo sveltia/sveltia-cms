@@ -118,6 +118,35 @@ test('dismisses the suggestions, the link editor and the entry editor in turn wi
   await expect(editor).toBeHidden();
 });
 
+test('dismisses the popup of a link and the emoji suggestions with Escape first', async ({
+  page,
+}) => {
+  const editor = getEditor(page);
+  const body = editor.getByRole('textbox', { name: 'Body' });
+
+  await selectText(body, 'our history');
+
+  const url = await openURLField(page);
+
+  await url.fill('/our-history');
+  await url.press('Enter');
+
+  // The caret is still on the link, whose popup shows the URL
+  const popup = page.getByRole('group', { name: 'Link' });
+
+  await expect(popup.getByRole('link', { name: '/our-history' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(popup).toBeHidden();
+  await expect(editor).toBeVisible();
+
+  await body.press('ControlOrMeta+End');
+  await page.keyboard.type(' :smi');
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox')).toBeHidden();
+  await expect(editor).toBeVisible();
+});
+
 test('links to the page whose title is being typed with the buttons too', async ({ cms, page }) => {
   const editor = getEditor(page);
   const body = editor.getByRole('textbox', { name: 'Body' });

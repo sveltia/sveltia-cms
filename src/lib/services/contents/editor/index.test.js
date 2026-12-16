@@ -7,7 +7,6 @@ import {
 } from '$lib/services/api/registries';
 
 import {
-  activeInlineEditors,
   copyFromLocaleToast,
   editorFirstPane,
   editorSecondPane,
@@ -22,7 +21,6 @@ describe('editor/index', () => {
     // Reset all stores to their initial values
     showContentOverlay.current = false;
     showDuplicateToast.current = false;
-    activeInlineEditors.current = 0;
     translatorApiKeyDialogState.current = { show: false, multiple: false };
     copyFromLocaleToast.current = {
       id: undefined,
@@ -70,22 +68,6 @@ describe('editor/index', () => {
       showDuplicateToast.current = true;
       showDuplicateToast.current = false;
       expect(showDuplicateToast.current).toBe(false);
-    });
-  });
-
-  describe('activeInlineEditors', () => {
-    it('should initialize as zero', () => {
-      expect(activeInlineEditors.current).toBe(0);
-    });
-
-    it('should count multiple active editors', () => {
-      activeInlineEditors.current += 1;
-      activeInlineEditors.current += 1;
-      expect(activeInlineEditors.current).toBe(2);
-      activeInlineEditors.current -= 1;
-      expect(activeInlineEditors.current).toBe(1);
-      activeInlineEditors.current -= 1;
-      expect(activeInlineEditors.current).toBe(0);
     });
   });
 

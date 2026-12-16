@@ -7,9 +7,8 @@
 <script>
   import { _ } from '@sveltia/i18n';
   import { Button, Icon, TextInput } from '@sveltia/ui';
+  import { matchesShortcuts } from '@sveltia/utils/events';
   import { tick } from 'svelte';
-
-  import { trackInlineEditing } from '$lib/services/contents/editor/inline-editing.svelte';
 
   /**
    * @typedef {object} Props
@@ -63,6 +62,9 @@
     onApply = undefined,
   } = $props();
 
+  /** @type {HTMLElement | undefined} */
+  let wrapper = $state();
+
   /** @type {HTMLButtonElement | undefined} */
   let editButton = $state();
   /** @type {HTMLElement | undefined} */
@@ -105,11 +107,30 @@
     }
   };
 
-  // Let the Escape key cancel the editing instead of closing the entry editor
-  trackInlineEditing(() => editing);
+  /**
+   * Cancel the editing with the Escape key, wherever the focus is, as it may have left the text
+   * field, e.g. with a click on a blank area. The key is used up, so it doesn’t also close the
+   * entry editor.
+   * @param {KeyboardEvent} event `keydown` event.
+   */
+  const onKeyDown = (event) => {
+    if (
+      editing &&
+      !event.defaultPrevented &&
+      matchesShortcuts(event, 'Escape') &&
+      // A dialog opened meanwhile, such as a confirmation, takes the key itself
+      /** @type {Element} */ (event.target).closest('dialog') === wrapper?.closest('dialog')
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      stopEditing();
+    }
+  };
 </script>
 
-<div role="none" class="editable-text">
+<svelte:document onkeydown={onKeyDown} />
+
+<div role="none" class="editable-text" bind:this={wrapper} onkeydown={onKeyDown}>
   {#if editing}
     <TextInput
       {id}
@@ -123,19 +144,10 @@
       aria-labelledby={ariaLabelledby}
       aria-errormessage={ariaErrormessage}
       onkeydown={(/** @type {KeyboardEvent} */ event) => {
-        const { key, isComposing } = event;
-
-        // Ignore the Enter key while the user is typing with an IME
-        if (isComposing || !(key === 'Enter' || key === 'Escape')) {
-          return;
-        }
-
-        event.preventDefault();
-        event.stopPropagation();
-
-        if (key === 'Escape') {
-          stopEditing();
-        } else {
+        // Ignore the key while the user is typing with an IME
+        if (matchesShortcuts(event, 'Enter')) {
+          event.preventDefault();
+          event.stopPropagation();
           apply();
         }
       }}
