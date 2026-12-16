@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   browsedDirPath,
   browsingCmsFolder,
+  canAddAssets,
   formatSubfolderName,
   getAssetsInDir,
   getFolderBreadcrumbItems,
@@ -24,20 +25,25 @@ import {
  * @import { AssetFolderInfo } from '$lib/types/private';
  */
 
-const { _allAssetFolders, _selectedAssetFolder, _gitConfigFiles, _config } = vi.hoisted(() => ({
-  /** @type {{ current: any[] }} */
-  _allAssetFolders: { current: [] },
-  /** @type {{ current: any }} */
-  _selectedAssetFolder: { current: undefined },
-  /** @type {{ current: any[] }} */
-  _gitConfigFiles: { current: [] },
-  /** @type {Record<string, any>} */
-  _config: {},
-}));
+const { _allAssetFolders, _assetsLocked, _selectedAssetFolder, _gitConfigFiles, _config } =
+  vi.hoisted(() => ({
+    /** @type {{ current: any[] }} */
+    _allAssetFolders: { current: [] },
+    _assetsLocked: { current: false },
+    /** @type {{ current: any }} */
+    _selectedAssetFolder: { current: undefined },
+    /** @type {{ current: any[] }} */
+    _gitConfigFiles: { current: [] },
+    /** @type {Record<string, any>} */
+    _config: {},
+  }));
 
 vi.mock('$lib/services/assets/folders', () => ({
   allAssetFolders: _allAssetFolders,
+  assetsLocked: _assetsLocked,
+  canCreateAsset: vi.fn((/** @type {any} */ folder) => !!folder && !folder.readonly),
   selectedAssetFolder: _selectedAssetFolder,
+  targetAssetFolder: _selectedAssetFolder,
 }));
 
 vi.mock('$lib/services/backends/git/shared/config', () => ({
@@ -73,6 +79,7 @@ const createAsset = (path) => ({ path, name: path.split('/').pop() });
 describe('assets/subfolders', () => {
   beforeEach(() => {
     _allAssetFolders.current = [];
+    _assetsLocked.current = false;
     _selectedAssetFolder.current = undefined;
     _gitConfigFiles.current = [];
     _config.slugify_filename = false;
@@ -217,6 +224,28 @@ describe('assets/subfolders', () => {
 
       selectedSubfolderPath.current = 'admin/js';
       expect(browsingCmsFolder.current).toBe(true);
+    });
+  });
+
+  describe('canAddAssets', () => {
+    it('should be true for a folder that takes assets', () => {
+      expect(canAddAssets.current).toBe(false);
+
+      _selectedAssetFolder.current = createFolder();
+      expect(canAddAssets.current).toBe(true);
+    });
+
+    it('should be false for a read-only folder, while locked, or in a CMS folder', () => {
+      _selectedAssetFolder.current = createFolder({ readonly: true });
+      expect(canAddAssets.current).toBe(false);
+
+      _selectedAssetFolder.current = createFolder({ internalPath: 'static' });
+      _assetsLocked.current = true;
+      expect(canAddAssets.current).toBe(false);
+
+      _assetsLocked.current = false;
+      selectedSubfolderPath.current = 'admin';
+      expect(canAddAssets.current).toBe(false);
     });
   });
 

@@ -26,7 +26,7 @@
     listedExternalAssets,
   } from '$lib/services/assets/external/view';
   import { externalAssetsLocked } from '$lib/services/assets/folders';
-  import { getReadonlyMessage } from '$lib/services/config/readonly';
+  import { getExternalAssetsReadonlyMessage } from '$lib/services/config/readonly';
   import { env } from '$lib/services/user/env.svelte';
 
   /**
@@ -46,6 +46,7 @@
       : [],
   );
   const assets = $derived(selectedOrFocusedExternalAssets.current);
+  const readonlyMessage = $derived(getExternalAssetsReadonlyMessage());
   // The floating button on a small screen is left out when it can’t be used, or when the empty list
   // has an Upload button of its own
   const uploadShown = $derived(
@@ -55,9 +56,9 @@
 </script>
 
 <!-- A service with its own widget is managed there, which can’t be prevented here -->
-{#if service.authType !== 'widget' && externalAssetsLocked.current}
+{#if service.authType !== 'widget' && readonlyMessage}
   <PaneInfobar>
-    {getReadonlyMessage('asset_library')}
+    {readonlyMessage}
   </PaneInfobar>
 {/if}
 <PrimaryToolbar

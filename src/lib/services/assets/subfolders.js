@@ -1,7 +1,13 @@
 import { compare } from '@sveltia/utils/string';
 
 import { hasFixedPath } from '$lib/services/assets/fixed-path';
-import { allAssetFolders, selectedAssetFolder } from '$lib/services/assets/folders';
+import {
+  allAssetFolders,
+  assetsLocked,
+  canCreateAsset,
+  selectedAssetFolder,
+  targetAssetFolder,
+} from '$lib/services/assets/folders';
 import { isCmsFolderName, isCmsFolderPath } from '$lib/services/assets/reserved';
 import { ALL_ASSETS_FOLDER_PATH } from '$lib/services/assets/route';
 import { allAssets } from '$lib/services/assets/state';
@@ -149,6 +155,21 @@ export const browsedDirPath = createDerivedState(() => {
  */
 export const browsingCmsFolder = createDerivedState(() =>
   isCmsFolderPath(browsedDirPath.current ?? ''),
+);
+
+/**
+ * Whether files can be uploaded to, or a folder created in, the location being browsed in the Asset
+ * Library. Either commits straight to the configured branch rather than going through review, so
+ * it’s not possible while the library is locked, as for an Open Authoring contributor: see
+ * {@link assetsLocked}. An asset attached to an entry is committed with that entry, so it’s
+ * unaffected. Nor can anything be added to a folder that doesn’t take assets, or to one the CMS
+ * itself is served from.
+ */
+export const canAddAssets = createDerivedState(
+  () =>
+    !assetsLocked.current &&
+    canCreateAsset(targetAssetFolder.current) &&
+    !browsingCmsFolder.current,
 );
 
 /**

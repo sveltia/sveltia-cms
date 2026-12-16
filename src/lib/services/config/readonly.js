@@ -107,45 +107,75 @@ export const isDraftReadonly = (draft) =>
   isDraftLockedByOthers(draft);
 
 /**
- * Get the message that says something is read-only. The whole CMS being read-only is what users
- * most need to know, e.g. during maintenance, so that message takes precedence. Otherwise a target
- * made read-only with the `readonly` option gets the message for its scope, and one that is only
- * read-only because the user can’t push to the branch gets a message naming the branch. An asset
- * folder gets the message for the whole Asset Library only when neither applies, as that message
- * says files can still be uploaded with an entry. The `asset_library` scope is for the cloud
- * storage services, which the branch has nothing to do with.
- * @param {'collection' | 'entry' | 'asset_folder' | 'asset_library'} scope What is read-only.
- * @param {object} [target] What is read-only.
- * @param {Collection} [target.collection] Collection of the collection or entry.
- * @param {CollectionFile} [target.collectionFile] Collection file of the entry.
- * @param {AssetFolderInfo} [target.folder] Asset folder.
- * @returns {string} Message.
+ * Get the message that says nothing in the CMS can be changed by the user, because the whole CMS is
+ * read-only, or because they’re a viewer. The whole CMS being read-only is what users most need to
+ * know, e.g. during maintenance, so that message takes precedence.
+ * @returns {string | undefined} Message, or `undefined` if neither is the case.
  */
-export const getReadonlyMessage = (scope, { collection, collectionFile, folder } = {}) => {
+const getSiteReadonlyMessage = () => {
   if (cmsConfig.current?.readonly) {
     return _('readonly_cms');
   }
 
-  if (isViewer()) {
-    return _('readonly_role');
+  return isViewer() ? _('readonly_role') : undefined;
+};
+
+/**
+ * Get the message that says a collection or entry is read-only. See {@link getSiteReadonlyMessage}
+ * for the messages that take precedence. Otherwise a target made read-only with the `readonly`
+ * option gets the message for its scope, and one that is only read-only because the user can’t push
+ * to the branch gets a message naming the branch.
+ * @param {'collection' | 'entry'} scope What is read-only.
+ * @param {object} [target] What is read-only.
+ * @param {Collection} [target.collection] Collection of the collection or entry.
+ * @param {CollectionFile} [target.collectionFile] Collection file of the entry.
+ * @returns {string} Message.
+ */
+export const getReadonlyMessage = (scope, { collection, collectionFile } = {}) => {
+  const siteMessage = getSiteReadonlyMessage();
+
+  if (siteMessage) {
+    return siteMessage;
   }
 
-  if (scope === 'asset_library') {
-    return _('readonly_asset_library');
-  }
-
-  const configReadonly =
-    scope === 'asset_folder'
-      ? !!folder?.readonly
-      : isConfigReadonly({ collection, collectionFile });
-
-  if (!configReadonly && lockedBranch.current) {
+  if (lockedBranch.current && !isConfigReadonly({ collection, collectionFile })) {
     return _('readonly_branch', { values: { branch: lockedBranch.current } });
-  }
-
-  if (!configReadonly && scope === 'asset_folder' && isAssetLibraryReadonly()) {
-    return _('readonly_asset_library');
   }
 
   return _(`readonly_${scope}`);
 };
+
+/**
+ * Get the message that says why an asset folder in the repository is read-only, if it is. See
+ * {@link getSiteReadonlyMessage} for the messages that take precedence. The message for the whole
+ * Asset Library comes last, as it says files can still be uploaded with an entry, which isn’t the
+ * case for a folder that’s read-only for another reason.
+ * @param {AssetFolderInfo | undefined} folder Asset folder.
+ * @returns {string | undefined} Message, or `undefined` if the folder isn’t read-only.
+ */
+export const getAssetFolderReadonlyMessage = (folder) => {
+  const siteMessage = getSiteReadonlyMessage();
+
+  if (siteMessage) {
+    return siteMessage;
+  }
+
+  if (folder?.readonly) {
+    return _('readonly_asset_folder');
+  }
+
+  if (lockedBranch.current) {
+    return _('readonly_branch', { values: { branch: lockedBranch.current } });
+  }
+
+  return isAssetLibraryReadonly() ? _('readonly_asset_library') : undefined;
+};
+
+/**
+ * Get the message that says why the files on the cloud storage services are read-only in the Asset
+ * Library, if they are. Unlike {@link getAssetFolderReadonlyMessage}, this leaves out the branch,
+ * which the services have nothing to do with.
+ * @returns {string | undefined} Message, or `undefined` if the files aren’t read-only.
+ */
+export const getExternalAssetsReadonlyMessage = () =>
+  getSiteReadonlyMessage() ?? (isAssetLibraryReadonly() ? _('readonly_asset_library') : undefined);
