@@ -23,6 +23,7 @@
     listedExternalAssets,
     listedExternalSubfolders,
   } from '$lib/services/assets/external/view';
+  import { externalAssetsLocked } from '$lib/services/assets/folders';
   import { currentView } from '$lib/services/assets/view/settings';
 
   /**
@@ -32,7 +33,7 @@
   /** The component is only rendered while a service is selected. */
   const service = $derived(/** @type {MediaLibraryService} */ (selectedCloudService.current));
   const viewType = $derived(currentView.current.type);
-  const uploadDisabled = $derived(!service.upload);
+  const uploadDisabled = $derived(!service.upload || externalAssetsLocked.current);
   const subfolderCount = $derived(listedExternalSubfolders.current.length);
 </script>
 

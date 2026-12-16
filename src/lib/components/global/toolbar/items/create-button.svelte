@@ -43,7 +43,7 @@
   // The assets are uploaded to the global media folder, which is read-only along with the whole
   // CMS, and missing when only a cloud media library is configured. Uploading commits straight to
   // the configured branch, so an Open Authoring contributor or a user who can’t push to the branch
-  // can’t do it either
+  // can’t do it either, nor can anyone while the Asset Library is read-only
   const assetsDisabled = $derived(
     assetsLocked.current || isReadonly() || !canCreateAsset(globalAssetFolder.current),
   );

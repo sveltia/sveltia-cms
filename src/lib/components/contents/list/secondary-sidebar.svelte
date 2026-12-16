@@ -28,7 +28,8 @@
   // Can’t upload assets if collection assets are saved at entry-relative paths, or the folder is
   // read-only. An Open Authoring contributor or a user who can’t push to the branch can’t either:
   // this uploads to the collection’s media folder, which is a commit straight to the configured
-  // branch rather than something that goes through review
+  // branch rather than something that goes through review. Nor can anyone while the Asset Library
+  // is read-only
   const uploadDisabled = $derived(!canCreateAsset(folder) || assetsLocked.current);
 </script>
 

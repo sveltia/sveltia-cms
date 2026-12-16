@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 
 import { selectedCloudService } from '$lib/services/assets/external';
 import { uploadingExternalAssets } from '$lib/services/assets/external/data';
+import { cmsConfig } from '$lib/services/config/state';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { createMockCloudService } from '$lib/test/config';
 
@@ -11,6 +12,7 @@ import UploadAssetsButton from './upload-assets-button.svelte';
 
 describe('UploadAssetsButton', () => {
   beforeEach(() => {
+    cmsConfig.current = undefined;
     prefs.apiKeys = {};
     prefs.logins = {};
   });
@@ -62,5 +64,13 @@ describe('UploadAssetsButton', () => {
 
     prefs.apiKeys = { test_cloud: 'secret' };
     await expect.element(page.getByRole('button', { name: 'Upload New Assets' })).toBeEnabled();
+  });
+
+  test('is disabled when the Asset Library is read-only', async () => {
+    cmsConfig.current = /** @type {any} */ ({ asset_library: { readonly: true } });
+    selectedCloudService.current = createMockCloudService({ upload: vi.fn() });
+
+    await render(UploadAssetsButton, { label: 'Upload' });
+    await expect.element(page.getByRole('button', { name: 'Upload New Assets' })).toBeDisabled();
   });
 });

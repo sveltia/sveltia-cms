@@ -1,5 +1,10 @@
 import { hasAuthInfo, selectedExternalAssets } from '$lib/services/assets/external';
-import { assetsLocked, canCreateAsset, hasReadonlyAsset } from '$lib/services/assets/folders';
+import {
+  assetsLocked,
+  canCreateAsset,
+  externalAssetsLocked,
+  hasReadonlyAsset,
+} from '$lib/services/assets/folders';
 import { isCmsFolderPath } from '$lib/services/assets/reserved';
 import { selectedAssets } from '$lib/services/assets/state';
 import { getDirName } from '$lib/services/utils/file';
@@ -81,14 +86,14 @@ export const canMoveAssetsTo = ({ assets, folder, service, dirPath }) => {
 
 /**
  * Whether the given files on a cloud storage service can be moved elsewhere: the service can delete
- * them once they have been copied, and the media library can be changed, as the entries using them
- * are updated.
+ * them once they have been copied, the files on it can be changed, and so can the media library, as
+ * the entries using them are updated.
  * @param {MediaLibraryService} service Service the files are on.
  * @param {ExternalAsset[]} assets Files.
  * @returns {boolean} Result.
  */
 export const canMoveExternalAssets = (service, assets) =>
-  !!assets.length && !assetsLocked.current && !!service.delete;
+  !!assets.length && !assetsLocked.current && !externalAssetsLocked.current && !!service.delete;
 
 /**
  * Get the files on a cloud storage service that moving to the given destination would actually

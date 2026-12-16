@@ -11,6 +11,8 @@ import {
   selectedExternalDirPath,
 } from '$lib/services/assets/external';
 import { assetMoveRequest } from '$lib/services/assets/state';
+import { cmsConfig } from '$lib/services/config/state';
+import { user } from '$lib/services/user/account.svelte';
 import { env } from '$lib/services/user/env.svelte';
 import { createMockCloudService, createMockExternalAsset } from '$lib/test/config';
 
@@ -25,6 +27,7 @@ const [firstAsset] = assets;
 
 describe('PrimaryToolbar', () => {
   beforeEach(() => {
+    cmsConfig.current = undefined;
     env.isSmallScreen = false;
     externalAssets.current = [...assets];
     externalAssetSearchTerms.current = '';
@@ -252,5 +255,69 @@ describe('PrimaryToolbar', () => {
     await expect
       .element(page.getByRole('button', { name: 'Upload New Assets' }))
       .toBeInTheDocument();
+  });
+
+  test('explains a read-only Asset Library, and disables the changes', async () => {
+    cmsConfig.current = /** @type {any} */ ({ asset_library: { readonly: true } });
+    selectedCloudService.current = createMockCloudService({ upload: vi.fn(), delete: vi.fn() });
+    focusedExternalAsset.current = firstAsset;
+
+    await render(PrimaryToolbar);
+
+    await expect
+      .element(page.getByRole('status'))
+      .toMatchTextContent(/The Asset Library is read-only\./);
+    await expect.element(page.getByRole('button', { name: 'Upload New Assets' })).toBeDisabled();
+    await expect
+      .element(page.getByRole('button', { name: 'Delete Selected Asset' }))
+      .toBeDisabled();
+    await expect.element(page.getByRole('button', { name: 'Download' })).toBeEnabled();
+  });
+
+  test('gives the reason when the whole CMS is read-only, or the user is a viewer', async () => {
+    cmsConfig.current = /** @type {any} */ ({ readonly: true });
+    selectedCloudService.current = createMockCloudService({ upload: vi.fn() });
+
+    await render(PrimaryToolbar);
+
+    const status = page.getByRole('status');
+    const uploadButton = page.getByRole('button', { name: 'Upload New Assets' });
+
+    await expect.element(status).toMatchTextContent(/The CMS is in read-only mode\./);
+    await expect.element(uploadButton).toBeDisabled();
+
+    cmsConfig.current = undefined;
+    await expect.element(uploadButton).toBeEnabled();
+    expect(status.elements()).toHaveLength(0);
+
+    user.account = { backendName: 'github', role: 'viewer' };
+
+    try {
+      await expect.element(status).toMatchTextContent(/You have view-only access\./);
+      await expect.element(uploadButton).toBeDisabled();
+    } finally {
+      user.account = undefined;
+    }
+  });
+
+  test('leaves out the floating Upload button when the Asset Library is read-only', async () => {
+    env.isSmallScreen = true;
+    cmsConfig.current = /** @type {any} */ ({ asset_library: { readonly: true } });
+    selectedCloudService.current = createMockCloudService({ upload: vi.fn() });
+
+    await render(PrimaryToolbar);
+
+    await expect.element(page.getByRole('status')).toBeInTheDocument();
+    expect(page.getByRole('button', { name: 'Upload New Assets' }).elements()).toHaveLength(0);
+  });
+
+  test('doesn’t call a service with its own widget read-only', async () => {
+    cmsConfig.current = /** @type {any} */ ({ asset_library: { readonly: true } });
+    selectedCloudService.current = createMockCloudService({ authType: 'widget' });
+
+    const { container } = await render(PrimaryToolbar);
+
+    expect(container.querySelector('h2')).toHaveTextContent('Test Cloud');
+    expect(page.getByRole('status').elements()).toHaveLength(0);
   });
 });

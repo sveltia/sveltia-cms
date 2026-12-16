@@ -8,6 +8,7 @@
   import EditOptionsMenu from '$lib/components/assets/list/edit-options-menu.svelte';
   import { renamingExternalAsset, selectedCloudService } from '$lib/services/assets/external';
   import { uploadingExternalAssets } from '$lib/services/assets/external/data';
+  import { externalAssetsLocked } from '$lib/services/assets/folders';
   import { canMoveExternalAssets } from '$lib/services/assets/movable';
   import { assetMoveRequest } from '$lib/services/assets/state';
 
@@ -46,6 +47,7 @@
 
 <!-- The items for operations the service doesn’t support are omitted rather than disabled -->
 <EditOptionsMenu
+  readOnly={externalAssetsLocked.current}
   canRename={!!asset}
   canReplace={!!asset}
   canMove={!!service && canMoveExternalAssets(service, assets)}

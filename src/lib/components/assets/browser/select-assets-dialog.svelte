@@ -662,7 +662,7 @@
     <!--
       Creating a folder commits straight to the configured branch rather than going through
       review, so it’s not something an Open Authoring contributor or a user who can’t push to the
-      branch can do, nor anyone within a read-only folder
+      branch can do, nor anyone within a read-only folder or while the Asset Library is read-only
     -->
     <NewFolderButton
       floating={false}

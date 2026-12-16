@@ -36,6 +36,14 @@ export const isConfigReadonly = ({ config = cmsConfig.current, collection, colle
   !!(config?.readonly || collection?.readonly || collectionFile?.readonly);
 
 /**
+ * Check whether the Asset Library is made read-only with the `asset_library.readonly` option.
+ * Unlike a read-only asset folder, this leaves the uploads made through an entry’s fields alone, as
+ * they’re saved along with the entry.
+ * @returns {boolean} Result.
+ */
+export const isAssetLibraryReadonly = () => !!cmsConfig.current?.asset_library?.readonly;
+
+/**
  * Check whether a collection is read-only because the signed-in user can’t push to the configured
  * branch. A collection with the simple publish mode commits to the branch directly, while one with
  * Editorial Workflow or Preview Workflow commits to a branch of its own and still works.
@@ -102,8 +110,11 @@ export const isDraftReadonly = (draft) =>
  * Get the message that says something is read-only. The whole CMS being read-only is what users
  * most need to know, e.g. during maintenance, so that message takes precedence. Otherwise a target
  * made read-only with the `readonly` option gets the message for its scope, and one that is only
- * read-only because the user can’t push to the branch gets a message naming the branch.
- * @param {'collection' | 'entry' | 'asset_folder'} scope What is read-only.
+ * read-only because the user can’t push to the branch gets a message naming the branch. An asset
+ * folder gets the message for the whole Asset Library only when neither applies, as that message
+ * says files can still be uploaded with an entry. The `asset_library` scope is for the cloud
+ * storage services, which the branch has nothing to do with.
+ * @param {'collection' | 'entry' | 'asset_folder' | 'asset_library'} scope What is read-only.
  * @param {object} [target] What is read-only.
  * @param {Collection} [target.collection] Collection of the collection or entry.
  * @param {CollectionFile} [target.collectionFile] Collection file of the entry.
@@ -119,6 +130,10 @@ export const getReadonlyMessage = (scope, { collection, collectionFile, folder }
     return _('readonly_role');
   }
 
+  if (scope === 'asset_library') {
+    return _('readonly_asset_library');
+  }
+
   const configReadonly =
     scope === 'asset_folder'
       ? !!folder?.readonly
@@ -126,6 +141,10 @@ export const getReadonlyMessage = (scope, { collection, collectionFile, folder }
 
   if (!configReadonly && lockedBranch.current) {
     return _('readonly_branch', { values: { branch: lockedBranch.current } });
+  }
+
+  if (!configReadonly && scope === 'asset_folder' && isAssetLibraryReadonly()) {
+    return _('readonly_asset_library');
   }
 
   return _(`readonly_${scope}`);

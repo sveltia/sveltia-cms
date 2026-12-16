@@ -18,7 +18,8 @@
   // Uploading to the media library commits straight to the configured branch rather than going
   // through review, so it’s not something an Open Authoring contributor or a user who can’t push to
   // the branch can do. An asset attached to an entry is committed with that entry, so it’s
-  // unaffected. Nor can anything be added to a folder the CMS itself is served from
+  // unaffected. Nor can anything be added while the Asset Library is read-only, or to a folder the
+  // CMS itself is served from
   const disabled = $derived(
     assetsLocked.current || !canCreateAsset(targetAssetFolder.current) || browsingCmsFolder.current,
   );

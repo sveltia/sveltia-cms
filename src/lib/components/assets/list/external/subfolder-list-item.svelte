@@ -14,6 +14,7 @@
     renamingExternalSubfolder,
     selectedCloudService,
   } from '$lib/services/assets/external';
+  import { externalAssetsLocked } from '$lib/services/assets/folders';
   import { env } from '$lib/services/user/env.svelte';
 
   /**
@@ -55,6 +56,7 @@
         renamingExternalSubfolder.current = subfolder;
       }
     : undefined}
+  actionsDisabled={externalAssetsLocked.current}
   dropTarget={createAssetDropTarget({ service, dirPath: subfolder.path })}
   onDelete={canDelete
     ? () => {

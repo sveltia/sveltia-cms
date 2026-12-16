@@ -9,6 +9,7 @@
   import UploadAssetsButton from '$lib/components/assets/list/external/upload-assets-button.svelte';
   import PreviewAssetButton from '$lib/components/assets/list/preview-asset-button.svelte';
   import PrimaryToolbar from '$lib/components/assets/list/primary-toolbar.svelte';
+  import PaneInfobar from '$lib/components/common/pane-infobar.svelte';
   import {
     browseExternalFolder,
     canPreviewExternalAsset,
@@ -24,6 +25,8 @@
     browsingExternalFolders,
     listedExternalAssets,
   } from '$lib/services/assets/external/view';
+  import { externalAssetsLocked } from '$lib/services/assets/folders';
+  import { getReadonlyMessage } from '$lib/services/config/readonly';
   import { env } from '$lib/services/user/env.svelte';
 
   /**
@@ -43,8 +46,20 @@
       : [],
   );
   const assets = $derived(selectedOrFocusedExternalAssets.current);
+  // The floating button on a small screen is left out when it can’t be used, or when the empty list
+  // has an Upload button of its own
+  const uploadShown = $derived(
+    !!service.upload &&
+      (!env.isSmallScreen || (!!externalAssets.current?.length && !externalAssetsLocked.current)),
+  );
 </script>
 
+<!-- A service with its own widget is managed there, which can’t be prevented here -->
+{#if service.authType !== 'widget' && externalAssetsLocked.current}
+  <PaneInfobar>
+    {getReadonlyMessage('asset_library')}
+  </PaneInfobar>
+{/if}
 <PrimaryToolbar
   rootLabel={service.serviceLabel}
   {subfolderNames}
@@ -65,6 +80,7 @@
       {#if service.delete}
         <DeleteAssetsButton
           {assets}
+          disabled={externalAssetsLocked.current}
           deleteAssets={deleteExternalAssets}
           listedCount={listedExternalAssets.current.length}
         />
@@ -76,7 +92,7 @@
   {/snippet}
   {#snippet fab()}
     <NewFolderButton />
-    {#if service.upload && (!env.isSmallScreen || externalAssets.current?.length)}
+    {#if uploadShown}
       <UploadAssetsButton label={env.isSmallScreen ? undefined : _('upload')} />
     {/if}
   {/snippet}

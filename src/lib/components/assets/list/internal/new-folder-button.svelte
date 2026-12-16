@@ -13,7 +13,8 @@
   const folder = $derived(selectedAssetFolder.current);
   // Creating a folder commits straight to the configured branch rather than going through review,
   // so it’s not something an Open Authoring contributor or a user who can’t push to the branch can
-  // do, just like uploading. Nor can anything be added to a folder the CMS itself is served from
+  // do, just like uploading. Nor can anything be added while the Asset Library is read-only, or to
+  // a folder the CMS itself is served from
   const disabled = $derived(
     assetsLocked.current || !canCreateAsset(folder) || browsingCmsFolder.current,
   );

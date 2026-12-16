@@ -6,6 +6,7 @@ import { lockedBranch } from '$lib/services/backends/branch-access';
 
 import {
   getReadonlyMessage,
+  isAssetLibraryReadonly,
   isConfigReadonly,
   isDraftConfigReadonly,
   isDraftLockedByOthers,
@@ -297,5 +298,43 @@ describe('Test getReadonlyMessage()', () => {
     expect(getReadonlyMessage('asset_folder', { folder: { readonly: true } })).toBe(
       'readonly_asset_folder',
     );
+  });
+
+  test('names the Asset Library for an asset folder that’s writable otherwise', () => {
+    cmsConfig.current = { asset_library: { readonly: true } };
+
+    expect(getReadonlyMessage('asset_folder', { folder: {} })).toBe('readonly_asset_library');
+    expect(getReadonlyMessage('entry')).toBe('readonly_entry');
+
+    // Nothing can be uploaded to these folders with an entry, unlike what the message says
+    expect(getReadonlyMessage('asset_folder', { folder: { readonly: true } })).toBe(
+      'readonly_asset_folder',
+    );
+    lockedBranch.current = 'main';
+    expect(getReadonlyMessage('asset_folder', { folder: {} })).toBe('readonly_branch:main');
+  });
+
+  test('doesn’t name the branch for a cloud storage service', () => {
+    cmsConfig.current = { asset_library: { readonly: true } };
+    lockedBranch.current = 'main';
+    expect(getReadonlyMessage('asset_library')).toBe('readonly_asset_library');
+
+    cmsConfig.current = { readonly: true, asset_library: { readonly: true } };
+    expect(getReadonlyMessage('asset_library')).toBe('readonly_cms');
+  });
+});
+
+describe('Test isAssetLibraryReadonly()', () => {
+  test('is true only with the `asset_library.readonly` option', () => {
+    cmsConfig.current = undefined;
+    expect(isAssetLibraryReadonly()).toBe(false);
+
+    cmsConfig.current = { asset_library: {} };
+    expect(isAssetLibraryReadonly()).toBe(false);
+
+    cmsConfig.current = { asset_library: { readonly: true } };
+    expect(isAssetLibraryReadonly()).toBe(true);
+    // The collections and asset folders aren’t affected
+    expect(isConfigReadonly()).toBe(false);
   });
 });

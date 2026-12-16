@@ -13,6 +13,7 @@ import {
 } from '$lib/services/assets/external';
 import { uploadingExternalAssets } from '$lib/services/assets/external/data';
 import { currentView } from '$lib/services/assets/view/settings';
+import { cmsConfig } from '$lib/services/config/state';
 import {
   FRAME_ORIGIN as CLOUDINARY_ORIGIN,
   activated as cloudinaryActivated,
@@ -32,6 +33,7 @@ const assets = [
 
 describe('AssetList', () => {
   beforeEach(() => {
+    cmsConfig.current = undefined;
     prefs.apiKeys = {};
     prefs.logins = {};
     currentView.current = { type: 'grid' };
@@ -236,5 +238,15 @@ describe('AssetList', () => {
       widgetRequest.current?.onSelect([{ url: 'https://ik.imagekit.io/demo/a.jpg' }]),
     ).toBeUndefined();
     widgetRequest.current = undefined;
+  });
+
+  test('doesn’t take files when the Asset Library is read-only', async () => {
+    cmsConfig.current = /** @type {any} */ ({ asset_library: { readonly: true } });
+    externalAssets.current = [];
+
+    await render(AssetList);
+
+    await expect.element(page.getByText('No files found.')).toBeInTheDocument();
+    expect(page.getByRole('button').elements()).toHaveLength(0);
   });
 });

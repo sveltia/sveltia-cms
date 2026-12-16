@@ -25,7 +25,11 @@
   import { browsingCmsFolder, selectedSubfolderPath } from '$lib/services/assets/subfolders';
   import { getFolderLabelByCollection, listedAssets } from '$lib/services/assets/view';
   import { lockedBranch } from '$lib/services/backends/branch-access';
-  import { getReadonlyMessage, isViewer } from '$lib/services/config/readonly';
+  import {
+    getReadonlyMessage,
+    isAssetLibraryReadonly,
+    isViewer,
+  } from '$lib/services/config/readonly';
   import { env } from '$lib/services/user/env.svelte';
   import { createPath } from '$lib/services/utils/file';
 
@@ -41,14 +45,17 @@
   const asset = $derived(focusedAsset.current);
 
   const assets = $derived(selectedOrFocusedAssets.current);
-  // The folder is read-only with the `readonly` option, or all the assets are because the user
-  // can’t push to the configured branch or is a viewer
-  const readonly = $derived(!!folder?.readonly || !!lockedBranch.current || isViewer());
+  // The folder is read-only with the `readonly` option, or all the assets are because the whole
+  // Asset Library is, or the user can’t push to the configured branch or is a viewer
+  const readonly = $derived(
+    !!folder?.readonly || isAssetLibraryReadonly() || !!lockedBranch.current || isViewer(),
+  );
 
   // Uploading to the media library commits straight to the configured branch rather than going
   // through review, so it’s not something an Open Authoring contributor or a user who can’t push to
   // the branch can do. An asset attached to an entry is committed with that entry, so it’s
-  // unaffected. Nor can anything be added to a folder the CMS itself is served from
+  // unaffected. Nor can anything be added while the Asset Library is read-only, or to a folder the
+  // CMS itself is served from
   const uploadDisabled = $derived(
     assetsLocked.current || !canCreateAsset(targetAssetFolder.current) || browsingCmsFolder.current,
   );

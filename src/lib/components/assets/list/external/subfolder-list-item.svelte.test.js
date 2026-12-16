@@ -13,6 +13,7 @@ import {
   selectedExternalDirPath,
 } from '$lib/services/assets/external';
 import { assetMoveRequest, draggedFiles } from '$lib/services/assets/state';
+import { cmsConfig } from '$lib/services/config/state';
 import { env } from '$lib/services/user/env.svelte';
 import { createMockCloudService, createMockExternalAsset } from '$lib/test/config';
 
@@ -48,6 +49,7 @@ const folderService = {
 
 describe('SubfolderListItem', () => {
   beforeEach(() => {
+    cmsConfig.current = undefined;
     env.isSmallScreen = false;
     env.isMediumScreen = false;
     env.hasMouse = true;
@@ -184,5 +186,15 @@ describe('SubfolderListItem', () => {
     await expect.element(row).not.toHaveClass('dragover');
     dragFiles(row.element(), 'drop');
     expect(assetMoveRequest.current).toBeUndefined();
+  });
+
+  test('can’t be renamed or deleted when the Asset Library is read-only', async () => {
+    cmsConfig.current = /** @type {any} */ ({ asset_library: { readonly: true } });
+
+    await render(SubfolderListItem, { subfolder, rowIndex: 0, viewType: 'list' });
+    await page.getByRole('button', { name: 'Show Folder Options' }).click();
+
+    await expect.element(page.getByRole('menuitem', { name: 'Rename Folder' })).toBeDisabled();
+    await expect.element(page.getByRole('menuitem', { name: 'Delete Folder' })).toBeDisabled();
   });
 });

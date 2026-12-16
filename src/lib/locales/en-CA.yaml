@@ -1099,6 +1099,7 @@ readonly_cms: The CMS is in read-only mode. You can view content and assets but 
 readonly_collection: This collection is read-only. You can view its content but cannot make any changes.
 readonly_entry: This entry is read-only. You can view it but cannot make any changes.
 readonly_asset_folder: This folder is read-only. You can view its assets but cannot make any changes.
+readonly_asset_library: The Asset Library is read-only. You can view assets but cannot make any changes. You can still upload files when editing an entry.
 readonly_branch: You don’t have permission to push to the “{$branch}” branch. You can view this content but cannot make any changes.
 readonly_role: You have view-only access. You can view content and assets but cannot make any changes.
 readonly_reference: The entry is read-only, so the reference can’t be removed.

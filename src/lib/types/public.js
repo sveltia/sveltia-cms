@@ -2073,6 +2073,20 @@
  */
 
 /**
+ * Asset Library options.
+ * @typedef {object} AssetLibraryOptions
+ * @property {boolean} [readonly] Whether to make the Asset Library read-only. Default: `false`.
+ * Assets in the repository and on cloud storage services can be viewed, copied and downloaded but
+ * not uploaded, edited, replaced, renamed, moved or deleted there, and folders can’t be managed
+ * either. The same goes for the other places where a change is committed on its own, not with an
+ * entry: the Create menu in the global toolbar, the asset list next to a collection’s entries, and
+ * the New Folder button for repository folders in the Select File/Image dialog. Files can still be
+ * uploaded with an entry through its fields. It doesn’t apply to Cloudinary and ImageKit, whose own
+ * widgets are used to manage files.
+ * @see https://sveltiacms.app/docs/ui/asset-library
+ */
+
+/**
  * Nested entry options.
  * @typedef {object} NestedEntryOptions
  * @property {number} [depth] Maximum number of path segments below the collection folder, which is
@@ -2958,6 +2972,7 @@
  * @property {AssetCollection[]} [asset_collections] Set of asset collections.
  * @property {I18nOptions} [i18n] Global i18n options.
  * @property {EditorOptions} [editor] Editor view options.
+ * @property {AssetLibraryOptions} [asset_library] Asset Library options.
  * @property {OutputOptions} [output] Data output options. See the
  * [documentation](https://sveltiacms.app/docs/data-output#controlling-data-output) for details.
  * @property {FieldDefaults} [field_defaults] Default options for fields.
@@ -2966,8 +2981,10 @@
  * [documentation](https://sveltiacms.app/docs/integrations/translations#custom-ai-providers) for details.
  * @property {boolean} [readonly] Whether to make the whole CMS read-only, e.g. while the site is
  * under maintenance. Default: `false`. All the collections, files and asset folders can be viewed
- * but not changed, as if they all had the `readonly` option set to `true`. Collections and files
- * can also be made read-only individually with their own `readonly` option.
+ * but not changed, as if they all had the `readonly` option set to `true`. The same goes for the
+ * files on cloud storage services, except in the Cloudinary and ImageKit widgets. Collections and
+ * files can also be made read-only individually with their own `readonly` option, and the Asset
+ * Library with the `asset_library.readonly` option.
  * @see https://decapcms.org/docs/configuration-options/
  * @see https://decapcms.org/docs/i18n/
  * @see https://sveltiacms.app/docs/i18n
