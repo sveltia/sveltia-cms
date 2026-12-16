@@ -36,7 +36,12 @@ const importWithPDFJS = async (getDocument, { dispose = () => {} } = {}) => {
 
   vi.mocked(loadModule).mockResolvedValue(pdfjs);
   vi.mocked(exportCanvasAsBlob).mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
-  vi.mocked(resizeCanvas).mockReturnValue({ scale: 1, width: 800, height: 600 });
+  vi.mocked(resizeCanvas).mockReturnValue({
+    scale: 1,
+    width: 800,
+    height: 600,
+    area: [0, 0, 800, 600],
+  });
   vi.mocked(createLoadingOptions).mockReturnValue({ options: { cMapUrl: 'cmaps/' }, dispose });
 
   return { renderPDF: (await import('./pdf')).renderPDF, pdfjs };
@@ -122,7 +127,12 @@ describe('renderPDF', () => {
     const { exportCanvasAsBlob } = await import('$lib/services/utils/media/image/encode');
     const { resizeCanvas } = await import('$lib/services/utils/media/image/resize');
 
-    vi.mocked(resizeCanvas).mockReturnValue({ scale: 0.5, width: 400, height: 300 });
+    vi.mocked(resizeCanvas).mockReturnValue({
+      scale: 0.5,
+      width: 400,
+      height: 300,
+      area: [0, 0, 400, 300],
+    });
 
     await renderPDF(new Blob(['pdf']), { format: 'jpeg', quality: 95, width: 400, height: 300 });
 

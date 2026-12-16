@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { calculateResize, getDrawArea, resizeCanvas } from '$lib/services/utils/media/image/resize';
+import { calculateResize, resizeCanvas } from '$lib/services/utils/media/image/resize';
 
 describe('Test calculateResize()', () => {
   test('scale-down', () => {
@@ -9,21 +9,21 @@ describe('Test calculateResize()', () => {
 
     expect(
       calculateResize({ width: 1024, height: 768 }, { ...landscapeTarget, fit: 'scale-down' }),
-    ).toEqual({
+    ).toMatchObject({
       scale: 1,
       width: 1024,
       height: 768,
     });
     expect(
       calculateResize({ width: 2048, height: 1536 }, { ...landscapeTarget, fit: 'scale-down' }),
-    ).toEqual({
+    ).toMatchObject({
       scale: 0.5,
       width: 1024,
       height: 768,
     });
     expect(
       calculateResize({ width: 800, height: 600 }, { ...landscapeTarget, fit: 'scale-down' }),
-    ).toEqual({
+    ).toMatchObject({
       scale: 1,
       width: 800,
       height: 600,
@@ -31,21 +31,21 @@ describe('Test calculateResize()', () => {
 
     expect(
       calculateResize({ width: 1024, height: 768 }, { ...portraitTarget, fit: 'scale-down' }),
-    ).toEqual({
+    ).toMatchObject({
       scale: 0.75,
       width: 768,
       height: 576,
     });
     expect(
       calculateResize({ width: 2048, height: 1536 }, { ...portraitTarget, fit: 'scale-down' }),
-    ).toEqual({
+    ).toMatchObject({
       scale: 0.375,
       width: 768,
       height: 576,
     });
     expect(
       calculateResize({ width: 800, height: 600 }, { ...portraitTarget, fit: 'scale-down' }),
-    ).toEqual({
+    ).toMatchObject({
       scale: 0.96,
       width: 768,
       height: 576,
@@ -56,7 +56,7 @@ describe('Test calculateResize()', () => {
     // Landscape image in landscape target
     expect(
       calculateResize({ width: 200, height: 100 }, { width: 100, height: 50, fit: 'contain' }),
-    ).toEqual({
+    ).toMatchObject({
       scale: 0.5,
       width: 100,
       height: 50,
@@ -65,7 +65,7 @@ describe('Test calculateResize()', () => {
     // Portrait image in portrait target
     expect(
       calculateResize({ width: 100, height: 200 }, { width: 50, height: 100, fit: 'contain' }),
-    ).toEqual({
+    ).toMatchObject({
       scale: 0.5,
       width: 50,
       height: 100,
@@ -74,7 +74,7 @@ describe('Test calculateResize()', () => {
     // Portrait image in landscape target (targetWidth > targetHeight)
     expect(
       calculateResize({ width: 100, height: 200 }, { width: 100, height: 50, fit: 'contain' }),
-    ).toEqual({
+    ).toMatchObject({
       scale: 0.25,
       width: 25,
       height: 50,
@@ -88,7 +88,7 @@ describe('Test calculateResize()', () => {
         { width: 2048, height: 1536 },
         { width: 1024, height: 768, fit: 'scale-down' },
       ),
-    ).toEqual({
+    ).toMatchObject({
       scale: 0.5,
       width: 1024,
       height: 768,
@@ -100,7 +100,7 @@ describe('Test calculateResize()', () => {
         { width: 1536, height: 2048 },
         { width: 768, height: 1024, fit: 'scale-down' },
       ),
-    ).toEqual({
+    ).toMatchObject({
       scale: 0.5,
       width: 768,
       height: 1024,
@@ -109,7 +109,7 @@ describe('Test calculateResize()', () => {
     // Larger portrait image in landscape target - scale-down converts to contain
     expect(
       calculateResize({ width: 200, height: 400 }, { width: 300, height: 100, fit: 'scale-down' }),
-    ).toEqual({
+    ).toMatchObject({
       scale: 0.25,
       width: 50,
       height: 100,
@@ -123,7 +123,7 @@ describe('Test calculateResize()', () => {
         { width: 4000, height: 2000 },
         { width: 2560, height: 2560, fit: 'scale-down' },
       ),
-    ).toEqual({
+    ).toMatchObject({
       scale: 0.64,
       width: 2560,
       height: 1280,
@@ -137,7 +137,7 @@ describe('Test calculateResize()', () => {
         { width: 2000, height: 4000 },
         { width: 2560, height: 2560, fit: 'scale-down' },
       ),
-    ).toEqual({
+    ).toMatchObject({
       scale: 0.64,
       width: 1280,
       height: 2560,
@@ -148,7 +148,7 @@ describe('Test calculateResize()', () => {
     // Landscape in square target
     expect(
       calculateResize({ width: 400, height: 200 }, { width: 100, height: 100, fit: 'contain' }),
-    ).toEqual({
+    ).toMatchObject({
       scale: 0.25,
       width: 100,
       height: 50,
@@ -157,7 +157,7 @@ describe('Test calculateResize()', () => {
     // Portrait in square target
     expect(
       calculateResize({ width: 200, height: 400 }, { width: 100, height: 100, fit: 'contain' }),
-    ).toEqual({
+    ).toMatchObject({
       scale: 0.25,
       width: 50,
       height: 100,
@@ -167,10 +167,24 @@ describe('Test calculateResize()', () => {
   test('landscape image in portrait target with contain', () => {
     expect(
       calculateResize({ width: 400, height: 200 }, { width: 100, height: 300, fit: 'contain' }),
-    ).toEqual({
+    ).toMatchObject({
       scale: 0.25,
       width: 100,
       height: 50,
+    });
+  });
+
+  test('keeps at least a pixel of a thin image', () => {
+    const target = { width: 1600, height: 900 };
+
+    expect(calculateResize({ width: 2000, height: 1 }, target)).toMatchObject({
+      width: 1600,
+      height: 1,
+      area: [0, 0, 1600, 1],
+    });
+    expect(calculateResize({ width: 1, height: 3000 }, target)).toMatchObject({
+      width: 1,
+      height: 900,
     });
   });
 
@@ -178,14 +192,14 @@ describe('Test calculateResize()', () => {
     const source = { width: 100, height: 50 };
 
     // No target provided - should return original
-    expect(calculateResize(source)).toEqual({
+    expect(calculateResize(source)).toMatchObject({
       scale: 1,
       width: 100,
       height: 50,
     });
 
     // Empty target - should use defaults
-    expect(calculateResize(source, {})).toEqual({
+    expect(calculateResize(source, {})).toMatchObject({
       scale: 1,
       width: 100,
       height: 50,
@@ -197,7 +211,7 @@ describe('Test calculateResize()', () => {
         { width: 100, height: 50 },
         { width: 50, height: 25, fit: /** @type {'contain'} */ ('unknown') },
       ),
-    ).toEqual({
+    ).toMatchObject({
       scale: 0.5,
       width: 50,
       height: 25,
@@ -207,7 +221,7 @@ describe('Test calculateResize()', () => {
   // The results given in the Cloudflare documentation
   test.each(
     /** @type {const} */ ([
-      ['scale-down', [1080, 720], [500, 500], [500, 333.33]],
+      ['scale-down', [1080, 720], [500, 500], [500, 333]],
       ['scale-down', [1080, 720], [2000, 2000], [1080, 720]],
       ['contain', [1080, 720], [2160, 2160], [2160, 1440]],
       ['scale-up', [1080, 720], [2160, 2160], [2160, 1440]],
@@ -226,8 +240,7 @@ describe('Test calculateResize()', () => {
   )('%s: %o to %o', (fit, [w, h], [width, height], [newWidth, newHeight]) => {
     const result = calculateResize({ width: w, height: h }, { width, height, fit });
 
-    expect(result.width).toBeCloseTo(newWidth);
-    expect(result.height).toBeCloseTo(newHeight);
+    expect(result).toMatchObject({ width: newWidth, height: newHeight });
   });
 
   test.each(
@@ -254,10 +267,39 @@ describe('Test calculateResize()', () => {
     const source = { width: 100, height: 100 };
     const target = { width: 100, height: 100 };
 
-    expect(calculateResize(source, target)).toEqual({
+    expect(calculateResize(source, target)).toMatchObject({
       scale: 1,
       width: 100,
       height: 100,
+    });
+  });
+
+  describe('area to draw the image in', () => {
+    /**
+     * Get the area for a 1080 × 720 image.
+     * @param {number} size Width and height of the target.
+     * @param {any} [fit] Fit option.
+     * @returns {number[]} Area.
+     */
+    const getArea = (size, fit) =>
+      calculateResize({ width: 1080, height: 720 }, { width: size, height: size, fit }).area;
+
+    test('fills the canvas with the whole image', () => {
+      expect(getArea(540)).toEqual([0, 0, 540, 360]);
+      expect(getArea(540, 'contain')).toEqual([0, 0, 540, 360]);
+      expect(getArea(540, 'squeeze')).toEqual([0, 0, 540, 540]);
+    });
+
+    test('crops the image around its center', () => {
+      expect(getArea(360, 'cover')).toEqual([-90, 0, 540, 360]);
+      expect(getArea(360, 'crop')).toEqual([-90, 0, 540, 360]);
+      // Not scaled up
+      expect(getArea(2000, 'aspect-crop')).toEqual([-180, 0, 1080, 720]);
+    });
+
+    test('centers the image in the added space', () => {
+      expect(getArea(540, 'pad')).toEqual([0, 90, 540, 360]);
+      expect(getArea(1280, 'pad')).toEqual([100, 280, 1080, 720]);
     });
   });
 });
@@ -275,7 +317,7 @@ describe('Test resizeCanvas()', () => {
 
     expect(mockCanvas.width).toBe(100);
     expect(mockCanvas.height).toBe(50);
-    expect(result).toEqual({ scale: 0.5, width: 100, height: 50 });
+    expect(result).toMatchObject({ scale: 0.5, width: 100, height: 50 });
   });
 
   test('should resize OffscreenCanvas', () => {
@@ -317,40 +359,6 @@ describe('Test resizeCanvas()', () => {
 
     expect(mockCanvas.width).toBe(150);
     expect(mockCanvas.height).toBe(100);
-    expect(result).toEqual({ scale: 1, width: 150, height: 100 });
-  });
-});
-
-describe('Test getDrawArea()', () => {
-  const source = { width: 1080, height: 720 };
-
-  /**
-   * Get the area for a target size.
-   * @param {{ width: number, height: number }} target Target size.
-   * @param {any} [fit] Fit option.
-   * @returns {number[]} Area.
-   */
-  const getArea = (target, fit) => {
-    const { scale, ...canvas } = calculateResize(source, { ...target, fit });
-
-    return getDrawArea(canvas, source, { scale, fit });
-  };
-
-  test('fills the canvas with the whole image', () => {
-    expect(getArea({ width: 540, height: 540 })).toEqual([0, 0, 540, 360]);
-    expect(getArea({ width: 540, height: 540 }, 'contain')).toEqual([0, 0, 540, 360]);
-    expect(getArea({ width: 540, height: 540 }, 'squeeze')).toEqual([0, 0, 540, 540]);
-  });
-
-  test('crops the image around its center', () => {
-    expect(getArea({ width: 360, height: 360 }, 'cover')).toEqual([-90, 0, 540, 360]);
-    expect(getArea({ width: 360, height: 360 }, 'crop')).toEqual([-90, 0, 540, 360]);
-    // Not scaled up
-    expect(getArea({ width: 2000, height: 2000 }, 'aspect-crop')).toEqual([-180, 0, 1080, 720]);
-  });
-
-  test('centers the image in the added space', () => {
-    expect(getArea({ width: 540, height: 540 }, 'pad')).toEqual([0, 90, 540, 360]);
-    expect(getArea({ width: 1280, height: 1280 }, 'pad')).toEqual([100, 280, 1080, 720]);
+    expect(result).toMatchObject({ scale: 1, width: 150, height: 100 });
   });
 });

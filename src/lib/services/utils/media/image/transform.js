@@ -3,7 +3,7 @@ import { limitImageDecoding } from '$lib/services/utils/media/image/decode';
 import { exportCanvasAsBlob } from '$lib/services/utils/media/image/encode';
 import { decodeHEIC } from '$lib/services/utils/media/image/heic';
 import { resolveTransformOptions } from '$lib/services/utils/media/image/options';
-import { getDrawArea, resizeCanvas } from '$lib/services/utils/media/image/resize';
+import { resizeCanvas } from '$lib/services/utils/media/image/resize';
 import { sniffRasterImageFormat } from '$lib/services/utils/media/image/sniff';
 
 /**
@@ -187,12 +187,16 @@ const renderImage = async (blob, options) => {
     ({ source, naturalWidth, naturalHeight } = await createSource(blob));
   }
 
-  const naturalSize = { width: naturalWidth, height: naturalHeight };
   const canvas = new OffscreenCanvas(512, 512);
   const context = /** @type {OffscreenCanvasRenderingContext2D} */ (canvas.getContext('2d'));
-  const { scale } = resizeCanvas(canvas, naturalSize, { fit, width, height });
 
-  context.drawImage(source, ...getDrawArea(canvas, naturalSize, { scale, fit }));
+  const { area } = resizeCanvas(
+    canvas,
+    { width: naturalWidth, height: naturalHeight },
+    { fit, width, height },
+  );
+
+  context.drawImage(source, ...area);
 
   // Clean up
   if (source instanceof HTMLVideoElement) {
