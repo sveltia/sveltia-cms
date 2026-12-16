@@ -901,6 +901,8 @@ asset_library: Medienbibliothek
 collections: Sammlungen
 entries: Einträge
 files: Dateien
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: Seitenleiste
 
 # Asset location selector: option group labels
 asset_location:
@@ -1097,6 +1099,7 @@ readonly_cms: Das CMS ist schreibgeschützt. Inhalte und Medien können angesehe
 readonly_collection: Diese Sammlung ist schreibgeschützt. Ihre Inhalte können angesehen, aber nicht geändert werden.
 readonly_entry: Dieser Eintrag ist schreibgeschützt. Er kann angesehen, aber nicht geändert werden.
 readonly_asset_folder: Dieser Ordner ist schreibgeschützt. Seine Medien können angesehen, aber nicht geändert werden.
+readonly_asset_library: Die Medienbibliothek ist schreibgeschützt. Medien können angesehen, aber nicht geändert werden. Beim Bearbeiten eines Eintrags können weiterhin Dateien hochgeladen werden.
 readonly_branch: Für den Branch „{$branch}“ fehlt die Schreibberechtigung. Diese Inhalte können angesehen, aber nicht geändert werden.
 readonly_role: Sie haben nur Lesezugriff. Sie können Inhalte und Medien ansehen, aber keine Änderungen vornehmen.
 readonly_reference: Der Eintrag ist schreibgeschützt, daher kann der Verweis nicht entfernt werden.
@@ -2549,6 +2552,10 @@ cloud_storage:
       description: Klicken Sie nach der Anmeldung erneut auf „Anmelden“, um fortzufahren.
     auth_key_label: API-Secret
     open_library: Cloudinary öffnen
+
+  imagekit:
+    iframe_title: ImageKit-Medienbibliothek
+    open_library: ImageKit öffnen
 
   uploadcare:
     auth_key_label: Geheimer API-Schlüssel
