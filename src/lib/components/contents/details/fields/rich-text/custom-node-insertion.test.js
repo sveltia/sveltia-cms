@@ -45,6 +45,17 @@ vi.mock(
 );
 
 /**
+ * Get the Markdown of the selected content, standing in for the function the editor gives. The text
+ * is always bold.
+ * @returns {string} Markdown.
+ */
+const getSelectedMarkdown = () => {
+  const text = $getSelection()?.getTextContent();
+
+  return text ? `**${text}**` : '';
+};
+
+/**
  * Create a resolved wikilink component definition.
  * @param {Record<string, any>} [inlinePattern] Inline options.
  * @returns {any} Definition.
@@ -121,7 +132,7 @@ describe('component node inserted from the toolbar', () => {
 
     editor.update(
       () => {
-        $insertNodes([features.createNode()]);
+        $insertNodes([features.createNode(undefined, { getSelectedMarkdown })]);
       },
       { discrete: true },
     );
@@ -169,7 +180,10 @@ describe('component node inserted from the toolbar', () => {
         expect(read(editor).props).toEqual([{ page: 'World' }]);
       });
 
-      expect(onInsert).toHaveBeenCalledExactlyOnceWith({ selectedText: 'world' });
+      expect(onInsert).toHaveBeenCalledExactlyOnceWith({
+        selectedText: 'world',
+        selectedMarkdown: '**world**',
+      });
       expect(mounted[0].setValues).toHaveBeenCalledWith({ page: 'World' });
     });
 
@@ -245,7 +259,7 @@ describe('component node inserted from the toolbar', () => {
       const { editor } = insert(createDef({ onInsert }), [6, 6]);
 
       await vi.waitFor(() => {
-        expect(onInsert).toHaveBeenCalledWith({ selectedText: '' });
+        expect(onInsert).toHaveBeenCalledWith({ selectedText: '', selectedMarkdown: '' });
       });
       await vi.waitFor(() => {
         expect(read(editor)).toMatchObject({ text: 'Hello world', props: [] });
@@ -338,7 +352,7 @@ describe('component node inserted from the toolbar', () => {
         { discrete: true },
       );
 
-      expect(node.__selectedText).toBe('');
+      expect(node.__replacedContent).toEqual({ selectedText: '', selectedMarkdown: '' });
     });
   });
 
@@ -359,14 +373,17 @@ describe('component node inserted from the toolbar', () => {
     });
 
     it('should start with the values `onInsert` returns for the selected text', () => {
-      const onInsert = vi.fn(({ selectedText }) => ({ text: selectedText }));
+      const onInsert = vi.fn(({ selectedMarkdown }) => ({ text: selectedMarkdown }));
       const { editor } = insert(createFieldDef({ onInsert }), [6, 11]);
 
-      expect(onInsert).toHaveBeenCalledExactlyOnceWith({ selectedText: 'world' });
+      expect(onInsert).toHaveBeenCalledExactlyOnceWith({
+        selectedText: 'world',
+        selectedMarkdown: '**world**',
+      });
       expect(mounted).toHaveLength(1);
       expect(mounted[0].props).toMatchObject({
         values: undefined,
-        initialValues: { text: 'world' },
+        initialValues: { text: '**world**' },
       });
       // The component replaces the selected text, and gets its values from the component UI
       expect(editor.getEditorState().read(() => $getRoot().getTextContent())).toBe('Hello ');
@@ -427,7 +444,7 @@ describe('component node inserted from the toolbar', () => {
         { discrete: true },
       );
 
-      expect(node.__selectedText).toBe('');
+      expect(node.__replacedContent).toEqual({ selectedText: '', selectedMarkdown: '' });
       expect(onInsert).not.toHaveBeenCalled();
     });
   });

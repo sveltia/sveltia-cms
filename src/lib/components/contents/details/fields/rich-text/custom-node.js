@@ -35,6 +35,7 @@ import { getInitialComponentValues } from '$lib/services/contents/fields/rich-te
  * SerializedLexicalNode,
  * } from 'lexical';
  * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
+ * @import { EditorComponentInsertContext } from '$lib/types/public';
  */
 
 /**
@@ -97,13 +98,13 @@ export const createCustomNodeClass = (componentDef) => {
     __props;
 
     /**
-     * Text that was selected when a component with the `onInsert` option was inserted from the
+     * Content that was selected when a component with the `onInsert` option was inserted from the
      * toolbar. A pattern-based inline component replaces it once `onInsert` has returned its
      * data. It’s only set on the node created for the insertion, and not copied to a clone, so
      * `onInsert` is called once.
-     * @type {string | undefined}
+     * @type {EditorComponentInsertContext | undefined}
      */
-    __selectedText;
+    __replacedContent;
 
     /**
      * Create a new {@link CustomNode} instance.
@@ -181,7 +182,7 @@ export const createCustomNodeClass = (componentDef) => {
       const isAddedByUser =
         !!lexicalEditor && !$hasUpdateTag(IMPORT_UPDATE_TAG) && !$hasUpdateTag(HISTORY_MERGE_TAG);
 
-      const { __selectedText: selectedText } = this;
+      const { __replacedContent: replacedContent } = this;
       /** @type {HTMLElement} */
       let wrapper;
       /** @type {LexicalEditor | null} */
@@ -304,19 +305,20 @@ export const createCustomNodeClass = (componentDef) => {
        * fill in the component, or restore the text it has replaced if the insertion is cancelled.
        * The update is merged into the insertion in the history, so the whole insertion is undone at
        * once.
-       * @param {string} replacedText Text the component has replaced.
+       * @param {EditorComponentInsertContext} context Content the component has replaced.
        */
-      const insertInlineComponent = async (replacedText) => {
+      const insertInlineComponent = async (context) => {
+        const { selectedText } = context;
         /** @type {unknown} */
         let data;
 
         try {
-          // The text is only remembered for a component with the function
+          // The content is only remembered for a component with the function
           const { onInsert } = /** @type {Required<NonNullable<typeof inlinePattern>>} */ (
             inlinePattern
           );
 
-          data = await onInsert({ selectedText: replacedText });
+          data = await onInsert(context);
         } catch (error) {
           // eslint-disable-next-line no-console
           console.error(error);
@@ -338,11 +340,11 @@ export const createCustomNodeClass = (componentDef) => {
             if (data && typeof data === 'object') {
               node.getWritable().__props = /** @type {Record<string, any>} */ (data);
               node.selectNext(0, 0);
-            } else if (replacedText) {
-              const textNode = createTextNode(replacedText);
+            } else if (selectedText) {
+              const textNode = createTextNode(selectedText);
 
               node.replace(textNode);
-              textNode.select(0, replacedText.length);
+              textNode.select(0, selectedText.length);
             } else {
               node.selectPrevious();
               node.remove();
@@ -384,10 +386,10 @@ export const createCustomNodeClass = (componentDef) => {
               fields,
               values: this.__props,
               // A field-based component inserted from the toolbar with the `onInsert` option starts
-              // with the values the function returns for the selected text it has replaced
+              // with the values the function returns for the selected content it has replaced
               initialValues:
-                isAddedByUser && selectedText !== undefined
-                  ? getInitialComponentValues(onInsertFields, selectedText)
+                isAddedByUser && replacedContent
+                  ? getInitialComponentValues(onInsertFields, replacedContent)
                   : undefined,
               onChange,
             },
@@ -416,8 +418,8 @@ export const createCustomNodeClass = (componentDef) => {
         if (inlinePattern) {
           // A pattern-based inline component leaves the caret in the text after it, where Lexical
           // has put it. One inserted from the toolbar with the `onInsert` option gets its data now
-          if (isAddedByUser && selectedText !== undefined) {
-            insertInlineComponent(selectedText);
+          if (isAddedByUser && replacedContent) {
+            insertInlineComponent(replacedContent);
           }
         } else if (isAddedByUser && wrapper.closest('[role="textbox"][aria-readonly="false"]')) {
           // Focus the wrapper of a new component if the parent field is editable. This is necessary

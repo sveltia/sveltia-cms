@@ -3114,7 +3114,8 @@
  * @property {(context: EditorComponentInsertContext) => Record<string, any> | null | undefined}
  * [onInsert] Function called when the component is inserted from the toolbar in the rich text
  * mode, returning the values the new component starts with, e.g. `{ text: selectedText }` to use
- * the selected text, which the component replaces, as the value of the `text` field. A top-level
+ * the selected text, which the component replaces, as the value of the `text` field. Use
+ * `selectedMarkdown` instead for a RichText or Markdown field, to keep the formatting. A top-level
  * field that’s not in the returned object gets its default value, and so do all the fields if the
  * function returns `null` or `undefined`. Unlike the `onInsert` function of an
  * {@link InlineEditorComponentDefinition}, it must be synchronous and can’t cancel the insertion,
@@ -3125,19 +3126,22 @@
  */
 
 /**
- * Context passed to the `onInsert` function of a field-based editor component.
+ * Context passed to the `onInsert` function of an editor component.
  * @typedef {object} EditorComponentInsertContext
  * @property {string} selectedText Text selected in the rich text editor when the component is
  * inserted, which the component replaces. An empty string if nothing is selected. Any formatting,
  * like bold or a link, is left out, and paragraphs are separated by line breaks, which a field
  * matched by a single-line `pattern` can’t have.
+ * @property {string} selectedMarkdown Same content as Markdown, with the formatting, links and
+ * components in it, e.g. to use as the value of a RichText or Markdown field. It’s Markdown in a
+ * field with the `html` format as well. The syntax of a block, like a heading or a list item, is
+ * left out if the selection is within the block, but kept if it spans multiple blocks.
  */
 
 /**
- * Context passed to the `onInsert` function of an inline editor component.
- * @typedef {object} InlineEditorComponentInsertContext
- * @property {string} selectedText Text selected in the rich text editor when the component is
- * inserted, which the component replaces. An empty string if nothing is selected.
+ * Context passed to the `onInsert` function of an inline editor component, which is the same as for
+ * a field-based one.
+ * @typedef {EditorComponentInsertContext} InlineEditorComponentInsertContext
  */
 
 /**

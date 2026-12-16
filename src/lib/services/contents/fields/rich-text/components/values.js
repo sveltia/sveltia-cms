@@ -12,7 +12,12 @@ import {
 
 /**
  * @import { InternalLocaleCode } from '$lib/types/private';
- * @import { EditorComponentDefinition, Field, RawEntryContent } from '$lib/types/public';
+ * @import {
+ * EditorComponentDefinition,
+ * EditorComponentInsertContext,
+ * Field,
+ * RawEntryContent,
+ * } from '$lib/types/public';
  */
 
 /**
@@ -130,21 +135,22 @@ export const reconcileComponentValues = ({
 
 /**
  * Get the values a field-based editor component starts with when it’s inserted from the toolbar,
- * by calling its `onInsert` function with the text it replaces.
+ * by calling its `onInsert` function with the content it replaces.
  * @param {EditorComponentDefinition['onInsert']} onInsert Function given with the component
  * definition.
- * @param {string} selectedText Text selected in the editor when the component was inserted.
+ * @param {EditorComponentInsertContext} context Content selected in the editor when the component
+ * was inserted.
  * @returns {Record<string, any> | undefined} Values, or `undefined` if the function returns
  * anything other than a plain object, or throws, in which case the component starts with the
  * default values. A function returning a promise or another thenable is reported as an error, as it
  * must be synchronous.
  */
-export const getInitialComponentValues = (onInsert, selectedText) => {
+export const getInitialComponentValues = (onInsert, context) => {
   /** @type {unknown} */
   let data;
 
   try {
-    data = onInsert?.({ selectedText });
+    data = onInsert?.(context);
   } catch (error) {
     // eslint-disable-next-line no-console
     console.error(error);

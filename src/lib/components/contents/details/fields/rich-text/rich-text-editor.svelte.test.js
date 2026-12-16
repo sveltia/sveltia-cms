@@ -1450,11 +1450,73 @@ describe('RichTextEditor', () => {
       await page.getByRole('button', { name: 'Insert' }).click();
       await page.getByRole('menuitem', { name: 'Wikilink' }).click();
       await vi.waitFor(() =>
-        expect(onInsert).toHaveBeenCalledExactlyOnceWith({ selectedText: 'now' }),
+        expect(onInsert).toHaveBeenCalledExactlyOnceWith({
+          selectedText: 'now',
+          selectedMarkdown: 'now',
+        }),
       );
       await expect.poll(() => props.currentValue).toBe('See [[About]] [[Now]]');
     } finally {
       customComponentRegistry.delete('wikilink');
+    }
+  });
+
+  test('gives the formatting and components in the selected content to `onInsert`', async () => {
+    const onInsert = vi.fn(({ selectedMarkdown }) => ({ text: selectedMarkdown }));
+
+    customComponentRegistry.set('page-link', {
+      id: 'page-link',
+      type: 'inline',
+      pattern: /\[\[(?<page>[^\]]+)\]\]/,
+      // eslint-disable-next-line jsdoc/require-jsdoc
+      toInline: ({ page: name = '' }) => `[[${name}]]`,
+    });
+    customComponentRegistry.set('badge', {
+      id: 'badge',
+      fields: [{ name: 'label' }],
+      pattern: /<badge>(?<label>[^<]*)<\/badge>/,
+      // eslint-disable-next-line jsdoc/require-jsdoc
+      toBlock: ({ label = '' }) => `<badge>${label}</badge>`,
+    });
+    customComponentRegistry.set('note', {
+      id: 'note',
+      label: 'Note',
+      fields: [{ name: 'text', widget: 'markdown' }],
+      pattern: /^<note>(?<text>[\s\S]*?)<\/note>$/m,
+      // eslint-disable-next-line jsdoc/require-jsdoc
+      toBlock: ({ text = '' }) => `<note>${text}</note>`,
+      onInsert,
+    });
+
+    try {
+      const markdown = '**See** [[Home]] and <badge>New</badge> now';
+
+      await renderEditor(markdown);
+
+      const editor = page.getByRole('textbox').first();
+
+      await expect.element(editor.getByTitle('page-link')).toBeVisible();
+
+      const textNodes = editor.element().querySelectorAll('[data-lexical-text]');
+      const range = document.createRange();
+
+      range.setStart(/** @type {Text} */ (textNodes[0].firstChild), 0);
+      range.setEnd(/** @type {Text} */ ([...textNodes].at(-1)?.firstChild), 4);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+
+      await page.getByRole('button', { name: 'Insert' }).first().click();
+      await page.getByRole('menuitem', { name: 'Note' }).click();
+      await vi.waitFor(() => expect(onInsert).toHaveBeenCalledOnce());
+      expect(onInsert.mock.calls[0][0].selectedMarkdown).toBe(markdown);
+    } finally {
+      ['page-link', 'badge', 'note'].forEach((name) => {
+        customComponentRegistry.delete(name);
+      });
     }
   });
 });

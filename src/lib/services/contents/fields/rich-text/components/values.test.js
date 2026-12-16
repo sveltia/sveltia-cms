@@ -170,27 +170,28 @@ describe('contents/fields/rich-text/components/values', () => {
   });
 
   describe('getInitialComponentValues()', () => {
+    const context = { selectedText: 'Hello', selectedMarkdown: '**Hello**' };
     /**
      * Call the function with a function of any type, as a site may give one.
      * @param {any} onInsert Function.
      * @returns {Record<string, any> | undefined} Values.
      */
-    const getValues = (onInsert) => getInitialComponentValues(onInsert, 'Hello');
+    const getValues = (onInsert) => getInitialComponentValues(onInsert, context);
 
-    test('calls the function with the selected text and returns the object it returns', () => {
+    test('calls the function with the selected content and returns the object it returns', () => {
       const onInsert = vi.fn(({ selectedText }) => ({ text: selectedText }));
 
-      expect(getInitialComponentValues(onInsert, 'Hello')).toEqual({ text: 'Hello' });
-      expect(onInsert).toHaveBeenCalledExactlyOnceWith({ selectedText: 'Hello' });
+      expect(getInitialComponentValues(onInsert, context)).toEqual({ text: 'Hello' });
+      expect(onInsert).toHaveBeenCalledExactlyOnceWith(context);
     });
 
     test('returns `undefined` without a function or a plain object', () => {
-      expect(getInitialComponentValues(undefined, 'Hello')).toBeUndefined();
-      expect(getInitialComponentValues(() => null, 'Hello')).toBeUndefined();
-      expect(getInitialComponentValues(() => undefined, 'Hello')).toBeUndefined();
+      expect(getInitialComponentValues(undefined, context)).toBeUndefined();
+      expect(getInitialComponentValues(() => null, context)).toBeUndefined();
+      expect(getInitialComponentValues(() => undefined, context)).toBeUndefined();
       expect(getValues(() => ['a'])).toBeUndefined();
       expect(getValues(() => new Map())).toBeUndefined();
-      expect(getInitialComponentValues(() => Object.create(null), 'Hello')).toEqual({});
+      expect(getInitialComponentValues(() => Object.create(null), context)).toEqual({});
     });
 
     test('returns `undefined` and logs an error if the function throws', () => {
@@ -200,7 +201,7 @@ describe('contents/fields/rich-text/components/values', () => {
       expect(
         getInitialComponentValues(() => {
           throw error;
-        }, 'Hello'),
+        }, context),
       ).toBeUndefined();
       expect(consoleError).toHaveBeenCalledExactlyOnceWith(error);
       consoleError.mockRestore();
