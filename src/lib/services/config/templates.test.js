@@ -103,12 +103,19 @@ describe('normalizeFieldTemplates()', () => {
         widget: 'file',
         media_library: { config: { filename_template: '{{ uuid_short }}' } },
       },
+      {
+        name: 'cover',
+        widget: 'image',
+        media_libraries: { all: { filename_template: '{{ slug }}' } },
+      },
     ];
 
     normalizeFieldTemplates(fields);
 
     expect(fields[0].media_libraries.default.config.filename_template).toBe('{{filename}}');
     expect(fields[1].media_library.config.filename_template).toBe('{{uuid_short}}');
+    // The shared options have no `config`
+    expect(fields[2].media_libraries.all.filename_template).toBe('{{slug}}');
   });
 
   test('ignores invalid values', () => {

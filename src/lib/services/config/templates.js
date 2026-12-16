@@ -71,6 +71,9 @@ const normalizeMediaLibraryTemplates = (target) => {
     Object.values(libraries).forEach((library) => {
       normalizeOptions(library?.config, ['filename_template']);
     });
+
+    // The options shared between the libraries aren’t in a `config` object
+    normalizeOptions(libraries.all, ['filename_template']);
   }
 
   normalizeOptions(legacyLibrary?.config, ['filename_template']);
