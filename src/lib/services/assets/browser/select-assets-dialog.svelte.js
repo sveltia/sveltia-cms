@@ -1,6 +1,6 @@
 import { getAssetKey } from '$lib/services/assets';
 import { hasFixedPath } from '$lib/services/assets/fixed-path';
-import { getFolderPublicPath } from '$lib/services/assets/info';
+import { createDisplayBlobURL, getFolderPublicPath } from '$lib/services/assets/info';
 import { isCmsFolderPath } from '$lib/services/assets/reserved';
 import { getRelativePath } from '$lib/services/assets/subfolders';
 import {
@@ -16,7 +16,7 @@ import {
   allStockAssetProviders,
   getStockAssetMediaLibraryOptions,
 } from '$lib/services/integrations/media-libraries/stock';
-import { getDirName } from '$lib/services/utils/file';
+import { getDirName, getGitHash } from '$lib/services/utils/file';
 
 /**
  * @import {
@@ -375,6 +375,77 @@ export const getDroppedResources = (resources) => {
   const keys = resources.map(({ asset }) => getAssetKey(asset));
 
   return resources.filter((_resource, index) => keys.indexOf(keys[index]) === index);
+};
+
+/**
+ * Create an unsaved asset for an edited image. It’s saved the same way as the original if that has
+ * been dropped in the dialog. A file that’s already in the entry draft may be used by another
+ * field, so it’s left as it is, and the edited image is a copy that doesn’t replace any asset.
+ * @param {object} args Arguments.
+ * @param {Asset} args.asset Asset that has been edited.
+ * @param {File} args.file Edited image.
+ * @param {Asset[]} args.droppedAssets Assets for the files dropped in the dialog.
+ * @returns {Promise<Asset>} Asset for the edited image.
+ */
+export const createEditedAsset = async ({ asset, file, droppedAssets }) => {
+  const key = getAssetKey(asset);
+  const original = droppedAssets.find((droppedAsset) => getAssetKey(droppedAsset) === key);
+  // The listed asset can have another name than its file, e.g. with a `filename_template` filled.
+  // The template is applied to the name of the file once inserted, so the original name is kept
+  const { name } = /** @type {File} */ (asset.file);
+  const editedFile = new File([file], name, { type: file.type });
+
+  return {
+    // The listed asset can have another name than the dropped file, not to clash with a saved one
+    ...(original ?? { ...asset, replace: false }),
+    file: editedFile,
+    blobURL: await createDisplayBlobURL(editedFile),
+    sha: await getGitHash(editedFile),
+    size: editedFile.size,
+  };
+};
+
+/**
+ * Get the files dropped in the dialog once an unsaved image has been edited: the edited image takes
+ * the place of the original, or is added if the original is in the entry draft.
+ * @param {object} args Arguments.
+ * @param {Asset[]} args.droppedAssets Assets for the files dropped in the dialog.
+ * @param {Asset} args.asset Asset that has been edited.
+ * @param {Asset} args.editedAsset Asset for the edited image.
+ * @returns {Asset[]} New list of dropped files.
+ */
+export const getDroppedAssetsWithEdited = ({ droppedAssets, asset, editedAsset }) => {
+  const key = getAssetKey(asset);
+  const index = droppedAssets.findIndex((droppedAsset) => getAssetKey(droppedAsset) === key);
+
+  return index === -1 ? [...droppedAssets, editedAsset] : droppedAssets.with(index, editedAsset);
+};
+
+/**
+ * Get the selection once an unsaved image has been edited: the edited image takes the place of the
+ * original, or is added to the selection if the original wasn’t selected.
+ * @param {object} args Arguments.
+ * @param {SelectedResource[]} args.resources Currently selected resources.
+ * @param {Asset} args.asset Asset that has been edited.
+ * @param {Asset} args.editedAsset Asset for the edited image.
+ * @param {boolean} [args.multiple] Whether multiple resources can be selected.
+ * @returns {SelectedResource[]} New selection.
+ */
+export const getSelectionWithEditedAsset = ({
+  resources,
+  asset,
+  editedAsset,
+  multiple = false,
+}) => {
+  const key = getAssetKey(asset);
+  const index = resources.findIndex((r) => !!r.asset && getAssetKey(r.asset) === key);
+  const resource = { asset: editedAsset, replace: !!editedAsset.replace };
+
+  if (index !== -1) {
+    return resources.with(index, resource);
+  }
+
+  return multiple ? [...resources, resource] : [resource];
 };
 
 /**

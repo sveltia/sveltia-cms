@@ -9,6 +9,7 @@
   import AssetPreview from '$lib/components/assets/shared/asset-preview.svelte';
   import { getAssetKey } from '$lib/services/assets';
   import { getSelectionWithResource } from '$lib/services/assets/browser/select-assets-dialog.svelte';
+  import { isEditableImage } from '$lib/services/assets/kinds';
   import { getAssetSearchContext, getAssetSearchText } from '$lib/services/assets/search-text';
   import { getNormalizedValueCache, hasAllMatches, tokenize } from '$lib/services/search/util';
   import { env } from '$lib/services/user/env.svelte';
@@ -46,6 +47,8 @@
    * @property {string[]} [selectedSubfolderPaths] Paths of the selected subfolders.
    * @property {(subfolder: AssetSubfolder, selected: boolean) => void} [onSelectSubfolder] Called
    * with a subfolder and whether it’s now selected, when a folder is to be picked.
+   * @property {(asset: Asset) => void} [onEdit] Called when the Edit button on an unsaved image is
+   * clicked. There is no such button without it.
    */
 
   /** @type {Props} */
@@ -65,6 +68,7 @@
     onOpenSubfolder = undefined,
     selectedSubfolderPaths = [],
     onSelectSubfolder = undefined,
+    onEdit = undefined,
   } = $props();
 
   // Split the search terms into individual words for filtering purposes
@@ -178,6 +182,11 @@
           onChange={({ detail: { selected } }) => {
             onSelectionChange(asset, selected);
           }}
+          onEdit={onEdit && unsaved && isEditableImage(asset.name)
+            ? () => {
+                onEdit(asset);
+              }
+            : undefined}
         >
           {#if viewType === 'grid' && unsaved}
             <div role="none" class="unsaved">{_('assets_dialog.unsaved')}</div>

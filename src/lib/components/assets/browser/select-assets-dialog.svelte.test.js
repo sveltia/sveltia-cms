@@ -814,6 +814,121 @@ describe('SelectAssetsDialog', () => {
     });
   });
 
+  describe('with an unsaved image', () => {
+    const editDialog = page.getByRole('dialog', { name: 'Edit \u2068photo.png\u2069' });
+
+    /**
+     * Edit the unsaved image: open the dialog, change the width and save it.
+     */
+    const editImage = async () => {
+      await page.getByRole('button', { name: 'Edit \u2068photo.png\u2069' }).first().click();
+      await editDialog.getByRole('textbox', { name: 'Width' }).fill('50');
+      await userEvent.tab();
+      await editDialog.getByRole('button', { name: 'Save' }).click();
+      await expect.poll(() => editDialog.elements().length).toBe(0);
+    };
+
+    test('replaces a dropped image with the edited one', async () => {
+      const { onSelect } = await renderDialog();
+
+      await waitForGrid(2);
+      dropFiles([await createMockImageFile({ width: 200, height: 100 })]);
+      await waitForGrid(3);
+      await editImage();
+      await waitForGrid(3);
+      await expect
+        .element(page.getByRole('option', { name: 'photo.png' }))
+        .toHaveAttribute('aria-selected', 'true');
+
+      await page.getByRole('button', { name: 'Insert' }).click();
+      await vi.waitFor(() => expect(onSelect).toHaveBeenCalledOnce());
+
+      const [[{ file, replace }]] = onSelect.mock.calls[0];
+
+      expect(file.name).toBe('photo.png');
+      expect(replace).toBe(false);
+      expect((await createImageBitmap(file)).width).toBe(50);
+    });
+
+    test('drops the edited image if the dialog is closed right away', async () => {
+      const { props } = await renderDialog();
+
+      await waitForGrid(2);
+      dropFiles([await createMockImageFile({ width: 200, height: 100 })]);
+      await waitForGrid(3);
+      await page.getByRole('button', { name: 'Edit \u2068photo.png\u2069' }).click();
+      await editDialog.getByRole('textbox', { name: 'Width' }).fill('50');
+      await userEvent.tab();
+      await editDialog.getByRole('button', { name: 'Save' }).click();
+      // Once the Edit Image dialog starts closing
+      await expect.poll(() => document.querySelectorAll('dialog[open]').length).toBe(1);
+      // The original can’t be inserted in the meantime
+      await expect.element(page.getByRole('button', { name: 'Insert' })).toBeDisabled();
+      props.open = false;
+      await expect.poll(() => page.getByRole('dialog').elements().length).toBe(0);
+      props.open = true;
+      await waitForGrid(2);
+    });
+
+    test('ignores the Edit button while the last edited image is being taken over', async () => {
+      await renderDialog({ multiple: true });
+      await waitForGrid(2);
+      dropFiles([
+        await createMockImageFile({ width: 200, height: 100 }),
+        await createMockImageFile({ name: 'z.png', width: 90, height: 80 }),
+      ]);
+      await waitForGrid(4);
+      await page.getByRole('button', { name: 'Edit \u2068photo.png\u2069' }).click();
+      await editDialog.getByRole('textbox', { name: 'Width' }).fill('50');
+      await userEvent.tab();
+
+      const otherButton = /** @type {HTMLElement} */ (
+        document.querySelector('[aria-label="Edit \u2068z.png\u2069"]')
+      );
+
+      await editDialog.getByRole('button', { name: 'Save' }).click();
+      await expect.poll(() => document.querySelectorAll('dialog[open]').length).toBe(1);
+      otherButton.click();
+      await expect.poll(() => page.getByRole('dialog').elements().length).toBe(1);
+      await expect.element(page.getByRole('button', { name: 'Insert' })).toBeEnabled();
+      // The focus stays in the pane
+      await expect.poll(() => !!document.activeElement?.closest('.content-pane')).toBe(true);
+    });
+
+    test('closes the Edit Image dialog along with the entry editor', async () => {
+      await renderDialog();
+      await waitForGrid(2);
+      dropFiles([await createMockImageFile({ width: 200, height: 100 })]);
+      await waitForGrid(3);
+      await page.getByRole('button', { name: 'Edit \u2068photo.png\u2069' }).click();
+      await expect.element(editDialog).toBeInTheDocument();
+      showContentOverlay.current = false;
+      await expect.poll(() => page.getByRole('dialog').elements().length).toBe(0);
+    });
+
+    test('adds the edited copy of an image in the entry draft', async () => {
+      const file = await createMockImageFile({ width: 200, height: 100 });
+
+      vi.mocked(getUnsavedAssets).mockResolvedValue([
+        await convertFileItemToAsset({
+          file,
+          folder: globalAssetFolder.current,
+          targetFolderPath: globalAssetFolder.current?.internalPath,
+        }),
+      ]);
+      onTestFinished(() => {
+        vi.mocked(getUnsavedAssets).mockReset();
+      });
+
+      await renderDialog({ draft: /** @type {any} */ ({ files: {} }) });
+      await waitForGrid(3);
+      await editImage();
+      // The original may be used by another field
+      await waitForGrid(4);
+      await expect.element(page.getByRole('button', { name: 'Insert' })).toBeEnabled();
+    });
+  });
+
   test('filters the listed assets', async () => {
     await renderDialog();
     await waitForGrid(2);

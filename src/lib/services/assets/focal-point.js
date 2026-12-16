@@ -1,5 +1,7 @@
 import { isObject } from '@sveltia/utils/object';
 
+import { getArrowKeyDirection, hasShortcutModifier } from '$lib/services/utils/keyboard';
+
 /**
  * @import { AssetFocalPoint } from '$lib/types/private';
  */
@@ -101,37 +103,29 @@ const LARGE_KEY_STEP = 10;
  * with the Shift key, and Home or End to the left or right edge. Other keys don’t move it, nor do
  * keys pressed with the Ctrl, Alt or Meta key, which are left to browser and system shortcuts.
  * @param {AssetFocalPoint | undefined} focus Current focal point, or `undefined` for the center.
- * @param {object} args Arguments.
- * @param {string} args.key Key, as in `KeyboardEvent.key`.
- * @param {boolean} [args.shiftKey] Whether the Shift key is held.
- * @param {boolean} [args.ctrlKey] Whether the Ctrl key is held.
- * @param {boolean} [args.altKey] Whether the Alt key is held.
- * @param {boolean} [args.metaKey] Whether the Meta key is held.
+ * @param {Partial<KeyboardEvent>} event Keyboard event.
  * @returns {AssetFocalPoint | undefined} New focal point, or `undefined` if the key doesn’t move
  * it.
  */
-export const moveFocalPoint = (
-  focus,
-  { key, shiftKey = false, ctrlKey = false, altKey = false, metaKey = false },
-) => {
-  if (ctrlKey || altKey || metaKey) {
+export const moveFocalPoint = (focus, event) => {
+  if (hasShortcutModifier(event)) {
     return undefined;
   }
 
   const { x, y } = focus ?? CENTER_FOCAL_POINT;
-  const step = shiftKey ? LARGE_KEY_STEP : KEY_STEP;
+  const direction = getArrowKeyDirection(event);
 
-  /** @type {Record<string, AssetFocalPoint>} */
-  const moves = {
-    ArrowLeft: { x: x - step, y },
-    ArrowRight: { x: x + step, y },
-    ArrowUp: { x, y: y - step },
-    ArrowDown: { x, y: y + step },
-    Home: { x: 0, y },
-    End: { x: 100, y },
-  };
+  if (direction) {
+    const step = event.shiftKey ? LARGE_KEY_STEP : KEY_STEP;
 
-  return key in moves ? normalizeFocalPoint(moves[key]) : undefined;
+    return normalizeFocalPoint({ x: x + direction.x * step, y: y + direction.y * step });
+  }
+
+  if (event.key === 'Home' || event.key === 'End') {
+    return normalizeFocalPoint({ x: event.key === 'Home' ? 0 : 100, y });
+  }
+
+  return undefined;
 };
 
 /**

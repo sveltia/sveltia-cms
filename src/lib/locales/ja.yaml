@@ -1200,6 +1200,34 @@ edit_asset: アセットを編集
 # {$name} is the selected asset name
 edit_x: '{$name} を編集'
 
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: この画像は編集できません。アニメーション画像であるか、破損しているか、対応していない形式の可能性があります。
+  save_failed: 編集した画像を作成できませんでした。
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: 切り抜き範囲
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: '横: {$x}、縦: {$y}'
+  rotation: 回転
+  # Accessible label of the floating toolbar
+  tools: 画像編集ツール
+  aspect_ratio: 縦横比
+  # Aspect ratio option that allows any ratio
+  freeform: 自由
+  width: 幅
+  height: 高さ
+  swap: 幅と高さを入れ替え
+  lock_ratio: 縦横比を固定
+  # Button that undoes all the changes made in the dialog
+  reset: リセット
+  # Button that removes the part of the image outside the crop area
+  crop: 切り抜き
+  zoom: 拡大・縮小
+  fit_to_screen: 画面に合わせる
+
 # Move assets: dialog for moving assets to another folder in the repository
 move: 移動
 move_asset: アセットを移動
@@ -1556,8 +1584,10 @@ uploading_files_failed: アップロードに失敗しました。
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: 削除に失敗しました。
 renaming_asset_failed: 名前の変更に失敗しました。
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: 保存に失敗しました。
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: ファイルを読み込めませんでした。
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)

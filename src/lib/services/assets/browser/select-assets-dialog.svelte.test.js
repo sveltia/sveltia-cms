@@ -6,8 +6,10 @@ import { getStockAssetMediaLibraryOptions } from '$lib/services/integrations/med
 import { createMockAssetFolder } from '$lib/test/factories';
 
 import {
+  createEditedAsset,
   getDefaultLibraryFolderKey,
   getDefaultLibraryName,
+  getDroppedAssetsWithEdited,
   getDroppedResources,
   getFirstDefaultLibraryName,
   getInitialLibraryName,
@@ -16,6 +18,7 @@ import {
   getPickedFolderPublicPaths,
   getRedirectedUploadFolder,
   getRetrievalLibraryName,
+  getSelectionWithEditedAsset,
   getSelectionWithResource,
   getStockAssetProviderEntries,
   getUnsavedAssetSubfolderPath,
@@ -26,6 +29,7 @@ import {
 } from './select-assets-dialog.svelte';
 
 vi.mock('$lib/services/assets/info', () => ({
+  createDisplayBlobURL: vi.fn(async () => 'blob:edited'),
   getFolderPublicPath: vi.fn(
     ({ folder, subfolderPath }) =>
       `${folder.publicPath}${subfolderPath ? `/${subfolderPath}` : ''}`,
@@ -635,6 +639,99 @@ describe('getDroppedResources()', () => {
     ).toEqual([
       { asset: pending, replace: false },
       { asset: dropped, replace: true },
+    ]);
+  });
+});
+
+describe('createEditedAsset()', () => {
+  const file = new File(['edited'], 'a.png', { type: 'image/png' });
+
+  const dropped = /** @type {any} */ ({
+    unsaved: true,
+    blobURL: 'blob:dropped',
+    path: 'images/a.png',
+    name: 'a.png',
+    replace: true,
+    sha: 'old',
+    size: 1,
+    file: new File(['old'], 'a.png', { type: 'image/png' }),
+  });
+
+  const edited = {
+    file: expect.any(File),
+    blobURL: 'blob:edited',
+    sha: expect.stringMatching(/^[\da-f]{40}$/),
+    size: file.size,
+  };
+
+  test('creates an asset saved like the dropped file', async () => {
+    const result = await createEditedAsset({
+      // The asset is listed under another name
+      asset: { ...dropped, path: 'images/a-1.png', name: 'a-1.png' },
+      file,
+      droppedAssets: [{ ...dropped, blobURL: 'blob:another' }, dropped],
+    });
+
+    expect(result).toEqual({ ...dropped, ...edited });
+  });
+
+  test('creates a copy of a file in the entry draft', async () => {
+    // The file name template is already filled in the listed name
+    const pending = { ...dropped, blobURL: 'blob:pending', name: '2026-a.png' };
+
+    const result = await createEditedAsset({
+      asset: pending,
+      file: new File([file], '2026-a.png', { type: 'image/png' }),
+      droppedAssets: [dropped],
+    });
+
+    expect(result).toEqual({ ...pending, ...edited, replace: false });
+    expect(result.file?.name).toBe('a.png');
+    expect(await result.file?.text()).toBe('edited');
+  });
+});
+
+describe('getDroppedAssetsWithEdited()', () => {
+  const asset = /** @type {any} */ ({ unsaved: true, blobURL: 'blob:a', path: 'a.png' });
+  const another = { ...asset, blobURL: 'blob:b' };
+  const editedAsset = { ...asset, blobURL: 'blob:edited' };
+
+  test('replaces a dropped file', () => {
+    expect(
+      getDroppedAssetsWithEdited({ droppedAssets: [another, asset], asset, editedAsset }),
+    ).toEqual([another, editedAsset]);
+  });
+
+  test('adds the copy of a file in the entry draft', () => {
+    expect(getDroppedAssetsWithEdited({ droppedAssets: [another], asset, editedAsset })).toEqual([
+      another,
+      editedAsset,
+    ]);
+  });
+});
+
+describe('getSelectionWithEditedAsset()', () => {
+  const asset = /** @type {any} */ ({ unsaved: true, blobURL: 'blob:a', path: 'a.png' });
+  const editedAsset = /** @type {any} */ ({ ...asset, blobURL: 'blob:edited', replace: true });
+  const others = [{ url: 'https://example.com/b.png' }, { asset: { ...asset, blobURL: 'blob:c' } }];
+
+  test('replaces the original', () => {
+    expect(
+      getSelectionWithEditedAsset({
+        resources: [others[0], { asset, replace: true }, others[1]],
+        asset,
+        editedAsset,
+        multiple: true,
+      }),
+    ).toEqual([others[0], { asset: editedAsset, replace: true }, others[1]]);
+  });
+
+  test('selects the edited image if the original wasn’t selected', () => {
+    expect(
+      getSelectionWithEditedAsset({ resources: others, asset, editedAsset, multiple: true }),
+    ).toEqual([...others, { asset: editedAsset, replace: true }]);
+    expect(getSelectionWithEditedAsset({ resources: [others[1]], asset, editedAsset })).toEqual([
+      { asset: editedAsset, replace: true },
     ]);
   });
 });

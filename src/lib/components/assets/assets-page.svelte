@@ -8,6 +8,7 @@
   import DeleteFolderDialog from '$lib/components/assets/list/internal/delete-folder-dialog.svelte';
   import AssetDetailsOverlay from '$lib/components/assets/list/internal/details-overlay.svelte';
   import EditAssetDialog from '$lib/components/assets/list/internal/edit-asset-dialog.svelte';
+  import EditImageAssetDialog from '$lib/components/assets/list/internal/edit-image-asset-dialog.svelte';
   import FolderInfoPanel from '$lib/components/assets/list/internal/folder-info-panel.svelte';
   import InfoPanel from '$lib/components/assets/list/internal/info-panel.svelte';
   import MoveAssetsDialog from '$lib/components/assets/list/internal/move-dialog.svelte';
@@ -172,6 +173,7 @@
 {/if}
 
 <EditAssetDialog />
+<EditImageAssetDialog />
 <RenameAssetDialog />
 <MoveAssetsDialog />
 <NewFolderDialog />

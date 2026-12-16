@@ -44,6 +44,7 @@
    * @property {string[]} [selectedSubfolderPaths] Paths of the selected subfolders.
    * @property {(subfolder: AssetSubfolder, selected: boolean) => void} [onSelectSubfolder] Called
    * with a subfolder and whether it’s now selected, when a folder is to be picked.
+   * @property {(asset: Asset) => void} [onEdit] Called when an unsaved image is to be edited.
    */
 
   /** @type {Props} */
@@ -65,6 +66,7 @@
     onOpenSubfolder = undefined,
     selectedSubfolderPaths = [],
     onSelectSubfolder = undefined,
+    onEdit = undefined,
   } = $props();
 
   /** @type {DropZone | undefined} */
@@ -110,6 +112,7 @@
         {onOpenSubfolder}
         {selectedSubfolderPaths}
         {onSelectSubfolder}
+        {onEdit}
       />
     </div>
   </div>

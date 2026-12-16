@@ -126,8 +126,15 @@ describe('EditOptionsButton', () => {
     await expect.element(page.getByRole('menuitem', { name: 'Rename Asset' })).toBeEnabled();
   });
 
-  test('can’t edit a binary file', async () => {
+  test('can edit an image', async () => {
     await render(EditOptionsButton, { asset: imageAsset });
+    await openMenu();
+    await page.getByRole('menuitem', { name: 'Edit Asset' }).click();
+    await expect.poll(() => editingAsset.current).toBe(imageAsset);
+  });
+
+  test('can’t edit a binary file', async () => {
+    await render(EditOptionsButton, { asset: createMockAsset({ name: 'guide.pdf' }) });
     await openMenu();
 
     await expect.element(page.getByRole('menuitem', { name: 'Edit Asset' })).toBeDisabled();

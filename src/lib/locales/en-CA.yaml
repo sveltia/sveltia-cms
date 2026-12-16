@@ -1235,6 +1235,34 @@ edit_asset: Edit Asset
 # {$name} is the selected asset name
 edit_x: Edit {$name}
 
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: This image can’t be edited. It may be animated, damaged or in an unsupported format.
+  save_failed: Couldn’t create the edited image.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: Crop Area
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'Horizontal: {$x}, vertical: {$y}'
+  rotation: Rotation
+  # Accessible label of the floating toolbar
+  tools: Image Editing Tools
+  aspect_ratio: Aspect Ratio
+  # Aspect ratio option that allows any ratio
+  freeform: Freeform
+  width: Width
+  height: Height
+  swap: Swap Width and Height
+  lock_ratio: Lock Aspect Ratio
+  # Button that undoes all the changes made in the dialog
+  reset: Reset
+  # Button that removes the part of the image outside the crop area
+  crop: Crop
+  zoom: Zoom
+  fit_to_screen: Fit to Screen
+
 # Move assets: dialog for moving assets to another folder in the repository
 move: Move
 move_asset: Move Asset
@@ -1626,8 +1654,10 @@ uploading_files_failed: Upload failed.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: Delete failed.
 renaming_asset_failed: Rename failed.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: Save failed.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: Couldn’t download the file.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)

@@ -1,0 +1,162 @@
+import { MEDIA_CONFIG, MEDIA_FILES } from '../../fixtures/configs/media.js';
+import { createPNG } from '../../fixtures/files.js';
+import { expect, test } from '../../fixtures/test.js';
+import { chooseFiles, getEditor, openCollection, openFolder } from '../../fixtures/ui.js';
+
+/**
+ * @import { Locator } from '@playwright/test';
+ * @import { CMS } from '../../fixtures/test.js';
+ */
+
+test.use({ config: MEDIA_CONFIG });
+
+const IMAGE = createPNG({ width: 400, height: 200 });
+/**
+ * Get the size of a PNG image from its header.
+ * @param {Buffer | undefined} bytes File content, if the file exists.
+ * @returns {number[]} Width and height, or nothing without the file.
+ */
+const getSize = (bytes) => (bytes ? [bytes.readUInt32BE(16), bytes.readUInt32BE(20)] : []);
+
+/**
+ * Crop the image in the dialog to a square by dragging the right edge, and then rotate it by 90
+ * degrees by dragging the area around it.
+ * @param {Locator} dialog Edit Image dialog.
+ */
+const cropAndRotate = async (dialog) => {
+  const { mouse, keyboard } = dialog.page();
+  const width = dialog.getByRole('textbox', { name: 'Width' });
+
+  await expect(width).toHaveValue('400');
+  // Wait for the dialog to finish opening
+  await expect(dialog).toHaveClass(/active/);
+
+  const box = await dialog.getByRole('slider', { name: 'Crop Area' }).boundingBox();
+
+  if (!box) {
+    throw new Error('The crop area is not visible');
+  }
+
+  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+
+  await mouse.move(box.x + box.width, center.y);
+  await mouse.down();
+  await mouse.move(center.x, center.y, { steps: 5 });
+  await mouse.up();
+  await expect(width).toHaveValue('200');
+
+  // Above the image to the right of it, clockwise
+  await mouse.move(center.x, box.y - 20);
+  await mouse.down();
+  await keyboard.down('Shift');
+  await mouse.move(box.x + box.width, center.y, { steps: 5 });
+  await mouse.up();
+  await keyboard.up('Shift');
+  await expect(dialog.getByRole('slider', { name: 'Rotation' })).toHaveAttribute(
+    'aria-valuenow',
+    '90',
+  );
+  await dialog.getByRole('button', { name: 'Crop', exact: true }).click();
+};
+
+test.beforeEach(async ({ cms }) => {
+  await cms.start({ ...MEDIA_FILES, 'static/uploads/wide.png': IMAGE });
+});
+
+/**
+ * Open the Edit Image dialog for the image in the Asset Library.
+ * @param {CMS} cms CMS.
+ * @returns {Promise<Locator>} Dialog.
+ */
+const openDialog = async (cms) => {
+  const { page } = cms;
+
+  await page.getByRole('radio', { name: 'Assets' }).click();
+  await openFolder(page, /Global Assets/);
+  await page.getByRole('row', { name: 'wide.png' }).click();
+  await cms.chooseMenuItem(
+    page.getByRole('button', { name: 'Show Edit Options' }),
+    page.getByRole('menuitem', { name: 'Edit Asset' }),
+  );
+
+  return page.getByRole('dialog', { name: /^Edit .*wide\.png/ });
+};
+
+test('edits an image in the Asset Library', async ({ cms }) => {
+  const dialog = await openDialog(cms);
+
+  await cropAndRotate(dialog);
+
+  // Scale it down
+  await dialog.getByRole('button', { name: 'Lock Aspect Ratio' }).click();
+  await dialog.getByRole('textbox', { name: 'Width' }).fill('100');
+  await dialog.getByRole('textbox', { name: 'Width' }).press('Enter');
+  await expect(dialog.getByRole('textbox', { name: 'Height' })).toHaveValue('100');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(async () => getSize(await cms.readRepoFile('static/uploads/wide.png')))
+    .toEqual([100, 100]);
+});
+
+test('resizes the crop area after the area around it has been clicked', async ({ cms, page }) => {
+  const dialog = await openDialog(cms);
+  const width = dialog.getByRole('textbox', { name: 'Width' });
+  const cropArea = dialog.getByRole('slider', { name: 'Crop Area' });
+  const toolbar = dialog.getByRole('group', { name: 'Image Editing Tools' });
+
+  await expect(width).toHaveValue('400');
+  await expect(dialog).toHaveClass(/active/);
+
+  const { x, y, width: right, height } = /** @type {DOMRect} */ (await cropArea.boundingBox());
+  const toolbarImage = await toolbar.screenshot();
+
+  // The focused element is raised by Sveltia UI, which mustn’t put the area over the handles, or
+  // the shade around the crop area over the toolbar
+  await page.mouse.click(x + right / 2, y - 20);
+  await expect(dialog.getByRole('slider', { name: 'Rotation' })).toBeFocused();
+
+  await page.mouse.move(x + right, y + height / 2);
+  await page.mouse.down();
+  await expect(cropArea).toBeFocused();
+  expect((await toolbar.screenshot()).equals(toolbarImage)).toBe(true);
+  await page.mouse.move(x + right / 2, y + height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(width).toHaveValue('200');
+});
+
+test('edits an image before it’s uploaded with an entry', async ({ cms, page }) => {
+  await openCollection(page, 'Projects');
+  await page.getByRole('row', { name: 'Bridge' }).click();
+
+  const editor = getEditor(page);
+
+  await editor.getByRole('button', { name: 'Replace Image' }).click();
+
+  const picker = page.getByRole('dialog', { name: 'Select Image' });
+
+  await chooseFiles(picker.getByRole('button', { name: 'Upload' }), {
+    name: 'kite.png',
+    mimeType: 'image/png',
+    buffer: IMAGE,
+  });
+  await picker.getByRole('button', { name: /^Edit .*kite\.png/ }).click();
+
+  const dialog = page.getByRole('dialog', { name: /^Edit .*kite\.png/ });
+
+  await cropAndRotate(dialog);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(picker.getByRole('option', { name: 'kite.png' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await picker.getByRole('button', { name: 'Insert' }).click();
+  await editor.getByRole('button', { name: 'Save' }).click();
+
+  await expect
+    .poll(async () => getSize(await cms.readRepoFile('static/projects/kite.png')))
+    .toEqual([200, 200]);
+});

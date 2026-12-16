@@ -157,7 +157,7 @@ test('deletes an asset from the edit options menu', async ({ cms, page }) => {
     - menuitem "Copy"
     - menuitem "Download"
     - menuitem "Delete Asset"
-    - menuitem "Edit Asset" [disabled]
+    - menuitem "Edit Asset"
     - menuitem "Rename Asset"
     - menuitem "Replace Asset"
     - separator

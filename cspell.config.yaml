@@ -81,6 +81,8 @@ words:
   - Forgejo
   - frontmatter
   - ftyp
+  - gesturechange
+  - gesturestart
   - GHSA
   - Ghsas
   - gitdir
@@ -202,6 +204,7 @@ words:
   - sveltejs
   - Sveltia
   - templatized
+  - trackpad
   - TSFILE
   - Typecheck
   - ucarecd

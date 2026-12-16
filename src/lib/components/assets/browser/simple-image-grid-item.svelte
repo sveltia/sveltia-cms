@@ -1,8 +1,10 @@
 <script>
-  import { Icon, Option } from '@sveltia/ui';
+  import { _ } from '@sveltia/i18n';
+  import { Button, Icon, Option } from '@sveltia/ui';
 
   /**
    * @import { Snippet } from 'svelte';
+   * @import { Attachment } from 'svelte/attachments';
    * @import { ViewType } from '$lib/types/private';
    */
 
@@ -16,14 +18,49 @@
    * @property {ViewType} [viewType] View type.
    * @property {boolean} multiple Whether to allow selecting multiple assets.
    * @property {(event: CustomEvent) => void} onChange Custom `Change` event handler.
+   * @property {() => void} [onEdit] Called when the Edit button is clicked. There is no such button
+   * without it.
    * @property {Snippet} children Slot content.
    */
 
   /** @type {Props} */
-  let { value, ariaLabel, selected, viewType = 'grid', multiple, onChange, children } = $props();
+  let {
+    value,
+    ariaLabel,
+    selected,
+    viewType = 'grid',
+    multiple,
+    onChange,
+    onEdit = undefined,
+    children,
+  } = $props();
+
+  /**
+   * Keep the Enter and Space keys pressed on the Edit button from the list box, which would take
+   * them as a selection. The list box listens right on its element, so a delegated handler would be
+   * too late.
+   * @type {Attachment<HTMLElement>}
+   */
+  const keepKeys = (element) => {
+    /**
+     * Stop the event if it’s a key that clicks the button.
+     * @param {KeyboardEvent} event Event.
+     */
+    const onKeyDown = (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.stopPropagation();
+      }
+    };
+
+    element.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      element.removeEventListener('keydown', onKeyDown);
+    };
+  };
 </script>
 
-<div role="none" class="wrapper {viewType}">
+<div role="none" class="wrapper {viewType}" class:editable={!!onEdit}>
   <Option label="" aria-label={ariaLabel} {value} {selected} {onChange}>
     {#snippet startIcon()}
       {#if multiple}
@@ -34,11 +71,34 @@
     {/snippet}
     {@render children?.()}
   </Option>
+  {#if onEdit}
+    <!-- An option can’t have a button in it, so it’s placed next to the option -->
+    <div role="none" class="actions" {@attach keepKeys}>
+      <Button
+        variant="secondary"
+        size="small"
+        iconic
+        aria-label={_('edit_x', { values: { name: ariaLabel } })}
+        onclick={() => {
+          onEdit();
+        }}
+      >
+        {#snippet startIcon()}
+          <Icon name="edit" />
+        {/snippet}
+      </Button>
+    </div>
+  {/if}
 </div>
 
 <style>
   .wrapper {
     display: contents;
+
+    &.editable {
+      display: block;
+      position: relative;
+    }
 
     :global {
       [role='option'] {
@@ -85,7 +145,28 @@
       }
     }
 
+    .actions {
+      position: absolute;
+      z-index: 1;
+      pointer-events: none;
+
+      :global(button) {
+        pointer-events: auto;
+      }
+    }
+
     &.grid {
+      .actions {
+        /* Cover the square preview */
+        inset-block-start: 4px;
+        inset-inline: 4px;
+        display: flex;
+        justify-content: flex-end;
+        align-items: flex-end;
+        padding: 4px;
+        aspect-ratio: 1 / 1;
+      }
+
       :global {
         .check-background {
           position: absolute;
@@ -97,6 +178,18 @@
     }
 
     &.list {
+      .actions {
+        inset-block: 0;
+        inset-inline-end: 8px;
+        display: flex;
+        align-items: center;
+      }
+
+      &.editable :global([role='option']) {
+        /* Leave room for the button */
+        padding-inline-end: 40px;
+      }
+
       :global {
         .check-background {
           margin-inline-start: 16px;

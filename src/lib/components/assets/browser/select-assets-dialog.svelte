@@ -19,10 +19,14 @@
   import WidgetPanel from '$lib/components/assets/browser/widget-panel.svelte';
   import CreateSubfolderDialog from '$lib/components/assets/list/create-subfolder-dialog.svelte';
   import NewFolderButton from '$lib/components/assets/list/new-folder-button.svelte';
+  import EditImageDialog from '$lib/components/assets/shared/edit-image-dialog.svelte';
   import ViewSwitcher from '$lib/components/common/page-toolbar/view-switcher.svelte';
+  import { keepFocusIn } from '$lib/services/app/focus';
   import { getPendingUploadAction } from '$lib/services/assets/browser/pending-uploads';
   import {
+    createEditedAsset,
     getDefaultLibraryFolderKey,
+    getDroppedAssetsWithEdited,
     getDroppedResources,
     getInitialLibraryName,
     getInsertedResources,
@@ -30,6 +34,7 @@
     getPickedFolderPublicPaths,
     getRedirectedUploadFolder,
     getRetrievalLibraryName,
+    getSelectionWithEditedAsset,
     getStockAssetProviderEntries,
     getUploadTarget,
     isFolderOffered,
@@ -147,6 +152,16 @@
   let showNewFolderDialog = $state(false);
   /** @type {Asset[]} */
   let droppedAssets = $state([]);
+  /**
+   * Unsaved image being edited in the Edit Image dialog.
+   * @type {Asset | undefined}
+   */
+  let editingAsset = $state.raw();
+  let showEditImageDialog = $state(false);
+  /** Whether the edited image is taking the place of the original. */
+  let replacingEditedAsset = $state(false);
+  /** @type {HTMLElement | undefined} */
+  let contentPane = $state();
   /** @type {FilePicker | undefined} */
   let filePicker = $state();
   /** @type {SelectedResource[]} */
@@ -483,6 +498,51 @@
   };
 
   /**
+   * List the edited image and select it.
+   * @param {File} file Edited image.
+   */
+  const onImageEdited = async (file) => {
+    const asset = /** @type {Asset} */ (editingAsset);
+
+    replacingEditedAsset = true;
+
+    /** @type {Asset} */
+    let editedAsset;
+
+    try {
+      editedAsset = await createEditedAsset({ asset, file, droppedAssets });
+    } finally {
+      replacingEditedAsset = false;
+    }
+
+    // The dialog has been closed in the meantime, and the dropped files are gone
+    if (!open) {
+      revokeBlobURLIfNeeded(editedAsset.blobURL);
+
+      return;
+    }
+
+    // Other files may have been dropped in the meantime
+    const assets = getDroppedAssetsWithEdited({ droppedAssets, asset, editedAsset });
+
+    if (assets.length === droppedAssets.length) {
+      // The original has been replaced
+      revokeBlobURLIfNeeded(asset.blobURL);
+    }
+
+    droppedAssets = assets;
+    selectedResources = getSelectionWithEditedAsset({
+      resources: selectedResources,
+      asset,
+      editedAsset,
+      multiple,
+    });
+
+    // The focus is on the Edit button of the original, which may be gone
+    keepFocusIn(/** @type {HTMLElement} */ (contentPane));
+  };
+
+  /**
    * Cancel the retrieval in progress, if any, and clear the result of the last one.
    */
   const resetRetrieval = () => {
@@ -613,6 +673,7 @@
   $effect(() => {
     if (!showContentOverlay.current) {
       open = false;
+      showEditImageDialog = false;
     }
   });
 
@@ -701,7 +762,9 @@
   {title}
   size="x-large"
   okLabel={selectFolder ? _('select') : _('insert')}
-  okDisabled={selectFolder ? !pickedFolderPublicPaths.length : !selectedResources.length}
+  okDisabled={selectFolder
+    ? !pickedFolderPublicPaths.length
+    : !selectedResources.length || !!editingAsset || replacingEditedAsset}
   focusInput={false}
   bind:open
   {onOk}
@@ -771,7 +834,13 @@
       {/if}
     </div>
     <!-- The focus is kept here while the folders being browsed are replaced -->
-    <div role="none" id="{elementIdPrefix}-content-pane" class="content-pane" data-focus-scope>
+    <div
+      role="none"
+      id="{elementIdPrefix}-content-pane"
+      class="content-pane"
+      data-focus-scope
+      bind:this={contentPane}
+    >
       {#if isDefaultLibrary && selectedFolder}
         <InternalAssetsPanel
           {accept}
@@ -792,6 +861,13 @@
           {selectedSubfolderPaths}
           onSelectSubfolder={selectFolder ? onSelectSubfolder : undefined}
           onNavigate={navigate}
+          onEdit={(asset) => {
+            // The image edited just before has yet to be taken over while its dialog is closing
+            if (!editingAsset && !replacingEditedAsset) {
+              editingAsset = asset;
+              showEditImageDialog = true;
+            }
+          }}
           onOpenSubfolder={({ path }) => {
             navigate(getRelativePath(path, /** @type {string} */ (targetFolderPath)));
           }}
@@ -872,6 +948,16 @@
 {#if browsingSubfolders}
   <CreateSubfolderDialog bind:open={showNewFolderDialog} dirPath={browsedPath} {takenNames} />
 {/if}
+
+<EditImageDialog
+  bind:open={showEditImageDialog}
+  blob={editingAsset?.file}
+  name={editingAsset?.name ?? ''}
+  onSave={onImageEdited}
+  onClose={() => {
+    editingAsset = undefined;
+  }}
+/>
 
 <Toast bind:show={pendingFilesRejected}>
   <Alert status="error">{_('uploading_files_failed')}</Alert>
