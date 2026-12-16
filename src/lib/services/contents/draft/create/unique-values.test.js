@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { fillUuidValues, getRenewedUniqueValue } from './unique-values';
+import { fillDuplicatedHiddenValues, fillUuidValues, getRenewedUniqueValue } from './unique-values';
 
 vi.mock('$lib/services/contents/entry/fields', () => ({
   getField: vi.fn(),
@@ -145,6 +145,78 @@ describe('fillUuidValues()', () => {
     fillUuidValues({ contentMap, defaultLocale: 'en', getFieldArgs });
 
     expect(contentMap.fr.uid_duplicate).toBe('');
+  });
+});
+
+describe('fillDuplicatedHiddenValues()', () => {
+  /** @type {Record<string, any>} */
+  const hiddenFields = {
+    id: { name: 'id', widget: 'hidden', i18n: 'duplicate' },
+    lang: { name: 'lang', widget: 'hidden', i18n: true },
+    meta: { name: 'meta', widget: 'object', i18n: 'duplicate' },
+    'meta.id': { name: 'id', widget: 'hidden' },
+    private: { name: 'private', widget: 'object', i18n: false },
+    'private.id': { name: 'id', widget: 'hidden', i18n: 'duplicate' },
+    blocks: { name: 'blocks', widget: 'list', i18n: 'duplicate' },
+    'blocks.0.id': { name: 'id', widget: 'hidden' },
+    'blocks.1.id': { name: 'id', widget: 'hidden' },
+  };
+
+  beforeEach(() => {
+    vi.mocked(getField).mockImplementation(({ keyPath }) => hiddenFields[keyPath]);
+  });
+
+  test('copies the default locale’s values to the locales holding the fields', () => {
+    const en = {
+      id: ['a'],
+      lang: 'en',
+      'meta.id': 'b',
+      'private.id': 'c',
+      'blocks.0.id': 'd',
+      'blocks.1.id': 'e',
+    };
+
+    /** @type {Record<string, Record<string, any>>} */
+    const contentMap = {
+      en: { ...en },
+      fr: { id: ['x'], lang: 'fr', 'blocks.0.name': 'a' },
+      // The object is collapsed
+      ja: { id: ['x'], meta: null },
+    };
+
+    fillDuplicatedHiddenValues({ contentMap, defaultLocale: 'en', getFieldArgs });
+
+    expect(contentMap).toEqual({
+      en,
+      fr: { id: ['a'], lang: 'fr', 'blocks.0.name': 'a', 'meta.id': 'b', 'blocks.0.id': 'd' },
+      ja: { id: ['a'], meta: null },
+    });
+    expect(contentMap.fr.id).not.toBe(contentMap.en.id);
+  });
+
+  test('leaves a list item of another variable type alone', () => {
+    vi.mocked(getField).mockImplementation(({ keyPath, valueMap }) =>
+      keyPath === 'blocks.0.id' && valueMap?.['blocks.0.type'] !== 'photo'
+        ? undefined
+        : hiddenFields[keyPath],
+    );
+
+    const contentMap = {
+      en: { 'blocks.0.type': 'photo', 'blocks.0.id': 'a' },
+      fr: { 'blocks.0.type': 'video' },
+    };
+
+    fillDuplicatedHiddenValues({ contentMap, defaultLocale: 'en', getFieldArgs });
+
+    expect(contentMap.fr).toEqual({ 'blocks.0.type': 'video' });
+  });
+
+  test('does nothing without the default locale', () => {
+    const contentMap = { fr: { id: 'x' } };
+
+    fillDuplicatedHiddenValues({ contentMap, defaultLocale: 'en', getFieldArgs });
+
+    expect(contentMap).toEqual({ fr: { id: 'x' } });
   });
 });
 

@@ -1795,6 +1795,54 @@ describe('Test serializeContent()', () => {
     });
   });
 
+  describe('list item placeholder', () => {
+    /** @type {any} */
+    const draft = {
+      collectionName: 'posts',
+      collection: { _file: { format: 'json' }, _i18n: { canonicalSlug: { key: '' } } },
+      fields: [],
+      isIndexFile: false,
+    };
+
+    // @see https://github.com/sveltia/sveltia-cms/issues/1247
+    test('keeps subfield values entered in a list item read from a file as empty', async () => {
+      const { createKeyPathList } = await import('$lib/services/contents/draft/save/key-path');
+
+      vi.mocked(createKeyPathList).mockReturnValueOnce([
+        'strings',
+        'strings.*.title',
+        'groups',
+        'groups.*.items',
+        'groups.*.items.*.label',
+      ]);
+      getField.mockImplementation(({ keyPath }) => ({
+        name: keyPath,
+        widget: /^(?:strings|groups|groups\.\d+\.items)$/.test(keyPath) ? 'list' : 'string',
+      }));
+
+      // The empty item or list read from the file comes after the values below it, as no field
+      // lists its key path
+      const result = serializeContent({
+        draft,
+        locale: 'en',
+        valueMap: {
+          'strings.0.title': 'a',
+          'strings.1.title': 'b',
+          'groups.0.items.0.label': 'c',
+          'strings.0': {},
+          'groups.0': {},
+          'groups.0.items': [],
+          'strings.2': {},
+        },
+      });
+
+      expect(result).toEqual({
+        strings: [{ title: 'a' }, { title: 'b' }, {}],
+        groups: [{ items: [{ label: 'c' }] }],
+      });
+    });
+  });
+
   describe('code field', () => {
     /** @type {any} */
     const draft = {
@@ -1918,6 +1966,7 @@ describe('Test serializeContent()', () => {
         kvt: { name: 'kvt', widget: 'keyvalue', i18n: true },
         o: { name: 'o', widget: 'object', i18n: true },
         'o.kv': { name: 'kv', widget: 'keyvalue' },
+        'o.on': { name: 'on', widget: 'keyvalue', i18n: true },
         'o.off': { name: 'off', widget: 'keyvalue', i18n: false },
         p: { name: 'p', widget: 'object' },
         'p.kv': { name: 'kv', widget: 'keyvalue', i18n: true },
@@ -1926,7 +1975,7 @@ describe('Test serializeContent()', () => {
         'items.0.kv': { name: 'kv', widget: 'keyvalue' },
       };
 
-      const keyPaths = ['kv', 'kvt', 'o.kv', 'o.off', 'p.kv', 'items.*.kv'];
+      const keyPaths = ['kv', 'kvt', 'o.kv', 'o.on', 'o.off', 'p.kv', 'items.*.kv'];
 
       getField.mockImplementation(({ keyPath }) => fieldMap[keyPath]);
 
@@ -1938,7 +1987,7 @@ describe('Test serializeContent()', () => {
       expect(serializeContent({ draft, locale: 'en', valueMap: { ...valueMap } })).toEqual({
         kv: {},
         kvt: {},
-        o: { kv: {}, off: {} },
+        o: { kv: {}, on: {}, off: {} },
         p: { kv: {} },
         items: [{ kv: {} }],
       });
@@ -1948,7 +1997,7 @@ describe('Test serializeContent()', () => {
       vi.mocked(createKeyPathList).mockReturnValueOnce(keyPaths);
       expect(serializeContent({ draft, locale: 'fr', valueMap: { ...valueMap } })).toEqual({
         kvt: {},
-        o: { kv: {} },
+        o: { on: {} },
         items: [{ kv: {} }],
       });
 

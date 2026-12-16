@@ -298,10 +298,10 @@ const getAssetMetadataTextMap = memoizeOnSource(
 
 /**
  * Get the metadata file of the asset at the given path as it is on a pull request branch: the file
- * the pull request has added or changed, nothing if it has deleted the file, or the file on the
- * configured branch if it hasn’t changed it. A branch file whose text isn’t known, e.g. because a
- * backend left it out, gets the text of the file with the same Git object ID on the configured
- * branch, if any, such as the file it was moved from.
+ * the pull request has added or changed, nothing if it has deleted or renamed the file, or the file
+ * on the configured branch if it hasn’t changed it. A branch file whose text isn’t known, e.g.
+ * because a backend left it out, gets the text of the file with the same Git object ID on the
+ * configured branch, if any, such as the file it was moved from.
  * @param {string} assetPath Asset path.
  * @param {WorkflowFile[] | Map<string, WorkflowFile>} [branchFiles] Files of the pull request, or
  * those keyed by path. Without them, the file on the configured branch is given.
@@ -317,6 +317,14 @@ export const getBranchAssetMetadataFile = (assetPath, branchFiles) => {
       : branchFiles?.find((file) => file.path === path);
 
   if (!branchFile) {
+    // A file the pull request has renamed is listed at its new path only, with no deletion of the
+    // old one, so it’s no longer at the old path on the branch
+    const files = branchFiles instanceof Map ? [...branchFiles.values()] : (branchFiles ?? []);
+
+    if (files.some((file) => file.previousPath === path)) {
+      return undefined;
+    }
+
     return getAssetMetadataFileMap().get(path);
   }
 

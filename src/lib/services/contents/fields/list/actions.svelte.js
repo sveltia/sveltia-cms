@@ -7,6 +7,7 @@ import {
   getStickyToolbarBottom,
   scrollToAddedListItem,
 } from '$lib/services/contents/editor/scroll';
+import { getDraftFieldArgs } from '$lib/services/contents/entry/fields';
 import {
   copyListItem,
   prepareListItemPaste,
@@ -28,6 +29,7 @@ import {
   showListItemClipboardToast,
 } from '$lib/services/contents/fields/list/paste-toast';
 import { getNestedExpanderStates } from '$lib/services/contents/fields/list/removed-items';
+import { getInheritedI18nOption } from '$lib/services/contents/i18n/shared-values';
 
 /**
  * @import { EntryDraftState } from '$lib/services/contents/draft/state.svelte';
@@ -279,7 +281,7 @@ export const createListActions = ({
      * @param {ListItemAddArgs} [args] Arguments.
      */
     async (draft, { index: targetIndex, dupIndex, type, sourceItems, replace = false } = {}) => {
-      const { keyPath, fieldConfig } = getListState();
+      const { locale, keyPath, fieldConfig } = getListState();
       const { hasSingleSubField } = getListFieldInfo(fieldConfig);
       const { add_to_top: addToTop = false } = fieldConfig;
       const { field } = /** @type {ListFieldWithSubField} */ (fieldConfig);
@@ -290,6 +292,22 @@ export const createListActions = ({
       /** @type {Map<any, any>} */
       // eslint-disable-next-line svelte/prefer-svelte-reactivity
       const renewedValues = new Map();
+
+      const i18n = inEditorComponent
+        ? undefined
+        : getInheritedI18nOption({
+            fieldConfig,
+            getFieldArgs: getDraftFieldArgs(draft, {
+              keyPath,
+              valueMap: draft[valueStoreKey][locale],
+            }),
+          });
+
+      /**
+       * New item in the default locale, which comes first. The other locales share its values.
+       * @type {any}
+       */
+      let defaultItem;
 
       addedItemIndex = index;
 
@@ -316,7 +334,13 @@ export const createListActions = ({
           renewedValues,
           locale: targetLocale,
           defaultLocale: inEditorComponent ? targetLocale : draft.defaultLocale,
+          defaultItem,
+          i18n,
         });
+
+        if (!inEditorComponent && targetLocale === draft.defaultLocale) {
+          defaultItem = newItem;
+        }
 
         insertListItem({ valueList, expanderStateList }, { index, item: newItem, replace });
       });

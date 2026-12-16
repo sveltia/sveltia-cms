@@ -11,7 +11,7 @@ import {
   getSavableAssetMetadata,
   updateDraftAssetMetadata,
 } from '$lib/services/contents/draft/asset-metadata';
-import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
+import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
 import { getUnpublishedEntryByDraft, isWorkflowDraft } from '$lib/services/workflow';
 import { getUsedAssetPaths } from '$lib/services/workflow/assets';
 
@@ -20,7 +20,7 @@ vi.mock('$lib/services/assets/folders', async (importOriginal) => ({
   hasReadonlyAsset: vi.fn(() => false),
 }));
 vi.mock('$lib/services/integrations/media-libraries/default', () => ({
-  getDefaultMediaLibraryOptions: vi.fn(() => ({ config: { metadata: true } })),
+  getAssetMetadataOptions: vi.fn(() => ({ enabled: true })),
 }));
 vi.mock('$lib/services/workflow', () => ({
   getUnpublishedEntryByDraft: vi.fn(),
@@ -99,9 +99,7 @@ describe('canEditDraftAssetMetadata()', () => {
       canEditDraftAssetMetadata(createDraft({ quickAddHost: {} }), { value: '/barn.jpg', asset }),
     ).toBe(false);
 
-    vi.mocked(getDefaultMediaLibraryOptions).mockReturnValueOnce(
-      /** @type {any} */ ({ config: { metadata: false } }),
-    );
+    vi.mocked(getAssetMetadataOptions).mockReturnValueOnce(/** @type {any} */ ({ enabled: false }));
     expect(canEditDraftAssetMetadata(draft, { value: '/barn.jpg', asset })).toBe(false);
   });
 });
@@ -168,9 +166,7 @@ describe('getSavableAssetMetadata()', () => {
     });
 
     // The option turned off
-    vi.mocked(getDefaultMediaLibraryOptions).mockReturnValueOnce(
-      /** @type {any} */ ({ config: { metadata: false } }),
-    );
+    vi.mocked(getAssetMetadataOptions).mockReturnValueOnce(/** @type {any} */ ({ enabled: false }));
     expect(getSavableAssetMetadata(createDraft(), edits)).toEqual({});
   });
 });

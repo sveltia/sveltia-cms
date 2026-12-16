@@ -97,8 +97,8 @@ export const getCustomServiceId = (name, urls) => {
 export const ENDPOINT_OPTIONS = ['url', 'apiType', 'reasoningEffortFormat', 'requestHeaders'];
 
 /**
- * Normalize configured models: give each one a name, and leave out any that isn’t an object or
- * repeats the ID of an earlier one, which the model picker can’t tell apart.
+ * Normalize configured models: give each one a name, drop an empty URL, and leave out any that
+ * isn’t an object or repeats the ID of an earlier one, which the model picker can’t tell apart.
  * @param {AiModelConfig[]} models Models.
  * @param {object} [options] Options.
  * @param {boolean} [options.builtIn] Whether the models are added to a built-in provider, in
@@ -125,6 +125,8 @@ const normalizeModels = (models, { builtIn = false } = {}) => {
             Object.entries(model).filter(([key]) => !ENDPOINT_OPTIONS.includes(key)),
           )
         : model),
+      // An empty URL means none, as the configuration parser takes it, so the provider’s is used
+      ...(!builtIn && model.url === '' ? { url: undefined } : {}),
       id: model.id,
       name: model.name || model.id,
     }));

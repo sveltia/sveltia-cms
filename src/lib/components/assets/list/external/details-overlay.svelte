@@ -26,6 +26,7 @@
   } from '$lib/services/assets/external';
   import { deleteExternalAssets, fetchExternalAssetBlob } from '$lib/services/assets/external/data';
   import { externalAssetGroups } from '$lib/services/assets/external/view';
+  import { externalAssetsLocked } from '$lib/services/assets/folders';
   import { getAdjacentAssets } from '$lib/services/assets/view';
   import { env } from '$lib/services/user/env.svelte';
   import mime from '$lib/services/utils/mime';
@@ -90,6 +91,7 @@
     {#if service.delete}
       <DeleteAssetsButton
         {assets}
+        disabled={externalAssetsLocked.current}
         deleteAssets={deleteExternalAssets}
         onDelete={() => {
           goBack(backPath);

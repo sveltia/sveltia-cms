@@ -12,6 +12,7 @@ import {
   canSkipReviewAlong,
   checkPublishedVersion,
   findEditingUnpublishedEntry,
+  finishLoadingUnpublishedEntries,
   getCompanionEntries,
   getDeletionSelection,
   getEditedCompanionEntries,
@@ -39,6 +40,7 @@ import {
   swapUnpublishedEntries,
   unpublishedEntries,
   unpublishedEntriesLoaded,
+  unpublishedEntriesLoading,
   workflowDataReady,
   workflowEnabled,
 } from '$lib/services/workflow';
@@ -800,6 +802,17 @@ describe('workflow/index', () => {
         getUnpublishedEntryByDraft({ collectionName: 'posts', originalEntry: entry }),
       ).toBeUndefined();
     });
+  });
+});
+
+describe('finishLoadingUnpublishedEntries', () => {
+  test('marks the unpublished entries as loaded', () => {
+    unpublishedEntriesLoading.current = true;
+    unpublishedEntriesLoaded.current = false;
+    finishLoadingUnpublishedEntries();
+    expect(unpublishedEntriesLoading.current).toBe(false);
+    expect(unpublishedEntriesLoaded.current).toBe(true);
+    unpublishedEntriesLoaded.current = false;
   });
 });
 

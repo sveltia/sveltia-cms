@@ -16,6 +16,14 @@ import { getMediaMetadata } from '$lib/services/utils/media';
 
 /** @type {{ current: any }} */
 const mockBackend = vi.hoisted(() => ({ current: undefined }));
+const mockAllEntries = vi.hoisted(() => ({ current: /** @type {any[]} */ ([]) }));
+const mockUnpublishedEntries = vi.hoisted(() => ({ current: /** @type {any[]} */ ([]) }));
+
+vi.mock('$lib/services/contents', () => ({ allEntries: mockAllEntries }));
+vi.mock('$lib/services/workflow', () => ({
+  unpublishedEntries: mockUnpublishedEntries,
+  getPublishedVersion: vi.fn((/** @type {any} */ entry) => entry.publishedVersion),
+}));
 
 vi.mock('$lib/services/assets/info', () => ({
   getAssetBlobURL: vi.fn(),
@@ -188,6 +196,50 @@ describe('assets/details', () => {
   });
 
   describe('getAssetUsedEntries()', () => {
+    it('should search the drafts as well if asked, listing an entry once as its draft', async () => {
+      const published = /** @type {any} */ ({ id: 'post-1' });
+      const other = /** @type {any} */ ({ id: 'post-2' });
+      const draft = /** @type {any} */ ({ id: 'post-1', publishedVersion: published });
+      const newDraft = /** @type {any} */ ({ id: 'post-3' });
+      const asset = createAsset();
+
+      mockAllEntries.current = [published, other];
+      mockUnpublishedEntries.current = [draft, newDraft];
+      vi.mocked(getEntriesByAssets).mockResolvedValue([[published, other, draft, newDraft]]);
+
+      await expect(getAssetUsedEntries(asset, { includeDrafts: true })).resolves.toEqual([
+        other,
+        draft,
+        newDraft,
+      ]);
+      expect(getEntriesByAssets).toHaveBeenCalledWith([{ url: '/images/photo.jpg' }], {
+        entries: [published, other, draft, newDraft],
+      });
+
+      // Not by default
+      vi.mocked(getEntriesByAssets).mockResolvedValue([[published]]);
+      await expect(getAssetUsedEntries(asset)).resolves.toEqual([published]);
+      expect(getEntriesByAssets).toHaveBeenLastCalledWith([{ url: '/images/photo.jpg' }], {
+        entries: mockAllEntries.current,
+      });
+
+      mockAllEntries.current = [];
+      mockUnpublishedEntries.current = [];
+    });
+
+    it('should search only the published entries if there are no drafts', async () => {
+      const entries = /** @type {any[]} */ ([{ id: 'post-1' }]);
+
+      vi.mocked(getEntriesByAssets).mockResolvedValue([entries]);
+
+      await expect(getAssetUsedEntries(createAsset(), { includeDrafts: true })).resolves.toBe(
+        entries,
+      );
+      expect(getEntriesByAssets).toHaveBeenCalledWith([{ url: '/images/photo.jpg' }], {
+        entries: mockAllEntries.current,
+      });
+    });
+
     it('should look up the entries by the public path of the asset', async () => {
       const entries = /** @type {any[]} */ ([{ id: 'post-1' }]);
       const asset = createAsset();
@@ -199,7 +251,9 @@ describe('assets/details', () => {
         allowSpecial: true,
         pathOnly: true,
       });
-      expect(getEntriesByAssets).toHaveBeenCalledWith([{ url: '/images/photo.jpg' }]);
+      expect(getEntriesByAssets).toHaveBeenCalledWith([{ url: '/images/photo.jpg' }], {
+        entries: mockAllEntries.current,
+      });
       expect(getAssetBlobURL).not.toHaveBeenCalled();
     });
 
@@ -211,7 +265,9 @@ describe('assets/details', () => {
       vi.mocked(getEntriesByAssets).mockResolvedValue([entries]);
 
       await expect(getAssetUsedEntries(asset)).resolves.toBe(entries);
-      expect(getEntriesByAssets).toHaveBeenCalledWith([{ asset }]);
+      expect(getEntriesByAssets).toHaveBeenCalledWith([{ asset }], {
+        entries: mockAllEntries.current,
+      });
       expect(getAssetBlobURL).not.toHaveBeenCalled();
     });
 
@@ -229,7 +285,9 @@ describe('assets/details', () => {
       vi.mocked(getEntriesByAssets).mockResolvedValue([entries]);
 
       await expect(getAssetUsedEntries(asset)).resolves.toBe(entries);
-      expect(getEntriesByAssets).toHaveBeenCalledWith([{ asset }]);
+      expect(getEntriesByAssets).toHaveBeenCalledWith([{ asset }], {
+        entries: mockAllEntries.current,
+      });
     });
   });
 });

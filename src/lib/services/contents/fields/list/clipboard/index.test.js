@@ -11,12 +11,14 @@ const {
   mockGetAssetBlob,
   mockGetAssetPublicURL,
   mockGetDefaultAssetFolder,
+  mockGetResolvedFolderPaths,
   mockAllAssets,
 } = vi.hoisted(() => ({
   mockGetAssetByPath: vi.fn(),
   mockGetAssetBlob: vi.fn(),
   mockGetAssetPublicURL: vi.fn(),
   mockGetDefaultAssetFolder: vi.fn(),
+  mockGetResolvedFolderPaths: vi.fn(() => ({ resolvedInternalPath: '-', resolvedPublicPath: '' })),
   mockAllAssets: { current: /** @type {any[]} */ ([]) },
 }));
 
@@ -50,6 +52,7 @@ vi.mock('$lib/services/user/env.svelte', () => ({ env: {} }));
 
 vi.mock('$lib/services/contents/fields/file/helpers', () => ({
   getFieldAssetFolder: mockGetDefaultAssetFolder,
+  getResolvedFolderPaths: mockGetResolvedFolderPaths,
 }));
 
 const {
@@ -759,7 +762,7 @@ describe('prepareListItemPaste()', () => {
   });
 
   describe('rewrites the references to the assets', () => {
-    const asset = { path: 'content/pages/home/hero.jpg', name: 'hero.jpg' };
+    const asset = { path: 'content/pages/home/hero.jpg', name: 'hero.jpg', folder };
 
     beforeEach(() => {
       mockAllAssets.current = [asset];
@@ -784,6 +787,42 @@ describe('prepareListItemPaste()', () => {
         entry: draft.originalEntry,
         locale: 'en',
       });
+    });
+
+    // https://github.com/sveltia/sveltia-cms/issues/1239
+    test('keeps the public path of the field’s folder', async () => {
+      const src = '../media/hero.jpg';
+      const sharedFolder = { internalPath: 'content/media', publicPath: '/media' };
+
+      const sharedAsset = {
+        path: 'content/media/hero.jpg',
+        name: 'hero.jpg',
+        folder: sharedFolder,
+      };
+
+      mockAllAssets.current = [sharedAsset];
+      mockGetDefaultAssetFolder.mockReturnValue({ ...sharedFolder, publicPath: '../media' });
+      mockGetAssetPublicURL.mockImplementation(
+        (/** @type {any} */ _asset, /** @type {any} */ options) =>
+          `${options.folder.publicPath}/hero.jpg`,
+      );
+
+      const result = await prepareListItemPaste({
+        draft,
+        copied: {
+          data: createData({
+            type: 'hero',
+            values: { en: { image: src } },
+            assets: { en: { [src]: sharedAsset.path } },
+          }),
+          files: new Map(),
+        },
+        fieldConfig: blocksField,
+        typedKeyPath: 'blocks',
+      });
+
+      expect(result?.items.en.image).toBe(src);
+      expect(result?.missingFileCount).toBe(0);
     });
 
     test('leaves a path that still points at the asset', async () => {

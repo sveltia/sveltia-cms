@@ -1023,9 +1023,6 @@ edit_asset: Médiafájl szerkesztése
 # {$name} is the selected asset name
 edit_x: 'Szerkesztés: {$name}'
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: Hosszú sorok tördelése
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: Áthelyezés
 move_asset: Médiafájl áthelyezése

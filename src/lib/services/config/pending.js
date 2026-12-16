@@ -125,7 +125,11 @@ export const storePendingConfig = async ({ url, baseText, repoText, text }) => {
   /** @type {PendingConfig} */
   const pending = { url, baseHashes, text, savedAt: Date.now() };
 
-  await LocalStorage.set(PENDING_CONFIG_STORAGE_KEY, pending);
+  try {
+    await LocalStorage.set(PENDING_CONFIG_STORAGE_KEY, pending);
+  } catch {
+    // Storage is not available or full. The change has been saved, so it shows once deployed
+  }
 };
 
 /**

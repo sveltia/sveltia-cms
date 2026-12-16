@@ -104,6 +104,14 @@ test('focuses a component the user inserts', async ({ page }) => {
     .getByText('Paragraph 1.', { exact: true })
     .click();
   await field.getByRole('button', { name: 'Image', exact: true }).click();
+
+  // The image is selected in a dialog first, after which the new image takes the focus
+  const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+  await dialog.getByRole('option', { name: /Enter URL/ }).click();
+  await dialog.getByRole('textbox').last().fill('https://example.com/dome.png');
+  await dialog.getByRole('button', { name: 'Insert' }).click();
+  await expect(dialog).toBeHidden();
   await expect(field.getByRole('group', { name: 'Image', exact: true })).toHaveCount(2);
   await expect(field.getByRole('group', { name: 'Image', exact: true }).first()).toBeFocused();
 });

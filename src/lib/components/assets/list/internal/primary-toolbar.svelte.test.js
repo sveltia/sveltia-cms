@@ -9,6 +9,7 @@ import { globalAssetFolder, selectedAssetFolder } from '$lib/services/assets/fol
 import { focusedAsset, selectedAssets } from '$lib/services/assets/state';
 import { selectedSubfolderPath } from '$lib/services/assets/subfolders';
 import { lockedBranch } from '$lib/services/backends/branch-access';
+import { cmsConfig } from '$lib/services/config/state';
 import { env } from '$lib/services/user/env.svelte';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { createMockAsset, createMockImageFile, initTestConfig, setAssets } from '$lib/test/config';
@@ -213,6 +214,32 @@ describe('PrimaryToolbar', () => {
         .toBeDisabled();
     } finally {
       delete firstAsset.folder.readonly;
+    }
+  });
+
+  test('explains a read-only Asset Library, and disables uploading and deleting', async () => {
+    const { current: config } = cmsConfig;
+
+    selectedAssetFolder.current = globalAssetFolder.current;
+    cmsConfig.current = /** @type {any} */ ({ ...config, asset_library: { readonly: true } });
+
+    try {
+      await render(PrimaryToolbar);
+      focusedAsset.current = firstAsset;
+
+      await expect
+        .element(page.getByRole('status'))
+        .toHaveTextContent(
+          'info Information The Asset Library is read-only. You can view assets but cannot make ' +
+            'any changes. You can still upload files when editing an entry.',
+        );
+      await expect.element(page.getByRole('button', { name: 'Upload New Assets' })).toBeDisabled();
+      await expect.element(page.getByRole('button', { name: 'Copy' })).toBeEnabled();
+      await expect
+        .element(page.getByRole('button', { name: 'Delete Selected Asset' }))
+        .toBeDisabled();
+    } finally {
+      cmsConfig.current = config;
     }
   });
 

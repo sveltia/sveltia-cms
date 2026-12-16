@@ -349,13 +349,31 @@ export const getField = (args) => {
 export const getTypedKeyPath = ({ keyPath, valueMap = {}, ...args }) => {
   const keyPathArray = keyPath.split('.');
 
+  /**
+   * Add the variable type of a value to its segment of the key path, if it has one.
+   * @param {string} segment Segment, e.g. `*` or `banner`.
+   * @param {Field | undefined} field Field the types are defined in.
+   * @param {FieldKeyPath} valueKeyPath Key path of the value.
+   * @returns {string} Segment, e.g. `*<image>` or `banner<hero>`.
+   */
+  const addType = (segment, field, valueKeyPath) => {
+    const { types, typeKey = 'type' } = /** @type {FieldWithTypes} */ (field ?? {});
+    const type = types ? valueMap[`${valueKeyPath}.${typeKey}`] : undefined;
+
+    return type ? `${segment}<${type}>` : segment;
+  };
+
   return keyPathArray
     .map((key, index) => {
       const parentKeyPath = keyPathArray.slice(0, index).join('.');
       const currentKeyPath = index ? `${parentKeyPath}.${key}` : key;
 
-      if (isNumeric(key)) {
-        const parentField = getField({ ...args, valueMap, keyPath: parentKeyPath });
+      const parentField = isNumeric(key)
+        ? getField({ ...args, valueMap, keyPath: parentKeyPath })
+        : undefined;
+
+      // A numeric key is the index of an item, unless it’s the name of an Object field’s subfield
+      if (isNumeric(key) && parentField?.widget !== 'object') {
         const { widget: parentFieldType = 'text' } = parentField ?? {};
 
         if (MULTI_VALUE_FIELD_TYPES.includes(parentFieldType)) {
@@ -363,24 +381,21 @@ export const getTypedKeyPath = ({ keyPath, valueMap = {}, ...args }) => {
         }
 
         const { field: subField } = /** @type {ListFieldWithSubField} */ (parentField ?? {});
-        const { types, typeKey = 'type' } = /** @type {FieldWithTypes} */ (parentField ?? {});
 
         if (subField) {
-          return `*.${subField.name}`;
+          // The subfield shares the key path of the item, so there’s no segment of its own to add
+          // the type of an Object field to
+          return subField.widget === 'object'
+            ? addType(`*.${subField.name}`, subField, currentKeyPath)
+            : `*.${subField.name}`;
         }
 
-        const type = types ? valueMap[`${currentKeyPath}.${typeKey}`] : undefined;
-
-        return type ? `*<${type}>` : '*';
+        return addType('*', parentField, currentKeyPath);
       }
 
       const field = getField({ ...args, valueMap, keyPath: currentKeyPath });
-      const { types, typeKey = 'type' } = /** @type {FieldWithTypes} */ (field ?? {});
 
-      const type =
-        field?.widget === 'object' && types ? valueMap[`${currentKeyPath}.${typeKey}`] : undefined;
-
-      return type ? `${key}<${type}>` : key;
+      return field?.widget === 'object' ? addType(key, field, currentKeyPath) : key;
     })
     .filter((segment) => segment !== undefined)
     .join('.');

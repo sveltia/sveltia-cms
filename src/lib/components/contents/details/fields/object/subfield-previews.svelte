@@ -45,7 +45,12 @@
 </script>
 
 {#if !unknownType}
-  <div role="group" class="subsection" aria-labelledby={label ? headerId : undefined}>
+  <!-- Not a group without a label to name it after -->
+  <div
+    role={label ? 'group' : 'none'}
+    class="subsection"
+    aria-labelledby={label ? headerId : undefined}
+  >
     {#if label}
       <div role="none" id={headerId} class="header">
         {label}
@@ -105,5 +110,12 @@
     &:not(:has(> :not(:empty))) {
       display: none;
     }
+  }
+
+  /* In the default preview, each subfield has the inline padding of its own, so the hover
+    background covers the width of the box */
+
+  :global(.entry-preview) .items {
+    padding-inline: 0;
   }
 </style>

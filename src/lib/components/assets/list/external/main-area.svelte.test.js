@@ -75,6 +75,21 @@ describe('MainArea', () => {
       .toBeInTheDocument();
   });
 
+  test('shows the widget panel without the info pane for a service with its own widget', async () => {
+    selectedCloudService.current = createMockCloudService({
+      serviceId: 'imagekit',
+      serviceLabel: 'ImageKit',
+      authType: 'widget',
+    });
+
+    await render(MainArea);
+
+    const area = page.getByRole('main', { name: '\u2068ImageKit\u2069 Asset Folder' });
+
+    await expect.element(area.getByRole('button', { name: 'Open ImageKit' })).toBeVisible();
+    expect(area.getByRole('group', { name: 'Asset Info' }).elements()).toHaveLength(0);
+  });
+
   test('describes the folder in the info pane and offers the folder dialogs', async () => {
     selectedCloudService.current = createMockCloudService({
       browse: vi.fn(),

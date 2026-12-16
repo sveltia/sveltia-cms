@@ -34,7 +34,11 @@ import { pollUntil } from '$lib/services/backends/git/shared/poll';
 import { user } from '$lib/services/user/account.svelte';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
 import { getGitHash } from '$lib/services/utils/file';
-import { mapConcurrently, runConcurrently } from '$lib/services/utils/scheduling';
+import {
+  FILE_READ_CONCURRENCY,
+  mapConcurrently,
+  runConcurrently,
+} from '$lib/services/utils/scheduling';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 /**
@@ -142,8 +146,9 @@ export const fetchMatchingFiles = async (files, { ref, repoPath }) => {
 
   const blobMap = new Map(blobs.map((blob) => [blob.path, blob]));
 
-  const results = await Promise.all(
-    files.map(async ({ path, data }) => {
+  const results = await mapConcurrently(
+    files,
+    async ({ path, data }) => {
       const blob = blobMap.get(path);
 
       if (!blob || data === undefined) {
@@ -159,7 +164,8 @@ export const fetchMatchingFiles = async (files, { ref, repoPath }) => {
         !!blob.lfsOid &&
         blob.lfsOid === (await getHash(data, { algorithm: 'SHA-256' }))
       );
-    }),
+    },
+    { concurrency: FILE_READ_CONCURRENCY },
   );
 
   return {

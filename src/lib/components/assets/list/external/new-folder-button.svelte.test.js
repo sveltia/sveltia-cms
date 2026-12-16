@@ -7,6 +7,7 @@ import {
   selectedCloudService,
   showNewExternalFolderDialog,
 } from '$lib/services/assets/external';
+import { cmsConfig } from '$lib/services/config/state';
 import { env } from '$lib/services/user/env.svelte';
 import { createMockCloudService } from '$lib/test/config';
 
@@ -14,6 +15,7 @@ import NewFolderButton from './new-folder-button.svelte';
 
 describe('NewFolderButton', () => {
   beforeEach(() => {
+    cmsConfig.current = undefined;
     env.isSmallScreen = false;
     externalAssetSearchTerms.current = '';
     showNewExternalFolderDialog.current = false;
@@ -54,5 +56,12 @@ describe('NewFolderButton', () => {
     await expect
       .poll(() => page.getByRole('button', { name: 'New Folder' }).elements())
       .toEqual([]);
+  });
+
+  test('is disabled when the Asset Library is read-only', async () => {
+    cmsConfig.current = /** @type {any} */ ({ asset_library: { readonly: true } });
+
+    await render(NewFolderButton);
+    await expect.element(page.getByRole('button', { name: 'New Folder' })).toBeDisabled();
   });
 });

@@ -10,7 +10,7 @@ import {
 } from '$lib/services/assets/tags';
 import { getCollection } from '$lib/services/contents/collection';
 import { getOptions, getRefEntries } from '$lib/services/contents/fields/relation/helpers';
-import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
+import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
 
 vi.mock('$lib/services/contents/collection', () => ({ getCollection: vi.fn() }));
 vi.mock('$lib/services/contents/fields/relation/helpers', () => ({
@@ -22,7 +22,7 @@ vi.mock('$lib/services/contents/fields/relation/helpers', () => ({
   getRefEntries: vi.fn(() => []),
 }));
 vi.mock('$lib/services/integrations/media-libraries/default', () => ({
-  getDefaultMediaLibraryOptions: vi.fn(() => ({ config: {} })),
+  getAssetMetadataOptions: vi.fn(() => ({})),
 }));
 
 /**
@@ -45,7 +45,7 @@ const TAG_OPTIONS = { collection: 'tags', display_fields: ['title'] };
 describe('getAssetTagChoices()', () => {
   afterEach(() => {
     assetMetadataFiles.current = [];
-    vi.mocked(getDefaultMediaLibraryOptions).mockReturnValue(/** @type {any} */ ({ config: {} }));
+    vi.mocked(getAssetMetadataOptions).mockReturnValue(/** @type {any} */ ({}));
   });
 
   test('suggests the tags already given to the assets, letting any tag be entered', () => {
@@ -61,9 +61,7 @@ describe('getAssetTagChoices()', () => {
   });
 
   test('offers the entries of the configured collection alone', () => {
-    vi.mocked(getDefaultMediaLibraryOptions).mockReturnValue(
-      /** @type {any} */ ({ config: { tags: TAG_OPTIONS } }),
-    );
+    vi.mocked(getAssetMetadataOptions).mockReturnValue(/** @type {any} */ ({ tags: TAG_OPTIONS }));
     vi.mocked(getCollection).mockReturnValueOnce(
       /** @type {any} */ ({ _i18n: { defaultLocale: 'en' } }),
     );

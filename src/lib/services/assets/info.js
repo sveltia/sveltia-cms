@@ -612,6 +612,19 @@ const resolvePublicFolder = (asset) =>
       asset.folder);
 
 /**
+ * Encode a public path if the `encode_file_path` option is enabled, the same way as when a file is
+ * saved.
+ * @param {string} path Public path.
+ * @returns {string} Path, encoded or as is.
+ */
+export const encodePublicPath = (path) => {
+  const { output: { encode_file_path: encodingEnabled = false } = {} } =
+    /** @type {InternalCmsConfig} */ (cmsConfig.current);
+
+  return encodingEnabled ? encodeFilePath(path) : path;
+};
+
+/**
  * Get the public URL for the given asset.
  * @param {Asset} asset Asset file, such as an image.
  * @param {object} [options] Options.
@@ -623,17 +636,24 @@ const resolvePublicFolder = (asset) =>
  * relative path. Can be `undefined` when editing a new draft.
  * @param {InternalLocaleCode} [options.locale] Locale whose entry file an entry-relative path is
  * relative to. Default: the entry’s first locale.
+ * @param {AssetFolderInfo} [options.folder] Asset folder whose public path applies, e.g. that of
+ * the field the asset is picked for. It has to be the same directory as the asset’s own folder.
+ * Default: the folder the asset is filed under.
  * @returns {string | undefined} URL or `undefined` if it cannot be determined.
  */
 export const getAssetPublicURL = (
   asset,
-  { pathOnly = false, allowSpecial = false, entry = undefined, locale = undefined } = {},
+  {
+    pathOnly = false,
+    allowSpecial = false,
+    entry = undefined,
+    locale = undefined,
+    folder = undefined,
+  } = {},
 ) => {
-  const publicFolder = resolvePublicFolder(asset);
+  const publicFolder = folder ?? resolvePublicFolder(asset);
   const { publicPath, entryRelative, hasTemplateTags } = publicFolder;
-
-  const { _baseURL: baseURL = '', output: { encode_file_path: encodingEnabled = false } = {} } =
-    /** @type {InternalCmsConfig} */ (cmsConfig.current);
+  const { _baseURL: baseURL = '' } = /** @type {InternalCmsConfig} */ (cmsConfig.current);
 
   // Try to determine an entry-relative path if the asset is in the same folder as the entry, or a
   // sub-folder of it
@@ -645,7 +665,7 @@ export const getAssetPublicURL = (
     const path = getEntryRelativePublicPath({ asset, folder: publicFolder, entry, locale });
 
     // Only an absolute path is encoded; a relative one is stored as is
-    return encodingEnabled && path?.startsWith('/') ? encodeFilePath(path) : path;
+    return path?.startsWith('/') ? encodePublicPath(path) : path;
   }
 
   const internalPath = asset.folder.internalPath ?? '';
@@ -664,9 +684,7 @@ export const getAssetPublicURL = (
     path = path.replace(/^\//, '');
   }
 
-  if (encodingEnabled) {
-    path = encodeFilePath(path);
-  }
+  path = encodePublicPath(path);
 
   // Path starting with `@`, etc. cannot be linked
   if (!path.startsWith('/') && !allowSpecial) {
@@ -691,13 +709,10 @@ export const getAssetPublicURL = (
  * @returns {string} Public path, e.g. `/images/gallery`.
  */
 export const getFolderPublicPath = ({ folder, subfolderPath }) => {
-  const { output: { encode_file_path: encodingEnabled = false } = {} } =
-    /** @type {InternalCmsConfig} */ (cmsConfig.current);
-
   const basePath = (folder.publicPath ?? '').replace(/\/$/, '');
   const path = (subfolderPath ? `${basePath}/${subfolderPath}` : basePath) || '/';
 
-  return encodingEnabled ? encodeFilePath(path) : path;
+  return encodePublicPath(path);
 };
 
 /**

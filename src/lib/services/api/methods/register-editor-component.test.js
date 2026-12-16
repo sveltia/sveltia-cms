@@ -269,6 +269,15 @@ describe('CMS.registerEditorComponent()', () => {
     expect(() => registerEditorComponent(definition)).not.toThrow();
   });
 
+  test('accepts an `onInsert` function, and throws if it’s not a function', () => {
+    expect(() =>
+      registerEditorComponent({ ...validDefinition, onInsert: () => ({ title: 'A' }) }),
+    ).not.toThrow();
+    expect(() =>
+      registerEditorComponent({ ...validDefinition, onInsert: /** @type {any} */ ('x') }),
+    ).toThrow('The `definition.onInsert` must be a function');
+  });
+
   test('accepts fromBlock method when present', () => {
     const definition = {
       ...validDefinition,

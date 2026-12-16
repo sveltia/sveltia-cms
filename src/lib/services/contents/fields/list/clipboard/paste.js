@@ -4,9 +4,9 @@ import {
   getAssetFile,
   rewriteAssetReferences,
 } from '$lib/services/assets/copy';
-import { getAssetPublicURL } from '$lib/services/assets/info';
 import { getAssetMetadataCopy } from '$lib/services/assets/metadata';
 import { getFieldAssetFolder } from '$lib/services/contents/fields/file/helpers';
+import { getPickedAssetPath } from '$lib/services/contents/fields/file/picked-asset';
 import { getExistingBlobURL } from '$lib/services/contents/fields/file/process';
 import { conformObject } from '$lib/services/contents/fields/list/clipboard/conform';
 import { getItemSubFields, walkObject } from '$lib/services/contents/fields/list/clipboard/walk';
@@ -126,7 +126,7 @@ export const conformItemToLocales = ({
  * couldn’t be.
  */
 const createReferenceRewriter = ({ draft, files, componentName, missingFiles }) => {
-  const { originalEntry: entry, collectionName, fileName, isIndexFile } = draft;
+  const { collectionName, fileName, isIndexFile } = draft;
 
   // Copies are keyed by asset path or blob URL, so an asset referenced more than once, from another
   // locale or field, is copied once and shares the blob URL. The file may already be pending for
@@ -177,7 +177,7 @@ const createReferenceRewriter = ({ draft, files, componentName, missingFiles }) 
 
     /**
      * Get the folder the field editor puts a newly picked file in, so a copy ends up in the same
-     * place. It’s only looked up when a file has to be copied.
+     * place. Its public path applies to an existing asset stored there.
      * @returns {AssetFolderInfo | undefined} Folder.
      */
     const getFolder = () =>
@@ -212,18 +212,13 @@ const createReferenceRewriter = ({ draft, files, componentName, missingFiles }) 
       return undefined;
     }
 
-    const publicPath = getAssetPublicURL(asset, {
-      pathOnly: true,
-      allowSpecial: true,
-      entry,
-      locale,
-    });
+    const folder = getFolder();
+    const publicPath = getPickedAssetPath({ draft, asset, folder, locale });
 
     if (publicPath !== undefined) {
       return publicPath === src ? undefined : publicPath;
     }
 
-    const folder = getFolder();
     // The copy keeps the metadata of the asset, such as the credit of a stock photo. That of an
     // asset on a workflow branch is on the branch of an entry that isn’t known here, so the
     // published metadata, which may describe another file, isn’t taken

@@ -6,22 +6,15 @@
 <script>
   import NewFolderButton from '$lib/components/assets/list/new-folder-button.svelte';
   import { hasFixedPath } from '$lib/services/assets/fixed-path';
-  import { assetsLocked, canCreateAsset, selectedAssetFolder } from '$lib/services/assets/folders';
-  import { browsingCmsFolder } from '$lib/services/assets/subfolders';
+  import { selectedAssetFolder } from '$lib/services/assets/folders';
+  import { canAddAssets } from '$lib/services/assets/subfolders';
   import { showNewSubfolderDialog } from '$lib/services/assets/view';
-
-  const folder = $derived(selectedAssetFolder.current);
-  // Creating a folder commits straight to the configured branch rather than going through review,
-  // so it’s not something an Open Authoring contributor or a user who can’t push to the branch can
-  // do, just like uploading. Nor can anything be added to a folder the CMS itself is served from
-  const disabled = $derived(
-    assetsLocked.current || !canCreateAsset(folder) || browsingCmsFolder.current,
-  );
 </script>
 
-{#if hasFixedPath(folder)}
+<!-- A folder with a fixed path is also where files are uploaded to, so the same check applies -->
+{#if hasFixedPath(selectedAssetFolder.current)}
   <NewFolderButton
-    {disabled}
+    disabled={!canAddAssets.current}
     onclick={() => {
       showNewSubfolderDialog.current = true;
     }}

@@ -1,5 +1,6 @@
 import { createLazyMethods } from '$lib/services/api/lazy-module';
-import { unpublishedEntriesLoaded } from '$lib/services/workflow';
+import { createStaleCheck } from '$lib/services/backends/git/shared/head';
+import { finishLoadingUnpublishedEntries, unpublishedEntriesLoaded } from '$lib/services/workflow';
 import { workflowServices } from '$lib/services/workflow/backend';
 import { getReadyWorkflow, startLoadingPullRequests } from '$lib/services/workflow/ready';
 
@@ -48,8 +49,27 @@ export const {
  * @returns {Promise<void>}
  */
 export const loadUnpublishedEntries = async (pullRequests = startLoadingPullRequests()) => {
-  if (pullRequests) {
+  if (!pullRequests) {
+    return;
+  }
+
+  const isStale = createStaleCheck();
+
+  // The chunk awaits the pull requests and handles their failure, but it may never get them if it
+  // fails to load, which would leave a rejection unhandled
+  pullRequests.catch(() => undefined);
+
+  try {
     await operations.loadUnpublishedEntries(pullRequests);
+  } catch (/** @type {any} */ ex) {
+    // The chunk has failed to load, as the function there handles its own errors. Mark the entries
+    // as loaded anyway, as it does
+    // eslint-disable-next-line no-console
+    console.error(ex);
+
+    if (!isStale()) {
+      finishLoadingUnpublishedEntries();
+    }
   }
 };
 

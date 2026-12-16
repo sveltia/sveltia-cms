@@ -1027,9 +1027,6 @@ edit_asset: Uredi resurs
 # {$name} is the selected asset name
 edit_x: Uredi {$name}
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: Prelomi duge retke
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: Premjesti
 move_asset: Premjesti resurs

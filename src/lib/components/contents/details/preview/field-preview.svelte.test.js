@@ -109,7 +109,7 @@ describe('FieldPreview', () => {
 
     const section = /** @type {HTMLElement} */ (container.querySelector('section'));
 
-    container.setAttribute('role', 'document');
+    container.classList.add('entry-preview');
     container.style.setProperty('--entry-preview-padding-inline', '16px');
     section.insertAdjacentHTML('beforeend', '<p id="image"><img alt=""></p>');
     section.insertAdjacentHTML('beforeend', '<p id="video"><iframe title="Video"></iframe></p>');
@@ -129,6 +129,72 @@ describe('FieldPreview', () => {
     expect(getMargins('#video')).toEqual(['-16px', '-16px']);
     // A paragraph of text keeps the padding
     expect(getMargins('p:not([id])')).not.toEqual(['-16px', '-16px']);
+  });
+
+  test('tints only the innermost field under the pointer', async () => {
+    const container = await renderPreview({
+      fieldConfig: {
+        name: 'author',
+        widget: 'object',
+        label: 'Author',
+        fields: [{ name: 'name', widget: 'string', label: 'Name' }],
+      },
+      values: { 'author.name': 'Jane' },
+    });
+
+    container.classList.add('entry-preview');
+    container.style.setProperty('--sui-hover-background-color', 'black');
+    container.style.setProperty('--entry-preview-padding-inline', '16px');
+
+    const outer = page.elementLocator(
+      /** @type {Element} */ (container.querySelector('section[data-key-path="author"]')),
+    );
+
+    await expect
+      .poll(() => container.querySelector('section[data-key-path="author.name"]'))
+      .not.toBeNull();
+
+    const inner = page.elementLocator(
+      /** @type {Element} */ (container.querySelector('section[data-key-path="author.name"]')),
+    );
+
+    /**
+     * Get the background color of a field preview.
+     * @param {string} keyPath Key path of the field.
+     * @returns {string} Color.
+     */
+    const getBackground = (keyPath) =>
+      getComputedStyle(
+        /** @type {Element} */ (container.querySelector(`section[data-key-path="${keyPath}"]`)),
+      ).backgroundColor;
+
+    await inner.hover();
+    await expect.poll(() => getBackground('author.name')).toBe('color(srgb 0 0 0 / 0.5)');
+    await expect.poll(() => getBackground('author')).toBe('rgba(0, 0, 0, 0)');
+
+    await outer.getByRole('heading', { name: 'Author' }).hover();
+    await expect.poll(() => getBackground('author')).toBe('color(srgb 0 0 0 / 0.5)');
+    await expect.poll(() => getBackground('author.name')).toBe('rgba(0, 0, 0, 0)');
+
+    // The subfields have the inline padding of their own, so the box has none
+    expect(
+      getComputedStyle(/** @type {Element} */ (container.querySelector('.items'))).paddingInline,
+    ).toBe('0px');
+
+    // A section in the content isn’t a field, so the field around it is tinted, and it isn’t padded
+    // like a field
+    container
+      .querySelector('section[data-key-path="author.name"]')
+      ?.insertAdjacentHTML('beforeend', '<section id="content">Content</section>');
+    await page.getByText('Content', { exact: true }).hover();
+    await expect.poll(() => getBackground('author.name')).toBe('color(srgb 0 0 0 / 0.5)');
+    expect(
+      getComputedStyle(/** @type {Element} */ (container.querySelector('#content')))
+        .backgroundColor,
+    ).toBe('rgba(0, 0, 0, 0)');
+    expect(
+      getComputedStyle(/** @type {Element} */ (container.querySelector('#content'))).paddingInline,
+    ).toBe('0px');
   });
 
   test('falls back to the field name as the label, or hides it', async () => {
@@ -263,7 +329,7 @@ describe('FieldPreview', () => {
     await expect.element(page.getByText('Hall')).toBeVisible();
   });
 
-  test('highlights the editor field when activated', async () => {
+  test('highlights the editor field when clicked', async () => {
     const container = await renderPreview({
       fieldConfig: { name: 'title', widget: 'string' },
       values: { title: 'Hello' },
@@ -275,21 +341,19 @@ describe('FieldPreview', () => {
 
     await section.click();
     expect(highlightEditorField).toHaveBeenCalledWith({ locale: 'en', keyPath: 'title' });
+  });
 
-    vi.mocked(highlightEditorField).mockClear();
-    /** @type {HTMLElement} */ (container.querySelector('section')).focus();
-    await page
-      .getByRole('group')
-      .element()
-      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    expect(highlightEditorField).toHaveBeenCalledOnce();
+  test('is neither a tab stop nor an unnamed group', async () => {
+    const container = await renderPreview({
+      fieldConfig: { name: 'title', widget: 'string', label: 'Title' },
+      values: { title: 'Hello' },
+    });
 
-    // Any other key is left alone
-    await page
-      .getByRole('group')
-      .element()
-      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
-    expect(highlightEditorField).toHaveBeenCalledOnce();
+    const section = /** @type {HTMLElement} */ (container.querySelector('section'));
+
+    expect(section.tabIndex).toBe(-1);
+    expect(page.getByRole('group').elements()).toHaveLength(0);
+    await expect.element(page.getByRole('heading', { name: 'Title' })).toBeVisible();
   });
 
   test('leaves selected text alone instead of highlighting the editor field', async () => {

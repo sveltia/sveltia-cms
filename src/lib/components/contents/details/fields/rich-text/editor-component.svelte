@@ -138,7 +138,13 @@
    * thumbnail in the placeholder (`dialog` mode only), e.g. `icon`.
    * @property {Field[]} fields Subfield definitions.
    * @property {Record<string, any> | undefined} values Value map.
-   * @property {(event: CustomEvent) => void} [onChange] Custom `change` event handler.
+   * @property {Record<string, any>} [initialValues] Values a freshly inserted component starts with
+   * in place of the defaults of the same top-level fields, as returned by the component’s
+   * `onInsert` function.
+   * @property {(event: CustomEvent) => void} [onChange] Custom `change` event handler. It receives
+   * an `update` event with the values, or a `remove` event, whose detail is `{ cancelled: true }`
+   * when the insertion of a new component is cancelled in the dialog, rather than the component
+   * removed.
    */
 
   /** @type {Props} */
@@ -152,6 +158,7 @@
     thumbnail,
     fields,
     values,
+    initialValues,
     onChange = () => undefined,
   } = $props();
 
@@ -371,12 +378,13 @@
 
   /**
    * Handle Cancel button click. Restores values from snapshot and closes dialog (dialog mode only).
-   * If the component was newly inserted, remove it entirely instead of leaving it with empty state.
+   * If the component was newly inserted, cancel the insertion instead of leaving it with empty
+   * state, which brings back the text it has replaced.
    */
   const handleCancel = () => {
     if (isNewComponent) {
       dialogOpen = false;
-      onChange(new CustomEvent('remove'));
+      onChange(new CustomEvent('remove', { detail: { cancelled: true } }));
     } else {
       restoreValues();
       dialogOpen = false;
@@ -515,6 +523,7 @@
 
         const reconciledValues = reconcileComponentValues({
           values,
+          initialValues,
           fields,
           componentName,
           locale,

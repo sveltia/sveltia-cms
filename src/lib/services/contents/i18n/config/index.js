@@ -41,6 +41,7 @@ export const DEFAULT_I18N_CONFIG = {
   canonicalSlug: { ...DEFAULT_CANONICAL_SLUG },
   omitDefaultLocaleFromFilePath: false,
   omitDefaultLocaleFromPreviewPath: false,
+  fallbackPlaceholders: false,
 };
 
 /**
@@ -204,6 +205,7 @@ export const normalizeI18nConfig = (collection, file) => {
     canonical_slug: canonicalSlugConfig = { key: undefined, value: undefined },
     omit_default_locale_from_file_path: omitDefaultLocale = false,
     omit_default_locale_from_preview_path: omitDefaultLocaleFromPreviewPath = false,
+    fallback_placeholders: fallbackPlaceholders = false,
   } = config ?? {};
 
   const {
@@ -241,5 +243,6 @@ export const normalizeI18nConfig = (collection, file) => {
     },
     omitDefaultLocaleFromFilePath,
     omitDefaultLocaleFromPreviewPath,
+    fallbackPlaceholders: i18nEnabled && fallbackPlaceholders === true,
   };
 };

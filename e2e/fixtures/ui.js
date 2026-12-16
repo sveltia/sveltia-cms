@@ -13,6 +13,18 @@ import { expect } from '@playwright/test';
 export const getEditor = (page) => page.getByRole('group', { name: 'Content Editor' });
 
 /**
+ * Get a field in the default preview.
+ * @param {Locator} editor Content editor, or its Preview Pane.
+ * @param {string} label Field label.
+ * @returns {Locator} Field.
+ */
+export const getPreviewField = (editor, label) =>
+  editor
+    .getByRole('document', { name: 'Content Preview' })
+    .locator('section')
+    .filter({ has: editor.page().getByRole('heading', { name: label }) });
+
+/**
  * Save the entry open in the editor, which takes us back to the entry list.
  * @param {Locator} editor Content editor.
  */

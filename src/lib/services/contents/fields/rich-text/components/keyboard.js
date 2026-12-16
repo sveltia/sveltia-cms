@@ -19,6 +19,12 @@ export const handleComponentBlockKeyDown = (event, { wrapper, readonly, onRemove
     return;
   }
 
+  // Nothing in the outer editor acts on the Escape key pressed in the block, while the entry editor
+  // can be closed with it
+  if (event.key === 'Escape') {
+    return;
+  }
+
   // Keep the outer editor from acting on the key, e.g. selecting all of its content with Ctrl+A
   // pressed in a `TextInput` within the block
   event.stopPropagation();

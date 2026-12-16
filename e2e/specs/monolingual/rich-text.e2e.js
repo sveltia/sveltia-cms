@@ -2,13 +2,30 @@ import { MONOLINGUAL_CONFIG, MONOLINGUAL_FILES } from '../../fixtures/configs/mo
 import { createPNG } from '../../fixtures/files.js';
 import { moveCaretToEnd, selectText } from '../../fixtures/rich-text.js';
 import { expect, test } from '../../fixtures/test.js';
-import { getEditor } from '../../fixtures/ui.js';
+import { chooseFiles, getEditor } from '../../fixtures/ui.js';
 
 /**
  * @import { Page } from '@playwright/test';
  */
 
 test.use({ config: MONOLINGUAL_CONFIG });
+
+/**
+ * Upload the given image in the Select Image dialog the Image button opens, and insert it.
+ * @param {Page} page Page.
+ * @param {Buffer} image PNG image, uploaded as `dome.png`.
+ */
+const uploadImageInDialog = async (page, image) => {
+  const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+  await chooseFiles(dialog.getByRole('button', { name: 'Upload' }), {
+    name: 'dome.png',
+    mimeType: 'image/png',
+    buffer: image,
+  });
+  await dialog.getByRole('button', { name: 'Insert' }).click();
+  await expect(dialog).toBeHidden();
+};
 
 /**
  * Front matter of the posts seeded here, with every field present, so a save only changes the body.
@@ -215,15 +232,12 @@ test.describe('editing', () => {
     // Start a new paragraph, as an image is inserted inline at the caret
     await moveCaretToEnd(field.getByRole('textbox', { name: 'Body' }));
     await page.keyboard.press('Enter');
+    // The Image button asks for the image first, which is then inserted
     await field.getByRole('button', { name: 'Image', exact: true }).click();
+    await uploadImageInDialog(page, image);
 
     const component = field.getByRole('group', { name: 'Image', exact: true });
 
-    await component
-      .getByRole('group', { name: /Source/ })
-      .locator('input[type="file"]')
-      .first()
-      .setInputFiles({ name: 'dome.png', mimeType: 'image/png', buffer: image });
     await component.getByRole('textbox', { name: 'Alt Text' }).fill('The dome at night');
     await editor.getByRole('button', { name: 'Save' }).click();
 
@@ -261,18 +275,17 @@ test.describe('editor components in a table', () => {
     // Place the caret at the end of a cell
     await body.getByRole('cell', { name: 'Here' }).click();
     await moveCaretToEnd(body.getByRole('cell', { name: 'Here' }));
+    // The toolbar takes a moment to catch up with the caret, and leaves out the block type menu in
+    // a cell, which moves the buttons after it: wait for that, or the click could miss the button
+    await expect(field.getByRole('button', { name: 'Show Text Style Options' })).toBeHidden();
     // The image component is inline, so it’s offered in a cell
     await field.getByRole('button', { name: 'Image', exact: true }).click();
+    await uploadImageInDialog(page, image);
 
     const component = body
       .getByRole('cell', { name: /^Here/ })
       .getByRole('group', { name: 'Image', exact: true });
 
-    await component
-      .getByRole('group', { name: /Source/ })
-      .locator('input[type="file"]')
-      .first()
-      .setInputFiles({ name: 'dome.png', mimeType: 'image/png', buffer: image });
     await component.getByRole('textbox', { name: 'Alt Text' }).fill('The dome | at night');
     await editor.getByRole('button', { name: 'Save' }).click();
 

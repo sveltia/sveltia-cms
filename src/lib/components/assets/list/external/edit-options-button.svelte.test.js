@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-svelte';
 import { renamingExternalAsset, selectedCloudService } from '$lib/services/assets/external';
 import { uploadingExternalAssets } from '$lib/services/assets/external/data';
 import { assetMoveRequest } from '$lib/services/assets/state';
+import { cmsConfig } from '$lib/services/config/state';
 import { createMockCloudService, createMockExternalAsset } from '$lib/test/config';
 
 import EditOptionsButton from './edit-options-button.svelte';
@@ -23,6 +24,7 @@ const openMenu = async () => {
 
 describe('EditOptionsButton', () => {
   beforeEach(() => {
+    cmsConfig.current = undefined;
     renamingExternalAsset.current = undefined;
     assetMoveRequest.current = undefined;
   });
@@ -136,5 +138,21 @@ describe('EditOptionsButton', () => {
     await openMenu();
 
     expect(page.getByRole('menuitem').elements()).toHaveLength(0);
+  });
+
+  test('disables every item when the Asset Library is read-only', async () => {
+    cmsConfig.current = /** @type {any} */ ({ asset_library: { readonly: true } });
+    selectedCloudService.current = createMockCloudService({
+      delete: vi.fn(),
+      rename: vi.fn(),
+      replace: vi.fn(),
+    });
+
+    await render(EditOptionsButton, { asset });
+    await openMenu();
+
+    await expect.element(page.getByRole('menuitem', { name: 'Rename Asset' })).toBeDisabled();
+    await expect.element(page.getByRole('menuitem', { name: 'Move Asset' })).toBeDisabled();
+    await expect.element(page.getByRole('menuitem', { name: 'Replace Asset' })).toBeDisabled();
   });
 });

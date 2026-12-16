@@ -6,9 +6,9 @@ import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import {
   allUnpublishedEntries,
+  finishLoadingUnpublishedEntries,
   publishingBranches,
   unpublishedEntriesLoaded,
-  unpublishedEntriesLoading,
 } from '$lib/services/workflow';
 import { mergeWorkflowAssets, removeWorkflowAssets } from '$lib/services/workflow/assets';
 import { WORKFLOW_CHECK_INTERVAL } from '$lib/services/workflow/constants';
@@ -84,9 +84,7 @@ export const loadUnpublishedEntries = async (pullRequests = startLoadingPullRequ
     console.error(ex);
   } finally {
     if (!isStale()) {
-      unpublishedEntriesLoading.current = false;
-      // Mark as loaded even on failure, so a deep link isn’t stuck on the loading state forever
-      unpublishedEntriesLoaded.current = true;
+      finishLoadingUnpublishedEntries();
     }
   }
 };

@@ -103,6 +103,7 @@ words:
   - iccs
   - iids
   - IIFE
+  - imagekit
   - indexeddb
   - infobar
   - infobars
@@ -201,6 +202,7 @@ words:
   - sveltejs
   - Sveltia
   - templatized
+  - TSFILE
   - Typecheck
   - ucarecd
   - unadded

@@ -2,13 +2,17 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { cmsConfig } from '$lib/services/config/state';
 import { processResource } from '$lib/services/contents/fields/file/process';
-import { processResources } from '$lib/services/contents/fields/file/resources';
+import {
+  getRejectedFileNames,
+  processResources,
+} from '$lib/services/contents/fields/file/resources';
 import {
   getImageSrcFieldConfig,
   insertInlineImages,
-  insertSelectedImages,
+  processSelectedImages,
   sortDroppedImages,
 } from '$lib/services/contents/fields/rich-text/image-uploads';
+import { createConcurrencyProbe } from '$lib/test/concurrency';
 
 vi.mock('$lib/services/contents/fields/file/process', () => ({ processResource: vi.fn() }));
 vi.mock('$lib/services/contents/fields/file/resources', async (importOriginal) => ({
@@ -119,7 +123,7 @@ describe('image insertion', () => {
         /** @type {any} */ ({ value: '/uploads/a.png' }),
       );
 
-      const done = await insertInlineImages({
+      const { done } = await insertInlineImages({
         ...getArgs(),
         images: [{ file, alt: 'A' }, { src: 'https://example.com/b.png' }, { src: '' }],
       });
@@ -137,10 +141,46 @@ describe('image insertion', () => {
       ]);
     });
 
+    test('encodes a space in the path of a saved file', async () => {
+      vi.mocked(processResource).mockResolvedValue(
+        /** @type {any} */ ({ value: '/uploads/my photo.png' }),
+      );
+
+      await insertInlineImages({ ...getArgs(), images: [{ file, alt: 'A' }] });
+
+      expect(insertImage.mock.calls).toEqual([['/uploads/my%20photo.png', 'A']]);
+    });
+
+    test('reports the files that couldn’t be used, and the credits of the others', async () => {
+      const other = new File(['y'], 'big.png', { type: 'image/png' });
+
+      vi.mocked(processResource).mockImplementation(
+        async ({ resource }) =>
+          /** @type {any} */ (
+            resource.file === file
+              ? { value: '/uploads/a.png', credit: 'Photo by A' }
+              : { value: undefined, oversizedFileName: 'big.png' }
+          ),
+      );
+
+      expect(
+        await insertInlineImages({ ...getArgs(), images: [{ file }, { file: other }, { file }] }),
+      ).toEqual({
+        done: true,
+        // The same file counts once
+        credit: 'Photo by A',
+        rejected: {
+          oversizedFileNames: ['big.png'],
+          invalidFileNames: [],
+          mismatchedFileNames: [],
+        },
+      });
+    });
+
     test('skips a file that couldn’t be saved', async () => {
       vi.mocked(processResource).mockResolvedValue(/** @type {any} */ ({ value: undefined }));
 
-      expect(await insertInlineImages({ ...getArgs(), images: [{ file }] })).toBe(true);
+      expect((await insertInlineImages({ ...getArgs(), images: [{ file }] })).done).toBe(true);
       expect(insertImage).not.toHaveBeenCalled();
     });
 
@@ -149,7 +189,7 @@ describe('image insertion', () => {
         /** @type {any} */ ({ value: '/uploads/a.png' }),
       );
 
-      const done = await insertInlineImages({
+      const { done } = await insertInlineImages({
         ...getArgs(() => false),
         images: [{ file }, { src: 'https://example.com/b.png' }],
       });
@@ -161,19 +201,15 @@ describe('image insertion', () => {
       const files = [...Array(6).keys()].map((i) => new File([`${i}`], `${i}.png`));
       /** @type {Map<File, (value: any) => void>} */
       const resolvers = new Map();
-      let inFlight = 0;
-      let maxInFlight = 0;
+      const probe = createConcurrencyProbe();
 
       vi.mocked(processResource).mockImplementation(
-        ({ resource }) =>
-          new Promise((resolve) => {
-            inFlight += 1;
-            maxInFlight = Math.max(maxInFlight, inFlight);
-            resolvers.set(/** @type {File} */ (resource.file), (value) => {
-              inFlight -= 1;
-              resolve(value);
-            });
-          }),
+        probe.track(
+          ({ resource }) =>
+            new Promise((resolve) => {
+              resolvers.set(/** @type {File} */ (resource.file), resolve);
+            }),
+        ),
       );
 
       const promise = insertInlineImages({
@@ -192,8 +228,8 @@ describe('image insertion', () => {
         /** @type {any} */ (resolvers.get(files[i]))({ value: `/uploads/${i}.png` });
       });
 
-      expect(await promise).toBe(true);
-      expect(maxInFlight).toBe(4);
+      expect((await promise).done).toBe(true);
+      expect(probe.max).toBe(4);
       expect(insertImage.mock.calls).toEqual(files.map((f, i) => [`/uploads/${i}.png`, f.name]));
     });
 
@@ -202,7 +238,7 @@ describe('image insertion', () => {
 
       vi.mocked(processResource).mockResolvedValue(/** @type {any} */ ({ value: 'blob:a' }));
 
-      const done = await insertInlineImages({
+      const { done } = await insertInlineImages({
         ...getArgs(),
         images: [
           { file, alt: 'A' },
@@ -218,6 +254,25 @@ describe('image insertion', () => {
       ]);
     });
 
+    test('waits for an image to be inserted before inserting the next one', async () => {
+      /** @type {string[]} */
+      const log = [];
+
+      const insertAsync = vi.fn(async (/** @type {string} */ src) => {
+        log.push(`start ${src}`);
+        await Promise.resolve();
+        log.push(`end ${src}`);
+      });
+
+      await insertInlineImages({
+        ...getArgs(),
+        insertImage: insertAsync,
+        images: [{ src: 'a.png' }, { src: 'b.png' }],
+      });
+
+      expect(log).toEqual(['start a.png', 'end a.png', 'start b.png', 'end b.png']);
+    });
+
     test('doesn’t process the files left once the editor shows other content', async () => {
       let current = true;
       const files = [...Array(6).keys()].map((i) => new File([`${i}`], `${i}.png`));
@@ -229,7 +284,7 @@ describe('image insertion', () => {
         return /** @type {any} */ ({ value: '/uploads/a.png' });
       });
 
-      const done = await insertInlineImages({
+      const { done } = await insertInlineImages({
         ...getArgs(() => current),
         images: files.map((f) => ({ file: f })),
       });
@@ -253,35 +308,66 @@ describe('image insertion', () => {
     });
   });
 
-  describe('insertSelectedImages()', () => {
+  describe('processSelectedImages()', () => {
     /** @type {any[]} */
-    const resources = [{ file }, { url: 'https://example.com/c.png' }];
+    const resources = [{ file }, { url: 'https://example.com/c.png' }, { file }];
+    const noRejections = getRejectedFileNames([]);
 
-    test('processes the resources and inserts the images that have a URL', async () => {
+    test('processes the resources and returns the props of the images that have a URL', async () => {
       vi.mocked(processResources).mockResolvedValue(
-        /** @type {any} */ ([{ value: '/uploads/a.png' }, { value: undefined }]),
+        /** @type {any} */ ([
+          { value: '/uploads/a.png', alt: { en: 'A cat' }, credit: 'Photo by A' },
+          { value: undefined, oversizedFileName: 'huge.png', credit: 'Photo by B' },
+          { value: 'https://example.com/c.png', alt: { fr: 'Un chat' } },
+          { value: 'https://example.com/d.png', credit: 'Photo by D' },
+        ]),
       );
 
-      await insertSelectedImages({ ...getArgs(), resources });
-
+      expect(await processSelectedImages({ ...getArgs(), resources, accept: 'image/png' })).toEqual(
+        {
+          // An existing asset comes with its alternative text for the locale
+          images: [
+            { src: '/uploads/a.png', alt: 'A cat' },
+            { src: 'https://example.com/c.png', alt: '' },
+            { src: 'https://example.com/d.png', alt: '' },
+          ],
+          // Only the credits of the images inserted
+          credit: 'Photo by A\nPhoto by D',
+          rejected: { ...noRejections, oversizedFileNames: ['huge.png'] },
+        },
+      );
       expect(processResources).toHaveBeenCalledExactlyOnceWith({
         draft,
         resources,
         folder,
         libraryConfig,
+        accept: 'image/png',
         locale: 'en',
       });
-      expect(insertImage.mock.calls).toEqual([['/uploads/a.png', '']]);
     });
 
-    test('inserts nothing once the editor shows other content', async () => {
+    test('encodes a space in the path of an image, as the image field does', async () => {
       vi.mocked(processResources).mockResolvedValue(
-        /** @type {any} */ ([{ value: '/uploads/a.png' }]),
+        /** @type {any} */ ([{ value: '/uploads/my photo.png' }]),
       );
 
-      await insertSelectedImages({ ...getArgs(() => false), resources });
+      expect(await processSelectedImages({ ...getArgs(), resources: [{ file }] })).toEqual({
+        images: [{ src: '/uploads/my%20photo.png', alt: '' }],
+        credit: '',
+        rejected: noRejections,
+      });
+    });
 
-      expect(insertImage).not.toHaveBeenCalled();
+    test('returns nothing once the editor shows other content', async () => {
+      vi.mocked(processResources).mockResolvedValue(
+        /** @type {any} */ ([{ value: undefined, oversizedFileName: 'huge.png' }]),
+      );
+
+      expect(await processSelectedImages({ ...getArgs(() => false), resources })).toEqual({
+        images: [],
+        credit: '',
+        rejected: noRejections,
+      });
     });
   });
 });

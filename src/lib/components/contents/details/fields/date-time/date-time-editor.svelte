@@ -22,7 +22,7 @@
     getInputValue,
     shouldUpdateValue,
   } from '$lib/services/contents/fields/date-time/value';
-  import { watch } from '$lib/services/utils/state.svelte';
+  import { deferUnlessDestroyed, watch } from '$lib/services/utils/state.svelte';
 
   /**
    * @import { FieldEditorProps } from '$lib/types/private';
@@ -128,13 +128,16 @@
     isInputFocused = true;
   };
 
+  // After losing focus, ensure inputValue is synced with currentValue, unless the blur comes from
+  // the editor being torn down. If the input is focused again in the meantime, it’s left alone
+  const syncInputAfterBlur = deferUnlessDestroyed(setInputValue);
+
   /**
    * Handle input blur event - sync values when user finishes editing.
    */
   const handleBlur = () => {
     isInputFocused = false;
-    // After losing focus, ensure inputValue is synced with currentValue
-    setInputValue();
+    syncInputAfterBlur();
   };
 </script>
 

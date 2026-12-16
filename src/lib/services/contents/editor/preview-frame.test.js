@@ -4,6 +4,7 @@ import { customPreviewTemplateRegistry } from '$lib/services/api/registries';
 import {
   buildPreviewFrameHTML,
   getPreviewTemplate,
+  PREVIEW_FRAME_HINT_STYLES,
 } from '$lib/services/contents/editor/preview-frame';
 
 afterEach(() => {
@@ -41,6 +42,20 @@ describe('buildPreviewFrameHTML()', () => {
       '<link rel="stylesheet" href="/a.css">\n<link rel="stylesheet" href="/b.css?x=&quot;1&quot;">',
     );
     expect(html).toContain('<body></body>');
+  });
+
+  test('adds the Click-to-Highlight hint styles before the stylesheets', () => {
+    const html = buildPreviewFrameHTML({ styleURLs: ['/a.css'], origin: 'http://localhost' });
+
+    expect(html).toContain(`<style>${PREVIEW_FRAME_HINT_STYLES}</style>`);
+    expect(html.indexOf('<style>')).toBeLessThan(html.indexOf('<link'));
+    expect(PREVIEW_FRAME_HINT_STYLES).toContain(
+      '@media (hover: hover) {\n  :where([data-key-path]:hover:not(:has([data-key-path]:hover)))',
+    );
+    expect(PREVIEW_FRAME_HINT_STYLES).toContain(
+      ':where([data-key-path]) {\n  transition: background-color 200ms;',
+    );
+    expect(PREVIEW_FRAME_HINT_STYLES).toContain(':where([data-key-path]:focus-visible)');
   });
 
   test('leaves out the language and direction when not given', () => {

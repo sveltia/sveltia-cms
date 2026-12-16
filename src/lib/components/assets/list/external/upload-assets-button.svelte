@@ -7,6 +7,7 @@
   import UploadButton from '$lib/components/assets/list/upload-button.svelte';
   import { hasAuthInfo, selectedCloudService } from '$lib/services/assets/external';
   import { uploadingExternalAssets } from '$lib/services/assets/external/data';
+  import { externalAssetsLocked } from '$lib/services/assets/folders';
 
   /**
    * @typedef {object} Props
@@ -20,7 +21,9 @@
   let filePicker = $state();
 
   const service = $derived(selectedCloudService.current);
-  const disabled = $derived(!service?.upload || !hasAuthInfo(service));
+  const disabled = $derived(
+    !service?.upload || !hasAuthInfo(service) || externalAssetsLocked.current,
+  );
 </script>
 
 <UploadButton

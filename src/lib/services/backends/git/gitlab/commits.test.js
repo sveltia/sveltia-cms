@@ -26,8 +26,10 @@ import {
 } from '$lib/services/backends/git/shared/commits';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { getGitHash } from '$lib/services/utils/file';
+import { FILE_READ_CONCURRENCY } from '$lib/services/utils/scheduling';
 import { parseForkBranchName } from '$lib/services/workflow/forks';
 import { forkedRepository, openAuthoring } from '$lib/services/workflow/open-authoring';
+import { createConcurrencyProbe } from '$lib/test/concurrency';
 
 // Mock dependencies
 vi.mock('@sveltia/i18n', async () =>
@@ -1832,6 +1834,28 @@ describe('GitLab commits service', () => {
         branch: 'c1',
         paths: ['a.md', 'b.md', 'c.jpg', 'd.jpg', 'e.jpg', 'f.jpg', 'g.jpg'],
       });
+    });
+  });
+
+  describe('fetchMatchingFiles concurrency', () => {
+    test('hashes only a few files at a time', async () => {
+      const probe = createConcurrencyProbe();
+      const paths = Array.from({ length: FILE_READ_CONCURRENCY * 3 }, (_, index) => `${index}.md`);
+
+      vi.mocked(getGitHash).mockImplementation(probe.track(async () => 'githash'));
+      vi.mocked(fetchGraphQL).mockResolvedValue({
+        project: {
+          repository: { blobs: { nodes: paths.map((path) => ({ path, oid: 'githash' })) } },
+        },
+      });
+
+      const { matched } = await fetchMatchingFiles(
+        paths.map((path) => ({ path, data: 'a' })),
+        { ref: 'c1' },
+      );
+
+      expect(matched.size).toBe(paths.length);
+      expect(probe.max).toBe(FILE_READ_CONCURRENCY);
     });
   });
 

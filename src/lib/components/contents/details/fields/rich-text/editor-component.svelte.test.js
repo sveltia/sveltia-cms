@@ -883,7 +883,28 @@ describe('EditorComponent', () => {
       expect(onChange).not.toHaveBeenCalled();
 
       await dialog.getByRole('button', { name: 'Cancel' }).click();
-      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'remove' }));
+      // The insertion is cancelled, rather than the component removed
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ type: 'remove', detail: { cancelled: true } }),
+      );
+    });
+
+    test('opens right away for a new component with the initial values filled in', async () => {
+      const { draft, onChange } = await renderComponent({
+        mode: 'dialog',
+        values: undefined,
+        initialValues: { title: 'Selected' },
+      });
+
+      const dialog = page.getByRole('dialog', { name: 'Card' });
+
+      await expect.element(dialog.getByRole('button', { name: 'Insert' })).toBeInTheDocument();
+      await expect.element(dialog.getByRole('textbox', { name: 'Title' })).toHaveValue('Selected');
+      // The other fields get their defaults
+      await expect
+        .poll(() => getStoredValues(draft))
+        .toEqual({ title: 'Selected', url: '', __sc_component_name: 'card' });
+      expect(onChange).not.toHaveBeenCalled();
     });
 
     test('is inserted right away without a dialog when there are no fields', async () => {

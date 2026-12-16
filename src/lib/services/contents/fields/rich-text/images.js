@@ -52,12 +52,43 @@ const getRemoteImageFileName = (url, type) => {
 };
 
 /**
+ * Check whether the given file is in a supported image format.
+ * @param {File | DataTransferItem} file File, or clipboard or drag data item.
+ * @returns {boolean} Result.
+ */
+const isSupportedImage = ({ type }) => SUPPORTED_IMAGE_TYPES.includes(type);
+/**
+ * Check whether the given clipboard or drag data item is a supported image file.
+ * @param {DataTransferItem} item Item.
+ * @returns {boolean} Result.
+ */
+const isImageFileItem = (item) => item.kind === 'file' && isSupportedImage(item);
+/**
+ * Check whether the given data includes a supported image file.
+ * @param {DataTransfer} dataTransfer Data.
+ * @returns {boolean} Result.
+ */
+const hasImageFile = (dataTransfer) => [...dataTransfer.items].some(isImageFileItem);
+
+/**
  * Parse the given HTML and find the first image in it.
  * @param {string} html HTML string.
  * @returns {HTMLImageElement | null} Image element, if any.
  */
 const findImageInHTML = (html) =>
   new DOMParser().parseFromString(html, 'text/html').querySelector('img');
+
+/**
+ * Check whether the given HTML is just an image, maybe within a link, without any text, like an
+ * image copied or dragged from a web page, rather than a passage that holds text as well.
+ * @param {string} html HTML string.
+ * @returns {boolean} Result.
+ */
+const isImageOnlyHTML = (html) => {
+  const { body } = new DOMParser().parseFromString(html, 'text/html');
+
+  return !!body.querySelector('img') && !body.textContent?.trim();
+};
 
 /**
  * Get the images pasted into the rich text editor. A remote image copied within the browser comes
@@ -78,10 +109,7 @@ export const getPastedImages = async (event) => {
 
   /** @type {ImageEntry[]} */
   let images = [];
-
-  const fileIndex = [...pastedItems].findIndex(
-    ({ kind, type }) => kind === 'file' && SUPPORTED_IMAGE_TYPES.includes(type),
-  );
+  const fileIndex = [...pastedItems].findIndex(isImageFileItem);
 
   const htmlIndex = [...pastedItems].findIndex(
     ({ kind, type }) => kind === 'string' && type === 'text/html',
@@ -118,9 +146,7 @@ export const getPastedImages = async (event) => {
 
     images = [{ file: new File([file], fileName, { type: file.type }), alt }];
   } else {
-    images = [...clipboardData.files]
-      .filter(({ type }) => SUPPORTED_IMAGE_TYPES.includes(type))
-      .map((file) => ({ file }));
+    images = [...clipboardData.files].filter(isSupportedImage).map((file) => ({ file }));
   }
 
   return images.map(({ file, alt }, index) => {
@@ -135,6 +161,18 @@ export const getPastedImages = async (event) => {
 };
 
 /**
+ * Get what a drop carries that may hold images: the dropped files, which take precedence, or else
+ * the HTML of dragged content, like an image from another page.
+ * @param {DataTransfer | null} dataTransfer Dropped data.
+ * @returns {{ files: File[] } | { html: string }} Files or HTML.
+ */
+const getDropSource = (dataTransfer) => {
+  const files = [...(dataTransfer?.files ?? [])];
+
+  return files.length ? { files } : { html: dataTransfer?.getData('text/html') ?? '' };
+};
+
+/**
  * Get the images dropped onto the rich text editor. Local files are used as they are. A remote
  * image dragged from another page comes as HTML holding an `<img>` rather than a file, so its
  * `src` and `alt` are used to link it instead; the image is only downloaded when the `src` is a
@@ -143,18 +181,14 @@ export const getPastedImages = async (event) => {
  * @returns {Promise<ImageEntry[]>} Images. Empty if nothing dropped is an image, or the dropped
  * data URL couldn’t be read.
  */
-export const getDroppedImages = async (event) => {
-  const { dataTransfer } = event;
-  const droppedFiles = dataTransfer?.files;
+export const getDroppedImages = async ({ dataTransfer }) => {
+  const source = getDropSource(dataTransfer);
 
-  if (droppedFiles?.length) {
-    return [...droppedFiles]
-      .filter(({ type }) => SUPPORTED_IMAGE_TYPES.includes(type))
-      .map((file) => ({ file }));
+  if ('files' in source) {
+    return source.files.filter(isSupportedImage).map((file) => ({ file }));
   }
 
-  const html = dataTransfer?.getData('text/html');
-  const img = html ? findImageInHTML(html) : null;
+  const img = source.html ? findImageInHTML(source.html) : null;
 
   if (!img) {
     return [];
@@ -178,4 +212,45 @@ export const getDroppedImages = async (event) => {
   }
 
   return [{ file, src, alt }];
+};
+
+/**
+ * Check whether the pasted content is an image, without reading the files, so the default action
+ * can be prevented before the images are read. Used in the plain text mode, where the `<textarea>`
+ * would otherwise paste nothing. Content that comes with text, like cells copied from a
+ * spreadsheet or a passage from a word processor, which also put an image of it on the clipboard,
+ * is left to the `<textarea>`, unless the text is just the HTML of an image without any text, like
+ * an image copied from a web page.
+ * @param {ClipboardEvent} event `paste` event.
+ * @returns {boolean} Result.
+ */
+export const hasPastedImages = ({ clipboardData }) => {
+  if (!clipboardData || !hasImageFile(clipboardData)) {
+    return false;
+  }
+
+  if (!clipboardData.getData('text/plain')) {
+    return true;
+  }
+
+  return isImageOnlyHTML(clipboardData.getData('text/html'));
+};
+
+/**
+ * Check whether the dropped content is images, without reading the files, so the default action
+ * can be prevented before the images are read. Used in the plain text mode, where the `<textarea>`
+ * would otherwise insert nothing, or the image URL. Like a paste, HTML that holds text as well as
+ * an image, like a passage dragged from a web page, is left to the `<textarea>`, which inserts the
+ * text.
+ * @param {DragEvent} event `drop` event.
+ * @returns {boolean} Result.
+ */
+export const hasDroppedImages = ({ dataTransfer }) => {
+  const source = getDropSource(dataTransfer);
+
+  if ('files' in source) {
+    return source.files.some(isSupportedImage);
+  }
+
+  return !!source.html && isImageOnlyHTML(source.html);
 };

@@ -9,6 +9,7 @@ import {
   createRootEffect,
   createStableDerivedState,
   createState,
+  deferUnlessDestroyed,
   getSnapshot,
   requestAnswer,
   syncValues,
@@ -269,6 +270,38 @@ describe('watch()', () => {
     expect(log).toEqual(['run 1 a', 'cleanup', 'run 2 b']);
 
     stop();
+  });
+});
+
+describe('deferUnlessDestroyed()', () => {
+  it('should run the handler in a microtask, unless the effect has been destroyed by then', async () => {
+    /** @type {string[]} */
+    const log = [];
+    /**
+     * Deferred handler, created in the effect.
+     * @type {() => void}
+     */
+    let handler = () => {};
+
+    const stop = createRootEffect(() => {
+      handler = deferUnlessDestroyed(() => {
+        log.push('run');
+      });
+    });
+
+    await wait();
+
+    handler();
+    // Not run synchronously
+    expect(log).toEqual([]);
+    await Promise.resolve();
+    expect(log).toEqual(['run']);
+
+    // Called while being torn down, then destroyed in the same task
+    handler();
+    stop();
+    await wait();
+    expect(log).toEqual(['run']);
   });
 });
 

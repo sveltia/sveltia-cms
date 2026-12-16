@@ -1174,6 +1174,35 @@ describe('createCustomNodeClass', () => {
       expect(mockEditor.update.mock.calls[0][1].tag).toBeUndefined();
     });
 
+    it('should leave a cancelled insertion alone without an editor', async () => {
+      const { mount } = await import('svelte');
+      const { getNearestEditorFromDOMNode } = await import('lexical');
+
+      vi.clearAllMocks();
+
+      let capturedOnChange;
+
+      vi.mocked(mount).mockImplementation((component, options) => {
+        capturedOnChange = options.props.onChange;
+
+        return { getElement: vi.fn(() => document.createElement('div')), destroy: vi.fn() };
+      });
+
+      // E.g. the element has been detached from the editor in the meantime
+      vi.mocked(getNearestEditorFromDOMNode).mockReturnValue(null);
+
+      const CustomNode = createCustomNodeClass(mockComponentDef);
+      const node = new CustomNode();
+
+      node.remove = vi.fn();
+      node.createDOM();
+
+      await expect(
+        capturedOnChange({ type: 'remove', detail: { cancelled: true } }),
+      ).resolves.toBeUndefined();
+      expect(node.remove).not.toHaveBeenCalled();
+    });
+
     describe('Focus and selection preservation', () => {
       it('should call editor.update with discrete option and onUpdate callback', async () => {
         const { mount } = await import('svelte');

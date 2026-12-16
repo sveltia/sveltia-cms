@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import AssetUpdatesToast from '$lib/components/assets/shared/asset-updates-toast.svelte';
@@ -16,6 +16,25 @@ vi.mock('$lib/services/assets/data/create', () => ({
   updateStores: vi.fn(),
   saveAssets: vi.fn(),
 }));
+
+/**
+ * Press the shortcut that saves the edited text, Command+S on macOS and Ctrl+S elsewhere.
+ */
+const pressSaveShortcut = async () => {
+  const key = navigator.platform.startsWith('Mac') ? 'Meta' : 'Control';
+
+  await userEvent.keyboard(`{${key}>}s{/${key}}`);
+};
+
+/**
+ * Wait for the dialog to finish opening, as it only takes pointer events, and therefore keyboard
+ * shortcuts for its buttons, from then on.
+ */
+const waitForDialogToOpen = async () => {
+  await expect
+    .poll(() => document.querySelector('dialog')?.classList.contains('active'))
+    .toBe(true);
+};
 
 const asset = createMockAsset({
   name: 'notes.txt',
@@ -37,18 +56,30 @@ describe('EditAssetDialog', () => {
     editingAsset.current = asset;
 
     const dialog = page.getByRole('dialog', { name: 'Edit \u2068notes.txt\u2069' });
-    // The text area is named after the dialog
-    const textarea = dialog.getByRole('textbox', { name: 'Edit \u2068notes.txt\u2069' });
+    // The code editor is named after the dialog
+    const editor = dialog.getByRole('textbox', { name: 'Edit \u2068notes.txt\u2069' });
 
-    await expect.element(textarea).toHaveValue('Hello');
+    await expect.element(editor).toHaveTextContent('Hello');
     await expect.element(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
 
-    await textarea.fill('Hello, world!');
+    await editor.fill('Hello, world!');
     await expect.element(dialog.getByRole('button', { name: 'Save' })).toBeEnabled();
 
     // Long lines can be wrapped
-    await dialog.getByRole('switch', { name: 'Wrap Long Lines' }).click();
-    expect(dialog.element().querySelector('.wrapper')).toHaveClass('wrap');
+    const wrapSwitch = dialog.getByRole('switch', { name: 'Wrap Long Lines' });
+
+    await expect.element(wrapSwitch).not.toBeChecked();
+    await wrapSwitch.click();
+    await expect.element(wrapSwitch).toBeChecked();
+    // A text file has no language to highlight
+    expect(dialog.element().querySelector('code')?.dataset.language).toBe('plain');
+
+    // The editor takes up a good part of the viewport even with little text
+    const codeBlock = /** @type {HTMLElement} */ (dialog.element().querySelector('code'));
+
+    expect(Math.round(Number.parseFloat(getComputedStyle(codeBlock).minHeight))).toBe(
+      Math.round(window.innerHeight * 0.4),
+    );
 
     await dialog.getByRole('button', { name: 'Save' }).click();
 
@@ -63,6 +94,80 @@ describe('EditAssetDialog', () => {
     expect(await files[0].text()).toBe('Hello, world!');
     expect(options).toEqual({ commitType: 'uploadMedia' });
     await expect.poll(() => editingAsset.current).toBeUndefined();
+  });
+
+  test('highlights the code in the language of the file', async () => {
+    await render(EditAssetDialog);
+
+    editingAsset.current = createMockAsset({
+      name: 'icon.svg',
+      file: new File(['<svg></svg>'], 'icon.svg', { type: 'image/svg+xml' }),
+    });
+
+    const dialog = page.getByRole('dialog', { name: 'Edit \u2068icon.svg\u2069' });
+
+    await expect.element(dialog.getByRole('textbox')).toHaveTextContent('<svg></svg>');
+    expect(dialog.element().querySelector('code')?.dataset.language).toBe('xml');
+  });
+
+  test('saves a change made right before saving', async () => {
+    await render(EditAssetDialog);
+
+    editingAsset.current = asset;
+
+    const dialog = page.getByRole('dialog');
+    const editor = dialog.getByRole('textbox');
+
+    await expect.element(editor).toHaveTextContent('Hello');
+    await waitForDialogToOpen();
+    // Save before the editor has passed the change on
+    await editor.fill('Hello, world!');
+    await pressSaveShortcut();
+    await vi.waitFor(() => expect(saveAssets).toHaveBeenCalledOnce());
+    expect(await vi.mocked(saveAssets).mock.calls[0][0].files[0].text()).toBe('Hello, world!');
+    await expect.poll(() => editingAsset.current).toBeUndefined();
+  });
+
+  test('saves nothing when a change is undone right before saving', async () => {
+    await render(EditAssetDialog);
+
+    editingAsset.current = asset;
+
+    const dialog = page.getByRole('dialog');
+    const editor = dialog.getByRole('textbox');
+
+    await expect.element(editor).toHaveTextContent('Hello');
+    await waitForDialogToOpen();
+    await editor.fill('Hello, world!');
+    await expect.element(dialog.getByRole('button', { name: 'Save' })).toBeEnabled();
+    await editor.fill('Hello');
+    await pressSaveShortcut();
+    await expect.poll(() => editingAsset.current).toBeUndefined();
+    expect(saveAssets).not.toHaveBeenCalled();
+  });
+
+  test('keeps the wrap choice for the next file', async () => {
+    await render(EditAssetDialog);
+
+    editingAsset.current = asset;
+
+    const dialog = page.getByRole('dialog');
+    const wrapSwitch = dialog.getByRole('switch', { name: 'Wrap Long Lines' });
+
+    await expect.element(wrapSwitch).not.toBeChecked();
+    await wrapSwitch.click();
+    await expect.element(wrapSwitch).toBeChecked();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect.poll(() => editingAsset.current).toBeUndefined();
+    await expect.poll(() => page.getByRole('dialog').elements().length).toBe(0);
+
+    editingAsset.current = createMockAsset({
+      name: 'other.txt',
+      file: new File(['Other'], 'other.txt', { type: 'text/plain' }),
+    });
+
+    await expect.element(dialog.getByRole('textbox')).toHaveTextContent('Other');
+    await expect.element(wrapSwitch).toBeChecked();
   });
 
   test('closes along with the asset details overlay', async () => {
@@ -90,10 +195,10 @@ describe('EditAssetDialog', () => {
       editingAsset.current = asset;
 
       const dialog = page.getByRole('dialog', { name: 'Edit \u2068notes.txt\u2069' });
-      const textarea = dialog.getByRole('textbox');
+      const editor = dialog.getByRole('textbox');
 
-      await expect.element(textarea).toHaveValue('Hello');
-      await textarea.fill('Hello, world!');
+      await expect.element(editor).toHaveTextContent('Hello');
+      await editor.fill('Hello, world!');
       await dialog.getByRole('button', { name: 'Save' }).click();
 
       await vi.waitFor(() => expect(saveAssets).toHaveBeenCalledOnce());
@@ -101,7 +206,7 @@ describe('EditAssetDialog', () => {
       expect(error).toHaveBeenCalledWith(new Error('offline'));
 
       // The dialog is back with the edited text, so saving can be retried
-      await expect.element(textarea).toHaveValue('Hello, world!');
+      await expect.element(editor).toHaveTextContent('Hello, world!');
       expect(editingAsset.current).toBe(asset);
       await dialog.getByRole('button', { name: 'Save' }).click();
       await vi.waitFor(() => expect(saveAssets).toHaveBeenCalledTimes(2));
@@ -124,15 +229,15 @@ describe('EditAssetDialog', () => {
       editingAsset.current = asset;
 
       const dialog = page.getByRole('dialog');
-      const textarea = dialog.getByRole('textbox');
+      const editor = dialog.getByRole('textbox');
 
-      await expect.element(textarea).toHaveValue('Hello');
-      await textarea.fill('Hello, world!');
+      await expect.element(editor).toHaveTextContent('Hello');
+      await editor.fill('Hello, world!');
       await dialog.getByRole('button', { name: 'Save' }).click();
 
       await vi.waitFor(() => expect(saveAssets).toHaveBeenCalledOnce());
       // The dialog is back with the edited text, so saving can be retried
-      await expect.element(textarea).toHaveValue('Hello, world!');
+      await expect.element(editor).toHaveTextContent('Hello, world!');
       expect(editingAsset.current).toBe(asset);
       expect(getShownToastAlert('error')).toBeNull();
       expect(error).not.toHaveBeenCalled();
@@ -165,10 +270,10 @@ describe('EditAssetDialog', () => {
       editingAsset.current = asset;
 
       const dialog = page.getByRole('dialog');
-      const textarea = dialog.getByRole('textbox');
+      const editor = dialog.getByRole('textbox');
 
-      await expect.element(textarea).toHaveValue('Hello');
-      await textarea.fill('Hello, world!');
+      await expect.element(editor).toHaveTextContent('Hello');
+      await editor.fill('Hello, world!');
       await dialog.getByRole('button', { name: 'Save' }).click();
       await vi.waitFor(() => expect(saveAssets).toHaveBeenCalledOnce());
 
@@ -200,16 +305,16 @@ describe('EditAssetDialog', () => {
       editingAsset.current = asset;
 
       const dialog = page.getByRole('dialog');
-      const textarea = dialog.getByRole('textbox');
+      const editor = dialog.getByRole('textbox');
 
-      await expect.element(textarea).toHaveValue('Hello');
-      await textarea.fill('Hello, world!');
+      await expect.element(editor).toHaveTextContent('Hello');
+      await editor.fill('Hello, world!');
       await dialog.getByRole('button', { name: 'Save' }).click();
       await vi.waitFor(() => expect(saveAssets).toHaveBeenCalledOnce());
       await expect.poll(() => getShownToastAlert('error')).not.toBeNull();
 
       // The dialog is back with the edited text, so saving can be retried
-      await expect.element(textarea).toHaveValue('Hello, world!');
+      await expect.element(editor).toHaveTextContent('Hello, world!');
       expect(editingAsset.current).toBe(asset);
       await waitForToastsToHide();
     } finally {

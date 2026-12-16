@@ -1,6 +1,6 @@
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Dialog, Switch, TextArea } from '@sveltia/ui';
+  import { CodeEditor, Dialog, getCodeLanguageFromFileName } from '@sveltia/ui';
   import { untrack } from 'svelte';
 
   import { runAssetCommit } from '$lib/services/assets/data/commit';
@@ -8,6 +8,7 @@
   import { getAssetBlob } from '$lib/services/assets/info';
   import { editingAsset } from '$lib/services/assets/state';
   import { showAssetOverlay } from '$lib/services/assets/view';
+  import { trackPendingWhile } from '$lib/services/contents/editor/pending.svelte';
 
   /**
    * @import { Asset } from '$lib/types/private';
@@ -21,7 +22,14 @@
   let originalValue = $state();
   /** @type {string | undefined} */
   let currentValue = $state();
-  /** @type {boolean | 'mixed'} */
+  /**
+   * Whether the user has changed the text, and the editor has yet to update {@link currentValue},
+   * which it does a moment later.
+   */
+  let pending = $state(false);
+  /** Promise resolved once the editor has updated {@link currentValue} with the latest change. */
+  let changeSettled = Promise.resolve();
+  /** Whether to wrap long lines. Kept here, so the user’s choice carries over to the next file. */
   let wrap = $state(false);
   /** Whether the edited text is being saved, during which the state is kept for a retry. */
   let saving = false;
@@ -59,14 +67,25 @@
    */
   const saveAsset = async () => {
     /* v8 ignore next 3 -- the dialog is only shown once the asset is loaded */
-    if (!asset || !blob || typeof currentValue !== 'string') {
+    if (!asset || !blob) {
       return;
     }
 
+    // Set right away, as the dialog closes before the change made just now is settled
     saving = true;
 
+    await changeSettled;
+
+    // The change may have been undone
+    if (currentValue === originalValue) {
+      saving = false;
+      resetState();
+
+      return;
+    }
+
     const { folder, name } = asset;
-    const text = currentValue;
+    const text = /** @type {string} */ (currentValue);
     const { type } = blob;
 
     const { ok } = await runAssetCommit(
@@ -96,15 +115,39 @@
     resetState();
   };
 
-  /* v8 ignore start -- the title is only read while the dialog is open, for an asset */
+  /* v8 ignore start -- read while the dialog is open, or closing with the text already reset */
   const title = $derived(_('edit_x', { values: { name: asset?.name ?? '' } }));
+  const lang = $derived(getCodeLanguageFromFileName(asset?.name ?? ''));
+
+  /**
+   * Get the text for the editor, which can’t take `undefined`. The text is reset as the dialog
+   * starts closing, while the editor is still there.
+   * @returns {string} Text.
+   */
+  const getCode = () => currentValue ?? '';
   /* v8 ignore stop */
+
+  /**
+   * Update the text with what the user has typed.
+   * @param {string} value Text.
+   */
+  const setCode = (value) => {
+    currentValue = value;
+  };
 
   $effect(() => {
     if (asset && blob === undefined) {
       initState();
     }
   });
+
+  // The editor passes a change on a moment later, so a save right after a change waits for it
+  trackPendingWhile(
+    () => pending,
+    (promise) => {
+      changeSettled = promise;
+    },
+  );
 
   $effect(() => {
     if (!showAssetOverlay.current && openedFromOverlay) {
@@ -118,7 +161,7 @@
   {title}
   bind:open
   okLabel={_('save')}
-  okDisabled={currentValue === originalValue}
+  okDisabled={!pending && currentValue === originalValue}
   okShortcuts="Accel+S"
   onOk={() => {
     saveAsset();
@@ -130,31 +173,20 @@
     }
   }}
 >
-  <div role="none" class="wrapper" class:wrap>
-    <TextArea dir="auto" bind:value={currentValue} flex aria-label={title} />
+  <div role="none" class="wrapper" style:--sui-code-editor-min-height="40dvh">
+    <CodeEditor
+      bind:code={getCode, setCode}
+      bind:pending
+      bind:wrap
+      {lang}
+      flex
+      aria-label={title}
+    />
   </div>
-  {#snippet footerExtra()}
-    <Switch label={_('wrap_long_lines')} bind:checked={wrap} />
-  {/snippet}
 </Dialog>
 
 <style>
   .wrapper {
     display: contents;
-
-    :global {
-      textarea {
-        min-height: 40dvh;
-        max-height: 80dvh;
-        font-family: var(--sui-font-family-monospace);
-        font-size: var(--sui-font-size-monospace);
-        text-wrap: nowrap;
-        resize: vertical;
-      }
-
-      &.wrap textarea {
-        text-wrap: wrap;
-      }
-    }
   }
 </style>

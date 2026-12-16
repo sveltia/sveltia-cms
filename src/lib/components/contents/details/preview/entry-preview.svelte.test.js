@@ -71,6 +71,19 @@ describe('EntryPreview', () => {
     await expect.element(document.getByText('World')).toBeInTheDocument();
     // The whole preview, field labels, lists and tables included, can be selected to copy
     await expect.element(document).toHaveClass('selectable-text');
+    // What the styles of the field previews and the check for a text selection look for
+    await expect.element(document).toHaveClass('entry-preview');
+  });
+
+  test('is a single named tab stop', async () => {
+    await renderPreview();
+
+    const document = page.getByRole('document', { name: 'Content Preview' });
+
+    await expect.element(document.getByText('World')).toBeInTheDocument();
+    // The preview can be scrolled with the keyboard, but the fields in it are skipped
+    expect(document.element()).toHaveProperty('tabIndex', 0);
+    expect(document.element().querySelectorAll('[tabindex]')).toHaveLength(0);
   });
 
   test('marks each field outside its lazily rendered preview', async () => {
@@ -83,7 +96,7 @@ describe('EntryPreview', () => {
     const wrappers = [...document.element().children];
 
     // For the Edit Pane to scroll to a field before it’s rendered. The wrapper isn’t padded like
-    // the document, and doesn’t take the key path Scroll Sync and Click-to-Highlight look for
+    // the field, and doesn’t take the key path Scroll Sync and Click-to-Highlight look for
     expect(wrappers.map((el) => el.getAttribute('data-lazy-key-path'))).toEqual(['title', 'body']);
     expect(wrappers.map((el) => el.querySelector('section')?.dataset.keyPath)).toEqual([
       'title',
@@ -91,7 +104,11 @@ describe('EntryPreview', () => {
     ]);
     expect(wrappers.every((el) => !el.hasAttribute('data-key-path'))).toBe(true);
     expect(getComputedStyle(wrappers[0]).padding).toBe('0px');
-    expect(getComputedStyle(document.element()).padding).toBe('8px 16px');
+    // The field has the inline padding, so its hover background covers the width of the preview
+    expect(getComputedStyle(document.element()).padding).toBe('8px 0px');
+    expect(
+      getComputedStyle(/** @type {Element} */ (wrappers[0].querySelector('section'))).padding,
+    ).toBe('12px 16px');
   });
 
   test('confines the field previews to the preview box', async () => {

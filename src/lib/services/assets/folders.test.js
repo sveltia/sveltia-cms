@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { customComponentRegistry } from '$lib/services/api/registries';
 import { lockedBranch } from '$lib/services/backends/branch-access';
+import { cmsConfig } from '$lib/services/config/state';
 import { user } from '$lib/services/user/account.svelte';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { createMockAssetFolder } from '$lib/test/factories';
@@ -10,6 +11,7 @@ import {
   allAssetFolders,
   assetsLocked,
   canCreateAsset,
+  externalAssetsLocked,
   getAssetFolder,
   getAssetFolderKey,
   getAssetFoldersByPath,
@@ -1847,6 +1849,7 @@ describe('assets/folders', () => {
 
   describe('assetsLocked', () => {
     afterEach(() => {
+      cmsConfig.current = undefined;
       forkedRepository.current = undefined;
       lockedBranch.current = undefined;
     });
@@ -1867,6 +1870,18 @@ describe('assets/folders', () => {
       expect(assetsLocked.current).toBe(true);
     });
 
+    it('should be true when the Asset Library is read-only, leaving the folders writable', () => {
+      cmsConfig.current = /** @type {any} */ ({ asset_library: { readonly: true } });
+
+      expect(assetsLocked.current).toBe(true);
+      // Files can still be uploaded to the folder with an entry
+      expect(canCreateAsset(createMockAssetFolder())).toBe(true);
+
+      cmsConfig.current = /** @type {any} */ ({ asset_library: { readonly: false } });
+
+      expect(assetsLocked.current).toBe(false);
+    });
+
     it('should be true for a Sveltia CMS Additions viewer', () => {
       user.account = { backendName: 'github', role: 'viewer' };
 
@@ -1877,6 +1892,44 @@ describe('assets/folders', () => {
       expect(assetsLocked.current).toBe(false);
 
       user.account = undefined;
+    });
+  });
+
+  describe('externalAssetsLocked', () => {
+    afterEach(() => {
+      cmsConfig.current = undefined;
+      forkedRepository.current = undefined;
+      lockedBranch.current = undefined;
+      user.account = undefined;
+    });
+
+    it('should be false for a user who can’t commit to the repository', () => {
+      expect(externalAssetsLocked.current).toBe(false);
+
+      forkedRepository.current = { owner: 'mona', repo: 'site' };
+      lockedBranch.current = 'main';
+
+      expect(externalAssetsLocked.current).toBe(false);
+    });
+
+    it('should be true when the whole CMS or the Asset Library is read-only', () => {
+      cmsConfig.current = /** @type {any} */ ({ readonly: true });
+
+      expect(externalAssetsLocked.current).toBe(true);
+
+      cmsConfig.current = /** @type {any} */ ({ asset_library: { readonly: true } });
+
+      expect(externalAssetsLocked.current).toBe(true);
+
+      cmsConfig.current = /** @type {any} */ ({});
+
+      expect(externalAssetsLocked.current).toBe(false);
+    });
+
+    it('should be true for a Sveltia CMS Additions viewer', () => {
+      user.account = { backendName: 'github', role: 'viewer' };
+
+      expect(externalAssetsLocked.current).toBe(true);
     });
   });
 

@@ -78,6 +78,30 @@ export const stripLeadingDotSlash = (path) => path.replace(/^\.(?:\/|$)/, '');
 export const normalizeFolderPath = (path) => stripLeadingDotSlash(stripSlashes(path));
 
 /**
+ * Check if the given path is made of plain file and folder names, relative to the project’s root
+ * directory: it isn’t empty, doesn’t start or end with a slash, has no empty, `.` or `..` segment,
+ * so it can’t lead out of the directory, and has no backslash, which isn’t taken as a separator.
+ * @param {string} path Path.
+ * @returns {boolean} Result.
+ */
+export const isPlainPath = (path) =>
+  !path.includes('\\') &&
+  path.split('/').every((segment) => segment && segment !== '.' && segment !== '..');
+
+/**
+ * Normalize a file or folder path entered by the user: without leading and trailing slashes, and
+ * without a leading `./`.
+ * @param {string} path Path.
+ * @returns {string | undefined} Normalized path, or `undefined` if it isn’t a path in the project’s
+ * root directory, see {@link isPlainPath}.
+ */
+export const normalizeEnteredPath = (path) => {
+  const normalized = stripSlashes(path.trim()).replace(/^(?:\.\/)+/, '');
+
+  return isPlainPath(normalized) ? normalized : undefined;
+};
+
+/**
  * Check if the given file name or slug is already taken in the other names. If so, rename it by
  * appending a number higher than any variant already used, like `summer-beach-2.jpg`. A name that
  * is free is returned as is, even if numbered variants of it exist.
@@ -251,6 +275,14 @@ export const matchFileExtensionToType = (name, type) => {
  * @returns {string} Path.
  */
 export const createPath = (segments) => segments.filter(Boolean).join('/');
+
+/**
+ * Get what the paths below the given directory start with, to tell whether a path is in it or to
+ * get a path relative to it.
+ * @param {string | undefined} dirPath Directory path, which is empty for the root.
+ * @returns {string} Directory path with a trailing slash, or an empty string for the root.
+ */
+export const getDirPrefix = (dirPath) => (dirPath ? `${dirPath}/` : '');
 
 /**
  * Get the directory part of a file path. Unlike `getPathInfo()`, which has no directory for a file

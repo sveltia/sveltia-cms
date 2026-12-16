@@ -1015,9 +1015,6 @@ edit_asset: Chỉnh sửa tệp
 # {$name} is the selected asset name
 edit_x: Chỉnh sửa {$name}
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: Ngắt dòng
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: Di chuyển
 move_asset: Di chuyển tệp

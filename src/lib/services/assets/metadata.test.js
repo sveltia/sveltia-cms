@@ -378,6 +378,23 @@ describe('getBranchAssetMetadataFile()', () => {
       getBranchAssetMetadataFile('a.jpg', [{ path, sha: 'other', size: 0, deleted: false }])?.text,
     ).toBe(undefined);
   });
+
+  test('takes a file the pull request has renamed as gone from its old path', () => {
+    assetMetadataFiles.current = [createFile('a.jpg', { credit: 'A' })];
+
+    const renamed = {
+      path: '.sveltia/media/b.jpg.json',
+      previousPath: '.sveltia/media/a.jpg.json',
+      sha: 'abc',
+      size: 0,
+      deleted: false,
+      renamed: true,
+    };
+
+    expect(getBranchAssetMetadataFile('a.jpg', [renamed])).toBe(undefined);
+    expect(getBranchAssetMetadataFile('a.jpg', new Map([[renamed.path, renamed]]))).toBe(undefined);
+    expect(getBranchAssetMetadataFile('b.jpg', [renamed])?.path).toBe(renamed.path);
+  });
 });
 
 describe('getAssetMetadataCopy()', () => {

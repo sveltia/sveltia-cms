@@ -17,6 +17,8 @@ import mime from '$lib/services/utils/mime';
 /**
  * @import {
  * AssetMetadataField,
+ * AssetMetadataOptions,
+ * AssetTagOptions,
  * DefaultMediaLibraryConfig,
  * FileTransformations,
  * MediaField,
@@ -58,6 +60,12 @@ const isMetadataField = (field) =>
  * @type {WeakMap<AssetMetadataField[], AssetMetadataField[]>}
  */
 const metadataFieldCache = new WeakMap();
+/**
+ * Get the `config` of the given media library options.
+ * @param {ReturnType<typeof getMediaLibraryOptions>} options Options.
+ * @returns {Record<string, any>} Configuration, empty if there’s none.
+ */
+const getLibraryConfig = (options) => (typeof options === 'boolean' ? {} : (options?.config ?? {}));
 
 /**
  * Get normalized default media library options.
@@ -76,10 +84,7 @@ export const getDefaultMediaLibraryOptions = ({ fieldConfig } = {}) => {
     filename_template: fileNameTemplate,
     transformations,
     folders,
-    metadata,
-    fields,
-    tags,
-  } = typeof options === 'boolean' ? {} : (options?.config ?? {});
+  } = getLibraryConfig(options);
 
   return {
     enabled: options !== false,
@@ -92,12 +97,27 @@ export const getDefaultMediaLibraryOptions = ({ fieldConfig } = {}) => {
       folders: Array.isArray(folders)
         ? folders.filter((key) => typeof key === 'string')
         : undefined,
-      metadata: metadata === true,
-      fields: Array.isArray(fields)
-        ? getOrCreate(metadataFieldCache, fields, () => fields.filter(isMetadataField))
-        : undefined,
-      tags: isObject(tags) && typeof tags.collection === 'string' ? tags : undefined,
     },
+  };
+};
+
+/**
+ * Get the normalized asset metadata options of the default media library. They only exist at the
+ * site level, as the metadata of an asset is shared by every field using the asset, and edited in
+ * the Asset Library as well, where there’s no field.
+ * @returns {{ enabled: boolean, fields?: AssetMetadataField[], tags?: AssetTagOptions }} Whether
+ * new metadata is written, the valid custom properties and the tag options.
+ */
+export const getAssetMetadataOptions = () => {
+  /** @type {AssetMetadataOptions} */
+  const { metadata, fields, tags } = getLibraryConfig(getMediaLibraryOptions());
+
+  return {
+    enabled: metadata === true,
+    fields: Array.isArray(fields)
+      ? getOrCreate(metadataFieldCache, fields, () => fields.filter(isMetadataField))
+      : undefined,
+    tags: isObject(tags) && typeof tags.collection === 'string' ? tags : undefined,
   };
 };
 

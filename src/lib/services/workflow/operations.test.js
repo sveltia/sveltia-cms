@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { loadChunk } from '$lib/services/app/dependencies';
-import { unpublishedEntriesLoaded } from '$lib/services/workflow';
+import { dataGeneration } from '$lib/services/backends/git/shared/head';
+import { unpublishedEntriesLoaded, unpublishedEntriesLoading } from '$lib/services/workflow';
 import { workflowServices } from '$lib/services/workflow/backend';
 import {
   checkForWorkflowChanges,
@@ -21,8 +22,27 @@ vi.mock('$lib/services/app/dependencies', () => ({
   loadChunk: vi.fn(),
 }));
 
+const { loadingState, loadedState, finishLoading } = vi.hoisted(() => {
+  const loading = { current: false };
+  const loaded = { current: false };
+
+  return {
+    loadingState: loading,
+    loadedState: loaded,
+    /**
+     * Mark the entries as loaded, like `finishLoadingUnpublishedEntries()`.
+     */
+    finishLoading: () => {
+      loading.current = false;
+      loaded.current = true;
+    },
+  };
+});
+
 vi.mock('$lib/services/workflow', () => ({
-  unpublishedEntriesLoaded: { current: false },
+  unpublishedEntriesLoading: loadingState,
+  unpublishedEntriesLoaded: loadedState,
+  finishLoadingUnpublishedEntries: finishLoading,
 }));
 
 vi.mock('$lib/services/workflow/ready', () => ({
@@ -62,6 +82,10 @@ describe('workflow/operations', () => {
     unpublishedEntriesLoaded.current = true;
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   test.each([
     ['saveWorkflowChanges', saveWorkflowChanges],
     ['updateWorkflowStatus', updateWorkflowStatus],
@@ -86,6 +110,37 @@ describe('workflow/operations', () => {
       vi.mocked(startLoadingPullRequests).mockReturnValue(pullRequests);
       await loadUnpublishedEntries();
       expect(chunk.loadUnpublishedEntries).toHaveBeenCalledExactlyOnceWith(pullRequests);
+    });
+
+    test('marks the entries as loaded when the chunk fails to load', async () => {
+      const error = new Error('Failed to fetch the chunk');
+
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.mocked(loadChunk).mockRejectedValue(error);
+      unpublishedEntriesLoaded.current = false;
+      unpublishedEntriesLoading.current = true;
+
+      await expect(loadUnpublishedEntries(Promise.reject(new Error('aborted')))).resolves.toBe(
+        undefined,
+      );
+      // eslint-disable-next-line no-console
+      expect(console.error).toHaveBeenCalledWith(error);
+      expect(unpublishedEntriesLoaded.current).toBe(true);
+      expect(unpublishedEntriesLoading.current).toBe(false);
+    });
+
+    test('leaves the state of a newer session alone when the chunk fails to load', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.mocked(loadChunk).mockImplementation(async () => {
+        dataGeneration.current += 1;
+        throw new Error('Failed to fetch the chunk');
+      });
+      unpublishedEntriesLoaded.current = false;
+      unpublishedEntriesLoading.current = true;
+
+      await loadUnpublishedEntries(Promise.resolve([]));
+      expect(unpublishedEntriesLoaded.current).toBe(false);
+      expect(unpublishedEntriesLoading.current).toBe(true);
     });
 
     test('fetches nothing without pull requests to load', async () => {

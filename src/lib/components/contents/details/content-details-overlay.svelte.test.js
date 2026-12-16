@@ -643,7 +643,29 @@ describe('ContentDetailsOverlay', () => {
     expect(editorFirstPane.current).toEqual({ mode: 'edit', locale: 'en' });
   });
 
-  test('remembers the pane widths once resized', async () => {
+  test('makes the handle between the panes accessible', async () => {
+    await renderOverlay(createDraft());
+
+    const handle = page.getByRole('separator', { name: 'Edit \u2068English\u2069 Content' });
+
+    await expect.element(handle).toBeInTheDocument();
+
+    // The focus ring is visible
+    /** @type {HTMLElement} */ (handle.element()).focus({ focusVisible: true });
+
+    const { outlineStyle, outlineColor } = getComputedStyle(handle.element());
+
+    expect(outlineStyle).toBe('solid');
+    expect(outlineColor).not.toBe('rgba(0, 0, 0, 0)');
+
+    // The handle is named after the pane before it
+    await page.getByRole('button', { name: 'Swap Panes' }).click();
+    await expect
+      .element(page.getByRole('separator', { name: 'Preview \u2068English\u2069 Content' }))
+      .toBeInTheDocument();
+  });
+
+  test('remembers where the panes are split, also once they are swapped', async () => {
     await renderOverlay(createDraft());
 
     await expect.element(page.getByRole('button', { name: 'Swap Panes' })).toBeInTheDocument();
@@ -664,8 +686,24 @@ describe('ContentDetailsOverlay', () => {
       new PointerEvent('pointerup', { bubbles: true, pointerId: 1, screenX: 140, screenY: 10 }),
     );
 
-    await expect.poll(() => editorFirstPane.current?.width).toBeGreaterThan(50);
-    expect(editorSecondPane.current?.width).toBeLessThan(50);
+    await expect.poll(() => entryEditorSettings.current?.paneSplits?.posts).toBeGreaterThan(50);
+
+    const split = entryEditorSettings.current?.paneSplits?.posts;
+
+    // The split stays where it is when the panes are swapped, and the next time they are shown
+    await page.getByRole('button', { name: 'Swap Panes' }).click();
+    await expect.poll(() => editorFirstPane.current?.mode).toBe('preview');
+    expect(entryEditorSettings.current?.paneSplits?.posts).toBe(split);
+
+    const [firstPane, secondPane] = [editorFirstPane.current, editorSecondPane.current];
+    const separator = page.getByRole('separator');
+
+    editorSecondPane.current = null;
+    await expect.element(separator).not.toBeInTheDocument();
+    [editorFirstPane.current, editorSecondPane.current] = [firstPane, secondPane];
+    await expect
+      .element(separator)
+      .toHaveAttribute('aria-valuenow', String(Math.round(Number(split))));
   });
 
   test('restores the saved panes', async () => {

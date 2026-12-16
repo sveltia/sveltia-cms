@@ -2,12 +2,12 @@ import { _ } from '@sveltia/i18n';
 
 import { backend } from '$lib/services/backends';
 import { serializeConfig } from '$lib/services/config/editor/format';
-import { rememberConfigFilePath } from '$lib/services/config/editor/locator';
 import { validateConfig } from '$lib/services/config/editor/validate';
+import { rememberConfigFilePath } from '$lib/services/config/locator';
 import { storePendingConfig } from '$lib/services/config/pending';
 
 /**
- * @import { LocatedConfigFile } from '$lib/services/config/editor/locator';
+ * @import { LocatedConfigFile } from '$lib/services/config/locator';
  * @import { ConfigFileSource } from '$lib/services/config/source';
  */
 

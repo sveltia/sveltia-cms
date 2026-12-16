@@ -4,6 +4,7 @@
   import AdminPage from '$lib/components/admin/admin-page.svelte';
   import AssetsPage from '$lib/components/assets/assets-page.svelte';
   import CloudinaryIframe from '$lib/components/assets/browser/cloudinary-iframe.svelte';
+  import ImagekitIframe from '$lib/components/assets/browser/imagekit-iframe.svelte';
   import AssetUpdatesToast from '$lib/components/assets/shared/asset-updates-toast.svelte';
   import UploadAssetsConfirmDialog from '$lib/components/assets/shared/upload-assets-confirm-dialog.svelte';
   import UploadAssetsDialog from '$lib/components/assets/shared/upload-assets-dialog.svelte';
@@ -161,6 +162,7 @@
 <LocalGitNoticeToast />
 <DemoWelcomeDialog />
 <CloudinaryIframe />
+<ImagekitIframe />
 
 <style>
   .page-root {

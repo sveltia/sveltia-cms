@@ -5,7 +5,10 @@ import { getAdditions } from '$lib/services/app/additions';
 import { lockedBranch } from '$lib/services/backends/branch-access';
 
 import {
+  getAssetFolderReadonlyMessage,
+  getExternalAssetsReadonlyMessage,
   getReadonlyMessage,
+  isAssetLibraryReadonly,
   isConfigReadonly,
   isDraftConfigReadonly,
   isDraftLockedByOthers,
@@ -261,7 +264,6 @@ describe('Test getReadonlyMessage()', () => {
 
     expect(getReadonlyMessage('collection')).toBe('readonly_collection');
     expect(getReadonlyMessage('entry')).toBe('readonly_entry');
-    expect(getReadonlyMessage('asset_folder')).toBe('readonly_asset_folder');
   });
 
   test('returns the CMS-wide message when the whole CMS is read-only', () => {
@@ -280,8 +282,6 @@ describe('Test getReadonlyMessage()', () => {
     expect(getReadonlyMessage('entry', { collection: {}, collectionFile: {} })).toBe(
       'readonly_branch:main',
     );
-    expect(getReadonlyMessage('asset_folder', { folder: {} })).toBe('readonly_branch:main');
-    expect(getReadonlyMessage('asset_folder')).toBe('readonly_branch:main');
   });
 
   test('prefers the scope’s message when the target is read-only with the option', () => {
@@ -294,8 +294,71 @@ describe('Test getReadonlyMessage()', () => {
     expect(
       getReadonlyMessage('entry', { collection: {}, collectionFile: { readonly: true } }),
     ).toBe('readonly_entry');
-    expect(getReadonlyMessage('asset_folder', { folder: { readonly: true } })).toBe(
-      'readonly_asset_folder',
-    );
+  });
+});
+
+describe('Test getAssetFolderReadonlyMessage()', () => {
+  afterEach(() => {
+    cmsConfig.current = undefined;
+  });
+
+  test('returns nothing for a folder that can be changed', () => {
+    cmsConfig.current = {};
+
+    expect(getAssetFolderReadonlyMessage({})).toBeUndefined();
+    expect(getAssetFolderReadonlyMessage(undefined)).toBeUndefined();
+  });
+
+  test('gives the most important reason', () => {
+    cmsConfig.current = { asset_library: { readonly: true } };
+    expect(getAssetFolderReadonlyMessage({})).toBe('readonly_asset_library');
+
+    // Nothing can be uploaded to these folders with an entry, unlike what the message above says
+    lockedBranch.current = 'main';
+    expect(getAssetFolderReadonlyMessage({})).toBe('readonly_branch:main');
+    expect(getAssetFolderReadonlyMessage(undefined)).toBe('readonly_branch:main');
+    expect(getAssetFolderReadonlyMessage({ readonly: true })).toBe('readonly_asset_folder');
+
+    mockUser.account = { backendName: 'github', role: 'viewer' };
+    expect(getAssetFolderReadonlyMessage({ readonly: true })).toBe('readonly_role');
+
+    cmsConfig.current = { readonly: true };
+    expect(getAssetFolderReadonlyMessage({ readonly: true })).toBe('readonly_cms');
+  });
+});
+
+describe('Test getExternalAssetsReadonlyMessage()', () => {
+  afterEach(() => {
+    cmsConfig.current = undefined;
+  });
+
+  test('gives the reason, unless it’s only the branch that can’t be changed', () => {
+    cmsConfig.current = {};
+    lockedBranch.current = 'main';
+    expect(getExternalAssetsReadonlyMessage()).toBeUndefined();
+
+    cmsConfig.current = { asset_library: { readonly: true } };
+    expect(getExternalAssetsReadonlyMessage()).toBe('readonly_asset_library');
+
+    mockUser.account = { backendName: 'github', role: 'viewer' };
+    expect(getExternalAssetsReadonlyMessage()).toBe('readonly_role');
+
+    cmsConfig.current = { readonly: true };
+    expect(getExternalAssetsReadonlyMessage()).toBe('readonly_cms');
+  });
+});
+
+describe('Test isAssetLibraryReadonly()', () => {
+  test('is true only with the `asset_library.readonly` option', () => {
+    cmsConfig.current = undefined;
+    expect(isAssetLibraryReadonly()).toBe(false);
+
+    cmsConfig.current = { asset_library: {} };
+    expect(isAssetLibraryReadonly()).toBe(false);
+
+    cmsConfig.current = { asset_library: { readonly: true } };
+    expect(isAssetLibraryReadonly()).toBe(true);
+    // The collections and asset folders aren’t affected
+    expect(isConfigReadonly()).toBe(false);
   });
 });

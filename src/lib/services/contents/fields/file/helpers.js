@@ -1,7 +1,10 @@
 import { isURL } from '@sveltia/utils/string';
 
 import { isAssetInFolder } from '$lib/services/assets';
-import { getExistingEntryAssetFolderPath } from '$lib/services/assets/entry-folder';
+import {
+  getExistingEntryAssetFolderPath,
+  isOutsideEntryFolder,
+} from '$lib/services/assets/entry-folder';
 import { fillInternalPathTemplate } from '$lib/services/assets/entry-relative';
 import { formatFileName } from '$lib/services/assets/file-name';
 import { hasFixedPath } from '$lib/services/assets/fixed-path';
@@ -32,6 +35,7 @@ import { parseForkBranchName } from '$lib/services/workflow/forks';
  * MediaFieldLocation,
  * } from '$lib/types/private';
  * @import { MediaField } from '$lib/types/public';
+ * @import { ResolvedAssetFolderPaths } from '$lib/services/contents/draft/save/assets';
  */
 
 /**
@@ -190,8 +194,42 @@ export const getFieldReferenceFolder = (location) =>
   getDefaultAssetFolder(getAssetLibraryFolderMap(location, { allFolders: true }));
 
 /**
+ * Get the internal and public paths of an asset folder, resolved with the current draft content the
+ * same way as when a file added to the field is saved.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {AssetFolderInfo} args.folder Folder.
+ * @param {InternalLocaleCode} [args.locale] Locale being edited. Default: the default locale.
+ * @returns {ResolvedAssetFolderPaths} Paths.
+ */
+export const getResolvedFolderPaths = ({ draft, folder, locale }) => {
+  const { defaultLocaleSlug, localizedSlugs } = getSlugs({ draft });
+  const slug = locale ? localizedSlugs?.[locale] : undefined;
+
+  return getAssetFolderPaths({ draft, locale, slug, defaultLocaleSlug, folder });
+};
+
+/**
+ * Get the path of an entry-relative folder outside the entry’s, like `../media/images`, resolved
+ * with the current draft content. Such a folder is shared with other entries, so it’s known even
+ * if the entry has not been saved yet.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {AssetFolderInfo} args.folder Folder.
+ * @param {InternalLocaleCode} [args.locale] Locale being edited. Default: the default locale.
+ * @returns {string | undefined} Folder path, or `undefined` if the folder isn’t outside the
+ * entry’s.
+ */
+export const getOutsideEntryFolderPath = ({ draft, folder, locale }) =>
+  isOutsideEntryFolder(folder)
+    ? getResolvedFolderPaths({ draft, folder, locale }).resolvedInternalPath
+    : undefined;
+
+/**
  * Get the target folder path for a File/Image field.
  * @param {object} args Arguments.
+ * @param {EntryDraft | null} [args.draft] Entry draft, which tells where a folder outside the
+ * entry’s, e.g. `../media/images`, is even if the entry has not been saved yet.
  * @param {Entry | undefined} args.entry Original entry.
  * @param {AssetFolderInfo | undefined} args.folder Selected folder.
  * @param {InternalLocaleCode} [args.locale] Locale being edited. With the `multiple_folders` or
@@ -199,7 +237,7 @@ export const getFieldReferenceFolder = (location) =>
  * an entry-relative asset is stored beside. Default: the default locale.
  * @returns {string | undefined} Target folder path.
  */
-export const getTargetFolderPath = ({ entry, folder, locale }) => {
+export const getTargetFolderPath = ({ draft, entry, folder, locale }) => {
   const { collectionName, entryRelative, internalPath, internalSubPath } = folder ?? {};
 
   if (!entryRelative) {
@@ -213,6 +251,13 @@ export const getTargetFolderPath = ({ entry, folder, locale }) => {
       // entry is saved
       internalPath.replaceAll(TEMPLATE_TAG_REPLACE_REGEX, '-')
     );
+  }
+
+  const outsidePath =
+    draft && folder ? getOutsideEntryFolderPath({ draft, folder, locale }) : undefined;
+
+  if (outsidePath !== undefined) {
+    return outsidePath;
   }
 
   // A non-empty `internalSubPath` means the field has its own `media_folder` subfolder (e.g.
@@ -275,8 +320,7 @@ export const getResolvedFolderPublicPath = ({ draft, folder }) => {
     return publicPath;
   }
 
-  const { defaultLocaleSlug } = getSlugs({ draft });
-  const { resolvedPublicPath } = getAssetFolderPaths({ draft, defaultLocaleSlug, folder });
+  const { resolvedPublicPath } = getResolvedFolderPaths({ draft, folder });
 
   return resolvedPublicPath.replace(EMPTY_PATH_SEGMENT_REGEX, '');
 };

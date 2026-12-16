@@ -9,7 +9,7 @@ describe('Cloud storage services', () => {
   });
 
   test('should be an empty object', () => {
-    expect(Object.keys(allCloudStorageServices)).toHaveLength(11);
+    expect(Object.keys(allCloudStorageServices)).toHaveLength(12);
   });
 
   test('should include azure blob storage service', () => {
@@ -24,6 +24,13 @@ describe('Cloud storage services', () => {
     expect(allCloudStorageServices.cloudinary).toBeDefined();
     expect(allCloudStorageServices.cloudinary.serviceType).toBe('cloud_storage');
     expect(allCloudStorageServices.cloudinary.serviceId).toBe('cloudinary');
+  });
+
+  test('should include imagekit service', () => {
+    expect(Object.keys(allCloudStorageServices)).toContain('imagekit');
+    expect(allCloudStorageServices.imagekit.serviceType).toBe('cloud_storage');
+    expect(allCloudStorageServices.imagekit.serviceId).toBe('imagekit');
+    expect(allCloudStorageServices.imagekit.authType).toBe('widget');
   });
 
   test('should include uploadcare service', () => {

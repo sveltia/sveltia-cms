@@ -1,5 +1,6 @@
 import azureBlobStorage from './azure-blob-storage';
 import cloudinary from './cloudinary';
+import imagekit from './imagekit';
 import awsS3 from './s3/aws-s3';
 import backblazeB2 from './s3/backblaze-b2';
 import bunnyStorage from './s3/bunny-storage';
@@ -27,6 +28,7 @@ export const allCloudStorageServices = {
   cloudflare_r2: cloudflareR2, // S3-compatible
   cloudinary,
   digitalocean_spaces: digitaloceanSpaces, // S3-compatible
+  imagekit,
   neon_object_storage: neonObjectStorage, // S3-compatible
   scaleway_object_storage: scaleway, // S3-compatible
   supabase_storage: supabase, // S3-compatible

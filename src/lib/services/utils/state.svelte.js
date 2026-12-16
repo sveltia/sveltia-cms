@@ -215,6 +215,35 @@ export const watch = (getDependencies, fn) => {
 };
 
 /**
+ * Wrap an event handler so that it runs in a microtask, and not at all if the component has been
+ * destroyed by then. Call it while a component is being initialized, like {@link watch}, for a
+ * `blur` handler that reads props or derived state: Chromium fires `blur` on a focused input as
+ * it’s removed from the document, which happens while the component is being torn down, and
+ * reading a derived value then makes Svelte warn that it belongs to a destroyed effect
+ * (`derived_inert`). The teardown finishes in the same task, so the deferred handler can tell. A
+ * handler that should still see the event as it happens, e.g. to set a focus flag, does that part
+ * itself.
+ * @param {() => void} fn Handler.
+ * @returns {() => void} Deferred handler.
+ * @see https://github.com/sveltia/sveltia-cms/issues/1228
+ */
+export const deferUnlessDestroyed = (fn) => {
+  let destroyed = false;
+
+  $effect(() => () => {
+    destroyed = true;
+  });
+
+  return () => {
+    queueMicrotask(() => {
+      if (!destroyed) {
+        fn();
+      }
+    });
+  };
+};
+
+/**
  * Run an async function whenever the reactive state it reads before its first `await` has changed,
  * like `$effect`, and pass the result on, unless the function has been run again in the meantime.
  * This keeps the result of a slow run for an earlier state from replacing the result for a later

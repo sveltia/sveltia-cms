@@ -121,15 +121,24 @@ test.describe('modes', () => {
       await expect(field.getByRole('button', { name: 'Edit in Markdown' })).toHaveCount(0);
 
       await body.fill('## Hello\n\nWorld\n\n');
-      // The image component inserts its Markdown at the caret, to be filled in
+      // The Image button asks for an image, whose Markdown is then inserted at the caret
       await body.evaluate((/** @type {HTMLTextAreaElement} */ textarea) => {
         textarea.setSelectionRange(textarea.value.length, textarea.value.length);
       });
       await field.getByRole('button', { name: 'Image', exact: true }).click();
-      await expect(body).toHaveValue('## Hello\n\nWorld\n\n![]()');
-      await body.fill('## Hello\n\nWorld\n\n![Dome](/uploads/dome.png)');
 
-      await saveAndExpect({ cms, editor, body: '## Hello\n\nWorld\n\n![Dome](/uploads/dome.png)' });
+      const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+      await dialog.getByRole('option', { name: /Enter URL/ }).click();
+      await dialog.getByRole('textbox').last().fill('https://example.com/dome.png');
+      await dialog.getByRole('button', { name: 'Insert' }).click();
+      await expect(body).toHaveValue('## Hello\n\nWorld\n\n![](https://example.com/dome.png)');
+
+      await saveAndExpect({
+        cms,
+        editor,
+        body: '## Hello\n\nWorld\n\n![](https://example.com/dome.png)',
+      });
     });
   });
 

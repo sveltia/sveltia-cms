@@ -11,7 +11,7 @@ import {
   isSameMetadataText,
 } from '$lib/services/assets/metadata-changes';
 import { createAssetMetadataText } from '$lib/services/assets/metadata-text';
-import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
+import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
 import { getUnpublishedEntryByDraft, isWorkflowDraft } from '$lib/services/workflow';
 import { getUsedAssetPaths } from '$lib/services/workflow/assets';
 
@@ -94,7 +94,7 @@ const canEditSavedAssetMetadata = (draft, assetPath) => {
  * @returns {Record<string, EditableAssetMetadata>} Edits.
  */
 export const getSavableAssetMetadata = (draft, assetMetadata) =>
-  getDefaultMediaLibraryOptions().config.metadata === true
+  getAssetMetadataOptions().enabled
     ? Object.fromEntries(
         Object.entries(assetMetadata).filter(([assetPath]) =>
           canEditSavedAssetMetadata(draft, assetPath),
@@ -114,7 +114,7 @@ export const getSavableAssetMetadata = (draft, assetMetadata) =>
  * @returns {boolean} Result.
  */
 export const canEditDraftAssetMetadata = (draft, { value, asset }) =>
-  getDefaultMediaLibraryOptions().config.metadata === true &&
+  getAssetMetadataOptions().enabled &&
   !draft.quickAddHost &&
   (asset
     ? !hasReadonlyAsset([asset]) && canEditSavedAssetMetadata(draft, asset.path)

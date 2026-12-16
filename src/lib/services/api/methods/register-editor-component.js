@@ -59,6 +59,7 @@ const validateInlineDefinition = (definition) => {
 const validateBlockDefinition = (definition) => {
   assertDefinition(typeof definition.toBlock === 'function', 'toBlock', 'a function');
   assertOptionalFunction(definition.toPreview, 'toPreview');
+  assertOptionalFunction(definition.onInsert, 'onInsert');
   assertDefinition(Array.isArray(definition.fields), 'fields', 'an array');
 
   const { htmlSelector, fromBlockHTML, toBlockHTML } = definition;
@@ -96,7 +97,8 @@ const validateBlockDefinition = (definition) => {
  * @throws {TypeError} If `definition` is not an object, `id` is not a non-empty string, `label` is
  * given but not a non-empty string, `pattern` is not a regular expression, `toPreview` is given
  * but not a function, or the other options are invalid. A field-based component must have
- * `toBlock` as a function and `fields` as an array, and the HTML options must be valid:
+ * `toBlock` as a function, `fields` as an array and `onInsert` as a function if given, and the HTML
+ * options must be valid:
  * `htmlSelector`, `fromBlockHTML` and `toBlockHTML` must be given together, and `htmlSelector`
  * must be a valid CSS selector naming the element types it matches. An inline component must have
  * `toInline` as a function, `fromInline`, `onInsert` and `onEdit` must be functions if given, and

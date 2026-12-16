@@ -3,6 +3,12 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { createDisplayBlobURL } from '$lib/services/assets/info';
 import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { allAssets } from '$lib/services/assets/state';
+import { cmsConfig } from '$lib/services/config';
+import {
+  getOutsideEntryFolderPath,
+  getResolvedFolderPaths,
+} from '$lib/services/contents/fields/file/helpers';
+import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
 
 import { processResource } from './process';
 
@@ -21,12 +27,14 @@ vi.mock('$lib/services/assets/state', () => ({
 
 vi.mock('$lib/services/assets/info', () => ({
   createDisplayBlobURL: vi.fn(),
+  encodePublicPath: vi.fn((path) => path),
   getAssetPublicURL: vi.fn(),
   hasCachedThumbnail: vi.fn(async () => false),
 }));
 
 vi.mock('$lib/services/integrations/media-libraries/default', async (importOriginal) => ({
   canConvertHEIC: vi.fn(() => false),
+  getAssetMetadataOptions: vi.fn(() => ({ enabled: false })),
   transformFile: vi.fn(),
   isAcceptedFile: /** @type {any} */ (await importOriginal()).isAcceptedFile,
   keepsFileFormat: /** @type {any} */ (await importOriginal()).keepsFileFormat,
@@ -58,6 +66,12 @@ vi.mock('$lib/services/utils/file', () => ({
    * @returns {string} Directory path.
    */
   getDirName: (path) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''),
+  /**
+   * Get the directory path with a trailing slash, as the real function does.
+   * @param {string | undefined} dirPath Directory path.
+   * @returns {string} Prefix.
+   */
+  getDirPrefix: (dirPath) => (dirPath ? `${dirPath}/` : ''),
 }));
 
 vi.mock('$lib/services/assets/file-name', () => ({
@@ -89,6 +103,12 @@ vi.mock('$lib/services/assets/kinds', () => ({
 
 vi.mock('$lib/services/contents/draft/slugs', () => ({
   getSlugs: vi.fn(),
+}));
+
+vi.mock('$lib/services/contents/fields/file/helpers', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
+  getOutsideEntryFolderPath: vi.fn(),
+  getResolvedFolderPaths: vi.fn(),
 }));
 
 describe('Test processResource()', () => {
@@ -389,6 +409,7 @@ describe('Test processResource()', () => {
     const source = { service: 'pexels', id: '1', url: 'https://www.pexels.com/photo/1/' };
 
     getGitHashMock.mockResolvedValue('git-hash');
+    vi.mocked(getAssetMetadataOptions).mockReturnValueOnce({ enabled: true });
 
     /** @type {any} */
     const draft = { files: {} };
@@ -397,7 +418,7 @@ describe('Test processResource()', () => {
       /** @type {any} */ ({
         draft,
         resource: { file: mockFile, folder: { name: 'uploads' }, credit, source },
-        libraryConfig: { metadata: true },
+        libraryConfig: {},
       }),
     );
 
@@ -418,11 +439,12 @@ describe('Test processResource()', () => {
     expect(otherDraft.files['blob:mock-url']).not.toHaveProperty('metadata');
 
     // Nothing to keep
+    vi.mocked(getAssetMetadataOptions).mockReturnValueOnce({ enabled: true });
     await processResource(
       /** @type {any} */ ({
         draft: otherDraft,
         resource: { file: mockFile, folder: { name: 'uploads' } },
-        libraryConfig: { metadata: true },
+        libraryConfig: {},
       }),
     );
 
@@ -1625,6 +1647,81 @@ describe('Test processResource()', () => {
       file: mockFile,
       folder: { name: 'uploads' },
       replace: true,
+    });
+  });
+
+  // https://github.com/sveltia/sveltia-cms/issues/1239
+  describe('with a folder sharing its path with another', () => {
+    /** @type {any} */
+    const globalFolder = { internalPath: 'media/images', publicPath: '/images' };
+    /** @type {any} */
+    const fieldFolder = { ...globalFolder, typedKeyPath: 'image', publicPath: '../images' };
+
+    /** @type {any} */
+    const asset = {
+      sha: 'git-hash',
+      name: 'photo.webp',
+      path: 'media/images/photo.webp',
+      folder: globalFolder,
+    };
+
+    const file = new File(['content'], 'photo.webp', { type: 'image/webp' });
+    /** @type {any} */
+    const draft = { files: {} };
+
+    beforeEach(() => {
+      allAssets.current = [asset];
+      cmsConfig.current = /** @type {any} */ ({});
+      getGitHashMock.mockResolvedValue('git-hash');
+      getAssetPublicURLMock.mockImplementation(
+        (/** @type {any} */ _asset, /** @type {any} */ { folder }) => folder?.publicPath,
+      );
+    });
+
+    test('should reference a picked asset with the public path of the field’s folder', async () => {
+      const { value } = await processResource({
+        draft,
+        resource: { asset },
+        folder: fieldFolder,
+        libraryConfig: {},
+      });
+
+      expect(value).toBe('../images');
+    });
+
+    test('should reference an uploaded file with the public path of its own folder', async () => {
+      const { value } = await processResource({
+        draft,
+        resource: { file, folder: globalFolder },
+        folder: fieldFolder,
+        libraryConfig: {},
+      });
+
+      expect(value).toBe('/images');
+    });
+
+    test('should find a file already in a folder outside that of a new entry', async () => {
+      vi.mocked(getOutsideEntryFolderPath).mockReturnValue('media/images');
+      vi.mocked(getResolvedFolderPaths).mockReturnValue({
+        resolvedInternalPath: 'media/images',
+        resolvedPublicPath: '../media/images',
+      });
+
+      const { value } = await processResource({
+        draft,
+        resource: {
+          file,
+          folder: /** @type {any} */ ({
+            entryRelative: true,
+            internalPath: 'posts',
+            internalSubPath: '../media/images',
+          }),
+        },
+        libraryConfig: {},
+      });
+
+      expect(value).toBe('../media/images/photo.webp');
+      expect(draft.files).toEqual({});
     });
   });
 

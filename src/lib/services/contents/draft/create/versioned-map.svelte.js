@@ -1,3 +1,5 @@
+import { getAncestorKeyPaths } from '$lib/services/contents/entry/key-paths';
+
 /**
  * @import { FlattenedEntryContent } from '$lib/types/private';
  * @import { FieldKeyPath } from '$lib/types/public';
@@ -60,6 +62,13 @@ export const getSubtreeVersion = (valueMap, keyPath) => {
 };
 
 /**
+ * Get the given key path and the ones above it, e.g. `a`, `a.b` and `a.b.c` for `a.b.c`.
+ * @param {FieldKeyPath} keyPath Key path.
+ * @returns {FieldKeyPath[]} Key paths.
+ */
+const getSubtreeKeyPaths = (keyPath) => [...getAncestorKeyPaths(keyPath), keyPath];
+
+/**
  * Create a Proxy holding a flattened value map. The values live in a deeply reactive `$state`
  * object behind the proxy, so a component reading a single value only depends on that value. The
  * proxy also counts its writes; see {@link getValueMapVersion}.
@@ -99,17 +108,6 @@ export const createValueMap = (target = {}, { onSet, onDelete } = {}) => {
    */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   const subtreeVersions = new Map();
-
-  /**
-   * Get the given key path and the ones above it, e.g. `a`, `a.b` and `a.b.c` for `a.b.c`.
-   * @param {FieldKeyPath} keyPath Key path.
-   * @returns {FieldKeyPath[]} Key paths.
-   */
-  const getSubtreeKeyPaths = (keyPath) => {
-    const segments = keyPath.split('.');
-
-    return segments.map((_segment, index) => segments.slice(0, index + 1).join('.'));
-  };
 
   /**
    * Create the versions of the subtrees the given key path belongs to, if they don’t exist yet.

@@ -1,5 +1,6 @@
 import { MockAzureBlobStorage } from '../../fixtures/cloud/azure.js';
 import { MockCloudinary } from '../../fixtures/cloud/cloudinary.js';
+import { MockImageKit } from '../../fixtures/cloud/imagekit.js';
 import { MockS3 } from '../../fixtures/cloud/s3.js';
 import { MockUploadcare } from '../../fixtures/cloud/uploadcare.js';
 import { createPNG } from '../../fixtures/files.js';
@@ -229,7 +230,7 @@ test.describe('Amazon S3', () => {
       await dialog.getByRole('button', { name: 'Rename' }).click();
 
       await expect.poll(() => s3.objects.get('uploads/dusk.png')?.body).toEqual(SUNSET);
-      expect(s3.objects.has('uploads/sunset.png')).toBe(false);
+      await expect.poll(() => s3.objects.has('uploads/sunset.png')).toBe(false);
       await expect(page.getByRole('row', { name: 'dusk.png' })).toBeVisible();
     });
 
@@ -245,7 +246,7 @@ test.describe('Amazon S3', () => {
       await dialog.getByRole('textbox').fill('route.png');
       await dialog.getByRole('button', { name: 'Rename' }).click();
       await expect.poll(() => s3.objects.has('uploads/trips/route.png')).toBe(true);
-      expect(s3.objects.has('uploads/trips/map.png')).toBe(false);
+      await expect.poll(() => s3.objects.has('uploads/trips/map.png')).toBe(false);
       await expect
         .poll(async () => (await cms.readRepo())['content/posts/hike.md'])
         .toBe(`---\ntitle: Hike\ncover: ${S3_URL}/uploads/trips/route.png\n---\n`);
@@ -270,7 +271,7 @@ test.describe('Amazon S3', () => {
       await dialog.getByRole('textbox').fill('travel');
       await dialog.getByRole('button', { name: 'Rename' }).click();
       await expect.poll(() => s3.objects.has('uploads/travel/map.png')).toBe(true);
-      expect(s3.objects.has('uploads/trips/map.png')).toBe(false);
+      await expect.poll(() => s3.objects.has('uploads/trips/map.png')).toBe(false);
       await expect
         .poll(async () => (await cms.readRepo())['content/posts/hike.md'])
         .toBe(`---\ntitle: Hike\ncover: ${S3_URL}/uploads/travel/map.png\n---\n`);
@@ -694,7 +695,7 @@ test.describe('Azure Blob Storage', () => {
       .getByRole('button', { name: 'Rename' })
       .click();
     await expect.poll(() => azure.objects.get('blog/dusk.png')?.body).toEqual(SUNSET);
-    expect(azure.objects.has('blog/sunset.png')).toBe(false);
+    await expect.poll(() => azure.objects.has('blog/sunset.png')).toBe(false);
 
     await page.getByRole('row', { name: 'dusk.png' }).click();
     await page.getByRole('button', { name: 'Delete Selected Asset' }).click();
@@ -880,5 +881,85 @@ test.describe('Cloudinary', () => {
         multiple: true,
         max_files: 3,
       });
+  });
+});
+
+test.describe('ImageKit', () => {
+  test.use({
+    config: createConfig(
+      {
+        imagekit: {
+          url_endpoint: 'https://ik.imagekit.io/e2e',
+          config: { initialView: { folderPath: '/blog' } },
+        },
+      },
+      [
+        {
+          name: 'gallery',
+          label: 'Gallery',
+          widget: 'image',
+          multiple: true,
+          max: 3,
+          required: false,
+        },
+      ],
+    ),
+  });
+
+  /** @type {MockImageKit} */
+  let imagekit;
+
+  test.beforeEach(async ({ cms, page }) => {
+    imagekit = new MockImageKit();
+    imagekit.add('sunset.png', SUNSET);
+    await imagekit.install(page);
+    await cms.open();
+    await cms.signIn();
+  });
+
+  test('picks an image with the media library widget', async ({ page }) => {
+    const { cover, dialog } = await openSelectImageDialog(page, 'ImageKit');
+
+    await dialog.getByRole('button', { name: 'Open ImageKit' }).click();
+
+    // The widget opens in a dialog, and is told what to show
+    const widget = page.frameLocator('iframe#imagekit-iframe');
+
+    await widget.getByRole('button', { name: 'Insert sunset.png' }).click();
+    await expect(cover.getByRole('textbox', { name: 'Cover' })).toHaveText(
+      'https://ik.imagekit.io/e2e/sunset.png',
+    );
+    // The configured initial view goes in the URL, and the settings are sent once loaded
+    expect(
+      JSON.parse(atob(/** @type {string} */ (imagekit.widgetParams[0].get('mlWidgetInitialView')))),
+    ).toEqual({ folderPath: '/blog' });
+    expect(imagekit.widgetSettings.at(-1)).toMatchObject({
+      multiple: false,
+      initialView: { folderPath: '/blog' },
+    });
+  });
+
+  test('tells the widget a multiple image field takes several images', async ({ page }) => {
+    await page.getByRole('button', { name: 'Create New Entry' }).first().click();
+    await page
+      .getByRole('group', { name: /Gallery/ })
+      .getByRole('button', { name: 'Browse' })
+      .click();
+
+    const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+    await dialog.getByRole('option', { name: 'ImageKit' }).click();
+    await dialog.getByRole('button', { name: 'Open ImageKit' }).click();
+    await expect
+      .poll(() => imagekit.widgetSettings.at(-1))
+      .toMatchObject({ multiple: true, maxFiles: 3 });
+
+    // Closing the widget leaves the dialog open
+    await page
+      .frameLocator('iframe#imagekit-iframe')
+      .getByRole('button', { name: 'Close' })
+      .click();
+    await expect(page.locator('iframe#imagekit-iframe')).toBeHidden();
+    await expect(dialog).toBeVisible();
   });
 });

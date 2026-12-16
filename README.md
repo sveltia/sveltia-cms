@@ -4,11 +4,11 @@
 
 Designed for content editors and developers alike, Sveltia CMS delivers a great UX/DX, [powerful features](https://sveltiacms.app/features), and [first-class internationalization (i18n) support](https://sveltiacms.app/features/i18n) — all in a small, maintenance-free, single-page web application served from a CDN. Its generic-purpose approach makes it suitable for a wide range of projects, from personal blogs and portfolios to marketing sites and knowledge bases.
 
-As the [successor to Netlify/Decap CMS](https://sveltiacms.app/docs/successor-to-netlify-cms), we continue to deal with issues reported in their repository, of which 410 have now been solved in Sveltia CMS (895 including duplicates). It incorporates numerous enhancements while maintaining high compatibility with existing installations. A growing number of projects, including U.S. government agencies, are [switching from Netlify/Decap CMS](https://sveltiacms.app/docs/migration/netlify-decap-cms) to Sveltia CMS to enjoy its significantly improved performance, security, reliability, and experience.
+As the [successor to Netlify/Decap CMS](https://sveltiacms.app/docs/successor-to-netlify-cms), we continue to deal with issues reported in their repository, of which 415 have now been solved in Sveltia CMS (895 including duplicates). It incorporates numerous enhancements while maintaining high compatibility with existing installations. A growing number of projects, including U.S. government agencies, are [switching from Netlify/Decap CMS](https://sveltiacms.app/docs/migration/netlify-decap-cms) to Sveltia CMS to enjoy its significantly improved performance, security, reliability, and experience.
 
 Sveltia CMS is [framework-agnostic](https://sveltiacms.app/docs/frameworks). It’s an excellent option for those moving away from a traditional CMS and looking for a lightweight headless CMS that works well with Astro, Eleventy, or any other static site generator (SSG). It also works well with vanilla JavaScript and custom tooling.
 
-Explore the largest [showcase](https://sveltiacms.app/showcase) of any Git-based CMS with 880 real-world examples, including 220 sites migrated from Netlify/Decap CMS and 135 from WordPress. Try out the CMS on a [demo site](https://demo.sveltiacms.app/) or visit the [documentation](https://sveltiacms.app/docs) to get started.
+Explore the largest [showcase](https://sveltiacms.app/showcase) of any Git-based CMS with 930 real-world examples, including 230 sites migrated from Netlify/Decap CMS and 145 from WordPress. Try out the CMS on a [demo site](https://demo.sveltiacms.app/) or visit the [documentation](https://sveltiacms.app/docs) to get started.
 
 [![Sveltia CMS: Fast, Git-based, Headless, Modern UX, Mobile Support, I18n Support, Open Source](https://sveltiacms.app/images/highlights/cover.webp)](https://sveltiacms.app/)
 
@@ -52,6 +52,6 @@ Stay connected and get support through our community channels:
 
 Highlights from our latest [announcements](https://github.com/sveltia/sveltia-cms/discussions/categories/announcements):
 
+- [What’s new in Sveltia CMS: November 2026](https://github.com/sveltia/sveltia-cms/discussions/1217)
 - [Sveltia CMS is now out of beta!](https://github.com/sveltia/sveltia-cms/discussions/1194)
 - [Introducing Sveltia CMS Additions](https://github.com/sveltia/sveltia-cms/discussions/1180)
-- [Sveltia CMS Now Accepts Donations – Support Open Source Development!](https://github.com/sveltia/sveltia-cms/discussions/762)

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { selectedExternalAssets } from '$lib/services/assets/external';
-import { assetsLocked, hasReadonlyAsset } from '$lib/services/assets/folders';
+import { assetsLocked, externalAssetsLocked, hasReadonlyAsset } from '$lib/services/assets/folders';
 import { selectedAssets } from '$lib/services/assets/state';
 
 import {
@@ -23,6 +23,7 @@ vi.mock('$lib/services/assets/external', () => ({
 
 vi.mock('$lib/services/assets/folders', () => ({
   assetsLocked: { current: false },
+  externalAssetsLocked: { current: false },
   canCreateAsset: vi.fn((/** @type {any} */ folder) => !!folder && !folder.entryRelative),
   hasReadonlyAsset: vi.fn(() => false),
 }));
@@ -42,6 +43,7 @@ const b = /** @type {any} */ ({ path: 'static/uploads/2024/b.png', name: 'b.png'
 describe('assets/movable', () => {
   beforeEach(() => {
     /** @type {any} */ (assetsLocked).current = false;
+    /** @type {any} */ (externalAssetsLocked).current = false;
     selectedAssets.current = [];
     selectedExternalAssets.current = [];
     vi.mocked(hasReadonlyAsset).mockReturnValue(false);
@@ -157,6 +159,9 @@ describe('assets/movable', () => {
       expect(canMoveExternalAssets(service, [])).toBe(false);
       expect(canMoveExternalAssets(/** @type {any} */ ({}), [file])).toBe(false);
       /** @type {any} */ (assetsLocked).current = true;
+      expect(canMoveExternalAssets(service, [file])).toBe(false);
+      /** @type {any} */ (assetsLocked).current = false;
+      /** @type {any} */ (externalAssetsLocked).current = true;
       expect(canMoveExternalAssets(service, [file])).toBe(false);
     });
   });

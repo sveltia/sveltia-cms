@@ -123,9 +123,9 @@ test('moves a repository asset to a folder of the bucket, linking the entry to i
 
   await expect.poll(() => s3.objects.get('uploads/trips/sunset.png')?.body).toEqual(SUNSET);
   await expect.poll(() => cms.readRepoFile('static/images/sunset.png')).toBeUndefined();
-  expect((await cms.readRepo())['content/posts/evening.md']).toBe(
-    `---\ntitle: Evening\ncover: ${S3_URL}/uploads/trips/sunset.png\n---\n`,
-  );
+  await expect
+    .poll(async () => (await cms.readRepo())['content/posts/evening.md'])
+    .toBe(`---\ntitle: Evening\ncover: ${S3_URL}/uploads/trips/sunset.png\n---\n`);
   await expect.poll(() => listedAssets(page)).toEqual([]);
 });
 
@@ -143,9 +143,9 @@ test('moves a file from the bucket to the repository, linking the entry to it', 
   await dialog.getByRole('button', { name: 'Move' }).click();
 
   await expect.poll(() => cms.readRepoFile('static/images/map.png')).toEqual(MAP);
-  expect((await cms.readRepo())['content/posts/hike.md']).toBe(
-    '---\ntitle: Hike\ncover: /images/map.png\n---\n',
-  );
+  await expect
+    .poll(async () => (await cms.readRepo())['content/posts/hike.md'])
+    .toBe('---\ntitle: Hike\ncover: /images/map.png\n---\n');
   await expect.poll(() => s3.objects.has('uploads/trips/map.png')).toBe(false);
 });
 
@@ -159,7 +159,7 @@ test('moves a file to another folder of the bucket', async ({ cms, page }) => {
   await dialog.getByRole('button', { name: 'Move' }).click();
 
   await expect.poll(() => s3.objects.get('uploads/trips/forest.png')?.body).toEqual(FOREST);
-  expect(s3.objects.has('uploads/forest.png')).toBe(false);
+  await expect.poll(() => s3.objects.has('uploads/forest.png')).toBe(false);
   await expect.poll(() => listedAssets(page)).toEqual(['trips']);
 });
 
@@ -179,9 +179,9 @@ test('moves a repository asset dropped on the bucket in the sidebar', async ({ c
   await dialog.getByRole('button', { name: 'Move' }).click();
 
   await expect.poll(() => s3.objects.get('uploads/sunset.png')?.body).toEqual(SUNSET);
-  expect((await cms.readRepo())['content/posts/evening.md']).toBe(
-    `---\ntitle: Evening\ncover: ${S3_URL}/uploads/sunset.png\n---\n`,
-  );
+  await expect
+    .poll(async () => (await cms.readRepo())['content/posts/evening.md'])
+    .toBe(`---\ntitle: Evening\ncover: ${S3_URL}/uploads/sunset.png\n---\n`);
 });
 
 test('moves a file from the bucket dropped on a folder in the sidebar', async ({ cms, page }) => {
@@ -218,5 +218,5 @@ test('moves a file dropped on a subfolder of the bucket', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Move' }).click();
 
   await expect.poll(() => s3.objects.get('uploads/trips/forest.png')?.body).toEqual(FOREST);
-  expect(s3.objects.has('uploads/forest.png')).toBe(false);
+  await expect.poll(() => s3.objects.has('uploads/forest.png')).toBe(false);
 });

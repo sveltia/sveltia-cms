@@ -225,4 +225,14 @@ describe('DetailsOverlay', () => {
 
     await expect.poll(() => window.location.hash).toBe('#/assets/-/test_cloud');
   });
+
+  test('can’t delete the asset when the Asset Library is read-only', async () => {
+    await initTestConfig({ asset_library: { readonly: true } });
+    overlaidExternalAssetId.current = 'images/a.png';
+
+    await render(DetailsOverlay);
+
+    await expect.element(page.getByRole('button', { name: 'Download' })).toBeEnabled();
+    await expect.element(page.getByRole('button', { name: 'Delete Asset' })).toBeDisabled();
+  });
 });

@@ -1,5 +1,5 @@
 /**
- * @import { LocatedConfigFile } from '$lib/services/config/editor/locator';
+ * @import { LocatedConfigFile } from '$lib/services/config/locator';
  */
 
 /**

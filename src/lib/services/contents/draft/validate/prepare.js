@@ -1,4 +1,5 @@
 import { validatePattern } from '$lib/services/contents/draft/validate/scalar';
+import { hasChildKeyPaths } from '$lib/services/contents/entry/key-paths';
 import { MEDIA_FIELD_TYPES, MULTI_VALUE_FIELD_TYPES } from '$lib/services/contents/fields';
 import { resolveCodeField } from '$lib/services/contents/fields/code/validate';
 import { validateKeyValueField } from '$lib/services/contents/fields/key-value/validate';
@@ -138,10 +139,7 @@ const prepareObjectField = ({ keyPath, value, valueMap, validity, required }) =>
   // An Object field holding subfields may have no value at its own key path, e.g. right after the
   // editor adds the subfields and deletes the `null` it stored while the object was removed, so
   // the subfields tell whether it’s there
-  const empty =
-    value === undefined
-      ? !Object.keys(valueMap).some((key) => key.startsWith(`${keyPath}.`))
-      : !value;
+  const empty = value === undefined ? !hasChildKeyPaths(valueMap, keyPath) : !value;
 
   if (required && empty) {
     validity.valueMissing = true;

@@ -86,19 +86,30 @@
     <EntryPreviewIframe {locale} {styleURLs} {children} onLoad={onFrameLoad} />
   {:else}
     <!-- The whole preview can be selected to copy, unlike the rest of the app -->
-    <div role="document" aria-label={_('content_preview')} class="selectable-text">
+    <!-- Focusable, as a whole, to be scrolled with the keyboard -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div
+      role="document"
+      aria-label={_('content_preview')}
+      class="entry-preview selectable-text"
+      tabindex="0"
+    >
       {@render children()}
     </div>
   {/if}
 </VisibilityObserver>
 
 <style>
-  [role='document'] {
+  .entry-preview {
     --entry-preview-padding-block: 8px;
     --entry-preview-padding-inline: 16px;
+    /* The inline padding is on each field, so the hover background covers the width */
     padding-block: var(--entry-preview-padding-block);
-    padding-inline: var(--entry-preview-padding-inline);
     /* Keep the content written by other users within the preview, even if it’s positioned */
     contain: paint;
+
+    &:focus-visible {
+      outline-offset: -2px; /* Keep the focus ring from being clipped by the pane */
+    }
   }
 </style>

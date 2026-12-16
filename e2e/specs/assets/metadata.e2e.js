@@ -146,7 +146,9 @@ test('deletes the metadata left behind where a new asset is uploaded', async ({ 
 
   await expect.poll(() => cms.readRepoFile('static/uploads/kite.png')).toEqual(kite);
   // The new image doesn’t take over the credit of the one deleted outside the CMS
-  expect((await cms.readRepo())['.sveltia/media/static/uploads/kite.png.json']).toBeUndefined();
+  await expect
+    .poll(async () => (await cms.readRepo())['.sveltia/media/static/uploads/kite.png.json'])
+    .toBeUndefined();
   expect((await cms.readRepo())['.sveltia/media/static/uploads/sunset.png.json']).toBe(
     SUNSET_METADATA,
   );
@@ -272,7 +274,9 @@ test.describe('with the metadata option', () => {
     await dialog.getByRole('button', { name: 'Replace' }).click();
 
     await expect.poll(() => cms.readRepoFile('static/uploads/sunset.png')).toEqual(newSunset);
-    expect((await cms.readRepo())['.sveltia/media/static/uploads/sunset.png.json']).toBeUndefined();
+    await expect
+      .poll(async () => (await cms.readRepo())['.sveltia/media/static/uploads/sunset.png.json'])
+      .toBeUndefined();
   });
 });
 
@@ -448,10 +452,15 @@ test('copies the metadata of an image stored with an entry when duplicating it',
     .poll(async () => (await cms.readRepo())['content/posts/hello-again/index.md'])
     .toBe('---\ntitle: Hello Again\ncover: hero.png\n---\n');
 
-  const files = await cms.readRepo();
+  await expect
+    .poll(async () => {
+      const path = '.sveltia/media/content/posts/hello-again/hero.png.json';
+      const text = (await cms.readRepo())[path];
 
-  expect(JSON.parse(files['.sveltia/media/content/posts/hello-again/hero.png.json'])).toEqual(
-    JSON.parse(heroMetadata),
+      return text ? JSON.parse(text) : undefined;
+    })
+    .toEqual(JSON.parse(heroMetadata));
+  expect((await cms.readRepo())['.sveltia/media/content/posts/hello/hero.png.json']).toBe(
+    heroMetadata,
   );
-  expect(files['.sveltia/media/content/posts/hello/hero.png.json']).toBe(heroMetadata);
 });

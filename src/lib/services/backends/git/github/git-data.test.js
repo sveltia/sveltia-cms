@@ -4,6 +4,7 @@ import { createGitDataCommit, RATE_LIMIT_DELAYS } from '$lib/services/backends/g
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { getGitHash } from '$lib/services/utils/file';
 import { FILE_READ_CONCURRENCY } from '$lib/services/utils/scheduling';
+import { createConcurrencyProbe } from '$lib/test/concurrency';
 
 vi.mock('$lib/services/backends/git/shared/api', () => ({ fetchAPI: vi.fn() }));
 vi.mock('$lib/services/utils/file', async (importOriginal) => ({
@@ -130,18 +131,10 @@ describe('createGitDataCommit', () => {
   });
 
   test('hashes a few files at a time', async () => {
-    let inFlight = 0;
-    let maxInFlight = 0;
+    const probe = createConcurrencyProbe();
     const defaultHash = vi.mocked(getGitHash).getMockImplementation();
 
-    vi.mocked(getGitHash).mockImplementation(async () => {
-      inFlight += 1;
-      maxInFlight = Math.max(maxInFlight, inFlight);
-      await Promise.resolve();
-      inFlight -= 1;
-
-      return 'hash';
-    });
+    vi.mocked(getGitHash).mockImplementation(probe.track(async () => 'hash'));
 
     await createGitDataCommit({
       ...createArgs(),
@@ -154,7 +147,7 @@ describe('createGitDataCommit', () => {
     });
 
     expect(getGitHash).toHaveBeenCalledTimes(10);
-    expect(maxInFlight).toBe(FILE_READ_CONCURRENCY);
+    expect(probe.max).toBe(FILE_READ_CONCURRENCY);
 
     vi.mocked(getGitHash).mockImplementation(/** @type {any} */ (defaultHash));
   });

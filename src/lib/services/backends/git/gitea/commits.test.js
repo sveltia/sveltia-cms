@@ -6,8 +6,9 @@ import { repository } from '$lib/services/backends/git/gitea/repository';
 import { SPLIT_COMMIT_COOLDOWN } from '$lib/services/backends/git/shared/commit-split';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { getGitHash } from '$lib/services/utils/file';
-import { MAX_CONCURRENT_REQUESTS } from '$lib/services/utils/scheduling';
+import { FILE_READ_CONCURRENCY, MAX_CONCURRENT_REQUESTS } from '$lib/services/utils/scheduling';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
+import { createConcurrencyProbe } from '$lib/test/concurrency';
 
 import {
   _resetLandedFiles,
@@ -1642,6 +1643,21 @@ describe('Gitea Commits Service', () => {
       expect(lastIndexes).toEqual([3, 4]);
       expect(savedShas.size).toBe(0);
       expect(fetchAPIMock).not.toHaveBeenCalled();
+    });
+
+    test('hashes only a few of the files a failed save has left behind at a time', async () => {
+      const probe = createConcurrencyProbe();
+      const paths = Array.from({ length: FILE_READ_CONCURRENCY * 3 }, (_, index) => `${index}.md`);
+
+      vi.mocked(getGitHash).mockImplementation(probe.track(async () => 'landed'));
+
+      const { savedShas } = await buildCommitFiles({
+        changes: paths.map((path) => ({ action: 'create', slug: path, path, data: 'a' })),
+        landed: new Map(paths.map((path) => [path, 'landed'])),
+      });
+
+      expect(savedShas.size).toBe(paths.length);
+      expect(probe.max).toBe(FILE_READ_CONCURRENCY);
     });
 
     test('sets aside a file created at a path a deletion or a move frees', async () => {

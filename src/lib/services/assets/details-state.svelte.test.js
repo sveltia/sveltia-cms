@@ -133,7 +133,7 @@ describe('createAssetDetailsState()', () => {
       lookup.resolve(entries);
       await settle();
       expect(details.current.usedEntries).toEqual(entries);
-      expect(getAssetUsedEntries).toHaveBeenCalledWith(assetA);
+      expect(getAssetUsedEntries).toHaveBeenCalledWith(assetA, { includeDrafts: true });
     });
 
     test('looks up the entries even when the details can’t be retrieved', async () => {

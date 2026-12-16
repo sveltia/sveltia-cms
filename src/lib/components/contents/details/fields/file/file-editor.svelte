@@ -14,9 +14,8 @@
   import SelectAssetsDialog from '$lib/components/assets/browser/select-assets-dialog.svelte';
   import ConflictResolutionDialog from '$lib/components/assets/shared/conflict-resolution-dialog.svelte';
   import DropZone from '$lib/components/assets/shared/drop-zone.svelte';
-  import RejectedFilesAlertDialog from '$lib/components/assets/shared/rejected-files-alert-dialog.svelte';
   import FileEditorItem from '$lib/components/contents/details/fields/file/file-editor-item.svelte';
-  import PhotoCreditDialog from '$lib/components/contents/details/fields/file/photo-credit-dialog.svelte';
+  import SelectionFeedbackDialogs from '$lib/components/contents/details/fields/file/selection-feedback-dialogs.svelte';
   import UploadButton from '$lib/components/contents/details/fields/file/upload-button.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import {
@@ -82,13 +81,11 @@
   let showSelectAssetsDialog = $state(false);
   let replaceMode = $state(false);
   let replaceIndex = $state(-1);
-  let showPhotoCreditDialog = $state(false);
-  let photoCredit = $state('');
   /** @type {DropZone | undefined} */
   let dropZone = $state();
   let processing = $state(false);
-  /** @type {RejectedFilesAlertDialog | undefined} */
-  let rejectedFilesAlert = $state();
+  /** @type {ReturnType<typeof SelectionFeedbackDialogs> | undefined} */
+  let selectionFeedback = $state();
   /** @type {File[]} */
   let pendingFiles = $state([]);
   /** @type {HTMLElement | undefined} */
@@ -301,13 +298,7 @@
         fillAltText({ draft, locale: _locale, target: altField, alt });
       }
 
-      photoCredit = credit;
-
-      if (credit) {
-        showPhotoCreditDialog = true;
-      }
-
-      rejectedFilesAlert?.report(rejected);
+      selectionFeedback?.report({ rejected, credit });
     } finally {
       processing = false;
     }
@@ -550,11 +541,10 @@
 
 <ConflictResolutionDialog />
 
-<RejectedFilesAlertDialog bind:this={rejectedFilesAlert} {maxSize} accept={acceptedTypes} />
-
-<PhotoCreditDialog
-  bind:open={showPhotoCreditDialog}
-  credit={photoCredit}
+<SelectionFeedbackDialogs
+  bind:this={selectionFeedback}
+  {maxSize}
+  accept={acceptedTypes}
   {locale}
   {keyPath}
   {valueStoreKey}

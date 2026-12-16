@@ -472,6 +472,37 @@ describe('assets/data/move', () => {
       expect(newURL('not-my photo.png')).toBeUndefined();
     });
 
+    it('should swap the file name in any reference to an asset another folder reaches', async () => {
+      const { getAssetPublicURL } = await import('$lib/services/assets/info');
+      const { getEntriesByAssets } = await import('$lib/services/assets/references');
+      const entry = { id: 'entry1', locales: {} };
+
+      // Filed under the global folder, and matched by itself, as a field’s folder at the same place
+      // stores a path relative to the entry
+      const asset = {
+        path: 'src/content/media/images/photo.png',
+        name: 'photo.png',
+        folder: { internalPath: 'src/content/media/images' },
+      };
+
+      vi.mocked(getAssetPublicURL).mockReturnValue(undefined);
+      vi.mocked(getEntriesByAssets).mockResolvedValue([[entry]]);
+
+      await collectEntryChangesFromAssets({
+        _globalAssetFolder: { publicPath: '/src/content/media/images' },
+        movingAssets: [{ asset, path: 'src/content/media/images/sunset.png' }],
+        updatingEntryMap: new Map(),
+      });
+
+      const [[{ newURL }]] = vi.mocked(getEntriesByAssets).mock.lastCall;
+
+      // Each reference keeps its form, relative to the entry or to the repository root
+      expect(newURL('../media/images/photo.png')).toBe('../media/images/sunset.png');
+      expect(newURL('/src/content/media/images/photo.png')).toBe(
+        '/src/content/media/images/sunset.png',
+      );
+    });
+
     it('should swap a file name encoded with the `encode_file_path` option when renaming', async () => {
       const { getAssetPublicURL } = await import('$lib/services/assets/info');
       const { getEntriesByAssets } = await import('$lib/services/assets/references');

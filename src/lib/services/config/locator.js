@@ -1,9 +1,9 @@
 import { LocalStorage } from '@sveltia/utils/storage';
-import { stripSlashes } from '@sveltia/utils/string';
 import equal from 'fast-deep-equal';
 
 import { parseConfigText } from '$lib/services/config/loader';
 import { getActivePendingConfigText } from '$lib/services/config/pending';
+import { normalizeEnteredPath } from '$lib/services/utils/file';
 
 /**
  * @import { ConfigFileSource } from '$lib/services/config/source';
@@ -17,6 +17,9 @@ import { getActivePendingConfigText } from '$lib/services/config/pending';
  * @property {boolean} matched Whether the file holds the configuration the site serves. A file
  * that doesn’t may be a copy, e.g. in the build output, or hold a change that hasn’t been deployed
  * yet.
+ * @property {boolean} [remembered] Whether the file is at the remembered path: it has been found to
+ * hold that configuration, or saved with the configuration editor. Only told by
+ * {@link locateConfigFile}.
  */
 
 /**
@@ -187,24 +190,6 @@ export const rememberConfigFilePath = async (url, path) => {
 };
 
 /**
- * Normalize a file path entered by the user: without leading and trailing slashes, and without a
- * leading `./`.
- * @param {string} path File path.
- * @returns {string | undefined} Normalized path, or `undefined` if it’s empty or leads out of the
- * project’s root directory.
- */
-export const normalizeEnteredPath = (path) => {
-  const normalized = stripSlashes(path.trim()).replace(/^(?:\.\/)+/, '');
-  const segments = normalized.split('/');
-
-  if (!normalized || segments.some((segment) => !segment || segment === '.' || segment === '..')) {
-    return undefined;
-  }
-
-  return normalized;
-};
-
-/**
  * Read a file in the repository that may hold the configuration.
  * @param {string} path File path, relative to the project’s root directory.
  * @param {object} context Context.
@@ -280,7 +265,7 @@ export const locateConfigFile = async ({ source, fetchFileText }) => {
     const file = await readConfigFile(rememberedPath, context);
 
     if (file) {
-      return file;
+      return { ...file, remembered: true };
     }
   }
 
@@ -302,7 +287,7 @@ export const locateConfigFile = async ({ source, fetchFileText }) => {
       // eslint-disable-next-line no-await-in-loop
       await rememberConfigFilePath(source.url, file.path);
 
-      return file;
+      return { ...file, remembered: true };
     }
 
     unmatched ??= files.find(Boolean);

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MAX_CONCURRENT_REQUESTS } from '$lib/services/utils/scheduling';
+import { createConcurrencyProbe } from '$lib/test/concurrency';
 
 import {
   assertBranchNotMoved,
@@ -1156,25 +1157,19 @@ describe('fetchPerPathCommits()', () => {
   });
 
   it('limits the number of requests in flight', async () => {
-    let inFlight = 0;
-    let maxInFlight = 0;
+    const probe = createConcurrencyProbe();
     const paths = Array.from({ length: MAX_CONCURRENT_REQUESTS * 2 }, (_, i) => `${i}.md`);
 
-    const fetchHistory = vi.fn(async (path) => {
-      inFlight += 1;
-      maxInFlight = Math.max(maxInFlight, inFlight);
-      await new Promise((resolve) => {
-        setTimeout(resolve, 0);
-      });
-      inFlight -= 1;
-
-      return [{ id: path, date: '2024-01-01T00:00:00Z' }];
-    });
+    const fetchHistory = vi.fn(
+      probe.track(async (/** @type {string} */ path) => [
+        { id: path, date: '2024-01-01T00:00:00Z' },
+      ]),
+    );
 
     const result = await fetchPerPathCommits(paths, fetchHistory, parseCommit);
 
     expect(fetchHistory).toHaveBeenCalledTimes(paths.length);
-    expect(maxInFlight).toBe(MAX_CONCURRENT_REQUESTS);
+    expect(probe.max).toBe(MAX_CONCURRENT_REQUESTS);
     expect(result).toHaveLength(paths.length);
   });
 });

@@ -61,7 +61,7 @@ describe('ObjectPreview', () => {
     expect(sections[0]).toHaveTextContent('name Melvin Lucas');
     expect(sections[1].querySelector('a')).toHaveAttribute('href', 'mailto:melvin@example.com');
     // No type label
-    expect(container.querySelector('[role="group"]')).not.toHaveAttribute('aria-labelledby');
+    expect(container.querySelector('.subsection')).not.toHaveAttribute('aria-labelledby');
   });
 
   test('passes the typed key path on to the subfields', async () => {

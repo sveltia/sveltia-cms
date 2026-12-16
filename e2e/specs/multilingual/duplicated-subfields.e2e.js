@@ -71,3 +71,53 @@ test('keeps the duplicated subfields in a locale enabled for an entry', async ({
 
   expect((await cms.readRepo())['content/tours/old-town.fr.md']).toBe(getTour('Vieille ville'));
 });
+
+test.describe('a translatable subfield of a duplicated list', () => {
+  test.use({
+    config: {
+      ...CONFIG,
+      i18n: { ...CONFIG.i18n, locales: ['en', 'de'] },
+      collections: [
+        {
+          name: 'tests',
+          label: 'Tests',
+          folder: 'content/test',
+          format: 'json',
+          i18n: true,
+          identifier_field: 'title',
+          fields: [
+            { name: 'title', label: 'Title', required: false, i18n: true },
+            {
+              name: 'strings',
+              label: 'Strings',
+              widget: 'list',
+              required: false,
+              i18n: 'duplicate',
+              fields: [{ name: 'title', label: 'Text', required: ['en'], i18n: true }],
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+  test('is saved in a locale whose list item is still empty', async ({ cms, page }) => {
+    await cms.open();
+    await cms.seed({
+      'content/test/foo.en.json': JSON.stringify({ title: 'foo', strings: [{ title: 'asdf' }] }),
+      'content/test/foo.de.json': JSON.stringify({ strings: [{}] }),
+    });
+    await cms.signIn();
+    await openEntry(page, 'Tests', /foo/);
+
+    const german = await showLocale(page, 1, 'German');
+
+    await german.getByRole('textbox', { name: 'Text' }).fill('qwer');
+    await save(page);
+
+    expect(JSON.parse((await cms.readRepo())['content/test/foo.de.json'])).toEqual({
+      title: '',
+      strings: [{ title: 'qwer' }],
+    });
+  });
+});

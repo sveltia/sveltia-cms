@@ -1012,9 +1012,6 @@ edit_asset: Medya Dosyasını Düzenle
 # {$name} is the selected asset name
 edit_x: '{$name} Öğesini Düzenle'
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: Uzun Satırları Alt Satıra İndir
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: Taşı
 move_asset: Medya Dosyasını Taşı

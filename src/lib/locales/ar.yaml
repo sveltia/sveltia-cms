@@ -1075,9 +1075,6 @@ edit_asset: تعديل الوسيط
 # {$name} is the selected asset name
 edit_x: تعديل {$name}
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: التفاف الأسطر الطويلة
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: نقل
 move_asset: نقل الوسيط

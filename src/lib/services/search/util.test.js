@@ -103,6 +103,16 @@ describe('hasMatch', () => {
     expect(hasMatch({ value: 'ビール', terms: normalize('ヒル') })).toBe(false);
   });
 
+  it('should match a Markdown value with numeric character references next to emphasis', () => {
+    // The rich text editor writes `は` and `で` as references so the bold text reads back
+    const value = 'これ&#12399;**「大事なこと」**&#12391;す。';
+
+    expect(normalize(value)).toBe('これは**「大事なこと」**です。');
+    expect(hasMatch({ value, terms: normalize('これは') })).toBe(true);
+    expect(hasMatch({ value, terms: normalize('です') })).toBe(true);
+    expect(hasMatch({ value: '&#97;**b**', terms: normalize('a') })).toBe(true);
+  });
+
   it('should find exact matches', () => {
     expect(hasMatch({ value: 'hello world', terms: 'hello' })).toBe(true);
     expect(hasMatch({ value: 'hello world', terms: 'world' })).toBe(true);

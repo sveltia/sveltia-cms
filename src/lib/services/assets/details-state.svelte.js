@@ -61,7 +61,7 @@ export const createAssetDetailsState = (getAsset, { withUsedEntries = false } = 
         let usedEntries = [];
 
         try {
-          usedEntries = await getAssetUsedEntries(asset);
+          usedEntries = await getAssetUsedEntries(asset, { includeDrafts: true });
         } catch (/** @type {any} */ ex) {
           // Stop showing the used entries as being loaded
           // eslint-disable-next-line no-console

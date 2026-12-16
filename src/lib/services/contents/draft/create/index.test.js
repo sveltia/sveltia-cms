@@ -28,7 +28,8 @@ vi.mock('$lib/services/contents/draft/create/versioned-map.svelte', () => ({
   createValueMap: vi.fn((target) => target),
 }));
 
-vi.mock('$lib/services/contents/draft/create/unique-values', () => ({
+vi.mock('$lib/services/contents/draft/create/unique-values', async (importOriginal) => ({
+  ...(await importOriginal()),
   fillUuidValues: vi.fn(),
 }));
 

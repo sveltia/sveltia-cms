@@ -58,9 +58,9 @@ test('slugifies the new name of an asset renamed in the Asset Library', async ({
     .toEqual(MEDIA_IMAGES.sunset);
   expect(await cms.readRepoFile('static/uploads/Evening Sky 1.png')).toBeUndefined();
   expect(await cms.readRepoFile('static/uploads/sunset.png')).toBeUndefined();
-  expect((await cms.readRepo())['content/notes/evening.md']).toBe(
-    '---\ntitle: Evening\ncover: /uploads/evening-sky-1.png\n---\n',
-  );
+  await expect
+    .poll(async () => (await cms.readRepo())['content/notes/evening.md'])
+    .toBe('---\ntitle: Evening\ncover: /uploads/evening-sky-1.png\n---\n');
 });
 
 test('slugifies the new name of an unsaved upload renamed in a field', async ({ cms, page }) => {

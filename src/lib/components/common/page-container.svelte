@@ -1,4 +1,5 @@
 <script>
+  import { _ } from '@sveltia/i18n';
   import { ResizableHandle, ResizablePane, ResizablePaneGroup } from '@sveltia/ui';
 
   import { hasOverlay } from '$lib/services/app/navigation';
@@ -89,7 +90,7 @@
       <ResizablePane defaultSize="{sidebarWidth}px" minSize="160px" maxSize="480px">
         {@render primarySidebar()}
       </ResizablePane>
-      <ResizableHandle />
+      <ResizableHandle ariaLabel={_('primary_sidebar')} />
       <ResizablePane>
         {@render main()}
       </ResizablePane>

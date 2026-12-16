@@ -44,7 +44,7 @@
 
 /**
  * Cloud media storage name.
- * @typedef {'cloudinary' | 'uploadcare' | 'azure_blob_storage' | S3MediaLibraryName}
+ * @typedef {'cloudinary' | 'imagekit' | 'uploadcare' | 'azure_blob_storage' | S3MediaLibraryName}
  * CloudMediaLibraryName
  */
 
@@ -163,17 +163,6 @@
  * This option is available for compatibility with the Cloudinary and Uploadcare media storage
  * providers, but you can simply use the `multiple` option for the File/Image field types instead,
  * which takes precedence over this option.
- * @property {boolean} [metadata] Whether to keep the metadata of an asset, such as the credit and
- * source of a stock photo, in a JSON file of its own in the `.sveltia/media` folder, which mirrors
- * the repository, e.g. `.sveltia/media/static/images/photo.jpg.json`. The files are written when a
- * stock photo is imported. Whether or not the option is enabled, an existing metadata file is moved
- * or deleted along with its asset. Default: `false`.
- * @property {AssetMetadataField[]} [fields] Custom properties of the asset metadata, which are
- * shown and edited along with the credit, alternative text and the rest, and stored in the `fields`
- * object of the metadata file of an asset.
- * @property {AssetTagOptions} [tags] Collection whose entries are the tags an asset can be given
- * in its metadata, like the options of a Relation field. Without it, any tag can be entered, and
- * the tags already given to the other assets are suggested.
  * @see https://decapcms.org/docs/widgets/#File
  * @see https://decapcms.org/docs/widgets/#Image
  * @see https://sveltiacms.app/docs/fields/file
@@ -217,6 +206,35 @@
  */
 
 /**
+ * Asset metadata options of the default media storage. They’re only available at the site level,
+ * as the metadata of an asset is shared by every field using the asset.
+ * @typedef {object} AssetMetadataOptions
+ * @property {boolean} [metadata] Whether to keep the metadata of an asset, such as the credit and
+ * source of a stock photo, in a JSON file of its own in the `.sveltia/media` folder, which mirrors
+ * the repository, e.g. `.sveltia/media/static/images/photo.jpg.json`. The files are written when a
+ * stock photo is imported. Whether or not the option is enabled, an existing metadata file is moved
+ * or deleted along with its asset. Default: `false`.
+ * @property {AssetMetadataField[]} [fields] Custom properties of the asset metadata, which are
+ * shown and edited along with the credit, alternative text and the rest, and stored in the `fields`
+ * object of the metadata file of an asset.
+ * @property {AssetTagOptions} [tags] Collection whose entries are the tags an asset can be given
+ * in its metadata, like the options of a Relation field. Without it, any tag can be entered, and
+ * the tags already given to the other assets are suggested.
+ */
+
+/**
+ * Site-level configuration for the default media storage.
+ * @typedef {DefaultMediaLibraryConfig & AssetMetadataOptions} GlobalDefaultMediaLibraryConfig
+ */
+
+/**
+ * Site-level options for the default media storage.
+ * @typedef {object} GlobalDefaultMediaLibrary
+ * @property {GlobalDefaultMediaLibraryConfig} [config] Configuration for the default media
+ * storage.
+ */
+
+/**
  * Key of a repository folder offered by a File/Image field: `field`, `entry`, `file`, `collection`
  * or `global` for Field, Entry, File, Collection or Global Assets, or `assets:` followed by the
  * name of an asset collection, e.g. `assets:icons`.
@@ -244,6 +262,22 @@
  * documentation](https://cloudinary.com/documentation/media_library_widget#2_set_the_configuration_options)
  * for a full list of available options. The `multiple` option is overridden by the field’s own
  * `multiple` option, and `max_files` by the field’s `max` option. Default `max_files`: `20`.
+ */
+
+/**
+ * Options for the [ImageKit media storage](https://sveltiacms.app/docs/media/imagekit).
+ * @typedef {object} ImageKitMediaLibrary
+ * @property {string} [url_endpoint] URL endpoint of the ImageKit account, e.g.
+ * `https://ik.imagekit.io/your_imagekit_id`, found on the URL Endpoints page of the ImageKit
+ * dashboard. Required. It tells the files on ImageKit apart from those linked from elsewhere.
+ * @property {Record<string, any>} [config] Settings to be passed to the ImageKit Media Library
+ * widget as its `mlSettings`, such as `initialView`, `toolbar`, `loginViaSSO` and
+ * `widgetImagekitId`. A field-level `config` is merged over the site-level one. See the [ImageKit
+ * documentation](https://github.com/imagekit-developer/embeddable-media-library#usage) for a full
+ * list of available settings. The `multiple` setting is overridden by the field’s own `multiple`
+ * option, and `maxFiles` by the field’s `max` option. Default `maxFiles`: `20`. The widget opens
+ * the root folder unless `initialView` is set; a `searchQuery` or `fileType` view is a search,
+ * which offers no way to upload files.
  */
 
 /**
@@ -369,8 +403,8 @@
 
 /**
  * Supported cloud media storage options.
- * @typedef {CloudinaryMediaLibrary | UploadcareMediaLibrary | S3MediaLibrary | AzureMediaLibrary}
- * CloudMediaLibrary
+ * @typedef {CloudinaryMediaLibrary | ImageKitMediaLibrary | UploadcareMediaLibrary |
+ * S3MediaLibrary | AzureMediaLibrary} CloudMediaLibrary
  */
 
 /**
@@ -382,6 +416,7 @@
  * Options of a named media storage in the legacy `media_library` option, identified by its `name`,
  * so the options are checked against those of that storage.
  * @typedef {(CloudinaryMediaLibrary & { name: 'cloudinary' }) |
+ * (ImageKitMediaLibrary & { name: 'imagekit' }) |
  * (UploadcareMediaLibrary & { name: 'uploadcare' }) |
  * (S3MediaLibrary & { name: S3MediaLibraryName }) |
  * (AzureMediaLibrary & { name: 'azure_blob_storage' }) |
@@ -390,7 +425,7 @@
 
 /**
  * Global legacy media storage option, which applies to the default media storage without a `name`.
- * @typedef {(DefaultMediaLibrary & { name?: 'default' }) | NamedLegacyMediaLibrary}
+ * @typedef {(GlobalDefaultMediaLibrary & { name?: 'default' }) | NamedLegacyMediaLibrary}
  * GlobalLegacyMediaLibrary
  */
 
@@ -405,6 +440,7 @@
  * over the global options of the same storage, so the options the storage requires, such as an S3
  * `bucket`, can be left to the global ones.
  * @typedef {(CloudinaryMediaLibrary & { name: 'cloudinary' }) |
+ * (ImageKitMediaLibrary & { name: 'imagekit' }) |
  * (UploadcareMediaLibrary & { name: 'uploadcare' }) |
  * (Partial<S3MediaLibrary> & { name: S3MediaLibraryName }) |
  * (Partial<AzureMediaLibrary> & { name: 'azure_blob_storage' }) |
@@ -434,14 +470,14 @@
  * field levels.
  * @typedef {object} CommonMediaLibraries
  * @property {SharedMediaLibraryOptions} [all] Default options that apply to the default media
- * storage and to files uploaded to the cloud storage services, except for Cloudinary, which uses
- * its own widget. For the default media storage, these options can be overridden by the options in
- * `default.config` at the same level. Field-level `all` options take precedence over global
- * `default.config` options.
- * @property {(DefaultMediaLibrary & MediaLibrarySelectionOptions) | false} [default] Options for
- * the default media storage. Set to `false` to explicitly disable the default (internal) storage.
+ * storage and to files uploaded to the cloud storage services, except for Cloudinary and ImageKit,
+ * which use their own widgets. For the default media storage, these options can be overridden by
+ * the options in `default.config` at the same level. Field-level `all` options take precedence over
+ * global `default.config` options.
  * @property {(CloudinaryMediaLibrary & MediaLibrarySelectionOptions) | false} [cloudinary]
  * Options for the Cloudinary media storage. Set to `false` to explicitly disable.
+ * @property {(ImageKitMediaLibrary & MediaLibrarySelectionOptions) | false} [imagekit] Options for
+ * the ImageKit media storage. Set to `false` to explicitly disable.
  * @property {(UploadcareMediaLibrary & MediaLibrarySelectionOptions) | false} [uploadcare]
  * Options for the Uploadcare media storage. Set to `false` to explicitly disable.
  * @property {StockMediaLibrary | false} [stock_assets] Options for the unified stock photo/video
@@ -449,8 +485,12 @@
  */
 
 /**
- * Options of the cloud storages in the global `media_libraries` option.
+ * Options of the default and cloud storages in the global `media_libraries` option, which differ
+ * from the field-level ones.
  * @typedef {object} GlobalCloudMediaLibraries
+ * @property {(GlobalDefaultMediaLibrary & MediaLibrarySelectionOptions) | false} [default] Options
+ * for the default media storage. Set to `false` to explicitly disable the default (internal)
+ * storage.
  * @property {(S3MediaLibrary & MediaLibrarySelectionOptions) | false} [aws_s3] Options for the
  * Amazon S3 media storage. Set to `false` to explicitly disable.
  * @property {(AzureMediaLibrary & MediaLibrarySelectionOptions) | false} [azure_blob_storage]
@@ -472,9 +512,12 @@
  */
 
 /**
- * Options of the cloud storages in the field-level `media_libraries` option. Unlike the global
- * ones, they’re all optional.
+ * Options of the default and cloud storages in the field-level `media_libraries` option. Unlike
+ * the global ones, the cloud storage options are all optional, and the asset metadata options of
+ * the default storage aren’t available.
  * @typedef {object} FieldCloudMediaLibraries
+ * @property {(DefaultMediaLibrary & MediaLibrarySelectionOptions) | false} [default] Options for
+ * the default media storage. Set to `false` to explicitly disable the default (internal) storage.
  * @property {(Partial<S3MediaLibrary> & MediaLibrarySelectionOptions) | false} [aws_s3] Options
  * for the Amazon S3 media storage. Set to `false` to explicitly disable.
  * @property {(Partial<AzureMediaLibrary> & MediaLibrarySelectionOptions) | false}
@@ -814,6 +857,8 @@
  * object containing the code and the language. Default: `false`.
  * @property {{ code: string, lang: string }} [keys] Output property names. It has no effect if
  * `output_code_only` is `true`. Default: `{ code: 'code', lang: 'lang' }`.
+ * @property {boolean} [wrap] Whether to wrap long lines in the editor. Users can still turn it on
+ * or off with the switch on the editor’s toolbar. Default: `false`.
  * @see https://decapcms.org/docs/widgets/#Code
  * @see https://sveltiacms.app/docs/fields/code
  */
@@ -1748,6 +1793,15 @@
  * placeholder is removed in the same positions as with the `omit_default_locale_from_file_path`
  * option, e.g. `/{{locale}}/posts/{{slug}}` becomes `/posts/{{slug}}` and `/{{locale}}` becomes
  * `/`; anywhere else, the locale is kept.
+ * @property {boolean} [fallback_placeholders] Whether to show the default locale’s value as the
+ * placeholder of a String, Text or Number field with the `i18n` option set to `true` that is left
+ * empty in another locale where it’s not required. Default: `false`. This is useful when the site
+ * falls back to the default locale’s value for an empty translation: the placeholder shows what the
+ * site displays there, while the field stays empty. In a List item, it requires the items to be the
+ * same in every locale, e.g. with the `i18n` option of the List field set to `duplicate`, and in a
+ * value with a variable type, the type to be the same as in the default locale. It doesn’t apply to
+ * a field in a rich text editor component or a read-only field. See the
+ * [documentation](https://sveltiacms.app/docs/i18n/options#showing-fallback-values) for details.
  * @see https://decapcms.org/docs/i18n/
  * @see https://sveltiacms.app/docs/i18n
  * @see https://github.com/decaporg/decap-cms/issues/6932
@@ -1793,7 +1847,8 @@
  * option.
  * @property {string} [preview_path] Preview URL path template, appended to the site URL or the
  * deploy preview URL to link to the entry. Without it, a published entry has no link, while an
- * unpublished Editorial Workflow entry links to the root of its deploy preview. See the
+ * unpublished Editorial Workflow entry links to the root of its deploy preview. The entry’s path is
+ * also suggested when a link is added in a rich text editor. See the
  * [documentation](https://sveltiacms.app/docs/workflows/deploy-previews) for details.
  * @property {string} [preview_path_date_field] Name of a top-level DateTime field used to fill the
  * date and time tags in `preview_path`. Default: the first DateTime field.
@@ -2018,6 +2073,20 @@
  */
 
 /**
+ * Asset Library options.
+ * @typedef {object} AssetLibraryOptions
+ * @property {boolean} [readonly] Whether to make the Asset Library read-only. Default: `false`.
+ * Assets in the repository and on cloud storage services can be viewed, copied and downloaded but
+ * not uploaded, edited, replaced, renamed, moved or deleted there, and folders can’t be managed
+ * either. The same goes for the other places where a change is committed on its own, not with an
+ * entry: the Create menu in the global toolbar, the asset list next to a collection’s entries, and
+ * the New Folder button for repository folders in the Select File/Image dialog. Files can still be
+ * uploaded with an entry through its fields. It doesn’t apply to Cloudinary and ImageKit, whose own
+ * widgets are used to manage files.
+ * @see https://sveltiacms.app/docs/ui/asset-library
+ */
+
+/**
  * Nested entry options.
  * @typedef {object} NestedEntryOptions
  * @property {number} [depth] Maximum number of path segments below the collection folder, which is
@@ -2143,8 +2212,9 @@
  * @property {I18nOptions | boolean} [i18n] I18n options. Default: `false`.
  * @property {string} [preview_path] Preview URL path template, appended to the site URL or the
  * deploy preview URL to link to the entry. Without it, a published entry has no link, while an
- * unpublished Editorial Workflow entry links to the root of its deploy preview. For a file
- * collection, define it on each file instead. See the
+ * unpublished Editorial Workflow entry links to the root of its deploy preview. The paths of the
+ * entries are also suggested when a link is added in a rich text editor. For a file collection,
+ * define it on each file instead. See the
  * [documentation](https://sveltiacms.app/docs/workflows/deploy-previews) for details.
  * @property {string} [preview_path_date_field] Name of a top-level DateTime field used to fill the
  * date and time tags in `preview_path`. Default: the first DateTime field. For a file collection,
@@ -2902,6 +2972,7 @@
  * @property {AssetCollection[]} [asset_collections] Set of asset collections.
  * @property {I18nOptions} [i18n] Global i18n options.
  * @property {EditorOptions} [editor] Editor view options.
+ * @property {AssetLibraryOptions} [asset_library] Asset Library options.
  * @property {OutputOptions} [output] Data output options. See the
  * [documentation](https://sveltiacms.app/docs/data-output#controlling-data-output) for details.
  * @property {FieldDefaults} [field_defaults] Default options for fields.
@@ -2910,8 +2981,10 @@
  * [documentation](https://sveltiacms.app/docs/integrations/translations#custom-ai-providers) for details.
  * @property {boolean} [readonly] Whether to make the whole CMS read-only, e.g. while the site is
  * under maintenance. Default: `false`. All the collections, files and asset folders can be viewed
- * but not changed, as if they all had the `readonly` option set to `true`. Collections and files
- * can also be made read-only individually with their own `readonly` option.
+ * but not changed, as if they all had the `readonly` option set to `true`. The same goes for the
+ * files on cloud storage services, except in the Cloudinary and ImageKit widgets. Collections and
+ * files can also be made read-only individually with their own `readonly` option, and the Asset
+ * Library with the `asset_library.readonly` option.
  * @see https://decapcms.org/docs/configuration-options/
  * @see https://decapcms.org/docs/i18n/
  * @see https://sveltiacms.app/docs/i18n
@@ -3055,15 +3128,37 @@
  * field with the `html` format if the function is omitted. The value of a nested RichText or
  * Markdown field is passed verbatim, including any nested component syntax; use
  * `CMS.renderRichText()` to render it within an `HTMLElement` preview.
+ * @property {(context: EditorComponentInsertContext) => Record<string, any> | null | undefined}
+ * [onInsert] Function called when the component is inserted from the toolbar in the rich text
+ * mode, returning the values the new component starts with, e.g. `{ text: selectedText }` to use
+ * the selected text, which the component replaces, as the value of the `text` field. Use
+ * `selectedMarkdown` instead for a RichText or Markdown field, to keep the formatting. A top-level
+ * field that’s not in the returned object gets its default value, and so do all the fields if the
+ * function returns `null` or `undefined`. Unlike the `onInsert` function of an
+ * {@link InlineEditorComponentDefinition}, it must be synchronous and can’t cancel the insertion,
+ * as the component’s own fields are there to edit the values, in a dialog in the `dialog` mode.
+ * Not called in the plain text mode.
  * @see https://decapcms.org/docs/custom-widgets/#registereditorcomponent
  * @see https://sveltiacms.app/docs/api/editor-components
  */
 
 /**
- * Context passed to the `onInsert` function of an inline editor component.
- * @typedef {object} InlineEditorComponentInsertContext
+ * Context passed to the `onInsert` function of an editor component.
+ * @typedef {object} EditorComponentInsertContext
  * @property {string} selectedText Text selected in the rich text editor when the component is
- * inserted, which the component replaces. An empty string if nothing is selected.
+ * inserted, which the component replaces. An empty string if nothing is selected. Any formatting,
+ * like bold or a link, is left out, and paragraphs are separated by line breaks, which a field
+ * matched by a single-line `pattern` can’t have.
+ * @property {string} selectedMarkdown Same content as Markdown, with the formatting, links and
+ * components in it, e.g. to use as the value of a RichText or Markdown field. It’s Markdown in a
+ * field with the `html` format as well. The syntax of a block, like a heading or a list item, is
+ * left out if the selection is within the block, but kept if it spans multiple blocks.
+ */
+
+/**
+ * Context passed to the `onInsert` function of an inline editor component, which is the same as for
+ * a field-based one.
+ * @typedef {EditorComponentInsertContext} InlineEditorComponentInsertContext
  */
 
 /**

@@ -1,5 +1,6 @@
 import { isObject } from '@sveltia/utils/object';
 
+import { normalizeContent } from '$lib/services/contents/draft/create/normalize';
 import {
   getRenewedUniqueValue,
   UNIQUE_VALUE_FIELD_TYPES,
@@ -8,8 +9,9 @@ import { getDefaultValues } from '$lib/services/contents/draft/defaults';
 import { getInitialExpanderState } from '$lib/services/contents/editor/fields';
 import { tagListItems } from '$lib/services/contents/fields/list/helpers';
 import { getValueSubFields, mapSubValues } from '$lib/services/contents/fields/list/subfields';
+import { isFieldMirrored } from '$lib/services/contents/i18n/fields';
 import { getOrCreate } from '$lib/services/utils/cache';
-import { unflattenKeys } from '$lib/services/utils/object';
+import { flattenKeys, unflattenKeys } from '$lib/services/utils/object';
 
 /**
  * @import { EntryDraft, InternalLocaleCode } from '$lib/types/private';
@@ -168,6 +170,11 @@ export const getInitialListExpanderStates = ({
  * each, while a translatable one, which differs between the locales, gets one per locale.
  * @param {InternalLocaleCode} args.locale Locale code.
  * @param {InternalLocaleCode} args.defaultLocale Default locale code.
+ * @param {any} [args.defaultItem] New item already added to the default locale, if this one is for
+ * another locale. A new item filled with the default values shares the values that are the same in
+ * every locale with it.
+ * @param {Field['i18n']} [args.i18n] `i18n` option that applies to the list, which the subfields
+ * without one of their own go along with.
  * @returns {any} New item.
  */
 export const createListItem = ({
@@ -184,6 +191,8 @@ export const createListItem = ({
   renewedValues = new Map(),
   locale,
   defaultLocale,
+  defaultItem,
+  i18n,
 }) => {
   const newItem = (() => {
     const context = { renewedValues, locale, defaultLocale };
@@ -209,7 +218,31 @@ export const createListItem = ({
       return item;
     }
 
-    const item = unflattenKeys(getDefaultValues({ fields: subFields, locale, defaultLocale }));
+    const isSharing = defaultItem !== undefined;
+
+    const content = getDefaultValues({
+      // The subfields sharing the default locale’s values are filled in below
+      fields: isSharing
+        ? subFields.filter((subField) => !isFieldMirrored(subField.i18n ?? i18n))
+        : subFields,
+      locale,
+      defaultLocale,
+    });
+
+    if (isSharing) {
+      normalizeContent({
+        fields: subFields,
+        content,
+        locale,
+        defaultLocale,
+        defaultLocaleContent: flattenKeys(
+          structuredClone(hasSingleSubField && field ? { [field.name]: defaultItem } : defaultItem),
+        ),
+        inheritedI18n: i18n,
+      });
+    }
+
+    const item = unflattenKeys(content);
 
     return hasSingleSubField && field ? item[field.name] : item;
   })();

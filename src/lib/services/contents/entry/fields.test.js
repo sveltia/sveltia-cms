@@ -1031,6 +1031,16 @@ describe('Test getField()', () => {
           ...mockCollection.fields,
           { name: 'photos', widget: 'list', field: { name: 'src', widget: 'image' } },
           { name: 'gallery', widget: 'image', multiple: true },
+          { name: 'numbers', widget: 'object', fields: [{ name: '0', widget: 'string' }] },
+          {
+            name: 'cards',
+            widget: 'list',
+            field: {
+              name: 'card',
+              widget: 'object',
+              types: [{ name: 'photo', fields: [{ name: 'src', widget: 'image' }] }],
+            },
+          },
         ],
       });
     });
@@ -1047,6 +1057,10 @@ describe('Test getField()', () => {
       );
     });
 
+    test('should keep a numeric name of an Object subfield', () => {
+      expect(getTypedKeyPath({ collectionName, keyPath: 'numbers.0' })).toBe('numbers.0');
+    });
+
     test('should add the subfield name to a single-subfield list item', () => {
       expect(getTypedKeyPath({ collectionName, keyPath: 'photos.0' })).toBe('photos.*.src');
       expect(getTypedKeyPath({ collectionName, keyPath: 'objectList.3.title' })).toBe(
@@ -1059,6 +1073,15 @@ describe('Test getField()', () => {
 
       expect(getTypedKeyPath({ collectionName, keyPath: 'gallery.1' })).toBe('gallery');
       expect(getTypedKeyPath({ collectionName, keyPath: 'cities.0' })).toBe('cities');
+    });
+
+    test('should spell out the variable type of a single Object subfield', () => {
+      const args = { collectionName, keyPath: 'cards.0.src' };
+
+      expect(getTypedKeyPath({ ...args, valueMap: { 'cards.0.type': 'photo' } })).toBe(
+        'cards.*.card<photo>.src',
+      );
+      expect(getTypedKeyPath({ ...args, valueMap: {} })).toBe('cards.*.card.src');
     });
 
     test('should spell out the variable type of a list item', () => {

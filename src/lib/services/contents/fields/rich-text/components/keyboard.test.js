@@ -79,6 +79,13 @@ describe('handleComponentBlockKeyDown', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  test('leaves Escape alone, which can close the entry editor', () => {
+    const { event, bubbled } = press('input', 'Escape');
+
+    expect(bubbled).toBe(true);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
   test('lets Tab move the focus', () => {
     const { event, bubbled } = press('label', 'Tab');
 

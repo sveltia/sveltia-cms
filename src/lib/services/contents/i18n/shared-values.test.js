@@ -21,6 +21,8 @@ const FIELDS = {
   author: { name: 'author', widget: 'object', i18n: true },
   'author.name': { name: 'name', widget: 'string' },
   'author.id': { name: 'id', widget: 'string', i18n: false },
+  'author.bio': { name: 'bio', widget: 'text', i18n: true },
+  labels: { name: 'labels', widget: 'keyvalue', i18n: 'duplicate_keys' },
   links: { name: 'links', widget: 'list', i18n: false },
   'links.url': { name: 'url', widget: 'string', i18n: true },
   tags: { name: 'tags', widget: 'list', i18n: true },
@@ -34,8 +36,16 @@ const FIELDS = {
   'meta.tags.label': { name: 'label', widget: 'string' },
   blocks: { name: 'blocks', widget: 'list', i18n: true },
   'blocks.text': { name: 'text', widget: 'string' },
+  // Items paired across the locales
+  pairs: { name: 'pairs', widget: 'list', i18n: true, fields: [{ name: 'icon', i18n: 'sync' }] },
+  'pairs.price': { name: 'price', widget: 'number' },
+  // `field` without an option of its own
+  names: { name: 'names', widget: 'list', i18n: true, field: { name: 'name', widget: 'string' } },
+  'names.0': { name: 'name', widget: 'string' },
+  'names.1': { name: 'name', widget: 'string' },
   refs: { name: 'refs', widget: 'list', i18n: 'sync' },
   'refs.url': { name: 'url', widget: 'string' },
+  'refs.secret': { name: 'secret', widget: 'string', i18n: false },
   'refs.label': { name: 'label', widget: 'string', i18n: true },
 };
 
@@ -43,7 +53,7 @@ const FIELDS = {
  * Fields whose values have no field of their own, as an item of a List field without subfields or
  * a KeyValue pair, for which `getField` returns `undefined`.
  */
-const FIELDS_WITHOUT_SUBFIELDS = ['tags', 'kv', 'ids'];
+const FIELDS_WITHOUT_SUBFIELDS = ['tags', 'kv', 'ids', 'labels'];
 
 vi.mock('$lib/services/contents/entry/fields', () => ({
   getDraftFieldArgs: vi.fn(({ collectionName, fileName, isIndexFile }, args = {}) => ({
@@ -55,7 +65,7 @@ vi.mock('$lib/services/contents/entry/fields', () => ({
   getField: vi.fn(({ keyPath }) =>
     FIELDS_WITHOUT_SUBFIELDS.includes(keyPath.split('.')[0]) && keyPath.includes('.')
       ? undefined
-      : FIELDS[keyPath.replace(/\.\d+/g, '')],
+      : (FIELDS[keyPath] ?? FIELDS[keyPath.replace(/\.\d+/g, '')]),
   ),
 }));
 
@@ -138,16 +148,27 @@ describe('isFieldInLocale()', () => {
   test('takes a field to be in another locale if it and its ancestors are localized', () => {
     expect(isFieldInLocale({ ...args, keyPath: 'title' })).toBe(true);
     expect(isFieldInLocale({ ...args, keyPath: 'sku' })).toBe(true);
-    expect(isFieldInLocale({ ...args, keyPath: 'author.name' })).toBe(true);
+    expect(isFieldInLocale({ ...args, keyPath: 'author.bio' })).toBe(true);
+    expect(isFieldInLocale({ ...args, keyPath: 'labels' })).toBe(true);
     expect(isFieldInLocale({ ...args, keyPath: 'date' })).toBe(false);
     expect(isFieldInLocale({ ...args, keyPath: 'author.id' })).toBe(false);
     expect(isFieldInLocale({ ...args, keyPath: 'links.0.url' })).toBe(false);
     expect(isFieldInLocale({ ...args, keyPath: 'unknown' })).toBe(false);
   });
 
+  test('takes a subfield without an option to be localized along with a mirrored ancestor', () => {
+    expect(isFieldInLocale({ ...args, keyPath: 'meta.tags.0.label' })).toBe(true);
+    expect(isFieldInLocale({ ...args, keyPath: 'refs.0.url' })).toBe(true);
+    // It’s hidden in the other locales if the ancestor is translatable
+    expect(isFieldInLocale({ ...args, keyPath: 'author.name' })).toBe(false);
+    expect(isFieldInLocale({ ...args, keyPath: 'blocks.0.text' })).toBe(false);
+    expect(isFieldInLocale({ ...args, keyPath: 'meta.box.note' })).toBe(false);
+  });
+
   test('takes a value without a field of its own to be localized along with its ancestor', () => {
     expect(isFieldInLocale({ ...args, keyPath: 'tags.1' })).toBe(true);
     expect(isFieldInLocale({ ...args, keyPath: 'kv.a' })).toBe(true);
+    expect(isFieldInLocale({ ...args, keyPath: 'labels.a' })).toBe(true);
     expect(isFieldInLocale({ ...args, keyPath: 'tags.0.x' })).toBe(true);
     expect(isFieldInLocale({ ...args, keyPath: 'ids.0' })).toBe(false);
   });
@@ -168,14 +189,15 @@ describe('addSharedValues()', () => {
       addSharedValues({
         getFieldArgs,
         ...locales,
-        content: { title: 'こんにちは', sku: 'X1', 'author.name': 'ジェーン' },
+        content: { title: 'こんにちは', sku: 'X1', 'author.bio': '紹介' },
         defaultContent,
       }),
     ).toEqual({
       title: 'こんにちは',
       date: '2024-01-15',
       sku: 'X1',
-      'author.name': 'ジェーン',
+      'author.name': 'Jane',
+      'author.bio': '紹介',
       'author.id': 'j1',
       'links.0.url': 'https://example.com',
     });
@@ -190,6 +212,34 @@ describe('addSharedValues()', () => {
         defaultContent: { 'tags.0': 'x', 'tags.1': 'y', 'kv.a': '1', 'ids.0': 'i1' },
       }),
     ).toEqual({ 'tags.0': 'a', 'ids.0': 'i1' });
+  });
+
+  test('only adds values to the items of a localized List field that line up', () => {
+    expect(
+      addSharedValues({
+        getFieldArgs,
+        ...locales,
+        content: { 'blocks.0.title': 'a', 'names.0': 'n' },
+        defaultContent: {
+          'blocks.0.text': 'x',
+          'pairs.0.price': 1,
+          'refs.0.label': 'r',
+          'refs.0.secret': 's',
+          // Not in the configuration
+          'extra.0': 'e',
+          'links.0.url': 'z',
+          'names.0': 'm',
+          'names.1': 'o',
+        },
+      }),
+    ).toEqual({
+      'blocks.0.title': 'a',
+      'pairs.0.price': 1,
+      'refs.0.secret': 's',
+      'extra.0': 'e',
+      'links.0.url': 'z',
+      'names.0': 'n',
+    });
   });
 
   test('doesn’t fill in a localized field missing in the locale', () => {

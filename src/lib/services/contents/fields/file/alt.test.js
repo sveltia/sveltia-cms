@@ -1,8 +1,13 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { customComponentRegistry } from '$lib/services/api/registries';
+import { getAssetMetadataDefaultLocale } from '$lib/services/assets/data/metadata';
 import { updateFieldValue } from '$lib/services/contents/draft/update';
-import { fillAltText, getAltTextField } from '$lib/services/contents/fields/file/alt';
+import {
+  fillAltText,
+  getAltTextField,
+  getAltTextForLocale,
+} from '$lib/services/contents/fields/file/alt';
 
 /**
  * @import { EntryDraft } from '$lib/types/private';
@@ -11,6 +16,9 @@ import { fillAltText, getAltTextField } from '$lib/services/contents/fields/file
 
 vi.mock('@sveltia/i18n', async () => (await import('$lib/test/i18n')).createI18nMock());
 vi.mock('$lib/services/contents/draft/update', () => ({ updateFieldValue: vi.fn() }));
+vi.mock('$lib/services/assets/data/metadata', () => ({
+  getAssetMetadataDefaultLocale: vi.fn(() => '_default'),
+}));
 
 /** Fields `getField()` finds, keyed by key path. */
 const { draftFields } = vi.hoisted(() => ({
@@ -121,6 +129,15 @@ describe('getAltTextField()', () => {
   });
 });
 
+describe('getAltTextForLocale()', () => {
+  test('gets the text of the locale, or the fallback', () => {
+    expect(getAltTextForLocale({ en: 'Cat', fr: 'Chat' }, 'fr')).toBe('Chat');
+    expect(getAltTextForLocale({ _default: 'Cat' }, 'fr')).toBe('Cat');
+    expect(getAltTextForLocale({ ja: 'Neko' }, 'fr')).toBeUndefined();
+    expect(getAltTextForLocale(undefined, 'en')).toBeUndefined();
+  });
+});
+
 describe('fillAltText()', () => {
   test('fills an empty Alt field of a component', () => {
     const draft = createDraft(undefined, { en: { 'body:c1:alt': ' ' } });
@@ -134,6 +151,21 @@ describe('fillAltText()', () => {
     // A locale without any values yet
     expect(fillAltText({ draft, locale: 'ja', target, alt: { ja: '納屋' } })).toBe(true);
     expect(draft.extraValues.ja['body:c1:alt']).toBe('納屋');
+  });
+
+  test('falls back to the site’s default locale in an entry without i18n', () => {
+    const draft = createDraft(undefined, { _default: {} });
+    const target = { valueStoreKey: /** @type {const} */ ('extraValues'), keyPath: 'body:c1:alt' };
+    const alt = { en: 'A barn', fr: 'Une grange' };
+
+    // Monolingual site
+    expect(fillAltText({ draft, locale: '_default', target, alt })).toBe(false);
+
+    vi.mocked(getAssetMetadataDefaultLocale).mockReturnValueOnce('fr');
+    expect(fillAltText({ draft, locale: '_default', target, alt })).toBe(true);
+    expect(draft.extraValues._default['body:c1:alt']).toBe('Une grange');
+    // Not in another locale, which the text isn’t written in
+    expect(fillAltText({ draft, locale: 'de', target, alt })).toBe(false);
   });
 
   test('fills an empty Alt field next to the image, falling back to the default locale', () => {

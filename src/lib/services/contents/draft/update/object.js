@@ -6,7 +6,7 @@ import {
   copyDefaultLocaleValues,
   forEachTargetLocale,
 } from '$lib/services/contents/draft/update/locale';
-import { getKeysByPrefix } from '$lib/services/contents/entry/key-paths';
+import { getKeysByPrefix, isKeyPathWithin } from '$lib/services/contents/entry/key-paths';
 
 /**
  * @import {
@@ -50,42 +50,76 @@ export const addObjectFields = ({
   const valueStore = draft[valueStoreKey];
   /** @type {Field[]} */
   const subFields = (type ? types?.find(({ name }) => name === type)?.fields : fields) ?? [];
-  // A rich text editor component’s values live in the document of the locale they’re edited in,
-  // so its subfields get their defaults in every locale, with nothing to copy from the default
-  // locale, unlike an entry field
-  const defaultLocale = valueStoreKey === 'extraValues' ? locale : draft.defaultLocale;
+  const { defaultLocale } = draft;
 
-  // Avoid triggering the Proxy’s i18n duplication strategy for descendant fields
-  suspendAutoDuplication(() => {
+  /**
+   * Get the default values of the subfields.
+   * @param {{ locale: InternalLocaleCode, defaultLocale: InternalLocaleCode }} locales Locales.
+   * @returns {FlattenedEntryContent} Values.
+   */
+  const getSubFieldDefaults = (locales) =>
+    Object.fromEntries(
+      Object.entries(getDefaultValues({ fields: subFields, ...locales })).map(([key, value]) => [
+        `${keyPath}.${key}`,
+        value,
+      ]),
+    );
+
+  // A rich text editor component’s values live in the document of the locale they’re edited in, so
+  // its subfields get their defaults in every locale, with nothing to copy from the default locale,
+  // unlike an entry field
+  const componentValues =
+    valueStoreKey === 'extraValues'
+      ? getSubFieldDefaults({ locale, defaultLocale: locale })
+      : undefined;
+
+  /**
+   * Get the values of the new object in the given locale. A subfield can have an `i18n` option
+   * different from the object’s, e.g. `false`, so each locale has values of its own.
+   * @param {InternalLocaleCode} targetLocale Target locale.
+   * @returns {FlattenedEntryContent} Values.
+   * @see https://github.com/sveltia/sveltia-cms/issues/1230
+   */
+  const getNewValues = (targetLocale) => {
+    const content = getSubFieldDefaults({ locale: targetLocale, defaultLocale });
+
+    return targetLocale === defaultLocale
+      ? content
+      : copyDefaultLocaleValues({
+          draft,
+          content,
+          targetLanguage: targetLocale,
+          keyPathPrefix: keyPath,
+        });
+  };
+
+  // The default locale comes first, which the values of the other locales are copied from
+  forEachTargetLocale({ valueStore, locale, i18n, draft, keyPath }, (valueMap, targetLocale) => {
+    // The type has to be there first, as the subfields are resolved from it
     if (type) {
-      forEachTargetLocale({ valueStore, locale, i18n, draft, keyPath }, (valueMap) => {
-        valueMap[`${keyPath}.${typeKey}`] = type;
-      });
+      valueMap[`${keyPath}.${typeKey}`] = type;
     }
 
-    const newContent = Object.fromEntries(
-      Object.entries(getDefaultValues({ fields: subFields, locale, defaultLocale })).map(
-        ([_keyPath, value]) => [`${keyPath}.${_keyPath}`, value],
+    const newValueMap = componentValues ?? getNewValues(targetLocale);
+    const existingKeys = Object.keys(valueMap).filter((key) => key.startsWith(`${keyPath}.`));
+
+    // A locale may already hold the object, so leave out the `null` or placeholder of a nested
+    // object or list that has values there, which would be lost on save, and the values of one
+    // that has been left empty there
+    const newValues = Object.fromEntries(
+      Object.entries(newValueMap).filter(
+        ([key]) =>
+          !existingKeys.some(
+            (existingKey) => isKeyPathWithin(existingKey, key) || isKeyPathWithin(key, existingKey),
+          ),
       ),
     );
 
-    const newValueMap =
-      locale === defaultLocale
-        ? newContent
-        : copyDefaultLocaleValues({
-            draft,
-            content: newContent,
-            targetLanguage: locale,
-            keyPathPrefix: keyPath,
-          });
+    // Apply the new values through the Proxy, keeping any value already there
+    Object.assign(valueMap, toRaw({ ...newValues, ...valueMap }));
 
-    forEachTargetLocale({ valueStore, locale, i18n, draft, keyPath }, (valueMap) => {
-      // Apply the new values through the Proxy, keeping any value already there
-      Object.assign(valueMap, toRaw({ ...newValueMap, ...valueMap }));
-
-      // Disable validation
-      delete valueMap[keyPath];
-    });
+    // Disable validation
+    delete valueMap[keyPath];
   });
 };
 

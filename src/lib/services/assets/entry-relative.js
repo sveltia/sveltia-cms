@@ -1,4 +1,5 @@
 import {
+  getAssetFolderBasePath,
   getEntryAssetFolderPath,
   getExistingEntryAssetFolderPath,
 } from '$lib/services/assets/entry-folder';
@@ -9,7 +10,7 @@ import { getCollection } from '$lib/services/contents/collection';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { getAssociatedCollections } from '$lib/services/contents/entry/collections';
 import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
-import { createPath, getDirName, resolvePath } from '$lib/services/utils/file';
+import { createPath, getDirName, getDirPrefix, resolvePath } from '$lib/services/utils/file';
 
 /**
  * @import {
@@ -159,7 +160,7 @@ const getEntryRelativePath = (asset, entry, locale, collectionName) => {
 
     // Return the path relative to the entry’s folder, e.g. `images/photo.jpg`, or `undefined` if
     // the path cannot be determined
-    const prefix = entryFolderPath ? `${entryFolderPath}/` : '';
+    const prefix = getDirPrefix(entryFolderPath);
 
     return asset.path.startsWith(prefix) ? asset.path.slice(prefix.length) : undefined;
   }
@@ -202,7 +203,7 @@ const getEntryRelativeAbsolutePath = ({ relativePath, folder, entry, locale }) =
   // Normalized like the folder the asset is saved to, so a tag that leaves an empty segment, e.g.
   // `{{dirname}}/images` for an entry at the collection root, still matches
   const resolvedSubPath = resolvePath(subPath);
-  const prefix = resolvedSubPath ? `${resolvedSubPath}/` : '';
+  const prefix = getDirPrefix(resolvedSubPath);
 
   // The asset is somewhere else in the entry’s folder, which the public path doesn’t stand for
   if (!relativePath.startsWith(prefix)) {
@@ -259,7 +260,7 @@ export const getEntryRelativePublicPath = ({ asset, folder, entry, locale }) => 
  * @returns {Asset | undefined} Asset, if found.
  */
 export const findInEntryRelativeFolder = ({ path, folder, entry, locale }) => {
-  const { collectionName, internalPath, internalSubPath = '' } = folder;
+  const { collectionName, internalSubPath = '' } = folder;
 
   /**
    * Look for the asset beside the given locale’s entry file.
@@ -286,7 +287,9 @@ export const findInEntryRelativeFolder = ({ path, folder, entry, locale }) => {
     // Normalized the same way as the path is when the asset is saved, so an empty segment left by
     // a tag, e.g. `/blog//images`, or a `.` or `..` segment matches the saved value
     const basePath = resolvePath(publicPath);
-    const prefix = basePath ? `/${basePath}/` : '/';
+    // `resolvePath()` removes the leading slash, which a path starting with `@` doesn’t have
+    const slash = /** @type {string} */ (folder.publicPath).startsWith('/') ? '/' : '';
+    const prefix = basePath ? `${slash}${basePath}/` : '/';
 
     if (!path.startsWith(prefix)) {
       return undefined;
@@ -297,7 +300,11 @@ export const findInEntryRelativeFolder = ({ path, folder, entry, locale }) => {
     // Without an entry, the collection folder, which an entry-relative folder always has
     return context
       ? findInEntryBaseFolders(context, [subPath, localPath])
-      : getAssetPathMap().get(resolvePath(createPath([internalPath, subPath, localPath])));
+      : getAssetPathMap().get(
+          resolvePath(
+            createPath([getAssetFolderBasePath({ folder, locale: _locale }), subPath, localPath]),
+          ),
+        );
   };
 
   return (

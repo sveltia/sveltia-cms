@@ -92,7 +92,7 @@ const createListElement = (count) => {
  * @returns {object} Actions, and what they were created with.
  */
 const setup = ({ state = {}, args = {} } = {}) => {
-  const draft = { defaultLocale: 'en', expanderStates: { _: {} } };
+  const draft = { defaultLocale: 'en', currentValues: { en: {} }, expanderStates: { _: {} } };
   const entryDraft = { current: draft };
   const removedItems = { remember: vi.fn(), add: vi.fn(), drop: vi.fn(), shift: vi.fn() };
 
@@ -314,6 +314,42 @@ describe('createListActions()', () => {
 
       expect(createListItem).toHaveBeenCalledWith(
         expect.objectContaining({ locale: 'fr', defaultLocale: 'fr' }),
+      );
+    });
+
+    test('passes the default locale’s new item to the other locales', async () => {
+      mockLocales({ en: [], fr: [] });
+
+      const { actions } = setup({
+        state: { fieldConfig: { name: 'list', i18n: 'duplicate', fields: [] } },
+      });
+
+      const item = { name: 'New' };
+
+      vi.mocked(createListItem).mockReturnValueOnce(item);
+      await actions.addItem();
+
+      const [[first], [second]] = vi.mocked(createListItem).mock.calls;
+
+      expect(first).toEqual(
+        expect.objectContaining({ locale: 'en', defaultItem: undefined, i18n: 'duplicate' }),
+      );
+      expect(second).toEqual(
+        expect.objectContaining({ locale: 'fr', defaultItem: item, i18n: 'duplicate' }),
+      );
+    });
+
+    test('doesn’t share the new item between the locales in an editor component', async () => {
+      mockLocales({ en: [], fr: [] });
+
+      const { actions } = setup({ args: { inEditorComponent: true } });
+
+      await actions.addItem();
+
+      const [, [second]] = vi.mocked(createListItem).mock.calls;
+
+      expect(second).toEqual(
+        expect.objectContaining({ locale: 'fr', defaultItem: undefined, i18n: undefined }),
       );
     });
 

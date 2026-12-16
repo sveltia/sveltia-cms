@@ -3,11 +3,21 @@ import equal from 'fast-deep-equal';
 import { normalizeContent } from '$lib/services/contents/draft/create/normalize';
 import { getDefaultValues } from '$lib/services/contents/draft/defaults';
 import { getKeysByPrefix } from '$lib/services/contents/entry/key-paths';
-import { flattenKeys, unflattenKeys, unflattenMap } from '$lib/services/utils/object';
+import {
+  flattenKeys,
+  isPlainObject,
+  unflattenKeys,
+  unflattenMap,
+} from '$lib/services/utils/object';
 
 /**
  * @import { InternalLocaleCode } from '$lib/types/private';
- * @import { Field, RawEntryContent } from '$lib/types/public';
+ * @import {
+ * EditorComponentDefinition,
+ * EditorComponentInsertContext,
+ * Field,
+ * RawEntryContent,
+ * } from '$lib/types/public';
  */
 
 /**
@@ -77,6 +87,9 @@ export const getValuesByPrefix = (valueMap, keyPathPrefix) =>
  * @param {object} args Arguments.
  * @param {Record<string, any> | undefined} args.values Component values. The component name is
  * added to them in place.
+ * @param {Record<string, any>} [args.initialValues] Values a freshly inserted component starts
+ * with in place of the defaults of the same top-level fields, as returned by the component’s
+ * `onInsert` function. Ignored if `values` is given.
  * @param {Field[]} args.fields Field definitions of the component.
  * @param {string} args.componentName Component name.
  * @param {InternalLocaleCode} args.locale Locale code.
@@ -86,17 +99,20 @@ export const getValuesByPrefix = (valueMap, keyPathPrefix) =>
  */
 export const reconcileComponentValues = ({
   values,
+  initialValues,
   fields,
   componentName,
   locale,
   defaultLocale,
 }) => {
   const _values = /** @type {Record<string, any>} */ (
-    values ??
+    values ?? {
       // The component values live in the document of the locale they’re inserted in, so they have
       // no i18n options of their own: give them the defaults in every locale, rather than only in
       // the default locale as with an entry field without the `i18n` option
-      unflattenKeys(getDefaultValues({ fields, locale, defaultLocale: locale }))
+      ...unflattenKeys(getDefaultValues({ fields, locale, defaultLocale: locale })),
+      ...initialValues,
+    }
   );
 
   _values.__sc_component_name = componentName;
@@ -115,4 +131,44 @@ export const reconcileComponentValues = ({
   // `normalizeContent()` is idempotent, but a fresh object every time would make a caller that
   // reassigns the values react to them forever
   return equal(normalizedValues, _values) ? _values : normalizedValues;
+};
+
+/**
+ * Get the values a field-based editor component starts with when it’s inserted from the toolbar,
+ * by calling its `onInsert` function with the content it replaces.
+ * @param {EditorComponentDefinition['onInsert']} onInsert Function given with the component
+ * definition.
+ * @param {EditorComponentInsertContext} context Content selected in the editor when the component
+ * was inserted.
+ * @returns {Record<string, any> | undefined} Values, or `undefined` if the function returns
+ * anything other than a plain object, or throws, in which case the component starts with the
+ * default values. A function returning a promise or another thenable is reported as an error, as it
+ * must be synchronous.
+ */
+export const getInitialComponentValues = (onInsert, context) => {
+  /** @type {unknown} */
+  let data;
+
+  try {
+    data = onInsert?.(context);
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error(error);
+
+    return undefined;
+  }
+
+  // A promise, or any other object with a `then` method
+  if (typeof (/** @type {any} */ (data)?.then) === 'function') {
+    // eslint-disable-next-line no-console
+    console.error(
+      new TypeError(
+        'The `onInsert` function of a field-based editor component must be synchronous',
+      ),
+    );
+
+    return undefined;
+  }
+
+  return isPlainObject(data) ? data : undefined;
 };

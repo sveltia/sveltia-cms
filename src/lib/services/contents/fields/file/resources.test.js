@@ -122,6 +122,7 @@ describe('processResources', () => {
     expect(processResource).toHaveBeenCalledWith({
       draft,
       resource: resources[0],
+      folder,
       libraryConfig,
       accept,
       locale,
@@ -208,7 +209,8 @@ describe('resolveSelectionResult', () => {
       resolveSelectionResult({
         resources: [
           result({ value: '/a.png', credit: 'Photo A' }),
-          result({ oversizedFileName: 'big.png' }),
+          // A photo that couldn’t be used needs no credit
+          result({ oversizedFileName: 'big.png', credit: 'Photo C' }),
           result({ value: '/my b.png', credit: 'Photo B' }),
         ],
         multiple: false,

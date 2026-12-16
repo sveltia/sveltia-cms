@@ -2,7 +2,7 @@
   import { _ } from '@sveltia/i18n';
   import { EmptyState } from '@sveltia/ui';
 
-  import CloudinaryPanel from '$lib/components/assets/browser/cloudinary-panel.svelte';
+  import WidgetPanel from '$lib/components/assets/browser/widget-panel.svelte';
   import AssetListContainer from '$lib/components/assets/list/asset-list-container.svelte';
   import AssetListItem from '$lib/components/assets/list/external/asset-list-item.svelte';
   import SubfolderListItem from '$lib/components/assets/list/external/subfolder-list-item.svelte';
@@ -23,6 +23,7 @@
     listedExternalAssets,
     listedExternalSubfolders,
   } from '$lib/services/assets/external/view';
+  import { externalAssetsLocked } from '$lib/services/assets/folders';
   import { currentView } from '$lib/services/assets/view/settings';
 
   /**
@@ -32,16 +33,15 @@
   /** The component is only rendered while a service is selected. */
   const service = $derived(/** @type {MediaLibraryService} */ (selectedCloudService.current));
   const viewType = $derived(currentView.current.type);
-  const uploadDisabled = $derived(!service.upload);
+  const uploadDisabled = $derived(!service.upload || externalAssetsLocked.current);
   const subfolderCount = $derived(listedExternalSubfolders.current.length);
 </script>
 
 {#if service.authType === 'widget'}
-  <!-- Cloudinary doesn’t allow API access from the browser, so its own widget is used instead -->
+  <!-- Cloudinary and ImageKit don’t allow API access from the browser, so their own widgets are
+  used instead -->
   <ListContainer aria-label={_('asset_list')}>
-    {#if service.serviceId === 'cloudinary'}
-      <CloudinaryPanel onSelect={() => undefined} />
-    {/if}
+    <WidgetPanel serviceId={service.serviceId} onSelect={() => undefined} />
   </ListContainer>
 {:else if !hasAuthInfo(service) || externalAssetsError.current}
   <!-- The saved credentials may have been rejected, so let the user enter new ones on failure -->

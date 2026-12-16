@@ -1,3 +1,4 @@
+import { hasChildKeyPaths } from '$lib/services/contents/entry/key-paths';
 import { mapEntryContent } from '$lib/services/contents/entry/locales';
 import { getManagedKey } from '$lib/services/contents/entry/managed-key';
 import { getSitePath } from '$lib/services/contents/entry/site-path';
@@ -78,8 +79,7 @@ export const fillPermalink = ({
   }
 
   const isUserValue =
-    typeof (content[permalinkKey] ?? '') !== 'string' ||
-    Object.keys(content).some((keyPath) => keyPath.startsWith(`${permalinkKey}.`));
+    typeof (content[permalinkKey] ?? '') !== 'string' || hasChildKeyPaths(content, permalinkKey);
 
   if (isUserValue) {
     return;

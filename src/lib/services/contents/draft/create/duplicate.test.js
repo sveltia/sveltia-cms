@@ -396,9 +396,11 @@ describe('contents/draft/create/duplicate', () => {
       mockEntryDraft.currentValues.en.uuid = 'old-uuid-value';
       mockEntryDraft.currentValues.ja.uuid = 'old-uuid-value';
 
+      const uuidField = { widget: 'uuid', i18n: 'duplicate' };
+
       mockGetField.mockImplementation((/** @type {any} */ { keyPath }) => {
         if (keyPath === 'uuid') {
-          return { widget: 'uuid', i18n: 'duplicate' };
+          return uuidField;
         }
 
         return undefined;
@@ -420,13 +422,15 @@ describe('contents/draft/create/duplicate', () => {
         en: { 'items.0.id': 'old-uuid-value', 'items.0.name': 'First' },
       };
 
+      const uuidField = { widget: 'uuid' };
+
       mockGetField.mockImplementation((/** @type {any} */ { keyPath }) => {
         if (keyPath === 'items') {
           return { widget: 'list', i18n: 'duplicate', fields: [] };
         }
 
         if (keyPath === 'items.0.id') {
-          return { widget: 'uuid' };
+          return uuidField;
         }
 
         return keyPath === 'items.0.name' ? { widget: 'string' } : undefined;
@@ -451,13 +455,15 @@ describe('contents/draft/create/duplicate', () => {
         },
       };
 
+      const uuidField = { widget: 'uuid' };
+
       mockGetField.mockImplementation((/** @type {any} */ { keyPath }) => {
         if (keyPath === 'items') {
           return { widget: 'list', i18n: 'duplicate', fields: [] };
         }
 
         if (/^items\.\d+\.id$/.test(keyPath)) {
-          return { widget: 'uuid' };
+          return uuidField;
         }
 
         return /^items\.\d+\.name$/.test(keyPath) ? { widget: 'string' } : undefined;

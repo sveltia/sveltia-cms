@@ -20,6 +20,7 @@ import {
 } from '$lib/services/backends/git/shared/commit-split';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { FILE_READ_CONCURRENCY } from '$lib/services/utils/scheduling';
+import { createConcurrencyProbe, createTrackedFile } from '$lib/test/concurrency';
 
 vi.mock('@sveltia/utils/misc', async (importOriginal) => ({
   .../** @type {any} */ (await importOriginal()),
@@ -90,30 +91,14 @@ describe('encodeAdditions', () => {
   });
 
   test('reads only a few files at a time', async () => {
-    let reading = 0;
-    let maxReading = 0;
+    const probe = createConcurrencyProbe();
 
-    const additions = Array.from({ length: FILE_READ_CONCURRENCY * 3 }, (_, index) => {
-      const data = new File(['x'], 'a.bin');
-
-      /**
-       * Read the blob, counting the reads in flight.
-       * @returns {Promise<ArrayBuffer>} Bytes.
-       */
-      data.arrayBuffer = async () => {
-        reading += 1;
-        maxReading = Math.max(maxReading, reading);
-        await Promise.resolve();
-        reading -= 1;
-
-        return new ArrayBuffer(1);
-      };
-
-      return createAddition({ index, path: `${index}.bin`, data });
-    });
+    const additions = Array.from({ length: FILE_READ_CONCURRENCY * 3 }, (_, index) =>
+      createAddition({ index, path: `${index}.bin`, data: createTrackedFile(probe) }),
+    );
 
     expect(await encodeAdditions(additions)).toHaveLength(additions.length);
-    expect(maxReading).toBe(FILE_READ_CONCURRENCY);
+    expect(probe.max).toBe(FILE_READ_CONCURRENCY);
   });
 });
 
@@ -271,6 +256,35 @@ describe('runSplitCommits', () => {
       isLast: true,
       commitCount: 0,
     });
+  });
+
+  test('sends a commit without additions again after a temporary failure', async () => {
+    const rateLimited = new Error('Too Many Requests', { cause: { status: 429 } });
+    const commitGroup = vi.fn().mockRejectedValueOnce(rateLimited).mockResolvedValue('commit');
+
+    await expect(
+      runSplitCommits({
+        queue: [],
+        payloadSize: 8,
+        commitGroup,
+        isBranchUnmoved: vi.fn(),
+        isTemporaryFailure: vi.fn(() => true),
+      }),
+    ).resolves.toBe('commit');
+
+    expect(commitGroup).toHaveBeenCalledTimes(2);
+    expect(commitGroup).toHaveBeenLastCalledWith({ group: [], isLast: true, commitCount: 0 });
+  });
+
+  test('doesn’t halve a failed upload of empty files, which can’t get any smaller', async () => {
+    const commitGroup = vi.fn().mockRejectedValue(uploadFailure);
+    const isBranchUnmoved = vi.fn(async () => true);
+
+    await expect(
+      runSplitCommits({ queue: createQueue([0, 0]), payloadSize: 8, commitGroup, isBranchUnmoved }),
+    ).rejects.toBe(uploadFailure);
+
+    expect(commitGroup).toHaveBeenCalledOnce();
   });
 
   test('retries a failed upload with half the files while the branch hasn’t moved', async () => {

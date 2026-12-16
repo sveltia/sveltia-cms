@@ -71,7 +71,7 @@ describe('PageContainer', () => {
     const group = page.getByRole('group', { name: 'Contents' });
 
     await expect.element(group).toHaveAttribute('id', 'page-container');
-    await expect.element(page.getByRole('separator')).toBeInTheDocument();
+    await expect.element(page.getByRole('separator', { name: 'Sidebar' })).toBeInTheDocument();
     expect(container.querySelector('#page-container')).not.toHaveAttribute('inert');
     expect([...container.querySelectorAll('p')].map((p) => p.textContent)).toEqual([
       'Sidebar',

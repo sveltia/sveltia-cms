@@ -1023,9 +1023,6 @@ edit_asset: Rediger mediefil
 # {$name} is the selected asset name
 edit_x: Rediger {$name}
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: Bryt lange linjer
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: Flytt
 move_asset: Flytt mediefil

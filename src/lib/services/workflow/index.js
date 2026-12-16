@@ -95,6 +95,15 @@ export const unpublishedEntriesLoading = createRawState(false);
 export const unpublishedEntriesLoaded = createRawState(false);
 
 /**
+ * Mark the unpublished entries as loaded, even when loading them has failed, so an entry opened
+ * with a deep link isn’t stuck on the loading state forever.
+ */
+export const finishLoadingUnpublishedEntries = () => {
+  unpublishedEntriesLoading.current = false;
+  unpublishedEntriesLoaded.current = true;
+};
+
+/**
  * Workflow branches of the entries being published, which is to say whose pull request is being
  * merged. A merge can take minutes when the Git service waits for a pipeline, and the view that
  * started it is created afresh each time it opens, so the wait is recorded here rather than in that

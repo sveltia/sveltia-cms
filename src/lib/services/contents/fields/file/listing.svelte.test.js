@@ -71,6 +71,7 @@ describe('createFolderAssetListing()', () => {
 
     expect(listing.targetFolderPath).toBe('static/images');
     expect(getTargetFolderPath).toHaveBeenCalledWith({
+      draft,
       entry: draft.originalEntry,
       folder,
       locale: 'en',

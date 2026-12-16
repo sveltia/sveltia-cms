@@ -1009,9 +1009,6 @@ edit_asset: 編輯媒體檔案
 # {$name} is the selected asset name
 edit_x: 編輯 {$name}
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: 自動換行
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: 移動
 move_asset: 移動媒體檔案

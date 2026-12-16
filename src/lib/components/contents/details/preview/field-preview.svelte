@@ -52,20 +52,15 @@
 <!-- Render nothing for a missing field configuration, e.g. when a custom preview template asks
   for a key path that isn’t a configured field. The derived values above are read past the check -->
 {#if fieldConfig && fieldType !== 'hidden' && preview && isShown}
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <!-- A click is only a shortcut to the field in the Edit Pane, which the keyboard reaches with the
+    Tab key anyway, so the field is neither a tab stop nor a group here. The label, if shown, is a
+    heading that tells which field it is -->
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
   <section
-    role="group"
+    role="none"
     data-field-type={fieldType}
     data-key-path={keyPath}
     data-typed-key-path={typedKeyPath}
-    tabindex="0"
-    onkeydown={(event) => {
-      if (event.key === 'Enter') {
-        event.stopPropagation();
-        highlightEditorField({ locale, keyPath });
-      }
-    }}
     onmousedowncapture={rememberSelection}
     onclick={(event) => {
       event.stopPropagation();
@@ -94,10 +89,21 @@
 {/if}
 
 <style>
-  :global([role='document']) section {
+  :global(.entry-preview) section {
     overflow: hidden;
-    /* Don’t set margin here because it makes scroll sync bumpy */
-    padding: 12px 0;
+    /* Don’t set margin here because it makes scroll sync bumpy. The inline padding is here rather
+      than on the document, so the hover background covers the width */
+    padding: 12px var(--entry-preview-padding-inline);
+    transition: background-color 200ms;
+
+    /* Show which field a click would highlight: only the innermost one under the pointer, as a
+      click picks that one. Not on a touch screen, where the hover state sticks after a tap */
+
+    @media (hover: hover) {
+      &:hover:not(:has([data-key-path]:hover)) {
+        background-color: color-mix(in srgb, var(--sui-hover-background-color) 50%, transparent);
+      }
+    }
 
     h4 {
       color: var(--sui-secondary-foreground-color);
@@ -130,12 +136,12 @@
 
   @media (width < 768px) {
     /* Remove the padding to make an image or an embedded video full-width */
-    :global([role='document']) section > :global(p:has(img, iframe)) {
+    :global(.entry-preview) section > :global(p:has(img, iframe)) {
       margin-inline: calc(var(--entry-preview-padding-inline) * -1);
     }
 
     /* A top-level field, which is wrapped for the Edit Pane to find it before it’s rendered */
-    :global([role='document'] > [data-lazy-key-path]) {
+    :global(.entry-preview > [data-lazy-key-path]) {
       & > section:is([data-field-type='file'], [data-field-type='image']):has(:global(img)),
       & > section:is([data-field-type='string']):has(:global(iframe)) {
         overflow: visible;

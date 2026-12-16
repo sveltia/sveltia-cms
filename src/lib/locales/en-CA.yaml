@@ -901,6 +901,8 @@ asset_library: Asset Library
 collections: Collections
 entries: Entries
 files: Files
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: Sidebar
 
 # Asset location selector: option group labels
 asset_location:
@@ -1097,6 +1099,7 @@ readonly_cms: The CMS is in read-only mode. You can view content and assets but 
 readonly_collection: This collection is read-only. You can view its content but cannot make any changes.
 readonly_entry: This entry is read-only. You can view it but cannot make any changes.
 readonly_asset_folder: This folder is read-only. You can view its assets but cannot make any changes.
+readonly_asset_library: The Asset Library is read-only. You can view assets but cannot make any changes. You can still upload files when editing an entry.
 readonly_branch: You don’t have permission to push to the “{$branch}” branch. You can view this content but cannot make any changes.
 readonly_role: You have view-only access. You can view content and assets but cannot make any changes.
 readonly_reference: The entry is read-only, so the reference can’t be removed.
@@ -1231,9 +1234,6 @@ copy_options: Copy Options
 edit_asset: Edit Asset
 # {$name} is the selected asset name
 edit_x: Edit {$name}
-
-# Asset text editor: switch for line wrapping
-wrap_long_lines: Wrap Long Lines
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: Move
@@ -2552,6 +2552,10 @@ cloud_storage:
       description: After signing in, click the Sign In button again to continue.
     auth_key_label: API Secret
     open_library: Open Cloudinary
+
+  imagekit:
+    iframe_title: ImageKit media library
+    open_library: Open ImageKit
 
   uploadcare:
     auth_key_label: API Secret Key

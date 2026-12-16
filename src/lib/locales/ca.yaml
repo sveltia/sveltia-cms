@@ -1227,9 +1227,6 @@ edit_asset: Edita el recurs
 # {$name} is the selected asset name
 edit_x: Edita {$name}
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: Ajusta les línies llargues
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: Mou
 move_asset: Mou el recurs

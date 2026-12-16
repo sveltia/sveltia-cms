@@ -11,6 +11,7 @@ import {
 import { showDuplicateToast } from '$lib/services/contents/editor';
 import { getAliasesKey, removeAliases } from '$lib/services/contents/entry/aliases';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
+import { getAncestorKeyPaths } from '$lib/services/contents/entry/key-paths';
 import { getEntryDisplayLocale } from '$lib/services/contents/entry/paths';
 import { getInitialValue as getInitialUuidValue } from '$lib/services/contents/fields/uuid/helpers';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
@@ -39,18 +40,14 @@ import { createState, getSnapshot } from '$lib/services/utils/state.svelte';
  * path, or `undefined` if the key path doesn’t belong to a Hidden field.
  */
 const findHiddenField = ({ keyPath, ...getFieldArgs }) => {
-  const segments = keyPath.split('.');
+  const result = [...getAncestorKeyPaths(keyPath), keyPath]
+    .map((_keyPath) => ({
+      fieldConfig: getField({ ...getFieldArgs, keyPath: _keyPath }),
+      keyPath: _keyPath,
+    }))
+    .find(({ fieldConfig }) => fieldConfig?.widget === 'hidden');
 
-  for (let length = 1; length <= segments.length; length += 1) {
-    const parentKeyPath = segments.slice(0, length).join('.');
-    const fieldConfig = getField({ ...getFieldArgs, keyPath: parentKeyPath });
-
-    if (fieldConfig?.widget === 'hidden') {
-      return { fieldConfig: /** @type {HiddenField} */ (fieldConfig), keyPath: parentKeyPath };
-    }
-  }
-
-  return undefined;
+  return /** @type {{ fieldConfig: HiddenField, keyPath: FieldKeyPath } | undefined} */ (result);
 };
 
 /**

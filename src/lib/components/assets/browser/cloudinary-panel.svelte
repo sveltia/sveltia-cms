@@ -13,19 +13,19 @@
 
   import {
     activated,
-    CONFIG_PROPS,
     CONSOLE_BASE_URL,
     consoleLoaded,
     dialogOpen,
     FRAME_ORIGIN,
-    getMergedLibraryOptions,
+    getSelectedResources,
+    getWidgetConfig,
     parseMessage,
   } from '$lib/services/integrations/media-libraries/cloud/cloudinary';
   import { openNewTab } from '$lib/services/utils/window';
 
   /**
    * @import { MediaLibraryAssetKind, SelectedResource } from '$lib/types/private';
-   * @import { CloudinaryMediaLibrary, MediaField } from '$lib/types/public';
+   * @import { MediaField } from '$lib/types/public';
    */
 
   /**
@@ -40,13 +40,6 @@
   /** @type {Props} */
   let { fieldConfig, kind, multiple = false, hidden = false, onSelect } = $props();
 
-  // The merged options always have the `config` object
-  const libOptions = $derived(
-    /** @type {CloudinaryMediaLibrary & { config: Record<string, any> }} */ (
-      getMergedLibraryOptions(fieldConfig)
-    ),
-  );
-
   /** @type {HTMLIFrameElement | null} */
   let iframe = null;
 
@@ -54,65 +47,18 @@
    * Send configuration message to the Cloudinary Media Library iframe.
    */
   const sendMessage = () => {
-    const { folder } = libOptions.config;
-
-    const config = {
-      ...Object.fromEntries(
-        Object.entries(libOptions.config).filter(([k]) => CONFIG_PROPS.includes(k)),
-      ),
-      multiple,
-      max_files: fieldConfig?.max ?? libOptions.config.max_files ?? 20,
-      folder: {
-        path: folder?.path ?? '',
-        // The resource type filters the view. The configured one wins; otherwise an Image field
-        // shows images only, while a File field shows every type, as a PDF file is an image and a
-        // video file a video on Cloudinary. An `undefined` type is left out of the message
-        resource_type: folder?.resource_type ?? kind,
-      },
-    };
-
     const data = {
       type: 'ML_WIDGET_SHOW',
-      data: { mlId: iframe?.dataset?.mlId, config },
+      data: {
+        mlId: iframe?.dataset?.mlId,
+        config: getWidgetConfig({ fieldConfig, kind, multiple }),
+      },
     };
 
     // eslint-disable-next-line no-console
     console.debug('Cloudinary Panel sending message:', data);
 
     iframe?.contentWindow?.postMessage(JSON.stringify(data), FRAME_ORIGIN);
-  };
-
-  /**
-   * Handle asset insertion from the Cloudinary Media Library.
-   * @param {{ assets: { public_id: string; format?: string; secure_url: string; derived?: {
-   * secure_url: string }[] }[] }} assets The inserted assets data.
-   */
-  const onInsert = ({ assets }) => {
-    const {
-      output_filename_only: outputFilenameOnly = false,
-      use_transformations: useTransformations = true,
-    } = libOptions;
-
-    /** @type {SelectedResource[]} */
-    const resources = assets.map((asset) => {
-      const url = asset.secure_url;
-
-      if (outputFilenameOnly) {
-        // Like Decap CMS, output the public ID, which includes the folder, with the format as the
-        // extension. A raw file has no format, as its public ID ends with the extension already
-        const { public_id: publicId, format } = asset;
-
-        return { url: format ? `${publicId}.${format}` : publicId };
-      }
-
-      if (useTransformations) {
-        return { url: asset.derived?.[0]?.secure_url ?? url };
-      }
-
-      return { url };
-    });
-
-    onSelect(resources);
   };
 
   /**
@@ -137,7 +83,7 @@
 
     if (data.type === 'ML_WIDGET_INSERT_DATA') {
       dialogOpen.current = false;
-      onInsert(data.data);
+      onSelect(getSelectedResources(data.data.assets, fieldConfig));
     }
 
     if (data.type === 'ML_WIDGET_HIDE') {
@@ -155,7 +101,7 @@
   });
 
   $effect(() => {
-    if (libOptions && consoleLoaded.current) {
+    if (consoleLoaded.current) {
       sendMessage();
     }
   });

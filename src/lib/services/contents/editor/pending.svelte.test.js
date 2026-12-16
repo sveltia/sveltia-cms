@@ -48,6 +48,42 @@ describe('editor/pending.svelte', () => {
     stop();
   });
 
+  it('passes the promise to a custom handler instead', async () => {
+    const pending = createRawState(false);
+    /** @type {Promise<void>[]} */
+    const promises = [];
+
+    const stop = createRootEffect(() => {
+      trackPendingWhile(
+        () => pending.current,
+        (promise) => {
+          promises.push(promise);
+        },
+      );
+    });
+
+    pending.current = true;
+    await wait();
+    expect(promises).toHaveLength(1);
+    // Not registered as a field update
+    expect(fieldUpdatePending.current).toBe(false);
+
+    let settled = false;
+
+    promises[0].then(() => {
+      settled = true;
+    });
+
+    await wait();
+    expect(settled).toBe(false);
+
+    pending.current = false;
+    await promises[0];
+    expect(settled).toBe(true);
+
+    stop();
+  });
+
   it('settles the update when the editor goes away while pending', async () => {
     const pending = createRawState(true);
 

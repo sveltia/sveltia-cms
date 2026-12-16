@@ -1,3 +1,5 @@
+import { availableParallelism } from 'os';
+
 import { defineConfig } from '@playwright/test';
 
 /**
@@ -27,8 +29,10 @@ export default defineConfig({
   retries: isCI ? 2 : 0,
   // Each test opens a fresh browser context with the whole app in it, so cap the number of them
   // running at once, like the component tests do, to keep the memory in check. A CI runner has four
-  // cores and 16 GB, enough for four
-  workers: 4,
+  // cores and 16 GB, enough for four. Locally, six finish the suite a quarter faster than four on
+  // a 10-core machine; eight gain little more and overload it. A machine with fewer cores gets one
+  // per core
+  workers: isCI ? 4 : Math.min(6, availableParallelism()),
   reporter: isCI
     ? [['list'], ['html', { outputFolder: '../playwright-report', open: 'never' }]]
     : 'list',

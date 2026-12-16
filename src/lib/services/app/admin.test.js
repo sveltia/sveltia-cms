@@ -10,6 +10,7 @@ import {
   lastAdminSectionKey,
 } from '$lib/services/app/admin';
 import { backendName } from '$lib/services/backends';
+import { hasLocalConfigFile } from '$lib/services/config/editor-availability';
 import { user } from '$lib/services/user/account.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 
@@ -39,6 +40,9 @@ const setAdditions = (loaded) => {
 
 vi.mock('$lib/services/user/account.svelte', () => ({ user: { account: undefined } }));
 vi.mock('$lib/services/user/prefs.svelte', () => ({ prefs: { devModeEnabled: false } }));
+vi.mock('$lib/services/config/editor-availability', () => ({
+  hasLocalConfigFile: { current: false },
+}));
 vi.mock('$lib/services/backends', () => ({ backendName: { current: undefined } }));
 
 describe('getAdminSections()', () => {
@@ -46,6 +50,7 @@ describe('getAdminSections()', () => {
     user.account = undefined;
     prefs.devModeEnabled = false;
     backendName.current = undefined;
+    hasLocalConfigFile.current = false;
     setAdditions(false);
   });
 
@@ -96,6 +101,7 @@ describe('getAdminSections()', () => {
   });
 
   test('lists the CMS configuration with the local backend', () => {
+    hasLocalConfigFile.current = true;
     backendName.current = 'local';
     expect(getAdminSections()).toEqual([
       { key: 'config', labelKey: 'cms_config', icon: 'data_object' },
@@ -103,6 +109,15 @@ describe('getAdminSections()', () => {
 
     backendName.current = 'github';
     expect(getAdminSections()).toEqual([]);
+  });
+
+  test('leaves out a CMS configuration that isn’t a file in the local repository', () => {
+    backendName.current = 'local';
+    expect(getAdminSections()).toEqual([]);
+
+    // It can still be viewed in developer mode
+    prefs.devModeEnabled = true;
+    expect(getAdminSections()).toHaveLength(1);
   });
 });
 

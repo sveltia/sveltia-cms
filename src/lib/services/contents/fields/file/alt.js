@@ -1,3 +1,4 @@
+import { getAssetMetadataDefaultLocale } from '$lib/services/assets/data/metadata';
 import {
   findComponentTextField,
   findNestedTextField,
@@ -66,6 +67,19 @@ export const getAltTextField = ({ draft, locale, valueStoreKey, componentName, k
 };
 
 /**
+ * Get the alternative text an existing asset has in its metadata for the given locale.
+ * @param {Record<string, string> | undefined} alt Alternative text, keyed by locale. That of a
+ * monolingual site is keyed by {@link DEFAULT_LOCALE_KEY}, which a multilingual site falls back to.
+ * An entry without i18n on a multilingual site falls back to the site’s default locale.
+ * @param {InternalLocaleCode} locale Locale being edited.
+ * @returns {string | undefined} Alternative text, if any.
+ */
+export const getAltTextForLocale = (alt, locale) =>
+  alt?.[locale] ??
+  alt?.[DEFAULT_LOCALE_KEY] ??
+  (locale === DEFAULT_LOCALE_KEY ? alt?.[getAssetMetadataDefaultLocale()] : undefined);
+
+/**
  * Fill the given alternative text field with the alternative text an existing asset has in its
  * metadata, unless the field already has a value, which the user may have written for this image.
  * @param {object} args Arguments.
@@ -73,12 +87,13 @@ export const getAltTextField = ({ draft, locale, valueStoreKey, componentName, k
  * @param {InternalLocaleCode} args.locale Locale being edited.
  * @param {AltTextField} args.target Field found with {@link getAltTextField}.
  * @param {Record<string, string>} args.alt Alternative text, keyed by locale. That of a monolingual
- * site is keyed by {@link DEFAULT_LOCALE_KEY}, which a multilingual site falls back to.
+ * site is keyed by {@link DEFAULT_LOCALE_KEY}, which a multilingual site falls back to. An entry
+ * without i18n on a multilingual site falls back to the site’s default locale.
  * @returns {boolean} Whether the field has been filled.
  */
 export const fillAltText = ({ draft, locale, target, alt }) => {
   const { valueStoreKey, keyPath, fieldConfig } = target;
-  const text = alt[locale] ?? alt[DEFAULT_LOCALE_KEY];
+  const text = getAltTextForLocale(alt, locale);
   const currentValue = draft[valueStoreKey][locale]?.[keyPath];
 
   if (!text || (typeof currentValue === 'string' && currentValue.trim())) {

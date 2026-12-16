@@ -3,6 +3,7 @@ import { stripSlashes } from '@sveltia/utils/string';
 
 import { isEntryCollection } from '$lib/services/contents/collection/predicates';
 import { EXTENSION_FORMAT_MAP, MARKDOWN_EXTENSIONS } from '$lib/services/contents/file/constants';
+import { getDirPrefix } from '$lib/services/utils/file';
 import { createRawState } from '$lib/services/utils/state.svelte';
 import { isNonEmptyString } from '$lib/services/utils/string';
 
@@ -225,7 +226,7 @@ export const getEntryDirPath = (subPath) => {
  * @returns {string | undefined} Name, or `undefined` if the entry isn’t directly in the folder.
  */
 export const getNameInFolder = (subPath, dirPath) => {
-  const prefix = dirPath ? `${dirPath}/` : '';
+  const prefix = getDirPrefix(dirPath);
   const name = subPath.startsWith(prefix) ? subPath.slice(prefix.length) : undefined;
 
   return name?.includes('/') ? undefined : name;

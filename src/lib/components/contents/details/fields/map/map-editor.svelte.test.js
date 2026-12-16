@@ -1,7 +1,7 @@
 import { sleep } from '@sveltia/utils/misc';
 import { TerraDraw } from 'terra-draw';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { mapServices } from '$lib/services/contents/fields/map/services';
@@ -77,7 +77,7 @@ describe('MapEditor', () => {
     await waitForMap(container);
 
     await expect
-      .element(page.getByRole('searchbox', { name: 'Find a Place' }))
+      .element(page.getByRole('combobox', { name: 'Find a Place' }))
       .toHaveAttribute('placeholder', 'Find a Place');
     await expect.element(page.getByRole('button', { name: 'Use Your Location' })).toBeEnabled();
 
@@ -88,7 +88,7 @@ describe('MapEditor', () => {
     expect(props.currentValue).toBe('');
     await expect.element(clear).toBeDisabled();
     // The disabled button can’t keep the focus, so the search box takes it
-    await expect.element(page.getByRole('searchbox', { name: 'Find a Place' })).toHaveFocus();
+    await expect.element(page.getByRole('combobox', { name: 'Find a Place' })).toHaveFocus();
   });
 
   test('places a point at a searched location', async () => {
@@ -104,9 +104,9 @@ describe('MapEditor', () => {
     const { props, container } = await renderEditor({ decimals: 2 });
 
     await waitForMap(container);
-    await page.getByRole('searchbox').fill('Tokyo');
+    await page.getByRole('combobox').fill('Tokyo');
 
-    const listbox = page.getByRole('listbox', { name: 'Search Results' });
+    const listbox = page.getByRole('listbox', { name: 'Find a Place' });
 
     await expect.element(listbox.getByRole('option', { name: 'Tokyo, Japan' })).toBeInTheDocument();
     expect(searchLocations).toHaveBeenCalledWith('Tokyo');
@@ -118,11 +118,68 @@ describe('MapEditor', () => {
       .toBe(JSON.stringify({ type: 'Point', coordinates: [139.69, 35.69] }));
   });
 
+  test('picks a searched location with the keyboard, keeping its name in the box', async () => {
+    vi.mocked(searchLocations).mockResolvedValue([
+      /** @type {any} */ ({ place_id: 1, display_name: 'Paris, France', lat: '48.9', lon: '2.4' }),
+      /** @type {any} */ ({ place_id: 2, display_name: 'Paris, Texas', lat: '33.7', lon: '-95.6' }),
+    ]);
+
+    const { props, container } = await renderEditor({ decimals: 1 });
+    const searchBox = page.getByRole('combobox', { name: 'Find a Place' });
+
+    await waitForMap(container);
+    await searchBox.click();
+    await userEvent.keyboard('Paris');
+    // The results show up as they arrive, while the search box keeps the focus
+    await expect.element(searchBox).toHaveAttribute('aria-expanded', 'true');
+    await expect.element(searchBox).toHaveFocus();
+    expect(searchLocations).toHaveBeenCalledOnce();
+    await expect.element(page.getByRole('option', { name: 'Paris, Texas' })).toBeInTheDocument();
+    await expect
+      .poll(async () => {
+        await userEvent.keyboard('{ArrowDown}');
+
+        return searchBox.element().getAttribute('aria-activedescendant');
+      })
+      .toBe(page.getByRole('option', { name: 'Paris, Texas' }).element().id);
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .poll(() => props.currentValue)
+      .toBe(JSON.stringify({ type: 'Point', coordinates: [-95.6, 33.7] }));
+    await expect.element(searchBox).toHaveValue('Paris, Texas');
+    await expect.element(searchBox).toHaveAttribute('aria-expanded', 'false');
+    // The name of the place picked is not searched for again
+    await sleep(500);
+    expect(searchLocations).toHaveBeenCalledOnce();
+  });
+
+  test('does not search for what was typed just before a place is picked', async () => {
+    vi.mocked(searchLocations).mockResolvedValue([
+      /** @type {any} */ ({ place_id: 1, display_name: 'Paris, France', lat: '48.9', lon: '2.4' }),
+    ]);
+
+    const { props, container } = await renderEditor({ decimals: 1 });
+    const searchBox = page.getByRole('combobox', { name: 'Find a Place' });
+
+    await waitForMap(container);
+    await searchBox.click();
+    await userEvent.keyboard('Paris');
+    await expect.element(page.getByRole('option', { name: 'Paris, France' })).toBeInTheDocument();
+    // Pick it before the search for the new text starts
+    await userEvent.keyboard(', F{ArrowDown}{Enter}');
+    await expect
+      .poll(() => props.currentValue)
+      .toBe(JSON.stringify({ type: 'Point', coordinates: [2.4, 48.9] }));
+    await sleep(500);
+    expect(searchLocations).toHaveBeenCalledOnce();
+    expect(page.getByRole('alert').query()).toBeNull();
+  });
+
   test('reports a search without results', async () => {
     const { container } = await renderEditor();
 
     await waitForMap(container);
-    await page.getByRole('searchbox').fill('Nowhere');
+    await page.getByRole('combobox').fill('Nowhere');
     await expect.element(page.getByRole('alert')).toHaveTextContent('No results found.');
   });
 
@@ -152,7 +209,7 @@ describe('MapEditor', () => {
     // Forget the services loaded with the map
     mapServices.reset();
     vi.mocked(loadChunk).mockRejectedValueOnce(new Error('Failed to load the map chunk.'));
-    await page.getByRole('searchbox').fill('Tokyo');
+    await page.getByRole('combobox').fill('Tokyo');
     await expect.element(page.getByRole('alert')).toHaveTextContent('No results found.');
     expect(searchLocations).not.toHaveBeenCalled();
   });
@@ -169,8 +226,8 @@ describe('MapEditor', () => {
     );
 
     const { container } = await renderEditor();
-    const searchBox = page.getByRole('searchbox');
-    const listbox = page.getByRole('listbox', { name: 'Search Results' });
+    const searchBox = page.getByRole('combobox');
+    const listbox = page.getByRole('listbox', { name: 'Find a Place' });
 
     await waitForMap(container);
     await searchBox.fill('Par');
@@ -203,8 +260,8 @@ describe('MapEditor', () => {
     );
 
     const { container } = await renderEditor();
-    const searchBox = page.getByRole('searchbox');
-    const listbox = page.getByRole('listbox', { name: 'Search Results' });
+    const searchBox = page.getByRole('combobox');
+    const listbox = page.getByRole('listbox', { name: 'Find a Place' });
 
     await waitForMap(container);
     await searchBox.fill('Par');
@@ -227,11 +284,32 @@ describe('MapEditor', () => {
       .not.toBeInTheDocument();
   });
 
+  test('does not offer the places found for an earlier query', async () => {
+    vi.mocked(searchLocations).mockResolvedValueOnce([
+      /** @type {any} */ ({ place_id: 1, display_name: 'Parma, Italy', lat: '44.8', lon: '10.3' }),
+    ]);
+
+    const { container } = await renderEditor();
+    const searchBox = page.getByRole('combobox', { name: 'Find a Place' });
+
+    await waitForMap(container);
+    await searchBox.fill('Par');
+    await expect.element(page.getByRole('option', { name: 'Parma, Italy' })).toBeInTheDocument();
+    await searchBox.fill('');
+    await sleep(500);
+    // The next search never finishes
+    vi.mocked(searchLocations).mockImplementation(() => new Promise(() => {}));
+    await userEvent.keyboard('Lon');
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Searching…');
+    await expect.element(searchBox).toHaveAttribute('aria-expanded', 'false');
+    expect(page.getByRole('option', { name: 'Parma, Italy' }).query()).toBeNull();
+  });
+
   test('stops searching once the query is cleared', async () => {
     vi.mocked(searchLocations).mockImplementation(() => new Promise(() => {}));
 
     const { container } = await renderEditor();
-    const searchBox = page.getByRole('searchbox');
+    const searchBox = page.getByRole('combobox');
 
     await waitForMap(container);
     await searchBox.fill('Par');
@@ -409,9 +487,9 @@ describe('MapEditor', () => {
       .poll(() => container.querySelector('.leaflet-terra-draw-10-pane path'))
       .not.toBeNull();
 
-    await page.getByRole('searchbox').fill('Tokyo');
+    await page.getByRole('combobox').fill('Tokyo');
 
-    const listbox = page.getByRole('listbox', { name: 'Search Results' });
+    const listbox = page.getByRole('listbox', { name: 'Find a Place' });
 
     await expect.element(listbox.getByRole('option', { name: 'Tokyo, Japan' })).toBeInTheDocument();
     await listbox.getByRole('option', { name: 'Tokyo, Japan' }).click();

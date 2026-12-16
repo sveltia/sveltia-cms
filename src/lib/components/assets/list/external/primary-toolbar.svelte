@@ -9,6 +9,7 @@
   import UploadAssetsButton from '$lib/components/assets/list/external/upload-assets-button.svelte';
   import PreviewAssetButton from '$lib/components/assets/list/preview-asset-button.svelte';
   import PrimaryToolbar from '$lib/components/assets/list/primary-toolbar.svelte';
+  import PaneInfobar from '$lib/components/common/pane-infobar.svelte';
   import {
     browseExternalFolder,
     canPreviewExternalAsset,
@@ -24,6 +25,8 @@
     browsingExternalFolders,
     listedExternalAssets,
   } from '$lib/services/assets/external/view';
+  import { externalAssetsLocked } from '$lib/services/assets/folders';
+  import { getExternalAssetsReadonlyMessage } from '$lib/services/config/readonly';
   import { env } from '$lib/services/user/env.svelte';
 
   /**
@@ -43,8 +46,21 @@
       : [],
   );
   const assets = $derived(selectedOrFocusedExternalAssets.current);
+  const readonlyMessage = $derived(getExternalAssetsReadonlyMessage());
+  // The floating button on a small screen is left out when it can’t be used, or when the empty list
+  // has an Upload button of its own
+  const uploadShown = $derived(
+    !!service.upload &&
+      (!env.isSmallScreen || (!!externalAssets.current?.length && !externalAssetsLocked.current)),
+  );
 </script>
 
+<!-- A service with its own widget is managed there, which can’t be prevented here -->
+{#if service.authType !== 'widget' && readonlyMessage}
+  <PaneInfobar>
+    {readonlyMessage}
+  </PaneInfobar>
+{/if}
 <PrimaryToolbar
   rootLabel={service.serviceLabel}
   {subfolderNames}
@@ -53,27 +69,31 @@
   }}
 >
   {#snippet actions()}
-    <PreviewAssetButton
-      path={asset ? getExternalAssetPath(service, asset) : undefined}
-      disabled={!asset || !canPreviewExternalAsset(asset)}
-    />
-    <CopyAssetsButton assets={asset ? [asset] : []} />
-    <DownloadAssetsButton {assets} getName={(a) => a.fileName} getBlob={fetchExternalAssetBlob} />
-    <!-- The controls for operations the service doesn’t support are hidden rather than disabled -->
-    {#if service.delete}
-      <DeleteAssetsButton
-        {assets}
-        deleteAssets={deleteExternalAssets}
-        listedCount={listedExternalAssets.current.length}
+    <!-- A service with its own widget lists no assets here, so the controls would never work -->
+    {#if service.authType !== 'widget'}
+      <PreviewAssetButton
+        path={asset ? getExternalAssetPath(service, asset) : undefined}
+        disabled={!asset || !canPreviewExternalAsset(asset)}
       />
-    {/if}
-    {#if service.rename || service.replace || service.delete}
-      <EditOptionsButton {asset} {assets} />
+      <CopyAssetsButton assets={asset ? [asset] : []} />
+      <DownloadAssetsButton {assets} getName={(a) => a.fileName} getBlob={fetchExternalAssetBlob} />
+      <!-- The controls for operations the service doesn’t support are hidden, not disabled -->
+      {#if service.delete}
+        <DeleteAssetsButton
+          {assets}
+          disabled={externalAssetsLocked.current}
+          deleteAssets={deleteExternalAssets}
+          listedCount={listedExternalAssets.current.length}
+        />
+      {/if}
+      {#if service.rename || service.replace || service.delete}
+        <EditOptionsButton {asset} {assets} />
+      {/if}
     {/if}
   {/snippet}
   {#snippet fab()}
     <NewFolderButton />
-    {#if service.upload && (!env.isSmallScreen || externalAssets.current?.length)}
+    {#if uploadShown}
       <UploadAssetsButton label={env.isSmallScreen ? undefined : _('upload')} />
     {/if}
   {/snippet}

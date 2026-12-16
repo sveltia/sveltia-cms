@@ -2,7 +2,12 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { getDroppedImages, getPastedImages } from '$lib/services/contents/fields/rich-text/images';
+import {
+  getDroppedImages,
+  getPastedImages,
+  hasDroppedImages,
+  hasPastedImages,
+} from '$lib/services/contents/fields/rich-text/images';
 
 vi.mock('@sveltia/utils/datetime', () => ({
   getDateTimeParts: vi.fn(() => ({
@@ -355,5 +360,88 @@ describe('getDroppedImages()', () => {
     );
 
     expect(images).toEqual([]);
+  });
+});
+
+describe('hasPastedImages()', () => {
+  /**
+   * Build a fake `paste` event with the given items and data.
+   * @param {DataTransferItem[]} items Clipboard items.
+   * @param {Record<string, string>} [data] Clipboard data, keyed by MIME type.
+   * @returns {ClipboardEvent} Event.
+   */
+  const createEvent = (items, data = {}) =>
+    /** @type {any} */ ({
+      clipboardData: {
+        items,
+        /**
+         * Get the data of the given type.
+         * @param {string} type MIME type.
+         * @returns {string} Data.
+         */
+        getData: (type) => data[type] ?? '',
+      },
+    });
+
+  const pngItem = createItem({ kind: 'file', type: 'image/png' });
+  const pdfItem = createItem({ kind: 'file', type: 'application/pdf' });
+
+  test('tells whether the clipboard holds a supported image file without any text', () => {
+    expect(hasPastedImages(createEvent([pngItem]))).toBe(true);
+    expect(hasPastedImages(createEvent([pdfItem]))).toBe(false);
+    expect(hasPastedImages(createEvent([], { 'text/html': '<img src="a.png">' }))).toBe(false);
+    expect(hasPastedImages(createPasteEvent({ withClipboardData: false }))).toBe(false);
+  });
+
+  test('takes an image copied from a web page as an image', () => {
+    const data = { 'text/plain': 'https://example.com/a.png', 'text/html': '<img src="a.png">' };
+
+    expect(hasPastedImages(createEvent([pngItem], data))).toBe(true);
+  });
+
+  test('leaves text that comes with an image of it, like spreadsheet cells, alone', () => {
+    const table = { 'text/plain': 'A\tB', 'text/html': '<table><tr><td>A</td><td>B</td></tr>' };
+
+    expect(hasPastedImages(createEvent([pngItem], table))).toBe(false);
+    expect(hasPastedImages(createEvent([pngItem], { 'text/plain': 'A' }))).toBe(false);
+  });
+});
+
+describe('hasDroppedImages()', () => {
+  /**
+   * Build a fake `drop` event that also has the items of the given files.
+   * @param {object} args Arguments.
+   * @param {File[]} [args.files] Dropped files.
+   * @param {string} [args.html] HTML data.
+   * @returns {DragEvent} Event.
+   */
+  const createEvent = ({ files = [], html = '' } = {}) => {
+    const event = /** @type {any} */ (createDropEvent({ files, html }));
+
+    event.dataTransfer.items = files.map(({ type }) => createItem({ kind: 'file', type }));
+
+    return event;
+  };
+
+  test('tells whether a supported image file is dropped', () => {
+    const pngFile = new File(['x'], 'a.png', { type: 'image/png' });
+    const pdf = new File(['x'], 'a.pdf', { type: 'application/pdf' });
+
+    expect(hasDroppedImages(createEvent({ files: [pdf, pngFile] }))).toBe(true);
+    // Files take precedence over HTML, like in `getDroppedImages()`
+    expect(hasDroppedImages(createEvent({ files: [pdf], html: '<img src="a.png">' }))).toBe(false);
+  });
+
+  test('tells whether a dropped HTML is just an image', () => {
+    expect(
+      hasDroppedImages(createEvent({ html: '<a href="/"><img src="a.png" alt="A"></a>' })),
+    ).toBe(true);
+    // A passage that also holds text is left to the `<textarea>`, rather than losing the text
+    expect(hasDroppedImages(createEvent({ html: '<p>Hi <img src="a.png" alt="A"></p>' }))).toBe(
+      false,
+    );
+    expect(hasDroppedImages(createEvent({ html: '<p>Hi</p>' }))).toBe(false);
+    expect(hasDroppedImages(createEvent())).toBe(false);
+    expect(hasDroppedImages(createDropEvent({ withDataTransfer: false }))).toBe(false);
   });
 });

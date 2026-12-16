@@ -2,7 +2,7 @@ import { getUsedAssetTags } from '$lib/services/assets/metadata';
 import { getCollection } from '$lib/services/contents/collection';
 import { getOptions, getRefEntries } from '$lib/services/contents/fields/relation/helpers';
 import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants';
-import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
+import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
 import { getOrCreate } from '$lib/services/utils/cache';
 
 /**
@@ -62,7 +62,7 @@ const getStringOptions = (options) =>
  * @returns {AssetTagChoices} Tags.
  */
 export const getAssetTagChoices = () => {
-  const { tags: tagOptions } = getDefaultMediaLibraryOptions().config;
+  const { tags: tagOptions } = getAssetMetadataOptions();
 
   if (!tagOptions) {
     return {

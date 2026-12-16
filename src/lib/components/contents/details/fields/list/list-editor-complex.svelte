@@ -37,9 +37,9 @@
     formatSummary,
     getListFieldInfo,
     getListItemKey,
-    isPairedList,
     isSingleItemList,
   } from '$lib/services/contents/fields/list/helpers';
+  import { isPairedList } from '$lib/services/contents/fields/list/pairing';
   import { createRemovedItemsState } from '$lib/services/contents/fields/list/removed-items-state.svelte';
   import {
     getTypedSubKeyPath,

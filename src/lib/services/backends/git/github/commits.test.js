@@ -27,7 +27,9 @@ import {
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { user } from '$lib/services/user/account.svelte';
 import { getGitHash } from '$lib/services/utils/file';
+import { FILE_READ_CONCURRENCY } from '$lib/services/utils/scheduling';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
+import { createConcurrencyProbe, createTrackedFile } from '$lib/test/concurrency';
 
 // Mock dependencies
 vi.mock('$lib/services/backends/git/github/fork');
@@ -994,6 +996,27 @@ describe('GitHub commits service', () => {
 
       expect(head).toBe(/** @type {any} */ (overrides).oid ?? 'c1');
       expect(commit).toBeUndefined();
+    });
+
+    test('reads only a few of the added files at a time', async () => {
+      const probe = createConcurrencyProbe();
+
+      const additions = Array.from({ length: FILE_READ_CONCURRENCY * 3 }, (_, index) => ({
+        index,
+        path: `images/${index}.jpg`,
+        data: createTrackedFile(probe, `${index}.jpg`),
+        size: 1,
+      }));
+
+      vi.mocked(fetchGraphQL).mockResolvedValueOnce(
+        await getLookup(
+          Object.fromEntries(additions.map(({ index }) => [`file_${index}`, { oid: 'other' }])),
+        ),
+      );
+
+      await findLandedCommit(/** @type {any} */ ({ ...args, additions, deletions: [] }));
+
+      expect(probe.max).toBe(FILE_READ_CONCURRENCY);
     });
 
     test('returns no head when the branch is gone', async () => {

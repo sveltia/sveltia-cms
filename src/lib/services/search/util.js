@@ -1,4 +1,5 @@
 import { getOrCreate } from '$lib/services/utils/cache';
+import { decodeNumericCharacterReferences } from '$lib/services/utils/string';
 
 /**
  * @typedef {Map<string, string>} NormalizedValueCache
@@ -60,16 +61,18 @@ const stripAccents = (_match, base, cyrillic, marks) =>
 const ASCII_REGEX = /^[\x00-\x7F]*$/;
 
 /**
- * Normalize the given string for search value comparison: fold accents like `é` to `e` and
- * lowercase it. Since `transliterate` is slow, we only apply basic normalization. The accents are
- * stripped from the decomposed (NFD) string, then the result is composed (NFC) again, so that a
- * Hangul syllable like `학` isn’t left split into its letters, where `하` would match it.
+ * Normalize the given string for search value comparison: decode numeric character references,
+ * which a Markdown value can have in place of a character next to emphasis, like the `&#12399;`
+ * (`は`) in `これ&#12399;**「大事なこと」**`, fold accents like `é` to `e` and lowercase it. Since
+ * `transliterate` is slow, we only apply basic normalization. The accents are stripped from the
+ * decomposed (NFD) string, then the result is composed (NFC) again, so that a Hangul syllable like
+ * `학` isn’t left split into its letters, where `하` would match it.
  * @param {string} value Original value.
  * @returns {string} Normalized value.
  * @see https://stackoverflow.com/q/990904
  */
 export const normalize = (value) => {
-  value = value.trim();
+  value = decodeNumericCharacterReferences(value).trim();
 
   if (!value) {
     return '';

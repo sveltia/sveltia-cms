@@ -17,6 +17,7 @@
   import { canResetField, resetField } from '$lib/services/contents/draft/update/reset';
   import { isFieldChanged, revertChanges } from '$lib/services/contents/draft/update/revert';
   import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
+  import { getFallbackPlaceholder } from '$lib/services/contents/editor/fallback-placeholder';
   import {
     getFieldEditorContext,
     isInEditorComponent,
@@ -206,6 +207,22 @@
       parentReadonly: !!parent.readonly,
     }),
   );
+  // With the `fallback_placeholders` i18n option, the default locale’s value is shown as the
+  // placeholder of an optional field left empty in another locale, to tell what the site falls back
+  // to there. Only the field’s own values in the default locale are depended on, and only for a
+  // field that qualifies
+  const fallbackPlaceholder = $derived(
+    getFallbackPlaceholder({
+      draft: entryDraft.current,
+      fieldConfig,
+      keyPath,
+      typedKeyPath,
+      locale,
+      valueMap,
+      inEditorComponent,
+      readonly,
+    }),
+  );
 
   setFieldEditorContext(
     // svelte-ignore state_referenced_locally
@@ -379,6 +396,7 @@
           {@render beforeInput()}
           <Editor
             {...editorProps}
+            placeholder={fallbackPlaceholder}
             bind:currentValue={() => currentValue, (value) => writeValue(value)}
           />
           {@render afterInput()}

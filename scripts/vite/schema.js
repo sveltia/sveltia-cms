@@ -1,6 +1,7 @@
 import { exec } from 'child_process';
 import { existsSync } from 'fs';
-import { appendFile, mkdir, readFile, writeFile } from 'fs/promises';
+import { appendFile, mkdir, readFile, rm, writeFile } from 'fs/promises';
+import { resolve } from 'path';
 import { promisify } from 'util';
 
 import { isObject } from '@sveltia/utils/object';
@@ -13,6 +14,7 @@ import {
 // eslint-disable-next-line import-x/no-useless-path-segments
 import { BUILTIN_FIELD_TYPES } from '../../src/lib/services/contents/fields/index.js';
 
+import { fixDeclarationImports, parseEmittedFiles, stripEmittedFiles } from './declarations.js';
 import { virtualModule } from './utils.js';
 
 /**
@@ -27,26 +29,48 @@ const PUBLIC_TYPE_PATH = 'package/types/public.d.ts';
  * Path to the generated JSON schema for the CMS configuration.
  */
 const SCHEMA_PATH = 'package/schema/sveltia-cms.json';
+/**
+ * Paths of the type declarations the compiler writes, removed before each build so that the files
+ * of modules that no longer exist aren’t published.
+ */
+const TYPE_PATHS = [MAIN_TYPE_PATH, 'package/services', 'package/types'];
 
 /**
  * Generate TypeScript type declaration files from JSDoc comments. This produces `main.d.ts` and
  * `types/public.d.ts`.
- * @throws {Error} If the compiler fails, rather than leave the files of an earlier build behind.
+ * @throws {Error} If the compiler fails, rather than leave the files of an earlier build behind, or
+ * doesn’t list `main.d.ts` among the files it wrote, which would leave its imports unfixed.
  * @see https://www.typescriptlang.org/docs/handbook/declaration-files/dts-from-js.html
  */
 export const generateTypes = async () => {
   const command =
-    'tsc src/lib/main.js --allowJs --declaration --emitDeclarationOnly --outDir package';
+    'tsc src/lib/main.js --allowJs --declaration --emitDeclarationOnly --listEmittedFiles ' +
+    '--outDir package';
+
+  /** @type {string[]} */
+  let emittedFiles;
+
+  await Promise.all(TYPE_PATHS.map((path) => rm(path, { recursive: true, force: true })));
 
   try {
-    await promisify(exec)(command);
+    const { stdout } = await promisify(exec)(command);
+
+    emittedFiles = parseEmittedFiles(stdout);
   } catch (/** @type {any} */ ex) {
-    // The compiler reports its errors on the standard output
-    throw new Error(`Failed to generate the type declarations:\n${ex.stdout || ex.message}`);
+    // The compiler reports its errors on the standard output, along with the files it wrote
+    throw new Error(
+      `Failed to generate the type declarations:\n${stripEmittedFiles(ex.stdout ?? '') || ex.message}`,
+    );
+  }
+
+  if (!emittedFiles.includes(resolve(MAIN_TYPE_PATH))) {
+    throw new Error(`The compiler didn’t list ${MAIN_TYPE_PATH} among the files it wrote`);
   }
 
   // Re-export all types from `types/public.d.ts` in `main.d.ts` for better DX
-  await appendFile(MAIN_TYPE_PATH, "export type * from './types/public';\n");
+  await appendFile(MAIN_TYPE_PATH, "export type * from './types/public.js';\n");
+  // Make the relative imports resolvable under the `node16` and `nodenext` module resolution
+  await fixDeclarationImports(emittedFiles);
 
   const publicType = await readFile(PUBLIC_TYPE_PATH, 'utf-8');
 

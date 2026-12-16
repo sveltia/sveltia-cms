@@ -8,13 +8,9 @@
   import { _ } from '@sveltia/i18n';
   import { Alert, TextEditor, Toast } from '@sveltia/ui';
   import { sleep } from '@sveltia/utils/misc';
-  import {
-    $createParagraphNode as createParagraphNode,
-    getNearestEditorFromDOMNode,
-    $insertNodes as insertNodes,
-  } from 'lexical';
 
   import SelectAssetsDialog from '$lib/components/assets/browser/select-assets-dialog.svelte';
+  import SelectionFeedbackDialogs from '$lib/components/contents/details/fields/file/selection-feedback-dialogs.svelte';
   import { EditorComponent } from '$lib/components/contents/details/fields/rich-text/custom-node-features';
   import { cmsConfig } from '$lib/services/config';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
@@ -33,16 +29,12 @@
     NODE_NAME_MAP,
   } from '$lib/services/contents/fields/rich-text';
   import { IMAGE_COMPONENT_IDS } from '$lib/services/contents/fields/rich-text/components/definitions';
+  import { createImageInsertion } from '$lib/services/contents/fields/rich-text/image-insertion.svelte';
+  import { getImageSrcFieldConfig } from '$lib/services/contents/fields/rich-text/image-uploads';
   import {
-    getImageSrcFieldConfig,
-    insertInlineImages,
-    insertSelectedImages,
-    sortDroppedImages,
-  } from '$lib/services/contents/fields/rich-text/image-uploads';
-  import {
-    getDroppedImages,
-    getPastedImages,
-  } from '$lib/services/contents/fields/rich-text/images';
+    getLinkSuggestions,
+    hasLinkablePages,
+  } from '$lib/services/contents/fields/rich-text/link-suggestions';
   import {
     getAvailableComponentDefs,
     getEditorComponentNames,
@@ -52,11 +44,15 @@
     resolveAllowNestedComponents,
   } from '$lib/services/contents/fields/rich-text/options';
   import { getCanonicalLocale, getDirection } from '$lib/services/contents/i18n';
+  import { getAcceptedFileTypes } from '$lib/services/integrations/media-libraries/default';
   import { syncValues, watch } from '$lib/services/utils/state.svelte';
 
   /**
-   * @import { ImageEntry } from '$lib/services/contents/fields/rich-text/images';
-   * @import { FieldEditorProps, SelectedResource } from '$lib/types/private';
+   * @import { TextEditorComponent } from '@sveltia/ui';
+   * @import {
+   * ImageInsertionOptions,
+   * } from '$lib/services/contents/fields/rich-text/image-insertion.svelte';
+   * @import { FieldEditorProps } from '$lib/types/private';
    * @import {
    * EditorComponentDefinition,
    * ImageField,
@@ -95,6 +91,10 @@
 
   /** @type {HTMLElement | undefined} */
   let wrapper = $state();
+  /** @type {ReturnType<typeof TextEditor> | undefined} */
+  let textEditor = $state();
+  /** @type {ReturnType<typeof SelectionFeedbackDialogs> | undefined} */
+  let selectionFeedback = $state();
   let inputValue = $state('');
 
   let cleanupTimeout = 0;
@@ -102,25 +102,6 @@
    * Whether the editor has yet to write a change made by the user back to {@link inputValue}.
    */
   let pending = $state(false);
-  /**
-   * Number of dropped or pasted image batches being processed before they’re inserted.
-   */
-  let processingImages = $state(0);
-  let showSelectAssetsDialog = $state(false);
-  /**
-   * Files dropped or pasted into the editor, to be uploaded to a cloud storage service in the
-   * Select Assets dialog.
-   * @type {File[]}
-   */
-  let pendingFiles = $state([]);
-  /**
-   * Inserts the images uploaded in the Select Assets dialog into the editor the files were dropped
-   * or pasted into.
-   * @type {((resources: SelectedResource[]) => Promise<void>) | undefined}
-   */
-  let insertUploadedImages = undefined;
-  /** Whether dropped or pasted files have been rejected, as no location can take them. */
-  let filesRejected = $state(false);
 
   const {
     // Field type-specific options
@@ -166,9 +147,7 @@
       allowNestedComponents,
       inEditorComponent,
       parentComponentNames,
-    }).map(
-      (def) => /** @type {import('@sveltia/ui').TextEditorComponent} */ (new EditorComponent(def)),
-    ),
+    }).map((def) => /** @type {TextEditorComponent} */ (new EditorComponent(def))),
   );
   const imageComponent = $derived(components.find(({ id }) => IMAGE_COMPONENT_IDS.includes(id)));
   const srcFieldConfig = $derived(
@@ -188,128 +167,39 @@
       fieldConfig: /** @type {ImageField} */ (srcFieldConfig),
     }),
   );
+  const maxSize = $derived(/** @type {number} */ (assetOptions.libraryConfig.max_file_size));
+  // Like the Image field, accept HEIC photos only if they’re converted on upload
+  const acceptedTypes = $derived(
+    getAcceptedFileTypes({
+      image: true,
+      transformations: assetOptions.libraryConfig.transformations,
+    }),
+  );
 
-  /**
-   * Run the given image processing task, during which a save waits for the images to be inserted.
-   * @template T
-   * @param {() => Promise<T>} task Task.
-   * @returns {Promise<T>} Result of the task.
-   */
-  const trackImageProcessing = async (task) => {
-    processingImages += 1;
-
-    try {
-      return await task();
-    } finally {
-      processingImages -= 1;
-    }
-  };
-
-  /**
-   * Insert images to the editor content.
-   * @param {object} args Arguments.
-   * @param {EventTarget | null} args.target Event target.
-   * @param {ImageEntry[]} args.images Image list.
-   */
-  const insertImages = async ({ target, images }) => {
-    const outer = /** @type {HTMLElement} */ (target)?.closest('div');
-    const editor = getNearestEditorFromDOMNode(outer);
-
-    if (!entryDraft.current || !imageComponent || !outer?.matches('.lexical-root') || !editor) {
-      return;
-    }
-
-    const { folder, libraryConfig } = assetOptions;
-    const draft = entryDraft.current;
-    const _locale = locale;
-    const component = imageComponent;
-
-    const { inlineImages, uploadFiles, rejected } = sortDroppedImages({
-      images,
-      srcFieldConfig,
-      assetOptions,
-    });
-
-    const insertionArgs = {
-      draft,
-      folder,
-      libraryConfig,
-      locale: _locale,
-      /**
-       * Whether the editor still shows the content the images were dropped in.
-       * @returns {boolean} Result.
-       */
-      isCurrent: () => entryDraft.current === draft && locale === _locale,
-      /**
-       * Insert an image.
-       * @param {string} src Image URL.
-       * @param {string} alt Alternative text.
-       */
-      insertImage: (src, alt) => {
-        editor.update(() => {
-          const node = component.createNode({ src, alt });
-
-          // Start a new paragraph after the image, unless the field holds a single one
-          insertNodes(multiline ? [node, createParagraphNode()] : [node]);
-        });
-      },
-    };
-
-    const done = await trackImageProcessing(() =>
-      insertInlineImages({ ...insertionArgs, images: inlineImages }),
-    );
-
-    if (!done) {
-      return;
-    }
-
-    if (rejected) {
-      filesRejected = true;
-    }
-
-    if (!uploadFiles.length) {
-      return;
-    }
-
+  const imageInsertion = createImageInsertion(
     /**
-     * Insert the images the user has selected in the Select Assets dialog, which uploads the files
-     * to the cloud storage service, asking for the credentials if needed. A save made right after
-     * the images have been selected waits for them to be inserted.
-     * @param {SelectedResource[]} resources Selected resources.
-     * @returns {Promise<void>} Nothing.
+     * Get the editor components.
+     * @returns {TextEditorComponent[]} Components.
      */
-    insertUploadedImages = (resources) =>
-      trackImageProcessing(() => insertSelectedImages({ ...insertionArgs, resources }));
-
-    pendingFiles = uploadFiles;
-    showSelectAssetsDialog = true;
-  };
-
-  /**
-   * Create a handler for pasted or dropped content. If it includes images, they’re inserted to the
-   * editor content.
-   * @template {ClipboardEvent | DragEvent} E
-   * @param {(event: E) => Promise<ImageEntry[]>} getImages Function getting the images from the
-   * event.
-   * @returns {(event: E) => Promise<void>} Event handler.
-   */
-  const createImageHandler = (getImages) => async (event) => {
-    // Lexical applies an update even while the editor isn’t editable, so nothing is inserted to a
-    // read-only field, nor is the file added to the draft
-    if (readonly) {
-      return;
-    }
-
-    const { target } = event;
-    const images = await getImages(event);
-
-    if (images.length) {
-      await insertImages({ target, images });
-    }
-  };
-
-  const onPaste = createImageHandler(getPastedImages);
-  const onDrop = createImageHandler(getDroppedImages);
+    () => components,
+    /**
+     * Get the options for inserting images.
+     * @returns {ImageInsertionOptions} Options.
+     */
+    () => ({
+      draft: entryDraft.current,
+      locale,
+      assetOptions,
+      srcFieldConfig,
+      acceptedTypes,
+      multiline,
+      readonly,
+      format,
+      wrapper,
+      editor: textEditor,
+      feedback: selectionFeedback,
+    }),
+  );
 
   /**
    * Remove the extra values of the components that are no longer present in the editor, shortly
@@ -371,7 +261,7 @@
   // otherwise validate and write the previous value. A dropped or pasted image is only inserted
   // once it has been processed, which can take a while, e.g. converting a large HEIC photo, so a
   // save or a locale switch has to wait for that as well
-  trackPendingWhile(() => pending || !!processingImages);
+  trackPendingWhile(() => pending || imageInsertion.processing);
 </script>
 
 <div role="none" class="wrapper" bind:this={wrapper}>
@@ -382,14 +272,18 @@
     -->
     {#key JSON.stringify(fieldConfig)}
       <TextEditor
+        bind:this={textEditor}
         lang={getCanonicalLocale(locale)}
         dir={getDirection(locale)}
         {format}
         {modes}
         {buttons}
-        {components}
+        components={imageInsertion.editorComponents}
         {useEmojiAutocomplete}
         {useMarkdownShortcuts}
+        getLinkSuggestions={hasLinkablePages(cmsConfig.current)
+          ? (/** @type {string} */ query) => getLinkSuggestions({ query, locale })
+          : undefined}
         {minimal}
         {multiline}
         bind:value={inputValue}
@@ -403,10 +297,13 @@
         autoResize={true}
         onpastecapture={(/** @type {ClipboardEvent} */ event) => {
           // Use `capture` to handle the event before Lexical does
-          onPaste(event);
+          imageInsertion.onPaste(event);
+        }}
+        ondragover={(/** @type {DragEvent} */ event) => {
+          imageInsertion.onDragOver(event);
         }}
         ondrop={(/** @type {DragEvent} */ event) => {
-          onDrop(event);
+          imageInsertion.onDrop(event);
         }}
       />
     {/key}
@@ -417,23 +314,33 @@
   <SelectAssetsDialog
     kind="image"
     multiple
+    accept={acceptedTypes}
     draft={entryDraft.current}
     {locale}
     fieldConfig={srcFieldConfig}
     assetLibraryFolderMap={assetOptions.folderMap}
     enabledCloudServiceEntries={assetOptions.cloudServiceEntries}
-    bind:open={showSelectAssetsDialog}
-    bind:pendingFiles
+    bind:open={imageInsertion.showDialog}
+    bind:pendingFiles={imageInsertion.pendingFiles}
     onSelect={(resources) => {
-      insertUploadedImages?.(resources);
+      imageInsertion.onDialogSelect(resources);
     }}
     onClose={() => {
-      insertUploadedImages = undefined;
+      imageInsertion.onDialogClose();
     }}
+  />
+  <SelectionFeedbackDialogs
+    bind:this={selectionFeedback}
+    {maxSize}
+    accept={acceptedTypes}
+    {locale}
+    {keyPath}
+    {valueStoreKey}
+    {componentName}
   />
 {/if}
 
-<Toast bind:show={filesRejected}>
+<Toast bind:show={imageInsertion.filesRejected}>
   <Alert status="error">{_('uploading_files_failed')}</Alert>
 </Toast>
 

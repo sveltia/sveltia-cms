@@ -31,6 +31,7 @@ import { pollUntil } from '$lib/services/backends/git/shared/poll';
 import { user } from '$lib/services/user/account.svelte';
 import { getBotCoAuthor } from '$lib/services/utils/commit-author';
 import { getByteSize, getGitHash } from '$lib/services/utils/file';
+import { FILE_READ_CONCURRENCY, mapConcurrently } from '$lib/services/utils/scheduling';
 
 /**
  * @import { AdditionsCommitAuthor, CommitOptions, CommitResults } from '$lib/types/private';
@@ -393,7 +394,9 @@ export const findLandedCommit = async ({
     return { head };
   }
 
-  const hashes = await Promise.all(additions.map(({ data }) => getGitHash(data ?? '')));
+  const hashes = await mapConcurrently(additions, ({ data }) => getGitHash(data ?? ''), {
+    concurrency: FILE_READ_CONCURRENCY,
+  });
 
   const matched = additions.every((addition, index) => {
     const file = target[`file_${addition.index}`];

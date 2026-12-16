@@ -13,11 +13,13 @@ import {
 } from '$lib/services/assets/external';
 import { uploadingExternalAssets } from '$lib/services/assets/external/data';
 import { currentView } from '$lib/services/assets/view/settings';
+import { cmsConfig } from '$lib/services/config/state';
 import {
   FRAME_ORIGIN as CLOUDINARY_ORIGIN,
   activated as cloudinaryActivated,
   dialogOpen as cloudinaryDialogOpen,
 } from '$lib/services/integrations/media-libraries/cloud/cloudinary';
+import { widgetRequest } from '$lib/services/integrations/media-libraries/cloud/imagekit';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { createMockCloudService, createMockExternalAsset } from '$lib/test/config';
 import { createFileDropEvent } from '$lib/test/drop';
@@ -31,6 +33,7 @@ const assets = [
 
 describe('AssetList', () => {
   beforeEach(() => {
+    cmsConfig.current = undefined;
     prefs.apiKeys = {};
     prefs.logins = {};
     currentView.current = { type: 'grid' };
@@ -224,5 +227,26 @@ describe('AssetList', () => {
     );
     await expect.poll(() => cloudinaryDialogOpen.current).toBe(false);
     cloudinaryActivated.current = false;
+
+    // So does ImageKit, whose selection is of no interest either
+    selectedCloudService.current = createMockCloudService({
+      authType: 'widget',
+      serviceId: 'imagekit',
+    });
+    await page.getByRole('button', { name: 'Open ImageKit' }).click();
+    expect(
+      widgetRequest.current?.onSelect([{ url: 'https://ik.imagekit.io/demo/a.jpg' }]),
+    ).toBeUndefined();
+    widgetRequest.current = undefined;
+  });
+
+  test('doesn’t take files when the Asset Library is read-only', async () => {
+    cmsConfig.current = /** @type {any} */ ({ asset_library: { readonly: true } });
+    externalAssets.current = [];
+
+    await render(AssetList);
+
+    await expect.element(page.getByText('No files found.')).toBeInTheDocument();
+    expect(page.getByRole('button').elements()).toHaveLength(0);
   });
 });

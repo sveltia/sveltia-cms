@@ -7,6 +7,7 @@ import { getOrCreate } from '$lib/services/utils/cache';
 /**
  * @import { LexicalNode } from 'lexical';
  * @import { Transformer } from '@lexical/markdown';
+ * @import { TextEditorComponentInsertionContext } from '@sveltia/ui';
  * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
  */
 
@@ -42,18 +43,23 @@ export const createLexicalNodeFeatures = (componentDef) => {
   return {
     node: CustomNode,
     /**
-     * Create a new node. A pattern-based inline component with the `onInsert` option, created
-     * without data when it’s inserted from the toolbar, remembers the selected text it replaces,
-     * which `onInsert` receives. The function runs within the editor update that inserts the node,
-     * where the selection can still be read.
+     * Create a new node. A component with the `onInsert` option, created without data when it’s
+     * inserted from the toolbar, remembers the selected content it replaces, which `onInsert`
+     * receives. The function runs within the editor update that inserts the node, where the
+     * selection can still be read.
      * @param {Record<string, any>} [props] Field properties.
+     * @param {TextEditorComponentInsertionContext} [context] Insertion context, only given by the
+     * editor when the node is about to be inserted in the rich text mode.
      * @returns {LexicalNode} Node.
      */
-    createNode: (props) => {
+    createNode: (props, context) => {
       const node = new CustomNode(props);
 
-      if (!props && componentDef.inlinePattern?.onInsert) {
-        node.__selectedText = getSelection()?.getTextContent() ?? '';
+      if (!props && (componentDef.inlinePattern?.onInsert ?? componentDef.onInsert)) {
+        node.__replacedContent = {
+          selectedText: getSelection()?.getTextContent() ?? '',
+          selectedMarkdown: context?.getSelectedMarkdown() ?? '',
+        };
       }
 
       return node;
@@ -76,6 +82,10 @@ export class EditorComponent {
       createLexicalNodeFeatures(componentDef),
     );
 
-    Object.assign(this, { ...componentDef, ...features });
+    // The editor calls a component’s own `onInsert` function in place of inserting a node, while a
+    // field-based component’s one only fills in the node, so it’s left to the node
+    const { onInsert: _onInsert, ...options } = componentDef;
+
+    Object.assign(this, { ...options, ...features });
   }
 }

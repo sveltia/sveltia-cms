@@ -1023,9 +1023,6 @@ edit_asset: Modifier la ressource
 # {$name} is the selected asset name
 edit_x: Modifier {$name}
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: Retour à la ligne automatique
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: Déplacer
 move_asset: Déplacer la ressource

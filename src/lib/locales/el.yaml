@@ -1023,9 +1023,6 @@ edit_asset: Επεξεργασία πόρου
 # {$name} is the selected asset name
 edit_x: Επεξεργασία {$name}
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: Αναδίπλωση μεγάλων γραμμών
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: Μετακίνηση
 move_asset: Μετακίνηση πόρου

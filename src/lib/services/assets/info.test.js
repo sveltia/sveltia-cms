@@ -9,6 +9,7 @@ import {
   _resetThumbnailStore,
   cacheAssetBlob,
   createDisplayBlobURL,
+  encodePublicPath,
   getAssetBlob,
   getAssetBlobURL,
   getAssetPublicURL,
@@ -74,6 +75,7 @@ vi.mock('$lib/services/config', () => ({
   cmsConfig: mockCmsConfigState,
 }));
 vi.mock('$lib/services/assets/folders', () => ({
+  allAssetFolders: { current: [] },
   getAssetFoldersByPath: vi.fn(),
   globalAssetFolder: mockGlobalAssetFolder,
   selectedAssetFolder: { current: undefined },
@@ -83,10 +85,12 @@ vi.mock('$lib/services/contents/collection', () => ({ getCollection: vi.fn() }))
 vi.mock('$lib/services/utils/file', async (importOriginal) => {
   const actual = /** @type {Record<string, any>} */ (await importOriginal());
 
-  // Mock every function but the directory name helper, which calls the mocked `getPathInfo()`
+  // Mock every function but the directory name helper, which calls the mocked `getPathInfo()`, and
+  // the directory prefix helper
   return {
     ...Object.fromEntries(Object.keys(actual).map((key) => [key, vi.fn()])),
     getDirName: actual.getDirName,
+    getDirPrefix: actual.getDirPrefix,
   };
 });
 vi.mock('$lib/services/utils/media');
@@ -1040,6 +1044,16 @@ describe('assets/info', () => {
       const result = getAssetPublicURL(mockAsset);
 
       expect(result).toBe('https://example.com/assets/images/test.jpg');
+    });
+
+    it('should use the public path of the given folder', () => {
+      const result = getAssetPublicURL(mockAsset, {
+        pathOnly: true,
+        allowSpecial: true,
+        folder: { ...mockAsset.folder, publicPath: '../media' },
+      });
+
+      expect(result).toBe('../media/test.jpg');
     });
 
     it('should return path only when pathOnly is true', () => {
@@ -2122,7 +2136,9 @@ describe('assets/info', () => {
       // A path relative to the entry would match the same path in any entry, so a value only
       // refers to the asset when it resolves to it
       expect(result).toEqual([]);
-      expect(vi.mocked(getEntriesByAssets)).toHaveBeenCalledWith([{ asset: entryRelativeAsset }]);
+      expect(vi.mocked(getEntriesByAssets)).toHaveBeenCalledWith([{ asset: entryRelativeAsset }], {
+        entries: expect.any(Array),
+      });
     });
 
     it('should look up the used entries by the public path of the asset', async () => {
@@ -2148,7 +2164,9 @@ describe('assets/info', () => {
 
       const result = await getAssetUsedEntries(assetWithHandle);
 
-      expect(vi.mocked(getEntriesByAssets)).toHaveBeenCalledWith([{ url: expect.any(String) }]);
+      expect(vi.mocked(getEntriesByAssets)).toHaveBeenCalledWith([{ url: expect.any(String) }], {
+        entries: expect.any(Array),
+      });
       expect(result).toContain(mockUsedEntry);
     });
 
@@ -2715,6 +2733,25 @@ describe('assets/info', () => {
 
       // blobURL is undefined (createObjectURL returned undefined), falls back to publicURL
       expect(result).toBe('https://example.com/assets/images/test.jpg');
+    });
+  });
+
+  describe('encodePublicPath', () => {
+    it('should return the path as is unless the encoding is enabled', async () => {
+      const { encodeFilePath } = await import('$lib/services/utils/file');
+
+      mockCmsConfigState.current = {};
+      expect(encodePublicPath('/images/a b.jpg')).toBe('/images/a b.jpg');
+      expect(encodeFilePath).not.toHaveBeenCalled();
+    });
+
+    it('should encode the path if the encoding is enabled', async () => {
+      const { encodeFilePath } = await import('$lib/services/utils/file');
+
+      vi.mocked(encodeFilePath).mockReturnValueOnce('/images/a%20b.jpg');
+      mockCmsConfigState.current = { output: { encode_file_path: true } };
+      expect(encodePublicPath('/images/a b.jpg')).toBe('/images/a%20b.jpg');
+      expect(encodeFilePath).toHaveBeenCalledWith('/images/a b.jpg');
     });
   });
 

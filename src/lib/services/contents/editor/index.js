@@ -32,13 +32,6 @@ export const showContentOverlay = createRawState(false);
 export const showDuplicateToast = createRawState(false);
 
 /**
- * Number of inline editors that are currently active in the entry editor, such as the file name
- * editor in a File/Image field. While any of them is active, the Escape key shortcut to close the
- * entry editor is disabled, so the key can be used to cancel the inline editing instead.
- */
-export const activeInlineEditors = createRawState(0);
-
-/**
  * @type {{ current: { show: boolean, multiple: boolean, resolve?: (value?: string) => void } }}
  */
 export const translatorApiKeyDialogState = createDeepState({ show: false, multiple: false });

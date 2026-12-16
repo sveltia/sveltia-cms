@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { getAssetSearchContext, getAssetSearchText } from '$lib/services/assets/search-text';
-import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
+import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
 
 vi.mock('$lib/services/contents/collection', () => ({ getCollection: vi.fn() }));
 vi.mock('$lib/services/contents/fields/relation/helpers', () => ({
@@ -12,7 +12,7 @@ vi.mock('$lib/services/contents/fields/relation/helpers', () => ({
   getRefEntries: vi.fn(() => []),
 }));
 vi.mock('$lib/services/integrations/media-libraries/default', () => ({
-  getDefaultMediaLibraryOptions: vi.fn(() => ({ config: {} })),
+  getAssetMetadataOptions: vi.fn(() => ({})),
 }));
 
 /**
@@ -33,7 +33,7 @@ const setMetadata = (map) => {
 describe('getAssetSearchText()', () => {
   afterEach(() => {
     assetMetadataFiles.current = [];
-    vi.mocked(getDefaultMediaLibraryOptions).mockReturnValue(/** @type {any} */ ({ config: {} }));
+    vi.mocked(getAssetMetadataOptions).mockReturnValue(/** @type {any} */ ({}));
   });
 
   test('combines the name and the plain text of the metadata', () => {
@@ -63,8 +63,8 @@ describe('getAssetSearchText()', () => {
 
     expect(getAssetSearchText({ path: 'a.jpg' }, 'a.jpg')).toBe('a.jpg Photo by Jane farm');
 
-    vi.mocked(getDefaultMediaLibraryOptions).mockReturnValue(
-      /** @type {any} */ ({ config: { tags: { collection: 'tags' } } }),
+    vi.mocked(getAssetMetadataOptions).mockReturnValue(
+      /** @type {any} */ ({ tags: { collection: 'tags' } }),
     );
 
     expect(getAssetSearchText({ path: 'a.jpg' }, 'a.jpg')).toBe(
@@ -77,18 +77,16 @@ describe('getAssetSearchText()', () => {
     expect(getAssetSearchText({ path: 'a.jpg' }, 'a.jpg')).toBe('a.jpg');
     expect(getAssetSearchText({ path: 'a.jpg' }, 'a.jpg')).toBe('a.jpg');
 
-    vi.mocked(getDefaultMediaLibraryOptions).mockReturnValue(
-      /** @type {any} */ ({ config: { fields: [{ name: 'location' }] } }),
+    vi.mocked(getAssetMetadataOptions).mockReturnValue(
+      /** @type {any} */ ({ fields: [{ name: 'location' }] }),
     );
 
     expect(getAssetSearchText({ path: 'a.jpg' }, 'a.jpg')).toBe('a.jpg Hokkaido');
   });
 
   test('uses the given context instead of reading the configuration for each asset', () => {
-    vi.mocked(getDefaultMediaLibraryOptions).mockReturnValue(
-      /** @type {any} */ ({
-        config: { tags: { collection: 'tags' }, fields: [{ name: 'location' }] },
-      }),
+    vi.mocked(getAssetMetadataOptions).mockReturnValue(
+      /** @type {any} */ ({ tags: { collection: 'tags' }, fields: [{ name: 'location' }] }),
     );
     setMetadata({
       'a.jpg': { tags: ['farm'] },
@@ -98,15 +96,15 @@ describe('getAssetSearchText()', () => {
     const context = getAssetSearchContext();
 
     // Nothing is read until an asset with metadata needs it
-    expect(getDefaultMediaLibraryOptions).not.toHaveBeenCalled();
+    expect(getAssetMetadataOptions).not.toHaveBeenCalled();
     expect(getAssetSearchText({ path: 'none.jpg' }, 'none.jpg', context)).toBe('none.jpg');
-    expect(getDefaultMediaLibraryOptions).not.toHaveBeenCalled();
+    expect(getAssetMetadataOptions).not.toHaveBeenCalled();
 
     expect(getAssetSearchText({ path: 'a.jpg' }, 'a.jpg', context)).toBe('a.jpg farm Farm Life');
     expect(getAssetSearchText({ path: 'b.jpg' }, 'b.jpg', context)).toBe('b.jpg Hokkaido');
 
     // Each part is read once, then reused for the other assets
-    vi.mocked(getDefaultMediaLibraryOptions).mockClear();
+    vi.mocked(getAssetMetadataOptions).mockClear();
     setMetadata({
       'c.jpg': { tags: ['farm'] },
       'd.jpg': { fields: { location: 'Tokyo' } },
@@ -114,7 +112,7 @@ describe('getAssetSearchText()', () => {
 
     expect(getAssetSearchText({ path: 'c.jpg' }, 'c.jpg', context)).toBe('c.jpg farm Farm Life');
     expect(getAssetSearchText({ path: 'd.jpg' }, 'd.jpg', context)).toBe('d.jpg Tokyo');
-    expect(getDefaultMediaLibraryOptions).not.toHaveBeenCalled();
+    expect(getAssetMetadataOptions).not.toHaveBeenCalled();
   });
 
   test('doesn’t parse an empty credit', () => {

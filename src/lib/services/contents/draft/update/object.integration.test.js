@@ -26,6 +26,24 @@ const collection = {
         { name: 'b', fields: [{ name: 'beta', widget: 'string', i18n: true }] },
       ],
     },
+    ...['duplicate', 'sync'].map((i18n) => ({
+      name: i18n,
+      widget: 'object',
+      i18n,
+      required: false,
+      fields: [
+        { name: 'title', widget: 'string', i18n: true, default: 'Untitled' },
+        { name: 'order', widget: 'number', i18n: false, default: 1 },
+        { name: 'icon', widget: 'string', default: 'star' },
+        {
+          name: 'link',
+          widget: 'object',
+          required: false,
+          fields: [{ name: 'url', widget: 'string' }],
+        },
+        { name: 'tags', widget: 'list', default: ['new'] },
+      ],
+    })),
     {
       name: 'blocks',
       widget: 'list',
@@ -184,6 +202,60 @@ describe('contents/draft/update/object (integration)', () => {
       'blocks.0.type': 'photo',
       'blocks.0.media.src': '',
       'blocks.0.media.alt': '',
+    });
+  });
+
+  it.each([
+    ['duplicate', 'en'],
+    ['sync', 'en'],
+    ['sync', 'fr'],
+  ])('should add the subfields of a `%s` object from %s to each locale', (keyPath, locale) => {
+    // https://github.com/sveltia/sveltia-cms/issues/1230
+    const draft = createDraft({ fr: { [keyPath]: null }, en: { [keyPath]: null } });
+    const valueMap = draft.currentValues[locale];
+    const fieldConfig = getField({ collectionName: 'posts', keyPath, valueMap });
+
+    addObjectFields({ draft, locale, keyPath, fieldConfig });
+
+    expect({ ...draft.currentValues.en }).toEqual({
+      [`${keyPath}.title`]: 'Untitled',
+      [`${keyPath}.order`]: 1,
+      [`${keyPath}.icon`]: 'star',
+      [`${keyPath}.link`]: null,
+      [`${keyPath}.tags`]: [],
+      [`${keyPath}.tags.0`]: 'new',
+    });
+    // The non-localized subfield only belongs to the default locale
+    expect({ ...draft.currentValues.fr }).toEqual({
+      [`${keyPath}.title`]: 'Untitled',
+      [`${keyPath}.icon`]: 'star',
+      [`${keyPath}.link`]: null,
+      [`${keyPath}.tags`]: [],
+      [`${keyPath}.tags.0`]: 'new',
+    });
+  });
+
+  it('should leave the object another locale already holds intact', () => {
+    const en = {
+      'sync.title': 'Hello',
+      'sync.order': 2,
+      'sync.icon': 'x',
+      'sync.link.url': '/a',
+      'sync.tags': [],
+    };
+
+    const draft = createDraft({ en, fr: { sync: null } });
+
+    addInFrench(draft, 'sync');
+
+    // `sync.link` isn’t reset to `null`, which would discard `sync.link.url` on save, and the empty
+    // `sync.tags` isn’t filled with the default items
+    expect({ ...draft.currentValues.en }).toEqual(en);
+    expect({ ...draft.currentValues.fr }).toEqual({
+      'sync.title': 'Untitled',
+      'sync.icon': 'x',
+      'sync.link.url': '/a',
+      'sync.tags': [],
     });
   });
 

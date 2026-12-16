@@ -2,10 +2,13 @@
   import { _, isRTL } from '@sveltia/i18n';
   import { Button, Icon } from '@sveltia/ui';
 
+  import { clickWithEscape } from '$lib/services/app/escape';
+
   /**
    * @typedef {object} Props
    * @property {string} [aria-label] `aria-label` property on the button.
-   * @property {boolean} [useShortcut] Whether to enable Escape keyboard shortcut. Default: `false`.
+   * @property {boolean} [useShortcut] Whether to enable the Escape keyboard shortcut, which
+   * anything else with a use for the key gets first. Default: `false`.
    * @property {(event: MouseEvent) => void} [onclick] `click` event handler.
    */
 
@@ -17,7 +20,8 @@
   variant="ghost"
   iconic
   aria-label={ariaLabel ?? _('back')}
-  keyShortcuts={useShortcut ? 'Escape' : undefined}
+  aria-keyshortcuts={useShortcut ? 'Escape' : undefined}
+  {@attach useShortcut && clickWithEscape}
   class="back"
   {onclick}
 >

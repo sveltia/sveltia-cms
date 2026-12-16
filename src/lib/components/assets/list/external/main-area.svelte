@@ -109,15 +109,18 @@
     <AssetList />
   {/snippet}
   {#snippet secondarySidebar()}
-    <!-- A service without folders has nothing to describe in place of an asset -->
-    <SecondarySidebar
-      asset={focusedExternalAsset.current}
-      fallback={hasFolderSupport(service) && externalAssets.current ? folderInfo : undefined}
-    >
-      {#snippet children(/** @type {ExternalAsset} */ asset)}
-        <InfoPanel {asset} />
-      {/snippet}
-    </SecondarySidebar>
+    <!-- A service with its own widget lists no assets here, so there is nothing to describe -->
+    {#if service.authType !== 'widget'}
+      <!-- A service without folders has nothing to describe in place of an asset -->
+      <SecondarySidebar
+        asset={focusedExternalAsset.current}
+        fallback={hasFolderSupport(service) && externalAssets.current ? folderInfo : undefined}
+      >
+        {#snippet children(/** @type {ExternalAsset} */ asset)}
+          <InfoPanel {asset} />
+        {/snippet}
+      </SecondarySidebar>
+    {/if}
   {/snippet}
 </PageContainerMainArea>
 

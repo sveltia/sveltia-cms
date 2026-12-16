@@ -1165,6 +1165,8 @@
  * entry file paths.
  * @property {boolean} omitDefaultLocaleFromPreviewPath Whether to exclude the default locale from
  * preview URL paths.
+ * @property {boolean} fallbackPlaceholders Whether to show the default locale’s value as the
+ * placeholder of an optional field left empty in another locale. See `fallback_placeholders` above.
  */
 
 /**
@@ -2238,8 +2240,8 @@
  * @typedef {object} EntryEditorPane
  * @property {'edit' | 'preview'} mode Mode.
  * @property {InternalLocaleCode} locale Locale.
- * @property {number} [width] Percentage width of the pane in the editor layout. The sum of the
- * widths of all panes should be 100.
+ * @property {number} [width] Percentage width of the pane saved by an earlier version. It’s
+ * replaced with `paneSplits` in {@link EntryEditorView} the next time the pane state is saved.
  */
 
 /**
@@ -2269,6 +2271,8 @@
  * @property {Record<string, [?EntryEditorPane, ?EntryEditorPane]>} [paneStates] Key is a collection
  * name (and a file name joined by `|`), value is the left and right pane states. The state can be
  * `null` if preview is disabled.
+ * @property {Record<string, number>} [paneSplits] Key is the same as in `paneStates`, value is the
+ * percentage width of the first pane. It stays the same when the panes are swapped.
  * @property {SelectAssetsView} [selectAssetsView] View settings for the Select Assets dialog.
  * @property {string | null} [sidebarPanel] Active sidebar panel key, e.g. `validation`.
  */
@@ -2345,6 +2349,8 @@
  * @property {boolean} [required] Whether to mark the field required.
  * @property {boolean} [readonly] Whether to mark the field read-only.
  * @property {boolean} [invalid] Whether to mark the field invalid.
+ * @property {string} [placeholder] Default locale’s value to be shown as the placeholder of an
+ * empty input in another locale. Only the String, Text and Number field editors show it.
  */
 
 /**
@@ -2432,6 +2438,8 @@
  * Default: `true`. Set to `false` to only reconcile the values that are already there, which is
  * what rich text editor components need: their values live in the document text, so filling in
  * defaults would rewrite the document just by opening the entry.
+ * @property {Field['i18n']} [inheritedI18n] `i18n` option that applies to the fields without one of
+ * their own, if they’re the subfields of a List or Object field.
  */
 
 /**

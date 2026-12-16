@@ -324,6 +324,117 @@ test.describe('an editor component in the inline mode', () => {
   });
 });
 
+test.describe('onInsert() of a field-based editor component', () => {
+  test.use({ config: CONFIG });
+
+  /**
+   * Open a post whose body reads `See this now.`, with `this` in bold, select the word, and insert
+   * a link component, which is edited in a dialog.
+   * @param {object} args Arguments.
+   * @param {any} args.cms CMS fixture.
+   * @param {Page} args.page Page.
+   * @param {boolean} [args.formatted] Whether the component keeps the formatting of its text.
+   * @returns {Promise<{ editor: Locator, body: Locator, dialog: Locator }>} Content editor, body
+   * field and component dialog.
+   */
+  const insertLink = async ({ cms, page, formatted = false }) => {
+    // A link shortcode wrapping its text
+    await addScripts(page, {
+      after: `
+        CMS.registerEditorComponent({
+          id: 'link',
+          label: 'Link',
+          mode: 'dialog',
+          fields: [
+            { name: 'text', label: 'Text', widget: '${formatted ? 'markdown' : 'string'}' },
+            { name: 'url', label: 'URL', default: 'https://' },
+          ],
+          pattern: /{% link "(?<url>[^"]*)" %}(?<text>.*?){% endlink %}/,
+          toBlock: ({ text = '', url = '' }) => '{% link "' + url + '" %}' + text + '{% endlink %}',
+          onInsert: ({ selectedText, selectedMarkdown }) => ({
+            text: ${formatted ? 'selectedMarkdown' : 'selectedText'},
+          }),
+        });
+      `,
+    });
+    await cms.open();
+    await cms.seed({
+      'content/posts/launch-day.md': '---\ntitle: Launch Day\n---\n\nSee **this** now.\n',
+    });
+    await cms.signIn();
+    await page.getByRole('row', { name: /Launch Day/ }).click();
+
+    const editor = getEditor(page);
+    const field = editor.getByRole('group', { name: /Body.*Field/ });
+    const body = editor.getByRole('textbox', { name: 'Body' });
+
+    await body.getByText('this', { exact: true }).evaluate((element) => {
+      const range = document.createRange();
+
+      range.selectNodeContents(element);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+    });
+
+    await cms.chooseMenuItem(
+      field.getByRole('button', { name: 'Insert' }),
+      page.getByRole('menuitem', { name: 'Link' }),
+    );
+
+    return { editor, body, dialog: page.getByRole('dialog', { name: 'Link' }) };
+  };
+
+  test('fills in the new component with the selected text', async ({ cms, page }) => {
+    const { editor, dialog } = await insertLink({ cms, page });
+
+    // The dialog starts with the selected text, and the default of the other field
+    await expect(dialog.getByRole('textbox', { name: 'Text' })).toHaveValue('this');
+    await expect(dialog.getByRole('textbox', { name: 'URL' })).toHaveValue('https://');
+    await dialog.getByRole('textbox', { name: 'URL' }).fill('https://example.com');
+    await dialog.getByRole('button', { name: 'Insert' }).click();
+    await editor.getByRole('button', { name: 'Save' }).click();
+    await expect
+      .poll(async () => (await cms.readRepo())['content/posts/launch-day.md'])
+      .toBe(
+        '---\ntitle: Launch Day\n---\n\n' +
+          'See {% link "https://example.com" %}this{% endlink %} now.\n',
+      );
+  });
+
+  test('keeps the formatting of the selected text for a rich text field', async ({ cms, page }) => {
+    const { editor, dialog } = await insertLink({ cms, page, formatted: true });
+
+    await expect(
+      dialog.getByRole('textbox', { name: 'Text' }).getByText('this', { exact: true }),
+    ).toHaveCSS('font-weight', '700');
+    await dialog.getByRole('textbox', { name: 'URL' }).fill('https://example.com');
+    // The toolbar of the nested editor has an Insert button as well
+    await dialog.getByRole('button', { name: 'Insert' }).last().click();
+    await editor.getByRole('button', { name: 'Save' }).click();
+    await expect
+      .poll(async () => (await cms.readRepo())['content/posts/launch-day.md'])
+      .toBe(
+        '---\ntitle: Launch Day\n---\n\n' +
+          'See {% link "https://example.com" %}**this**{% endlink %} now.\n',
+      );
+  });
+
+  test('brings back the selected text when the insertion is cancelled', async ({ cms, page }) => {
+    const { body, dialog } = await insertLink({ cms, page });
+
+    await expect(dialog.getByRole('textbox', { name: 'Text' })).toHaveValue('this');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+
+    // The text is back in one paragraph, still selected
+    await expect(body.locator('p')).toHaveCount(1);
+    await expect(body.locator('p')).toHaveText('See this now.');
+    await expect(body.getByText('this', { exact: true })).toHaveCSS('font-weight', '700');
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('this');
+    await expect(body.getByRole('group', { name: 'Link' })).toHaveCount(0);
+  });
+});
+
 test.describe('toPreview() arguments', () => {
   test.use({ config: CONFIG });
 

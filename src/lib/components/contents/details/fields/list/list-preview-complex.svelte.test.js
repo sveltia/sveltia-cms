@@ -44,7 +44,7 @@ describe('ListPreviewComplex', () => {
       },
     );
 
-    const groups = container.querySelectorAll('[role="group"].subsection');
+    const groups = container.querySelectorAll('.subsection');
 
     expect(groups).toHaveLength(2);
     expect([...groups[0].querySelectorAll('p')].map((p) => p.textContent)).toEqual([

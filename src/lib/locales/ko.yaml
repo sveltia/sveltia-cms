@@ -1006,9 +1006,6 @@ edit_asset: 에셋 편집
 # {$name} is the selected asset name
 edit_x: '{$name} 편집'
 
-# Asset text editor: switch for line wrapping
-wrap_long_lines: 긴 줄 자동 줄바꿈
-
 # Move assets: dialog for moving assets to another folder in the repository
 move: 이동
 move_asset: 에셋 이동

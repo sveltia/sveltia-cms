@@ -890,6 +890,8 @@ asset_library: アセットライブラリ
 collections: コレクション
 entries: エントリー
 files: ファイル
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: サイドバー
 
 # Asset location selector: option group labels
 asset_location:
@@ -1072,6 +1074,7 @@ readonly_cms: CMS は読み取り専用モードです。コンテンツやア�
 readonly_collection: このコレクションは読み取り専用です。コンテンツを閲覧することはできますが、変更することはできません。
 readonly_entry: このエントリーは読み取り専用です。閲覧することはできますが、変更することはできません。
 readonly_asset_folder: このフォルダーは読み取り専用です。アセットを閲覧することはできますが、変更することはできません。
+readonly_asset_library: アセットライブラリは読み取り専用です。アセットを閲覧することはできますが、変更することはできません。エントリーの編集時にはファイルをアップロードできます。
 readonly_branch: 「{$branch}」ブランチへのプッシュ権限がありません。このコンテンツを閲覧することはできますが、変更することはできません。
 readonly_role: 閲覧のみの権限があります。コンテンツやアセットを閲覧することはできますが、変更することはできません。
 readonly_reference: このエントリーは読み取り専用のため、参照を削除できません。
@@ -1196,9 +1199,6 @@ copy_options: コピーオプション
 edit_asset: アセットを編集
 # {$name} is the selected asset name
 edit_x: '{$name} を編集'
-
-# Asset text editor: switch for line wrapping
-wrap_long_lines: 長い行を折り返す
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: 移動
@@ -2441,6 +2441,10 @@ cloud_storage:
       description: ログイン後、再度 Sign In ボタンをクリックして続行してください。
     auth_key_label: API Secret
     open_library: Cloudinary を開く
+
+  imagekit:
+    iframe_title: ImageKit メディアライブラリ
+    open_library: ImageKit を開く
 
   uploadcare:
     auth_key_label: API Secret Key

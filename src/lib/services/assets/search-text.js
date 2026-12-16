@@ -4,7 +4,7 @@ import {
   getCustomFieldSearchText,
 } from '$lib/services/assets/metadata-fields';
 import { getAssetTagChoices, getAssetTagLabels } from '$lib/services/assets/tags';
-import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
+import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
 
 /**
  * @import { Asset, AssetMetadata, RelationOption } from '$lib/types/private';
@@ -88,9 +88,7 @@ export const getAssetSearchContext = () => {
      */
     get tagOptions() {
       if (!('tagOptions' in tags)) {
-        tags.tagOptions = getDefaultMediaLibraryOptions().config.tags
-          ? getAssetTagChoices().options
-          : undefined;
+        tags.tagOptions = getAssetMetadataOptions().tags ? getAssetTagChoices().options : undefined;
       }
 
       return tags.tagOptions;

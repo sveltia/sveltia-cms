@@ -56,6 +56,7 @@ const { createDraft } = await import('$lib/services/contents/draft/create');
 const { EntryDraftState } = await import('$lib/services/contents/draft/state.svelte');
 const { validateEntry } = await import('$lib/services/contents/draft/validate');
 const { serializeContent } = await import('$lib/services/contents/draft/save/serialize');
+const { user } = await import('$lib/services/user/account.svelte');
 
 describe('contents/draft/create/normalize (integration)', () => {
   /** @type {EntryDraftState} */
@@ -142,5 +143,53 @@ describe('contents/draft/create/normalize (integration)', () => {
       author: { name: 'Me', email: '' },
       tags: [{ label: 'News' }],
     });
+  });
+
+  it('should give a Hidden field in a duplicated object the same value in a new entry', () => {
+    const i18nCollection = {
+      ...collection,
+      name: 'pages',
+      fields: [
+        {
+          name: 'meta',
+          widget: 'object',
+          i18n: 'duplicate',
+          fields: [
+            { name: 'id', widget: 'hidden', default: '{{uuid}}' },
+            { name: 'uid', widget: 'uuid' },
+          ],
+        },
+        {
+          name: 'private',
+          widget: 'object',
+          i18n: false,
+          fields: [
+            { name: 'id', widget: 'hidden', default: '{{uuid}}', i18n: 'duplicate' },
+            { name: 'uid', widget: 'uuid', i18n: 'duplicate' },
+          ],
+        },
+      ],
+      _i18n: {
+        ...collection._i18n,
+        i18nEnabled: true,
+        allLocales: ['en', 'de'],
+        initialLocales: ['en', 'de'],
+        defaultLocale: 'en',
+      },
+    };
+
+    user.account = /** @type {any} */ ({});
+    vi.mocked(getCollection).mockReturnValue(i18nCollection);
+    fieldConfigCacheMap.clear();
+    createDraft({ entryDraft, collection: i18nCollection });
+
+    const { en, de } = entryDraft.current.originalValues;
+
+    vi.mocked(getCollection).mockImplementation(() => collection);
+    fieldConfigCacheMap.clear();
+
+    expect(en['meta.id']).toMatch(/^[\da-f-]{36}$/);
+    // Neither has an `i18n` option of its own, and the private object isn’t in the other locale
+    expect(de).toEqual({ 'meta.id': en['meta.id'], 'meta.uid': en['meta.uid'] });
   });
 });

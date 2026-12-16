@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { customComponentRegistry } from '$lib/services/api/registries';
@@ -7,7 +7,7 @@ import { cmsConfig } from '$lib/services/config';
 import { trackPendingFieldUpdate } from '$lib/services/contents/editor/pending';
 import { processResource } from '$lib/services/contents/fields/file/process';
 import { allCloudStorageServices } from '$lib/services/integrations/media-libraries/cloud';
-import { createMockImageFile, initTestConfig } from '$lib/test/config';
+import { createMockEntry, createMockImageFile, initTestConfig, setEntries } from '$lib/test/config';
 import { createMockDraft } from '$lib/test/draft';
 import { createMockCloudService, createMockExternalAsset } from '$lib/test/factories';
 import { renderFieldEditor } from '$lib/test/field.svelte';
@@ -86,6 +86,22 @@ const renderEditor = async (
   return { props, container, draft, entryDraft, createDraft };
 };
 
+/**
+ * Load a configuration with a rich text field, so the Select Image dialog can open.
+ */
+const initPostsConfig = async () => {
+  await initTestConfig({
+    collections: [
+      {
+        name: 'posts',
+        label: 'Posts',
+        folder: 'content/posts',
+        fields: [{ name: 'body', widget: 'richtext' }],
+      },
+    ],
+  });
+};
+
 describe('RichTextEditor', () => {
   beforeEach(() => {
     cmsConfig.current = /** @type {any} */ ({});
@@ -128,6 +144,50 @@ describe('RichTextEditor', () => {
     const textarea = /** @type {HTMLTextAreaElement} */ (container.querySelector('textarea'));
 
     expect(textarea.dir).toBe('rtl');
+  });
+
+  test('suggests the pages of the site for a link', async () => {
+    await initTestConfig({
+      collections: [
+        {
+          name: 'posts',
+          folder: 'content/posts',
+          preview_path: 'blog/{{slug}}',
+          fields: [
+            { name: 'title', widget: 'string' },
+            { name: 'body', widget: 'richtext' },
+          ],
+        },
+      ],
+    });
+    setEntries([
+      createMockEntry({ slug: 'hello', content: { _default: { title: 'Hello World' } } }),
+    ]);
+    onTestFinished(() => {
+      setEntries([]);
+    });
+
+    const { props } = await renderEditor('');
+
+    await page.getByRole('textbox').click();
+    await page.getByRole('button', { name: 'Link' }).click();
+
+    const url = page.getByRole('combobox', { name: 'URL' });
+
+    await expect.element(url).toHaveFocus();
+    await url.fill('world');
+    await page.getByRole('option', { name: /Hello World/ }).click();
+    await expect.element(url).toHaveValue('/blog/hello');
+    await page.getByRole('button', { name: 'Insert', exact: true }).click();
+    await expect.poll(() => props.currentValue).toBe('[Hello World](/blog/hello)');
+  });
+
+  test('has a plain URL field for a link without pages to suggest', async () => {
+    await renderEditor('');
+    await page.getByRole('textbox').click();
+    await page.getByRole('button', { name: 'Link' }).click();
+    await expect.element(page.getByRole('textbox', { name: 'URL' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
   });
 
   test('stores the edited content as Markdown', async () => {
@@ -399,7 +459,7 @@ describe('RichTextEditor', () => {
       expect.objectContaining({ folder: globalAssetFolder.current }),
     );
 
-    // A file that isn’t a valid image is skipped
+    // A file that isn’t a valid image is skipped, and reported like in the Image field
     const broken = new DataTransfer();
 
     broken.items.add(new File(['x'], 'broken.png', { type: 'image/png' }));
@@ -408,9 +468,12 @@ describe('RichTextEditor', () => {
       .dispatchEvent(
         new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: broken }),
       );
-    await new Promise((resolve) => {
-      setTimeout(resolve, 300);
-    });
+
+    const alert = page.getByRole('alertdialog');
+
+    await expect.element(alert).toMatchTextContent(/broken\.png/);
+    await alert.getByRole('button', { name: 'OK' }).click();
+    await expect.element(alert).not.toBeInTheDocument();
     expect(Object.keys(draft.files)).toHaveLength(1);
   });
 
@@ -541,6 +604,32 @@ describe('RichTextEditor', () => {
     await expect.poll(() => props.currentValue).not.toContain('plain');
   });
 
+  test('inserts a pasted image into a table cell', async () => {
+    await initPostsConfig();
+
+    const { props } = await renderEditor('| A |\n| --- |\n| B |');
+    const editor = page.getByRole('textbox');
+
+    await expect.poll(() => editor.element().querySelector('td')?.textContent).toBe('B');
+
+    const cell = /** @type {HTMLElement} */ (editor.element().querySelector('td'));
+
+    await userEvent.click(cell);
+    await userEvent.keyboard('{End}');
+
+    const dataTransfer = new DataTransfer();
+
+    dataTransfer.items.add(await createMockImageFile({ name: 'pasted.png' }));
+    /** @type {HTMLElement} */ (cell.querySelector('span')).dispatchEvent(
+      new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dataTransfer }),
+    );
+
+    // The image stays within the cell, without a new paragraph that would break the table
+    await expect
+      .poll(() => props.currentValue)
+      .toMatch(/^\| A \|\n\| --- \|\n\| B!\[\]\(blob:[^)]+\) \|$/);
+  });
+
   test('inserts a pasted image within the paragraph of a single-line field', async () => {
     const { props } = await renderEditor('Hello', { multiline: false });
     const editor = page.getByRole('textbox');
@@ -604,6 +693,380 @@ describe('RichTextEditor', () => {
     });
     expect(props.currentValue).toBe('Hello');
     expect(Object.keys(draft.files)).toHaveLength(0);
+  });
+
+  /**
+   * Select an image by its URL in the Select Image dialog.
+   * @param {string} url Image URL.
+   */
+  const selectImageByURL = async (url) => {
+    const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+    await expect.element(dialog).toBeVisible();
+    await dialog.getByRole('option', { name: /Enter URL/ }).click();
+    await dialog.getByRole('textbox').last().fill(url);
+    await dialog.getByRole('button', { name: 'Insert' }).click();
+  };
+
+  test('asks for an image with the Image button before inserting it', async () => {
+    await initPostsConfig();
+
+    const { props } = await renderEditor('Hello');
+    const editor = page.getByRole('textbox');
+    const imageButton = page.getByRole('button', { name: 'Image', exact: true });
+
+    await expect.poll(() => editor.element().textContent).toBe('Hello');
+
+    // Nothing is inserted when the dialog is cancelled
+    await imageButton.click();
+
+    const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+    await expect.element(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(editor.element().querySelector('[data-key-path-prefix]')).toBeNull();
+    expect(props.currentValue).toBe('Hello');
+
+    // The selected image is inserted with its source
+    await imageButton.click();
+    await selectImageByURL('https://example.com/selected.png');
+    await expect.poll(() => props.currentValue).toContain('![](https://example.com/selected.png)');
+    expect(editor.element().querySelectorAll('[data-key-path-prefix]')).toHaveLength(1);
+  });
+
+  test('reports a rejected file, and inserts the alternative text of a selected asset', async () => {
+    await initPostsConfig();
+
+    const { props } = await renderEditor('Hello');
+    const editor = page.getByRole('textbox');
+    const imageButton = page.getByRole('button', { name: 'Image', exact: true });
+
+    await expect.poll(() => editor.element().textContent).toBe('Hello');
+
+    // A file that can’t be used is reported, like the Image field does
+    vi.mocked(processResource).mockResolvedValueOnce(
+      /** @type {any} */ ({ value: undefined, oversizedFileName: 'huge.png' }),
+    );
+    await imageButton.click();
+    await selectImageByURL('https://example.com/huge.png');
+
+    const alert = page.getByRole('alertdialog');
+
+    await expect.element(alert).toBeVisible();
+    await expect.element(alert).toMatchTextContent(/huge\.png/);
+    await alert.getByRole('button', { name: 'OK' }).click();
+    await expect.element(alert).not.toBeInTheDocument();
+    expect(props.currentValue).not.toContain('huge.png');
+
+    // An existing asset comes with the alternative text its metadata has
+    vi.mocked(processResource).mockResolvedValueOnce(
+      /** @type {any} */ ({ value: 'https://example.com/cat.png', alt: { _default: 'A cat' } }),
+    );
+    await imageButton.click();
+    await selectImageByURL('https://example.com/cat.png');
+    await expect.poll(() => props.currentValue).toContain('![A cat](https://example.com/cat.png)');
+  });
+
+  test('shows the credit of a selected stock photo once it’s inserted', async () => {
+    await initPostsConfig();
+
+    const { props, draft } = await renderEditor('Hello');
+    const editor = page.getByRole('textbox');
+
+    await expect.poll(() => editor.element().textContent).toBe('Hello');
+    vi.mocked(processResource).mockResolvedValueOnce(
+      /** @type {any} */ ({
+        value: 'https://example.com/photo.jpg',
+        credit: 'Photo by <a href="https://example.com/a">A</a>',
+      }),
+    );
+    await page.getByRole('button', { name: 'Image', exact: true }).click();
+    await selectImageByURL('https://example.com/photo.jpg');
+
+    const dialog = page.getByRole('alertdialog', { name: 'Photo Credit' });
+
+    await expect.element(dialog).toBeVisible();
+    expect(props.currentValue).toContain('![](https://example.com/photo.jpg)');
+
+    // The credit goes into the field. The field editor isn’t there to pass the image on to the
+    // draft, so it only holds the original text
+    await dialog.getByRole('button', { name: /^Insert to / }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect
+      .poll(() => draft.currentValues.en.body)
+      .toBe('Hello\n\nPhoto by [A](https://example.com/a)');
+  });
+
+  describe('HEIC photos offered with the Image button', () => {
+    /**
+     * Render the editor, open the Select Image dialog with the Image button, and get the file types
+     * its file picker accepts.
+     * @returns {Promise<string>} Accepted types.
+     */
+    const getAccept = async () => {
+      await renderEditor('Hello');
+      await expect.poll(() => page.getByRole('textbox').element().textContent).toBe('Hello');
+      await page.getByRole('button', { name: 'Image', exact: true }).click();
+      await expect.element(page.getByRole('dialog', { name: 'Select Image' })).toBeVisible();
+
+      return /** @type {HTMLInputElement} */ (document.querySelector('input[type="file"]')).accept;
+    };
+
+    test('are left out unless they’re converted on upload', async () => {
+      await initPostsConfig();
+
+      const accept = await getAccept();
+
+      // Listing the HEIC types would make iOS Safari hand over raw HEIC photos, which nothing
+      // else could display
+      expect(accept).toContain('image/png');
+      expect(accept).not.toContain('image/heic');
+    });
+
+    test('are offered when they’re converted on upload, like in the Image field', async () => {
+      await initTestConfig({
+        media_libraries: { default: { config: { transformations: { raster_image: {} } } } },
+        collections: [
+          {
+            name: 'posts',
+            label: 'Posts',
+            folder: 'content/posts',
+            fields: [{ name: 'body', widget: 'richtext' }],
+          },
+        ],
+      });
+
+      expect(await getAccept()).toContain('image/heic');
+    });
+  });
+
+  test('asks for an image with the Image button in the Markdown mode', async () => {
+    await initPostsConfig();
+
+    const { props } = await renderEditor('Hello', { modes: ['raw'] });
+    const source = page.getByRole('textbox');
+
+    await expect.element(source).toHaveValue('Hello');
+    await source.click();
+    await userEvent.keyboard('{End}');
+    await page.getByRole('button', { name: 'Image', exact: true }).click();
+    await selectImageByURL('https://example.com/selected.png');
+    await expect.poll(() => props.currentValue).toBe('Hello![](https://example.com/selected.png)');
+  });
+
+  test('inserts a dropped image in the Markdown mode where it’s dropped', async () => {
+    await initPostsConfig();
+
+    const { props, draft } = await renderEditor('Hello\n\nWorld', { modes: ['raw'] });
+
+    await expect.element(page.getByRole('textbox')).toHaveValue('Hello\n\nWorld');
+
+    const source = /** @type {HTMLTextAreaElement} */ (page.getByRole('textbox').element());
+    const dataTransfer = new DataTransfer();
+
+    dataTransfer.items.add(await createMockImageFile({ name: 'photo.png' }));
+
+    const dragOver = new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer });
+    const drop = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer });
+
+    // Drop the image right after “Hello”
+    vi.spyOn(document, 'caretPositionFromPoint').mockReturnValue(
+      /** @type {any} */ ({ offsetNode: source, offset: 5 }),
+    );
+    source.dispatchEvent(dragOver);
+    source.dispatchEvent(drop);
+    expect(document.caretPositionFromPoint).toHaveBeenCalledWith(drop.clientX, drop.clientY);
+    vi.mocked(document.caretPositionFromPoint).mockRestore();
+
+    // The `<textarea>` neither rejects the file, nor inserts anything on its own
+    expect(dragOver.defaultPrevented).toBe(true);
+    expect(drop.defaultPrevented).toBe(true);
+    await expect.poll(() => props.currentValue).toMatch(/^Hello\n\n!\[\]\(blob:[^)]+\)\n\nWorld$/);
+    expect(Object.keys(draft.files)).toHaveLength(1);
+
+    // Dropped text is left to the `<textarea>`
+    const text = new DataTransfer();
+
+    text.setData('text/plain', 'plain');
+
+    const textDragOver = new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer: text,
+    });
+
+    const textDrop = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: text });
+
+    source.dispatchEvent(textDragOver);
+    source.dispatchEvent(textDrop);
+    expect(textDragOver.defaultPrevented).toBe(false);
+    expect(textDrop.defaultPrevented).toBe(false);
+
+    // A dropped file that isn’t an image is neither inserted nor opened by the browser
+    const pdf = new DataTransfer();
+
+    pdf.items.add(new File(['%PDF'], 'doc.pdf', { type: 'application/pdf' }));
+
+    const pdfDrop = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: pdf });
+
+    source.dispatchEvent(pdfDrop);
+    expect(pdfDrop.defaultPrevented).toBe(true);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 300);
+    });
+    expect(props.currentValue).toMatch(/^Hello\n\n!\[\]\(blob:[^)]+\)\n\nWorld$/);
+    expect(Object.keys(draft.files)).toHaveLength(1);
+  });
+
+  test('inserts a pasted image in the Markdown mode at the caret', async () => {
+    await initPostsConfig();
+
+    const { props } = await renderEditor('Hello', { modes: ['raw'], multiline: false });
+    const source = page.getByRole('textbox');
+
+    await expect.element(source).toHaveValue('Hello');
+    await source.click();
+    await userEvent.keyboard('{End}');
+
+    const dataTransfer = new DataTransfer();
+
+    dataTransfer.items.add(await createMockImageFile({ name: 'pasted.png' }));
+
+    const paste = new ClipboardEvent('paste', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: dataTransfer,
+    });
+
+    source.element().dispatchEvent(paste);
+    expect(paste.defaultPrevented).toBe(true);
+    // A single-line field keeps the image inline
+    await expect.poll(() => props.currentValue).toMatch(/^Hello!\[\]\(blob:[^)]+\)$/);
+
+    // Spreadsheet cells come with an image of them, but the text is pasted
+    const cells = new DataTransfer();
+
+    cells.items.add(await createMockImageFile({ name: 'cells.png' }));
+    cells.setData('text/plain', 'A B');
+    cells.setData('text/html', '<table><tr><td>A</td><td>B</td></tr></table>');
+
+    const cellsPaste = new ClipboardEvent('paste', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: cells,
+    });
+
+    source.element().dispatchEvent(cellsPaste);
+    expect(cellsPaste.defaultPrevented).toBe(false);
+  });
+
+  test('leaves images dropped or pasted into a nested editor’s Markdown mode to that editor', async () => {
+    await initPostsConfig();
+
+    const { props, container, draft } = await renderEditor('Hello', { modes: ['raw'] });
+
+    await expect.element(page.getByRole('textbox')).toHaveValue('Hello');
+
+    // Stand in for the `<textarea>` of an editor nested in an editor component
+    const nested = document.createElement('div');
+    const textArea = document.createElement('textarea');
+
+    nested.className = 'text-editor';
+    nested.append(textArea);
+    /** @type {HTMLElement} */ (container.querySelector('.text-editor')).append(nested);
+
+    // A pasted image copied from a web page reaches the nested editor, which handles it after this
+    // one, as the paste is captured
+    const onPaste = vi.fn();
+    const pasted = new DataTransfer();
+
+    pasted.items.add(await createMockImageFile({ name: 'pasted.png' }));
+    pasted.setData('text/html', '<img src="https://example.com/pasted.png" alt="Pasted">');
+    textArea.addEventListener('paste', onPaste);
+    textArea.dispatchEvent(
+      new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: pasted }),
+    );
+    expect(onPaste).toHaveBeenCalledOnce();
+
+    const dataTransfer = new DataTransfer();
+
+    dataTransfer.items.add(await createMockImageFile({ name: 'photo.png' }));
+
+    const dragOver = new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer });
+    const drop = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer });
+
+    textArea.dispatchEvent(dragOver);
+    textArea.dispatchEvent(drop);
+    expect(dragOver.defaultPrevented).toBe(false);
+    expect(drop.defaultPrevented).toBe(false);
+    // Nor is anything inserted when the image is dropped elsewhere than an editor
+    nested.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 300);
+    });
+    expect(textArea.value).toBe('');
+    expect(props.currentValue).toBe('Hello');
+    expect(Object.keys(draft.files)).toHaveLength(0);
+    nested.remove();
+  });
+
+  test('inserts no images into HTML source', async () => {
+    await initPostsConfig();
+
+    const { props } = await renderEditor('<p>Hello</p>', { modes: ['raw'], format: 'html' });
+    const source = page.getByRole('textbox');
+
+    await expect.element(source).toHaveValue('<p>Hello</p>');
+
+    // A pasted image is left to the `<textarea>`, as its Markdown doesn’t belong in HTML
+    const pasted = new DataTransfer();
+
+    pasted.items.add(await createMockImageFile({ name: 'pasted.png' }));
+
+    const paste = new ClipboardEvent('paste', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: pasted,
+    });
+
+    source.element().dispatchEvent(paste);
+    expect(paste.defaultPrevented).toBe(false);
+
+    // A dropped file is kept from being opened in the browser, but isn’t inserted either
+    const dropped = new DataTransfer();
+
+    dropped.items.add(await createMockImageFile({ name: 'dropped.png' }));
+
+    const drop = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dropped });
+
+    source.element().dispatchEvent(drop);
+    expect(drop.defaultPrevented).toBe(true);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 500);
+    });
+    expect(props.currentValue).toBe('<p>Hello</p>');
+  });
+
+  test('leaves images dropped into a read-only Markdown mode alone', async () => {
+    const { props } = await renderEditor(
+      'Hello',
+      { modes: ['raw'] },
+      { props: { readonly: true } },
+    );
+
+    await expect.element(page.getByRole('textbox')).toHaveValue('Hello');
+
+    const source = page.getByRole('textbox').element();
+    const dataTransfer = new DataTransfer();
+
+    dataTransfer.items.add(await createMockImageFile({ name: 'photo.png' }));
+
+    const dragOver = new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer });
+
+    source.dispatchEvent(dragOver);
+    expect(dragOver.defaultPrevented).toBe(false);
+    expect(props.currentValue).toBe('Hello');
   });
 
   describe('with a cloud storage service', () => {
@@ -987,11 +1450,73 @@ describe('RichTextEditor', () => {
       await page.getByRole('button', { name: 'Insert' }).click();
       await page.getByRole('menuitem', { name: 'Wikilink' }).click();
       await vi.waitFor(() =>
-        expect(onInsert).toHaveBeenCalledExactlyOnceWith({ selectedText: 'now' }),
+        expect(onInsert).toHaveBeenCalledExactlyOnceWith({
+          selectedText: 'now',
+          selectedMarkdown: 'now',
+        }),
       );
       await expect.poll(() => props.currentValue).toBe('See [[About]] [[Now]]');
     } finally {
       customComponentRegistry.delete('wikilink');
+    }
+  });
+
+  test('gives the formatting and components in the selected content to `onInsert`', async () => {
+    const onInsert = vi.fn(({ selectedMarkdown }) => ({ text: selectedMarkdown }));
+
+    customComponentRegistry.set('page-link', {
+      id: 'page-link',
+      type: 'inline',
+      pattern: /\[\[(?<page>[^\]]+)\]\]/,
+      // eslint-disable-next-line jsdoc/require-jsdoc
+      toInline: ({ page: name = '' }) => `[[${name}]]`,
+    });
+    customComponentRegistry.set('badge', {
+      id: 'badge',
+      fields: [{ name: 'label' }],
+      pattern: /<badge>(?<label>[^<]*)<\/badge>/,
+      // eslint-disable-next-line jsdoc/require-jsdoc
+      toBlock: ({ label = '' }) => `<badge>${label}</badge>`,
+    });
+    customComponentRegistry.set('note', {
+      id: 'note',
+      label: 'Note',
+      fields: [{ name: 'text', widget: 'markdown' }],
+      pattern: /^<note>(?<text>[\s\S]*?)<\/note>$/m,
+      // eslint-disable-next-line jsdoc/require-jsdoc
+      toBlock: ({ text = '' }) => `<note>${text}</note>`,
+      onInsert,
+    });
+
+    try {
+      const markdown = '**See** [[Home]] and <badge>New</badge> now';
+
+      await renderEditor(markdown);
+
+      const editor = page.getByRole('textbox').first();
+
+      await expect.element(editor.getByTitle('page-link')).toBeVisible();
+
+      const textNodes = editor.element().querySelectorAll('[data-lexical-text]');
+      const range = document.createRange();
+
+      range.setStart(/** @type {Text} */ (textNodes[0].firstChild), 0);
+      range.setEnd(/** @type {Text} */ ([...textNodes].at(-1)?.firstChild), 4);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+
+      await page.getByRole('button', { name: 'Insert' }).first().click();
+      await page.getByRole('menuitem', { name: 'Note' }).click();
+      await vi.waitFor(() => expect(onInsert).toHaveBeenCalledOnce());
+      expect(onInsert.mock.calls[0][0].selectedMarkdown).toBe(markdown);
+    } finally {
+      ['page-link', 'badge', 'note'].forEach((name) => {
+        customComponentRegistry.delete(name);
+      });
     }
   });
 });
