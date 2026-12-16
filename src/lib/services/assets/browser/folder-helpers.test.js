@@ -303,6 +303,7 @@ describe('createEditedAsset() with metadata', () => {
     ],
     // The spot has been cropped out
     [{ credit, focus: { x: 20, y: 20 } }, { credit }],
+    [{ focus: { x: 20, y: 20 } }, undefined],
     [{ credit }, { credit }],
   ])('keeps the metadata %o', async (unsavedMetadata, expected) => {
     const asset = /** @type {any} */ ({

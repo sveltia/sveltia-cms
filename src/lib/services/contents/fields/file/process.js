@@ -4,6 +4,7 @@ import { sanitize } from 'isomorphic-dompurify';
 import { isAssetInFolder } from '$lib/services/assets';
 import { getEntryAssetFolderPath } from '$lib/services/assets/entry-folder';
 import { formatFileName, isSameFileName } from '$lib/services/assets/file-name';
+import { getEditedImageMetadata } from '$lib/services/assets/focal-point';
 import { createDisplayBlobURL } from '$lib/services/assets/info';
 import { getAssetKind } from '$lib/services/assets/kinds';
 import { getAssetsBySha } from '$lib/services/assets/lookup';
@@ -22,6 +23,7 @@ import { createPath, getDirName, getGitHash } from '$lib/services/utils/file';
 import { LINK_SANITIZE_OPTIONS } from '$lib/services/utils/string';
 
 /**
+ * @import { ProcessFileResult } from '$lib/services/assets/process';
  * @import {
  * Asset,
  * AssetFolderInfo,
@@ -437,11 +439,13 @@ const resolveFileResource = async ({ draft, resource, libraryConfig, accept, loc
       : undefined;
 
   let oversized = false;
+  /** @type {ProcessFileResult['edit']} */
+  let edit;
 
   if (!existingAsset) {
     const result = await processFile(file, libraryConfig ?? {});
 
-    ({ file, oversized } = result);
+    ({ file, oversized, edit } = result);
 
     if (result.invalid) {
       return { failed: getFailedResult({ invalidFileName: file.name }) };
@@ -477,9 +481,13 @@ const resolveFileResource = async ({ draft, resource, libraryConfig, accept, loc
 
   // The credit, source and license of a stock photo are saved along with the file if enabled. The
   // edited copy of a file in the draft comes with the metadata of that file
-  const metadata = getAssetMetadataOptions().enabled
+  const originalMetadata = getAssetMetadataOptions().enabled
     ? (resource.metadata ?? createAssetMetadata({ credit, source, license }))
     : undefined;
+
+  // The transformation may have cropped the image, which moves its focal point
+  const metadata =
+    originalMetadata && edit ? getEditedImageMetadata(originalMetadata, edit) : originalMetadata;
 
   draft.files[value] = {
     file,

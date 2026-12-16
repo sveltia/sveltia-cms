@@ -162,9 +162,11 @@ const createFallbackImageBitmap = async (blob) => {
  * Decode the given image, draw it onto a canvas at the requested size, and export the canvas.
  * @param {File | Blob} blob Source file.
  * @param {ReturnType<typeof resolveTransformOptions>} options Resolved options.
+ * @param {InternalImageTransformationOptions['onCrop']} [onCrop] Function called if the image is
+ * cropped or padded.
  * @returns {Promise<Blob>} New image file.
  */
-const renderImage = async (blob, options) => {
+const renderImage = async (blob, options, onCrop) => {
   const { format, quality, width, height, fit, nativeOnly } = options;
   /** @type {CanvasImageSource | undefined} */
   let source;
@@ -189,12 +191,9 @@ const renderImage = async (blob, options) => {
 
   const canvas = new OffscreenCanvas(512, 512);
   const context = /** @type {OffscreenCanvasRenderingContext2D} */ (canvas.getContext('2d'));
-
-  const { area } = resizeCanvas(
-    canvas,
-    { width: naturalWidth, height: naturalHeight },
-    { fit, width, height },
-  );
+  const size = { width: naturalWidth, height: naturalHeight };
+  const { area, ...newSize } = resizeCanvas(canvas, size, { fit, width, height });
+  const [x, y, drawWidth, drawHeight] = area;
 
   context.drawImage(source, ...area);
 
@@ -207,7 +206,25 @@ const renderImage = async (blob, options) => {
     source.close();
   }
 
-  return exportCanvasAsBlob(canvas, { format, quality, nativeOnly });
+  const newBlob = await exportCanvasAsBlob(canvas, { format, quality, nativeOnly });
+
+  // This comes after the export, as the original file may be used if that fails. The image is
+  // always centered, so half of what’s been cropped is on each side. Less than a pixel in all only
+  // comes from rounding the size
+  if (Math.abs(x) >= 0.5 || Math.abs(y) >= 0.5) {
+    onCrop?.({
+      size,
+      region: {
+        x: 0,
+        y: 0,
+        width: (newSize.width / drawWidth) * naturalWidth,
+        height: (newSize.height / drawHeight) * naturalHeight,
+        angle: 0,
+      },
+    });
+  }
+
+  return newBlob;
 };
 
 /**
@@ -224,7 +241,7 @@ export const transformImage = async (blob, options = {}) => {
    * Render the image.
    * @returns {Promise<Blob>} New image file.
    */
-  const render = () => renderImage(blob, resolveTransformOptions(options));
+  const render = () => renderImage(blob, resolveTransformOptions(options), options.onCrop);
 
   // A video only has its first frame drawn, which is far smaller than a photo. It’s also left out
   // because it may never become playable in a background tab, which would hold the slot forever

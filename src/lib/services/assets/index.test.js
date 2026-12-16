@@ -450,7 +450,11 @@ describe('assets/index', () => {
       });
 
       expect(processedAssets.current.processing).toBe(false);
-      expect(transformFileMock).toHaveBeenCalledWith(originalFile, transformations);
+      expect(transformFileMock).toHaveBeenCalledWith(
+        originalFile,
+        transformations,
+        expect.any(Function),
+      );
       expect(processedAssets.current.validFiles).toEqual([transformedFile]);
     });
 

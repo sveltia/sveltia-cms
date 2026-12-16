@@ -1,6 +1,7 @@
 /**
  * @import { ComponentType } from 'react';
  * @import { Component } from 'svelte';
+ * @import { ImageEdit } from '$lib/services/assets/image-editor/geometry';
  * @import {
  * AiApiType,
  * AiModelConfig,
@@ -2534,6 +2535,9 @@
  * can’t encode the given `format`, such as WebP in Safari, rather than load an encoder for it:
  * JPEG, or PNG for an image with transparency. For an image that’s only shown in the CMS, like a
  * thumbnail. Default: `false`.
+ * @property {(edit: ImageEdit) => void} [onCrop] Function called with the part of the image that’s
+ * been kept, if the `fit` option has cropped it. The part is larger than the image if it’s been
+ * padded instead.
  * @see https://developers.cloudflare.com/images/transform-images/transform-via-url/
  * @see https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types
  */

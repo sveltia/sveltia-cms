@@ -4,7 +4,7 @@ import { rotatePoint } from '$lib/services/assets/image-editor/geometry';
 import { getArrowKeyDirection, hasShortcutModifier } from '$lib/services/utils/keyboard';
 
 /**
- * @import { AssetFocalPoint } from '$lib/types/private';
+ * @import { AssetFocalPoint, AssetMetadata } from '$lib/types/private';
  * @import { ImageEdit } from '$lib/services/assets/image-editor/geometry';
  */
 
@@ -69,6 +69,21 @@ export const getFocalPointInRegion = (focus, { size, region }) => {
   return [x, y].every((value) => value > -0.05 && value < 100.05)
     ? getStoredFocalPoint(normalizeFocalPoint({ x, y }))
     : undefined;
+};
+
+/**
+ * Get the metadata of an image that has been cropped or rotated. Everything is kept, with the focal
+ * point over the same spot as before.
+ * @param {AssetMetadata} metadata Metadata of the original image.
+ * @param {ImageEdit} edit What has been done to the image.
+ * @returns {AssetMetadata | undefined} Metadata of the new image, or `undefined` if there was only
+ * a focal point, and it’s now gone.
+ */
+export const getEditedImageMetadata = ({ focus: oldFocus, ...otherMetadata }, edit) => {
+  const focus = oldFocus ? getFocalPointInRegion(oldFocus, edit) : undefined;
+  const metadata = { ...otherMetadata, ...(focus ? { focus } : {}) };
+
+  return Object.keys(metadata).length ? metadata : undefined;
 };
 
 /**

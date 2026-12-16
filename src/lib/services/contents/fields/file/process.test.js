@@ -474,6 +474,41 @@ describe('Test processResource()', () => {
     expect(result).toMatchObject({ credit: 'Photo by Jane', alt: { en: 'Kite' } });
   });
 
+  test('should move the focal point of an image cropped by a transformation', async () => {
+    const { transformFile } = await import('$lib/services/integrations/media-libraries/default');
+    const file = new File(['content'], 'photo.jpg', { type: 'image/jpeg' });
+    const metadata = { credit: 'Photo by Jane', focus: { x: 60, y: 20 } };
+
+    getGitHashMock.mockResolvedValue('git-hash');
+    vi.mocked(getAssetMetadataOptions).mockReturnValueOnce({ enabled: true });
+    vi.mocked(transformFile).mockImplementationOnce(async (_file, _transformations, onCrop) => {
+      onCrop?.({
+        size: { width: 400, height: 200 },
+        region: { x: 0, y: 0, width: 200, height: 200, angle: 0 },
+      });
+
+      return new File(['cropped'], 'photo.webp', { type: 'image/webp' });
+    });
+
+    /** @type {any} */
+    const draft = { files: {} };
+
+    await processResource(
+      /** @type {any} */ ({
+        draft,
+        resource: { file, folder: { name: 'uploads' }, metadata },
+        libraryConfig: { transformations: { raster_image: { fit: 'cover' } } },
+      }),
+    );
+
+    expect(draft.files['blob:mock-url'].metadata).toEqual({
+      credit: 'Photo by Jane',
+      focus: { x: 70, y: 20 },
+    });
+    // The metadata of the original is left as it is
+    expect(metadata.focus).toEqual({ x: 60, y: 20 });
+  });
+
   test('should not attach the file name template to a replacing file', async () => {
     const mockFile = new File(['content'], 'test.jpg', { type: 'image/jpeg' });
     /** @type {any} */
@@ -930,7 +965,11 @@ describe('Test processResource()', () => {
     // @ts-ignore - Test with simplified types
     const result = await processResource({ draft, resource, libraryConfig });
 
-    expect(transformFileMock).toHaveBeenCalledWith(mockFile, libraryConfig.transformations);
+    expect(transformFileMock).toHaveBeenCalledWith(
+      mockFile,
+      libraryConfig.transformations,
+      expect.any(Function),
+    );
     expect(result.value).toBe('blob:mock-url');
     // @ts-ignore - Mock files object
     expect(draft.files['blob:mock-url']).toEqual({

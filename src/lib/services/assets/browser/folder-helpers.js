@@ -1,5 +1,5 @@
 import { getAssetKey } from '$lib/services/assets';
-import { getFocalPointInRegion } from '$lib/services/assets/focal-point';
+import { getEditedImageMetadata } from '$lib/services/assets/focal-point';
 import { createDisplayBlobURL, getFolderPublicPath } from '$lib/services/assets/info';
 import { getRelativePath } from '$lib/services/assets/subfolders';
 import {
@@ -157,14 +157,13 @@ export const createEditedAsset = async ({ asset, file, edit, droppedAssets }) =>
   const { name } = /** @type {File} */ (asset.file);
   const editedFile = new File([file], name, { type: file.type });
   // E.g. the credit of a stock photo. The focal point is kept over the same spot
-  const { unsavedMetadata: metadata, ...rest } = original ?? { ...asset, replace: false };
-  const { focus: oldFocus, ...otherMetadata } = metadata ?? {};
-  const focus = oldFocus ? getFocalPointInRegion(oldFocus, edit) : undefined;
+  const { unsavedMetadata, ...rest } = original ?? { ...asset, replace: false };
+  const metadata = unsavedMetadata && getEditedImageMetadata(unsavedMetadata, edit);
 
   return {
     // The listed asset can have another name than the dropped file, not to clash with a saved one
     ...rest,
-    ...(metadata ? { unsavedMetadata: { ...otherMetadata, ...(focus ? { focus } : {}) } } : {}),
+    ...(metadata ? { unsavedMetadata: metadata } : {}),
     file: editedFile,
     blobURL: await createDisplayBlobURL(editedFile),
     sha: await getGitHash(editedFile),

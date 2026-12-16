@@ -13,6 +13,7 @@ import { createConcurrencyLimiter } from '$lib/services/utils/scheduling';
 import { createRawState, createRootEffect } from '$lib/services/utils/state.svelte';
 
 /**
+ * @import { ImageEdit } from '$lib/services/assets/image-editor/geometry';
  * @import { AssetNameContext } from '$lib/services/assets/name';
  * @import { ProcessedAssets } from '$lib/types/private';
  * @import { SharedMediaLibraryOptions } from '$lib/types/public';
@@ -26,6 +27,8 @@ import { createRawState, createRootEffect } from '$lib/services/utils/state.svel
  * @property {boolean} oversized Whether the file exceeds the maximum allowed size.
  * @property {boolean} invalid Whether the file is corrupt or mislabeled and therefore cannot be
  * uploaded.
+ * @property {ImageEdit} [edit] What a transformation has done to an image, if it’s been cropped or
+ * padded.
  */
 
 /**
@@ -97,10 +100,14 @@ const processFileNow = async (
   }
 
   const preTransformFile = file;
+  /** @type {ImageEdit | undefined} */
+  let edit;
 
   if (transformations) {
     try {
-      file = await transformFile(file, transformations);
+      file = await transformFile(file, transformations, (_edit) => {
+        edit = _edit;
+      });
     } catch {
       // A HEIC image that can’t be decoded; it can’t be uploaded as is, as nothing could display it
       return { file, originalFile: undefined, oversized: false, invalid: true };
@@ -112,6 +119,7 @@ const processFileNow = async (
     originalFile: file !== preTransformFile ? preTransformFile : undefined,
     oversized: file.size > maxFileSize,
     invalid: false,
+    ...(edit ? { edit } : {}),
   };
 };
 

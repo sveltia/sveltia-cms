@@ -375,6 +375,70 @@ describe('Image Transform Functions', () => {
     expect(result.naturalHeight).toBe(600);
   });
 
+  test('transformImage should report the part of the image that’s kept', async () => {
+    const blob = new Blob(['image data'], { type: 'image/png' });
+    const { resizeCanvas } = await import('$lib/services/utils/media/image/resize');
+    const { transformImage } = await import('./transform.js');
+    const onCrop = vi.fn();
+    const size = { width: 800, height: 600 };
+
+    // Cropped to a square of half the height
+    vi.mocked(resizeCanvas).mockReturnValue({
+      scale: 0.5,
+      width: 300,
+      height: 300,
+      area: [-50, 0, 400, 300],
+    });
+    await transformImage(blob, { fit: 'cover', onCrop });
+    expect(onCrop).toHaveBeenCalledExactlyOnceWith({
+      size,
+      region: { x: 0, y: 0, width: 600, height: 600, angle: 0 },
+    });
+
+    // Padded at the top and bottom
+    vi.mocked(resizeCanvas).mockReturnValue({
+      scale: 0.5,
+      width: 400,
+      height: 400,
+      area: [0, 50, 400, 300],
+    });
+    await transformImage(blob, { fit: 'pad', onCrop });
+    expect(onCrop).toHaveBeenLastCalledWith({
+      size,
+      region: { x: 0, y: 0, width: 800, height: 800, angle: 0 },
+    });
+
+    // Less than a pixel is dropped by rounding the size
+    vi.mocked(resizeCanvas).mockReturnValue({
+      scale: 0.5,
+      width: 400,
+      height: 300,
+      area: [0, -0.4, 400, 300.8],
+    });
+    await transformImage(blob, { fit: 'crop', onCrop });
+    expect(onCrop).toHaveBeenCalledTimes(2);
+  });
+
+  test('transformImage should not report the part kept if the export fails', async () => {
+    const { exportCanvasAsBlob } = await import('$lib/services/utils/media/image/encode');
+    const { resizeCanvas } = await import('$lib/services/utils/media/image/resize');
+    const { transformImage } = await import('./transform.js');
+    const onCrop = vi.fn();
+
+    vi.mocked(exportCanvasAsBlob).mockRejectedValueOnce(new Error('Failed to encode'));
+    vi.mocked(resizeCanvas).mockReturnValue({
+      scale: 0.5,
+      width: 300,
+      height: 300,
+      area: [-50, 0, 400, 300],
+    });
+
+    await expect(transformImage(new Blob([]), { fit: 'cover', onCrop })).rejects.toThrow(
+      'Failed to encode',
+    );
+    expect(onCrop).not.toHaveBeenCalled();
+  });
+
   test('transformImage should transform image using createImageBitmap path', async () => {
     const mockBlob = new Blob(['image data'], { type: 'image/png' });
     const mockResultBlob = new Blob(['transformed'], { type: 'image/png' });

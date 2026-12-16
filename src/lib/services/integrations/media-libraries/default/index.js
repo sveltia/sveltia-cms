@@ -15,6 +15,7 @@ import { optimizeSVG, transformImage } from '$lib/services/utils/media/image/tra
 import mime from '$lib/services/utils/mime';
 
 /**
+ * @import { InternalImageTransformationOptions } from '$lib/types/private';
  * @import {
  * AssetMetadataField,
  * AssetMetadataOptions,
@@ -258,12 +259,14 @@ export const keepsFileFormat = async (file, transformations) => {
  * @param {File} file Original file.
  * @param {FileTransformations} transformations File transformation options. The options are
  * validated by the config parser, so they are used as is here.
+ * @param {InternalImageTransformationOptions['onCrop']} [onCrop] Function called with the part of
+ * an image that’s been kept, if it’s been cropped or padded.
  * @returns {Promise<File>} Transformed file, or the original file if no transformation is applied
  * or the transformation fails.
  * @throws {Error} If the file is a HEIC image to be converted that can’t be decoded. Browsers
  * other than Safari can’t display a HEIC image, so it’s not uploaded as is in that case.
  */
-export const transformFile = async (file, transformations) => {
+export const transformFile = async (file, transformations, onCrop) => {
   const [type, subType] = file.type.split('/');
 
   // Process SVG image
@@ -296,7 +299,7 @@ export const transformFile = async (file, transformations) => {
   let blob;
 
   try {
-    blob = await transformImage(file, { format, quality, width, height, fit });
+    blob = await transformImage(file, { format, quality, width, height, fit, onCrop });
   } catch (error) {
     if (sourceFormat === 'heic') {
       throw new Error('Failed to decode HEIC image', { cause: error });

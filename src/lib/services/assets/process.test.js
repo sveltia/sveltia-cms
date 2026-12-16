@@ -297,10 +297,33 @@ describe('assets/process', () => {
 
       const result = await processFile(originalFile, { transformations });
 
-      expect(vi.mocked(transformFile)).toHaveBeenCalledWith(originalFile, transformations);
+      expect(vi.mocked(transformFile)).toHaveBeenCalledWith(
+        originalFile,
+        transformations,
+        expect.any(Function),
+      );
       expect(result.file).toBe(transformedFile);
       expect(result.originalFile).toBe(originalFile);
       expect(result.oversized).toBe(false);
+      expect(result).not.toHaveProperty('edit');
+    });
+
+    it('should return what a transformation has cropped', async () => {
+      const { transformFile } = await import('$lib/services/integrations/media-libraries/default');
+      const file = new File(['content'], 'photo.jpg', { type: 'image/jpeg' });
+
+      const edit = {
+        size: { width: 400, height: 200 },
+        region: { x: 0, y: 0, width: 200, height: 200, angle: 0 },
+      };
+
+      vi.mocked(transformFile).mockImplementation(async (_file, _transformations, onCrop) => {
+        onCrop?.(edit);
+
+        return _file;
+      });
+
+      await expect(processFile(file, { transformations: {} })).resolves.toMatchObject({ edit });
     });
 
     it('should set originalFile to undefined when transformation returns the same file', async () => {

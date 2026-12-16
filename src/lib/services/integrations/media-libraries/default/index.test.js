@@ -716,12 +716,14 @@ describe('integrations/media-libraries/default', () => {
         const { transformImage } = await import('$lib/services/utils/media/image/transform');
         const file = new File([HEIC_HEADER], 'IMG_0001.HEIC', { type: 'image/heic' });
         const size = /** @type {const} */ ({ width: 1600, height: 900, fit: 'cover' });
+        const onCrop = vi.fn();
 
-        await transformFile(file, { raster_image: size });
+        await transformFile(file, { raster_image: size }, onCrop);
         expect(vi.mocked(transformImage)).toHaveBeenCalledWith(file, {
           format: 'webp',
           quality: 85,
           ...size,
+          onCrop,
         });
       });
 
