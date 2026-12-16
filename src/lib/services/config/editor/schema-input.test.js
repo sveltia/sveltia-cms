@@ -240,6 +240,9 @@ describe('getSchemaFormOptions()', () => {
 
     expect(getSchemaFormOptions('Thing')).toBe(options);
     expect(getSchemaFormOptions('Thing', { exclude: ['title'] })).toHaveLength(options.length - 1);
+    expect(getSchemaFormOptions('Thing', { include: ['title'] }).map(({ key }) => key)).toEqual([
+      'title',
+    ]);
 
     // Another schema has options of its own
     mockGetRawConfigSchema.mockReturnValue({

@@ -18,12 +18,14 @@
   import equal from 'fast-deep-equal';
   import { onMount } from 'svelte';
 
+  import AssetSettings from '$lib/components/admin/config-editor/asset-settings.svelte';
   import BackendSettings from '$lib/components/admin/config-editor/backend-settings.svelte';
   import CollectionList from '$lib/components/admin/config-editor/collection-list.svelte';
   import ConfigViewer from '$lib/components/admin/config-editor/config-viewer.svelte';
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
   import { backend } from '$lib/services/backends';
+  import { ASSET_OPTIONS } from '$lib/services/config/editor/assets';
   import { getKeptDraft, keepDraft } from '$lib/services/config/editor/draft';
   import {
     checkConfigBeforeSave,
@@ -50,11 +52,28 @@
   let { title } = $props();
 
   /**
-   * Options of the global settings that aren’t edited here: those only `CMS.init()` takes, the
-   * schema URL, `logo_url`, which `logo.src` replaces, and the backend, which could point the CMS
-   * and its sign-in at another repository or host.
+   * Options that aren’t in the Global Settings tab: those only `CMS.init()` takes, the schema URL,
+   * `logo_url`, which `logo.src` replaces, the backend, which could point the CMS and its sign-in
+   * at another repository or host, and the asset options. The last two have tabs of their own.
    */
-  const GLOBAL_EXCLUDED_OPTIONS = ['load_config_file', '$schema', 'logo_url', 'backend'];
+  const GLOBAL_EXCLUDED_OPTIONS = [
+    'load_config_file',
+    '$schema',
+    'logo_url',
+    'backend',
+    ...ASSET_OPTIONS,
+    'media_libraries',
+  ];
+
+  /**
+   * Tabs of the editor, with the keys of their labels. Each has a panel in the markup below.
+   */
+  const TABS = [
+    { id: 'global', labelKey: 'config_editor.global_settings' },
+    { id: 'assets', labelKey: 'assets' },
+    { id: 'collections', labelKey: 'config_editor.collections' },
+    { id: 'backend', labelKey: 'config_editor.backend' },
+  ];
 
   /**
    * What has been found. It’s kept raw, as the configuration in it is copied for the draft.
@@ -65,8 +84,7 @@
   let draft = $state({});
   let mismatchConfirmed = $state(false);
   let enteredPath = $state('');
-  /** @type {'global' | 'collections' | 'backend'} */
-  let selectedTab = $state('global');
+  let selectedTab = $state(TABS[0].id);
   let saving = $state(false);
   /** @type {string | undefined} */
   let saveError = $state();
@@ -280,36 +298,27 @@
         </Alert>
       {/if}
       <TabList ariaLabel={title}>
-        <Tab
-          label={_('config_editor.global_settings')}
-          selected={selectedTab === 'global'}
-          aria-controls="{formId}-global"
-          onSelect={() => {
-            selectedTab = 'global';
-          }}
-        />
-        <Tab
-          label={_('config_editor.collections')}
-          selected={selectedTab === 'collections'}
-          aria-controls="{formId}-collections"
-          onSelect={() => {
-            selectedTab = 'collections';
-          }}
-        />
-        <Tab
-          label={_('config_editor.backend')}
-          selected={selectedTab === 'backend'}
-          aria-controls="{formId}-backend"
-          onSelect={() => {
-            selectedTab = 'backend';
-          }}
-        />
+        {#each TABS as { id, labelKey } (id)}
+          <Tab
+            label={_(labelKey)}
+            selected={selectedTab === id}
+            aria-controls="{formId}-{id}"
+            onSelect={() => {
+              selectedTab = id;
+            }}
+          />
+        {/each}
       </TabList>
       <TabPanel id="{formId}-global">
         <SchemaForm definitionName="CmsConfig" target={draft} exclude={GLOBAL_EXCLUDED_OPTIONS} />
       </TabPanel>
-      <TabPanel id="{formId}-collections">
+      <TabPanel id="{formId}-assets">
         <!-- Start afresh when the draft is replaced, e.g. when the changes are discarded -->
+        {#key draft}
+          <AssetSettings config={draft} />
+        {/key}
+      </TabPanel>
+      <TabPanel id="{formId}-collections">
         {#key draft}
           <CollectionList config={draft} />
         {/key}

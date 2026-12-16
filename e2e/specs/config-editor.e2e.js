@@ -189,6 +189,39 @@ test.describe('test backend', () => {
     await expect(page.getByText(/haven’t saved yet have been restored/)).toBeVisible();
   });
 
+  test('sets how images are cropped on upload', async ({ cms, page }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await page.getByRole('tab', { name: 'Assets' }).click();
+    await expect(page.getByRole('textbox', { name: 'media_folder' })).toHaveValue(
+      BASE_CONFIG.media_folder,
+    );
+
+    const group = page.getByRole('group', { name: 'media_libraries.default.config' });
+
+    await group.getByRole('button', { name: 'transformations' }).click();
+
+    const options = group.getByRole('group', { name: 'raster_image' });
+
+    await options.getByRole('button', { name: 'raster_image' }).click();
+    await options.getByRole('spinbutton', { name: 'width' }).fill('1600');
+    await options.getByRole('spinbutton', { name: 'height' }).fill('900');
+    await options.getByRole('combobox', { name: 'fit' }).click();
+    await page.getByRole('option', { name: 'cover', exact: true }).click();
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    expect(parse((await cms.readRepo())[CONFIG_PATH]).media_libraries).toEqual({
+      default: {
+        config: { transformations: { raster_image: { width: 1600, height: 900, fit: 'cover' } } },
+      },
+    });
+  });
+
   test('shows the backend options only once the warning is confirmed', async ({ cms, page }) => {
     await cms.start({ [CONFIG_PATH]: configText });
     await openConfigSection(page);

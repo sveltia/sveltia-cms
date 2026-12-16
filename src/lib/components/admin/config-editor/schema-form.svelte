@@ -38,15 +38,26 @@
    * object, e.g. `CmsConfig`.
    * @property {Record<string, any>} target Object to edit, a deep state.
    * @property {string[]} [exclude] Options to leave out.
+   * @property {string[]} [include] Options to show. Default: all of them.
    * @property {string[]} [path] Option names leading from the target to the object the form edits,
    * for a nested form. The object is created once one of its options is set, and removed once it
    * has none.
    * @property {number} [keepDepth] How many of the objects on the path are kept even when left
    * empty, for an object chosen in a list, whose emptiness means something, e.g. `i18n: {}`.
+   * @property {number} [depth] How many forms this one is nested in. It’s not the length of the
+   * path, as the outermost form can edit an object deep in the target.
    */
 
   /** @type {Props} */
-  let { definitionName, target, exclude = [], path = [], keepDepth = 0 } = $props();
+  let {
+    definitionName,
+    target,
+    exclude = [],
+    include = undefined,
+    path = [],
+    keepDepth = 0,
+    depth = 0,
+  } = $props();
 
   /**
    * How deep forms can be nested, which stops a definition that refers to itself.
@@ -60,14 +71,14 @@
    * @returns {boolean} Result.
    */
   const canNest = (definition) =>
-    path.length < MAX_NESTING && hasSchemaFormOptions(definition, MAX_NESTING - path.length - 1);
+    depth < MAX_NESTING && hasSchemaFormOptions(definition, MAX_NESTING - depth - 1);
 
   /** @type {Record<string, any>} */
   const values = $derived(getNestedObject(target, path) ?? {});
 
   // Found once for each definition, as the schema doesn’t change; only the filtering below depends
   // on the values
-  const allOptions = $derived(getSchemaFormOptions(definitionName, { exclude }));
+  const allOptions = $derived(getSchemaFormOptions(definitionName, { exclude, include }));
 
   const options = $derived(
     allOptions.filter(({ key, kind, definition }) => {
@@ -121,7 +132,13 @@
       {#if kind === 'object' && definition}
         <div role="none" class="group">
           <Disclosure label={key} expanded={initiallyOpen.has(key)}>
-            <SchemaForm definitionName={definition} {target} path={[...path, key]} {keepDepth} />
+            <SchemaForm
+              definitionName={definition}
+              {target}
+              path={[...path, key]}
+              {keepDepth}
+              depth={depth + 1}
+            />
           </Disclosure>
         </div>
       {:else}
@@ -208,6 +225,7 @@
               {target}
               path={[...path, key]}
               keepDepth={path.length + 1}
+              depth={depth + 1}
             />
           </div>
         {/if}

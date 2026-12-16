@@ -315,13 +315,16 @@ const getAllSchemaFormOptions = (definitionName, definitions) => {
  * `EntryCollection`.
  * @param {object} [options] Options.
  * @param {string[]} [options.exclude] Property names to leave out.
+ * @param {string[]} [options.include] Property names to keep. Default: all of them.
  * @returns {SchemaFormOption[]} Options. Empty if the app was built without the schema. They’re
  * shared between the calls, so they mustn’t be changed.
  */
-export const getSchemaFormOptions = (definitionName, { exclude = [] } = {}) => {
+export const getSchemaFormOptions = (definitionName, { exclude = [], include } = {}) => {
   const options = getAllSchemaFormOptions(definitionName, getSchemaDefinitions());
 
-  return exclude.length ? options.filter(({ key }) => !exclude.includes(key)) : options;
+  return exclude.length || include
+    ? options.filter(({ key }) => !exclude.includes(key) && (!include || include.includes(key)))
+    : options;
 };
 
 /**

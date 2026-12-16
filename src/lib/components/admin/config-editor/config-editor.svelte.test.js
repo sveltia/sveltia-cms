@@ -48,6 +48,7 @@ const SCHEMA = {
         site_url: { type: 'string' },
         load_config_file: { type: 'boolean' },
         logo_url: { type: 'string' },
+        media_folder: { type: 'string' },
       },
     },
     EntryCollection: { properties: { name: { type: 'string' } } },
@@ -217,6 +218,7 @@ describe('ConfigEditor', () => {
     await expect.element(discardButton).toBeDisabled();
 
     const globalTab = page.getByRole('tab', { name: 'Global Settings' });
+    const assetsTab = page.getByRole('tab', { name: 'Assets' });
     const collectionsTab = page.getByRole('tab', { name: 'Collections' });
 
     await expect.element(globalTab).toHaveAttribute('aria-selected', 'true');
@@ -226,6 +228,14 @@ describe('ConfigEditor', () => {
       .element(page.getByRole('combobox', { name: 'load_config_file' }))
       .not.toBeInTheDocument();
     await expect.element(page.getByRole('textbox', { name: 'logo_url' })).not.toBeInTheDocument();
+
+    // The asset options have a tab of their own
+    await expect
+      .element(page.getByRole('textbox', { name: 'media_folder' }))
+      .not.toBeInTheDocument();
+    await assetsTab.click();
+    await expect.element(assetsTab).toHaveAttribute('aria-selected', 'true');
+    await expect.element(page.getByRole('textbox', { name: 'media_folder' })).toBeVisible();
 
     await collectionsTab.click();
     await expect.element(collectionsTab).toHaveAttribute('aria-selected', 'true');
