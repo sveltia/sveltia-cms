@@ -137,12 +137,14 @@ export const getNextCameraConstraints = ({ facingMode, deviceId }, cameraIds) =>
 };
 
 /**
- * Save the current frame of a video as an image.
+ * Save the current frame of a video as an image. If it can’t be encoded in the given format, like
+ * WebP in Safari, which takes a library that may fail to load, the default format of the source is
+ * used instead, as the moment may not come again.
  * @param {HTMLVideoElement} video Video element playing the stream.
  * @param {CaptureSource} source Source of the stream.
  * @param {CaptureFormat} format File format.
  * @returns {Promise<File>} Image file.
- * @throws {Error} If the image can’t be encoded in the format.
+ * @throws {Error} If the image can’t be encoded in the default format either.
  */
 export const captureFrame = async (video, source, format) => {
   const { prefix, encoding } = FILE_OPTIONS[source];
@@ -152,7 +154,21 @@ export const captureFrame = async (video, source, format) => {
 
   context.drawImage(video, 0, 0, videoWidth, videoHeight);
 
-  const blob = await exportCanvasAsFormat(canvas, { format, ...encoding });
+  const [defaultFormat] = CAPTURE_FORMATS[source];
+  /** @type {Blob} */
+  let blob;
+
+  try {
+    blob = await exportCanvasAsFormat(canvas, { format, ...encoding });
+  } catch (ex) {
+    if (format === defaultFormat) {
+      throw ex;
+    }
+
+    // eslint-disable-next-line no-console
+    console.error(ex);
+    blob = await exportCanvasAsFormat(canvas, { format: defaultFormat, ...encoding });
+  }
 
   return createImageFile(blob, prefix);
 };

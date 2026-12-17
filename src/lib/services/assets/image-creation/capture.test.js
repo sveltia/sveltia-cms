@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { env } from '$lib/services/user/env.svelte';
 import { exportCanvasAsFormat } from '$lib/services/utils/media/image/encode';
@@ -145,16 +145,10 @@ describe('getNextCameraConstraints()', () => {
 });
 
 describe('captureFrame()', () => {
-  test.each(
-    /** @type {const} */ ([
-      ['camera', 'jpeg', { quality: 92 }, /^photo-\d{8}-\d{6}\.jpg$/],
-      ['camera', 'webp', { quality: 92 }, /^photo-\d{8}-\d{6}\.webp$/],
-      ['screen', 'png', { lossless: true }, /^screenshot-\d{8}-\d{6}\.png$/],
-      ['screen', 'webp', { lossless: true }, /^screenshot-\d{8}-\d{6}\.webp$/],
-    ]),
-  )('saves a frame from the %s as %s', async (source, format, encoding, name) => {
-    const drawImage = vi.fn();
+  const drawImage = vi.fn();
+  const video = /** @type {any} */ ({ videoWidth: 640, videoHeight: 480 });
 
+  beforeEach(() => {
     vi.stubGlobal(
       'OffscreenCanvas',
       vi.fn(
@@ -167,16 +161,55 @@ describe('captureFrame()', () => {
         },
       ),
     );
+  });
+
+  test.each(
+    /** @type {const} */ ([
+      ['camera', 'jpeg', { quality: 92 }, /^photo-\d{8}-\d{6}\.jpg$/],
+      ['camera', 'webp', { quality: 92 }, /^photo-\d{8}-\d{6}\.webp$/],
+      ['screen', 'png', { lossless: true }, /^screenshot-\d{8}-\d{6}\.png$/],
+      ['screen', 'webp', { lossless: true }, /^screenshot-\d{8}-\d{6}\.webp$/],
+    ]),
+  )('saves a frame from the %s as %s', async (source, format, encoding, name) => {
     vi.mocked(exportCanvasAsFormat).mockResolvedValue(
       new Blob(['image'], { type: `image/${format}` }),
     );
 
-    const video = /** @type {any} */ ({ videoWidth: 640, videoHeight: 480 });
     const file = await captureFrame(video, source, format);
 
     expect(drawImage).toHaveBeenCalledWith(video, 0, 0, 640, 480);
     expect(vi.mocked(exportCanvasAsFormat).mock.calls[0][1]).toEqual({ format, ...encoding });
     expect(file.name).toMatch(name);
     expect(file.type).toBe(`image/${format}`);
+  });
+
+  test.each(
+    /** @type {const} */ ([
+      ['camera', 'jpeg', { quality: 92 }, /^photo-.+\.jpg$/],
+      ['screen', 'png', { lossless: true }, /^screenshot-.+\.png$/],
+    ]),
+  )('keeps a frame from the %s as %s if WebP can’t be encoded', async (...args) => {
+    const [source, format, encoding, name] = args;
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    vi.mocked(exportCanvasAsFormat)
+      .mockRejectedValueOnce(new Error('Failed to encode the image as webp'))
+      .mockResolvedValueOnce(new Blob(['image'], { type: `image/${format}` }));
+
+    const file = await captureFrame(video, source, 'webp');
+
+    expect(vi.mocked(exportCanvasAsFormat).mock.calls.map(([, options]) => options)).toEqual([
+      { format: 'webp', ...encoding },
+      { format, ...encoding },
+    ]);
+    expect(file.name).toMatch(name);
+    expect(file.type).toBe(`image/${format}`);
+    expect(error).toHaveBeenCalledOnce();
+  });
+
+  test('fails if the default format can’t be encoded', async () => {
+    vi.mocked(exportCanvasAsFormat).mockRejectedValueOnce(new Error('broken'));
+    await expect(captureFrame(video, 'camera', 'jpeg')).rejects.toThrow('broken');
+    expect(exportCanvasAsFormat).toHaveBeenCalledOnce();
   });
 });
