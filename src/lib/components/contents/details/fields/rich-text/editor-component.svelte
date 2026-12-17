@@ -832,7 +832,7 @@
     }
 
     &:focus {
-      outline-color: var(--sui-color-accent-translucent);
+      outline-color: var(--sui-focus-ring-color);
     }
 
     /* Make the input fields compact within the built-in image component */
@@ -888,7 +888,7 @@
     user-select: none;
 
     &:focus {
-      outline: 2px solid var(--sui-color-accent-translucent);
+      outline: 2px solid var(--sui-focus-ring-color);
       outline-offset: 1px;
     }
 
@@ -923,7 +923,7 @@
     }
 
     &:focus {
-      outline: 2px solid var(--sui-color-accent-translucent);
+      outline: 2px solid var(--sui-focus-ring-color);
       outline-offset: 1px;
     }
 

@@ -100,6 +100,23 @@ describe('InlinePatternComponent', () => {
     await expect.poll(() => document.querySelector('.react-preview')?.textContent).toBe('Home');
   });
 
+  test('shows the focus ring of the other controls when focused', async () => {
+    await renderComponent({});
+
+    const wrapper = /** @type {HTMLElement} */ (
+      page.getByRole('group', { name: 'Wikilink' }).element()
+    );
+
+    wrapper.focus();
+    // The same color for comparison; it’s opaque, so it stands out whatever the accent color is
+    wrapper.style.color = 'var(--sui-focus-ring-color)';
+
+    const { color, outlineColor, outlineWidth } = getComputedStyle(wrapper);
+
+    expect(outlineWidth).toBe('2px');
+    expect(outlineColor).toBe(color);
+  });
+
   test('can’t be edited without `onEdit`, only removed', async () => {
     const { onChange } = await renderComponent({});
     const wrapper = page.getByRole('group', { name: 'Wikilink' });

@@ -169,7 +169,7 @@ takes its name from it and the label as its description, while a group keeps it 
     }
 
     &:focus {
-      outline: 2px solid var(--sui-color-accent-translucent);
+      outline: 2px solid var(--sui-focus-ring-color);
       outline-offset: 1px;
     }
   }
