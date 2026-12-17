@@ -3602,6 +3602,18 @@
  */
 
 /**
+ * Default value of a custom field type, used for a field that has no `default` option in the CMS
+ * configuration, e.g. in a new entry or list item. It can be any value the control can store, or a
+ * function that receives the field configuration as an Immutable Map and returns such a value. The
+ * function can be called several times for one field, such as once for each locale, so it should
+ * return the same value for the same configuration, and it can’t be async. If it throws, the error
+ * is logged and the field is left empty. A field with `default: null` is left empty as well.
+ * @typedef {any | ((field: MapOf<CustomField>) => any)} CustomFieldDefault
+ * @see https://decapcms.org/docs/custom-widgets/#default-value
+ * @see https://sveltiacms.app/docs/api/field-types
+ */
+
+/**
  * Field type definition returned by the `CMS.getFieldType()` API. A custom field type can reuse
  * these components to build a new field type on top of an existing one, such as a Select field with
  * dynamically generated options.
@@ -3639,6 +3651,9 @@
  * summary is the text made from the List field’s `summary` option.
  * @property {CustomFieldSchema} [schema] JSON schema to validate the field type’s options in the
  * CMS configuration.
+ * @property {CustomFieldDefault} [default] Default value of a field that has no `default` option in
+ * the CMS configuration. If omitted, and the control is reused from another custom field type, the
+ * default value of that type is used.
  * @see https://decapcms.org/docs/custom-widgets/
  * @see https://sveltiacms.app/docs/api/field-types
  */

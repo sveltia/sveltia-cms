@@ -296,6 +296,22 @@ describe('CMS.registerFieldType()', () => {
       });
     });
 
+    test('registers a default value or function', () => {
+      const getDefault = () => 5;
+
+      // @ts-ignore
+      registerFieldType({ name: 'default-value', controlComponent: () => null, default: false });
+      // @ts-ignore
+      registerFieldType({
+        name: 'default-func',
+        controlComponent: () => null,
+        default: getDefault,
+      });
+
+      expect(customFieldTypeRegistry.get('default-value')?.default).toBe(false);
+      expect(customFieldTypeRegistry.get('default-func')?.default).toBe(getDefault);
+    });
+
     test('ignores the other arguments', () => {
       const controlComponent = () => null;
       const preview = () => null;

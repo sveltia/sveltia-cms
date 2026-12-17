@@ -1,3 +1,5 @@
+import { customFieldTypeRegistry } from '$lib/services/api/registries';
+import { getDefaultValueMap as getCustomFieldDefaultValueMap } from '$lib/services/contents/fields/custom/defaults';
 import { GET_DEFAULT_VALUE_MAP_FUNCTIONS } from '$lib/services/contents/fields/defaults';
 import { isFieldI18nDisabled } from '$lib/services/contents/i18n/fields';
 import { localizeDefaultValue } from '$lib/services/contents/i18n/options';
@@ -49,7 +51,9 @@ export const populateDefaultValue = ({
       ? dynamicValues[keyPath].trim() || undefined
       : undefined;
 
-  const getDefaultValue = GET_DEFAULT_VALUE_MAP_FUNCTIONS[fieldType];
+  const getDefaultValue = customFieldTypeRegistry.has(fieldType)
+    ? getCustomFieldDefaultValueMap
+    : GET_DEFAULT_VALUE_MAP_FUNCTIONS[fieldType];
 
   if (getDefaultValue) {
     /**
@@ -79,7 +83,7 @@ export const populateDefaultValue = ({
   }
 
   // Handle simple string-type fields, including the built-in `color`, `uuid`, `string` and `text`
-  // field types as well as custom field types. A falsy default like `0` or `false` is kept
+  // field types as well as unknown field types. A falsy default like `0` or `false` is kept
   content[keyPath] = dynamicValue ?? defaultValue ?? '';
 };
 

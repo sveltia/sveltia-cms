@@ -97,6 +97,17 @@ export const hasChildKeyPaths = (valueMap, keyPath) => {
 };
 
 /**
+ * Check whether the value map has the given key path, or any key path below it. A list or object
+ * loaded from a file is only stored under its child key paths.
+ * @param {FlattenedEntryContent} valueMap Flattened entry content.
+ * @param {FieldKeyPath} keyPath Key path.
+ * @returns {boolean} Result.
+ * @see {@link hasChildKeyPaths}
+ */
+export const hasKeyPath = (valueMap, keyPath) =>
+  keyPath in valueMap || hasChildKeyPaths(valueMap, keyPath);
+
+/**
  * Cache of key path indexes, keyed by the value map object. Each entry is the map’s key paths
  * sorted lexicographically and paired with their original position, so {@link getKeysByPrefix} can
  * binary-search a prefix range and still hand the matches back in insertion order.

@@ -5,6 +5,7 @@ import { SvelteMap } from 'svelte/reactivity';
  * @import {
  * AppEventListener,
  * CustomFieldControl,
+ * CustomFieldDefault,
  * CustomFieldPreview,
  * CustomFieldSchema,
  * CustomFieldSummary,
@@ -34,7 +35,7 @@ export const customPageRegistry = new SvelteMap();
 /**
  * Custom field types registered using the `CMS.registerField` API.
  * @type {Map<string, { control: CustomFieldControl | string, preview?: CustomFieldPreview,
- * summary?: CustomFieldSummary, schema?: CustomFieldSchema }>}
+ * summary?: CustomFieldSummary, schema?: CustomFieldSchema, default?: CustomFieldDefault }>}
  * @see https://decapcms.org/docs/custom-widgets/#registerwidget
  * @see https://sveltiacms.app/docs/api/field-types
  */

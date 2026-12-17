@@ -6,6 +6,7 @@ import { getKeysByPrefix } from '$lib/services/contents/entry/key-paths';
 import {
   flattenKeys,
   isPlainObject,
+  isThenable,
   unflattenKeys,
   unflattenMap,
 } from '$lib/services/utils/object';
@@ -158,8 +159,10 @@ export const getInitialComponentValues = (onInsert, context) => {
     return undefined;
   }
 
-  // A promise, or any other object with a `then` method
-  if (typeof (/** @type {any} */ (data)?.then) === 'function') {
+  if (isThenable(data)) {
+    // Avoid an unhandled rejection
+    data.then(undefined, () => undefined);
+
     // eslint-disable-next-line no-console
     console.error(
       new TypeError(

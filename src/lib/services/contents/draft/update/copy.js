@@ -8,7 +8,7 @@ import { copyFromLocaleToast, translatorApiKeyDialogState } from '$lib/services/
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
 import {
   getListItemKeyPaths,
-  hasChildKeyPaths,
+  hasKeyPath,
   isKeyPathWithin,
 } from '$lib/services/contents/entry/key-paths';
 import { RICH_TEXT_FIELD_TYPES, TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
@@ -163,7 +163,7 @@ const decodeHTMLEntities = (text) =>
  */
 export const getListItemStates = (content, keyPath) =>
   getListItemKeyPaths(keyPath).map(({ itemKeyPath }) => ({
-    exists: keyPath in content || itemKeyPath in content || hasChildKeyPaths(content, itemKeyPath),
+    exists: keyPath in content || hasKeyPath(content, itemKeyPath),
     id: content[`${itemKeyPath}.__sc_item_id`],
     originalKeyPath: content[`${itemKeyPath}.__sc_item_original_key_path`],
   }));

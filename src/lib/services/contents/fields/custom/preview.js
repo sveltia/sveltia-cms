@@ -2,7 +2,8 @@ import { getImmutable } from '$lib/services/api/immutable';
 import { getMetaDataPath } from '$lib/services/api/preview-data';
 import { isReactComponent } from '$lib/services/api/react';
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
-import { getFieldConfigMap, getPreviewData } from '$lib/services/contents/fields/custom/helpers';
+import { getFieldConfigMap } from '$lib/services/contents/fields/custom/field-config';
+import { getPreviewData } from '$lib/services/contents/fields/custom/helpers';
 
 /**
  * @import { MapOf } from 'immutable';

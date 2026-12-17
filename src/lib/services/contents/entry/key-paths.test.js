@@ -7,6 +7,7 @@ import {
   getListItemKeys,
   getWildcardKeyPathPattern,
   hasChildKeyPaths,
+  hasKeyPath,
   isKeyPathWithin,
   ITEM_INDEX_SUFFIX_REGEX,
 } from '$lib/services/contents/entry/key-paths';
@@ -190,6 +191,17 @@ describe('hasChildKeyPaths()', () => {
     expect(hasChildKeyPaths(valueMap, 'list')).toBe(false);
     valueMap['list.0.title'] = 'a';
     expect(hasChildKeyPaths(valueMap, 'list')).toBe(true);
+  });
+});
+
+describe('hasKeyPath()', () => {
+  test('tells whether the map has the given key path or one below it', () => {
+    const valueMap = { 'tags.0': 'b', title: undefined };
+
+    expect(hasKeyPath(valueMap, 'title')).toBe(true);
+    expect(hasKeyPath(valueMap, 'tags')).toBe(true);
+    expect(hasKeyPath(valueMap, 'tags.0')).toBe(true);
+    expect(hasKeyPath(valueMap, 'tag')).toBe(false);
   });
 });
 

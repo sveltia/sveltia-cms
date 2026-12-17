@@ -16,6 +16,7 @@ import {
 } from '$lib/services/contents/fields/date-time/parse';
 import { getOrCreate, getOrCreateBounded } from '$lib/services/utils/cache';
 import { stripMarkdown } from '$lib/services/utils/markdown';
+import { isThenable } from '$lib/services/utils/object';
 
 /**
  * @import { InternalLocaleCode, StringTransformation } from '$lib/types/private';
@@ -370,10 +371,9 @@ export const applyCustomTransformation = ({ method, transform, value, customArgs
       locale: locale === '_default' ? undefined : locale,
     });
 
-    // Check for any thenable, not only a native Promise
-    if (typeof (/** @type {any} */ (result)?.then) === 'function') {
+    if (isThenable(result)) {
       // Avoid an unhandled rejection
-      /** @type {PromiseLike<any>} */ (result).then(undefined, () => undefined);
+      result.then(undefined, () => undefined);
 
       throw new TypeError('The function must return a string, not a Promise');
     }

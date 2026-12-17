@@ -211,6 +211,8 @@ describe('contents/fields/rich-text/components/values', () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
       expect(getValues(async () => ({ text: 'A' }))).toBeUndefined();
+      // Vitest fails the run if the rejection is left unhandled
+      expect(getValues(() => Promise.reject(new Error('Offline')))).toBeUndefined();
       // Any thenable, not only a native promise
       expect(
         getValues(() => ({
@@ -221,7 +223,7 @@ describe('contents/fields/rich-text/components/values', () => {
           then: () => undefined,
         })),
       ).toBeUndefined();
-      expect(consoleError).toHaveBeenCalledTimes(2);
+      expect(consoleError).toHaveBeenCalledTimes(3);
       consoleError.mock.calls.forEach(([error]) => {
         expect(error).toMatchObject({ message: expect.stringContaining('must be synchronous') });
       });

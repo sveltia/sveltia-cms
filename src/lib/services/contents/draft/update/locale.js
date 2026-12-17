@@ -6,7 +6,13 @@ import { createProxy, getListItemMatcher } from '$lib/services/contents/draft/cr
 import { getRenewedUniqueValue } from '$lib/services/contents/draft/create/unique-values';
 import { getDefaultValues } from '$lib/services/contents/draft/defaults';
 import { getAliasesKey, removeAliases } from '$lib/services/contents/entry/aliases';
-import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
+import {
+  getDraftFieldArgs,
+  getField,
+  getFieldKind,
+  isFieldMultiple,
+} from '$lib/services/contents/entry/fields';
+import { getAncestorKeyPaths, hasKeyPath } from '$lib/services/contents/entry/key-paths';
 import { TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getDuplicateKeysFieldKeyPaths } from '$lib/services/contents/fields/key-value/duplicate-keys';
 import { getPairsFromContent, setPairs } from '$lib/services/contents/fields/key-value/pairs';
@@ -21,7 +27,12 @@ import {
 import { isDuplicatedField, isFieldInLocale } from '$lib/services/contents/i18n/shared-values';
 
 /**
- * @import { EntryDraft, FlattenedEntryContent, InternalLocaleCode } from '$lib/types/private';
+ * @import {
+ * EntryDraft,
+ * FlattenedEntryContent,
+ * GetFieldArgs,
+ * InternalLocaleCode,
+ * } from '$lib/types/private';
  * @import {
  * Field,
  * FieldKeyPath,
@@ -161,6 +172,80 @@ const getSourceLocale = ({ draft, targetLanguage }) => {
 };
 
 /**
+ * Leave out the default values that don’t belong to the value the source locale holds for the same
+ * field, so that merging the two doesn’t bring back what the user has removed there, e.g. the other
+ * items of a list with three default items reduced to one, the values of an object that has been
+ * removed, or those of an object or list item that is now of another type. The value of a custom or
+ * KeyValue field is taken as a whole, while an item of a List or other multi-value field held by
+ * the source locale can still take the default values of the subfields missing there.
+ * @param {object} args Arguments.
+ * @param {FlattenedEntryContent} args.content Default values for the target locale.
+ * @param {FlattenedEntryContent} args.sourceContent Content of the source locale.
+ * @param {Omit<GetFieldArgs, 'keyPath' | 'valueMap'>} args.getFieldArgs Arguments for
+ * {@link getField}, except the key path and value map.
+ * @param {FieldKeyPath} [args.keyPathPrefix] Key path of the parent Object field being populated.
+ * What the source locale holds at or above it doesn’t matter, as the object is being added to the
+ * target locale whether or not the source locale has it.
+ * @returns {FlattenedEntryContent} Remaining default values.
+ */
+const omitReplacedDefaults = ({ content, sourceContent, getFieldArgs, keyPathPrefix }) => {
+  const mergedContent = { ...content, ...sourceContent };
+
+  /**
+   * Check whether a default value goes along with what the source locale holds.
+   * @param {FieldKeyPath} keyPath Key path of the default value.
+   * @returns {boolean} Result.
+   */
+  const isApplicable = (keyPath) => {
+    const keyPaths = [...getAncestorKeyPaths(keyPath), keyPath].filter(
+      (path) => keyPathPrefix === undefined || path.startsWith(`${keyPathPrefix}.`),
+    );
+
+    /** @type {Field | undefined} */
+    let parentField;
+
+    return keyPaths.every((path, index) => {
+      const field = getField({ ...getFieldArgs, keyPath: path, valueMap: mergedContent });
+      // The key path of an item can lead to the field the item belongs to
+      const isSameField = field === parentField;
+
+      parentField = field;
+
+      if (!field) {
+        // The field only exists with the default type of the object or list item
+        return !getField({ ...getFieldArgs, keyPath: path, valueMap: content });
+      }
+
+      if (field.widget === 'keyvalue' || getFieldKind(field) === 'custom') {
+        return !hasKeyPath(sourceContent, path);
+      }
+
+      if (index === keyPaths.length - 1) {
+        return true;
+      }
+
+      // A `null` value means the optional object is collapsed
+      if (sourceContent[path] === null) {
+        return false;
+      }
+
+      return (
+        isSameField ||
+        !(field.widget === 'list' || isFieldMultiple(field)) ||
+        !hasKeyPath(sourceContent, path) ||
+        hasKeyPath(sourceContent, keyPaths[index + 1])
+      );
+    });
+  };
+
+  return Object.fromEntries(
+    Object.entries(content).filter(
+      ([keyPath]) => keyPath in sourceContent || isApplicable(keyPath),
+    ),
+  );
+};
+
+/**
  * Populate the given localized content with values from the default locale, or from another locale
  * if the default locale has no content (see `getSourceLocale()`).
  * @param {object} args Arguments.
@@ -210,7 +295,16 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
   // locale’s don’t apply to another locale
   removeAliases(sourceContent, getAliasesKey({ collection, fields }));
 
-  const newContent = { ...toRaw(content), ...sourceContent };
+  const newContent = {
+    ...omitReplacedDefaults({
+      content: toRaw(content),
+      sourceContent,
+      getFieldArgs: getDraftFieldArgs(draft),
+      keyPathPrefix,
+    }),
+    ...sourceContent,
+  };
+
   const getFieldArgs = getDraftFieldArgs(draft, { valueMap: newContent });
 
   // Process the merged content

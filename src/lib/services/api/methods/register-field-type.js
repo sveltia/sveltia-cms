@@ -23,7 +23,7 @@ import { isNonEmptyString } from '$lib/services/utils/string';
  * Registering a field type with the same name again replaces the previous one.
  * `CMS.registerWidget()` is an alias of this method for compatibility with Netlify/Decap CMS. The
  * field type can be given either as positional arguments or as a single definition object, which
- * also takes a summary component.
+ * also takes a summary component and a default value.
  * @param {string | CustomFieldTypeDefinition} name Field type name, which cannot be the name of a
  * built-in field type, or a field type definition. With a definition, the other arguments are
  * ignored.
@@ -59,6 +59,7 @@ const registerFieldType = (name, control, preview, schema) => {
     previewComponent,
     summaryComponent,
     schema: typeSchema,
+    default: defaultValue,
   } = definition;
 
   assertOption(isNonEmptyString(typeName), 'registerFieldType', 'name', 'a non-empty string');
@@ -104,6 +105,7 @@ const registerFieldType = (name, control, preview, schema) => {
     preview: previewComponent,
     summary: summaryComponent,
     schema: typeSchema,
+    default: defaultValue,
   });
   // The components are React components receiving Immutable Maps, so start loading the libraries
   // now rather than when the editor opens
