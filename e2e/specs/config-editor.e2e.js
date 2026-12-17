@@ -39,7 +39,7 @@ const openConfigSection = async (page) => {
  */
 const addEntryCollection = async (page, { name, label, folder }) => {
   await page.getByRole('tab', { name: 'Collections' }).click();
-  await page.getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Entry Collection' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Add Entry Collection' });
@@ -50,6 +50,54 @@ const addEntryCollection = async (page, { name, label, folder }) => {
   await dialog.getByRole('button', { name: 'Add' }).click();
   await expect(dialog).toBeHidden();
 };
+
+test.describe('fieldsets', () => {
+  const configText = stringify(BASE_CONFIG);
+
+  test.use({ config: configText });
+
+  test('moves fields to a fieldset and includes it in a new collection', async ({ cms, page }) => {
+    await enableDevMode(page);
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await page.getByRole('tab', { name: 'Collections' }).click();
+    await page.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
+    await page.getByRole('treeitem', { name: 'Body text' }).click();
+    await page.getByRole('button', { name: 'Extract to Fieldset' }).click();
+
+    const extractDialog = page.getByRole('dialog', { name: 'Extract to Fieldset' });
+
+    await extractDialog.getByRole('textbox', { name: 'Name' }).fill('content');
+    await extractDialog.getByRole('button', { name: 'Extract' }).click();
+    await expect(page.getByRole('treeitem', { name: 'content Fieldset' })).toBeVisible();
+
+    await addEntryCollection(page, { name: 'news', label: 'News', folder: 'content/news' });
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
+    await page.getByRole('button', { name: 'Add Field', exact: true }).click();
+
+    const addDialog = page.getByRole('dialog', { name: 'Add Field' });
+
+    await addDialog.getByRole('radio', { name: 'Fieldset' }).click();
+    await addDialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByRole('treeitem', { name: 'content Fieldset' })).toBeVisible();
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    const { fieldsets, collections } = parse((await cms.readRepo())[CONFIG_PATH]);
+
+    expect(fieldsets).toEqual({ content: [{ name: 'body', label: 'Body', widget: 'text' }] });
+    expect(collections[0].fields).toEqual([
+      { name: 'title', label: 'Title' },
+      { include: 'content' },
+    ]);
+    expect(collections[1].fields.at(-1)).toEqual({ include: 'content' });
+  });
+});
 
 test.describe('test backend', () => {
   const configText = stringify(BASE_CONFIG);
@@ -98,7 +146,7 @@ test.describe('test backend', () => {
 
     await page.getByRole('tab', { name: 'Collections' }).click();
     await page.getByRole('option', { name: 'Posts' }).click();
-    await page.getByRole('tab', { name: 'Fields' }).click();
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
 
     const tree = page.getByRole('tree', { name: 'Fields' });
     const toolbar = page.getByRole('toolbar', { name: 'Fields' });
@@ -177,7 +225,7 @@ test.describe('test backend', () => {
 
     await page.getByRole('tab', { name: 'Collections' }).click();
     await page.getByRole('option', { name: 'Posts' }).click();
-    await page.getByRole('tab', { name: 'Fields' }).click();
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
     await page.getByRole('button', { name: 'Add Field' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Add Field' });
@@ -302,7 +350,7 @@ test.describe('test backend', () => {
 
     await page.getByRole('tab', { name: 'Collections' }).click();
     await page.getByRole('option', { name: 'Posts' }).click();
-    await page.getByRole('tab', { name: 'Fields' }).click();
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
     await page
       .getByRole('tree', { name: 'Fields' })
       .getByRole('treeitem', { name: /Body/ })
@@ -340,7 +388,7 @@ test.describe('test backend', () => {
     await expect(listbox.getByRole('option')).toHaveText([/News/, /Posts/]);
 
     await listbox.getByRole('option', { name: 'Posts' }).click();
-    await page.getByRole('tab', { name: 'Fields' }).click();
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
 
     const tree = page.getByRole('tree', { name: 'Fields' });
 

@@ -22,6 +22,7 @@
   import BackendSettings from '$lib/components/admin/config-editor/backend-settings.svelte';
   import CollectionList from '$lib/components/admin/config-editor/collection-list.svelte';
   import ConfigViewer from '$lib/components/admin/config-editor/config-viewer.svelte';
+  import FieldsetList from '$lib/components/admin/config-editor/fieldset-list.svelte';
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
   import { backend } from '$lib/services/backends';
@@ -72,6 +73,7 @@
     { id: 'global', labelKey: 'config_editor.global_settings' },
     { id: 'assets', labelKey: 'assets' },
     { id: 'collections', labelKey: 'config_editor.collections' },
+    { id: 'fieldsets', labelKey: 'config_editor.fieldsets' },
     { id: 'backend', labelKey: 'config_editor.backend' },
   ];
 
@@ -85,6 +87,8 @@
   let mismatchConfirmed = $state(false);
   let enteredPath = $state('');
   let selectedTab = $state(TABS[0].id);
+  /** @type {string | undefined} */
+  let selectedFieldset = $state();
   let saving = $state(false);
   /** @type {string | undefined} */
   let saveError = $state();
@@ -320,7 +324,18 @@
       </TabPanel>
       <TabPanel id="{formId}-collections">
         {#key draft}
-          <CollectionList config={draft} />
+          <CollectionList
+            config={draft}
+            onOpenFieldset={(name) => {
+              selectedFieldset = name;
+              selectedTab = 'fieldsets';
+            }}
+          />
+        {/key}
+      </TabPanel>
+      <TabPanel id="{formId}-fieldsets">
+        {#key draft}
+          <FieldsetList config={draft} bind:selectedName={selectedFieldset} />
         {/key}
       </TabPanel>
       <TabPanel id="{formId}-backend">

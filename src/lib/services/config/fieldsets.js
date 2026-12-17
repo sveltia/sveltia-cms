@@ -1,5 +1,6 @@
 import { isObject } from '@sveltia/utils/object';
 
+import { forEachFieldHolder } from '$lib/services/config/field-holders';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { PARENT_FIELD_TYPES } from '$lib/services/contents/fields';
 
@@ -184,35 +185,13 @@ const expandItems = (items, args) => {
  */
 export const expandConfigFieldsets = (cmsConfig, collectors) => {
   const config = /** @type {Record<string, any>} */ (cmsConfig);
-  const { collections, singletons } = config;
   // Anything but a map has been reported against the JSON schema
   const fieldsets = isObject(config.fieldsets) ? config.fieldsets : {};
 
-  /**
-   * Replace the includes in the fields of a collection, index file, collection file or singleton.
-   * @param {any} holder Object holding the fields.
-   * @param {ConfigParserContext} context Context.
-   */
-  const expand = (holder, context) => {
-    if (isObject(holder) && 'fields' in holder) {
+  forEachFieldHolder(config, (holder, context) => {
+    if ('fields' in holder) {
       holder.fields = expandItems(holder.fields, { fieldsets, context, collectors });
     }
-  };
-
-  // The lists have been cleared of anything but objects
-  collections?.forEach((/** @type {any} */ collection) => {
-    const { files, index_file: indexFile } = collection;
-
-    expand(collection, { collection });
-    expand(indexFile, { collection, isIndexFile: true });
-
-    if (Array.isArray(files)) {
-      files.forEach((collectionFile) => expand(collectionFile, { collection, collectionFile }));
-    }
-  });
-
-  singletons?.forEach((/** @type {any} */ collectionFile) => {
-    expand(collectionFile, { collectionFile });
   });
 
   delete config.fieldsets;

@@ -2,14 +2,15 @@
   @component
   The fields of a collection, collection file or singleton, as a tree in which fields and the
   variable types of List and Object fields can be added, reordered and deleted, along with the
-  settings of the one selected. A fieldset include can be reordered and deleted, but its fields are
-  defined elsewhere. Deleting a field leaves its values in the content files.
+  settings of the one selected. A fieldset can be included instead of a field, and fields can be
+  moved to a new fieldset. Deleting a field leaves its values in the content files.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
   import { Button, Icon, Option, Select, Tree } from '@sveltia/ui';
 
   import AddFieldDialog from '$lib/components/admin/config-editor/add-field-dialog.svelte';
+  import ExtractFieldsetDialog from '$lib/components/admin/config-editor/extract-fieldset-dialog.svelte';
   import FieldTreeItem from '$lib/components/admin/config-editor/field-tree-item.svelte';
   import ListToolbar from '$lib/components/admin/config-editor/list-toolbar.svelte';
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
@@ -32,6 +33,13 @@
     getFieldTypeIcon,
     getFieldTypeOptions,
   } from '$lib/services/config/editor/field-types';
+  import {
+    extractFieldset,
+    getAvailableFieldsets,
+    getExtractableItems,
+    getFieldsetNames,
+    resolveIncludes,
+  } from '$lib/services/config/editor/fieldsets';
   import { moveListItemBy, moveListItemTo } from '$lib/services/config/editor/list';
   import { isFieldsetInclude } from '$lib/services/config/fieldsets';
   import { openNewTab } from '$lib/services/utils/window';
@@ -43,11 +51,15 @@
   /**
    * @typedef {object} Props
    * @property {Record<string, any>} holder Collection, collection file or singleton holding the
-   * fields, a deep state.
+   * fields, a deep state, or an object giving those of a fieldset, see `getFieldsetHolder()`.
+   * @property {Record<string, any>} config Configuration being edited, a deep state.
+   * @property {string} [fieldsetName] Name of the fieldset the fields are in, if any.
+   * @property {(name: string) => void} onOpenFieldset Function called to edit a fieldset included
+   * in the fields.
    */
 
   /** @type {Props} */
-  let { holder } = $props();
+  let { holder, config, fieldsetName, onOpenFieldset } = $props();
 
   /**
    * Node selected. Its item is a part of the holder, so it’s kept raw rather than proxied again.
@@ -60,12 +72,31 @@
    * @type {{ parent: Record<string, any>, key: 'fields' | 'types' } | undefined}
    */
   let adding = $state.raw();
+  let showExtractDialog = $state(false);
+  /**
+   * Items checked at first in the dialog moving fields to a fieldset.
+   * @type {Record<string, any>[]}
+   */
+  let initialExtractedItems = $state.raw([]);
 
   const topNodes = $derived(getFieldChildren({ item: holder, isType: true }));
   // The location changes when the item moves, which the tree doesn’t know about
   const location = $derived(selected ? findFieldLocation(holder, selected.item) : undefined);
   // The single subfield of a List field has no list to be moved in
   const listLocation = $derived(location?.key === 'field' ? undefined : location);
+  // The list holding the selected item, or the top-level one
+  const currentList = $derived(listLocation ? listLocation.list : holder.fields);
+  const isCurrentTypeList = $derived(listLocation?.key === 'types');
+  const extractableItems = $derived(getExtractableItems(currentList, isCurrentTypeList));
+  const availableFieldsets = $derived(
+    adding
+      ? getAvailableFieldsets(config, {
+          list: adding.parent[adding.key],
+          isType: adding.key === 'types',
+          currentName: fieldsetName,
+        })
+      : [],
+  );
   const childListKey = $derived(selected ? getChildListKey(selected) : undefined);
   const formId = $props.id();
   // Fields and variable types can be dragged within the list they’re in. The selection follows
@@ -90,6 +121,19 @@
   };
 
   /**
+   * Add an item to the list the dialog was opened for, and select it.
+   * @param {Record<string, any>} newItem Field, variable type or fieldset include.
+   */
+  const addItem = (newItem) => {
+    /* v8 ignore next -- the dialog is only opened along with `adding` */
+    if (adding) {
+      const { parent, key } = adding;
+
+      selected = { item: addField(parent, key, newItem), isType: key === 'types' };
+    }
+  };
+
+  /**
    * Open the dialog adding an item to the list holding the selected one, or to the top level.
    */
   const addSibling = () => {
@@ -108,6 +152,14 @@
     if (selected && childListKey) {
       openAddDialog(selected.item, childListKey);
     }
+  };
+
+  /**
+   * Open the dialog moving fields of the list the selected item is in to a new fieldset.
+   */
+  const openExtractDialog = () => {
+    initialExtractedItems = extractableItems.filter((item) => item === selected?.item);
+    showExtractDialog = true;
   };
 
   /**
@@ -157,6 +209,18 @@
         disabled={!selected || !childListKey}
         onclick={addChild}
       />
+      <Button
+        variant="ghost"
+        iconic
+        aria-label={_('config_editor.extract_fieldset')}
+        tooltip={_('config_editor.extract_fieldset')}
+        disabled={!extractableItems.length}
+        onclick={openExtractDialog}
+      >
+        {#snippet startIcon()}
+          <Icon name="stacks" />
+        {/snippet}
+      </Button>
     </ListToolbar>
     {#if topNodes.length}
       <Tree ariaLabel={_('config_editor.fields')}>
@@ -182,7 +246,20 @@
       {#key item}
         <h4>{selectedName}</h4>
         {#if isFieldsetInclude(item)}
-          <p>{_('config_editor.fieldset_description')}</p>
+          {#if getFieldsetNames(config).includes(item.include)}
+            <p>{_('config_editor.fieldset_description')}</p>
+            <div role="none">
+              <Button
+                variant="secondary"
+                label={_('config_editor.edit_fieldset')}
+                onclick={() => {
+                  onOpenFieldset(item.include);
+                }}
+              />
+            </div>
+          {:else}
+            <p>{_('config_editor.fieldset_missing')}</p>
+          {/if}
         {:else}
           {#if !isType}
             {@const type = getFieldType(item)}
@@ -240,15 +317,28 @@
 <AddFieldDialog
   bind:open={showAddDialog}
   isType={adding?.key === 'types'}
-  siblings={adding?.parent[adding.key]}
+  siblings={resolveIncludes(config, adding?.parent[adding.key])}
+  fieldsets={availableFieldsets}
   onAdd={({ name, label, type }) => {
-    /* v8 ignore next -- the dialog is only opened along with `adding` */
-    if (adding) {
-      const isType = adding.key === 'types';
-      const item = addField(adding.parent, adding.key, createField({ name, label, type, isType }));
+    addItem(createField({ name, label, type, isType: adding?.key === 'types' }));
+  }}
+  onInclude={(name) => {
+    addItem({ include: name });
+  }}
+/>
 
-      selected = { item, isType };
-    }
+<ExtractFieldsetDialog
+  bind:open={showExtractDialog}
+  {config}
+  items={extractableItems}
+  initialItems={initialExtractedItems}
+  onExtract={({ name, items }) => {
+    const isType = isCurrentTypeList;
+
+    selected = {
+      item: extractFieldset(config, { name, list: currentList, items, isType }),
+      isType,
+    };
   }}
 />
 

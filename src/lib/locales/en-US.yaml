@@ -3220,7 +3220,27 @@ config_editor:
   no_fields: There are no fields.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Fieldset
-  fieldset_description: The fields of a fieldset are defined in the `fieldsets` option of the configuration file. To change them, edit the file in a text editor.
+  fieldset_description: The fields of this fieldset are defined in the Fieldsets tab. Changing them applies wherever the fieldset is included.
+  fieldset_missing: This fieldset is not defined.
+  edit_fieldset: Edit Fieldset
+  # Fieldsets tab
+  fieldsets: Fieldsets
+  fieldsets_description: A fieldset is a set of fields that can be included in any collection or file, or in a List or Object field.
+  no_fieldsets: There are no fieldsets.
+  add_fieldset: Add Fieldset
+  rename_fieldset: Rename Fieldset
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: Delete “{$name}”?
+  delete_used_fieldset_confirm: Delete “{$name}”? Its fields are copied to the places where it’s included.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: What to Add
+  new_field: New Field
+  new_type: New Variable Type
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: Extract to Fieldset
+  extract: Extract
+  fields_to_extract: Fields to Extract
+  fields_to_extract_error: Select at least one field.
   # {$name} is the collection or singleton name
   delete_confirm: Delete “{$name}”? Its content files are kept in the repository.
   delete_divider_confirm: Delete this divider?

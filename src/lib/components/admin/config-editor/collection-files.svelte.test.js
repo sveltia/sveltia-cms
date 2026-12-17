@@ -46,7 +46,11 @@ const renderFiles = async (
   /** @type {Record<string, any>} */
   const collection = $state(initialCollection);
 
-  await render(CollectionFiles, { collection });
+  await render(CollectionFiles, {
+    collection,
+    config: { collections: [collection] },
+    onOpenFieldset: vi.fn(),
+  });
 
   return { collection };
 };

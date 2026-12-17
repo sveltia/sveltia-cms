@@ -25,10 +25,12 @@
   /**
    * @typedef {object} Props
    * @property {Record<string, any>} collection File collection, a deep state.
+   * @property {Record<string, any>} config Configuration being edited, a deep state.
+   * @property {(name: string) => void} onOpenFieldset Function called to edit a fieldset.
    */
 
   /** @type {Props} */
-  let { collection } = $props();
+  let { collection, config, onOpenFieldset } = $props();
 
   /**
    * File selected. It’s a part of the collection, so it’s kept raw rather than proxied again, and
@@ -98,7 +100,7 @@
         <h4>{getItemLabel(selectedFile)}</h4>
         <SchemaForm definitionName="CollectionFile" target={selectedFile} exclude={['fields']} />
         <h5>{_('config_editor.fields')}</h5>
-        <FieldTree holder={selectedFile} />
+        <FieldTree holder={selectedFile} {config} {onOpenFieldset} />
       {/key}
     {/if}
   </div>

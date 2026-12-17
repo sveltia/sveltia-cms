@@ -3106,7 +3106,27 @@ config_editor:
   no_fields: フィールドはありません。
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: フィールドセット
-  fieldset_description: フィールドセットのフィールドは、設定ファイルの `fieldsets` オプションで定義されています。変更するには、テキストエディターでファイルを編集してください。
+  fieldset_description: このフィールドセットのフィールドは、［フィールドセット］タブで定義されています。変更は、フィールドセットが参照されているすべての場所に適用されます。
+  fieldset_missing: このフィールドセットは定義されていません。
+  edit_fieldset: フィールドセットを編集
+  # Fieldsets tab
+  fieldsets: フィールドセット
+  fieldsets_description: フィールドセットは、コレクションやファイル、List フィールドや Object フィールドで参照できるフィールドの集まりです。
+  no_fieldsets: フィールドセットはありません。
+  add_fieldset: フィールドセットを追加
+  rename_fieldset: フィールドセットの名前を変更
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: '「{$name}」を削除しますか？'
+  delete_used_fieldset_confirm: '「{$name}」を削除しますか？フィールドは、参照されている場所にコピーされます。'
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: 追加する項目
+  new_field: 新規フィールド
+  new_type: 新規可変タイプ
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: フィールドセットに抽出
+  extract: 抽出
+  fields_to_extract: 抽出するフィールド
+  fields_to_extract_error: フィールドを 1 つ以上選択してください。
   # {$name} is the collection or singleton name
   delete_confirm: '「{$name}」を削除しますか？コンテンツファイルはリポジトリに残ります。'
   delete_divider_confirm: この区切り線を削除しますか？

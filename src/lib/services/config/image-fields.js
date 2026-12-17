@@ -1,5 +1,6 @@
 import { isObject } from '@sveltia/utils/object';
 
+import { forEachFieldHolder } from '$lib/services/config/field-holders';
 import { getSubFields } from '$lib/services/config/parser/utils/fields';
 import { PARENT_FIELD_TYPES } from '$lib/services/contents/fields';
 import {
@@ -459,16 +460,13 @@ export const expandImageFieldList = (fields, options) => {
  * @param {CmsConfig} cmsConfig Configuration. It must be a copy of the one given by the user.
  */
 export const expandConfigImageFields = (cmsConfig) => {
-  const { collections, singletons } = /** @type {any} */ (cmsConfig);
-  const options = { cmsConfig };
+  forEachFieldHolder(cmsConfig, ({ fields }) => {
+    expandImageFieldList(fields, { cmsConfig });
+  });
 
-  // The lists have been cleared of anything but objects
-  collections?.forEach((/** @type {any} */ collection) => {
-    const { fields, files, index_file: indexFile, thumbnail } = collection;
-
-    expandImageFieldList(fields, options);
-    expandImageFieldList(indexFile?.fields, options);
-    files?.forEach?.((/** @type {any} */ file) => expandImageFieldList(file.fields, options));
+  // The list has been cleared of anything but objects
+  cmsConfig.collections?.forEach((/** @type {any} */ collection) => {
+    const { fields, thumbnail } = collection;
 
     if (Array.isArray(fields) && thumbnail) {
       collection.thumbnail = Array.isArray(thumbnail)
@@ -476,8 +474,6 @@ export const expandConfigImageFields = (cmsConfig) => {
         : resolveImageKeyPath(fields, thumbnail, '*');
     }
   });
-
-  singletons?.forEach((/** @type {any} */ file) => expandImageFieldList(file.fields, options));
 };
 
 /**

@@ -63,7 +63,10 @@ const SCHEMA = {
 /**
  * Render the tree.
  * @param {Record<string, any>} [initialHolder] Collection holding the fields.
- * @returns {Promise<{ holder: Record<string, any> }>} The holder, a deep state the tree edits.
+ * @param {Record<string, any>} [fieldsets] Fieldsets.
+ * @returns {Promise<{ holder: Record<string, any>, config: Record<string, any>,
+ * onOpenFieldset: import('vitest').Mock }>} The holder and the configuration, deep states the tree
+ * edits, and the function called to edit a fieldset.
  */
 const renderTree = async (
   initialHolder = {
@@ -83,13 +86,16 @@ const renderTree = async (
       { name: 'meta', widget: 'object', fields: [{ name: 'desc', widget: 'markdown' }] },
     ],
   },
+  fieldsets = undefined,
 ) => {
   /** @type {Record<string, any>} */
-  const holder = $state(initialHolder);
+  const config = $state({ ...(fieldsets ? { fieldsets } : {}), collections: [initialHolder] });
+  const [holder] = config.collections;
+  const onOpenFieldset = vi.fn();
 
-  await render(FieldTree, { holder });
+  await render(FieldTree, { holder, config, onOpenFieldset });
 
-  return { holder };
+  return { holder, config, onOpenFieldset };
 };
 
 const tree = page.getByRole('tree', { name: 'Fields' });
@@ -510,32 +516,41 @@ describe('FieldTree', () => {
     await expect.poll(() => holder.fields[1]).toEqual({ name: 'tags', widget: 'list' });
   });
 
-  test('shows the fieldset includes, which can only be moved and deleted', async () => {
-    const { holder } = await renderTree({
-      name: 'posts',
-      fields: [
-        { include: 'seo' },
-        { name: 'title' },
-        { name: 'blocks', widget: 'list', types: [{ include: 'hero' }] },
-      ],
-    });
+  test('shows the fieldset includes, which can be moved, deleted and opened', async () => {
+    const { holder, onOpenFieldset } = await renderTree(
+      {
+        name: 'posts',
+        fields: [
+          { include: 'seo' },
+          { name: 'title' },
+          { name: 'blocks', widget: 'list', types: [{ include: 'missing' }] },
+        ],
+      },
+      { seo: [{ name: 'description' }] },
+    );
+
+    const editFieldset = page.getByRole('button', { name: 'Edit Fieldset' });
 
     await selectItem('seo Fieldset');
     await expect.element(page.getByRole('heading', { name: 'seo' })).toBeVisible();
-    await expect.element(page.getByText(/^The fields of a fieldset are defined/)).toBeVisible();
+    await expect.element(page.getByText(/^The fields of this fieldset are defined/)).toBeVisible();
     await expect.element(page.getByRole('combobox')).not.toBeInTheDocument();
     await expect.element(page.getByRole('textbox')).not.toBeInTheDocument();
     await expect.element(addSubfield).toBeDisabled();
+    await editFieldset.click();
+    expect(onOpenFieldset).toHaveBeenCalledExactlyOnceWith('seo');
 
     await moveDown.click();
     await expect
       .poll(() => holder.fields.slice(0, 2))
       .toEqual([{ name: 'title' }, { include: 'seo' }]);
 
-    // One in a list of variable types is no different
-    await selectItem('hero Fieldset');
-    await expect.element(page.getByText(/^The fields of a fieldset are defined/)).toBeVisible();
+    // One in a list of variable types is no different, but there’s nothing to open if the fieldset
+    // doesn’t exist
+    await selectItem('missing Fieldset');
+    await expect.element(page.getByText('This fieldset is not defined.')).toBeVisible();
     await expect.element(addSubfield).toBeDisabled();
+    await expect.element(editFieldset).not.toBeInTheDocument();
 
     await selectItem('seo Fieldset');
     await deleteButton.click();
@@ -544,5 +559,79 @@ describe('FieldTree', () => {
       .getByRole('button', { name: 'Delete' })
       .click();
     await expect.poll(() => getNames(holder.fields)).toEqual(['title', 'blocks']);
+  });
+
+  test('includes a fieldset in place of a new field or variable type', async () => {
+    const { holder } = await renderTree(undefined, {
+      seo: [{ name: 'description' }],
+      sections: [{ name: 'banner', widget: 'object', fields: [{ name: 'text' }] }],
+    });
+
+    await addField.click();
+
+    const dialog = page.getByRole('dialog', { name: 'Add Field' });
+
+    await dialog.getByRole('radio', { name: 'Fieldset' }).click();
+    await expect.element(dialog.getByRole('combobox')).toHaveTextContent('seo');
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect.poll(() => holder.fields.at(-1)).toEqual({ include: 'seo' });
+    await expect.element(getItem('seo Fieldset')).toHaveAttribute('aria-selected', 'true');
+
+    // The names of its fields are taken from now on
+    await addField.click();
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('description');
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect.element(dialog.getByRole('alert')).toHaveTextContent('This name is already used.');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+
+    // Only a fieldset holding Object fields can be used in a list of variable types
+    await selectItem('blocks list');
+    await addType.click();
+
+    const typeDialog = page.getByRole('dialog', { name: 'Add Variable Type' });
+
+    await typeDialog.getByRole('radio', { name: 'Fieldset' }).click();
+    await expect.element(typeDialog.getByRole('combobox')).toHaveTextContent('sections');
+    await typeDialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect.poll(() => holder.fields[3].types.at(-1)).toEqual({ include: 'sections' });
+  });
+
+  test('moves fields to a new fieldset', async () => {
+    const { holder, config } = await renderTree();
+    const extract = page.getByRole('button', { name: 'Extract to Fieldset' });
+    const dialog = page.getByRole('dialog', { name: 'Extract to Fieldset' });
+    const submit = dialog.getByRole('button', { name: 'Extract' });
+
+    // Without a selection, the top-level fields are offered, none checked
+    await extract.click();
+    await expect.poll(() => dialog.getByRole('checkbox').elements()).toHaveLength(5);
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('common');
+    await submit.click();
+    await expect.element(dialog.getByRole('alert')).toHaveTextContent('Select at least one field.');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+
+    await selectItem('body markdown');
+    await extract.click();
+    await expect.element(dialog.getByRole('checkbox', { name: 'body' })).toBeChecked();
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('common');
+    await dialog.getByRole('checkbox', { name: 'meta' }).click();
+    await dialog.getByRole('checkbox', { name: 'tags' }).click();
+    await dialog.getByRole('checkbox', { name: 'tags' }).click();
+    await submit.click();
+    await expect.element(getItem('common Fieldset')).toHaveAttribute('aria-selected', 'true');
+    expect(holder.fields[1]).toEqual({ include: 'common' });
+    expect(getNames(holder.fields)).toEqual(['title', undefined, 'tags', 'blocks']);
+    expect(getNames(config.fieldsets.common)).toEqual(['body', 'meta']);
+
+    // Variable types can be moved as well; `quote` has no subfields
+    await selectItem('Hero');
+    await extract.click();
+    await expect.poll(() => dialog.getByRole('checkbox').elements()).toHaveLength(1);
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('blocks');
+    await submit.click();
+    await expect.poll(() => holder.fields[3].types[0]).toEqual({ include: 'blocks' });
+    expect(getNames(config.fieldsets.blocks)).toEqual(['hero']);
   });
 });
