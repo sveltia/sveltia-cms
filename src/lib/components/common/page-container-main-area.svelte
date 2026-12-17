@@ -9,7 +9,9 @@
 </script>
 
 <script>
+  import AppFrame from '$lib/components/common/app-frame.svelte';
   import { mainAreaTitle } from '$lib/services/app/navigation';
+  import { env } from '$lib/services/user/env.svelte';
 
   /**
    * @import { Snippet } from 'svelte';
@@ -50,7 +52,10 @@
 
 <!-- One `main` per page: the area holding the page’s content, as opposed to the sidebar -->
 <main class="wrapper" {...rest}>
-  {@render primaryToolbar?.()}
+  <!-- The toolbar is the header of the page on a small screen, where there is no global toolbar -->
+  <AppFrame active={env.isSmallScreen}>
+    {@render primaryToolbar?.()}
+  </AppFrame>
   <div role="none" class="main-inner">
     <div role="none" class="main-inner-main">
       {@render secondaryToolbar?.()}
@@ -67,9 +72,9 @@
     flex-direction: column;
     overflow: hidden;
     height: 100%;
-    background-color: var(--sui-color-background);
 
     @media (768px <= width) {
+      background-color: var(--sui-color-background);
       view-transition-name: page-main;
     }
 
@@ -96,6 +101,7 @@
     flex: auto;
     display: flex;
     overflow: hidden;
+    background-color: var(--sui-color-background);
 
     .main-inner-main {
       flex: auto;

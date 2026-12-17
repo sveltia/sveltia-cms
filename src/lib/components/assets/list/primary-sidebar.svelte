@@ -60,7 +60,7 @@
     (!folders[index].isAssetCollection && !!folders[index + 1]?.isAssetCollection);
 </script>
 
-<nav class="primary-sidebar" aria-label={_('assets')}>
+<nav class="primary-sidebar app-frame" aria-label={_('assets')}>
   {#if env.isSmallScreen}
     <header>
       <h2>{_('assets')}</h2>

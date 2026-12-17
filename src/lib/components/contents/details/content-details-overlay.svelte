@@ -15,6 +15,7 @@
   import { sleep } from '@sveltia/utils/misc';
   import { onMount, tick, untrack } from 'svelte';
 
+  import AppFrame from '$lib/components/common/app-frame.svelte';
   import PaneInfobar from '$lib/components/common/pane-infobar.svelte';
   import PaneBody from '$lib/components/contents/details/pane-body.svelte';
   import PaneHeader from '$lib/components/contents/details/pane-header.svelte';
@@ -511,7 +512,7 @@
 
 <div
   role="group"
-  class="wrapper content-editor"
+  class="wrapper content-editor app-background"
   aria-label={_('content_editor')}
   bind:this={wrapper}
 >
@@ -530,42 +531,47 @@
     {/if}
     <Toolbar disabled={loading || (isNew && creationDisabled)} />
     {#if loading}
-      <EmptyState>
-        <div role="none">{_('loading_entries', { values: { count: 1 } })}</div>
-      </EmptyState>
+      <!-- The messages in place of the editor are directly on the background of the app -->
+      <AppFrame>
+        <EmptyState>
+          <div role="none">{_('loading_entries', { values: { count: 1 } })}</div>
+        </EmptyState>
+      </AppFrame>
     {:else if entryDraft.current === null}
       <!-- Hide the content after saving a draft -->
     {:else if notFound || (isNew && creationDisabled)}
-      <EmptyState>
-        <div role="none">
-          {#if notFound}
-            {_('entry_not_found')}
-          {:else if collectionReadonly}
-            {getReadonlyMessage('collection', { collection })}
-          {:else if !canCreate}
-            {_('creating_entries_disabled_by_admin')}
-          {:else}
-            {_('creating_entries_disabled_by_quota', { values: { quota } })}
-          {/if}
-        </div>
-        <div role="none">
-          <Button
-            variant="primary"
-            onclick={() => {
-              // The draft is gone when the entry couldn’t be found, so fall back to the collection
-              // the URL pointed at
-              const targetCollection = collectionName ?? selectedCollection.current?.name;
+      <AppFrame>
+        <EmptyState>
+          <div role="none">
+            {#if notFound}
+              {_('entry_not_found')}
+            {:else if collectionReadonly}
+              {getReadonlyMessage('collection', { collection })}
+            {:else if !canCreate}
+              {_('creating_entries_disabled_by_admin')}
+            {:else}
+              {_('creating_entries_disabled_by_quota', { values: { quota } })}
+            {/if}
+          </div>
+          <div role="none">
+            <Button
+              variant="primary"
+              onclick={() => {
+                // The draft is gone when the entry couldn’t be found, so fall back to the
+                // collection the URL pointed at
+                const targetCollection = collectionName ?? selectedCollection.current?.name;
 
-              goto(targetCollection ? getCollectionPath(targetCollection) : '/collections', {
-                replaceState: true,
-                transitionType: 'backwards',
-              });
-            }}
-          >
-            {_('back_to_collection')}
-          </Button>
-        </div>
-      </EmptyState>
+                goto(targetCollection ? getCollectionPath(targetCollection) : '/collections', {
+                  replaceState: true,
+                  transitionType: 'backwards',
+                });
+              }}
+            >
+              {_('back_to_collection')}
+            </Button>
+          </div>
+        </EmptyState>
+      </AppFrame>
     {:else}
       <OfflineIndicator />
       <RemoteChangeInfobar />

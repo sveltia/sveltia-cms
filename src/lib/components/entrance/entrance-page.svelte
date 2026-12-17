@@ -64,7 +64,7 @@
   {@html sanitizeInlineMarkdown(str, { allowedTags: ['a', 'code'] })}
 {/snippet}
 
-<div role="none" class="container">
+<div role="none" class="container app-frame">
   <div role="none" class="inner">
     <!-- The configuration isn’t loaded in an unsupported browser, and can’t be while offline, so
     the default branding is shown then -->
@@ -141,7 +141,7 @@
 </div>
 
 {#if cmsConfigLoaded.current && appTitle.current !== DEFAULT_APP_TITLE}
-  <div role="none" class="powered-by">
+  <div role="none" class="powered-by app-frame">
     {_('powered_by', { values: { name: DEFAULT_APP_TITLE } })}
   </div>
 {/if}

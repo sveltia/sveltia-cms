@@ -1,7 +1,7 @@
 import { isObject } from '@sveltia/utils/object';
 
 /**
- * @import { ThemeColor, ThemeOptions } from '$lib/types/public';
+ * @import { ThemeColorPair, ThemeOptions } from '$lib/types/public';
  */
 
 /**
@@ -22,12 +22,19 @@ const CSS_WIDE_KEYWORDS = ['inherit', 'initial', 'unset', 'revert', 'revert-laye
 const SUBSTITUTION_FUNCTION_REGEX = /(?:--[^\s()]*|\b(?:var|env|attr|if|inherit))\(/;
 
 /**
- * Design tokens of Sveltia UI set with each color option.
+ * Name of the CSS variable holding the background color of the app. It’s only set if the color is
+ * configured. See `app-theme.svelte` for the styles using it.
+ */
+export const BACKGROUND_COLOR_TOKEN = '--cms-background-color';
+
+/**
+ * Design tokens of Sveltia UI, or a variable of our own, set with each color option.
  * @type {Record<keyof NonNullable<ThemeOptions['colors']>, string>}
  */
 const COLOR_TOKENS = {
   accent: '--sui-color-accent',
   neutral: '--sui-color-neutral',
+  background: BACKGROUND_COLOR_TOKEN,
 };
 
 /**
@@ -89,19 +96,20 @@ const parseValue = (property, value) => {
 
 /**
  * Parse a color, which can be different in the light and dark themes.
- * @param {ThemeColor} color Configured color.
- * @returns {string | undefined} CSS color, or `undefined` if it isn’t valid.
+ * @param {unknown} color Configured color.
+ * @returns {ThemeColorPair | undefined} CSS color for each theme, or `undefined` if the color isn’t
+ * set or valid.
  */
-const parseColor = (color) => {
-  if (typeof color === 'string') {
-    return parseValue('color', color);
-  }
+export const parseColor = (color) => {
+  const { light, dark } = isObject(color)
+    ? /** @type {Record<string, unknown>} */ (color)
+    : { light: color, dark: color };
 
-  const [light, dark] = [color.light, color.dark].map((value) =>
+  const [lightColor, darkColor] = [light, dark].map((value) =>
     typeof value === 'string' ? parseValue('color', value) : undefined,
   );
 
-  return light && dark ? `light-dark(${light}, ${dark})` : undefined;
+  return lightColor && darkColor ? { light: lightColor, dark: darkColor } : undefined;
 };
 
 /**
@@ -142,9 +150,11 @@ export const getThemeTokens = (theme) => {
     const color = colors?.[/** @type {keyof typeof COLOR_TOKENS} */ (key)];
 
     if ((typeof color === 'string' && color) || isObject(color)) {
+      const { light, dark } = parseColor(color) ?? {};
+
       setToken(
         token,
-        parseColor(color),
+        light === dark ? light : `light-dark(${light}, ${dark})`,
         `colors.${key}`,
         typeof color === 'string' ? color : `${color.light}, ${color.dark}`,
       );

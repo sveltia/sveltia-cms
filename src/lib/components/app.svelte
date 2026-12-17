@@ -6,6 +6,7 @@
   import VisionApiKeyDialog from '$lib/components/assets/shared/vision-api-key-dialog.svelte';
   import ErrorBoundary from '$lib/components/common/error-boundary.svelte';
   import EntrancePage from '$lib/components/entrance/entrance-page.svelte';
+  import AppTheme from '$lib/components/global/app-theme.svelte';
   import CommitMessageDialog from '$lib/components/global/commit-message-dialog.svelte';
   import BackendStatusIndicator from '$lib/components/global/infobars/backend-status-indicator.svelte';
   import OfflineIndicator from '$lib/components/global/infobars/offline-indicator.svelte';
@@ -32,7 +33,6 @@
     startViewTransition,
   } from '$lib/services/app/navigation';
   import { syncServiceWorker } from '$lib/services/app/service-worker/registration';
-  import { initTheme } from '$lib/services/app/theme';
   import { backend } from '$lib/services/backends';
   import { cmsConfig, cmsConfigLoaded, DEV_SITE_URL } from '$lib/services/config';
   import { initCmsConfig } from '$lib/services/config/init';
@@ -59,9 +59,6 @@
   $effect.pre(() => {
     initUserEnvDetection();
   });
-
-  // Apply the colors, fonts and corners in the configuration once it’s loaded
-  onMount(() => initTheme());
 
   onMount(() => {
     // An outdated browser would fail while loading the configuration; the entrance page asks the
@@ -169,8 +166,10 @@
   }}
 />
 
+<AppTheme />
+
 <AppShell>
-  <div role="none" class="outer">
+  <div role="none" class="outer app-background">
     <!-- The page has a boundary of its own, so a failing page leaves the infobars and dialogs
     around it working; this one catches a failure in those -->
     <ErrorBoundary scope="page">
@@ -466,6 +465,7 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
+    background-color: var(--sui-color-background-secondary);
   }
 
   .infobars {
@@ -478,7 +478,6 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background-color: var(--sui-color-background-secondary);
   }
 
   [role='status'] {

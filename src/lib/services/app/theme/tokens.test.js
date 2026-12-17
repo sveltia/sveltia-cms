@@ -28,6 +28,13 @@ describe('getThemeTokens', () => {
     });
   });
 
+  test('takes the background color', () => {
+    expect(getThemeTokens({ colors: { background: '#1e1b4b' } })).toEqual({
+      tokens: { '--cms-background-color': '#1e1b4b' },
+      invalid: [],
+    });
+  });
+
   test('takes a color for each theme', () => {
     expect(getThemeTokens({ colors: { accent: { light: '#7c3aed', dark: '#a78bfa' } } })).toEqual({
       tokens: { '--sui-color-accent': 'light-dark(#7c3aed, #a78bfa)' },

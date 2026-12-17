@@ -204,8 +204,8 @@
           }
 
           [role='option'].dragover {
-            color: var(--sui-color-on-accent) !important;
-            background-color: var(--sui-color-accent) !important;
+            color: var(--cms-highlight-text-color) !important;
+            background-color: var(--cms-highlight-color) !important;
 
             .count {
               color: inherit;
@@ -251,8 +251,8 @@
             }
 
             &.dragover > .row {
-              color: var(--sui-color-on-accent) !important;
-              background-color: var(--sui-color-accent) !important;
+              color: var(--cms-highlight-text-color) !important;
+              background-color: var(--cms-highlight-color) !important;
 
               .count {
                 color: inherit;

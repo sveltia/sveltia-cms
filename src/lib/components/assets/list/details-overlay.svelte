@@ -134,9 +134,9 @@
   {/if}
 {/snippet}
 
-<div role="group" class="wrapper" aria-label={_('asset_editor')} bind:this={wrapper}>
+<div role="group" class="wrapper app-background" aria-label={_('asset_editor')} bind:this={wrapper}>
   {#key contentKey}
-    <Toolbar variant="primary" ariaLabel={_('primary')}>
+    <Toolbar variant="primary" class="app-frame" ariaLabel={_('primary')}>
       <BackButton aria-label={_('cancel_editing')} useShortcut={true} onclick={onBack} />
       <h2 role="none">
         <TruncatedText>
@@ -316,6 +316,8 @@
 
     .row {
       flex: auto;
+      isolation: isolate; /* keep the blurred backdrop of the preview over the background */
+      background-color: var(--sui-color-background-secondary);
       display: flex;
       overflow: hidden;
 

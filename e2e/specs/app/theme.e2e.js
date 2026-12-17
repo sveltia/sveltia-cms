@@ -3,7 +3,14 @@ import { parse, stringify } from 'yaml';
 import { expectNoViolations } from '../../fixtures/axe.js';
 import { MONOLINGUAL_CONFIG, MONOLINGUAL_FILES } from '../../fixtures/configs/monolingual.js';
 import { BASE_CONFIG, expect, test } from '../../fixtures/test.js';
-import { enableDevMode, openCollection, openConfigSection } from '../../fixtures/ui.js';
+import {
+  enableDevMode,
+  getEditor,
+  openCollection,
+  openConfigSection,
+  openEntry,
+} from '../../fixtures/ui.js';
+import { PHONE, signIn } from '../mobile/helpers.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -138,6 +145,105 @@ test.describe('with values meant to add other rules', () => {
         await expect(page.getByRole('row', { name: /^First Light/ })).toBeVisible();
         await expectNoViolations(page, { rules: ['color-contrast'] });
       });
+    });
+  });
+});
+
+test.describe('with a background color for each theme', () => {
+  test.use({
+    config: {
+      ...MONOLINGUAL_CONFIG,
+      theme: { colors: { background: { light: '#1e1b4b', dark: '#ffcc00' } } },
+    },
+  });
+
+  test('colors the header and sidebar, but not what’s shown over them', async ({ cms, page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await cms.start(MONOLINGUAL_FILES);
+
+    const background = page.locator('.app-background').first();
+    const toolbar = page.getByRole('toolbar', { name: 'Global' });
+    const button = page.getByRole('button', { name: 'Show Account Menu' });
+
+    // Painted once, with nothing in front of it
+    await expect(background).toHaveCSS('background-color', 'rgb(30, 27, 75)');
+    await expect(toolbar).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(button).toHaveCSS('color', 'color(srgb-linear 1 1 1)');
+    await button.click();
+    await expect(page.getByRole('menuitem', { name: 'Settings' })).toHaveCSS(
+      'color',
+      /^color\(srgb 0\.23/,
+    );
+    await page.keyboard.press('Escape');
+    await page.getByRole('radio', { name: 'Assets' }).hover();
+    await expect(page.getByRole('tooltip', { name: 'Assets' })).toHaveCSS(
+      'color',
+      /^color\(srgb 0\.23/,
+    );
+
+    await expect(
+      page.getByRole('tree', { name: 'Collection List' }).getByRole('treeitem').first(),
+    ).toHaveCSS('color', 'color(srgb-linear 1 1 1)');
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(background).toHaveCSS('background-color', 'rgb(255, 204, 0)');
+    await expect(button).toHaveCSS('color', 'color(srgb-linear 0 0 0)');
+
+    // So does the title bar of the installed app
+    await expect(
+      page.locator('meta[name="theme-color"][media="(prefers-color-scheme: light)"]'),
+    ).toHaveAttribute('content', 'rgb(30, 27, 75)');
+    await expect(
+      page.locator('meta[name="theme-color"][media="(prefers-color-scheme: dark)"]'),
+    ).toHaveAttribute('content', 'rgb(255, 204, 0)');
+
+    const editor = await openEntry(page, 'First Light', { collection: 'Posts' });
+
+    // The editor covers the app
+    await expect(editor).toHaveCSS('background-color', 'rgb(255, 204, 0)');
+  });
+});
+
+['#1e1b4b', '#757575', '#7c3aed', '#ffcc00', '#ffffff'].forEach((background) => {
+  test.describe(`with ${background} as the background color`, () => {
+    test.use({ config: { ...MONOLINGUAL_CONFIG, theme: { colors: { background } } } });
+
+    test('keeps the contrast of the text on the background', async ({ cms, page }) => {
+      await cms.start(MONOLINGUAL_FILES);
+      await openCollection(page, 'Posts');
+      await expectNoViolations(page, { rules: ['color-contrast'] });
+
+      const editor = await openEntry(page, 'First Light');
+
+      // Enable the Save button, as a disabled one isn’t checked
+      await editor.getByRole('textbox', { name: 'Title', exact: true }).fill('New Title');
+      await editor.getByRole('button', { name: 'Save' }).hover();
+      await expectNoViolations(page, { rules: ['color-contrast'] });
+    });
+
+    test('keeps the contrast of a message in place of the editor', async ({ cms, page }) => {
+      await cms.start(MONOLINGUAL_FILES);
+      await openCollection(page, 'Posts');
+      await page.evaluate(() => {
+        window.location.hash = '/collections/posts/entries/missing';
+      });
+      await expect(getEditor(page).getByText('Entry not found.')).toBeVisible();
+      await expectNoViolations(page, { rules: ['color-contrast'] });
+    });
+  });
+
+  test.describe(`with ${background} as the background color on a small screen`, () => {
+    test.use({ ...PHONE, config: { ...MONOLINGUAL_CONFIG, theme: { colors: { background } } } });
+
+    test('keeps the contrast of the text on the background', async ({ cms, page }) => {
+      await cms.open();
+      await expect(getSignInButton(page)).toBeVisible();
+      await expectNoViolations(page, { rules: ['color-contrast'] });
+      await cms.seed(MONOLINGUAL_FILES);
+      await signIn(page);
+      await expectNoViolations(page, { rules: ['color-contrast'] });
+      await openCollection(page, 'Posts');
+      await expectNoViolations(page, { rules: ['color-contrast'] });
     });
   });
 });

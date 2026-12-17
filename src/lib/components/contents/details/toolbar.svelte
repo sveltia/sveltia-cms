@@ -367,7 +367,7 @@
   {/if}
 {/snippet}
 
-<Toolbar variant="primary" ariaLabel={_('primary')}>
+<Toolbar variant="primary" class="app-frame" ariaLabel={_('primary')}>
   <BackButton
     aria-label={_('cancel_editing')}
     useShortcut={prefs.closeWithEscape}

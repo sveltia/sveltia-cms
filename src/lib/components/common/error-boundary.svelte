@@ -9,6 +9,7 @@
   import { _ } from '@sveltia/i18n';
   import { Alert, Button, EmptyState } from '@sveltia/ui';
 
+  import AppFrame from '$lib/components/common/app-frame.svelte';
   import { getConnectionErrorKey, onReconnect } from '$lib/services/app/connectivity';
   import { describeError } from '$lib/services/utils/error';
 
@@ -60,15 +61,18 @@
       values: { message: connectionErrorKey ? _(connectionErrorKey) : describeError(error) },
     })}
     {#if scope === 'page'}
-      <EmptyState>
-        <span role="alert" class="selectable-text" {@attach () => retryOnReconnect(error, reset)}>
-          {message}
-        </span>
-        <div role="none" class="buttons">
-          <Button variant="secondary" label={_('try_again')} onclick={reset} />
-          <Button variant="primary" label={_('reload_cms')} onclick={reload} />
-        </div>
-      </EmptyState>
+      <!-- It takes the place of the page, so it’s directly on the background of the app -->
+      <AppFrame>
+        <EmptyState>
+          <span role="alert" class="selectable-text" {@attach () => retryOnReconnect(error, reset)}>
+            {message}
+          </span>
+          <div role="none" class="buttons">
+            <Button variant="secondary" label={_('try_again')} onclick={reset} />
+            <Button variant="primary" label={_('reload_cms')} onclick={reload} />
+          </div>
+        </EmptyState>
+      </AppFrame>
     {:else}
       <!-- The field preview highlights the field in the editor when it’s clicked or Enter is
       pressed, which the button mustn’t do as well. Other keys, like Escape, are left to their

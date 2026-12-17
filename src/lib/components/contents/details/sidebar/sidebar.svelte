@@ -53,7 +53,7 @@
 
 <div role="none" class="sidebar">
   <SelectButtonGroup
-    class="tabs"
+    class="tabs app-frame"
     ariaLabel={_('entry_sidebar.sidebar_panels')}
     aria-controls={activeKey ? 'entry-sidebar-content' : undefined}
   >
@@ -106,8 +106,8 @@
     padding: 0 4px;
     min-width: 16px;
     height: 16px;
-    background-color: var(--sui-color-accent);
-    color: var(--sui-color-on-accent);
+    background-color: var(--cms-highlight-color);
+    color: var(--cms-highlight-text-color);
     font-size: 10px;
     line-height: 16px;
     text-align: center;

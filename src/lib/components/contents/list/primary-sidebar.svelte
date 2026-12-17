@@ -42,7 +42,7 @@
   );
 </script>
 
-<nav class="primary-sidebar" aria-label={_('contents')}>
+<nav class="primary-sidebar app-frame" aria-label={_('contents')}>
   {#if env.isSmallScreen}
     <header>
       <h2>{_('contents')}</h2>

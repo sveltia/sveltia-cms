@@ -3009,6 +3009,10 @@
  * @property {ThemeColor} [neutral] Color to tint the grays with, which are used for text,
  * backgrounds and borders. Only its hue and saturation matter, and the saturation is limited to
  * 15%. Default: slightly bluish.
+ * @property {ThemeColor} [background] Background color of the app, seen behind the header, the
+ * sidebar and the sign-in page. It’s also used for the title bar of the browser or the installed
+ * app where it can be colored. The text and buttons on it are black or white, whichever is easier
+ * to read. The page content has its own background. Default: none, so it’s a shade of gray.
  */
 
 /**
