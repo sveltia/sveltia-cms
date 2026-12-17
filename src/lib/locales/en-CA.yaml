@@ -896,6 +896,12 @@ offline_notice:
   remote: You’re offline. You can keep editing, but your changes can’t be saved until you’re back online.
   # With the local backend, which saves the changes to the user’s device
   local: You’re offline. Features that need an internet connection aren’t available.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: You’re offline. The content is from your last visit, and your changes can’t be saved until you’re back online.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: 'Reconnecting to {$service}…'
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: 'Couldn’t connect to {$service}. The content is from your last visit, and your changes can’t be saved yet.'
 
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
@@ -1120,6 +1126,8 @@ readonly_entry: This entry is read-only. You can view it but cannot make any cha
 readonly_asset_folder: This folder is read-only. You can view its assets but cannot make any changes.
 readonly_asset_library: The Asset Library is read-only. You can view assets but cannot make any changes. You can still upload files when editing an entry.
 readonly_branch: You don’t have permission to push to the “{$branch}” branch. You can view this content but cannot make any changes.
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: This collection can’t be edited until you’re back online, as its drafts aren’t available offline.
 readonly_role: You have view-only access. You can view content and assets but cannot make any changes.
 readonly_reference: The entry is read-only, so the reference can’t be removed.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”

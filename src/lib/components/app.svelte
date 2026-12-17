@@ -31,8 +31,9 @@
     overlayTitle,
     startViewTransition,
   } from '$lib/services/app/navigation';
+  import { syncServiceWorker } from '$lib/services/app/service-worker/registration';
   import { backend } from '$lib/services/backends';
-  import { cmsConfigLoaded, DEV_SITE_URL } from '$lib/services/config';
+  import { cmsConfig, cmsConfigLoaded, DEV_SITE_URL } from '$lib/services/config';
   import { initCmsConfig } from '$lib/services/config/init';
   import { dataLoaded } from '$lib/services/contents';
   import { user } from '$lib/services/user/account.svelte';
@@ -69,6 +70,17 @@
     }
 
     initCmsConfig(config);
+  });
+
+  // Set up the service worker once the configuration tells whether the site wants one, and again
+  // once the site data is there: the backend has been loaded by then, which the service worker may
+  // have missed on the first visit, before it took control
+  $effect(() => {
+    void dataLoaded.current;
+
+    if (cmsConfig.current) {
+      syncServiceWorker(cmsConfig.current);
+    }
   });
 
   // Listen from the start: the browser offers to install the app only once, shortly after the

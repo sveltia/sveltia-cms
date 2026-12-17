@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { TokenRefreshRefusedError } from '$lib/services/backends/git/shared/token-refresh-error';
 import { NetworkError } from '$lib/services/utils/networking';
 
 import { apiConfig, graphqlVars, isRefreshedElsewhere, refreshAccessToken } from './api';
@@ -271,6 +272,41 @@ describe('api.js', () => {
           refreshToken: 'old-refresh-token',
         }),
       ).rejects.toThrow('Token refresh failed');
+    });
+
+    it('should tell a refusal from a passing failure', async () => {
+      /**
+       * Refresh the token with the given response.
+       * @param {Response} response Response.
+       * @returns {Promise<any>} Error.
+       */
+      const refresh = (response) => {
+        vi.mocked(fetch).mockResolvedValueOnce(response);
+
+        return refreshAccessToken({
+          clientId: 'test-client-id',
+          tokenURL: 'https://api.github.com/oauth/token',
+          refreshToken: 'old-refresh-token',
+        }).catch((ex) => ex);
+      };
+
+      const refused = JSON.stringify({ error: 'bad_refresh_token' });
+
+      expect(await refresh(new Response('', { status: 400 }))).toBeInstanceOf(
+        TokenRefreshRefusedError,
+      );
+      expect(await refresh(new Response(refused))).toBeInstanceOf(TokenRefreshRefusedError);
+
+      const unavailable = await refresh(new Response('', { status: 503 }));
+
+      expect(unavailable.message).toBe('Token refresh failed');
+      expect(unavailable).not.toBeInstanceOf(TokenRefreshRefusedError);
+      expect(await refresh(new Response('', { status: 429 }))).not.toBeInstanceOf(
+        TokenRefreshRefusedError,
+      );
+      expect(await refresh(new Response('<html></html>'))).not.toBeInstanceOf(
+        TokenRefreshRefusedError,
+      );
     });
 
     it('should keep the session when a failed refresh comes back with 200 OK', async () => {

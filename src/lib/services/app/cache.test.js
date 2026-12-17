@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { clearFileCache, eraseAllData } from '$lib/services/app/cache';
 import { backend } from '$lib/services/backends';
 
+vi.mock('$lib/services/app/service-worker/registration', () => ({ syncServiceWorker: vi.fn() }));
+
 vi.mock('$lib/services/backends', () => ({
   backend: { current: null },
 }));

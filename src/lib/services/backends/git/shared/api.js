@@ -1,6 +1,7 @@
 import { _ } from '@sveltia/i18n';
 import { LocalStorage } from '@sveltia/utils/storage';
 
+import { TokenRefreshRefusedError } from '$lib/services/backends/git/shared/token-refresh-error';
 import { user } from '$lib/services/user/account.svelte';
 import { USER_STORAGE_KEY } from '$lib/services/user/constants';
 import {
@@ -95,7 +96,11 @@ const requestTokenRefresh = async ({ clientId, tokenURL, refreshToken }) => {
   });
 
   if (!response?.ok) {
-    throw new Error(_('sign_in_error.TOKEN_REFRESH_FAILED'));
+    const { status = 0 } = response ?? {};
+
+    throw status >= 400 && status < 500 && status !== 429
+      ? new TokenRefreshRefusedError()
+      : new Error(_('sign_in_error.TOKEN_REFRESH_FAILED'));
   }
 
   /** @type {Record<string, any> | undefined} */
@@ -110,7 +115,9 @@ const requestTokenRefresh = async ({ clientId, tokenURL, refreshToken }) => {
   // Some services, e.g. GitHub, report a failed refresh with `200 OK` and an `error` property, so
   // the session mustn’t be overwritten unless a new access token came back
   if (!isNonEmptyString(result?.access_token)) {
-    throw new Error(_('sign_in_error.TOKEN_REFRESH_FAILED'));
+    throw result?.error
+      ? new TokenRefreshRefusedError()
+      : new Error(_('sign_in_error.TOKEN_REFRESH_FAILED'));
   }
 
   const token = /** @type {string} */ (result?.access_token);

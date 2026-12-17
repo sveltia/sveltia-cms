@@ -885,6 +885,12 @@ offline_notice:
   remote: オフラインです。編集は続けられますが、オンラインに戻るまで変更を保存できません。
   # With the local backend, which saves the changes to the user’s device
   local: オフラインです。インターネット接続が必要な機能は利用できません。
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: オフラインです。前回アクセス時のコンテンツを表示しています。オンラインに戻るまで変更を保存できません。
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: '{$service} に再接続しています…'
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: '{$service} に接続できませんでした。前回アクセス時のコンテンツを表示しています。変更はまだ保存できません。'
 
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
@@ -1095,6 +1101,8 @@ readonly_entry: このエントリーは読み取り専用です。閲覧する�
 readonly_asset_folder: このフォルダーは読み取り専用です。アセットを閲覧することはできますが、変更することはできません。
 readonly_asset_library: アセットライブラリは読み取り専用です。アセットを閲覧することはできますが、変更することはできません。エントリーの編集時にはファイルをアップロードできます。
 readonly_branch: 「{$branch}」ブランチへのプッシュ権限がありません。このコンテンツを閲覧することはできますが、変更することはできません。
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: このコレクションの下書きはオフラインでは利用できないため、オンラインに戻るまで編集できません。
 readonly_role: 閲覧のみの権限があります。コンテンツやアセットを閲覧することはできますが、変更することはできません。
 readonly_reference: このエントリーは読み取り専用のため、参照を削除できません。
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”

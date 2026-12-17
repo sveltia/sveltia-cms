@@ -6,6 +6,7 @@ import { collectImagePropertyChanges } from '$lib/services/assets/data/image-pro
 import { getImageReplacements } from '$lib/services/assets/data/image-references';
 import { isCommitCancelled } from '$lib/services/backends/commit-prompt';
 import { isPublishingCommit } from '$lib/services/backends/git/shared/integration';
+import { ensureVerifiedSession } from '$lib/services/backends/offline-session';
 import { checkForRemoteChanges } from '$lib/services/backends/refresh';
 import { saveChanges } from '$lib/services/backends/save';
 import { getReadonlyMessage, isDraftReadonly } from '$lib/services/config/readonly';
@@ -280,6 +281,10 @@ const checkSavable = async ({ draft, useWorkflow, overwrite, publish }) => {
   if (!(await validateAndRevealErrors({ draft, enforceRequired }))) {
     throw new Error('validation_failed');
   }
+
+  // With a session started offline, the draft has been made from cached content, so the conflict
+  // check below has to wait for the latest version
+  await ensureVerifiedSession();
 
   // Bring the site data up to date before the changes are worked out from it, and refuse to save
   // over someone else’s change to this entry unless the user has said so. A workflow draft is

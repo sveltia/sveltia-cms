@@ -14,6 +14,7 @@ import { minifyComponentCss } from './scripts/vite/minify-css.js';
 import { buildNpm } from './scripts/vite/npm-build.js';
 import { copyPackageFiles, generateExtraFiles } from './scripts/vite/package-files.js';
 import { bundleSchema } from './scripts/vite/schema.js';
+import { buildServiceWorker } from './scripts/vite/service-worker.js';
 import { bundleMimeTypes, bundlePackageInfo } from './scripts/vite/virtual-modules.js';
 import svelteConfig from './svelte.config.js';
 
@@ -195,6 +196,7 @@ export default defineConfig({
     copyPackageFiles(),
     generateExtraFiles(),
     buildChunks({ resolve: SHARED_RESOLVE }),
+    buildServiceWorker({ resolve: SHARED_RESOLVE }),
     buildNpm({
       resolve: SHARED_RESOLVE,
       define: SHARED_DEFINE,

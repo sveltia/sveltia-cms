@@ -3217,6 +3217,12 @@
  * @property {LogoOptions} [logo] Site logo options.
  * @property {string} [logout_redirect_url] URL to redirect users to after logging out. Default:
  * none, so users stay on the CMS sign-in page.
+ * @property {string} [service_worker] Path to a service worker script on the site, relative to the
+ * admin page, e.g. `sw.js`, which lets the CMS start without an internet connection from the files
+ * and content it has loaded before. The script has to load the service worker of the CMS with
+ * `importScripts()`. Removing the option removes the service worker. Default: none, so the CMS
+ * can’t be started offline. See the [documentation](https://sveltiacms.app/docs/ui#working-offline)
+ * for details.
  * @property {boolean} [show_preview_links] Whether to show links to entries on the live site and
  * on deploy previews. Default: `true`.
  * @property {SlugOptions} [slug] Slug options, which apply to entry slugs and to the names of entry
