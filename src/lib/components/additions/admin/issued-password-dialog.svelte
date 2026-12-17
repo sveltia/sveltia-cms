@@ -127,7 +127,7 @@
     }
 
     dt {
-      color: var(--sui-secondary-foreground-color);
+      color: var(--sui-color-text-secondary);
     }
 
     dd {
@@ -139,7 +139,7 @@
     }
 
     code {
-      font-size: var(--sui-font-size-large);
+      font-size: var(--sui-font-size-lg);
       user-select: all;
     }
   }

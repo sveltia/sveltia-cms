@@ -84,7 +84,7 @@
     align-items: center;
     gap: 8px;
     height: 28px;
-    background-color: var(--sui-secondary-border-color);
+    background-color: var(--sui-color-border-secondary);
 
     & > div {
       display: flex;
@@ -113,7 +113,7 @@
 
         :global(button) {
           justify-content: flex-start;
-          padding: var(--sui-button-small-padding);
+          padding: var(--sui-button-sm-padding);
           width: -moz-available;
           width: -webkit-fill-available;
           width: stretch;
@@ -131,22 +131,22 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      padding: var(--sui-button-small-padding);
+      padding: var(--sui-button-sm-padding);
     }
 
     .position {
       min-width: 1.5em;
-      font-size: var(--sui-font-size-small);
+      font-size: var(--sui-font-size-sm);
       font-weight: var(--sui-font-weight-bold);
       font-variant-numeric: tabular-nums;
-      color: var(--sui-secondary-foreground-color);
+      color: var(--sui-color-text-secondary);
       text-align: center;
     }
 
     .type {
-      font-size: var(--sui-font-size-small);
+      font-size: var(--sui-font-size-sm);
       font-weight: var(--sui-font-weight-bold);
-      color: var(--sui-secondary-foreground-color);
+      color: var(--sui-color-text-secondary);
     }
   }
 </style>

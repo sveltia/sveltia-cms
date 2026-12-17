@@ -443,9 +443,9 @@
 
       input:is([type='color']:not(.sui), [type='number']) {
         border-width: 1px;
-        border-color: var(--sui-primary-border-color);
-        border-radius: var(--sui-control-medium-border-radius);
-        height: var(--sui-button-medium-height);
+        border-color: var(--sui-color-border);
+        border-radius: var(--sui-control-md-border-radius);
+        height: var(--sui-button-md-height);
         color: inherit;
         background-color: var(--sui-textbox-background-color);
       }
@@ -461,12 +461,12 @@
       input:is([type='date'], [type='datetime-local'], [type='time']):not(.sui) {
         margin: var(--sui-focus-ring-width);
         border-width: var(--sui-textbox-border-width, 1px);
-        border-color: var(--sui-primary-border-color);
-        border-radius: var(--sui-control-medium-border-radius);
+        border-color: var(--sui-color-border);
+        border-radius: var(--sui-control-md-border-radius);
         padding: var(--sui-textbox-singleline-padding);
         width: auto;
         height: var(--sui-textbox-height);
-        color: var(--sui-textbox-foreground-color);
+        color: var(--sui-textbox-color);
         background-color: var(--sui-textbox-background-color);
         font-family: var(--sui-textbox-font-family);
         font-size: var(--sui-textbox-font-size);
@@ -483,7 +483,7 @@
           [type='datetime-local'],
           [type='time']
         ):not(.sui) {
-        border-color: var(--sui-error-border-color);
+        border-color: var(--sui-color-error-border);
       }
 
       input:read-only {
@@ -499,7 +499,7 @@
   .after-input,
   .prefix,
   .suffix {
-    color: var(--sui-secondary-foreground-color);
+    color: var(--sui-color-text-secondary);
     white-space: nowrap;
   }
 
@@ -507,9 +507,9 @@
     flex: auto;
     margin-inline: var(--sui-focus-ring-width) !important;
     margin-block: var(--sui-focus-ring-width) 0 !important;
-    font-size: var(--sui-font-size-small);
-    line-height: var(--sui-line-height-compact);
-    color: var(--sui-tertiary-foreground-color);
+    font-size: var(--sui-font-size-sm);
+    line-height: var(--sui-line-height-normal);
+    color: var(--sui-color-text-tertiary);
   }
 
   .footer {

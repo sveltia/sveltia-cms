@@ -170,33 +170,33 @@ works while any of the buttons has focus. -->
     border-width: 1px;
     border-style: solid;
     border-color: var(--sui-button-tertiary-border-color, var(--sui-button-border-color));
-    border-radius: var(--sui-button-medium-border-radius);
-    color: var(--sui-button-tertiary-foreground-color, var(--sui-highlight-foreground-color));
+    border-radius: var(--sui-button-md-border-radius);
+    color: var(--sui-button-tertiary-color, var(--sui-color-text-strong));
     background-color: var(
       --sui-button-tertiary-background-color,
       var(--sui-button-background-color)
     );
     font-family: var(--sui-control-font-family);
-    font-size: var(--sui-font-size-small);
+    font-size: var(--sui-font-size-sm);
     cursor: pointer;
     transition: all 200ms;
 
     &:not(.disabled):hover {
       background-color: var(
-        --sui-button-tertiary-background-color-focus,
-        var(--sui-hover-background-color)
+        --sui-button-tertiary-background-color-hover,
+        var(--sui-color-background-hover)
       );
     }
 
     &:not(.disabled):active {
       background-color: var(
         --sui-button-tertiary-background-color-active,
-        var(--sui-active-background-color)
+        var(--sui-color-background-active)
       );
     }
 
     :global(.icon) {
-      color: var(--sui-secondary-foreground-color);
+      color: var(--sui-color-text-secondary);
       font-size: 48px;
     }
 
@@ -218,7 +218,7 @@ works while any of the buttons has focus. -->
     }
 
     &.invalid {
-      border-color: var(--sui-error-border-color);
+      border-color: var(--sui-color-error-border);
     }
   }
 

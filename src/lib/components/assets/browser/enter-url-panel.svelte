@@ -143,6 +143,6 @@
   }
 
   .status {
-    font-size: var(--sui-font-size-small);
+    font-size: var(--sui-font-size-sm);
   }
 </style>

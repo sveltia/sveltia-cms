@@ -140,7 +140,7 @@
     flex-direction: column;
     gap: 2px;
     overflow: hidden;
-    font-size: var(--sui-font-size-small);
+    font-size: var(--sui-font-size-sm);
   }
 
   /* Shown in full, as it can be selected */
@@ -163,13 +163,13 @@
     &.secondary {
       flex-direction: row;
       gap: 8px;
-      color: var(--sui-tertiary-foreground-color);
-      font-size: var(--sui-font-size-x-small);
+      color: var(--sui-color-text-tertiary);
+      font-size: var(--sui-font-size-xs);
     }
   }
 
   .date {
     flex: none;
-    color: var(--sui-tertiary-foreground-color);
+    color: var(--sui-color-text-tertiary);
   }
 </style>

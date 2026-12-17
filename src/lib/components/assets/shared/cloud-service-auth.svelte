@@ -146,7 +146,7 @@
     margin: 0 0 8px;
 
     &.error {
-      color: var(--sui-error-foreground-color);
+      color: var(--sui-color-error-text);
     }
   }
 

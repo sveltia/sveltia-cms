@@ -55,10 +55,10 @@
 
 <style>
   .name {
-    color: var(--sui-tertiary-foreground-color);
+    color: var(--sui-color-text-tertiary);
 
     :global(strong) {
-      color: var(--sui-primary-foreground-color);
+      color: var(--sui-color-text);
       font-weight: var(--sui-font-weight-normal);
     }
   }

@@ -22,12 +22,12 @@
     border-width: 1px;
     border-style: solid;
     border-radius: 12px;
-    border-color: var(--sui-error-border-color);
+    border-color: var(--sui-color-error-border);
     padding: 1px 6px;
-    background-color: var(--sui-error-background-color);
-    color: var(--sui-error-foreground-color);
-    font-size: var(--sui-font-size-x-small);
-    line-height: var(--sui-line-height-compact);
+    background-color: var(--sui-color-error-background);
+    color: var(--sui-color-error-text);
+    font-size: var(--sui-font-size-xs);
+    line-height: var(--sui-line-height-normal);
     white-space: nowrap;
   }
 </style>

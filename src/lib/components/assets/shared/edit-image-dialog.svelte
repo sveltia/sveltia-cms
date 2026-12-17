@@ -201,10 +201,10 @@
   .wrapper {
     position: relative;
     overflow: hidden;
-    border-radius: 4px;
+    border-radius: var(--sui-border-radius-md);
     height: 60dvh;
     max-height: 800px;
-    background-color: var(--sui-tertiary-background-color);
+    background-color: var(--sui-color-background-tertiary);
 
     @media (width < 768px) {
       height: 66dvh;
@@ -229,7 +229,7 @@
   .percentage {
     flex: none;
     min-width: 5ch;
-    font-size: var(--sui-font-size-small);
+    font-size: var(--sui-font-size-sm);
     font-variant-numeric: tabular-nums;
 
     /* Leave the room to the slider */

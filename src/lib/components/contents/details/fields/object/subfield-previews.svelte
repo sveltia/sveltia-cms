@@ -83,8 +83,8 @@
 <style>
   .subsection {
     margin: 16px auto;
-    border: 2px solid var(--sui-secondary-border-color);
-    border-radius: var(--sui-control-medium-border-radius);
+    border: 2px solid var(--sui-color-border-secondary);
+    border-radius: var(--sui-control-md-border-radius);
 
     :global(.title) {
       font-size: inherit;
@@ -97,9 +97,9 @@
     align-items: center;
     height: 24px;
     padding-inline: 8px;
-    color: var(--sui-secondary-foreground-color);
-    background-color: var(--sui-secondary-border-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    background-color: var(--sui-color-border-secondary);
+    font-size: var(--sui-font-size-sm);
     font-weight: var(--sui-font-weight-bold);
   }
 

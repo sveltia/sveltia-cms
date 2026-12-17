@@ -818,11 +818,11 @@
 
   .wrapper {
     border-inline-width: 2px;
-    border-color: var(--sui-secondary-border-color);
-    border-radius: var(--sui-control-medium-border-radius);
+    border-color: var(--sui-color-border-secondary);
+    border-radius: var(--sui-control-md-border-radius);
     width: 100%;
-    color: var(--sui-secondary-foreground-color); /* Reset color within a link */
-    background-color: var(--sui-primary-background-color);
+    color: var(--sui-color-text-secondary); /* Reset color within a link */
+    background-color: var(--sui-color-background);
     white-space: normal;
     -webkit-user-select: none;
     user-select: none;
@@ -832,7 +832,7 @@
     }
 
     &:focus {
-      outline-color: var(--sui-primary-accent-color-translucent);
+      outline-color: var(--sui-color-accent-translucent);
     }
 
     /* Make the input fields compact within the built-in image component */
@@ -880,15 +880,15 @@
     align-items: center;
     vertical-align: middle;
     margin-inline: 2px;
-    border-radius: var(--sui-control-medium-border-radius);
+    border-radius: var(--sui-control-md-border-radius);
     padding: 2px;
-    background-color: var(--sui-secondary-background-color);
+    background-color: var(--sui-color-background-secondary);
     white-space: normal;
     -webkit-user-select: none;
     user-select: none;
 
     &:focus {
-      outline: 2px solid var(--sui-primary-accent-color-translucent);
+      outline: 2px solid var(--sui-color-accent-translucent);
       outline-offset: 1px;
     }
 
@@ -923,7 +923,7 @@
     }
 
     &:focus {
-      outline: 2px solid var(--sui-primary-accent-color-translucent);
+      outline: 2px solid var(--sui-color-accent-translucent);
       outline-offset: 1px;
     }
 

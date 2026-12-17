@@ -195,7 +195,7 @@
   }
 
   h3 {
-    font-size: var(--sui-font-size-large);
+    font-size: var(--sui-font-size-lg);
   }
 
   ul {
@@ -208,7 +208,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    border-bottom: 1px solid var(--sui-secondary-border-color);
+    border-bottom: 1px solid var(--sui-color-border-secondary);
     padding: 8px 0;
   }
 
@@ -220,8 +220,8 @@
 
     code {
       overflow: hidden;
-      color: var(--sui-secondary-foreground-color);
-      font-size: var(--sui-font-size-small);
+      color: var(--sui-color-text-secondary);
+      font-size: var(--sui-font-size-sm);
       text-overflow: ellipsis;
       white-space: nowrap;
     }
@@ -234,8 +234,8 @@
   /* Close to the field it explains, rather than a full gap away, and lined up with its edge */
   .note {
     margin: -8px var(--sui-focus-ring-width) 0;
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
   }
 
   form > :global(.button),

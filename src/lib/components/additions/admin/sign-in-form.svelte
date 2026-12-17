@@ -357,12 +357,12 @@
   }
 
   .warning {
-    color: var(--sui-warning-foreground-color);
+    color: var(--sui-color-warning-text);
   }
 
   h3 {
     margin-top: 12px;
-    font-size: var(--sui-font-size-large);
+    font-size: var(--sui-font-size-lg);
   }
 
   .rule {
@@ -384,7 +384,7 @@
   }
 
   .note {
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
   }
 </style>

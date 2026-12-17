@@ -693,8 +693,8 @@
 
 <style>
   .save-progress {
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
     white-space: nowrap;
     min-width: 0;
     overflow: hidden;
@@ -703,10 +703,10 @@
 
   .error {
     margin-top: 8px;
-    border-radius: var(--sui-control-medium-border-radius);
+    border-radius: var(--sui-control-md-border-radius);
     padding: 12px;
-    background-color: var(--sui-secondary-background-color);
-    font-size: var(--sui-font-size-default);
+    background-color: var(--sui-color-background-secondary);
+    font-size: var(--sui-font-size-md);
     line-height: 1.5;
   }
 </style>

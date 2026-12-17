@@ -285,8 +285,8 @@
     position: absolute;
     inset: 0;
     z-index: 10;
-    border-radius: var(--sui-control-large-border-radius);
-    background-color: hsl(var(--sui-background-color-4-hsl) / 80%);
+    border-radius: var(--sui-control-lg-border-radius);
+    background-color: color-mix(in srgb, var(--sui-color-background-tertiary) 80%, transparent);
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
     text-align: center;
@@ -300,12 +300,12 @@
       justify-content: center;
       align-items: center;
       gap: 4px;
-      border: 4px dashed var(--sui-primary-accent-color);
-      border-radius: var(--sui-control-large-border-radius);
-      font-size: var(--sui-font-size-x-large);
+      border: 4px dashed var(--sui-color-accent-border);
+      border-radius: var(--sui-control-lg-border-radius);
+      font-size: var(--sui-font-size-xl);
 
       :global(.icon) {
-        color: var(--sui-secondary-foreground-color);
+        color: var(--sui-color-text-secondary);
         font-size: 48px;
       }
     }

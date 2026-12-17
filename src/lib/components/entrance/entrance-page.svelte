@@ -184,14 +184,14 @@
     }
 
     .logo ~ h1 {
-      font-size: var(--sui-font-size-xxx-large);
+      font-size: var(--sui-font-size-3xl);
     }
 
     .error {
-      border-radius: var(--sui-control-medium-border-radius);
+      border-radius: var(--sui-control-md-border-radius);
       padding: 12px;
-      background-color: var(--sui-tertiary-background-color);
-      font-size: var(--sui-font-size-default);
+      background-color: var(--sui-color-background-tertiary);
+      font-size: var(--sui-font-size-md);
       text-align: center;
       -webkit-user-select: text;
       user-select: text;
@@ -202,7 +202,7 @@
       /* `<SignIn>` also has `.message` */
       .message {
         margin: 0 0 16px;
-        font-size: var(--sui-font-size-large);
+        font-size: var(--sui-font-size-lg);
         font-weight: var(--sui-font-weight-normal);
         text-align: center;
 
@@ -225,8 +225,8 @@
   .powered-by {
     position: absolute;
     inset: auto 24px 24px;
-    color: var(--sui-tertiary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-tertiary);
+    font-size: var(--sui-font-size-sm);
     text-align: center;
   }
 </style>

@@ -227,10 +227,10 @@ a merged or read-only one, or one with no other stage to move to -->
     display: flex;
     flex-direction: column;
     gap: 4px;
-    border: 1px solid var(--sui-secondary-border-color);
-    border-radius: var(--sui-control-medium-border-radius);
+    border: 1px solid var(--sui-color-border-secondary);
+    border-radius: var(--sui-control-md-border-radius);
     padding: 8px 12px;
-    background-color: var(--sui-primary-background-color);
+    background-color: var(--sui-color-background);
     cursor: grab;
 
     &.dragging {
@@ -268,20 +268,20 @@ a merged or read-only one, or one with no other stage to move to -->
   }
 
   .collection {
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
   }
 
   .title {
-    font-size: var(--sui-font-size-default);
+    font-size: var(--sui-font-size-md);
     line-height: 1.4;
     overflow-wrap: anywhere;
   }
 
   .companions {
     margin: 0;
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
     overflow-wrap: anywhere;
   }
 
@@ -296,8 +296,8 @@ a merged or read-only one, or one with no other stage to move to -->
       align-items: center;
       gap: 6px;
       min-width: 0;
-      color: var(--sui-secondary-foreground-color);
-      font-size: var(--sui-font-size-small);
+      color: var(--sui-color-text-secondary);
+      font-size: var(--sui-font-size-sm);
     }
 
     /* Let a long user name truncate rather than push the date out of the card */

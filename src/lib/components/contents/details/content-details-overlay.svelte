@@ -637,7 +637,7 @@
     z-index: 100;
     display: flex;
     flex-direction: column;
-    background-color: var(--sui-secondary-background-color);
+    background-color: var(--sui-color-background-secondary);
   }
 
   .pane-wrapper {
@@ -664,7 +664,7 @@
     position: relative;
     flex: auto;
     border-block-start: var(--area-border); /* below the toolbar */
-    background-color: var(--sui-primary-background-color);
+    background-color: var(--sui-color-background);
 
     &:not(:only-child) {
       border-inline-end: var(--area-border); /* sidebar is present */
@@ -674,7 +674,7 @@
     :global {
       .sui.resizable-handle {
         border-inline: var(--area-border); /* between the panes */
-        background-color: var(--sui-secondary-background-color); /* same as toolbar */
+        background-color: var(--sui-color-background-secondary); /* same as toolbar */
       }
 
       /* Centred over the gutter, whose position is the first pane’s width */

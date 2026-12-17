@@ -49,7 +49,7 @@
 
     > :global(h3) {
       margin: 0 0 16px;
-      font-size: var(--sui-font-size-large);
+      font-size: var(--sui-font-size-lg);
     }
   }
 </style>

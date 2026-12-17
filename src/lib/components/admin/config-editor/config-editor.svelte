@@ -378,12 +378,12 @@
 
   :global([role='option'][data-drop='before']),
   :global([role='treeitem'][data-drop='before'] > .row) {
-    box-shadow: inset 0 2px 0 var(--sui-primary-accent-color);
+    box-shadow: inset 0 2px 0 var(--sui-color-accent-border);
   }
 
   :global([role='option'][data-drop='after']),
   :global([role='treeitem'][data-drop='after'] > .row) {
-    box-shadow: inset 0 -2px 0 var(--sui-primary-accent-color);
+    box-shadow: inset 0 -2px 0 var(--sui-color-accent-border);
   }
 
   .path-form {
@@ -396,7 +396,7 @@
 
   .file {
     margin: 0;
-    color: var(--sui-secondary-foreground-color);
+    color: var(--sui-color-text-secondary);
   }
 
   ul {

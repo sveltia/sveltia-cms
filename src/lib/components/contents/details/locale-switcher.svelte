@@ -152,11 +152,11 @@
         @media (width < 1024px) {
           min-width: 128px;
           --sui-textbox-height: 32px;
-          --sui-button-medium-height: 32px;
+          --sui-button-md-height: 32px;
         }
 
         &.error [role='combobox'] {
-          border-color: var(--sui-error-border-color);
+          border-color: var(--sui-color-error-border);
         }
       }
     }
@@ -167,7 +167,7 @@
 
     :global {
       :is(.error, .error button[data-mode='edit']) {
-        color: var(--sui-error-foreground-color) !important;
+        color: var(--sui-color-error-text) !important;
       }
     }
   }

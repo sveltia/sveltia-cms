@@ -475,7 +475,7 @@
     position: relative;
     gap: 12px;
     margin: var(--sui-focus-ring-width);
-    background-color: var(--sui-primary-background-color); /* for dragging opacity */
+    background-color: var(--sui-color-background); /* for dragging opacity */
 
     :global {
       .preview {
@@ -483,14 +483,14 @@
         width: 120px !important;
         height: 120px !important;
         border-color: var(--sui-control-border-color) !important;
-        border-radius: var(--sui-control-medium-border-radius);
+        border-radius: var(--sui-control-md-border-radius);
         padding: 8px !important;
 
         &.no-thumbnail {
           display: flex;
           align-items: center;
           justify-content: center;
-          background-color: var(--sui-secondary-background-color);
+          background-color: var(--sui-color-background-secondary);
 
           .icon {
             font-size: 64px;
@@ -509,13 +509,13 @@
 
       .note {
         margin: 4px 0;
-        color: var(--sui-secondary-foreground-color);
-        font-size: var(--sui-font-size-small);
+        color: var(--sui-color-text-secondary);
+        font-size: var(--sui-font-size-sm);
       }
 
       .path {
         @media (width < 768px) {
-          font-size: var(--sui-font-size-small);
+          font-size: var(--sui-font-size-sm);
         }
       }
     }
@@ -525,7 +525,7 @@
       border-width: 1px;
       border-style: solid;
       border-color: var(--sui-control-border-color) !important;
-      border-radius: var(--sui-control-medium-border-radius);
+      border-radius: var(--sui-control-md-border-radius);
 
       :global {
         .preview {
@@ -546,6 +546,6 @@
     gap: 4px;
     align-self: stretch;
     width: 28px;
-    background-color: var(--sui-secondary-border-color);
+    background-color: var(--sui-color-border-secondary);
   }
 </style>

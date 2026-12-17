@@ -76,7 +76,7 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    border-top: 1px solid var(--sui-secondary-border-color);
+    border-top: 1px solid var(--sui-color-border-secondary);
     padding: 12px 16px;
   }
 
@@ -88,7 +88,7 @@
 
   .hint {
     flex: auto;
-    color: var(--sui-tertiary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-tertiary);
+    font-size: var(--sui-font-size-sm);
   }
 </style>

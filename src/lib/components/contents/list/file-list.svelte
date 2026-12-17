@@ -126,10 +126,10 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      border-radius: var(--sui-control-medium-border-radius);
+      border-radius: var(--sui-control-md-border-radius);
       width: var(--icon-size);
       height: var(--icon-size);
-      background-color: var(--sui-secondary-background-color);
+      background-color: var(--sui-color-background-secondary);
     }
   }
 </style>

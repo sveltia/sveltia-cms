@@ -446,13 +446,13 @@
       /* A placeholder is often the only visible label of a search box, so it has to meet the 4.5:1
         text contrast. Sveltia UI only renders it at full strength in the high-contrast themes; the
         default themes leave it at 50% opacity, which is 2.6:1 on white. */
-      --sui-textbox-placeholder-foreground-color: var(--sui-tertiary-foreground-color);
+      --sui-textbox-placeholder-color: var(--sui-color-text-tertiary);
       --sui-textbox-placeholder-opacity: 1;
       /* Border drawn where a primary area (page content, editor panes, asset preview) meets a
         secondary one (sidebars, toolbars, the gutter between panes). The default themes tell them
         apart by background alone, so the width is zero; the high-contrast themes, which set
         `--sui-modal-border-width` to outline dialogs for the same reason, get a visible line. */
-      --area-border: var(--sui-modal-border-width) solid var(--sui-primary-border-color);
+      --area-border: var(--sui-modal-border-width) solid var(--sui-color-border);
     }
   }
 
@@ -474,7 +474,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background-color: var(--sui-secondary-background-color);
+    background-color: var(--sui-color-background-secondary);
   }
 
   [role='status'] {

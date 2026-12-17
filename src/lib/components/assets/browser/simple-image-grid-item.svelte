@@ -121,9 +121,9 @@
 
         &[aria-selected='true'] {
           .check-background {
-            border-color: var(--sui-primary-accent-color);
-            color: var(--sui-primary-accent-color-inverted);
-            background-color: var(--sui-primary-accent-color);
+            border-color: var(--sui-color-accent-border);
+            color: var(--sui-color-on-accent);
+            background-color: var(--sui-color-accent);
           }
         }
 

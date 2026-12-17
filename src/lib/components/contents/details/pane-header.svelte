@@ -275,7 +275,7 @@
 
         h3 {
           margin: 0 8px;
-          font-size: var(--sui-font-size-default);
+          font-size: var(--sui-font-size-md);
         }
       }
     }

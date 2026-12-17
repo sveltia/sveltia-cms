@@ -692,7 +692,7 @@
   .service-link,
   .selected-folder,
   .upload-destination {
-    font-size: var(--sui-font-size-small);
+    font-size: var(--sui-font-size-sm);
   }
 
   .selected-folder,

@@ -340,17 +340,17 @@ they say -->
     }
 
     h2 {
-      font-size: var(--sui-font-size-x-large);
+      font-size: var(--sui-font-size-xl);
       text-align: center;
     }
 
     h3 {
-      font-size: var(--sui-font-size-large);
+      font-size: var(--sui-font-size-lg);
     }
 
     .step {
-      color: var(--sui-secondary-foreground-color);
-      font-size: var(--sui-font-size-small);
+      color: var(--sui-color-text-secondary);
+      font-size: var(--sui-font-size-sm);
       text-align: center;
     }
 

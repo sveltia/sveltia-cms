@@ -501,7 +501,7 @@
       }
 
       pre.shiki {
-        background-color: var(--sui-code-background-color) !important;
+        background-color: var(--sui-color-background-code) !important;
       }
     }
   }

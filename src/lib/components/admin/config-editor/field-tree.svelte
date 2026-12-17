@@ -374,7 +374,7 @@
 
     h4 {
       margin: 0;
-      font-size: var(--sui-font-size-default);
+      font-size: var(--sui-font-size-md);
     }
   }
 

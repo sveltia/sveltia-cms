@@ -170,7 +170,7 @@
     padding: 4px;
 
     &:not(:first-child) {
-      border-top: 2px solid var(--sui-secondary-background-color);
+      border-top: 2px solid var(--sui-color-background-secondary);
     }
 
     h4,
@@ -181,8 +181,8 @@
 
     .summary {
       display: block;
-      color: var(--sui-secondary-foreground-color);
-      font-size: var(--sui-font-size-small);
+      color: var(--sui-color-text-secondary);
+      font-size: var(--sui-font-size-sm);
       font-weight: var(--sui-heading-font-weight);
     }
 

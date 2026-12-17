@@ -154,7 +154,7 @@ takes its name from it and the label as its description, while a group keeps it 
     display: inline-flex;
     align-items: baseline;
     vertical-align: baseline;
-    border-radius: var(--sui-control-medium-border-radius);
+    border-radius: var(--sui-control-md-border-radius);
     padding-inline: 2px;
     cursor: default;
     -webkit-user-select: none;
@@ -164,12 +164,12 @@ takes its name from it and the label as its description, while a group keeps it 
       cursor: pointer;
 
       &:hover {
-        background-color: var(--sui-hover-background-color);
+        background-color: var(--sui-color-background-hover);
       }
     }
 
     &:focus {
-      outline: 2px solid var(--sui-primary-accent-color-translucent);
+      outline: 2px solid var(--sui-color-accent-translucent);
       outline-offset: 1px;
     }
   }

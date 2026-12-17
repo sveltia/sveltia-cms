@@ -116,8 +116,8 @@
     /* Close to the field it explains, and lined up with its edge; nested to beat the container’s */
     & .note {
       margin: -8px var(--sui-focus-ring-width) 0;
-      color: var(--sui-secondary-foreground-color);
-      font-size: var(--sui-font-size-small);
+      color: var(--sui-color-text-secondary);
+      font-size: var(--sui-font-size-sm);
     }
   }
 </style>

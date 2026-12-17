@@ -198,16 +198,16 @@
 
   .group-header {
     grid-column: 1 / -1;
-    border-bottom: 1px solid var(--sui-secondary-border-color);
+    border-bottom: 1px solid var(--sui-color-border-secondary);
     padding: 4px 8px;
     font-weight: var(--sui-font-weight-bold);
-    background-color: var(--sui-secondary-background-color);
+    background-color: var(--sui-color-background-secondary);
   }
 
   .cell {
     display: flex;
     align-items: center;
-    border-bottom: 1px solid var(--sui-secondary-border-color);
+    border-bottom: 1px solid var(--sui-color-border-secondary);
     padding: 4px 8px;
     min-width: 0;
 
@@ -220,8 +220,8 @@
       position: sticky;
       inset-inline-start: 0;
       z-index: 1;
-      border-inline-end: 1px solid var(--sui-secondary-border-color);
-      background-color: var(--sui-primary-background-color);
+      border-inline-end: 1px solid var(--sui-color-border-secondary);
+      background-color: var(--sui-color-background);
     }
   }
 
@@ -229,8 +229,8 @@
     position: sticky;
     top: 0;
     z-index: 2;
-    background-color: var(--sui-primary-background-color);
-    font-size: var(--sui-font-size-small);
+    background-color: var(--sui-color-background);
+    font-size: var(--sui-font-size-sm);
     font-weight: var(--sui-font-weight-bold);
 
     &.title {

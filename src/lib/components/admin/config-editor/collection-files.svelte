@@ -141,11 +141,11 @@
     }
 
     h4 {
-      font-size: var(--sui-font-size-large);
+      font-size: var(--sui-font-size-lg);
     }
 
     h5 {
-      font-size: var(--sui-font-size-default);
+      font-size: var(--sui-font-size-md);
     }
   }
 </style>

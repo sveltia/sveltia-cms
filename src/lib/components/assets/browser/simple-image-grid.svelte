@@ -84,7 +84,7 @@
 
         .option {
           button {
-            border-radius: var(--sui-control-medium-border-radius);
+            border-radius: var(--sui-control-md-border-radius);
             padding: 4px;
             width: 100%;
             height: auto;
@@ -96,7 +96,7 @@
 
             .preview {
               flex: none;
-              border-radius: var(--sui-control-medium-border-radius);
+              border-radius: var(--sui-control-md-border-radius);
               aspect-ratio: 1 / 1;
               object-fit: contain;
             }
@@ -104,9 +104,9 @@
         }
 
         .name {
-          min-height: calc(var(--sui-font-size-default) * 2);
+          min-height: calc(var(--sui-font-size-md) * 2);
           white-space: normal;
-          line-height: var(--sui-line-height-compact);
+          line-height: var(--sui-line-height-normal);
         }
       }
 
@@ -129,7 +129,7 @@
               margin: 4px 0 12px;
               padding: 0 8px;
               width: 100%;
-              min-height: calc(var(--sui-font-size-default) * 3);
+              min-height: calc(var(--sui-font-size-md) * 3);
 
               &:empty {
                 display: none;
@@ -142,7 +142,7 @@
           outline-offset: -2px;
           outline-width: 2px !important;
           outline-style: solid;
-          outline-color: var(--sui-primary-accent-color-light);
+          outline-color: var(--sui-color-accent-border);
         }
       }
 
@@ -165,7 +165,7 @@
             outline-offset: -2px;
             outline-width: 2px !important;
             outline-style: solid;
-            outline-color: var(--sui-primary-accent-color-light);
+            outline-color: var(--sui-color-accent-border);
           }
         }
       }

@@ -312,7 +312,7 @@
     z-index: 100;
     display: flex;
     flex-direction: column;
-    background-color: var(--sui-secondary-background-color);
+    background-color: var(--sui-color-background-secondary);
 
     .row {
       flex: auto;
@@ -388,7 +388,7 @@
         }
 
         .detail {
-          background-color: var(--sui-primary-background-color);
+          background-color: var(--sui-color-background);
         }
       }
     }

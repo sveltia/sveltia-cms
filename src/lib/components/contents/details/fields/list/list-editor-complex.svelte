@@ -630,9 +630,9 @@
     flex: none;
     position: relative;
     border-width: 2px;
-    border-color: var(--sui-secondary-border-color);
-    border-radius: var(--sui-control-medium-border-radius);
-    background-color: var(--sui-primary-background-color); /* for dragging opacity */
+    border-color: var(--sui-color-border-secondary);
+    border-radius: var(--sui-control-md-border-radius);
+    background-color: var(--sui-color-background); /* for dragging opacity */
 
     /* Like the field menus, the buttons at the end of the header (Move Up/Down, options and
       remove) are shown on hover, and kept visible while a keyboard user is in the item, so the

@@ -414,7 +414,7 @@
     }
 
     &.icon {
-      border-radius: var(--sui-control-medium-border-radius);
+      border-radius: var(--sui-control-md-border-radius);
       width: var(--icon-size, 32px);
       height: var(--icon-size, 32px);
     }

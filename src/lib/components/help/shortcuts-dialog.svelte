@@ -30,7 +30,7 @@
   showOk={false}
   showCancel={false}
   showClose={true}
-  style="--sui-dialog-small-content-max-height:auto;--sui-dialog-sm-content-max-height:auto"
+  style="--sui-dialog-sm-content-max-height:auto"
   onClose={() => {
     onClose?.();
   }}
@@ -61,10 +61,10 @@
         align-items: center;
         gap: 16px;
         padding: 8px 0;
-        border-top: 1px solid var(--sui-secondary-border-color);
+        border-top: 1px solid var(--sui-color-border-secondary);
 
         &:last-child {
-          border-bottom: 1px solid var(--sui-secondary-border-color);
+          border-bottom: 1px solid var(--sui-color-border-secondary);
         }
 
         .feature {
@@ -84,12 +84,12 @@
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    border-color: var(--sui-primary-accent-color);
-    border-radius: 4px;
+    border-color: var(--sui-color-accent-border);
+    border-radius: var(--sui-border-radius-md);
     padding: 0 8px;
     height: 32px;
     min-width: 32px;
-    background-color: var(--sui-tertiary-background-color);
+    background-color: var(--sui-color-background-tertiary);
     font-family: var(--sui-control-font-family);
     font-size: var(--sui-control-font-size);
     line-height: var(--sui-control-line-height);

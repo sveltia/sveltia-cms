@@ -91,8 +91,8 @@
 
 <style>
   :global(.sui.menuitem.variable-type-described) {
-    --sui-menuitem-height: auto;
-    --sui-menuitem-padding: 8px 16px;
+    --sui-menu-item-height: auto;
+    --sui-menu-item-padding: 8px 16px;
 
     :global(.content) {
       display: flex;
@@ -105,9 +105,9 @@
     max-width: 320px;
     white-space: normal;
     text-align: start;
-    font-size: var(--sui-font-size-small);
-    line-height: var(--sui-line-height-compact);
-    color: var(--sui-tertiary-foreground-color);
+    font-size: var(--sui-font-size-sm);
+    line-height: var(--sui-line-height-normal);
+    color: var(--sui-color-text-tertiary);
   }
 
   :global(button:hover) .type-description {

@@ -272,7 +272,7 @@
 
   .form.nested {
     margin-block-start: 8px;
-    border-inline-start: 1px solid var(--sui-secondary-border-color);
+    border-inline-start: 1px solid var(--sui-color-border-secondary);
     padding-inline-start: 16px;
   }
 

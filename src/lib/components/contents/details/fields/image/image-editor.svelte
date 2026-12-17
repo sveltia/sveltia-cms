@@ -157,8 +157,8 @@
   /* The image and its properties belong together, like the subfields of a list item */
   .card {
     border-width: 2px;
-    border-color: var(--sui-secondary-border-color);
-    border-radius: var(--sui-control-medium-border-radius);
+    border-color: var(--sui-color-border-secondary);
+    border-radius: var(--sui-control-md-border-radius);
 
     .source {
       position: relative;
@@ -169,7 +169,7 @@
         position: absolute;
         inset: auto var(--field-editor-padding) 0;
         height: 1px;
-        background-color: var(--sui-tertiary-background-color);
+        background-color: var(--sui-color-background-tertiary);
         content: '';
       }
     }

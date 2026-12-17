@@ -367,8 +367,8 @@
 <style>
   .wrapper {
     border-inline-width: 2px;
-    border-color: var(--sui-secondary-border-color);
-    border-radius: var(--sui-control-medium-border-radius);
+    border-color: var(--sui-color-border-secondary);
+    border-radius: var(--sui-control-md-border-radius);
 
     &.expanded,
     &:has(:global(.summary)) {

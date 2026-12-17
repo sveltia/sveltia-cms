@@ -152,8 +152,8 @@
     gap: 0 8px;
     position: sticky;
     z-index: 10;
-    background-color: var(--sui-primary-background-color);
-    min-height: var(--sui-secondary-toolbar-size);
+    background-color: var(--sui-color-background);
+    min-height: var(--sui-toolbar-secondary-size);
 
     &.top {
       /* Below the sticky toolbars of the rich text editors the field is in, if any */

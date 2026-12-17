@@ -550,23 +550,23 @@
 
   :global(.leaflet-container) {
     font-family: inherit !important;
-    font-size: var(--sui-font-size-small) !important;
+    font-size: var(--sui-font-size-sm) !important;
   }
 
   :global(.leaflet-container a) {
-    color: var(--sui-primary-accent-color-text) !important;
+    color: var(--sui-color-accent-text) !important;
     text-decoration: none !important;
   }
 
   :global(.leaflet-bar a) {
     border-color: var(--sui-button-border-color) !important;
-    color: var(--sui-secondary-foreground-color) !important;
+    color: var(--sui-color-text-secondary) !important;
     background-color: var(--sui-button-background-color) !important;
   }
 
   :global(.leaflet-control) {
-    color: var(--sui-secondary-foreground-color) !important;
-    background-color: var(--sui-secondary-background-color-translucent) !important;
+    color: var(--sui-color-text-secondary) !important;
+    background-color: var(--sui-color-background-secondary-translucent) !important;
   }
 
   :global(.leaflet-control-attribution) {

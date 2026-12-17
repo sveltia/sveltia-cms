@@ -249,11 +249,11 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    border-color: var(--sui-info-border-color);
-    border-radius: 4px;
+    border-color: var(--sui-color-info-border);
+    border-radius: var(--sui-border-radius-md);
     padding: 2px 6px;
-    color: var(--sui-info-foreground-color);
-    background-color: var(--sui-info-background-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-info-text);
+    background-color: var(--sui-color-info-background);
+    font-size: var(--sui-font-size-sm);
   }
 </style>

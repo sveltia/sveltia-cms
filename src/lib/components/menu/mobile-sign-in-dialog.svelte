@@ -49,7 +49,7 @@
   showOk={false}
   showCancel={false}
   showClose={true}
-  style="--sui-dialog-small-content-max-height:auto;--sui-dialog-sm-content-max-height:auto"
+  style="--sui-dialog-sm-content-max-height:auto"
 >
   <div>{_('sign_in_with_mobile_instruction')}</div>
   <canvas bind:this={canvas}></canvas>

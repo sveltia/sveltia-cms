@@ -132,8 +132,8 @@
     }
 
     :global(.error) {
-      color: var(--sui-error-foreground-color);
-      font-size: var(--sui-font-size-small);
+      color: var(--sui-color-error-text);
+      font-size: var(--sui-font-size-sm);
     }
   }
 </style>

@@ -92,8 +92,8 @@
 
   h3 {
     padding: 8px 16px;
-    background-color: var(--sui-tertiary-background-color);
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-normal);
+    background-color: var(--sui-color-background-tertiary);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-md);
   }
 </style>

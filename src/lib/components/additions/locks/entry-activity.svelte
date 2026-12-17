@@ -45,15 +45,15 @@
     display: inline-flex;
     align-items: center;
     vertical-align: middle;
-    color: var(--sui-info-foreground-color);
+    color: var(--sui-color-info-text);
   }
 
   .readers {
     gap: 2px;
-    color: var(--sui-secondary-foreground-color);
+    color: var(--sui-color-text-secondary);
   }
 
   .count {
-    font-size: var(--sui-font-size-small);
+    font-size: var(--sui-font-size-sm);
   }
 </style>

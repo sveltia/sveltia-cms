@@ -500,8 +500,8 @@
     display: flex;
     flex-direction: column;
     max-height: 33%;
-    border-block-start: 1px solid var(--sui-secondary-border-color);
-    background-color: var(--sui-primary-background-color);
+    border-block-start: 1px solid var(--sui-color-border-secondary);
+    background-color: var(--sui-color-background);
 
     :global {
       .group {
@@ -516,10 +516,10 @@
       align-items: center;
       padding: 0 16px;
       height: 40px;
-      background-color: var(--sui-tertiary-background-color);
+      background-color: var(--sui-color-background-tertiary);
 
       h3 {
-        font-size: var(--sui-font-size-x-large);
+        font-size: var(--sui-font-size-xl);
       }
     }
 
@@ -541,7 +541,7 @@
     flex: auto;
     display: flex;
     gap: 4px;
-    background-color: var(--sui-secondary-background-color); /* same as toolbar */
+    background-color: var(--sui-color-background-secondary); /* same as toolbar */
 
     @media (width < 768px) {
       flex-direction: column;
@@ -554,7 +554,7 @@
         display: flex;
         flex-direction: column;
         width: calc(100% / var(--column-count));
-        background-color: var(--sui-primary-background-color);
+        background-color: var(--sui-color-background);
 
         @media (width < 768px) {
           width: 100%;
@@ -569,10 +569,10 @@
       align-items: center;
       padding: 0 16px;
       height: 40px;
-      background-color: var(--sui-tertiary-background-color);
+      background-color: var(--sui-color-background-tertiary);
 
       h3 {
-        font-size: var(--sui-font-size-x-large);
+        font-size: var(--sui-font-size-xl);
       }
     }
 
@@ -585,7 +585,7 @@
       overflow-y: auto;
 
       &.drop-target {
-        background-color: var(--sui-selected-background-color);
+        background-color: var(--sui-color-background-selected);
       }
     }
   }

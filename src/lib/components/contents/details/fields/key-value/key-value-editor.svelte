@@ -432,8 +432,8 @@
 
   th {
     padding-block: 4px;
-    color: var(--sui-tertiary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-tertiary);
+    font-size: var(--sui-font-size-sm);
     font-weight: var(--sui-font-weight-normal);
     text-align: start;
 

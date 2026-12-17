@@ -45,7 +45,7 @@
 
   /* Overlapping, each with a ring in the background color to tell them apart */
   .viewers :global(.stacked) {
-    border: 2px solid var(--sui-primary-background-color);
+    border: 2px solid var(--sui-color-background);
 
     &:not(:first-child) {
       margin-inline-start: -8px;

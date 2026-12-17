@@ -144,7 +144,7 @@
     padding: 4px 8px;
     width: max-content;
     max-width: calc(100% - 16px);
-    background-color: var(--sui-secondary-background-color);
+    background-color: var(--sui-color-background-secondary);
     box-shadow: 0 4px 12px var(--sui-popup-shadow-color);
     --sui-textbox-singleline-min-width: 0;
 

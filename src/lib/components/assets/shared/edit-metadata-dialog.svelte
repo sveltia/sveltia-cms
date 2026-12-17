@@ -318,7 +318,7 @@
       display: flex;
       align-items: center;
       gap: 4px;
-      min-height: var(--sui-button-small-height);
+      min-height: var(--sui-button-sm-height);
       margin-block-end: 4px;
       font-weight: var(--sui-font-weight-bold);
     }
@@ -338,7 +338,7 @@
 
   .hint {
     margin-block-start: 4px;
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
   }
 </style>

@@ -58,7 +58,7 @@
     flex-direction: column;
     overflow: hidden;
     width: 100%;
-    background-color: var(--sui-primary-background-color);
+    background-color: var(--sui-color-background);
   }
 
   .results {
@@ -77,8 +77,8 @@
       h3 {
         flex: none;
         margin: 16px;
-        color: var(--sui-secondary-foreground-color);
-        font-size: var(--sui-font-size-large);
+        color: var(--sui-color-text-secondary);
+        font-size: var(--sui-font-size-lg);
 
         & + div {
           overflow: auto;

@@ -161,19 +161,19 @@
     flex-direction: column;
     gap: 2px;
     min-width: 0;
-    font-size: var(--sui-font-size-small);
+    font-size: var(--sui-font-size-sm);
     overflow-wrap: anywhere;
   }
 
   .meta {
-    color: var(--sui-tertiary-foreground-color);
+    color: var(--sui-color-text-tertiary);
   }
 
   /* A tinted box, set apart from the header above it */
   .body {
-    border-radius: var(--sui-control-medium-border-radius);
+    border-radius: var(--sui-control-md-border-radius);
     padding: 8px 12px;
-    background-color: var(--sui-secondary-background-color);
+    background-color: var(--sui-color-background-secondary);
     overflow-wrap: anywhere;
 
     :global {

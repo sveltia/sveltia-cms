@@ -272,7 +272,7 @@
       /* The rows aren’t `<GridRow>` components, so they don’t get its scoped layout rules */
       .grid-row {
         display: table-row;
-        height: var(--sui-primary-row-height);
+        height: var(--sui-row-primary-height);
       }
 
       /* The dragged row is left as a faint placeholder by the global `drag-placeholder` rule */

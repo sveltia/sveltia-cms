@@ -134,7 +134,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: var(--sui-secondary-foreground-color);
+    color: var(--sui-color-text-secondary);
 
     :global(.sui.icon) {
       font-size: 24px;
@@ -160,8 +160,8 @@
   :global {
     /* Highlight a folder the dragged assets can be dropped on, like a folder in the sidebar */
     .grid-row.subfolder.dragover {
-      color: var(--sui-primary-accent-color-inverted) !important;
-      background-color: var(--sui-primary-accent-color) !important;
+      color: var(--sui-color-on-accent) !important;
+      background-color: var(--sui-color-accent) !important;
 
       .preview {
         color: inherit;

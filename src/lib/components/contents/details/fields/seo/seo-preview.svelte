@@ -66,8 +66,8 @@
 
 <style>
   .card {
-    border: 1px solid var(--sui-secondary-border-color);
-    border-radius: var(--sui-control-medium-border-radius);
+    border: 1px solid var(--sui-color-border-secondary);
+    border-radius: var(--sui-control-md-border-radius);
     padding: 16px;
   }
 
@@ -83,14 +83,14 @@
     border-radius: 50%;
     width: 28px;
     height: 28px;
-    background-color: var(--sui-tertiary-background-color);
+    background-color: var(--sui-color-background-tertiary);
   }
 
   .origin {
     /* Let the text be cut off */
     min-width: 0;
-    font-size: var(--sui-font-size-small);
-    line-height: var(--sui-line-height-compact);
+    font-size: var(--sui-font-size-sm);
+    line-height: var(--sui-line-height-normal);
   }
 
   .name,
@@ -103,7 +103,7 @@
 
   .url,
   .description {
-    color: var(--sui-secondary-foreground-color);
+    color: var(--sui-color-text-secondary);
   }
 
   .title {
@@ -126,7 +126,7 @@
   }
 
   .empty {
-    color: var(--sui-tertiary-foreground-color);
+    color: var(--sui-color-text-tertiary);
     font-style: italic;
   }
 </style>

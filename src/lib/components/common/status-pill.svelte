@@ -37,32 +37,32 @@
     border-style: solid;
     border-radius: 12px;
     padding: 1px 6px;
-    font-size: var(--sui-font-size-x-small);
-    line-height: var(--sui-line-height-compact);
+    font-size: var(--sui-font-size-xs);
+    line-height: var(--sui-line-height-normal);
     white-space: nowrap;
 
     &.info {
-      border-color: var(--sui-info-border-color);
-      background-color: var(--sui-info-background-color);
-      color: var(--sui-info-foreground-color);
+      border-color: var(--sui-color-info-border);
+      background-color: var(--sui-color-info-background);
+      color: var(--sui-color-info-text);
     }
 
     &.warning {
-      border-color: var(--sui-warning-border-color);
-      background-color: var(--sui-warning-background-color);
-      color: var(--sui-warning-foreground-color);
+      border-color: var(--sui-color-warning-border);
+      background-color: var(--sui-color-warning-background);
+      color: var(--sui-color-warning-text);
     }
 
     &.success {
-      border-color: var(--sui-success-border-color);
-      background-color: var(--sui-success-background-color);
-      color: var(--sui-success-foreground-color);
+      border-color: var(--sui-color-success-border);
+      background-color: var(--sui-color-success-background);
+      color: var(--sui-color-success-text);
     }
 
     &.error {
-      border-color: var(--sui-error-border-color);
-      background-color: var(--sui-error-background-color);
-      color: var(--sui-error-foreground-color);
+      border-color: var(--sui-color-error-border);
+      background-color: var(--sui-color-error-background);
+      color: var(--sui-color-error-text);
     }
   }
 </style>

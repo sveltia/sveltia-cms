@@ -102,13 +102,13 @@
 
     @media (hover: hover) {
       &:hover:not(:has([data-key-path]:hover)) {
-        background-color: color-mix(in srgb, var(--sui-hover-background-color) 50%, transparent);
+        background-color: color-mix(in srgb, var(--sui-color-background-hover) 50%, transparent);
       }
     }
 
     h4 {
-      color: var(--sui-secondary-foreground-color);
-      font-size: var(--sui-font-size-small);
+      color: var(--sui-color-text-secondary);
+      font-size: var(--sui-font-size-sm);
 
       &:not(:last-child) {
         margin-bottom: 8px;

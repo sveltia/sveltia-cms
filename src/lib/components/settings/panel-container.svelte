@@ -56,14 +56,14 @@
 
         & ~ p {
           margin: 8px 0 0;
-          color: var(--sui-secondary-foreground-color);
-          font-size: var(--sui-font-size-small);
+          color: var(--sui-color-text-secondary);
+          font-size: var(--sui-font-size-sm);
         }
       }
 
       h4 {
         margin-bottom: 4px;
-        font-size: var(--sui-font-size-small);
+        font-size: var(--sui-font-size-sm);
       }
     }
   }

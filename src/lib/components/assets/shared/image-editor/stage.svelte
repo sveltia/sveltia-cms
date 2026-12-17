@@ -224,7 +224,7 @@
     cursor: grab;
 
     &:focus-visible {
-      outline: 2px solid var(--sui-primary-accent-color);
+      outline: 2px solid var(--sui-color-accent);
       outline-offset: -2px;
     }
   }
@@ -238,7 +238,7 @@
     cursor: move;
 
     &:focus-visible {
-      outline: 2px solid var(--sui-primary-accent-color);
+      outline: 2px solid var(--sui-color-accent);
     }
   }
 

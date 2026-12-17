@@ -112,21 +112,21 @@
   }
 
   .hint {
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
   }
 
   .taken {
     margin: 4px 0 0;
-    color: var(--sui-tertiary-foreground-color);
-    font-size: var(--sui-font-size-small);
-    line-height: var(--sui-line-height-compact);
+    color: var(--sui-color-text-tertiary);
+    font-size: var(--sui-font-size-sm);
+    line-height: var(--sui-line-height-normal);
   }
 
   .note {
     margin: 0;
     padding: 0 16px 16px;
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
   }
 </style>

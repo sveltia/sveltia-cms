@@ -28,6 +28,6 @@
     min-height: -moz-available;
     min-height: -webkit-fill-available;
     min-height: stretch;
-    background-color: var(--sui-primary-background-color);
+    background-color: var(--sui-color-background);
   }
 </style>

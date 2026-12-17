@@ -39,14 +39,14 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    border-bottom: 1px solid var(--sui-secondary-border-color);
+    border-bottom: 1px solid var(--sui-color-border-secondary);
     padding: 0 16px;
-    height: var(--sui-primary-toolbar-size);
+    height: var(--sui-toolbar-primary-size);
   }
 
   h3 {
     flex: auto;
-    font-size: var(--sui-font-size-x-large);
+    font-size: var(--sui-font-size-xl);
   }
 
   div {
@@ -58,7 +58,7 @@
         display: flex;
         align-items: center;
         padding: 12px 12px 8px;
-        font-size: var(--sui-font-size-large);
+        font-size: var(--sui-font-size-lg);
       }
 
       & > .empty {
@@ -66,8 +66,8 @@
       }
 
       .empty {
-        color: var(--sui-secondary-foreground-color);
-        font-size: var(--sui-font-size-small);
+        color: var(--sui-color-text-secondary);
+        font-size: var(--sui-font-size-sm);
       }
 
       .sui.button.ref {

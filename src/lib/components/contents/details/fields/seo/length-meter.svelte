@@ -52,18 +52,18 @@
     /* Take the whole line, below the hint if there is one */
     flex: 1 0 calc(100% - var(--sui-focus-ring-width) * 2);
     margin-inline: var(--sui-focus-ring-width) !important;
-    color: var(--sui-tertiary-foreground-color);
-    font-size: var(--sui-font-size-small);
-    line-height: var(--sui-line-height-compact);
+    color: var(--sui-color-text-tertiary);
+    font-size: var(--sui-font-size-sm);
+    line-height: var(--sui-line-height-normal);
 
-    --bar-color: var(--sui-error-foreground-color);
+    --bar-color: var(--sui-color-error-text);
 
     &:is(.slightly_short, .slightly_long) {
-      --bar-color: var(--sui-warning-foreground-color);
+      --bar-color: var(--sui-color-warning-text);
     }
 
     &.good {
-      --bar-color: var(--sui-success-foreground-color);
+      --bar-color: var(--sui-color-success-text);
     }
   }
 
@@ -72,7 +72,7 @@
     margin-block-end: 4px;
     border-radius: 2px;
     height: 4px;
-    background-color: var(--sui-secondary-border-color);
+    background-color: var(--sui-color-border-secondary);
   }
 
   .bar {

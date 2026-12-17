@@ -106,8 +106,8 @@
     padding: 0 4px;
     min-width: 16px;
     height: 16px;
-    background-color: var(--sui-primary-accent-color);
-    color: var(--sui-primary-accent-color-inverted, #fff);
+    background-color: var(--sui-color-accent);
+    color: var(--sui-color-on-accent);
     font-size: 10px;
     line-height: 16px;
     text-align: center;
@@ -131,7 +131,7 @@
         width: 48px;
 
         button {
-          border-radius: 4px !important;
+          border-radius: var(--sui-border-radius-md) !important;
         }
       }
     }
@@ -144,6 +144,6 @@
     border: var(--area-border);
     border-block-end: 0;
     border-radius: 16px 16px 0 0;
-    background-color: var(--sui-primary-background-color);
+    background-color: var(--sui-color-background);
   }
 </style>

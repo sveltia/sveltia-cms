@@ -124,10 +124,10 @@
   }
 
   .filenames {
-    border-radius: var(--sui-control-medium-border-radius);
+    border-radius: var(--sui-control-md-border-radius);
     padding: 12px;
-    background-color: var(--sui-tertiary-background-color);
-    font-size: var(--sui-font-size-default);
+    background-color: var(--sui-color-background-tertiary);
+    font-size: var(--sui-font-size-md);
   }
 
   ul {

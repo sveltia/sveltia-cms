@@ -67,7 +67,7 @@
     flex-direction: column;
     overflow: hidden;
     height: 100%;
-    background-color: var(--sui-primary-background-color);
+    background-color: var(--sui-color-background);
 
     @media (768px <= width) {
       view-transition-name: page-main;
@@ -79,7 +79,7 @@
 
         @media (width < 768px) {
           border-block-end: var(--area-border);
-          background-color: var(--sui-secondary-background-color);
+          background-color: var(--sui-color-background-secondary);
         }
       }
     }
@@ -110,7 +110,7 @@
         overflow: auto;
         box-sizing: content-box;
         width: 320px;
-        background-color: var(--sui-secondary-background-color);
+        background-color: var(--sui-color-background-secondary);
 
         @media (768px <= width) {
           border-block-start: var(--area-border);

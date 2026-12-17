@@ -56,7 +56,7 @@
     align-items: center;
     justify-content: center;
     height: 100%;
-    color: var(--sui-secondary-foreground-color);
+    color: var(--sui-color-text-secondary);
 
     :global(.sui.icon) {
       font-size: 96px;
