@@ -1,11 +1,10 @@
-import { convertToAcceptedFormat } from '$lib/services/assets/image-creation/format';
+import { createImageFile } from '$lib/services/assets/image-creation/file';
 import { aiServices } from '$lib/services/integrations/ai/chunk';
 import { getSelectedImageModel } from '$lib/services/integrations/ai/image-models';
 import { getApiKey } from '$lib/services/user/api-keys';
-import { getTimestampFileName } from '$lib/services/utils/file';
-import mime from '$lib/services/utils/mime';
 
 /**
+ * @import { GeneratedImageFormat } from '$lib/services/assets/image-creation/format';
  * @import { AiImageErrorType } from '$lib/services/integrations/ai/image-api';
  */
 
@@ -56,11 +55,9 @@ export class AiImageSession {
 
   /**
    * Generate an image with the selected model.
-   * @param {object} [options] Options.
-   * @param {string} [options.accept] File types accepted by the field, if any. The image is
-   * converted if its format isn’t one of them.
+   * @param {GeneratedImageFormat} format Format asked of the service, which may return another one.
    */
-  async generate({ accept } = {}) {
+  async generate(format) {
     const { service, model } = getSelectedImageModel();
     const controller = new AbortController();
     const { signal } = controller;
@@ -77,21 +74,17 @@ export class AiImageSession {
         modelId: model.id,
         apiKey: getApiKey(service.serviceId),
         prompt: this.prompt.trim(),
+        format,
         signal,
       });
-
-      const image = blob ? await convertToAcceptedFormat(blob, accept) : undefined;
 
       // The request may have been canceled after it finished
       if (signal.aborted) {
         return;
       }
 
-      if (image) {
-        const { type } = image;
-        const extension = /** @type {string} */ (mime.getExtension(type));
-
-        this.file = new File([image], `ai-${getTimestampFileName(extension)}`, { type });
+      if (blob) {
+        this.file = createImageFile(blob, 'ai');
       } else {
         this.error = { type: /** @type {AiImageErrorType} */ (error), message };
       }

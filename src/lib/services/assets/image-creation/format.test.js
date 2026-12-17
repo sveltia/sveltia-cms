@@ -2,42 +2,51 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { transformImage } from '$lib/services/utils/media/image/transform';
 
-import { convertToAcceptedFormat } from './format';
+import { convertToFormat, getAcceptedFormats } from './format';
 
 vi.mock('$lib/services/utils/media/image/transform', () => ({ transformImage: vi.fn() }));
 
-const webp = new Blob(['webp'], { type: 'image/webp' });
-const jpeg = new Blob(['jpeg'], { type: 'image/jpeg' });
-const converted = new Blob(['converted'], { type: 'image/png' });
+const webp = new File(['webp'], 'ai-1.webp', { type: 'image/webp' });
 
-describe('convertToAcceptedFormat()', () => {
-  beforeEach(() => {
-    vi.mocked(transformImage).mockResolvedValue(converted);
+describe('getAcceptedFormats()', () => {
+  test('returns the formats the field accepts', () => {
+    expect(getAcceptedFormats(undefined)).toEqual(['webp', 'png', 'jpeg']);
+    expect(getAcceptedFormats('image/*')).toEqual(['webp', 'png', 'jpeg']);
+    expect(getAcceptedFormats('image/jpeg,.png')).toEqual(['png', 'jpeg']);
+    expect(getAcceptedFormats('.jpeg')).toEqual(['jpeg']);
   });
 
-  test('leaves an accepted image alone', async () => {
-    expect(await convertToAcceptedFormat(webp, undefined)).toBe(webp);
-    expect(await convertToAcceptedFormat(webp, 'image/*')).toBe(webp);
-    expect(await convertToAcceptedFormat(webp, 'image/png,image/webp')).toBe(webp);
-    expect(await convertToAcceptedFormat(jpeg, '.jpeg')).toBe(jpeg);
+  test('returns all the formats if none is accepted', () => {
+    expect(getAcceptedFormats('image/svg+xml')).toEqual(['webp', 'png', 'jpeg']);
+  });
+});
+
+describe('convertToFormat()', () => {
+  beforeEach(() => {
+    vi.mocked(transformImage).mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+  });
+
+  test('leaves an image in the same format alone', async () => {
+    expect(await convertToFormat(webp, 'webp')).toBe(webp);
     expect(transformImage).not.toHaveBeenCalled();
   });
 
-  test('converts an image to a format the field accepts', async () => {
-    expect(await convertToAcceptedFormat(webp, 'image/png')).toBe(converted);
-    expect(transformImage).toHaveBeenLastCalledWith(webp, { format: 'png', quality: 92 });
-    await convertToAcceptedFormat(webp, 'image/jpeg,.png');
-    expect(transformImage).toHaveBeenLastCalledWith(webp, { format: 'png', quality: 92 });
-    await convertToAcceptedFormat(jpeg, 'image/webp');
-    expect(transformImage).toHaveBeenLastCalledWith(jpeg, { format: 'webp', quality: 92 });
+  test('converts an image to another format', async () => {
+    const file = await convertToFormat(webp, 'png');
+
+    expect(transformImage).toHaveBeenCalledWith(webp, { format: 'png', quality: 92 });
+    expect(file.name).toBe('ai-1.png');
+    expect(file.type).toBe('image/png');
+    expect(await file.text()).toBe('png');
   });
 
   test('keeps an image that can’t be converted', async () => {
-    expect(await convertToAcceptedFormat(webp, 'image/svg+xml')).toBe(webp);
-    expect(transformImage).not.toHaveBeenCalled();
-
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.mocked(transformImage).mockRejectedValueOnce(new Error('broken'));
-    expect(await convertToAcceptedFormat(webp, 'image/png')).toBe(webp);
+    expect(await convertToFormat(webp, 'png')).toBe(webp);
+  });
+
+  test('keeps an image that comes out in another format', async () => {
+    expect(await convertToFormat(webp, 'jpeg')).toBe(webp);
   });
 });

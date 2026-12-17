@@ -2,16 +2,12 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { convertToAcceptedFormat } from '$lib/services/assets/image-creation/format';
 import { aiServices } from '$lib/services/integrations/ai/chunk';
 import { prefs } from '$lib/services/user/prefs.svelte';
 
 import { AiImageSession } from './ai-session.svelte';
 
 vi.mock('$lib/services/integrations/ai/chunk', () => ({ aiServices: { load: vi.fn() } }));
-vi.mock('$lib/services/assets/image-creation/format', () => ({
-  convertToAcceptedFormat: vi.fn(),
-}));
 
 const generateImage = vi.fn();
 const image = { blob: new Blob(['image'], { type: 'image/webp' }) };
@@ -21,7 +17,6 @@ let session;
 describe('AiImageSession', () => {
   beforeEach(() => {
     vi.mocked(aiServices.load).mockResolvedValue(/** @type {any} */ ({ generateImage }));
-    vi.mocked(convertToAcceptedFormat).mockImplementation(async (blob) => blob);
     vi.spyOn(console, 'error').mockImplementation(() => {});
     prefs.apiKeys = { openai: 'sk-test' };
     session = new AiImageSession();
@@ -31,7 +26,7 @@ describe('AiImageSession', () => {
   test('generates an image', async () => {
     generateImage.mockResolvedValueOnce(image);
 
-    const request = session.generate();
+    const request = session.generate('webp');
 
     expect(session.generating).toBe(true);
     await request;
@@ -43,35 +38,32 @@ describe('AiImageSession', () => {
       modelId: 'gpt-image-2.6-flare',
       apiKey: 'sk-test',
       prompt: 'A cat',
+      format: 'webp',
       signal: expect.any(AbortSignal),
     });
   });
 
-  test('converts the image to a format the field accepts', async () => {
-    const png = new Blob(['png'], { type: 'image/png' });
-
-    vi.mocked(convertToAcceptedFormat).mockResolvedValueOnce(png);
-    generateImage.mockResolvedValueOnce(image);
-    await session.generate({ accept: 'image/png' });
-    expect(convertToAcceptedFormat).toHaveBeenCalledWith(image.blob, 'image/png');
+  test('names the image after the format returned by the service', async () => {
+    generateImage.mockResolvedValueOnce({ blob: new Blob(['image'], { type: 'image/png' }) });
+    await session.generate('webp');
     expect(session.file?.name).toMatch(/\.png$/);
     expect(session.file?.type).toBe('image/png');
   });
 
   test('keeps the last image if another one can’t be generated', async () => {
     generateImage.mockResolvedValueOnce(image);
-    await session.generate();
+    await session.generate('webp');
 
     const file = new File(['edited'], 'ai.webp');
 
     session.file = file;
     generateImage.mockResolvedValueOnce({ error: 'quota', message: 'No credits.' });
-    await session.generate();
+    await session.generate('webp');
     expect(session.error).toEqual({ type: 'quota', message: 'No credits.' });
     expect(session.file).toBe(file);
 
     vi.mocked(aiServices.load).mockRejectedValueOnce(new Error('offline'));
-    await session.generate();
+    await session.generate('webp');
     expect(session.error).toEqual({ type: 'failed' });
     expect(session.generating).toBe(false);
   });
@@ -79,7 +71,7 @@ describe('AiImageSession', () => {
   test('tells if an API key is needed', async () => {
     expect(session.keyRequired).toBe(false);
     generateImage.mockResolvedValueOnce({ error: 'invalid_key' });
-    await session.generate();
+    await session.generate('webp');
     expect(session.keyRequired).toBe(true);
     session.error = undefined;
     prefs.apiKeys = {};
@@ -92,14 +84,14 @@ describe('AiImageSession', () => {
 
       return image;
     });
-    await session.generate();
+    await session.generate('webp');
     expect(session.file).toBeUndefined();
 
     generateImage.mockImplementationOnce(async ({ signal }) => {
       session.cancel();
       signal.throwIfAborted();
     });
-    await session.generate();
+    await session.generate('webp');
     expect(session.error).toBeUndefined();
     expect(session.generating).toBe(false);
   });

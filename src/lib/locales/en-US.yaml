@@ -1191,10 +1191,11 @@ image_creation:
     camera: Camera
     screenshot: Screenshot
     ai: AI
+  # Label of the list of the file formats on each panel
+  format: Format
   # QR Code panel
   qr_code:
     text: 'Enter text or URL for the QR code:'
-    format: Format
     generate: Generate
     preview: QR Code Preview
     generated: The QR code is ready.

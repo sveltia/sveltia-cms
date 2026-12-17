@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { env } from '$lib/services/user/env.svelte';
-import { exportCanvasAsBlob } from '$lib/services/utils/media/image/encode';
+import { exportCanvasAsFormat } from '$lib/services/utils/media/image/encode';
 
 import {
   captureFrame,
@@ -12,7 +12,7 @@ import {
   requestScreen,
 } from './capture';
 
-vi.mock('$lib/services/utils/media/image/encode', () => ({ exportCanvasAsBlob: vi.fn() }));
+vi.mock('$lib/services/utils/media/image/encode', () => ({ exportCanvasAsFormat: vi.fn() }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -147,10 +147,12 @@ describe('getNextCameraConstraints()', () => {
 describe('captureFrame()', () => {
   test.each(
     /** @type {const} */ ([
-      ['camera', 'jpeg', /^photo-\d{8}-\d{6}\.jpg$/],
-      ['screen', 'png', /^screenshot-\d{8}-\d{6}\.png$/],
+      ['camera', 'jpeg', { quality: 92 }, /^photo-\d{8}-\d{6}\.jpg$/],
+      ['camera', 'webp', { quality: 92 }, /^photo-\d{8}-\d{6}\.webp$/],
+      ['screen', 'png', { lossless: true }, /^screenshot-\d{8}-\d{6}\.png$/],
+      ['screen', 'webp', { lossless: true }, /^screenshot-\d{8}-\d{6}\.webp$/],
     ]),
-  )('saves a frame from the %s as %s', async (source, format, name) => {
+  )('saves a frame from the %s as %s', async (source, format, encoding, name) => {
     const drawImage = vi.fn();
 
     vi.stubGlobal(
@@ -165,15 +167,15 @@ describe('captureFrame()', () => {
         },
       ),
     );
-    vi.mocked(exportCanvasAsBlob).mockResolvedValue(
+    vi.mocked(exportCanvasAsFormat).mockResolvedValue(
       new Blob(['image'], { type: `image/${format}` }),
     );
 
     const video = /** @type {any} */ ({ videoWidth: 640, videoHeight: 480 });
-    const file = await captureFrame(video, source);
+    const file = await captureFrame(video, source, format);
 
     expect(drawImage).toHaveBeenCalledWith(video, 0, 0, 640, 480);
-    expect(vi.mocked(exportCanvasAsBlob).mock.calls[0][1]).toEqual({ format, quality: 92 });
+    expect(vi.mocked(exportCanvasAsFormat).mock.calls[0][1]).toEqual({ format, ...encoding });
     expect(file.name).toMatch(name);
     expect(file.type).toBe(`image/${format}`);
   });

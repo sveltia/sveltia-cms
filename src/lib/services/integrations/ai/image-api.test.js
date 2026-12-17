@@ -9,6 +9,7 @@ const OPENAI = {
   modelId: 'gpt-image-2.6-flare',
   apiKey: 'sk-test',
   prompt: 'A cat',
+  format: /** @type {const} */ ('webp'),
 };
 
 const GEMINI = {
@@ -16,6 +17,7 @@ const GEMINI = {
   modelId: 'gemini-nano-banana-3',
   apiKey: 'AIza',
   prompt: 'A cat',
+  format: /** @type {const} */ ('webp'),
 };
 
 /**
@@ -69,6 +71,24 @@ describe('generateImage()', () => {
         output_format: 'webp',
         output_compression: 90,
       },
+    });
+  });
+
+  test.each(
+    /** @type {const} */ ([
+      ['png', { output_format: 'png' }],
+      ['jpeg', { output_format: 'jpeg', output_compression: 90 }],
+    ]),
+  )('asks OpenAI for a %s image', async (format, options) => {
+    mockResponse({ data: [{ b64_json: PNG }] });
+
+    const { blob } = await generateImage({ ...OPENAI, format });
+
+    expect(blob?.type).toBe(`image/${format}`);
+    expect(getRequest().body).toEqual({
+      model: 'gpt-image-2.6-flare',
+      prompt: 'A cat',
+      ...options,
     });
   });
 

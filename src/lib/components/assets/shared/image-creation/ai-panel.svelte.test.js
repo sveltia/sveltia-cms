@@ -17,16 +17,34 @@ const preview = page.getByRole('img', { name: 'Image Preview' });
 /**
  * Create a response with an image.
  * @param {number} width Image width.
+ * @param {string} [color] Color to fill the image with.
  * @returns {Promise<Response>} Response from OpenAI.
  */
-const createResponse = async (width) => {
+const createResponse = async (width, color = '#000') => {
   const canvas = new OffscreenCanvas(width, 60);
+  const context = /** @type {OffscreenCanvasRenderingContext2D} */ (canvas.getContext('2d'));
 
-  canvas.getContext('2d')?.fillRect(0, 0, width, 60);
+  context.fillStyle = color;
+  context.fillRect(0, 0, width, 60);
 
   const blob = await canvas.convertToBlob({ type: 'image/webp' });
 
   return Response.json({ data: [{ b64_json: (await blob.bytes()).toBase64() }] });
+};
+
+/**
+ * Get a pixel of an image.
+ * @param {File} file Image.
+ * @returns {Promise<number[]>} Red, green, blue and alpha.
+ */
+const getPixel = async (file) => {
+  const context = /** @type {OffscreenCanvasRenderingContext2D} */ (
+    new OffscreenCanvas(100, 60).getContext('2d')
+  );
+
+  context.drawImage(await createImageBitmap(file), 0, 0);
+
+  return [...context.getImageData(10, 10, 1, 1).data];
 };
 
 /**
@@ -72,12 +90,77 @@ describe('AiPanel', () => {
     await expect.element(dialog).not.toBeInTheDocument();
     await expect.poll(getWidth).toBe(50);
     await page.getByRole('button', { name: 'Done' }).click();
+    await expect.poll(() => onCreate.mock.calls.length).toBe(1);
 
     const bitmap = await createImageBitmap(onCreate.mock.calls[0][0]);
 
     expect(bitmap.width).toBe(50);
     // The service has returned a WebP image
     expect(onCreate.mock.calls[0][0].type).toBe('image/png');
+  });
+
+  test('converts the image to the format selected, even after it’s generated', async () => {
+    const onCreate = vi.fn();
+
+    await render(AiPanel, { onCreate });
+    await expect.element(page.getByRole('radio', { name: 'WebP' })).toBeChecked();
+    await promptInput.fill('A cat');
+    request.mockResolvedValueOnce(await createResponse(100, 'transparent'));
+    await generateButton.click();
+    await page.getByRole('radio', { name: 'JPEG' }).click();
+    await page.getByRole('button', { name: 'Done' }).dblClick();
+    await expect.poll(() => onCreate.mock.calls.length).toBe(1);
+
+    const [[file]] = onCreate.mock.calls;
+
+    expect(file.name).toMatch(/^ai-.+\.(?:jpeg|jpg)$/);
+    expect(file.type).toBe('image/jpeg');
+    // The transparent background doesn’t come out black
+    expect(await getPixel(file)).toEqual([255, 255, 255, 255]);
+    // No other image has been requested
+    expect(request).toHaveBeenCalledOnce();
+  });
+
+  test('doesn’t hand over the image if the panel is gone while it’s converted', async () => {
+    const onCreate = vi.fn();
+    const { convertToBlob } = OffscreenCanvas.prototype;
+
+    const { promise, resolve } = /** @type {PromiseWithResolvers<void>} */ (
+      Promise.withResolvers()
+    );
+
+    const { unmount } = await render(AiPanel, { onCreate });
+
+    await promptInput.fill('A cat');
+    request.mockResolvedValueOnce(await createResponse(100));
+    await generateButton.click();
+    await page.getByRole('radio', { name: 'PNG' }).click();
+
+    const encode = vi
+      .spyOn(OffscreenCanvas.prototype, 'convertToBlob')
+      .mockImplementation(async function convertLater(options) {
+        await promise;
+
+        return convertToBlob.call(this, options);
+      });
+
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect.poll(() => encode.mock.calls.length).toBeGreaterThan(0);
+    // Another image can’t be requested in the meantime
+    await expect.element(page.getByRole('button', { name: 'Done' })).toBeDisabled();
+    await expect.element(page.getByRole('button', { name: 'Generate Again' })).toBeDisabled();
+    await expect.element(panel).toHaveFocus();
+    await unmount();
+    resolve();
+    await sleep(200);
+    encode.mockRestore();
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
+  test('offers no format if the field only accepts one', async () => {
+    await render(AiPanel, { accept: 'image/png', onCreate: vi.fn() });
+    await expect.element(generateButton).toBeVisible();
+    expect(page.getByRole('radio').elements()).toHaveLength(0);
   });
 
   test('keeps the image while another one is generated, which can be canceled', async () => {

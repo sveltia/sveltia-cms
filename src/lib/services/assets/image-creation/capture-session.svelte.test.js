@@ -58,7 +58,7 @@ describe('CaptureSession', () => {
     expect(session.cameraIds).toEqual(['a', 'b']);
 
     await session.take(video);
-    expect(captureFrame).toHaveBeenCalledWith(video, 'camera');
+    expect(captureFrame).toHaveBeenCalledWith(video, 'camera', 'jpeg');
     expect(session.file).toBe(file);
 
     // The camera is still on
@@ -66,7 +66,9 @@ describe('CaptureSession', () => {
     expect(session.file).toBeUndefined();
     expect(requestCamera).toHaveBeenCalledOnce();
 
+    session.format = 'webp';
     await session.take(video);
+    expect(captureFrame).toHaveBeenLastCalledWith(video, 'camera', 'webp');
     session.stop();
     expect(track.stop).toHaveBeenCalled();
     expect(session.stream).toBeUndefined();
@@ -182,6 +184,7 @@ describe('CaptureSession', () => {
   test('captures the screen, unless the user dismisses the picker', async () => {
     const session = new CaptureSession('screen');
 
+    expect(session.format).toBe('png');
     vi.mocked(requestScreen).mockRejectedValueOnce(new DOMException('', 'NotAllowedError'));
     await session.start();
     expect(session.error).toBeUndefined();

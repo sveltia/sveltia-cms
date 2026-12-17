@@ -76,6 +76,27 @@ describe('CapturePanel', () => {
       expect(track.readyState).toBe('ended');
     });
 
+    test('takes a photo in WebP format, which is kept for another one', async () => {
+      const onCreate = vi.fn();
+      const webp = page.getByRole('radio', { name: 'WebP' });
+
+      vi.spyOn(mediaDevices, 'getUserMedia').mockResolvedValue(createMockVideoStream().stream);
+      await render(CapturePanel, { source: 'camera', onCreate });
+      await expect.element(page.getByRole('radio', { name: 'JPEG' })).toBeChecked();
+      await webp.click();
+      await takePhotoButton.click();
+      await page.getByRole('button', { name: 'Retake' }).click();
+      await expect.element(webp).toBeChecked();
+      await takePhotoButton.click();
+      await doneButton.click();
+
+      const [[file]] = onCreate.mock.calls;
+
+      expect(file.name).toMatch(/^photo-.+\.webp$/);
+      expect(file.type).toBe('image/webp');
+      expect((await getPixel(file, 10))[0]).toBeGreaterThan(200);
+    });
+
     test('takes a single photo on a double click', async () => {
       const { convertToBlob } = OffscreenCanvas.prototype;
 
@@ -215,6 +236,20 @@ describe('CapturePanel', () => {
       await doneButton.click();
       expect(onCreate.mock.calls[0][0].name).toMatch(/^screenshot-.+\.png$/);
       expect(track.readyState).toBe('ended');
+    });
+
+    test('takes a screenshot in WebP format', async () => {
+      const onCreate = vi.fn();
+
+      vi.spyOn(mediaDevices, 'getDisplayMedia').mockResolvedValue(createMockVideoStream().stream);
+      await render(CapturePanel, { source: 'screen', onCreate });
+      await page.getByRole('button', { name: 'Select' }).click();
+      await expect.element(page.getByRole('radio', { name: 'PNG' })).toBeChecked();
+      await page.getByRole('radio', { name: 'WebP' }).click();
+      await page.getByRole('button', { name: 'Take Screenshot' }).click();
+      await doneButton.click();
+      expect(onCreate.mock.calls[0][0].name).toMatch(/^screenshot-.+\.webp$/);
+      expect(onCreate.mock.calls[0][0].type).toBe('image/webp');
     });
 
     test('stops capturing if the user has left before picking something', async () => {

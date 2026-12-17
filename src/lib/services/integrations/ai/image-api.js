@@ -10,6 +10,7 @@ import { postJSON } from '$lib/services/integrations/ai/api';
 import { postToGemini } from '$lib/services/integrations/ai/google-api';
 
 /**
+ * @import { GeneratedImageFormat } from '$lib/services/assets/image-creation/format';
  * @import { ApiErrorCause } from '$lib/services/integrations/ai/api';
  */
 
@@ -35,6 +36,7 @@ import { postToGemini } from '$lib/services/integrations/ai/google-api';
  * @property {string} modelId Model ID.
  * @property {string} apiKey API key.
  * @property {string} prompt Description of the image.
+ * @property {GeneratedImageFormat} format Preferred image format. Gemini doesn’t take one.
  * @property {AbortSignal} [signal] Signal to cancel the request.
  */
 
@@ -72,22 +74,27 @@ const createResult = (data, type) =>
     : { error: 'no_image' };
 
 /**
- * Generate an image with OpenAI. WebP supports a transparent background, unlike JPEG, and is much
- * smaller than PNG, the default format.
+ * Generate an image with OpenAI.
  * @param {AiImageOptions} options Options.
  * @returns {Promise<AiImageResult>} Result.
  * @throws {Error} When the API call fails.
  */
-const generateWithOpenAI = async ({ modelId, apiKey, prompt, signal }) => {
+const generateWithOpenAI = async ({ modelId, apiKey, prompt, format, signal }) => {
   const { data } = await postJSON({
     endpoint: 'https://api.openai.com/v1/images/generations',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     apiLabel: 'Images',
-    body: { model: modelId, prompt, output_format: 'webp', output_compression: 90 },
+    body: {
+      model: modelId,
+      prompt,
+      output_format: format,
+      // PNG is always lossless, and the API only takes the option for the others
+      ...(format === 'png' ? {} : { output_compression: 90 }),
+    },
     signal,
   });
 
-  return createResult(Array.isArray(data) ? data[0]?.b64_json : undefined, 'image/webp');
+  return createResult(Array.isArray(data) ? data[0]?.b64_json : undefined, `image/${format}`);
 };
 
 /**

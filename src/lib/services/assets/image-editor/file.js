@@ -1,4 +1,5 @@
 import { getTrigonometry } from '$lib/services/assets/image-editor/geometry';
+import { EDITED_IMAGE_QUALITY } from '$lib/services/utils/media/image';
 import { isAnimatedImage } from '$lib/services/utils/media/image/animation';
 import { exportCanvasAsFormat } from '$lib/services/utils/media/image/encode';
 import { sniffRasterImageFormat } from '$lib/services/utils/media/image/sniff';
@@ -14,11 +15,6 @@ import { sniffRasterImageFormat } from '$lib/services/utils/media/image/sniff';
  * @type {RasterImageFormat[]}
  */
 const EDITABLE_FORMATS = ['jpeg', 'png', 'webp'];
-/**
- * Quality an edited JPEG or WebP image is saved with. It’s higher than the default of the image
- * transformations, as the file may be transformed afterwards.
- */
-const QUALITY = 92;
 
 /**
  * Image that has been loaded to be edited.
@@ -84,7 +80,7 @@ export const renderEditedImage = async ({ image, region, size, name }) => {
   context.transform(cos, sin, -sin, cos, 0, 0);
   context.drawImage(element, -image.width / 2, -image.height / 2, image.width, image.height);
 
-  const blob = await exportCanvasAsFormat(canvas, { format, quality: QUALITY });
+  const blob = await exportCanvasAsFormat(canvas, { format, quality: EDITED_IMAGE_QUALITY });
 
   return new File([blob], name, { type: blob.type });
 };

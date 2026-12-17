@@ -1156,10 +1156,11 @@ image_creation:
     camera: カメラ
     screenshot: スクリーンショット
     ai: AI
+  # Label of the list of the file formats on each panel
+  format: 形式
   # QR Code panel
   qr_code:
     text: 'QR コードにするテキストまたは URL を入力:'
-    format: 形式
     generate: 生成
     preview: QR コードのプレビュー
     generated: QR コードを生成しました。

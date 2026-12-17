@@ -1,4 +1,5 @@
 import {
+  CAPTURE_FORMATS,
   captureFrame,
   getCameraIds,
   getCaptureError,
@@ -9,7 +10,11 @@ import {
 import { createLatestGuard } from '$lib/services/utils/scheduling';
 
 /**
- * @import { CaptureError, CaptureSource } from '$lib/services/assets/image-creation/capture';
+ * @import {
+ * CaptureError,
+ * CaptureFormat,
+ * CaptureSource,
+ * } from '$lib/services/assets/image-creation/capture';
  */
 
 /**
@@ -67,6 +72,12 @@ export class CaptureSession {
    */
   constructor(source) {
     this.source = source;
+
+    /**
+     * File format of the image to be taken.
+     * @type {CaptureFormat}
+     */
+    this.format = $state(CAPTURE_FORMATS[source][0]);
   }
 
   /**
@@ -175,7 +186,7 @@ export class CaptureSession {
     const { stream } = this;
 
     try {
-      const file = await captureFrame(video, this.source);
+      const file = await captureFrame(video, this.source, this.format);
 
       // The user has left or switched to another camera in the meantime
       if (this.stream === stream) {

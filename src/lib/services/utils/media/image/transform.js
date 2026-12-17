@@ -195,6 +195,12 @@ const renderImage = async (blob, options, onCrop) => {
   const { area, ...newSize } = resizeCanvas(canvas, size, { fit, width, height });
   const [x, y, drawWidth, drawHeight] = area;
 
+  // JPEG has no transparency, which would come out black. The padding, if any, is left alone
+  if (format === 'jpeg') {
+    context.fillStyle = '#fff';
+    context.fillRect(...area);
+  }
+
   context.drawImage(source, ...area);
 
   // Clean up

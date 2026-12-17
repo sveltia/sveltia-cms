@@ -1,6 +1,12 @@
 import { loadModule } from '$lib/services/app/dependencies';
 import { RASTER_IMAGE_CONVERSION_FORMATS } from '$lib/services/utils/media/image';
 
+/**
+ * Options for the jSquash library to encode a lossless image. The quality is the effort in this
+ * case, and along with the fastest method, a 4K screenshot takes 0.2 seconds on the main thread
+ * rather than 5, while the file is still smaller than PNG.
+ */
+const LOSSLESS_OPTIONS = { lossless: 1, quality: 75, method: 0 };
 /** @type {Record<string, boolean>} */
 const encodingSupportMap = {};
 
@@ -89,7 +95,7 @@ export const exportCanvasAsBlob = async (
     try {
       /** @type {import('@jsquash/webp').encode} */
       const encode = (await loadModule(`@jsquash/${format}`, 'encode.js?module')).default;
-      const buffer = await encode(imageData, { quality, ...(lossless ? { lossless: 1 } : {}) });
+      const buffer = await encode(imageData, lossless ? LOSSLESS_OPTIONS : { quality });
 
       return new Blob([buffer], { type });
     } catch {

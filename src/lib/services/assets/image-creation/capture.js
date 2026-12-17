@@ -1,10 +1,16 @@
+import { createImageFile } from '$lib/services/assets/image-creation/file';
 import { env } from '$lib/services/user/env.svelte';
-import { getTimestampFileName } from '$lib/services/utils/file';
-import { exportCanvasAsBlob } from '$lib/services/utils/media/image/encode';
+import { EDITED_IMAGE_QUALITY } from '$lib/services/utils/media/image';
+import { exportCanvasAsFormat } from '$lib/services/utils/media/image/encode';
 
 /**
  * Where an image is captured from.
  * @typedef {'camera' | 'screen'} CaptureSource
+ */
+
+/**
+ * File format of a captured image.
+ * @typedef {'jpeg' | 'png' | 'webp'} CaptureFormat
  */
 
 /**
@@ -27,17 +33,19 @@ const CAMERA_RESOLUTION = { width: { ideal: 3840 }, height: { ideal: 2160 } };
 const CAMERA_ASPECT_RATIO = { aspectRatio: { ideal: 16 / 9 } };
 
 /**
- * File format of each source: a photo is compressed, while the text on a screen has to stay sharp.
+ * Formats an image from each source can be saved in. The first one is the default.
+ * @type {Record<CaptureSource, CaptureFormat[]>}
  */
-const FILE_FORMATS = /** @type {const} */ ({
-  camera: { prefix: 'photo', format: 'jpeg', extension: 'jpg' },
-  screen: { prefix: 'screenshot', format: 'png', extension: 'png' },
-});
+export const CAPTURE_FORMATS = { camera: ['jpeg', 'webp'], screen: ['png', 'webp'] };
 
 /**
- * Quality a photo is saved with, the same as an edited image, as it may be transformed afterwards.
+ * File name prefix and encoding options of each source: a photo is compressed, while the text on a
+ * screen has to stay sharp.
  */
-const QUALITY = 92;
+const FILE_OPTIONS = {
+  camera: { prefix: 'photo', encoding: { quality: EDITED_IMAGE_QUALITY } },
+  screen: { prefix: 'screenshot', encoding: { lossless: true } },
+};
 
 /**
  * Get the reason for a failure to capture the camera or screen.
@@ -132,18 +140,19 @@ export const getNextCameraConstraints = ({ facingMode, deviceId }, cameraIds) =>
  * Save the current frame of a video as an image.
  * @param {HTMLVideoElement} video Video element playing the stream.
  * @param {CaptureSource} source Source of the stream.
+ * @param {CaptureFormat} format File format.
  * @returns {Promise<File>} Image file.
- * @throws {Error} If the image can’t be encoded.
+ * @throws {Error} If the image can’t be encoded in the format.
  */
-export const captureFrame = async (video, source) => {
-  const { prefix, format, extension } = FILE_FORMATS[source];
+export const captureFrame = async (video, source, format) => {
+  const { prefix, encoding } = FILE_OPTIONS[source];
   const { videoWidth, videoHeight } = video;
   const canvas = new OffscreenCanvas(videoWidth, videoHeight);
   const context = /** @type {OffscreenCanvasRenderingContext2D} */ (canvas.getContext('2d'));
 
   context.drawImage(video, 0, 0, videoWidth, videoHeight);
 
-  const blob = await exportCanvasAsBlob(canvas, { format, quality: QUALITY });
+  const blob = await exportCanvasAsFormat(canvas, { format, ...encoding });
 
-  return new File([blob], `${prefix}-${getTimestampFileName(extension)}`, { type: blob.type });
+  return createImageFile(blob, prefix);
 };

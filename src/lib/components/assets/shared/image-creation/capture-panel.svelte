@@ -11,8 +11,10 @@
   import { onMount } from 'svelte';
 
   import CreatedImage from '$lib/components/assets/shared/image-creation/created-image.svelte';
+  import FormatSelector from '$lib/components/assets/shared/image-creation/format-selector.svelte';
   import PreviewLayout from '$lib/components/assets/shared/image-creation/preview-layout.svelte';
   import { keepFocusIn } from '$lib/services/app/focus';
+  import { CAPTURE_FORMATS } from '$lib/services/assets/image-creation/capture';
   import { CaptureSession } from '$lib/services/assets/image-creation/capture-session.svelte';
 
   /**
@@ -123,6 +125,13 @@
         }}
       ></video>
       {#snippet buttons()}
+        <FormatSelector
+          formats={CAPTURE_FORMATS[source]}
+          value={session.format}
+          onChange={(format) => {
+            session.format = format;
+          }}
+        />
         {#if cameraIds.length > 1}
           <Button
             variant="secondary"

@@ -169,7 +169,11 @@ describe('exportCanvasAsBlob', () => {
     expect(await result.arrayBuffer()).toEqual(mockEncodedBuffer.buffer);
 
     await exportCanvasAsBlob(mockCanvas, { format: 'avif', lossless: true });
-    expect(mockEncode).toHaveBeenLastCalledWith(mockImageData, { quality: 100, lossless: 1 });
+    expect(mockEncode).toHaveBeenLastCalledWith(mockImageData, {
+      lossless: 1,
+      quality: 75,
+      method: 0,
+    });
   });
 
   test('should use the highest quality for a lossless image with native encoding', async () => {

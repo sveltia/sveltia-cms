@@ -11,9 +11,11 @@
 
   import AiApiKeyForm from '$lib/components/assets/shared/image-creation/ai-api-key-form.svelte';
   import CreatedImage from '$lib/components/assets/shared/image-creation/created-image.svelte';
+  import FormatSelector from '$lib/components/assets/shared/image-creation/format-selector.svelte';
   import ModelOptionSelect from '$lib/components/settings/controls/model-option-select.svelte';
   import { keepFocusIn } from '$lib/services/app/focus';
   import { AiImageSession } from '$lib/services/assets/image-creation/ai-session.svelte';
+  import { convertToFormat, getAcceptedFormats } from '$lib/services/assets/image-creation/format';
   import {
     getImageModelOptionGroups,
     getSelectedImageModel,
@@ -38,12 +40,49 @@
   const { file, error, generating, keyRequired } = $derived(session);
   const { service } = $derived(getSelectedImageModel());
 
+  const formats = $derived(getAcceptedFormats(accept));
+  /** Format selected by the user, which applies to the image already generated as well. */
+  let format = $derived(formats[0]);
+  /** Whether the image is being converted before it’s handed over. */
+  let converting = $state(false);
+  /** Whether the image can’t be used now, as it’s being replaced or converted. */
+  const busy = $derived(generating || converting);
+
   /**
    * Keep the focus within the panel once the control clicked is gone.
    */
   const keepFocus = () => {
     if (container) {
       keepFocusIn(container);
+    }
+  };
+
+  /**
+   * Hand over the image in the selected format. It’s only converted at this point, so the user can
+   * change the format without paying for another image.
+   */
+  const finish = async () => {
+    const currentFile = /** @type {File} */ (file);
+
+    if (currentFile.type === `image/${format}`) {
+      onCreate(currentFile);
+
+      return;
+    }
+
+    // The buttons are disabled in the meantime, which would drop the focus
+    container?.focus();
+    converting = true;
+
+    const newFile = await convertToFormat(currentFile, format);
+
+    converting = false;
+
+    // The panel may be gone
+    if (container) {
+      onCreate(newFile);
+      // The panel stays if the image is too large
+      keepFocus();
     }
   };
 
@@ -92,14 +131,21 @@
       bind:value={session.prompt}
     />
     <div role="none" class="actions">
+      <FormatSelector
+        {formats}
+        value={format}
+        onChange={(newFormat) => {
+          format = newFormat;
+        }}
+      />
       <Button
         variant={file ? 'secondary' : 'primary'}
         label={file ? _('image_creation.ai.generate_again') : _('image_creation.ai.generate')}
-        disabled={generating || !session.prompt.trim()}
+        disabled={busy || !session.prompt.trim()}
         onclick={async () => {
           // The button is disabled in the meantime, which would drop the focus
           container?.focus();
-          await session.generate({ accept });
+          await session.generate(format);
           // The content is replaced if the API key has been rejected, or the whole panel is gone
           keepFocus();
         }}
@@ -138,13 +184,11 @@
     <div role="none" class="result">
       <CreatedImage
         {file}
-        disabled={generating}
+        disabled={busy}
         onEdit={(newFile) => {
           session.file = newFile;
         }}
-        onDone={() => {
-          onCreate(file);
-        }}
+        onDone={finish}
       />
     </div>
   {/if}

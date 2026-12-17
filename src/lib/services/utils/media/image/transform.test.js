@@ -227,6 +227,7 @@ describe('Image Transform Functions', () => {
         this.height = height;
         this.getContext = vi.fn(() => ({
           drawImage: vi.fn(),
+          fillRect: vi.fn(),
         }));
       }
     }
@@ -471,6 +472,9 @@ describe('Image Transform Functions', () => {
 
     const canvas = /** @type {any} */ (vi.mocked(exportCanvasAsBlob).mock.calls[0][0]);
 
+    // JPEG has no transparency, so there’s a white background
+    expect(canvas.getContext.mock.results[0].value.fillStyle).toBe('#fff');
+    expect(canvas.getContext.mock.results[0].value.fillRect).toHaveBeenCalledWith(-10, 0, 820, 600);
     // The image is larger than the canvas, so it’s cropped
     expect(canvas.getContext.mock.results[0].value.drawImage).toHaveBeenCalledWith(
       bitmap,

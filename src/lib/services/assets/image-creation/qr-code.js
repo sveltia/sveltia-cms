@@ -1,5 +1,5 @@
 import { loadChunk } from '$lib/services/app/dependencies';
-import { getTimestampFileName } from '$lib/services/utils/file';
+import { createImageFile } from '$lib/services/assets/image-creation/file';
 import { exportCanvasAsFormat } from '$lib/services/utils/media/image/encode';
 
 /**
@@ -64,9 +64,7 @@ export const createQRCode = async ({ text, format }) => {
         ? new Blob([await toString(text, { ...OPTIONS, type: 'svg' })], { type: 'image/svg+xml' })
         : await createRasterImage(toCanvas, text, format);
 
-    const name = `qr-code-${getTimestampFileName(format)}`;
-
-    return { file: new File([blob], name, { type: blob.type }) };
+    return { file: createImageFile(blob, 'qr-code') };
   } catch (ex) {
     // The library has no error code
     if (ex instanceof Error && ex.message.includes('too big')) {

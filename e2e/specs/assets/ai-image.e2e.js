@@ -123,5 +123,6 @@ test('generates an image with Gemini and uploads it to the Asset Library', async
     .getByRole('alertdialog', { name: 'Upload New Assets' })
     .getByRole('button', { name: 'Upload' })
     .click();
-  await expect.poll(() => getImagePaths(cms)).toEqual(['static/uploads/ai-*.png']);
+  // Gemini has returned a PNG image, which is converted to the format selected by default
+  await expect.poll(() => getImagePaths(cms)).toEqual(['static/uploads/ai-*.webp']);
 });

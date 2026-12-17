@@ -5,9 +5,10 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Alert, Button, EmptyState, Radio, RadioGroup, TextInput } from '@sveltia/ui';
+  import { Alert, Button, EmptyState, TextInput } from '@sveltia/ui';
   import { onDestroy } from 'svelte';
 
+  import FormatSelector from '$lib/components/assets/shared/image-creation/format-selector.svelte';
   import { createQRCode, QR_CODE_FORMATS } from '$lib/services/assets/image-creation/qr-code';
   import { createBlobURL } from '$lib/services/utils/blob-url.svelte';
   import { createLatestGuard } from '$lib/services/utils/scheduling';
@@ -72,17 +73,14 @@
   <div role="none" id="{id}-label">{_('image_creation.qr_code.text')}</div>
   <TextInput dir="auto" flex bind:value={text} aria-labelledby="{id}-label" oninput={reset} />
   <div role="none" class="options">
-    <RadioGroup
-      ariaLabel={_('image_creation.qr_code.format')}
-      onChange={({ detail }) => {
-        format = /** @type {QRCodeFormat} */ (detail.value);
+    <FormatSelector
+      formats={QR_CODE_FORMATS}
+      value={format}
+      onChange={(newFormat) => {
+        format = newFormat;
         reset();
       }}
-    >
-      {#each QR_CODE_FORMATS as value (value)}
-        <Radio {value} checked={value === format}>{value.toUpperCase()}</Radio>
-      {/each}
-    </RadioGroup>
+    />
     <Button
       variant={file ? 'tertiary' : 'primary'}
       label={_('image_creation.qr_code.generate')}
