@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { deleteEntries } from '$lib/services/contents/collection/data/delete';
-import { cancelBackup, deleteBackup } from '$lib/services/contents/draft/backup';
+import { cancelBackup } from '$lib/services/contents/draft/backup';
+import { deleteBackup } from '$lib/services/contents/draft/backup/storage';
 import { deleteOrDiscardEntries } from '$lib/services/workflow/delete';
 import { deleteWorkflowEntries, discardWorkflowEntries } from '$lib/services/workflow/operations';
 
 vi.mock('$lib/services/contents/collection/data/delete', () => ({ deleteEntries: vi.fn() }));
-vi.mock('$lib/services/contents/draft/backup', () => ({
-  cancelBackup: vi.fn(),
-  deleteBackup: vi.fn(),
+vi.mock('$lib/services/contents/draft/backup', () => ({ cancelBackup: vi.fn() }));
+vi.mock('$lib/services/contents/draft/backup/storage', () => ({ deleteBackup: vi.fn() }));
+vi.mock('$lib/services/contents/draft/backup/keys', () => ({
   // The key a backup is stored under, as `getBackupSlug()` makes it for an entry from the
   // maintainers’ own pull request
   getBackupSlug: vi.fn(({ fileName, originalEntry }) => fileName ?? originalEntry?.subPath),

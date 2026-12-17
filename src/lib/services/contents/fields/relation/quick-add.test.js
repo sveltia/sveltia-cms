@@ -4,7 +4,7 @@ import { allEntries } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { getDraftValues, isDraftModified } from '$lib/services/contents/draft';
-import { restoreBackup } from '$lib/services/contents/draft/backup';
+import { restoreBackup } from '$lib/services/contents/draft/backup/restore';
 import { buildDraft } from '$lib/services/contents/draft/create';
 import { getReferencedPendingEntrySet } from '$lib/services/contents/draft/pending-entries';
 import { createSavingEntryData } from '$lib/services/contents/draft/save/changes';
@@ -98,7 +98,7 @@ vi.mock('$lib/services/contents/draft', async (importOriginal) => ({
   isDraftModified: vi.fn(),
 }));
 
-vi.mock('$lib/services/contents/draft/backup', () => ({
+vi.mock('$lib/services/contents/draft/backup/restore', () => ({
   restoreBackup: vi.fn(),
 }));
 vi.mock('$lib/services/contents/draft/create', () => ({

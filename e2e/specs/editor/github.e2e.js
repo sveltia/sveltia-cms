@@ -120,7 +120,8 @@ test.describe('draft backup', () => {
     // The draft is backed up 500 ms after the last change
     await page.waitForTimeout(1000);
     await editor.getByRole('button', { name: 'Cancel Editing' }).click();
-    await expect(page.getByRole('row', { name: /First Post/ })).toBeVisible();
+    // The entry comes after its unsaved draft, if any, which goes by the same title
+    await expect(page.getByRole('row', { name: /First Post/ }).last()).toBeVisible();
   };
 
   /**
@@ -134,7 +135,10 @@ test.describe('draft backup', () => {
    */
   const answerPrompt = async (page, answer, { open = true } = {}) => {
     if (open) {
-      await page.getByRole('row', { name: /First Post/ }).click();
+      await page
+        .getByRole('row', { name: /First Post/ })
+        .last()
+        .click();
     }
 
     const dialog = page.getByRole('alertdialog', { name: 'Restore Draft' });

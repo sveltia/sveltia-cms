@@ -1137,7 +1137,36 @@ describe('contents/draft/create/index', () => {
 
       createDraft({ entryDraft, collection, originalEntry });
 
-      expect(restoreBackupIfNeeded).toHaveBeenCalledWith({ draft: entryDraft.current });
+      expect(restoreBackupIfNeeded).toHaveBeenCalledWith({
+        draft: entryDraft.current,
+        confirmed: undefined,
+      });
+    });
+
+    it('should take the ID of a draft started earlier, and restore it without asking', () => {
+      createDraft({
+        entryDraft,
+        collection: {
+          name: 'posts',
+          _type: 'entry',
+          fields: [],
+          _i18n: {
+            structureMap: {},
+            allLocales: ['en'],
+            initialLocales: ['en'],
+            defaultLocale: 'en',
+            canonicalSlug: { key: 'translationKey' },
+          },
+        },
+        newDraftId: 'abc',
+        restoreConfirmed: true,
+      });
+
+      expect(entryDraft.current.id).toBe('abc');
+      expect(restoreBackupIfNeeded).toHaveBeenCalledWith({
+        draft: entryDraft.current,
+        confirmed: true,
+      });
     });
 
     it('should replace the outgoing draft, releasing its file URLs', () => {

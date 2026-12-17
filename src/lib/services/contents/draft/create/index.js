@@ -180,6 +180,8 @@ export const getOriginalPath = ({ collection, originalEntry, initialPath }) => {
  * @param {string} [args.initialSlug] Slug for a new entry, passed through the `_slug` URL
  * parameter. See {@link getInitialSlugs}.
  * @param {boolean} [args.isIndexFile] Whether to edit the collection’s index file.
+ * @param {string} [args.newDraftId] ID for the draft of a new entry. Given when the user comes back
+ * to a draft started earlier, as its backup is stored under the ID.
  * @returns {EntryDraft} Entry draft.
  */
 export const buildDraft = ({
@@ -192,6 +194,7 @@ export const buildDraft = ({
   initialPath,
   initialSlug,
   isIndexFile = isCollectionIndexFile(collection, originalEntry),
+  newDraftId = crypto.randomUUID(),
 }) => {
   const collectionName = collection.name;
   const fileName = collectionFile?.name;
@@ -279,7 +282,7 @@ export const buildDraft = ({
   /** @type {EntryDraft} */
   const draft = createState(
     {
-      id: isNew ? crypto.randomUUID() : id,
+      id: isNew ? newDraftId : id,
       createdAt: Date.now(),
       isNew,
       isIndexFile,
@@ -356,9 +359,12 @@ export const buildDraft = ({
  * @param {string} [args.initialSlug] Slug for a new entry, passed through the `_slug` URL
  * parameter.
  * @param {boolean} [args.isIndexFile] Whether to edit the collection’s index file.
+ * @param {string} [args.newDraftId] ID for the draft of a new entry. See {@link buildDraft}.
+ * @param {boolean} [args.restoreConfirmed] Whether to restore the backup of the draft, if any,
+ * without asking, because the user has opened it from the entry list.
  * @returns {EntryDraft} Created draft.
  */
-export const createDraft = ({ entryDraft, ...args }) => {
+export const createDraft = ({ entryDraft, restoreConfirmed, ...args }) => {
   const { originalEntry = {} } = args;
 
   // Custom field validation state is keyed by locale and key path only, so discard it to prevent
@@ -374,7 +380,7 @@ export const createDraft = ({ entryDraft, ...args }) => {
   // An entry awaiting deletion is read-only, so a cached draft would be neither restorable nor
   // useful
   if (!isPendingDeletion(originalEntry)) {
-    restoreBackupIfNeeded({ draft });
+    restoreBackupIfNeeded({ draft, confirmed: restoreConfirmed });
   } else {
     // The previous draft’s backup isn’t this one’s to ask about
     cancelRestoreCheck();

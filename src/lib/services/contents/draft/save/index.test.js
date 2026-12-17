@@ -16,7 +16,9 @@ import {
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { getOrderFieldKey } from '$lib/services/contents/collection/entries/reorder/config';
 import { getDraftAssetMetadataChanges } from '$lib/services/contents/draft/asset-metadata';
-import { cancelBackup, deleteBackup, getBackupSlug } from '$lib/services/contents/draft/backup';
+import { cancelBackup } from '$lib/services/contents/draft/backup';
+import { getBackupSlug } from '$lib/services/contents/draft/backup/keys';
+import { deleteBackup } from '$lib/services/contents/draft/backup/storage';
 import { buildEntryAssetMoveChanges } from '$lib/services/contents/draft/save/asset-move';
 import { createSavingEntryData } from '$lib/services/contents/draft/save/changes';
 import { compareEntries, detectEntryConflict } from '$lib/services/contents/draft/save/conflict';
@@ -91,6 +93,8 @@ vi.mock('$lib/services/contents/draft/asset-metadata', () => ({
   getDraftAssetMetadataChanges: vi.fn(() => []),
 }));
 vi.mock('$lib/services/contents/draft/backup');
+vi.mock('$lib/services/contents/draft/backup/keys');
+vi.mock('$lib/services/contents/draft/backup/storage');
 vi.mock('$lib/services/api/events', () => ({
   callEventHooks: vi.fn(),
 }));

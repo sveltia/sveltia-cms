@@ -135,6 +135,9 @@ beforeEach(() => {
   vi.mocked(getEntrySummary).mockReturnValue('Summary');
   vi.mocked(getUnpublishedEntriesByCollection).mockReturnValue([]);
   vi.mocked(mergeUnpublishedEntries).mockImplementation((a) => a);
+  vi.mocked(createDraft).mockImplementation(
+    ({ newDraftId = 'new-id' }) => /** @type {any} */ ({ id: newDraftId }),
+  );
   entryDraft = { current: null };
   selectedCollection.current = undefined;
   showContentOverlay.current = false;
@@ -344,6 +347,8 @@ describe('resolveContentsRoute()', () => {
         initialPath: undefined,
         initialSlug: undefined,
         isIndexFile: false,
+        newDraftId: undefined,
+        restoreConfirmed: false,
       });
       // Nothing to bring up to date for a new entry
       expect(refreshOpenedDraft).not.toHaveBeenCalled();
@@ -364,7 +369,33 @@ describe('resolveContentsRoute()', () => {
         initialPath: 'sub',
         initialSlug: undefined,
         isIndexFile: true,
+        newDraftId: undefined,
+        restoreConfirmed: false,
       });
+      // The rest of the history state is kept
+      expect(window.history.state).toEqual({ index: true, draftId: 'new-id' });
+    });
+
+    test('comes back to the draft of a new entry named in the history state', () => {
+      window.history.replaceState({ draftId: 'abc' }, '');
+      visit('/collections/posts/new');
+
+      resolve();
+
+      expect(createDraft).toHaveBeenCalledWith(expect.objectContaining({ newDraftId: 'abc' }));
+      expect(window.history.state).toEqual({ draftId: 'abc' });
+    });
+
+    test('restores the edits to an entry opened from its draft without asking', () => {
+      vi.mocked(getEntriesByCollection).mockReturnValue([
+        /** @type {any} */ ({ subPath: 'hello' }),
+      ]);
+      window.history.replaceState({ restoreDraft: true }, '');
+      visit('/collections/posts/entries/hello');
+
+      resolve();
+
+      expect(createDraft).toHaveBeenCalledWith(expect.objectContaining({ restoreConfirmed: true }));
     });
 
     test('creates a new entry with the slug given as `_slug`', () => {
@@ -380,6 +411,8 @@ describe('resolveContentsRoute()', () => {
         initialPath: undefined,
         initialSlug: 'hello-world',
         isIndexFile: false,
+        newDraftId: undefined,
+        restoreConfirmed: false,
       });
     });
 
@@ -394,6 +427,7 @@ describe('resolveContentsRoute()', () => {
         entryDraft,
         collection: posts,
         originalEntry: entry,
+        restoreConfirmed: false,
       });
       // The entry is brought up to date with the repository in the background
       expect(refreshOpenedDraft).toHaveBeenCalledWith(entryDraft);

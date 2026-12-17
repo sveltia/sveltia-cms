@@ -1,11 +1,8 @@
 import { checkForRemoteChanges, MIN_CHECK_GAP } from '$lib/services/backends/refresh';
 import { isDraftModified } from '$lib/services/contents/draft';
-import {
-  cancelBackup,
-  deleteBackup,
-  getBackup,
-  getBackupSlug,
-} from '$lib/services/contents/draft/backup';
+import { cancelBackup } from '$lib/services/contents/draft/backup';
+import { getBackupSlug } from '$lib/services/contents/draft/backup/keys';
+import { deleteBackup, getBackup } from '$lib/services/contents/draft/backup/storage';
 import { createDraft } from '$lib/services/contents/draft/create';
 import { compareWithStore } from '$lib/services/contents/draft/save/conflict';
 import { isWorkflowDraft } from '$lib/services/workflow';

@@ -1,0 +1,264 @@
+// @vitest-environment happy-dom
+
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+import { goto } from '$lib/services/app/navigation';
+import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
+import { backupToastState } from '$lib/services/contents/draft/backup';
+import {
+  backupRevision,
+  deleteBackup,
+  getBackups,
+} from '$lib/services/contents/draft/backup/storage';
+import {
+  discardLocalDraft,
+  getLocalDrafts,
+  getRestorableBackups,
+  loadStoredBackups,
+  openLocalDraft,
+  storedBackups,
+  watchStoredBackups,
+} from '$lib/services/contents/draft/local-drafts';
+import { showContentOverlay } from '$lib/services/contents/editor';
+import { prefs } from '$lib/services/user/prefs.svelte';
+import { getForkUnpublishedEntry, getUnpublishedEntry } from '$lib/services/workflow';
+import { createMockEntry } from '$lib/test/factories';
+
+vi.mock('@sveltia/i18n', () => ({ _: vi.fn((key) => key), locale: { current: 'en' } }));
+vi.mock('$lib/services/app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$lib/services/config', () => ({
+  cmsConfig: { current: {} },
+  cmsConfigVersion: { current: 'v1' },
+}));
+vi.mock('$lib/services/contents/collection/entries', () => ({
+  getEntriesByCollection: vi.fn(() => []),
+}));
+vi.mock('$lib/services/contents/draft/backup', () => ({ backupToastState: { current: {} } }));
+vi.mock('$lib/services/contents/draft/backup/storage', () => ({
+  backupRevision: { current: 0 },
+  deleteBackup: vi.fn(),
+  getBackups: vi.fn(),
+}));
+vi.mock('$lib/services/contents/editor', () => ({ showContentOverlay: { current: false } }));
+vi.mock('$lib/services/contents/entry/summary', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getEntrySummary: vi.fn((_collection, { slug }) => `Summary of ${slug}`),
+}));
+vi.mock('$lib/services/user/prefs.svelte', () => ({ prefs: {} }));
+vi.mock('$lib/services/workflow', () => ({
+  getForkUnpublishedEntry: vi.fn(),
+  getUnpublishedEntry: vi.fn(),
+}));
+
+const collection = /** @type {any} */ ({
+  name: 'posts',
+  _type: 'entry',
+  fields: [],
+  folder: 'content/posts',
+  index_file: { name: '_index', label: 'Front Page' },
+  _i18n: { defaultLocale: 'en' },
+});
+
+/**
+ * Create a backup.
+ * @param {string} slug Key.
+ * @param {any} [override] Properties to override.
+ * @returns {any} Backup.
+ */
+const createBackup = (slug, override = {}) => ({
+  collectionName: 'posts',
+  slug,
+  timestamp: new Date(1000),
+  cmsConfigVersion: 'v1',
+  currentValues: { en: { title: `Title of ${slug}` } },
+  ...override,
+});
+
+beforeEach(() => {
+  prefs.useDraftBackup = undefined;
+  storedBackups.current = [];
+  showContentOverlay.current = false;
+  vi.mocked(getEntriesByCollection).mockReturnValue([]);
+  vi.mocked(getUnpublishedEntry).mockReturnValue(undefined);
+  vi.mocked(getForkUnpublishedEntry).mockReturnValue(undefined);
+});
+
+describe('loadStoredBackups()', () => {
+  test('keeps the result of the latest read', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+    const backup = createBackup('b');
+
+    vi.mocked(getBackups).mockReturnValueOnce(promise).mockResolvedValueOnce([backup]);
+
+    const slow = loadStoredBackups();
+
+    await loadStoredBackups();
+    resolve([createBackup('a')]);
+    await slow;
+
+    expect(storedBackups.current).toEqual([backup]);
+  });
+
+  test('lists nothing if the backups can’t be read', async () => {
+    const error = vi.spyOn(console, 'error').mockReturnValue();
+
+    storedBackups.current = [createBackup('a')];
+    vi.mocked(getBackups).mockRejectedValueOnce(new Error('No database'));
+    await loadStoredBackups();
+
+    expect(storedBackups.current).toEqual([]);
+    expect(error).toHaveBeenCalledOnce();
+  });
+});
+
+describe('watchStoredBackups()', () => {
+  test('reads the backups unless the editor is open', async () => {
+    vi.mocked(getBackups).mockResolvedValue([]);
+
+    showContentOverlay.current = true;
+    expect(watchStoredBackups()).toBeUndefined();
+    expect(getBackups).not.toHaveBeenCalled();
+
+    showContentOverlay.current = false;
+    backupRevision.current += 1;
+
+    const stop = watchStoredBackups();
+
+    expect(getBackups).toHaveBeenCalledOnce();
+
+    // A draft may have been saved in another tab
+    const visibilityState = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(getBackups).toHaveBeenCalledOnce();
+
+    visibilityState.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(getBackups).toHaveBeenCalledTimes(2);
+
+    stop?.();
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(getBackups).toHaveBeenCalledTimes(2);
+    visibilityState.mockRestore();
+  });
+});
+
+describe('getRestorableBackups()', () => {
+  test('gives the collection’s backups latest first, whatever the configuration then', () => {
+    const a = createBackup('a');
+    const b = createBackup('b', { timestamp: new Date(2000), cmsConfigVersion: 'v0' });
+
+    storedBackups.current = [a, b, createBackup('d', { collectionName: 'pages' })];
+
+    expect(getRestorableBackups('posts')).toEqual([b, a]);
+
+    prefs.useDraftBackup = false;
+    expect(getRestorableBackups('posts')).toEqual([]);
+  });
+});
+
+describe('getLocalDrafts()', () => {
+  /**
+   * Get the only draft listed for the given backup.
+   * @param {any} backup Backup.
+   * @returns {any} Draft, if any.
+   */
+  const getDraft = (backup) => {
+    storedBackups.current = [backup];
+
+    return getLocalDrafts(collection)[0];
+  };
+
+  test('lists a new entry, by the title it has in any locale', () => {
+    expect(
+      getDraft(createBackup('?_draft=abc', { currentValues: { en: { title: 'Hi' } } })),
+    ).toEqual({
+      key: '?_draft=abc',
+      collectionName: 'posts',
+      timestamp: new Date(1000),
+      title: 'Hi',
+      path: '/collections/posts/new',
+      state: { draftId: 'abc' },
+    });
+    expect(
+      getDraft(createBackup('?_draft=abc', { currentValues: { fr: { title: 'Salut' } } })).title,
+    ).toBe('Salut');
+    expect(getDraft(createBackup('?_draft=abc', { currentValues: {} })).title).toBe(
+      'local_draft.untitled',
+    );
+  });
+
+  test('lists the edits to an existing entry', () => {
+    const entry = createMockEntry({ slug: 'hello' });
+
+    vi.mocked(getEntriesByCollection).mockReturnValue([entry]);
+
+    expect(getDraft(createBackup('hello', { baseEntry: { subPath: 'hello' } }))).toMatchObject({
+      title: 'Title of hello',
+      path: '/collections/posts/entries/hello',
+      state: { restoreDraft: true },
+    });
+    // The title has been cleared
+    expect(getDraft(createBackup('hello', { currentValues: { en: {} } })).title).toBe(
+      'Summary of hello',
+    );
+  });
+
+  test('lists the edits to an entry in a pull request, the maintainers’ or a contributor’s', () => {
+    vi.mocked(getUnpublishedEntry).mockReturnValue(/** @type {any} */ ({ subPath: 'draft' }));
+    vi.mocked(getForkUnpublishedEntry).mockReturnValue(/** @type {any} */ ({ subPath: 'fork' }));
+
+    expect(getDraft(createBackup('draft')).path).toBe('/collections/posts/entries/draft');
+    expect(getDraft(createBackup('fork?_pr=7')).path).toBe('/collections/posts/entries/fork?_pr=7');
+    expect(getForkUnpublishedEntry).toHaveBeenCalledWith({
+      collectionName: 'posts',
+      subPath: 'fork',
+      number: 7,
+    });
+  });
+
+  test('lists a new or existing index file by its label', () => {
+    expect(getDraft(createBackup('_index'))).toMatchObject({
+      title: 'Front Page',
+      path: '/collections/posts/new',
+      state: { index: true, restoreDraft: true },
+    });
+
+    vi.mocked(getEntriesByCollection).mockReturnValue([
+      /** @type {any} */ ({ slug: '_index', subPath: '_index', locales: {} }),
+    ]);
+    expect(getDraft(createBackup('_index'))).toMatchObject({
+      title: 'Summary of _index',
+      path: '/collections/posts/entries/_index',
+    });
+  });
+
+  test('leaves out a draft whose entry is gone or another one', () => {
+    expect(getDraft(createBackup('gone'))).toBeUndefined();
+    expect(getDraft(createBackup('gone?_pr=7'))).toBeUndefined();
+    expect(getDraft(createBackup('_index', { baseEntry: { subPath: '_index' } }))).toBeUndefined();
+
+    vi.mocked(getEntriesByCollection).mockReturnValue([createMockEntry({ slug: 'hello' })]);
+    expect(
+      getDraft(createBackup('hello', { baseEntry: { subPath: '2024/hello' } })),
+    ).toBeUndefined();
+  });
+});
+
+describe('openLocalDraft()', () => {
+  test('opens the editor', () => {
+    openLocalDraft(/** @type {any} */ ({ path: '/new', state: { draftId: 'abc' } }));
+    expect(goto).toHaveBeenCalledWith('/new', {
+      state: { draftId: 'abc' },
+      transitionType: 'forwards',
+    });
+  });
+});
+
+describe('discardLocalDraft()', () => {
+  test('deletes the backup and tells the user', async () => {
+    await discardLocalDraft(/** @type {any} */ ({ collectionName: 'posts', key: 'hello' }));
+    expect(deleteBackup).toHaveBeenCalledWith('posts', 'hello');
+    expect(backupToastState.current).toEqual({ saved: false, restored: false, deleted: true });
+  });
+});

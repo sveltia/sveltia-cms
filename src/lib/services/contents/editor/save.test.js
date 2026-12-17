@@ -396,8 +396,11 @@ describe('saveEntryDraftFlow()', () => {
 
 describe('duplicateEntryDraft()', () => {
   test('gives the path of the duplicate', async () => {
-    vi.mocked(duplicateDraft).mockResolvedValue(/** @type {any} */ ({}));
-    expect(await duplicateEntryDraft(createState())).toBe('/collections/posts/new');
+    vi.mocked(duplicateDraft).mockResolvedValue(/** @type {any} */ ({ id: 'abc' }));
+    expect(await duplicateEntryDraft(createState())).toEqual({
+      path: '/collections/posts/new',
+      state: { draftId: 'abc' },
+    });
   });
 
   test('gives nothing when the duplicate isn’t in place', async () => {

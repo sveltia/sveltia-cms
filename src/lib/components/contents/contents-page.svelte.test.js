@@ -21,6 +21,12 @@ vi.mock('$lib/services/deployments/poll', () => ({
   retainDeployPolling: vi.fn(() => () => {}),
   recheckDeployments: vi.fn(),
 }));
+vi.mock('$lib/services/contents/draft/backup/storage', () => ({
+  deleteBackup: vi.fn(),
+  getBackup: vi.fn(),
+  getBackups: vi.fn(async () => []),
+  backupRevision: { current: 0 },
+}));
 vi.mock('$lib/services/contents/draft/backup', async () => {
   const { createDeepState } = await import('$lib/services/utils/state.svelte');
 
@@ -29,11 +35,7 @@ vi.mock('$lib/services/contents/draft/backup', async () => {
     cancelRestoreCheck: vi.fn(),
     backupToastState: createDeepState({ saved: false, restored: false, deleted: false }),
     cancelBackup: vi.fn(),
-    deleteBackup: vi.fn(),
-    getBackup: vi.fn(),
-    getBackupSlug: vi.fn(() => ''),
     saveBackup: vi.fn(),
-    restoreBackup: vi.fn(),
     restoreBackupIfNeeded: vi.fn(),
     showBackupToastIfNeeded: vi.fn(),
     resetBackupToastState: vi.fn(),

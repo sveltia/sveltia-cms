@@ -12,6 +12,10 @@
     getCollectionFileEntry,
   } from '$lib/services/contents/collection/files';
   import { isValidCollectionFile } from '$lib/services/contents/collection/predicates';
+  import {
+    getRestorableBackups,
+    watchStoredBackups,
+  } from '$lib/services/contents/draft/local-drafts';
   import { getEntryEditorPath } from '$lib/services/contents/editor/route';
   import { getCollectionFileSummary } from '$lib/services/contents/entry/summary';
   import { retainDeployPolling } from '$lib/services/deployments/poll';
@@ -41,6 +45,21 @@
         .map((entry) => [entry.workflow.fileName, entry]),
     ),
   );
+
+  /**
+   * Time of the last edit of each file with edits that only exist in this browser, keyed by file
+   * name. The editor offers to restore them.
+   * @type {Record<string, Date>}
+   */
+  const localDraftTimes = $derived(
+    Object.fromEntries(
+      collection
+        ? getRestorableBackups(collection.name).map(({ slug, timestamp }) => [slug, timestamp])
+        : [],
+    ),
+  );
+
+  $effect(watchStoredBackups);
 
   const hasUnpublishedFiles = $derived(Object.keys(unpublishedFiles).length > 0);
 
@@ -84,6 +103,7 @@
               entry={unpublishedFiles[name] ?? getCollectionFileEntry(collection.name, name)}
               collectionFile={getCollectionFile(collection, name)}
               showPreviewLink
+              localDraftTime={localDraftTimes[name]}
             />
           </GridRow>
         {/snippet}

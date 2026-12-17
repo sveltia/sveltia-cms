@@ -1833,11 +1833,31 @@ content_editor: コンテンツエディター
 restore_backup_title: 下書きを復元
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: このエントリーには {$datetime} に保存されたバックアップがあります。その編集済みの下書きを復元しますか？
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: この下書きの作成後に CMS 設定が変更されたため、内容の一部が失われたり、現在のフィールドに合わなくなったりする可能性があります。保存する前にエントリーを確認してください。
 
 # Draft backup notifications
 draft_backup_saved: 下書きのバックアップが保存されました。
 draft_backup_restored: 下書きのバックアップが復元されました。
 draft_backup_deleted: 下書きのバックアップが削除されました。
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: 未保存の下書き
+  saved_entries: 保存済みのエントリー
+  # Title of a draft without one
+  untitled: 無題
+  # Badge
+  not_saved: 未保存
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: '最終編集: {$datetime}。この下書きはこのブラウザーにのみ保存されています。'
+  # Button and dialog title
+  discard: 下書きを破棄
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: 下書き「{$name}」を破棄
+  # {$name} is the draft’s title
+  confirm_discarding: 下書き「{$name}」を破棄しますか？このブラウザーから削除され、元に戻すことはできません。
 
 # Editor toolbar actions
 cancel_editing: 編集をキャンセル

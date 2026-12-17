@@ -81,6 +81,7 @@ describe('EntryListItem', () => {
         { key: '_summary', label: 'Title' },
         { key: 'slug', label: 'Slug' },
       ],
+      rowOffset: 1,
     });
 
     // The header row comes first

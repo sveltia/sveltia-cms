@@ -206,11 +206,16 @@ export const saveEntryDraftFlow = async ({
  * Duplicate the entry draft open in the editor, replacing it with the duplicate. The original’s own
  * assets are copied along with the entry, so this can take a moment.
  * @param {EntryDraftState} entryDraft Entry draft state.
- * @returns {Promise<string | undefined>} Path of the editor for the duplicate, to replace the URL
- * with, or `undefined` if the editor was closed or given another draft meanwhile.
+ * @returns {Promise<{ path: string, state: { draftId: string } } | undefined>} Path of the editor
+ * for the duplicate, to replace the URL with, and the history state that goes with it, which lets
+ * the duplicate find its backup after a reload. `undefined` if the editor was closed or given
+ * another draft meanwhile.
  */
 export const duplicateEntryDraft = async (entryDraft) => {
   const { collectionName } = /** @type {EntryDraft} */ (entryDraft.current);
+  const draft = await duplicateDraft(entryDraft);
 
-  return (await duplicateDraft(entryDraft)) ? getNewEntryPath(collectionName) : undefined;
+  return draft
+    ? { path: getNewEntryPath(collectionName), state: { draftId: draft.id } }
+    : undefined;
 };

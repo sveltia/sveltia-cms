@@ -10,6 +10,7 @@
   import EntryListItem from '$lib/components/contents/list/entry-list-item.svelte';
   import EntryReorderList from '$lib/components/contents/list/entry-reorder-list.svelte';
   import EntryTableHead from '$lib/components/contents/list/entry-table-head.svelte';
+  import LocalDraftList from '$lib/components/contents/list/local-draft-list.svelte';
   import CreateEntryButton from '$lib/components/contents/toolbar/create-entry-button.svelte';
   import {
     getGroupLabel,
@@ -34,6 +35,7 @@
   } from '$lib/services/contents/collection/view/settings';
   import { sortKeys } from '$lib/services/contents/collection/view/sort-keys';
   import { getTableColumns } from '$lib/services/contents/collection/view/table';
+  import { getLocalDrafts, watchStoredBackups } from '$lib/services/contents/draft/local-drafts';
   import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
   import { retainDeployPolling } from '$lib/services/deployments/poll';
   import { env } from '$lib/services/user/env.svelte';
@@ -80,6 +82,16 @@
    */
   const deferRows = () => (untrack(() => viewType) === 'table' ? undefined : sleep());
 
+  // Drafts that only exist in this browser. They aren’t sorted, filtered or grouped with the other
+  // entries, nor can they be reordered or bulk edited, as they aren’t in the repository yet
+  const localDrafts = $derived(
+    collection && !reordering.current && !bulkEditing.current ? getLocalDrafts(collection) : [],
+  );
+  // The rows that come before the entries: the header of the table view, and the drafts
+  const rowOffset = $derived((viewType === 'table' ? 1 : 0) + localDrafts.length);
+
+  $effect(watchStoredBackups);
+
   // Unpublished entries are listed with a link to their deploy preview, except while the list is
   // being reordered or bulk edited
   const showsPreviewLinks = $derived(
@@ -103,7 +115,9 @@
       ? getGroupLabel(name)
       : listedUnpublishedEntries.current.length
         ? _('workflow.published_entries')
-        : undefined}
+        : localDrafts.length
+          ? _('local_draft.saved_entries')
+          : undefined}
     collapsible={name !== '*'}
     expanded={!isGroupCollapsed(currentView.current, name, collapsedByDefault)}
     onChange={({ detail: { expanded } }) => {
@@ -120,7 +134,7 @@
       itemKey="id"
     >
       {#snippet renderItem(/** @type {Entry} */ entry)}
-        <EntryListItem collection={_collection} {entry} {viewType} {columns} />
+        <EntryListItem collection={_collection} {entry} {viewType} {columns} {rowOffset} />
       {/snippet}
     </InfiniteScroll>
   </GridBody>
@@ -130,7 +144,7 @@
   {#if collection}
     {#if bulkEditing.current}
       <EntryBulkEditList {collection} />
-    {:else if hasEntries || listedUnpublishedEntries.current.length}
+    {:else if hasEntries || listedUnpublishedEntries.current.length || localDrafts.length}
       <ListingGrid
         {viewType}
         id="entry-list"
@@ -138,7 +152,7 @@
         scrollKey={orderKey}
         aria-rowcount={listedEntries.current.length +
           listedUnpublishedEntries.current.length +
-          (viewType === 'table' ? 1 : 0)}
+          rowOffset}
       >
         {#if reordering.current}
           <EntryReorderList {collection} {viewType} />
@@ -147,10 +161,19 @@
             <!-- The table view is only shown on a large screen, where the rows have checkboxes -->
             <EntryTableHead {collection} {columns} showCheckbox={!openAuthoring.current} />
           {/if}
+          {#if localDrafts.length}
+            <LocalDraftList
+              {collection}
+              drafts={localDrafts}
+              {viewType}
+              {columns}
+              showCheckbox={!openAuthoring.current}
+            />
+          {/if}
           {#if listedUnpublishedEntries.current.length}
             <GridBody label={_('workflow.unpublished_entries')}>
               {#each listedUnpublishedEntries.current as entry (entry.id)}
-                <EntryListItem {collection} {entry} {viewType} {columns} />
+                <EntryListItem {collection} {entry} {viewType} {columns} {rowOffset} />
               {/each}
             </GridBody>
           {/if}
@@ -161,6 +184,10 @@
               {/await}
             {/each}
           {/key}
+          {#if localDrafts.length && !hasEntries && listedEntries.current.length}
+            <!-- The drafts aren’t filtered, so say that the filter has left no other entry -->
+            <GridBody label={_('no_entries_found')} />
+          {/if}
         {/if}
       </ListingGrid>
     {:else if listedEntries.current.length}

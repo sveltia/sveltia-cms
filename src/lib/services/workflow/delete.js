@@ -1,5 +1,7 @@
 import { deleteEntries } from '$lib/services/contents/collection/data/delete';
-import { cancelBackup, deleteBackup, getBackupSlug } from '$lib/services/contents/draft/backup';
+import { cancelBackup } from '$lib/services/contents/draft/backup';
+import { getBackupSlug } from '$lib/services/contents/draft/backup/keys';
+import { deleteBackup } from '$lib/services/contents/draft/backup/storage';
 import { deleteWorkflowEntries, discardWorkflowEntries } from '$lib/services/workflow/operations';
 
 /**

@@ -512,12 +512,13 @@
                 duplicating = true;
 
                 // The URL is updated only once the duplicate is in place
-                const path = await duplicateEntryDraft(entryDraft);
+                const duplicate = await duplicateEntryDraft(entryDraft);
 
                 duplicating = false;
 
-                if (path) {
-                  goto(path, {
+                if (duplicate) {
+                  goto(duplicate.path, {
+                    state: duplicate.state,
                     replaceState: true,
                     notifyChange: false,
                     transitionType: 'forwards',

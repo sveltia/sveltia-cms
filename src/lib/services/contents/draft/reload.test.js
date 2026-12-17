@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { checkForRemoteChanges, MIN_CHECK_GAP } from '$lib/services/backends/refresh';
 import { isDraftModified } from '$lib/services/contents/draft';
-import { cancelBackup, deleteBackup, getBackup } from '$lib/services/contents/draft/backup';
+import { cancelBackup } from '$lib/services/contents/draft/backup';
+import { deleteBackup, getBackup } from '$lib/services/contents/draft/backup/storage';
 import { createDraft } from '$lib/services/contents/draft/create';
 import { compareWithStore } from '$lib/services/contents/draft/save/conflict';
 import { isWorkflowDraft } from '$lib/services/workflow';
@@ -14,11 +15,13 @@ vi.mock('$lib/services/backends/refresh', () => ({
   MIN_CHECK_GAP: 10 * 1000,
 }));
 vi.mock('$lib/services/contents/draft', () => ({ isDraftModified: vi.fn(() => false) }));
-vi.mock('$lib/services/contents/draft/backup', () => ({
-  cancelBackup: vi.fn(),
+vi.mock('$lib/services/contents/draft/backup', () => ({ cancelBackup: vi.fn() }));
+vi.mock('$lib/services/contents/draft/backup/keys', () => ({
+  getBackupSlug: vi.fn(({ originalEntry }) => originalEntry.slug),
+}));
+vi.mock('$lib/services/contents/draft/backup/storage', () => ({
   deleteBackup: vi.fn(),
   getBackup: vi.fn(),
-  getBackupSlug: vi.fn(({ originalEntry }) => originalEntry.slug),
 }));
 vi.mock('$lib/services/contents/draft/create', () => ({ createDraft: vi.fn() }));
 vi.mock('$lib/services/contents/draft/save/conflict', () => ({ compareWithStore: vi.fn() }));

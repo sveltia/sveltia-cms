@@ -11,7 +11,6 @@ import { getAdditions } from '$lib/services/app/additions';
 import { cmsConfigVersion } from '$lib/services/config';
 import { isDraftModified } from '$lib/services/contents/draft';
 import { createState } from '$lib/services/utils/state.svelte';
-import { createMockForkPullRequest } from '$lib/test/factories';
 
 vi.mock('$lib/services/contents/draft/asset-metadata', () => ({
   // The edits that can still be saved
@@ -27,7 +26,8 @@ vi.mock('$lib/services/app/additions', () => ({ getAdditions: vi.fn() }));
 vi.mock('@sveltia/utils/file', () => ({
   getBlobRegex: vi.fn((flags = '') => new RegExp('\\bblob:http://localhost/[\\w-]+\\b', flags)),
 }));
-vi.mock('@sveltia/utils/object', () => ({
+vi.mock('@sveltia/utils/object', async (importOriginal) => ({
+  ...(await importOriginal()),
   toRaw: vi.fn((val) => val),
 }));
 
@@ -78,16 +78,14 @@ describe('draft/backup', () => {
     get: vi.fn(),
     put: vi.fn(),
     delete: vi.fn(),
+    values: vi.fn(),
   };
 
   /** Whether the user has interacted with the editor, copied into the drafts below. */
   let interacted = false;
-  let deleteBackup;
-  let getBackup;
   let saveBackup;
   let restoreDialogState;
   let backupToastState;
-  let restoreBackup;
   let restoreBackupIfNeeded;
   let showBackupToastIfNeeded;
   let resetBackupToastState;
@@ -115,7 +113,7 @@ describe('draft/backup', () => {
     interacted = false;
 
     // Import module (happens once, uses the mock set up above)
-    const backupModule = await import('./backup');
+    const backupModule = await import('$lib/services/contents/draft/backup');
 
     // Wait for the effect that initializes the database
     await new Promise((resolve) => {
@@ -123,12 +121,9 @@ describe('draft/backup', () => {
     });
 
     ({
-      deleteBackup,
-      getBackup,
       saveBackup,
       restoreDialogState,
       backupToastState,
-      restoreBackup,
       restoreBackupIfNeeded,
       showBackupToastIfNeeded,
       resetBackupToastState,
@@ -144,96 +139,6 @@ describe('draft/backup', () => {
     backupModule.restoreDialogState.current = { show: false };
     vi.mocked(isDraftModified).mockReturnValue(false);
     interacted = false;
-  });
-
-  describe('deleteBackup', () => {
-    it('should delete backup for existing entry', async () => {
-      await deleteBackup('posts', 'my-post');
-
-      expect(mockBackupDB.delete).toHaveBeenCalledWith(['posts', 'my-post']);
-    });
-
-    it('should delete backup for new entry', async () => {
-      await deleteBackup('posts');
-
-      expect(mockBackupDB.delete).toHaveBeenCalledWith(['posts', '']);
-    });
-
-    it('should handle null database', async () => {
-      vi.mocked(IndexedDB).mockReturnValue(null);
-
-      await expect(deleteBackup('posts', 'my-post')).resolves.not.toThrow();
-    });
-  });
-
-  describe('getBackup', () => {
-    it('should return backup with matching site config version', async () => {
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true },
-        currentSlugs: { en: 'my-post' },
-        currentValues: { en: { title: 'My Post' } },
-        files: {},
-      };
-
-      mockBackupDB.get.mockResolvedValue(backup);
-
-      const result = await getBackup('posts', 'my-post');
-
-      expect(mockBackupDB.get).toHaveBeenCalledWith(['posts', 'my-post']);
-      expect(result).toEqual(backup);
-    });
-
-    it('should return null if backup does not exist', async () => {
-      mockBackupDB.get.mockResolvedValue(undefined);
-
-      const result = await getBackup('posts', 'my-post');
-
-      expect(result).toBeNull();
-    });
-
-    it('should delete and return null if site config version mismatch', async () => {
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v0.9.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true },
-        currentSlugs: { en: 'my-post' },
-        currentValues: { en: { title: 'My Post' } },
-        files: {},
-      };
-
-      mockBackupDB.get.mockResolvedValue(backup);
-
-      const result = await getBackup('posts', 'my-post');
-
-      expect(mockBackupDB.delete).toHaveBeenCalledWith(['posts', 'my-post']);
-      expect(result).toBeNull();
-    });
-
-    it('should handle new entry with empty slug', async () => {
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: '',
-        currentLocales: { en: true },
-        currentSlugs: { en: '' },
-        currentValues: { en: { title: 'New Post' } },
-        files: {},
-      };
-
-      mockBackupDB.get.mockResolvedValue(backup);
-
-      const result = await getBackup('posts');
-
-      expect(mockBackupDB.get).toHaveBeenCalledWith(['posts', '']);
-      expect(result).toEqual(backup);
-    });
   });
 
   describe('saveBackup', () => {
@@ -469,13 +374,14 @@ describe('draft/backup', () => {
       );
     });
 
-    it('should handle new entry with empty slug', async () => {
+    it('should store the backup of a new entry under the draft ID', async () => {
       mockPrefs.useDraftBackup = true;
       cmsConfigVersion.current = 'v1.0.0';
       vi.mocked(isDraftModified).mockReturnValue(true);
       interacted = true;
 
       const draft = {
+        id: 'abc',
         collectionName: 'posts',
         fileName: undefined,
         originalEntry: undefined,
@@ -490,7 +396,7 @@ describe('draft/backup', () => {
 
       expect(mockBackupDB.put).toHaveBeenCalledWith(
         expect.objectContaining({
-          slug: '',
+          slug: '?_draft=abc',
           collectionName: 'posts',
         }),
       );
@@ -557,6 +463,7 @@ describe('draft/backup', () => {
       vi.mocked(isDraftModified).mockReturnValue(true);
 
       const draft = {
+        id: 'abc',
         collection: { name: 'posts', fields: [], index_file: { name: '_home' } },
         collectionName: 'posts',
         isIndexFile: true,
@@ -571,7 +478,10 @@ describe('draft/backup', () => {
       await saveBackup(draft);
       await saveBackup({ ...draft, isIndexFile: false });
 
-      expect(mockBackupDB.put.mock.calls.map(([{ slug }]) => slug)).toEqual(['_home', '']);
+      expect(mockBackupDB.put.mock.calls.map(([{ slug }]) => slug)).toEqual([
+        '_home',
+        '?_draft=abc',
+      ]);
     });
 
     it('should store plain objects that IndexedDB can clone, not `$state` proxies', async () => {
@@ -812,649 +722,6 @@ describe('draft/backup', () => {
       await saveBackup(draft);
 
       expect(mockBackupDB.put).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('restoreBackup', () => {
-    /**
-     * Creates a mock draft with an update function that calls its callback.
-     * @param {object} [override] Override properties for the draft.
-     * @returns {object} Mock draft.
-     */
-    const createMockDraft = (override = {}) => ({
-      collectionName: 'posts',
-      fileName: undefined,
-      currentLocales: { en: true },
-      currentSlugs: { en: 'my-post' },
-      currentValues: { en: {} },
-      originalValues: {},
-      files: {},
-      ...override,
-    });
-
-    /** @type {any} */
-    let updatedDraft;
-    /** @type {import('vitest').MockInstance} */
-    let createObjectURL;
-
-    beforeEach(() => {
-      updatedDraft = createMockDraft();
-
-      // Restoring a backup regenerates a blob URL for every file. happy-dom’s `createObjectURL()`
-      // returns a random URL, so it’s stubbed with predictable ones that are unique per call
-      let count = 0;
-
-      createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
-        count += 1;
-
-        return `blob:http://localhost/restored-${count}`;
-      });
-    });
-
-    afterEach(() => {
-      createObjectURL.mockRestore();
-    });
-
-    it('should restore backup to entry draft without errors', async () => {
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true },
-        currentSlugs: { en: 'my-post' },
-        currentValues: { en: { title: 'Restored Title' } },
-        files: {},
-      };
-
-      await expect(restoreBackup({ backup, draft: updatedDraft })).resolves.toBeUndefined();
-    });
-
-    it('should restore the pending entries, or none for an older backup', async () => {
-      const pendingEntry = {
-        collectionName: 'tags',
-        entry: { id: 'new', slug: 'svelte', subPath: 'svelte', locales: {} },
-        changes: [],
-        savingAssets: [],
-        values: ['svelte'],
-      };
-
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true },
-        currentSlugs: { en: 'my-post' },
-        currentValues: { en: { 'tags.0': 'svelte' } },
-        files: {},
-      };
-
-      updatedDraft = createMockDraft({ pendingEntries: [] });
-      await restoreBackup({
-        backup: { ...backup, pendingEntries: [pendingEntry] },
-        draft: updatedDraft,
-      });
-      expect(updatedDraft.pendingEntries).toEqual([pendingEntry]);
-
-      updatedDraft = createMockDraft({ pendingEntries: [] });
-      await restoreBackup({ backup, draft: updatedDraft });
-      expect(updatedDraft.pendingEntries).toEqual([]);
-    });
-
-    it('should restore the metadata edits of the assets, or none for an older backup', async () => {
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true },
-        currentSlugs: { en: 'my-post' },
-        currentValues: { en: { image: '/barn.jpg' } },
-        files: {},
-      };
-
-      const assetMetadata = { 'static/barn.jpg': { credit: 'Photo by Joe', alt: {} } };
-
-      updatedDraft = createMockDraft({ assetMetadata: {} });
-      await restoreBackup({
-        backup: {
-          ...backup,
-          assetMetadata: { ...assetMetadata, 'unsavable/a.jpg': { credit: 'A', alt: {} } },
-        },
-        draft: updatedDraft,
-      });
-      // Only those that can still be saved
-      expect(updatedDraft.assetMetadata).toEqual(assetMetadata);
-
-      updatedDraft = createMockDraft({ assetMetadata: { 'static/a.jpg': {} } });
-      await restoreBackup({ backup, draft: updatedDraft });
-      expect(updatedDraft.assetMetadata).toEqual({});
-    });
-
-    describe('base entry', () => {
-      const baseEntry = {
-        id: 'posts/my-post',
-        slug: 'my-post',
-        locales: { en: { slug: 'my-post', path: 'posts/my-post.md', content: { title: 'A' } } },
-      };
-
-      /**
-       * Create a backup made from {@link baseEntry}.
-       * @param {object} [override] Override properties for the backup.
-       * @returns {object} Backup.
-       */
-      const createBackup = (override = {}) => ({
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true, ja: false },
-        currentSlugs: {},
-        currentValues: { en: { title: 'Mine' } },
-        files: {},
-        baseEntry: structuredClone(baseEntry),
-        ...override,
-      });
-
-      it('puts the draft back on the version the backup was made from, if it has changed', async () => {
-        // Someone else has since changed the title and added a Japanese file. Saving the restored
-        // edits over the draft made from that version would silently undo the change, so the draft
-        // is put back on the backup’s version, which makes the editor report the change and the
-        // save ask before overwriting it
-        const newerEntry = {
-          ...baseEntry,
-          locales: {
-            en: { ...baseEntry.locales.en, content: { title: 'Theirs' } },
-            ja: { slug: 'my-post', path: 'posts/my-post.ja.md', content: { title: 'Ja' } },
-          },
-        };
-
-        const backup = createBackup();
-
-        updatedDraft = createMockDraft({
-          originalEntry: newerEntry,
-          originalLocales: { en: true, ja: true },
-          currentLocales: { en: true, ja: true },
-        });
-
-        await restoreBackup({ backup, draft: updatedDraft });
-
-        expect(updatedDraft.originalEntry).toBe(backup.baseEntry);
-        // The Japanese file wasn’t there when the backup was made, so a save leaves it alone
-        // rather than deleting it
-        expect(updatedDraft.originalLocales).toEqual({ en: true, ja: false });
-        expect(updatedDraft.currentLocales).toEqual({ en: true, ja: false });
-      });
-
-      it('leaves the draft on the entry if it hasn’t changed since', async () => {
-        const originalEntry = structuredClone(baseEntry);
-        const originalLocales = { en: true, ja: false };
-
-        updatedDraft = createMockDraft({ originalEntry, originalLocales });
-
-        await restoreBackup({ backup: createBackup(), draft: updatedDraft });
-
-        expect(updatedDraft.originalEntry).toBe(originalEntry);
-        expect(updatedDraft.originalLocales).toBe(originalLocales);
-      });
-
-      it('leaves the draft alone for a backup without a base entry', async () => {
-        // A backup of a new entry, or one taken before the base entry was stored
-        const originalEntry = { ...baseEntry, locales: {} };
-
-        updatedDraft = createMockDraft({ originalEntry, originalLocales: { en: true } });
-
-        await restoreBackup({
-          backup: createBackup({ baseEntry: undefined }),
-          draft: updatedDraft,
-        });
-
-        expect(updatedDraft.originalEntry).toBe(originalEntry);
-
-        // A new entry has nothing to compare
-        updatedDraft = createMockDraft({ originalEntry: undefined });
-
-        await restoreBackup({ backup: createBackup(), draft: updatedDraft });
-
-        expect(updatedDraft.originalEntry).toBeUndefined();
-      });
-    });
-
-    it('should restore the folder chosen with the path editor', async () => {
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'pages',
-        slug: 'about',
-        currentLocales: { en: true },
-        currentSlugs: {},
-        currentPath: 'company/archive',
-        currentValues: { en: { title: 'About' } },
-        files: {},
-      };
-
-      updatedDraft = createMockDraft({ originalPath: 'company', currentPath: 'company' });
-      await restoreBackup({ backup, draft: updatedDraft });
-      expect(updatedDraft.currentPath).toBe('company/archive');
-
-      // An older backup has no folder, so the entry stays where it is
-      updatedDraft = createMockDraft({ originalPath: 'company', currentPath: 'company' });
-      await restoreBackup({ backup: { ...backup, currentPath: undefined }, draft: updatedDraft });
-      expect(updatedDraft.currentPath).toBe('company');
-    });
-
-    it('should update currentLocales and currentSlugs from backup', async () => {
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true, fr: false },
-        currentSlugs: { en: 'restored-post' },
-        currentValues: { en: { title: 'Restored' } },
-        files: {},
-      };
-
-      updatedDraft = createMockDraft();
-
-      await restoreBackup({ backup, draft: updatedDraft });
-
-      expect(updatedDraft.currentLocales).toEqual({ en: true, fr: false });
-      expect(updatedDraft.currentSlugs).toEqual({ en: 'restored-post' });
-    });
-
-    it('should handle backup with blob URLs in values', async () => {
-      const testFile = new File(['file content'], 'image.png', { type: 'image/png' });
-
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true },
-        currentSlugs: { en: 'my-post' },
-        currentValues: { en: { content: 'blob:http://localhost/abc123' } },
-        files: { 'blob:http://localhost/abc123': { file: testFile, folder: undefined } },
-      };
-
-      await restoreBackup({ backup, draft: updatedDraft });
-
-      // The old blob URL is dead once the page has been reloaded, so the file gets a new one, and
-      // the value and the draft’s file map are updated to match
-      expect(createObjectURL).toHaveBeenCalledWith(testFile);
-      expect(updatedDraft.currentValues.en.content).toBe('blob:http://localhost/restored-1');
-      expect(updatedDraft.files).toEqual({
-        'blob:http://localhost/restored-1': { file: testFile, folder: undefined },
-      });
-    });
-
-    it('should create the blob URLs for display, keeping the files for the upload', async () => {
-      const { createDisplayBlobURL } = await import('$lib/services/assets/info');
-      const svgFile = new File(['<svg><script/></svg>'], 'image.svg', { type: 'image/svg+xml' });
-
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true },
-        currentSlugs: { en: 'my-post' },
-        currentValues: { en: { image: 'blob:http://localhost/abc123' } },
-        files: { 'blob:http://localhost/abc123': { file: svgFile, folder: undefined } },
-      };
-
-      await restoreBackup({ backup, draft: updatedDraft });
-
-      // The file can be an SVG image copied from the repository, which must not run script on the
-      // CMS origin if its URL is opened in a new tab
-      expect(createDisplayBlobURL).toHaveBeenCalledExactlyOnceWith(svgFile);
-      expect(updatedDraft.currentValues.en.image).toBe('blob:http://localhost/restored-1');
-      expect(updatedDraft.files['blob:http://localhost/restored-1'].file).toBe(svgFile);
-    });
-
-    it('should handle blob URL where value is already in fileURLs cache', async () => {
-      const sharedFile = new File(['shared'], 'shared.txt');
-
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true },
-        currentSlugs: { en: 'my-post' },
-        currentValues: {
-          en: {
-            image1: 'blob:http://localhost/abc123',
-            image2: 'blob:http://localhost/def456',
-          },
-        },
-        files: {
-          'blob:http://localhost/abc123': { file: sharedFile, folder: undefined },
-          'blob:http://localhost/def456': { file: sharedFile, folder: undefined },
-        },
-      };
-
-      await restoreBackup({ backup, draft: updatedDraft });
-
-      // One file, one new URL, however many values refer to it
-      expect(createObjectURL).toHaveBeenCalledOnce();
-      expect(updatedDraft.currentValues.en).toEqual({
-        image1: 'blob:http://localhost/restored-1',
-        image2: 'blob:http://localhost/restored-1',
-      });
-      expect(Object.keys(updatedDraft.files)).toEqual(['blob:http://localhost/restored-1']);
-    });
-
-    it('should skip blob URLs whose cache entry has no file property (legacy format)', async () => {
-      const testFile = new File(['test content'], 'test.txt', { type: 'text/plain' });
-
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true },
-        currentSlugs: { en: 'my-post' },
-        currentValues: { en: { content: 'Image: blob:http://localhost/legacy123' } },
-        // Legacy format: files is a direct File object instead of { file, folder }
-        files: { 'blob:http://localhost/legacy123': testFile },
-      };
-
-      /** @type {any} */
-      updatedDraft = createMockDraft();
-
-      await restoreBackup({ backup, draft: updatedDraft });
-
-      // Legacy format is no longer migrated — the blob URL is skipped entirely
-      expect(Object.keys(updatedDraft.files)).toHaveLength(0);
-    });
-
-    it('should skip blob URLs that have no matching file in cache', async () => {
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true },
-        currentSlugs: { en: 'my-post' },
-        currentValues: { en: { content: 'Image: blob:http://localhost/missing123' } },
-        files: {}, // No file for the blob URL
-      };
-
-      await expect(restoreBackup({ backup, draft: updatedDraft })).resolves.toBeUndefined();
-    });
-
-    it('should handle multiple blob URLs in same content string', async () => {
-      const file1 = new File(['test1'], 'test1.txt');
-      const file2 = new File(['test2'], 'test2.txt');
-
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true },
-        currentSlugs: { en: 'my-post' },
-        currentValues: {
-          en: {
-            content: 'Image1: blob:http://localhost/abc123 Image2: blob:http://localhost/def456',
-          },
-        },
-        files: {
-          'blob:http://localhost/abc123': { file: file1, folder: undefined },
-          'blob:http://localhost/def456': { file: file2, folder: undefined },
-        },
-      };
-
-      await restoreBackup({ backup, draft: updatedDraft });
-
-      expect(updatedDraft.currentValues.en.content).toBe(
-        'Image1: blob:http://localhost/restored-1 Image2: blob:http://localhost/restored-2',
-      );
-      expect(updatedDraft.files).toEqual({
-        'blob:http://localhost/restored-1': { file: file1, folder: undefined },
-        'blob:http://localhost/restored-2': { file: file2, folder: undefined },
-      });
-    });
-
-    it('should replace existing locale values when locale already has content', async () => {
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true },
-        currentSlugs: { en: 'my-post' },
-        currentValues: { en: { title: 'New Title', body: 'New Body' } },
-        files: {},
-      };
-
-      const existingLocaleContent = { title: 'Old Title', body: 'Old Body', extra: 'drop' };
-
-      updatedDraft = createMockDraft({
-        currentValues: { en: existingLocaleContent },
-        originalValues: { en: { title: 'Original' } },
-      });
-
-      await restoreBackup({ backup, draft: updatedDraft });
-
-      // The content is updated in place, as the draft holds a proxy around it
-      expect(updatedDraft.currentValues.en).toBe(existingLocaleContent);
-      expect(updatedDraft.currentValues.en).toEqual({ title: 'New Title', body: 'New Body' });
-    });
-
-    // https://github.com/sveltia/sveltia-cms/issues/985
-    it('should drop the stale keys of shifted list items', async () => {
-      // The entry as loaded from the file: three items, the first with the longest nested list
-      const loadedContent = {
-        'releases.0.version': '3',
-        'releases.0.features.0': 'A1',
-        'releases.0.features.1': 'A2',
-        'releases.0.features.2': 'A3',
-        'releases.1.version': '2',
-        'releases.1.features.0': 'B1',
-        'releases.2.version': '1',
-        'releases.2.features.0': 'C1',
-      };
-
-      // The backup taken after the first item was removed, so every key has shifted up
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'release-notes',
-        slug: 'release-notes',
-        currentLocales: { en: true },
-        currentSlugs: {},
-        currentValues: {
-          en: {
-            'releases.0.version': '2',
-            'releases.0.features.0': 'B1',
-            'releases.1.version': '1',
-            'releases.1.features.0': 'C1',
-          },
-        },
-        files: {},
-      };
-
-      updatedDraft = createMockDraft({
-        collectionName: 'release-notes',
-        fileName: 'release-notes',
-        currentValues: { en: loadedContent },
-        originalValues: { en: structuredClone(loadedContent) },
-      });
-
-      await restoreBackup({ backup, draft: updatedDraft });
-
-      // Neither `releases.0.features.1`/`.2` nor the third item survive the restoration
-      expect(updatedDraft.currentValues.en).toEqual(backup.currentValues.en);
-    });
-
-    it('should create proxy for locale that does not yet have content', async () => {
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true, fr: true },
-        currentSlugs: { en: 'my-post' },
-        currentValues: { fr: { title: 'Titre en Français' } },
-        files: {},
-      };
-
-      // Draft only has 'en' locale currently
-      updatedDraft = createMockDraft({
-        currentValues: { en: {} }, // no 'fr' locale
-        originalValues: {},
-      });
-
-      await expect(restoreBackup({ backup, draft: updatedDraft })).resolves.toBeUndefined();
-    });
-
-    it('should initialize originalValues for locales that previously had none', async () => {
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true, fr: true },
-        currentSlugs: { en: 'my-post' },
-        currentValues: { en: { title: 'English' }, fr: { title: 'French' } },
-        files: {},
-      };
-
-      updatedDraft = createMockDraft({
-        currentValues: { en: {}, fr: {} },
-        originalValues: { en: {} }, // fr has no originalValues
-      });
-
-      await expect(restoreBackup({ backup, draft: updatedDraft })).resolves.toBeUndefined();
-    });
-
-    it('should handle file collection with fileName', async () => {
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'pages',
-        slug: '',
-        currentLocales: { en: true },
-        currentSlugs: {},
-        currentValues: { en: { title: 'About Page' } },
-        files: {},
-      };
-
-      await expect(restoreBackup({ backup, draft: updatedDraft })).resolves.toBeUndefined();
-    });
-
-    it('should skip non-string values in currentValues during restore', async () => {
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true },
-        currentSlugs: { en: 'my-post' },
-        currentValues: {
-          en: {
-            title: 'Text Value', // string — processed
-            count: 42, // number — skipped (not a string)
-            active: true, // boolean — skipped
-            tags: ['a', 'b'], // array — skipped
-          },
-        },
-        files: {},
-      };
-
-      await expect(restoreBackup({ backup, draft: updatedDraft })).resolves.toBeUndefined();
-    });
-
-    it('replaces a null optional object field with an empty object when child values exist', async () => {
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true },
-        currentSlugs: { en: 'my-post' },
-        currentValues: {
-          en: {
-            title: 'Restored Title',
-            author: null,
-            'author.name': 'Alice',
-            'author.role': 'Editor',
-          },
-        },
-        files: {},
-      };
-
-      updatedDraft = createMockDraft();
-
-      await restoreBackup({ backup, draft: updatedDraft });
-
-      expect(updatedDraft.currentValues.en.author).toEqual({});
-      expect(updatedDraft.currentValues.en['author.name']).toBe('Alice');
-    });
-
-    it('reconciles a stale order field with the live entry value when originalEntry exists', async () => {
-      const { getOrderFieldKey } =
-        await import('$lib/services/contents/collection/entries/reorder/config');
-
-      vi.mocked(getOrderFieldKey).mockReturnValueOnce('order');
-
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: 'my-post',
-        currentLocales: { en: true },
-        currentSlugs: { en: 'my-post' },
-        // Backup has stale order value 3
-        currentValues: { en: { title: 'Old Title', order: 3 } },
-        files: {},
-      };
-
-      updatedDraft = createMockDraft({
-        collection: { reorder: true },
-        originalEntry: { locales: { en: { content: { title: 'Old Title', order: 7 } } } },
-      });
-
-      await restoreBackup({ backup, draft: updatedDraft });
-
-      // The restored order should use the live value (7), not the stale backup value (3)
-      expect(updatedDraft.currentValues.en.order).toBe(7);
-    });
-
-    it('removes the order field when originalEntry does not exist (new entry)', async () => {
-      const { getOrderFieldKey } =
-        await import('$lib/services/contents/collection/entries/reorder/config');
-
-      vi.mocked(getOrderFieldKey).mockReturnValueOnce('order');
-
-      const backup = {
-        timestamp: new Date(),
-        cmsConfigVersion: 'v1.0.0',
-        collectionName: 'posts',
-        slug: '',
-        currentLocales: { en: true },
-        currentSlugs: { en: '' },
-        // Backup has an order value from a previous save attempt
-        currentValues: { en: { title: 'New Post', order: 2 } },
-        files: {},
-      };
-
-      updatedDraft = createMockDraft({
-        collection: { reorder: true },
-        originalEntry: undefined, // new entry — no live order
-        currentValues: { en: {} },
-        originalValues: { en: {} },
-      });
-
-      await restoreBackup({ backup, draft: updatedDraft });
-
-      const capturedValueMap = backup.currentValues.en;
-
-      // The order field should be removed so assignManualSortOrder can recompute it at save time
-      expect('order' in capturedValueMap).toBe(false);
     });
   });
 
@@ -1864,6 +1131,78 @@ describe('draft/backup', () => {
       });
     });
 
+    it.each([
+      ['a new entry the user has come back to', { id: 'abc', originalEntry: undefined }, undefined],
+      ['an entry opened from its draft in the list', {}, true],
+      // Shown read-only, so it isn’t replaced by a blank draft once it can be edited
+      [
+        'a read-only new entry',
+        { id: 'abc', originalEntry: undefined, collection: { name: 'posts', readonly: true } },
+        undefined,
+      ],
+    ])('should restore the backup of %s without asking', async (_label, override, confirmed) => {
+      cmsConfigVersion.current = 'v1.0.0';
+      restoreDialogState.current = { show: false };
+      mockBackupDB.get.mockResolvedValue({
+        timestamp: new Date(),
+        cmsConfigVersion: 'v1.0.0',
+        collectionName: 'posts',
+        slug: 'any',
+        currentLocales: { en: true },
+        currentSlugs: {},
+        currentValues: { en: { title: 'Restored' } },
+        files: {},
+      });
+
+      const draft = createRestoreDraft(override);
+
+      await restoreBackupIfNeeded({ draft, confirmed });
+
+      expect(restoreDialogState.current.show).toBe(false);
+      expect(draft.currentValues.en.title).toBe('Restored');
+      expect(draft.interacted).toBe(true);
+      expect(draft.restorePending).toBe(false);
+      expect(mockBackupDB.delete).not.toHaveBeenCalled();
+      expect(backupToastState.current.restored).toBe(true);
+    });
+
+    it('should warn before restoring a backup made with another configuration', async () => {
+      cmsConfigVersion.current = 'v2.0.0';
+      mockBackupDB.get.mockResolvedValue({
+        timestamp: new Date(),
+        cmsConfigVersion: 'v1.0.0',
+        collectionName: 'posts',
+        slug: '?_draft=abc',
+        currentLocales: { en: true, fr: true },
+        currentSlugs: {},
+        currentValues: { en: { title: 'Restored' }, fr: { title: 'Restauré' } },
+        files: {},
+      });
+
+      const draft = createRestoreDraft({
+        id: 'abc',
+        collection: { name: 'posts' },
+        originalEntry: undefined,
+        originalLocales: { en: true },
+        defaultLocale: 'en',
+        fields: [{ name: 'title', widget: 'string' }],
+      });
+
+      const promise = restoreBackupIfNeeded({ draft, confirmed: true });
+
+      await vi.waitFor(() => expect(restoreDialogState.current.show).toBe(true));
+      expect(restoreDialogState.current.outdated).toBe(true);
+      // Nothing can be typed in the blank draft meanwhile, which would replace the backup
+      expect(draft.restorePending).toBe(true);
+
+      restoreDialogState.current.resolve?.(true);
+      await promise;
+
+      expect(draft.currentValues.en.title).toBe('Restored');
+      // The locale is no longer in the configuration
+      expect(Object.keys(draft.currentValues)).toEqual(['en']);
+    });
+
     it('should delete backup when user cancels restore', async () => {
       mockPrefs.useDraftBackup = true;
       cmsConfigVersion.current = 'v1.0.0';
@@ -2043,17 +1382,19 @@ describe('draft/backup', () => {
     });
 
     it('should handle entry with no originalEntry (new entry)', async () => {
-      // Covers originalEntry?.slug when originalEntry is undefined (line 261)
       mockPrefs.useDraftBackup = true;
       cmsConfigVersion.current = 'v1.0.0';
       backupToastState.current = { saved: false, restored: false, deleted: false };
 
       mockBackupDB.get.mockResolvedValue(null);
 
-      await showBackupToastIfNeeded({ collectionName: 'posts', originalEntry: undefined });
+      await showBackupToastIfNeeded({
+        id: 'abc',
+        collectionName: 'posts',
+        originalEntry: undefined,
+      });
 
-      // Called with '' slug (new entry: originalEntry?.slug → undefined → ?? '' → '')
-      expect(mockBackupDB.get).toHaveBeenCalledWith(['posts', '']);
+      expect(mockBackupDB.get).toHaveBeenCalledWith(['posts', '?_draft=abc']);
     });
 
     it('should look up the backup of a file entry whose file doesn’t exist yet by file name', async () => {
@@ -2182,207 +1523,6 @@ describe('draft/backup', () => {
 
     it('should do nothing when no backup is pending', () => {
       expect(() => cancelBackup()).not.toThrow();
-    });
-  });
-
-  describe('backend effect', () => {
-    it('should not use a database when the backend has no repository', async () => {
-      // Re-import to get a fresh backend effect
-      vi.resetModules();
-
-      // Mock backend without repository
-      vi.doMock('$lib/services/backends', () => ({
-        backend: { current: { repository: undefined } },
-      }));
-
-      const { deleteBackup: _deleteBackup } = await import('./backup');
-
-      // Wait for the effect that initializes the database
-      await new Promise((resolve) => {
-        setTimeout(resolve);
-      });
-
-      await _deleteBackup('posts', 'my-post');
-
-      expect(mockBackupDB.delete).not.toHaveBeenCalled();
-    });
-
-    it('should not use a database when the repository has no database name', async () => {
-      vi.resetModules();
-
-      vi.doMock('$lib/services/backends', () => ({
-        backend: { current: { repository: { databaseName: undefined } } },
-      }));
-
-      const { deleteBackup: _deleteBackup } = await import('./backup');
-
-      await new Promise((resolve) => {
-        setTimeout(resolve);
-      });
-
-      await _deleteBackup('posts', 'my-post');
-
-      expect(mockBackupDB.delete).not.toHaveBeenCalled();
-    });
-    it('should use a database of its own for the test backend, which has no repository', async () => {
-      vi.resetModules();
-
-      vi.doMock('$lib/services/backends', () => ({
-        backend: { current: { name: 'test-repo' } },
-      }));
-
-      const { IndexedDB: _IndexedDB } = await import('@sveltia/utils/storage');
-
-      vi.mocked(_IndexedDB).mockImplementation(MockIndexedDB);
-
-      const { deleteBackup: _deleteBackup } = await import('./backup');
-
-      await new Promise((resolve) => {
-        setTimeout(resolve);
-      });
-
-      expect(_IndexedDB).toHaveBeenCalledExactlyOnceWith(
-        'test-repo:sveltia-cms-test',
-        'draft-backups',
-        { keyPath: ['collectionName', 'slug'] },
-      );
-
-      await _deleteBackup('posts', 'my-post');
-
-      expect(mockBackupDB.delete).toHaveBeenCalledWith(['posts', 'my-post']);
-    });
-  });
-
-  describe('backend switch', () => {
-    it('should open the database of the new backend when the backend changes', async () => {
-      vi.resetModules();
-
-      // Create the box with the fresh module graph, so the effect of the fresh module tracks it
-      vi.doMock('$lib/services/backends', async () => ({
-        backend: (await import('$lib/services/utils/state.svelte')).createRawState({
-          repository: { databaseName: 'github:a/b' },
-        }),
-      }));
-
-      const { backend: _backend } = await import('$lib/services/backends');
-      const { IndexedDB: _IndexedDB } = await import('@sveltia/utils/storage');
-
-      vi.mocked(_IndexedDB).mockImplementation(MockIndexedDB);
-
-      const { deleteBackup: _deleteBackup } = await import('./backup');
-
-      await new Promise((resolve) => {
-        setTimeout(resolve);
-      });
-
-      expect(_IndexedDB).toHaveBeenCalledTimes(1);
-      expect(_IndexedDB).toHaveBeenLastCalledWith('github:a/b', 'draft-backups', {
-        keyPath: ['collectionName', 'slug'],
-      });
-
-      _backend.current = { repository: { databaseName: 'local:a/b' } };
-
-      await new Promise((resolve) => {
-        setTimeout(resolve);
-      });
-
-      expect(_IndexedDB).toHaveBeenCalledTimes(2);
-      expect(_IndexedDB).toHaveBeenLastCalledWith('local:a/b', 'draft-backups', {
-        keyPath: ['collectionName', 'slug'],
-      });
-
-      await _deleteBackup('posts', 'my-post');
-
-      expect(mockBackupDB.delete).toHaveBeenCalledWith(['posts', 'my-post']);
-
-      // Another backend object with the same database reuses the open handle
-      _backend.current = { repository: { databaseName: 'local:a/b' } };
-
-      await new Promise((resolve) => {
-        setTimeout(resolve);
-      });
-
-      expect(_IndexedDB).toHaveBeenCalledTimes(2);
-
-      // Signing out closes it
-      _backend.current = undefined;
-
-      await new Promise((resolve) => {
-        setTimeout(resolve);
-      });
-
-      await _deleteBackup('posts', 'my-post');
-
-      expect(mockBackupDB.delete).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('additional backup tests', () => {
-    it('should successfully get a null backup when none exists', async () => {
-      mockBackupDB.get.mockResolvedValue(null);
-
-      const result = await getBackup('posts', 'my-post');
-
-      expect(result).toBeNull();
-    });
-  });
-
-  describe('getBackup with null backupDB', () => {
-    it('should handle null database gracefully', async () => {
-      vi.mocked(IndexedDB).mockReturnValue(null);
-
-      const result = await getBackup('posts', 'my-post');
-
-      expect(result).toBeNull();
-    });
-  });
-
-  describe('backend effect without a backend', () => {
-    it('should not use a database when there is no backend', async () => {
-      vi.resetModules();
-
-      vi.doMock('$lib/services/backends', () => ({
-        backend: { current: null },
-      }));
-
-      const { deleteBackup: _deleteBackup } = await import('./backup');
-
-      await new Promise((resolve) => {
-        setTimeout(resolve);
-      });
-
-      await _deleteBackup('posts', 'my-post');
-
-      expect(mockBackupDB.delete).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('getBackupSlug()', () => {
-    it('keys the backup of an entry from a contributor’s pull request apart', async () => {
-      const { getBackupSlug } = await import('./backup');
-      const collection = /** @type {any} */ ({ name: 'posts' });
-
-      /**
-       * Create an entry with the given pull request.
-       * @param {any} [pullRequest] Pull request.
-       * @returns {any} Entry.
-       */
-      const entry = (pullRequest) => ({
-        subPath: '2024/hello',
-        ...(pullRequest ? { workflow: { pullRequest } } : {}),
-      });
-
-      expect(getBackupSlug({ collection, originalEntry: entry() })).toBe('2024/hello');
-      expect(
-        getBackupSlug({ collection, originalEntry: entry({ branch: 'cms/posts/2024%2Fhello' }) }),
-      ).toBe('2024/hello');
-      expect(
-        getBackupSlug({
-          collection,
-          originalEntry: entry(createMockForkPullRequest({ slug: '2024%2Fhello' })),
-        }),
-      ).toBe('2024/hello?_pr=7');
-      expect(getBackupSlug({ collection, fileName: 'site' })).toBe('site');
     });
   });
 });

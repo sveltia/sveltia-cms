@@ -1904,11 +1904,31 @@ content_editor: Content Editor
 restore_backup_title: Restore Draft
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: This entry has a backup from {$datetime}. Do you want to restore the edited draft?
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: The CMS configuration has changed since this draft was made, so some of its content may be missing or no longer fit the fields. Please review the entry before saving it.
 
 # Draft backup notifications
 draft_backup_saved: Draft backup saved.
 draft_backup_restored: Draft backup restored.
 draft_backup_deleted: Draft backup deleted.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: Unsaved Drafts
+  saved_entries: Saved Entries
+  # Title of a draft without one
+  untitled: Untitled
+  # Badge
+  not_saved: Not Saved
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'Last edited: {$datetime}. This draft is only kept in this browser.'
+  # Button and dialog title
+  discard: Discard Draft
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: Discard Draft “{$name}”
+  # {$name} is the draft’s title
+  confirm_discarding: Are you sure you want to discard the draft “{$name}”? It will be deleted from this browser and can’t be recovered.
 
 # Editor toolbar actions
 cancel_editing: Cancel Editing
