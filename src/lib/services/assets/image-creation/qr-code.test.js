@@ -1,12 +1,12 @@
-// @vitest-environment happy-dom
-
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { loadChunk } from '$lib/services/app/dependencies';
+import { exportCanvasAsFormat } from '$lib/services/utils/media/image/encode';
 
 import { createQRCode } from './qr-code';
 
 vi.mock('$lib/services/app/dependencies', () => ({ loadChunk: vi.fn() }));
+vi.mock('$lib/services/utils/media/image/encode', () => ({ exportCanvasAsFormat: vi.fn() }));
 
 const toCanvas = vi.fn();
 const toString = vi.fn();
@@ -16,6 +16,7 @@ let error;
 describe('createQRCode()', () => {
   beforeEach(() => {
     vi.mocked(loadChunk).mockResolvedValue({ toCanvas, toString });
+    vi.stubGlobal('OffscreenCanvas', vi.fn());
     error = vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -34,22 +35,26 @@ describe('createQRCode()', () => {
     );
   });
 
-  test('generates a PNG image', async () => {
+  test.each(/** @type {const} */ (['png', 'webp']))('generates a %s image', async (format) => {
     toCanvas.mockResolvedValue(undefined);
-    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => {
-      callback(new Blob(['png'], { type: 'image/png' }));
-    });
+    vi.mocked(exportCanvasAsFormat).mockResolvedValue(
+      new Blob([format], { type: `image/${format}` }),
+    );
 
-    const { file } = await createQRCode({ text: 'Hello', format: 'png' });
+    const { file } = await createQRCode({ text: 'Hello', format });
 
-    expect(file?.name).toMatch(/^qr-code-\d{8}-\d{6}\.png$/);
-    expect(file?.type).toBe('image/png');
-    expect(await file?.text()).toBe('png');
+    expect(file?.name).toMatch(new RegExp(`^qr-code-\\d{8}-\\d{6}\\.${format}$`));
+    expect(file?.type).toBe(`image/${format}`);
+    expect(await file?.text()).toBe(format);
     expect(toCanvas).toHaveBeenCalledWith(
-      expect.any(HTMLCanvasElement),
+      expect.any(OffscreenCanvas),
       'Hello',
       expect.objectContaining({ width: 1024 }),
     );
+    expect(exportCanvasAsFormat).toHaveBeenCalledWith(expect.any(OffscreenCanvas), {
+      format,
+      lossless: true,
+    });
   });
 
   test('tells that the text is too long', async () => {
@@ -68,10 +73,9 @@ describe('createQRCode()', () => {
     vi.mocked(loadChunk).mockRejectedValueOnce(new Error('Failed to load the qrcode chunk.'));
     expect(await createQRCode({ text: 'Hello', format: 'svg' })).toEqual({ error: 'failed' });
 
-    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => {
-      callback(null);
-    });
-    expect(await createQRCode({ text: 'Hello', format: 'png' })).toEqual({ error: 'failed' });
+    // The WebP encoder couldn’t be loaded
+    vi.mocked(exportCanvasAsFormat).mockRejectedValue(new Error('Failed to encode the image'));
+    expect(await createQRCode({ text: 'Hello', format: 'webp' })).toEqual({ error: 'failed' });
     expect(error).toHaveBeenCalledTimes(2);
   });
 });

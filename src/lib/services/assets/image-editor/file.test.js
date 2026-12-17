@@ -4,13 +4,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { isAnimatedImage } from '$lib/services/utils/media/image/animation';
-import { exportCanvasAsBlob } from '$lib/services/utils/media/image/encode';
+import { exportCanvasAsFormat } from '$lib/services/utils/media/image/encode';
 import { sniffRasterImageFormat } from '$lib/services/utils/media/image/sniff';
 
 import { loadEditableImage, renderEditedImage } from './file';
 
 vi.mock('$lib/services/utils/media/image/animation', () => ({ isAnimatedImage: vi.fn() }));
-vi.mock('$lib/services/utils/media/image/encode', () => ({ exportCanvasAsBlob: vi.fn() }));
+vi.mock('$lib/services/utils/media/image/encode', () => ({ exportCanvasAsFormat: vi.fn() }));
 vi.mock('$lib/services/utils/media/image/sniff', () => ({ sniffRasterImageFormat: vi.fn() }));
 
 const blob = new Blob(['image']);
@@ -113,7 +113,7 @@ describe('renderEditedImage()', () => {
   test('draws the region in the same format', async () => {
     const image = await loadEditableImage(blob);
 
-    vi.mocked(exportCanvasAsBlob).mockResolvedValue(new Blob(['new'], { type: 'image/jpeg' }));
+    vi.mocked(exportCanvasAsFormat).mockResolvedValue(new Blob(['new'], { type: 'image/jpeg' }));
 
     const file = await renderEditedImage({ image, region, size, name: 'photo.jpg' });
 
@@ -121,8 +121,8 @@ describe('renderEditedImage()', () => {
     expect(file.type).toBe('image/jpeg');
     expect(await file.text()).toBe('new');
 
-    expect(vi.mocked(exportCanvasAsBlob).mock.calls[0][0]).toMatchObject(size);
-    expect(vi.mocked(exportCanvasAsBlob).mock.calls[0][1]).toMatchObject({ format: 'jpeg' });
+    expect(vi.mocked(exportCanvasAsFormat).mock.calls[0][0]).toMatchObject(size);
+    expect(vi.mocked(exportCanvasAsFormat).mock.calls[0][1]).toMatchObject({ format: 'jpeg' });
     expect(context.translate.mock.calls).toEqual([
       [25, 12.5],
       [-10, -20],
@@ -134,7 +134,9 @@ describe('renderEditedImage()', () => {
 
   test('fails if the format can’t be encoded', async () => {
     vi.mocked(sniffRasterImageFormat).mockResolvedValue('webp');
-    vi.mocked(exportCanvasAsBlob).mockResolvedValue(new Blob(['new'], { type: 'image/png' }));
+    vi.mocked(exportCanvasAsFormat).mockRejectedValue(
+      new Error('Failed to encode the image as webp'),
+    );
 
     const image = await loadEditableImage(blob);
 

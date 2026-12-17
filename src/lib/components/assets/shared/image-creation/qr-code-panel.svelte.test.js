@@ -44,7 +44,7 @@ describe('QrCodePanel', () => {
     expect(await file.text()).toMatch(/^<svg /);
   });
 
-  test('generates a PNG image, once the format is changed', async () => {
+  test.each(['png', 'webp'])('generates a %s image, once the format is changed', async (format) => {
     const onCreate = vi.fn();
 
     await render(QrCodePanel, { onCreate });
@@ -53,7 +53,7 @@ describe('QrCodePanel', () => {
     await expect.element(preview).toBeVisible();
 
     // The preview no longer matches
-    await page.getByRole('radio', { name: 'PNG' }).click();
+    await page.getByRole('radio', { name: format.toUpperCase() }).click();
     await expect.element(preview).not.toBeInTheDocument();
     await expect.element(doneButton).not.toBeInTheDocument();
 
@@ -62,7 +62,7 @@ describe('QrCodePanel', () => {
 
     const bitmap = await createImageBitmap(onCreate.mock.calls[0][0]);
 
-    expect(onCreate.mock.calls[0][0].type).toBe('image/png');
+    expect(onCreate.mock.calls[0][0].type).toBe(`image/${format}`);
     expect([bitmap.width, bitmap.height]).toEqual([1024, 1024]);
   });
 

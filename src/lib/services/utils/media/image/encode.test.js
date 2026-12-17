@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import * as encodeModule from './encode';
 
-const { exportCanvasAsBlob } = encodeModule;
+const { exportCanvasAsBlob, exportCanvasAsFormat } = encodeModule;
 
 // Mock dependencies
 vi.mock('$lib/services/app/dependencies', () => ({
@@ -167,6 +167,16 @@ describe('exportCanvasAsBlob', () => {
     expect(result).toBeInstanceOf(Blob);
     expect(result.type).toBe('image/avif');
     expect(await result.arrayBuffer()).toEqual(mockEncodedBuffer.buffer);
+
+    await exportCanvasAsBlob(mockCanvas, { format: 'avif', lossless: true });
+    expect(mockEncode).toHaveBeenLastCalledWith(mockImageData, { quality: 100, lossless: 1 });
+  });
+
+  test('should use the highest quality for a lossless image with native encoding', async () => {
+    mockCanvas.convertToBlob.mockResolvedValue(new Blob([''], { type: 'image/webp' }));
+    await exportCanvasAsBlob(mockCanvas, { format: 'webp', lossless: true });
+
+    expect(mockCanvas.convertToBlob).toHaveBeenLastCalledWith({ type: 'image/webp', quality: 1 });
   });
 
   describe('with `nativeOnly`, for a format the browser can’t encode', () => {
@@ -272,5 +282,47 @@ describe('exportCanvasAsBlob', () => {
       type: 'image/bmp',
       quality: 0.85,
     });
+  });
+});
+
+describe('exportCanvasAsFormat', () => {
+  const convertToBlob = vi.fn();
+  const canvas = /** @type {any} */ ({ convertToBlob });
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      vi.fn(
+        /**
+         * Mock the constructor.
+         * @this {any}
+         */
+        function mockCanvas() {
+          this.getContext = vi.fn();
+          this.convertToBlob = vi.fn(async () => new Blob([''], { type: 'image/webp' }));
+        },
+      ),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test('should return an image in the given format', async () => {
+    const blob = new Blob(['test'], { type: 'image/webp' });
+
+    convertToBlob.mockResolvedValue(blob);
+
+    expect(await exportCanvasAsFormat(canvas, { format: 'webp', quality: 92 })).toBe(blob);
+    expect(convertToBlob).toHaveBeenCalledWith({ type: 'image/webp', quality: 0.92 });
+  });
+
+  test('should throw if the image comes in another format', async () => {
+    convertToBlob.mockResolvedValue(new Blob(['test'], { type: 'image/png' }));
+
+    await expect(exportCanvasAsFormat(canvas, { format: 'webp' })).rejects.toThrow(
+      'Failed to encode the image as webp',
+    );
   });
 });

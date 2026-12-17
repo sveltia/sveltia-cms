@@ -1,9 +1,10 @@
 import { loadChunk } from '$lib/services/app/dependencies';
 import { getTimestampFileName } from '$lib/services/utils/file';
+import { exportCanvasAsFormat } from '$lib/services/utils/media/image/encode';
 
 /**
  * Format of a QR code image.
- * @typedef {'svg' | 'png'} QRCodeFormat
+ * @typedef {'svg' | 'png' | 'webp'} QRCodeFormat
  */
 
 /**
@@ -21,7 +22,7 @@ import { getTimestampFileName } from '$lib/services/utils/file';
  * Formats a QR code can be saved in. The first one is the default.
  * @type {QRCodeFormat[]}
  */
-export const QR_CODE_FORMATS = ['svg', 'png'];
+export const QR_CODE_FORMATS = ['svg', 'png', 'webp'];
 
 /**
  * Options for the library. The width, in pixels, is large enough for print, and gives an SVG image
@@ -30,27 +31,21 @@ export const QR_CODE_FORMATS = ['svg', 'png'];
 const OPTIONS = { width: 1024, margin: 4, errorCorrectionLevel: 'M' };
 
 /**
- * Draw a QR code as a PNG image.
- * @param {(canvas: HTMLCanvasElement, text: string, options: object) => Promise<void>} toCanvas
+ * Draw a QR code as a raster image.
+ * @param {(canvas: OffscreenCanvas, text: string, options: object) => Promise<void>} toCanvas
  * Library function.
  * @param {string} text Text.
+ * @param {Exclude<QRCodeFormat, 'svg'>} format Image format.
  * @returns {Promise<Blob>} Image.
- * @throws {Error} If the image can’t be encoded.
+ * @throws {Error} If the image can’t be encoded in the format.
  */
-const createPNG = async (toCanvas, text) => {
-  const canvas = document.createElement('canvas');
+const createRasterImage = async (toCanvas, text, format) => {
+  // The library resizes the canvas
+  const canvas = new OffscreenCanvas(OPTIONS.width, OPTIONS.width);
 
   await toCanvas(canvas, text, OPTIONS);
 
-  const blob = await new Promise((resolve) => {
-    canvas.toBlob(resolve, 'image/png');
-  });
-
-  if (!blob) {
-    throw new Error('Failed to encode the QR code');
-  }
-
-  return blob;
+  return exportCanvasAsFormat(canvas, { format, lossless: true });
 };
 
 /**
@@ -66,12 +61,12 @@ export const createQRCode = async ({ text, format }) => {
 
     const blob =
       format === 'svg'
-        ? new Blob([await toString(text, { ...OPTIONS, type: 'svg' })])
-        : await createPNG(toCanvas, text);
+        ? new Blob([await toString(text, { ...OPTIONS, type: 'svg' })], { type: 'image/svg+xml' })
+        : await createRasterImage(toCanvas, text, format);
 
-    const type = format === 'svg' ? 'image/svg+xml' : 'image/png';
+    const name = `qr-code-${getTimestampFileName(format)}`;
 
-    return { file: new File([blob], `qr-code-${getTimestampFileName(format)}`, { type }) };
+    return { file: new File([blob], name, { type: blob.type }) };
   } catch (ex) {
     // The library has no error code
     if (ex instanceof Error && ex.message.includes('too big')) {

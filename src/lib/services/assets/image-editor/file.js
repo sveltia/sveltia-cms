@@ -1,6 +1,6 @@
 import { getTrigonometry } from '$lib/services/assets/image-editor/geometry';
 import { isAnimatedImage } from '$lib/services/utils/media/image/animation';
-import { exportCanvasAsBlob } from '$lib/services/utils/media/image/encode';
+import { exportCanvasAsFormat } from '$lib/services/utils/media/image/encode';
 import { sniffRasterImageFormat } from '$lib/services/utils/media/image/sniff';
 
 /**
@@ -84,14 +84,7 @@ export const renderEditedImage = async ({ image, region, size, name }) => {
   context.transform(cos, sin, -sin, cos, 0, 0);
   context.drawImage(element, -image.width / 2, -image.height / 2, image.width, image.height);
 
-  const blob = await exportCanvasAsBlob(canvas, { format, quality: QUALITY });
-  const type = `image/${format}`;
+  const blob = await exportCanvasAsFormat(canvas, { format, quality: QUALITY });
 
-  // A browser falls back to PNG for a format it can’t encode, like WebP in Safari, which takes a
-  // library that may fail to load
-  if (blob.type !== type) {
-    throw new Error(`Failed to encode the image as ${format}`);
-  }
-
-  return new File([blob], name, { type });
+  return new File([blob], name, { type: blob.type });
 };
