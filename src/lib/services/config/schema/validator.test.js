@@ -105,6 +105,29 @@ describe('config/schema/validator', () => {
     ]);
   });
 
+  test('allows the properties that match a pattern', () => {
+    const validate = compileSchema({
+      type: 'object',
+      properties: { a: { type: 'string' } },
+      patternProperties: { '^(?:x-|_)': {} },
+      additionalProperties: false,
+    });
+
+    expect(validate({ a: 'x', 'x-fields': [{ b: 1 }], _anchors: null })).toEqual([]);
+    expect(validate({ xfields: [], 'my-x-fields': [] })).toEqual([
+      {
+        instancePath: '',
+        keyword: 'additionalProperties',
+        params: { additionalProperty: 'xfields' },
+      },
+      {
+        instancePath: '',
+        keyword: 'additionalProperties',
+        params: { additionalProperty: 'my-x-fields' },
+      },
+    ]);
+  });
+
   // The validator rejects a known property whose value failed its own subschema with the same
   // boolean schema it uses for an unknown one, which would otherwise be reported as a typo
   test('doesn’t call a known property unknown when its value is invalid', () => {

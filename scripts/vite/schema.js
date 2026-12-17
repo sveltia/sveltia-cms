@@ -171,6 +171,10 @@ export const generateSchema = async () => {
   // https://json-schema.org/understanding-json-schema/keywords
   schema.definitions.CmsConfig.properties.$schema = { type: 'string', format: 'uri' };
 
+  // Allow any top-level property starting with `x-`, like in OpenAPI and Compose files, or `_`. The
+  // CMS doesn’t use them, so they can hold YAML anchors and the like
+  schema.definitions.CmsConfig.patternProperties = { '^(?:x-|_)': {} };
+
   // Require at least one of `collections` or `singletons`
   schema.definitions.CmsConfig.anyOf = [
     { required: ['collections'] },
