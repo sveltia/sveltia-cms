@@ -60,7 +60,8 @@ export const getInsertedImageProps = async ({
             ? metadata?.credit || info.credit
             : getFilePropertyValue(field, info, locale);
 
-    return value ? [[field.name, value]] : [];
+    // A coordinate can be zero
+    return value || value === 0 ? [[field.name, value]] : [];
   });
 
   return { ...image, ...Object.fromEntries(values) };

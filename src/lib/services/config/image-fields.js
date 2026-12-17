@@ -73,6 +73,16 @@ const PROPERTY_OPTIONS = {
     })),
   },
   created_date: { widget: 'datetime', preview: false },
+  // Nobody steps through coordinates, so the buttons are hidden
+  latitude: { widget: 'number', value_type: 'float', min: -90, max: 90, step: -1, preview: false },
+  longitude: {
+    widget: 'number',
+    value_type: 'float',
+    min: -180,
+    max: 180,
+    step: -1,
+    preview: false,
+  },
   link: { widget: 'string' },
   class: { widget: 'string' },
 };

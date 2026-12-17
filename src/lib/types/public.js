@@ -1123,8 +1123,11 @@
  * - `created_date`: date and time the photo was taken, filled in from its Exif data, which an
  * image on an external location can’t be read from, and updated when the file is replaced with one
  * that has another date.
+ * - `latitude` and `longitude`: GPS coordinates of where the photo was taken in decimal degrees,
+ * filled in and updated the same way as the date. Keep in mind that they can reveal a private
+ * location once the entry is published.
  * @typedef {'src' | 'alt' | 'title' | 'caption' | 'description' | 'credit' | 'width' | 'height' |
- * 'focus' | 'created_date'} ImagePropertyName
+ * 'focus' | 'created_date' | 'latitude' | 'longitude'} ImagePropertyName
  */
 
 /**
@@ -1502,9 +1505,9 @@
  * place of the `linked_images` and `captioned_images` options: list `link` and `caption` to have
  * them. An image with any property Markdown has no syntax for is written as an HTML `<img>`
  * element: `class`, `width` and `height` as the attributes of the same name, `focus` as the
- * `object-position` style, and `credit`, `description` and `created_date` as `data-*` attributes.
- * Make sure that your framework or theme supports such HTML. Default: `src`, `alt` and `title`,
- * along with `link` and `caption` depending on those options.
+ * `object-position` style, and `credit`, `description`, `created_date`, `latitude` and `longitude`
+ * as `data-*` attributes. Make sure that your framework or theme supports such HTML. Default:
+ * `src`, `alt` and `title`, along with `link` and `caption` depending on those options.
  * @property {boolean} [use_emoji_autocomplete] Whether to enable emoji autocomplete in the rich
  * text editor. Default: `true`. When enabled, typing `:` followed by a few letters will show a list
  * of matching emojis that can be selected to insert into the text.

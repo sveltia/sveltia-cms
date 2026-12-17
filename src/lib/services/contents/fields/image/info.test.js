@@ -102,6 +102,26 @@ describe('getImageInfo()', () => {
     expect(getSourceInfo).toHaveBeenCalledWith('blob:asset', 'image');
   });
 
+  test('reads the coordinates, along with the date', async () => {
+    const coordinates = { latitude: 45.5, longitude: -73.6 };
+
+    vi.mocked(readExifData).mockResolvedValue({ createdDate, coordinates });
+
+    expect(
+      await getImageInfo(createImageTarget({ fields: ['src', 'longitude'] }), { value: '/a.jpg' }),
+    ).toMatchObject({ coordinates });
+
+    vi.mocked(readExifData).mockClear();
+
+    expect(
+      await getImageInfo(
+        createImageTarget({ fields: ['src', 'created_date', 'latitude', 'longitude'] }),
+        { value: '/a.jpg' },
+      ),
+    ).toMatchObject({ createdDate, coordinates });
+    expect(readExifData).toHaveBeenCalledOnce();
+  });
+
   test('reads the date from the original file, and the size from the processed one', async () => {
     const file = new File(['a'], 'a.webp', { type: 'image/webp' });
     const originalFile = new File(['b'], 'a.jpg', { type: 'image/jpeg' });

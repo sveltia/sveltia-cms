@@ -813,6 +813,8 @@ const ALL = [
   'credit',
   'description',
   'created_date',
+  'latitude',
+  'longitude',
 ];
 
 /**
@@ -893,6 +895,10 @@ describe('image component with the `image_fields` option', () => {
     '[![A](/a.png)](/link)',
     '<img src="/a.png" alt="" width="40" height="20" />',
     '<img src="/a.png" alt="A &amp; B" title="T" class="x y" width="40" height="20" style="object-position: 10.5% 100%" data-credit="<a href=&quot;/&quot;>Jane</a>" data-description="D" data-created-date="2026-01-02" />',
+    '<img src="/a.png" alt="" data-latitude="45.5017123" data-longitude="-73.6" />',
+    '<img src="/a.png" alt="" data-latitude="0" data-longitude="0.0000001" />',
+    '<img src="/a.png" alt="" data-latitude="-90" data-longitude="180" />',
+    '<img src="/a.png" alt="" data-latitude="89.9" data-longitude="-179.9" />',
     '<a href="/link"><img src="/a.png" alt="" width="40" /></a>',
     '<figure><img src="/a.png" alt="" width="40" /><figcaption>A & <b>B</b></figcaption></figure>',
     '<figure><a href="/link"><img src="/a.png" alt="" /></a><figcaption>C</figcaption></figure>',
@@ -923,6 +929,7 @@ describe('image component with the `image_fields` option', () => {
     '<img src="/a.png" alt="" height="20" />',
     '<img src="/a.png" alt="" width="50%" />',
     '<img src="/a.png" alt="" style="float: left" />',
+    '<img src="/a.png" alt="" data-latitude="45.5" />',
     '<img alt="" width="40" />',
     '<img src="/a.png" alt="" src="/b.png" />',
     "<img src='/a.png' alt='' />",
@@ -934,6 +941,17 @@ describe('image component with the `image_fields` option', () => {
     '<figure><img src="/a.png" alt="" /><figcaption></figcaption></figure>',
   ])('leaves %s to the editor', (markdown) => {
     expect(roundTrip(getDef(['src', 'alt', 'width', 'focus']), markdown)).toBeUndefined();
+  });
+
+  it.each([
+    'data-latitude="90.1"',
+    'data-latitude="-200"',
+    'data-latitude="45,5"',
+    'data-longitude="180.1"',
+    'data-longitude="190"',
+  ])('leaves an image with the invalid %s to the editor', (attribute) => {
+    // It would otherwise be an error the user may not be able to correct
+    expect(roundTrip(getDef(ALL), `<img src="/a.png" alt="" ${attribute} />`)).toBeUndefined();
   });
 
   it('throws on an element it can’t write back, so it’s left as text', () => {
@@ -950,6 +968,14 @@ describe('image component with the `image_fields` option', () => {
     expect(def.toBlock({ src: '/a.png', alt: 'A', width: null, focus: null })).toBe('![A](/a.png)');
     expect(def.toBlock({ src: '/a.png', credit: 'A\n B' })).toBe(
       '<img src="/a.png" alt="" data-credit="A B" />',
+    );
+    expect(def.toBlock({ src: '/a.png', latitude: null, longitude: null })).toBe('![](/a.png)');
+    expect(def.toBlock({ src: '/a.png', latitude: 0, longitude: -73.6 })).toBe(
+      '<img src="/a.png" alt="" data-latitude="0" data-longitude="-73.6" />',
+    );
+    // Kept as typed until it’s corrected
+    expect(def.toBlock({ src: '/a.png', latitude: '45,5' })).toBe(
+      '<img src="/a.png" alt="" data-latitude="45,5" />',
     );
     expect(def.toBlock({ src: '' })).toBe('');
     expect(def.toPreview({ src: '/a.png', link: '/x' })).toBe(
@@ -982,6 +1008,9 @@ describe('image component with the `image_fields` option', () => {
     expect(convert('<img src="/a.png" alt="" loading="lazy">')).toBe('<img src="/a.png" alt="">');
     expect(convert('<img src="/a.png" alt="" width="50%" style="float: left">')).toBe(
       '<img src="/a.png" alt="">',
+    );
+    expect(convert('<img src="/a.png" alt="" data-latitude="45°N" data-longitude="-1.5">')).toBe(
+      '<img src="/a.png" alt="" data-longitude="-1.5">',
     );
     expect(convert('<a href="/x">Text <img src="/a.png" alt=""></a>')).toBeUndefined();
     expect(convert('<figure><img src="/a.png" alt=""></figure>')).toBeUndefined();

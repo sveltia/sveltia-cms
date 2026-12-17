@@ -1,9 +1,13 @@
 import { getFocalPointInRegion, parseFocalPoint } from '$lib/services/assets/focal-point';
 import { getFilePropertyValue } from '$lib/services/contents/fields/image/info';
-import { getImageProperty } from '$lib/services/contents/fields/image/properties';
+import {
+  EXIF_IMAGE_PROPERTY_NAMES,
+  getEmptyImagePropertyValue,
+  getImageProperty,
+} from '$lib/services/contents/fields/image/properties';
 
 /**
- * @import { AssetFocalPoint, MediaDimensions } from '$lib/types/private';
+ * @import { AssetFocalPoint, GeoCoordinates, MediaDimensions } from '$lib/types/private';
  * @import { Field } from '$lib/types/public';
  * @import { ImageEdit } from '$lib/services/assets/image-editor/geometry';
  */
@@ -13,6 +17,8 @@ import { getImageProperty } from '$lib/services/contents/fields/image/properties
  * @typedef {object} NewImageInfo
  * @property {MediaDimensions} [dimensions] Size in pixels, if the file can be measured.
  * @property {Date} [createdDate] Date and time the photo was taken, if the file has it.
+ * @property {GeoCoordinates} [coordinates] GPS coordinates of where the photo was taken, if the
+ * file has them.
  * @property {AssetFocalPoint} [clearedFocus] Focal point in the metadata being deleted, if any.
  */
 
@@ -42,12 +48,17 @@ export const getNewValue = ({ subField, value, locale, info, edit, clearMetadata
     return focus && focus.x === clearedFocus?.x && focus.y === clearedFocus.y ? null : undefined;
   }
 
-  if (property === 'created_date') {
+  if (property && EXIF_IMAGE_PROPERTY_NAMES.includes(property)) {
     // An edited image is still the same photo, while the metadata is deleted when it’s replaced
     // with another photo, rather than an optimized copy
-    return edit
-      ? undefined
-      : (getFilePropertyValue(subField, info, locale) ?? (clearMetadata ? '' : undefined));
+    if (edit) {
+      return undefined;
+    }
+
+    return (
+      getFilePropertyValue(subField, info, locale) ??
+      (clearMetadata ? getEmptyImagePropertyValue(property) : undefined)
+    );
   }
 
   return getFilePropertyValue(subField, info, locale);

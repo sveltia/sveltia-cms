@@ -104,6 +104,14 @@ describe('expandImageField()', () => {
     });
   });
 
+  test('limits the coordinates to the valid range', () => {
+    const { subfields } = expand({ fields: ['src', 'latitude', 'longitude'] });
+    const options = { widget: 'number', value_type: 'float', required: false, preview: false };
+
+    expect(subfields.latitude).toMatchObject({ ...options, min: -90, max: 90 });
+    expect(subfields.longitude).toMatchObject({ ...options, min: -180, max: 180 });
+  });
+
   test('makes a List field for multiple images', () => {
     const { field, subfields } = expand({
       multiple: true,

@@ -1,4 +1,5 @@
 import { parseFocalPoint } from '$lib/services/assets/focal-point';
+import { getEmptyImagePropertyValue } from '$lib/services/contents/fields/image/properties';
 import { IMAGE_TAG_END_REGEX } from '$lib/services/contents/fields/rich-text/constants';
 import { escapeAttr } from '$lib/services/utils/string';
 
@@ -11,9 +12,26 @@ import { escapeAttr } from '$lib/services/utils/string';
  */
 const PERCENTAGE_PATTERN = String.raw`(?:100(?:\.0+)?|\d{1,2}(?:\.\d+)?)`;
 /**
+ * Pattern matching a latitude, from -90 to 90 degrees.
+ */
+const LATITUDE_PATTERN = String.raw`-?(?:90(?:\.0+)?|[0-8]?\d(?:\.\d+)?)`;
+/**
+ * Pattern matching a longitude, from -180 to 180 degrees.
+ */
+const LONGITUDE_PATTERN = String.raw`-?(?:180(?:\.0+)?|(?:1[0-7]\d|\d{1,2})(?:\.\d+)?)`;
+/**
  * Regular expression matching the inline style a focal point is saved as.
  */
 const FOCUS_STYLE_REGEX = /^object-position:\s*(?<x>\d+(?:\.\d+)?)%\s+(?<y>\d+(?:\.\d+)?)%;?$/;
+
+/**
+ * Formatter for a coordinate, which never uses the exponential notation, e.g. `1e-7`.
+ */
+const coordinateFormatter = new Intl.NumberFormat('en-US', {
+  useGrouping: false,
+  maximumFractionDigits: 20,
+});
+
 /**
  * Parse a size in pixels.
  * @param {string} value Attribute value.
@@ -46,6 +64,23 @@ const createSizeAttribute = (name) => ({
   parse: parseSize,
   // eslint-disable-next-line jsdoc/require-jsdoc
   format: (value) => (value ? String(value) : ''),
+});
+
+/**
+ * Create an attribute holding a latitude or longitude in degrees.
+ * @param {string} name Attribute name.
+ * @param {string} pattern Pattern matching a valid value.
+ * @returns {ImageAttribute} Attribute.
+ */
+const createCoordinateAttribute = (name, pattern) => ({
+  name,
+  pattern,
+  // eslint-disable-next-line jsdoc/require-jsdoc
+  parse: (value) => (new RegExp(`^${pattern}$`).test(value) ? Number(value) : undefined),
+  // Zero is a valid coordinate, and a string is an invalid input to be reported
+  // eslint-disable-next-line jsdoc/require-jsdoc
+  format: (value) =>
+    typeof value === 'number' ? coordinateFormatter.format(value) : String(value ?? ''),
 });
 
 /**
@@ -92,6 +127,8 @@ const IMAGE_ATTRIBUTES = {
   credit: createTextAttribute('data-credit'),
   description: createTextAttribute('data-description'),
   created_date: createTextAttribute('data-created-date'),
+  latitude: createCoordinateAttribute('data-latitude', LATITUDE_PATTERN),
+  longitude: createCoordinateAttribute('data-longitude', LONGITUDE_PATTERN),
 };
 
 /**
@@ -172,7 +209,7 @@ export const parseImageElement = (img, properties) => {
   const props = Object.fromEntries(
     attributes.map(([property]) => [
       property,
-      ['width', 'height', 'focus'].includes(property) ? null : '',
+      getEmptyImagePropertyValue(/** @type {RichTextImagePropertyName} */ (property)),
     ]),
   );
 

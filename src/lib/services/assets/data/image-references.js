@@ -35,7 +35,7 @@ const getNewImageInfo = async ({ asset, file }, clearMetadata) => {
   const url = URL.createObjectURL(file);
 
   try {
-    const [dimensions, { createdDate }] = await Promise.all([
+    const [dimensions, { createdDate, coordinates }] = await Promise.all([
       getImageDimensions({ url, file }),
       // A converted image has no Exif data
       readExifData(getSourceFile(file)),
@@ -44,6 +44,7 @@ const getNewImageInfo = async ({ asset, file }, clearMetadata) => {
     return {
       dimensions,
       createdDate,
+      coordinates,
       clearedFocus: clearMetadata ? getAssetMetadata(asset)?.focus : undefined,
     };
   } finally {

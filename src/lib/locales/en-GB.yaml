@@ -2629,6 +2629,9 @@ image_properties:
   focus: Focal Point
   # When the photo was taken
   created_date: Created Date
+  # GPS coordinates of where the photo was taken
+  latitude: Latitude
+  longitude: Longitude
   link: Link
   # Class names added to the HTML of an image in the rich text editor, e.g. to align it
   class: CSS Class

@@ -174,6 +174,30 @@ describe('fillImageProperties()', () => {
     });
   });
 
+  test('replaces the coordinates, which can be zero', () => {
+    const target = createImageTarget({
+      fields: ['src', 'latitude', 'longitude'],
+      values: { en: { 'cover.src': '/b.jpg', 'cover.latitude': 1, 'cover.longitude': 2 } },
+    });
+
+    const { en } = target.draft.currentValues;
+
+    fillImageProperties(target, { coordinates: { latitude: 0, longitude: -73.6 } });
+    expect(en).toEqual({
+      'cover.src': '/b.jpg',
+      'cover.latitude': 0,
+      'cover.longitude': -73.6,
+    });
+
+    // A location that’s no longer right is worse than none
+    fillImageProperties(target, {});
+    expect(en).toEqual({
+      'cover.src': '/b.jpg',
+      'cover.latitude': null,
+      'cover.longitude': null,
+    });
+  });
+
   test('fills in the text unless the user has written it', () => {
     const target = createImageTarget({
       fields: ['src', 'alt', 'description', 'credit'],

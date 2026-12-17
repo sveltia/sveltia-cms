@@ -54,6 +54,16 @@ describe('getInsertedImageProps()', () => {
     );
   });
 
+  test('fills in the coordinates, even if they’re zero', async () => {
+    vi.mocked(getImageInfo).mockResolvedValue({ coordinates: { latitude: 0, longitude: -73.6 } });
+    expect(await getProps(['src', 'latitude', 'longitude'])).toEqual({
+      src: '/a.png',
+      alt: 'A',
+      latitude: 0,
+      longitude: -73.6,
+    });
+  });
+
   test('only gives the source and the text without the option', async () => {
     expect(await getProps(undefined)).toEqual({ src: '/a.png', alt: 'A' });
     expect(getImageInfo).not.toHaveBeenCalled();

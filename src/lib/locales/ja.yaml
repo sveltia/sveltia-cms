@@ -2518,6 +2518,9 @@ image_properties:
   focus: フォーカルポイント
   # When the photo was taken
   created_date: 作成日
+  # GPS coordinates of where the photo was taken
+  latitude: 緯度
+  longitude: 経度
   link: リンク
   # Class names added to the HTML of an image in the rich text editor, e.g. to align it
   class: CSS クラス

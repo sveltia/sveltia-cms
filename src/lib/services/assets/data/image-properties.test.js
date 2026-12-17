@@ -179,6 +179,38 @@ describe('collectImagePropertyChanges()', () => {
     });
   });
 
+  test('updates the coordinates for another file', async () => {
+    const field = { fields: ['src', 'latitude', 'longitude'] };
+
+    const content = {
+      'cover.src': '/uploads/a.png',
+      'cover.latitude': 45.5,
+      'cover.longitude': -73.6,
+    };
+
+    const coordinates = { latitude: 0, longitude: 139.7 };
+
+    vi.mocked(readExifData).mockResolvedValue({ createdDate: undefined, coordinates });
+    await load(content, { field });
+    expect(await getNewContent()).toEqual({
+      ...content,
+      title: 'A',
+      'cover.latitude': 0,
+      'cover.longitude': 139.7,
+    });
+    // Still the same photo
+    expect(await getNewContent({ edit })).toBeUndefined();
+
+    vi.mocked(readExifData).mockResolvedValue({ createdDate: undefined, coordinates: undefined });
+    expect(await getNewContent()).toBeUndefined();
+    expect(await getNewContent({ clearMetadata: true })).toEqual({
+      ...content,
+      title: 'A',
+      'cover.latitude': null,
+      'cover.longitude': null,
+    });
+  });
+
   test('clears what came from the metadata being deleted', async () => {
     const path = getAssetMetadataPath('static/uploads/a.png');
 
@@ -424,6 +456,33 @@ describe('collectImagePropertyChanges() with a body', () => {
         image_fields: imageFields,
       }),
     ).toBe(`<p>${tag.replace('400', '200').replace('20%', '40%')}</p>`);
+  });
+
+  test('updates the coordinates of an image replaced, even if they’re zero', async () => {
+    const image = '<img src="/uploads/a.png" alt="" data-latitude="0" data-longitude="-73.6" />';
+
+    await load(
+      { cover: image },
+      {
+        field: {
+          widget: 'markdown',
+          fields: undefined,
+          image_fields: ['src', 'alt', 'latitude', 'longitude'],
+        },
+      },
+    );
+    vi.mocked(readExifData).mockResolvedValue({
+      createdDate: undefined,
+      coordinates: { latitude: 45.5, longitude: 0 },
+    });
+    expect((await getNewContent())?.cover).toBe(
+      '<img src="/uploads/a.png" alt="" data-latitude="45.5" data-longitude="0" />',
+    );
+
+    vi.mocked(readExifData).mockResolvedValue({ createdDate: undefined, coordinates: undefined });
+    expect((await getNewContent({ clearMetadata: true }))?.cover).toBe(
+      '<img src="/uploads/a.png" alt="" />',
+    );
   });
 
   test('leaves a body without any such image, or without the option', async () => {

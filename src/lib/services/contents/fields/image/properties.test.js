@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+  getEmptyImagePropertyValue,
   getImageProperty,
   getImageSrcKeyPath,
   isExpandedImageField,
@@ -23,6 +24,15 @@ describe('image properties', () => {
     expect(getImageProperty(src)).toBe('src');
     expect(getImageProperty({ name: 'alt' })).toBeUndefined();
     expect(getImageProperty(undefined)).toBeUndefined();
+  });
+
+  test('getEmptyImagePropertyValue()', () => {
+    expect(getEmptyImagePropertyValue('width')).toBeNull();
+    expect(getEmptyImagePropertyValue('focus')).toBeNull();
+    expect(getEmptyImagePropertyValue('latitude')).toBeNull();
+    expect(getEmptyImagePropertyValue('created_date')).toBe('');
+    expect(getEmptyImagePropertyValue('alt')).toBe('');
+    expect(getEmptyImagePropertyValue('link')).toBe('');
   });
 
   test('isExpandedImageField()', () => {

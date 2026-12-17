@@ -112,6 +112,29 @@ describe('ImageEditor', () => {
     expect({ ...values }).toEqual({ cover: null });
   });
 
+  test('fills in the coordinates, which can be edited', async () => {
+    const { values, container } = await renderField({
+      options: { required: false, fields: ['src', 'latitude', 'longitude'] },
+      values: { _default: { cover: null } },
+    });
+
+    vi.mocked(getImageInfo).mockResolvedValueOnce({
+      coordinates: { latitude: 0, longitude: -73.5673456 },
+    });
+    dropFile(container, await createMockImageFile({ name: 'new.png' }));
+
+    const latitude = page.getByRole('textbox', { name: 'Latitude' });
+
+    await expect.element(latitude).toHaveValue('0');
+    await expect
+      .element(page.getByRole('textbox', { name: 'Longitude' }))
+      .toHaveValue('-73.5673456');
+    expect(values).toMatchObject({ 'cover.latitude': 0, 'cover.longitude': -73.5673456 });
+
+    await userEvent.fill(latitude, '-45.5');
+    await expect.poll(() => values['cover.latitude']).toBe(-45.5);
+  });
+
   test('keeps the text while the image is replaced', async () => {
     const { values, container } = await renderField({
       options: { fields: [{ name: 'url', property: 'src' }, 'alt', 'width'] },

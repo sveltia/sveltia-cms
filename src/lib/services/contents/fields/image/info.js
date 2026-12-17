@@ -2,7 +2,10 @@ import { sleep } from '@sveltia/utils/misc';
 
 import { getAssetBlob, getAssetBlobURL } from '$lib/services/assets/info';
 import { getCurrentStorableValue } from '$lib/services/contents/fields/date-time/value';
-import { getImageProperty } from '$lib/services/contents/fields/image/properties';
+import {
+  EXIF_IMAGE_PROPERTY_NAMES,
+  getImageProperty,
+} from '$lib/services/contents/fields/image/properties';
 import { getImageFile, getImageSubFields } from '$lib/services/contents/fields/image/target';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { getSourceInfo } from '$lib/services/utils/media';
@@ -14,6 +17,7 @@ import { getViewBoxSize } from '$lib/services/utils/media/image/svg';
  * @import {
  * AssetMetadata,
  * EntryDraft,
+ * GeoCoordinates,
  * InternalLocaleCode,
  * MediaDimensions,
  * } from '$lib/types/private';
@@ -30,6 +34,7 @@ import { getViewBoxSize } from '$lib/services/utils/media/image/svg';
  * @property {string} [credit] Credit of a stock photo.
  * @property {MediaDimensions} [dimensions] Size in pixels.
  * @property {Date} [createdDate] Date and time the photo was taken.
+ * @property {GeoCoordinates} [coordinates] GPS coordinates of where the photo was taken.
  */
 
 /**
@@ -101,13 +106,16 @@ export const getImageInfo = async (target, { value, previousValue, originalFile,
     }
   };
 
-  const [dimensions, createdDate] = await Promise.all([
+  const [dimensions, exif] = await Promise.all([
     retrieve(properties.has('width') || properties.has('height'), () => getImageDimensions(image)),
-    retrieve(properties.has('created_date'), async () => {
-      const blob = sourceFile ?? (image.asset ? await getAssetBlob(image.asset) : undefined);
+    retrieve(
+      EXIF_IMAGE_PROPERTY_NAMES.some((name) => properties.has(name)),
+      async () => {
+        const blob = sourceFile ?? (image.asset ? await getAssetBlob(image.asset) : undefined);
 
-      return blob ? (await readExifData(blob)).createdDate : undefined;
-    }),
+        return blob ? readExifData(blob) : undefined;
+      },
+    ),
   ]);
 
   const credits = getOrCreate(stockCredits, target.draft, () => new Map());
@@ -127,23 +135,33 @@ export const getImageInfo = async (target, { value, previousValue, originalFile,
     previousCredit: credits.get(previousValue),
     credit: stockCredit,
     dimensions,
-    createdDate,
+    createdDate: exif?.createdDate,
+    coordinates: exif?.coordinates,
   };
 };
 
 /**
  * Get the value of a property that tells about the image file itself, in the form it’s saved.
  * @param {Field} subField Subfield holding the property.
- * @param {Pick<ImageInfo, 'dimensions' | 'createdDate'>} info What’s known about the file.
+ * @param {Pick<ImageInfo, 'dimensions' | 'createdDate' | 'coordinates'>} info What’s known about
+ * the file.
  * @param {InternalLocaleCode} locale Locale the value is saved in.
  * @returns {number | string | undefined} Value, or `undefined` if it’s unknown, or for any other
  * property.
  */
-export const getFilePropertyValue = (subField, { dimensions, createdDate }, locale) => {
+export const getFilePropertyValue = (
+  subField,
+  { dimensions, createdDate, coordinates },
+  locale,
+) => {
   const property = getImageProperty(subField);
 
   if (property === 'width' || property === 'height') {
     return dimensions?.[property];
+  }
+
+  if (property === 'latitude' || property === 'longitude') {
+    return coordinates?.[property];
   }
 
   if (property === 'created_date' && createdDate) {

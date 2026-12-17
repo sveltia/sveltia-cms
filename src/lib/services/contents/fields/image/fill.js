@@ -6,6 +6,8 @@ import { getAltTextForLocale } from '$lib/services/contents/fields/file/alt';
 import { getFilePropertyValue } from '$lib/services/contents/fields/image/info';
 import { getAffectedLocales } from '$lib/services/contents/fields/image/locales';
 import {
+  FILE_IMAGE_PROPERTY_NAMES,
+  getEmptyImagePropertyValue,
   getImageKeyPathPrefix,
   getImageProperty,
 } from '$lib/services/contents/fields/image/properties';
@@ -149,18 +151,16 @@ export const fillImageProperties = (target, info) => {
       });
     };
 
-    if (property === 'width' || property === 'height') {
-      setValue(getFilePropertyValue(subField, info, locale) ?? null);
+    if (property && FILE_IMAGE_PROPERTY_NAMES.includes(property)) {
+      setValue(
+        getFilePropertyValue(subField, info, locale) ?? getEmptyImagePropertyValue(property),
+      );
     }
 
     if (property === 'focus') {
       const focus = getStoredFocalPoint(metadata?.focus);
 
       setValue(focus ? { ...focus } : null);
-    }
-
-    if (property === 'created_date') {
-      setValue(getFilePropertyValue(subField, info, locale) ?? '');
     }
 
     if (property === 'alt' || property === 'description' || property === 'credit') {

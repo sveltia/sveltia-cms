@@ -40,8 +40,9 @@ export const readExifData = async (blob) => {
     // A device without a clock writes zeros, which are read as a date in 1899
     createdDate:
       timestamp instanceof Date && timestamp.getFullYear() >= 1900 ? timestamp : undefined,
+    // Likewise, a device without a GPS fix may write zeros, which are a point in the ocean
     coordinates:
-      Number.isFinite(latitude) && Number.isFinite(longitude)
+      Number.isFinite(latitude) && Number.isFinite(longitude) && (latitude || longitude)
         ? { latitude: toFixed(latitude, 7), longitude: toFixed(longitude, 7) }
         : undefined,
   };

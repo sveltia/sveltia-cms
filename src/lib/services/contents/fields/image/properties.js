@@ -23,6 +23,8 @@ export const IMAGE_PROPERTY_NAMES = [
   'height',
   'focus',
   'created_date',
+  'latitude',
+  'longitude',
 ];
 
 /**
@@ -38,6 +40,25 @@ export const RICH_TEXT_IMAGE_PROPERTY_NAMES = [...IMAGE_PROPERTY_NAMES, 'link', 
  * @type {ImagePropertyName[]}
  */
 export const IMAGE_TEXT_PROPERTY_NAMES = ['alt', 'title', 'caption', 'description', 'credit'];
+
+/**
+ * Properties read from the Exif data of the image file.
+ * @type {ImagePropertyName[]}
+ */
+export const EXIF_IMAGE_PROPERTY_NAMES = ['created_date', 'latitude', 'longitude'];
+
+/**
+ * Properties telling about the image file itself, which are read from it.
+ * @type {ImagePropertyName[]}
+ */
+export const FILE_IMAGE_PROPERTY_NAMES = ['width', 'height', ...EXIF_IMAGE_PROPERTY_NAMES];
+
+/**
+ * Properties that are `null` if they’re empty, as they hold a number or an object. The others hold
+ * a string.
+ * @type {ImagePropertyName[]}
+ */
+const NULLABLE_IMAGE_PROPERTY_NAMES = ['width', 'height', 'focus', 'latitude', 'longitude'];
 
 /**
  * Properties an AI model can generate with the `use_ai` option.
@@ -60,6 +81,14 @@ export const isImagePropertyName = (name) =>
  * @returns {ImagePropertyName | undefined} Property name, or `undefined` for any other field.
  */
 export const getImageProperty = (fieldConfig) => fieldConfig?._imageProperty;
+
+/**
+ * Get the value a property has if it’s empty.
+ * @param {RichTextImagePropertyName} property Property name.
+ * @returns {null | ''} Value.
+ */
+export const getEmptyImagePropertyValue = (property) =>
+  /** @type {string[]} */ (NULLABLE_IMAGE_PROPERTY_NAMES).includes(property) ? null : '';
 
 /**
  * Check whether the given field is a property of an image an AI model can generate, as the `use_ai`
