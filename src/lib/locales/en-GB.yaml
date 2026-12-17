@@ -3171,6 +3171,8 @@ config:
     invalid_library_folder: The `folders` option of the default media library contains an unknown `{$key}` folder. It must be `field`, `entry`, `file`, `collection`, `global`, or `assets:` followed by the name of an asset collection.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: The `{$prop}` option is not supported in Sveltia CMS. It will be ignored.
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: The `{$option}` option is set to `{$value}`, which can’t be used, so the default is used instead.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: The `stages` option of `publish_mode` only applies to the `editorial_workflow` publish mode, so it’s ignored with `{$type}`.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`

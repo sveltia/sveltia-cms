@@ -7,11 +7,12 @@ import UnavailableBadge from './unavailable-badge.svelte';
 describe('UnavailableBadge', () => {
   test('marks the file as unavailable', async () => {
     const { container } = await render(UnavailableBadge);
-    const badge = container.querySelector('.badge');
+    const badge = container.querySelector('.status-pill');
 
     await expect.element(page.getByText('Unavailable')).toBeVisible();
     // A presentational pill: the text is read, but the element has no role of its own
     expect(badge).toHaveAttribute('role', 'none');
+    expect(badge).toHaveClass('error');
     expect(badge).toHaveTextContent('Unavailable');
   });
 });

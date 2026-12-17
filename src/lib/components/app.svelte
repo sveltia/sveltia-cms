@@ -32,6 +32,7 @@
     startViewTransition,
   } from '$lib/services/app/navigation';
   import { syncServiceWorker } from '$lib/services/app/service-worker/registration';
+  import { initTheme } from '$lib/services/app/theme';
   import { backend } from '$lib/services/backends';
   import { cmsConfig, cmsConfigLoaded, DEV_SITE_URL } from '$lib/services/config';
   import { initCmsConfig } from '$lib/services/config/init';
@@ -58,6 +59,9 @@
   $effect.pre(() => {
     initUserEnvDetection();
   });
+
+  // Apply the colors, fonts and corners in the configuration once it’s loaded
+  onMount(() => initTheme());
 
   onMount(() => {
     // An outdated browser would fail while loading the configuration; the entrance page asks the

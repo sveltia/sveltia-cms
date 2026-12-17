@@ -2988,6 +2988,49 @@
  */
 
 /**
+ * Colors for the light and dark themes.
+ * @typedef {object} ThemeColorPair
+ * @property {string} light Color for the light theme, in any CSS format.
+ * @property {string} dark Color for the dark theme, in any CSS format.
+ */
+
+/**
+ * Opaque color in any CSS format, e.g. `#7c3aed` or `rgb(124 58 237)`, or an object with the
+ * `light` and `dark` options to use a different color in each theme.
+ * @typedef {string | ThemeColorPair} ThemeColor
+ */
+
+/**
+ * Theme color options. The other colors in the UI are derived from these, with enough contrast kept
+ * for text, controls and focus indicators.
+ * @typedef {object} ThemeColorOptions
+ * @property {ThemeColor} [accent] Accent color used for buttons, links, selected items and so on.
+ * Default: blue.
+ * @property {ThemeColor} [neutral] Color to tint the grays with, which are used for text,
+ * backgrounds and borders. Only its hue and saturation matter, and the saturation is limited to
+ * 15%. Default: slightly bluish.
+ */
+
+/**
+ * Theme font options. Each is a CSS font family list, e.g. `Inter, sans-serif`. The fonts have to
+ * be installed on the user’s device or loaded on the admin page, e.g. with a `<link>` to a style
+ * sheet.
+ * @typedef {object} ThemeFontOptions
+ * @property {string} [body] Fonts used throughout the UI. Default: `Source Sans 3`.
+ * @property {string} [heading] Fonts used for headings. Default: `body` option value.
+ * @property {string} [monospace] Fonts used for code. Default: `Noto Sans Mono`.
+ */
+
+/**
+ * Theme options, which change the appearance of the CMS.
+ * @typedef {object} ThemeOptions
+ * @property {ThemeColorOptions} [colors] Color options.
+ * @property {ThemeFontOptions} [fonts] Font options.
+ * @property {number} [border_radius] Radius of the rounded corners of buttons, fields, menus,
+ * dialogs and so on, in pixels. Use `0` for square corners. Default: `4`, or `5` on touch devices.
+ */
+
+/**
  * Entry slug options.
  * @typedef {object} SlugOptions
  * @property {'unicode' | 'ascii'} [encoding] Encoding option. Default: `unicode`.
@@ -3215,6 +3258,9 @@
  * DEPRECATED: This option is superseded by the new `logo.src` option. See the documentation
  * https://sveltiacms.app/docs/customization#custom-logo for details.
  * @property {LogoOptions} [logo] Site logo options.
+ * @property {ThemeOptions} [theme] Theme options to customize the colors, fonts and corners of the
+ * UI. If the configuration is split with the `backend.private_config` option, put it in the public
+ * file to have the theme on the sign-in page as well.
  * @property {string} [logout_redirect_url] URL to redirect users to after logging out. Default:
  * none, so users stay on the CMS sign-in page.
  * @property {string} [service_worker] Path to a service worker script on the site, relative to the

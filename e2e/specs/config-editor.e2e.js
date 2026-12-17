@@ -1,36 +1,13 @@
 import { parse, stringify } from 'yaml';
 
 import { BASE_CONFIG, expect, GITHUB_CONFIG, test } from '../fixtures/test.js';
+import { enableDevMode, openConfigSection } from '../fixtures/ui.js';
 
 /**
  * @import { Page } from '@playwright/test';
  */
 
 const CONFIG_PATH = 'static/admin/config.yml';
-
-/**
- * Turn developer mode on before the CMS loads, which offers the CMS Configuration section.
- * @param {Page} page Page.
- */
-const enableDevMode = async (page) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('sveltia-cms.prefs', JSON.stringify({ devModeEnabled: true }));
-  });
-};
-
-/**
- * Open the CMS Configuration section of the Administration page.
- * @param {Page} page Page.
- */
-const openConfigSection = async (page) => {
-  // Sveltia UI animates every scroll, so the page may still be moving when Playwright clicks an
-  // element it has just scrolled into view, and a popup opened by the click then closes
-  await page.addStyleTag({ content: '* { scroll-behavior: auto !important; }' });
-  await page.evaluate(() => {
-    window.location.hash = '/admin/config';
-  });
-  await expect(page.getByRole('main', { name: 'CMS Configuration' })).toBeVisible();
-};
 
 /**
  * Add an entry collection with the Add menu.
