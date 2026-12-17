@@ -54,6 +54,19 @@ describe('checkConfig()', () => {
     expect(rawConfig.collections[0].summary).toBe('{{ title }}');
   });
 
+  test('expands the Image fields with the `fields` option for the parser', () => {
+    const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
+
+    const rawConfig = /** @type {any} */ ({
+      singletons: [{ name: 'home', fields: [{ name: 'hero', widget: 'image', fields: ['src'] }] }],
+    });
+
+    const config = /** @type {any} */ (checkConfig(rawConfig, collectors));
+
+    expect(config.singletons[0].fields[0].widget).toBe('object');
+    expect(rawConfig.singletons[0].fields[0].widget).toBe('image');
+  });
+
   test('checks a whole configuration by default', () => {
     const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
 

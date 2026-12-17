@@ -13,10 +13,7 @@ import {
 } from '$lib/services/contents/fields/rich-text/options';
 
 vi.mock('$lib/services/config', () => ({ cmsConfig: { current: undefined } }));
-vi.mock('$lib/services/contents/fields/rich-text/components/definitions', async () => ({
-  getImageComponentId: (
-    await vi.importActual('$lib/services/contents/fields/rich-text/components/definitions')
-  ).getImageComponentId,
+vi.mock('$lib/services/contents/fields/rich-text/components/definitions', () => ({
   getComponentDef: vi.fn((name) =>
     name === 'unknown' ? undefined : { id: name === 'youtube' ? 'x-youtube' : name, name },
   ),

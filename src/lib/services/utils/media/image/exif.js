@@ -7,23 +7,20 @@ import { toFixed } from '$lib/services/utils/number';
  */
 
 /**
- * Extract the timestamp and coordinates (latitude/longitude) from EXIF data of an image asset.
- * @param {Asset} asset Asset object.
- * @param {AssetKind} kind Media type: `image`, `video` or `audio`.
- * @returns {Promise<{ createdDate: Date | undefined, coordinates: GeoCoordinates | undefined }>}
- * Date/Time and GPS Coordinates. If the asset is not an image or does not have EXIF data, returns
- * `undefined`.
+ * Data extracted from EXIF.
+ * @typedef {object} ExifData
+ * @property {Date | undefined} createdDate Date and time the photo was taken.
+ * @property {GeoCoordinates | undefined} coordinates GPS coordinates.
+ */
+
+/**
+ * Read the timestamp and coordinates (latitude/longitude) from EXIF data of an image file.
+ * @param {Blob} blob Image file.
+ * @returns {Promise<ExifData>} Data. Each property is `undefined` if the file doesn’t have it.
  * @see https://github.com/MikeKovarik/exifr
  * @todo Extract more EXIF metadata, such as camera model, exposure time, etc.
  */
-export const extractExifData = async (asset, kind) => {
-  const isImage = kind === 'image';
-  const blob = isImage ? await getAssetBlob(asset) : null;
-
-  if (!blob) {
-    return { createdDate: undefined, coordinates: undefined };
-  }
-
+export const readExifData = async (blob) => {
   /** @type {Record<string, any>} */
   let exif = {};
 
@@ -40,10 +37,25 @@ export const extractExifData = async (asset, kind) => {
   const { latitude, longitude, DateTimeOriginal, CreateDate: timestamp = DateTimeOriginal } = exif;
 
   return {
-    createdDate: timestamp instanceof Date ? timestamp : undefined,
+    // A device without a clock writes zeros, which are read as a date in 1899
+    createdDate:
+      timestamp instanceof Date && timestamp.getFullYear() >= 1900 ? timestamp : undefined,
     coordinates:
       Number.isFinite(latitude) && Number.isFinite(longitude)
         ? { latitude: toFixed(latitude, 7), longitude: toFixed(longitude, 7) }
         : undefined,
   };
+};
+
+/**
+ * Extract the timestamp and coordinates (latitude/longitude) from EXIF data of an image asset.
+ * @param {Asset} asset Asset object.
+ * @param {AssetKind} kind Media type: `image`, `video` or `audio`.
+ * @returns {Promise<ExifData>} Data. Each property is `undefined` if the asset is not an image or
+ * does not have EXIF data.
+ */
+export const extractExifData = async (asset, kind) => {
+  const blob = kind === 'image' ? await getAssetBlob(asset) : null;
+
+  return blob ? readExifData(blob) : { createdDate: undefined, coordinates: undefined };
 };

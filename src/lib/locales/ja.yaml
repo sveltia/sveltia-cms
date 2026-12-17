@@ -2219,6 +2219,18 @@ location: 場所
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: 緯度 {$latitude}、経度 {$longitude} の地図
 
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: AI で生成
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: '{$property}を AI で生成'
+  # Button filling in every property that’s still empty
+  generate_all: AI ですべて生成
+  failed: 画像を解析できませんでした。
+  image_unavailable: 画像を読み込めませんでした。
+
 # Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
 # a stock photo, shown and edited in the asset information panel
 asset_metadata:
@@ -2490,6 +2502,24 @@ editor_components:
   title: タイトル
   link: リンク
   caption: キャプション
+
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: ソース
+  alt: 代替テキスト
+  title: タイトル
+  caption: キャプション
+  description: 説明
+  credit: クレジット
+  width: 幅
+  height: 高さ
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: フォーカルポイント
+  # When the photo was taken
+  created_date: 作成日
+  link: リンク
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: CSS クラス
 
 # Key-Value field: column headers and validation
 key_value:
@@ -2868,6 +2898,12 @@ config:
     number_field_default_not_number: Number フィールドの `default` オプションに `{$value}` が指定されていますが、`value_type` オプションが `{$valueType}` のため、数値でなければなりません。
     # Don’t localize `fields` and `types`
     object_field_no_subfields: Object フィールドの `fields` または `types` オプションには少なくとも 1 つの項目が必要です。
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: '`{$option}` オプションに `{$name}` という名前の項目がありますが、これは画像のプロパティではありません。どのプロパティを保持するかを示す `property` オプションを項目に追加してください。'
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: '`{$option}` オプションに `{$name}` プロパティを複数含めることはできません。'
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: '`{$option}` オプションには `src` プロパティが必要です。'
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: 参照されている `{$collection}` コレクションは無効であるか定義されていません。
     relation_field_invalid_collection_file: 参照されている `{$file}` ファイルは無効であるか定義されていません。
@@ -2937,6 +2973,10 @@ config:
     inline_component_multiline_pattern: 'このインラインコンポーネントの `pattern` に `m` または `s` フラグが付いているか改行に一致するようになっていますが、インラインコンポーネントは段落内でのみ照合されます。'
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: '`multiline: false` のフィールドにはインラインのコンテンツしか入れられないため、`{$option}` オプションの `{$name}` は無視されます。'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: '`use_ai` オプションは `{$name}` プロパティでは利用できません。`alt`、`description`、`focus` で使用してください。'
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: '`image_fields` オプションが設定されているため、`linked_images` と `captioned_images` オプションは無視されます。代わりに `link` と `caption` を追加してください。'
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: '`picker_utc` と新しいタイムゾーンオプション (`input_timezone` または `output_utc`) の両方が設定されています。新しいオプションが優先されます。設定から `picker_utc` を削除することを検討してください。'
     # Don’t localize `localize_format` and `format`
@@ -3411,7 +3451,17 @@ prefs:
 
   # Media panel
   media:
-    title: メディア
+    title: アセット
+    # Picker of the AI model used for images
+    vision:
+      title: 画像用のデフォルトモデル
+      hint: 生成ボタンをクリックしたときに、画像の代替テキストや説明文を作成し、タグを提案し、焦点を検出する AI モデルです。
+      select_model: モデルを選択
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: <a {$homeHref}>{$service}</a> に登録して、<a {$apiKeyHref}>API キー</a>をここに入力すると、画像からテキスト、タグ、焦点を生成できます。
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: '{$service} の API キーをここに入力すると、画像からテキスト、タグ、焦点を生成できます。'
     stock_photos:
       api_keys:
         title: 無料画像素材サービス API キー

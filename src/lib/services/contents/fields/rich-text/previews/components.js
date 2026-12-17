@@ -1,5 +1,5 @@
 import { getImmutable, immutableLoaded } from '$lib/services/api/immutable';
-import { IMAGE_COMPONENT_IDS } from '$lib/services/contents/fields/rich-text/components/definitions';
+import { isImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';
 import { findInlineMatches } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
 import {
   getPropsFromElement,
@@ -643,7 +643,7 @@ export const buildMarkdownWithPreviews = (
   // The Markdown of the built-in image components is left to Marked. Their previews are `<img>`
   // HTML, which would show as text within code, and start an HTML block that leaves the following
   // lines unparsed when the image is alone on a line, e.g. above a caption.
-  const defs = componentDefs.filter(({ id }) => !IMAGE_COMPONENT_IDS.includes(id));
+  const defs = componentDefs.filter(({ id }) => !isImageComponentId(id));
 
   let string = value.replace(GLOBAL_IMAGE_OR_LINKED_IMAGE_REGEX, (...args) =>
     // The offset comes before the whole string and the named groups

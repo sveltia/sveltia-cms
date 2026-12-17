@@ -7,7 +7,6 @@ import {
   getSelectedTranslatorOptionValue,
   getTranslationService,
   getTranslatorOptionGroups,
-  getTranslatorOptionValue,
   machineTranslationServices,
   selectTranslator,
   translator,
@@ -187,15 +186,6 @@ describe('translator', () => {
   it('should fall back to Google for an unknown service', () => {
     mockPrefs.defaultTranslationService = 'unknown';
     expect(translator.current).toBe(google);
-  });
-});
-
-describe('getTranslatorOptionValue()', () => {
-  it('should hold the service ID and the model ID, if any, in a JSON array', () => {
-    expect(getTranslatorOptionValue('google')).toBe('["google"]');
-    expect(getTranslatorOptionValue('customendpoint:Local', 'org/model')).toBe(
-      '["customendpoint:Local","org/model"]',
-    );
   });
 });
 

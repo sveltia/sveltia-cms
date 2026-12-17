@@ -4,6 +4,8 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { expandImageField } from '$lib/services/config/image-fields';
+
 import { getPropsFromElement, getPropsFromMatch } from './props.js';
 
 /**
@@ -67,5 +69,35 @@ describe('getPropsFromElement', () => {
 
   it('should return undefined if fromBlockHTML throws', () => {
     expect(getPropsFromElement({ ...def, fromBlockHTML: throwError }, element)).toBeUndefined();
+  });
+});
+
+describe('an image written as a string for a field holding an object', () => {
+  const fields = [expandImageField({ name: 'photo', widget: 'image', fields: ['src', 'alt'] })];
+
+  it('should be converted', () => {
+    expect(getPropsFromMatch({ fields }, '/a.jpg'.match(/(?<photo>.+)/))).toEqual({
+      photo: { src: '/a.jpg' },
+    });
+
+    expect(
+      getPropsFromElement(
+        {
+          htmlSelector: 'img',
+          fromBlockHTML: (img) => ({ photo: img.getAttribute('src') }),
+          fields,
+        },
+        Object.assign(document.createElement('img'), { src: '/a.jpg' }),
+      ),
+    ).toEqual({ photo: { src: '/a.jpg' } });
+  });
+
+  it('should not turn a rejected element into values', () => {
+    expect(
+      getPropsFromElement(
+        { htmlSelector: 'img', fromBlockHTML: () => undefined, fields },
+        document.createElement('img'),
+      ),
+    ).toBeUndefined();
   });
 });

@@ -530,6 +530,21 @@ const normalizeField = (args) => {
       dynamicValues: {},
     });
 
+    // An object filled with the default values can have subfields using the `duplicate_if_empty`
+    // strategy, which take the default locale’s value instead, as they would on their own
+    if (field.widget === 'object' && sourceContent && content[keyPath] !== null) {
+      const { fields = [] } = /** @type {{ fields?: Field[] }} */ (field);
+
+      fields.filter(isDuplicateIfEmptyField).forEach((subField) => {
+        normalizeField({
+          ...args,
+          index: indexContent(content),
+          field: subField,
+          keyPath: `${keyPath}.${subField.name}`,
+        });
+      });
+    }
+
     return;
   }
 

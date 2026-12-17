@@ -5,6 +5,7 @@
  * the editor list, stay in the main bundle, see `aiServices`. The modules it shares with the rest
  * of the app come from the main bundle, see `shareMainModules()` in `scripts/vite/chunks.js`.
  */
+export { analyzeImageWithAi } from '$lib/services/integrations/ai/image-analysis-api';
 export { generateImage } from '$lib/services/integrations/ai/image-api';
 export { translateWithAi } from '$lib/services/integrations/translators/ai-translation-api';
 export { translateWithGoogle } from '$lib/services/integrations/translators/google-api';

@@ -176,6 +176,46 @@ describe('AssetMetadataForm', () => {
     expect(form.tags).toEqual(['farm', 'barn']);
   });
 
+  test('asks an AI model for what’s missing, and keeps what’s entered in the meantime', () => {
+    const tagRequest = /** @type {const} */ ({ property: 'tags', choices: [], restricted: false });
+
+    const form = new AssetMetadataForm({
+      metadata: { alt: { en: 'A barn' } },
+      fields: [],
+      locales: ['en', 'ja'],
+    });
+
+    expect(form.getMissingRequests(tagRequest)).toEqual([
+      { property: 'alt', locales: ['ja'] },
+      { property: 'description', locales: ['en', 'ja'] },
+      tagRequest,
+      { property: 'focus' },
+    ]);
+    // No tag can be suggested
+    expect(form.getMissingRequests().map(({ property }) => property)).not.toContain('tags');
+
+    form.description.en = 'Mine';
+    form.fillMissing({
+      alt: { ja: '納屋' },
+      description: { en: 'Red', ja: '赤い' },
+      tags: ['barn'],
+      focus: { x: 20, y: 30 },
+    });
+    expect(form.alt).toEqual({ en: 'A barn', ja: '納屋' });
+    expect(form.description).toEqual({ en: 'Mine', ja: '赤い' });
+    expect(form.tags).toEqual(['barn']);
+    expect(form.focus).toEqual({ x: 20, y: 30 });
+    expect(form.getMissingRequests(tagRequest)).toEqual([]);
+
+    form.fillMissing({ tags: ['farm'], focus: { x: 1, y: 2 } });
+    expect(form.tags).toEqual(['barn']);
+    expect(form.focus).toEqual({ x: 20, y: 30 });
+
+    // The model hasn’t given anything else
+    form.fillMissing({});
+    expect(form.alt).toEqual({ en: 'A barn', ja: '納屋' });
+  });
+
   test('gets the values to save, with the edited custom properties only', () => {
     const form = new AssetMetadataForm({
       metadata: { fields: { location: 'Hokkaido', year: 2024, featured: true } },
@@ -211,6 +251,16 @@ describe('AssetMetadataForm', () => {
     expect(form.imageSrc).toBe('blob:cow');
     // The image is only part of the dialog, not a value to save
     expect(form.unchanged).toBe(true);
+
+    const blob = new Blob(['cow']);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ blob: vi.fn(async () => blob) })),
+    );
+    expect(await form.getImage()).toBe(blob);
+    expect(fetch).toHaveBeenCalledWith('blob:cow');
+    vi.unstubAllGlobals();
 
     vi.mocked(getFocalPointImageURL).mockResolvedValueOnce(undefined);
     await form.loadImage({ value: 'images/cow.txt' });

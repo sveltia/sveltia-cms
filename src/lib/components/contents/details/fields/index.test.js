@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { editors, previews } from '.';
+import { editors, getEditor, previews } from '.';
 
 // Mock all Svelte components - they're not needed for this test, but they must be mocked
 // because Vitest 4 cannot load .svelte files in Node environment
@@ -33,6 +33,12 @@ vi.mock('$lib/components/contents/details/fields/date-time/date-time-editor.svel
 }));
 vi.mock('$lib/components/contents/details/fields/date-time/date-time-preview.svelte', () => ({
   default: {},
+}));
+vi.mock('$lib/components/contents/details/fields/image/focal-point-editor.svelte', () => ({
+  default: 'FocalPointEditor',
+}));
+vi.mock('$lib/components/contents/details/fields/image/image-editor.svelte', () => ({
+  default: 'ImageEditor',
 }));
 vi.mock('$lib/components/contents/details/fields/file/file-editor.svelte', () => ({
   default: {},
@@ -275,6 +281,26 @@ describe('Widget components', () => {
 
     test('should have uuid preview', () => {
       expect(previews.uuid).toBeDefined();
+    });
+  });
+
+  describe('getEditor()', () => {
+    test('returns the editor of the field type', () => {
+      expect(getEditor({ name: 'title' })).toBe(editors.string);
+      expect(getEditor({ name: 'meta', widget: 'object', fields: [] })).toBe(editors.object);
+    });
+
+    test('returns the editors of an image saved with its properties', () => {
+      /** @type {any} */
+      const image = { name: 'cover', widget: 'object', _imageFields: ['src', 'focus'] };
+
+      expect(getEditor(image)).toBe('ImageEditor');
+      expect(getEditor({ ...image, widget: 'list' })).toBe(editors.list);
+      expect(
+        getEditor(
+          /** @type {any} */ ({ name: 'focus', widget: 'object', _imageProperty: 'focus' }),
+        ),
+      ).toBe('FocalPointEditor');
     });
   });
 });

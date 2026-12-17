@@ -12,7 +12,11 @@
  * Properties shared by the models, which think by default.
  * @see https://aistudio.google.com/docs/thinking
  */
-const MODEL = /** @type {const} */ ({ maxOutputTokens: 65_536, thinking: true });
+const MODEL = /** @type {const} */ ({
+  maxOutputTokens: 65_536,
+  thinking: true,
+  vision: true,
+});
 
 /**
  * Models, from the smallest to the largest.

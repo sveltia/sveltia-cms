@@ -2,6 +2,8 @@
   import { AppShell } from '@sveltia/ui';
   import { onMount } from 'svelte';
 
+  import ConflictResolutionDialog from '$lib/components/assets/shared/conflict-resolution-dialog.svelte';
+  import VisionApiKeyDialog from '$lib/components/assets/shared/vision-api-key-dialog.svelte';
   import ErrorBoundary from '$lib/components/common/error-boundary.svelte';
   import EntrancePage from '$lib/components/entrance/entrance-page.svelte';
   import CommitMessageDialog from '$lib/components/global/commit-message-dialog.svelte';
@@ -158,6 +160,8 @@
       <LocaleLoadErrorToast />
       <ForkPermissionDialog />
       <CommitMessageDialog />
+      <ConflictResolutionDialog />
+      <VisionApiKeyDialog />
       <!-- The infobars are covered by the content and asset overlays, so they mustn’t take the
       focus then. The dialogs stay outside: the commit message one is opened from the editor -->
       <div role="none" class="infobars" inert={hasOverlay.current}>

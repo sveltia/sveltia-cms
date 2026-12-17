@@ -16,11 +16,18 @@
 const modelOptions = { temperature: 0.3, thinking: { type: 'disabled' } };
 
 /**
- * Models, from the smallest to the largest.
+ * Models, from the smallest to the largest. Only Flash accepts images.
  * @type {AiModel[]}
+ * @see https://api-docs.deepseek.com/guides/vision
  */
 const models = [
-  { id: 'deepseek-flash', name: 'DeepSeek V4.1 Flash', maxOutputTokens: 384_000, modelOptions },
+  {
+    id: 'deepseek-flash',
+    name: 'DeepSeek V4.1 Flash',
+    maxOutputTokens: 384_000,
+    vision: true,
+    modelOptions,
+  },
   { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', maxOutputTokens: 384_000, modelOptions },
 ];
 

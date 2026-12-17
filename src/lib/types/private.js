@@ -28,9 +28,13 @@
  * GitBackendName,
  * I18nFileStructure,
  * ImageFit,
+ * ImagePropertyName,
+ * ImagePropertyOptions,
  * InlineEditorComponentDefinition,
+ * ListFieldWithSubFields,
  * LocaleCode,
  * MediaField,
+ * ObjectFieldWithSubFields,
  * RasterImageFormat,
  * RawEntryContent,
  * RelationField,
@@ -127,6 +131,9 @@
  * @property {string} [defaultTranslationService] Default translation service ID, e.g. `google`.
  * @property {string} [defaultTranslationModel] ID of the model of the default translation service
  * if it’s an AI service, e.g. `claude-haiku-5-5`. Default: the service’s default model.
+ * @property {string} [defaultVisionService] ID of the AI service used to describe images, e.g.
+ * `anthropic`. Default: the first one the user has an API key for.
+ * @property {string} [defaultVisionModel] ID of the model used to describe images.
  * @property {string} [defaultImageService] ID of the AI service last picked to generate an image,
  * e.g. `openai`.
  * @property {string} [defaultImageModel] ID of the model of that service, e.g.
@@ -877,10 +884,17 @@
  * @property {string} [url] Default endpoint URL of the models.
  * @property {Record<string, string>} [requestHeaders] Additional headers sent with every request.
  * @property {AiModel[]} models Models.
- * @property {string} [defaultModel] ID of the model used for translation unless the user picks
- * another one. Default: the first model.
+ * @property {string} [defaultModel] ID of the model used to translate text and describe images
+ * unless the user picks another one. Default: the first model.
  * @property {AiImageModel[]} [imageModels] Models that generate an image. Built-in services only.
  * @property {boolean} [custom] Whether the service is a custom endpoint.
+ */
+
+/**
+ * Image sent to an AI model.
+ * @typedef {object} AiImageInput
+ * @property {string} type Media type, e.g. `image/webp`.
+ * @property {string} data Base64-encoded content.
  */
 
 /**
@@ -895,6 +909,7 @@
  * level it accepts, if any. With `none`, a model that thinks but doesn’t take an effort has its
  * thinking turned off with the Messages API.
  * @property {boolean} [json] Whether to ask for a JSON response, where the API supports it.
+ * @property {AiImageInput} [image] Image the message is about. The model must accept images.
  */
 
 /**
@@ -1888,6 +1903,8 @@
  * such as the credit of a stock photo, which is kept otherwise.
  * @property {FileChange[]} [metadataChanges] Changes to the metadata files of the assets being
  * replaced, to be committed along with the files.
+ * @property {ImageEdit} [imageEdit] What has been done to the image being replaced, if the file is
+ * an edited copy of it.
  */
 
 /**
@@ -1998,6 +2015,34 @@
  * @typedef {object} AssetFocalPoint
  * @property {number} x Horizontal position, from 0 to 100.
  * @property {number} y Vertical position, from 0 to 100.
+ */
+
+/**
+ * Internal options of a subfield holding a property of an image, added when an Image field with the
+ * `fields` option is expanded with `expandImageField()`.
+ * @typedef {object} ImagePropertyFieldProps
+ * @property {ImagePropertyName} _imageProperty Property the subfield holds.
+ * @property {string} _imageSrcName Name of the subfield holding the source of the same image.
+ */
+
+/**
+ * Subfield holding a property of an image.
+ * @typedef {Field & ImagePropertyFieldProps} ImagePropertyField
+ */
+
+/**
+ * Internal options of an expanded Image field.
+ * @typedef {object} ExpandedImageFieldProps
+ * @property {ImagePropertyField[]} fields Subfields, including the one holding the source.
+ * @property {(ImagePropertyName | ImagePropertyOptions)[]} _imageFields The `fields` option as
+ * given by the user, which the configuration parser checks.
+ */
+
+/**
+ * Image field with the `fields` option, expanded into an Object field, or a List field if it takes
+ * multiple images.
+ * @typedef {(ObjectFieldWithSubFields | ListFieldWithSubFields) & ExpandedImageFieldProps}
+ * ExpandedImageField
  */
 
 /**
@@ -2642,6 +2687,17 @@
  */
 
 /**
+ * Function to change an entry rewritten along with the one being saved before its files are
+ * written, given the collection and the collection file, if any, the entry belongs to. It returns
+ * an updated copy, or the same entry if there’s nothing to change.
+ * @typedef {(
+ * entry: Entry,
+ * collection: InternalCollection,
+ * collectionFile?: InternalCollectionFile,
+ * ) => Promise<Entry>} SavingEntryUpdater
+ */
+
+/**
  * A Relation field that would no longer be valid once its references to the entries being deleted
  * are removed, e.g. a required field with nothing left selected, which is what stops the deletion.
  * @typedef {object} CascadeDeleteBlockerProps
@@ -2663,6 +2719,9 @@
  * @property {InternalCollection} collection Collection the field is resolved in.
  * @property {InternalCollectionFile} [collectionFile] Collection file, for file/singleton
  * collections.
+ * @property {boolean} isIndexFile Whether the entry is the collection’s special index file.
+ * @property {number[]} targetIndexes Indexes of the targets found in the field, among those looked
+ * up.
  * @property {InternalLocaleCode} locale Locale of the content holding the field.
  * @property {FieldKeyPath} keyPath Key path of the value holding the reference. For a multi-value
  * field, that of the item, e.g. `images.1`.

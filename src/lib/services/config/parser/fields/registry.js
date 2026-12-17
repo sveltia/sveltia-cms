@@ -1,5 +1,6 @@
 import { checkCommonFieldOptions } from '$lib/services/config/parser/fields/common';
 import { parseCustomFieldConfig } from '$lib/services/config/parser/fields/custom';
+import { checkImageProperties } from '$lib/services/config/parser/fields/image';
 import { forEachNamedItem } from '$lib/services/config/parser/utils/named-items';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { BUILTIN_FIELD_TYPES } from '$lib/services/contents/fields';
@@ -45,6 +46,7 @@ export const parseFieldConfig = (args) => {
   const parser = fieldParsers[fieldType] ?? (isBuiltIn ? undefined : parseCustomFieldConfig);
 
   checkCommonFieldOptions(newArgs);
+  checkImageProperties(newArgs);
   parser?.(newArgs);
 
   if (fieldType === 'date') {

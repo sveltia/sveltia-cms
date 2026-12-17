@@ -26,3 +26,23 @@ export const moveListItemBy = (list, index, offset) => {
 export const moveListItemTo = (list, from, to) => {
   list.splice(to, 0, ...list.splice(from, 1));
 };
+
+/**
+ * Get the new index of an item, e.g. the selected one, once an item of its list, the same or
+ * another, has been moved with {@link moveListItemTo}.
+ * @param {number} index Index of the item before the move, or `-1` for none.
+ * @param {number} from Index the moved item had.
+ * @param {number} to Index it has now.
+ * @returns {number} New index.
+ */
+export const getIndexAfterMove = (index, from, to) => {
+  if (index === from) {
+    return to;
+  }
+
+  if (from < index && index <= to) {
+    return index - 1;
+  }
+
+  return to <= index && index < from ? index + 1 : index;
+};

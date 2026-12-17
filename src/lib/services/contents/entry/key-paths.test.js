@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+  countObjectListItems,
   getAncestorKeyPaths,
+  getContentByPrefix,
   getKeysByPrefix,
   getListItemKeyPaths,
   getListItemKeys,
@@ -68,6 +70,24 @@ describe('getKeysByPrefix()', () => {
     delete valueMap['tags.0'];
 
     expect(getKeysByPrefix(valueMap, 'tags.', { live: true })).toEqual([]);
+  });
+});
+
+describe('getContentByPrefix()', () => {
+  test('returns the values under the prefix without it', () => {
+    const valueMap = { 'body:c1:heading': 'A', 'body:c12:heading': 'B', 'body:c1:image.src': 'C' };
+
+    expect(getContentByPrefix(valueMap, 'body:c1:')).toEqual({ heading: 'A', 'image.src': 'C' });
+    expect(getContentByPrefix(valueMap, 'body:c2:')).toEqual({});
+  });
+
+  test('sees a value added later if the value map is live', () => {
+    /** @type {Record<string, string>} */
+    const valueMap = {};
+
+    expect(getContentByPrefix(valueMap, 'body:c1:', { live: true })).toEqual({});
+    valueMap['body:c1:heading'] = 'A';
+    expect(getContentByPrefix(valueMap, 'body:c1:', { live: true })).toEqual({ heading: 'A' });
   });
 });
 
@@ -244,5 +264,24 @@ describe('ITEM_INDEX_SUFFIX_REGEX', () => {
     expect(ITEM_INDEX_SUFFIX_REGEX.test('field')).toBe(false);
     expect(ITEM_INDEX_SUFFIX_REGEX.test('field.name')).toBe(false);
     expect(ITEM_INDEX_SUFFIX_REGEX.test('field.0.subfield')).toBe(false);
+  });
+});
+
+describe('countObjectListItems()', () => {
+  test('counts the items by the key paths of their values', () => {
+    const valueMap = {
+      'gallery.0.src': 'a',
+      'gallery.0.alt': '',
+      'gallery.10.src': 'b',
+      'gallery.1.focus.x': 1,
+      'gallery2.2.src': 'c',
+      // Not the value of an item
+      'gallery.2': 'e',
+      'items.0.gallery.0.src': 'd',
+    };
+
+    expect(countObjectListItems(valueMap, 'gallery')).toBe(3);
+    expect(countObjectListItems(valueMap, 'items.0.gallery')).toBe(1);
+    expect(countObjectListItems({ gallery: [] }, 'gallery')).toBe(0);
   });
 });

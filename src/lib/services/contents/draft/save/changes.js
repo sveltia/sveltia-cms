@@ -17,6 +17,10 @@ import {
   buildEntryFileChanges,
   resolveCacheDB,
 } from '$lib/services/contents/draft/save/file-changes';
+import {
+  updateImagesInSavingEntry,
+  updateReplacedImages,
+} from '$lib/services/contents/draft/save/image-properties';
 import { setPermalink } from '$lib/services/contents/draft/save/permalink';
 import { getCanonicalSlug, getFillSlugOptions } from '$lib/services/contents/draft/slugs';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
@@ -42,6 +46,7 @@ import { isDuplicatedField } from '$lib/services/contents/i18n/shared-values';
  * PendingEntry,
  * } from '$lib/types/private';
  * @import { FieldKeyPath } from '$lib/types/public';
+ * @import { ImageReplacement } from '$lib/services/assets/data/image-references';
  * @import { EntryFilePlan } from '$lib/services/contents/draft/save/file-changes';
  */
 
@@ -506,6 +511,8 @@ export const planMultiFileChange = ({ draft, savingEntry, locale, recreate = fal
  * @param {boolean} [args.runPreSave] Whether to call the `preSave` event hooks. It’s `false` for an
  * entry created from a Relation field, which is only saved along with the entry referring to it;
  * the hooks are then called by {@link preparePendingEntryCommit} at that point.
+ * @param {ImageReplacement[]} [args.otherReplacements] Images replaced in the entries saved along
+ * with the entry.
  * @returns {Promise<{ savingEntry: Entry, savingAssets: Asset[], changes: FileChange[] }>} Saving
  * entry, assets and file changes.
  */
@@ -514,12 +521,18 @@ export const createSavingEntryData = async ({
   slugs,
   recreate = false,
   runPreSave = true,
+  otherReplacements = [],
 }) => {
   const { id, collection, collectionFile } = draft;
   const { defaultLocaleSlug } = slugs;
   // A file/singleton collection keeps its file configuration on the collection file
   const entryCollection = collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
   const { defaultLocale } = entryCollection._i18n;
+
+  // Hashing large files takes a while, and the user can go on editing the entry
+  const draftValues = Object.fromEntries(
+    Object.entries(draft.currentValues).map(([locale, valueMap]) => [locale, { ...valueMap }]),
+  );
 
   const { localizedEntryMap, changes, savingAssets } = await createBaseSavingEntryData({
     draft,
@@ -578,6 +591,15 @@ export const createSavingEntryData = async ({
     savingEntry,
   });
 
+  savingEntry = await updateReplacedImages({
+    draft,
+    draftValues,
+    savingEntry,
+    changes,
+    savingAssets,
+    otherReplacements,
+  });
+
   if (runPreSave) {
     await callEventHooks({
       type: 'preSave',
@@ -614,16 +636,27 @@ export const createSavingEntryData = async ({
 /**
  * Prepare an entry created or edited from a Relation field for the commit of the entry referring to
  * it: call the `preSave` event hooks, which are held back until then, so they don’t run for an
- * entry that is discarded along with the draft. If a hook updates the entry, its file changes are
- * built again from the updated content, each the same way as before: created for a new entry, and
- * updated for an existing one; the other changes, like the assets uploaded with the entry, are
- * kept.
+ * entry that is discarded along with the draft. The images in the entry whose files are replaced in
+ * another entry of the commit are updated as well. If any of this updates the entry, its file
+ * changes are built again from the updated content, each the same way as before: created for a new
+ * entry, and updated for an existing one; the other changes, like the assets uploaded with the
+ * entry, are kept.
  * The pending entry itself is left as is, so a retry after a failed commit starts over from it.
  * @param {PendingEntry} pendingEntry Pending entry.
+ * @param {object} [options] Options.
+ * @param {ImageReplacement[]} [options.otherReplacements] Images replaced in the other entries of
+ * the commit.
  * @returns {Promise<PendingEntry>} Pending entry to commit.
  */
-export const preparePendingEntryCommit = async (pendingEntry) => {
+export const preparePendingEntryCommit = async (pendingEntry, { otherReplacements = [] } = {}) => {
   const { collectionName, entry, changes, baseEntry } = pendingEntry;
+
+  const { locales } = await updateImagesInSavingEntry({
+    replacements: otherReplacements,
+    entry,
+    collectionName,
+  });
+
   const isNew = !baseEntry;
   // Quick-add only creates and edits entries in an entry collection, see `getCreatableCollection()`
   // and `canEditEntry()`
@@ -633,10 +666,7 @@ export const preparePendingEntryCommit = async (pendingEntry) => {
   const savingEntry = {
     ...entry,
     locales: Object.fromEntries(
-      Object.entries(entry.locales).map(([locale, localizedEntry]) => [
-        locale,
-        { ...localizedEntry },
-      ]),
+      Object.entries(locales).map(([locale, localizedEntry]) => [locale, { ...localizedEntry }]),
     ),
   };
 

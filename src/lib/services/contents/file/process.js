@@ -11,6 +11,7 @@ import {
 import { resolveCollectionAndFile } from '$lib/services/contents/collection/files';
 import { getNestedIndexFileName } from '$lib/services/contents/collection/nested';
 import { hasRootField } from '$lib/services/contents/entry/fields';
+import { convertImageValues } from '$lib/services/contents/fields/image/convert';
 import { convertMapLists, getMapKeyField } from '$lib/services/contents/fields/list/map';
 import { mayHaveUnsafeInteger } from '$lib/services/contents/file/integers';
 import { hasCustomParser, parseEntryFile } from '$lib/services/contents/file/parse';
@@ -305,7 +306,8 @@ const transformRootContent = (rawContent, fields, i18nSingleFile) => {
 
 /**
  * Transform raw content to handle special cases like root List and root KeyValue fields, as well
- * as List fields stored as a map, which become list items like those of any other List field.
+ * as List fields stored as a map, which become list items like those of any other List field, and
+ * images stored as a string for a field that now holds an object.
  * @param {RawEntryContent} rawContent Raw content from the file.
  * @param {Field[]} fields Collection fields.
  * @param {boolean} i18nSingleFile Whether i18n single file structure is used.
@@ -318,14 +320,22 @@ export const transformRawContent = (rawContent, fields, i18nSingleFile) => {
     return undefined;
   }
 
+  /**
+   * Convert the values of a locale.
+   * @param {RawEntryContent} localizedContent Content.
+   * @returns {RawEntryContent} Converted content.
+   */
+  const convert = (localizedContent) =>
+    convertImageValues(convertMapLists(localizedContent, fields, true), fields);
+
   if (!i18nSingleFile) {
-    return convertMapLists(content, fields, true);
+    return convert(content);
   }
 
   return Object.fromEntries(
     Object.entries(content).map(([locale, localizedContent]) => [
       locale,
-      convertMapLists(localizedContent, fields, true),
+      convert(localizedContent),
     ]),
   );
 };

@@ -64,12 +64,16 @@ describe('EditImageAssetDialog', () => {
     await cropAndSave();
     await vi.waitFor(() => expect(saveAssets).toHaveBeenCalledOnce());
 
-    const [{ folder, files, originalAssets }, options] = vi.mocked(saveAssets).mock.calls[0];
+    const [{ folder, files, originalAssets, imageEdit }, options] =
+      vi.mocked(saveAssets).mock.calls[0];
 
     expect(folder).toBe(asset.folder);
     expect(originalAssets).toEqual([asset]);
     expect(files[0].name).toBe('photo.png');
     expect((await createImageBitmap(files[0])).width).toBe(100);
+    // For the focal point in the entries using the image
+    expect(imageEdit?.size).toEqual({ width: 400, height: 200 });
+    expect(imageEdit?.region).toMatchObject({ width: 100, height: 200 });
     expect(options).toEqual({ commitType: 'uploadMedia' });
     await expect.poll(() => editingAsset.current).toBeUndefined();
   });

@@ -7,6 +7,7 @@ import {
   getChildListKey,
   getFieldChildList,
   getFieldChildren,
+  getFieldTreeOptions,
   removeField,
 } from './field-tree';
 import { changeFieldType, getChildKind, getFieldDefinition } from './field-types';
@@ -406,5 +407,17 @@ describe('child shapes of a field with invalid or conflicting options', () => {
 
     changeFieldType(item, 'object');
     expect(item).toEqual({ name: 'a', widget: 'object', fields: [sub] });
+  });
+});
+
+describe('getFieldTreeOptions()', () => {
+  test('leaves the properties of an image to the settings form', () => {
+    expect(getFieldTreeOptions({ item: { widget: 'object' }, isType: false })).toContain('fields');
+    expect(getFieldTreeOptions({ item: { widget: 'image' }, isType: true })).toContain('fields');
+    expect(getFieldTreeOptions({ item: { widget: 'image' }, isType: false })).toEqual([
+      'widget',
+      'types',
+      'field',
+    ]);
   });
 });

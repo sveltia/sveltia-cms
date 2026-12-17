@@ -210,6 +210,7 @@ export const complete = async ({
   apiKey,
   systemPrompt,
   userMessage,
+  image = undefined,
   reasoning,
   json,
 }) => {
@@ -229,6 +230,7 @@ export const complete = async ({
       model: model.id,
       systemPrompt,
       userMessage,
+      image,
       maxTokens,
       thinkingLevel: resolveReasoningEffort(reasoning, model.supportsReasoningEffort),
       json,
@@ -242,6 +244,7 @@ export const complete = async ({
     model: model.id,
     systemPrompt,
     userMessage,
+    image,
     maxTokens,
     extraBody: { ...getReasoningParams({ model, apiType, reasoning }), ...model.modelOptions },
   });

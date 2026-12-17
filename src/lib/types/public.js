@@ -1108,9 +1108,104 @@
  */
 
 /**
+ * Property an Image field can hold with the `fields` option.
+ * - `src`: image path or URL. Always required in the list.
+ * - `alt`, `description` and `credit`: text filled in from the asset’s metadata, if it has any. The
+ * credit can contain links in HTML.
+ * - `title` and `caption`: text entered by the user.
+ * - `width` and `height`: size of the image file in pixels, filled in when an image is selected,
+ * and updated when the file is edited in the Asset Library, or replaced there or from another
+ * entry, unless the entry is being edited in a pull request.
+ * - `focus`: focal point as an object with the `x` and `y` percentages from the top left corner,
+ * filled in from the asset’s metadata, and kept over the same spot when the image is edited in the
+ * Asset Library. The center if not set.
+ * - `created_date`: date and time the photo was taken, filled in from its Exif data, which an
+ * image on an external location can’t be read from, and updated when the file is replaced with one
+ * that has another date.
+ * @typedef {'src' | 'alt' | 'title' | 'caption' | 'description' | 'credit' | 'width' | 'height' |
+ * 'focus' | 'created_date'} ImagePropertyName
+ */
+
+/**
+ * Property of an Image field with its options.
+ * @typedef {object} ImagePropertyOptions
+ * @property {string} name Key the property is saved under, e.g. `url`.
+ * @property {ImagePropertyName} [property] Property to be saved. Default: the `name` option value,
+ * which has to be a property name then.
+ * @property {string} [label] Label of the property to be displayed in the editor UI. Default:
+ * localized property name. For `src` of a single image, the label and the hint of the field itself
+ * are displayed instead.
+ * @property {Record<LocaleCode, string>} [label_localized] Labels for specific locales, keyed by
+ * locale code, taking precedence over `label`.
+ * @property {string} [hint] Help message to be displayed below the input UI.
+ * @property {Record<LocaleCode, string>} [hint_localized] Help messages for specific locales, keyed
+ * by locale code, taking precedence over `hint`.
+ * @property {boolean | LocaleCode[]} [required] Whether the property has to be filled in once an
+ * image is selected. Default: `false`. Ignored for `src`, which follows the field’s own `required`
+ * option, for `focus`, and for a read-only property.
+ * @property {boolean} [readonly] Whether to prevent users from editing the property. It’s still
+ * filled in when an image is selected. Default: `false`.
+ * @property {boolean} [use_ai] Whether to show a button that has an AI model write the text, or
+ * find the subject of the image for the focal point. `alt`, `description` and `focus` only. The
+ * image is only sent to the AI service when the user clicks the button, with their own API key or
+ * the one an admin of Sveltia CMS Additions has shared. Default: `false`.
+ * @property {FieldI18nStrategy} [i18n] I18n strategy of the property. Default: `true` for a text
+ * property if the field has i18n enabled, so it can be translated even if the image is the same in
+ * every locale; otherwise the same as the field. The focal point doesn’t support the
+ * `duplicate_if_empty` strategy, so a point set by hand only applies to the locale it’s set in.
+ * @property {[string | RegExp, string]} [pattern] Validation format of a text property: a regular
+ * expression and an error message. Use the field’s own `pattern` option for `src`.
+ * @property {string} [format] Storage format of `created_date` written in [Day.js
+ * tokens](https://day.js.org/docs/en/display/format). Default: ISO 8601 format.
+ */
+
+/**
+ * Property the built-in `image` component can hold with the `image_fields` option: those of the
+ * Image field, and the following.
+ * - `link`: URL the image is linked to.
+ * - `class`: CSS class names, e.g. to align the image. Use the `options` option to let users choose
+ * from a list.
+ * @typedef {ImagePropertyName | 'link' | 'class'} RichTextImagePropertyName
+ */
+
+/**
+ * Property of the built-in `image` component with its options.
+ * @typedef {object} RichTextImagePropertyOptions
+ * @property {string} name Name of the property, unless the `property` option is given.
+ * @property {RichTextImagePropertyName} [property] Property to be edited. Default: the `name`
+ * option value, which has to be a property name then.
+ * @property {string} [label] Label of the property to be displayed in the editor UI. Default:
+ * localized property name.
+ * @property {Record<LocaleCode, string>} [label_localized] Labels for specific locales, keyed by
+ * locale code, taking precedence over `label`.
+ * @property {string} [hint] Help message to be displayed below the input UI.
+ * @property {Record<LocaleCode, string>} [hint_localized] Help messages for specific locales, keyed
+ * by locale code, taking precedence over `hint`.
+ * @property {boolean} [required] Whether the property has to be filled in. Default: `false`.
+ * Ignored for `src`, which is always required, for `focus`, and for a read-only property.
+ * @property {boolean} [readonly] Whether to prevent users from editing the property. It’s still
+ * filled in when an image is selected. Default: `false`.
+ * @property {boolean} [use_ai] Whether to show a button that has an AI model write the text, or
+ * find the subject of the image for the focal point. `alt`, `description` and `focus` only. The
+ * image is only sent to the AI service when the user clicks the button, with their own API key or
+ * the one an admin of Sveltia CMS Additions has shared. Default: `false`.
+ * @property {[string | RegExp, string]} [pattern] Validation format of a text property: a regular
+ * expression and an error message.
+ * @property {string} [format] Storage format of `created_date` written in [Day.js
+ * tokens](https://day.js.org/docs/en/display/format). Default: ISO 8601 format.
+ * @property {(string | { label: string, value: string })[]} [options] Values to choose from.
+ * `class` only. Default: none, so users can enter any class names.
+ */
+
+/**
  * Image field properties.
  * @typedef {object} ImageFieldProps
  * @property {'image'} widget Field type.
+ * @property {(ImagePropertyName | ImagePropertyOptions)[]} [fields] Properties to be saved along
+ * with the image, such as the alternative text. With this option, the field value is an object
+ * holding the properties rather than a string, or a list of such objects if the field takes
+ * multiple images. A value saved as a string is still read. Default: none, so only the path or URL
+ * of the image is saved.
  * @see https://decapcms.org/docs/widgets/#Image
  * @see https://sveltiacms.app/docs/fields/image
  */
@@ -1401,6 +1496,14 @@
  * formatting. This feature can be disabled if your framework or theme doesn’t support such HTML,
  * or you don’t want editors to write it. A `<figure>` element is then left as raw HTML in
  * Markdown, and can only be edited in the raw mode with the `html` format.
+ * @property {(RichTextImagePropertyName | RichTextImagePropertyOptions)[]} [image_fields]
+ * Properties the built-in `image` component can hold, such as the size of the image. It takes the
+ * place of the `linked_images` and `captioned_images` options: list `link` and `caption` to have
+ * them. An image with any property Markdown has no syntax for is written as an HTML `<img>`
+ * element: `class`, `width` and `height` as the attributes of the same name, `focus` as the
+ * `object-position` style, and `credit`, `description` and `created_date` as `data-*` attributes.
+ * Make sure that your framework or theme supports such HTML. Default: `src`, `alt` and `title`,
+ * along with `link` and `caption` depending on those options.
  * @property {boolean} [use_emoji_autocomplete] Whether to enable emoji autocomplete in the rich
  * text editor. Default: `true`. When enabled, typing `:` followed by a few letters will show a list
  * of matching emojis that can be selected to insert into the text.
@@ -2927,7 +3030,8 @@
  * authentication header, such as `Authorization` or `api-key`, replaces the default one, which is
  * `x-api-key` for the Messages API and `Authorization: Bearer` for the others.
  * @property {boolean} [toolCalling] Ignored.
- * @property {boolean} [vision] Ignored.
+ * @property {boolean} [vision] Whether the model accepts images, so it can be picked to describe an
+ * image or to find its focal point. Default: `false`.
  * @property {number} [maxInputTokens] Ignored.
  * @property {number} [contextWindow] Ignored.
  * @property {string[]} [editTools] Ignored.
@@ -2958,7 +3062,8 @@
  * are not discovered from it, so they have to be listed in `models`. Ignored for a built-in
  * provider.
  * @property {AiModelConfig[]} [models] Models of the provider. For a custom endpoint, the first
- * one is used for translation unless the user picks another. A model added to a built-in
+ * one is used for translation unless the user picks another, and the first one with the `vision`
+ * option for images. A model added to a built-in
  * provider uses the provider’s endpoint: its `url`, `apiType`, `reasoningEffortFormat` and
  * `requestHeaders` options are ignored, so a user’s API key is never sent anywhere else.
  * @see https://code.visualstudio.com/docs/agent-customization/model-providers
@@ -3022,7 +3127,8 @@
  * [documentation](https://sveltiacms.app/docs/data-output#controlling-data-output) for details.
  * @property {FieldDefaults} [field_defaults] Default options for fields.
  * @property {AiProviderConfig[]} [ai_providers] Additional AI providers and models, which can be
- * used for translation, in the format of VS Code’s `chatLanguageModels.json`. See the
+ * used for translation, and to describe images with the `vision` model option, in the format of VS
+ * Code’s `chatLanguageModels.json`. See the
  * [documentation](https://sveltiacms.app/docs/integrations/translations#custom-ai-providers) for details.
  * @property {boolean} [readonly] Whether to make the whole CMS read-only, e.g. while the site is
  * under maintenance. Default: `false`. All the collections, files and asset folders can be viewed

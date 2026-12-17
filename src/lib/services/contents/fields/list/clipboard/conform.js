@@ -8,6 +8,7 @@ import {
   SIMPLE_VALUE_FIELD_TYPES,
   STRING_VALUE_FIELD_TYPES,
 } from '$lib/services/contents/fields';
+import { convertImageValues } from '$lib/services/contents/fields/image/convert';
 import { getTypeSubFields } from '$lib/services/contents/fields/list/subfields';
 import { getNumberFieldValue, parseNumber } from '$lib/services/contents/fields/number/helpers';
 import { unflattenKeys } from '$lib/services/utils/object';
@@ -141,13 +142,15 @@ const conformValue = (value, fieldConfig, options) => {
  * Conform a pasted object to the subfields it’s pasted into: a property the subfields don’t have,
  * or don’t take the value of, is left out, while a subfield the object doesn’t have gets its
  * default value.
- * @param {Record<string, any>} obj Pasted object.
+ * @param {Record<string, any>} _obj Pasted object.
  * @param {Field[]} fields Subfields.
  * @param {ConformOptions} options Options.
  * @returns {{ value: Record<string, any>, matched: number }} Conformed object and the number of
  * the properties taken.
  */
-export const conformObject = (obj, fields, options) => {
+export const conformObject = (_obj, fields, options) => {
+  // An image copied from a field without the `fields` option is a string
+  const obj = convertImageValues(_obj, fields);
   const { locale, defaultLocale, stats } = options;
   /** @type {Record<string, any>} */
   const value = {};

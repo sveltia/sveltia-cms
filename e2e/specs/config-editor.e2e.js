@@ -171,6 +171,46 @@ test.describe('test backend', () => {
     ]);
   });
 
+  test('edits the properties of an Image field', async ({ cms, page }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await page.getByRole('tab', { name: 'Collections' }).click();
+    await page.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('tab', { name: 'Fields' }).click();
+    await page.getByRole('button', { name: 'Add Field' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Add Field' });
+
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('cover');
+    await dialog.getByRole('combobox', { name: 'Field Type' }).click();
+    await page.getByRole('option', { name: 'image', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect(dialog).toBeHidden();
+
+    const properties = page.getByRole('group', { name: 'fields', exact: true });
+
+    await properties.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('menuitem', { name: 'alt', exact: true }).click();
+    // The selected option has a checkmark
+    await expect(properties.getByRole('option')).toHaveText([/src/, /alt/]);
+    await properties.getByRole('combobox', { name: 'alt' }).click();
+    await page.getByRole('option', { name: 'Custom' }).click();
+    await properties.getByRole('combobox', { name: 'use_ai' }).click();
+    await page.getByRole('option', { name: 'true', exact: true }).click();
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    expect(parse((await cms.readRepo())[CONFIG_PATH]).collections[0].fields).toContainEqual({
+      name: 'cover',
+      widget: 'image',
+      fields: ['src', { name: 'alt', use_ai: true }],
+    });
+  });
+
   test('keeps the changes when the user leaves the section and comes back', async ({
     cms,
     page,

@@ -179,6 +179,23 @@ export const getKeysByPrefix = (valueMap, prefix, { live = false } = {}) => {
 };
 
 /**
+ * Get the values whose key path starts with the given prefix, without the prefix, e.g. those of a
+ * rich text editor component in the `extraValues` of an entry draft.
+ * @param {FlattenedEntryContent} valueMap Flattened entry content.
+ * @param {string} prefix Key path prefix, e.g. `body:c12:`.
+ * @param {object} [options] Options. See {@link getKeysByPrefix}.
+ * @param {boolean} [options.live] Whether the value map may be mutated after this call.
+ * @returns {FlattenedEntryContent} Values, e.g. that of `body:c12:heading` as `heading`.
+ */
+export const getContentByPrefix = (valueMap, prefix, options) =>
+  Object.fromEntries(
+    getKeysByPrefix(valueMap, prefix, options).map((key) => [
+      key.slice(prefix.length),
+      valueMap[key],
+    ]),
+  );
+
+/**
  * Regular expression to match the index suffix of a list item key path, e.g. `.1` in `tags.1` or
  * `blocks.0.images.1`, but not in `blocks.0.title`.
  */
@@ -240,4 +257,21 @@ export const getListItemKeys = (valueMap, keyPath, { live = false } = {}) => {
   }
 
   return index.get(keyPath) ?? [];
+};
+
+/**
+ * Count the items of a List field whose items are objects, which are only stored under the key
+ * paths of their values.
+ * @param {FlattenedEntryContent} valueMap Flattened entry content, which may be live.
+ * @param {FieldKeyPath} keyPath Key path of the list field.
+ * @returns {number} Number of items.
+ */
+export const countObjectListItems = (valueMap, keyPath) => {
+  const prefix = `${keyPath}.`;
+
+  return new Set(
+    Object.keys(valueMap).flatMap((key) =>
+      key.startsWith(prefix) ? (key.slice(prefix.length).match(/^\d+(?=\.)/) ?? []) : [],
+    ),
+  ).size;
 };

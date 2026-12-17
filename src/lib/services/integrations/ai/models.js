@@ -79,3 +79,14 @@ export const findModel = (models, id) => {
     .filter((m) => m.family === family)
     .sort((a, b) => compareVersions(b.version, a.version))[0]?.model;
 };
+
+/**
+ * Find the saved model as {@link findModel} does, or else the default one, or else the first one.
+ * @template {AiModel | AiImageModel} T
+ * @param {T[]} models Models. At least one.
+ * @param {string | undefined} id ID of the saved model, if any.
+ * @param {string | undefined} defaultId ID of the default model, if any.
+ * @returns {T} Model.
+ */
+export const pickModel = (models, id, defaultId) =>
+  findModel(models, id) ?? models.find((model) => model.id === defaultId) ?? models[0];

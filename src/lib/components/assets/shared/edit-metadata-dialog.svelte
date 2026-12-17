@@ -19,6 +19,7 @@
   } from '@sveltia/ui';
 
   import FocalPointPicker from '$lib/components/assets/shared/focal-point-picker.svelte';
+  import GenerateButton from '$lib/components/assets/shared/generate-button.svelte';
   import { getSelectOptions } from '$lib/services/assets/metadata-fields';
   import { getAssetTagChoices, getAssetTagSelectorOptions } from '$lib/services/assets/tags';
   import { getLocaleLabel as getLanguageName } from '$lib/services/contents/i18n';
@@ -27,6 +28,7 @@
   /**
    * @import { AssetMetadataForm } from '$lib/services/assets/data/metadata-form.svelte';
    * @import { EditableAssetMetadata } from '$lib/types/private';
+   * @import { SingleImageAnalysisRequest } from '$lib/services/integrations/ai/image-analysis';
    */
 
   /**
@@ -52,6 +54,22 @@
   const tagOptions = $derived(getAssetTagSelectorOptions(tagChoices.options, form.tags));
 
   /**
+   * Request for tags. There’s nothing to suggest if the collection the tags come from is empty.
+   * @type {SingleImageAnalysisRequest | undefined}
+   */
+  const tagRequest = $derived(
+    tagChoices.restricted && !tagChoices.options.length
+      ? undefined
+      : {
+          property: 'tags',
+          choices: tagChoices.options.map(({ label, value }) => ({ label, value })),
+          restricted: tagChoices.restricted,
+        },
+  );
+
+  const missingRequests = $derived(form.getMissingRequests(tagRequest));
+
+  /**
    * Save the edited values, opening the dialog again if they couldn’t be saved.
    */
   const save = async () => {
@@ -73,16 +91,46 @@
     monolingual ? label : _(key, { values: { label, locale: getLanguageName(locale) ?? locale } });
 </script>
 
+{#snippet labelRow(
+  /** @type {string} */ label,
+  /**
+   * @type {{
+   * id?: string,
+   * name?: string,
+   * request?: SingleImageAnalysisRequest,
+   * context?: unknown,
+   * onGenerate?: (result: any) => void,
+   * }} */ { id: labelId, name = label, request, context, onGenerate } = {},
+)}
+  <div role="none" class="label">
+    <span id={labelId}>{label}</span>
+    <!-- Only an image can be described -->
+    {#if request && onGenerate && form.imageSrc}
+      <GenerateButton label={name} {request} getImage={form.getImage} {context} {onGenerate} />
+    {/if}
+  </div>
+{/snippet}
+
 {#snippet localizedInputs(
   /** @type {string} */ label,
   /** @type {string} */ key,
   /** @type {Record<string, string>} */ values,
   /** @type {boolean} */ multiline = false,
+  /** @type {'alt' | 'description' | undefined} */ property = undefined,
 )}
-  {#each locales as locale (locale)}
+  {#each locales as locale, index (locale)}
     {@const localeLabel = getLocaleLabel(label, key, locale)}
     <section class="field">
-      <div role="none" class="label">{localeLabel}</div>
+      <!-- The text is written in every language at once -->
+      {@render labelRow(localeLabel, {
+        name: label,
+        request: property && !index ? { property, locales } : undefined,
+        context: values,
+        // eslint-disable-next-line jsdoc/require-jsdoc
+        onGenerate: (result) => {
+          Object.assign(values, result);
+        },
+      })}
       {#if multiline}
         <TextArea
           dir="auto"
@@ -113,17 +161,37 @@
     save();
   }}
 >
-  {@render localizedInputs(_('asset_metadata.alt'), 'asset_metadata.alt_in_locale', form.alt)}
+  {#snippet footerExtra()}
+    {#if form.imageSrc}
+      <!-- The image is sent once for everything, rather than for each item -->
+      <GenerateButton
+        disabled={!missingRequests.length}
+        request={{ property: 'all', requests: missingRequests }}
+        getImage={form.getImage}
+        onGenerate={form.fillMissing}
+      />
+    {/if}
+  {/snippet}
+  {@render localizedInputs(
+    _('asset_metadata.alt'),
+    'asset_metadata.alt_in_locale',
+    form.alt,
+    false,
+    'alt',
+  )}
   {@render localizedInputs(
     _('asset_metadata.description'),
     'asset_metadata.description_in_locale',
     form.description,
     true,
+    'description',
   )}
   <section class="field">
-    <div role="none" class="label" id="{id}-tags-label">
-      {_('asset_metadata.tags')}
-    </div>
+    {@render labelRow(_('asset_metadata.tags'), {
+      id: `${id}-tags-label`,
+      request: tagRequest,
+      onGenerate: form.addTags,
+    })}
     <SelectTags options={tagOptions} bind:values={form.tags} aria-labelledby="{id}-tags-label" />
     {#if !tagChoices.restricted}
       <div role="none" class="new-tag">
@@ -149,7 +217,15 @@
   </section>
   {#if form.imageSrc}
     <section class="field">
-      <div role="none" class="label" id="{id}-focus-label">{_('asset_metadata.focal_point')}</div>
+      {@render labelRow(_('asset_metadata.focal_point'), {
+        id: `${id}-focus-label`,
+        request: { property: 'focus' },
+        context: form.focus,
+        // eslint-disable-next-line jsdoc/require-jsdoc
+        onGenerate: (focus) => {
+          form.focus = focus;
+        },
+      })}
       <FocalPointPicker
         src={form.imageSrc}
         bind:focus={form.focus}
@@ -162,12 +238,12 @@
     </section>
   {/if}
   <section class="field">
-    <div role="none" class="label">{_('asset_metadata.credit')}</div>
+    {@render labelRow(_('asset_metadata.credit'))}
     <TextArea dir="auto" flex aria-label={_('asset_metadata.credit')} bind:value={form.credit} />
     <p class="hint">{_('asset_metadata.credit_hint')}</p>
   </section>
   <section class="field">
-    <div role="none" class="label">{_('asset_metadata.license')}</div>
+    {@render labelRow(_('asset_metadata.license'))}
     <div role="none" class="license">
       <TextInput
         flex
@@ -197,7 +273,7 @@
       )}
     {:else}
       <section class="field">
-        <div role="none" class="label" id="{id}-field-{index}-label">{label}</div>
+        {@render labelRow(label, { id: `${id}-field-${index}-label` })}
         {#if widget === 'text'}
           <TextArea dir="auto" flex aria-label={label} bind:value={form.customFields[name]} />
         {:else if widget === 'boolean'}
@@ -239,6 +315,10 @@
     margin-block-end: 16px;
 
     .label {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-height: var(--sui-button-small-height);
       margin-block-end: 4px;
       font-weight: var(--sui-font-weight-bold);
     }

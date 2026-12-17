@@ -1,6 +1,7 @@
-import { locale as appLocale } from '@sveltia/i18n';
+import { _, locale as appLocale } from '@sveltia/i18n';
 import { isObject } from '@sveltia/utils/object';
 
+import { getImageProperty } from '$lib/services/contents/fields/image/properties';
 import { isFieldMirrored } from '$lib/services/contents/i18n/fields';
 import { getLanguageScript } from '$lib/services/utils/locale';
 
@@ -96,15 +97,24 @@ export const getLocalizedOption = ({ config, option, locale }) => {
 };
 
 /**
- * Get the label of a field or a variable type for the given content locale, falling back to its
- * name.
+ * Get the label of a field or a variable type for the given content locale, falling back to the
+ * localized property name for a property of an Image field, or else the name.
  * @param {object} args Arguments.
  * @param {LocalizableConfig} args.config Field or variable type configuration.
  * @param {InternalLocaleCode} [args.locale] Content locale. See {@link getLocalizedOption}.
  * @returns {string} Label.
  */
-export const getFieldLabel = ({ config, locale }) =>
-  getLocalizedOption({ config, option: 'label', locale }) || config.name || '';
+export const getFieldLabel = ({ config, locale }) => {
+  const label = getLocalizedOption({ config, option: 'label', locale });
+
+  if (label) {
+    return label;
+  }
+
+  const imageProperty = getImageProperty(config);
+
+  return imageProperty ? _(`image_properties.${imageProperty}`) : config.name || '';
+};
 
 /**
  * Apply the localized default value of a field for the given content locale. Unlike the UI text

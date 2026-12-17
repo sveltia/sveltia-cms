@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { globalAssetFolder } from '$lib/services/assets/folders';
+import { getSourceFile } from '$lib/services/utils/media/image/source-file';
 import { createMockAsset, createMockImageFile, initTestConfig, setAssets } from '$lib/test/config';
 import { expectFileNameSelected } from '$lib/test/dialog';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
@@ -141,6 +142,8 @@ describe('FileEditorItem', () => {
       .element(page.getByRole('textbox'))
       .toHaveTextContent('/static/uploads/Renamed Photo.png');
     expect(draft.files[blobURL].file.name).toBe('Renamed Photo.png');
+    // The original is still known, for its Exif data
+    expect(getSourceFile(draft.files[blobURL].file).name).toBe('new photo.png');
   });
 
   test('slugifies the new name with the `slugify_filename` option', async () => {

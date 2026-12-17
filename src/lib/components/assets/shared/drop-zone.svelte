@@ -129,8 +129,9 @@
   role="none"
   class="drop-target"
   ondragover={(event) => {
-    // Assets dragged from the list are moved by dropping them on a folder, not uploaded
-    if (isAssetDrag(event)) {
+    // Assets dragged from the list are moved by dropping them on a folder, not uploaded. A drop
+    // zone within this one, like that of an image in a list, takes the files for itself
+    if (isAssetDrag(event) || event.defaultPrevented) {
       return;
     }
 
@@ -163,7 +164,7 @@
     dragging = false;
   }}
   ondrop={async (event) => {
-    if (isAssetDrag(event)) {
+    if (isAssetDrag(event) || event.defaultPrevented) {
       return;
     }
 

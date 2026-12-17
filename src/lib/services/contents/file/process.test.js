@@ -659,6 +659,24 @@ describe('Test transformRawContent()', () => {
     expect(result).toEqual({ keyValues: { key1: 'value1', key2: 'value2' } });
   });
 
+  test('converts an image saved as a string for a field holding an object', () => {
+    const fields = /** @type {any[]} */ ([
+      {
+        name: 'cover',
+        widget: 'object',
+        fields: [{ name: 'url', widget: 'image', _imageProperty: 'src' }],
+        _imageFields: [{ name: 'url', property: 'src' }],
+      },
+    ]);
+
+    expect(transformRawContent({ cover: '/a.jpg' }, fields, false)).toEqual({
+      cover: { url: '/a.jpg' },
+    });
+    expect(transformRawContent({ en: { cover: '/a.jpg' } }, fields, true)).toEqual({
+      en: { cover: { url: '/a.jpg' } },
+    });
+  });
+
   test('returns content as-is for regular fields', () => {
     const fields = [{ name: 'title', widget: 'string' }];
     const rawContent = { title: 'Test', body: 'Content' };

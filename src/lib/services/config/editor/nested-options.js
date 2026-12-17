@@ -21,7 +21,7 @@ export const getNestedObject = (root, path) =>
  * @param {Record<string, any>} root Object the outermost form edits.
  * @param {string[]} path Option names leading from it to the object holding the option.
  * @param {string} key Option name.
- * @param {string | number | boolean | string[] | Record<string, any> | undefined | null} value
+ * @param {string | number | boolean | any[] | Record<string, any> | undefined | null} value
  * Value.
  * @param {number} [keepDepth] How many of the objects on the path are kept even when left empty,
  * as an empty object can mean something, e.g. `i18n: {}` on a collection turns i18n on.

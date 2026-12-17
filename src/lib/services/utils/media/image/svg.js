@@ -48,6 +48,48 @@ const parseViewBox = (value) => {
 };
 
 /**
+ * Parse the given SVG image.
+ * @param {Blob} blob SVG image.
+ * @returns {Promise<Element | undefined>} Root element, or `undefined` if the file isn’t valid SVG.
+ */
+const parseSVG = async (blob) => {
+  const { documentElement: root } = new DOMParser().parseFromString(
+    await blob.text(),
+    'image/svg+xml',
+  );
+
+  return root.namespaceURI === SVG_NS && root.localName === 'svg' ? root : undefined;
+};
+
+/**
+ * Get the names of the dimensions that are fixed in the given SVG image.
+ * @param {Element} root Root element.
+ * @returns {string[]} `width`, `height`, both or none.
+ */
+const getFixedDimensions = (root) =>
+  ['width', 'height'].filter((name) => isFixedLength(root.getAttribute(name)));
+
+/**
+ * Get the size of an SVG image without a fixed width or height from its `viewBox`. The browser
+ * would otherwise give such an image a default size of its own. If one of the dimensions is fixed,
+ * the browser works out the other from the aspect ratio.
+ * @param {Blob} blob SVG image.
+ * @returns {Promise<{ width: number, height: number } | undefined>} Size, or `undefined` if the
+ * image has a fixed dimension, or nothing to tell its size by.
+ */
+export const getViewBoxSize = async (blob) => {
+  const root = await parseSVG(blob);
+
+  if (!root || getFixedDimensions(root).length) {
+    return undefined;
+  }
+
+  const { width, height } = parseViewBox(root.getAttribute('viewBox')) ?? {};
+
+  return width && height ? { width, height } : undefined;
+};
+
+/**
  * Create an SVG image that displays the given one without letting it run any script. An object URL
  * has the CMS origin, so an SVG file from the repository opened in a new tab, e.g. with the
  * browser’s “Open Image in New Tab” menu item on a preview, would otherwise run any script in it
@@ -63,23 +105,18 @@ const parseViewBox = (value) => {
  * @returns {Promise<Blob>} Wrapper SVG image.
  */
 export const createInertSVG = async (blob) => {
-  const { documentElement: root } = new DOMParser().parseFromString(
-    await blob.text(),
-    'image/svg+xml',
-  );
-
-  const isSVG = root.namespaceURI === SVG_NS && root.localName === 'svg';
+  const root = await parseSVG(blob);
   const svg = document.createElementNS(SVG_NS, 'svg');
   const image = document.createElementNS(SVG_NS, 'image');
 
-  const hasFixedSize =
-    isSVG && ['width', 'height'].every((n) => isFixedLength(root.getAttribute(n)));
+  if (root) {
+    const fixedDimensions = getFixedDimensions(root);
 
-  const attributeNames = hasFixedSize
-    ? ['width', 'height']
-    : ['width', 'height', 'viewBox', 'preserveAspectRatio'];
+    const attributeNames =
+      fixedDimensions.length === 2
+        ? fixedDimensions
+        : ['width', 'height', 'viewBox', 'preserveAspectRatio'];
 
-  if (isSVG) {
     attributeNames.forEach((name) => {
       const value = root.getAttribute(name);
 

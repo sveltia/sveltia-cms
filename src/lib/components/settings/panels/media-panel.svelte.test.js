@@ -12,6 +12,21 @@ describe('MediaPanel', () => {
     prefs.apiKeys = {};
   });
 
+  test('lets the model for images be selected', async () => {
+    prefs.defaultVisionService = undefined;
+    prefs.defaultVisionModel = undefined;
+    await initTestConfig();
+    await render(MediaPanel, {});
+
+    const select = page.getByRole('combobox', { name: 'Select Model' });
+
+    await expect.element(select).toHaveTextContent('Claude Haiku 5.5');
+    await select.click();
+    await page.getByRole('option', { name: 'Gemini 3.6 Flash' }).click();
+    await expect.poll(() => prefs.defaultVisionService).toBe('google-ai');
+    expect(prefs.defaultVisionModel).toBe('gemini-3.6-flash');
+  });
+
   test('offers an API key input for each stock photo provider needing one by default', async () => {
     await initTestConfig();
 

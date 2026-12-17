@@ -33,6 +33,8 @@
    * @property {string} parentExpandedKeyPath Key path of the list’s expander state.
    * @property {[string, boolean][]} itemExpanderStates Key path and expander state of each item.
    * @property {boolean} allowAdd Whether items can be added.
+   * @property {boolean} [showAddButton] Whether to show the Add button, rather than only the Paste
+   * button, as a list of images has another way to add items.
    * @property {boolean} addToTop Whether new items are added to the top of the list.
    * @property {boolean} isAddDisabled Whether the Add and Paste buttons are disabled.
    * @property {boolean} hasMaxItems Whether the list is full.
@@ -59,6 +61,7 @@
     parentExpandedKeyPath,
     itemExpanderStates,
     allowAdd,
+    showAddButton = true,
     addToTop,
     isAddDisabled,
     hasMaxItems,
@@ -111,7 +114,9 @@
     {/if}
     <div role="none" class="actions">
       {#if allowAdd && (addToTop || !items.length || !parentExpanded)}
-        <AddItemButton disabled={isAddDisabled} {fieldConfig} {locale} {items} {addItem} />
+        {#if showAddButton}
+          <AddItemButton disabled={isAddDisabled} {fieldConfig} {locale} {items} {addItem} />
+        {/if}
         {@render pasteButton()}
       {/if}
       {#if parentExpanded && items.length > 1}

@@ -20,6 +20,7 @@ import {
   keepsFileFormat,
 } from '$lib/services/integrations/media-libraries/default';
 import { createPath, getDirName, getGitHash } from '$lib/services/utils/file';
+import { setSourceFile } from '$lib/services/utils/media/image/source-file';
 import { LINK_SANITIZE_OPTIONS } from '$lib/services/utils/string';
 
 /**
@@ -472,6 +473,9 @@ const resolveFileResource = async ({ draft, resource, libraryConfig, accept, loc
     // Like a corrupt file, an oversized file leaves nothing to add to the field
     return { failed: getFailedResult({ oversizedFileName: file.name }) };
   }
+
+  // A converted image has no Exif data
+  setSourceFile(file, resource.file);
 
   // Set a temporary blob URL, which will be later replaced with the actual file path. The URL
   // is made for display, e.g. an SVG image can’t run script, while the file itself is cached

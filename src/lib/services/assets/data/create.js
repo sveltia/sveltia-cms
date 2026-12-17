@@ -1,5 +1,7 @@
 import { getAssetsByDirName, getTakenNamesInDir } from '$lib/services/assets';
 import { assetUpdatesToast, refreshFocusedAssets } from '$lib/services/assets/data';
+import { collectImagePropertyChanges } from '$lib/services/assets/data/image-properties';
+import { getImageReplacements } from '$lib/services/assets/data/image-references';
 import { formatFileName } from '$lib/services/assets/file-name';
 import { getAssetKind } from '$lib/services/assets/kinds';
 import { getAssetMetadataFile } from '$lib/services/assets/metadata';
@@ -156,14 +158,26 @@ export const prepareAssetChanges = (uploadingAssets) => {
 };
 
 /**
- * Upload/save the given assets to the backend.
+ * Upload/save the given assets to the backend, along with the entries holding the size and other
+ * properties of an image being replaced.
  * @param {UploadingAssets} uploadingAssets Assets to be uploaded.
  * @param {CommitOptions} options Options for the backend handler.
  */
 export const saveAssets = async (uploadingAssets, options) => {
   const { savingAssets, changes } = prepareAssetChanges(uploadingAssets);
+  const { imageEdit: edit, clearMetadata } = uploadingAssets;
 
-  await saveChanges({ changes, savingAssets, options });
+  const { changes: entryChanges, savingEntries } = await collectImagePropertyChanges(
+    getImageReplacements({ changes, savingAssets }),
+    { edit, clearMetadata },
+  );
+
+  await saveChanges({
+    changes: [...changes, ...entryChanges],
+    savingAssets,
+    ...(savingEntries.length ? { savingEntries } : {}),
+    options,
+  });
 
   updateStores({ count: uploadingAssets.files.length, options });
 };

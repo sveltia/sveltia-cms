@@ -4,6 +4,7 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { getRejectedFileNames } from '$lib/services/contents/fields/file/resources';
+import { getInsertedImageProps } from '$lib/services/contents/fields/rich-text/components/image-props';
 import {
   acceptsDroppedFiles,
   prepareImageInsertion,
@@ -25,6 +26,7 @@ vi.mock('$lib/services/contents/fields/rich-text/editor-targets', () => ({
   acceptsDroppedFiles: vi.fn(() => false),
   prepareImageInsertion: vi.fn(() => true),
 }));
+vi.mock('$lib/services/contents/fields/rich-text/components/image-props', { spy: true });
 vi.mock('$lib/services/contents/fields/rich-text/image-uploads', () => ({
   insertInlineImages: vi.fn(),
   processSelectedImages: vi.fn(),
@@ -169,6 +171,56 @@ describe('createImageInsertion()', () => {
         { focus: true },
       );
       expect(options.feedback?.report).toHaveBeenCalledWith(result);
+    });
+
+    test('inserts nothing if the editor moves on while the images are measured', async () => {
+      const { editor } = options;
+      const resources = /** @type {any[]} */ ([{ file }]);
+
+      vi.mocked(processSelectedImages).mockResolvedValue({
+        images: [{ src: 'blob:a', alt: '' }],
+        credit: '',
+        rejected: NO_REJECTIONS,
+      });
+
+      vi.mocked(getInsertedImageProps).mockImplementationOnce(async () => {
+        options.locale = 'fr';
+
+        return {};
+      });
+      clickImageButton();
+      insertion.onDialogSelect(resources);
+      await settle();
+      expect(editor?.insertComponent).not.toHaveBeenCalled();
+
+      vi.mocked(getInsertedImageProps).mockImplementationOnce(async () => {
+        options.editor = undefined;
+
+        return {};
+      });
+      clickImageButton();
+      insertion.onDialogSelect(resources);
+      await settle();
+      expect(editor?.insertComponent).not.toHaveBeenCalled();
+    });
+
+    test('doesn’t offer to insert a credit saved along with the image', async () => {
+      components.current = [
+        /** @type {any} */ ({ ...image, fields: [{ name: 'credit', _imageProperty: 'credit' }] }),
+      ];
+      flushSync();
+      vi.mocked(processSelectedImages).mockResolvedValueOnce({
+        images: [{ src: '/uploads/a.png', alt: '', credit: 'Photo by A' }],
+        credit: 'Photo by A',
+        rejected: NO_REJECTIONS,
+      });
+      clickImageButton();
+      insertion.onDialogSelect([]);
+      await settle();
+      expect(options.editor?.insertComponent).toHaveBeenCalledOnce();
+      expect(options.feedback?.report).toHaveBeenCalledWith(
+        expect.objectContaining({ credit: '', rejected: NO_REJECTIONS }),
+      );
     });
 
     test('moves the focus back to the editor without any image', async () => {
@@ -346,6 +398,29 @@ describe('createImageInsertion()', () => {
       expect(insertion.filesRejected).toBe(true);
       insertion.filesRejected = false;
       expect(insertion.showDialog).toBe(false);
+    });
+
+    test('doesn’t offer to insert a credit saved along with the image', async () => {
+      components.current = [
+        /** @type {any} */ ({ ...image, fields: [{ name: 'credit', _imageProperty: 'credit' }] }),
+      ];
+      flushSync();
+      vi.mocked(getDroppedImages).mockResolvedValueOnce([{ file }]);
+      vi.mocked(sortDroppedImages).mockReturnValueOnce({
+        inlineImages: [{ file }],
+        uploadFiles: [],
+        rejected: false,
+      });
+      vi.mocked(insertInlineImages).mockResolvedValueOnce({
+        done: true,
+        credit: 'Photo by A',
+        rejected: NO_REJECTIONS,
+      });
+      await insertion.onDrop(/** @type {any} */ ({}));
+      expect(options.feedback?.report).toHaveBeenCalledExactlyOnceWith({
+        credit: '',
+        rejected: NO_REJECTIONS,
+      });
     });
 
     test('stops once the editor shows other content', async () => {

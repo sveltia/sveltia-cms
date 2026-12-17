@@ -38,9 +38,11 @@
       const { focus } = getAssetMetadata(asset) ?? {};
 
       // Keep the focal point over the same spot. It’s removed if it ends up at the center
-      return focus
-        ? { file, metadata: { focus: getFocalPointInRegion(focus, edit) ?? null } }
-        : { file };
+      return {
+        file,
+        imageEdit: edit,
+        ...(focus ? { metadata: { focus: getFocalPointInRegion(focus, edit) ?? null } } : {}),
+      };
     });
   }}
   onClose={session.onClose}

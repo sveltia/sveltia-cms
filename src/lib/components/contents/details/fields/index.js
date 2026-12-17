@@ -12,6 +12,8 @@ import DateTimeEditor from '$lib/components/contents/details/fields/date-time/da
 import DateTimePreview from '$lib/components/contents/details/fields/date-time/date-time-preview.svelte';
 import FileEditor from '$lib/components/contents/details/fields/file/file-editor.svelte';
 import FilePreview from '$lib/components/contents/details/fields/file/file-preview.svelte';
+import FocalPointEditor from '$lib/components/contents/details/fields/image/focal-point-editor.svelte';
+import ImageEditor from '$lib/components/contents/details/fields/image/image-editor.svelte';
 import KeyValueEditor from '$lib/components/contents/details/fields/key-value/key-value-editor.svelte';
 import KeyValuePreview from '$lib/components/contents/details/fields/key-value/key-value-preview.svelte';
 import ListEditor from '$lib/components/contents/details/fields/list/list-editor.svelte';
@@ -34,9 +36,14 @@ import TextEditor from '$lib/components/contents/details/fields/text/text-editor
 import TextPreview from '$lib/components/contents/details/fields/text/text-preview.svelte';
 import UuidEditor from '$lib/components/contents/details/fields/uuid/uuid-editor.svelte';
 import UuidPreview from '$lib/components/contents/details/fields/uuid/uuid-preview.svelte';
+import {
+  getImageProperty,
+  isExpandedImageField,
+} from '$lib/services/contents/fields/image/properties';
 
 /**
  * @import { Component } from 'svelte';
+ * @import { Field } from '$lib/types/public';
  */
 
 /**
@@ -87,6 +94,29 @@ export const previews = {
   string: StringPreview,
   text: TextPreview,
   uuid: UuidPreview,
+};
+
+/**
+ * Get the editor of a built-in field type. An Image field with the `fields` option is an Object
+ * field internally, with editors of its own for the image and the focal point, while one taking
+ * multiple images uses the List field editor.
+ * @param {Field} fieldConfig Field configuration.
+ * @returns {Component<any>} Editor component.
+ */
+export const getEditor = (fieldConfig) => {
+  const { widget: fieldType = 'string' } = fieldConfig;
+
+  if (fieldType === 'object') {
+    if (isExpandedImageField(fieldConfig)) {
+      return ImageEditor;
+    }
+
+    if (getImageProperty(fieldConfig) === 'focus') {
+      return FocalPointEditor;
+    }
+  }
+
+  return editors[fieldType];
 };
 
 // Export custom field components for use in field editor

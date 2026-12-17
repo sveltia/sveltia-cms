@@ -6,6 +6,10 @@
 import { createTruncationError, joinTextParts, postJSON } from '$lib/services/integrations/ai/api';
 
 /**
+ * @import { AiImageInput } from '$lib/types/private';
+ */
+
+/**
  * Send a request to a model with the Gemini API.
  * @param {object} args Arguments.
  * @param {string} args.apiKey API key.
@@ -33,6 +37,7 @@ export const postToGemini = ({ apiKey, model, body, signal }) =>
  * @param {string} args.model Model ID.
  * @param {string} args.systemPrompt System prompt.
  * @param {string} args.userMessage User message.
+ * @param {AiImageInput} [args.image] Image the message is about.
  * @param {number} args.maxTokens Maximum number of output tokens.
  * @param {string} [args.thinkingLevel] Thinking level, e.g. `minimal`. Default: the model’s own.
  * @param {boolean} [args.json] Whether to ask for a JSON response, which comes without Markdown
@@ -46,6 +51,7 @@ export const generateContent = async ({
   model,
   systemPrompt,
   userMessage,
+  image = undefined,
   maxTokens,
   thinkingLevel,
   json = false,
@@ -56,7 +62,14 @@ export const generateContent = async ({
     model,
     body: {
       system_instruction: { parts: [{ text: systemPrompt }] },
-      contents: [{ parts: [{ text: userMessage }] }],
+      contents: [
+        {
+          parts: [
+            ...(image ? [{ inlineData: { mimeType: image.type, data: image.data } }] : []),
+            { text: userMessage },
+          ],
+        },
+      ],
       generationConfig: {
         temperature: 0.3,
         maxOutputTokens: maxTokens,

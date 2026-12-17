@@ -28,7 +28,7 @@
     getValueFormat,
     NODE_NAME_MAP,
   } from '$lib/services/contents/fields/rich-text';
-  import { IMAGE_COMPONENT_IDS } from '$lib/services/contents/fields/rich-text/components/definitions';
+  import { isImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';
   import { createImageInsertion } from '$lib/services/contents/fields/rich-text/image-insertion.svelte';
   import { getImageSrcFieldConfig } from '$lib/services/contents/fields/rich-text/image-uploads';
   import {
@@ -149,7 +149,7 @@
       parentComponentNames,
     }).map((def) => /** @type {TextEditorComponent} */ (new EditorComponent(def))),
   );
-  const imageComponent = $derived(components.find(({ id }) => IMAGE_COMPONENT_IDS.includes(id)));
+  const imageComponent = $derived(components.find(({ id }) => isImageComponentId(id)));
   const srcFieldConfig = $derived(
     getImageSrcFieldConfig(
       /** @type {import('@sveltia/ui').TextEditorComponent & EditorComponentDefinition} */ (

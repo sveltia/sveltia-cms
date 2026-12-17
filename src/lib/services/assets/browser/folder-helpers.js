@@ -7,6 +7,7 @@ import {
   isAssetSavedElsewhere,
 } from '$lib/services/contents/fields/file/helpers';
 import { getGitHash } from '$lib/services/utils/file';
+import { setSourceFile } from '$lib/services/utils/media/image/source-file';
 
 /**
  * @import {
@@ -156,6 +157,10 @@ export const createEditedAsset = async ({ asset, file, edit, droppedAssets }) =>
   // The template is applied to the name of the file once inserted, so the original name is kept
   const { name } = /** @type {File} */ (asset.file);
   const editedFile = new File([file], name, { type: file.type });
+
+  // The edited image has no Exif data
+  setSourceFile(editedFile, /** @type {File} */ (asset.file));
+
   // E.g. the credit of a stock photo. The focal point is kept over the same spot
   const { unsavedMetadata, ...rest } = original ?? { ...asset, replace: false };
   const metadata = unsavedMetadata && getEditedImageMetadata(unsavedMetadata, edit);

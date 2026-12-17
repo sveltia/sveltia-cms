@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { moveListItemBy, moveListItemTo } from './list';
+import { getIndexAfterMove, moveListItemBy, moveListItemTo } from './list';
 
 describe('moveListItemBy()', () => {
   test('moves an item up or down by one', () => {
@@ -30,5 +30,26 @@ describe('moveListItemTo()', () => {
     expect(list).toEqual(['b', 'c', 'a', 'd']);
     moveListItemTo(list, 3, 0);
     expect(list).toEqual(['d', 'b', 'c', 'a']);
+  });
+});
+
+describe('getIndexAfterMove()', () => {
+  test.each([
+    [0, 2],
+    [2, 0],
+    [1, 2],
+    [1, 1],
+  ])('follows every item when one is moved from %i to %i', (from, to) => {
+    const items = ['a', 'b', 'c', 'd'];
+    const list = [...items];
+
+    moveListItemTo(list, from, to);
+    expect(items.map((_item, index) => getIndexAfterMove(index, from, to))).toEqual(
+      items.map((item) => list.indexOf(item)),
+    );
+  });
+
+  test('keeps no selection', () => {
+    expect(getIndexAfterMove(-1, 2, 0)).toBe(-1);
   });
 });

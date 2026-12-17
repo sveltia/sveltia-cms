@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 import { getInsertedResources } from '$lib/services/assets/browser/selection.svelte';
 import { getFolderPublicPath } from '$lib/services/assets/info';
+import { getSourceFile } from '$lib/services/utils/media/image/source-file';
 import { createMockAssetFolder } from '$lib/test/factories';
 
 import {
@@ -267,6 +268,7 @@ describe('createEditedAsset()', () => {
     });
 
     expect(result).toEqual({ ...dropped, ...edited });
+    expect(getSourceFile(/** @type {File} */ (result.file))).toBe(dropped.file);
   });
 
   test('creates a copy of a file in the entry draft', async () => {

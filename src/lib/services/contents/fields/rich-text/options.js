@@ -6,10 +6,11 @@ import {
   BUTTON_NAME_MAP,
   COMPONENT_NAME_PREFIX_REGEX,
 } from '$lib/services/contents/fields/rich-text';
+import { getComponentDef } from '$lib/services/contents/fields/rich-text/components/definitions';
 import {
-  getComponentDef,
+  getCustomImageComponentId,
   getImageComponentId,
-} from '$lib/services/contents/fields/rich-text/components/definitions';
+} from '$lib/services/contents/fields/rich-text/components/image';
 import { supportsHTML } from '$lib/services/contents/fields/rich-text/components/utils';
 
 /**
@@ -28,7 +29,8 @@ import { supportsHTML } from '$lib/services/contents/fields/rich-text/components
  * `editor_components` option defaults to the field defaults, then all the built-in and custom
  * components. The `image` component is replaced with `linked-image` unless the `linked_images`
  * option is disabled, and with an uncaptioned variant if the `captioned_images` option is disabled,
- * e.g. `uncaptioned-linked-image`.
+ * e.g. `uncaptioned-linked-image`. With the `image_fields` option, it’s replaced with one that has
+ * those fields instead.
  * @param {MarkdownField | RichTextField} fieldConfig Field configuration.
  * @returns {string[]} Component names.
  */
@@ -42,11 +44,14 @@ export const getEditorComponentNames = (fieldConfig) => {
     ],
     linked_images: linked = defaultConfig.linked_images ?? true,
     captioned_images: captioned = defaultConfig.captioned_images ?? true,
+    image_fields: imageFields = defaultConfig.image_fields,
   } = fieldConfig;
 
-  return editorComponents.map((name) =>
-    name === 'image' ? getImageComponentId({ linked, captioned }) : name,
-  );
+  const imageComponentId = Array.isArray(imageFields)
+    ? getCustomImageComponentId(imageFields)
+    : getImageComponentId({ linked, captioned });
+
+  return editorComponents.map((name) => (name === 'image' ? imageComponentId : name));
 };
 
 /**

@@ -2,8 +2,8 @@
   @component
   A form editing the options of an object in the configuration whose value is a single string,
   number or boolean, or a list of strings, built from the JSON schema bundled with the app. An
-  option holding an object of its own, like `i18n`, gets a nested form. Every other option is left
-  as it is.
+  option holding an object of its own, like `i18n`, gets a nested form, and one listing the
+  properties of an image gets a list of them. Every other option is left as it is.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
@@ -13,6 +13,7 @@
 
   import ChoiceInput from '$lib/components/admin/config-editor/choice-input.svelte';
   import LinesInput from '$lib/components/admin/config-editor/lines-input.svelte';
+  import PropertiesInput from '$lib/components/admin/config-editor/properties-input.svelte';
   // The component renders itself for the options holding an object
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
   import RequiredMark from '$lib/components/common/required-mark.svelte';
@@ -26,6 +27,7 @@
     toLinesValue,
     toSelectValue,
   } from '$lib/services/config/editor/option-values';
+  import { isPropertyList } from '$lib/services/config/editor/properties';
   import {
     getSchemaFormOptions,
     hasSchemaFormOptions,
@@ -87,6 +89,10 @@
         return toLinesValue(values[key]) !== undefined;
       }
 
+      if (kind === 'properties') {
+        return isPropertyList(values[key]);
+      }
+
       // So is an object that isn’t one, e.g. `true` for options that also take a boolean, or whose
       // form would have nothing to show within the nesting limit
       if (kind === 'object') {
@@ -116,7 +122,7 @@
   /**
    * Set an option of the object the form edits.
    * @param {string} key Option name.
-   * @param {string | number | boolean | string[] | Record<string, any> | undefined} value Value.
+   * @param {string | number | boolean | any[] | Record<string, any> | undefined} value Value.
    */
   const setValue = (key, value) => {
     setNestedOptionValue(target, path, key, value, keepDepth);
@@ -150,7 +156,20 @@
             {/if}
           </div>
           <div role="none" class="input">
-            {#if kind === 'choice'}
+            {#if kind === 'properties' && definition}
+              <PropertiesInput
+                label={key}
+                value={values[key]}
+                properties={choices}
+                onChange={(value) => {
+                  setValue(key, value);
+                }}
+              >
+                {#snippet options(item)}
+                  <SchemaForm definitionName={definition} target={item} depth={depth + 1} />
+                {/snippet}
+              </PropertiesInput>
+            {:else if kind === 'choice'}
               <ChoiceInput
                 {labelId}
                 value={values[key]}

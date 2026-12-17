@@ -279,6 +279,17 @@ describe('changeFieldType()', () => {
     });
   });
 
+  test('removes the `fields` option when changing to or from an Image field', () => {
+    const image = { name: 'a', widget: 'image', fields: ['src', 'alt'] };
+    const object = { name: 'b', widget: 'object', fields: [{ name: 'c' }] };
+
+    changeFieldType(image, 'list');
+    expect(image).toEqual({ name: 'a', widget: 'list' });
+
+    changeFieldType(object, 'image');
+    expect(object).not.toHaveProperty('fields');
+  });
+
   test('turns the single subfield of a List field into a subfield of an Object field', () => {
     const sub = { name: 'b' };
     const item = { name: 'a', widget: 'list', field: sub };

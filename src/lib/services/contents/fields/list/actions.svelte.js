@@ -71,6 +71,8 @@ import { getInheritedI18nOption } from '$lib/services/contents/i18n/shared-value
  * states of the list and its items.
  * @property {() => void} initializeExpanderStates Initialize the expander states.
  * @property {(args?: ListItemAddArgs) => Promise<void> | undefined} addItem Add an item.
+ * @property {(args: NewListItemsArgs) => void} addNewItems Add new items to the end of the list at
+ * once, without moving the focus.
  * @property {(index: number) => Promise<void> | undefined} copyItem Copy an item to the clipboard.
  * @property {(index: number, options?: { replace?: boolean }) => Promise<void> | undefined
  * } pasteItem Paste a copied item.
@@ -89,6 +91,16 @@ import { getInheritedI18nOption } from '$lib/services/contents/i18n/shared-value
  * be `undefined`.
  * @property {Record<InternalLocaleCode, any>} [sourceItems] Pasted item in each locale.
  * @property {boolean} [replace] Whether to replace the item at the index with the new one.
+ */
+
+/**
+ * Arguments for adding new items to a List field.
+ * @typedef {object} NewListItemsArgs
+ * @property {InternalLocaleCode} locale Locale being edited. It’s given, along with the key path,
+ * as the list may have been moved, or another locale shown, since the items were requested.
+ * @property {FieldKeyPath} keyPath Key path of the list.
+ * @property {number} index List index of the first new item.
+ * @property {number} count Number of items to add.
  */
 
 /**
@@ -163,9 +175,10 @@ export const createListActions = ({
    * @param {(arg: {
    * valueList: any[], expanderStateList: ExpanderStateList, locale: InternalLocaleCode
    * }) => void} manipulate See {@link updateListFieldForLocales}.
+   * @param {ListActionState} [state] State of the list. Default: the current one.
    */
-  const updateItems = (draft, manipulate) => {
-    const { locale, keyPath, fieldConfig, pairedItems } = getListState();
+  const updateItems = (draft, manipulate, state = getListState()) => {
+    const { locale, keyPath, fieldConfig, pairedItems } = state;
 
     updateListFieldForLocales({
       draft,
@@ -274,50 +287,51 @@ export const createListActions = ({
     });
   };
 
-  const addItem = withDraft(
+  /**
+   * Insert an item into the list, in every locale it’s added to.
+   * @param {EntryDraft} draft Entry draft.
+   * @param {ListItemAddArgs & { index: number }} args Arguments.
+   * @param {ListActionState} [state] State of the list. Default: the current one.
+   */
+  const insertItem = (
+    draft,
+    { index, dupIndex, type, sourceItems, replace = false },
+    state = getListState(),
+  ) => {
+    const { locale, keyPath, fieldConfig } = state;
+    const { hasSingleSubField } = getListFieldInfo(fieldConfig);
+    const { field } = /** @type {ListFieldWithSubField} */ (fieldConfig);
+    const { types, typeKey = 'type' } = /** @type {ListFieldWithTypes} */ (fieldConfig);
+    // Shared by the locales, so a duplicated unique value that is the same in each, like a UUID,
+    // gets the same new one
+    /** @type {Map<any, any>} */
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity
+    const renewedValues = new Map();
+
+    const i18n = inEditorComponent
+      ? undefined
+      : getInheritedI18nOption({
+          fieldConfig,
+          getFieldArgs: getDraftFieldArgs(draft, {
+            keyPath,
+            valueMap: draft[valueStoreKey][locale],
+          }),
+        });
+
     /**
-     * Add a new subfield to the list.
-     * @param {EntryDraft} draft Entry draft.
-     * @param {ListItemAddArgs} [args] Arguments.
+     * New item in the default locale, which comes first. The other locales share its values.
+     * @type {any}
      */
-    async (draft, { index: targetIndex, dupIndex, type, sourceItems, replace = false } = {}) => {
-      const { locale, keyPath, fieldConfig } = getListState();
-      const { hasSingleSubField } = getListFieldInfo(fieldConfig);
-      const { add_to_top: addToTop = false } = fieldConfig;
-      const { field } = /** @type {ListFieldWithSubField} */ (fieldConfig);
-      const { types, typeKey = 'type' } = /** @type {ListFieldWithTypes} */ (fieldConfig);
-      const index = targetIndex ?? (addToTop ? 0 : getItemCount());
-      // Shared by the locales, so a duplicated unique value that is the same in each, like a UUID,
-      // gets the same new one
-      /** @type {Map<any, any>} */
-      // eslint-disable-next-line svelte/prefer-svelte-reactivity
-      const renewedValues = new Map();
+    let defaultItem;
 
-      const i18n = inEditorComponent
-        ? undefined
-        : getInheritedI18nOption({
-            fieldConfig,
-            getFieldArgs: getDraftFieldArgs(draft, {
-              keyPath,
-              valueMap: draft[valueStoreKey][locale],
-            }),
-          });
+    // A replaced item keeps its position, so the removed items shown around it stay where they are
+    if (!replace) {
+      removedItems.shift(index);
+    }
 
-      /**
-       * New item in the default locale, which comes first. The other locales share its values.
-       * @type {any}
-       */
-      let defaultItem;
-
-      addedItemIndex = index;
-
-      // A replaced item keeps its position, so the removed items shown around it stay where they
-      // are
-      if (!replace) {
-        removedItems.shift(index);
-      }
-
-      updateItems(draft, ({ valueList, expanderStateList, locale: targetLocale }) => {
+    updateItems(
+      draft,
+      ({ valueList, expanderStateList, locale: targetLocale }) => {
         const { subFields } = resolveType(type);
 
         const newItem = createListItem({
@@ -343,7 +357,41 @@ export const createListActions = ({
         }
 
         insertListItem({ valueList, expanderStateList }, { index, item: newItem, replace });
+      },
+      state,
+    );
+  };
+
+  const addNewItems = withDraft(
+    /**
+     * Add new items to the list at once.
+     * @param {EntryDraft} draft Entry draft.
+     * @param {NewListItemsArgs} args Arguments.
+     */
+    (draft, { locale, keyPath, index: firstIndex, count }) => {
+      const state = { ...getListState(), locale, keyPath };
+
+      Array.from({ length: count }, (__, i) => firstIndex + i).forEach((index) => {
+        insertItem(draft, { index }, state);
       });
+
+      // Expand the list if it’s been collapsed, to show the new items
+      syncExpanderStates({ draft, stateMap: { [`${keyPath}#`]: true } });
+    },
+  );
+
+  const addItem = withDraft(
+    /**
+     * Add a new subfield to the list.
+     * @param {EntryDraft} draft Entry draft.
+     * @param {ListItemAddArgs} [args] Arguments.
+     */
+    async (draft, { index: targetIndex, ...args } = {}) => {
+      const { keyPath, fieldConfig } = getListState();
+      const index = targetIndex ?? (fieldConfig.add_to_top ? 0 : getItemCount());
+
+      addedItemIndex = index;
+      insertItem(draft, { index, ...args });
 
       // Expand the parent if it is collapsed to show the newly added item
       syncExpanderStates({ draft, stateMap: { [`${keyPath}#`]: true } });
@@ -529,6 +577,7 @@ export const createListActions = ({
     updateExpanderStates,
     initializeExpanderStates,
     addItem,
+    addNewItems,
     copyItem,
     pasteItem,
     removeItem,

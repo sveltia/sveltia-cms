@@ -2,6 +2,7 @@
   import { _ } from '@sveltia/i18n';
 
   import ApiKeySection from '$lib/components/settings/controls/api-key-section.svelte';
+  import VisionModelSelector from '$lib/components/settings/controls/vision-model-selector.svelte';
   import { DOCS_BASE_URL } from '$lib/services/app';
   import {
     getCloudStorageServiceEntries,
@@ -23,6 +24,14 @@
   const enabledStockAssetProviderEntries = $derived(getStockPhotoServiceEntries());
   const enabledCloudServiceEntries = $derived(getCloudStorageServiceEntries());
 </script>
+
+<section>
+  <h3>{_('prefs.media.vision.title')}</h3>
+  <p>{_('prefs.media.vision.hint')}</p>
+  <div role="none">
+    <VisionModelSelector />
+  </div>
+</section>
 
 <ApiKeySection
   title={_('prefs.media.cloud_storage.api_keys.title')}

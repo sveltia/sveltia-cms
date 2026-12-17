@@ -676,7 +676,7 @@ test.describe('shared credentials', () => {
 
     const settings = page.getByRole('dialog', { name: 'Settings' });
 
-    await settings.getByRole('tab', { name: 'Media' }).click();
+    await settings.getByRole('tab', { name: 'Assets' }).click();
     await expect(settings.getByRole('textbox', { name: /Amazon S3. API Key/ })).toHaveAttribute(
       'placeholder',
       'Provided by your administrator',

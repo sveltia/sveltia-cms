@@ -188,6 +188,14 @@ describe('createAssetEditSession()', () => {
     ]);
   });
 
+  test('passes on what has been done to the image', async () => {
+    const imageEdit = /** @type {any} */ ({ size: {}, region: {} });
+
+    await pick(a);
+    await session.save(async () => ({ file, imageEdit }));
+    expect(vi.mocked(saveAssets).mock.calls[0][0].imageEdit).toBe(imageEdit);
+  });
+
   test('saves nothing without a change', async () => {
     await pick(a);
     session.save(async () => undefined);

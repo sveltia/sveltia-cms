@@ -11,12 +11,13 @@
 /**
  * Properties shared by the models that take a reasoning effort. They can’t turn thinking off, and
  * reject a request that tries, so a translation asks for the lowest effort instead.
- * @type {Pick<AiModel, 'maxOutputTokens' | 'thinking' | 'supportsReasoningEffort'>}
+ * @type {Pick<AiModel, 'maxOutputTokens' | 'thinking' | 'supportsReasoningEffort' | 'vision'>}
  * @see https://platform.claude.com/docs/en/build-with-claude/effort
  */
 const EFFORT_MODEL = {
   maxOutputTokens: 128_000,
   thinking: true,
+  vision: true,
   supportsReasoningEffort: ['low', 'medium', 'high', 'xhigh', 'max'],
 };
 
@@ -26,7 +27,13 @@ const EFFORT_MODEL = {
  */
 const models = [
   // Haiku can turn thinking off, which a translation does, so no reasoning effort is sent
-  { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', maxOutputTokens: 128_000, thinking: true },
+  {
+    id: 'claude-haiku-5-5',
+    name: 'Claude Haiku 5.5',
+    maxOutputTokens: 128_000,
+    thinking: true,
+    vision: true,
+  },
   { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', ...EFFORT_MODEL },
   { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', ...EFFORT_MODEL },
   { id: 'claude-fable-5-2', name: 'Claude Fable 5.2', ...EFFORT_MODEL },

@@ -2,6 +2,8 @@ import { _ } from '@sveltia/i18n';
 
 import { callEventHooks } from '$lib/services/api/events';
 import { getAdditions } from '$lib/services/app/additions';
+import { collectImagePropertyChanges } from '$lib/services/assets/data/image-properties';
+import { getImageReplacements } from '$lib/services/assets/data/image-references';
 import { isCommitCancelled } from '$lib/services/backends/commit-prompt';
 import { isPublishingCommit } from '$lib/services/backends/git/shared/integration';
 import { checkForRemoteChanges } from '$lib/services/backends/refresh';
@@ -28,6 +30,7 @@ import {
   removeDisabledLocales,
 } from '$lib/services/contents/draft/save/changes';
 import { detectEntryConflict } from '$lib/services/contents/draft/save/conflict';
+import { updateImagesInSavingEntry } from '$lib/services/contents/draft/save/image-properties';
 import { assignSaveTimeValues } from '$lib/services/contents/draft/save/save-time';
 import { getSlugs } from '$lib/services/contents/draft/slugs';
 import { updateComputedValues } from '$lib/services/contents/draft/update/compute';
@@ -56,8 +59,10 @@ import { saveWorkflowChanges } from '$lib/services/workflow/operations';
  * EntrySlugVariants,
  * FileChange,
  * InternalCollection,
+ * InternalCollectionFile,
  * PendingEntry,
  * } from '$lib/types/private';
+ * @import { ImageReplacement } from '$lib/services/assets/data/image-references';
  * @import { EntryConflict } from '$lib/services/contents/draft/save/conflict';
  */
 
@@ -69,7 +74,7 @@ import { saveWorkflowChanges } from '$lib/services/workflow/operations';
  * configured branch.
  * @param {boolean | undefined} args.skipCI Whether to disable automatic deployments for the change.
  * @param {number} args.count Number of entries saved, including any entry rewritten to keep its
- * references to the saved entry up to date.
+ * references to the saved entry, or the properties of a replaced image, up to date.
  */
 const updateStores = ({ useWorkflow, skipCI, count }) => {
   contentUpdatesToast.current = {
@@ -88,15 +93,19 @@ const updateStores = ({ useWorkflow, skipCI, count }) => {
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Draft to save.
  * @param {EntrySlugVariants} args.slugs Entry slugs.
+ * @param {boolean} args.useWorkflow Whether the changes go to a pull request rather than the
+ * configured branch.
  * @param {boolean} args.recreate Whether to write the entry anew, because someone else has deleted
  * it since the draft was opened. See {@link createSavingEntryData}.
+ * @param {ImageReplacement[]} args.otherReplacements Images replaced in the pending entries saved
+ * along with the entry.
  * @returns {Promise<{ savingEntry: Entry, changes: FileChange[], savingAssets: Asset[],
  * cascadeEntries: Entry[], movedEntries: Entry[] }>} Saving entry, file changes, assets, and the
  * other entries rewritten in the same commit.
  * @throws {Error} A `saving_failed` error when the changes could not be worked out, with the
  * original error as its `cause`, so the message can be shown to the user.
  */
-const buildChanges = async ({ draft, slugs, recreate }) => {
+const buildChanges = async ({ draft, slugs, useWorkflow, recreate, otherReplacements }) => {
   const { collection, fileName, originalEntry } = draft;
 
   try {
@@ -104,7 +113,29 @@ const buildChanges = async ({ draft, slugs, recreate }) => {
       draft,
       slugs,
       recreate,
+      otherReplacements,
     });
+
+    const replacements = [...getImageReplacements({ changes, savingAssets }), ...otherReplacements];
+
+    /**
+     * Update the images in another entry rewritten in the same commit whose files are replaced. In
+     * a pull request, such an entry has to hold nothing but the rewrite, or publishing it would be
+     * refused: see `findUnexpectedChanges()`.
+     * @param {Entry} entry Entry.
+     * @param {InternalCollection} entryCollection Collection the entry belongs to.
+     * @param {InternalCollectionFile} [entryCollectionFile] Collection file, if any.
+     * @returns {Promise<Entry>} Updated copy, or the same entry if there’s nothing to update.
+     */
+    const updateEntry = async (entry, entryCollection, entryCollectionFile) =>
+      useWorkflow
+        ? entry
+        : updateImagesInSavingEntry({
+            replacements,
+            entry,
+            collectionName: entryCollection.name,
+            fileName: entryCollectionFile?.name,
+          });
 
     // When the slug has been edited, the entries referencing this one through a Relation field have
     // to be rewritten in the same commit, or they would be left pointing at an entry that no longer
@@ -114,6 +145,7 @@ const buildChanges = async ({ draft, slugs, recreate }) => {
       collectionFile: draft.collectionFile,
       originalEntry,
       savingEntry,
+      updateEntry,
     });
 
     changes.push(...cascadeChanges);
@@ -124,6 +156,7 @@ const buildChanges = async ({ draft, slugs, recreate }) => {
       collection,
       originalEntry,
       savingEntry,
+      updateEntry,
     });
 
     changes.push(...moveChanges);
@@ -271,21 +304,76 @@ const checkSavable = async ({ draft, useWorkflow, overwrite, publish }) => {
  * Prepare the commit of the entries created from a Relation field that the entry draft refers to.
  * They go into the same commit as the entry referring to them, so neither can end up without the
  * other.
- * @param {EntryDraft} draft Draft to save.
+ * @param {PendingEntry[]} referencedEntries Pending entries the draft refers to.
+ * @param {ImageReplacement[]} replacements Images replaced in the entry draft.
  * @returns {Promise<PendingEntry[]>} Pending entries, with their file changes and assets.
+ * @throws {Error} A `saving_failed` error when an entry could not be prepared, with the original
+ * error as its `cause`.
  */
-const preparePendingEntries = async (draft) => {
+const preparePendingEntries = async (referencedEntries, replacements) => {
   /** @type {PendingEntry[]} */
   const pendingEntries = [];
 
-  // Call the `preSave` event hooks one entry after another, like for the hooks of a single entry
-  // eslint-disable-next-line no-restricted-syntax
-  for (const pendingEntry of getReferencedPendingEntries(draft)) {
-    // eslint-disable-next-line no-await-in-loop
-    pendingEntries.push(await preparePendingEntryCommit(pendingEntry));
+  try {
+    // Call the `preSave` event hooks one entry after another, like for the hooks of a single entry
+    // eslint-disable-next-line no-restricted-syntax
+    for (const pendingEntry of referencedEntries) {
+      const otherReplacements = [
+        ...replacements,
+        ...referencedEntries
+          .filter((other) => other !== pendingEntry)
+          .flatMap(getImageReplacements),
+      ];
+
+      // eslint-disable-next-line no-await-in-loop
+      pendingEntries.push(await preparePendingEntryCommit(pendingEntry, { otherReplacements }));
+    }
+  } catch (/** @type {any} */ ex) {
+    // eslint-disable-next-line no-console
+    console.error(ex);
+
+    throw new Error('saving_failed', { cause: ex });
   }
 
   return pendingEntries;
+};
+
+/**
+ * Collect the changes to the other entries using an image that a file selected in the draft
+ * replaces, so the size and other properties saved along with the image follow the new file. With
+ * Editorial Workflow, the other entries are left alone, as they have nothing to do with the pull
+ * request.
+ * @param {object} args Arguments.
+ * @param {boolean} args.useWorkflow Whether the changes go to a pull request rather than the
+ * configured branch.
+ * @param {FileChange[]} args.changes Changes collected so far.
+ * @param {Asset[]} args.savingAssets Assets to save.
+ * @param {Entry[]} args.savingEntries Entries to save, which are left alone as well.
+ * @returns {Promise<{ changes: FileChange[], savingEntries: Entry[] }>} Changes, and the other
+ * entries to be saved.
+ * @throws {Error} A `saving_failed` error when the changes could not be worked out, with the
+ * original error as its `cause`.
+ */
+const collectReplacedImageChanges = async ({
+  useWorkflow,
+  changes,
+  savingAssets,
+  savingEntries,
+}) => {
+  if (useWorkflow) {
+    return { changes: [], savingEntries: [] };
+  }
+
+  try {
+    return await collectImagePropertyChanges(getImageReplacements({ changes, savingAssets }), {
+      savingEntries,
+    });
+  } catch (/** @type {any} */ ex) {
+    // eslint-disable-next-line no-console
+    console.error(ex);
+
+    throw new Error('saving_failed', { cause: ex });
+  }
 };
 
 /**
@@ -469,14 +557,20 @@ export const saveEntry = async ({
   // Saving over a deletion writes the entry anew, as its files and the assets stored with it are
   // gone
   const recreate = conflict?.type === 'deleted';
+  const referencedEntries = getReferencedPendingEntries(draft);
 
   const { savingEntry, changes, savingAssets, cascadeEntries, movedEntries } = await buildChanges({
     draft,
     slugs,
+    useWorkflow,
     recreate,
+    otherReplacements: referencedEntries.flatMap(getImageReplacements),
   });
 
-  const pendingEntries = await preparePendingEntries(draft);
+  const pendingEntries = await preparePendingEntries(
+    referencedEntries,
+    getImageReplacements({ changes, savingAssets }),
+  );
 
   changes.push(...pendingEntries.flatMap((pendingEntry) => pendingEntry.changes));
   savingAssets.push(...pendingEntries.flatMap((pendingEntry) => pendingEntry.savingAssets));
@@ -484,16 +578,28 @@ export const saveEntry = async ({
   // may move the assets
   changes.push(...getDraftAssetMetadataChanges({ draft, changes, savingEntry }));
 
+  const otherSavingEntries = [
+    ...cascadeEntries,
+    ...movedEntries,
+    ...pendingEntries.map((pendingEntry) => pendingEntry.entry),
+  ];
+
+  const { changes: imageChanges, savingEntries: imageEntries } = await collectReplacedImageChanges({
+    useWorkflow,
+    changes,
+    savingAssets,
+    savingEntries: [savingEntry, ...otherSavingEntries],
+  });
+
+  changes.push(...imageChanges);
+  otherSavingEntries.push(...imageEntries);
+
   const results = await commitChanges({
     draft,
     useWorkflow,
     changes,
     savingEntry,
-    otherSavingEntries: [
-      ...cascadeEntries,
-      ...movedEntries,
-      ...pendingEntries.map((pendingEntry) => pendingEntry.entry),
-    ],
+    otherSavingEntries,
     pendingEntries,
     savingAssets,
     options: {
@@ -509,7 +615,7 @@ export const saveEntry = async ({
     pendingEntries,
     useWorkflow,
     skipCI,
-    count: 1 + cascadeEntries.length + movedEntries.length + pendingEntries.length,
+    count: 1 + otherSavingEntries.length,
   });
 
   return results.savedEntries[0];

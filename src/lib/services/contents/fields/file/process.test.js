@@ -9,6 +9,7 @@ import {
   getResolvedFolderPaths,
 } from '$lib/services/contents/fields/file/helpers';
 import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
+import { getSourceFile } from '$lib/services/utils/media/image/source-file';
 
 import { processResource } from './process';
 
@@ -507,6 +508,8 @@ describe('Test processResource()', () => {
     });
     // The metadata of the original is left as it is
     expect(metadata.focus).toEqual({ x: 60, y: 20 });
+    // The Exif data can still be read from the original
+    expect(getSourceFile(draft.files['blob:mock-url'].file)).toBe(file);
   });
 
   test('should not attach the file name template to a replacing file', async () => {

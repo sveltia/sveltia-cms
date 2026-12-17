@@ -1,4 +1,5 @@
 import { removeEmptyValues } from '$lib/services/config/empty-values';
+import { expandConfigImageFields } from '$lib/services/config/image-fields';
 import { parseCmsConfig } from '$lib/services/config/parser';
 import { getConfigSchemas, validateConfigSchema } from '$lib/services/config/schema';
 import { normalizeConfigTemplates } from '$lib/services/config/templates';
@@ -11,9 +12,10 @@ import { normalizeConfigTemplates } from '$lib/services/config/templates';
 /**
  * Check a raw configuration, collecting the errors and warnings, and prepare it for the app. A copy
  * is checked against the JSON schema as the user wrote it, then cleared of the empty values the
- * schema has reported, see {@link removeEmptyValues}, given template tags in their canonical form,
- * e.g. `{{ slug }}` as `{{slug}}`, and parsed. The configuration editor checks a configuration
- * before saving it the same way, so it finds what the CMS would.
+ * schema has reported, see {@link removeEmptyValues}. Its Image fields with the `fields` option are
+ * expanded, see {@link expandConfigImageFields}, and its template tags put in their canonical form,
+ * e.g. `{{ slug }}` as `{{slug}}`, before it’s parsed. The configuration editor checks a
+ * configuration before saving it the same way, so it finds what the CMS would.
  * @param {CmsConfig} rawConfig Raw configuration, left as it is.
  * @param {ConfigParserCollectors} collectors Collectors.
  * @param {object} [options] Options.
@@ -27,6 +29,7 @@ export const checkConfig = (rawConfig, collectors, { partial = false } = {}) => 
 
   validateConfigSchema({ config, schemas: getConfigSchemas(), collectors, partial });
   removeEmptyValues(config);
+  expandConfigImageFields(config);
   normalizeConfigTemplates(config);
   parseCmsConfig(config, collectors, { partial });
 

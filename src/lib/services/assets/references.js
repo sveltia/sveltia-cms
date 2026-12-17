@@ -565,6 +565,8 @@ const findAssetReferences = (targets, { entries, every = false, onMatch }) => {
                 entry,
                 collection,
                 collectionFile: files[index],
+                isIndexFile,
+                targetIndexes: [...indexes],
                 locale,
                 keyPath,
                 // The field is known to be configured, as nothing matches otherwise
@@ -642,7 +644,7 @@ export const getEntriesUsingTargets = async (targets) =>
  * @param {Entry[]} [options.entries] Entries to be searched.
  * @returns {Promise<AssetReference[]>} References, in the order found. An entry that belongs to
  * more than one collection is reported once per collection the field resolves in, and a field
- * holding several of the targets is reported once.
+ * holding several of the targets is reported once, with the indexes of them all.
  */
 export const getAssetReferences = async (targets, { entries = allEntries.current } = {}) => {
   /** @type {AssetReference[]} */

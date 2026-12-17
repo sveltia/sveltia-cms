@@ -24,6 +24,7 @@
   import { getMediaFieldPreview } from '$lib/services/contents/fields/file/preview';
   import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
   import { isEquivalentFileExtension } from '$lib/services/utils/file';
+  import { setSourceFile } from '$lib/services/utils/media/image/source-file';
   import { watch } from '$lib/services/utils/state.svelte';
 
   /**
@@ -216,6 +217,7 @@
       lastModified: file.lastModified,
     });
 
+    setSourceFile(newFile, file);
     entryDraft.current.files[value].file = newFile;
     // The name is set by hand, so the file name template no longer applies
     delete entryDraft.current.files[value].nameTemplate;

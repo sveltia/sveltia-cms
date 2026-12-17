@@ -45,6 +45,25 @@ describe('getSchemaInput()', () => {
     });
   });
 
+  test('tells a list of names that can have options', () => {
+    const items = { anyOf: [{ $ref: '#/definitions/Mode' }, { $ref: '#/definitions/Options' }] };
+
+    expect(getSchemaInput({ type: 'array', items }, DEFINITIONS)).toEqual({
+      kind: 'properties',
+      values: ['simple', 'preview'],
+      definition: 'Options',
+    });
+
+    // Any text, an object not described by a definition, or a third kind of item
+    [
+      [{ type: 'string' }, { $ref: '#/definitions/Options' }],
+      [{ $ref: '#/definitions/Mode' }, { type: 'object' }],
+      [...items.anyOf, { type: 'boolean' }],
+    ].forEach((anyOf) => {
+      expect(getSchemaInput({ type: 'array', items: { anyOf } }, DEFINITIONS)).toBeUndefined();
+    });
+  });
+
   test('tells the values to choose from', () => {
     expect(getSchemaInput({ $ref: '#/definitions/Mode' }, DEFINITIONS)).toEqual({
       kind: 'select',

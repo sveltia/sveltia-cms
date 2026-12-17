@@ -16,10 +16,10 @@
   import { createListDrag } from '$lib/services/config/editor/drag.svelte';
   import {
     addField,
-    FIELD_TREE_OPTIONS,
     findFieldLocation,
     getChildListKey,
     getFieldChildren,
+    getFieldTreeOptions,
     removeField,
   } from '$lib/services/config/editor/field-tree';
   import {
@@ -221,7 +221,11 @@
             {/if}
           </div>
         {/if}
-        <SchemaForm {definitionName} target={item} exclude={FIELD_TREE_OPTIONS} />
+        <SchemaForm
+          {definitionName}
+          target={item}
+          exclude={getFieldTreeOptions({ item, isType })}
+        />
       {/key}
     {/if}
   </div>

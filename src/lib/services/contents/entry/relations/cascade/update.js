@@ -21,6 +21,7 @@ import { collectCascadeTargets } from '$lib/services/contents/entry/relations/ca
  * InternalCollectionFile,
  * InternalLocaleCode,
  * ResolvedRelationField,
+ * SavingEntryUpdater,
  * } from '$lib/types/private';
  * @import { RelationField } from '$lib/types/public';
  * @import { CascadeContentUpdater } from '$lib/services/contents/entry/relations/cascade';
@@ -210,6 +211,8 @@ export const collectRenameTargets = ({
  * @param {Entry} [args.originalEntry] Renamed entry as it was before the save. `undefined` for a
  * new entry, which nothing can reference yet.
  * @param {Entry} args.savingEntry Renamed entry being saved.
+ * @param {SavingEntryUpdater} [args.updateEntry] Function to make other changes to a referencing
+ * entry that belong to the same commit.
  * @param {IndexedDB} [args.cacheDB] Pre-opened file-cache database to reuse.
  * @returns {Promise<{ changes: FileChange[], savingEntries: Entry[] }>} Collected changes and the
  * entries to be saved.
@@ -220,6 +223,7 @@ export const buildCascadeChanges = async ({
   collectionFile,
   originalEntry,
   savingEntry,
+  updateEntry = async (entry) => entry,
   cacheDB,
 }) => {
   /** @type {{ changes: FileChange[], savingEntries: Entry[] }} */
@@ -246,5 +250,13 @@ export const buildCascadeChanges = async ({
     throw new Error(_('cannot_rename_referenced_entry', { values: { entries } }));
   }
 
-  return buildTargetChanges({ targets, cacheDB });
+  return buildTargetChanges({
+    targets: await Promise.all(
+      targets.map(async (target) => ({
+        ...target,
+        entry: await updateEntry(target.entry, target.collection, target.collectionFile),
+      })),
+    ),
+    cacheDB,
+  });
 };

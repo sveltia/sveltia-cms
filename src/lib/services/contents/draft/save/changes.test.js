@@ -37,6 +37,10 @@ vi.mock('$lib/services/contents/draft/save/asset-references', () => ({
 }));
 vi.mock('$lib/services/contents/draft/save/assets');
 vi.mock('$lib/services/contents/draft/save/entry-path');
+vi.mock('$lib/services/contents/draft/save/image-properties', () => ({
+  updateImagesInSavingEntry: vi.fn(async ({ entry }) => entry),
+  updateReplacedImages: vi.fn(async ({ savingEntry }) => savingEntry),
+}));
 vi.mock('$lib/services/contents/draft/save/serialize');
 vi.mock('$lib/services/contents/entry/fields');
 vi.mock('$lib/services/contents/file/format');
@@ -157,6 +161,7 @@ describe('draft/save/changes', () => {
       const { formatEntryFile } = await import('$lib/services/contents/file/format');
       const { callEventHooks } = await import('$lib/services/api/events');
       const { rewriteEntryAssetReferences } = await import('./asset-references');
+      const { updateReplacedImages } = await import('./image-properties');
 
       vi.mocked(createEntryPath).mockReturnValue('posts/bye/index.md');
       vi.mocked(serializeContent).mockImplementation((args) => args.valueMap);
@@ -205,12 +210,17 @@ describe('draft/save/changes', () => {
         localizedSlugs: undefined,
       };
 
-      vi.mocked(rewriteEntryAssetReferences).mockImplementationOnce(async ({ savingEntry }) => ({
-        ...savingEntry,
-        locales: {
-          en: { ...savingEntry.locales.en, content: { cover: '/blog/bye/a.png' } },
-        },
-      }));
+      vi.mocked(rewriteEntryAssetReferences).mockImplementationOnce(async ({ savingEntry }) => {
+        // The user goes on editing while the save is being prepared
+        draft.currentValues.en.cover = '';
+
+        return {
+          ...savingEntry,
+          locales: {
+            en: { ...savingEntry.locales.en, content: { cover: '/blog/bye/a.png' } },
+          },
+        };
+      });
 
       const result = await createSavingEntryData({ draft, slugs });
 
@@ -222,6 +232,13 @@ describe('draft/save/changes', () => {
         savingEntry: expect.objectContaining({ slug: 'bye' }),
       });
       expect(result.savingEntry.locales.en.content).toEqual({ cover: '/blog/bye/a.png' });
+      // The replaced images are told by the values the draft had when the save started
+      expect(updateReplacedImages).toHaveBeenCalledWith(
+        expect.objectContaining({
+          draftValues: { en: { cover: '/blog/hello/a.png' } },
+          savingEntry: result.savingEntry,
+        }),
+      );
       // The hooks and the file see the rewritten references
       expect(vi.mocked(callEventHooks).mock.calls[0][0].entry).toBe(result.savingEntry);
       expect(vi.mocked(serializeContent).mock.calls.at(-1)[0].valueMap).toEqual({
@@ -3412,6 +3429,43 @@ describe('draft/save/changes', () => {
         expect(pendingEntry.changes).toHaveLength(paths.length + 1);
       },
     );
+
+    it('should rebuild the file changes of an entry using an image replaced in another', async () => {
+      const { getCollection } = await import('$lib/services/contents/collection');
+      const { callEventHooks } = await import('$lib/services/api/events');
+      const { serializeContent } = await import('./serialize');
+      const { formatEntryFile } = await import('$lib/services/contents/file/format');
+      const { updateImagesInSavingEntry } = await import('./image-properties');
+
+      vi.mocked(getCollection).mockReturnValue(createCollection());
+      vi.mocked(callEventHooks).mockResolvedValue(undefined);
+      vi.mocked(serializeContent).mockImplementation(({ valueMap }) => valueMap);
+      vi.mocked(formatEntryFile).mockImplementation(async ({ content }) => content.width);
+
+      const path = 'tags/svelte.md';
+
+      const pendingEntry = createPendingEntry({
+        _default: { slug: 'svelte', path, content: { width: 1 } },
+      });
+
+      const otherReplacements = /** @type {any} */ ([{ asset: {}, file: {} }]);
+
+      vi.mocked(updateImagesInSavingEntry).mockResolvedValueOnce({
+        ...pendingEntry.entry,
+        locales: { _default: { slug: 'svelte', path, content: { width: 2 } } },
+      });
+
+      const result = await preparePendingEntryCommit(pendingEntry, { otherReplacements });
+
+      expect(updateImagesInSavingEntry).toHaveBeenCalledExactlyOnceWith({
+        replacements: otherReplacements,
+        entry: pendingEntry.entry,
+        collectionName: 'tags',
+      });
+      expect(result.entry.locales._default.content).toEqual({ width: 2 });
+      expect(result.changes).toContainEqual(expect.objectContaining({ path, data: 2 }));
+      expect(pendingEntry.entry.locales._default.content).toEqual({ width: 1 });
+    });
 
     it('should keep updating the files of an existing entry a hook has updated', async () => {
       const { getCollection } = await import('$lib/services/contents/collection');

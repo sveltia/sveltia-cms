@@ -696,6 +696,35 @@ describe('draft/validate/fields', () => {
     });
   });
 
+  describe('validateAnyField with an image property', () => {
+    it('should skip a property of an image that hasn’t been selected', () => {
+      vi.mocked(getField).mockReturnValue({
+        name: 'alt',
+        widget: 'string',
+        required: true,
+        _imageProperty: 'alt',
+        _imageSrcName: 'src',
+      });
+      vi.mocked(getFieldKind).mockReturnValue('builtin');
+      vi.mocked(isFieldMultiple).mockReturnValue(false);
+      vi.mocked(isFieldRequired).mockReturnValue(true);
+
+      const args = {
+        draft: { collection: {}, files: {}, collectionName: 'posts', isIndexFile: false },
+        validities: { _default: {} },
+        locale: '_default',
+        keyPath: 'cover.alt',
+        value: '',
+      };
+
+      expect(validateAnyField({ ...args, valueMap: { 'cover.src': '' } })).toBeUndefined();
+      expect(validateAnyField({ ...args, valueMap: { 'cover.src': '/a.jpg' } })).toMatchObject({
+        valid: false,
+        valueMissing: true,
+      });
+    });
+  });
+
   describe('validateFields with KeyValue pairs', () => {
     /** @type {any} */
     const metadataField = { name: 'metadata', widget: 'keyvalue', max: 1 };

@@ -29,6 +29,7 @@ import { getBaseName } from '$lib/services/utils/file';
  * InternalEntryCollection,
  * InternalLocaleCode,
  * LocalizedEntry,
+ * SavingEntryUpdater,
  * } from '$lib/types/private';
  * @import { EntryFilePlan } from '$lib/services/contents/draft/save/file-changes';
  */
@@ -238,6 +239,8 @@ const buildMoveChanges = async ({ collection, originalEntry, movedEntry, draft, 
  * @param {Entry} [args.originalEntry] Moved entry as it was before the save. `undefined` for a new
  * entry, which has nothing below it yet.
  * @param {Entry} args.savingEntry Moved entry being saved.
+ * @param {SavingEntryUpdater} [args.updateEntry] Function to make other changes to an entry below
+ * the moved one that belong to the same commit.
  * @param {IndexedDB} [args.cacheDB] Pre-opened file-cache database to reuse.
  * @returns {Promise<{ changes: FileChange[], savingEntries: Entry[] }>} Collected changes and the
  * entries to be saved.
@@ -247,6 +250,7 @@ export const buildNestedMoveChanges = async ({
   collection,
   originalEntry,
   savingEntry,
+  updateEntry = async (entry) => entry,
   cacheDB,
 }) => {
   /** @type {{ changes: FileChange[], savingEntries: Entry[] }} */
@@ -299,7 +303,12 @@ export const buildNestedMoveChanges = async ({
   const movedEntries = (
     await Promise.all(
       descendants.map(async (entry) => {
-        const movedEntry = moveEntry({ entry, dirMove, localeDirMoves });
+        const movedEntry = moveEntry({
+          // Before the move, as a relative path to an asset depends on where the entry is
+          entry: await updateEntry(entry, collection),
+          dirMove,
+          localeDirMoves,
+        });
 
         return movedEntry
           ? [

@@ -8,6 +8,7 @@ import {
   transformFile,
 } from '$lib/services/integrations/media-libraries/default';
 import { getGitHash } from '$lib/services/utils/file';
+import { setSourceFile } from '$lib/services/utils/media/image/source-file';
 import { isValidImage } from '$lib/services/utils/media/image/validate';
 import { createConcurrencyLimiter } from '$lib/services/utils/scheduling';
 import { createRawState, createRootEffect } from '$lib/services/utils/state.svelte';
@@ -113,6 +114,9 @@ const processFileNow = async (
       return { file, originalFile: undefined, oversized: false, invalid: true };
     }
   }
+
+  // A converted image has no Exif data
+  setSourceFile(file, preTransformFile);
 
   return {
     file,

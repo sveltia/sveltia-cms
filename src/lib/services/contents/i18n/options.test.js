@@ -12,7 +12,7 @@ import {
 
 const mockLocale = vi.hoisted(() => ({ current: /** @type {string | null} */ ('en-US') }));
 
-vi.mock('@sveltia/i18n', () => ({ locale: mockLocale }));
+vi.mock('@sveltia/i18n', () => ({ _: vi.fn((key) => key), locale: mockLocale }));
 
 beforeEach(() => {
   mockLocale.current = 'en-US';
@@ -147,6 +147,13 @@ describe('Test getFieldLabel()', () => {
       'Title',
     );
     expect(getFieldLabel({ config: { name: 'title', label: '' } })).toBe('title');
+    // A property of an Image field
+    expect(getFieldLabel({ config: { name: 'url', _imageProperty: 'src' } })).toBe(
+      'image_properties.src',
+    );
+    expect(getFieldLabel({ config: { name: 'url', label: 'File', _imageProperty: 'src' } })).toBe(
+      'File',
+    );
     expect(getFieldLabel({ config: { name: 'title', label_localized: { de: '' } } })).toBe('title');
     expect(getFieldLabel({ config: {} })).toBe('');
   });

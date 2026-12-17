@@ -24,6 +24,7 @@ import { ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths'
 import { MIN_MAX_VALUE_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getCodeField } from '$lib/services/contents/fields/code/validate';
 import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
+import { isPropertyWithoutImage } from '$lib/services/contents/fields/image/properties';
 import {
   getKeyValueField,
   PAIR_KEY_PATH_REGEX,
@@ -195,6 +196,12 @@ export const validateAnyField = (args) => {
       inEditorComponent: !!componentName,
     })
   ) {
+    return undefined;
+  }
+
+  // The properties of an image that hasn’t been selected aren’t shown. If the image itself is
+  // required, that’s reported on its own
+  if (isPropertyWithoutImage(fieldConfig, keyPath, valueMap)) {
     return undefined;
   }
 

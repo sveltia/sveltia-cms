@@ -4,7 +4,7 @@
 import { fromJS, isList } from 'immutable';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { getBuiltInComponentDefs } from '$lib/services/contents/fields/rich-text/components/definitions';
+import { getImageComponentDefs } from '$lib/services/contents/fields/rich-text/components/image';
 import { IMAGE_OR_LINKED_IMAGE_REGEX } from '$lib/services/contents/fields/rich-text/constants';
 import { expectLinearTime } from '$lib/test/complexity';
 
@@ -689,7 +689,7 @@ describe('buildMarkdownWithPreviews', () => {
 
   it('should leave the built-in images to Marked', () => {
     const markdown = '![a](b.png)\nSome **bold** caption\n\n[![c](d.png)](e.html) `![f](g.png)`';
-    const result = buildMarkdownWithPreviews(markdown, getBuiltInComponentDefs());
+    const result = buildMarkdownWithPreviews(markdown, getImageComponentDefs());
 
     expect(result.markdown).toBe(markdown);
     expect(result.previewMap.size).toBe(0);

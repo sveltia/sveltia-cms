@@ -31,7 +31,19 @@ import { isValidName } from '$lib/services/config/parser/utils/validator';
 /**
  * Options of a field handled by the field tree rather than its settings form.
  */
-export const FIELD_TREE_OPTIONS = ['widget', 'fields', 'types', 'field'];
+const FIELD_TREE_OPTIONS = ['widget', 'fields', 'types', 'field'];
+
+/**
+ * Get the options of a node to leave out of its settings form, as the field tree handles them. The
+ * `fields` option of an Image field lists the properties of the image rather than subfields, so it
+ * goes in the form.
+ * @param {FieldNode} node Node.
+ * @returns {string[]} Option names.
+ */
+export const getFieldTreeOptions = ({ item, isType }) =>
+  !isType && getFieldType(item) === 'image'
+    ? FIELD_TREE_OPTIONS.filter((key) => key !== 'fields')
+    : FIELD_TREE_OPTIONS;
 
 /**
  * Get the children of a node in the field tree.

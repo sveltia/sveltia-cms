@@ -9,6 +9,7 @@ import { showAssetOverlay } from '$lib/services/assets/view';
 
 /**
  * @import { Asset, EditableAssetMetadata } from '$lib/types/private';
+ * @import { ImageEdit } from '$lib/services/assets/image-editor/geometry';
  */
 
 /**
@@ -17,6 +18,8 @@ import { showAssetOverlay } from '$lib/services/assets/view';
  * @property {File} file New file.
  * @property {EditableAssetMetadata} [metadata] New metadata values to be committed along with the
  * file, if any.
+ * @property {ImageEdit} [imageEdit] What has been done to the image, if it’s been cropped,
+ * rotated or resized.
  */
 
 /**
@@ -153,6 +156,7 @@ export const createAssetEditSession = ({ canEdit, read }) => {
                   ...(edit.metadata
                     ? { metadataChanges: getAssetMetadataUpdates(originalAsset, edit.metadata) }
                     : {}),
+                  ...(edit.imageEdit ? { imageEdit: edit.imageEdit } : {}),
                 },
                 { commitType: 'uploadMedia' },
               ),

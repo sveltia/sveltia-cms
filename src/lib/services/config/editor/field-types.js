@@ -249,6 +249,12 @@ export const fitFieldOptions = (field) => {
  * @param {string} type New field type.
  */
 export const changeFieldType = (field, type) => {
+  // The `fields` option of an Image field lists the properties saved along with the image, not
+  // subfields
+  if ((getFieldType(field) === 'image') !== (type === 'image')) {
+    delete field.fields;
+  }
+
   field.widget = type;
 
   // An Object field can’t have a single subfield, so a List field’s one becomes the first of its

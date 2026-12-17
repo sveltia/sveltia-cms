@@ -6,16 +6,18 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Alert, Button, Option, OptionGroup, Select, TextArea } from '@sveltia/ui';
+  import { Alert, Button, TextArea } from '@sveltia/ui';
   import { onDestroy } from 'svelte';
 
   import AiApiKeyForm from '$lib/components/assets/shared/image-creation/ai-api-key-form.svelte';
   import CreatedImage from '$lib/components/assets/shared/image-creation/created-image.svelte';
+  import ModelOptionSelect from '$lib/components/settings/controls/model-option-select.svelte';
   import { keepFocusIn } from '$lib/services/app/focus';
   import { AiImageSession } from '$lib/services/assets/image-creation/ai-session.svelte';
   import {
-    getAiImageServices,
+    getImageModelOptionGroups,
     getSelectedImageModel,
+    getSelectedImageModelOptionValue,
     selectImageModel,
   } from '$lib/services/integrations/ai/image-models';
 
@@ -34,7 +36,7 @@
   let container = $state();
 
   const { file, error, generating, keyRequired } = $derived(session);
-  const { service, model } = $derived(getSelectedImageModel());
+  const { service } = $derived(getSelectedImageModel());
 
   /**
    * Keep the focus within the panel once the control clicked is gone.
@@ -57,26 +59,16 @@
   tabindex="-1"
   bind:this={container}
 >
-  <Select
+  <ModelOptionSelect
     ariaLabel={_('image_creation.ai.model')}
-    value={model.id}
+    groups={getImageModelOptionGroups()}
+    value={getSelectedImageModelOptionValue()}
     disabled={generating}
-    onChange={({ detail: { value } }) => {
-      // The drop-down list also calls this once it’s shown, when the user hasn’t picked anything
-      if (value !== model.id) {
-        selectImageModel(value);
-        session.error = undefined;
-      }
+    onSelect={(value) => {
+      selectImageModel(value);
+      session.error = undefined;
     }}
-  >
-    {#each getAiImageServices() as { serviceId, providerLabel, imageModels } (serviceId)}
-      <OptionGroup label={providerLabel}>
-        {#each imageModels as { id, name } (id)}
-          <Option label={name} value={id} selected={id === model.id} />
-        {/each}
-      </OptionGroup>
-    {/each}
-  </Select>
+  />
   {#if keyRequired}
     {#key service.serviceId}
       <AiApiKeyForm

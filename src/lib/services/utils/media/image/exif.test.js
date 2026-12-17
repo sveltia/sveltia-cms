@@ -253,4 +253,17 @@ describe('extractExifData', () => {
       coordinates: undefined,
     });
   });
+
+  test('should ignore a blank date', async () => {
+    const { loadModule } = await import('$lib/services/app/dependencies');
+    const { getAssetBlob } = await import('$lib/services/assets/info');
+
+    vi.mocked(getAssetBlob).mockResolvedValue(new Blob([''], { type: 'image/jpeg' }));
+    // What the library gives for `0000:00:00 00:00:00`
+    vi.mocked(loadModule).mockResolvedValue({
+      parse: vi.fn().mockResolvedValue({ CreateDate: new Date(0, -1, 0) }),
+    });
+
+    expect((await extractExifData(/** @type {any} */ ({}), 'image')).createdDate).toBeUndefined();
+  });
 });

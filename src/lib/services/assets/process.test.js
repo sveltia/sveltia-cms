@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { getSourceFile } from '$lib/services/utils/media/image/source-file';
+
 import { partitionProcessedFiles, processFile } from './process';
 
 vi.mock('$lib/services/assets/info', () => ({
@@ -304,6 +306,8 @@ describe('assets/process', () => {
       );
       expect(result.file).toBe(transformedFile);
       expect(result.originalFile).toBe(originalFile);
+      // The Exif data can still be read from the original
+      expect(getSourceFile(result.file)).toBe(originalFile);
       expect(result.oversized).toBe(false);
       expect(result).not.toHaveProperty('edit');
     });

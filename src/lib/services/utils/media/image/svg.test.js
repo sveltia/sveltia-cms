@@ -2,7 +2,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { createInertSVG } from './svg';
+import { createInertSVG, getViewBoxSize } from './svg';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -121,5 +121,34 @@ describe('createInertSVG', () => {
 
     await expect(createInertSVG(blob)).rejects.toBeDefined();
     vi.restoreAllMocks();
+  });
+});
+
+describe('getViewBoxSize', () => {
+  /**
+   * Get the size of an SVG image.
+   * @param {string} source SVG source.
+   * @returns {Promise<{ width: number, height: number } | undefined>} Size.
+   */
+  const getSize = (source) => getViewBoxSize(new Blob([source], { type: 'image/svg+xml' }));
+
+  it('should return the viewBox size of an image without a fixed size', async () => {
+    expect(
+      await getSize('<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 24 12"/>'),
+    ).toEqual({ width: 24, height: 12 });
+  });
+
+  it('should return nothing otherwise', async () => {
+    expect(
+      await getSize(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="24" viewBox="0 0 24 12"/>',
+      ),
+    ).toBeUndefined();
+    // The browser works out the height
+    expect(
+      await getSize('<svg xmlns="http://www.w3.org/2000/svg" width="200" viewBox="0 0 24 12"/>'),
+    ).toBeUndefined();
+    expect(await getSize('<svg xmlns="http://www.w3.org/2000/svg"/>')).toBeUndefined();
+    expect(await getSize('<html></html>')).toBeUndefined();
   });
 });

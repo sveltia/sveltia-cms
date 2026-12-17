@@ -258,6 +258,25 @@ describe('buildNestedMoveChanges()', () => {
     );
   });
 
+  test('makes the other changes to an entry before it’s moved', async () => {
+    const child = entry('2', 'docs/intro/_index');
+    const updateEntry = vi.fn(async (source) => ({ ...source, updated: true }));
+
+    vi.mocked(getEntriesByCollection).mockReturnValue([entry('1', 'docs/_index'), child]);
+
+    const { savingEntries } = await buildNestedMoveChanges({
+      collection,
+      originalEntry: entry('1', 'docs/_index'),
+      savingEntry: entry('1', 'guides/_index'),
+      updateEntry,
+    });
+
+    expect(updateEntry).toHaveBeenCalledExactlyOnceWith(child, collection);
+    expect(savingEntries).toEqual([
+      expect.objectContaining({ id: '2', subPath: 'guides/intro/_index', updated: true }),
+    ]);
+  });
+
   test('refreshes the permalink of every moved entry', async () => {
     vi.mocked(getEntriesByCollection).mockReturnValue([
       entry('1', 'docs/_index'),

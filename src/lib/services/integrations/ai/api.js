@@ -6,6 +6,10 @@
 import { isObject } from '@sveltia/utils/object';
 
 /**
+ * @import { AiImageInput } from '$lib/types/private';
+ */
+
+/**
  * Options for a request to an API.
  * @typedef {object} RequestOptions
  * @property {string} endpoint API endpoint URL.
@@ -13,6 +17,7 @@ import { isObject } from '@sveltia/utils/object';
  * @property {string} model Model ID.
  * @property {string} systemPrompt System prompt.
  * @property {string} userMessage User message.
+ * @property {AiImageInput} [image] Image the message is about.
  * @property {number} [maxTokens] Maximum number of output tokens, including reasoning tokens.
  * @property {Record<string, any>} [extraBody] Additional body parameters, e.g. the reasoning
  * effort and the model options.
@@ -110,6 +115,13 @@ export const postJSON = async ({ endpoint, headers, body, apiLabel, signal }) =>
 };
 
 /**
+ * Get the data URL of an image.
+ * @param {AiImageInput} image Image.
+ * @returns {string} URL.
+ */
+const getDataURL = ({ type, data }) => `data:${type};base64,${data}`;
+
+/**
  * Send a message with the Chat Completions API and return the response text.
  * @param {RequestOptions} options Options.
  * @returns {Promise<string>} Response text.
@@ -121,6 +133,7 @@ export const chatCompletions = async ({
   model,
   systemPrompt,
   userMessage,
+  image = undefined,
   maxTokens = DEFAULT_MAX_TOKENS,
   extraBody = {},
 }) => {
@@ -132,7 +145,15 @@ export const chatCompletions = async ({
       model,
       messages: [
         { role: 'system', content: systemPrompt },
-        { role: 'user', content: userMessage },
+        {
+          role: 'user',
+          content: image
+            ? [
+                { type: 'image_url', image_url: { url: getDataURL(image) } },
+                { type: 'text', text: userMessage },
+              ]
+            : userMessage,
+        },
       ],
       max_tokens: maxTokens,
       stream: false,
@@ -164,6 +185,7 @@ export const responses = async ({
   model,
   systemPrompt,
   userMessage,
+  image = undefined,
   maxTokens = DEFAULT_MAX_TOKENS,
   extraBody = {},
 }) => {
@@ -174,7 +196,17 @@ export const responses = async ({
     body: {
       model,
       instructions: systemPrompt,
-      input: userMessage,
+      input: image
+        ? [
+            {
+              role: 'user',
+              content: [
+                { type: 'input_image', image_url: getDataURL(image) },
+                { type: 'input_text', text: userMessage },
+              ],
+            },
+          ]
+        : userMessage,
       store: false,
       // Reasoning tokens count toward this limit
       max_output_tokens: maxTokens,
@@ -241,6 +273,7 @@ export const messages = async ({
   model,
   systemPrompt,
   userMessage,
+  image = undefined,
   maxTokens = DEFAULT_MAX_TOKENS,
   extraBody = {},
 }) => {
@@ -252,7 +285,20 @@ export const messages = async ({
       model,
       max_tokens: maxTokens,
       system: systemPrompt,
-      messages: [{ role: 'user', content: userMessage }],
+      messages: [
+        {
+          role: 'user',
+          content: image
+            ? [
+                {
+                  type: 'image',
+                  source: { type: 'base64', media_type: image.type, data: image.data },
+                },
+                { type: 'text', text: userMessage },
+              ]
+            : userMessage,
+        },
+      ],
       ...extraBody,
     },
   });

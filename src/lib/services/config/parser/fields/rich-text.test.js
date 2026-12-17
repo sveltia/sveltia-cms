@@ -128,3 +128,65 @@ describe('parseRichTextFieldConfig with `multiline: false`', () => {
     expect(addMessage).not.toHaveBeenCalled();
   });
 });
+
+describe('parseRichTextFieldConfig with `image_fields`', () => {
+  /**
+   * Get the messages reported for the given options.
+   * @param {Record<string, any>} options Field options.
+   * @returns {any[]} Message keys and values.
+   */
+  const getMessages = (options) => {
+    parseRichTextFieldConfig({
+      config: /** @type {any} */ ({ name: 'body', widget: 'richtext', ...options }),
+      context,
+      collectors,
+    });
+
+    return vi
+      .mocked(addMessage)
+      .mock.calls.map(([{ type = 'error', strKey, values }]) =>
+        [type, strKey, values?.name].filter(Boolean).join(':'),
+      );
+  };
+
+  test('accepts the properties of an image', () => {
+    expect(
+      getMessages({ image_fields: ['src', 'link', { name: 'align', property: 'class' }] }),
+    ).toEqual([]);
+  });
+
+  test('reports an unknown, repeated or missing property', () => {
+    // The others are reported against the JSON schema
+    expect(
+      getMessages({
+        image_fields: ['alt', 'alt', 'nope', 1, { name: 'size' }, { name: 'a', property: 'b' }],
+      }),
+    ).toEqual([
+      'error:image_duplicate_property:alt',
+      'error:image_unknown_property:size',
+      'error:image_missing_src',
+    ]);
+  });
+
+  test('checks the option given for all the fields', () => {
+    /** @type {any} */
+    const cmsConfig = { field_defaults: { richtext: { image_fields: ['alt'] } } };
+
+    parseRichTextFieldConfig({
+      config: /** @type {any} */ ({ name: 'body', widget: 'richtext', captioned_images: false }),
+      context: { ...context, cmsConfig },
+      collectors,
+    });
+    expect(vi.mocked(addMessage).mock.calls.map(([{ strKey }]) => strKey)).toEqual([
+      'image_missing_src',
+      'image_fields_precedence',
+    ]);
+  });
+
+  test('warns about the options it replaces', () => {
+    expect(getMessages({ image_fields: ['src'], linked_images: false })).toEqual([
+      'warning:image_fields_precedence',
+    ]);
+    expect(getMessages({ image_fields: 'src' })).toHaveLength(1);
+  });
+});

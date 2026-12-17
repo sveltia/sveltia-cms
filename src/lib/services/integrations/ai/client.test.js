@@ -458,6 +458,60 @@ describe('complete', () => {
     });
   });
 
+  it('should send an image in the format of each API', async () => {
+    const image = { type: 'image/webp', data: 'AAAA' };
+    const url = 'data:image/webp;base64,AAAA';
+
+    /**
+     * Get the body of a request with an image.
+     * @param {AiService} service Service.
+     * @returns {Promise<Record<string, any>>} Body.
+     */
+    const getBody = async (service) => {
+      vi.mocked(fetch).mockClear();
+      // The answer is of no interest here
+      vi.mocked(fetch).mockResolvedValueOnce(
+        /** @type {any} */ ({ ok: true, json: vi.fn(async () => ({})) }),
+      );
+      await expect(
+        complete({ service, model: service.models[0], apiKey: 'key', ...prompts, image }),
+      ).rejects.toThrow('Invalid response format');
+
+      return getRequest().body;
+    };
+
+    const text = prompts.userMessage;
+
+    expect((await getBody(anthropic)).messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/webp', data: 'AAAA' } },
+          { type: 'text', text },
+        ],
+      },
+    ]);
+    expect((await getBody(openai)).input).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'input_image', image_url: url },
+          { type: 'input_text', text },
+        ],
+      },
+    ]);
+    expect((await getBody(mistral)).messages[1]).toEqual({
+      role: 'user',
+      content: [
+        { type: 'image_url', image_url: { url } },
+        { type: 'text', text },
+      ],
+    });
+    expect((await getBody(google)).contents).toEqual([
+      { parts: [{ inlineData: { mimeType: 'image/webp', data: 'AAAA' } }, { text }] },
+    ]);
+  });
+
   it('should send a Responses request with the model URL and API type', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(responsesResponse());
 

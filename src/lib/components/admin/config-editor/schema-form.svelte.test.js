@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { getRawConfigSchema } from '$lib/services/config/schema/loader';
+import { dragOnto } from '$lib/test/drag';
 
 import SchemaForm from './schema-form.svelte';
 
@@ -69,6 +70,19 @@ const SCHEMA = {
       },
     },
     Nothing: { type: 'object', properties: {} },
+    Picture: {
+      properties: {
+        fields: {
+          type: 'array',
+          items: { anyOf: [{ $ref: '#/definitions/Name' }, { $ref: '#/definitions/Property' }] },
+        },
+      },
+    },
+    Name: { enum: ['src', 'alt', 'title'] },
+    Property: {
+      type: 'object',
+      properties: { name: { type: 'string' }, hint: { type: 'string' } },
+    },
     Lists: {
       properties: {
         tags: { type: 'array', items: { type: 'string' } },
@@ -441,5 +455,123 @@ describe('SchemaForm', () => {
     await expect
       .element(page.getByText(/this build of the CMS doesn’t include the configuration schema/))
       .toBeVisible();
+  });
+
+  test('edits a list of image properties', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({});
+
+    await render(SchemaForm, { props: { definitionName: 'Picture', target } });
+
+    const group = page.getByRole('group', { name: 'fields', exact: true });
+    const add = group.getByRole('button', { name: 'Add' });
+
+    /**
+     * Add a property.
+     * @param {string} name Name.
+     */
+    const addProperty = async (name) => {
+      await add.click();
+      await page.getByRole('menuitem', { name }).click();
+    };
+
+    await expect.element(group.getByRole('button', { name: 'Delete' })).toBeDisabled();
+
+    // The image itself comes along, and the new property is selected
+    await addProperty('alt');
+    await expect.poll(() => target.fields).toEqual(['src', 'alt']);
+    await expect
+      .element(group.getByRole('option', { name: 'alt' }))
+      .toHaveAttribute('aria-selected', 'true');
+
+    await addProperty('title');
+    await expect.poll(() => target.fields).toEqual(['src', 'alt', 'title']);
+    // Each can be listed once
+    await expect.element(add).toBeDisabled();
+
+    await group.getByRole('button', { name: 'Move Up' }).click();
+    await expect.poll(() => target.fields).toEqual(['src', 'title', 'alt']);
+
+    // The options are only there once asked for
+    expect(group.getByRole('textbox', { name: 'hint' }).elements()).toHaveLength(0);
+    await group.getByRole('combobox', { name: 'title' }).click();
+    await page.getByRole('option', { name: 'Custom' }).click();
+    await group.getByRole('textbox', { name: 'hint' }).fill('Short');
+    await expect
+      .poll(() => target.fields)
+      .toEqual(['src', { name: 'title', hint: 'Short' }, 'alt']);
+
+    await group.getByRole('combobox', { name: 'title' }).click();
+    await page.getByRole('option', { name: 'Default' }).click();
+    await expect.poll(() => target.fields).toEqual(['src', 'title', 'alt']);
+
+    await dragOnto(
+      /** @type {HTMLElement} */ (group.getByRole('option', { name: 'alt' }).element()),
+      /** @type {HTMLElement} */ (group.getByRole('option', { name: 'src' }).element()),
+    );
+    await expect.poll(() => target.fields).toEqual(['alt', 'src', 'title']);
+    // The selection follows
+    await expect
+      .element(group.getByRole('option', { name: 'title' }))
+      .toHaveAttribute('aria-selected', 'true');
+
+    await group.getByRole('button', { name: 'Delete' }).click();
+    await expect
+      .element(page.getByRole('alertdialog', { name: 'Delete' }))
+      .toMatchTextContent('Delete “\u2068title\u2069”?');
+    await page
+      .getByRole('alertdialog', { name: 'Delete' })
+      .getByRole('button', { name: 'Cancel' })
+      .click();
+    await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument();
+
+    // Leaves the option out once nothing is left
+    for (let count = 3; count; count -= 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await group.getByRole('option').first().click();
+      // eslint-disable-next-line no-await-in-loop
+      await group.getByRole('button', { name: 'Delete' }).click();
+      // eslint-disable-next-line no-await-in-loop
+      await page
+        .getByRole('alertdialog', { name: 'Delete' })
+        .getByRole('button', { name: 'Delete' })
+        .click();
+      // eslint-disable-next-line no-await-in-loop
+      await expect.poll(() => target.fields?.length ?? 0).toBe(count - 1);
+      // eslint-disable-next-line no-await-in-loop
+      await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument();
+    }
+
+    expect(target).toEqual({});
+  });
+
+  test('lets a blank image property be deleted', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({ fields: ['src', ''] });
+
+    await render(SchemaForm, { props: { definitionName: 'Picture', target } });
+
+    const group = page.getByRole('group', { name: 'fields', exact: true });
+
+    await group.getByRole('option').nth(1).click();
+    await group.getByRole('button', { name: 'Delete' }).click();
+    await page
+      .getByRole('alertdialog', { name: 'Delete' })
+      .getByRole('button', { name: 'Delete' })
+      .click();
+    await expect.poll(() => target.fields).toEqual(['src']);
+  });
+
+  test('leaves out a list of image properties it can’t show', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+    await render(SchemaForm, {
+      props: { definitionName: 'Picture', target: { fields: [1] } },
+    });
+
+    await expect.element(page.getByText('There is nothing to edit here.')).toBeVisible();
   });
 });

@@ -114,11 +114,24 @@ export const IMAGE_OR_LINKED_IMAGE_REGEX = new RegExp(
  * the image components. A value can contain `>`, like an alt text, but not a double quote, which
  * is escaped. An attribute name can’t contain whitespace, so the pattern matches in linear time.
  */
-const HTML_ATTRS_PATTERN = String.raw`(?:\s+[^\s"'<>=/]+(?:="[^"]*")?)*\s*`;
+const HTML_ATTRS_PATTERN = String.raw`(?:\s+[^\s"'<>=/]+(?:="[^"]*")?)*`;
 /**
  * Pattern matching an HTML `<img>` element. See {@link getFigurePattern}.
  */
-const HTML_IMAGE_PATTERN = String.raw`<img${HTML_ATTRS_PATTERN}\/?>`;
+const HTML_IMAGE_PATTERN = String.raw`<img${HTML_ATTRS_PATTERN}\s*\/?>`;
+
+/**
+ * Regular expression matching the first HTML `<img>` element, with what comes after its last
+ * attribute, e.g. ` />` or `>`, captured as `end`.
+ * @type {RegExp}
+ */
+export const IMAGE_TAG_END_REGEX = new RegExp(String.raw`<img${HTML_ATTRS_PATTERN}(?<end>\s*\/?>)`);
+
+/**
+ * Pattern matching the start tag of an HTML link with nothing but a URL. One with an empty URL is
+ * left out, as the image components write it as no link.
+ */
+export const LINK_TAG_PATTERN = String.raw`<a href="[^"\n]+">`;
 
 /**
  * Get the pattern matching an image with a caption, written as an HTML `<figure>` element on a
@@ -127,17 +140,43 @@ const HTML_IMAGE_PATTERN = String.raw`<img${HTML_ATTRS_PATTERN}\/?>`;
  * image is captured as `figureContent`, and the caption HTML as `caption`.
  * @param {object} [options] Options.
  * @param {boolean} [options.linked] Whether the image can be wrapped in a link.
+ * @param {string} [options.imagePattern] Pattern matching the `<img>` element. Default: one with
+ * any attributes.
+ * @param {string} [options.linkPattern] Pattern matching the start tag of the link. Default: one
+ * with any attributes.
  * @returns {string} Pattern.
  */
-export const getFigurePattern = ({ linked = false } = {}) => {
+export const getFigurePattern = ({
+  linked = false,
+  imagePattern = HTML_IMAGE_PATTERN,
+  linkPattern = String.raw`<a${HTML_ATTRS_PATTERN}\s*>`,
+} = {}) => {
   const content = linked
-    ? String.raw`(?:<a${HTML_ATTRS_PATTERN}>${HTML_IMAGE_PATTERN}<\/a>|${HTML_IMAGE_PATTERN})`
-    : HTML_IMAGE_PATTERN;
+    ? String.raw`(?:${linkPattern}${imagePattern}<\/a>|${imagePattern})`
+    : imagePattern;
 
   return [
     String.raw`<figure>(?<figureContent>${content})`,
-    // The caption can’t close the figure, which the browser would take as the end of the caption
-    String.raw`<figcaption>(?<caption>(?:[^<\n]|<(?!\/fig(?:caption|ure)>))*)<\/figcaption>`,
+    // The caption can’t close the figure, which the browser would take as the end of the caption.
+    // Nor can it start another one, so the text after that isn’t read again from each unclosed one.
+    // An empty caption is left out, as the image components write it as no figure
+    String.raw`<figcaption>(?<caption>(?:[^<\n]|<(?!\/?fig(?:caption|ure)>))+)<\/figcaption>`,
     String.raw`<\/figure>`,
   ].join('');
 };
+
+/**
+ * Get the pattern matching an image written as an HTML `<img>` element, which can be wrapped in a
+ * link, as the image component with the `image_fields` option writes one Markdown has no syntax
+ * for. The element is captured as `imageHTML`.
+ * @param {string} imagePattern Pattern matching the `<img>` element.
+ * @returns {string} Pattern.
+ */
+export const getImageHTMLPattern = (imagePattern) =>
+  String.raw`(?<imageHTML>${LINK_TAG_PATTERN}${imagePattern}<\/a>|${imagePattern})`;
+
+/**
+ * Regular expression to match every HTML `<img>` element. See {@link HTML_IMAGE_PATTERN}.
+ * @type {RegExp}
+ */
+export const GLOBAL_IMAGE_TAG_REGEX = new RegExp(HTML_IMAGE_PATTERN, 'g');

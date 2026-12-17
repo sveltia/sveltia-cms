@@ -1,3 +1,5 @@
+import { getRichTextItemProperty } from '$lib/services/config/image-fields';
+import { checkPropertyList } from '$lib/services/config/parser/fields/image';
 import { addMessage, checkUnsupportedOptions } from '$lib/services/config/parser/utils/validator';
 import { BLOCK_BUTTONS, BUTTON_COMPONENTS } from '$lib/services/contents/fields/rich-text';
 import { getComponentDef } from '$lib/services/contents/fields/rich-text/components/definitions';
@@ -79,10 +81,41 @@ const checkSingleLineOptions = ({ config, context, collectors }) => {
 };
 
 /**
+ * Check the `image_fields` option, which can also come from the field defaults.
+ * @param {FieldParserArgs} args Arguments.
+ */
+const checkImageFields = ({ config, context, collectors }) => {
+  const defaults = context.cmsConfig?.field_defaults?.richtext;
+
+  const {
+    image_fields: items = defaults?.image_fields,
+    linked_images: linked = defaults?.linked_images,
+    captioned_images: captioned = defaults?.captioned_images,
+  } = /** @type {MarkdownField | RichTextField} */ (config);
+
+  if (!Array.isArray(items)) {
+    return;
+  }
+
+  checkPropertyList({
+    items,
+    option: 'image_fields',
+    getProperty: getRichTextItemProperty,
+    context,
+    collectors,
+  });
+
+  if (linked !== undefined || captioned !== undefined) {
+    addMessage({ type: 'warning', strKey: 'image_fields_precedence', context, collectors });
+  }
+};
+
+/**
  * Parse and validate a RichText field configuration.
  * @param {FieldParserArgs} args Arguments.
  */
 export const parseRichTextFieldConfig = (args) => {
   checkUnsupportedOptions({ ...args, UNSUPPORTED_OPTIONS });
   checkSingleLineOptions(args);
+  checkImageFields(args);
 };

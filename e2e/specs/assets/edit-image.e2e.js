@@ -1,7 +1,13 @@
 import { MEDIA_CONFIG, MEDIA_FILES } from '../../fixtures/configs/media.js';
 import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
-import { chooseFiles, getEditor, openCollection, openFolder } from '../../fixtures/ui.js';
+import {
+  chooseFiles,
+  expectFile,
+  getEditor,
+  openCollection,
+  openFolder,
+} from '../../fixtures/ui.js';
 
 /**
  * @import { Locator } from '@playwright/test';
@@ -179,4 +185,69 @@ test('edits an image before it’s uploaded with an entry', async ({ cms, page }
   await expect
     .poll(async () => getSize(await cms.readRepoFile('static/projects/kite.png')))
     .toEqual([200, 200]);
+});
+
+test.describe('with the properties of the image saved in an entry', () => {
+  test.use({
+    config: {
+      backend: { name: 'test-repo' },
+      media_folder: 'static/uploads',
+      public_folder: '/uploads',
+      collections: [
+        {
+          name: 'posts',
+          label: 'Posts',
+          folder: 'content/posts',
+          fields: [
+            { name: 'title', label: 'Title' },
+            {
+              name: 'cover',
+              label: 'Cover',
+              widget: 'image',
+              fields: ['src', 'alt', 'width', 'height', 'focus'],
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+  test('updates the size and the focal point in the entry', async ({ cms, page }) => {
+    const path = 'content/posts/barn.md';
+
+    /**
+     * Create the content of the entry.
+     * @param {number} width Image width.
+     * @param {{ x: number, y: number }} focus Focal point, set by hand in the entry.
+     * @returns {string} Content.
+     */
+    const createContent = (width, { x, y }) =>
+      [
+        '---',
+        'title: Barn',
+        'cover:',
+        '  src: /uploads/wide.png',
+        '  alt: A red barn',
+        `  width: ${width}`,
+        '  height: 200',
+        '  focus:',
+        `    x: ${x}`,
+        `    'y': ${y}`,
+        '---',
+        '',
+      ].join('\n');
+
+    await cms.seed({ [path]: createContent(400, { x: 10, y: 30 }) });
+    await page.reload();
+
+    const dialog = await openDialog(cms);
+
+    // The left half is kept and turned clockwise
+    await cropAndRotate(dialog);
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toBeHidden();
+
+    await expectFile(cms, path, createContent(200, { x: 70, y: 20 }));
+    expect(getSize(await cms.readRepoFile('static/uploads/wide.png'))).toEqual([200, 200]);
+  });
 });

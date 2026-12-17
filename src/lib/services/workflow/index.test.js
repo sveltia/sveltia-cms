@@ -17,6 +17,7 @@ import {
   getDeletionSelection,
   getEditedCompanionEntries,
   getEditedCompanionPaths,
+  getEntryIdsInPullRequests,
   getForkUnpublishedEntry,
   getPublishAction,
   getPublishedVersion,
@@ -867,6 +868,31 @@ describe('getPublishedVersion', () => {
     allEntries.current = [published];
 
     expect(getPublishedVersion(published)).toBeUndefined();
+  });
+});
+
+describe('getEntryIdsInPullRequests', () => {
+  test('returns the published entries changed in any pull request', async () => {
+    const edited = createEntry({ collectionName: 'posts', subPath: 'hello' });
+    const brandNew = createEntry({ collectionName: 'posts', subPath: 'new' });
+
+    brandNew.workflow.companions = [
+      { collectionName: 'authors', entry: { id: 'jane' }, edited: true },
+      // Created along with the post, so it has never been published
+      { collectionName: 'tags', entry: { id: 'travel' } },
+    ];
+    allEntries.current = /** @type {any[]} */ ([
+      { id: 'p1', locales: { _default: { path: 'content/posts/hello.md' } } },
+      { id: 'p2', locales: { _default: { path: 'content/posts/other.md' } } },
+      { id: 'jane', locales: { _default: { path: 'content/authors/jane.md' } } },
+    ]);
+    allUnpublishedEntries.current = [edited, brandNew];
+    onTestFinished(() => {
+      allEntries.current = [];
+      allUnpublishedEntries.current = [];
+    });
+
+    expect(await getEntryIdsInPullRequests()).toEqual(new Set(['p1', 'jane']));
   });
 });
 
