@@ -1,6 +1,7 @@
 <script>
   import { _, locale as appLocale } from '@sveltia/i18n';
 
+  import CreateImageButton from '$lib/components/assets/list/create-image-button.svelte';
   import DownloadAssetsButton from '$lib/components/assets/list/download-assets-button.svelte';
   import CopyAssetsButton from '$lib/components/assets/list/internal/copy-assets-button.svelte';
   import DeleteAssetsButton from '$lib/components/assets/list/internal/delete-assets-button.svelte';
@@ -81,6 +82,10 @@
     <!-- A folder-level action like Upload, so it sits with the Upload button on every screen size
     rather than with the asset actions, which are hidden on medium screens -->
     <NewFolderButton />
+    <!-- The empty list has an Upload button of its own, but no New button -->
+    {#if !env.isSmallScreen || canAddAssets.current}
+      <CreateImageButton disabled={!canAddAssets.current} />
+    {/if}
     {#if !env.isSmallScreen || (listedAssets.current.length && canAddAssets.current)}
       <UploadAssetsButton label={env.isSmallScreen ? undefined : _('upload')} />
     {/if}

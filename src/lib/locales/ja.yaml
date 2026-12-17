@@ -899,6 +899,8 @@ asset_location:
   repository: あなたのサイト
   external: 外部の場所
   stock_photos: ストックフォト
+  # Ways to create an image, such as a QR code
+  new_image: 新しい画像
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -1138,6 +1140,83 @@ no_entries_found: エントリーは見つかりませんでした。
 
 # Upload dialog: title and button label
 upload_assets: 新しいアセットをアップロード
+
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: 画像を作成
+  # Label of the New button in the Asset Library for screen readers
+  button: 画像を新規作成
+  # Label of the list of the ways to create an image
+  methods_label: 作成方法
+  # Ways to create an image
+  methods:
+    qr_code: QR コード
+    camera: カメラ
+    screenshot: スクリーンショット
+    ai: AI
+  # QR Code panel
+  qr_code:
+    text: 'QR コードにするテキストまたは URL を入力:'
+    format: 形式
+    generate: 生成
+    preview: QR コードのプレビュー
+    generated: QR コードを生成しました。
+    error:
+      too_long: テキストが長すぎて QR コードにできません。短くしてからもう一度お試しください。
+      failed: QR コードを生成できませんでした。後でもう一度お試しください。
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: 撮り直す
+    edit: 画像を編集
+    preview: 画像のプレビュー
+  # Camera panel
+  camera:
+    requesting: ブラウザーに確認されたら、CMS によるカメラの使用を許可してください。
+    live: カメラの映像
+    take: 写真を撮る
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: 前面カメラに切り替え
+    switch_to_back: 背面カメラに切り替え
+    # Button to switch to another camera connected to a computer
+    switch: カメラを切り替え
+    error:
+      denied: CMS によるカメラの使用が許可されていません。ブラウザーまたは端末の設定で許可してから、もう一度お試しください。
+      not_found: カメラが見つかりません。接続してから、もう一度お試しください。
+      in_use: カメラを起動できませんでした。他のアプリが使用している可能性があります。
+      failed: 写真を撮影できませんでした。もう一度お試しください。
+  # Screenshot panel
+  screen:
+    instruction: 画面、ウィンドウまたはタブを選択して、スクリーンショットを撮影します。
+    requesting: ブラウザーのダイアログで共有する対象を選択してください。
+    live: 画面の映像
+    take: スクリーンショットを撮る
+    error:
+      denied: ブラウザーによる画面の取り込みが許可されていません。端末の設定で許可してから、もう一度お試しください。
+      not_found: 取り込める対象が見つかりませんでした。
+      in_use: 選択した画面、ウィンドウまたはタブを取り込めませんでした。別の対象を選択してください。
+      failed: スクリーンショットを撮影できませんでした。もう一度お試しください。
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: モデル
+    # Placeholder of the text box
+    prompt: 作成したい画像の説明を入力
+    generate: 生成
+    generate_again: もう一度生成
+    generating: 画像を生成しています… 数分かかることがあります。
+    generated: 画像を生成しました。
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: <a {$homeHref}>{$service}</a> にユーザー登録して、<a {$apiKeyHref}>API キー</a> をここに入力すると、画像を生成できます。画像ごとにサービスの料金がかかります。
+    # {$service} is the service name
+    error:
+      blocked: '{$service} がリクエストを安全でない、または許可されない内容と判断したため、画像を生成できませんでした。説明を変更してから、もう一度お試しください。'
+      invalid_key: この API キーは {$service} では使用できません。別のキーを入力してください。
+      quota: '{$service} アカウントの上限に達したか、クレジットが不足しています。アカウントを確認するか、後でもう一度お試しください。'
+      no_image: モデルから画像が返されませんでした。どのような画像にしたいかを説明してから、もう一度お試しください。
+      failed: 画像を生成できませんでした。後でもう一度お試しください。
 
 # New Folder button and dialog in the Asset Library
 new_folder: 新しいフォルダー

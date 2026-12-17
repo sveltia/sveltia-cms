@@ -10,6 +10,7 @@
     SearchBar,
     Toast,
   } from '@sveltia/ui';
+  import { untrack } from 'svelte';
 
   import EditUnsavedImageDialog from '$lib/components/assets/browser/edit-unsaved-image-dialog.svelte';
   import EnterUrlPanel from '$lib/components/assets/browser/enter-url-panel.svelte';
@@ -19,6 +20,7 @@
   import WidgetPanel from '$lib/components/assets/browser/widget-panel.svelte';
   import CreateSubfolderDialog from '$lib/components/assets/list/create-subfolder-dialog.svelte';
   import NewFolderButton from '$lib/components/assets/list/new-folder-button.svelte';
+  import ImageCreationPanel from '$lib/components/assets/shared/image-creation/image-creation-panel.svelte';
   import ViewSwitcher from '$lib/components/common/page-toolbar/view-switcher.svelte';
   import { keepFocusIn } from '$lib/services/app/focus';
   import { createFolderBrowser } from '$lib/services/assets/browser/folder-browser.svelte';
@@ -26,12 +28,14 @@
     createLocations,
     getDefaultLibraryFolderKey,
   } from '$lib/services/assets/browser/locations.svelte';
+  import { createNewFileStore } from '$lib/services/assets/browser/new-file-store.svelte';
   import { getPendingUploadAction } from '$lib/services/assets/browser/pending-uploads';
   import {
     getInsertedResources,
     getLocationResources,
     getSelectionWithEditedAsset,
   } from '$lib/services/assets/browser/selection.svelte';
+  import { getUploadOptions } from '$lib/services/assets/external/data';
   import { assetsLocked } from '$lib/services/assets/folders';
   import { getRelativePath } from '$lib/services/assets/subfolders';
   import { selectAssetsView, showContentOverlay } from '$lib/services/contents/editor';
@@ -149,6 +153,7 @@
       fieldConfig,
       draft,
       locale,
+      kind,
       selectFolder,
       hasPendingFiles: !!pendingFiles.length,
     }),
@@ -157,7 +162,7 @@
     current: libraryName,
     cloudServiceEntries,
     preferredNames,
-    retrievalName,
+    newFileLocationName,
     folderKey: selectedFolderKey,
     isCloud: isCloudLibrary,
     canBrowseCloud: canBrowseCloudLibrary,
@@ -166,6 +171,17 @@
   } = $derived(locations);
   const isDefaultLibrary = $derived(selectedFolderKey !== undefined);
   const { config: libraryConfig } = $derived(getDefaultMediaLibraryOptions({ fieldConfig }));
+  /**
+   * Options of the media library an image created here goes to. They’re only read while a panel to
+   * create one is rendered, which isn’t offered without a location to store it.
+   */
+  const newImageOptions = $derived(
+    getUploadOptions({
+      external:
+        getDefaultLibraryFolderKey(/** @type {string} */ (newFileLocationName)) === undefined,
+      fieldConfig,
+    }),
+  );
   const folderBrowser = createFolderBrowser(
     /**
      * Get the options of the folder browser.
@@ -213,12 +229,22 @@
 
     const replace = await checkDuplicates({ files, listedAssets: folderBrowser.clashCandidates });
 
-    if (replace === undefined) {
-      // User cancelled the dialog
+    // The user declined to choose, or this dialog has been closed in the meantime
+    if (replace === undefined || !open) {
       return;
     }
 
     selectedResources = await folderBrowser.addFiles(files, replace);
+  };
+
+  /**
+   * Keep the focus in the content pane, unless the dialog has been closed in the meantime.
+   */
+  const keepFocusInPane = () => {
+    /* v8 ignore next -- it’s only gone for a moment, before the values are reset */
+    if (contentPane) {
+      keepFocusIn(contentPane);
+    }
   };
 
   /**
@@ -243,41 +269,56 @@
     });
 
     // The focus is on the Edit button of the original, which may be gone
-    keepFocusIn(/** @type {HTMLElement} */ (contentPane));
+    keepFocusInPane();
   };
 
-  /**
-   * Store the file retrieved from the URL entered where a file dropped on the field goes: add it to
-   * the field’s default folder and select it, or upload it to the cloud storage service.
-   * @param {File} file File.
-   */
-  const onRetrieve = async (file) => {
-    // Retrieving isn’t offered without a destination
-    const destination = /** @type {string} */ (retrievalName);
-
-    locations.current = destination;
-    folderBrowser.goToRoot();
-    selectedResources = [];
-
-    if (getDefaultLibraryFolderKey(destination) !== undefined) {
+  const newFileStore = createNewFileStore({
+    locations,
+    /**
+     * Clear what belongs to the location the file comes from.
+     */
+    onLeave: () => {
+      folderBrowser.goToRoot();
+      // The terms searched for earlier would hide the file
+      rawSearchTerms = '';
+      selectedResources = [];
+    },
+    /**
+     * Add the file to the selected folder, and select it.
+     * @param {File} file File.
+     * @returns {Promise<boolean>} Whether the file has been added.
+     */
+    addFile: async (file) => {
       await onDrop([file]);
 
-      // The user declined to replace an existing file with the same name, so the URL entered is
-      // selected again, to be inserted as is or retrieved under another name later
-      if (!selectedResources.length) {
-        locations.current = 'enter-url';
-        selectedResources = getLocationResources({ libraryName, enteredURL });
-      }
-    } else {
-      // The cloud storage service’s panel uploads the file once it can, and selects it
+      return !!selectedResources.length;
+    },
+    /**
+     * Have the file uploaded once the cloud storage service’s panel can take it.
+     * @param {File} file File.
+     */
+    queueFile: (file) => {
       pendingFiles = [file];
-    }
-  };
+    },
+    /**
+     * Select the URL entered again, if any, to be inserted as is.
+     */
+    onReturn: () => {
+      selectedResources = getLocationResources({ libraryName, enteredURL });
+    },
+    onSettle: keepFocusInPane,
+  });
 
   /**
    * Reset all the values.
    */
   const resetValues = () => {
+    // Don’t turn the camera on as soon as the dialog is opened again
+    if (locations.creationMethod) {
+      locations.reset();
+    }
+
+    newFileStore.release();
     enteredURL = '';
     rawSearchTerms = '';
     folderBrowser.reset();
@@ -344,9 +385,14 @@
     });
 
     if (action.type === 'upload') {
-      // The panel is there, as it says it can upload
-      /** @type {ExternalAssetsPanel} */ (externalAssetsPanel).uploadFiles(pendingFiles);
-      pendingFiles = [];
+      untrack(() => {
+        const files = pendingFiles;
+        // The panel is there, as it says it can upload
+        const panel = /** @type {ExternalAssetsPanel} */ (externalAssetsPanel);
+
+        pendingFiles = [];
+        newFileStore.upload(() => panel.uploadFiles(files));
+      });
     } else if (action.type === 'switch') {
       locations.current = action.serviceId;
     } else if (action.type === 'reject') {
@@ -469,11 +515,13 @@
         {cloudServiceEntries}
         {showURLInput}
         stockAssetProviderEntries={locations.stockProviderEntries}
+        imageCreationMethods={locations.creationMethods}
         controlsId="{elementIdPrefix}-content-pane"
         onChange={(name) => {
           locations.current = name;
           // Files dropped on the field were meant for the location first offered
           pendingFiles = [];
+          newFileStore.release();
           folderBrowser.goToRoot();
           // The URL entered earlier is still in the text box, so it’s selected again
           selectedResources = getLocationResources({ libraryName, enteredURL });
@@ -529,7 +577,16 @@
           onInput={() => {
             selectedResources = getLocationResources({ libraryName, enteredURL });
           }}
-          onRetrieve={retrievalName ? onRetrieve : undefined}
+          onRetrieve={newFileLocationName ? newFileStore.store : undefined}
+        />
+      {/if}
+      {#if newFileStore.panelMethod}
+        <ImageCreationPanel
+          method={newFileStore.panelMethod.name}
+          hidden={!locations.creationMethod}
+          {accept}
+          options={newImageOptions}
+          onCreate={newFileStore.store}
         />
       {/if}
       {#each locations.externalServiceEntries as [serviceId, serviceProps] (serviceId)}

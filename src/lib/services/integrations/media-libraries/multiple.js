@@ -21,15 +21,16 @@ export const hasMultipleInMediaLibraries = (mediaLibraries) => {
     return undefined;
   }
 
+  // An empty YAML key gives `null`, which is the same as not configured
   const libs = Object.values(mediaLibraries);
 
   // @ts-ignore
-  if (libs.some((lib) => lib.config?.multiple === true)) {
+  if (libs.some((lib) => lib?.config?.multiple === true)) {
     return true;
   }
 
   // @ts-ignore
-  if (libs.some((lib) => lib.config?.multiple === false)) {
+  if (libs.some((lib) => lib?.config?.multiple === false)) {
     return false;
   }
 

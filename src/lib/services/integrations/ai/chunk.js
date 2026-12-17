@@ -10,8 +10,8 @@ import { createChunkModule } from '$lib/services/app/chunks';
 
 /**
  * Loader of the `ai` chunk, which holds the requests the translation services make, to Google
- * Cloud Translation and the AI services. They need an API key, so few users ever translate, and
- * the chunk is only fetched for the first translation.
+ * Cloud Translation and the AI services, and those generating an image. They need an API key, so
+ * few users ever make one, and the chunk is only fetched for the first request.
  * @type {LazyModule<AiServices>}
  */
 export const aiServices = createChunkModule('ai');

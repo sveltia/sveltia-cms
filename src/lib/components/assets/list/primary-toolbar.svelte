@@ -2,7 +2,7 @@
   @component
   Primary toolbar of the Asset Library, shared by repository folders and external locations: back
   button on small screens, location title with an optional breadcrumb, action buttons on larger
-  screens and the floating Upload button.
+  screens and the floating New and Upload buttons.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
@@ -28,7 +28,7 @@
    * the subfolder being browsed, with how many subfolder names to keep, `0` being the root, and
    * whether the ancestor is the previous page, as it is for the back button on small screens.
    * @property {Snippet} [actions] Action buttons, shown on large screens only.
-   * @property {Snippet} [fab] Upload button placed in the floating action button wrapper.
+   * @property {Snippet} [fab] Buttons to add assets, placed in the floating action button wrapper.
    */
 
   /** @type {Props} */
@@ -81,7 +81,7 @@
 </Toolbar>
 
 <style>
-  /* Two floating buttons — New Folder and Upload — sit side by side on a small screen */
+  /* The floating buttons — New Folder, New and Upload — sit side by side on a small screen */
   :global(.asset-library-toolbar .floating-action-button-wrapper) {
     @media (width < 768px) {
       display: flex;

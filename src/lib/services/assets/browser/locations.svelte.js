@@ -6,6 +6,7 @@ import {
 } from '$lib/services/assets/browser/folder-helpers';
 import { fillLibraryPrefix } from '$lib/services/assets/external/prefix';
 import { hasFixedPath } from '$lib/services/assets/fixed-path';
+import { getImageCreationMethods } from '$lib/services/assets/image-creation/methods';
 import { isCmsFolderPath } from '$lib/services/assets/reserved';
 import { getDefaultAssetFolder } from '$lib/services/contents/fields/file/helpers';
 import { getDroppedFileDestination } from '$lib/services/contents/fields/file/resources';
@@ -27,9 +28,11 @@ import { getApiKey } from '$lib/services/user/api-keys';
  * AssetLibraryFolderMap,
  * EntryDraft,
  * InternalLocaleCode,
+ * MediaLibraryAssetKind,
  * MediaLibraryService,
  * } from '$lib/types/private';
  * @import { MediaField, MediaLibraries, StockAssetProviderName } from '$lib/types/public';
+ * @import { ImageCreationMethod } from '$lib/services/assets/image-creation/methods';
  */
 
 /**
@@ -70,6 +73,13 @@ export const getDefaultLibraryFolderKey = (name) =>
   name.startsWith(DEFAULT_LIBRARY_NAME_PREFIX)
     ? name.slice(DEFAULT_LIBRARY_NAME_PREFIX.length)
     : undefined;
+
+/**
+ * Get the name of the location for creating an image in the Select Assets dialog.
+ * @param {string} method Name of the creation method, e.g. `qr_code`.
+ * @returns {string} Location name, e.g. `new-image-qr_code`.
+ */
+export const getImageCreationLocationName = (method) => `new-image-${method}`;
 
 /**
  * Check if a repository folder is offered in the Select Assets dialog. Folder selection takes a
@@ -167,11 +177,11 @@ export const getInitialLibraryName = ({
 };
 
 /**
- * Get the name of the location a file retrieved from a URL goes to: the one files dropped on the
- * field go to, which is the field’s default repository folder or a cloud storage service that can
- * upload them. Like dropping, retrieving isn’t offered if no location can take the file, or if
- * several can and none is marked with the `default` option, to avoid confusion about where the
- * file will be stored.
+ * Get the name of the location a new file goes to, retrieved from a URL or created in the dialog:
+ * the one files dropped on the field go to, which is the field’s default repository folder or a
+ * cloud storage service that can upload them. Like dropping, neither is offered if no location can
+ * take the file, or if several can and none is marked with the `default` option, to avoid confusion
+ * about where the file will be stored.
  * @param {object} args Arguments.
  * @param {AssetLibraryFolderMap} args.assetLibraryFolderMap Asset library folder map.
  * @param {boolean} args.isDefaultLibraryEnabled Whether the default media library is enabled.
@@ -181,7 +191,7 @@ export const getInitialLibraryName = ({
  * @returns {string | undefined} Library name, e.g. `default-collection` or `aws-s3`, or `undefined`
  * if the file can’t be stored.
  */
-export const getRetrievalLibraryName = ({
+export const getNewFileLocationName = ({
   assetLibraryFolderMap,
   isDefaultLibraryEnabled,
   cloudServiceEntries,
@@ -258,6 +268,7 @@ export const getStockAssetProviderEntries = ({
  * @property {MediaField | undefined} fieldConfig Field configuration.
  * @property {EntryDraft | null | undefined} draft Associated entry draft.
  * @property {InternalLocaleCode | undefined} locale Locale the assets are selected for.
+ * @property {MediaLibraryAssetKind | undefined} [kind] Kind of files to be selected.
  * @property {boolean} selectFolder Whether a folder is to be selected instead of files, which can
  * only be picked from the repository.
  * @property {boolean} hasPendingFiles Whether files dropped on the field are waiting to be
@@ -275,10 +286,15 @@ export const getStockAssetProviderEntries = ({
  * @property {[string, MediaLibraryService][]} cloudServiceEntries Cloud storage services offered.
  * @property {[string, MediaLibraryService][]} stockProviderEntries Stock asset providers offered.
  * @property {[string, MediaLibraryService][]} externalServiceEntries Both of them, sorted by name.
+ * @property {ImageCreationMethod[]} creationMethods Ways to create an image offered. They’re only
+ * for an image field, and need a destination: see `newFileLocationName`.
+ * @property {ImageCreationMethod | undefined} creationMethod Selected way to create an image, if
+ * one is selected.
  * @property {string[]} preferredNames Names of the media libraries marked with the `default`
  * option, in order of precedence.
- * @property {string | undefined} retrievalName Location a file retrieved from a URL goes to, the
- * same as a file dropped on the field. Retrieving isn’t offered without one.
+ * @property {string | undefined} newFileLocationName Location a file retrieved from a URL, or an
+ * image created in the dialog, goes to, the same as a file dropped on the field. Neither is offered
+ * without one.
  * @property {string | undefined} folderKey Key of the selected repository folder in the folder map,
  * if one is selected.
  * @property {boolean} isCloud Whether a cloud storage service is selected.
@@ -288,6 +304,7 @@ export const getStockAssetProviderEntries = ({
  * @property {boolean} isStock Whether a stock asset provider is selected.
  * @property {boolean} isStockReady Whether the selected stock asset provider can be used, as it
  * needs no API key or the user has given one.
+ * @property {() => void} reset Go back to the location selected at first.
  * @property {ReturnType<typeof fillLibraryPrefix>} filledPrefix Field configuration for the
  * selected service, with its `prefix` option filled, if any.
  */
@@ -306,6 +323,7 @@ export const createLocations = (getOptions) => {
     fieldConfig,
     draft,
     locale,
+    kind,
     selectFolder,
     hasPendingFiles,
   } = $derived(getOptions());
@@ -331,7 +349,7 @@ export const createLocations = (getOptions) => {
 
   const preferredNames = $derived(getPreferredLibraryNames(fieldConfig));
 
-  let current = $derived(
+  const initialName = $derived(
     getInitialLibraryName({
       assetLibraryFolderMap,
       isDefaultLibraryEnabled: repositoryEnabled,
@@ -342,6 +360,23 @@ export const createLocations = (getOptions) => {
       externalServiceEntries,
       preferredLibraryNames: preferredNames,
     }),
+  );
+
+  let current = $derived(initialName);
+
+  const newFileLocationName = $derived(
+    getNewFileLocationName({
+      assetLibraryFolderMap,
+      isDefaultLibraryEnabled: repositoryEnabled,
+      cloudServiceEntries: enabledCloudServiceEntries,
+      preferredLibraryNames: preferredNames,
+    }),
+  );
+
+  const creationMethods = $derived(
+    kind === 'image' && !selectFolder && newFileLocationName
+      ? getImageCreationMethods({ fieldConfig })
+      : [],
   );
 
   const cloudService = $derived(cloudServiceEntries.find(([id]) => id === current)?.[1]);
@@ -376,16 +411,17 @@ export const createLocations = (getOptions) => {
     get externalServiceEntries() {
       return externalServiceEntries;
     },
+    get creationMethods() {
+      return creationMethods;
+    },
+    get creationMethod() {
+      return creationMethods.find(({ name }) => getImageCreationLocationName(name) === current);
+    },
     get preferredNames() {
       return preferredNames;
     },
-    get retrievalName() {
-      return getRetrievalLibraryName({
-        assetLibraryFolderMap,
-        isDefaultLibraryEnabled: repositoryEnabled,
-        cloudServiceEntries: enabledCloudServiceEntries,
-        preferredLibraryNames: preferredNames,
-      });
+    get newFileLocationName() {
+      return newFileLocationName;
     },
     get folderKey() {
       return getDefaultLibraryFolderKey(current);
@@ -404,6 +440,9 @@ export const createLocations = (getOptions) => {
     },
     get filledPrefix() {
       return filledPrefix;
+    },
+    reset: () => {
+      current = initialName;
     },
     /* eslint-enable jsdoc/require-jsdoc */
   };

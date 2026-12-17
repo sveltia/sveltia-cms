@@ -127,6 +127,10 @@
  * @property {string} [defaultTranslationService] Default translation service ID, e.g. `google`.
  * @property {string} [defaultTranslationModel] ID of the model of the default translation service
  * if it’s an AI service, e.g. `claude-haiku-5-5`. Default: the service’s default model.
+ * @property {string} [defaultImageService] ID of the AI service last picked to generate an image,
+ * e.g. `openai`.
+ * @property {string} [defaultImageModel] ID of the model of that service, e.g.
+ * `gpt-image-2.6-flare`.
  * @property {boolean} [localGitCommits] Whether the local backend commits the saved changes to the
  * current branch of the local Git repository, like the `MODE=git` option of Netlify/Decap CMS’s
  * local proxy server. Default: `false`.
@@ -846,6 +850,13 @@
  */
 
 /**
+ * AI model that generates an image.
+ * @typedef {object} AiImageModel
+ * @property {string} id Model ID, e.g. `gpt-image-2.6-flare`.
+ * @property {string} name Model name.
+ */
+
+/**
  * AI service, such as a large language model provider: a built-in one, or a custom endpoint in the
  * `ai_providers` option.
  * @typedef {object} AiService
@@ -868,6 +879,7 @@
  * @property {AiModel[]} models Models.
  * @property {string} [defaultModel] ID of the model used for translation unless the user picks
  * another one. Default: the first model.
+ * @property {AiImageModel[]} [imageModels] Models that generate an image. Built-in services only.
  * @property {boolean} [custom] Whether the service is a custom endpoint.
  */
 

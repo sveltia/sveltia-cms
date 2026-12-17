@@ -248,6 +248,7 @@ describe('dependencies', () => {
       const module = await loadChunk('qrcode');
 
       expect(module.toCanvas).toBeTypeOf('function');
+      expect(module.toString).toBeTypeOf('function');
     });
 
     it('should load the Git chunk from its source entry in development', async () => {

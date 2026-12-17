@@ -257,6 +257,21 @@ describe('PrimaryToolbar', () => {
       .toBeInTheDocument();
   });
 
+  test('offers to create an image on an empty service on a small screen', async () => {
+    env.isSmallScreen = true;
+    externalAssets.current = undefined;
+    selectedCloudService.current = createMockCloudService({ upload: vi.fn() });
+
+    await render(PrimaryToolbar);
+    expect(page.getByRole('button', { name: 'New Image' }).elements()).toHaveLength(0);
+
+    // Once the list is loaded
+    externalAssets.current = [];
+    await expect.element(page.getByRole('button', { name: 'New Image' })).toBeEnabled();
+    // The empty list has an Upload button of its own
+    expect(page.getByRole('button', { name: 'Upload New Assets' }).elements()).toHaveLength(0);
+  });
+
   test('explains a read-only Asset Library, and disables the changes', async () => {
     cmsConfig.current = /** @type {any} */ ({ asset_library: { readonly: true } });
     selectedCloudService.current = createMockCloudService({ upload: vi.fn(), delete: vi.fn() });

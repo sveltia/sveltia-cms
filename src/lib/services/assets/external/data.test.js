@@ -17,6 +17,7 @@ import {
 import { planExternalReferenceRewrite } from '$lib/services/assets/external/move';
 import { processFile } from '$lib/services/assets/process';
 import { cmsConfig } from '$lib/services/config';
+import { cmsConfig as cmsConfigState } from '$lib/services/config/state';
 
 import {
   createExternalFolder,
@@ -26,6 +27,7 @@ import {
   fetchExternalAssetBlob,
   getExternalSubfolderAssets,
   getSharedMediaLibraryOptions,
+  getUploadOptions,
   loadExternalAssets,
   prepareExternalUploads,
   renameExternalAsset,
@@ -141,13 +143,21 @@ describe('assets/external/data', () => {
 
   describe('getSharedMediaLibraryOptions', () => {
     it('should return the `all` options or an empty object', () => {
-      expect(getSharedMediaLibraryOptions()).toEqual({});
+      expect(getSharedMediaLibraryOptions()).toEqual({ max_file_size: Infinity });
 
       cmsConfig.current = /** @type {any} */ ({
         media_libraries: { all: { max_file_size: 1024 } },
       });
 
       expect(getSharedMediaLibraryOptions()).toEqual({ max_file_size: 1024 });
+    });
+
+    it('should ignore invalid options, e.g. empty YAML keys', () => {
+      cmsConfig.current = /** @type {any} */ ({
+        media_libraries: { all: { max_file_size: null, transformations: null } },
+      });
+
+      expect(getSharedMediaLibraryOptions()).toEqual({ max_file_size: Infinity });
     });
 
     it('should merge the field-level `all` options into the global ones', () => {
@@ -160,6 +170,30 @@ describe('assets/external/data', () => {
           /** @type {any} */ ({ media_libraries: { all: { max_file_size: 2048 } } }),
         ),
       ).toEqual({ max_file_size: 2048, transformations: { raster_image: {} } });
+    });
+  });
+
+  describe('getUploadOptions', () => {
+    it('should return the options of the destination', () => {
+      cmsConfig.current = /** @type {any} */ ({
+        media_libraries: {
+          all: { max_file_size: 1024 },
+          default: { config: { max_file_size: 2048 } },
+        },
+      });
+      // The default media library reads the actual configuration
+      cmsConfigState.current = cmsConfig.current;
+
+      expect(getUploadOptions({ external: true }).max_file_size).toBe(1024);
+      expect(getUploadOptions({ external: false }).max_file_size).toBe(2048);
+
+      const fieldConfig = /** @type {any} */ ({
+        media_libraries: { all: { max_file_size: 512 } },
+      });
+
+      expect(getUploadOptions({ external: true, fieldConfig }).max_file_size).toBe(512);
+      expect(getUploadOptions({ external: false, fieldConfig }).max_file_size).toBe(512);
+      cmsConfigState.current = undefined;
     });
   });
 
@@ -405,7 +439,11 @@ describe('assets/external/data', () => {
 
       const result = await uploadExternalAssets([file]);
 
-      expect(processFile).toHaveBeenCalledWith(file, {}, { nameTemplate: undefined });
+      expect(processFile).toHaveBeenCalledWith(
+        file,
+        { max_file_size: Infinity },
+        { nameTemplate: undefined },
+      );
       expect(service.upload).toHaveBeenCalledWith([file], { ...fetchOptions, dirPath: '' });
       // An asset uploaded under an existing name replaces the old one
       expect(externalAssets.current).toEqual([c, replaced, a]);
@@ -464,7 +502,11 @@ describe('assets/external/data', () => {
 
       await uploadExternalAssets([file], { originalAsset: a });
 
-      expect(processFile).toHaveBeenCalledWith(file, {}, { nameTemplate: undefined });
+      expect(processFile).toHaveBeenCalledWith(
+        file,
+        { max_file_size: Infinity },
+        { nameTemplate: undefined },
+      );
       expect(service.replace).toHaveBeenCalledWith(a, file, { ...fetchOptions, dirPath: '' });
       expect(service.upload).not.toHaveBeenCalled();
       expect(externalAssets.current).toEqual([replaced, b]);

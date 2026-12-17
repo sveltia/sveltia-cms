@@ -5,7 +5,7 @@
  */
 
 /**
- * @import { AiModel, AiService } from '$lib/types/private';
+ * @import { AiImageModel, AiModel, AiService } from '$lib/types/private';
  */
 
 /**
@@ -58,6 +58,16 @@ const models = [
 ];
 
 /**
+ * Models that generate an image, from the fastest to the most capable. None is in the free tier.
+ * @type {AiImageModel[]}
+ * @see https://aistudio.google.com/docs/image-generation?generate-content=true
+ */
+const imageModels = [
+  { id: 'gemini-3.1-flash-lite-image', name: 'Nano Banana 2 Lite' },
+  { id: 'gemini-nano-banana-3', name: 'Nano Banana 3' },
+];
+
+/**
  * @type {AiService}
  */
 export default {
@@ -77,4 +87,5 @@ export default {
   models,
   // The fastest and cheapest model, which is good enough for translation
   defaultModel: 'gemini-3.5-flash-lite',
+  imageModels,
 };

@@ -1,6 +1,7 @@
 <script>
   import { _ } from '@sveltia/i18n';
 
+  import CreateImageButton from '$lib/components/assets/list/create-image-button.svelte';
   import DeleteAssetsButton from '$lib/components/assets/list/delete-assets-button.svelte';
   import DownloadAssetsButton from '$lib/components/assets/list/download-assets-button.svelte';
   import CopyAssetsButton from '$lib/components/assets/list/external/copy-assets-button.svelte';
@@ -16,6 +17,7 @@
     externalAssets,
     focusedExternalAsset,
     getExternalAssetPath,
+    hasAuthInfo,
     selectedCloudService,
     selectedExternalDirPath,
     selectedOrFocusedExternalAssets,
@@ -47,11 +49,14 @@
   );
   const assets = $derived(selectedOrFocusedExternalAssets.current);
   const readonlyMessage = $derived(getExternalAssetsReadonlyMessage());
-  // The floating button on a small screen is left out when it can’t be used, or when the empty list
-  // has an Upload button of its own
-  const uploadShown = $derived(
+  // The floating buttons on a small screen are left out when they can’t be used
+  const createShown = $derived(
     !!service.upload &&
-      (!env.isSmallScreen || (!!externalAssets.current?.length && !externalAssetsLocked.current)),
+      (!env.isSmallScreen || (!!externalAssets.current && !externalAssetsLocked.current)),
+  );
+  // The same goes for the Upload button when the empty list has one of its own
+  const uploadShown = $derived(
+    createShown && (!env.isSmallScreen || !!externalAssets.current?.length),
   );
 </script>
 
@@ -93,6 +98,9 @@
   {/snippet}
   {#snippet fab()}
     <NewFolderButton />
+    {#if createShown}
+      <CreateImageButton disabled={!hasAuthInfo(service) || externalAssetsLocked.current} />
+    {/if}
     {#if uploadShown}
       <UploadAssetsButton label={env.isSmallScreen ? undefined : _('upload')} />
     {/if}

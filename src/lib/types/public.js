@@ -50,7 +50,8 @@
 
 /**
  * Supported media storage name.
- * @typedef {'default' | CloudMediaLibraryName | 'stock_assets'} MediaLibraryName
+ * @typedef {'default' | CloudMediaLibraryName | 'stock_assets' | 'image_creation'}
+ * MediaLibraryName
  */
 
 /**
@@ -425,6 +426,24 @@
  */
 
 /**
+ * Name of a way to create an image: `ai` generates an image from a description with OpenAI or
+ * Google Gemini, which takes the user’s API key, `camera` takes a photo, `screenshot` captures a
+ * screen, window or tab, and `qr_code` generates a QR code from text or a URL. The camera and
+ * screen are only offered if the browser supports them, which takes an HTTPS site.
+ * @typedef {'ai' | 'camera' | 'screenshot' | 'qr_code'} ImageCreationMethodName
+ */
+
+/**
+ * Options for creating images in the CMS instead of uploading them. In the asset browser, this is
+ * only offered for an Image field, and if it’s clear where the image goes: when more than one
+ * storage can take it, such as the repository and Amazon S3, mark one with the `default` option.
+ * @typedef {object} ImageCreationOptions
+ * @property {ImageCreationMethodName[]} [methods] Enabled ways to create an image. The New Image
+ * section in the asset browser is hidden if an empty array is given, and so is the New button in
+ * the Asset Library, which follows the global option. Default: all supported methods.
+ */
+
+/**
  * Supported cloud media storage options.
  * @typedef {CloudinaryMediaLibrary | ImageKitMediaLibrary | UploadcareMediaLibrary |
  * S3MediaLibrary | AzureMediaLibrary} CloudMediaLibrary
@@ -505,6 +524,9 @@
  * Options for the Uploadcare media storage. Set to `false` to explicitly disable.
  * @property {StockMediaLibrary | false} [stock_assets] Options for the unified stock photo/video
  * media library. Set to `false` to explicitly disable.
+ * @property {ImageCreationOptions | false} [image_creation] Options for creating images in the CMS,
+ * such as QR codes, photos and AI-generated images, offered in the Select Image dialog and the
+ * Asset Library. Set to `false` to explicitly disable.
  */
 
 /**

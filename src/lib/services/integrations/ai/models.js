@@ -4,7 +4,7 @@
  */
 
 /**
- * @import { AiModel } from '$lib/types/private';
+ * @import { AiImageModel, AiModel } from '$lib/types/private';
  */
 
 /**
@@ -52,9 +52,10 @@ const compareVersions = (a, b) => {
 /**
  * Find a model by its ID. If it’s not available anymore, e.g. it has been replaced by a newer
  * version, the newest model of the same family is returned instead.
- * @param {AiModel[]} models Models.
+ * @template {AiModel | AiImageModel} T
+ * @param {T[]} models Models.
  * @param {string | undefined} id Model ID.
- * @returns {AiModel | undefined} Model, if any.
+ * @returns {T | undefined} Model, if any.
  */
 export const findModel = (models, id) => {
   if (!id) {

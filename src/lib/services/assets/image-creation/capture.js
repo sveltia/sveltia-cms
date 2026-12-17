@@ -1,0 +1,149 @@
+import { env } from '$lib/services/user/env.svelte';
+import { getTimestampFileName } from '$lib/services/utils/file';
+import { exportCanvasAsBlob } from '$lib/services/utils/media/image/encode';
+
+/**
+ * Where an image is captured from.
+ * @typedef {'camera' | 'screen'} CaptureSource
+ */
+
+/**
+ * Why the camera or screen can’t be captured: `denied` if the user, the browser or the operating
+ * system doesn’t allow it, `not_found` if there is no camera, `in_use` if another app is using it,
+ * or `failed` for anything else.
+ * @typedef {'denied' | 'not_found' | 'in_use' | 'failed'} CaptureError
+ */
+
+/**
+ * Highest resolution asked of a camera, which gives the closest one it has. Without it, a camera
+ * typically gives a small video of 640×480 pixels.
+ */
+const CAMERA_RESOLUTION = { width: { ideal: 3840 }, height: { ideal: 2160 } };
+/**
+ * Aspect ratio asked of a computer’s camera. The camera of a recent MacBook has portrait and square
+ * formats as well, and 1080×1920 pixels would otherwise be taken as closer to the resolution above
+ * than 1920×1080. A phone turns the video to match the way it’s held, so it’s left alone.
+ */
+const CAMERA_ASPECT_RATIO = { aspectRatio: { ideal: 16 / 9 } };
+
+/**
+ * File format of each source: a photo is compressed, while the text on a screen has to stay sharp.
+ */
+const FILE_FORMATS = /** @type {const} */ ({
+  camera: { prefix: 'photo', format: 'jpeg', extension: 'jpg' },
+  screen: { prefix: 'screenshot', format: 'png', extension: 'png' },
+});
+
+/**
+ * Quality a photo is saved with, the same as an edited image, as it may be transformed afterwards.
+ */
+const QUALITY = 92;
+
+/**
+ * Get the reason for a failure to capture the camera or screen.
+ * @param {unknown} ex Exception thrown by the browser.
+ * @param {CaptureSource} source Source.
+ * @returns {CaptureError | undefined} Reason, or `undefined` if the user has just dismissed the
+ * browser’s screen picker, which isn’t an error.
+ */
+export const getCaptureError = (ex, source) => {
+  const { name, message } = /** @type {Error} */ (ex);
+
+  if (name === 'NotAllowedError') {
+    // The same error is thrown when the operating system doesn’t let the browser capture the
+    // screen, or the site’s `Permissions-Policy` header turns it off. Chrome only tells that in the
+    // message: “Permission denied by system” or “… is disallowed by permissions policy”
+    return source === 'screen' && !/system|policy/i.test(message) ? undefined : 'denied';
+  }
+
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+    return 'not_found';
+  }
+
+  return name === 'NotReadableError' ? 'in_use' : 'failed';
+};
+
+/**
+ * Request the video of a camera, which the user has to allow.
+ * @param {MediaTrackConstraints} constraints Constraints to pick the camera.
+ * @returns {Promise<MediaStream>} Stream.
+ * @throws {DOMException} If it can’t be captured. See {@link getCaptureError}.
+ */
+export const requestCamera = (constraints) =>
+  navigator.mediaDevices.getUserMedia({
+    video: {
+      ...CAMERA_RESOLUTION,
+      ...(env.hasMouse ? CAMERA_ASPECT_RATIO : {}),
+      ...constraints,
+    },
+  });
+
+/**
+ * Have the user pick a screen, window or tab, and request its video. The CMS itself isn’t offered,
+ * as the dialog would be in the way, and keeps the focus if the browser allows.
+ * @returns {Promise<MediaStream>} Stream.
+ * @throws {DOMException} If it can’t be captured. See {@link getCaptureError}.
+ */
+export const requestScreen = () => {
+  const { CaptureController } = /** @type {any} */ (globalThis);
+  const controller = CaptureController ? new CaptureController() : undefined;
+
+  controller?.setFocusBehavior?.('no-focus-change');
+
+  return navigator.mediaDevices.getDisplayMedia(
+    /** @type {DisplayMediaStreamOptions} */ ({
+      video: true,
+      audio: false,
+      selfBrowserSurface: 'exclude',
+      surfaceSwitching: 'exclude',
+      ...(controller ? { controller } : {}),
+    }),
+  );
+};
+
+/**
+ * Get the IDs of the cameras on the device. They’re only given once the user has allowed the CMS to
+ * use a camera.
+ * @returns {Promise<string[]>} Device IDs.
+ */
+export const getCameraIds = async () =>
+  (await navigator.mediaDevices.enumerateDevices())
+    .filter(({ kind }) => kind === 'videoinput')
+    .map(({ deviceId }) => deviceId);
+
+/**
+ * Get the constraints to switch to another camera: the one on the other side of a phone, or the
+ * next one on a computer, whose cameras don’t face a side.
+ * @param {MediaTrackSettings} settings Settings of the current camera.
+ * @param {string[]} cameraIds IDs of the cameras on the device.
+ * @returns {MediaTrackConstraints} Constraints.
+ */
+export const getNextCameraConstraints = ({ facingMode, deviceId }, cameraIds) => {
+  if (facingMode === 'user' || facingMode === 'environment') {
+    return { facingMode: { ideal: facingMode === 'user' ? 'environment' : 'user' } };
+  }
+
+  const index = cameraIds.indexOf(/** @type {string} */ (deviceId));
+
+  return { deviceId: { exact: cameraIds[(index + 1) % cameraIds.length] } };
+};
+
+/**
+ * Save the current frame of a video as an image.
+ * @param {HTMLVideoElement} video Video element playing the stream.
+ * @param {CaptureSource} source Source of the stream.
+ * @returns {Promise<File>} Image file.
+ * @throws {Error} If the image can’t be encoded.
+ */
+export const captureFrame = async (video, source) => {
+  const { prefix, format, extension } = FILE_FORMATS[source];
+  const { videoWidth, videoHeight } = video;
+  const canvas = new OffscreenCanvas(videoWidth, videoHeight);
+  const context = /** @type {OffscreenCanvasRenderingContext2D} */ (canvas.getContext('2d'));
+
+  context.drawImage(video, 0, 0, videoWidth, videoHeight);
+
+  const blob = await exportCanvasAsBlob(canvas, { format, quality: QUALITY });
+
+  return new File([blob], `${prefix}-${getTimestampFileName(extension)}`, { type: blob.type });
+};

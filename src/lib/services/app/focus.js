@@ -129,7 +129,8 @@ export const focusOverlay = async (getWrapper) => {
  * the old content, the focus would drop on `<body>`, and a keyboard or screen reader user would
  * have to work their way back from the top of the document. It goes to the first list box in the
  * container instead, which is the list of folders or files, or the container itself if there is
- * none yet, while the new content is still loading. The container is watched for a moment after
+ * none yet, while the new content is still loading. The options of a closed drop-down list, which
+ * are a list box as well, are left alone. The container is watched for a moment after
  * that, so the focus can move on to a list box that shows up in the meantime.
  * @param {HTMLElement} container Container that stays in the document.
  * @param {object} [options] Options.
@@ -142,9 +143,11 @@ export const keepFocusIn = (container, { timeout = 2000 } = {}) => {
       return false;
     }
 
-    const listbox = container.querySelector('[role="listbox"]');
+    const listbox = /** @type {HTMLElement[]} */ ([
+      ...container.querySelectorAll('[role="listbox"]'),
+    ]).find((element) => element.checkVisibility({ visibilityProperty: true }));
 
-    if (listbox instanceof HTMLElement) {
+    if (listbox) {
       listbox.focus();
 
       return false;

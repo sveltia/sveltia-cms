@@ -60,6 +60,14 @@ export const joinTextParts = (parts, isAnswer, apiLabel) => {
 };
 
 /**
+ * Details of a request an API has declined, given as the `cause` of the error thrown.
+ * @typedef {object} ApiErrorCause
+ * @property {number} status HTTP status code.
+ * @property {string} [code] Error code, if the service gives one.
+ * @property {string} message Message from the service, which can be empty.
+ */
+
+/**
  * Send a JSON request to an API endpoint and return the parsed response.
  * @param {object} args Arguments.
  * @param {string} args.endpoint API endpoint URL.
@@ -67,14 +75,17 @@ export const joinTextParts = (parts, isAnswer, apiLabel) => {
  * @param {Record<string, any>} args.body Request body, serialized as JSON.
  * @param {string} args.apiLabel API name to be used in an error message, e.g. `Messages`, which
  * is followed by `API error`.
+ * @param {AbortSignal} [args.signal] Signal to cancel the request.
  * @returns {Promise<Record<string, any>>} Parsed response body.
- * @throws {Error} When the API returns a non-OK response.
+ * @throws {Error} When the API returns a non-OK response, with an {@link ApiErrorCause} as its
+ * `cause`.
  */
-export const postJSON = async ({ endpoint, headers, body, apiLabel }) => {
+export const postJSON = async ({ endpoint, headers, body, apiLabel, signal }) => {
   const response = await fetch(endpoint, {
     method: 'POST',
     headers,
     body: JSON.stringify(body),
+    signal,
   });
 
   if (!response.ok) {
@@ -85,6 +96,13 @@ export const postJSON = async ({ endpoint, headers, body, apiLabel }) => {
     throw new Error(
       `${apiLabel} API error: ${response.status} ${response.statusText}` +
         `${errorMessage ? ` - ${errorMessage}` : ''}`,
+      {
+        cause: /** @type {ApiErrorCause} */ ({
+          status: response.status,
+          code: errorData.error?.code,
+          message: errorMessage,
+        }),
+      },
     );
   }
 

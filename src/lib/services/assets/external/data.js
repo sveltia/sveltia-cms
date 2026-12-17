@@ -24,7 +24,12 @@ import { partitionProcessedFiles, processFile } from '$lib/services/assets/proce
 import { cmsConfig } from '$lib/services/config';
 import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/contents/collection/data';
 import { getSlugs } from '$lib/services/contents/draft/slugs';
-import { normalizeFileNameTemplate } from '$lib/services/integrations/media-libraries/default';
+import {
+  getDefaultMediaLibraryOptions,
+  normalizeFileNameTemplate,
+  normalizeMaxFileSize,
+  normalizeTransformations,
+} from '$lib/services/integrations/media-libraries/default';
 import { createPath, getDirName } from '$lib/services/utils/file';
 import { createDeepState, createRawState } from '$lib/services/utils/state.svelte';
 import { runWithUndo } from '$lib/services/utils/undo';
@@ -61,14 +66,36 @@ export const uploadingExternalAssets = createRawState({ files: [] });
 /**
  * Get the options shared by all the media libraries, which include the file size limit and
  * transformations applied before uploading. The field-level options, if any, are merged into the
- * global ones, as with `getMediaLibraryOptions()` in the media library integrations.
+ * global ones, as with `getMediaLibraryOptions()` in the media library integrations. The size limit
+ * and transformations are normalized, as with those of the default media library.
  * @param {MediaField} [fieldConfig] Configuration of the field the files are selected for.
+ * @returns {SharedMediaLibraryOptions & { max_file_size: number }} Options.
+ */
+export const getSharedMediaLibraryOptions = (fieldConfig) => {
+  const options = {
+    ...cmsConfig.current?.media_libraries?.all,
+    ...fieldConfig?.media_libraries?.all,
+  };
+
+  return {
+    ...options,
+    max_file_size: normalizeMaxFileSize(options.max_file_size),
+    transformations: normalizeTransformations(options.transformations),
+  };
+};
+
+/**
+ * Get the options that apply to the files uploaded to a repository folder or a cloud storage
+ * service.
+ * @param {object} args Arguments.
+ * @param {boolean} args.external Whether the files go to a cloud storage service.
+ * @param {MediaField} [args.fieldConfig] Configuration of the field the files are selected for.
  * @returns {SharedMediaLibraryOptions} Options.
  */
-export const getSharedMediaLibraryOptions = (fieldConfig) => ({
-  ...cmsConfig.current?.media_libraries?.all,
-  ...fieldConfig?.media_libraries?.all,
-});
+export const getUploadOptions = ({ external, fieldConfig }) =>
+  external
+    ? getSharedMediaLibraryOptions(fieldConfig)
+    : getDefaultMediaLibraryOptions({ fieldConfig }).config;
 
 /**
  * Show the toast reporting an error.

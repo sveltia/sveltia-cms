@@ -71,12 +71,13 @@ export const getMediaLibraryGroups = (config) => {
       exclude: [],
       expanded: !!sharedOptions.length,
     },
-    // The libraries with simple options, like `stock_assets`
+    // The libraries with simple options, like `stock_assets`, and the image creation
     {
       path: ['media_libraries'],
       definitionName: 'MediaLibraries',
       exclude: ['default', 'all'],
-      expanded: isObject(libraries) && 'stock_assets' in libraries,
+      expanded:
+        isObject(libraries) && ('stock_assets' in libraries || 'image_creation' in libraries),
     },
   ];
 };

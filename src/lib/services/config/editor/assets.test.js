@@ -84,9 +84,11 @@ describe('getMediaLibraryGroups()', () => {
   });
 
   test('opens the other libraries if one is set', () => {
-    expect(getGroup({ media_libraries: { stock_assets: false } }, 'media_libraries')).toEqual({
-      exclude: ['default', 'all'],
-      expanded: true,
+    ['stock_assets', 'image_creation'].forEach((name) => {
+      expect(getGroup({ media_libraries: { [name]: false } }, 'media_libraries')).toEqual({
+        exclude: ['default', 'all'],
+        expanded: true,
+      });
     });
   });
 });

@@ -502,7 +502,8 @@
     background-color: #e5e5e5;
   }
 
-  :is(:global(img, video)) {
+  /* `:where()` keeps the specificity low, so a component can override these for its previews */
+  :where(.preview) :is(:global(img, video)) {
     object-fit: contain;
 
     &:not([src]) {

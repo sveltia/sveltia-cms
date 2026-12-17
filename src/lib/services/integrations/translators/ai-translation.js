@@ -3,7 +3,7 @@
  */
 
 import { getLocaleLabel } from '$lib/services/contents/i18n';
-import { aiServices } from '$lib/services/integrations/translators/chunk';
+import { aiServices } from '$lib/services/integrations/ai/chunk';
 
 /**
  * @import {

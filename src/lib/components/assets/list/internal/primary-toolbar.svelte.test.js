@@ -99,6 +99,17 @@ describe('PrimaryToolbar', () => {
     }
   });
 
+  test('offers to create an image in an empty folder on a small screen', async () => {
+    env.isSmallScreen = true;
+    selectedAssetFolder.current = globalAssetFolder.current;
+    selectedSubfolderPath.current = 'empty';
+
+    await render(PrimaryToolbar);
+    await expect.element(page.getByRole('button', { name: 'New Image' })).toBeEnabled();
+    // The empty list has an Upload button of its own
+    expect(page.getByRole('button', { name: 'Upload New Assets' }).elements()).toHaveLength(0);
+  });
+
   test('shows the folder name and deletes the selected assets', async () => {
     selectedAssetFolder.current = /** @type {any} */ (createMockAssetFolder());
 
@@ -263,13 +274,14 @@ describe('PrimaryToolbar', () => {
       .toBeDisabled();
   });
 
-  test('hides the upload button on a small screen while contributing via a fork', async () => {
+  test('hides the New and Upload buttons on a small screen while contributing via a fork', async () => {
     env.isSmallScreen = true;
     forkedRepository.current = /** @type {any} */ ({ owner: 'me', repo: 'site' });
 
     await render(PrimaryToolbar);
 
     expect(page.getByRole('button', { name: 'Upload New Assets' }).elements()).toHaveLength(0);
+    expect(page.getByRole('button', { name: 'New Image' }).elements()).toHaveLength(0);
   });
 
   describe('in a subfolder', () => {

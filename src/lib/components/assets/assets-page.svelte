@@ -2,6 +2,7 @@
   import { _ } from '@sveltia/i18n';
   import { onMount, untrack } from 'svelte';
 
+  import CreateAssetImageDialog from '$lib/components/assets/list/create-asset-image-dialog.svelte';
   import ExternalDetailsOverlay from '$lib/components/assets/list/external/details-overlay.svelte';
   import ExternalMainArea from '$lib/components/assets/list/external/main-area.svelte';
   import AssetList from '$lib/components/assets/list/internal/asset-list.svelte';
@@ -177,5 +178,6 @@
 <RenameAssetDialog />
 <MoveAssetsDialog />
 <NewFolderDialog />
+<CreateAssetImageDialog />
 <RenameFolderDialog />
 <DeleteFolderDialog />

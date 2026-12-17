@@ -910,6 +910,8 @@ asset_location:
   repository: Your Site
   external: External Locations
   stock_photos: Stock Photos
+  # Ways to create an image, such as a QR code
+  new_image: New Image
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -1173,6 +1175,83 @@ no_entries_found: No entries found.
 
 # Upload dialog: title and button label
 upload_assets: Upload New Assets
+
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: Create Image
+  # Label of the New button in the Asset Library for screen readers
+  button: New Image
+  # Label of the list of the ways to create an image
+  methods_label: Creation Methods
+  # Ways to create an image
+  methods:
+    qr_code: QR Code
+    camera: Camera
+    screenshot: Screenshot
+    ai: AI
+  # QR Code panel
+  qr_code:
+    text: 'Enter text or URL for the QR code:'
+    format: Format
+    generate: Generate
+    preview: QR Code Preview
+    generated: The QR code is ready.
+    error:
+      too_long: The text is too long for a QR code. Please shorten it and try again.
+      failed: The QR code couldn’t be generated. Please try again later.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: Retake
+    edit: Edit Image
+    preview: Image Preview
+  # Camera panel
+  camera:
+    requesting: Allow the CMS to use your camera if your browser asks.
+    live: Live Camera
+    take: Take Photo
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: Switch to Front Camera
+    switch_to_back: Switch to Back Camera
+    # Button to switch to another camera connected to a computer
+    switch: Switch Camera
+    error:
+      denied: The CMS isn’t allowed to use your camera. Allow it in your browser or device settings and try again.
+      not_found: No camera was found. Connect one and try again.
+      in_use: The camera couldn’t be started. Another app may be using it.
+      failed: The photo couldn’t be taken. Please try again.
+  # Screenshot panel
+  screen:
+    instruction: Select a screen, window or tab, and then take a screenshot of it.
+    requesting: Select what to share in your browser’s dialog.
+    live: Live Screen
+    take: Take Screenshot
+    error:
+      denied: Your browser isn’t allowed to capture your screen. Allow it in your device settings and try again.
+      not_found: Nothing to capture was found.
+      in_use: The selected screen, window or tab couldn’t be captured. Please select another one.
+      failed: The screenshot couldn’t be taken. Please try again.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: Model
+    # Placeholder of the text box
+    prompt: Describe the image you want
+    generate: Generate
+    generate_again: Generate Again
+    generating: Generating the image… This may take a few minutes.
+    generated: The image is ready.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: Sign up for the <a {$homeHref}>{$service}</a> and enter <a {$apiKeyHref}>your API key</a> here to generate images. The service charges you for each image.
+    # {$service} is the service name
+    error:
+      blocked: The image couldn’t be generated because the {$service} considers the request unsafe or not allowed. Please change the description and try again.
+      invalid_key: The {$service} doesn’t accept your API key. Please enter another one.
+      quota: Your {$service} account has reached a limit or run out of credits. Check your account, or try again later.
+      no_image: The model didn’t return an image. Please describe what the image should look like and try again.
+      failed: The image couldn’t be generated. Please try again later.
 
 # New Folder button and dialog in the Asset Library
 new_folder: New Folder

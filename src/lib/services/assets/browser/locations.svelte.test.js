@@ -14,8 +14,9 @@ import {
   getDefaultLibraryFolderKey,
   getDefaultLibraryName,
   getFirstDefaultLibraryName,
+  getImageCreationLocationName,
   getInitialLibraryName,
-  getRetrievalLibraryName,
+  getNewFileLocationName,
   getStockAssetProviderEntries,
   isFolderOffered,
   sortServicesByName,
@@ -249,7 +250,7 @@ describe('getInitialLibraryName()', () => {
   });
 });
 
-describe('getRetrievalLibraryName()', () => {
+describe('getNewFileLocationName()', () => {
   const collectionFolder = createMockAssetFolder({
     collectionName: 'posts',
     internalPath: 'static/posts',
@@ -274,7 +275,7 @@ describe('getRetrievalLibraryName()', () => {
   };
 
   test('selects the field’s default repository folder', () => {
-    expect(getRetrievalLibraryName(args)).toBe('default-collection');
+    expect(getNewFileLocationName(args)).toBe('default-collection');
   });
 
   test('selects the entry folder with template tags even if the field has none', () => {
@@ -284,7 +285,7 @@ describe('getRetrievalLibraryName()', () => {
     });
 
     expect(
-      getRetrievalLibraryName({
+      getNewFileLocationName({
         ...args,
         assetLibraryFolderMap: {
           ...assetLibraryFolderMap,
@@ -294,7 +295,7 @@ describe('getRetrievalLibraryName()', () => {
     ).toBe('default-entry');
     // Not offered in the dialog, as Global Assets lists its assets, where the file goes then
     expect(
-      getRetrievalLibraryName({
+      getNewFileLocationName({
         ...args,
         assetLibraryFolderMap: {
           ...assetLibraryFolderMap,
@@ -304,7 +305,7 @@ describe('getRetrievalLibraryName()', () => {
     ).toBe('default-global');
     // Nor Global Assets
     expect(
-      getRetrievalLibraryName({
+      getNewFileLocationName({
         ...args,
         assetLibraryFolderMap: {
           ...assetLibraryFolderMap,
@@ -316,24 +317,24 @@ describe('getRetrievalLibraryName()', () => {
   });
 
   test('returns nothing if the repository folder can’t take the file', () => {
-    expect(getRetrievalLibraryName({ ...args, isDefaultLibraryEnabled: false })).toBeUndefined();
+    expect(getNewFileLocationName({ ...args, isDefaultLibraryEnabled: false })).toBeUndefined();
     expect(
-      getRetrievalLibraryName({
+      getNewFileLocationName({
         ...args,
         assetLibraryFolderMap: {
           collection: { folder: { ...collectionFolder, readonly: true }, enabled: true },
         },
       }),
     ).toBeUndefined();
-    expect(getRetrievalLibraryName({ ...args, assetLibraryFolderMap: {} })).toBeUndefined();
+    expect(getNewFileLocationName({ ...args, assetLibraryFolderMap: {} })).toBeUndefined();
 
     // A folder the CMS itself is served from
     vi.mocked(isCmsFolderPath).mockReturnValueOnce(true);
-    expect(getRetrievalLibraryName(args)).toBeUndefined();
+    expect(getNewFileLocationName(args)).toBeUndefined();
     expect(isCmsFolderPath).toHaveBeenCalledWith('static/posts');
     // A folder without a fixed path
     expect(
-      getRetrievalLibraryName({
+      getNewFileLocationName({
         ...args,
         assetLibraryFolderMap: {
           collection: { folder: { ...collectionFolder, internalPath: undefined }, enabled: true },
@@ -343,9 +344,9 @@ describe('getRetrievalLibraryName()', () => {
   });
 
   test('returns nothing if the location is ambiguous', () => {
-    expect(getRetrievalLibraryName({ ...args, cloudServiceEntries: [s3] })).toBeUndefined();
+    expect(getNewFileLocationName({ ...args, cloudServiceEntries: [s3] })).toBeUndefined();
     expect(
-      getRetrievalLibraryName({
+      getNewFileLocationName({
         ...args,
         isDefaultLibraryEnabled: false,
         cloudServiceEntries: [s3, r2],
@@ -355,14 +356,14 @@ describe('getRetrievalLibraryName()', () => {
 
   test('selects the location marked with the `default` option', () => {
     expect(
-      getRetrievalLibraryName({
+      getNewFileLocationName({
         ...args,
         cloudServiceEntries: [s3, r2],
         preferredLibraryNames: ['cloudflare-r2'],
       }),
     ).toBe('cloudflare-r2');
     expect(
-      getRetrievalLibraryName({
+      getNewFileLocationName({
         ...args,
         cloudServiceEntries: [s3, r2],
         preferredLibraryNames: ['default'],
@@ -372,7 +373,7 @@ describe('getRetrievalLibraryName()', () => {
 
   test('selects the only cloud storage service that can upload', () => {
     expect(
-      getRetrievalLibraryName({
+      getNewFileLocationName({
         ...args,
         isDefaultLibraryEnabled: false,
         cloudServiceEntries: [cloudinary, s3],
@@ -475,8 +476,8 @@ describe('createLocations()', () => {
     ]);
     expect(locations.preferredNames).toEqual([]);
     // Dropping a file on the field would be ambiguous
-    expect(locations.retrievalName).toBeUndefined();
-    expect(create({ enabledCloudServiceEntries: [] }).retrievalName).toBe('default-global');
+    expect(locations.newFileLocationName).toBeUndefined();
+    expect(create({ enabledCloudServiceEntries: [] }).newFileLocationName).toBe('default-global');
   });
 
   test('offers the repository alone for a folder', () => {
@@ -493,6 +494,26 @@ describe('createLocations()', () => {
 
     expect(locations.repositoryEnabled).toBe(false);
     expect(locations.current).toBe('aws_s3');
+  });
+
+  test('offers to create an image for an image field, if it can be stored', () => {
+    const base = /** @type {const} */ ({ kind: 'image', enabledCloudServiceEntries: [] });
+    const locations = create(base);
+
+    expect(locations.creationMethods.map(({ name }) => name)).toEqual(['ai', 'qr_code']);
+    expect(locations.creationMethod).toBeUndefined();
+
+    locations.current = getImageCreationLocationName('qr_code');
+    expect(locations.creationMethod?.name).toBe('qr_code');
+    expect(locations).toMatchObject({ folderKey: undefined, isCloud: false, isStock: false });
+
+    locations.reset();
+    expect(locations.current).toBe('default-global');
+
+    expect(create({ ...base, kind: undefined }).creationMethods).toEqual([]);
+    expect(create({ ...base, selectFolder: true }).creationMethods).toEqual([]);
+    // It’s unclear where the image would go
+    expect(create({ kind: 'image' }).creationMethods).toEqual([]);
   });
 
   test('tells what is selected', () => {

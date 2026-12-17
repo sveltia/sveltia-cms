@@ -25,6 +25,7 @@ import { widgetRequest as imagekitWidgetRequest } from '$lib/services/integratio
 import { allStockAssetProviders } from '$lib/services/integrations/media-libraries/stock';
 import { env } from '$lib/services/user/env.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
+import { getTimestampFileName } from '$lib/services/utils/file';
 import {
   createMockAsset,
   createMockCloudService,
@@ -42,6 +43,7 @@ import SelectAssetsDialog from './select-assets-dialog.svelte';
 vi.mock('$lib/services/contents/fields/file/helpers', { spy: true });
 vi.mock('$lib/services/contents/fields/file/process', { spy: true });
 vi.mock('$lib/services/assets/browser/url-retrieval', { spy: true });
+vi.mock('$lib/services/utils/file', { spy: true });
 
 vi.mock('$lib/services/assets/data/subfolder', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
@@ -175,7 +177,16 @@ describe('SelectAssetsDialog', () => {
         .elements()
         // Each option has a start icon, and the selected option also has a check icon
         .map((el) => el.querySelector('.label')?.textContent?.trim()),
-    ).toEqual(['Global Assets', 'Test Cloud', 'Enter URL', 'Lorem Picsum']);
+    ).toEqual([
+      'Global Assets',
+      'Test Cloud',
+      'Enter URL',
+      'Lorem Picsum',
+      'AI',
+      'Camera',
+      'Screenshot',
+      'QR Code',
+    ]);
     await expect
       .element(locations.getByRole('option', { name: 'Global Assets' }))
       .toHaveAttribute('aria-selected', 'true');
@@ -1214,6 +1225,283 @@ describe('SelectAssetsDialog', () => {
     });
   });
 
+  describe('creating an image', () => {
+    /**
+     * Generate a QR code in the QR Code panel, and proceed.
+     * @returns {Promise<import('vitest/browser').Locator>} Dialog.
+     */
+    const createQRCode = async () => {
+      const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+      await dialog.getByRole('option', { name: 'QR Code' }).click();
+      await expect.element(dialog.getByRole('button', { name: 'Insert' })).toBeDisabled();
+      await dialog.getByRole('textbox', { name: /QR code/ }).fill('https://example.com');
+      await dialog.getByRole('button', { name: 'Generate' }).click();
+      await dialog.getByRole('button', { name: 'Done' }).click();
+
+      return dialog;
+    };
+
+    test('adds the image to the default folder and selects it', async () => {
+      const { onSelect } = await renderDialog({ draft: { originalEntry: undefined, files: {} } });
+
+      await waitForGrid(2);
+
+      const dialog = await createQRCode();
+
+      await expect
+        .element(dialog.getByRole('option', { name: 'Global Assets' }))
+        .toHaveAttribute('aria-selected', 'true');
+      await waitForGrid(3);
+      // The focus moves on to the file list
+      await expect.poll(() => document.activeElement?.closest('#select-assets-grid')).toBeTruthy();
+      await dialog.getByRole('button', { name: 'Insert' }).click();
+      await vi.waitFor(() =>
+        expect(onSelect).toHaveBeenCalledWith([
+          {
+            file: expect.objectContaining({ type: 'image/svg+xml' }),
+            folder: globalAssetFolder.current,
+            subfolderPath: '',
+            replace: false,
+          },
+        ]),
+      );
+    });
+
+    test('shows where the image has gone in the drop-down list on a small screen', async () => {
+      env.isSmallScreen = true;
+      await renderDialog({
+        draft: { originalEntry: undefined, files: {} },
+        enabledCloudServiceEntries: [],
+      });
+
+      const dialog = page.getByRole('dialog', { name: 'Select Image' });
+      const locations = dialog.getByRole('combobox', { name: 'Locations' });
+
+      await locations.click();
+      await page.getByRole('option', { name: 'QR Code' }).click();
+      await expect.element(locations).toMatchTextContent('QR Code');
+      await dialog.getByRole('textbox', { name: /QR code/ }).fill('https://example.com');
+      await dialog.getByRole('button', { name: 'Generate' }).click();
+      await dialog.getByRole('button', { name: 'Done' }).click();
+      await expect.element(locations).toMatchTextContent('Global Assets');
+    });
+
+    test('converts a generated image to a format the field accepts', async () => {
+      const canvas = new OffscreenCanvas(10, 10);
+
+      canvas.getContext('2d')?.fillRect(0, 0, 10, 10);
+
+      const blob = await canvas.convertToBlob({ type: 'image/webp' });
+
+      vi.spyOn(window, 'fetch').mockResolvedValueOnce(
+        Response.json({ data: [{ b64_json: (await blob.bytes()).toBase64() }] }),
+      );
+      prefs.apiKeys = { openai: `sk-${'a'.repeat(48)}` };
+
+      const { onSelect } = await renderDialog({
+        draft: { originalEntry: undefined, files: {} },
+        accept: 'image/png',
+      });
+
+      const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+      await dialog.getByRole('option', { name: 'AI', exact: true }).click();
+      await dialog.getByRole('textbox', { name: 'Describe the image you want' }).fill('A cat');
+      await dialog.getByRole('button', { name: 'Generate' }).click();
+      await dialog.getByRole('button', { name: 'Done' }).click();
+      await dialog.getByRole('button', { name: 'Insert' }).click();
+      await vi.waitFor(() =>
+        expect(onSelect).toHaveBeenCalledWith([
+          expect.objectContaining({ file: expect.objectContaining({ type: 'image/png' }) }),
+        ]),
+      );
+    });
+
+    test('shows the image even if a search has been made', async () => {
+      await renderDialog({ draft: { originalEntry: undefined, files: {} } });
+      await waitForGrid(2);
+      await page.getByRole('searchbox', { name: 'Search for Images' }).fill('b.png');
+      await waitForGrid(1);
+      await createQRCode();
+      await waitForGrid(3);
+    });
+
+    describe('with a file with the same name', () => {
+      beforeEach(() => {
+        const name = 'qr-code-20261216-120000.svg';
+
+        vi.mocked(getTimestampFileName).mockReturnValue(name.replace('qr-code-', ''));
+        setAssets([
+          createMockAsset({
+            name,
+            file: new File(['<svg/>'], name, { type: 'image/svg+xml' }),
+            asset: { kind: 'image', folder: globalAssetFolder.current },
+          }),
+        ]);
+      });
+
+      test('keeps the image if the user declines to replace the file', async () => {
+        await renderDialog({ draft: { originalEntry: undefined, files: {} } });
+        await waitForGrid(1);
+
+        const dialog = await createQRCode();
+
+        await expect.poll(() => !!duplicatesRequest.current).toBe(true);
+        duplicatesRequest.current?.respond(undefined);
+
+        await expect
+          .element(dialog.getByRole('option', { name: 'QR Code' }))
+          .toHaveAttribute('aria-selected', 'true');
+        await expect.element(dialog.getByRole('img', { name: 'QR Code Preview' })).toBeVisible();
+        await expect.element(dialog.getByRole('button', { name: 'Done' })).toBeEnabled();
+      });
+
+      test('does nothing if the dialog is closed before the user answers', async () => {
+        const { props } = await renderDialog({ draft: { originalEntry: undefined, files: {} } });
+
+        await waitForGrid(1);
+
+        const dialog = await createQRCode();
+
+        await expect.poll(() => !!duplicatesRequest.current).toBe(true);
+        props.open = false;
+        await expect.element(dialog).not.toBeInTheDocument();
+        duplicatesRequest.current?.respond(true);
+        await expect.poll(() => !!duplicatesRequest.current).toBe(false);
+        await sleep(100);
+
+        // The image is gone
+        props.open = true;
+        await dialog.getByRole('option', { name: 'Global Assets' }).click();
+        await waitForGrid(1);
+        await expect.element(dialog.getByRole('button', { name: 'Insert' })).toBeDisabled();
+        await dialog.getByRole('option', { name: 'QR Code' }).click();
+        await expect.element(dialog.getByRole('textbox', { name: /QR code/ })).toHaveValue('');
+      });
+    });
+
+    describe('with a cloud storage service only', () => {
+      const props = {
+        assetLibraryFolderMap: { global: { folder: undefined, enabled: false } },
+        draft: { originalEntry: undefined, files: {} },
+      };
+
+      test('goes back to the image if the upload fails', async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        const upload = vi
+          .fn(async (/** @type {File[]} */ files) =>
+            files.map((f) => createMockExternalAsset({ fileName: f.name })),
+          )
+          .mockRejectedValueOnce(new Error('offline'));
+
+        await renderDialog(props, { upload });
+
+        const dialog = await createQRCode();
+
+        await expect
+          .element(dialog.getByRole('option', { name: 'QR Code' }))
+          .toHaveAttribute('aria-selected', 'true');
+        await expect.element(dialog.getByRole('img', { name: 'QR Code Preview' })).toBeVisible();
+        expect(upload).toHaveBeenCalledOnce();
+        expect(error).toHaveBeenCalled();
+
+        // Try again
+        await dialog.getByRole('button', { name: 'Done' }).click();
+        await expect.element(dialog.getByRole('button', { name: 'Insert' })).toBeEnabled();
+        await expect
+          .element(dialog.getByRole('option', { name: 'Test Cloud' }))
+          .toHaveAttribute('aria-selected', 'true');
+        expect(upload).toHaveBeenCalledTimes(2);
+        await dialog.getByRole('option', { name: 'QR Code' }).click();
+        await expect.element(dialog.getByRole('textbox', { name: /QR code/ })).toHaveValue('');
+      });
+
+      test('stays on the location the user has moved to in the meantime', async () => {
+        const { promise, reject } = /** @type {PromiseWithResolvers<any>} */ (
+          Promise.withResolvers()
+        );
+
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        const upload = vi.fn(() => promise);
+
+        await renderDialog(props, { upload });
+
+        const dialog = await createQRCode();
+
+        await vi.waitFor(() => expect(upload).toHaveBeenCalled());
+        await dialog.getByRole('option', { name: 'Enter URL' }).click();
+        reject(new Error('offline'));
+        await sleep(100);
+        await expect
+          .element(dialog.getByRole('option', { name: 'Enter URL' }))
+          .toHaveAttribute('aria-selected', 'true');
+      });
+    });
+
+    test('keeps the URL entered while the image is being uploaded', async () => {
+      const url = 'https://example.com/photos/cat.png';
+
+      const { promise, resolve } = /** @type {PromiseWithResolvers<any>} */ (
+        Promise.withResolvers()
+      );
+
+      const upload = vi.fn(() => promise);
+
+      const { onSelect } = await renderDialog(
+        {
+          assetLibraryFolderMap: { global: { folder: undefined, enabled: false } },
+          draft: { originalEntry: undefined, files: {} },
+        },
+        { upload },
+      );
+
+      const dialog = await createQRCode();
+
+      await vi.waitFor(() => expect(upload).toHaveBeenCalled());
+      await dialog.getByRole('option', { name: 'Enter URL' }).click();
+      await dialog.getByRole('textbox', { name: 'Enter URL of the image:' }).fill(url);
+      resolve([createMockExternalAsset({ fileName: 'qr-code.svg' })]);
+      await sleep(100);
+      await dialog.getByRole('button', { name: 'Insert' }).click();
+      await vi.waitFor(() => expect(onSelect).toHaveBeenCalledWith([{ url }]));
+    });
+
+    test('doesn’t turn the camera on again once the dialog is opened again', async () => {
+      const getUserMedia = vi
+        .spyOn(navigator.mediaDevices, 'getUserMedia')
+        .mockRejectedValue(new DOMException('', 'NotAllowedError'));
+
+      const { props } = await renderDialog();
+      const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+      await dialog.getByRole('option', { name: 'Camera' }).click();
+      await expect.element(dialog.getByRole('button', { name: 'Try Again' })).toBeVisible();
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect.element(dialog).not.toBeInTheDocument();
+
+      props.open = true;
+      await expect
+        .element(dialog.getByRole('option', { name: 'Global Assets' }))
+        .toHaveAttribute('aria-selected', 'true');
+      expect(getUserMedia).toHaveBeenCalledOnce();
+    });
+
+    test('isn’t offered if the field turns it off', async () => {
+      await renderDialog({
+        fieldConfig: {
+          name: 'image',
+          widget: 'image',
+          media_libraries: { image_creation: false },
+        },
+      });
+      await waitForGrid(2);
+      expect(page.getByRole('option', { name: 'QR Code' }).elements()).toHaveLength(0);
+    });
+  });
+
   test('lists the assets on a cloud storage service', async () => {
     const list = vi.fn().mockResolvedValue([createMockExternalAsset({ fileName: 'cloud.png' })]);
     const { onSelect } = await renderDialog({}, { list });
@@ -1338,6 +1626,22 @@ describe('SelectAssetsDialog', () => {
     await expect
       .element(page.getByRole('listbox', { name: 'Folders' }))
       .toMatchTextContent(/docs.*images/);
+  });
+
+  test('uploads pending files to a cloud storage service on a small screen', async () => {
+    const upload = vi.fn(async (/** @type {File[]} */ files) =>
+      files.map((f) => createMockExternalAsset({ fileName: f.name })),
+    );
+
+    env.isSmallScreen = true;
+    await renderDialog(
+      {
+        assetLibraryFolderMap: { global: { folder: undefined, enabled: false } },
+        pendingFiles: [await createMockImageFile({ name: 'pending.png' })],
+      },
+      { upload },
+    );
+    await expect.poll(() => upload.mock.calls.length).toBe(1);
   });
 
   test('shows the credit for a stock photo service', async () => {
