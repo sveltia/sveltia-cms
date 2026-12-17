@@ -21,6 +21,7 @@
     findFieldLocation,
     getChildListKey,
     getFieldChildren,
+    getFieldListItems,
     getFieldTreeOptions,
     removeField,
   } from '$lib/services/config/editor/field-tree';
@@ -32,6 +33,7 @@
     getFieldTypeDocsURL,
     getFieldTypeIcon,
     getFieldTypeOptions,
+    isPropertyItem,
   } from '$lib/services/config/editor/field-types';
   import {
     extractFieldset,
@@ -87,11 +89,16 @@
   // The list holding the selected item, or the top-level one
   const currentList = $derived(listLocation ? listLocation.list : holder.fields);
   const isCurrentTypeList = $derived(listLocation?.key === 'types');
-  const extractableItems = $derived(getExtractableItems(currentList, isCurrentTypeList));
+  // The properties of an SEO field aren’t fields, so they can’t go to a fieldset
+  const extractableItems = $derived(
+    getExtractableItems(currentList, isCurrentTypeList).filter(
+      (item) => !isPropertyItem(listLocation?.parent ?? holder, item),
+    ),
+  );
   const availableFieldsets = $derived(
     adding
       ? getAvailableFieldsets(config, {
-          list: adding.parent[adding.key],
+          list: getFieldListItems(adding.parent, adding.key),
           isType: adding.key === 'types',
           currentName: fieldsetName,
         })
@@ -317,7 +324,7 @@
 <AddFieldDialog
   bind:open={showAddDialog}
   isType={adding?.key === 'types'}
-  siblings={resolveIncludes(config, adding?.parent[adding.key])}
+  siblings={resolveIncludes(config, adding && getFieldListItems(adding.parent, adding.key))}
   fieldsets={availableFieldsets}
   onAdd={({ name, label, type }) => {
     addItem(createField({ name, label, type, isType: adding?.key === 'types' }));

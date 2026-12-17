@@ -3,7 +3,7 @@
   A form editing the options of an object in the configuration whose value is a single string,
   number or boolean, or a list of strings, built from the JSON schema bundled with the app. An
   option holding an object of its own, like `i18n`, gets a nested form, and one listing the
-  properties of an image gets a list of them. Every other option is left as it is.
+  properties of an image or a page gets a list of them. Every other option is left as it is.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
@@ -27,7 +27,7 @@
     toLinesValue,
     toSelectValue,
   } from '$lib/services/config/editor/option-values';
-  import { isPropertyList } from '$lib/services/config/editor/properties';
+  import { getUnusedOptions, isPropertyList } from '$lib/services/config/editor/properties';
   import {
     getSchemaFormOptions,
     hasSchemaFormOptions,
@@ -166,7 +166,12 @@
                 }}
               >
                 {#snippet options(item)}
-                  <SchemaForm definitionName={definition} target={item} depth={depth + 1} />
+                  <SchemaForm
+                    definitionName={definition}
+                    target={item}
+                    exclude={getUnusedOptions(item, /** @type {string[]} */ (choices))}
+                    depth={depth + 1}
+                  />
                 {/snippet}
               </PropertiesInput>
             {:else if kind === 'choice'}

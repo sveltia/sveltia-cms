@@ -7,6 +7,7 @@ import {
   getChildListKey,
   getFieldChildList,
   getFieldChildren,
+  getFieldListItems,
   getFieldTreeOptions,
   removeField,
 } from './field-tree';
@@ -421,5 +422,54 @@ describe('getFieldTreeOptions()', () => {
       'types',
       'field',
     ]);
+  });
+});
+
+describe('an SEO field, which has properties along with ordinary fields', () => {
+  const creator = { name: 'creator', widget: 'string' };
+  const include = { include: 'social' };
+
+  test('only has the fields and fieldsets in the tree', () => {
+    const item = {
+      name: 'seo',
+      widget: 'seo',
+      fields: ['title', { name: 'metaDescription', property: 'description' }, creator, include],
+    };
+
+    const node = { item, isType: false };
+
+    expect(getFieldChildren(node).map((child) => child.item)).toEqual([creator, include]);
+    // Their position in the whole list is what changes
+    expect(getFieldChildList(node)).toBe(item.fields);
+    expect(getChildListKey(node)).toBe('fields');
+    expect(getFieldChildren({ item: { name: 'seo', widget: 'seo' }, isType: false })).toEqual([]);
+    // The whole list goes in the settings form as well
+    expect(getFieldTreeOptions(node)).not.toContain('fields');
+  });
+
+  test('keeps the default properties when a field is added', () => {
+    const seo = { name: 'seo', widget: 'seo' };
+
+    addField(seo, 'fields', { ...creator });
+    expect(seo).toHaveProperty('fields', ['title', 'description', creator]);
+
+    // An empty list means the default properties as well
+    const empty = { name: 'seo', widget: 'seo', fields: [] };
+
+    expect(getFieldListItems(empty, 'fields')).toEqual(['title', 'description']);
+    addField(empty, 'fields', { ...include });
+    expect(empty).toHaveProperty('fields', ['title', 'description', include]);
+    expect(getFieldListItems(empty, 'fields')).toBe(empty.fields);
+    // The default properties themselves aren’t changed
+    expect(getFieldListItems({ widget: 'seo' }, 'fields')).toEqual(['title', 'description']);
+    expect(getFieldListItems({ widget: 'object' }, 'fields')).toBeUndefined();
+  });
+
+  test('goes back to the default properties when it’s left without anything', () => {
+    const item = { ...creator };
+    const seo = { name: 'seo', widget: 'seo', fields: [item] };
+
+    expect(removeField({ fields: [seo] }, item)).toBe(true);
+    expect(seo).toEqual({ name: 'seo', widget: 'seo' });
   });
 });

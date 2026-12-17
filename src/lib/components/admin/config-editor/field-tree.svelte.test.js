@@ -634,4 +634,73 @@ describe('FieldTree', () => {
     await expect.poll(() => holder.fields[3].types[0]).toEqual({ include: 'blocks' });
     expect(getNames(config.fieldsets.blocks)).toEqual(['hero']);
   });
+
+  test('takes the default properties of an SEO field into account', async () => {
+    const { holder } = await renderTree(
+      { name: 'posts', fields: [{ name: 'seo', widget: 'seo' }] },
+      {
+        meta: [{ name: 'description', widget: 'text' }],
+        social: [{ name: 'creator', widget: 'string' }],
+      },
+    );
+
+    await selectItem('seo seo');
+    await addSubfield.click();
+
+    const dialog = page.getByRole('dialog', { name: 'Add Field' });
+
+    // The other fieldset has a field named like one of the properties
+    await dialog.getByRole('radio', { name: 'Fieldset' }).click();
+    await dialog.getByRole('combobox', { name: 'Fieldset' }).click();
+    await expect.poll(() => page.getByRole('option').elements()).toHaveLength(1);
+    await page.getByRole('option', { name: 'social' }).click();
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect
+      .poll(() => holder.fields[0].fields)
+      .toEqual(['title', 'description', { include: 'social' }]);
+  });
+
+  test('edits the ordinary fields of an SEO field, not its properties', async () => {
+    const { holder, config } = await renderTree({
+      name: 'posts',
+      fields: [
+        {
+          name: 'seo',
+          widget: 'seo',
+          fields: ['title', { name: 'noindex' }, { name: 'creator', widget: 'string' }],
+        },
+      ],
+    });
+
+    await expect.element(getItem('creator string')).toBeInTheDocument();
+    await expect.element(getItem('noindex string')).not.toBeInTheDocument();
+
+    // A name one of the properties has is taken
+    await selectItem('seo seo');
+    await addSubfield.click();
+
+    const addDialog = page.getByRole('dialog', { name: 'Add Field' });
+
+    await addDialog.getByRole('textbox', { name: 'Name' }).fill('title');
+    await addDialog.getByRole('button', { name: 'Add' }).click();
+    await expect.element(addDialog.getByRole('alert')).toBeVisible();
+    await addDialog.getByRole('textbox', { name: 'Name' }).fill('card');
+    await addDialog.getByRole('button', { name: 'Add' }).click();
+    await expect.poll(() => holder.fields[0].fields.at(-1).name).toBe('card');
+    await expect.element(getItem('card string')).toHaveAttribute('aria-selected', 'true');
+
+    // Only the fields can be moved to a fieldset
+    await page.getByRole('button', { name: 'Extract to Fieldset' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Extract to Fieldset' });
+
+    await expect.poll(() => dialog.getByRole('checkbox').elements()).toHaveLength(2);
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('social');
+    await dialog.getByRole('checkbox', { name: 'creator' }).click();
+    await dialog.getByRole('button', { name: 'Extract' }).click();
+    await expect
+      .poll(() => holder.fields[0].fields)
+      .toEqual(['title', { name: 'noindex' }, { include: 'social' }]);
+    expect(getNames(config.fieldsets.social)).toEqual(['creator', 'card']);
+  });
 });

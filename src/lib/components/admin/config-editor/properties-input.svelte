@@ -1,7 +1,8 @@
 <!--
   @component
-  The input of an option listing the properties of an image, like the `fields` option of an Image
-  field: a list to add, reorder and remove properties in, and the options of the one selected.
+  The input of an option listing the properties of an image or a page, like the `fields` option of
+  an Image or SEO field: a list to add, reorder and remove properties in, and the options of the one
+  selected. The fields and fieldsets an SEO field can also have are edited in the field tree.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
@@ -21,6 +22,7 @@
     customizeItem,
     getAvailableProperties,
     getItemName,
+    isFieldItem,
   } from '$lib/services/config/editor/properties';
 
   /**
@@ -71,10 +73,11 @@
     if (items.length) {
       items.push(property);
     } else {
-      onChange(createPropertyList(property));
+      onChange(createPropertyList(property, /** @type {string[]} */ (properties)));
     }
 
-    selectedIndex = items.length - 1;
+    // It’s not the last one if it’s among those the new list starts with
+    selectedIndex = items.lastIndexOf(property);
   };
 </script>
 
@@ -135,7 +138,9 @@
       {/each}
     </Listbox>
   {/if}
-  {#if selected !== undefined}
+  {#if selected !== undefined && isFieldItem(selected)}
+    <p>{_('config_editor.edit_in_field_list')}</p>
+  {:else if selected !== undefined}
     {#key selectedIndex}
       <div role="none" class="choice">
         <code id="{formId}-label">{selectedName}</code>

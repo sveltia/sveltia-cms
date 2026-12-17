@@ -6,8 +6,13 @@ import {
   getAvailableProperties,
   getItemName,
   getItemProperty,
+  getUnusedOptions,
+  isFieldItem,
   isPropertyList,
 } from './properties';
+
+const IMAGE_PROPERTIES = ['src', 'alt', 'title'];
+const SEO_PROPERTIES = ['title', 'description', 'image', 'noindex'];
 
 describe('isPropertyList()', () => {
   test('accepts a list of names and objects, or no list', () => {
@@ -28,6 +33,28 @@ describe('getItemProperty() and getItemName()', () => {
     expect(getItemName({ property: 'src' })).toBe('src');
     expect(getItemProperty({})).toBe('');
     expect(getItemName({})).toBe('');
+    expect(getItemName({ include: 'social' })).toBe('social');
+  });
+});
+
+describe('isFieldItem()', () => {
+  test('tells a field or a fieldset from a property', () => {
+    expect(isFieldItem({ name: 'creator', widget: 'string' })).toBe(true);
+    expect(isFieldItem({ include: 'social' })).toBe(true);
+    expect(isFieldItem({ name: 'metaTitle', property: 'title' })).toBe(false);
+    expect(isFieldItem('title')).toBe(false);
+  });
+});
+
+describe('getUnusedOptions()', () => {
+  test('lists the options another property of an SEO field is for', () => {
+    expect(getUnusedOptions({ name: 'metaTitle', property: 'title' }, SEO_PROPERTIES)).toEqual([
+      'fields',
+      'media_folder',
+      'public_folder',
+    ]);
+    expect(getUnusedOptions({ name: 'image' }, SEO_PROPERTIES)).toEqual(['length', 'fallback']);
+    expect(getUnusedOptions({ name: 'alt' }, IMAGE_PROPERTIES)).toEqual([]);
   });
 });
 
@@ -41,8 +68,17 @@ describe('getAvailableProperties()', () => {
 
 describe('createPropertyList()', () => {
   test('starts with the image itself', () => {
-    expect(createPropertyList('alt')).toEqual(['src', 'alt']);
-    expect(createPropertyList('src')).toEqual(['src']);
+    expect(createPropertyList('alt', IMAGE_PROPERTIES)).toEqual(['src', 'alt']);
+    expect(createPropertyList('src', IMAGE_PROPERTIES)).toEqual(['src']);
+  });
+
+  test('keeps the default properties of an SEO field', () => {
+    expect(createPropertyList('noindex', SEO_PROPERTIES)).toEqual([
+      'title',
+      'description',
+      'noindex',
+    ]);
+    expect(createPropertyList('title', SEO_PROPERTIES)).toEqual(['title', 'description']);
   });
 });
 

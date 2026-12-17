@@ -14,7 +14,7 @@ import { isSeoPropertyName } from '$lib/services/contents/fields/seo/properties'
  * Properties of an SEO field without the `fields` option.
  * @type {SeoPropertyName[]}
  */
-const DEFAULT_PROPERTIES = ['title', 'description'];
+export const DEFAULT_SEO_PROPERTIES = ['title', 'description'];
 
 /**
  * Options of each property’s subfield that make up its input, along with the default of the
@@ -110,7 +110,7 @@ const createSubfields = (items, fieldI18n) => {
  */
 export const expandSeoField = ({ widget: _widget, fields, ...rest }) => {
   // Anything but a list is reported against the JSON schema
-  const items = Array.isArray(fields) && fields.length ? fields : DEFAULT_PROPERTIES;
+  const items = Array.isArray(fields) && fields.length ? fields : DEFAULT_SEO_PROPERTIES;
 
   return /** @type {any} */ ({
     ...rest,

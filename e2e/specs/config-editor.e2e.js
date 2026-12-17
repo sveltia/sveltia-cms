@@ -259,6 +259,51 @@ test.describe('test backend', () => {
     });
   });
 
+  test('edits the properties of an SEO field and a field along with them', async ({
+    cms,
+    page,
+  }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await page.getByRole('tab', { name: 'Collections' }).click();
+    await page.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
+    await page.getByRole('button', { name: 'Add Field' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Add Field' });
+
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('seo');
+    await dialog.getByRole('combobox', { name: 'Field Type' }).click();
+    await page.getByRole('option', { name: 'seo', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect(dialog).toBeHidden();
+
+    const properties = page.getByRole('group', { name: 'fields', exact: true });
+
+    // The default properties are kept
+    await properties.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('menuitem', { name: 'noindex', exact: true }).click();
+    await expect(properties.getByRole('option')).toHaveText([/title/, /description/, /noindex/]);
+
+    // An ordinary field goes under the SEO field in the tree
+    await page.getByRole('button', { name: 'Add Subfield' }).click();
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('creator');
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('treeitem', { name: 'creator string' })).toBeVisible();
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    expect(parse((await cms.readRepo())[CONFIG_PATH]).collections[0].fields).toContainEqual({
+      name: 'seo',
+      widget: 'seo',
+      fields: ['title', 'description', 'noindex', { name: 'creator', widget: 'string' }],
+    });
+  });
+
   test('keeps the changes when the user leaves the section and comes back', async ({
     cms,
     page,

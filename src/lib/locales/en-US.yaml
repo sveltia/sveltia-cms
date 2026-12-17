@@ -3312,9 +3312,11 @@ config_editor:
   fieldset_description: The fields of this fieldset are defined in the Fieldsets tab. Changing them applies wherever the fieldset is included.
   fieldset_missing: This fieldset is not defined.
   edit_fieldset: Edit Fieldset
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: To edit this item, select it in the list of fields.
   # Fieldsets tab
   fieldsets: Fieldsets
-  fieldsets_description: A fieldset is a set of fields that can be included in any collection or file, or in a List or Object field.
+  fieldsets_description: A fieldset is a set of fields that can be included in any collection or file, or in a List, Object or SEO field.
   no_fieldsets: There are no fieldsets.
   add_fieldset: Add Fieldset
   rename_fieldset: Rename Fieldset

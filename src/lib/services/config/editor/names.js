@@ -1,5 +1,6 @@
 /**
- * Get the names of the items of lists, skipping those without one.
+ * Get the names of the items of lists, skipping those without one. An item can be a name itself,
+ * like a property of an SEO field.
  * @param {any[][]} lists Lists.
  * @returns {Set<string>} Names.
  */
@@ -7,7 +8,7 @@ export const getTakenNames = (lists) =>
   new Set(
     lists
       .flat()
-      .map((item) => item?.name)
+      .map((item) => (typeof item === 'string' ? item : item?.name))
       .filter((name) => typeof name === 'string'),
   );
 

@@ -11,6 +11,8 @@ describe('getTakenNames()', () => {
       ]),
     ).toEqual(new Set(['a', 'b']));
     expect(getTakenNames([])).toEqual(new Set());
+    // Properties of an SEO field
+    expect(getTakenNames([['title', { name: 'creator' }]])).toEqual(new Set(['title', 'creator']));
   });
 });
 

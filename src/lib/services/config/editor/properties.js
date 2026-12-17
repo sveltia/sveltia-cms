@@ -1,11 +1,14 @@
 import { isObject } from '@sveltia/utils/object';
 
+import { isFieldsetInclude } from '$lib/services/config/fieldsets';
 import { getItemPropertyName } from '$lib/services/config/image-fields';
+import { DEFAULT_SEO_PROPERTIES, isOrdinaryField } from '$lib/services/config/seo-fields';
 
 /**
- * Item of the option listing the properties of an image: the `fields` option of an Image field, or
- * the `image_fields` option of a RichText or Markdown field. It’s the name of a property, or an
- * object to give it options.
+ * Item of the option listing the properties of an image or a page: the `fields` option of an Image
+ * or SEO field, or the `image_fields` option of a RichText or Markdown field. It’s the name of a
+ * property, or an object to give it options. An SEO field can also have ordinary fields, and
+ * includes of fieldsets.
  * @typedef {string | Record<string, any>} PropertyItem
  */
 
@@ -13,6 +16,25 @@ import { getItemPropertyName } from '$lib/services/config/image-fields';
  * Property an image can’t do without, which every list has to have.
  */
 const REQUIRED_PROPERTY = 'src';
+
+/**
+ * Options that only some of the properties of an SEO field use.
+ * @type {Record<string, string[]>}
+ */
+const SEO_OPTION_PROPERTIES = {
+  length: ['title', 'description'],
+  fallback: ['title', 'description'],
+  fields: ['image'],
+  media_folder: ['image'],
+  public_folder: ['image'],
+};
+
+/**
+ * Check whether a list of properties is that of an image, as opposed to a page.
+ * @param {string[]} properties All the properties that can be listed.
+ * @returns {boolean} Result.
+ */
+const isImageList = (properties) => properties.includes(REQUIRED_PROPERTY);
 
 /**
  * Check whether the value of the option can be edited: it’s left out, or a list of names and
@@ -33,12 +55,26 @@ export const getItemProperty = (item) =>
   /** @type {string | undefined} */ (getItemPropertyName(item)) ?? '';
 
 /**
+ * Check whether an item is a field or a fieldset rather than a property, so it’s edited in the
+ * field tree.
+ * @param {PropertyItem} item Item.
+ * @returns {boolean} Result.
+ */
+export const isFieldItem = (item) => isOrdinaryField(item) || isFieldsetInclude(item);
+
+/**
  * Get the name an item is listed under, which is what it’s saved under.
  * @param {PropertyItem} item Item.
- * @returns {string} Name, or that of the property while the object has none.
+ * @returns {string} Name, or that of the property while the object has none, or the name of the
+ * fieldset for an include.
  */
-export const getItemName = (item) =>
-  typeof item === 'string' ? item : item.name || getItemProperty(item);
+export const getItemName = (item) => {
+  if (typeof item === 'string') {
+    return item;
+  }
+
+  return isFieldsetInclude(item) ? item.include : item.name || getItemProperty(item);
+};
 
 /**
  * Get the properties that can be added to a list, which can have each only once.
@@ -53,11 +89,31 @@ export const getAvailableProperties = (items, properties) => {
 };
 
 /**
- * Get a new list with the given property, which comes after the image itself.
+ * Get a new list with the given property. The image itself always comes first in the list of an
+ * image, and a page keeps the properties it has by default.
  * @param {string} property Property.
+ * @param {string[]} properties All the properties that can be listed.
  * @returns {PropertyItem[]} List.
  */
-export const createPropertyList = (property) => [...new Set([REQUIRED_PROPERTY, property])];
+export const createPropertyList = (property, properties) => [
+  ...new Set([
+    ...(isImageList(properties) ? [REQUIRED_PROPERTY] : DEFAULT_SEO_PROPERTIES),
+    property,
+  ]),
+];
+
+/**
+ * Get the options that have no effect on a property, so they’re left out of its form.
+ * @param {PropertyItem} item Item.
+ * @param {string[]} properties All the properties that can be listed.
+ * @returns {string[]} Option names.
+ */
+export const getUnusedOptions = (item, properties) =>
+  isImageList(properties)
+    ? []
+    : Object.keys(SEO_OPTION_PROPERTIES).filter(
+        (option) => !SEO_OPTION_PROPERTIES[option].includes(getItemProperty(item)),
+      );
 
 /**
  * Turn an item into an object, to give the property options, or back into its name. An object whose

@@ -16,8 +16,8 @@ import { getDefinitionName, getSchemaDefinitions } from '$lib/services/config/ed
  * `false` for a boolean, see {@link getSelectValues}, a multi-line text input for a list of
  * strings, one per line, a form of its own for an object, or a list to choose from that also
  * offers an object, which then gets a form of its own, like the `i18n` option of a collection,
- * which is `true`, `false` or an object, or a list of image properties, each a name or an object,
- * like the `fields` option of an Image field.
+ * which is `true`, `false` or an object, or a list of properties, each a name or an object, like
+ * the `fields` option of an Image or SEO field.
  * @property {string[]} [values] Values to choose from. `select`, `choice` and `properties` only. A
  * boolean is offered as `true` and `false`.
  * @property {boolean} [integer] Whether the number has to be an integer. `number` only.
@@ -128,7 +128,8 @@ const getChoiceValues = (schemas, definitions) => {
 
 /**
  * Get the input to offer for a list whose items are each one of the given names or an object with
- * options, like the properties of an image.
+ * options, like the properties of an image. The list of an SEO field can have fields as well, so
+ * the object is told by its `property` option there.
  * @param {Record<string, any>} schema Schema, already resolved.
  * @param {Record<string, any>} definitions Definitions of the JSON schema.
  * @returns {SchemaFormInput | undefined} Input, or `undefined` if the schema isn’t such a list.
@@ -136,15 +137,24 @@ const getChoiceValues = (schemas, definitions) => {
 const getPropertiesInput = ({ type, items }, definitions) => {
   const branches = type === 'array' ? items?.anyOf : undefined;
 
-  if (!Array.isArray(branches) || branches.length !== 2) {
+  if (!Array.isArray(branches) || branches.length < 2) {
     return undefined;
   }
 
-  const [names, options] = branches;
-  // eslint-disable-next-line no-use-before-define
-  const input = getSchemaInput(names, definitions);
+  const [input] = branches
+    // eslint-disable-next-line no-use-before-define
+    .map((branch) => getSchemaInput(branch, definitions))
+    .filter((branchInput) => branchInput?.kind === 'select');
 
-  return input?.kind === 'select' && isObjectDefinition(options, definitions)
+  const options = branches.find(
+    (branch) =>
+      isObjectDefinition(branch, definitions) &&
+      (branches.length === 2 ||
+        'property' in
+          /** @type {Record<string, any>} */ (resolveSchema(branch, definitions)).properties),
+  );
+
+  return input && options
     ? { kind: 'properties', values: input.values, definition: getDefinitionName(options.$ref) }
     : undefined;
 };

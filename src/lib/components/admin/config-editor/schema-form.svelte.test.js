@@ -78,6 +78,33 @@ const SCHEMA = {
         },
       },
     },
+    Page: {
+      properties: {
+        fields: {
+          type: 'array',
+          items: {
+            anyOf: [
+              { $ref: '#/definitions/AnyField' },
+              { $ref: '#/definitions/PageName' },
+              { $ref: '#/definitions/PageProperty' },
+              { $ref: '#/definitions/Include' },
+            ],
+          },
+        },
+      },
+    },
+    AnyField: { anyOf: [{ $ref: '#/definitions/Property' }] },
+    PageName: { enum: ['title', 'description', 'image', 'noindex'] },
+    PageProperty: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        property: { $ref: '#/definitions/PageName' },
+        fallback: { type: 'string' },
+        media_folder: { type: 'string' },
+      },
+    },
+    Include: { type: 'object', properties: { include: { type: 'string' } } },
     Name: { enum: ['src', 'alt', 'title'] },
     Property: {
       type: 'object',
@@ -545,6 +572,47 @@ describe('SchemaForm', () => {
     }
 
     expect(target).toEqual({});
+  });
+
+  test('edits a list of SEO properties, which can have fields as well', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({});
+
+    await render(SchemaForm, { props: { definitionName: 'Page', target } });
+
+    const group = page.getByRole('group', { name: 'fields', exact: true });
+
+    // The default properties are kept, and the one added is selected wherever it is
+    await group.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('menuitem', { name: 'title' }).click();
+    await expect.poll(() => target.fields).toEqual(['title', 'description']);
+    await expect
+      .element(group.getByRole('option', { name: 'title' }))
+      .toHaveAttribute('aria-selected', 'true');
+
+    // Only the options the property uses are shown
+    await group.getByRole('combobox', { name: 'title' }).click();
+    await page.getByRole('option', { name: 'Custom' }).click();
+    await group.getByRole('textbox', { name: 'fallback' }).fill('heading');
+    expect(group.getByRole('textbox', { name: 'media_folder' }).elements()).toHaveLength(0);
+    await expect
+      .poll(() => target.fields)
+      .toEqual([{ name: 'title', fallback: 'heading' }, 'description']);
+
+    // A field and a fieldset are edited elsewhere
+    target.fields.push({ name: 'creator', widget: 'string' }, { include: 'social' });
+
+    await group.getByRole('option', { name: 'creator' }).click();
+    await expect.element(group.getByText(/select it in the list of fields/)).toBeVisible();
+    expect(group.getByRole('combobox').elements()).toHaveLength(0);
+    await group.getByRole('option', { name: 'social' }).click();
+    await expect.element(group.getByText(/select it in the list of fields/)).toBeVisible();
+    await group.getByRole('button', { name: 'Move Up' }).click();
+    await expect
+      .poll(() => target.fields.slice(2))
+      .toEqual([{ include: 'social' }, { name: 'creator', widget: 'string' }]);
   });
 
   test('lets a blank image property be deleted', async () => {

@@ -3198,9 +3198,11 @@ config_editor:
   fieldset_description: このフィールドセットのフィールドは、［フィールドセット］タブで定義されています。変更は、フィールドセットが参照されているすべての場所に適用されます。
   fieldset_missing: このフィールドセットは定義されていません。
   edit_fieldset: フィールドセットを編集
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: この項目を編集するには、フィールドの一覧で選択してください。
   # Fieldsets tab
   fieldsets: フィールドセット
-  fieldsets_description: フィールドセットは、コレクションやファイル、List フィールドや Object フィールドで参照できるフィールドの集まりです。
+  fieldsets_description: フィールドセットは、コレクションやファイル、List、Object、SEO フィールドで参照できるフィールドの集まりです。
   no_fieldsets: フィールドセットはありません。
   add_fieldset: フィールドセットを追加
   rename_fieldset: フィールドセットの名前を変更

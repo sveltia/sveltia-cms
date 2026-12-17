@@ -4,11 +4,14 @@ import {
   fitFieldOptions,
   getChildKind,
   getFieldType,
+  isPropertyItem,
+  PROPERTY_LIST_FIELD_TYPES,
 } from '$lib/services/config/editor/field-types';
 import { checkNewName, getTakenNames } from '$lib/services/config/editor/names';
 import { isFieldsetInclude } from '$lib/services/config/fieldsets';
 import { isValidName } from '$lib/services/config/parser/utils/validator';
-import { PARENT_FIELD_TYPES } from '$lib/services/contents/fields';
+import { DEFAULT_SEO_PROPERTIES } from '$lib/services/config/seo-fields';
+import { FIELD_HOLDER_TYPES } from '$lib/services/contents/fields';
 
 /**
  * @import { FieldNode } from '$lib/services/config/editor/field-types';
@@ -36,20 +39,21 @@ const FIELD_TREE_OPTIONS = ['widget', 'fields', 'types', 'field'];
 
 /**
  * Get the options of a node to leave out of its settings form, as the field tree handles them. The
- * `fields` option of an Image field lists the properties of the image rather than subfields, so it
- * goes in the form.
+ * `fields` option of an Image or SEO field lists its properties, so it goes in the form. The field
+ * tree also has the ordinary fields listed along with the properties of an SEO field.
  * @param {FieldNode} node Node.
  * @returns {string[]} Option names.
  */
 export const getFieldTreeOptions = ({ item, isType }) =>
-  !isType && getFieldType(item) === 'image'
+  !isType && PROPERTY_LIST_FIELD_TYPES.includes(getFieldType(item))
     ? FIELD_TREE_OPTIONS.filter((key) => key !== 'fields')
     : FIELD_TREE_OPTIONS;
 
 /**
  * Get the children of a node in the field tree.
  * @param {FieldNode} node Node.
- * @returns {FieldNode[]} Children: the subfields, or the variable types.
+ * @returns {FieldNode[]} Children: the subfields, or the variable types. The properties of an SEO
+ * field are left out, as they go in its settings form.
  */
 export const getFieldChildren = (node) => {
   const { item } = node;
@@ -60,7 +64,7 @@ export const getFieldChildren = (node) => {
   }
 
   return /** @type {any[]} */ (kind ? item[kind] : [])
-    .filter(isObject)
+    .filter((child) => isObject(child) && !isPropertyItem(item, child))
     .map((child) => ({ item: child, isType: kind === 'types' }));
 };
 
@@ -95,7 +99,7 @@ export const getChildListKey = (node) => {
 
   const kind = getChildKind(node);
 
-  if (kind === 'field' || (!node.isType && !PARENT_FIELD_TYPES.includes(getFieldType(node.item)))) {
+  if (kind === 'field' || (!node.isType && !FIELD_HOLDER_TYPES.includes(getFieldType(node.item)))) {
     return undefined;
   }
 
@@ -149,6 +153,15 @@ export const checkNewFieldName = (name, siblings) =>
   checkNewName(name, { takenNames: getTakenNames([siblings ?? []]), isValid: isValidName });
 
 /**
+ * Get the items a list has, including the default properties of an SEO field without any.
+ * @param {Record<string, any>} holder Collection, file or field holding the list.
+ * @param {'fields' | 'types'} key Key of the list.
+ * @returns {any} Items, or the value as is if it’s not a list.
+ */
+export const getFieldListItems = (holder, key) =>
+  holder.widget === 'seo' && !holder[key]?.length ? DEFAULT_SEO_PROPERTIES : holder[key];
+
+/**
  * Add a field or variable type to a node, or to the top level.
  * @param {Record<string, any>} holder Collection, file or field holding the list.
  * @param {'fields' | 'types'} key Key of the list.
@@ -157,8 +170,11 @@ export const checkNewFieldName = (name, siblings) =>
  * holder is a state: its proxy.
  */
 export const addField = (holder, key, item) => {
-  if (!Array.isArray(holder[key])) {
-    holder[key] = [];
+  if (!Array.isArray(holder[key]) || !holder[key].length) {
+    const items = getFieldListItems(holder, key);
+
+    // A copy, as the default properties are shared
+    holder[key] = Array.isArray(items) ? [...items] : [];
   }
 
   holder[key].push(item);
@@ -174,7 +190,7 @@ export const addField = (holder, key, item) => {
 /**
  * Remove a field or variable type from the tree. Removing the single subfield, or the last of the
  * subfields or variable types, of a List field makes it a simple list, as an empty list of them is
- * an error.
+ * an error. An SEO field left without anything goes back to its default properties.
  * @param {Record<string, any>} holder Collection, collection file or singleton holding the fields.
  * @param {Record<string, any>} target Field or variable type.
  * @returns {boolean} Whether it was found and removed.
@@ -193,7 +209,7 @@ export const removeField = (holder, target) => {
   } else {
     location.list.splice(location.index, 1);
 
-    if (!location.list.length && getFieldType(parent) === 'list') {
+    if (!location.list.length && ['list', 'seo'].includes(getFieldType(parent))) {
       delete parent[key];
     }
   }

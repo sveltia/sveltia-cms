@@ -12,6 +12,7 @@ const DEFINITIONS = {
   Mode: { type: 'string', enum: ['simple', 'preview'] },
   Numbers: { enum: [1, 2] },
   Options: { type: 'object', properties: { a: { type: 'string' } } },
+  Property: { type: 'object', properties: { property: { $ref: '#/definitions/Mode' } } },
   Value: { type: ['string', 'number'] },
   Choice: { type: 'object', properties: { label: { type: 'string' } } },
   Thing: {
@@ -53,6 +54,34 @@ describe('getSchemaInput()', () => {
       values: ['simple', 'preview'],
       definition: 'Options',
     });
+
+    // The names can be put together from more than one list
+    expect(
+      getSchemaInput(
+        {
+          type: 'array',
+          items: {
+            anyOf: [
+              { anyOf: [{ $ref: '#/definitions/Mode' }, { type: 'string', const: 'link' }] },
+              { $ref: '#/definitions/Options' },
+            ],
+          },
+        },
+        DEFINITIONS,
+      ),
+    ).toEqual({
+      kind: 'properties',
+      values: ['simple', 'preview', 'link'],
+      definition: 'Options',
+    });
+
+    // Fields can be listed as well if the object names a property
+    expect(
+      getSchemaInput(
+        { type: 'array', items: { anyOf: [...items.anyOf, { $ref: '#/definitions/Property' }] } },
+        DEFINITIONS,
+      ),
+    ).toEqual({ kind: 'properties', values: ['simple', 'preview'], definition: 'Property' });
 
     // Any text, an object not described by a definition, or a third kind of item
     [

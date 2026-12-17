@@ -2,8 +2,10 @@ import { isObject } from '@sveltia/utils/object';
 
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
 import { DOCS_BASE_URL } from '$lib/services/app';
+import { isFieldItem } from '$lib/services/config/editor/properties';
 import { findMemberDefinition, getSchemaDefinitions } from '$lib/services/config/editor/schema';
-import { BUILTIN_FIELD_TYPES, PARENT_FIELD_TYPES } from '$lib/services/contents/fields';
+import { fitIncludedItem } from '$lib/services/config/fieldsets';
+import { BUILTIN_FIELD_TYPES, FIELD_HOLDER_TYPES } from '$lib/services/contents/fields';
 
 /**
  * Node of the field tree: a field, or a variable type of a List or Object field, or a fieldset
@@ -14,6 +16,13 @@ import { BUILTIN_FIELD_TYPES, PARENT_FIELD_TYPES } from '$lib/services/contents/
  */
 
 /**
+ * Field types whose `fields` option lists properties rather than subfields, though the list of an
+ * SEO field can have fields as well.
+ * @type {string[]}
+ */
+export const PROPERTY_LIST_FIELD_TYPES = ['image', 'seo'];
+
+/**
  * Get the type of a field. A field without one is a String field.
  * @param {Record<string, any>} field Field.
  * @returns {string} Field type.
@@ -22,18 +31,29 @@ export const getFieldType = (field) =>
   typeof field.widget === 'string' && field.widget ? field.widget : 'string';
 
 /**
+ * Check whether an item in the `fields` option of a field is a property rather than a field: a name
+ * or an object without a type in an SEO field, which lists its properties along with any ordinary
+ * fields.
+ * @param {Record<string, any>} holder Collection, file, field or variable type holding the list.
+ * @param {any} item Item of the list.
+ * @returns {boolean} Result.
+ */
+export const isPropertyItem = (holder, item) => holder.widget === 'seo' && !isFieldItem(item);
+
+/**
  * Get the kind of children a node in the field tree has: the variable types of a List or Object
  * field, the single subfield of a List field, or the subfields of any of them or of a variable
- * type. Only a list of variable types or subfields, or an object as the single subfield, counts,
- * and they’re looked for in that order, so the tree, the settings form and the editing functions
- * agree on what a field holds even when its options are invalid or conflicting.
+ * type, including the ordinary fields of an SEO field. Only a list of variable types or subfields,
+ * or an object as the single subfield, counts, and they’re looked for in that order, so the tree,
+ * the settings form and the editing functions agree on what a field holds even when its options are
+ * invalid or conflicting.
  * @param {FieldNode} node Node.
  * @returns {'types' | 'field' | 'fields' | undefined} Key of the children, or `undefined` if the
  * node has none, or can’t have any.
  */
 export const getChildKind = ({ item, isType }) => {
   if (!isType) {
-    if (!PARENT_FIELD_TYPES.includes(getFieldType(item))) {
+    if (!FIELD_HOLDER_TYPES.includes(getFieldType(item))) {
       return undefined;
     }
 
@@ -240,31 +260,56 @@ export const fitFieldOptions = (field) => {
 };
 
 /**
+ * Make the `fields` option of a field fit its new type if either type lists properties there. The
+ * fields are kept when both types can have them, without the properties of an SEO field.
+ * @param {Record<string, any>} field Field, still of the old type.
+ * @param {string} type New field type.
+ */
+const fitFieldList = (field, type) => {
+  const oldType = getFieldType(field);
+
+  if (
+    oldType === type ||
+    !PROPERTY_LIST_FIELD_TYPES.some((name) => [oldType, type].includes(name))
+  ) {
+    return;
+  }
+
+  const items =
+    [oldType, type].every((name) => FIELD_HOLDER_TYPES.includes(name)) &&
+    Array.isArray(field.fields)
+      ? field.fields
+          .filter((item) => !isPropertyItem(field, item))
+          .map((item) => fitIncludedItem(item, { widget: type }))
+      : [];
+
+  if (items.length) {
+    field.fields = items;
+  } else {
+    delete field.fields;
+  }
+};
+
+/**
  * Change the type of a field, removing the options the new type doesn’t take and adding those it
  * requires. Subfields and variable types are kept when the new type can have them.
  * @param {Record<string, any>} field Field.
  * @param {string} type New field type.
  */
 export const changeFieldType = (field, type) => {
-  const oldType = getFieldType(field);
-
-  // The `fields` option of an Image or SEO field lists its properties, not subfields
-  if (oldType !== type && ['image', 'seo'].some((name) => name === oldType || name === type)) {
-    delete field.fields;
-  }
-
-  field.widget = type;
-
-  // An Object field can’t have a single subfield, so a List field’s one becomes the first of its
-  // subfields rather than being removed, unless the field also has a list of subfields to keep
+  // An Object or SEO field can’t have a single subfield, so a List field’s one becomes the first of
+  // its subfields rather than being removed, unless the field also has a list of subfields to keep
   if (
-    type === 'object' &&
+    ['object', 'seo'].includes(type) &&
     getChildKind({ item: field, isType: false }) === 'field' &&
     !Array.isArray(field.fields)
   ) {
     field.fields = [field.field];
     delete field.field;
   }
+
+  fitFieldList(field, type);
+  field.widget = type;
 
   // A List field without subfields is a plain list, while an empty list of them is an error
   if (type === 'list') {
