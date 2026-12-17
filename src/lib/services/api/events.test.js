@@ -23,21 +23,7 @@ const { getAssociatedAssets } = await import('$lib/services/contents/entry/asset
  * Tests use simplified test objects that don't match full type definitions.
  * Type errors are suppressed below as they are expected for unit test mocks.
  */
-// The library is loaded from the CDN at runtime; hand the real module to the code under test
-vi.mock('$lib/services/api/immutable', async () => {
-  const immutable = /** @type {typeof import('immutable')} */ (await vi.importActual('immutable'));
-
-  return {
-    /**
-     * Get the preloaded Immutable module.
-     * @returns {typeof import('immutable')} Immutable module.
-     */
-    getImmutable: () => immutable,
-    loadImmutable: vi.fn(async () => immutable),
-    preloadImmutable: vi.fn(),
-    immutableLoaded: { current: true },
-  };
-});
+vi.mock('$lib/services/api/immutable', () => import('$lib/test/immutable'));
 
 describe('events module', () => {
   describe('SUPPORTED_EVENT_TYPES', () => {
