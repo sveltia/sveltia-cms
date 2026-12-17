@@ -3,19 +3,15 @@ import { isObject } from '@sveltia/utils/object';
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
 import { DOCS_BASE_URL } from '$lib/services/app';
 import { findMemberDefinition, getSchemaDefinitions } from '$lib/services/config/editor/schema';
-import { BUILTIN_FIELD_TYPES } from '$lib/services/contents/fields';
+import { BUILTIN_FIELD_TYPES, PARENT_FIELD_TYPES } from '$lib/services/contents/fields';
 
 /**
- * Node of the field tree: a field, or a variable type of a List or Object field.
+ * Node of the field tree: a field, or a variable type of a List or Object field, or a fieldset
+ * include standing for any number of them.
  * @typedef {object} FieldNode
- * @property {Record<string, any>} item Field or variable type, a deep state.
- * @property {boolean} isType Whether the item is a variable type.
+ * @property {Record<string, any>} item Field, variable type or fieldset include, a deep state.
+ * @property {boolean} isType Whether the item is in a list of variable types.
  */
-
-/**
- * Field types that can have subfields.
- */
-export const PARENT_FIELD_TYPES = ['list', 'object'];
 
 /**
  * Get the type of a field. A field without one is a String field.

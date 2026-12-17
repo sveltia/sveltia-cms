@@ -1,6 +1,7 @@
 import { isObject } from '@sveltia/utils/object';
 
 import { getSubFields } from '$lib/services/config/parser/utils/fields';
+import { PARENT_FIELD_TYPES } from '$lib/services/contents/fields';
 import {
   IMAGE_TEXT_PROPERTY_NAMES,
   isExpandedImageField,
@@ -423,7 +424,7 @@ export const expandImageFieldList = (fields, options) => {
       return;
     }
 
-    if (field.widget !== 'object' && field.widget !== 'list') {
+    if (!PARENT_FIELD_TYPES.includes(field.widget)) {
       return;
     }
 

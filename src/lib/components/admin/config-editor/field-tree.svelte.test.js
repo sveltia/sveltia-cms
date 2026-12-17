@@ -509,4 +509,40 @@ describe('FieldTree', () => {
     await dialog.getByRole('button', { name: 'Delete' }).click();
     await expect.poll(() => holder.fields[1]).toEqual({ name: 'tags', widget: 'list' });
   });
+
+  test('shows the fieldset includes, which can only be moved and deleted', async () => {
+    const { holder } = await renderTree({
+      name: 'posts',
+      fields: [
+        { include: 'seo' },
+        { name: 'title' },
+        { name: 'blocks', widget: 'list', types: [{ include: 'hero' }] },
+      ],
+    });
+
+    await selectItem('seo Fieldset');
+    await expect.element(page.getByRole('heading', { name: 'seo' })).toBeVisible();
+    await expect.element(page.getByText(/^The fields of a fieldset are defined/)).toBeVisible();
+    await expect.element(page.getByRole('combobox')).not.toBeInTheDocument();
+    await expect.element(page.getByRole('textbox')).not.toBeInTheDocument();
+    await expect.element(addSubfield).toBeDisabled();
+
+    await moveDown.click();
+    await expect
+      .poll(() => holder.fields.slice(0, 2))
+      .toEqual([{ name: 'title' }, { include: 'seo' }]);
+
+    // One in a list of variable types is no different
+    await selectItem('hero Fieldset');
+    await expect.element(page.getByText(/^The fields of a fieldset are defined/)).toBeVisible();
+    await expect.element(addSubfield).toBeDisabled();
+
+    await selectItem('seo Fieldset');
+    await deleteButton.click();
+    await page
+      .getByRole('alertdialog', { name: 'Delete' })
+      .getByRole('button', { name: 'Delete' })
+      .click();
+    await expect.poll(() => getNames(holder.fields)).toEqual(['title', 'blocks']);
+  });
 });

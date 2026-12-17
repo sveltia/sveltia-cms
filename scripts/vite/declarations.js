@@ -80,3 +80,33 @@ export const fixDeclarationImports = async (filePaths) => {
     }),
   );
 };
+
+/**
+ * Types of the list items that can be replaced by a fieldset include, and what each stands for in
+ * the app, where the includes have been replaced.
+ */
+const LIST_ITEM_TYPES = {
+  FieldListItem: 'Field',
+  VariableFieldTypeListItem: 'VariableFieldType',
+};
+
+/**
+ * Allow a fieldset include in the lists of fields and variable types of the public types, which the
+ * JSON schema is generated from as well. The compiler writes an optional list without the alias of
+ * its items, e.g. `Field[]` for `FieldListItem[]`, so the alias is put back.
+ * @param {string} declarations Public type declarations.
+ * @returns {string} Updated declarations.
+ * @throws {Error} If one of the types isn’t found, as includes would be rejected then.
+ */
+export const allowFieldsetIncludes = (declarations) =>
+  Object.entries(LIST_ITEM_TYPES).reduce((result, [name, type]) => {
+    const declaration = `export type ${name} = ${type};`;
+
+    if (!result.includes(declaration)) {
+      throw new Error(`The \`${name}\` type wasn’t found in the public type declarations`);
+    }
+
+    return result
+      .replace(declaration, `export type ${name} = ${type} | FieldsetInclude;`)
+      .replaceAll(`?: ${type}[] | undefined;`, `?: ${name}[] | undefined;`);
+  }, declarations);

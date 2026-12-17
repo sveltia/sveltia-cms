@@ -2739,6 +2739,12 @@ config:
     invalid_filter_no_condition: '`filter` オプションには、エントリーを照合するための `value` または `pattern` オプションが必要です。'
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: '`{$option}` オプションで `{$name}` が参照されていますが、そのフィールドは定義されていません。'
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: 「{$name}」フィールドセットが参照されていますが、`fieldsets` オプションで定義されていません。
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'フィールドセットは、直接的にも、ほかのフィールドセットを介しても、それ自体を参照できません: {$path}。'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: 「{$fieldset}」フィールドセットは、`{$name}` フィールドが `fields` オプションを持つ Object フィールドではないため、`types` オプションでは参照できません。
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: '`thumbnail` オプションに `{$name}` が指定されていますが、`{$widget}` フィールドではなく Image または File フィールドでなければなりません。'
     # Don’t localize `inline` or `multiple`
@@ -3098,6 +3104,9 @@ config_editor:
   # {$type} is the field type, e.g. `string`
   field_type_docs: 「{$type}」フィールドタイプのドキュメント
   no_fields: フィールドはありません。
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: フィールドセット
+  fieldset_description: フィールドセットのフィールドは、設定ファイルの `fieldsets` オプションで定義されています。変更するには、テキストエディターでファイルを編集してください。
   # {$name} is the collection or singleton name
   delete_confirm: '「{$name}」を削除しますか？コンテンツファイルはリポジトリに残ります。'
   delete_divider_confirm: この区切り線を削除しますか？

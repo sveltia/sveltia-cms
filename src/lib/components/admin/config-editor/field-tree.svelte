@@ -2,7 +2,8 @@
   @component
   The fields of a collection, collection file or singleton, as a tree in which fields and the
   variable types of List and Object fields can be added, reordered and deleted, along with the
-  settings of the one selected. Deleting a field leaves its values in the content files.
+  settings of the one selected. A fieldset include can be reordered and deleted, but its fields are
+  defined elsewhere. Deleting a field leaves its values in the content files.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
@@ -32,6 +33,7 @@
     getFieldTypeOptions,
   } from '$lib/services/config/editor/field-types';
   import { moveListItemBy, moveListItemTo } from '$lib/services/config/editor/list';
+  import { isFieldsetInclude } from '$lib/services/config/fieldsets';
   import { openNewTab } from '$lib/services/utils/window';
 
   /**
@@ -179,53 +181,57 @@
       {@const { item, isType } = selected}
       {#key item}
         <h4>{selectedName}</h4>
-        {#if !isType}
-          {@const type = getFieldType(item)}
-          {@const labelId = `${formId}-type-label`}
-          {@const docsURL = getFieldTypeDocsURL(type)}
-          <div role="none" class="type">
-            <span role="none" id={labelId}>{_('config_editor.field_type')}</span>
-            <Select
-              aria-labelledby={labelId}
-              value={type}
-              onChange={(event) => {
-                // A field without a type stays without one until another type is chosen
-                if (event.detail.value !== type) {
-                  changeFieldType(item, event.detail.value);
-                }
-              }}
-            >
-              {#each getFieldTypeOptions(type) as option (option)}
-                <Option value={option} label={option} selected={type === option}>
-                  {#snippet startIcon()}
-                    <Icon name={getFieldTypeIcon(option)} />
-                  {/snippet}
-                </Option>
-              {/each}
-            </Select>
-            {#if docsURL}
-              {@const docsLabel = _('config_editor.field_type_docs', { values: { type } })}
-              <Button
-                variant="ghost"
-                iconic
-                aria-label={docsLabel}
-                tooltip={docsLabel}
-                onclick={() => {
-                  openNewTab(docsURL);
+        {#if isFieldsetInclude(item)}
+          <p>{_('config_editor.fieldset_description')}</p>
+        {:else}
+          {#if !isType}
+            {@const type = getFieldType(item)}
+            {@const labelId = `${formId}-type-label`}
+            {@const docsURL = getFieldTypeDocsURL(type)}
+            <div role="none" class="type">
+              <span role="none" id={labelId}>{_('config_editor.field_type')}</span>
+              <Select
+                aria-labelledby={labelId}
+                value={type}
+                onChange={(event) => {
+                  // A field without a type stays without one until another type is chosen
+                  if (event.detail.value !== type) {
+                    changeFieldType(item, event.detail.value);
+                  }
                 }}
               >
-                {#snippet startIcon()}
-                  <Icon name="help" />
-                {/snippet}
-              </Button>
-            {/if}
-          </div>
+                {#each getFieldTypeOptions(type) as option (option)}
+                  <Option value={option} label={option} selected={type === option}>
+                    {#snippet startIcon()}
+                      <Icon name={getFieldTypeIcon(option)} />
+                    {/snippet}
+                  </Option>
+                {/each}
+              </Select>
+              {#if docsURL}
+                {@const docsLabel = _('config_editor.field_type_docs', { values: { type } })}
+                <Button
+                  variant="ghost"
+                  iconic
+                  aria-label={docsLabel}
+                  tooltip={docsLabel}
+                  onclick={() => {
+                    openNewTab(docsURL);
+                  }}
+                >
+                  {#snippet startIcon()}
+                    <Icon name="help" />
+                  {/snippet}
+                </Button>
+              {/if}
+            </div>
+          {/if}
+          <SchemaForm
+            {definitionName}
+            target={item}
+            exclude={getFieldTreeOptions({ item, isType })}
+          />
         {/if}
-        <SchemaForm
-          {definitionName}
-          target={item}
-          exclude={getFieldTreeOptions({ item, isType })}
-        />
       {/key}
     {/if}
   </div>

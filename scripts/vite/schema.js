@@ -14,7 +14,12 @@ import {
 // eslint-disable-next-line import-x/no-useless-path-segments
 import { BUILTIN_FIELD_TYPES } from '../../src/lib/services/contents/fields/index.js';
 
-import { fixDeclarationImports, parseEmittedFiles, stripEmittedFiles } from './declarations.js';
+import {
+  allowFieldsetIncludes,
+  fixDeclarationImports,
+  parseEmittedFiles,
+  stripEmittedFiles,
+} from './declarations.js';
 import { virtualModule } from './utils.js';
 
 /**
@@ -72,7 +77,7 @@ export const generateTypes = async () => {
   // Make the relative imports resolvable under the `node16` and `nodenext` module resolution
   await fixDeclarationImports(emittedFiles);
 
-  const publicType = await readFile(PUBLIC_TYPE_PATH, 'utf-8');
+  const publicType = allowFieldsetIncludes(await readFile(PUBLIC_TYPE_PATH, 'utf-8'));
 
   // Replace `DEPRECATED:` with proper `@deprecated` tag. This is needed because JSDoc comments
   // cannot have the `@deprecated` tag for each property in a typedef.

@@ -2,6 +2,7 @@ import { _ } from '@sveltia/i18n';
 
 import { moveListItemBy } from '$lib/services/config/editor/list';
 import { checkNewName, getTakenNames } from '$lib/services/config/editor/names';
+import { isFieldsetInclude } from '$lib/services/config/fieldsets';
 
 /**
  * Kind of an item in the `collections` or `singletons` list of the configuration.
@@ -25,11 +26,13 @@ export const getItemDisplayName = (item) =>
 
 /**
  * Get the label to show for a collection, file, field or variable type: its label, or its name, or
- * a placeholder if it has neither.
+ * the name of the fieldset for a fieldset include, or a placeholder if it has none of them.
  * @param {Record<string, any> | undefined} item Item.
  * @returns {string} Label.
  */
-export const getItemLabel = (item) => getItemDisplayName(item) ?? _('config_editor.unnamed');
+export const getItemLabel = (item) =>
+  getItemDisplayName(item) ??
+  ((isFieldsetInclude(item) && item.include) || _('config_editor.unnamed'));
 
 /**
  * Get the kind of an item in a collection list.

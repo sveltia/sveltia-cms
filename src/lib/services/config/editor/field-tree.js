@@ -4,10 +4,11 @@ import {
   fitFieldOptions,
   getChildKind,
   getFieldType,
-  PARENT_FIELD_TYPES,
 } from '$lib/services/config/editor/field-types';
 import { checkNewName, getTakenNames } from '$lib/services/config/editor/names';
+import { isFieldsetInclude } from '$lib/services/config/fieldsets';
 import { isValidName } from '$lib/services/config/parser/utils/validator';
+import { PARENT_FIELD_TYPES } from '$lib/services/contents/fields';
 
 /**
  * @import { FieldNode } from '$lib/services/config/editor/field-types';
@@ -80,12 +81,16 @@ export const getFieldChildList = (node) => {
  * @param {FieldNode | undefined} node Node, or `undefined` for the top level, whose fields are held
  * by a collection or file.
  * @returns {'fields' | 'types' | undefined} Key of the list the child goes in, or `undefined` if
- * the node can’t have more children: a field of another type, or a List field with a single
- * subfield.
+ * the node can’t have more children: a field of another type, a List field with a single subfield,
+ * or a fieldset include, whose fields are defined elsewhere.
  */
 export const getChildListKey = (node) => {
   if (!node) {
     return 'fields';
+  }
+
+  if (isFieldsetInclude(node.item)) {
+    return undefined;
   }
 
   const kind = getChildKind(node);

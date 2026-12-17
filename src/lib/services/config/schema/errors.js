@@ -55,7 +55,8 @@ const formatType = (type) => _(`config.error.schema_value_type.${type}`);
  */
 const formatOption = (segments) =>
   segments.reduce((path, segment) => {
-    if (isNumeric(segment)) {
+    // A fieldset can have a number as its name
+    if (isNumeric(segment) && path !== 'fieldsets') {
       return `${path}[${segment}]`;
     }
 
@@ -75,6 +76,14 @@ const appendFieldName = (keyPath, parent, name) => {
 
   return base ? `${base}.${name}` : name;
 };
+
+/**
+ * Check whether a field or variable type has a name to locate an error with. One without a name,
+ * such as a fieldset include, is located by its position instead, e.g. `fields[2].include`.
+ * @param {any} item Field or variable type.
+ * @returns {boolean} Result.
+ */
+const isNamed = (item) => isObject(item) && typeof item.name === 'string' && !!item.name;
 
 /**
  * Work out which part of the configuration a JSON pointer refers to, so that the problem can be
@@ -113,15 +122,15 @@ export const locateError = (config, instancePath) => {
       context.collectionFile = /** @type {any} */ (item);
       node = item;
       index += 2;
-    } else if (isObject(item) && key === 'fields') {
+    } else if (isNamed(item) && key === 'fields') {
       keyPath = appendFieldName(keyPath, node, item.name);
       node = item;
       index += 2;
-    } else if (isObject(item) && key === 'types') {
+    } else if (isNamed(item) && key === 'types') {
       keyPath = `${keyPath}${node?.widget === 'list' ? '.*' : ''}<${item.name}>`;
       node = item;
       index += 2;
-    } else if (key === 'field' && isObject(node?.field)) {
+    } else if (key === 'field' && isNamed(node?.field)) {
       keyPath = appendFieldName(keyPath, node, node.field.name);
       node = node.field;
       index += 1;

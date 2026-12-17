@@ -162,6 +162,8 @@ describe('getChildListKey()', () => {
       getChildListKey({ item: { name: 'a', widget: 'list', field: {} }, isType: false }),
     ).toBeUndefined();
     expect(getChildListKey({ item: { name: 'a' }, isType: false })).toBeUndefined();
+    expect(getChildListKey({ item: { include: 'a' }, isType: false })).toBeUndefined();
+    expect(getChildListKey({ item: { include: 'a' }, isType: true })).toBeUndefined();
   });
 });
 

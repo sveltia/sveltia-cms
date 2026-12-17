@@ -221,7 +221,7 @@ describe('config/schema/index', () => {
 
       // Anything else is still a violation
       expect(validate({ fields: [{ pattern: [42, 'Four digits'] }] }, patternSchemas)).toEqual([
-        'config.error.schema_invalid_type option=pattern[0] ' +
+        'config.error.schema_invalid_type option=fields[0].pattern[0] ' +
           'type=config.error.schema_value_type.string',
       ]);
     });

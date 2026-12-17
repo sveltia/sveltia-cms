@@ -35,6 +35,24 @@ describe('removeEmptyValues()', () => {
     });
   });
 
+  test('removes the empty items of the fieldsets', () => {
+    /** @type {Record<string, any>} */
+    const config = {
+      fieldsets: {
+        link: [null, { name: 'cta', widget: 'object', fields: [undefined, { name: 'url' }] }],
+        invalid: 'url',
+      },
+    };
+
+    removeEmptyValues(config);
+    expect(config).toEqual({
+      fieldsets: {
+        link: [{ name: 'cta', widget: 'object', fields: [{ name: 'url' }] }],
+        invalid: 'url',
+      },
+    });
+  });
+
   test('removes the empty options telling the types of collections apart', () => {
     /** @type {Record<string, any>} */
     const config = {

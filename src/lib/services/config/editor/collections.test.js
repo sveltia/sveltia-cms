@@ -37,6 +37,11 @@ describe('getItemLabel()', () => {
     expect(getItemLabel({ name: '' })).toBe('config_editor.unnamed');
     expect(getItemLabel(undefined)).toBe('config_editor.unnamed');
   });
+
+  test('returns the name of the fieldset for an include', () => {
+    expect(getItemLabel({ include: 'seo' })).toBe('seo');
+    expect(getItemLabel({ include: '' })).toBe('config_editor.unnamed');
+  });
 });
 
 describe('getCollectionItemKind()', () => {

@@ -2853,6 +2853,12 @@ config:
     invalid_filter_no_condition: The `filter` option must have either the `value` or `pattern` option to match entries against.
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: The `{$option}` option refers to `{$name}`, but no such field is defined.
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: The “{$name}” fieldset is included, but it’s not defined in the `fieldsets` option.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'A fieldset can’t include itself, directly or through another one: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: The “{$fieldset}” fieldset can’t be included in the `types` option, as its `{$name}` field isn’t an Object field with the `fields` option.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: The `thumbnail` option refers to `{$name}`, but it must be an Image or File field, not a `{$widget}` field.
     # Don’t localize `inline` or `multiple`
@@ -3212,6 +3218,9 @@ config_editor:
   # {$type} is the field type, e.g. `string`
   field_type_docs: Documentation for the “{$type}” field type
   no_fields: There are no fields.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: Fieldset
+  fieldset_description: The fields of a fieldset are defined in the `fieldsets` option of the configuration file. To change them, edit the file in a text editor.
   # {$name} is the collection or singleton name
   delete_confirm: Delete “{$name}”? Its content files are kept in the repository.
   delete_divider_confirm: Delete this divider?

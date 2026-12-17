@@ -814,8 +814,8 @@
  * @property {Record<LocaleCode, string>} [hint_localized] Help messages of the type for specific
  * locales, keyed by locale code, taking precedence over `hint`.
  * @property {string} [summary] Template of a label to be displayed on a collapsed object.
- * @property {Field[]} [fields] Set of subfields. This option can be omitted; in that case, only the
- * `type` property will be saved.
+ * @property {FieldListItem[]} [fields] Set of subfields. This option can be omitted; in that case,
+ * only the `type` property will be saved.
  * @see https://decapcms.org/docs/variable-type-widgets/
  * @see https://sveltiacms.app/docs/fields/list#variable-type
  */
@@ -823,7 +823,8 @@
 /**
  * Variable field properties.
  * @typedef {object} VariableFieldProps
- * @property {VariableFieldType[]} types Set of nested Object fields to be selected or added.
+ * @property {VariableFieldTypeListItem[]} types Set of nested Object fields to be selected or
+ * added.
  * @property {string} [typeKey] Property name to store the type name in nested objects. Default:
  * `type`.
  * @see https://decapcms.org/docs/variable-type-widgets/
@@ -1346,7 +1347,7 @@
 /**
  * Properties for a List field with multiple subfields.
  * @typedef {object} ListFieldSubFieldsProps
- * @property {Field[]} fields Set of fields to be included in a list item.
+ * @property {FieldListItem[]} fields Set of fields to be included in a list item.
  */
 
 /**
@@ -1631,7 +1632,7 @@
 /**
  * Properties for an Object field with multiple subfields.
  * @typedef {object} ObjectFieldSubFieldsProps
- * @property {Field[]} fields Set of fields to be included.
+ * @property {FieldListItem[]} fields Set of fields to be included.
  */
 
 /**
@@ -1891,6 +1892,35 @@
  */
 
 /**
+ * Include of a fieldset, which is replaced by the fields defined under its name in the `fieldsets`
+ * option. It can be used in the `fields` option of a collection, a collection file, a singleton or
+ * a List or Object field, and in the `types` option of a List or Object field.
+ * @typedef {object} FieldsetInclude
+ * @property {string} include Name of the fieldset.
+ * @see https://sveltiacms.app/docs/fieldsets
+ */
+
+// The published types, and the JSON schema generated from them, also allow a `FieldsetInclude` as
+// an item of the two kinds below, see `allowFieldsetIncludes()`. The app itself only deals with
+// fields and variable types, as the includes are replaced before the configuration is parsed
+
+/**
+ * Item of a list of fields: a field, or an include of a fieldset.
+ * @typedef {Field} FieldListItem
+ */
+
+/**
+ * Item of a list of variable types: a variable type, or an include of a fieldset.
+ * @typedef {VariableFieldType} VariableFieldTypeListItem
+ */
+
+/**
+ * Reusable sets of fields, keyed by name.
+ * @typedef {{ [name: string]: FieldListItem[] }} Fieldsets
+ * @see https://sveltiacms.app/docs/fieldsets
+ */
+
+/**
  * Internationalization (i18n) file structure type.
  * @typedef {'single_file' | 'single_file_default_root' | 'multiple_files' | 'multiple_folders' |
  * 'multiple_root_folders'} I18nFileStructure
@@ -1979,7 +2009,7 @@
  * special tags and transformations as an entry collection’s `summary` option; `{{title}}` falls
  * back to the label without a `title` field. Default: the `label` option value.
  * @property {string} file File path relative to the project root.
- * @property {Field[]} fields Set of fields to be included in the file.
+ * @property {FieldListItem[]} fields Set of fields to be included in the file.
  * @property {string} [media_folder] Internal media folder path for the collection. This overrides
  * the global or collection-level `media_folder` option.
  * @property {string} [public_folder] Public media folder path for the file. This overrides the
@@ -2288,8 +2318,8 @@
  * e.g. `{{title}} ({{locales}})`. It can use the index file’s fields and the same special tags and
  * transformations as the collection’s `summary` option; `{{title}}` falls back to the label without
  * a `title` field. Default: the `label` option value.
- * @property {Field[]} [fields] Set of fields for the index file. If omitted, the regular entry
- * collection `fields` will be used instead.
+ * @property {FieldListItem[]} [fields] Set of fields for the index file. If omitted, the regular
+ * entry collection `fields` will be used instead.
  * @property {EditorOptions} [editor] Editor view options.
  * @see https://github.com/decaporg/decap-cms/issues/7381
  */
@@ -2397,7 +2427,7 @@
  * the collection must store a field value with the `value_field` option, and the `preview_path`
  * and `thumbnail` options can’t contain the `{{slug}}` tag. Either this or the `folder` option is
  * required.
- * @property {Field[]} fields Set of fields to be included in entries.
+ * @property {FieldListItem[]} fields Set of fields to be included in entries.
  * @property {string} [path] File path relative to `folder`, without a file extension. It can
  * contain slashes to create subfolders. Default: `{{slug}}`. To use Hugo’s page bundle, set this to
  * `{{slug}}/index`.
@@ -3125,6 +3155,9 @@
  * @property {AssetLibraryOptions} [asset_library] Asset Library options.
  * @property {OutputOptions} [output] Data output options. See the
  * [documentation](https://sveltiacms.app/docs/data-output#controlling-data-output) for details.
+ * @property {Fieldsets} [fieldsets] Reusable sets of fields, keyed by name. The fields can be
+ * included wherever fields are defined with `include: <name>`. A set can include other sets. See
+ * the [documentation](https://sveltiacms.app/docs/fieldsets) for details.
  * @property {FieldDefaults} [field_defaults] Default options for fields.
  * @property {AiProviderConfig[]} [ai_providers] Additional AI providers and models, which can be
  * used for translation, and to describe images with the `vision` model option, in the format of VS

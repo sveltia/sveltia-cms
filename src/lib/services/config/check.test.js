@@ -67,6 +67,28 @@ describe('checkConfig()', () => {
     expect(rawConfig.singletons[0].fields[0].widget).toBe('image');
   });
 
+  test('replaces the fieldset includes before the Image fields are expanded', () => {
+    /** @type {any} */
+    const rawConfig = {
+      fieldsets: { media: [null, { name: 'cover', widget: 'image', fields: ['alt'] }] },
+      singletons: [{ name: 'home', fields: [{ include: 'media' }, { include: 'nope' }] }],
+    };
+
+    const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
+    const config = /** @type {any} */ (checkConfig(rawConfig, collectors));
+
+    expect(config).not.toHaveProperty('fieldsets');
+    expect(config.singletons[0].fields).toHaveLength(1);
+    expect(config.singletons[0].fields[0]).toMatchObject({ name: 'cover', widget: 'object' });
+    expect(collectors.errors.size).toBe(1);
+    expect(rawConfig.fieldsets.media[1].widget).toBe('image');
+
+    // The fieldsets may be in the private configuration file
+    collectors.errors.clear();
+    checkConfig(rawConfig, collectors, { partial: true });
+    expect(collectors.errors.size).toBe(0);
+  });
+
   test('checks a whole configuration by default', () => {
     const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
 

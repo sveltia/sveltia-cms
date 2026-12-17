@@ -131,6 +131,29 @@ describe('config/schema/transform', () => {
       });
     });
 
+    test('uses the required properties when an object without the tag could match two branches', () => {
+      const { definitions } = prepareSchema(
+        build({
+          Root: { anyOf: [{ $ref: '#/definitions/Type' }, { $ref: '#/definitions/Include' }] },
+          Type: {
+            properties: { widget: { const: 'object' }, name: { type: 'string' } },
+            required: ['name'],
+          },
+          Include: { properties: { include: { type: 'string' } }, required: ['include'] },
+        }),
+      );
+
+      expect(definitions.Root).toEqual({
+        if: { required: ['name'] },
+        then: { $ref: '#/definitions/Type' },
+        else: {
+          if: { required: ['include'] },
+          then: { $ref: '#/definitions/Include' },
+          else: { anyOf: [{ required: ['name'] }, { required: ['include'] }] },
+        },
+      });
+    });
+
     test('flattens a nested union into the values of its leaves', () => {
       const { definitions } = prepareSchema(
         build({

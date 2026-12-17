@@ -63,6 +63,12 @@ export const STRING_VALUE_FIELD_TYPES = SIMPLE_VALUE_FIELD_TYPES.filter(
 export const MEDIA_FIELD_TYPES = ['file', 'image'];
 
 /**
+ * List of field types that can have subfields and variable types.
+ * @type {string[]}
+ */
+export const PARENT_FIELD_TYPES = ['list', 'object'];
+
+/**
  * List of field types that hold Markdown text, which can embed images.
  * @type {string[]}
  */
