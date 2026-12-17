@@ -1938,6 +1938,14 @@ field_options: フィールドオプション
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: '非対応フィールドタイプ: {$name}'
 
+# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: '{$line} 行目の {$tag} タグが閉じられていません。サイトが正しく表示されなくなる可能性があります。'
+  unopened_tag: '{$line} 行目の {$tag} タグに対応する開始タグがありません。サイトが正しく表示されなくなる可能性があります。'
+  split_tag: '{$line} 行目の {$tag} タグとその終了タグが同じ段落、リスト項目または引用の中にありません。それぞれ独立した行として同じ場所に記述してください。サイトが正しく表示されなくなる可能性があります。'
+  unreadable: '{$line} 行目の MDX 構文を読み取れません。サイトが正しく表示されなくなる可能性があります。'
+
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
 enable_x_locale: '{$locale} を有効化'

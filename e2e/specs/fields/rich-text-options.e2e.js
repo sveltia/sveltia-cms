@@ -1025,6 +1025,98 @@ test.describe('preview sanitization', () => {
     });
   });
 
+  /**
+   * Open a new entry with the given body in the URL, and type in the body, which makes the editor
+   * write its content back to the entry. Then check that nothing in the URL has become HTML.
+   * @param {object} args Arguments.
+   * @param {CMS} args.cms CMS fixture.
+   * @param {Page} args.page Page.
+   * @param {string} args.body Body.
+   */
+  const expectNoInjection = async ({ cms, page, body }) => {
+    await cms.open();
+    await cms.signIn();
+    await page.evaluate((query) => {
+      window.location.hash = `/collections/notes/new?body=${query}`;
+    }, encodeURIComponent(body));
+
+    const editor = getEditor(page);
+    const preview = editor.getByRole('document', { name: 'Content Preview' });
+
+    await expect(preview).toContainText('Start');
+    await moveCaretToEnd(editor.getByRole('textbox', { name: 'Body' }).locator('p').first());
+    await page.keyboard.type(' typed');
+    await expect(preview).toContainText('typed');
+    await expect(preview.locator('details')).toHaveCount(0);
+    expect(await page.evaluate(() => document.body.dataset.injected)).toBeUndefined();
+  };
+
+  const INJECTED_TAG = 'details open ontoggle="document.body.dataset.injected = 1"';
+  // Characters the editor puts in the content while importing it, and removes afterward
+  const PLACEHOLDER = String.fromCharCode(0xe002);
+  const [MDX_START, MDX_END] = [String.fromCharCode(0xe008), String.fromCharCode(0xe009)];
+
+  test.describe('turned off, with the placeholders of the editor in the URL', () => {
+    test.use({ config: noteConfig({ sanitize_preview: false }) });
+
+    test('makes no HTML tag once the body is edited', async ({ cms, page }) => {
+      await expectNoInjection({
+        cms,
+        page,
+        body: `Start\n\n[<${PLACEHOLDER}${INJECTED_TAG}>]:\n\na & b`,
+      });
+    });
+  });
+
+  test.describe('turned off for MDX', () => {
+    test.use({ config: noteConfig({ sanitize_preview: false, format: 'mdx' }) });
+
+    test('makes no HTML tag out of a new entry’s body in the URL by removing MDX syntax', async ({
+      cms,
+      page,
+    }) => {
+      const attributes = 'open ontoggle="document.body.dataset.injected = 1"';
+
+      await cms.open();
+      await cms.signIn();
+      await page.evaluate(
+        (query) => {
+          window.location.hash = `/collections/notes/new?body=${query}`;
+        },
+        encodeURIComponent(
+          [
+            `<{/**/}details ${attributes}>One`,
+            `<{"details"} ${attributes}>Two`,
+            `<{#a}details ${attributes}>Done.`,
+          ].join(' '),
+        ),
+      );
+
+      const preview = getEditor(page).getByRole('document', { name: 'Content Preview' });
+
+      await expect(preview).toContainText(`<details ${attributes}>Done.`);
+      await expect(preview.locator('details')).toHaveCount(0);
+      expect(await page.evaluate(() => document.body.dataset.injected)).toBeUndefined();
+    });
+
+    test('makes no HTML tag out of encoded MDX syntax once the body is edited', async ({
+      cms,
+      page,
+    }) => {
+      // The editor hides MDX syntax as 4 letters for each character while importing it
+      const letters = [...`<${INJECTED_TAG}>`]
+        .map((char) => char.charCodeAt(0).toString(16).padStart(4, '0'))
+        .join('')
+        .replace(/./g, (digit) => String.fromCharCode(97 + parseInt(digit, 16)));
+
+      await expectNoInjection({
+        cms,
+        page,
+        body: `Start \u27e6${MDX_START}${letters}${MDX_END}\u27e7`,
+      });
+    });
+  });
+
   test.describe('turned off for the items of a list', () => {
     test.use({
       config: {

@@ -194,6 +194,31 @@ describe('Test getDefaultValueMap()', () => {
       );
     });
 
+    test('should remove the placeholders of the editor, which could hide a tag', () => {
+      /**
+       * Sanitize the given value.
+       * @param {string} dynamicValue Value.
+       * @returns {string} Sanitized value.
+       */
+      const sanitize = (dynamicValue) =>
+        getDefaultValueMap({
+          fieldConfig: { ...baseFieldConfig },
+          keyPath: 'content',
+          locale: '_default',
+          defaultLocale: '_default',
+          dynamicValue,
+        }).content;
+
+      expect(sanitize('a \u27e6\ue008aadmaagj\ue009\u27e7 b')).toBe('a \u27e6aadmaagj\u27e7 b');
+      expect(sanitize('[&lt;\ue002img src=x onerror=alert(1)>]:')).toBe(
+        '[&lt;img src=x onerror=alert(1)>]:',
+      );
+      expect(sanitize('&lt;&#xE002;&#57346;img src=x>')).toBe('&lt;img src=x>');
+      expect(sanitize('&lt;_Foo> &lt;$Foo> &lt;\u00c9a> 1 < 2')).toBe(
+        '&lt;_Foo> &lt;$Foo> &lt;\u00c9a> 1 < 2',
+      );
+    });
+
     test('should handle empty dynamicValue', () => {
       /** @type {RichTextField} */
       const fieldConfig = {

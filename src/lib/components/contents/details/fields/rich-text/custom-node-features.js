@@ -1,6 +1,8 @@
 import { $getSelection as getSelection } from 'lexical';
 
 import { createCustomNodeClass } from '$lib/components/contents/details/fields/rich-text/custom-node';
+import { isImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';
+import { convertImageToMdx } from '$lib/services/contents/fields/rich-text/components/image-mdx';
 import { createTransformer } from '$lib/services/contents/fields/rich-text/components/transformers';
 import { getOrCreate } from '$lib/services/utils/cache';
 
@@ -9,6 +11,7 @@ import { getOrCreate } from '$lib/services/utils/cache';
  * @import { Transformer } from '@lexical/markdown';
  * @import { TextEditorComponentInsertionContext } from '@sveltia/ui';
  * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
+ * @import { JsxComponentOptions } from '$lib/types/public';
  */
 
 /**
@@ -76,8 +79,14 @@ export class EditorComponent {
    * Create an `EditorComponent` instance.
    * @param {ResolvedEditorComponentDefinition} componentDef Component definition passed with the
    * `CMS.registerEditorComponent()` API.
+   * @param {object} [options] Options.
+   * @param {boolean} [options.isMdx] Whether the component is written in MDX, which the built-in
+   * image components have to escape some text for. The output of any other component is up to its
+   * developer.
+   * @param {(jsx: JsxComponentOptions) => void} [options.onImport] Function called when a component
+   * with the `jsx.import` option is inserted in a field holding MDX.
    */
-  constructor(componentDef) {
+  constructor(componentDef, { isMdx = false, onImport } = {}) {
     const features = getOrCreate(featureCacheMap, componentDef.id, () =>
       createLexicalNodeFeatures(componentDef),
     );
@@ -87,5 +96,46 @@ export class EditorComponent {
     const { onInsert: _onInsert, ...options } = componentDef;
 
     Object.assign(this, { ...options, ...features });
+
+    const { jsx } = componentDef;
+
+    if (isMdx && jsx?.import && onImport) {
+      Object.assign(this, {
+        /**
+         * Create a new node, and add the `import` statement if it’s about to be inserted.
+         * @type {LexicalNodeFeatures['createNode']}
+         */
+        createNode: (props, context) => {
+          if (context) {
+            onImport(jsx);
+          }
+
+          return features.createNode(props, context);
+        },
+      });
+    }
+
+    if (isMdx && isImageComponentId(componentDef.id)) {
+      const { transformer } = features;
+
+      // The features are shared with the fields holding Markdown, so leave them as they are
+      Object.assign(this, {
+        transformer: {
+          ...transformer,
+          /**
+           * Export the node as MDX.
+           * @param {LexicalNode} node Node.
+           * @returns {string | null} MDX, or `null` if the node is not an image.
+           */
+          export: (node) => {
+            const image = /** @type {(node: LexicalNode) => string | null} */ (transformer.export)(
+              node,
+            );
+
+            return image === null ? null : convertImageToMdx(image);
+          },
+        },
+      });
+    }
   }
 }

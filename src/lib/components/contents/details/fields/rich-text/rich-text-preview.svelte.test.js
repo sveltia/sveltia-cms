@@ -829,4 +829,42 @@ describe('RichTextPreview', () => {
     preview.append(stray);
     await expect.poll(() => stray.isConnected).toBe(false);
   });
+
+  test('shows the content of MDX without the syntax', async () => {
+    const { preview } = await renderPreviewWithProps(
+      'import A from "a"\n\n<A b={c}>\n  Some **bold** text\n</A>\n\n{d * e}',
+      { format: 'mdx' },
+    );
+
+    await expect.poll(() => preview.querySelector('strong')?.textContent).toBe('bold');
+    expect(preview.querySelector('code')?.textContent).toBe('{d * e}');
+    expect(preview.textContent?.replace(/\s+/g, ' ').trim()).toBe('Some bold text {d * e}');
+  });
+
+  test('leaves the MDX syntax of a component to its own preview', async () => {
+    customComponentRegistry.set('callout', {
+      id: 'callout',
+      label: 'Callout',
+      fields: [{ name: 'text', widget: 'string' }],
+      pattern: /^<Callout>(?<text>.*?)<\/Callout>$/m,
+      /**
+       * Create the Markdown.
+       * @param {Record<string, any>} props Field values.
+       * @returns {string} Markdown.
+       */
+      toBlock: ({ text }) => `<Callout>${text}</Callout>`,
+      /**
+       * Create the preview.
+       * @param {Record<string, any>} props Field values.
+       * @returns {string} HTML.
+       */
+      toPreview: ({ text }) => `<aside>${text}</aside>`,
+    });
+
+    const { preview } = await renderPreviewWithProps('{a}\n\n<Callout>Hello</Callout>', {
+      format: 'mdx',
+    });
+
+    await expect.poll(() => preview.querySelector('aside')?.textContent).toBe('Hello');
+  });
 });

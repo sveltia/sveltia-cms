@@ -6,6 +6,7 @@ import { globalAssetFolder } from '$lib/services/assets/folders';
 import { cmsConfig } from '$lib/services/config';
 import { trackPendingFieldUpdate } from '$lib/services/contents/editor/pending';
 import { processResource } from '$lib/services/contents/fields/file/process';
+import { importComponent } from '$lib/services/contents/fields/rich-text/components/jsx-import';
 import { allCloudStorageServices } from '$lib/services/integrations/media-libraries/cloud';
 import { createMockEntry, createMockImageFile, initTestConfig, setEntries } from '$lib/test/config';
 import { createMockDraft } from '$lib/test/draft';
@@ -16,6 +17,7 @@ import { getShownToastText, waitForToastsToHide } from '$lib/test/toast';
 import RichTextEditor from './rich-text-editor.svelte';
 
 vi.mock('$lib/services/contents/fields/file/process', { spy: true });
+vi.mock('$lib/services/contents/fields/rich-text/components/jsx-import', { spy: true });
 vi.mock('$lib/services/contents/editor/pending', () => ({
   trackPendingFieldUpdate: vi.fn(),
   awaitPendingFieldUpdates: vi.fn(),
@@ -1518,5 +1520,119 @@ describe('RichTextEditor', () => {
         customComponentRegistry.delete(name);
       });
     }
+  });
+
+  describe('with MDX', () => {
+    /**
+     * Load a configuration with a rich text field holding MDX.
+     */
+    const initMdxConfig = async () => {
+      await initTestConfig({
+        collections: [
+          {
+            name: 'posts',
+            label: 'Posts',
+            folder: 'content/posts',
+            fields: [{ name: 'body', widget: 'richtext', format: 'mdx' }],
+          },
+        ],
+      });
+    };
+
+    const mdx = 'Hello\n\n<Counter start={1 * 2 * 3} />';
+
+    test('keeps the syntax while the text around it is edited', async () => {
+      const { props } = await renderEditor(mdx, { format: 'mdx' });
+      const editor = page.getByRole('textbox');
+
+      await expect
+        .poll(() => editor.element().querySelector('.mdx')?.textContent)
+        .toBe('<Counter start={1 * 2 * 3} />');
+      await userEvent.click(/** @type {Element} */ (editor.element().querySelector('p')));
+      await userEvent.keyboard('{End} {{a}');
+      await expect.poll(() => props.currentValue).toBe(mdx.replace('Hello', 'Hello \\{a\\}'));
+    });
+
+    test('imports a component being inserted, unless the field has a single line', async () => {
+      const jsx = { name: 'Icon', import: "import Icon from './icon'", inline: true };
+
+      customComponentRegistry.set('icon', { id: 'icon', label: 'Icon', fields: [], jsx });
+      onTestFinished(() => {
+        customComponentRegistry.delete('icon');
+      });
+
+      /**
+       * Insert the component in a new editor.
+       * @param {Partial<RichTextField>} [config] Field options.
+       * @returns {Promise<any>} Draft.
+       */
+      const insert = async (config) => {
+        const { props, draft } = await renderEditor('Hello', { format: 'mdx', ...config });
+
+        await page.getByRole('textbox').last().click();
+        await page.getByRole('button', { name: 'Insert' }).last().click();
+        await page.getByRole('menuitem', { name: 'Icon' }).last().click();
+        await expect.poll(() => props.currentValue).toContain('<Icon />');
+
+        return draft;
+      };
+
+      const draft = await insert();
+
+      expect(importComponent).toHaveBeenCalledExactlyOnceWith({
+        jsx,
+        draft,
+        locale: 'en',
+        keyPath: 'body',
+      });
+      await insert({ multiline: false });
+      expect(importComponent).toHaveBeenCalledOnce();
+    });
+
+    test('escapes the alt text of an image', async () => {
+      const image = '![a \\{b\\}](/b.png)';
+      const { props } = await renderEditor(`Hello\n\n${image}`, { format: 'mdx' });
+      const editor = page.getByRole('textbox').first();
+
+      await expect.poll(() => editor.element().querySelector('p')?.textContent).toBe('Hello');
+      await userEvent.click(/** @type {Element} */ (editor.element().querySelector('p')));
+      await userEvent.keyboard('{End}!');
+      await expect.poll(() => props.currentValue).toBe(`Hello!\n\n${image}`);
+    });
+
+    test('warns of a tag that isn’t closed, unless the field is read-only', async () => {
+      const { props } = await renderEditor('<Callout>\n\nHello', { format: 'mdx' });
+
+      await expect.element(page.getByRole('alert')).toMatchTextContent(/<Callout>/);
+      props.readonly = true;
+      await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+    });
+
+    test('leaves the HTML format of a field in a component alone', async () => {
+      await initMdxConfig();
+      await renderEditor(
+        '<p>Hello</p>',
+        { format: 'html' },
+        { context: { valueStoreKey: 'extraValues', parentComponentNames: ['x-note'] } },
+      );
+
+      const editor = page.getByRole('textbox');
+
+      await expect.poll(() => editor.element().querySelector('p')?.textContent).toBe('Hello');
+      expect(editor.element().querySelector('.mdx')).toBeNull();
+    });
+
+    test('reads a field in a component the same way as the field the component is in', async () => {
+      await initMdxConfig();
+      await renderEditor(
+        mdx,
+        {},
+        { context: { valueStoreKey: 'extraValues', parentComponentNames: ['x-note'] } },
+      );
+
+      await expect
+        .poll(() => page.getByRole('textbox').element().querySelector('.mdx'))
+        .not.toBeNull();
+    });
   });
 });

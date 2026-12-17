@@ -7,10 +7,14 @@ import {
   isInlinePatternComponent,
   resolveInlinePatternComponent,
 } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
+import {
+  isJsxComponent,
+  resolveJsxComponent,
+} from '$lib/services/contents/fields/rich-text/components/jsx';
 
 /**
  * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
- * @import { EditorComponentDefinition } from '$lib/types/public';
+ * @import { CustomEditorComponentDefinition } from '$lib/types/public';
  */
 
 /**
@@ -39,11 +43,28 @@ export const getCustomComponentName = (name) => {
 };
 
 /**
+ * Convert the definition of a custom component to the shape of a field-based one with a pattern.
+ * @param {CustomEditorComponentDefinition} definition Definition passed to the
+ * `CMS.registerEditorComponent()` API.
+ * @returns {ResolvedEditorComponentDefinition} Resolved definition.
+ */
+const resolveCustomComponent = (definition) => {
+  if (isInlinePatternComponent(definition)) {
+    return resolveInlinePatternComponent(definition);
+  }
+
+  return isJsxComponent(definition)
+    ? resolveJsxComponent(definition)
+    : /** @type {ResolvedEditorComponentDefinition} */ (definition);
+};
+
+/**
  * Get a component definition.
  * @param {string} name Component name. For a custom component, this can be either the name
  * registered with the API or the prefixed ID of its definition. See {@link getCustomComponentName}.
  * @returns {ResolvedEditorComponentDefinition | undefined} Definition. A pattern-based inline
- * component is converted to the shape of a field-based one with `resolveInlinePatternComponent()`.
+ * component is converted to the shape of a field-based one with `resolveInlinePatternComponent()`,
+ * and one with the `jsx` option with `resolveJsxComponent()`.
  */
 export const getComponentDef = (name) => {
   const customComponentName = getCustomComponentName(name);
@@ -51,9 +72,9 @@ export const getComponentDef = (name) => {
   if (customComponentName) {
     const registeredDef = customComponentRegistry.get(customComponentName);
 
-    const customComponentDef = isInlinePatternComponent(registeredDef)
-      ? resolveInlinePatternComponent(registeredDef)
-      : /** @type {EditorComponentDefinition} */ (registeredDef);
+    const customComponentDef = resolveCustomComponent(
+      /** @type {CustomEditorComponentDefinition} */ (registeredDef),
+    );
 
     // Add a prefix to the component ID to avoid conflicts with built-in components and Lexical’s
     // built-in node types, such as `code`.

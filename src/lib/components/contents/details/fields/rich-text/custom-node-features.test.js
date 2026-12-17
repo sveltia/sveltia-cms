@@ -121,6 +121,34 @@ describe('EditorComponent', () => {
       expect(component1.transformer).toBe(component2.transformer);
     });
 
+    it('should export an image as MDX without changing the shared features', () => {
+      const exportNode = vi.fn();
+
+      vi.mocked(createTransformer).mockReturnValueOnce(
+        /** @type {any} */ ({ type: 'text-match', export: exportNode }),
+      );
+
+      const imageDef = { ...mockComponentDef, id: 'image' };
+      const mdxImage = /** @type {any} */ (new EditorComponent(imageDef, { isMdx: true }));
+      const image = /** @type {any} */ (new EditorComponent(imageDef));
+
+      exportNode.mockReturnValue('![{a}](/b.png)');
+      expect(mdxImage.transformer.type).toBe('text-match');
+      expect(mdxImage.transformer.export({})).toBe('![\\{a\\}](/b.png)');
+      expect(image.transformer.export({})).toBe('![{a}](/b.png)');
+      // Another node
+      exportNode.mockReturnValue(null);
+      expect(mdxImage.transformer.export({})).toBeNull();
+    });
+
+    it('should leave any other component as is in MDX', () => {
+      const component = /** @type {any} */ (new EditorComponent(mockComponentDef, { isMdx: true }));
+
+      expect(component.transformer).toBe(
+        /** @type {any} */ (new EditorComponent(mockComponentDef)).transformer,
+      );
+    });
+
     it('should create new features for different component IDs', () => {
       const component1 = /** @type {any} */ (new EditorComponent(mockComponentDef));
 
@@ -483,5 +511,47 @@ describe('featureCacheMap', () => {
     expect(component1.createNode).toBe(component2.createNode);
     expect(component1.transformer).toBe(component2.transformer);
     expect(featureCacheMap.get('reuse-test')).toBe(cachedFeatures);
+  });
+
+  it('should add the import statement of a JSX component when it’s inserted in MDX', () => {
+    const onImport = vi.fn();
+    const jsx = { name: 'Foo', import: "import Foo from './foo'" };
+
+    const componentDef = /** @type {any} */ ({
+      id: 'jsx-test',
+      fields: [],
+      pattern: /a/,
+      /**
+       * To block.
+       * @returns {string} Block.
+       */
+      toBlock: () => '<Foo />',
+      jsx,
+    });
+
+    /**
+     * Create a node.
+     * @param {any} options Options.
+     * @param {any[]} args Arguments.
+     */
+    const create = (options, ...args) => {
+      /** @type {any} */ (new EditorComponent(componentDef, options)).createNode(...args);
+    };
+
+    const context = {
+      /**
+       * Get the selected Markdown.
+       * @returns {string} Markdown.
+       */
+      getSelectedMarkdown: () => '',
+    };
+
+    // Not about to be inserted, or not in MDX
+    create({ isMdx: true, onImport }, {});
+    create({ onImport }, {}, context);
+    create({ isMdx: true }, {}, context);
+    expect(onImport).not.toHaveBeenCalled();
+    create({ isMdx: true, onImport }, {}, context);
+    expect(onImport).toHaveBeenCalledExactlyOnceWith(jsx);
   });
 });

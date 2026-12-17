@@ -22,18 +22,51 @@ export const parseStartTag = (tag) =>
   /** @type {Element} */ (parseHTMLFragment(tag).content.firstElementChild);
 
 /**
- * Serialize the start tag of an element parsed with {@link parseStartTag}. The serialization
- * escapes the attribute values as needed, but may differ from the original tag in formatting, e.g.
- * the quotes around attribute values.
- * @param {Element} element Element, without content.
+ * Regular expression to match the next attribute in a start tag, capturing the separator before it,
+ * the name, and the equals sign and the value, if any. It’s used for one attribute after another,
+ * the way HTML is parsed, so text in an attribute value isn’t taken for an attribute.
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#before-attribute-name-state
+ */
+const ATTRIBUTE_REGEX = /([\s/]*)([^\s/>][^\s/>=]*)(?:(\s*=\s*)("[^"]*"|'[^']*'|[^\s>]+))?/gy;
+
+/**
+ * Apply the changes made to an element parsed with {@link parseStartTag} to its start tag. Only the
+ * attributes that have been changed or removed are touched, and the rest of the tag is left as
+ * written, because it can be JSX in MDX, like `<img src="a.png" style={{ width: 10 }} />`, which
+ * wouldn’t survive being serialized as HTML.
+ * @param {string} tag Start tag.
+ * @param {Element} element Changed element.
  * @returns {string} Start tag.
  */
-export const serializeStartTag = (element) => {
-  const { outerHTML } = element;
-  const endTag = `</${element.localName}>`;
+export const updateStartTag = (tag, element) => {
+  const changedNames = new Set(
+    [...parseStartTag(tag).attributes]
+      .filter(({ name, value }) => element.getAttribute(name) !== value)
+      .map(({ name }) => name),
+  );
 
-  // A void element like `<img>` has no end tag
-  return outerHTML.endsWith(endTag) ? outerHTML.slice(0, -endTag.length) : outerHTML;
+  const [tagStart] = /** @type {RegExpMatchArray} */ (tag.match(/^<[^\s/>]+/));
+  const attributes = tag.slice(tagStart.length);
+
+  return `${tagStart}${attributes.replace(
+    ATTRIBUTE_REGEX,
+    (attribute, separator, name, equal, _value, index) => {
+      // Only the first attribute counts if there are several with the same name
+      if (!changedNames.delete(name.toLowerCase())) {
+        return attribute;
+      }
+
+      // Escape every `&`, even one that looks like a reference, as the value has been decoded
+      const value = element.getAttribute(name)?.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+
+      if (value !== undefined) {
+        return `${separator}${name}${equal ?? '='}"${value}"`;
+      }
+
+      // Keep the next attribute apart from what’s before this one
+      return /[\s/>]/.test(attributes[index + attribute.length]) ? '' : separator;
+    },
+  )}`;
 };
 
 /**
@@ -53,3 +86,28 @@ export const isInsideTag = (value, index) => {
     index > 0 && start > value.lastIndexOf('>', index - 1) && /[a-z]/i.test(value[start + 1] ?? '')
   );
 };
+
+/**
+ * Named HTML character references that are decoded, besides numeric ones.
+ * @type {Record<string, string>}
+ */
+const HTML_ENTITY_MAP = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+/**
+ * Decode the HTML character references in the given text, e.g. one returned by a translator taking
+ * HTML, which escapes special characters such as `&` and `"` in its output. Each reference is
+ * decoded once, so text escaped with `escapeHTML()` comes back as it was. An unknown named
+ * reference is left as is.
+ * @param {string} text Text with character references.
+ * @returns {string} Decoded text.
+ */
+export const decodeHTMLEntities = (text) =>
+  text.replace(/&(?:#(\d+)|#x([\da-f]+)|(amp|lt|gt|quot|apos));/gi, (ref, dec, hex, name) => {
+    if (name) {
+      return HTML_ENTITY_MAP[name.toLowerCase()];
+    }
+
+    const codePoint = dec ? Number(dec) : Number.parseInt(hex, 16);
+
+    return codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : ref;
+  });

@@ -1249,7 +1249,7 @@ describe('createCustomNodeClass', () => {
         expect(updateOptions).toBeDefined();
         expect(updateOptions.discrete).toBe(true);
         // The parent editor doesn’t move the selection, or scroll to it
-        expect(updateOptions.tag).toBe('skip-dom-selection');
+        expect(updateOptions.tag).toEqual(['skip-dom-selection', 'sveltia-cms-reported-values']);
         expect(typeof updateOptions.onUpdate).toBe('function');
       });
 

@@ -2,6 +2,10 @@ import { getImmutable, immutableLoaded } from '$lib/services/api/immutable';
 import { isImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';
 import { findInlineMatches } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
 import {
+  findJsxMatches,
+  isJsxComponent,
+} from '$lib/services/contents/fields/rich-text/components/jsx';
+import {
   getPropsFromElement,
   getPropsFromMatch,
 } from '$lib/services/contents/fields/rich-text/components/props';
@@ -10,6 +14,7 @@ import {
   getImageTitle,
   IMAGE_OR_LINKED_IMAGE_REGEX,
 } from '$lib/services/contents/fields/rich-text/constants';
+import { convertMdxToMarkdown } from '$lib/services/contents/fields/rich-text/previews/mdx';
 import {
   getCodeRanges,
   isWithinHTMLBlock,
@@ -231,6 +236,23 @@ const isMatchWithinPreviewValues = ({ match, index, end }, regions) =>
   );
 
 /**
+ * Find the instances of a component in the given string, just like in the rich text editor. A
+ * pattern-based inline component is only matched where its trigger text is found, if any.
+ * @param {string} string String to search.
+ * @param {ResolvedEditorComponentDefinition} def Component definition.
+ * @returns {Iterable<RegExpExecArray>} Matches.
+ */
+const findMatches = (string, def) => {
+  if (isJsxComponent(def)) {
+    return findJsxMatches(string, def);
+  }
+
+  return def.inlinePattern
+    ? findInlineMatches(string, def.pattern, def.inlinePattern)
+    : string.matchAll(getGlobalPattern(def.pattern));
+};
+
+/**
  * Find all the outermost component matches in the given string. When matches overlap, only the
  * one starting first is kept; on a tie, the longest match wins, then the earliest definition. Any
  * match inside another match is dropped, so a component always receives the raw content of a
@@ -251,13 +273,15 @@ const findOutermostMatches = (string, componentDefs, regions) => {
   const codeRanges = getCodeRanges(string);
 
   componentDefs.forEach((def, order) => {
-    // A pattern-based inline component is only matched where its trigger text is found, if any,
-    // just like in the rich text editor
-    const matches = def.inlinePattern
-      ? findInlineMatches(string, def.pattern, def.inlinePattern)
-      : string.matchAll(getGlobalPattern(def.pattern));
+    // Without a preview of its own, a JSX element is shown like any other MDX syntax, along with
+    // its content, rather than not at all
+    if (isJsxComponent(def) && !def.toPreview) {
+      return;
+    }
 
-    matches.forEach((match) => {
+    const matches = findMatches(string, def);
+
+    [...matches].forEach((match) => {
       const candidate = {
         def,
         match,
@@ -608,15 +632,18 @@ const buildHTMLWithPreviews = (html, componentDefs, previousPreviewMap, getAsset
  * render its nested content with `CMS.renderRichText()`, which runs this whole process recursively.
  * @param {string | undefined} currentValue The raw Markdown field value.
  * @param {ResolvedEditorComponentDefinition[]} componentDefs The resolved component definitions.
- * @param {Map<string, ComponentPreview>} [previousPreviewMap] Preview map from the previous run, if
- * any. Keys are content hashes, so an entry can be reused as long as the matched block is
+ * @param {object} [options] Options.
+ * @param {Map<string, ComponentPreview>} [options.previousPreviewMap] Preview map from the previous
+ * run, if any. Keys are content hashes, so an entry can be reused as long as the matched block is
  * unchanged. This avoids calling `toPreview()` again for every unmodified component on each
  * keystroke, which would orphan the DOM element and any component mounted on it in the case of an
  * element preview.
- * @param {GetAsset} [getAsset] Asset getter passed to `toPreview()`, which resolves a file path to
- * the asset in the context of the entry draft. Defaults to one that never finds an asset.
- * @param {RichTextValueFormat} [format] Format of the value. With `html`, the value is processed by
- * {@link buildHTMLWithPreviews} instead.
+ * @param {GetAsset} [options.getAsset] Asset getter passed to `toPreview()`, which resolves a file
+ * path to the asset in the context of the entry draft. Defaults to one that never finds an asset.
+ * @param {RichTextValueFormat} [options.format] Format of the value. With `html`, the value is
+ * processed by {@link buildHTMLWithPreviews} instead.
+ * @param {boolean} [options.isMdx] Whether the value is MDX, whose syntax is converted to Markdown,
+ * except the source of the components. See {@link convertMdxToMarkdown}.
  * @returns {{
  * markdown: string,
  * previewMap: Map<string, ComponentPreview>,
@@ -628,9 +655,7 @@ const buildHTMLWithPreviews = (html, componentDefs, previousPreviewMap, getAsset
 export const buildMarkdownWithPreviews = (
   currentValue,
   componentDefs,
-  previousPreviewMap,
-  getAsset = getNoAsset,
-  format = 'markdown',
+  { previousPreviewMap, getAsset = getNoAsset, format = 'markdown', isMdx = false } = {},
 ) => {
   if (format === 'html') {
     return buildHTMLWithPreviews(currentValue ?? '', componentDefs, previousPreviewMap, getAsset);
@@ -638,7 +663,17 @@ export const buildMarkdownWithPreviews = (
 
   const context = createPreviewContext(previousPreviewMap, getAsset);
   const { previewMap, assetMap } = context;
-  const value = currentValue ?? '';
+
+  const value = isMdx
+    ? convertMdxToMarkdown(
+        currentValue ?? '',
+        findOutermostMatches(currentValue ?? '', componentDefs).map(({ index, end }) => [
+          index,
+          end,
+        ]),
+      )
+    : (currentValue ?? '');
+
   const codeRanges = getCodeRanges(value);
   // The Markdown of the built-in image components is left to Marked. Their previews are `<img>`
   // HTML, which would show as text within code, and start an HTML block that leaves the following

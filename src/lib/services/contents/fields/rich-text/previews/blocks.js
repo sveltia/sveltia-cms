@@ -16,7 +16,7 @@ import { escapeHTML } from '$lib/services/utils/string';
  * entering HTML block mode when a void element starts a line.
  * @see https://developer.mozilla.org/en-US/docs/Glossary/Void_element
  */
-const VOID_ELEMENTS = new Set([
+export const VOID_ELEMENTS = new Set([
   'area',
   'base',
   'br',

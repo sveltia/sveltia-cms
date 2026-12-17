@@ -428,7 +428,7 @@ describe('removeEmbeddedMedia() with raw HTML in Markdown', () => {
     ).toBe(
       [
         '<img srcset="b.png 2x">',
-        '<video controls=""></video>',
+        '<video controls></video>',
         '<audio></audio>',
         '<img src="c.png"> ![c](c.png)',
       ].join('\n'),

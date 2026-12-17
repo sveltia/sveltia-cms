@@ -113,6 +113,18 @@ describe('definitions', () => {
       expect(typeof linkedImageDef?.toPreview).toBe('function');
     });
 
+    it('should add a pattern to a component written as a JSX element', () => {
+      customComponentRegistry.set(
+        'jsx-component',
+        /** @type {any} */ ({ id: 'jsx-component', fields: [], jsx: { name: 'Foo' } }),
+      );
+
+      const def = /** @type {any} */ (getComponentDef('jsx-component'));
+
+      expect('<Foo />'.match(def.pattern)?.[0]).toBe('<Foo />');
+      expect(def.toBlock({})).toBe('<Foo />');
+    });
+
     it('should return custom component by id', () => {
       const customComponent = {
         id: 'custom-component',

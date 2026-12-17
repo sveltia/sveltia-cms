@@ -1449,7 +1449,7 @@
 
 /**
  * Value format of a RichText field.
- * @typedef {'markdown' | 'html'} RichTextValueFormat
+ * @typedef {'markdown' | 'mdx' | 'html'} RichTextValueFormat
  * @see https://sveltiacms.app/docs/fields/richtext
  */
 
@@ -1523,13 +1523,17 @@
 /**
  * RichText field properties for the value format, which the Markdown field type doesn’t support.
  * @typedef {object} RichTextFieldFormatProps
- * @property {RichTextValueFormat} [format] Format of the field value: `markdown` or `html`.
- * Default: `markdown`. With `html`, the value is saved as HTML, and the raw mode shows the HTML
- * source. Only the editor components that support HTML with the `htmlSelector`, `fromBlockHTML`
- * and `toBlockHTML` options are available, including the built-in `code-block`, `image`, `table`
- * and `hr` components. HTML with an element the rich text mode cannot handle, like `<video>`
- * without a component for it, can only be edited in the raw mode. Attributes the editor doesn’t
- * use, like `class`, are dropped once the content is changed in the rich text mode.
+ * @property {RichTextValueFormat} [format] Format of the field value: `markdown`, `mdx` or `html`.
+ * Default: `mdx` for the body of an `.mdx` file, or `markdown` otherwise. With `mdx`, the MDX
+ * syntax, like a JSX tag, an expression or an `import` statement, is shown as source in the rich
+ * text mode, where it can be removed but not edited, and is kept as is. Any other `{` or `<` is
+ * escaped. A value with MDX syntax that can’t be read can only be edited in the raw mode. With
+ * `html`, the value is saved as HTML, and the raw mode shows the HTML source. Only the editor
+ * components that support HTML with the `htmlSelector`, `fromBlockHTML` and `toBlockHTML` options
+ * are available, including the built-in `code-block`, `image`, `table` and `hr` components. HTML
+ * with an element the rich text mode cannot handle, like `<video>` without a component for it, can
+ * only be edited in the raw mode. Attributes the editor doesn’t use, like `class`, are dropped once
+ * the content is changed in the rich text mode.
  * @see https://sveltiacms.app/docs/fields/richtext
  */
 
@@ -3463,6 +3467,30 @@
  */
 
 /**
+ * Options for an editor component written as a JSX element.
+ * @typedef {object} JsxComponentOptions
+ * @property {string} name Name of the element, e.g. `Callout` or `Tabs.Item`.
+ * @property {string} [import] `import` statement the element needs, e.g. `import Callout from
+ * '../components/Callout.astro'`. When the component is inserted from the toolbar in the rich text
+ * mode of a field holding MDX, the statement is added to the top of the field, unless the name is
+ * already imported there.
+ * @property {boolean} [inline] Whether the element is within a line of text, e.g. an icon or a
+ * badge, rather than a block on lines of its own. Default: `false`.
+ */
+
+/**
+ * Custom rich text editor component written as a JSX element, like `<Callout type="info">`. It has
+ * the same options as an {@link EditorComponentDefinition}, but the `jsx` option takes the place of
+ * `pattern`, `fromBlock` and `toBlock`: each field is an attribute with the same name, while a
+ * field named `children` is the content between the tags. An element can contain itself. An element
+ * with anything that can’t be edited with the fields, e.g. `{...props}`, an expression other than a
+ * literal, or an attribute without a field, is left as it is.
+ * @typedef {Omit<EditorComponentDefinition, 'pattern' | 'fromBlock' | 'toBlock'> &
+ * { jsx: JsxComponentOptions }} JsxEditorComponentDefinition
+ * @see https://sveltiacms.app/docs/api/editor-components
+ */
+
+/**
  * Context passed to the `onInsert` function of an editor component.
  * @typedef {object} EditorComponentInsertContext
  * @property {string} selectedText Text selected in the rich text editor when the component is
@@ -3541,9 +3569,10 @@
 
 /**
  * Custom rich text editor component options passed to `CMS.registerEditorComponent()`: either a
- * field-based component, or a pattern-based inline component with the `type` option set to
- * `inline`.
- * @typedef {EditorComponentDefinition | InlineEditorComponentDefinition}
+ * field-based component, one written as a JSX element with the `jsx` option, or a pattern-based
+ * inline component with the `type` option set to `inline`.
+ * @typedef {EditorComponentDefinition | JsxEditorComponentDefinition |
+ * InlineEditorComponentDefinition}
  * CustomEditorComponentDefinition
  */
 

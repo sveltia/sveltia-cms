@@ -394,10 +394,22 @@ describe('replaceRichTextMediaSources()', () => {
     ).toBe(
       [
         'a.png ![a](blob:a"b&c)\n\n',
-        '<img alt="a.png" src="blob:a&quot;b&amp;c" srcset="b.png 2x, blob:a&quot;b&amp;c 3x">\n\n',
-        '<video poster="blob:a&quot;b&amp;c" controls="">\n<source src="f.webm">\n</video>\n\n',
+        '<img alt="a.png" src="blob:a&quot;b&amp;c" srcset="b.png 2x, blob:a&quot;b&amp;c 3x" />\n\n',
+        '<video poster="blob:a&quot;b&amp;c" controls>\n<source src="f.webm">\n</video>\n\n',
         "<audio src='d.mp3'></audio> <img src='e.png'>",
       ].join(''),
+    );
+  });
+
+  test('leaves the rest of a JSX tag in MDX as it is', () => {
+    expect(
+      replaceRichTextMediaSources(
+        '<img src="a.png" className="b" style={{ width: 10 }} />\n\n<Video src="a.png" autoPlay />',
+        new Map([['a.png', 'c.png']]),
+        'markdown',
+      ),
+    ).toBe(
+      '<img src="c.png" className="b" style={{ width: 10 }} />\n\n<Video src="c.png" autoPlay />',
     );
   });
 

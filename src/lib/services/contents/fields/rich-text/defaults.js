@@ -8,12 +8,16 @@ import { cmsConfig } from '$lib/services/config';
  */
 
 /**
- * Escape every `<` that would start a tag, comment or declaration in Markdown or HTML: one followed
- * by a letter, `/`, `!` or `?`.
+ * Escape every `<` that would start a tag, comment or declaration in Markdown, HTML or MDX: one
+ * followed by a letter, `/`, `!` or `?`, or by `_` or `$`, which the name of a component can start
+ * with. The private use characters are removed first: the rich text editor uses them as
+ * placeholders while importing the content, so they could hide a tag that comes back once the
+ * content is edited, e.g. one right after the `<`.
  * @param {string} str Original string.
  * @returns {string} Escaped string.
  */
-const escapeTagOpenings = (str) => str.replaceAll(/<(?=[!/?a-z])/gi, '&lt;');
+const escapeTagOpenings = (str) =>
+  str.replaceAll(/[\uE000-\uF8FF]/g, '').replaceAll(/<(?=[!/?_$\p{ID_Start}])/gu, '&lt;');
 
 /**
  * Sanitize a value given in the URL for a new entry, e.g. `?body=…`, to prevent XSS attacks as the

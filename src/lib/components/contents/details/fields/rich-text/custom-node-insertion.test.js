@@ -184,7 +184,7 @@ describe('component node inserted from the toolbar', () => {
         selectedText: 'world',
         selectedMarkdown: '**world**',
       });
-      expect(mounted[0].setValues).toHaveBeenCalledWith({ page: 'World' });
+      expect(mounted[0].setValues).toHaveBeenCalledWith({ page: 'World' }, { reported: false });
     });
 
     it('should show the data of the latest node, e.g. once a change is undone', async () => {
@@ -202,7 +202,10 @@ describe('component node inserted from the toolbar', () => {
         { discrete: true },
       );
 
-      expect(mounted[0].setValues).toHaveBeenCalledExactlyOnceWith({ page: 'Undone' });
+      expect(mounted[0].setValues).toHaveBeenCalledExactlyOnceWith(
+        { page: 'Undone' },
+        { reported: false },
+      );
     });
 
     it('should show empty data once a change is undone back to a component without data', () => {
@@ -229,7 +232,7 @@ describe('component node inserted from the toolbar', () => {
       setProps({ page: 'Edited' });
       setProps(undefined);
 
-      expect(mounted[0].setValues).toHaveBeenLastCalledWith({});
+      expect(mounted[0].setValues).toHaveBeenLastCalledWith({}, { reported: false });
     });
 
     it('should restore the selected text if `onInsert` cancels the insertion', async () => {

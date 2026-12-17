@@ -41,9 +41,16 @@ import { getInitialComponentValues } from '$lib/services/contents/fields/rich-te
 /**
  * Mounted components, keyed by their element, so a node can hand the latest data to its component
  * in `updateDOM()`, which only receives the element.
- * @type {WeakMap<HTMLElement, { setValues: (values: Record<string, any>) => void }>}
+ * @type {WeakMap<HTMLElement, {
+ * setValues: (values: Record<string, any>, options?: { reported?: boolean }) => void
+ * }>}
  */
 const mountedComponents = new WeakMap();
+/**
+ * Tag of an update that gives a node the values its component has reported, so they can be told
+ * from a change the component doesn’t know, e.g. an undo.
+ */
+const REPORTED_VALUES_TAG = 'sveltia-cms-reported-values';
 
 /**
  * Dynamically create a custom {@link DecoratorNode} class.
@@ -66,13 +73,15 @@ export const createCustomNodeClass = (componentDef) => {
     toBlockHTML,
     onInsert: onInsertFields,
     inlinePattern,
+    jsx,
   } = componentDef;
 
   const inline = isInlineComponentDef(componentDef);
   const htmlSupported = supportsHTML(componentDef);
-  // A pattern-based inline component has no fields to fill in from a pasted element, so it’s never
+  // A pattern-based inline component has no fields to fill in from a pasted element, and the name
+  // of a JSX element can be that of an unrelated HTML element, like `Button`, so neither is ever
   // imported from one
-  const guessElement = !htmlSupported && !inlinePattern;
+  const guessElement = !htmlSupported && !inlinePattern && !jsx;
 
   // The selector has been validated when the component was registered
   const htmlTagNames = htmlSupported
@@ -280,7 +289,7 @@ export const createCustomNodeClass = (componentDef) => {
             // Leave the DOM selection alone while the component is edited. The parent editor
             // would otherwise move it back to its own selection, if the user selected something in
             // the parent before, and scroll to it
-            tag: type === 'update' ? SKIP_DOM_SELECTION_TAG : undefined,
+            tag: type === 'update' ? [SKIP_DOM_SELECTION_TAG, REPORTED_VALUES_TAG] : undefined,
             /**
              * Restore focus and selection after the Lexical update completes.
              */
@@ -566,7 +575,9 @@ export const createCustomNodeClass = (componentDef) => {
      */
     updateDOM(prevNode, dom) {
       if (prevNode.__props !== this.__props) {
-        mountedComponents.get(dom)?.setValues(this.__props ?? {});
+        mountedComponents
+          .get(dom)
+          ?.setValues(this.__props ?? {}, { reported: $hasUpdateTag(REPORTED_VALUES_TAG) });
       }
 
       return false;

@@ -256,6 +256,12 @@
    */
   let valuesFromNode = false;
   /**
+   * Whether `values` has just been replaced with those this component has reported to the node. The
+   * draft may have newer ones by then, e.g. when a component is inserted in a field of a component
+   * that’s new itself, so the values must not be written back to it.
+   */
+  let valuesReported = false;
+  /**
    * Whether the component has been unmounted, after which a deferred write must not put its values
    * back into the draft. A plain variable, as it’s read outside of any reactive context.
    */
@@ -308,10 +314,14 @@
    * Replace the component values with the data of the node, which changes without the component
    * knowing when the change is undone or redone.
    * @param {Record<string, any>} newValues New values.
+   * @param {object} [options] Options.
+   * @param {boolean} [options.reported] Whether the values are those the component has reported to
+   * the node itself.
    */
-  export const setValues = (newValues) => {
+  export const setValues = (newValues, { reported = false } = {}) => {
     if (!equal(newValues, values)) {
-      valuesFromNode = true;
+      valuesFromNode = !reported;
+      valuesReported = reported;
       values = newValues;
     }
   };
@@ -518,8 +528,14 @@
     () => {
       if (entryDraft?.current && locale && keyPath) {
         const fromNode = valuesFromNode;
+        const reported = valuesReported;
 
         valuesFromNode = false;
+        valuesReported = false;
+
+        if (reported) {
+          return;
+        }
 
         const reconciledValues = reconcileComponentValues({
           values,

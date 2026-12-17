@@ -27,7 +27,7 @@ import {
   updateMediaElementURLs,
 } from '$lib/services/contents/fields/rich-text/previews/media-sources';
 import { getMediaElements } from '$lib/services/contents/fields/rich-text/previews/media-urls';
-import { parseHTMLFragment, serializeStartTag } from '$lib/services/utils/html';
+import { parseHTMLFragment, updateStartTag } from '$lib/services/utils/html';
 
 /**
  * @import {
@@ -292,7 +292,7 @@ const removeMarkdownMedia = (value, isStale) =>
       return cutMarkup(text, index, markup.length);
     }
 
-    return text.slice(0, index) + serializeStartTag(element) + text.slice(index + markup.length);
+    return text.slice(0, index) + updateStartTag(tag, element) + text.slice(index + markup.length);
   }, value);
 
 /**

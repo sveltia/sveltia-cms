@@ -18,6 +18,7 @@ import { isDuplicateIfEmptyField } from '$lib/services/contents/i18n/duplicate-i
 import { isFieldTranslatable } from '$lib/services/contents/i18n/fields';
 import { translator } from '$lib/services/integrations/translators';
 import { getApiKey } from '$lib/services/user/api-keys';
+import { decodeHTMLEntities } from '$lib/services/utils/html';
 import { escapeHTML } from '$lib/services/utils/string';
 
 /**
@@ -119,31 +120,6 @@ const turndownLoader = createLazyModule({
  * @see https://github.com/mixmark-io/turndown
  */
 export const getTurndownService = turndownLoader.load;
-
-/**
- * Named HTML character references a translator may return, besides numeric ones.
- * @type {Record<string, string>}
- */
-const HTML_ENTITY_MAP = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-
-/**
- * Decode the HTML character references in text returned by a translator taking HTML, which
- * escapes special characters such as `&` and `"` in its output. Each reference is decoded once,
- * so text escaped with {@link escapeHTML} comes back as it was. An unknown named reference is left
- * as is.
- * @param {string} text Text with character references.
- * @returns {string} Decoded text.
- */
-const decodeHTMLEntities = (text) =>
-  text.replace(/&(?:#(\d+)|#x([\da-f]+)|(amp|lt|gt|quot|apos));/gi, (ref, dec, hex, name) => {
-    if (name) {
-      return HTML_ENTITY_MAP[name.toLowerCase()];
-    }
-
-    const codePoint = dec ? Number(dec) : Number.parseInt(hex, 16);
-
-    return codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : ref;
-  });
 
 /**
  * @typedef {object} ListItemState

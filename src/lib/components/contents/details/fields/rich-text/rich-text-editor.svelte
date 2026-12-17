@@ -12,6 +12,7 @@
   import SelectAssetsDialog from '$lib/components/assets/browser/select-assets-dialog.svelte';
   import SelectionFeedbackDialogs from '$lib/components/contents/details/fields/file/selection-feedback-dialogs.svelte';
   import { EditorComponent } from '$lib/components/contents/details/fields/rich-text/custom-node-features';
+  import MdxWarning from '$lib/components/contents/details/fields/rich-text/mdx-warning.svelte';
   import { cmsConfig } from '$lib/services/config';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
@@ -29,12 +30,14 @@
     NODE_NAME_MAP,
   } from '$lib/services/contents/fields/rich-text';
   import { isImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';
+  import { importComponent } from '$lib/services/contents/fields/rich-text/components/jsx-import';
   import { createImageInsertion } from '$lib/services/contents/fields/rich-text/image-insertion.svelte';
   import { getImageSrcFieldConfig } from '$lib/services/contents/fields/rich-text/image-uploads';
   import {
     getLinkSuggestions,
     hasLinkablePages,
   } from '$lib/services/contents/fields/rich-text/link-suggestions';
+  import { isMdxField } from '$lib/services/contents/fields/rich-text/mdx';
   import {
     getAvailableComponentDefs,
     getEditorComponentNames,
@@ -56,6 +59,7 @@
    * @import {
    * EditorComponentDefinition,
    * ImageField,
+   * JsxComponentOptions,
    * MarkdownField,
    * RichTextField,
    * } from '$lib/types/public';
@@ -124,21 +128,26 @@
   );
   const componentNames = $derived(getEditorComponentNames(fieldConfig));
   const buttons = $derived(getToolbarButtons(_buttons, componentNames));
-  const allowNestedComponents = $derived(
-    resolveAllowNestedComponents(
-      inEditorComponent
-        ? // Retrieve the parent Markdown or RichText field config
-          /** @type {MarkdownField | RichTextField | undefined} */ (
-            getField({
-              collectionName,
-              fileName,
-              isIndexFile,
-              valueMap,
-              keyPath: getRootFieldName(keyPath),
-            })
-          )
-        : fieldConfig,
-    ),
+  const rootFieldConfig = $derived(
+    inEditorComponent
+      ? // Retrieve the parent Markdown or RichText field config
+        /** @type {MarkdownField | RichTextField | undefined} */ (
+          getField({
+            collectionName,
+            fileName,
+            isIndexFile,
+            valueMap,
+            keyPath: getRootFieldName(keyPath),
+          })
+        )
+      : fieldConfig,
+  );
+  const allowNestedComponents = $derived(resolveAllowNestedComponents(rootFieldConfig));
+  const rootMultiline = $derived(rootFieldConfig?.multiline ?? defaultConfig.multiline ?? true);
+  // A field within an editor component can hold HTML, even if the root field holds MDX
+  const isMdx = $derived(
+    format !== 'html' &&
+      isMdxField({ fieldConfig: rootFieldConfig, keyPath, draft: entryDraft.current }),
   );
   const components = $derived(
     getAvailableComponentDefs({
@@ -147,7 +156,24 @@
       allowNestedComponents,
       inEditorComponent,
       parentComponentNames,
-    }).map((def) => /** @type {TextEditorComponent} */ (new EditorComponent(def))),
+    }).map(
+      (def) =>
+        /** @type {TextEditorComponent} */ (
+          new EditorComponent(def, {
+            isMdx,
+            /**
+             * Add the `import` statement of a component being inserted to the field.
+             * @param {JsxComponentOptions} jsx Component options.
+             */
+            onImport: (jsx) => {
+              // There is no place for a statement in a single line of text
+              if (rootMultiline) {
+                importComponent({ jsx, draft: entryDraft.current, locale, keyPath });
+              }
+            },
+          })
+        ),
+    ),
   );
   const imageComponent = $derived(components.find(({ id }) => isImageComponentId(id)));
   const srcFieldConfig = $derived(
@@ -270,12 +296,12 @@
       Reset the editor when the configuration changes. It happens when fields are reordered or
       removed in a variable type list field. @see https://github.com/sveltia/sveltia-cms/issues/480
     -->
-    {#key JSON.stringify(fieldConfig)}
+    {#key JSON.stringify([fieldConfig, isMdx])}
       <TextEditor
         bind:this={textEditor}
         lang={getCanonicalLocale(locale)}
         dir={getDirection(locale)}
-        {format}
+        format={isMdx ? 'mdx' : format}
         {modes}
         {buttons}
         components={imageInsertion.editorComponents}
@@ -309,6 +335,10 @@
     {/key}
   {/await}
 </div>
+
+{#if isMdx && !readonly}
+  <MdxWarning value={inputValue} />
+{/if}
 
 {#if srcFieldConfig}
   <SelectAssetsDialog

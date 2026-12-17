@@ -8,7 +8,6 @@ import { cmsConfig } from '$lib/services/config';
  * RichTextEditorComponentName,
  * RichTextEditorMode,
  * RichTextField,
- * RichTextValueFormat,
  * } from '$lib/types/public';
  */
 
@@ -136,10 +135,10 @@ export const BUILTIN_COMPONENTS = ['code-block', 'image'];
 
 /**
  * Get the format of the given field’s value, falling back to the `field_defaults.richtext` option.
- * Only the RichText field type supports the `format` option, as the Markdown field type, its alias,
- * always holds Markdown.
+ * MDX counts as Markdown; use `isMdxField()` to tell them apart. Only the RichText field type
+ * supports the `format` option, as the Markdown field type, its alias, always holds Markdown.
  * @param {MarkdownField | RichTextField} fieldConfig Field configuration.
- * @returns {RichTextValueFormat} Format.
+ * @returns {'markdown' | 'html'} Format.
  */
 export const getValueFormat = (fieldConfig) => {
   if (fieldConfig.widget !== 'richtext') {

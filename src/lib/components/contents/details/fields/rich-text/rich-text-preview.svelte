@@ -25,6 +25,7 @@
   import { cmsConfig } from '$lib/services/config';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { getValueFormat } from '$lib/services/contents/fields/rich-text';
+  import { isMdxField } from '$lib/services/contents/fields/rich-text/mdx';
   import { getEditorComponentDefs } from '$lib/services/contents/fields/rich-text/options';
   import {
     getFencedCodeLanguages,
@@ -100,7 +101,7 @@
   let blockItems = new Map();
 
   /** @type {FieldPreviewProps & Props} */
-  let { locale, typedKeyPath, fieldConfig, currentValue } = $props();
+  let { locale, keyPath, typedKeyPath, fieldConfig, currentValue } = $props();
 
   /** @type {HTMLElement | undefined} */
   let container = $state();
@@ -128,6 +129,7 @@
     $derived(fieldConfig);
   const format = $derived(getValueFormat(fieldConfig));
   const isHTML = $derived(format === 'html');
+  const isMdx = $derived(isMdxField({ fieldConfig, keyPath, draft: entryDraft?.current }));
   const componentDefs = $derived(getEditorComponentDefs(fieldConfig));
   const componentNames = $derived(componentDefs.map(({ id }) => id));
   /**
@@ -160,7 +162,12 @@
       markdown: string,
       previewMap: newMap,
       assetMap,
-    } = buildMarkdownWithPreviews(currentValue, componentDefs, previewMap, getAsset, format);
+    } = buildMarkdownWithPreviews(currentValue, componentDefs, {
+      previousPreviewMap: previewMap,
+      getAsset,
+      format,
+      isMdx,
+    });
 
     previewMap = newMap;
     newPreviewAssets = assetMap;
