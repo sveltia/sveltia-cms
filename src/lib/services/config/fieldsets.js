@@ -2,7 +2,7 @@ import { isObject } from '@sveltia/utils/object';
 
 import { forEachFieldHolder } from '$lib/services/config/field-holders';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
-import { PARENT_FIELD_TYPES } from '$lib/services/contents/fields';
+import { FIELD_HOLDER_TYPES } from '$lib/services/contents/fields';
 
 /**
  * @import { ConfigParserCollectors, ConfigParserContext } from '$lib/types/private';
@@ -16,6 +16,8 @@ import { PARENT_FIELD_TYPES } from '$lib/services/contents/fields';
  * tells a fieldset that includes itself.
  * @property {boolean} [isFieldset] Whether the list is the last fieldset of the path itself, as
  * opposed to a list of subfields or variable types written in one of its fields.
+ * @property {Record<string, any>} [holder] Field the list is an option of. `undefined` for the list
+ * of a collection or file.
  * @property {boolean} [isTypeList] Whether the list holds variable types rather than fields.
  * @property {ConfigParserContext} context Context of the list, for the error messages.
  * @property {ConfigParserCollectors} [collectors] Collectors, or `undefined` to leave the errors
@@ -30,6 +32,18 @@ import { PARENT_FIELD_TYPES } from '$lib/services/contents/fields';
  */
 export const isFieldsetInclude = (item) =>
   isObject(item) && typeof item.include === 'string' && !('name' in item);
+
+/**
+ * Get an item of a fieldset as it can be put in place of an include. A field without a type is a
+ * String field, but among the properties of an SEO field, it would be taken for a property.
+ * @param {any} item Item.
+ * @param {any} holder Field, or anything else, whose list has the include.
+ * @returns {any} Item, with a type if needed.
+ */
+export const fitIncludedItem = (item, holder) =>
+  holder?.widget === 'seo' && isObject(item) && !('widget' in item) && !isFieldsetInclude(item)
+    ? { ...item, widget: 'string' }
+    : item;
 
 /**
  * Report an error found while replacing the includes.
@@ -130,7 +144,7 @@ const expandItems = (items, args) => {
     return items;
   }
 
-  const { path = [], isTypeList = false } = args;
+  const { path = [], holder, isFieldset = false, isTypeList = false } = args;
 
   return items.flatMap((item) => {
     if (isFieldsetInclude(item)) {
@@ -148,9 +162,10 @@ const expandItems = (items, args) => {
     // A variable type has subfields whether or not it has the `widget` option. The `fields` option
     // of any other field type isn’t a list of subfields: an Image field’s one lists the properties
     // of the image, and a custom type can use it for anything
-    if (isObject(item) && (isTypeList || PARENT_FIELD_TYPES.includes(item.widget))) {
+    if (isObject(item) && (isTypeList || FIELD_HOLDER_TYPES.includes(item.widget))) {
       const childArgs = {
         ...args,
+        holder: item,
         isFieldset: false,
         isTypeList: false,
         context: getChildContext(item, args),
@@ -170,7 +185,7 @@ const expandItems = (items, args) => {
       }
     }
 
-    return [item];
+    return [isFieldset ? fitIncludedItem(item, holder) : item];
   });
 };
 

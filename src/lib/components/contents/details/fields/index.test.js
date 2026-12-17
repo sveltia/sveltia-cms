@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { editors, getEditor, previews } from '.';
+import { editors, getEditor, getPreview, previews } from '.';
 
 // Mock all Svelte components - they're not needed for this test, but they must be mocked
 // because Vitest 4 cannot load .svelte files in Node environment
@@ -93,6 +93,9 @@ vi.mock('$lib/components/contents/details/fields/select/select-editor.svelte', (
 }));
 vi.mock('$lib/components/contents/details/fields/select/select-preview.svelte', () => ({
   default: {},
+}));
+vi.mock('$lib/components/contents/details/fields/seo/seo-preview.svelte', () => ({
+  default: 'SeoPreview',
 }));
 vi.mock('$lib/components/contents/details/fields/string/string-editor.svelte', () => ({
   default: {},
@@ -281,6 +284,20 @@ describe('Widget components', () => {
 
     test('should have uuid preview', () => {
       expect(previews.uuid).toBeDefined();
+    });
+  });
+
+  describe('getPreview()', () => {
+    test('returns the preview of the field type, if any', () => {
+      expect(getPreview({ name: 'title' })).toBe(previews.string);
+      expect(getPreview({ name: 'meta', widget: 'object', fields: [] })).toBe(previews.object);
+      expect(getPreview({ name: 'foo', widget: 'foo' })).toBeUndefined();
+    });
+
+    test('returns a preview of its own for an SEO field', () => {
+      expect(
+        getPreview(/** @type {any} */ ({ name: 'seo', widget: 'object', _seoFields: ['title'] })),
+      ).toBe('SeoPreview');
     });
   });
 

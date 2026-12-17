@@ -1,6 +1,6 @@
 <script>
   import ErrorBoundary from '$lib/components/common/error-boundary.svelte';
-  import { CustomPreview, previews } from '$lib/components/contents/details/fields';
+  import { CustomPreview, getPreview } from '$lib/components/contents/details/fields';
   import { customFieldTypeRegistry } from '$lib/services/api/registries';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
@@ -43,6 +43,8 @@
     getFieldLocaleAccess({ draft: entryDraft.current, fieldConfig, keyPath, locale, valueMap }),
   );
   const customFieldType = $derived(customFieldTypeRegistry.get(fieldType));
+  // The field configuration can be missing; see below
+  const Preview = $derived(fieldConfig ? getPreview(fieldConfig) : undefined);
   const currentValue = $derived(
     getCurrentValue({ valueMap, keyPath, isList, isCustomFieldType: !!customFieldType }),
   );
@@ -80,8 +82,7 @@
           {...{ ...previewProps, fieldConfig: /** @type {CustomField} */ (fieldConfig) }}
           preview={customFieldType.preview}
         />
-      {:else if fieldType in previews}
-        {@const Preview = previews[fieldType]}
+      {:else if Preview}
         <Preview {...previewProps} />
       {/if}
     </ErrorBoundary>

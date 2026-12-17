@@ -273,6 +273,37 @@ describe('expandConfigFieldsets()', () => {
     ]);
   });
 
+  test('replaces the includes along with the properties of an SEO field', () => {
+    expect(
+      expandFields(
+        {
+          social: [{ name: 'creator' }, { include: 'more' }],
+          more: [{ name: 'card', widget: 'select' }, null],
+        },
+        [
+          {
+            name: 'seo',
+            widget: 'seo',
+            fields: ['title', { name: 'description' }, { include: 'social' }],
+          },
+        ],
+      ),
+    ).toEqual([
+      {
+        name: 'seo',
+        widget: 'seo',
+        fields: [
+          'title',
+          { name: 'description' },
+          // A field without a type would be taken for a property
+          { name: 'creator', widget: 'string' },
+          { name: 'card', widget: 'select' },
+          null,
+        ],
+      },
+    ]);
+  });
+
   test('leaves out the errors without the collectors', () => {
     /** @type {any} */
     const config = { singletons: [{ name: 'home', fields: [{ include: 'private' }] }] };

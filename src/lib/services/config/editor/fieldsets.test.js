@@ -139,9 +139,44 @@ describe('renameFieldset()', () => {
     renameFieldset(config, 'unused', 'note');
     expect(Object.keys(config.fieldsets)).toEqual(['anchor', 'card', 'note']);
   });
+
+  test('renames an include along with the properties of an SEO field', () => {
+    /** @type {any} */
+    const config = {
+      fieldsets: { link: [] },
+      singletons: [
+        {
+          name: 'home',
+          fields: [{ name: 'seo', widget: 'seo', fields: ['title', { include: 'link' }] }],
+        },
+      ],
+    };
+
+    renameFieldset(config, 'link', 'anchor');
+    expect(config.singletons[0].fields[0].fields).toEqual(['title', { include: 'anchor' }]);
+  });
 });
 
 describe('removeFieldset()', () => {
+  test('gives a type to a field put among the properties of an SEO field', () => {
+    /** @type {any} */
+    const config = {
+      fieldsets: { link: [{ name: 'label' }] },
+      singletons: [
+        {
+          name: 'home',
+          fields: [{ name: 'seo', widget: 'seo', fields: ['title', { include: 'link' }] }],
+        },
+      ],
+    };
+
+    removeFieldset(config, 'link');
+    expect(config.singletons[0].fields[0].fields).toEqual([
+      'title',
+      { name: 'label', widget: 'string' },
+    ]);
+  });
+
   test('puts a copy of the fields in place of every include', () => {
     const config = buildConfig();
     const { link } = config.fieldsets;

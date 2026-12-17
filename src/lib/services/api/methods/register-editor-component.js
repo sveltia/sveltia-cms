@@ -4,6 +4,7 @@ import { preloadImmutable } from '$lib/services/api/immutable';
 import { customComponentRegistry } from '$lib/services/api/registries';
 import { assertDefinition, assertOption, assertValid } from '$lib/services/api/validate';
 import { expandEditorComponentImageFields } from '$lib/services/config/image-fields';
+import { expandSeoFieldList } from '$lib/services/config/seo-fields';
 import { normalizeEditorComponentTemplates } from '$lib/services/config/templates';
 import { isInlinePatternComponent } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
 import {
@@ -123,6 +124,8 @@ const registerEditorComponent = (definition) => {
     validateInlineDefinition(definition);
   } else {
     validateBlockDefinition(definition);
+    // Expanded first, as an ordinary field along with the properties can have a template
+    expandSeoFieldList(definition.fields);
     // Like the configuration, the templates are written in their canonical form, e.g. `{{ slug }}`
     // as `{{slug}}`
     normalizeEditorComponentTemplates(definition);

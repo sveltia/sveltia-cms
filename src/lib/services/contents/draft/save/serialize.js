@@ -183,10 +183,12 @@ export const copyProperty = ({
   }
 
   // The option omits the empty properties of an object, never the items of an array, which would
-  // leave holes in it
+  // leave holes in it. The properties of an SEO field are omitted whether or not the option is
+  // enabled, as a template that only falls back to something else if there’s no value, e.g.
+  // `seo.title ?? title`, would use an empty one
   if (
-    omitEmptyOptionalFields &&
     field &&
+    (omitEmptyOptionalFields || /** @type {Record<string, any>} */ (field)._omitEmpty) &&
     !isFieldRequired({ fieldConfig: field, locale }) &&
     isValueEmpty(value) &&
     !isArrayItemKeyPath(key, sortedMap)

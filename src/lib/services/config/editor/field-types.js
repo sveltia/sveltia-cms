@@ -89,6 +89,7 @@ const FIELD_TYPE_ICONS = {
   relation: 'link',
   richtext: 'article',
   select: 'arrow_drop_down_circle',
+  seo: 'travel_explore',
   string: 'text_fields',
   text: 'notes',
   uuid: 'fingerprint',
@@ -245,9 +246,10 @@ export const fitFieldOptions = (field) => {
  * @param {string} type New field type.
  */
 export const changeFieldType = (field, type) => {
-  // The `fields` option of an Image field lists the properties saved along with the image, not
-  // subfields
-  if ((getFieldType(field) === 'image') !== (type === 'image')) {
+  const oldType = getFieldType(field);
+
+  // The `fields` option of an Image or SEO field lists its properties, not subfields
+  if (oldType !== type && ['image', 'seo'].some((name) => name === oldType || name === type)) {
     delete field.fields;
   }
 

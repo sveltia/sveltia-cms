@@ -30,6 +30,7 @@ import RichTextEditor from '$lib/components/contents/details/fields/rich-text/ri
 import RichTextPreview from '$lib/components/contents/details/fields/rich-text/rich-text-preview.svelte';
 import SelectEditor from '$lib/components/contents/details/fields/select/select-editor.svelte';
 import SelectPreview from '$lib/components/contents/details/fields/select/select-preview.svelte';
+import SeoPreview from '$lib/components/contents/details/fields/seo/seo-preview.svelte';
 import StringEditor from '$lib/components/contents/details/fields/string/string-editor.svelte';
 import StringPreview from '$lib/components/contents/details/fields/string/string-preview.svelte';
 import TextEditor from '$lib/components/contents/details/fields/text/text-editor.svelte';
@@ -40,6 +41,7 @@ import {
   getImageProperty,
   isExpandedImageField,
 } from '$lib/services/contents/fields/image/properties';
+import { isExpandedSeoField } from '$lib/services/contents/fields/seo/properties';
 
 /**
  * @import { Component } from 'svelte';
@@ -118,6 +120,16 @@ export const getEditor = (fieldConfig) => {
 
   return editors[fieldType];
 };
+
+/**
+ * Get the preview of a built-in field type. An SEO field is an Object field internally, but shows
+ * what a search result would look like rather than its subfields.
+ * @param {Field} fieldConfig Field configuration.
+ * @returns {Component<any> | undefined} Preview component, or `undefined` if the field type has
+ * none.
+ */
+export const getPreview = (fieldConfig) =>
+  isExpandedSeoField(fieldConfig) ? SeoPreview : previews[fieldConfig.widget ?? 'string'];
 
 // Export custom field components for use in field editor
 export { CustomEditor, CustomPreview };

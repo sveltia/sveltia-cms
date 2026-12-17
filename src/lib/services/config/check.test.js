@@ -89,6 +89,37 @@ describe('checkConfig()', () => {
     expect(collectors.errors.size).toBe(0);
   });
 
+  test('expands an SEO field, then its image', () => {
+    const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
+
+    /** @type {any} */
+    const rawConfig = {
+      fieldsets: {
+        meta: [
+          {
+            name: 'seo',
+            widget: 'seo',
+            fields: ['title', { name: 'image', fields: ['src', 'alt'] }],
+          },
+        ],
+      },
+      singletons: [{ name: 'home', fields: [{ include: 'meta' }] }],
+    };
+
+    const [seo] = /** @type {any} */ (checkConfig(rawConfig, collectors)).singletons[0].fields;
+
+    expect(seo.widget).toBe('object');
+    expect(seo.fields[1]).toMatchObject({
+      widget: 'object',
+      _seoProperty: 'image',
+      // None of the properties is saved without an image
+      fields: [
+        { name: 'src', required: false, _omitEmpty: true },
+        { name: 'alt', required: false, _omitEmpty: true },
+      ],
+    });
+  });
+
   test('checks a whole configuration by default', () => {
     const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
 

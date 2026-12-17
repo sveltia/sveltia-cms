@@ -290,6 +290,18 @@ describe('changeFieldType()', () => {
     expect(object).not.toHaveProperty('fields');
   });
 
+  test('removes the properties of an SEO field, which aren’t subfields', () => {
+    const seo = { name: 'a', widget: 'seo', fields: ['title'] };
+    const object = { name: 'b', widget: 'object', fields: [{ name: 'c' }] };
+
+    changeFieldType(seo, 'seo');
+    expect(seo).toHaveProperty('fields', ['title']);
+    changeFieldType(seo, 'image');
+    expect(seo).not.toHaveProperty('fields');
+    changeFieldType(object, 'seo');
+    expect(object).not.toHaveProperty('fields');
+  });
+
   test('turns the single subfield of a List field into a subfield of an Object field', () => {
     const sub = { name: 'b' };
     const item = { name: 'a', widget: 'list', field: sub };

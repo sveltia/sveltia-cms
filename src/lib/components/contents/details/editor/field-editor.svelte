@@ -41,6 +41,7 @@
   import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
   import { isGeneratedImageProperty } from '$lib/services/contents/fields/image/properties';
   import { isAutoIncrementField } from '$lib/services/contents/fields/number/auto-increment';
+  import { getSeoPlaceholder } from '$lib/services/contents/fields/seo/fallback';
   import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
   import { getFieldLabel, getLocalizedOption } from '$lib/services/contents/i18n/options';
   import { createRawState } from '$lib/services/utils/state.svelte';
@@ -212,19 +213,21 @@
   // With the `fallback_placeholders` i18n option, the default locale’s value is shown as the
   // placeholder of an optional field left empty in another locale, to tell what the site falls back
   // to there. Only the field’s own values in the default locale are depended on, and only for a
-  // field that qualifies
-  const fallbackPlaceholder = $derived(
-    getFallbackPlaceholder({
+  // field that qualifies. An empty property of an SEO field falls back to another field of the
+  // entry in the same locale first
+  const fallbackPlaceholder = $derived.by(() => {
+    const args = {
       draft: entryDraft.current,
       fieldConfig,
       keyPath,
-      typedKeyPath,
       locale,
       valueMap,
       inEditorComponent,
       readonly,
-    }),
-  );
+    };
+
+    return getSeoPlaceholder(args) ?? getFallbackPlaceholder({ ...args, typedKeyPath });
+  });
 
   setFieldEditorContext(
     // svelte-ignore state_referenced_locally
@@ -414,7 +417,7 @@
         {#if hint}
           <p class="hint">{@html sanitizeHelpText(hint)}</p>
         {/if}
-        <ExtraHint {fieldConfig} {locale} {currentValue} />
+        <ExtraHint {fieldConfig} {locale} {currentValue} placeholder={fallbackPlaceholder} />
       </div>
     {/if}
   </FieldEditorGroup>
@@ -514,5 +517,11 @@
     gap: 16px;
     justify-content: flex-end;
     margin-top: 4px;
+
+    /* The length meter of an SEO field takes the whole line below the hint */
+    &:has(:global(.length-meter)) {
+      flex-wrap: wrap;
+      row-gap: 4px;
+    }
   }
 </style>

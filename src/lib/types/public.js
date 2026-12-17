@@ -1802,6 +1802,82 @@
  */
 
 /**
+ * Property an SEO field can hold.
+ * - `title`: title of the page shown in search results.
+ * - `description`: description of the page shown in search results.
+ * - `image`: image shown when the page is shared on social media.
+ * - `canonical`: canonical URL of the page.
+ * - `noindex`: whether to hide the page from search engines, as a boolean.
+ * - `keywords`: list of keywords.
+ * @typedef {'title' | 'description' | 'image' | 'canonical' | 'noindex' | 'keywords'
+ * } SeoPropertyName
+ */
+
+/**
+ * Property of an SEO field with its options.
+ * @typedef {object} SeoPropertyOptions
+ * @property {string} name Key the property is saved under, e.g. `metaTitle`.
+ * @property {SeoPropertyName} [property] Property to be saved. Default: the `name` option value,
+ * which has to be a property name then.
+ * @property {string} [label] Label of the property to be displayed in the editor UI. Default:
+ * localized property name.
+ * @property {Record<LocaleCode, string>} [label_localized] Labels for specific locales, keyed by
+ * locale code, taking precedence over `label`.
+ * @property {string} [hint] Help message to be displayed below the input UI.
+ * @property {Record<LocaleCode, string>} [hint_localized] Help messages for specific locales, keyed
+ * by locale code, taking precedence over `hint`.
+ * @property {boolean | LocaleCode[]} [required] Whether the property has to be filled in. Default:
+ * `false`. Ignored for a read-only property.
+ * @property {boolean} [readonly] Whether to prevent users from editing the property. Default:
+ * `false`.
+ * @property {FieldI18nStrategy} [i18n] I18n strategy of the property. Default: the same as the
+ * field.
+ * @property {[string | RegExp, string]} [pattern] Validation format of a text property: a regular
+ * expression and an error message.
+ * @property {[number, number] | false} [length] Recommended minimum and maximum numbers of
+ * characters, or `false` to hide the length bar. `title` and `description` only. Unlike the
+ * `minlength` and `maxlength` options of the String and Text fields, a text out of the range can be
+ * saved. A full-width character, such as a Chinese or Japanese one, counts as two. Default:
+ * `[50, 60]` for `title`, `[120, 160]` for `description`.
+ * @property {FieldKeyPath | FieldKeyPath[] | false} [fallback] Key path of the entry’s own field
+ * the site uses when the property is empty, or a list of them in the order of precedence. Its value
+ * is shown as a placeholder and in the preview, but never saved. `title` and `description` only.
+ * `false` if there’s none. Default: the collection’s `identifier_field` for `title`, and
+ * `description` for `description`.
+ * @property {(ImagePropertyName | ImagePropertyOptions)[]} [fields] Properties to be saved along
+ * with the image, the same as the `fields` option of the Image field. `image` only.
+ * @property {string} [media_folder] Internal media folder path. `image` only.
+ * @property {string} [public_folder] Public media folder path. `image` only.
+ */
+
+/**
+ * SEO field properties.
+ * @typedef {object} SeoFieldProps
+ * @property {'seo'} widget Field type.
+ * @property {(SeoPropertyName | SeoPropertyOptions | Field | FieldsetInclude)[]} [fields]
+ * Properties to be saved. Each item is the name of a property, an object to give it options, or the
+ * definition of an ordinary field, which needs the `widget` option, for anything else the site
+ * uses. A fieldset of ordinary fields can be included as well. An empty optional value is never
+ * saved. Default: `[title, description]`.
+ * @property {string} [site_name] Name of the site to be shown in the preview. Default: host name of
+ * the `site_url` option value.
+ * @property {Record<string, any>} [default] Default values.
+ * @property {Record<LocaleCode, Record<string, any>>} [default_localized] Default values for
+ * specific locales, keyed by locale code. A value given for a locale takes precedence over
+ * `default` in that locale. See the
+ * [documentation](https://sveltiacms.app/docs/i18n/options#localized-field-options) for details.
+ * @property {boolean | 'auto'} [collapsed] Whether to collapse the field by default. Default:
+ * `false`. If set to `auto`, the UI is collapsed if any property is filled in and expanded if all
+ * the properties are empty.
+ * @see https://sveltiacms.app/docs/fields/seo
+ */
+
+/**
+ * SEO field definition.
+ * @typedef {CommonFieldProps & VisibleFieldProps & SeoFieldProps} SeoField
+ */
+
+/**
  * UUID field properties.
  * @typedef {object} UuidFieldProps
  * @property {'uuid'} widget Field type.
@@ -1829,7 +1905,8 @@
  * Visible field types.
  * @typedef {BooleanField | CodeField | ColorField | ComputeField | DateTimeField | FileField |
  * ImageField | KeyValueField | ListField | MapField | MarkdownField | NumberField | ObjectField |
- * RelationField | RichTextField | SelectField | StringField | TextField | UuidField} VisibleField
+ * RelationField | RichTextField | SelectField | SeoField | StringField | TextField | UuidField
+ * } VisibleField
  */
 
 /**
@@ -1870,7 +1947,7 @@
  * as well as some new field types.
  * @typedef {'boolean' | 'code' | 'color' | 'compute' | 'datetime' | 'file' | 'hidden' | 'image' |
  * 'keyvalue' | 'list' | 'map' | 'markdown' | 'number' | 'object' | 'relation' | 'richtext' |
- * 'select' | 'string' | 'text' | 'uuid'} BuiltInFieldType
+ * 'select' | 'seo' | 'string' | 'text' | 'uuid'} BuiltInFieldType
  * @see https://decapcms.org/docs/widgets/
  * @see https://sveltiacms.app/docs/fields
  */

@@ -46,6 +46,26 @@ describe('CMS.registerEditorComponent()', () => {
     expect(definition.fields[0].value).toBe('{{fields.key | upper}}');
   });
 
+  test('expands an SEO field before normalizing the template tags', () => {
+    const definition = {
+      ...validDefinition,
+      id: 'seo-component',
+      fields: [
+        {
+          name: 'seo',
+          widget: 'seo',
+          fields: ['title', { name: 'id', widget: 'compute', value: '{{ fields.key }}' }],
+        },
+      ],
+    };
+
+    registerEditorComponent(/** @type {any} */ (definition));
+    expect(definition.fields[0]).toMatchObject({
+      widget: 'object',
+      fields: [{ name: 'title', widget: 'string' }, { value: '{{fields.key}}' }],
+    });
+  });
+
   test('throws TypeError if definition is not an object', () => {
     // @ts-ignore
     expect(() => registerEditorComponent(null)).toThrow(TypeError);

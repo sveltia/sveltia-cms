@@ -2525,6 +2525,36 @@ image_properties:
   # Class names added to the HTML of an image in the rich text editor, e.g. to align it
   class: CSS クラス
 
+# SEO field: labels of the properties
+seo_properties:
+  title: タイトル
+  description: 説明
+  # Image shown when the page is shared on social media
+  image: 画像
+  canonical: 正規 URL
+  # Whether to add the `noindex` directive to the page
+  noindex: 検索エンジンに表示しない
+  keywords: キーワード
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} / {$min}–{$max} 文字 (全角は 2 文字として計算)'
+  status:
+    empty: 未入力
+    too_short: 短すぎます
+    slightly_short: やや短めです
+    good: 適切な長さです
+    slightly_long: やや長めです
+    too_long: 長すぎます
+
+# SEO field: preview of a search result
+seo_preview:
+  label: 検索結果のプレビュー
+  noindex: このページは検索エンジンに表示されません。
+  no_title: タイトルなし
+  no_description: 説明なし
+
 # Key-Value field: column headers and validation
 key_value:
   key: キー
@@ -2914,6 +2944,12 @@ config:
     image_duplicate_property: '`{$option}` オプションに `{$name}` プロパティを複数含めることはできません。'
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: '`{$option}` オプションには `src` プロパティが必要です。'
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: '`fields` オプションに `{$name}` という名前の項目がありますが、これは SEO プロパティではありません。どのプロパティを保持するかを示す `property` オプション、または通常のフィールドにするための `widget` オプションを項目に追加してください。'
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: '`fields` オプションに `{$name}` プロパティを複数含めることはできません。'
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: '`{$name}` プロパティの `length` オプションは、`[50, 60]` のような最小文字数と最大文字数のリストでなければなりません。'
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: 参照されている `{$collection}` コレクションは無効であるか定義されていません。
     relation_field_invalid_collection_file: 参照されている `{$file}` ファイルは無効であるか定義されていません。

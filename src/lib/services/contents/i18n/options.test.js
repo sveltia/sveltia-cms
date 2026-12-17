@@ -154,6 +154,10 @@ describe('Test getFieldLabel()', () => {
     expect(getFieldLabel({ config: { name: 'url', label: 'File', _imageProperty: 'src' } })).toBe(
       'File',
     );
+    // A property of an SEO field
+    expect(getFieldLabel({ config: { name: 'metaTitle', _seoProperty: 'title' } })).toBe(
+      'seo_properties.title',
+    );
     expect(getFieldLabel({ config: { name: 'title', label_localized: { de: '' } } })).toBe('title');
     expect(getFieldLabel({ config: {} })).toBe('');
   });

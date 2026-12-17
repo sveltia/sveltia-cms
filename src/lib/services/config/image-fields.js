@@ -1,8 +1,8 @@
 import { isObject } from '@sveltia/utils/object';
 
 import { forEachFieldHolder } from '$lib/services/config/field-holders';
+import { replaceFields } from '$lib/services/config/field-lists';
 import { getSubFields } from '$lib/services/config/parser/utils/fields';
-import { PARENT_FIELD_TYPES } from '$lib/services/contents/fields';
 import {
   IMAGE_TEXT_PROPERTY_NAMES,
   isExpandedImageField,
@@ -178,11 +178,13 @@ export const selectImageProperties = (items) => {
  * @param {Record<string, any>} context.srcOptions Options of the Image field that go to the source.
  * @param {boolean | string[]} context.srcRequired Whether the source is required.
  * @param {Field['i18n']} context.i18n `i18n` option of the Image field.
+ * @param {boolean} [context.omitEmpty] Whether to leave an empty optional property out of the
+ * output, as for the image of an SEO field.
  * @returns {ImagePropertyField} Subfield.
  */
 const createPropertyField = (
   { property, options },
-  { srcName, srcOptions, srcRequired, i18n: fieldI18n },
+  { srcName, srcOptions, srcRequired, i18n: fieldI18n, omitEmpty = false },
 ) => {
   const isSrc = property === 'src';
   const { fields, ...defaultOptions } = PROPERTY_OPTIONS[property];
@@ -205,6 +207,7 @@ const createPropertyField = (
     ...(fields
       ? { fields: fields.map((/** @type {Field} */ field) => ({ ...field, ...i18nOption })) }
       : {}),
+    ...(omitEmpty ? { _omitEmpty: true } : {}),
     _imageProperty: property,
     _imageSrcName: srcName,
   });
@@ -345,6 +348,7 @@ export const expandImageField = (field, { cmsConfig } = {}) => {
     // An item of a list can’t go without an image
     srcRequired: multiple || required,
     i18n,
+    omitEmpty: !!rest._omitEmpty,
   };
 
   return /** @type {any} */ ({
@@ -417,50 +421,23 @@ export const resolveImageKeyPath = (fields, keyPath, itemSegment) => {
  * @param {CmsConfig} [options.cmsConfig] Configuration being prepared.
  */
 export const expandImageFieldList = (fields, options) => {
-  if (!Array.isArray(fields)) {
-    return;
-  }
-
-  fields.forEach((field, index) => {
-    if (!isObject(field)) {
-      return;
-    }
-
-    if (field.widget === 'image') {
+  replaceFields(
+    fields,
+    (field) =>
       // Anything but a list is reported against the JSON schema
-      if (Array.isArray(field.fields)) {
-        fields[index] = expandImageField(field, options);
+      field.widget === 'image' && Array.isArray(field.fields)
+        ? expandImageField(field, options)
+        : field,
+    (field) => {
+      if ('thumbnail' in field) {
+        field.thumbnail = resolveImageKeyPath(
+          getSubFields(/** @type {any} */ (field)),
+          field.thumbnail,
+          '0',
+        );
       }
-
-      return;
-    }
-
-    if (!PARENT_FIELD_TYPES.includes(field.widget)) {
-      return;
-    }
-
-    // A single subfield is replaced in the field itself
-    if (isObject(field.field)) {
-      const subfields = [field.field];
-
-      expandImageFieldList(subfields, options);
-      [field.field] = subfields;
-    }
-
-    expandImageFieldList(field.fields, options);
-
-    if (Array.isArray(field.types)) {
-      field.types.forEach((type) => expandImageFieldList(type?.fields, options));
-    }
-
-    if ('thumbnail' in field) {
-      field.thumbnail = resolveImageKeyPath(
-        getSubFields(/** @type {any} */ (field)),
-        field.thumbnail,
-        '0',
-      );
-    }
-  });
+    },
+  );
 };
 
 /**

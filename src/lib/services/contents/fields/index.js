@@ -24,6 +24,7 @@ export const BUILTIN_FIELD_TYPES = [
   'relation',
   'richtext',
   'select',
+  'seo',
   'string',
   'text',
   'uuid',
@@ -67,6 +68,14 @@ export const MEDIA_FIELD_TYPES = ['file', 'image'];
  * @type {string[]}
  */
 export const PARENT_FIELD_TYPES = ['list', 'object'];
+
+/**
+ * List of field types whose `fields` option can hold fields in the configuration, and so includes
+ * of fieldsets. An SEO field can have ordinary fields along with its properties, and only becomes
+ * an Object field after the includes are replaced.
+ * @type {string[]}
+ */
+export const FIELD_HOLDER_TYPES = [...PARENT_FIELD_TYPES, 'seo'];
 
 /**
  * List of field types that hold Markdown text, which can embed images.

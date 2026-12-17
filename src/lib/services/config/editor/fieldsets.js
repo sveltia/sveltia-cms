@@ -3,9 +3,9 @@ import { isObject } from '@sveltia/utils/object';
 import { checkNewName, getTakenNames } from '$lib/services/config/editor/names';
 import { cloneConfig } from '$lib/services/config/editor/session';
 import { forEachFieldHolder } from '$lib/services/config/field-holders';
-import { isFieldsetInclude } from '$lib/services/config/fieldsets';
+import { fitIncludedItem, isFieldsetInclude } from '$lib/services/config/fieldsets';
 import { isValidName } from '$lib/services/config/parser/utils/validator';
-import { PARENT_FIELD_TYPES } from '$lib/services/contents/fields';
+import { FIELD_HOLDER_TYPES } from '$lib/services/contents/fields';
 
 /**
  * Get the names of the fieldsets of a configuration.
@@ -64,18 +64,19 @@ export const addFieldset = (config, name, fields = []) => {
  * Call a function for each list of fields or variable types held by an object, at any depth, the
  * deepest first, so the function can change the list.
  * @param {any} holder Collection, file, field or variable type.
- * @param {(list: any[]) => void} callback Function.
+ * @param {(list: any[], holder: Record<string, any>) => void} callback Function called with the
+ * list and the object holding it.
  */
 const forEachNestedList = (holder, callback) => {
   // The `fields` option of another type of field isn’t a list of subfields
-  if (!isObject(holder) || ('widget' in holder && !PARENT_FIELD_TYPES.includes(holder.widget))) {
+  if (!isObject(holder) || ('widget' in holder && !FIELD_HOLDER_TYPES.includes(holder.widget))) {
     return;
   }
 
   [holder.fields, holder.types].forEach((list) => {
     if (Array.isArray(list)) {
       list.forEach((item) => forEachNestedList(item, callback));
-      callback(list);
+      callback(list, holder);
     }
   });
 
@@ -85,7 +86,8 @@ const forEachNestedList = (holder, callback) => {
 /**
  * Call a function for each list of fields or variable types in a configuration, at any depth.
  * @param {Record<string, any>} config Configuration.
- * @param {(list: any[]) => void} callback Function.
+ * @param {(list: any[], holder: Record<string, any>) => void} callback Function called with the
+ * list and the object holding it.
  */
 const forEachList = (config, callback) => {
   forEachFieldHolder(config, (holder) => {
@@ -164,11 +166,15 @@ export const removeFieldset = (config, name) => {
     delete config.fieldsets;
   }
 
-  forEachList(config, (list) => {
+  forEachList(config, (list, holder) => {
     // From the end, as the list gets longer
     for (let index = list.length - 1; index >= 0; index -= 1) {
       if (isIncludeOf(list[index], name)) {
-        list.splice(index, 1, ...cloneConfig(fields));
+        list.splice(
+          index,
+          1,
+          ...cloneConfig(fields).map((/** @type {any} */ item) => fitIncludedItem(item, holder)),
+        );
       }
     }
   });

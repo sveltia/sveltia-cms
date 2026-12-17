@@ -41,6 +41,8 @@
  * S3MediaLibrary,
  * SelectField,
  * SelectFieldValue,
+ * SeoPropertyName,
+ * SeoPropertyOptions,
  * ViewComparisonOptions,
  * } from './public';
  */
@@ -2043,6 +2045,33 @@
  * multiple images.
  * @typedef {(ObjectFieldWithSubFields | ListFieldWithSubFields) & ExpandedImageFieldProps}
  * ExpandedImageField
+ */
+
+/**
+ * Internal options of a subfield holding a property of an SEO field, added when the field is
+ * expanded with `expandSeoField()`.
+ * @typedef {object} SeoPropertyFieldProps
+ * @property {SeoPropertyName} _seoProperty Property the subfield holds.
+ * @property {SeoPropertyOptions['length']} [length] Recommended length.
+ * @property {SeoPropertyOptions['fallback']} [fallback] Fields the site falls back to.
+ */
+
+/**
+ * Subfield holding a property of an SEO field.
+ * @typedef {Field & SeoPropertyFieldProps} SeoPropertyField
+ */
+
+/**
+ * Internal options of an expanded SEO field.
+ * @typedef {object} ExpandedSeoFieldProps
+ * @property {(SeoPropertyName | SeoPropertyOptions | Field)[]} _seoFields The `fields` option as
+ * given by the user, or its default value, which the configuration parser checks.
+ * @property {string} [site_name] Name of the site.
+ */
+
+/**
+ * SEO field, expanded into an Object field.
+ * @typedef {ObjectFieldWithSubFields & ExpandedSeoFieldProps} ExpandedSeoField
  */
 
 /**

@@ -2,6 +2,7 @@ import { _, locale as appLocale } from '@sveltia/i18n';
 import { isObject } from '@sveltia/utils/object';
 
 import { getImageProperty } from '$lib/services/contents/fields/image/properties';
+import { getSeoProperty } from '$lib/services/contents/fields/seo/properties';
 import { isFieldMirrored } from '$lib/services/contents/i18n/fields';
 import { getLanguageScript } from '$lib/services/utils/locale';
 
@@ -113,7 +114,13 @@ export const getFieldLabel = ({ config, locale }) => {
 
   const imageProperty = getImageProperty(config);
 
-  return imageProperty ? _(`image_properties.${imageProperty}`) : config.name || '';
+  if (imageProperty) {
+    return _(`image_properties.${imageProperty}`);
+  }
+
+  const seoProperty = getSeoProperty(config);
+
+  return seoProperty ? _(`seo_properties.${seoProperty}`) : config.name || '';
 };
 
 /**

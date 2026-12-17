@@ -2636,6 +2636,36 @@ image_properties:
   # Class names added to the HTML of an image in the rich text editor, e.g. to align it
   class: CSS Class
 
+# SEO field: labels of the properties
+seo_properties:
+  title: Title
+  description: Description
+  # Image shown when the page is shared on social media
+  image: Image
+  canonical: Canonical URL
+  # Whether to add the `noindex` directive to the page
+  noindex: Hide from Search Engines
+  keywords: Keywords
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} of {$min}–{$max} characters'
+  status:
+    empty: Not entered
+    too_short: Too short
+    slightly_short: A bit too short
+    good: Good length
+    slightly_long: A bit too long
+    too_long: Too long
+
+# SEO field: preview of a search result
+seo_preview:
+  label: Search result preview
+  noindex: This page is hidden from search engines.
+  no_title: No title
+  no_description: No description
+
 # Key-Value field: column headers and validation
 key_value:
   key: Key
@@ -3028,6 +3058,12 @@ config:
     image_duplicate_property: The `{$option}` option must not have the `{$name}` property more than once.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: The `{$option}` option must include the `src` property.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: The `fields` option has an item named `{$name}`, which isn’t an SEO property. Add the `property` option to the item to tell which property it holds, or the `widget` option to make it an ordinary field.
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: The `fields` option must not have the `{$name}` property more than once.
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: The `length` option of the `{$name}` property must be a list of the minimum and maximum numbers of characters, like `[50, 60]`.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: The referenced `{$collection}` collection is invalid or not defined.
     relation_field_invalid_collection_file: The referenced `{$file}` file is invalid or not defined.
