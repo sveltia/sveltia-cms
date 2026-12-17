@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { offline } from '$lib/services/app/connectivity';
 import { getScriptVersionSpec } from '$lib/services/app/dependencies';
 import { compareVersions, getLatestVersion, isUpdateAvailable } from '$lib/services/app/update';
 
@@ -183,4 +184,16 @@ describe('isUpdateAvailable()', () => {
       expect.stringContaining('A new version (1.1.0) is available. You are using version 1.0.0.'),
     );
   });
+});
+
+test('isUpdateAvailable() doesn’t ask while offline', async () => {
+  respondWith({ version: '2.0.0' });
+  offline.current = true;
+
+  try {
+    await expect(isUpdateAvailable()).resolves.toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  } finally {
+    offline.current = false;
+  }
 });

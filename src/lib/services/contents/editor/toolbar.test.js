@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import {
   canDuplicateEntry,
@@ -6,6 +6,9 @@ import {
   getRemovalMenuItems,
   getSaveFailure,
 } from '$lib/services/contents/editor/toolbar';
+import { NetworkError } from '$lib/services/utils/networking';
+
+vi.mock('@sveltia/i18n', () => ({ _: vi.fn((key) => key) }));
 
 describe('canDuplicateEntry', () => {
   /** @type {any} */
@@ -113,6 +116,20 @@ describe('getSaveFailure', () => {
       type: 'conflict',
       conflict,
     });
+  });
+
+  test('says the changes are kept when the server couldn’t be reached', () => {
+    const failure = {
+      type: 'error',
+      message: 'saving_entry.connection_error.unreachable',
+      unexpected: false,
+    };
+
+    const error = new NetworkError('No answer');
+
+    expect(getSaveFailure(new Error('saving_failed', { cause: error }))).toEqual(failure);
+    // Thrown before the changes are committed, e.g. while checking the workflow branch
+    expect(getSaveFailure(error)).toEqual(failure);
   });
 
   test('reports the backend’s message', () => {

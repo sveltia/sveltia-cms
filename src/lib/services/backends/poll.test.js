@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { checkForRemoteChanges, MIN_CHECK_GAP } from '$lib/services/backends/refresh';
 import { WORKFLOW_CHECK_INTERVAL, WORKFLOW_RETURN_GAP } from '$lib/services/workflow/constants';
 import { checkForWorkflowChanges } from '$lib/services/workflow/operations';
+import { setOnline } from '$lib/test/connectivity';
 
 import { REMOTE_CHECK_INTERVAL, startRemoteChangePolling, stopRemoteChangePolling } from './poll';
 
@@ -150,6 +151,34 @@ describe('remote change polling', () => {
       error,
     );
     consoleSpy.mockRestore();
+  });
+
+  test('holds off while offline, and checks once back online', async () => {
+    startRemoteChangePolling();
+    setOnline(false);
+
+    await vi.advanceTimersByTimeAsync(REMOTE_CHECK_INTERVAL);
+    window.dispatchEvent(new Event('focus'));
+    expect(checkForRemoteChanges).not.toHaveBeenCalled();
+
+    setOnline(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(checkForRemoteChanges).toHaveBeenCalledExactlyOnceWith({ maxAge: 0 });
+    expect(checkForWorkflowChanges).toHaveBeenCalledExactlyOnceWith({
+      maxAge: WORKFLOW_RETURN_GAP,
+    });
+
+    // A hidden tab is left until it’s shown again
+    setVisibility('hidden');
+    setOnline(false);
+    setOnline(true);
+    expect(checkForRemoteChanges).toHaveBeenCalledOnce();
+
+    setVisibility('visible');
+    stopRemoteChangePolling();
+    setOnline(false);
+    setOnline(true);
+    expect(checkForRemoteChanges).toHaveBeenCalledOnce();
   });
 
   test('starts once, and stops', async () => {

@@ -32,6 +32,7 @@ import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { assignAutoNowValues } from '$lib/services/contents/fields/date-time/auto-now';
 import { assignAutoIncrementValues } from '$lib/services/contents/fields/number/auto-increment';
 import { setLastCommitPublishHint } from '$lib/services/deployments';
+import { NetworkError } from '$lib/services/utils/networking';
 import {
   getUnpublishedEntryByDraft,
   isWorkflowDraft,
@@ -862,6 +863,14 @@ describe('draft/save/index', () => {
       // Otherwise the backup scheduled for the last change could be made once the save has deleted
       // the backup, e.g. while the editor asks whether to send the entry for review
       expect(calls).toEqual(['cancelBackup', 'deleteBackup']);
+    });
+
+    it('should keep a network error, so a lost connection can be told', async () => {
+      const cause = new NetworkError('No answer', { cause: new TypeError('Failed to fetch') });
+
+      vi.mocked(saveChanges).mockRejectedValue(cause);
+      await expect(saveEntry()).rejects.toMatchObject({ message: 'saving_failed', cause });
+      await expect(saveEntry()).rejects.toHaveProperty('cause', cause);
     });
 
     it('should keep a scheduled backup if save fails', async () => {

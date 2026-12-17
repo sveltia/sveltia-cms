@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { lockedBranch, mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { REPOSITORY_INFO_PLACEHOLDER } from '$lib/services/backends/git/shared/repository';
+import { NetworkError } from '$lib/services/utils/networking';
 
 import {
   _resetRepositoryInfoCache,
@@ -198,7 +199,6 @@ describe('Gitea Repository Service', () => {
     test.each([
       ['a server error', new Error('Server error', { cause: { status: 500 } })],
       ['a rate limit', new Error('Too many requests', { cause: { status: 429 } })],
-      ['a network error', new Error('Failed to send the request', { cause: new TypeError() })],
       ['a non-error rejection', undefined],
     ])('should report a failed check rather than a missing repository on %s', async (_, error) => {
       fetchAPIMock.mockRejectedValue(error);
@@ -206,6 +206,13 @@ describe('Gitea Repository Service', () => {
       await expect(checkRepositoryAccess()).rejects.toThrow(
         'Failed to check the repository permission.',
       );
+    });
+
+    test('should pass on a network error', async () => {
+      const error = new NetworkError('No answer');
+
+      fetchAPIMock.mockRejectedValue(error);
+      await expect(checkRepositoryAccess()).rejects.toBe(error);
     });
   });
 

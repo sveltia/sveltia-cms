@@ -6,6 +6,7 @@ import { redeemEmailLink } from '$lib/services/additions/email-link';
 import { derivePrehash, KDF_VERSION } from '$lib/services/additions/kdf';
 import { fetchWithSession } from '$lib/services/additions/session-api';
 import { getAdditionsURL } from '$lib/services/app/additions';
+import { offline } from '$lib/services/app/connectivity';
 import { refreshAccessToken } from '$lib/services/backends/git/shared/api';
 import {
   handleClientSideAuthPopup,
@@ -528,6 +529,7 @@ export const refreshTokenIfNeeded = async () => {
   const { tokenExpiresAt, refreshToken } = user.account ?? {};
 
   if (
+    offline.current ||
     !tokenExpiresAt ||
     !refreshToken ||
     Date.parse(tokenExpiresAt) - Date.now() > REFRESH_MARGIN

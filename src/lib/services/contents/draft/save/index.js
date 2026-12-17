@@ -41,6 +41,7 @@ import { clearEntryHistoryCache } from '$lib/services/contents/entry/history';
 import { buildCascadeChanges } from '$lib/services/contents/entry/relations/cascade/update';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { compareWithLatest } from '$lib/services/contents/fields/relation/quick-add';
+import { isNetworkError } from '$lib/services/utils/networking';
 import {
   getUnpublishedEntryByDraft,
   isOrphanedForkDraft,
@@ -443,7 +444,7 @@ const commitChanges = async ({
     // eslint-disable-next-line no-console
     console.error(ex.cause ?? ex);
 
-    throw new Error('saving_failed', { cause: ex.cause ?? ex });
+    throw new Error('saving_failed', { cause: isNetworkError(ex) ? ex : (ex.cause ?? ex) });
   }
 };
 

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { NetworkError } from '$lib/services/utils/networking';
+
 import { apiConfig, graphqlVars, isRefreshedElsewhere, refreshAccessToken } from './api';
 import * as apiModule from './api';
 
@@ -17,6 +19,11 @@ vi.mock('$lib/services/user/account.svelte', () => ({
 
 // Mock networking utils
 vi.mock('$lib/services/utils/networking', () => ({
+  /**
+   *
+   */
+  NetworkError: class extends Error {},
+  fetchWithNetworkError: vi.fn((...args) => fetch(...args)),
   isSecureURL: vi.fn(
     (url) =>
       url.startsWith('https://') ||
@@ -229,16 +236,27 @@ describe('api.js', () => {
       expect(mockUserState.account).toBeNull();
     });
 
-    it('should handle fetch error', async () => {
+    it('should tell a request that got no answer from a refusal', async () => {
       vi.mocked(fetch).mockRejectedValue(new Error('Network error'));
 
-      await expect(
-        refreshAccessToken({
-          clientId: 'test-client-id',
-          tokenURL: 'https://api.github.com/oauth/token',
-          refreshToken: 'old-refresh-token',
-        }),
-      ).rejects.toThrow('Token refresh failed');
+      const error = await refreshAccessToken({
+        clientId: 'test-client-id',
+        tokenURL: 'https://api.github.com/oauth/token',
+        refreshToken: 'old-refresh-token',
+      }).catch((ex) => ex);
+
+      expect(error).toBeInstanceOf(NetworkError);
+      expect(error.message).toBe('Token refresh failed');
+
+      // Never sent to an insecure URL, which isn’t a network error
+      const insecureError = await refreshAccessToken({
+        clientId: 'test-client-id',
+        tokenURL: 'http://example.com/oauth/token',
+        refreshToken: 'old-refresh-token',
+      }).catch((ex) => ex);
+
+      expect(insecureError).not.toBeInstanceOf(NetworkError);
+      expect(insecureError.message).toBe('Token refresh failed');
     });
 
     it('should handle non-ok response', async () => {

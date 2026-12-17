@@ -1,5 +1,6 @@
 import { tick } from 'svelte';
 
+import { getConnectionErrorKey } from '$lib/services/app/connectivity';
 import { assetCommitToast } from '$lib/services/assets/data';
 import { runCommit } from '$lib/services/backends/commit-prompt';
 
@@ -47,7 +48,11 @@ export const runAssetCommit = async (action, { progress, failure }) => {
       await tick();
     }
 
-    Object.assign(assetCommitToast.current, { failure, failed: true });
+    Object.assign(assetCommitToast.current, {
+      failure,
+      reason: getConnectionErrorKey(outcome.error),
+      failed: true,
+    });
   }
 
   return outcome;

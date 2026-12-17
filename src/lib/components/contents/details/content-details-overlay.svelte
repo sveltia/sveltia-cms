@@ -23,6 +23,7 @@
   import SidebarSheet from '$lib/components/contents/details/sidebar/sidebar-sheet.svelte';
   import Sidebar from '$lib/components/contents/details/sidebar/sidebar.svelte';
   import Toolbar from '$lib/components/contents/details/toolbar.svelte';
+  import OfflineIndicator from '$lib/components/global/infobars/offline-indicator.svelte';
   import { getAdditions, requireAdditions } from '$lib/services/app/additions';
   import { focusOverlay, rememberFocus } from '$lib/services/app/focus';
   import { goto } from '$lib/services/app/navigation';
@@ -566,6 +567,7 @@
         </div>
       </EmptyState>
     {:else}
+      <OfflineIndicator />
       <RemoteChangeInfobar />
       <PendingEditInfobar />
       <div role="none" class="body" onpointerdown={markInteracted} onkeydown={markInteracted}>

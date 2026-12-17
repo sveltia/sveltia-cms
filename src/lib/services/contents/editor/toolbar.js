@@ -1,3 +1,6 @@
+import { _ } from '@sveltia/i18n';
+
+import { getConnectionErrorKey } from '$lib/services/app/connectivity';
 import { isLockedFork } from '$lib/services/workflow/forks';
 
 /**
@@ -64,8 +67,9 @@ export const getRemovalMenuItems = ({
 
 /**
  * Work out how to report the given error thrown while saving an entry: invalid fields are pointed
- * out, someone else’s change to the entry is left for the user to decide on, and anything else is
- * shown as an error, with the backend’s message if there is one. A server error without a message,
+ * out, someone else’s change to the entry is left for the user to decide on, a lost connection
+ * comes with the assurance that the changes are still in the editor, and anything else is shown as
+ * an error, with the backend’s message if there is one. A server error without a message,
  * e.g. a gateway’s HTML error page, leaves only the generic description, rather than the
  * `saving_failed` key.
  * @param {any} ex Error.
@@ -79,6 +83,13 @@ export const getSaveFailure = (ex) => {
 
   if (ex.message === 'save_conflict') {
     return { type: 'conflict', conflict: ex.cause };
+  }
+
+  const connectionErrorKey = getConnectionErrorKey(ex);
+
+  // The server couldn’t be reached, whichever step of the save needed it
+  if (connectionErrorKey) {
+    return { type: 'error', message: _(`saving_entry.${connectionErrorKey}`), unexpected: false };
   }
 
   if (ex.message === 'saving_failed') {

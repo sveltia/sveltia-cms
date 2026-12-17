@@ -100,6 +100,14 @@ describe('AssetUpdatesToast', () => {
       .element(page.getByRole('alert'))
       .toHaveTextContent('error Error Couldn’t create the folder.');
 
+    assetCommitToast.current.reason = 'connection_error.offline';
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent(
+        'error Error Couldn’t create the folder. You’re offline. Check your internet connection.',
+      );
+    assetCommitToast.current.reason = undefined;
+
     // The failure toast goes away on its own, resetting the state
     await waitForToastsToHide();
     expect(assetCommitToast.current.failed).toBe(false);

@@ -266,7 +266,7 @@ test('fetches a colleague’s change again after failing to fetch it', async ({
     }
   });
   await page.reload();
-  await expect(page.getByText('There was an error while loading site data.')).toBeVisible();
+  await expect(page.getByText('Couldn’t connect to the server.')).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole('row', { name: 'Revised Post' })).toBeVisible();

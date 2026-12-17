@@ -11,6 +11,7 @@ import {
   createBaseURLsGetter,
   REPOSITORY_INFO_PLACEHOLDER,
 } from '$lib/services/backends/git/shared/repository';
+import { isNetworkError } from '$lib/services/utils/networking';
 
 /**
  * @import { RepositoryBaseURLs, RepositoryInfo, RepositoryPath } from '$lib/types/private';
@@ -140,6 +141,10 @@ export const fetchProjectPermissions = async () => {
   try {
     result = /** @type {typeof result} */ (await fetchGraphQL(FETCH_USER_PERMISSIONS_QUERY));
   } catch (/** @type {any} */ ex) {
+    if (isNetworkError(ex)) {
+      throw ex;
+    }
+
     const status = ex?.cause?.status;
 
     // A project the user can’t see comes back as `null` rather than a 404, so a 404 means the

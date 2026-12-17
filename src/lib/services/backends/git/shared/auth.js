@@ -563,7 +563,7 @@ export const finishClientSideAuth = async ({ backendName, apiConfig, code, state
       code_verifier: codeVerifier,
     },
     { includeCredentials },
-  );
+  ).catch(() => undefined);
 
   if (!response) {
     return sendMessage({

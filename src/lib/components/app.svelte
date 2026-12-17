@@ -8,6 +8,7 @@
   import EntrancePage from '$lib/components/entrance/entrance-page.svelte';
   import CommitMessageDialog from '$lib/components/global/commit-message-dialog.svelte';
   import BackendStatusIndicator from '$lib/components/global/infobars/backend-status-indicator.svelte';
+  import OfflineIndicator from '$lib/components/global/infobars/offline-indicator.svelte';
   import UpdateNotification from '$lib/components/global/infobars/update-notification.svelte';
   import LocaleLoadErrorToast from '$lib/components/global/locale-load-error-toast.svelte';
   import MainRouter from '$lib/components/global/main-router.svelte';
@@ -165,6 +166,9 @@
       <!-- The infobars are covered by the content and asset overlays, so they mustn’t take the
       focus then. The dialogs stay outside: the commit message one is opened from the editor -->
       <div role="none" class="infobars" inert={hasOverlay.current}>
+        {#if user.account && dataLoaded.current}
+          <OfflineIndicator />
+        {/if}
         <UpdateNotification />
         {#if backend.current}
           <BackendStatusIndicator />

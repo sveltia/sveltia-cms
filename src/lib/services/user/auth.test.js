@@ -681,6 +681,109 @@ describe('auth service', () => {
     });
   });
 
+  describe('when the server can’t be reached', () => {
+    /** @type {Error} */
+    let networkError;
+
+    beforeEach(async () => {
+      // The module registry has been reset, so this is the class the module uses
+      const { NetworkError } = await import('$lib/services/utils/networking');
+
+      networkError = new NetworkError('No answer', { cause: new TypeError('Failed to fetch') });
+      mockLocalStorage.get.mockResolvedValue({ backendName: 'github', token: 'cached-token' });
+      mockBackend.signIn.mockResolvedValue({ backendName: 'github', token: 'cached-token' });
+      mockBackend.fetchFiles.mockResolvedValue(undefined);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    /**
+     * Check that the user is offered to try again, with the cached token kept.
+     */
+    const expectConnectionError = () => {
+      expect(auth.signInError).toEqual({
+        message: 'connection_error.unreachable',
+        context: 'connection',
+      });
+      expect(auth.signingIn).toBe(false);
+      expect(auth.unauthenticated).toBe(true);
+      expect(mockLocalStorage.set).not.toHaveBeenCalled();
+    };
+
+    it('should keep the cached user when the token can’t be verified', async () => {
+      mockBackend.signIn.mockRejectedValueOnce(networkError);
+      await authModule.signInAutomatically();
+      expectConnectionError();
+      expect(mockUser.account).toBeUndefined();
+      expect(mockLoadRepositoryData).not.toHaveBeenCalled();
+
+      // Trying again
+      await authModule.signInAutomatically();
+      expect(auth.signInError.message).toBe('');
+      expect(auth.unauthenticated).toBe(false);
+      expect(mockUser.account.token).toBe('cached-token');
+    });
+
+    it('should keep the cached user when the data can’t be loaded', async () => {
+      mockLoadRepositoryData.mockRejectedValueOnce(networkError);
+      await authModule.signInAutomatically();
+      expectConnectionError();
+    });
+
+    it('should offer to try again when the data can’t be loaded after a manual sign-in', async () => {
+      mockLoadRepositoryData.mockRejectedValueOnce(networkError);
+      await authModule.signInManually('github', 'cached-token');
+      expectConnectionError();
+    });
+
+    it('should offer to try again when the backend can’t be loaded', async () => {
+      const { selectBackend } = await import('$lib/services/backends');
+
+      vi.mocked(selectBackend).mockRejectedValueOnce(networkError);
+      await authModule.getBackend(undefined);
+      expectConnectionError();
+    });
+
+    it('should clear the error when the backend is loaded after a failure for a magic link', async () => {
+      const { selectBackend } = await import('$lib/services/backends');
+
+      mockParseLocation.mockReturnValue({
+        path: `/signin/${btoa(JSON.stringify({ token: 'magic-token' }))}`,
+      });
+      vi.mocked(selectBackend).mockRejectedValueOnce(networkError);
+      await authModule.signInAutomatically();
+      expect(selectBackend).toHaveBeenCalledTimes(2);
+      expect(auth.signInError.message).toBe('');
+      expect(mockUser.account.token).toBe('cached-token');
+    });
+
+    it('should keep the sign-in form when the backend can’t be loaded for a manual sign-in', async () => {
+      const { selectBackend } = await import('$lib/services/backends');
+
+      vi.mocked(selectBackend).mockRejectedValueOnce(networkError);
+      await authModule.signInManually('local');
+      expect(auth.signInError).toEqual({
+        message: 'connection_error.unreachable',
+        context: 'authentication',
+      });
+    });
+
+    it('should keep the sign-in form when a manual sign-in fails', async () => {
+      mockBackend.signIn.mockRejectedValueOnce(networkError);
+      await authModule.signInManually('github', 'new-token');
+      expect(auth.signInError).toEqual({
+        message: 'connection_error.unreachable',
+        context: 'authentication',
+      });
+    });
+
+    it('should show the message of Sveltia CMS Additions', () => {
+      authModule.logError(
+        Object.assign(networkError, { cause: { message: 'Additions is down', unreachable: true } }),
+      );
+      expect(auth.signInError.message).toBe('Additions is down');
+    });
+  });
+
   describe('signInAutomatically', () => {
     it('should prioritize magic link over cached user', async () => {
       // Test that parseMagicLink is called before getUserCache

@@ -124,6 +124,16 @@ loading_cms_config: Loading CMS Configuration…
 loading_site_data: Loading Site Data…
 loading_site_data_error: There was an error while loading site data.
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: You’re offline. Check your internet connection.
+  # The browser is online, but the server didn’t answer
+  unreachable: Couldn’t connect to the server. Check your internet connection.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: Other Sign-In Options
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -879,6 +889,13 @@ bluesky: Follow Us on Bluesky
 # Update notification: infobar message and button
 update_available: The latest version of Sveltia CMS is available.
 update_now: Update Now
+
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: You’re offline. You can keep editing, but your changes can’t be saved until you’re back online.
+  # With the local backend, which saves the changes to the user’s device
+  local: You’re offline. Features that need an internet connection aren’t available.
 
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
@@ -2226,6 +2243,11 @@ saving_entry:
   error:
     title: Error
     description: There was an error while saving the entry. Please try again later.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: You’re offline. Your changes are still in the editor, so you can save them once you’re back online.
+    unreachable: Couldn’t connect to the server. Your changes are still in the editor. Check your internet connection and save them again.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor

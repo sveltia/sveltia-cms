@@ -17,6 +17,7 @@ import {
 import { fetchProjectPermissions } from '$lib/services/backends/git/gitlab/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { cmsConfig } from '$lib/services/config';
+import { NetworkError } from '$lib/services/utils/networking';
 import {
   forkedRepository,
   openAuthoringInitialized,
@@ -197,6 +198,13 @@ describe('GitLab Open Authoring service', () => {
       // Nothing can be set up without the ID, and a bare API error gives the contributor nothing
       await expect(fetchProjectDetails()).rejects.toThrow('Failed to read the repository.');
       expect(projectIds.base).toBeUndefined();
+    });
+
+    test('passes on a network error', async () => {
+      const error = new NetworkError('No answer');
+
+      vi.mocked(fetchAPI).mockRejectedValue(error);
+      await expect(fetchProjectDetails()).rejects.toBe(error);
     });
   });
 

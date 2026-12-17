@@ -15,7 +15,7 @@ import { addConfigFileSource } from '$lib/services/config/source';
 import { parseTOML, parseYAML } from '$lib/services/contents/file/parse';
 import { tomlLibrary } from '$lib/services/contents/file/toml';
 import { env } from '$lib/services/user/env.svelte';
-import { isSecureURL } from '$lib/services/utils/networking';
+import { fetchWithNetworkError, isSecureURL } from '$lib/services/utils/networking';
 import { awaitLater } from '$lib/services/utils/scheduling';
 import { makeLink } from '$lib/services/utils/string';
 
@@ -49,7 +49,7 @@ const requestFile = (url) => {
 
   requestURL.searchParams.set('_', Date.now().toString());
 
-  return fetch(requestURL);
+  return fetchWithNetworkError(requestURL);
 };
 
 /**

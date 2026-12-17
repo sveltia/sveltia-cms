@@ -8,6 +8,7 @@ import {
   requireAdditions,
   takeEmailLinkCode,
 } from '$lib/services/app/additions';
+import { getConnectionErrorKey } from '$lib/services/app/connectivity';
 import { goto, parseLocation } from '$lib/services/app/navigation';
 import { backend, backendName, selectBackend } from '$lib/services/backends';
 import { lockedBranch, mergeLockedBranch } from '$lib/services/backends/branch-access';
@@ -25,6 +26,7 @@ import { user } from '$lib/services/user/account.svelte';
 import { LEGACY_USER_STORAGE_KEYS, USER_STORAGE_KEY } from '$lib/services/user/constants';
 import { decodeMagicLinkData } from '$lib/services/user/magic-link';
 import { prefs } from '$lib/services/user/prefs.svelte';
+import { isNetworkError } from '$lib/services/utils/networking';
 import { createRawState, requestAnswer } from '$lib/services/utils/state.svelte';
 import {
   allUnpublishedEntries,
@@ -48,8 +50,10 @@ import {
  */
 
 /**
- * Context of the sign-in error.
- * @typedef {'authentication' | 'dataFetch'} SignInErrorContext
+ * Context of the sign-in error. `connection` means the server couldn’t be reached while signing in
+ * automatically or loading the site data, so the user may well be signed in: they’re offered to try
+ * again rather than the sign-in form.
+ * @typedef {'authentication' | 'dataFetch' | 'connection'} SignInErrorContext
  */
 
 const MAGIC_LINK_REGEX = /^\/signin\/(?<encodedData>.+)/;
@@ -165,13 +169,20 @@ export const resetError = () => {
  * @param {SignInErrorContext} [context] Context of the error.
  */
 export const logError = (ex, context = 'authentication') => {
-  let message = /** @type {{ message: string }} */ (ex.cause)?.message || _('unexpected_error');
+  const { name, cause } =
+    /** @type {{ name: string, cause?: { message: string, unreachable?: boolean } }} */ (ex);
 
-  if (ex.name === 'NotFoundError') {
+  // Sveltia CMS Additions has a message of its own for when it can’t be reached
+  const connectionErrorKey = cause?.unreachable ? undefined : getConnectionErrorKey(ex);
+
+  let message =
+    (!connectionErrorKey && cause?.message) || _(connectionErrorKey ?? 'unexpected_error');
+
+  if (name === 'NotFoundError') {
     message = _('sign_in_error.not_project_root');
   }
 
-  if (ex.name === 'AbortError') {
+  if (name === 'AbortError') {
     message = _(
       backendName.current === 'local'
         ? 'sign_in_error.picker_dismissed'
@@ -182,6 +193,22 @@ export const logError = (ex, context = 'authentication') => {
   auth.signInError = { message, context };
   // eslint-disable-next-line no-console
   console.error(ex.name, ex.message, ex.cause);
+};
+
+/**
+ * Log an error thrown while the data needed to show the app is being loaded. If the server couldn’t
+ * be reached, the user is offered to try again, with the cached token still in place.
+ * @param {Error} ex Exception.
+ * @param {SignInErrorContext} context Context of any other error.
+ */
+const logLoadError = (ex, context) => {
+  if (isNetworkError(ex)) {
+    logError(ex, 'connection');
+    // Trying again starts over with an automatic sign-in, which the sign-in form makes
+    auth.unauthenticated = true;
+  } else {
+    logError(ex, context);
+  }
 };
 
 /**
@@ -271,14 +298,15 @@ const getCachedBackendName = (_user) =>
  * Select the backend with the given name, loading it if needed. A failure to load it, e.g. when the
  * chunk holding a Git backend can’t be fetched, is reported as a sign-in error.
  * @param {string} _backendName Backend name.
+ * @param {(ex: Error) => void} onError Function to report the failure.
  * @returns {Promise<BackendService | undefined>} Selected backend service, or `undefined` if it
  * couldn’t be loaded or there’s no backend with the name.
  */
-const trySelectBackend = async (_backendName) => {
+const trySelectBackend = async (_backendName, onError) => {
   try {
     return await selectBackend(_backendName);
   } catch (/** @type {any} */ ex) {
-    logError(ex);
+    onError(ex);
 
     return undefined;
   }
@@ -302,7 +330,7 @@ export const getBackend = async (_user) => {
       ? 'local'
       : /** @type {InternalCmsConfig} */ (cmsConfig.current).backend.name;
 
-  return trySelectBackend(_backendName);
+  return trySelectBackend(_backendName, (ex) => logLoadError(ex, 'authentication'));
 };
 
 /**
@@ -407,6 +435,12 @@ export const signInAutomatically = async () => {
   // Initialize the backend, which is needed on the login page
   const _backend = await getBackend(_user);
 
+  // An error left by a magic link, which needs the backend first, is no longer true if it has
+  // loaded this time
+  if (_backend) {
+    resetError();
+  }
+
   // If no cached user info is found, simply return as we cannot sign in automatically
   if (!_user) {
     return;
@@ -440,10 +474,15 @@ export const signInAutomatically = async () => {
 
     try {
       _user = /** @type {User} */ (await _backend.signIn({ token, refreshToken, auto: true }));
-    } catch {
+    } catch (/** @type {any} */ ex) {
       // The local backend may throw if the file handle permission is not given
       _user = undefined;
       user.account = undefined;
+
+      // The token may still be valid, so don’t ask the user to sign in again
+      if (isNetworkError(ex)) {
+        logError(ex, 'connection');
+      }
     }
   }
 
@@ -477,7 +516,7 @@ export const signInAutomatically = async () => {
     if ([401, 403, 404].includes(ex.cause?.status)) {
       auth.unauthenticated = true;
     } else {
-      logError(ex, 'dataFetch');
+      logLoadError(ex, 'dataFetch');
     }
 
     await clearUserCacheIfNeeded(ex);
@@ -500,7 +539,8 @@ export const signInAutomatically = async () => {
 export const signInManually = async (_backendName, token, credentials = {}) => {
   resetError();
 
-  const _backend = await trySelectBackend(_backendName);
+  // The sign-in form stays, so the user can try again or pick another option
+  const _backend = await trySelectBackend(_backendName, logError);
 
   if (!_backend) {
     return;
@@ -547,7 +587,7 @@ export const signInManually = async (_backendName, token, credentials = {}) => {
   try {
     await loadRepositoryData(_backend);
   } catch (/** @type {any} */ ex) {
-    logError(ex, 'dataFetch');
+    logLoadError(ex, 'dataFetch');
     await clearUserCacheIfNeeded(ex);
   }
 };

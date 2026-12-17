@@ -1,5 +1,7 @@
 import { dependencies, UNPKG_BASE_URL, version } from '$lib/services/app';
 import { BUNDLED_MARKER_ICON_URL, BUNDLED_MODULE_LOADERS } from '$lib/services/app/bundled-modules';
+import { offline } from '$lib/services/app/connectivity';
+import { NetworkError } from '$lib/services/utils/networking';
 
 /**
  * URL of the script the CMS was loaded from, captured while it’s running. `document.currentScript`
@@ -26,17 +28,35 @@ export const getUnpkgURL = (name) => {
 };
 
 /**
+ * Get the error to throw when a script can’t be loaded. The browser doesn’t tell a lost connection
+ * from any other failure to import a module, so it’s only taken for a network error when the user
+ * is known to be offline. Importing the same URL again works once they’re back online.
+ * @param {string} name What couldn’t be loaded.
+ * @param {unknown} error Error thrown by the import.
+ * @returns {unknown} A {@link NetworkError} if the user is offline, or the given error otherwise.
+ */
+const toLoadError = (name, error) =>
+  offline.current ? new NetworkError(`Failed to load ${name}.`, { cause: error }) : error;
+
+/**
  * Load an ES module of a third-party library from UNPKG.
  * @param {string} library Library name.
  * @param {string} path Absolute path of the module file to be loaded without the leading slash.
  * @returns {Promise<any>} Module.
+ * @throws {Error} If the module can’t be loaded. It’s a {@link NetworkError} if the user is
+ * offline.
  */
-export const loadModule = async (library, path) =>
-  // The npm build has no fallback to UNPKG: webpack would take the variable specifier as a request
-  // to bundle every file in the package
-  import.meta.env.NPM_BUILD
-    ? BUNDLED_MODULE_LOADERS[library]()
-    : import(/* @vite-ignore */ `${getUnpkgURL(library)}/${path}`);
+export const loadModule = async (library, path) => {
+  try {
+    // The npm build has no fallback to UNPKG: webpack would take the variable specifier as a
+    // request to bundle every file in the package
+    return await (import.meta.env.NPM_BUILD
+      ? BUNDLED_MODULE_LOADERS[library]()
+      : import(/* @vite-ignore */ `${getUnpkgURL(library)}/${path}`));
+  } catch (ex) {
+    throw toLoadError(`the ${library} library`, ex);
+  }
+};
 
 /**
  * Get the URL of the Leaflet map marker icon, which is bundled with the npm build as an asset.
@@ -170,15 +190,20 @@ const devChunkLoaders =
  * `cloud-storage` for the cloud storage services.
  * @param {string} name Chunk name, e.g. `react-dom`.
  * @returns {Promise<any>} Module.
- * @throws {Error} If the chunk can’t be loaded from any location.
+ * @throws {Error} If the chunk can’t be loaded from any location. It’s a {@link NetworkError} if
+ * the user is offline.
  */
 export const loadChunk = async (name) => {
-  if (import.meta.env.NPM_BUILD || name in devChunkLoaders) {
-    return devChunkLoaders[name]();
-  }
-
   /** @type {unknown} */
   let lastError;
+
+  if (import.meta.env.NPM_BUILD || name in devChunkLoaders) {
+    try {
+      return await devChunkLoaders[name]();
+    } catch (ex) {
+      throw toLoadError(`the ${name} chunk`, ex);
+    }
+  }
 
   // eslint-disable-next-line no-restricted-syntax
   for (const url of getChunkURLs(name)) {
@@ -190,5 +215,8 @@ export const loadChunk = async (name) => {
     }
   }
 
-  throw new Error(`Failed to load the ${name} chunk.`, { cause: lastError });
+  throw toLoadError(
+    `the ${name} chunk`,
+    new Error(`Failed to load the ${name} chunk.`, { cause: lastError }),
+  );
 };

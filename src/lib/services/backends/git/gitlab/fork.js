@@ -21,6 +21,7 @@ import {
 } from '$lib/services/backends/git/shared/fork';
 import { isSameRepository } from '$lib/services/backends/git/shared/repository';
 import { user } from '$lib/services/user/account.svelte';
+import { isNetworkError } from '$lib/services/utils/networking';
 
 /**
  * @import { RepositoryPath } from '$lib/types/private';
@@ -104,7 +105,11 @@ export const fetchProjectDetails = async () => {
 
   try {
     project = /** @type {Record<string, any>} */ (await fetchAPI(`/projects/${getProjectId()}`));
-  } catch {
+  } catch (ex) {
+    if (isNetworkError(ex)) {
+      throw ex;
+    }
+
     // Nothing can be set up without the project’s ID, and a spent rate limit or an outage is worth
     // trying again, so say so rather than letting a bare API error reach the contributor
     throw createLocalizedError(

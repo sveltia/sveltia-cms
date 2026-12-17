@@ -1,5 +1,7 @@
 import { _ } from '@sveltia/i18n';
 
+import { getConnectionErrorKey, getFailureMessage } from '$lib/services/app/connectivity';
+
 /**
  * @import { RepositoryPath } from '$lib/types/private';
  */
@@ -44,13 +46,14 @@ export const createLastCommitError = (key, values) =>
  * Get the message to show the user when something has failed. An error created with
  * {@link createLocalizedError} says what went wrong, which may be something trying again wouldn’t
  * change. An API error’s own message isn’t meant for the user, so any other error gets the generic
- * message given.
+ * message given, followed by the reason if the server couldn’t be reached.
  * @param {any} ex Error.
  * @param {string} fallback I18n key of the message for any other error.
  * @returns {string} Localized message.
  */
 export const getErrorMessage = (ex, fallback) =>
-  (ex?.cause instanceof LocalizedError && ex.cause.message) || _(fallback);
+  (ex?.cause instanceof LocalizedError && ex.cause.message) ||
+  getFailureMessage(fallback, getConnectionErrorKey(ex));
 
 /**
  * Create the error to throw when the signed-in user can’t see the configured repository, or their

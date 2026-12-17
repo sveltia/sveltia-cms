@@ -1,4 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { offline } from '$lib/services/app/connectivity';
+import { NetworkError } from '$lib/services/utils/networking';
 
 import {
   getChunkURLs,
@@ -292,7 +295,28 @@ describe('dependencies', () => {
 
     it('should reject with the last error once every location has failed', async () => {
       // A `file:` URL can’t be imported here, and neither can the CDN
-      await expect(loadChunk('unknown')).rejects.toThrow('Failed to load the unknown chunk.');
+      const error = await loadChunk('unknown').catch((ex) => ex);
+
+      expect(error.message).toBe('Failed to load the unknown chunk.');
+      expect(error).not.toBeInstanceOf(NetworkError);
+    });
+  });
+
+  describe('while offline', () => {
+    beforeEach(() => {
+      offline.current = true;
+    });
+
+    afterEach(() => {
+      offline.current = false;
+    });
+
+    it('should throw a network error', async () => {
+      await expect(loadChunk('unknown')).rejects.toBeInstanceOf(NetworkError);
+      await expect(loadModule('test-library', 'index.js')).rejects.toMatchObject({
+        constructor: NetworkError,
+        message: 'Failed to load the test-library library.',
+      });
     });
   });
 });

@@ -23,6 +23,7 @@ import {
 import { redeemEmailLink } from '$lib/services/additions/email-link';
 import { derivePrehash } from '$lib/services/additions/kdf';
 import { getAdditionsURL } from '$lib/services/app/additions';
+import { offline } from '$lib/services/app/connectivity';
 import { refreshAccessToken } from '$lib/services/backends/git/shared/api';
 import {
   handleClientSideAuthPopup,
@@ -705,6 +706,17 @@ describe('token refresh', () => {
     vi.mocked(refreshAccessToken).mockClear();
     user.account = undefined;
     await refreshTokenIfNeeded();
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+
+    // Nor while offline
+    vi.mocked(refreshAccessToken).mockClear();
+    user.account = /** @type {any} */ ({
+      refreshToken: 'session-1',
+      tokenExpiresAt: new Date(Date.now() + 60 * 1000).toISOString(),
+    });
+    offline.current = true;
+    await refreshTokenIfNeeded();
+    offline.current = false;
     expect(refreshAccessToken).not.toHaveBeenCalled();
 
     // Nothing to refresh without an expiry, e.g. a session from before

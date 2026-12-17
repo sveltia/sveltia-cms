@@ -1,5 +1,6 @@
 import { fetchAdditions } from '$lib/services/additions/api';
 import { getAdditionsURL } from '$lib/services/app/additions';
+import { onReconnect } from '$lib/services/app/connectivity';
 import { user } from '$lib/services/user/account.svelte';
 import { createGeneration } from '$lib/services/utils/generation';
 
@@ -206,6 +207,15 @@ export const disconnectSocket = () => {
 };
 
 /**
+ * Connect as soon as the browser is back online, rather than after what’s left of the delay, which
+ * has grown while the user was offline. A connection that’s still open is left as it is.
+ */
+const reconnectNow = () => {
+  reconnectAttempts = 0;
+  connectSocket();
+};
+
+/**
  * Keep the socket connected for as long as the user is signed in. Its listeners, e.g. for locks
  * and comments, are registered first, so none of them misses the first `snapshot`.
  * @returns {() => void} Function that disconnects it.
@@ -213,5 +223,10 @@ export const disconnectSocket = () => {
 export const startSocket = () => {
   connectSocket();
 
-  return disconnectSocket;
+  const stopListening = onReconnect(reconnectNow);
+
+  return () => {
+    stopListening();
+    disconnectSocket();
+  };
 };

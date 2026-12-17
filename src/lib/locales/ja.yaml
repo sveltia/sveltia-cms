@@ -124,6 +124,16 @@ loading_cms_config: CMS 設定を読み込んでいます…
 loading_site_data: サイトデータを読み込んでいます…
 loading_site_data_error: サイトデータの読み込み中にエラーが発生しました。
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: オフラインです。インターネット接続を確認してください。
+  # The browser is online, but the server didn’t answer
+  unreachable: サーバーに接続できませんでした。インターネット接続を確認してください。
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: 他のサインイン方法
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -868,6 +878,13 @@ bluesky: Bluesky でフォロー
 # Update notification: infobar message and button
 update_available: Sveltia CMS の最新版が利用可能です。
 update_now: 今すぐ更新
+
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: オフラインです。編集は続けられますが、オンラインに戻るまで変更を保存できません。
+  # With the local backend, which saves the changes to the user’s device
+  local: オフラインです。インターネット接続が必要な機能は利用できません。
 
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
@@ -2131,6 +2148,11 @@ saving_entry:
   error:
     title: エラー
     description: エントリーを保存中に問題が発生しました。後で再度お試しください。
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: オフラインです。変更内容はエディターに残っているので、オンラインに戻ってから保存できます。
+    unreachable: サーバーに接続できませんでした。変更内容はエディターに残っています。インターネット接続を確認して、もう一度保存してください。
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor

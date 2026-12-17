@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { fetchAdditions, getErrorMessage, isGitHubURL } from '$lib/services/additions/api';
 import { getAdditionsProviderLabel, getAdditionsURL } from '$lib/services/app/additions';
+import { NetworkError } from '$lib/services/utils/networking';
 
 vi.mock('@sveltia/i18n', () => ({
   _: vi.fn((key, options) => (options ? `${key} ${JSON.stringify(options.values)}` : key)),
@@ -233,6 +234,7 @@ describe('fetchAdditions', () => {
       message: 'additions.error.unreachable',
       unreachable: true,
     });
+    expect(error).toBeInstanceOf(NetworkError);
   });
 });
 

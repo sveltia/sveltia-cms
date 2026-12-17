@@ -151,8 +151,11 @@ test.describe('on GitHub', () => {
     const { attempts, recover } = await failGitHubCommits(page, (route) => route.abort('failed'));
 
     await editor.getByRole('button', { name: 'Save' }).click();
-    // The browser’s own message for a request that couldn’t be sent
-    await expectSaveError(page, editor, 'Failed to fetch');
+    await expectSaveError(
+      page,
+      editor,
+      'Couldn’t connect to the server. Your changes are still in the editor.',
+    );
     expect(attempts()).toBe(1);
     expect(github.received).toHaveLength(0);
     expect(github.readFile(POST_PATH)).toBe(FIRST_POST);

@@ -15,6 +15,7 @@ import {
 } from '$lib/services/backends/git/shared/repository';
 import { user } from '$lib/services/user/account.svelte';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
+import { isNetworkError } from '$lib/services/utils/networking';
 
 /**
  * @import { RepositoryBaseURLs, RepositoryInfo, RepositoryPath } from '$lib/types/private';
@@ -183,6 +184,10 @@ export const fetchRepositoryAccess = async () => {
   try {
     result = await getRepositoryInfo();
   } catch (/** @type {any} */ ex) {
+    if (isNetworkError(ex)) {
+      throw ex;
+    }
+
     // A refusal, including an expired token, carries the message the sign-in flow looks for to
     // drop the cached credentials, while a rate limit or an outage is a failed check, as reading
     // it as “no write access” would offer a maintainer a copy of a repository they can already
