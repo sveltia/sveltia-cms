@@ -30,7 +30,7 @@
   showOk={false}
   showCancel={false}
   showClose={true}
-  style="--sui-dialog-small-content-max-height:auto"
+  style="--sui-dialog-small-content-max-height:auto;--sui-dialog-sm-content-max-height:auto"
   onClose={() => {
     onClose?.();
   }}
