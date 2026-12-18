@@ -48,6 +48,23 @@ export const getPlainText = (value) =>
     : '';
 
 /**
+ * Get the value of a field in a locale. A field that isn’t translated only has a value in the
+ * default locale, so it’s taken from there.
+ * @param {EntryDraft} draft Entry draft.
+ * @param {InternalLocaleCode} locale Locale.
+ * @param {FieldKeyPath} keyPath Key path of the field.
+ * @returns {any} Value.
+ */
+export const getValueWithLocaleFallback = (draft, locale, keyPath) => {
+  // Only the field itself is depended on, not the whole entry
+  const valueMap = getFieldValueMapSnapshot(draft, locale, keyPath);
+
+  return keyPath in valueMap
+    ? valueMap[keyPath]
+    : getFieldValueMapSnapshot(draft, draft.defaultLocale, keyPath)[keyPath];
+};
+
+/**
  * Get the text a site falls back to when a property is empty: the first of the entry’s own fields
  * that isn’t empty. A field that isn’t translated only has a value in the default locale, so it’s
  * taken from there.
@@ -63,17 +80,7 @@ export const getSeoFallback = ({ draft, fieldConfig, locale }) => {
   }
 
   return getFallbackKeyPaths(fieldConfig, draft)
-    .map((keyPath) => {
-      // Only the field itself is depended on, not the whole entry
-      const valueMap = getFieldValueMapSnapshot(draft, locale, keyPath);
-
-      const value =
-        keyPath in valueMap
-          ? valueMap[keyPath]
-          : getFieldValueMapSnapshot(draft, draft.defaultLocale, keyPath)[keyPath];
-
-      return getPlainText(value);
-    })
+    .map((keyPath) => getPlainText(getValueWithLocaleFallback(draft, locale, keyPath)))
     .find((text) => !!text);
 };
 

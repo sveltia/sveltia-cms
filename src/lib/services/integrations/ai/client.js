@@ -199,6 +199,19 @@ export const getReasoningParams = ({ model, apiType, reasoning }) => {
 };
 
 /**
+ * Parse an answer that should be JSON, which some models put in a code fence no matter what.
+ * @param {string} content Answer.
+ * @returns {unknown} Parsed answer, or `undefined` if it isn’t valid JSON.
+ */
+export const parseJsonAnswer = (content) => {
+  try {
+    return JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+  } catch {
+    return undefined;
+  }
+};
+
+/**
  * Send a message to an AI model and return the response text.
  * @param {AiCompletionOptions} options Options.
  * @returns {Promise<string>} Response text.

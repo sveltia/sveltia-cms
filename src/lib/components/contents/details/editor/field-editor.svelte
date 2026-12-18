@@ -6,11 +6,11 @@
   import RequiredMark from '$lib/components/common/required-mark.svelte';
   import CopyMenuItems from '$lib/components/contents/details/editor/copy-menu-items.svelte';
   import FieldEditorGroup from '$lib/components/contents/details/editor/field-editor-group.svelte';
+  import GenerateFieldButton from '$lib/components/contents/details/editor/generate-field-button.svelte';
   import ResetMenuItems from '$lib/components/contents/details/editor/reset-menu-items.svelte';
   import TranslateButton from '$lib/components/contents/details/editor/translate-button.svelte';
   import ValidationError from '$lib/components/contents/details/editor/validation-error.svelte';
   import { CustomEditor, getEditor } from '$lib/components/contents/details/fields';
-  import GeneratePropertyButton from '$lib/components/contents/details/fields/image/generate-property-button.svelte';
   import { customFieldTypeRegistry } from '$lib/services/api/registries';
   import { isDraftReadonly } from '$lib/services/config/readonly';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
@@ -39,7 +39,6 @@
     isFieldRequired,
   } from '$lib/services/contents/entry/fields';
   import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
-  import { isGeneratedImageProperty } from '$lib/services/contents/fields/image/properties';
   import { isAutoIncrementField } from '$lib/services/contents/fields/number/auto-increment';
   import { getSeoPlaceholder } from '$lib/services/contents/fields/seo/fallback';
   import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
@@ -327,9 +326,15 @@
         <RequiredMark />
       {/if}
       <Spacer flex />
-      {#if !readonly && isGeneratedImageProperty(fieldConfig)}
-        <GeneratePropertyButton {fieldConfig} {fieldLabel} {locale} {keyPath} {typedKeyPath} />
-      {/if}
+      <GenerateFieldButton
+        {fieldConfig}
+        {fieldLabel}
+        {locale}
+        {keyPath}
+        {typedKeyPath}
+        {readonly}
+        {inEditorComponent}
+      />
       {#if canCopy && !draftReadonly && TRANSLATABLE_FIELD_TYPES.includes(fieldType)}
         <TranslateButton size="small" {locale} {otherLocales} {keyPath} />
       {/if}

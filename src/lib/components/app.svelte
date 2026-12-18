@@ -3,7 +3,6 @@
   import { onMount } from 'svelte';
 
   import ConflictResolutionDialog from '$lib/components/assets/shared/conflict-resolution-dialog.svelte';
-  import VisionApiKeyDialog from '$lib/components/assets/shared/vision-api-key-dialog.svelte';
   import ErrorBoundary from '$lib/components/common/error-boundary.svelte';
   import EntrancePage from '$lib/components/entrance/entrance-page.svelte';
   import AppTheme from '$lib/components/global/app-theme.svelte';
@@ -13,6 +12,7 @@
   import UpdateNotification from '$lib/components/global/infobars/update-notification.svelte';
   import LocaleLoadErrorToast from '$lib/components/global/locale-load-error-toast.svelte';
   import MainRouter from '$lib/components/global/main-router.svelte';
+  import ModelApiKeyDialog from '$lib/components/settings/controls/model-api-key-dialog.svelte';
   import ForkPermissionDialog from '$lib/components/workflow/fork-permission-dialog.svelte';
   import OpenAuthoringIndicator from '$lib/components/workflow/open-authoring-indicator.svelte';
   import {
@@ -37,6 +37,8 @@
   import { cmsConfig, cmsConfigLoaded, DEV_SITE_URL } from '$lib/services/config';
   import { initCmsConfig } from '$lib/services/config/init';
   import { dataLoaded } from '$lib/services/contents';
+  import { seoModelPreference } from '$lib/services/integrations/ai/seo-model';
+  import { visionModelPreference } from '$lib/services/integrations/ai/vision';
   import { user } from '$lib/services/user/account.svelte';
   import { initUserEnvDetection } from '$lib/services/user/env.svelte';
 
@@ -177,7 +179,8 @@
       <ForkPermissionDialog />
       <CommitMessageDialog />
       <ConflictResolutionDialog />
-      <VisionApiKeyDialog />
+      <ModelApiKeyDialog preference={visionModelPreference} strKeyPrefix="prefs.media.vision" />
+      <ModelApiKeyDialog preference={seoModelPreference} strKeyPrefix="prefs.contents.seo" />
       <!-- The infobars are covered by the content and asset overlays, so they mustn’t take the
       focus then. The dialogs stay outside: the commit message one is opened from the editor -->
       <div role="none" class="infobars" inert={hasOverlay.current}>

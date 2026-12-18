@@ -60,4 +60,15 @@ describe('checkSeoProperties()', () => {
       ]),
     ).toEqual([['seo_invalid_length', 'title']]);
   });
+
+  test('warns of the `use_ai` option of a property that can’t be written by an AI model', () => {
+    expect(
+      checkFields([
+        { name: 'title', use_ai: true },
+        { name: 'canonical', use_ai: true },
+        { name: 'keywords', use_ai: false },
+      ]),
+    ).toEqual([['seo_ai_unsupported_property', 'canonical']]);
+    expect(mockAddMessage.mock.calls[0][0].type).toBe('warning');
+  });
 });

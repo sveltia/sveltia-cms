@@ -15,6 +15,7 @@
     getPropertyValue,
   } from '$lib/services/contents/fields/image/generate';
   import { getImageSrcKeyPath } from '$lib/services/contents/fields/image/properties';
+  import { analyzeImage } from '$lib/services/integrations/ai/image-analysis';
 
   /**
    * @import {
@@ -72,8 +73,7 @@
   {@const target = { draft: entryDraft.current, locale, valueStoreKey, keyPath }}
   <GenerateButton
     label={fieldLabel}
-    request={getPropertyRequest(fieldConfig, locale)}
-    {getImage}
+    generate={() => analyzeImage(getImage, getPropertyRequest(fieldConfig, locale))}
     context={[target.draft.id, locale, src, getPropertyValue(target)]}
     onGenerate={(result) => {
       applyGeneratedProperty(target, fieldConfig, result);

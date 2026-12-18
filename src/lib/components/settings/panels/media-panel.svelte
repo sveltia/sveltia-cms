@@ -2,8 +2,9 @@
   import { _ } from '@sveltia/i18n';
 
   import ApiKeySection from '$lib/components/settings/controls/api-key-section.svelte';
-  import VisionModelSelector from '$lib/components/settings/controls/vision-model-selector.svelte';
+  import ModelPreferenceSelector from '$lib/components/settings/controls/model-preference-selector.svelte';
   import { DOCS_BASE_URL } from '$lib/services/app';
+  import { visionModelPreference } from '$lib/services/integrations/ai/vision';
   import {
     getCloudStorageServiceEntries,
     getStockPhotoServiceEntries,
@@ -29,7 +30,10 @@
   <h3>{_('prefs.media.vision.title')}</h3>
   <p>{_('prefs.media.vision.hint')}</p>
   <div role="none">
-    <VisionModelSelector />
+    <ModelPreferenceSelector
+      ariaLabel={_('prefs.media.vision.select_model')}
+      preference={visionModelPreference}
+    />
   </div>
 </section>
 

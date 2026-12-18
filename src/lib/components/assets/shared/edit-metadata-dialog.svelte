@@ -24,6 +24,7 @@
   import { getAssetTagChoices, getAssetTagSelectorOptions } from '$lib/services/assets/tags';
   import { getLocaleLabel as getLanguageName } from '$lib/services/contents/i18n';
   import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants';
+  import { analyzeImage } from '$lib/services/integrations/ai/image-analysis';
 
   /**
    * @import { AssetMetadataForm } from '$lib/services/assets/data/metadata-form.svelte';
@@ -106,7 +107,12 @@
     <span id={labelId}>{label}</span>
     <!-- Only an image can be described -->
     {#if request && onGenerate && form.imageSrc}
-      <GenerateButton label={name} {request} getImage={form.getImage} {context} {onGenerate} />
+      <GenerateButton
+        label={name}
+        generate={() => analyzeImage(form.getImage, request)}
+        {context}
+        {onGenerate}
+      />
     {/if}
   </div>
 {/snippet}
@@ -166,8 +172,7 @@
       <!-- The image is sent once for everything, rather than for each item -->
       <GenerateButton
         disabled={!missingRequests.length}
-        request={{ property: 'all', requests: missingRequests }}
-        getImage={form.getImage}
+        generate={() => analyzeImage(form.getImage, { property: 'all', requests: missingRequests })}
         onGenerate={form.fillMissing}
       />
     {/if}

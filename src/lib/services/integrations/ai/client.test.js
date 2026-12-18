@@ -6,6 +6,7 @@ import {
   getApiType,
   getReasoningParams,
   getRequestHeaders,
+  parseJsonAnswer,
   resolveEndpoint,
   resolveReasoningEffort,
 } from './client.js';
@@ -723,5 +724,17 @@ describe('complete', () => {
       temperature: 0.3,
       maxOutputTokens: 2048,
     });
+  });
+});
+
+describe('parseJsonAnswer', () => {
+  it('should parse JSON, with or without a code fence', () => {
+    expect(parseJsonAnswer('{"a": 1}')).toEqual({ a: 1 });
+    expect(parseJsonAnswer('```json\n{"a": 1}\n```')).toEqual({ a: 1 });
+    expect(parseJsonAnswer('```\n[1]\n```')).toEqual([1]);
+  });
+
+  it('should return nothing for anything else', () => {
+    expect(parseJsonAnswer('Sure! {"a": 1}')).toBeUndefined();
   });
 });

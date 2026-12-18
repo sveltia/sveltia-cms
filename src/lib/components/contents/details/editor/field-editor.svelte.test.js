@@ -710,6 +710,25 @@ describe('FieldEditor', () => {
     await expect.element(container).toMatchTextContent(/Too short/);
   });
 
+  test('shows a button to generate an SEO property with the `use_ai` option', async () => {
+    const [titleField, descriptionField] = expandSeoField({
+      name: 'seo',
+      widget: 'seo',
+      fields: [{ name: 'title', use_ai: true }, 'description'],
+    }).fields;
+
+    await renderEditor({ fieldConfig: titleField });
+    await expect
+      .element(page.getByRole('button', { name: 'Generate \u2068Title\u2069 with AI' }))
+      .toBeDisabled();
+
+    await renderEditor({ fieldConfig: descriptionField });
+    expect(page.getByRole('button', { name: /Generate/ }).elements()).toHaveLength(1);
+
+    await renderEditor({ fieldConfig: { ...titleField, readonly: true } });
+    expect(page.getByRole('button', { name: /Generate/ }).elements()).toHaveLength(1);
+  });
+
   test('shows the default locale’s value in an empty Text or Number field', async () => {
     await renderEditor({
       fieldConfig: { name: 'body', widget: 'text', i18n: true, required: false },

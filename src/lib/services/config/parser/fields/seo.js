@@ -3,7 +3,10 @@ import { isObject } from '@sveltia/utils/object';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { getSeoItemProperty, isOrdinaryField } from '$lib/services/config/seo-fields';
 import { isLengthRange } from '$lib/services/contents/fields/seo/length';
-import { isExpandedSeoField } from '$lib/services/contents/fields/seo/properties';
+import {
+  AI_SEO_PROPERTY_NAMES,
+  isExpandedSeoField,
+} from '$lib/services/contents/fields/seo/properties';
 
 /**
  * @import { FieldParserArgs } from '$lib/types/private';
@@ -55,6 +58,16 @@ export const checkSeoProperties = ({ config, context, collectors }) => {
     }
 
     properties.add(property);
+
+    if (options.use_ai === true && !AI_SEO_PROPERTY_NAMES.includes(property)) {
+      addMessage({
+        type: 'warning',
+        strKey: 'seo_ai_unsupported_property',
+        values: { name: property },
+        context,
+        collectors,
+      });
+    }
 
     if (Array.isArray(options.length) && !isLengthRange(options.length)) {
       addError('seo_invalid_length', property);

@@ -2,17 +2,11 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
-import { analyzeImage } from '$lib/services/integrations/ai/image-analysis';
-
 import GenerateButton from './generate-button.svelte';
 
-vi.mock('$lib/services/integrations/ai/image-analysis', () => ({ analyzeImage: vi.fn() }));
-
-const getImage = vi.fn();
+const generate = vi.fn();
 const onGenerate = vi.fn();
-/** @type {any} */
-const request = { property: 'alt', locales: ['en'] };
-const props = { label: 'Alt Text', request, getImage, onGenerate };
+const props = { label: 'Alt Text', generate, onGenerate };
 const name = 'Generate \u2068Alt Text\u2069 with AI';
 
 describe('GenerateButton', () => {
@@ -21,7 +15,7 @@ describe('GenerateButton', () => {
 
   beforeEach(() => {
     response = Promise.withResolvers();
-    vi.mocked(analyzeImage).mockReturnValue(response.promise);
+    generate.mockReturnValue(response.promise);
   });
 
   test('hands over the result, taking no other click in the meantime', async () => {
@@ -29,9 +23,9 @@ describe('GenerateButton', () => {
 
     const button = page.getByRole('button', { name });
 
-    expect(analyzeImage).not.toHaveBeenCalled();
+    expect(generate).not.toHaveBeenCalled();
     await button.click();
-    expect(analyzeImage).toHaveBeenCalledExactlyOnceWith(getImage, request);
+    expect(generate).toHaveBeenCalledOnce();
     await expect.element(button).toBeDisabled();
     response.resolve({ en: 'A barn' });
     await expect.element(button).toBeEnabled();
@@ -86,5 +80,15 @@ describe('GenerateButton', () => {
     response.resolve({ en: 'A barn' });
     await response.promise;
     expect(onGenerate).not.toHaveBeenCalled();
+  });
+
+  test('reports a failure with the message given', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await render(GenerateButton, { ...props, failedMessage: 'Not generated.' });
+    await page.getByRole('button', { name }).click();
+    response.reject(new Error('No'));
+    await expect
+      .element(page.getByRole('alertdialog', { name: 'Generate with AI' }))
+      .toMatchTextContent('Not generated.');
   });
 });

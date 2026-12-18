@@ -2408,6 +2408,10 @@ image_analysis:
   failed: The image couldn’t be analyzed.
   image_unavailable: The image couldn’t be loaded.
 
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: The text couldn’t be generated.
+
 # Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
 # a stock photo, shown and edited in the asset information panel
 asset_metadata:
@@ -3143,6 +3147,8 @@ config:
     seo_duplicate_property: The `fields` option must not have the `{$name}` property more than once.
     # {$name} is the property name; Don’t localize `length`
     seo_invalid_length: The `length` option of the `{$name}` property must be a list of the minimum and maximum numbers of characters, like `[50, 60]`.
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: The `use_ai` option isn’t available for the `{$name}` property. Use it with `title` or `description`.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: The referenced `{$collection}` collection is invalid or not defined.
     relation_field_invalid_collection_file: The referenced `{$file}` file is invalid or not defined.
@@ -3708,6 +3714,16 @@ prefs:
         switch_label: Close the editor after saving a draft
       close_with_escape:
         switch_label: Close the editor with the Escape key
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: Default Model for SEO
+      hint: The AI model that writes the title and description of an SEO field from the title and body of the entry when you click a Generate button.
+      select_model: Select Model
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Sign up for <a {$homeHref}>{$service}</a> and enter <a {$apiKeyHref}>your API Key</a> here to generate the title and description of an SEO field.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Enter your {$service} API key here to generate the title and description of an SEO field.
 
   # Internationalization panel
   i18n:

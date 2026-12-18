@@ -5,7 +5,7 @@
 import { isObject } from '@sveltia/utils/object';
 
 import { normalizeFocalPoint } from '$lib/services/assets/focal-point';
-import { complete, getApiType } from '$lib/services/integrations/ai/client';
+import { complete, getApiType, parseJsonAnswer } from '$lib/services/integrations/ai/client';
 
 /**
  * @import { AiModel, AiService } from '$lib/types/private';
@@ -222,19 +222,6 @@ const getAnalysis = ({ property }) =>
   property === 'all' ? combinedAnalysis : SINGLE_ANALYSES[property];
 
 /**
- * Parse an answer, which some models put in a code fence no matter what.
- * @param {string} content Answer.
- * @returns {unknown} Parsed answer, or `undefined` if it isn’t valid JSON.
- */
-const parseAnswer = (content) => {
-  try {
-    return JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, ''));
-  } catch {
-    return undefined;
-  }
-};
-
-/**
  * Have an AI model describe an image, or find its subject.
  * @param {object} args Arguments.
  * @param {AiService} args.service AI service.
@@ -277,7 +264,7 @@ export const analyzeImageWithAi = async ({
     json: true,
   });
 
-  const result = readAnswer(parseAnswer(content), context);
+  const result = readAnswer(parseJsonAnswer(content), context);
 
   if (!result) {
     throw new Error(`The answer from ${service.apiLabel} couldn’t be read.`);

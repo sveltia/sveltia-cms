@@ -7,5 +7,6 @@
  */
 export { analyzeImageWithAi } from '$lib/services/integrations/ai/image-analysis-api';
 export { generateImage } from '$lib/services/integrations/ai/image-api';
+export { generateSeoTextWithAi } from '$lib/services/integrations/ai/seo-generation-api';
 export { translateWithAi } from '$lib/services/integrations/translators/ai-translation-api';
 export { translateWithGoogle } from '$lib/services/integrations/translators/google-api';

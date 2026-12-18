@@ -1844,6 +1844,12 @@
  * `minlength` and `maxlength` options of the String and Text fields, a text out of the range can be
  * saved. A full-width character, such as a Chinese or Japanese one, counts as two. Default:
  * `[50, 60]` for `title`, `[120, 160]` for `description`.
+ * @property {boolean} [use_ai] Whether to show a button that has an AI model write the text from
+ * the title and the body of the entry. `title` and `description` only. The button is enabled once
+ * the entry’s title field, which is the one the `identifier_field` option of the collection gives,
+ * and a Markdown or RichText field, preferably `body`, are filled in. Only their text is sent to
+ * the AI service, when the user clicks the button, with their own API key or the one an admin of
+ * Sveltia CMS Additions has shared. Default: `false`.
  * @property {FieldKeyPath | FieldKeyPath[] | false} [fallback] Key path of the entry’s own field
  * the site uses when the property is empty, or a list of them in the order of precedence. Its value
  * is shown as a placeholder and in the preview, but never saved. `title` and `description` only.

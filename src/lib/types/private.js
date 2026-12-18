@@ -138,6 +138,10 @@
  * @property {string} [defaultVisionService] ID of the AI service used to describe images, e.g.
  * `anthropic`. Default: the first one the user has an API key for.
  * @property {string} [defaultVisionModel] ID of the model used to describe images.
+ * @property {string} [defaultSeoService] ID of the AI service used to write the title and
+ * description of an SEO field, e.g. `anthropic`. Default: the first one the user has an API key
+ * for.
+ * @property {string} [defaultSeoModel] ID of the model used to write them.
  * @property {string} [defaultImageService] ID of the AI service last picked to generate an image,
  * e.g. `openai`.
  * @property {string} [defaultImageModel] ID of the model of that service, e.g.
@@ -2062,6 +2066,7 @@
  * @property {SeoPropertyName} _seoProperty Property the subfield holds.
  * @property {SeoPropertyOptions['length']} [length] Recommended length.
  * @property {SeoPropertyOptions['fallback']} [fallback] Fields the site falls back to.
+ * @property {boolean} [use_ai] Whether an AI model can write the text.
  */
 
 /**

@@ -2304,6 +2304,10 @@ image_analysis:
   failed: 画像を解析できませんでした。
   image_unavailable: 画像を読み込めませんでした。
 
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: テキストを生成できませんでした。
+
 # Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
 # a stock photo, shown and edited in the asset information panel
 asset_metadata:
@@ -3029,6 +3033,8 @@ config:
     seo_duplicate_property: '`fields` オプションに `{$name}` プロパティを複数含めることはできません。'
     # {$name} is the property name; Don’t localize `length`
     seo_invalid_length: '`{$name}` プロパティの `length` オプションは、`[50, 60]` のような最小文字数と最大文字数のリストでなければなりません。'
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: '`use_ai` オプションは `{$name}` プロパティでは利用できません。`title` または `description` で使用してください。'
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: 参照されている `{$collection}` コレクションは無効であるか定義されていません。
     relation_field_invalid_collection_file: 参照されている `{$file}` ファイルは無効であるか定義されていません。
@@ -3590,6 +3596,16 @@ prefs:
         switch_label: 下書き保存後にエディターを閉じる
       close_with_escape:
         switch_label: Escape キーでエディターを閉じる
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: SEO 用のデフォルトモデル
+      hint: 生成ボタンをクリックしたときに、エントリーのタイトルと本文から SEO フィールドのタイトルと説明文を作成する AI モデルです。
+      select_model: モデルを選択
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: <a {$homeHref}>{$service}</a> に登録して、<a {$apiKeyHref}>API キー</a>をここに入力すると、SEO フィールドのタイトルと説明文を生成できます。
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: '{$service} の API キーをここに入力すると、SEO フィールドのタイトルと説明文を生成できます。'
 
   # Internationalization panel
   i18n:

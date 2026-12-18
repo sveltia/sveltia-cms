@@ -17,6 +17,12 @@ export const SEO_PROPERTY_NAMES = [
 ];
 
 /**
+ * Properties an AI model can write with the `use_ai` option.
+ * @type {SeoPropertyName[]}
+ */
+export const AI_SEO_PROPERTY_NAMES = ['title', 'description'];
+
+/**
  * Check whether the given value is the name of an SEO property.
  * @param {unknown} name Value.
  * @returns {name is SeoPropertyName} Result.
@@ -50,3 +56,13 @@ export const findSeoPropertyField = ({ fields }, property) =>
   /** @type {SeoPropertyField | undefined} */ (
     fields.find((field) => getSeoProperty(field) === property)
   );
+
+/**
+ * Check whether the given field is a property of an SEO field an AI model can write, as the
+ * `use_ai` option allows.
+ * @param {Record<string, any>} fieldConfig Field configuration.
+ * @returns {fieldConfig is SeoPropertyField} Result.
+ */
+export const isGeneratedSeoProperty = (fieldConfig) =>
+  fieldConfig.use_ai === true &&
+  AI_SEO_PROPERTY_NAMES.includes(/** @type {SeoPropertyName} */ (getSeoProperty(fieldConfig)));
