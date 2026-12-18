@@ -23,7 +23,7 @@
   import { createReactRoot, loadReactDom, reactDomLoaded } from '$lib/services/api/react-dom';
   import { getRichTextMediaURL } from '$lib/services/assets/media-field';
   import { cmsConfig } from '$lib/services/config';
-  import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
+  import { getEntryDraftContext, latestDraft } from '$lib/services/contents/draft/state.svelte';
   import { getValueFormat } from '$lib/services/contents/fields/rich-text';
   import { isMdxField } from '$lib/services/contents/fields/rich-text/mdx';
   import { getEditorComponentDefs } from '$lib/services/contents/fields/rich-text/options';
@@ -125,8 +125,22 @@
   const entry = $derived(entryDraft?.current?.originalEntry);
   const collectionName = $derived(entryDraft?.current?.collectionName ?? '');
   const fileName = $derived(entryDraft?.current?.fileName);
-  const { sanitize_preview: doSanitize = defaultConfig.sanitize_preview ?? true } =
-    $derived(fieldConfig);
+  /**
+   * Draft open when the preview is created, which the value comes from. A preview rendered with
+   * `CMS.renderRichText()` keeps its value after the entry has been closed or replaced, unless the
+   * developer removes it.
+   */
+  const initialDraft = entryDraft ? entryDraft.current : latestDraft.current;
+  /**
+   * Whether to sanitize the HTML. It always is if the entry was opened with values given in the
+   * URL, which anyone can craft: `sanitizeDynamicValue()` has escaped the tags in them, but an edit
+   * in the rich text editor could still turn some text into a tag.
+   */
+  const doSanitize = $derived(
+    !!initialDraft?.prefilled ||
+      !!entryDraft?.current?.prefilled ||
+      (fieldConfig.sanitize_preview ?? defaultConfig.sanitize_preview ?? true),
+  );
   const format = $derived(getValueFormat(fieldConfig));
   const isHTML = $derived(format === 'html');
   const isMdx = $derived(isMdxField({ fieldConfig, keyPath, draft: entryDraft?.current }));

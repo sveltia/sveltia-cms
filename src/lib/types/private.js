@@ -1539,6 +1539,9 @@
  * scrolled, so the user can look through the entry before deciding.
  * @property {PendingEntry[]} pendingEntries Entries created from a Relation field while editing
  * this entry, to be saved along with it.
+ * @property {boolean} [prefilled] Whether the entry was opened with values given in the URL, which
+ * anyone can craft, so its preview is always sanitized. It stays so once the entry is saved, as
+ * long as the editor is open.
  * @property {QuickAddHost} [quickAddHost] Entry the pending entries go along with, when this is
  * the draft of an entry being added with a quick-add dialog. Missing from any other draft, which
  * is its own host.
@@ -1590,7 +1593,7 @@
 /**
  * The values of an entry draft that a backup restores, see {@link EntryDraftBackup}.
  * @typedef {Pick<EntryDraftBackup, 'currentLocales' | 'currentSlugs' | 'currentPath' |
- * 'currentValues' | 'files' | 'assetMetadata'>} EntryDraftValues
+ * 'currentValues' | 'files' | 'assetMetadata' | 'prefilled'>} EntryDraftValues
  */
 
 /**
@@ -1616,6 +1619,8 @@
  * @property {Record<string, EditableAssetMetadata>} [assetMetadata] Metadata edits made to the
  * saved assets the entry uses, keyed by asset path. Missing from a backup taken before they were
  * introduced.
+ * @property {boolean} [prefilled] Whether the entry was opened with values given in the URL. See
+ * {@link EntryDraft}.
  * @property {PendingEntry[]} [pendingEntries] Entries created from a Relation field, to be saved
  * along with the entry. Missing from a backup taken before they were introduced.
  * @property {Entry} [baseEntry] Existing entry the edits were made to, as it was when the draft was

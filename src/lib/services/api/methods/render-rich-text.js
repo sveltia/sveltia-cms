@@ -47,7 +47,7 @@ const renderRichText = (target, value, { fieldConfig } = {}) => {
         name: 'body',
         // Always sanitize the output unless explicitly disabled by the developer, regardless of the
         // `field_defaults` config, because the value typically comes from a nested field edited by
-        // other users
+        // other users. The preview ignores `false` for an entry opened with values in the URL
         sanitize_preview: true,
         ...fieldConfig,
         widget: 'richtext',

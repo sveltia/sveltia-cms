@@ -4,7 +4,7 @@ import { checkForRemoteChanges, MIN_CHECK_GAP } from '$lib/services/backends/ref
 import { isDraftModified } from '$lib/services/contents/draft';
 import { cancelBackup } from '$lib/services/contents/draft/backup';
 import { deleteBackup, getBackup } from '$lib/services/contents/draft/backup/storage';
-import { createDraft } from '$lib/services/contents/draft/create';
+import { recreateDraft } from '$lib/services/contents/draft/create';
 import { compareWithStore } from '$lib/services/contents/draft/save/conflict';
 import { isWorkflowDraft } from '$lib/services/workflow';
 
@@ -23,7 +23,7 @@ vi.mock('$lib/services/contents/draft/backup/storage', () => ({
   deleteBackup: vi.fn(),
   getBackup: vi.fn(),
 }));
-vi.mock('$lib/services/contents/draft/create', () => ({ createDraft: vi.fn() }));
+vi.mock('$lib/services/contents/draft/create', () => ({ recreateDraft: vi.fn() }));
 vi.mock('$lib/services/contents/draft/save/conflict', () => ({ compareWithStore: vi.fn() }));
 vi.mock('$lib/services/workflow', () => ({ isWorkflowDraft: vi.fn(() => false) }));
 
@@ -56,18 +56,16 @@ describe('reloadDraft', () => {
     const newDraft = { id: 'a' };
     const entryDraft = makeEntryDraft();
 
-    vi.mocked(createDraft).mockReturnValue(/** @type {any} */ (newDraft));
+    vi.mocked(recreateDraft).mockReturnValue(/** @type {any} */ (newDraft));
 
     expect(await reloadDraft({ entryDraft, entry: /** @type {any} */ (entry) })).toBe(newDraft);
     expect(cancelBackup).toHaveBeenCalledBefore(vi.mocked(deleteBackup));
     expect(deleteBackup).toHaveBeenCalledWith('posts', 'hello');
-    expect(deleteBackup).toHaveBeenCalledBefore(vi.mocked(createDraft));
-    expect(createDraft).toHaveBeenCalledWith({
+    expect(deleteBackup).toHaveBeenCalledBefore(vi.mocked(recreateDraft));
+    expect(recreateDraft).toHaveBeenCalledWith({
       entryDraft,
-      collection,
-      collectionFile,
+      draft: entryDraft.current,
       originalEntry: entry,
-      expanderStates,
     });
   });
 });
@@ -93,12 +91,10 @@ describe('refreshOpenedDraft', () => {
     // In passing: an entry opened right after another costs nothing
     expect(checkForRemoteChanges).toHaveBeenCalledWith({ maxAge: MIN_CHECK_GAP });
     expect(compareWithStore).toHaveBeenCalledWith(originalEntry);
-    expect(createDraft).toHaveBeenCalledWith({
+    expect(recreateDraft).toHaveBeenCalledWith({
       entryDraft,
-      collection,
-      collectionFile,
+      draft: entryDraft.current,
       originalEntry: entry,
-      expanderStates,
     });
     // The backup is left alone
     expect(deleteBackup).not.toHaveBeenCalled();
@@ -112,7 +108,7 @@ describe('refreshOpenedDraft', () => {
     vi.mocked(compareWithStore).mockReturnValue({ type: 'deleted', canOverwrite: true });
     await refreshOpenedDraft(makeEntryDraft());
 
-    expect(createDraft).not.toHaveBeenCalled();
+    expect(recreateDraft).not.toHaveBeenCalled();
   });
 
   test('leaves the draft alone when another entry may have taken its position', async () => {
@@ -124,7 +120,7 @@ describe('refreshOpenedDraft', () => {
     });
     await refreshOpenedDraft(makeEntryDraft());
 
-    expect(createDraft).not.toHaveBeenCalled();
+    expect(recreateDraft).not.toHaveBeenCalled();
   });
 
   test('has nothing to check for a new entry or a workflow draft', async () => {
@@ -143,7 +139,7 @@ describe('refreshOpenedDraft', () => {
     vi.mocked(isDraftModified).mockReturnValue(true);
     await refreshOpenedDraft(makeEntryDraft());
 
-    expect(createDraft).not.toHaveBeenCalled();
+    expect(recreateDraft).not.toHaveBeenCalled();
   });
 
   test('leaves the draft alone when there is a backup to be asked about', async () => {
@@ -151,7 +147,7 @@ describe('refreshOpenedDraft', () => {
     await refreshOpenedDraft(makeEntryDraft());
 
     expect(getBackup).toHaveBeenCalledWith('posts', 'hello');
-    expect(createDraft).not.toHaveBeenCalled();
+    expect(recreateDraft).not.toHaveBeenCalled();
   });
 
   test('leaves the editor alone when the user has moved on during the check', async () => {
@@ -167,7 +163,7 @@ describe('refreshOpenedDraft', () => {
 
     await refreshOpenedDraft(entryDraft);
 
-    expect(createDraft).not.toHaveBeenCalled();
+    expect(recreateDraft).not.toHaveBeenCalled();
   });
 
   test('leaves the draft alone when the user starts on it while the backup is looked up', async () => {
@@ -182,7 +178,7 @@ describe('refreshOpenedDraft', () => {
 
     await refreshOpenedDraft(entryDraft);
 
-    expect(createDraft).not.toHaveBeenCalled();
+    expect(recreateDraft).not.toHaveBeenCalled();
   });
 
   test('gives up quietly when the repository can’t be reached', async () => {
@@ -193,7 +189,7 @@ describe('refreshOpenedDraft', () => {
     await refreshOpenedDraft(makeEntryDraft());
 
     expect(consoleSpy).toHaveBeenCalledWith('Failed to check the repository for changes.', error);
-    expect(createDraft).not.toHaveBeenCalled();
+    expect(recreateDraft).not.toHaveBeenCalled();
     consoleSpy.mockRestore();
   });
 });

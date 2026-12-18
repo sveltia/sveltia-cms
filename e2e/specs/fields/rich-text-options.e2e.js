@@ -1027,13 +1027,14 @@ test.describe('preview sanitization', () => {
 
   /**
    * Open a new entry with the given body in the URL, and type in the body, which makes the editor
-   * write its content back to the entry. Then check that nothing in the URL has become HTML.
+   * write its content back to the entry.
    * @param {object} args Arguments.
    * @param {CMS} args.cms CMS fixture.
    * @param {Page} args.page Page.
    * @param {string} args.body Body.
+   * @returns {Promise<Locator>} Preview.
    */
-  const expectNoInjection = async ({ cms, page, body }) => {
+  const editPrefilledBody = async ({ cms, page, body }) => {
     await cms.open();
     await cms.signIn();
     await page.evaluate((query) => {
@@ -1047,6 +1048,20 @@ test.describe('preview sanitization', () => {
     await moveCaretToEnd(editor.getByRole('textbox', { name: 'Body' }).locator('p').first());
     await page.keyboard.type(' typed');
     await expect(preview).toContainText('typed');
+
+    return preview;
+  };
+
+  /**
+   * Check that nothing in the body given in the URL becomes HTML once it’s edited.
+   * @param {object} args Arguments.
+   * @param {CMS} args.cms CMS fixture.
+   * @param {Page} args.page Page.
+   * @param {string} args.body Body.
+   */
+  const expectNoInjection = async ({ cms, page, body }) => {
+    const preview = await editPrefilledBody({ cms, page, body });
+
     await expect(preview.locator('details')).toHaveCount(0);
     expect(await page.evaluate(() => document.body.dataset.injected)).toBeUndefined();
   };
@@ -1064,6 +1079,78 @@ test.describe('preview sanitization', () => {
         cms,
         page,
         body: `Start\n\n[<${PLACEHOLDER}${INJECTED_TAG}>]:\n\na & b`,
+      });
+    });
+  });
+
+  test.describe('turned off, with any values in the URL', () => {
+    test.use({ config: noteConfig({ sanitize_preview: false }) });
+
+    test('still sanitizes the preview, also once the entry is restored and saved', async ({
+      cms,
+      page,
+    }) => {
+      const editor = getEditor(page);
+      const preview = editor.getByRole('document', { name: 'Content Preview' });
+
+      /**
+       * Check that the tag is there, but nothing in it can run.
+       */
+      const expectSanitized = async () => {
+        await expect(preview.locator('details')).toContainText('Typed');
+        await expect(preview.locator('details')).not.toHaveAttribute('ontoggle');
+        expect(await page.evaluate(() => document.body.dataset.injected)).toBeUndefined();
+      };
+
+      // Keep the editor open once the entry is saved
+      await page.addInitScript(() => {
+        localStorage.setItem('sveltia-cms.prefs', JSON.stringify({ closeOnSave: false }));
+      });
+      await cms.open();
+      await cms.signIn();
+      await page.evaluate(() => {
+        window.location.hash = '/collections/notes/new?title=Test';
+      });
+
+      const body = editor.getByRole('group', { name: /Body.*Field/ });
+
+      await body.getByRole('button', { name: 'Edit in Markdown' }).click();
+      await body.getByRole('textbox').first().fill(`<${INJECTED_TAG}>Typed</details>`);
+      await expectSanitized();
+
+      // The backup is made a moment after a change. It’s restored without the values in the URL
+      await page.waitForTimeout(1000);
+      await page.evaluate(() => {
+        window.history.replaceState(window.history.state, '', '#/collections/notes/new');
+      });
+      await page.reload();
+      await expectSanitized();
+
+      await editor.getByRole('button', { name: 'Save' }).click();
+      await expect
+        .poll(async () => (await cms.readRepo())['content/notes/test.md'])
+        .toContain('Typed');
+      await expect(editor.getByRole('button', { name: 'Save' })).toBeDisabled();
+      await expectSanitized();
+    });
+
+    // Character references that are still there after `sanitizeDynamicValue()`, in text the editor
+    // has written back without escaping it properly
+    [
+      { name: 'after a web address', body: `Start http://a.b&amp;#60;${INJECTED_TAG}>` },
+      {
+        name: 'before a table',
+        body: `Start\n\n\\| &amp;#60;${INJECTED_TAG}> \\|\n| a |\n| --- |\n| b |`,
+      },
+    ].forEach(({ name, body }) => {
+      test(`runs nothing in an encoded tag ${name} once the body is edited`, async ({
+        cms,
+        page,
+      }) => {
+        const preview = await editPrefilledBody({ cms, page, body });
+
+        await expect(preview.locator('[ontoggle]')).toHaveCount(0);
+        expect(await page.evaluate(() => document.body.dataset.injected)).toBeUndefined();
       });
     });
   });

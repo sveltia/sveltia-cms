@@ -34,7 +34,7 @@
   import { getCollectionLabel } from '$lib/services/contents/collection';
   import { getCollectionFileLabel } from '$lib/services/contents/collection/files';
   import { collectionState } from '$lib/services/contents/collection/view';
-  import { createDraft } from '$lib/services/contents/draft/create';
+  import { recreateDraft } from '$lib/services/contents/draft/create';
   import { getReferencedPendingEntrySet } from '$lib/services/contents/draft/pending-entries';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { canResetEntry } from '$lib/services/contents/draft/update/reset';
@@ -326,13 +326,11 @@
           goBackFromEntryEditor(collectionName);
           entryDraft.current = null;
         } else if (outcome.next === 'reset') {
-          createDraft({
+          recreateDraft({
             entryDraft,
-            collection,
-            collectionFile,
+            draft,
             originalEntry: outcome.savedEntry,
             extraValues: draft.extraValues,
-            expanderStates: draft.expanderStates,
           });
         }
       } else if (outcome.type === 'invalid') {

@@ -1483,7 +1483,8 @@
  * behavior due to regex matching limitations. Default: `true`.
  * @property {RichTextEditorMode[]} [modes] Editor modes to be enabled. The first one is selected
  * initially, so with `[raw, rich_text]`, the editor opens in raw mode. Default: `[rich_text, raw]`.
- * @property {boolean} [sanitize_preview] Whether to sanitize the preview HTML. Default: `true`.
+ * @property {boolean} [sanitize_preview] Whether to sanitize the preview HTML. The preview of an
+ * entry opened with values given in the URL is always sanitized. Default: `true`.
  * Note that Sveltia CMS has changed the default value from `false` to `true` to enhance security,
  * whereas Netlify/Decap CMS keeps it as `false`. We recommend keeping this option enabled unless
  * disabling it fixes a broken preview and you fully trust all users of your CMS. `javascript:`
@@ -3582,7 +3583,8 @@
  * @property {Partial<RichTextFieldOptions>} [fieldConfig] RichText field options other than
  * `widget` to be applied to the preview, such as `editor_components` and `sanitize_preview`.
  * Options not given here fall back to the `field_defaults.richtext` option, except for
- * `sanitize_preview`: the output is sanitized unless it’s explicitly set to `false` here.
+ * `sanitize_preview`: the output is sanitized unless it’s explicitly set to `false` here. It’s
+ * always sanitized for an entry opened with values given in the URL.
  * @see https://sveltiacms.app/docs/api/editor-components
  */
 

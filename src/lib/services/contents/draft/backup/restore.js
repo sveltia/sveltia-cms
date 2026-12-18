@@ -97,6 +97,7 @@ export const restoreBackup = async ({ backup, draft }) => {
     files,
     assetMetadata = {},
     pendingEntries = [],
+    prefilled = false,
   } = backup;
 
   // Created up front, because the draft is updated in one go below
@@ -110,6 +111,11 @@ export const restoreBackup = async ({ backup, draft }) => {
     // it is
     if (currentPath !== undefined) {
       draft.currentPath = currentPath;
+    }
+
+    // The restored values may have come from the URL
+    if (prefilled) {
+      draft.prefilled = true;
     }
 
     // The entries created from a Relation field are what the restored values refer to

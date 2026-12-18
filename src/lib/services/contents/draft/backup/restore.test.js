@@ -125,6 +125,25 @@ describe('draft/backup/restore', () => {
       expect(updatedDraft.pendingEntries).toEqual([]);
     });
 
+    it('should remember that the values came from the URL', async () => {
+      const backup = {
+        currentLocales: { en: true },
+        currentSlugs: {},
+        currentValues: { en: { title: 'a' } },
+        files: {},
+      };
+
+      await restoreBackup({ backup, draft: updatedDraft });
+      expect(updatedDraft.prefilled).toBeUndefined();
+
+      await restoreBackup({ backup: { ...backup, prefilled: true }, draft: updatedDraft });
+      expect(updatedDraft.prefilled).toBe(true);
+
+      // A backup can’t undo it
+      await restoreBackup({ backup, draft: updatedDraft });
+      expect(updatedDraft.prefilled).toBe(true);
+    });
+
     it('should restore the metadata edits of the assets, or none for an older backup', async () => {
       const backup = {
         timestamp: new Date(),

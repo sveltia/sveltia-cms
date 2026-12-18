@@ -56,6 +56,7 @@ const { revokeDraftFileURLs } = await import('$lib/services/contents/draft');
 const { cancelRestoreCheck, restoreBackupIfNeeded } =
   await import('$lib/services/contents/draft/backup');
 
+const { latestDraft } = await import('$lib/services/contents/draft/state.svelte');
 const { createProxy } = await import('$lib/services/contents/draft/create/proxy.svelte');
 const { createValueMap } = await import('$lib/services/contents/draft/create/versioned-map.svelte');
 const { getDefaultValues } = await import('$lib/services/contents/draft/defaults');
@@ -63,7 +64,10 @@ const { fillUuidValues } = await import('$lib/services/contents/draft/create/uni
 const { getField } = await import('$lib/services/contents/entry/fields');
 const { cmsConfig } = await import('$lib/services/config');
 const { nestedFilterPath } = await import('$lib/services/contents/collection/nested');
-const { createDraft, getInitialSlugs, getOriginalPath, getSlugEditorProp } = await import('.');
+
+const { createDraft, getInitialSlugs, getOriginalPath, getSlugEditorProp, recreateDraft } =
+  await import('.');
+
 /**
  * Fake entry draft state.
  * @type {{ current: any }}
@@ -876,6 +880,100 @@ describe('contents/draft/create/index', () => {
         defaultLocale: 'en',
         dynamicValues,
       });
+    });
+
+    it('should tell a draft opened with values given in the URL', () => {
+      const collection = {
+        name: 'posts',
+        _type: 'entry',
+        fields: [{ name: 'title', widget: 'string' }],
+        _i18n: {
+          i18nEnabled: true,
+          structureMap: {},
+          allLocales: ['en'],
+          initialLocales: ['en'],
+          defaultLocale: 'en',
+          canonicalSlug: { key: 'translationKey' },
+        },
+      };
+
+      const originalEntry = { id: 'a', slug: 'a', locales: { en: { slug: 'a', content: {} } } };
+      /**
+       * Create a draft, and get the property.
+       * @param {any} [args] Other arguments.
+       * @returns {boolean | undefined} Property.
+       */
+      const isPrefilled = (args) => createDraft({ entryDraft, collection, ...args }).prefilled;
+
+      expect(isPrefilled()).toBe(false);
+      expect(isPrefilled({ dynamicValues: {} })).toBe(false);
+      expect(isPrefilled({ dynamicValues: { title: 'a' } })).toBe(true);
+      expect(latestDraft.current).toBe(entryDraft.current);
+      expect(isPrefilled({ originalEntry })).toBe(false);
+      // Carried over once the entry is saved
+      expect(isPrefilled({ originalEntry, prefilled: true })).toBe(true);
+    });
+
+    it('should keep the state of the editor when the draft is made again', () => {
+      const collection = {
+        name: 'pages',
+        _type: 'file',
+        fields: [],
+        _i18n: {
+          i18nEnabled: true,
+          structureMap: {},
+          allLocales: ['en'],
+          initialLocales: ['en'],
+          defaultLocale: 'en',
+          canonicalSlug: { key: 'translationKey' },
+        },
+      };
+
+      const collectionFile = { ...collection, name: 'home' };
+
+      /**
+       * Create an entry with the given title.
+       * @param {string} title Title.
+       * @returns {object} Entry.
+       */
+      const createEntry = (title) => ({
+        id: 'a',
+        slug: 'a',
+        locales: { en: { slug: 'a', content: { title } } },
+      });
+
+      const draft = createDraft({
+        entryDraft,
+        collection,
+        collectionFile,
+        originalEntry: createEntry('Old'),
+        expanderStates: { _: { 'title#': true } },
+        prefilled: true,
+      });
+
+      const newDraft = recreateDraft({
+        entryDraft,
+        draft,
+        originalEntry: createEntry('New'),
+        extraValues: { en: { 'body:c1:name': 'a' } },
+      });
+
+      expect(entryDraft.current).toBe(newDraft);
+      expect(newDraft).not.toBe(draft);
+      expect(newDraft.originalValues.en.title).toBe('New');
+      expect(newDraft.extraValues.en).toEqual({ 'body:c1:name': 'a' });
+      expect(newDraft).toMatchObject({
+        collectionName: 'pages',
+        fileName: 'home',
+        expanderStates: { _: { 'title#': true } },
+        prefilled: true,
+      });
+
+      // The values in the components are only kept if asked to
+      expect(
+        recreateDraft({ entryDraft, draft: newDraft, originalEntry: createEntry('New') })
+          .extraValues.en,
+      ).toEqual({});
     });
 
     it('should set slugEditor for entry collection with an editable slug', () => {

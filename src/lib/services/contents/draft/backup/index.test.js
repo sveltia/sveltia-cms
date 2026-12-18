@@ -433,6 +433,27 @@ describe('draft/backup', () => {
       expect(created).not.toHaveProperty('baseEntry');
     });
 
+    it('should store whether the values came from the URL', async () => {
+      vi.mocked(isDraftModified).mockReturnValue(true);
+
+      const draft = {
+        id: 'abc',
+        collectionName: 'posts',
+        isNew: true,
+        currentValues: { en: { title: 'A' } },
+        files: {},
+        interacted: true,
+      };
+
+      await saveBackup({ ...draft, prefilled: true });
+      await saveBackup({ ...draft, prefilled: false });
+
+      const [[prefilled], [other]] = mockBackupDB.put.mock.calls;
+
+      expect(prefilled.prefilled).toBe(true);
+      expect(other).not.toHaveProperty('prefilled');
+    });
+
     it('should store the folder chosen with the path editor', async () => {
       vi.mocked(isDraftModified).mockReturnValue(true);
 

@@ -6,6 +6,7 @@ import { isPairOrderModified } from '$lib/services/contents/fields/key-value/ord
 import {
   collectFieldValues,
   filterRealValues,
+  getDraftValues,
   isAutoDuplicationEnabled,
   isDraftModified,
   isRealKey,
@@ -638,5 +639,20 @@ describe('draft/index', () => {
 
       revoke.mockRestore();
     });
+  });
+});
+
+describe('getDraftValues()', () => {
+  it('only tells that the values came from the URL if they did', () => {
+    const draft = { currentValues: { en: { title: 'a' } }, files: {} };
+
+    expect(getDraftValues(draft)).toEqual({
+      currentLocales: {},
+      currentSlugs: {},
+      currentValues: { en: { title: 'a' } },
+      files: {},
+    });
+    expect(getDraftValues({ ...draft, prefilled: false })).not.toHaveProperty('prefilled');
+    expect(getDraftValues({ ...draft, prefilled: true }).prefilled).toBe(true);
   });
 });

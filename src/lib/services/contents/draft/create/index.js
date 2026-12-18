@@ -21,6 +21,7 @@ import {
 } from '$lib/services/contents/draft/create/unique-values';
 import { createValueMap } from '$lib/services/contents/draft/create/versioned-map.svelte';
 import { getDefaultValues } from '$lib/services/contents/draft/defaults';
+import { latestDraft } from '$lib/services/contents/draft/state.svelte';
 import { resetCustomFieldValidation } from '$lib/services/contents/draft/validate/custom-fields';
 import { createState, getSnapshot } from '$lib/services/utils/state.svelte';
 import { isPendingDeletion } from '$lib/services/workflow';
@@ -180,6 +181,9 @@ export const getOriginalPath = ({ collection, originalEntry, initialPath }) => {
  * @param {string} [args.initialSlug] Slug for a new entry, passed through the `_slug` URL
  * parameter. See {@link getInitialSlugs}.
  * @param {boolean} [args.isIndexFile] Whether to edit the collection’s index file.
+ * @param {boolean} [args.prefilled] Whether the entry was opened with values given in the URL.
+ * This is carried over when the draft is made again, e.g. once the entry is saved. Default: whether
+ * there are any `dynamicValues` for a new entry.
  * @param {string} [args.newDraftId] ID for the draft of a new entry. Given when the user comes back
  * to a draft started earlier, as its backup is stored under the ID.
  * @returns {EntryDraft} Entry draft.
@@ -194,6 +198,7 @@ export const buildDraft = ({
   initialPath,
   initialSlug,
   isIndexFile = isCollectionIndexFile(collection, originalEntry),
+  prefilled = originalEntry.id === undefined && Object.keys(dynamicValues ?? {}).length > 0,
   newDraftId = crypto.randomUUID(),
 }) => {
   const collectionName = collection.name;
@@ -324,6 +329,7 @@ export const buildDraft = ({
       interacted: false,
       pendingEntries: [],
       assetMetadata: {},
+      prefilled,
     },
     STATIC_DRAFT_KEYS,
   );
@@ -359,6 +365,8 @@ export const buildDraft = ({
  * @param {string} [args.initialSlug] Slug for a new entry, passed through the `_slug` URL
  * parameter.
  * @param {boolean} [args.isIndexFile] Whether to edit the collection’s index file.
+ * @param {boolean} [args.prefilled] Whether the entry was opened with values given in the URL. See
+ * {@link buildDraft}.
  * @param {string} [args.newDraftId] ID for the draft of a new entry. See {@link buildDraft}.
  * @param {boolean} [args.restoreConfirmed] Whether to restore the backup of the draft, if any,
  * without asking, because the user has opened it from the entry list.
@@ -376,6 +384,7 @@ export const createDraft = ({ entryDraft, restoreConfirmed, ...args }) => {
   const draft = buildDraft(args);
 
   entryDraft.current = draft;
+  latestDraft.current = draft;
 
   // An entry awaiting deletion is read-only, so a cached draft would be neither restorable nor
   // useful
@@ -387,4 +396,32 @@ export const createDraft = ({ entryDraft, restoreConfirmed, ...args }) => {
   }
 
   return draft;
+};
+
+/**
+ * Replace the draft in the editor with a new one made from the given version of its entry, e.g. the
+ * one just saved, or the one someone else has changed. Always use this rather than
+ * {@link createDraft} for an entry that’s already open, so nothing that belongs to the editor
+ * rather than the entry is lost: which fields are expanded, and whether the content may have come
+ * from the URL, in which case the preview has to be sanitized.
+ * @param {object} args Arguments.
+ * @param {EntryDraftState} args.entryDraft Entry draft state of the editor.
+ * @param {EntryDraft} args.draft Draft to be replaced.
+ * @param {any} args.originalEntry Entry to make the new draft from.
+ * @param {LocaleContentMap} [args.extraValues] Values in rich text editor components to keep, if
+ * the content is the same as in the current draft.
+ * @returns {EntryDraft} Created draft.
+ */
+export const recreateDraft = ({ entryDraft, draft, originalEntry, extraValues }) => {
+  const { collection, collectionFile, expanderStates, prefilled } = draft;
+
+  return createDraft({
+    entryDraft,
+    collection,
+    collectionFile,
+    originalEntry,
+    extraValues,
+    expanderStates,
+    prefilled,
+  });
 };
