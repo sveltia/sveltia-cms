@@ -24,11 +24,12 @@ import { FIELD_HOLDER_TYPES } from '$lib/services/contents/fields';
  */
 
 /**
- * Where a field or variable type is in the tree: in a list, or as the single subfield of a List
- * field, which has no list. The parent is the collection, collection file, singleton, field or
- * variable type holding it.
+ * Where a field, variable type or field group is in the tree: in a list, or as the single subfield
+ * of a List field, which has no list. The parent is the collection, collection file, singleton,
+ * field group, field or variable type holding it.
  * @typedef {{
- * parent: Record<string, any>, key: 'fields' | 'types', list: Record<string, any>[], index: number
+ * parent: Record<string, any>, key: 'field_groups' | 'fields' | 'types',
+ * list: Record<string, any>[], index: number
  * } | { parent: Record<string, any>, key: 'field' }} FieldLocation
  */
 
@@ -44,10 +45,31 @@ const FIELD_TREE_OPTIONS = ['widget', 'fields', 'types', 'field'];
  * @param {FieldNode} node Node.
  * @returns {string[]} Option names.
  */
-export const getFieldTreeOptions = ({ item, isType }) =>
-  !isType && PROPERTY_LIST_FIELD_TYPES.includes(getFieldType(item))
+export const getFieldTreeOptions = ({ item, isType, isGroup = false }) => {
+  if (isGroup) {
+    return ['fields'];
+  }
+
+  return !isType && PROPERTY_LIST_FIELD_TYPES.includes(getFieldType(item))
     ? FIELD_TREE_OPTIONS.filter((key) => key !== 'fields')
     : FIELD_TREE_OPTIONS;
+};
+
+/**
+ * Check whether the fields of a collection, collection file or singleton are in field groups.
+ * @param {Record<string, any>} holder Holder of the fields.
+ * @returns {boolean} Result.
+ */
+export const hasFieldGroups = (holder) => Array.isArray(holder.field_groups);
+
+/**
+ * Get the field groups of a collection, collection file or singleton, leaving out the items of the
+ * list that aren’t objects, such as an empty item in YAML, which the JSON schema reports.
+ * @param {Record<string, any>} holder Holder of the fields.
+ * @returns {Record<string, any>[]} Groups, or an empty list if the fields aren’t grouped.
+ */
+export const getFieldGroupItems = (holder) =>
+  hasFieldGroups(holder) ? holder.field_groups.filter(isObject) : [];
 
 /**
  * Get the children of a node in the field tree.
@@ -67,6 +89,25 @@ export const getFieldChildren = (node) => {
     .filter((child) => isObject(child) && !isPropertyItem(item, child))
     .map((child) => ({ item: child, isType: kind === 'types' }));
 };
+
+/**
+ * Get the top-level nodes of the field tree of a collection, collection file, singleton or
+ * fieldset: its field groups, if it has them, or its fields.
+ * @param {Record<string, any>} holder Holder of the fields, a deep state.
+ * @returns {FieldNode[]} Nodes.
+ */
+export const getTopFieldNodes = (holder) =>
+  hasFieldGroups(holder)
+    ? getFieldGroupItems(holder).map((group) => ({ item: group, isType: false, isGroup: true }))
+    : getFieldChildren({ item: holder, isType: true });
+
+/**
+ * Get the list holding the top-level nodes of the field tree, whose order can be changed.
+ * @param {Record<string, any>} holder Holder of the fields.
+ * @returns {Record<string, any>[] | undefined} List of the field groups or the fields.
+ */
+export const getTopFieldList = (holder) =>
+  hasFieldGroups(holder) ? holder.field_groups : holder.fields;
 
 /**
  * Get the list holding the children of a node in the field tree, whose order can be changed.
@@ -107,7 +148,13 @@ export const getChildListKey = (node) => {
 };
 
 /**
- * Find where a field or variable type is in the tree.
+ * Keys of the lists a field, variable type or field group can be in.
+ * @type {('field_groups' | 'fields' | 'types')[]}
+ */
+const LOCATION_LIST_KEYS = ['field_groups', 'fields', 'types'];
+
+/**
+ * Find where a field, variable type or field group is in the tree.
  * @param {Record<string, any>} parent Collection, collection file or singleton holding the
  * top-level fields, or a field or variable type to search below.
  * @param {Record<string, any>} target Field or variable type to find.
@@ -117,7 +164,7 @@ export const findFieldLocation = (parent, target) => {
   /** @type {FieldLocation | undefined} */
   let location;
 
-  /** @type {('fields' | 'types')[]} */ (['fields', 'types']).some((key) => {
+  LOCATION_LIST_KEYS.some((key) => {
     const list = parent[key];
 
     return (
@@ -188,6 +235,27 @@ export const addField = (holder, key, item) => {
 };
 
 /**
+ * Replace an option of an object with another, in place, keeping its position among the options,
+ * so the configuration file is written with the new option where the old one was.
+ * @param {Record<string, any>} target Object, a deep state.
+ * @param {string} oldKey Option to replace.
+ * @param {string} newKey New option.
+ * @param {any} value Value of the new option.
+ */
+const replaceOption = (target, oldKey, newKey, value) => {
+  const entries = Object.entries(target).map(([key, current]) =>
+    key === oldKey ? [newKey, value] : [key, current],
+  );
+
+  Object.keys(target).forEach((key) => {
+    delete target[key];
+  });
+  entries.forEach(([key, current]) => {
+    target[key] = current;
+  });
+};
+
+/**
  * Remove a field or variable type from the tree. Removing the single subfield, or the last of the
  * subfields or variable types, of a List field makes it a simple list, as an empty list of them is
  * an error. An SEO field left without anything goes back to its default properties.
@@ -206,6 +274,15 @@ export const removeField = (holder, target) => {
 
   if (key === 'field') {
     delete parent.field;
+  } else if (key === 'field_groups') {
+    location.list.splice(location.index, 1);
+
+    // Without a group, the fields are listed as they used to be
+    if (!location.list.length) {
+      replaceOption(parent, 'field_groups', 'fields', []);
+    }
+
+    return true;
   } else {
     location.list.splice(location.index, 1);
 
@@ -220,4 +297,128 @@ export const removeField = (holder, target) => {
   }
 
   return true;
+};
+
+/**
+ * Get every top-level field of a collection, collection file or singleton, across its field groups
+ * if it has them. The names of the fields must be unique across the groups.
+ * @param {Record<string, any>} holder Holder of the fields.
+ * @returns {any[]} Fields, and anything else the lists hold.
+ */
+export const getTopFields = (holder) =>
+  hasFieldGroups(holder)
+    ? getFieldGroupItems(holder).flatMap((group) =>
+        Array.isArray(group.fields) ? group.fields : [],
+      )
+    : (getFieldListItems(holder, 'fields') ?? []);
+
+/**
+ * Get the field group a top-level field is in.
+ * @param {Record<string, any>} holder Holder of the fields.
+ * @param {Record<string, any>} field Field.
+ * @returns {Record<string, any> | undefined} Group, or `undefined` if the field isn’t a top-level
+ * field in a group.
+ */
+export const getFieldGroupOfField = (holder, field) =>
+  getFieldGroupItems(holder).find((group) => group.fields?.includes(field));
+
+/**
+ * Check the name of a new field group.
+ * @param {string} name Name.
+ * @param {Record<string, any>} holder Holder of the fields.
+ * @returns {'empty' | 'invalid' | 'taken' | undefined} Problem, or `undefined` if the name can be
+ * used.
+ */
+export const checkNewFieldGroupName = (name, holder) =>
+  checkNewName(name, {
+    takenNames: getTakenNames([getFieldGroupItems(holder)]),
+    isValid: isValidName,
+  });
+
+/**
+ * Create a field group from what the user has entered.
+ * @param {object} args Arguments.
+ * @param {string} args.name Name.
+ * @param {string} [args.label] Label, left out if empty.
+ * @param {any[]} [args.fields] Fields of the group.
+ * @returns {Record<string, any>} Group.
+ */
+const createFieldGroup = ({ name, label, fields = [] }) => ({
+  name,
+  ...(label ? { label } : {}),
+  fields,
+});
+
+/**
+ * Put the fields of a collection, collection file or singleton in a field group, which replaces the
+ * `fields` option with the `field_groups` option.
+ * @param {Record<string, any>} holder Holder of the fields, a deep state.
+ * @param {{ name: string, label?: string }} group Name and label of the group.
+ * @returns {Record<string, any>} Group, as added to the holder.
+ */
+export const groupFields = (holder, { name, label }) => {
+  const fields = Array.isArray(holder.fields) ? holder.fields : [];
+  const group = createFieldGroup({ name, label, fields });
+
+  if ('fields' in holder) {
+    replaceOption(holder, 'fields', 'field_groups', [group]);
+  } else {
+    holder.field_groups = [group];
+  }
+
+  return holder.field_groups[0];
+};
+
+/**
+ * Add a field group to a collection, collection file or singleton, whose fields are already in
+ * groups.
+ * @param {Record<string, any>} holder Holder of the fields, a deep state.
+ * @param {{ name: string, label?: string }} group Name and label of the group.
+ * @returns {Record<string, any>} Group, as added to the holder.
+ */
+export const addFieldGroup = (holder, { name, label }) => {
+  holder.field_groups.push(createFieldGroup({ name, label }));
+
+  return holder.field_groups.at(-1);
+};
+
+/**
+ * Take the fields of a collection, collection file or singleton out of their field groups, which
+ * replaces the `field_groups` option with the `fields` option. The groups are lost, along with
+ * their options, such as `hidden` and `readonly`. Fields given along with the groups, which is an
+ * error, come first, as the CMS uses those rather than the groups.
+ * @param {Record<string, any>} holder Holder of the fields, a deep state.
+ */
+export const ungroupFields = (holder) => {
+  const fields = [...(Array.isArray(holder.fields) ? holder.fields : []), ...getTopFields(holder)];
+
+  delete holder.fields;
+  replaceOption(holder, 'field_groups', 'fields', fields);
+};
+
+/**
+ * Move a top-level field to the end of another field group.
+ * @param {Record<string, any>} holder Holder of the fields, a deep state.
+ * @param {Record<string, any>} field Field.
+ * @param {string} groupName Name of the group to move it to.
+ * @returns {Record<string, any> | undefined} Field, as added to the group, or `undefined` if it
+ * isn’t in a group or the group doesn’t exist.
+ */
+export const moveFieldToGroup = (holder, field, groupName) => {
+  const from = getFieldGroupOfField(holder, field);
+  const to = getFieldGroupItems(holder).find((group) => group.name === groupName);
+
+  if (!from || !to || from === to) {
+    return undefined;
+  }
+
+  from.fields.splice(from.fields.indexOf(field), 1);
+
+  if (!Array.isArray(to.fields)) {
+    to.fields = [];
+  }
+
+  to.fields.push(field);
+
+  return to.fields.at(-1);
 };

@@ -60,6 +60,8 @@ vi.mock('$lib/services/assets/data/image-properties', async (importOriginal) => 
   collectImagePropertyChanges: vi.fn(async () => ({ changes: [], savingEntries: [] })),
 }));
 vi.mock('$lib/services/backends');
+// The partial drafts here have no collection to read the field groups from
+vi.mock('$lib/services/contents/editor/field-groups.svelte');
 vi.mock('$lib/services/backends/git/shared/integration', async () => {
   const { isDeployingCommit } = await import('$lib/services/backends/git/shared/commits');
   const configured = { current: false };

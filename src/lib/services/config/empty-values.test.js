@@ -18,7 +18,7 @@ describe('removeEmptyValues()', () => {
         null,
         { name: 'pages', files: [undefined, { name: 'about', fields: [] }] },
       ],
-      singletons: [null],
+      singletons: [null, { name: 'home', field_groups: [null, { name: 'hero', fields: [null] }] }],
     };
 
     removeEmptyValues(config);
@@ -31,7 +31,7 @@ describe('removeEmptyValues()', () => {
         },
         { name: 'pages', files: [{ name: 'about', fields: [] }] },
       ],
-      singletons: [],
+      singletons: [{ name: 'home', field_groups: [{ name: 'hero', fields: [] }] }],
     });
   });
 

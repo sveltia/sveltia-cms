@@ -9,10 +9,13 @@ import { BUILTIN_FIELD_TYPES, FIELD_HOLDER_TYPES } from '$lib/services/contents/
 
 /**
  * Node of the field tree: a field, or a variable type of a List or Object field, or a fieldset
- * include standing for any number of them.
+ * include standing for any number of them, or a field group holding top-level fields.
  * @typedef {object} FieldNode
- * @property {Record<string, any>} item Field, variable type or fieldset include, a deep state.
+ * @property {Record<string, any>} item Field, variable type, fieldset include or field group, a
+ * deep state.
  * @property {boolean} isType Whether the item is in a list of variable types.
+ * @property {boolean} [isGroup] Whether the item is a field group, in the `field_groups` option of
+ * a collection, collection file or singleton.
  */
 
 /**
@@ -51,8 +54,8 @@ export const isPropertyItem = (holder, item) => holder.widget === 'seo' && !isFi
  * @returns {'types' | 'field' | 'fields' | undefined} Key of the children, or `undefined` if the
  * node has none, or can’t have any.
  */
-export const getChildKind = ({ item, isType }) => {
-  if (!isType) {
+export const getChildKind = ({ item, isType, isGroup = false }) => {
+  if (!isType && !isGroup) {
     if (!FIELD_HOLDER_TYPES.includes(getFieldType(item))) {
       return undefined;
     }
@@ -133,12 +136,16 @@ export const getFieldTypeDocsURL = (type) =>
   BUILTIN_FIELD_TYPES.includes(type) ? `${DOCS_BASE_URL}/fields/${type}` : undefined;
 
 /**
- * Get the name of the JSON schema definition describing a field or variable type, which the editor
- * builds its settings form from.
+ * Get the name of the JSON schema definition describing a field, variable type or field group,
+ * which the editor builds its settings form from.
  * @param {FieldNode} node Node.
  * @returns {string} Definition name.
  */
-export const getFieldDefinition = ({ item, isType }) => {
+export const getFieldDefinition = ({ item, isType, isGroup = false }) => {
+  if (isGroup) {
+    return 'FieldGroup';
+  }
+
   if (isType) {
     return 'VariableFieldType';
   }

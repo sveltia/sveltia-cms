@@ -5,6 +5,7 @@
   import EntryEditor from '$lib/components/contents/details/editor/entry-editor.svelte';
   import EntryPreview from '$lib/components/contents/details/preview/entry-preview.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
+  import { getSelectedFieldGroup } from '$lib/services/contents/editor/field-groups.svelte';
   import { createScrollSync } from '$lib/services/contents/editor/scroll-sync';
   import { entryEditorSettings } from '$lib/services/contents/editor/settings';
 
@@ -73,6 +74,27 @@
     untrack(() => scrollSync.initialize());
   });
 
+  const selectedGroupName = $derived(getSelectedFieldGroup(entryDraft.current)?.name);
+  /** @type {string | undefined} */
+  let shownGroupName;
+
+  $effect(() => {
+    const name = selectedGroupName;
+
+    // Show another field group from its top, as its fields replace those scrolled through. The
+    // other pane follows, as only a scroll by the user is synced
+    if (shownGroupName !== undefined && name !== shownGroupName && contentArea) {
+      contentArea.scrollTop = 0;
+
+      // A preview with custom styles scrolls in its own frame
+      if (thisPaneContentArea && thisPaneContentArea !== contentArea) {
+        thisPaneContentArea.scrollTop = 0;
+      }
+    }
+
+    shownGroupName = name;
+  });
+
   // Forget this pane once it’s gone, so the module-level reference doesn’t keep the DOM of a closed
   // editor from being garbage-collected
   $effect(() => () => {
@@ -114,6 +136,11 @@
 
     @media (width < 768px) {
       --field-editor-padding: 12px;
+    }
+
+    /* A field scrolled into view isn’t put under the sticky field group tabs */
+    &:has(> :global(.field-groups)) {
+      scroll-padding-block-start: calc(var(--sui-tab-height) + 1px);
     }
   }
 </style>

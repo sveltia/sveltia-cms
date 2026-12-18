@@ -2083,6 +2083,24 @@
  */
 
 /**
+ * Field group as kept on a collection, collection file or index file once its fields have been
+ * moved to the `fields` option, see `flattenFieldGroups()`.
+ * @typedef {object} FieldGroupInfo
+ * @property {string} name Group name.
+ * @property {string} label Group label, which is the name if the label isn’t given.
+ * @property {boolean} hidden Whether the group is hidden from the editor.
+ * @property {boolean} readonly Whether the fields of the group are read-only.
+ */
+
+/**
+ * Internal options of a field moved from a field group to the `fields` option.
+ * @typedef {object} FieldGroupMemberProps
+ * @property {string} [_fieldGroup] Name of the group the field belongs to.
+ * @property {boolean} [_fieldGroupHidden] Whether the group is hidden from the editor, which leaves
+ * the field out of the editor, the preview and validation.
+ */
+
+/**
  * Item in a breadcrumb trail of folders.
  * @typedef {object} BreadcrumbItem
  * @property {string} label Folder name.
@@ -2682,6 +2700,8 @@
  * @property {CollectionFile} [collectionFile] File config to parse.
  * @property {string} [componentName] Name of the editor component.
  * @property {boolean} [isIndexFile] Whether the field is part of an index file.
+ * @property {boolean} [isFieldGroup] Whether the holder of the fields is a field group, which
+ * belongs to the collection, collection file or index file in the context.
  * @property {TypedFieldKeyPath} [typedKeyPath] Key path to the field being parsed.
  */
 

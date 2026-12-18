@@ -2,9 +2,17 @@ import { isObject } from '@sveltia/utils/object';
 
 /**
  * Options holding a list of objects the parser goes through: collections, collection files and
- * singletons, fields, and variable types.
+ * singletons, field groups, fields, and variable types.
  */
-const OBJECT_LIST_OPTIONS = ['collections', 'singletons', 'files', 'fields', 'types'];
+const OBJECT_LIST_OPTIONS = [
+  'collections',
+  'singletons',
+  'files',
+  'field_groups',
+  'fields',
+  'types',
+];
+
 /**
  * Options telling the types of collections apart, besides `divider`, whose item is a divider
  * whatever its value.

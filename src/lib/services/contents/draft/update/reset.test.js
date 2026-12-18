@@ -609,6 +609,24 @@ describe('Test resetEntry() and canResetEntry()', () => {
       })
     );
 
+  test('should leave the fields of a hidden field group alone', () => {
+    const draft = createEntryDraft();
+
+    draft.fields = /** @type {any[]} */ (
+      fields.map((field) =>
+        field.name === 'title'
+          ? { ...field, _fieldGroup: 'internal', _fieldGroupHidden: true }
+          : field,
+      )
+    );
+
+    resetEntry({ draft });
+    expect(draft.currentValues.en).toEqual({ title: 'Hello', tags: [], id: 'x' });
+    // Only the hidden field differs from the defaults now, which doesn’t count
+    expect(canResetEntry({ draft })).toBe(false);
+    expect(canResetEntry({ draft, restore: true })).toBe(false);
+  });
+
   test('should reset every field in every enabled locale', () => {
     const draft = createEntryDraft();
 

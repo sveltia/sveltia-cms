@@ -9,6 +9,7 @@ import {
 import { populateDefaultValue } from '$lib/services/contents/draft/defaults';
 import { getDraftFieldArgs } from '$lib/services/contents/entry/fields';
 import { deleteSubtree } from '$lib/services/contents/entry/subtree';
+import { getShownFields } from '$lib/services/contents/fields/field-groups';
 import { syncAllDuplicateKeys } from '$lib/services/contents/fields/key-value/duplicate-keys';
 import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
 import { isPairedList } from '$lib/services/contents/fields/list/pairing';
@@ -311,7 +312,8 @@ const getTargetLocales = ({ currentValues, currentLocales }, locale) =>
   locale ? [locale] : Object.keys(currentValues).filter((_locale) => currentLocales[_locale]);
 
 /**
- * Reset every field of the given value store in the given locales.
+ * Reset every field of the given value store in the given locales, except those in a hidden field
+ * group: the user can’t see them, so wouldn’t know their values are gone.
  * @param {object} args Arguments.
  * @param {LocaleContentMap} args.valueStore Value store keyed by locale, modified in place.
  * @param {Field[]} args.fields Fields of the entry.
@@ -321,7 +323,7 @@ const getTargetLocales = ({ currentValues, currentLocales }, locale) =>
  */
 const resetAllFields = ({ valueStore, fields, locales, defaultLocale, restore }) => {
   locales.forEach((locale) => {
-    fields.forEach((fieldConfig) => {
+    getShownFields(fields).forEach((fieldConfig) => {
       resetFieldInStore({
         valueStore,
         fieldConfig,

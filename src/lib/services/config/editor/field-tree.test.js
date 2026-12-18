@@ -2,14 +2,25 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
   addField,
+  addFieldGroup,
+  checkNewFieldGroupName,
   checkNewFieldName,
   findFieldLocation,
   getChildListKey,
   getFieldChildList,
   getFieldChildren,
+  getFieldGroupItems,
+  getFieldGroupOfField,
   getFieldListItems,
   getFieldTreeOptions,
+  getTopFieldList,
+  getTopFieldNodes,
+  getTopFields,
+  groupFields,
+  hasFieldGroups,
+  moveFieldToGroup,
   removeField,
+  ungroupFields,
 } from './field-tree';
 import { changeFieldType, getChildKind, getFieldDefinition } from './field-types';
 
@@ -471,5 +482,205 @@ describe('an SEO field, which has properties along with ordinary fields', () => 
 
     expect(removeField({ fields: [seo] }, item)).toBe(true);
     expect(seo).toEqual({ name: 'seo', widget: 'seo' });
+  });
+});
+
+describe('field groups', () => {
+  /**
+   * Create a collection whose fields are in two groups.
+   * @returns {Record<string, any>} Collection.
+   */
+  const createGrouped = () => ({
+    name: 'posts',
+    folder: 'content/posts',
+    field_groups: [
+      { name: 'content', label: 'Content', fields: [{ name: 'title' }, { name: 'body' }] },
+      { name: 'meta', fields: [{ name: 'author' }] },
+    ],
+    summary: '{{title}}',
+  });
+
+  test('lists the groups as the top level of the tree', () => {
+    const holder = createGrouped();
+    const nodes = getTopFieldNodes({ ...holder, field_groups: [...holder.field_groups, null] });
+
+    expect(hasFieldGroups(holder)).toBe(true);
+    expect(nodes).toEqual([
+      { item: holder.field_groups[0], isType: false, isGroup: true },
+      { item: holder.field_groups[1], isType: false, isGroup: true },
+    ]);
+    expect(getTopFieldList(holder)).toBe(holder.field_groups);
+    // A group holds top-level fields, but no subfields
+    expect(getFieldChildren(nodes[0]).map(({ item }) => item.name)).toEqual(['title', 'body']);
+    expect(getFieldChildList(nodes[0])).toBe(holder.field_groups[0].fields);
+    expect(getChildListKey(nodes[0])).toBeUndefined();
+    expect(getChildKind(nodes[0])).toBe('fields');
+    expect(getFieldDefinition(nodes[0])).toBe('FieldGroup');
+    expect(getFieldTreeOptions(nodes[0])).toEqual(['fields']);
+  });
+
+  test('gets the groups, leaving out what isn’t one', () => {
+    const holder = createGrouped();
+
+    expect(getFieldGroupItems({ field_groups: [null, ...holder.field_groups, 'seo'] })).toEqual(
+      holder.field_groups,
+    );
+    expect(getFieldGroupItems({ fields: [] })).toEqual([]);
+    expect(checkNewFieldGroupName('meta', { field_groups: [null, { name: 'meta' }] })).toBe(
+      'taken',
+    );
+  });
+
+  test('lists the fields as the top level of the tree without groups', () => {
+    const holder = { name: 'pages', fields: [{ name: 'title' }] };
+
+    expect(hasFieldGroups(holder)).toBe(false);
+    expect(getTopFieldNodes(holder)).toEqual([{ item: holder.fields[0], isType: false }]);
+    expect(getTopFieldList(holder)).toBe(holder.fields);
+  });
+
+  test('finds and removes a group or a field in it', () => {
+    const holder = createGrouped();
+    const [content, meta] = holder.field_groups;
+
+    expect(findFieldLocation(holder, meta)).toEqual({
+      parent: holder,
+      key: 'field_groups',
+      list: holder.field_groups,
+      index: 1,
+    });
+    expect(findFieldLocation(holder, content.fields[1])).toMatchObject({
+      parent: content,
+      key: 'fields',
+      index: 1,
+    });
+
+    expect(removeField(holder, content.fields[1])).toBe(true);
+    expect(content.fields).toEqual([{ name: 'title' }]);
+    expect(removeField(holder, meta)).toBe(true);
+    expect(holder.field_groups).toEqual([content]);
+  });
+
+  test('lists the fields as before once the last group is removed, where the groups were', () => {
+    const holder = createGrouped();
+
+    removeField(holder, holder.field_groups[1]);
+    removeField(holder, holder.field_groups[0]);
+
+    expect(holder).toEqual({
+      name: 'posts',
+      folder: 'content/posts',
+      fields: [],
+      summary: '{{title}}',
+    });
+    expect(Object.keys(holder)).toEqual(['name', 'folder', 'fields', 'summary']);
+  });
+
+  test('gets the top-level fields across the groups, and the group of a field', () => {
+    const holder = createGrouped();
+    const [content, meta] = holder.field_groups;
+
+    expect(getTopFields(holder).map(({ name }) => name)).toEqual(['title', 'body', 'author']);
+    expect(getTopFields({ field_groups: [null, { name: 'empty' }] })).toEqual([]);
+    expect(getTopFields({ fields: [{ name: 'title' }] })).toEqual([{ name: 'title' }]);
+    expect(getTopFields({})).toEqual([]);
+    expect(getFieldGroupOfField(holder, meta.fields[0])).toBe(meta);
+    expect(getFieldGroupOfField(holder, content)).toBeUndefined();
+    expect(getFieldGroupOfField({ field_groups: [null] }, content)).toBeUndefined();
+    expect(getFieldGroupOfField({ fields: [content] }, content)).toBeUndefined();
+  });
+
+  test('checks the name of a new group', () => {
+    const holder = createGrouped();
+
+    expect(checkNewFieldGroupName('', holder)).toBe('empty');
+    expect(checkNewFieldGroupName('a b', holder)).toBe('invalid');
+    expect(checkNewFieldGroupName('meta', holder)).toBe('taken');
+    expect(checkNewFieldGroupName('seo', holder)).toBeUndefined();
+    expect(checkNewFieldGroupName('fields', { fields: [] })).toBeUndefined();
+  });
+
+  test('groups the fields, keeping the option where the fields were', () => {
+    const fields = [{ name: 'title' }];
+    const holder = { name: 'pages', fields, summary: '{{title}}' };
+
+    expect(groupFields(holder, { name: 'main', label: '' })).toEqual({ name: 'main', fields });
+    expect(Object.keys(holder)).toEqual(['name', 'field_groups', 'summary']);
+
+    /** @type {Record<string, any>} */
+    const empty = { name: 'home', fields: 'invalid' };
+
+    expect(groupFields(empty, { name: 'main', label: 'Main' })).toEqual({
+      name: 'main',
+      label: 'Main',
+      fields: [],
+    });
+
+    /** @type {Record<string, any>} */
+    const none = { name: 'home' };
+
+    groupFields(none, { name: 'main' });
+    expect(none).toEqual({ name: 'home', field_groups: [{ name: 'main', fields: [] }] });
+  });
+
+  test('adds a group', () => {
+    const holder = createGrouped();
+
+    expect(addFieldGroup(holder, { name: 'seo', label: 'SEO' })).toEqual({
+      name: 'seo',
+      label: 'SEO',
+      fields: [],
+    });
+    expect(holder.field_groups).toHaveLength(3);
+  });
+
+  test('ungroups the fields, keeping the option where the groups were', () => {
+    const holder = createGrouped();
+
+    ungroupFields(holder);
+
+    expect(holder).toEqual({
+      name: 'posts',
+      folder: 'content/posts',
+      fields: [{ name: 'title' }, { name: 'body' }, { name: 'author' }],
+      summary: '{{title}}',
+    });
+    expect(Object.keys(holder)).toEqual(['name', 'folder', 'fields', 'summary']);
+  });
+
+  test('keeps the fields given along with the groups when ungrouping', () => {
+    /** @type {Record<string, any>} */
+    const holder = { fields: [{ name: 'title' }], ...createGrouped() };
+
+    ungroupFields(holder);
+
+    expect(holder.fields.map((/** @type {any} */ { name }) => name)).toEqual([
+      'title',
+      'title',
+      'body',
+      'author',
+    ]);
+    expect(holder).not.toHaveProperty('field_groups');
+  });
+
+  test('moves a field to another group', () => {
+    const holder = createGrouped();
+    const [content, meta] = holder.field_groups;
+    const [title] = content.fields;
+
+    expect(moveFieldToGroup(holder, title, 'meta')).toBe(title);
+    expect(content.fields).toEqual([{ name: 'body' }]);
+    expect(meta.fields).toEqual([{ name: 'author' }, { name: 'title' }]);
+
+    // Nothing happens with the same group, an unknown one, or a field outside the groups
+    expect(moveFieldToGroup(holder, title, 'meta')).toBeUndefined();
+    expect(moveFieldToGroup(holder, title, 'seo')).toBeUndefined();
+    expect(moveFieldToGroup(holder, { name: 'other' }, 'content')).toBeUndefined();
+    expect(moveFieldToGroup({ fields: [title] }, title, 'content')).toBeUndefined();
+
+    // A group without a list of fields gets one
+    holder.field_groups.push({ name: 'seo' });
+    moveFieldToGroup(holder, title, 'seo');
+    expect(holder.field_groups[2].fields).toEqual([{ name: 'title' }]);
   });
 });

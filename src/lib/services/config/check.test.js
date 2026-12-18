@@ -120,6 +120,52 @@ describe('checkConfig()', () => {
     });
   });
 
+  test('moves the fields of the field groups once the fieldsets and SEO fields are expanded', () => {
+    const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
+
+    /** @type {any} */
+    const rawConfig = {
+      fieldsets: { dates: [{ name: 'date' }, { name: 'updated' }] },
+      collections: [
+        {
+          name: 'posts',
+          folder: 'content/posts',
+          field_groups: [
+            { name: 'content', fields: [{ name: 'title' }] },
+            {
+              name: 'meta',
+              readonly: true,
+              fields: [{ include: 'dates' }, { name: 'seo', widget: 'seo', fields: ['title'] }],
+            },
+          ],
+        },
+      ],
+    };
+
+    const [posts] = /** @type {any} */ (checkConfig(rawConfig, collectors)).collections;
+
+    expect(posts).not.toHaveProperty('field_groups');
+    expect(posts.fields.map((/** @type {any} */ { name }) => name)).toEqual([
+      'title',
+      'date',
+      'updated',
+      'seo',
+    ]);
+    // The fields included from a fieldset, and the expanded SEO field, belong to the group
+    expect(posts.fields.slice(1)).toEqual([
+      expect.objectContaining({ readonly: true, _fieldGroup: 'meta' }),
+      expect.objectContaining({ readonly: true, _fieldGroup: 'meta' }),
+      expect.objectContaining({ widget: 'object', readonly: true, _fieldGroup: 'meta' }),
+    ]);
+    expect(posts._fieldGroups.map((/** @type {any} */ { name }) => name)).toEqual([
+      'content',
+      'meta',
+    ]);
+    expect(collectors.errors.size).toBe(0);
+    // The user’s object is left as it is
+    expect(rawConfig.collections[0].field_groups).toHaveLength(2);
+  });
+
   test('checks a whole configuration by default', () => {
     const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
 

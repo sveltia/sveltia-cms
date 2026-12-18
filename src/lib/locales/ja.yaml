@@ -1901,6 +1901,11 @@ switch_locale: ロケールを切り替え
 locale_content_disabled_short: (無効)
 locale_content_error_short: (エラー)
 
+# Field group tabs in the editor
+field_groups: フィールドグループ
+# Short status indicator appended to field group names
+field_group_error_short: (エラー)
+
 # Pane labels
 edit: 編集
 preview: プレビュー
@@ -2884,10 +2889,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: コレクションファイル名 `{$name}` は無効です。特殊文字を含めることはできません。
     duplicate_collection_file_name: コレクションファイル名は一意でなければなりませんが、`{$name}` が複数回使用されています。
-    # Don’t localize `fields`
+    # Don’t localize `fields` and `field_groups`
     collection_no_fields: コレクションには少なくとも 1 つのフィールドを定義する必要があります。
-    # Don’t localize `fields`
+    # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: コレクションファイルには少なくとも 1 つのフィールドを定義する必要があります。
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: '`fields` オプションと `field_groups` オプションは同時に使用できません。`field_groups` オプションは無視されます。'
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: フィールドグループ {$count} には `name` オプションを空でない文字列として定義する必要があります。
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: フィールドグループ名 `{$name}` は無効です。特殊文字を含めることはできません。
+    duplicate_field_group_name: フィールドグループ名は一意でなければなりませんが、`{$name}` が複数回使用されています。
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: コレクションには、`folder` パスで `locale` プレースホルダーを使用する場合、`i18n` オプションを定義する必要があります。
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -3203,6 +3215,17 @@ config_editor:
   # {$type} is the field type, e.g. `string`
   field_type_docs: 「{$type}」フィールドタイプのドキュメント
   no_fields: フィールドはありません。
+  # Field groups, shown as tabs in the entry editor
+  field_group: フィールドグループ
+  add_field_group: フィールドグループを追加
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: フィールドをグループ化
+  # Button submitting the dialog of the action above
+  group: グループ化
+  ungroup_fields: グループ化を解除
+  ungroup_fields_confirm: フィールドをグループから出しますか？グループとそのオプションは削除されます。
+  # {$name} is the field group label or name
+  delete_field_group_confirm: 「{$name}」とそのフィールドを削除しますか？入力済みの値はコンテンツファイルに残ります。
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: フィールドセット
   fieldset_description: このフィールドセットのフィールドは、［フィールドセット］タブで定義されています。変更は、フィールドセットが参照されているすべての場所に適用されます。

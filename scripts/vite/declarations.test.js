@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   addImportExtensions,
+  allowFieldGroups,
   allowFieldsetIncludes,
   fixDeclarationImports,
   parseEmittedFiles,
@@ -173,6 +174,34 @@ describe('allowFieldsetIncludes()', () => {
   it('throws if a type isn’t found', () => {
     expect(() => allowFieldsetIncludes('export type FieldListItem = Field;\n')).toThrow(
       'The `VariableFieldTypeListItem` type wasn’t found in the public type declarations',
+    );
+  });
+});
+
+describe('allowFieldGroups()', () => {
+  /**
+   * Declarations of the types holding fields.
+   * @param {string} entryFields `fields` option of an entry collection.
+   * @returns {string} Declarations.
+   */
+  const getDeclarations = (entryFields) =>
+    '\nexport type ListField = {\n    fields: FieldListItem[];\n};\n' +
+    '\nexport type CollectionFile = {\n    name: string;\n    fields: FieldListItem[];\n};\n' +
+    `\nexport type EntryCollectionProps = {\n    folder?: string;\n    ${entryFields}\n};\n`;
+
+  it('makes the `fields` option optional where field groups can be given', () => {
+    expect(allowFieldGroups(getDeclarations('fields: FieldListItem[];'))).toBe(
+      '\nexport type ListField = {\n    fields: FieldListItem[];\n};\n' +
+        '\nexport type CollectionFile = {\n    name: string;\n' +
+        '    fields?: FieldListItem[] | undefined;\n};\n' +
+        '\nexport type EntryCollectionProps = {\n    folder?: string;\n' +
+        '    fields?: FieldListItem[] | undefined;\n};\n',
+    );
+  });
+
+  it('throws if the option isn’t found in a type', () => {
+    expect(() => allowFieldGroups(getDeclarations('files: CollectionFile[];'))).toThrow(
+      'The `fields` option of `EntryCollectionProps` wasn’t found in the public types',
     );
   });
 });

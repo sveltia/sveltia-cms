@@ -32,7 +32,7 @@
   /** @type {Props} */
   let { node, selectedItem, onSelectNode, drag, list } = $props();
 
-  const { item, isType } = $derived(node);
+  const { item, isType, isGroup = false } = $derived(node);
   const children = $derived(getFieldChildren(node));
   /**
    * Cancel a drag, so it doesn’t reach the item holding this one.
@@ -57,6 +57,10 @@
   const label = $derived(getItemLabel(item));
   const isInclude = $derived(isFieldsetInclude(item));
   const iconName = $derived.by(() => {
+    if (isGroup) {
+      return 'tab';
+    }
+
     if (isInclude) {
       return 'stacks';
     }
@@ -73,7 +77,13 @@
 
 {#snippet fieldType()}
   <span role="none" class="type">
-    {isInclude ? _('config_editor.fieldset') : getFieldType(item)}
+    {#if isGroup}
+      {_('config_editor.field_group')}
+    {:else if isInclude}
+      {_('config_editor.fieldset')}
+    {:else}
+      {getFieldType(item)}
+    {/if}
   </span>
 {/snippet}
 

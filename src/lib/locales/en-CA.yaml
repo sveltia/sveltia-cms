@@ -1972,6 +1972,11 @@ switch_locale: Switch Locale
 locale_content_disabled_short: (disabled)
 locale_content_error_short: (error)
 
+# Field group tabs in the editor
+field_groups: Field Groups
+# Short status indicator appended to field group names
+field_group_error_short: (error)
+
 # Pane labels
 edit: Edit
 preview: Preview
@@ -2998,10 +3003,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: The collection file name `{$name}` is invalid. It must not contain special characters.
     duplicate_collection_file_name: Collection file names must be unique, but `{$name}` is used more than once.
-    # Don’t localize `fields`
-    collection_no_fields: The collection must have the `fields` option defined with at least one field.
-    # Don’t localize `fields`
-    collection_file_no_fields: The collection file must have the `fields` option defined with at least one field.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: The collection must have the `fields` or `field_groups` option defined with at least one field.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: The collection file must have the `fields` or `field_groups` option defined with at least one field.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: The `fields` and `field_groups` options can’t be used together. The `field_groups` option is ignored.
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: The field group {$count} must have the `name` option defined as a non-empty string.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: The field group name `{$name}` is invalid. It must not contain special characters.
+    duplicate_field_group_name: Field group names must be unique, but `{$name}` is used more than once.
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: The collection must have the `i18n` option defined if the `locale` placeholder is used in the `folder` path.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -3317,6 +3329,17 @@ config_editor:
   # {$type} is the field type, e.g. `string`
   field_type_docs: Documentation for the “{$type}” field type
   no_fields: There are no fields.
+  # Field groups, shown as tabs in the entry editor
+  field_group: Field Group
+  add_field_group: Add Field Group
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: Group Fields
+  # Button submitting the dialog of the action above
+  group: Group
+  ungroup_fields: Ungroup Fields
+  ungroup_fields_confirm: Take the fields out of their groups? The groups and their options are removed.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: Delete “{$name}” and its fields? Values entered in them are kept in the content files.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Fieldset
   fieldset_description: The fields of this fieldset are defined in the Fieldsets tab. Changing them applies wherever the fieldset is included.

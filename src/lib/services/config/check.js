@@ -1,4 +1,5 @@
 import { removeEmptyValues } from '$lib/services/config/empty-values';
+import { flattenConfigFieldGroups } from '$lib/services/config/field-groups';
 import { expandConfigFieldsets } from '$lib/services/config/fieldsets';
 import { expandConfigImageFields } from '$lib/services/config/image-fields';
 import { parseCmsConfig } from '$lib/services/config/parser';
@@ -16,8 +17,10 @@ import { normalizeConfigTemplates } from '$lib/services/config/templates';
  * is checked against the JSON schema as the user wrote it, then cleared of the empty values the
  * schema has reported, see {@link removeEmptyValues}. Its fieldsets are put where they’re included,
  * see {@link expandConfigFieldsets}, its SEO fields, and its Image fields with the `fields` option,
- * are expanded, see {@link expandConfigSeoFields} and {@link expandConfigImageFields}, and its
- * template tags put in their canonical form, e.g. `{{ slug }}` as `{{slug}}`, before it’s parsed.
+ * are expanded, see {@link expandConfigSeoFields} and {@link expandConfigImageFields}, the fields
+ * of its field groups are moved to the `fields` option, see {@link flattenConfigFieldGroups}, and
+ * its template tags put in their canonical form, e.g. `{{ slug }}` as `{{slug}}`, before it’s
+ * parsed.
  * The configuration editor checks a configuration before saving it the same way, so it finds what
  * the CMS would.
  * @param {CmsConfig} rawConfig Raw configuration, left as it is.
@@ -37,6 +40,7 @@ export const checkConfig = (rawConfig, collectors, { partial = false } = {}) => 
   expandConfigFieldsets(config, partial ? undefined : collectors);
   expandConfigSeoFields(config);
   expandConfigImageFields(config);
+  flattenConfigFieldGroups(config, collectors);
   normalizeConfigTemplates(config);
   parseCmsConfig(config, collectors, { partial });
 

@@ -110,3 +110,33 @@ export const allowFieldsetIncludes = (declarations) =>
       .replace(declaration, `export type ${name} = ${type} | FieldsetInclude;`)
       .replaceAll(`?: ${type}[] | undefined;`, `?: ${name}[] | undefined;`);
   }, declarations);
+
+/**
+ * Types whose `fields` option can be replaced by the `field_groups` option.
+ */
+const FIELD_GROUP_HOLDER_TYPES = ['CollectionFile', 'EntryCollectionProps'];
+
+/**
+ * Make the `fields` option optional in the public types where the `field_groups` option can be
+ * given instead. The app’s own types keep it required, as the groups are turned into a list of
+ * fields before the configuration is parsed. The JSON schema requires one of the two instead, see
+ * `generateSchema()`.
+ * @param {string} declarations Public type declarations.
+ * @returns {string} Updated declarations.
+ * @throws {Error} If one of the types, or its `fields` option, isn’t found, as configurations with
+ * field groups would be rejected then.
+ */
+export const allowFieldGroups = (declarations) =>
+  FIELD_GROUP_HOLDER_TYPES.reduce((result, name) => {
+    // The option within the type’s own block, which ends with a closing brace at the line start
+    const regex = new RegExp(
+      `(\\nexport type ${name} = \\{\\n(?:(?!\\n\\};)[\\s\\S])*?` +
+        '\\n    fields): FieldListItem\\[\\];',
+    );
+
+    if (!regex.test(result)) {
+      throw new Error(`The \`fields\` option of \`${name}\` wasn’t found in the public types`);
+    }
+
+    return result.replace(regex, '$1?: FieldListItem[] | undefined;');
+  }, declarations);

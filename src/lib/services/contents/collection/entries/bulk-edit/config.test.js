@@ -40,6 +40,12 @@ describe('isBulkEditableField()', () => {
     expect(isBulkEditableField(/** @type {any} */ ({ name: 'title', readonly: false }))).toBe(true);
   });
 
+  test('rejects a field in a hidden field group', () => {
+    expect(
+      isBulkEditableField(/** @type {any} */ ({ name: 'legacy_id', _fieldGroupHidden: true })),
+    ).toBe(false);
+  });
+
   test('rejects an auto-increment Number field', () => {
     expect(
       isBulkEditableField(

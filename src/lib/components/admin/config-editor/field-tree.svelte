@@ -3,13 +3,16 @@
   The fields of a collection, collection file or singleton, as a tree in which fields and the
   variable types of List and Object fields can be added, reordered and deleted, along with the
   settings of the one selected. A fieldset can be included instead of a field, and fields can be
-  moved to a new fieldset. Deleting a field leaves its values in the content files.
+  moved to a new fieldset. The fields of a collection, collection file or singleton can be put in
+  field groups, which are the top level of the tree then. Deleting a field leaves its values in the
+  content files.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Button, Icon, Option, Select, Tree } from '@sveltia/ui';
+  import { Button, ConfirmationDialog, Icon, Option, Select, Tree } from '@sveltia/ui';
 
   import AddFieldDialog from '$lib/components/admin/config-editor/add-field-dialog.svelte';
+  import AddItemDialog from '$lib/components/admin/config-editor/add-item-dialog.svelte';
   import ExtractFieldsetDialog from '$lib/components/admin/config-editor/extract-fieldset-dialog.svelte';
   import FieldTreeItem from '$lib/components/admin/config-editor/field-tree-item.svelte';
   import ListToolbar from '$lib/components/admin/config-editor/list-toolbar.svelte';
@@ -18,12 +21,22 @@
   import { createListDrag } from '$lib/services/config/editor/drag.svelte';
   import {
     addField,
+    addFieldGroup,
+    checkNewFieldGroupName,
     findFieldLocation,
     getChildListKey,
-    getFieldChildren,
+    getFieldGroupItems,
+    getFieldGroupOfField,
     getFieldListItems,
     getFieldTreeOptions,
+    getTopFieldList,
+    getTopFieldNodes,
+    getTopFields,
+    groupFields,
+    hasFieldGroups,
+    moveFieldToGroup,
     removeField,
+    ungroupFields,
   } from '$lib/services/config/editor/field-tree';
   import {
     changeFieldType,
@@ -80,14 +93,38 @@
    * @type {Record<string, any>[]}
    */
   let initialExtractedItems = $state.raw([]);
+  let showGroupDialog = $state(false);
+  /**
+   * Whether the dialog adds a group, rather than putting the fields in their first one. Kept as
+   * the dialog opens, as grouping the fields would change it while the dialog closes.
+   */
+  let addingGroup = $state(false);
+  let showUngroupDialog = $state(false);
 
-  const topNodes = $derived(getFieldChildren({ item: holder, isType: true }));
+  // A fieldset is included in a list of fields, so its own fields can’t be grouped
+  const canGroup = $derived(fieldsetName === undefined);
+  const grouped = $derived(hasFieldGroups(holder));
+  const topNodes = $derived(getTopFieldNodes(holder));
+  const topList = $derived(getTopFieldList(holder));
+  // The groups, without the items of the list that aren’t, which the JSON schema reports
+  const fieldGroups = $derived(getFieldGroupItems(holder));
   // The location changes when the item moves, which the tree doesn’t know about
   const location = $derived(selected ? findFieldLocation(holder, selected.item) : undefined);
   // The single subfield of a List field has no list to be moved in
   const listLocation = $derived(location?.key === 'field' ? undefined : location);
-  // The list holding the selected item, or the top-level one
-  const currentList = $derived(listLocation ? listLocation.list : holder.fields);
+  // The list holding the selected item, or the top-level one, or the fields of the selected group.
+  // Nothing can be extracted from the list of groups
+  const currentList = $derived.by(() => {
+    if (selected?.isGroup) {
+      return selected.item.fields ?? [];
+    }
+
+    if (listLocation) {
+      return listLocation.list;
+    }
+
+    return grouped ? [] : holder.fields;
+  });
   const isCurrentTypeList = $derived(listLocation?.key === 'types');
   // The properties of an SEO field aren’t fields, so they can’t go to a fieldset
   const extractableItems = $derived(
@@ -105,6 +142,10 @@
       : [],
   );
   const childListKey = $derived(selected ? getChildListKey(selected) : undefined);
+  // The group a selected top-level field is in, which it can be moved out of
+  const selectedFieldGroup = $derived(
+    selected && !selected.isGroup ? getFieldGroupOfField(holder, selected.item) : undefined,
+  );
   const formId = $props.id();
   // Fields and variable types can be dragged within the list they’re in. The selection follows
   // the item, as it’s kept as the item itself
@@ -141,12 +182,22 @@
   };
 
   /**
-   * Open the dialog adding an item to the list holding the selected one, or to the top level.
+   * Open the dialog adding a field to the selected field group, or to the list holding the selected
+   * item, or to the top level, which is the last group if the fields are grouped.
    */
   const addSibling = () => {
-    if (listLocation) {
-      openAddDialog(listLocation.parent, listLocation.key);
+    if (selected?.isGroup) {
+      openAddDialog(selected.item, 'fields');
+    } else if (listLocation) {
+      openAddDialog(listLocation.parent, /** @type {'fields' | 'types'} */ (listLocation.key));
+    } else if (fieldGroups.length) {
+      openAddDialog(fieldGroups.at(-1), 'fields');
     } else {
+      // A list without any group has no fields either, so it goes back to an empty list of them
+      if (grouped) {
+        ungroupFields(holder);
+      }
+
       openAddDialog(holder, 'fields');
     }
   };
@@ -199,7 +250,12 @@
       index={listLocation ? listLocation.index : -1}
       length={siblingCount}
       canDelete={!!selected}
-      deleteMessage={_('config_editor.delete_field_confirm', { values: { name: selectedName } })}
+      deleteMessage={_(
+        selected?.isGroup
+          ? 'config_editor.delete_field_group_confirm'
+          : 'config_editor.delete_field_confirm',
+        { values: { name: selectedName } },
+      )}
       onMove={moveSelected}
       onDelete={deleteSelected}
     >
@@ -228,6 +284,40 @@
           <Icon name="stacks" />
         {/snippet}
       </Button>
+      {#if canGroup}
+        {@const groupLabel = _(
+          grouped ? 'config_editor.add_field_group' : 'config_editor.group_fields',
+        )}
+        <Button
+          variant="ghost"
+          iconic
+          aria-label={groupLabel}
+          tooltip={groupLabel}
+          onclick={() => {
+            addingGroup = grouped;
+            showGroupDialog = true;
+          }}
+        >
+          {#snippet startIcon()}
+            <Icon name="tab" />
+          {/snippet}
+        </Button>
+        {#if grouped}
+          <Button
+            variant="ghost"
+            iconic
+            aria-label={_('config_editor.ungroup_fields')}
+            tooltip={_('config_editor.ungroup_fields')}
+            onclick={() => {
+              showUngroupDialog = true;
+            }}
+          >
+            {#snippet startIcon()}
+              <Icon name="tab_close" />
+            {/snippet}
+          </Button>
+        {/if}
+      {/if}
     </ListToolbar>
     {#if topNodes.length}
       <Tree ariaLabel={_('config_editor.fields')}>
@@ -239,7 +329,7 @@
               selected = newNode;
             }}
             {drag}
-            list={holder.fields}
+            list={topList}
           />
         {/each}
       </Tree>
@@ -268,7 +358,7 @@
             <p>{_('config_editor.fieldset_missing')}</p>
           {/if}
         {:else}
-          {#if !isType}
+          {#if !isType && !selected.isGroup}
             {@const type = getFieldType(item)}
             {@const labelId = `${formId}-type-label`}
             {@const docsURL = getFieldTypeDocsURL(type)}
@@ -310,11 +400,28 @@
               {/if}
             </div>
           {/if}
-          <SchemaForm
-            {definitionName}
-            target={item}
-            exclude={getFieldTreeOptions({ item, isType })}
-          />
+          {#if selectedFieldGroup && fieldGroups.length > 1}
+            {@const labelId = `${formId}-group-label`}
+            <div role="none" class="type">
+              <span role="none" id={labelId}>{_('config_editor.field_group')}</span>
+              <Select
+                aria-labelledby={labelId}
+                value={selectedFieldGroup.name}
+                onChange={(event) => {
+                  moveFieldToGroup(holder, item, event.detail.value);
+                }}
+              >
+                {#each fieldGroups as group (group)}
+                  <Option
+                    value={group.name}
+                    label={getItemLabel(group)}
+                    selected={group === selectedFieldGroup}
+                  />
+                {/each}
+              </Select>
+            </div>
+          {/if}
+          <SchemaForm {definitionName} target={item} exclude={getFieldTreeOptions(selected)} />
         {/if}
       {/key}
     {/if}
@@ -324,7 +431,13 @@
 <AddFieldDialog
   bind:open={showAddDialog}
   isType={adding?.key === 'types'}
-  siblings={resolveIncludes(config, adding && getFieldListItems(adding.parent, adding.key))}
+  siblings={resolveIncludes(
+    config,
+    // The names of the top-level fields must be unique across the groups
+    adding && holder.field_groups?.includes(adding.parent)
+      ? getTopFields(holder)
+      : adding && getFieldListItems(adding.parent, adding.key),
+  )}
   fieldsets={availableFieldsets}
   onAdd={({ name, label, type }) => {
     addItem(createField({ name, label, type, isType: adding?.key === 'types' }));
@@ -348,6 +461,36 @@
     };
   }}
 />
+
+<AddItemDialog
+  bind:open={showGroupDialog}
+  title={_(addingGroup ? 'config_editor.add_field_group' : 'config_editor.group_fields')}
+  okLabel={addingGroup ? undefined : _('config_editor.group')}
+  checkName={(name) => checkNewFieldGroupName(name, holder)}
+  invalidNameKey="invalid_field"
+  onAdd={({ name, label }) => {
+    const group = addingGroup
+      ? addFieldGroup(holder, { name, label })
+      : groupFields(holder, { name, label });
+
+    selected = { item: group, isType: false, isGroup: true };
+  }}
+/>
+
+<ConfirmationDialog
+  bind:open={showUngroupDialog}
+  title={_('config_editor.ungroup_fields')}
+  okLabel={_('config_editor.ungroup_fields')}
+  onOk={() => {
+    if (selected?.isGroup) {
+      selected = undefined;
+    }
+
+    ungroupFields(holder);
+  }}
+>
+  {_('config_editor.ungroup_fields_confirm')}
+</ConfirmationDialog>
 
 <style>
   .wrapper {

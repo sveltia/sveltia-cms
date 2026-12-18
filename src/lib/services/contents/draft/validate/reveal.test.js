@@ -8,12 +8,14 @@ import {
   revealInvalidFields,
   validateAndRevealErrors,
 } from '$lib/services/contents/draft/validate/reveal';
+import { revealInvalidFieldGroup } from '$lib/services/contents/editor/field-groups.svelte';
 import { expandInvalidFields } from '$lib/services/contents/editor/fields';
 import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
 
 vi.mock('$lib/services/contents/draft/validate');
 vi.mock('$lib/services/contents/draft/validate/custom-fields');
 vi.mock('$lib/services/contents/editor/fields');
+vi.mock('$lib/services/contents/editor/field-groups.svelte');
 vi.mock('$lib/services/contents/editor/pending');
 
 const draft = /** @type {any} */ ({ collectionName: 'posts' });
@@ -26,6 +28,7 @@ describe('contents/draft/validate/reveal', () => {
       expect(revealInvalidFields({ draft })).toBe(true);
       expect(validateEntry).toHaveBeenCalledWith({ draft, enforceRequired: true });
       expect(expandInvalidFields).not.toHaveBeenCalled();
+      expect(revealInvalidFieldGroup).not.toHaveBeenCalled();
     });
 
     test('expands the invalid fields when the draft is invalid', () => {
@@ -34,6 +37,8 @@ describe('contents/draft/validate/reveal', () => {
       expect(revealInvalidFields({ draft, enforceRequired: false })).toBe(false);
       expect(validateEntry).toHaveBeenCalledWith({ draft, enforceRequired: false });
       expect(expandInvalidFields).toHaveBeenCalledWith({ draft });
+      // A field group with an error is selected, so the error is shown
+      expect(revealInvalidFieldGroup).toHaveBeenCalledWith(draft);
     });
   });
 

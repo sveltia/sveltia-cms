@@ -272,6 +272,22 @@ describe('draft/update/copy', () => {
       expect(result.body).toEqual({ value: 'English Body', format: 'markdown' });
     });
 
+    it('should leave out a field in a hidden field group', () => {
+      vi.mocked(getField).mockImplementation(({ keyPath }) =>
+        keyPath === 'title'
+          ? /** @type {any} */ ({ name: 'title', i18n: true, _fieldGroupHidden: true })
+          : { name: keyPath, i18n: true },
+      );
+
+      const result = getCopyingFieldMap({
+        draft: mockEntryDraft,
+        options: { sourceLanguage: 'en', targetLanguage: 'ja' },
+      });
+
+      expect(result).not.toHaveProperty('title');
+      expect(result).toHaveProperty('body');
+    });
+
     it('should tell the format of a RichText field', () => {
       vi.mocked(getField).mockImplementation(({ keyPath }) => {
         if (keyPath === 'title') {

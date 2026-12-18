@@ -2000,6 +2000,22 @@
  */
 
 /**
+ * Group of fields, shown as a tab in the entry editor. The fields of every group are saved
+ * together, as if they were listed in the `fields` option, so their names must be unique across the
+ * groups.
+ * @typedef {object} FieldGroup
+ * @property {string} name Unique identifier for the group among its sibling groups.
+ * @property {string} [label] Label to be displayed in the editor UI. Default: `name` option value.
+ * @property {FieldListItem[]} fields Set of fields to be included in the group.
+ * @property {boolean} [hidden] Whether to hide the group and its fields from the editor. The values
+ * of the fields are kept, their default values still apply, and they’re not validated, as they
+ * can’t be changed. Default: `false`.
+ * @property {boolean} [readonly] Whether to make every field in the group read-only. Default:
+ * `false`.
+ * @see https://sveltiacms.app/docs/field-groups
+ */
+
+/**
  * Reusable sets of fields, keyed by name.
  * @typedef {{ [name: string]: FieldListItem[] }} Fieldsets
  * @see https://sveltiacms.app/docs/fieldsets
@@ -2094,7 +2110,10 @@
  * special tags and transformations as an entry collection’s `summary` option; `{{title}}` falls
  * back to the label without a `title` field. Default: the `label` option value.
  * @property {string} file File path relative to the project root.
- * @property {FieldListItem[]} fields Set of fields to be included in the file.
+ * @property {FieldListItem[]} fields Set of fields to be included in the file. Either this or the
+ * `field_groups` option is required.
+ * @property {FieldGroup[]} [field_groups] Set of field groups, each shown as a tab in the editor,
+ * to be used in place of the `fields` option.
  * @property {string} [media_folder] Internal media folder path for the collection. This overrides
  * the global or collection-level `media_folder` option.
  * @property {string} [public_folder] Public media folder path for the file. This overrides the
@@ -2405,6 +2424,8 @@
  * a `title` field. Default: the `label` option value.
  * @property {FieldListItem[]} [fields] Set of fields for the index file. If omitted, the regular
  * entry collection `fields` will be used instead.
+ * @property {FieldGroup[]} [field_groups] Set of field groups for the index file, each shown as a
+ * tab in the editor, to be used in place of the `fields` option.
  * @property {EditorOptions} [editor] Editor view options.
  * @see https://github.com/decaporg/decap-cms/issues/7381
  */
@@ -2512,7 +2533,10 @@
  * the collection must store a field value with the `value_field` option, and the `preview_path`
  * and `thumbnail` options can’t contain the `{{slug}}` tag. Either this or the `folder` option is
  * required.
- * @property {FieldListItem[]} fields Set of fields to be included in entries.
+ * @property {FieldListItem[]} fields Set of fields to be included in entries. Either this or the
+ * `field_groups` option is required.
+ * @property {FieldGroup[]} [field_groups] Set of field groups, each shown as a tab in the editor,
+ * to be used in place of the `fields` option.
  * @property {string} [path] File path relative to `folder`, without a file extension. It can
  * contain slashes to create subfolders. Default: `{{slug}}`. To use Hugo’s page bundle, set this to
  * `{{slug}}/index`.

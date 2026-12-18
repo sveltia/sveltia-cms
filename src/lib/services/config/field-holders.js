@@ -6,9 +6,10 @@ import { isObject } from '@sveltia/utils/object';
 
 /**
  * Call a function for everything that holds top-level fields in a configuration: each collection,
- * index file, collection file and singleton. The configuration can be as the user wrote it: a list
- * that isn’t one, and an item that isn’t an object, are skipped. A holder doesn’t necessarily have
- * fields, like a file collection or a divider.
+ * index file, collection file and singleton, and each field group of theirs, which comes right
+ * after its holder, with `isFieldGroup` in the context. The configuration can be as the user wrote
+ * it: a list that isn’t one, and an item that isn’t an object, are skipped. A holder doesn’t
+ * necessarily have fields, like a file collection or a divider.
  * @param {Record<string, any>} config Configuration.
  * @param {(holder: Record<string, any>, context: ConfigParserContext) => void} callback Function
  * called with the holder, and the context to report a problem in it with.
@@ -22,6 +23,12 @@ export const forEachFieldHolder = ({ collections, singletons }, callback) => {
   const visit = (holder, context) => {
     if (isObject(holder)) {
       callback(holder, context);
+
+      if (Array.isArray(holder.field_groups)) {
+        holder.field_groups.filter(isObject).forEach((/** @type {any} */ group) => {
+          callback(group, { ...context, isFieldGroup: true });
+        });
+      }
     }
   };
 

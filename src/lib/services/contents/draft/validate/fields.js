@@ -24,6 +24,7 @@ import { ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths'
 import { MIN_MAX_VALUE_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getCodeField } from '$lib/services/contents/fields/code/validate';
 import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
+import { isInHiddenFieldGroup } from '$lib/services/contents/fields/field-groups';
 import { isPropertyWithoutImage } from '$lib/services/contents/fields/image/properties';
 import {
   getKeyValueField,
@@ -168,6 +169,16 @@ export const validateAnyField = (args) => {
   );
 
   const { i18nEnabled, defaultLocale } = getDraftI18nConfig(draft);
+
+  // The fields of a hidden field group can’t be changed, so there’s no point in validating them.
+  // Only a top-level field belongs to a group, and the field holding a rich text editor component
+  // isn’t known from the component’s own key path
+  if (
+    !componentName &&
+    isInHiddenFieldGroup(getField({ ...getFieldArgs, keyPath: keyPath.split('.')[0] }))
+  ) {
+    return undefined;
+  }
 
   // Skip validation on non-editable fields. A field without an `i18n` option of its own can still
   // be edited in another locale along with an ancestor using the `sync` strategy

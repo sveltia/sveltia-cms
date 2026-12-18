@@ -15,6 +15,7 @@ import {
 import { BUILTIN_FIELD_TYPES } from '../../src/lib/services/contents/fields/index.js';
 
 import {
+  allowFieldGroups,
   allowFieldsetIncludes,
   fixDeclarationImports,
   parseEmittedFiles,
@@ -77,7 +78,9 @@ export const generateTypes = async () => {
   // Make the relative imports resolvable under the `node16` and `nodenext` module resolution
   await fixDeclarationImports(emittedFiles);
 
-  const publicType = allowFieldsetIncludes(await readFile(PUBLIC_TYPE_PATH, 'utf-8'));
+  const publicType = allowFieldGroups(
+    allowFieldsetIncludes(await readFile(PUBLIC_TYPE_PATH, 'utf-8')),
+  );
 
   // Replace `DEPRECATED:` with proper `@deprecated` tag. This is needed because JSDoc comments
   // cannot have the `@deprecated` tag for each property in a typedef.
@@ -180,6 +183,16 @@ export const generateSchema = async () => {
     { required: ['collections'] },
     { required: ['singletons'] },
   ];
+
+  // Require either `fields` or `field_groups` where the groups can replace the fields, which the
+  // types can only make optional. Having both is reported by the configuration parser. The rule is
+  // wrapped in `allOf`, as an `anyOf` would make the object a union, whose branches are told apart
+  // by what they require, e.g. a file collection by `files`
+  ['EntryCollection', 'CollectionFile'].forEach((name) => {
+    schema.definitions[name].allOf = [
+      { anyOf: [{ required: ['fields'] }, { required: ['field_groups'] }] },
+    ];
+  });
 
   // Disallow built-in field type names for custom fields. TypeScript can’t express this constraint:
   // `Exclude<string, …>` is still `string`, and the generator doesn’t support `Exclude` anyway.

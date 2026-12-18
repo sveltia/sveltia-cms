@@ -12,6 +12,7 @@ import {
   isKeyPathWithin,
 } from '$lib/services/contents/entry/key-paths';
 import { RICH_TEXT_FIELD_TYPES, TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
+import { isInHiddenFieldGroup } from '$lib/services/contents/fields/field-groups';
 import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
 import { getValueFormat } from '$lib/services/contents/fields/rich-text';
 import { isDuplicateIfEmptyField } from '$lib/services/contents/i18n/duplicate-if-empty';
@@ -261,6 +262,8 @@ export const getCopyingFieldMap = ({ draft, options }) => {
           // isn’t written in a locale where the editor hides it, even if the List or Object field
           // it belongs to is translatable
           !isFieldTranslatable(owner?.field.i18n) ||
+          // The user can’t see a field in a hidden field group, so wouldn’t know it has changed
+          isInHiddenFieldGroup(getField({ ...getFieldArgs, keyPath: _keyPath.split('.')[0] })) ||
           typeof value !== 'string' ||
           !value ||
           ![...TEXT_FIELD_TYPES, 'list'].includes(fieldType) ||

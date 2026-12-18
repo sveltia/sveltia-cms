@@ -26,6 +26,22 @@ describe('forEachFieldHolder()', () => {
     ]);
   });
 
+  test('goes through the field groups of a holder right after it', () => {
+    const content = { name: 'content', fields: [] };
+    const meta = { name: 'meta', fields: [] };
+    const posts = { name: 'posts', field_groups: [content, null, meta] };
+    const home = { name: 'home', field_groups: 'meta' };
+    const callback = vi.fn();
+
+    forEachFieldHolder({ collections: [posts], singletons: [home] }, callback);
+    expect(callback.mock.calls).toEqual([
+      [posts, { collection: posts }],
+      [content, { collection: posts, isFieldGroup: true }],
+      [meta, { collection: posts, isFieldGroup: true }],
+      [home, { collectionFile: home }],
+    ]);
+  });
+
   test('skips the lists that aren’t lists', () => {
     const callback = vi.fn();
 

@@ -318,6 +318,68 @@ describe('config/schema/index', () => {
       });
     });
 
+    describe('a union of collections requiring one of two options', () => {
+      // Like the real schema, where an entry collection or a collection file requires `fields` or
+      // `field_groups`. The rule is wrapped in `allOf`, so the entry collection isn’t taken for a
+      // union of its own, and is still told apart from the file collection, which requires `files`
+      const collectionSchemas = prepare({
+        type: 'object',
+        properties: {
+          collections: {
+            type: 'array',
+            items: { anyOf: [{ $ref: '#/definitions/E' }, { $ref: '#/definitions/F' }] },
+          },
+        },
+        definitions: {
+          E: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              name: { type: 'string' },
+              folder: { type: 'string' },
+              fields: { type: 'array' },
+              field_groups: { type: 'array' },
+            },
+            required: ['name'],
+            allOf: [{ anyOf: [{ required: ['fields'] }, { required: ['field_groups'] }] }],
+          },
+          F: {
+            type: 'object',
+            additionalProperties: false,
+            properties: { name: { type: 'string' }, files: { type: 'array' } },
+            required: ['name', 'files'],
+          },
+        },
+      });
+
+      test('accepts either option', () => {
+        expect(
+          collect(
+            {
+              collections: [
+                { name: 'posts', folder: 'posts', fields: [] },
+                { name: 'news', folder: 'news', field_groups: [] },
+                { name: 'pages', files: [] },
+              ],
+            },
+            collectionSchemas,
+          ),
+        ).toEqual({ errors: [], warnings: [] });
+      });
+
+      test('reports the lack of both options as one message', () => {
+        expect(
+          collect({ collections: [{ name: 'posts', folder: 'posts' }] }, collectionSchemas),
+        ).toEqual({
+          errors: [
+            'config.error_locator.collection collection=posts: ' +
+              'config.error.schema_missing_one_of options=`fields` or `field_groups`',
+          ],
+          warnings: [],
+        });
+      });
+    });
+
     describe('with the public part of a configuration', () => {
       // Like the real schema, which requires one of `collections` and `singletons`
       const contentSchemas = prepare({

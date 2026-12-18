@@ -2,6 +2,7 @@ import { isObject } from '@sveltia/utils/object';
 
 import { isInlineComponentFieldList } from '$lib/services/config/parser/editor-components';
 import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
+import { isInHiddenFieldGroup } from '$lib/services/contents/fields/field-groups';
 
 /**
  * @import { InternalEntryCollection } from '$lib/types/private';
@@ -21,7 +22,8 @@ export const findFieldByName = (fields, name) => fields.find((field) => field.na
  * field holding a single simple value edited with a compact control fits in a table cell: the same
  * field types as a rich text editor component in the `inline` mode, without the `multiple` option.
  * A read-only field, and a field whose value is set on save — an auto-increment Number field or a
- * DateTime field with the `auto_now` option — don’t qualify either.
+ * DateTime field with the `auto_now` option — don’t qualify either, nor does a field in a hidden
+ * field group.
  * @param {Field} fieldConfig Field configuration.
  * @returns {boolean} Result.
  */
@@ -29,7 +31,8 @@ export const isBulkEditableField = (fieldConfig) =>
   isInlineComponentFieldList([fieldConfig]) &&
   !(/** @type {{ readonly?: boolean }} */ (fieldConfig).readonly) &&
   !(fieldConfig.widget === 'number' && /** @type {NumberField} */ (fieldConfig).auto_increment) &&
-  !isAutoNowField(fieldConfig);
+  !isAutoNowField(fieldConfig) &&
+  !isInHiddenFieldGroup(fieldConfig);
 
 /**
  * Check whether the bulk editor is enabled for a collection with the `bulk_edit` option.
