@@ -4,6 +4,7 @@ import { escapeRegExp } from '@sveltia/utils/string';
 
 import { version } from '$lib/services/app';
 import { cmsConfigVersion } from '$lib/services/config';
+import { getEntryFields } from '$lib/services/contents/collection/entries/field-holder';
 import {
   getIndexFile,
   isCollectionIndexFilePath,
@@ -688,7 +689,6 @@ export const prepareEntry = async ({ file, entries, entryMap, errors, parsedFile
   }
 
   const {
-    fields: regularFields = [],
     _file: { fullPathRegEx, subPath: subPathTemplate, extension },
     _i18n: {
       i18nEnabled,
@@ -701,11 +701,11 @@ export const prepareEntry = async ({ file, entries, entryMap, errors, parsedFile
 
   // The special index file has fields of its own, which its draft is created and saved with, so its
   // content has to be read with them too, e.g. to convert a List field stored as a map
-  const fields =
-    (!collectionFile &&
-      isCollectionIndexFilePath(collection, path) &&
-      getIndexFile(collection)?.fields) ||
-    regularFields;
+  const fields = getEntryFields({
+    collection,
+    collectionFile,
+    isIndexFile: !collectionFile && isCollectionIndexFilePath(collection, path),
+  });
 
   // Normalize `single_file_default_root` content into the standard locale-keyed format so that the
   // rest of the processing pipeline can treat it identically to `single_file`.

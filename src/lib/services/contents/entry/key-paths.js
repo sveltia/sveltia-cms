@@ -45,6 +45,13 @@ export const isKeyPathWithin = (keyPath, root) =>
   keyPath === root || keyPath.startsWith(`${root}.`);
 
 /**
+ * Get the name of the top-level field a key path belongs to, e.g. `blocks` for `blocks.0.title`.
+ * @param {FieldKeyPath} keyPath Key path.
+ * @returns {string} Field name.
+ */
+export const getTopLevelKey = (keyPath) => keyPath.split('.')[0];
+
+/**
  * Get the key path of every object and list item the given key path belongs to, from the outermost
  * one, e.g. `blocks`, `blocks.0` and `blocks.0.meta` for `blocks.0.meta.id`.
  * @param {FieldKeyPath} keyPath Key path.

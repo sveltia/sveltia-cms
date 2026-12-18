@@ -7,6 +7,7 @@ import {
   getKeysByPrefix,
   getListItemKeyPaths,
   getListItemKeys,
+  getTopLevelKey,
   getWildcardKeyPathPattern,
   hasChildKeyPaths,
   hasKeyPath,
@@ -283,5 +284,13 @@ describe('countObjectListItems()', () => {
     expect(countObjectListItems(valueMap, 'gallery')).toBe(3);
     expect(countObjectListItems(valueMap, 'items.0.gallery')).toBe(1);
     expect(countObjectListItems({ gallery: [] }, 'gallery')).toBe(0);
+  });
+});
+
+describe('getTopLevelKey()', () => {
+  test('returns the name of the top-level field of a key path', () => {
+    expect(getTopLevelKey('title')).toBe('title');
+    expect(getTopLevelKey('blocks.0.title')).toBe('blocks');
+    expect(getTopLevelKey('')).toBe('');
   });
 });

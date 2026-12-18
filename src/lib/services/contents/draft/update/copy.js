@@ -8,6 +8,7 @@ import { copyFromLocaleToast, translatorApiKeyDialogState } from '$lib/services/
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
 import {
   getListItemKeyPaths,
+  getTopLevelKey,
   hasKeyPath,
   isKeyPathWithin,
 } from '$lib/services/contents/entry/key-paths';
@@ -263,7 +264,7 @@ export const getCopyingFieldMap = ({ draft, options }) => {
           // it belongs to is translatable
           !isFieldTranslatable(owner?.field.i18n) ||
           // The user can’t see a field in a hidden field group, so wouldn’t know it has changed
-          isInHiddenFieldGroup(getField({ ...getFieldArgs, keyPath: _keyPath.split('.')[0] })) ||
+          isInHiddenFieldGroup(getField({ ...getFieldArgs, keyPath: getTopLevelKey(_keyPath) })) ||
           typeof value !== 'string' ||
           !value ||
           ![...TEXT_FIELD_TYPES, 'list'].includes(fieldType) ||

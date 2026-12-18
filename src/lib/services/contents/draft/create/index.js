@@ -1,6 +1,7 @@
 import { stripSlashes } from '@sveltia/utils/string';
 
 import { cmsConfig } from '$lib/services/config';
+import { getEntryFields } from '$lib/services/contents/collection/entries/field-holder';
 import {
   getIndexFile,
   isCollectionIndexFile,
@@ -205,12 +206,9 @@ export const buildDraft = ({
   const fileName = collectionFile?.name;
   const { id, locales } = originalEntry;
   const isNew = id === undefined;
-
-  const { fields: regularFields = [], _i18n } =
-    collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
-
+  const { _i18n } = collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
   const indexFile = isIndexFile ? getIndexFile(collection) : undefined;
-  const fields = indexFile?.fields ?? regularFields;
+  const fields = getEntryFields({ collection, collectionFile, isIndexFile });
 
   const canPreview =
     indexFile?.editor?.preview ??

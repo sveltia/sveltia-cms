@@ -12,7 +12,11 @@ import {
   getFieldKind,
   isFieldMultiple,
 } from '$lib/services/contents/entry/fields';
-import { getAncestorKeyPaths, hasKeyPath } from '$lib/services/contents/entry/key-paths';
+import {
+  getAncestorKeyPaths,
+  getTopLevelKey,
+  hasKeyPath,
+} from '$lib/services/contents/entry/key-paths';
 import { TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getDuplicateKeysFieldKeyPaths } from '$lib/services/contents/fields/key-value/duplicate-keys';
 import { getPairsFromContent, setPairs } from '$lib/services/contents/fields/key-value/pairs';
@@ -312,7 +316,7 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
     // Remove the value of a field that isn’t localized, or belongs to a List or Object field that
     // isn’t. A property that isn’t in the configuration at all is copied as is
     if (
-      getField({ ...getFieldArgs, keyPath: keyPath.split('.')[0] }) &&
+      getField({ ...getFieldArgs, keyPath: getTopLevelKey(keyPath) }) &&
       !isFieldInLocale({ getFieldArgs, locale: targetLanguage, defaultLocale, keyPath })
     ) {
       delete newContent[keyPath];

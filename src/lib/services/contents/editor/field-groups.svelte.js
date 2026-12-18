@@ -1,4 +1,5 @@
-import { getIndexFile } from '$lib/services/contents/collection/entries/index-file';
+import { getFieldHolder } from '$lib/services/contents/collection/entries/field-holder';
+import { getTopLevelKey } from '$lib/services/contents/entry/key-paths';
 import { getShownFields } from '$lib/services/contents/fields/field-groups';
 
 /**
@@ -47,12 +48,11 @@ export const getFieldGroups = (draft) => {
     return [];
   }
 
-  const { collection, collectionFile, isIndexFile, fields } = draft;
-  const indexFile = isIndexFile ? getIndexFile(collection) : undefined;
-  const holder = indexFile?.fields ? indexFile : (collectionFile ?? collection);
-  const { _fieldGroups: groups = [] } = /** @type {{ _fieldGroups?: FieldGroupInfo[] }} */ (holder);
+  const { _fieldGroups: groups = [] } = /** @type {{ _fieldGroups?: FieldGroupInfo[] }} */ (
+    getFieldHolder(draft)
+  );
 
-  const groupNames = getShownFields(fields).map(
+  const groupNames = getShownFields(draft.fields).map(
     (field) => /** @type {FieldGroupMemberProps} */ (field)._fieldGroup,
   );
 
@@ -123,7 +123,7 @@ export const getFieldGroupOf = (draft, keyPath) => {
     return groups[0];
   }
 
-  const [name] = keyPath.split('.');
+  const name = getTopLevelKey(keyPath);
 
   const field = /** @type {(Field & FieldGroupMemberProps) | undefined} */ (
     draft?.fields.find((item) => item.name === name)

@@ -20,7 +20,7 @@ import {
   isFieldMultiple,
   isFieldRequired,
 } from '$lib/services/contents/entry/fields';
-import { ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
+import { getTopLevelKey, ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
 import { MIN_MAX_VALUE_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getCodeField } from '$lib/services/contents/fields/code/validate';
 import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
@@ -175,7 +175,7 @@ export const validateAnyField = (args) => {
   // isn’t known from the component’s own key path
   if (
     !componentName &&
-    isInHiddenFieldGroup(getField({ ...getFieldArgs, keyPath: keyPath.split('.')[0] }))
+    isInHiddenFieldGroup(getField({ ...getFieldArgs, keyPath: getTopLevelKey(keyPath) }))
   ) {
     return undefined;
   }
