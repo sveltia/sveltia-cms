@@ -38,8 +38,8 @@ importers:
         specifier: ^1.5.0
         version: 1.5.0(svelte@5.61.1(@typescript-eslint/types@8.76.0))
       '@sveltia/ui':
-        specifier: ^0.103.0
-        version: 0.103.0(svelte@5.61.1(@typescript-eslint/types@8.76.0))(typescript@6.0.3)
+        specifier: ^0.104.0
+        version: 0.104.0(svelte@5.61.1(@typescript-eslint/types@8.76.0))(typescript@6.0.3)
       '@sveltia/utils':
         specifier: ^0.13.2
         version: 0.13.2
@@ -71,8 +71,8 @@ importers:
         specifier: ^4.10.0
         version: 4.10.0(@napi-rs/canvas@1.2.1)
       isomorphic-git:
-        specifier: ^1.45.12
-        version: 1.45.12
+        specifier: ^1.45.13
+        version: 1.45.13
       leaflet:
         specifier: ^1.9.4
         version: 1.9.4
@@ -110,8 +110,8 @@ importers:
         specifier: ^4.1.0
         version: 4.1.0
       terra-draw:
-        specifier: ^1.40.0
-        version: 1.40.0
+        specifier: ^1.41.0
+        version: 1.41.0
       turndown:
         specifier: ^7.2.5
         version: 7.2.5
@@ -168,8 +168,8 @@ importers:
         specifier: ^10.2.0
         version: 10.2.0(eslint@9.39.5(supports-color@7.2.0))
       eslint-plugin-jsdoc:
-        specifier: ^65.8.4
-        version: 65.8.4(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+        specifier: ^65.8.5
+        version: 65.8.5(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       eslint-plugin-package-json:
         specifier: ^1.15.1
         version: 1.15.1(eslint@9.39.5(supports-color@7.2.0))
@@ -1256,8 +1256,8 @@ packages:
     peerDependencies:
       svelte: ^5.0.0
 
-  '@sveltia/ui@0.103.0':
-    resolution: {integrity: sha512-SR7XpTVkk18p5hxfmQDevRM85I1tP6KhJ8Ir1MAtrV8yElk8NzS/7cARF9VptAV+3PtCRaCCGA8LlJFkJC9VXQ==}
+  '@sveltia/ui@0.104.0':
+    resolution: {integrity: sha512-scwbu+/VyiFwgHkOwTuDNa4LdasQ4KvXHjOr29iRGfUkR+llBOFNZ9WdbuVQ6qagYbnub9rBjgH4Q5aDQrfcaQ==}
     peerDependencies:
       svelte: ^5.0.0
 
@@ -1996,8 +1996,8 @@ packages:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
     engines: {node: '>= 0.4'}
 
-  electron-to-chromium@1.5.508:
-    resolution: {integrity: sha512-DfBuqAC5g5yYB89ZFtyngJbzHHFyM2+P5llLo8NqgMxPAAtbCrZ5JMOu/Jb9Xc8iiXfymzyrz8j7xfM4Zj4JVA==}
+  electron-to-chromium@1.5.510:
+    resolution: {integrity: sha512-v+4S/htY4lE6iVOmTR1aA+gi4K8GpZBwRD079gBMSqq1CdNzUcYSr4jzNjoAzRWpZCEMg+zUsPNHA8Xdts6e1A==}
 
   emoji-regex@8.0.0:
     resolution: {integrity: sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==}
@@ -2163,8 +2163,8 @@ packages:
       eslint-import-resolver-node:
         optional: true
 
-  eslint-plugin-jsdoc@65.8.4:
-    resolution: {integrity: sha512-J/0t/DDvpHzmTfwcgmMU3LPolmcP7ohRaBN3Jbcv2ga4jNVt8dSu2UmXohQTrh46HV8AKugY395mLXNrU1Avag==}
+  eslint-plugin-jsdoc@65.8.5:
+    resolution: {integrity: sha512-Ww1rsvwbrqxbOWluvG8GzfmlqOh7kNugNoA+GJ60gQnEptB55AmB7EEd6vT2/MFUK65JD7ITQlFwmpnJ/nNzHw==}
     engines: {node: ^22.22.2 || >=24.15.0}
     peerDependencies:
       eslint: ^7.0.0 || ^8.0.0 || ^9.0.0 || ^10.0.0
@@ -2707,8 +2707,8 @@ packages:
     resolution: {integrity: sha512-MBjPsm6nXPjhsKevHmS4f4QewSrplcjJbBEXG96rb//NSMSGoBqKcFAaC3E66BL86qMIppLwA9evMCE3Dw+CCA==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
-  isomorphic-git@1.45.12:
-    resolution: {integrity: sha512-6vlUvw9atv92S/QpI8e8cjpPOr0BRJR3xkZeAbAepvUxNVCdjRFJ4swFRsEJrfccr6eJgOZKGr3AZt5mywNftw==}
+  isomorphic-git@1.45.13:
+    resolution: {integrity: sha512-ZSmILUOwSvfxhznoiGwkgG71NwLfJ/WVatudX3oJPf9nHvZQpjgpDc8/QheKQaBeiIF205b9sBBsQu3SpMavcw==}
     engines: {node: '>=14.17'}
     hasBin: true
 
@@ -3602,8 +3602,8 @@ packages:
     resolution: {integrity: sha512-PLvwBVHOkT+I3o03s88ZTNf9xid1+7kS5qGKxIXUsC8iEfpmvRYCzptLiajDcpbS8tVmMUlAFQk9NdgF1UUQWA==}
     engines: {node: '>=6'}
 
-  terra-draw@1.40.0:
-    resolution: {integrity: sha512-HMq/Eo0pU5nAm+KqKYYCoTChenh5PWXOFguIwIM1+w6jy7+smBElC3a7NRRqLGBb9oq/zOVZYypFUMui+JeqIA==}
+  terra-draw@1.41.0:
+    resolution: {integrity: sha512-HdL+yqMPMumcyNmaRAOwsjzrF+LTC4mxZ36YV4/5iEXXKVpp3aiQfAJpHbvSvQXDnZvG8a9EDkV4lUfAk2txSQ==}
 
   tiny-open@1.3.0:
     resolution: {integrity: sha512-GUFS8yjJZq0oWqCKCJVHcBgMpmi2WEGXY1le3E5ncR0DsgTII5uUyxtfk8/vGyDDGBE42UYHR6Ocvlk8mkXSRg==}
@@ -4871,7 +4871,7 @@ snapshots:
       messageformat: 4.1.0
       svelte: 5.61.1(@typescript-eslint/types@8.76.0)
 
-  '@sveltia/ui@0.103.0(svelte@5.61.1(@typescript-eslint/types@8.76.0))(typescript@6.0.3)':
+  '@sveltia/ui@0.104.0(svelte@5.61.1(@typescript-eslint/types@8.76.0))(typescript@6.0.3)':
     dependencies:
       '@lexical/clipboard': 0.54.0(typescript@6.0.3)
       '@lexical/code-core': 0.54.0(typescript@6.0.3)
@@ -5341,7 +5341,7 @@ snapshots:
     dependencies:
       baseline-browser-mapping: 2.11.44
       caniuse-lite: 1.0.30001834
-      electron-to-chromium: 1.5.508
+      electron-to-chromium: 1.5.510
       node-releases: 2.0.69
       update-browserslist-db: 1.4.0(browserslist@4.29.6)
 
@@ -5683,7 +5683,7 @@ snapshots:
       es-errors: 1.3.0
       gopd: 1.2.0
 
-  electron-to-chromium@1.5.508: {}
+  electron-to-chromium@1.5.510: {}
 
   emoji-regex@8.0.0: {}
 
@@ -5922,7 +5922,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-jsdoc@65.8.4(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3):
+  eslint-plugin-jsdoc@65.8.5(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3):
     dependencies:
       '@es-joy/escodegen': 5.0.1
       '@es-joy/jsdoccomment': 1.2.11
@@ -6539,7 +6539,7 @@ snapshots:
       - '@napi-rs/canvas'
       - '@noble/hashes'
 
-  isomorphic-git@1.45.12:
+  isomorphic-git@1.45.13:
     dependencies:
       async-lock: 1.5.0
       clean-git-ref: 2.0.1
@@ -7487,7 +7487,7 @@ snapshots:
 
   tapable@2.3.6: {}
 
-  terra-draw@1.40.0: {}
+  terra-draw@1.41.0: {}
 
   tiny-open@1.3.0: {}
 
