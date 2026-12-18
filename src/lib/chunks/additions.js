@@ -15,10 +15,17 @@ import GitHubPanel from '$lib/components/additions/admin/github-panel.svelte';
 import SignInPanel from '$lib/components/additions/admin/sign-in-panel.svelte';
 import UsersPanel from '$lib/components/additions/admin/users-panel.svelte';
 import strings from '$lib/locales/en-US.yaml?only=additions';
+import { isServiceVersionAtLeast } from '$lib/services/additions/auth.svelte';
 
 // The English strings, which the main bundle leaves out; the other locales have them in their own
 // files, loaded from the CDN
 addMessages('en-US', strings);
+
+/**
+ * Check whether the service has the audit log endpoint, which came with v1.4.0.
+ * @returns {boolean} Result.
+ */
+const isAuditLogSupported = () => isServiceVersionAtLeast('1.4.0');
 
 /**
  * Sections of the Administration page for the admins of Sveltia CMS Additions, in the order they’re
@@ -59,7 +66,14 @@ export const adminSections = [
     icon: 'key',
     component: CredentialsPanel,
   },
-  { key: 'audit', labelKey: 'additions.audit.title', icon: 'history', component: AuditPanel },
+  {
+    key: 'audit',
+    labelKey: 'additions.audit.title',
+    icon: 'history',
+    component: AuditPanel,
+    // Older releases of the service have no audit log endpoint
+    isAvailable: isAuditLogSupported,
+  },
 ];
 
 export { default as UpdateInfobar } from '$lib/components/additions/admin/update-infobar.svelte';

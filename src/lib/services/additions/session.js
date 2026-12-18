@@ -1,4 +1,8 @@
-import { loadSignInMethods, startTokenRefresh } from '$lib/services/additions/auth.svelte';
+import {
+  loadServiceVersion,
+  loadSignInMethods,
+  startTokenRefresh,
+} from '$lib/services/additions/auth.svelte';
 import { startComments } from '$lib/services/additions/comments.svelte';
 import { startConversations } from '$lib/services/additions/conversation.svelte';
 import { startCredentials } from '$lib/services/additions/credentials.svelte';
@@ -22,6 +26,8 @@ export const prepareSignIn = () => {
  * @returns {() => void} Function to stop all of them, once the user signs out.
  */
 export const startSession = () => {
+  loadServiceVersion();
+
   // The socket is connected once everything that listens to it is ready
   const stops = [
     startComments(),

@@ -12,7 +12,9 @@ import {
   getServiceInfo,
   getSessionUser,
   getSiteId,
+  isServiceVersionAtLeast,
   linkProviderAccount,
+  loadServiceVersion,
   loadSignInMethods,
   REFRESH_CHECK_INTERVAL,
   refreshTokenIfNeeded,
@@ -127,6 +129,37 @@ describe('getServiceInfo', () => {
 
     respond({ '/version': undefined });
     await expect(getServiceInfo()).rejects.toThrow('Incompatible');
+  });
+});
+
+describe('service version', () => {
+  beforeEach(() => {
+    additionsAuth.serviceVersion = '';
+  });
+
+  test('is remembered once read, and compared', async () => {
+    respond({ '/version': { ...VERSION, version: '1.3.3' } });
+    await loadServiceVersion();
+
+    expect(additionsAuth.serviceVersion).toBe('1.3.3');
+    expect(isServiceVersionAtLeast('1.3.3')).toBe(true);
+    expect(isServiceVersionAtLeast('1.4.0')).toBe(false);
+
+    respond({ '/version': { ...VERSION, version: '1.4.0' } });
+    await loadServiceVersion();
+    expect(isServiceVersionAtLeast('1.4.0')).toBe(true);
+  });
+
+  test('is taken to be new enough while it’s unknown', async () => {
+    expect(isServiceVersionAtLeast('1.4.0')).toBe(true);
+
+    respond({ '/version': { ...VERSION, version: undefined } });
+    await loadServiceVersion();
+    expect(additionsAuth.serviceVersion).toBe('');
+
+    respond({ '/version': undefined });
+    await expect(loadServiceVersion()).resolves.toBeUndefined();
+    expect(isServiceVersionAtLeast('1.4.0')).toBe(true);
   });
 });
 

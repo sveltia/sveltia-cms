@@ -1,6 +1,10 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { loadSignInMethods, startTokenRefresh } from '$lib/services/additions/auth.svelte';
+import {
+  loadServiceVersion,
+  loadSignInMethods,
+  startTokenRefresh,
+} from '$lib/services/additions/auth.svelte';
 import { startComments } from '$lib/services/additions/comments.svelte';
 import { startConversations } from '$lib/services/additions/conversation.svelte';
 import { startCredentials } from '$lib/services/additions/credentials.svelte';
@@ -23,6 +27,7 @@ const { stops } = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/services/additions/auth.svelte', () => ({
+  loadServiceVersion: vi.fn(),
   loadSignInMethods: vi.fn(),
   startTokenRefresh: vi.fn(() => stops.tokenRefresh),
 }));
@@ -54,6 +59,8 @@ describe('prepareSignIn()', () => {
 describe('startSession()', () => {
   test('starts the shared state, and stops it', () => {
     const stop = startSession();
+
+    expect(loadServiceVersion).toHaveBeenCalledOnce();
 
     [
       startComments,

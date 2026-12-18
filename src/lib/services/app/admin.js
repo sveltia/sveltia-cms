@@ -22,6 +22,8 @@ import { createRawState } from '$lib/services/utils/state.svelte';
  * with the Sveltia CMS Additions chunk.
  * @property {string[]} [backends] Backends the section applies to, e.g. `github` for the GitHub
  * App’s settings. Default: every backend.
+ * @property {() => boolean} [isAvailable] Function that tells whether the section works with the
+ * service, e.g. whether it’s new enough. Default: always available.
  */
 
 /**
@@ -54,7 +56,8 @@ const isConfigSectionEnabled = () =>
 export const getAdminSections = () => [
   ...(user.account?.role === 'admin'
     ? (getAdditions()?.adminSections ?? []).filter(
-        ({ backends }) => !backends || backends.includes(getAdditionsProvider()),
+        ({ backends, isAvailable }) =>
+          (!backends || backends.includes(getAdditionsProvider())) && (isAvailable?.() ?? true),
       )
     : []),
   ...(isConfigSectionEnabled() ? [CONFIG_SECTION] : []),

@@ -7,6 +7,7 @@ import { derivePrehash, KDF_VERSION } from '$lib/services/additions/kdf';
 import { fetchWithSession } from '$lib/services/additions/session-api';
 import { getAdditionsURL } from '$lib/services/app/additions';
 import { offline } from '$lib/services/app/connectivity';
+import { compareVersions } from '$lib/services/app/update';
 import { refreshAccessToken } from '$lib/services/backends/git/shared/api';
 import {
   handleClientSideAuthPopup,
@@ -64,6 +65,10 @@ export const additionsAuth = $state({
    * @type {'default' | 'email'}
    */
   signInPage: 'default',
+  /**
+   * Version of the service, from its `/version`, once known; an empty string until then.
+   */
+  serviceVersion: '',
 });
 
 /**
@@ -101,9 +106,33 @@ export const getServiceInfo = async () => {
   }
 
   siteIds.set(getAdditionsURL(), info.site_id);
+  additionsAuth.serviceVersion = info.version ?? '';
 
   return info;
 };
+
+/**
+ * Find out the version of the service, so the Administration page can leave out the sections it’s
+ * too old for. Nothing happens if it can’t be reached.
+ * @returns {Promise<void>}
+ */
+export const loadServiceVersion = async () => {
+  try {
+    await getServiceInfo();
+  } catch {
+    // The sections stay, and fail with the reason if they’re opened
+  }
+};
+
+/**
+ * Check whether the service is at least the given version. It’s taken to be while its version isn’t
+ * known yet, so a section isn’t missing from the page for a moment, or for good if `/version` can’t
+ * be read.
+ * @param {string} minVersion Version, e.g. `1.4.0`.
+ * @returns {boolean} Result.
+ */
+export const isServiceVersionAtLeast = (minVersion) =>
+  !additionsAuth.serviceVersion || compareVersions(additionsAuth.serviceVersion, minVersion) >= 0;
 
 /**
  * Get the ID of the site, which salts the password derivation. It’s read from `/version` the first
