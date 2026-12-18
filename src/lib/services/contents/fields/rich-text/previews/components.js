@@ -1,21 +1,24 @@
 import { getImmutable, immutableLoaded } from '$lib/services/api/immutable';
 import { isImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';
 import { findInlineMatches } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
-import {
-  findJsxMatches,
-  isJsxComponent,
-} from '$lib/services/contents/fields/rich-text/components/jsx';
 import { isMdxMoreTag } from '$lib/services/contents/fields/rich-text/components/more';
 import {
   getPropsFromElement,
   getPropsFromMatch,
 } from '$lib/services/contents/fields/rich-text/components/props';
-import { supportsHTML } from '$lib/services/contents/fields/rich-text/components/utils';
+import {
+  findTagMatches,
+  isTagComponent,
+} from '$lib/services/contents/fields/rich-text/components/tag-components';
+import {
+  supportsHTML,
+  supportsSyntax,
+} from '$lib/services/contents/fields/rich-text/components/utils';
 import {
   getImageTitle,
   IMAGE_OR_LINKED_IMAGE_REGEX,
 } from '$lib/services/contents/fields/rich-text/constants';
-import { convertMdxToMarkdown } from '$lib/services/contents/fields/rich-text/previews/mdx';
+import { convertSyntaxToMarkdown } from '$lib/services/contents/fields/rich-text/previews/custom-syntax';
 import {
   getCodeRanges,
   isWithinHTMLBlock,
@@ -28,7 +31,8 @@ import { getRegex } from '$lib/services/utils/regex';
 /**
  * @import { List, MapOf } from 'immutable';
  * @import { ReactElement } from 'react';
- * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
+ * @import { TextRange } from '$lib/services/contents/fields/rich-text/previews/syntax';
+ * @import { CmsEditorSyntax, ResolvedEditorComponentDefinition } from '$lib/types/private';
  * @import {
  * ApiAsset,
  * EditorComponentDefinition,
@@ -244,8 +248,8 @@ const isMatchWithinPreviewValues = ({ match, index, end }, regions) =>
  * @returns {Iterable<RegExpExecArray>} Matches.
  */
 const findMatches = (string, def) => {
-  if (isJsxComponent(def)) {
-    return findJsxMatches(string, def);
+  if (isTagComponent(def)) {
+    return findTagMatches(string, def);
   }
 
   return def.inlinePattern
@@ -274,9 +278,9 @@ const findOutermostMatches = (string, componentDefs, regions) => {
   const codeRanges = getCodeRanges(string);
 
   componentDefs.forEach((def, order) => {
-    // Without a preview of its own, a JSX element is shown like any other MDX syntax, along with
-    // its content, rather than not at all
-    if (isJsxComponent(def) && !def.toPreview) {
+    // Without a preview of its own, a tag component is shown like any other syntax, along with its
+    // content, rather than not at all
+    if (isTagComponent(def) && !def.toPreview) {
       return;
     }
 
@@ -621,6 +625,18 @@ const buildHTMLWithPreviews = (html, componentDefs, previousPreviewMap, getAsset
 };
 
 /**
+ * Convert a value with a syntax to Markdown, which MDX does its own way.
+ * @param {string} markdown Markdown with the syntax.
+ * @param {CmsEditorSyntax} syntax Syntax.
+ * @param {TextRange[]} excludedRanges Ranges left as is, like the source of the components.
+ * @returns {string} Markdown.
+ */
+const convertSyntax = (markdown, syntax, excludedRanges) =>
+  syntax.convertToMarkdown
+    ? syntax.convertToMarkdown(markdown, excludedRanges)
+    : convertSyntaxToMarkdown(markdown, syntax, { excludedRanges });
+
+/**
  * Process a Markdown string by extracting editor component instances, computing their previews and
  * replacing each match with a placeholder `<span>` keyed to the preview map. The built-in image
  * components are left to Marked, and component syntax within code is left as is.
@@ -643,8 +659,9 @@ const buildHTMLWithPreviews = (html, componentDefs, previousPreviewMap, getAsset
  * path to the asset in the context of the entry draft. Defaults to one that never finds an asset.
  * @param {RichTextValueFormat} [options.format] Format of the value. With `html`, the value is
  * processed by {@link buildHTMLWithPreviews} instead.
- * @param {boolean} [options.isMdx] Whether the value is MDX, whose syntax is converted to Markdown,
- * except the source of the components. See {@link convertMdxToMarkdown}.
+ * @param {CmsEditorSyntax} [options.syntax] Syntax of the value, like MDX, which is converted to
+ * Markdown, except the source of the components. See {@link convertSyntaxToMarkdown}, and
+ * the `convertToMarkdown` function of the syntax, if any.
  * @returns {{
  * markdown: string,
  * previewMap: Map<string, ComponentPreview>,
@@ -656,7 +673,7 @@ const buildHTMLWithPreviews = (html, componentDefs, previousPreviewMap, getAsset
 export const buildMarkdownWithPreviews = (
   currentValue,
   componentDefs,
-  { previousPreviewMap, getAsset = getNoAsset, format = 'markdown', isMdx = false } = {},
+  { previousPreviewMap, getAsset = getNoAsset, format = 'markdown', syntax } = {},
 ) => {
   if (format === 'html') {
     return buildHTMLWithPreviews(currentValue ?? '', componentDefs, previousPreviewMap, getAsset);
@@ -664,11 +681,14 @@ export const buildMarkdownWithPreviews = (
 
   const context = createPreviewContext(previousPreviewMap, getAsset);
   const { previewMap, assetMap } = context;
+  // A component written as a tag is only for the syntax of the tag
+  const availableDefs = componentDefs.filter((def) => supportsSyntax(def, syntax));
 
-  const value = isMdx
-    ? convertMdxToMarkdown(
+  const value = syntax
+    ? convertSyntax(
         currentValue ?? '',
-        findOutermostMatches(currentValue ?? '', componentDefs).map(({ index, end }) => [
+        syntax,
+        findOutermostMatches(currentValue ?? '', availableDefs).map(({ index, end }) => [
           index,
           end,
         ]),
@@ -679,7 +699,7 @@ export const buildMarkdownWithPreviews = (
   // The Markdown of the built-in image components is left to Marked. Their previews are `<img>`
   // HTML, which would show as text within code, and start an HTML block that leaves the following
   // lines unparsed when the image is alone on a line, e.g. above a caption.
-  const defs = componentDefs.filter(({ id }) => !isImageComponentId(id));
+  const defs = availableDefs.filter(({ id }) => !isImageComponentId(id));
 
   let string = value.replace(GLOBAL_IMAGE_OR_LINKED_IMAGE_REGEX, (...args) =>
     // The offset comes before the whole string and the named groups
@@ -692,7 +712,7 @@ export const buildMarkdownWithPreviews = (
   for (let pass = 0; pass < MAX_SUBSTITUTION_PASSES && defs.length; pass += 1) {
     // The MDX form of the More Tag is only text in Markdown
     const matches = findOutermostMatches(string, defs, regions).filter(
-      ({ def, match }) => isMdx || !(def.divider && isMdxMoreTag(match[0])),
+      ({ def, match }) => !!syntax?.moreTag || !(def.divider && isMdxMoreTag(match[0])),
     );
 
     if (!matches.length) {

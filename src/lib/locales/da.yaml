@@ -2062,13 +2062,13 @@ field_options: Feltmuligheder
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Ikke-understøttet felttype: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: Tagget {$tag} på linje {$line} er ikke lukket. Det kan ødelægge dit websted.
   unopened_tag: Tagget {$tag} på linje {$line} har intet starttag. Det kan ødelægge dit websted.
   split_tag: Tagget {$tag} på linje {$line} og dets sluttag er ikke i samme afsnit, listepunkt eller citat. Sæt hver på sin egen linje samme sted. Det kan ødelægge dit websted.
-  unreadable: MDX-syntaksen på linje {$line} kan ikke læses. Det kan ødelægge dit websted.
+  unreadable: Syntaksen på linje {$line} kan ikke læses. Det kan ødelægge dit websted.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

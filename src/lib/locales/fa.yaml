@@ -2062,13 +2062,13 @@ field_options: گزینه‌های فیلد
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'نوع فیلد پشتیبانی‌نشده: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: برچسب {$tag} در خط {$line} بسته نشده است. ممکن است سایت شما را خراب کند.
   unopened_tag: برچسب {$tag} در خط {$line} برچسب آغازین ندارد. ممکن است سایت شما را خراب کند.
   split_tag: برچسب {$tag} در خط {$line} و برچسب پایانی آن در یک پاراگراف، آیتم فهرست یا نقل‌قول نیستند. هر کدام را در خطی جداگانه و در همان مکان قرار دهید. ممکن است سایت شما را خراب کند.
-  unreadable: نحو MDX در خط {$line} قابل خواندن نیست. ممکن است سایت شما را خراب کند.
+  unreadable: نحو در خط {$line} قابل خواندن نیست. ممکن است سایت شما را خراب کند.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

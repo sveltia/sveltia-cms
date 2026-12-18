@@ -2001,13 +2001,13 @@ field_options: 欄位選項
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 不支援的欄位類型：{$name}
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: 第 {$line} 行的 {$tag} 標籤未閉合。這可能導致您的網站出錯。
   unopened_tag: 第 {$line} 行的 {$tag} 標籤沒有對應的起始標籤。這可能導致您的網站出錯。
   split_tag: 第 {$line} 行的 {$tag} 標籤與其結束標籤不在同一個段落、清單項目或引文中。請讓兩者各自獨立成行，並放在同一位置。這可能導致您的網站出錯。
-  unreadable: 無法讀取第 {$line} 行的 MDX 語法。這可能導致您的網站出錯。
+  unreadable: 無法讀取第 {$line} 行的語法。這可能導致您的網站出錯。
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

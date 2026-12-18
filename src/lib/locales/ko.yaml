@@ -1968,13 +1968,13 @@ field_options: 필드 옵션
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: '지원되지 않는 필드 유형: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: '{$line}행의 {$tag} 태그가 닫히지 않았습니다. 사이트가 깨질 수 있습니다.'
   unopened_tag: '{$line}행의 {$tag} 태그에 여는 태그가 없습니다. 사이트가 깨질 수 있습니다.'
   split_tag: '{$line}행의 {$tag} 태그와 닫는 태그가 같은 단락, 목록 항목 또는 인용문에 있지 않습니다. 각 태그를 같은 위치에 별도의 줄로 입력하십시오. 사이트가 깨질 수 있습니다.'
-  unreadable: '{$line}행의 MDX 구문을 읽을 수 없습니다. 사이트가 깨질 수 있습니다.'
+  unreadable: '{$line}행의 구문을 읽을 수 없습니다. 사이트가 깨질 수 있습니다.'
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

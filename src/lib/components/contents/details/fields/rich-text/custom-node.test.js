@@ -154,6 +154,7 @@ vi.mock('lexical', () => {
 
 vi.mock('@sveltia/ui', () => ({
   IMPORT_UPDATE_TAG: 'sui-import',
+  mdxSyntax: { name: 'mdx' },
 }));
 
 vi.mock('svelte', () => ({
@@ -306,7 +307,11 @@ describe('createCustomNodeClass', () => {
     });
 
     it('should keep the source of a node when it’s cloned or copied', () => {
-      const CustomNode = createCustomNodeClass({ ...mockComponentDef, jsx: { name: 'A' } });
+      const CustomNode = createCustomNodeClass({
+        ...mockComponentDef,
+        tag: { syntax: 'mdx', name: 'A' },
+      });
+
       const node = new CustomNode({ title: 'Title' });
 
       node.__source = "<A title='Title' />";

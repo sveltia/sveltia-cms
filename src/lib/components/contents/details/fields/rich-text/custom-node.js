@@ -75,16 +75,16 @@ export const createCustomNodeClass = (componentDef) => {
     toBlockHTML,
     onInsert: onInsertFields,
     inlinePattern,
-    jsx,
+    tag,
     divider,
   } = componentDef;
 
   const inline = isInlineComponentDef(componentDef);
   const htmlSupported = supportsHTML(componentDef);
   // A pattern-based inline component has no fields to fill in from a pasted element, and the name
-  // of a JSX element can be that of an unrelated HTML element, like `Button`, so neither is ever
+  // of a tag can be that of an unrelated HTML element, like `Button`, so neither is ever
   // imported from one
-  const guessElement = !htmlSupported && !inlinePattern && !jsx;
+  const guessElement = !htmlSupported && !inlinePattern && !tag;
 
   // The selector has been validated when the component was registered
   const htmlTagNames = htmlSupported
@@ -119,7 +119,7 @@ export const createCustomNodeClass = (componentDef) => {
     __replacedContent;
 
     /**
-     * Source a component written as a JSX element has been read from, so it can be written back as
+     * Source a component written as a tag has been read from, so it can be written back as
      * it was; see `createTransformer()`.
      * @type {string | undefined}
      */
@@ -176,9 +176,9 @@ export const createCustomNodeClass = (componentDef) => {
       const node = new CustomNode(serializedNode.props);
       const { source } = serializedNode;
 
-      // The data can come from anywhere through the clipboard, and only reading a JSX element
+      // The data can come from anywhere through the clipboard, and only reading a tag
       // loses nothing, so no other component can have a source
-      node.__source = jsx && typeof source === 'string' ? source : undefined;
+      node.__source = tag && typeof source === 'string' ? source : undefined;
 
       return node.updateFromJSON(serializedNode);
     }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { convertMdxToMarkdown } from './mdx.js';
+import { convertMdxToMarkdown } from './preview.js';
 
 describe('convertMdxToMarkdown()', () => {
   it.each([

@@ -25,7 +25,6 @@
   import { cmsConfig } from '$lib/services/config';
   import { getEntryDraftContext, latestDraft } from '$lib/services/contents/draft/state.svelte';
   import { getValueFormat } from '$lib/services/contents/fields/rich-text';
-  import { isMdxField } from '$lib/services/contents/fields/rich-text/mdx';
   import { getEditorComponentDefs } from '$lib/services/contents/fields/rich-text/options';
   import {
     getFencedCodeLanguages,
@@ -44,6 +43,7 @@
   } from '$lib/services/contents/fields/rich-text/previews/media-urls';
   import { removeScriptURLs } from '$lib/services/contents/fields/rich-text/previews/script-urls';
   import { sanitizeRichTextHTML } from '$lib/services/contents/fields/rich-text/sanitize';
+  import { getFieldSyntax } from '$lib/services/contents/fields/rich-text/syntax';
 
   /**
    * @import { ReactElement } from 'react';
@@ -143,7 +143,7 @@
   );
   const format = $derived(getValueFormat(fieldConfig));
   const isHTML = $derived(format === 'html');
-  const isMdx = $derived(isMdxField({ fieldConfig, keyPath, draft: entryDraft?.current }));
+  const syntax = $derived(getFieldSyntax({ fieldConfig, keyPath, draft: entryDraft?.current }));
   const componentDefs = $derived(getEditorComponentDefs(fieldConfig));
   const componentNames = $derived(componentDefs.map(({ id }) => id));
   /**
@@ -180,7 +180,7 @@
       previousPreviewMap: previewMap,
       getAsset,
       format,
-      isMdx,
+      syntax,
     });
 
     previewMap = newMap;

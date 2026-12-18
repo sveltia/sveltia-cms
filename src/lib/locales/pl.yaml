@@ -2150,13 +2150,13 @@ field_options: Opcje pola
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Nieobsługiwany typ pola: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: Znacznik {$tag} w wierszu {$line} nie jest zamknięty. Może to uszkodzić Twoją witrynę.
   unopened_tag: Znacznik {$tag} w wierszu {$line} nie ma znacznika otwierającego. Może to uszkodzić Twoją witrynę.
   split_tag: Znacznik {$tag} w wierszu {$line} i jego znacznik zamykający nie znajdują się w tym samym akapicie, elemencie listy ani cytacie. Umieść każdy w osobnym wierszu, w tym samym miejscu. Może to uszkodzić Twoją witrynę.
-  unreadable: Nie można odczytać składni MDX w wierszu {$line}. Może to uszkodzić Twoją witrynę.
+  unreadable: Nie można odczytać składni w wierszu {$line}. Może to uszkodzić Twoją witrynę.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

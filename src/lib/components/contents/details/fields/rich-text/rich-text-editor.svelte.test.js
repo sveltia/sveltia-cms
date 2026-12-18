@@ -1,23 +1,24 @@
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
-import { customComponentRegistry } from '$lib/services/api/registries';
+import { customComponentRegistry, customEditorSyntaxRegistry } from '$lib/services/api/registries';
 import { globalAssetFolder } from '$lib/services/assets/folders';
 import { cmsConfig } from '$lib/services/config';
 import { trackPendingFieldUpdate } from '$lib/services/contents/editor/pending';
 import { processResource } from '$lib/services/contents/fields/file/process';
-import { importComponent } from '$lib/services/contents/fields/rich-text/components/jsx-import';
+import { updateStatements } from '$lib/services/contents/fields/rich-text/statements';
 import { allCloudStorageServices } from '$lib/services/integrations/media-libraries/cloud';
 import { createMockEntry, createMockImageFile, initTestConfig, setEntries } from '$lib/test/config';
 import { createMockDraft } from '$lib/test/draft';
 import { createMockCloudService, createMockExternalAsset } from '$lib/test/factories';
 import { renderFieldEditor } from '$lib/test/field.svelte';
+import { shortcodeSyntax } from '$lib/test/shortcode-syntax';
 import { getShownToastText, waitForToastsToHide } from '$lib/test/toast';
 
 import RichTextEditor from './rich-text-editor.svelte';
 
 vi.mock('$lib/services/contents/fields/file/process', { spy: true });
-vi.mock('$lib/services/contents/fields/rich-text/components/jsx-import', { spy: true });
+vi.mock('$lib/services/contents/fields/rich-text/statements', { spy: true });
 vi.mock('$lib/services/contents/editor/pending', () => ({
   trackPendingFieldUpdate: vi.fn(),
   awaitPendingFieldUpdates: vi.fn(),
@@ -1636,7 +1637,7 @@ describe('RichTextEditor', () => {
       const editor = page.getByRole('textbox');
 
       await expect
-        .poll(() => editor.element().querySelector('.mdx')?.textContent)
+        .poll(() => editor.element().querySelector('.syntax-node')?.textContent)
         .toBe('<Counter start={1 * 2 * 3} />');
       await userEvent.click(/** @type {Element} */ (editor.element().querySelector('p')));
       await userEvent.keyboard('{End} {{a}');
@@ -1669,14 +1670,15 @@ describe('RichTextEditor', () => {
 
       const draft = await insert();
 
-      expect(importComponent).toHaveBeenCalledExactlyOnceWith({
-        jsx,
+      expect(updateStatements).toHaveBeenCalledExactlyOnceWith({
+        syntax: expect.objectContaining({ name: 'mdx' }),
+        component: expect.objectContaining({ id: 'x-icon', jsx }),
         draft,
         locale: 'en',
         keyPath: 'body',
       });
       await insert({ multiline: false });
-      expect(importComponent).toHaveBeenCalledOnce();
+      expect(updateStatements).toHaveBeenCalledOnce();
     });
 
     test('escapes the alt text of an image', async () => {
@@ -1709,7 +1711,7 @@ describe('RichTextEditor', () => {
       const editor = page.getByRole('textbox');
 
       await expect.poll(() => editor.element().querySelector('p')?.textContent).toBe('Hello');
-      expect(editor.element().querySelector('.mdx')).toBeNull();
+      expect(editor.element().querySelector('.syntax-node')).toBeNull();
     });
 
     test('reads a field in a component the same way as the field the component is in', async () => {
@@ -1721,7 +1723,7 @@ describe('RichTextEditor', () => {
       );
 
       await expect
-        .poll(() => page.getByRole('textbox').element().querySelector('.mdx'))
+        .poll(() => page.getByRole('textbox').element().querySelector('.syntax-node'))
         .not.toBeNull();
     });
   });
@@ -1881,6 +1883,134 @@ describe('RichTextEditor', () => {
 
       await expect.element(page.getByRole('textbox')).toBeVisible();
       await expect.element(page.getByRole('group', { name: 'More Tag' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('with a syntax registered with `CMS.registerEditorSyntax()`', () => {
+    /** @type {any} */
+    const liquid = {
+      name: 'liquid',
+      startCharacters: '{',
+      escapeCharacters: '{',
+      allowSplitTags: true,
+      /**
+       * Read a tag like `{% note %}`, `{% endnote %}` or an expression like `{{ a }}`.
+       * @param {string} text Text.
+       * @param {number} index Index.
+       * @returns {any} Token.
+       */
+      readToken: (text, index) => {
+        const match = /\{(?:\{[^}]*\}\}|%\s*(end)?(\w+)\s*%\})/y;
+
+        match.lastIndex = index;
+
+        const [source, isClose, name] = match.exec(text) ?? [];
+
+        if (!source) {
+          return null;
+        }
+
+        const end = index + source.length;
+
+        return name
+          ? { type: 'tag', start: index, end, name, kind: isClose ? 'close' : 'open' }
+          : { type: 'expression', start: index, end };
+      },
+    };
+
+    beforeEach(() => {
+      customEditorSyntaxRegistry.set('liquid', liquid);
+    });
+
+    afterEach(() => {
+      customEditorSyntaxRegistry.clear();
+    });
+
+    test('keeps the syntax while the text around it is edited', async () => {
+      const value = 'Hello\n\n{{ page.title }}';
+      const { props } = await renderEditor(value, { format: 'liquid' });
+      const editor = page.getByRole('textbox');
+
+      await expect
+        .poll(() => editor.element().querySelector('.syntax-node')?.textContent)
+        .toBe('{{ page.title }}');
+      await userEvent.click(/** @type {Element} */ (editor.element().querySelector('p')));
+      await userEvent.keyboard('{End} {{a}');
+      await expect.poll(() => props.currentValue).toBe(value.replace('Hello', 'Hello \\{a}'));
+    });
+
+    test('warns of a tag that isn’t closed, in the format of the syntax', async () => {
+      await renderEditor('{% note %}\n\nHello', { format: 'liquid' });
+      await expect.element(page.getByRole('alert')).toMatchTextContent(/<note>/);
+    });
+
+    test('offers a component written as a tag of the syntax, only in a field with it', async () => {
+      customEditorSyntaxRegistry.set('shortcode', /** @type {any} */ (shortcodeSyntax));
+      customComponentRegistry.set('note', {
+        id: 'note',
+        label: 'Note',
+        fields: [{ name: 'title' }, { name: 'children' }],
+        tag: { syntax: 'shortcode', name: 'note', variant: '%', positional: ['title'] },
+      });
+      onTestFinished(() => {
+        customComponentRegistry.delete('note');
+      });
+
+      const value = 'Hello\n\n{{% note "A" %}}\nB\n{{% /note %}}';
+      const { props } = await renderEditor(value, { format: 'shortcode' });
+
+      await page.getByRole('button', { name: 'Insert' }).first().click();
+      await expect.element(page.getByRole('menuitem', { name: 'Note' })).toBeVisible();
+      await userEvent.keyboard('{Escape}');
+      // The component is written back as it was when something else is edited
+      await userEvent.click(
+        /** @type {Element} */ (page.getByRole('textbox').first().element().querySelector('p')),
+      );
+      await userEvent.keyboard('{End} !');
+      await expect.poll(() => props.currentValue).toBe(value.replace('Hello', 'Hello !'));
+    });
+
+    test('doesn’t offer a component written as a tag in a field with another syntax', async () => {
+      customComponentRegistry.set('note', {
+        id: 'note',
+        label: 'Note',
+        fields: [],
+        tag: { syntax: 'shortcode', name: 'note' },
+      });
+      onTestFinished(() => {
+        customComponentRegistry.delete('note');
+      });
+
+      await renderEditor('Hello', { format: 'liquid' });
+      await expect.element(page.getByRole('textbox').first()).toBeVisible();
+      expect(page.getByRole('menuitem', { name: 'Note' }).elements()).toHaveLength(0);
+    });
+
+    test('offers a component with the `jsx` option in a field of any syntax', async () => {
+      customComponentRegistry.set('callout', {
+        id: 'callout',
+        label: 'Callout',
+        fields: [{ name: 'children' }],
+        jsx: { name: 'Callout' },
+      });
+      onTestFinished(() => {
+        customComponentRegistry.delete('callout');
+      });
+
+      await renderEditor('Hello', { format: 'liquid' });
+      await page.getByRole('button', { name: 'Insert' }).first().click();
+      await expect.element(page.getByRole('menuitem', { name: 'Callout' })).toBeVisible();
+      await userEvent.keyboard('{Escape}');
+    });
+
+    test('edits the value as plain Markdown for a syntax that isn’t registered', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      onTestFinished(() => warn.mockRestore());
+      await renderEditor('{{ a }}', { format: 'unregistered' });
+      await expect.poll(() => page.getByRole('textbox').element().textContent).toContain('{{ a }}');
+      expect(page.getByRole('textbox').element().querySelector('.syntax-node')).toBeNull();
+      expect(page.getByRole('alert').elements()).toHaveLength(0);
     });
   });
 });

@@ -2062,13 +2062,13 @@ field_options: Field Options
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Unsupported field type: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: The {$tag} tag on line {$line} isn’t closed. This may break your site.
   unopened_tag: The {$tag} tag on line {$line} has no opening tag. This may break your site.
   split_tag: The {$tag} tag on line {$line} and its closing tag aren’t in the same paragraph, list item or quote. Put each on a line of its own, in the same place. This may break your site.
-  unreadable: The MDX syntax on line {$line} can’t be read. This may break your site.
+  unreadable: The syntax on line {$line} can’t be read. This may break your site.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

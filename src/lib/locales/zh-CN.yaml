@@ -2004,13 +2004,13 @@ field_options: 字段选项
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 不支持的字段类型：{$name}
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: 第 {$line} 行的 {$tag} 标签未闭合。这可能导致您的站点出错。
   unopened_tag: 第 {$line} 行的 {$tag} 标签没有对应的开始标签。这可能导致您的站点出错。
   split_tag: 第 {$line} 行的 {$tag} 标签与其结束标签不在同一段落、列表项或引用中。请将两者各自单独放在一行，并位于同一位置。这可能导致您的站点出错。
-  unreadable: 无法读取第 {$line} 行的 MDX 语法。这可能导致您的站点出错。
+  unreadable: 无法读取第 {$line} 行的语法。这可能导致您的站点出错。
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

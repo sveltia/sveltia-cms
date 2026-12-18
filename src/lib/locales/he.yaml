@@ -2120,13 +2120,13 @@ field_options: אפשרויות השדה
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'סוג שדה שאינו נתמך: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: התגית {$tag} בשורה {$line} אינה סגורה. הדבר עלול לשבור את האתר.
   unopened_tag: לתגית {$tag} בשורה {$line} אין תגית פתיחה. הדבר עלול לשבור את האתר.
   split_tag: התגית {$tag} בשורה {$line} ותגית הסגירה שלה אינן באותה פסקה, פריט רשימה או ציטוט. מקמו כל אחת בשורה משלה, באותו מקום. הדבר עלול לשבור את האתר.
-  unreadable: לא ניתן לקרוא את תחביר ה-MDX בשורה {$line}. הדבר עלול לשבור את האתר.
+  unreadable: לא ניתן לקרוא את התחביר בשורה {$line}. הדבר עלול לשבור את האתר.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

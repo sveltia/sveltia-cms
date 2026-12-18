@@ -1558,17 +1558,22 @@
 /**
  * RichText field properties for the value format, which the Markdown field type doesn’t support.
  * @typedef {object} RichTextFieldFormatProps
- * @property {RichTextValueFormat} [format] Format of the field value: `markdown`, `mdx` or `html`.
- * Default: `mdx` for the body of an `.mdx` file, or `markdown` otherwise. With `mdx`, the MDX
- * syntax, like a JSX tag, an expression or an `import` statement, is shown as source in the rich
- * text mode, where it can be removed but not edited, and is kept as is. Any other `{` or `<` is
- * escaped. A value with MDX syntax that can’t be read can only be edited in the raw mode. With
- * `html`, the value is saved as HTML, and the raw mode shows the HTML source. Only the editor
+ * @property {RichTextValueFormat | (string & {})} [format] Format of the field value: `markdown`,
+ * `mdx`, `html`, or the name of a syntax registered with `CMS.registerEditorSyntax()`. Default:
+ * `mdx` for the body of an `.mdx` file, the syntax with the file’s extension in its `extensions`
+ * option, or `markdown` otherwise. With `mdx`, the MDX syntax, like a JSX tag, an expression or an
+ * `import` statement, is shown as source in the rich text mode, where it can be removed but not
+ * edited, and is kept as is. Any other `{` or `<` is escaped. A value with MDX syntax that can’t be
+ * read can only be edited in the raw mode. The name of a registered syntax does the same for that
+ * syntax, and can be given before the syntax is registered, until the field is shown. A name that
+ * isn’t registered is reported in the browser console, and the field is edited as plain Markdown.
+ * With `html`, the value is saved as HTML, and the raw mode shows the HTML source. Only the editor
  * components that support HTML with the `htmlSelector`, `fromBlockHTML` and `toBlockHTML` options
  * are available, including the built-in `code-block`, `image`, `table` and `hr` components. HTML
  * with an element the rich text mode cannot handle, like `<video>` without a component for it, can
  * only be edited in the raw mode. Attributes the editor doesn’t use, like `class`, are dropped once
  * the content is changed in the rich text mode.
+ * @see https://sveltiacms.app/docs/api/editor-syntaxes
  * @see https://sveltiacms.app/docs/fields/richtext
  */
 
@@ -3426,6 +3431,135 @@
  */
 
 /**
+ * Piece of a syntax in Markdown, read by the `readToken` function of an {@link EditorSyntax}.
+ * @typedef {object} EditorSyntaxToken
+ * @property {'statement' | 'expression' | 'comment' | 'tag'} type Type: a block of statements, like
+ * the `import` and `export` statements of MDX, an expression like `{a * b}`, a comment like
+ * `<!-- Note -->`, or a tag like `<Callout type="info">`.
+ * @property {number} start Start index.
+ * @property {number} end End index, which is exclusive.
+ * @property {string} [name] Name of a tag, which is empty for a fragment.
+ * @property {'open' | 'close' | 'self-closing'} [kind] Kind of a tag. An `open` tag without a
+ * `close` one is reported as a problem.
+ * @property {string} [variant] Form of a tag, if the syntax has more than one for the same tag,
+ * like `<` and `%` of `{{< a >}}` and `{{% a %}}` in Hugo. It’s given to `formatTag`.
+ * @see https://sveltiacms.app/docs/api/editor-syntaxes
+ */
+
+/**
+ * Value of an attribute of a tag: what a literal of the syntax stands for, like `"a"`, `{1}`,
+ * `{true}`, `{["a"]}` or `{{ a: 1 }}` in MDX. An array or an object holds values of the same kinds,
+ * typed `unknown`, as the type alias of a `@typedef` can’t refer to itself.
+ * @typedef {string | number | boolean | null | unknown[] | { [key: string]: unknown }}
+ * EditorSyntaxValue
+ * @see https://sveltiacms.app/docs/api/editor-syntaxes
+ */
+
+/**
+ * Tag read from its source by the `tags.read` function of an {@link EditorSyntax}.
+ * @typedef {object} EditorSyntaxTag
+ * @property {string} name Name of the tag, which is empty for a fragment.
+ * @property {'open' | 'self-closing'} kind Kind: `self-closing` for a tag without content, like
+ * `<A />`, or `open` for a tag with a closing tag.
+ * @property {Record<string, EditorSyntaxValue>} attributes Values of the attributes, in the order
+ * they are written. An attribute without a name is named by its position, starting with `0`. An
+ * attribute without a value, like `b` in `<A b>`, is `true`.
+ * @property {string} [variant] Form of the tag, if the syntax has more than one for the same tag.
+ * @property {string} [content] Source between the opening tag and the closing tag, as written.
+ * Only for an `open` tag.
+ * @see https://sveltiacms.app/docs/api/editor-syntaxes
+ */
+
+/**
+ * Tag to be written as source by the `tags.write` function of an {@link EditorSyntax}.
+ * @typedef {object} EditorSyntaxTagParts
+ * @property {string} name Name of the tag.
+ * @property {Record<string, EditorSyntaxValue | undefined>} attributes Values of the attributes,
+ * written in this order. One that is `undefined` is left out. A numeric name, like `0`, is a
+ * position.
+ * @property {string} [children] Source to put between the opening and the closing tag. A tag
+ * without any is self-closing.
+ * @property {boolean} [inline] Whether the tag is within a paragraph, so the children are on the
+ * same line. Otherwise, the tags are on lines of their own.
+ * @property {string} [variant] Form of the tag. Default: the first form of the syntax.
+ * @see https://sveltiacms.app/docs/api/editor-syntaxes
+ */
+
+/**
+ * How a syntax reads and writes the tags that editor components can be written as.
+ * @typedef {object} EditorSyntaxTags
+ * @property {(source: string) => EditorSyntaxTag | undefined} read Function to read the source of
+ * an element: a self-closing tag, or an opening tag and its closing tag with the content between
+ * them. It returns `undefined` if the source is anything else, or has an attribute that can’t be
+ * read as a value, like a reference to a variable.
+ * @property {(parts: EditorSyntaxTagParts) => string} write Function to write an element.
+ * @property {(text: string, options: { inline: boolean }) => string} [escapeContent] Function to
+ * escape plain text to be put between the tags, so it isn’t read as syntax.
+ * @property {(text: string) => string} [unescapeContent] Function to restore the text escaped with
+ * `escapeContent`.
+ * @see https://sveltiacms.app/docs/api/editor-syntaxes
+ */
+
+/**
+ * Syntax of a template language, like MDX, that the rich text editor keeps intact, registered with
+ * `CMS.registerEditorSyntax()` and used with the `format` option of a RichText field. The syntax is
+ * shown as source in the rich text mode, where it can be removed but not edited, and is saved as
+ * written. Any other text that would be read as the syntax is escaped.
+ * @typedef {object} EditorSyntax
+ * @property {string} [name] Name of the syntax. It is always the name given to
+ * `CMS.registerEditorSyntax()`, so it can be omitted.
+ * @property {string} [label] Name to show in messages, like `MDX`. Default: the name.
+ * @property {string} startCharacters Characters a token can start with, like `<{`. Statements are
+ * also read at the start of each block, whatever its first character.
+ * @property {(text: string, index: number, context: { isBlockStart: boolean }) =>
+ * EditorSyntaxToken | null | undefined} readToken Function to read the token at the given index of
+ * the text: `null` for none, or `undefined` for syntax that can’t be read, like an expression that
+ * isn’t closed, in which case the rich text mode is unavailable. `isBlockStart` is `true` at the
+ * start of a block at the top level, where a statement can be read.
+ * @property {string} [escapeCharacters] Characters that start syntax, which are escaped with a
+ * backslash where they are text, like `{`.
+ * @property {(markdown: string) => string} [escape] Function to escape what `escapeCharacters`
+ * can’t, for example with a character reference, after the characters have been escaped. It’s
+ * given the Markdown of text that has any of `escapeCharacters` or `startCharacters`.
+ * @property {boolean} [hasHtml] Whether the Markdown has HTML blocks besides the syntax, so a `<`
+ * may start one. Default: `true`.
+ * @property {(name: string, kind: 'open' | 'close', variant?: string) => string} [formatTag]
+ * Function to format a tag as shown in a warning, given the `variant` of its token if it has one,
+ * e.g. `%` for `{{% note %}}`. Default: `<name>` and `</name>`.
+ * @property {boolean} [allowSplitTags] Whether an opening tag and its closing tag can be in
+ * different paragraphs, which JSX tags can’t. Default: `false`.
+ * @property {boolean} [readsLinkDestinations] Whether a link or an image can have syntax as its
+ * destination, like `{{< ref "a.md" >}}` in `[a]({{< ref "a.md" >}})`, though it has whitespace
+ * that a destination can’t. The link text stays editable, and the destination is saved as written.
+ * By default, the destination of a link is skipped, so syntax in it isn’t read. Default: `false`.
+ * @property {string[]} [extensions] File extensions, without a dot, like `['svx']`, whose body gets
+ * the syntax when the RichText field has no `format` option, as the body of an `.mdx`
+ * file gets MDX. Such a file is also a Markdown file with front matter, so the `frontmatter`
+ * format is detected from its content, and an `index_file` with the extension is recognized. A
+ * syntax registered after the configuration is parsed counts as soon as it’s registered. The
+ * extension of a data file can’t be used, and `mdx` stays MDX’s. If more than one syntax has an
+ * extension, the first registered one gets it.
+ * @property {EditorSyntaxTags} [tags] How to read and write a tag, for editor components that are
+ * written as tags of the syntax.
+ * @property {(args: {
+ * component: EditorComponentDefinition & { tag?: TagComponentOptions, jsx?: JsxComponentOptions },
+ * statements: string[],
+ * }) => string[] | undefined} [onInsertComponent] Function called when an editor component is
+ * inserted from the toolbar into a multi-line field, to add what the component needs to the
+ * statements of the field, like the `import` statement of an MDX component, or a `<script>` block.
+ * `component` is the definition of the component, with its `tag` if it’s written as a tag (its
+ * `id` has the `x-` prefix if it’s a custom one), and
+ * `statements` the source of each top-level block the syntax reads as a `statement`, wherever it is
+ * in the field, which may be none. It returns the source of every block there should be. They’re
+ * matched by position, so keep the existing ones in order and add new ones at the end: a block
+ * whose source has changed is replaced, extra ones are added after the last block, or at the top of
+ * the field if there is none, and missing ones are removed. Return `undefined` to leave the
+ * statements as they are. The change is made along with the insertion, so undoing one undoes the
+ * other. It isn’t called for a field whose value is a single line.
+ * @see https://sveltiacms.app/docs/api/editor-syntaxes
+ */
+
+/**
  * Context passed to a custom string transformation function.
  * @typedef {object} StringTransformerContext
  * @property {(string | number)[]} args Arguments given to the transformation in the template, e.g.
@@ -3564,12 +3698,47 @@
  */
 
 /**
+ * Options for an editor component written as a tag of a syntax.
+ * @typedef {object} TagComponentOptions
+ * @property {string} syntax Name of the syntax the tag is written in, like `mdx`, or one registered
+ * with `CMS.registerEditorSyntax()`, which must have `tags`. The component is only available in the
+ * fields with this syntax. The syntax can be registered after the component.
+ * @property {string} name Name of the tag, e.g. `note` for `{{< note >}}`.
+ * @property {string[]} [positional] Names of the fields that are written as parameters without a
+ * name, in their order, for a syntax that has them, like `['id']` for `{{< youtube "ID" >}}`. Any
+ * other field is an attribute with the name of the field. Default: none.
+ * @property {boolean} [inline] Whether the tag is within a line of text, e.g. an icon or a badge,
+ * rather than a block on lines of its own. Default: `false`.
+ * @property {string} [variant] Form of the tag, if the syntax has more than one, e.g. `%` for
+ * `{{% note %}}` in Hugo. A tag already in the field is written back in the form it was read in,
+ * and one inserted from the toolbar takes this one, or the first form of the syntax. Without it,
+ * only a tag with no form is available, so give it for a syntax that writes every tag in a form,
+ * like Hugo. Default: none.
+ * @see https://sveltiacms.app/docs/api/editor-components
+ */
+
+/**
+ * Custom rich text editor component written as a tag of a syntax, like `{{< note >}}` of Hugo or
+ * `<Callout type="info">` of MDX. It has the same options as an {@link EditorComponentDefinition},
+ * but the `tag` option takes the place of `pattern`, `fromBlock` and `toBlock`: each field is an
+ * attribute with the same name, unless it’s listed in `tag.positional`, while a field named
+ * `children` is the content between the tags. A tag can contain itself. One with anything that
+ * can’t be edited with the fields, e.g. an attribute without a field, is left as it is. It’s only
+ * available in the RichText fields with the syntax of the tag.
+ * @typedef {Omit<EditorComponentDefinition, 'pattern' | 'fromBlock' | 'toBlock'> &
+ * { tag: TagComponentOptions }} TagEditorComponentDefinition
+ * @see https://sveltiacms.app/docs/api/editor-components
+ */
+
+/**
  * Custom rich text editor component written as a JSX element, like `<Callout type="info">`. It has
  * the same options as an {@link EditorComponentDefinition}, but the `jsx` option takes the place of
  * `pattern`, `fromBlock` and `toBlock`: each field is an attribute with the same name, while a
  * field named `children` is the content between the tags. An element can contain itself. An element
  * with anything that can’t be edited with the fields, e.g. `{...props}`, an expression other than a
- * literal, or an attribute without a field, is left as it is.
+ * literal, or an attribute without a field, is left as it is. It’s the same as the `tag` option
+ * with the `mdx` syntax, but only `jsx` takes an `import` statement. Not to be used
+ * with `tag`.
  * @typedef {Omit<EditorComponentDefinition, 'pattern' | 'fromBlock' | 'toBlock'> &
  * { jsx: JsxComponentOptions }} JsxEditorComponentDefinition
  * @see https://sveltiacms.app/docs/api/editor-components
@@ -3654,10 +3823,10 @@
 
 /**
  * Custom rich text editor component options passed to `CMS.registerEditorComponent()`: either a
- * field-based component, one written as a JSX element with the `jsx` option, or a pattern-based
- * inline component with the `type` option set to `inline`.
- * @typedef {EditorComponentDefinition | JsxEditorComponentDefinition |
- * InlineEditorComponentDefinition}
+ * field-based component, one written as a tag with the `tag` option, or as a JSX element with the
+ * `jsx` option, or a pattern-based inline component with the `type` option set to `inline`.
+ * @typedef {EditorComponentDefinition | TagEditorComponentDefinition |
+ * JsxEditorComponentDefinition | InlineEditorComponentDefinition}
  * CustomEditorComponentDefinition
  */
 

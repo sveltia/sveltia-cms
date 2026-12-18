@@ -1,8 +1,4 @@
-import {
-  isMdxMoreTag,
-  MDX_MORE_TAG,
-  MORE_TAG,
-} from '$lib/services/contents/fields/rich-text/components/more';
+import { isMdxMoreTag, MORE_TAG } from '$lib/services/contents/fields/rich-text/components/more';
 
 /**
  * @import { LexicalNode } from 'lexical';
@@ -17,14 +13,15 @@ import {
  * to create a new node.
  * @param {Transformer} features.transformer Node transformer.
  * @param {object} options Options.
- * @param {boolean} options.isMdx Whether the field holds MDX.
+ * @param {string} [options.moreTag] How a new tag is written in the syntax of the field, for one
+ * without HTML comments, like MDX.
  * @returns {{ createNode: (props?: Record<string, any>, context?: any) => LexicalNode } |
  * { transformer: MultilineElementTransformer }} Overrides.
  */
-export const getMoreFeatureOverrides = ({ createNode, transformer }, { isMdx }) => {
+export const getMoreFeatureOverrides = ({ createNode, transformer }, { moreTag }) => {
   // MDX has no HTML comments, so a new More Tag is written as an expression comment. One read from
   // the content is kept as written
-  if (isMdx) {
+  if (moreTag) {
     return {
       /**
        * Create a new node.
@@ -32,7 +29,7 @@ export const getMoreFeatureOverrides = ({ createNode, transformer }, { isMdx }) 
        * @param {any} [context] Insertion context.
        * @returns {LexicalNode} Node.
        */
-      createNode: (props, context) => createNode(props ?? { source: MDX_MORE_TAG }, context),
+      createNode: (props, context) => createNode(props ?? { source: moreTag }, context),
     };
   }
 

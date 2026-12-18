@@ -2270,13 +2270,13 @@ field_options: خيارات الحقل
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'نوع الحقل غير مدعوم: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: الوسم {$tag} في السطر {$line} غير مغلق. قد يؤدي ذلك إلى تعطّل موقعك.
   unopened_tag: الوسم {$tag} في السطر {$line} ليس له وسم فتح. قد يؤدي ذلك إلى تعطّل موقعك.
   split_tag: الوسم {$tag} في السطر {$line} ووسم إغلاقه ليسا في الفقرة أو عنصر القائمة أو الاقتباس نفسه. ضع كلاً منهما في سطر مستقل، في الموضع نفسه. قد يؤدي ذلك إلى تعطّل موقعك.
-  unreadable: تعذرت قراءة صياغة MDX في السطر {$line}. قد يؤدي ذلك إلى تعطّل موقعك.
+  unreadable: تعذرت قراءة الصياغة في السطر {$line}. قد يؤدي ذلك إلى تعطّل موقعك.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

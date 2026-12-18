@@ -2062,13 +2062,13 @@ field_options: Επιλογές πεδίου
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Μη υποστηριζόμενος τύπος πεδίου: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: Η ετικέτα {$tag} στη γραμμή {$line} δεν έχει κλείσει. Αυτό μπορεί να χαλάσει τον ιστότοπό σας.
   unopened_tag: Η ετικέτα {$tag} στη γραμμή {$line} δεν έχει ετικέτα ανοίγματος. Αυτό μπορεί να χαλάσει τον ιστότοπό σας.
   split_tag: Η ετικέτα {$tag} στη γραμμή {$line} και η ετικέτα κλεισίματός της δεν βρίσκονται στην ίδια παράγραφο, στοιχείο λίστας ή παράθεση. Τοποθετήστε την καθεμία σε δική της γραμμή, στο ίδιο σημείο. Αυτό μπορεί να χαλάσει τον ιστότοπό σας.
-  unreadable: Η σύνταξη MDX στη γραμμή {$line} δεν μπορεί να διαβαστεί. Αυτό μπορεί να χαλάσει τον ιστότοπό σας.
+  unreadable: Η σύνταξη στη γραμμή {$line} δεν μπορεί να διαβαστεί. Αυτό μπορεί να χαλάσει τον ιστότοπό σας.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

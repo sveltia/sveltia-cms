@@ -3,7 +3,8 @@ import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { isFieldMultiple } from '$lib/services/contents/entry/fields';
 import { storesNumber } from '$lib/services/contents/fields/number/helpers';
 import { detectFileExtension, detectFileFormat } from '$lib/services/contents/file/config';
-import { EXTENSION_FORMAT_MAP, MARKDOWN_EXTENSIONS } from '$lib/services/contents/file/constants';
+import { EXTENSION_FORMAT_MAP } from '$lib/services/contents/file/constants';
+import { isMarkdownExtension } from '$lib/services/contents/file/extensions';
 
 /**
  * @import {
@@ -68,7 +69,7 @@ export const isFormatMismatch = (extension, format, fields = []) => {
   const normalizedFormat = format === 'yml' ? 'yaml' : format;
 
   // For md/markdown/mdx extensions, only -frontmatter formats are valid
-  if (MARKDOWN_EXTENSIONS.includes(normalizedExtension)) {
+  if (isMarkdownExtension(normalizedExtension)) {
     // Valid formats: 'frontmatter' (auto-detect) or any *-frontmatter format
     return !isFrontMatterFormat;
   }

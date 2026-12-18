@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { customEditorSyntaxRegistry } from '$lib/services/api/registries';
 import {
   filterNestedEntries,
   getEntryDirPath,
@@ -134,6 +135,28 @@ describe('getMetaPathConfig()', () => {
         meta: { path: { widget: 'parent', label: 'Parent', index_file: '/_index/' } },
       }),
     ).toEqual({ indexFileName: '_index' });
+  });
+
+  test('drops the file extension of a registered syntax from the index file name', () => {
+    const rawCollection = {
+      name: 'pages',
+      folder: 'content/pages',
+      nested: {},
+      meta: { path: { index_file: 'index.svx' } },
+    };
+
+    expect(getMetaPathConfig(rawCollection)?.indexFileName).toBe('index.svx');
+
+    customEditorSyntaxRegistry.set('mdsvex', {
+      name: 'mdsvex',
+      startCharacters: '{',
+      readToken: vi.fn(),
+      extensions: ['svx'],
+    });
+
+    expect(getMetaPathConfig(rawCollection)?.indexFileName).toBe('index');
+
+    customEditorSyntaxRegistry.clear();
   });
 
   test('drops a file extension from the index file name', () => {

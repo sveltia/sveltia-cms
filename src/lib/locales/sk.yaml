@@ -2105,13 +2105,13 @@ field_options: Možnosti poľa
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Nepodporovaný typ poľa: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: Značka {$tag} na riadku {$line} nie je uzavretá. Môže to poškodiť váš web.
   unopened_tag: Značka {$tag} na riadku {$line} nemá otváraciu značku. Môže to poškodiť váš web.
   split_tag: Značka {$tag} na riadku {$line} a jej uzatváracia značka nie sú v tom istom odseku, položke zoznamu alebo citácii. Umiestnite každú na vlastný riadok na tom istom mieste. Môže to poškodiť váš web.
-  unreadable: Syntax MDX na riadku {$line} sa nedá prečítať. Môže to poškodiť váš web.
+  unreadable: Syntax na riadku {$line} sa nedá prečítať. Môže to poškodiť váš web.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

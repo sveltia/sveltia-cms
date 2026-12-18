@@ -2062,13 +2062,13 @@ field_options: Kentän asetukset
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Kentän tyyppiä ei tueta: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: Rivin {$line} {$tag}-tagia ei ole suljettu. Tämä voi rikkoa sivustosi.
   unopened_tag: Rivin {$line} {$tag}-tagilta puuttuu aloitustagi. Tämä voi rikkoa sivustosi.
   split_tag: Rivin {$line} {$tag}-tagi ja sen lopetustagi eivät ole samassa kappaleessa, luettelokohdassa tai lainauksessa. Sijoita kumpikin omalle rivilleen samaan paikkaan. Tämä voi rikkoa sivustosi.
-  unreadable: Rivin {$line} MDX-syntaksia ei voi lukea. Tämä voi rikkoa sivustosi.
+  unreadable: Rivin {$line} syntaksia ei voi lukea. Tämä voi rikkoa sivustosi.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

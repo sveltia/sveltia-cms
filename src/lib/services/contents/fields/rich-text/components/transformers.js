@@ -1,12 +1,10 @@
 import { createInlineMatcher } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
 import { isWithinLiteralBlock } from '$lib/services/contents/fields/rich-text/components/literal-blocks';
-import { restoreSource } from '$lib/services/contents/fields/rich-text/components/jsx-element';
 import { getPropsFromMatch } from '$lib/services/contents/fields/rich-text/components/props';
 import {
   isInlineComponentDef,
   normalizeProps,
 } from '$lib/services/contents/fields/rich-text/components/utils';
-import { getOrCreate } from '$lib/services/utils/cache';
 import { getRegex } from '$lib/services/utils/regex';
 
 /**
@@ -39,7 +37,15 @@ import { getRegex } from '$lib/services/utils/regex';
  * @see https://github.com/facebook/lexical/blob/main/packages/lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts#L117-L224
  */
 export const createTransformer = ({ componentDef, CustomNode }) => {
-  const { id: componentName, pattern, toBlock, inlinePattern, jsx, divider } = componentDef;
+  const {
+    id: componentName,
+    pattern,
+    toBlock,
+    inlinePattern,
+    writeWithSource,
+    divider,
+  } = componentDef;
+
   // Neither global nor sticky, so `lastIndex` isn’t carried over from one match to the next
   const nonGlobalPattern = /** @type {RegExp} */ (getRegex(pattern));
   /**
@@ -48,29 +54,10 @@ export const createTransformer = ({ componentDef, CustomNode }) => {
    * @returns {boolean} Result.
    */
   const isCustomNode = (node) => node instanceof CustomNode && node.getType() === componentName;
-  /**
-   * What the source of each node would be written as.
-   * @type {WeakMap<LexicalNode, string | undefined>}
-   */
-  const rewrittenSources = new WeakMap();
 
   /**
-   * Write the source of an element as it would be written from its own values. The source can come
-   * from a paste, so it has to be an instance of the component as a whole: anything else would be
-   * read as empty values, or have text that isn’t part of them.
-   * @param {string} source Source.
-   * @returns {string | undefined} Output, or `undefined` if the source isn’t such an element.
-   */
-  const rewrite = (source) => {
-    const match = source.match(nonGlobalPattern);
-    const props = match?.[0] === source ? getPropsFromMatch(componentDef, match) : undefined;
-
-    return props && /** @type {string} */ (toBlock(normalizeProps(props)));
-  };
-
-  /**
-   * Create a node for an instance found in the document. A component written as a JSX element keeps
-   * its source, as there is more than one way to write it, e.g. with another attribute order or
+   * Create a node for an instance found in the document. A component written as a tag keeps its
+   * source, as there is more than one way to write it, e.g. with another attribute order or
    * quotes.
    * @param {Record<string, any>} props Field values.
    * @param {RegExpMatchArray} match Match.
@@ -79,7 +66,7 @@ export const createTransformer = ({ componentDef, CustomNode }) => {
   const createNode = (props, match) => {
     const node = new CustomNode(props);
 
-    if (jsx) {
+    if (writeWithSource) {
       [, node.__source] = match;
     }
 
@@ -94,15 +81,10 @@ export const createTransformer = ({ componentDef, CustomNode }) => {
   const exportNode = (node) => {
     if (isCustomNode(node)) {
       const { __props: props, __source: source } = /** @type {any} */ (node);
-      const output = toBlock(normalizeProps(props ?? {}));
+      const values = normalizeProps(props ?? {});
 
-      const rewritten = source
-        ? getOrCreate(rewrittenSources, node, () => rewrite(source))
-        : undefined;
-
-      // Keep the source as far as the values allow. They’re compared rather than the node marked as
-      // changed, so a source can’t stand for anything but the values, e.g. when pasted
-      return rewritten === undefined ? output : restoreSource({ output, source, rewritten });
+      // Only a component written as a tag has a source
+      return source && writeWithSource ? writeWithSource(values, source) : toBlock(values);
     }
 
     return null;

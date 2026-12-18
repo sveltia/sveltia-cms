@@ -142,7 +142,7 @@ export const TOOLBAR_MENU_ITEMS = [...INLINE_BUTTONS, 'image', 'table', 'hr', 'm
 
 /**
  * Get the format of the given field’s value, falling back to the `field_defaults.richtext` option.
- * MDX counts as Markdown; use `isMdxField()` to tell them apart. Only the RichText field type
+ * MDX counts as Markdown; use `getFieldSyntax()` to tell them apart. Only the RichText field type
  * supports the `format` option, as the Markdown field type, its alias, always holds Markdown.
  * @param {MarkdownField | RichTextField} fieldConfig Field configuration.
  * @returns {'markdown' | 'html'} Format.

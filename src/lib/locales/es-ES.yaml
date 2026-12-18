@@ -2062,13 +2062,13 @@ field_options: Opciones del campo
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Tipo de campo no admitido: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: La etiqueta {$tag} de la línea {$line} no está cerrada. Esto puede romper tu sitio.
   unopened_tag: La etiqueta {$tag} de la línea {$line} no tiene etiqueta de apertura. Esto puede romper tu sitio.
   split_tag: La etiqueta {$tag} de la línea {$line} y su etiqueta de cierre no están en el mismo párrafo, elemento de lista o cita. Pon cada una en una línea aparte, en el mismo lugar. Esto puede romper tu sitio.
-  unreadable: No se puede leer la sintaxis MDX de la línea {$line}. Esto puede romper tu sitio.
+  unreadable: No se puede leer la sintaxis de la línea {$line}. Esto puede romper tu sitio.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

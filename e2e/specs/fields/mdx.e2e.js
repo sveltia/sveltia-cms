@@ -48,7 +48,7 @@ test('keeps the MDX syntax in the body of an .mdx file when the text is edited',
   const editor = await openEntry(page, 'Hello');
   const body = editor.getByRole('textbox', { name: 'Body' });
 
-  await expect(body.locator('.mdx').first()).toContainText('import { Tabs, Tab }');
+  await expect(body.locator('.syntax-node').first()).toContainText('import { Tabs, Tab }');
   await moveCaretToEnd(body.getByText('there', { exact: true }));
   await page.keyboard.type(' {now}');
   await saveEntry(editor);

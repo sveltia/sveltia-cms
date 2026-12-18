@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { convertImageToMdx } from './image-mdx.js';
+import { convertImageToMdx } from './image.js';
 
 describe('convertImageToMdx()', () => {
   it('escapes the alt text of a Markdown image', () => {

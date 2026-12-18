@@ -2158,13 +2158,13 @@ field_options: Параметры поля
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Неподдерживаемый тип поля: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: Тег {$tag} в строке {$line} не закрыт. Это может нарушить работу сайта.
   unopened_tag: У тега {$tag} в строке {$line} нет открывающего тега. Это может нарушить работу сайта.
   split_tag: Тег {$tag} в строке {$line} и его закрывающий тег находятся не в одном абзаце, элементе списка или цитате. Поместите каждый из них на отдельную строку в одном и том же месте. Это может нарушить работу сайта.
-  unreadable: Не удаётся прочитать синтаксис MDX в строке {$line}. Это может нарушить работу сайта.
+  unreadable: Не удаётся прочитать синтаксис в строке {$line}. Это может нарушить работу сайта.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

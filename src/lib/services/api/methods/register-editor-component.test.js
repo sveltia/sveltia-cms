@@ -323,6 +323,30 @@ describe('CMS.registerEditorComponent()', () => {
     expect(preloadImmutable).toHaveBeenCalledOnce();
   });
 
+  describe('components written as tags of a syntax', () => {
+    const definition = {
+      id: 'tag-component',
+      fields: [{ name: 'title' }],
+      tag: { syntax: 'hugo', name: 'note', variant: '%', positional: ['title'] },
+    };
+
+    test('takes the `tag` option in place of the pattern, for a syntax not registered yet', async () => {
+      expect(() => registerEditorComponent(/** @type {any} */ (definition))).not.toThrow();
+      expect(
+        (await import('$lib/services/api/registries')).customComponentRegistry.get('tag-component'),
+      ).toBe(definition);
+    });
+
+    test('rejects `tag` along with `jsx`, and an invalid positional field', () => {
+      expect(() =>
+        registerEditorComponent(/** @type {any} */ ({ ...definition, jsx: { name: 'Note' } })),
+      ).toThrow('definition.jsx');
+      expect(() =>
+        registerEditorComponent(/** @type {any} */ ({ ...definition, fields: [{ name: 'a' }] })),
+      ).toThrow('positional');
+    });
+  });
+
   describe('components written as JSX elements', () => {
     const definition = { id: 'jsx-component', fields: [], jsx: { name: 'Tabs.Item' } };
 

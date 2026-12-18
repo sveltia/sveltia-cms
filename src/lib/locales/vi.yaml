@@ -2046,13 +2046,13 @@ field_options: Tùy chọn trường
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Loại trường không được hỗ trợ: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: Thẻ {$tag} ở dòng {$line} chưa được đóng. Điều này có thể làm hỏng trang web của bạn.
   unopened_tag: Thẻ {$tag} ở dòng {$line} không có thẻ mở. Điều này có thể làm hỏng trang web của bạn.
   split_tag: Thẻ {$tag} ở dòng {$line} và thẻ đóng của nó không nằm trong cùng một đoạn văn, mục danh sách hoặc khối trích dẫn. Hãy đặt mỗi thẻ trên một dòng riêng, ở cùng một nơi. Điều này có thể làm hỏng trang web của bạn.
-  unreadable: Không thể đọc cú pháp MDX ở dòng {$line}. Điều này có thể làm hỏng trang web của bạn.
+  unreadable: Không thể đọc cú pháp ở dòng {$line}. Điều này có thể làm hỏng trang web của bạn.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

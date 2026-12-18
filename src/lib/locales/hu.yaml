@@ -2062,13 +2062,13 @@ field_options: Mezőbeállítások
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Nem támogatott mezőtípus: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: '{$line}. sor: a címke ({$tag}) nincs lezárva. Ez hibát okozhat a webhelyen.'
   unopened_tag: '{$line}. sor: a címkéhez ({$tag}) nincs nyitócímke. Ez hibát okozhat a webhelyen.'
   split_tag: '{$line}. sor: a címke ({$tag}) és a zárócímkéje nem ugyanabban a bekezdésben, listaelemben vagy idézetben van. Tedd mindkettőt külön sorba, ugyanazon a helyen. Ez hibát okozhat a webhelyen.'
-  unreadable: '{$line}. sor: az MDX-szintaxis nem olvasható. Ez hibát okozhat a webhelyen.'
+  unreadable: '{$line}. sor: a szintaxis nem olvasható. Ez hibát okozhat a webhelyen.'
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

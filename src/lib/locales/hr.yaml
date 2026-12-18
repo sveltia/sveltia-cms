@@ -2121,13 +2121,13 @@ field_options: Opcije polja
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Nepodržana vrsta polja: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: Oznaka {$tag} u retku {$line} nije zatvorena. To može pokvariti vaše web-mjesto.
   unopened_tag: Oznaka {$tag} u retku {$line} nema početnu oznaku. To može pokvariti vaše web-mjesto.
   split_tag: Oznaka {$tag} u retku {$line} i njezina završna oznaka nisu u istom odlomku, stavci popisa ili citatu. Stavite svaku u zaseban redak, na istom mjestu. To može pokvariti vaše web-mjesto.
-  unreadable: MDX sintaksu u retku {$line} nije moguće pročitati. To može pokvariti vaše web-mjesto.
+  unreadable: Sintaksu u retku {$line} nije moguće pročitati. To može pokvariti vaše web-mjesto.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English

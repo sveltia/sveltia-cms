@@ -5,9 +5,10 @@ import { fromJS, isList } from 'immutable';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { getImageComponentDefs } from '$lib/services/contents/fields/rich-text/components/image';
-import { resolveJsxComponent } from '$lib/services/contents/fields/rich-text/components/jsx';
 import { getMoreComponentDef } from '$lib/services/contents/fields/rich-text/components/more';
+import { resolveTagComponent } from '$lib/services/contents/fields/rich-text/components/tag-components';
 import { IMAGE_OR_LINKED_IMAGE_REGEX } from '$lib/services/contents/fields/rich-text/constants';
+import { mdxEditorSyntax } from '$lib/services/contents/fields/rich-text/syntaxes/mdx';
 import { expectLinearTime } from '$lib/test/complexity';
 
 import {
@@ -711,12 +712,13 @@ describe('buildMarkdownWithPreviews', () => {
       const { markdown } = buildMarkdownWithPreviews(
         'import A from "a"\n\n<A><Note>{b}</Note></A>',
         [def],
-        { format: 'markdown', isMdx: true },
+        { format: 'markdown', syntax: mdxEditorSyntax },
       );
 
       expect(markdown).toBe('\n\n<aside>{b}</aside>');
       expect(
-        buildMarkdownWithPreviews(undefined, [def], { format: 'markdown', isMdx: true }).markdown,
+        buildMarkdownWithPreviews(undefined, [def], { format: 'markdown', syntax: mdxEditorSyntax })
+          .markdown,
       ).toBe('');
     });
 
@@ -727,7 +729,7 @@ describe('buildMarkdownWithPreviews', () => {
 
   describe('with components written as JSX elements', () => {
     const defs = /** @type {any[]} */ ([
-      resolveJsxComponent(
+      resolveTagComponent(
         /** @type {any} */ ({
           id: 'card',
           jsx: { name: 'Card' },
@@ -740,7 +742,7 @@ describe('buildMarkdownWithPreviews', () => {
           toPreview: ({ title, children = '' }) => `<b>${title}</b>\n\n${children}`,
         }),
       ),
-      resolveJsxComponent(
+      resolveTagComponent(
         /** @type {any} */ ({ id: 'note', jsx: { name: 'Note' }, fields: [{ name: 'a' }] }),
       ),
     ]);
@@ -750,14 +752,47 @@ describe('buildMarkdownWithPreviews', () => {
         buildMarkdownWithPreviews(
           '<Card title="a">\n\nb\n\n<Card title="c" />\n\n</Card>\n\n<Card {...d} />',
           defs,
-          { isMdx: true },
+          { syntax: mdxEditorSyntax },
         ).markdown,
       ).toBe('<b>a</b>\n\nb\n\n<b>c</b>\n\n\n\n<code>&#60;Card &#47;&#62;</code>');
     });
 
     it('shows a component without `toPreview` like any other MDX syntax', () => {
-      expect(buildMarkdownWithPreviews('<Note a="b" />', defs, { isMdx: true }).markdown).toBe(
-        '<code>&#60;Note &#47;&#62;</code>',
+      expect(
+        buildMarkdownWithPreviews('<Note a="b" />', defs, { syntax: mdxEditorSyntax }).markdown,
+      ).toBe('<code>&#60;Note &#47;&#62;</code>');
+    });
+  });
+
+  describe('with a syntax other than MDX', () => {
+    /** @type {any} */
+    const syntax = {
+      name: 'liquid',
+      startCharacters: '{',
+      readToken: (/** @type {string} */ text, /** @type {number} */ index) => {
+        const match = /\{\{.*?\}\}/y.exec(text.slice(index));
+
+        return match ? { type: 'expression', start: index, end: index + match[0].length } : null;
+      },
+    };
+
+    it('shows its syntax as code, except the source of the components', () => {
+      const defs = [
+        {
+          id: 'note',
+          label: 'Note',
+          fields: [],
+          pattern: /\[note\](?<content>.*?)\[\/note\]/gs,
+          toBlock: ({ content }) => `[note]${content}[/note]`,
+          toPreview: ({ content }) => `<b>${content}</b>`,
+        },
+      ];
+
+      expect(
+        buildMarkdownWithPreviews('a {{ b }} [note]{{ c }}[/note]', defs, { syntax }).markdown,
+      ).toBe('a <code>&#123;&#123; b &#125;&#125;</code> <b>{{ c }}</b>');
+      expect(buildMarkdownWithPreviews('a {{ b }}', [], { syntax: undefined }).markdown).toBe(
+        'a {{ b }}',
       );
     });
   });
@@ -1366,7 +1401,7 @@ describe('buildMarkdownWithPreviews() with the More Tag', () => {
     const { markdown } = buildMarkdownWithPreviews(
       '<!--more-->\n\n{/* more */}',
       [getMoreComponentDef()],
-      { isMdx },
+      { syntax: isMdx ? mdxEditorSyntax : undefined },
     );
 
     expect(markdown).toBe(expected);

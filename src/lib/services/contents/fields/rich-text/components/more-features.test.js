@@ -4,10 +4,10 @@ import { getMoreFeatureOverrides } from '$lib/services/contents/fields/rich-text
 
 /**
  * Get the overrides for the given format, with mocks of the shared features.
- * @param {boolean} isMdx Whether the field holds MDX.
+ * @param {string} [moreTag] How a new tag is written in the syntax of the field.
  * @returns {any} Overrides and mocks.
  */
-const setUp = (isMdx) => {
+const setUp = (moreTag) => {
   const createNode = vi.fn();
   const handleImportAfterStartMatch = vi.fn(() => [true, 0]);
   const exportNode = vi.fn();
@@ -17,7 +17,7 @@ const setUp = (isMdx) => {
       createNode,
       transformer: /** @type {any} */ ({ handleImportAfterStartMatch, export: exportNode }),
     },
-    { isMdx },
+    { moreTag },
   );
 
   return { ...overrides, mocks: { createNode, handleImportAfterStartMatch, exportNode } };
@@ -25,7 +25,7 @@ const setUp = (isMdx) => {
 
 describe('getMoreFeatureOverrides() in MDX', () => {
   test('writes a new tag as an MDX comment', () => {
-    const { createNode, mocks } = setUp(true);
+    const { createNode, mocks } = setUp('{/* more */}');
 
     createNode();
 
@@ -33,7 +33,7 @@ describe('getMoreFeatureOverrides() in MDX', () => {
   });
 
   test('keeps a tag read from the content as written', () => {
-    const { createNode, mocks } = setUp(true);
+    const { createNode, mocks } = setUp('{/* more */}');
 
     createNode({ source: '<!--more-->' });
 
@@ -43,7 +43,7 @@ describe('getMoreFeatureOverrides() in MDX', () => {
 
 describe('getMoreFeatureOverrides() in Markdown', () => {
   test('leaves the MDX form as text', () => {
-    const { transformer, mocks } = setUp(false);
+    const { transformer, mocks } = setUp();
 
     /**
      * Import a line.
@@ -63,7 +63,7 @@ describe('getMoreFeatureOverrides() in Markdown', () => {
     ['<!-- more -->', '<!-- more -->'],
     [null, null],
   ])('writes %j as %j', (exported, expected) => {
-    const { transformer, mocks } = setUp(false);
+    const { transformer, mocks } = setUp();
 
     mocks.exportNode.mockReturnValue(exported);
 

@@ -6,7 +6,6 @@ import {
   getAvailableComponentDefs,
   getEditorComponentDefs,
   getEditorComponentNames,
-  getRootFieldName,
   getStaleExtraValueKeys,
   getToolbarButtons,
   getToolbarMenus,
@@ -22,6 +21,7 @@ vi.mock('$lib/services/contents/fields/rich-text/components/definitions', () => 
 }));
 vi.mock('$lib/services/contents/fields/rich-text/components/utils', () => ({
   supportsHTML: vi.fn(({ id }) => id !== 'x-youtube'),
+  supportsSyntax: vi.fn(({ tag }, syntax) => !tag || syntax?.name === tag.syntax),
 }));
 
 /** @type {any} */
@@ -225,13 +225,6 @@ describe('resolveAllowNestedComponents()', () => {
       field_defaults: { richtext: { allow_nested_components: 'exclude_self' } },
     });
     expect(resolveAllowNestedComponents(fieldConfig)).toBe('exclude_self');
-  });
-});
-
-describe('getRootFieldName()', () => {
-  test('extracts the root field name', () => {
-    expect(getRootFieldName('body:c55:content')).toBe('body');
-    expect(getRootFieldName('body')).toBe('body');
   });
 });
 

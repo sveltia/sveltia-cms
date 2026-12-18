@@ -2,7 +2,6 @@ import { $getSelection as getSelection } from 'lexical';
 
 import { createCustomNodeClass } from '$lib/components/contents/details/fields/rich-text/custom-node';
 import { isImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';
-import { convertImageToMdx } from '$lib/services/contents/fields/rich-text/components/image-mdx';
 import { getMoreFeatureOverrides } from '$lib/services/contents/fields/rich-text/components/more-features';
 import { collapseSelection } from '$lib/services/contents/fields/rich-text/components/node-selection';
 import { createTransformer } from '$lib/services/contents/fields/rich-text/components/transformers';
@@ -12,8 +11,10 @@ import { getOrCreate } from '$lib/services/utils/cache';
  * @import { LexicalNode } from 'lexical';
  * @import { Transformer } from '@lexical/markdown';
  * @import { TextEditorComponentInsertionContext } from '@sveltia/ui';
- * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
- * @import { JsxComponentOptions } from '$lib/types/public';
+ * @import {
+ * CmsEditorSyntax,
+ * ResolvedEditorComponentDefinition,
+ * } from '$lib/types/private';
  */
 
 /**
@@ -87,13 +88,14 @@ export class EditorComponent {
    * @param {ResolvedEditorComponentDefinition} componentDef Component definition passed with the
    * `CMS.registerEditorComponent()` API.
    * @param {object} [options] Options.
-   * @param {boolean} [options.isMdx] Whether the component is written in MDX, which the built-in
-   * image components have to escape some text for. The output of any other component is up to its
-   * developer.
-   * @param {(jsx: JsxComponentOptions) => void} [options.onImport] Function called when a component
-   * with the `jsx.import` option is inserted in a field holding MDX.
+   * @param {CmsEditorSyntax} [options.syntax] Syntax of the field the component is in, if any. It
+   * can add to the component being inserted, like the `import` statement MDX needs, and convert
+   * the built-in image components, which have to escape some text for it. The output of any other
+   * component is up to its developer.
+   * @param {(component: ResolvedEditorComponentDefinition) => void} [options.onInsert] Function
+   * called when a component is inserted, to let the syntax add to the field.
    */
-  constructor(componentDef, { isMdx = false, onImport } = {}) {
+  constructor(componentDef, { syntax, onInsert } = {}) {
     const features = getOrCreate(featureCacheMap, componentDef.id, () =>
       createLexicalNodeFeatures(componentDef),
     );
@@ -104,17 +106,15 @@ export class EditorComponent {
 
     Object.assign(this, { ...options, ...features });
 
-    const { jsx } = componentDef;
-
-    if (isMdx && jsx?.import && onImport) {
+    if (syntax?.onInsertComponent && onInsert) {
       Object.assign(this, {
         /**
-         * Create a new node, and add the `import` statement if it’s about to be inserted.
+         * Create a new node, and let the syntax add to the field if it’s about to be inserted.
          * @type {LexicalNodeFeatures['createNode']}
          */
         createNode: (props, context) => {
           if (context) {
-            onImport(jsx);
+            onInsert(componentDef);
           }
 
           return features.createNode(props, context);
@@ -123,10 +123,13 @@ export class EditorComponent {
     }
 
     if (componentDef.divider) {
-      Object.assign(this, getMoreFeatureOverrides(features, { isMdx }));
+      // Built on the instance, whose `createNode` may let the syntax add to the field
+      const base = /** @type {LexicalNodeFeatures} */ (/** @type {unknown} */ (this));
+
+      Object.assign(this, getMoreFeatureOverrides(base, { moreTag: syntax?.moreTag }));
     }
 
-    if (isMdx && isImageComponentId(componentDef.id)) {
+    if (syntax?.convertImage && isImageComponentId(componentDef.id)) {
       const { transformer } = features;
 
       // The features are shared with the fields holding Markdown, so leave them as they are
@@ -134,16 +137,18 @@ export class EditorComponent {
         transformer: {
           ...transformer,
           /**
-           * Export the node as MDX.
+           * Export the node in the syntax.
            * @param {LexicalNode} node Node.
-           * @returns {string | null} MDX, or `null` if the node is not an image.
+           * @returns {string | null} Source, or `null` if the node is not an image.
            */
           export: (node) => {
             const image = /** @type {(node: LexicalNode) => string | null} */ (transformer.export)(
               node,
             );
 
-            return image === null ? null : convertImageToMdx(image);
+            return image === null
+              ? null
+              : /** @type {NonNullable<typeof syntax.convertImage>} */ (syntax.convertImage)(image);
           },
         },
       });

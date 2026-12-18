@@ -1,5 +1,5 @@
 /**
- * @import { findMdxTokens } from '@sveltia/ui';
+ * @import { findSyntaxTokens } from '@sveltia/ui';
  * @import { ComponentType } from 'react';
  * @import { Component } from 'svelte';
  * @import { ImageEdit } from '$lib/services/assets/image-editor/geometry';
@@ -33,6 +33,7 @@
  * ImagePropertyOptions,
  * InlineEditorComponentDefinition,
  * JsxComponentOptions,
+ * TagComponentOptions,
  * ListFieldWithSubFields,
  * LocaleCode,
  * MediaField,
@@ -2475,8 +2476,8 @@
  */
 
 /**
- * Piece of MDX syntax, such as a JSX tag or an expression, found in Markdown by `findMdxTokens()`.
- * @typedef {ReturnType<typeof findMdxTokens>['tokens'][number]} MdxToken
+ * Piece of syntax, such as a tag or an expression, found in Markdown by `findSyntaxTokens()`.
+ * @typedef {ReturnType<typeof findSyntaxTokens>['tokens'][number]} SyntaxToken
  */
 
 /**
@@ -2935,14 +2936,34 @@
  */
 
 /**
+ * Syntax with the parts the CMS adds to it. `onInsertComponent` is public, so a syntax registered
+ * with `CMS.registerEditorSyntax()` can have it, while the other three are only for the built-in
+ * MDX syntax.
+ * @typedef {import('@sveltia/ui').TextEditorSyntax & {
+ * convertToMarkdown?: (markdown: string, excludedRanges?: [number, number][]) => string,
+ * convertImage?: (image: string) => string,
+ * moreTag?: string,
+ * onInsertComponent?: import('$lib/types/public').EditorSyntax['onInsertComponent'],
+ * }} CmsEditorSyntax
+ * Functions: `convertToMarkdown` converts a value with the syntax to Markdown for the preview, in
+ * place of the generic conversion; `convertImage` converts the Markdown or HTML of a built-in image
+ * component to the syntax; `moreTag` is how a new More Tag is written in a syntax without HTML
+ * comments, which is also only read as one there; `onInsertComponent` is called when a component is
+ * inserted from the toolbar, within the update that inserts it.
+ */
+
+/**
  * Editor component definition resolved with `getComponentDef()`. A pattern-based inline component
  * is converted to the shape of a field-based one without fields, with its own options kept in
- * `inlinePattern`. One written as a JSX element gets a `pattern`, `fromBlock` and `toBlock`. The
+ * `inlinePattern`. One written as a tag, with the `tag` option or the `jsx` shorthand, gets a
+ * `pattern`, `fromBlock` and `toBlock`, and its `tag` is always there, the `jsx` one resolved. The
  * built-in More Tag component has `divider`, to be shown as a divider rather than with its fields.
  * @typedef {EditorComponentDefinition & {
  * inlinePattern?: InlinePatternOptions,
  * jsx?: JsxComponentOptions,
+ * tag?: TagComponentOptions,
  * divider?: boolean,
+ * writeWithSource?: (props: Record<string, any>, source: string) => string,
  * }} ResolvedEditorComponentDefinition
  */
 

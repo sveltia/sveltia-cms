@@ -12,7 +12,7 @@
   import SelectAssetsDialog from '$lib/components/assets/browser/select-assets-dialog.svelte';
   import SelectionFeedbackDialogs from '$lib/components/contents/details/fields/file/selection-feedback-dialogs.svelte';
   import { EditorComponent } from '$lib/components/contents/details/fields/rich-text/custom-node-features';
-  import MdxWarning from '$lib/components/contents/details/fields/rich-text/mdx-warning.svelte';
+  import SyntaxWarning from '$lib/components/contents/details/fields/rich-text/syntax-warning.svelte';
   import { cmsConfig } from '$lib/services/config';
   import { getDraftEntryLocation } from '$lib/services/contents/draft/save/entry-path';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
@@ -31,23 +31,23 @@
     NODE_NAME_MAP,
   } from '$lib/services/contents/fields/rich-text';
   import { isImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';
-  import { importComponent } from '$lib/services/contents/fields/rich-text/components/jsx-import';
+  import { getRootFieldName } from '$lib/services/contents/fields/rich-text/components/utils';
   import { createImageInsertion } from '$lib/services/contents/fields/rich-text/image-insertion.svelte';
   import { getImageSrcFieldConfig } from '$lib/services/contents/fields/rich-text/image-uploads';
   import {
     getLinkSuggestions,
     hasLinkablePages,
   } from '$lib/services/contents/fields/rich-text/link-suggestions';
-  import { isMdxField } from '$lib/services/contents/fields/rich-text/mdx';
   import {
     getAvailableComponentDefs,
     getEditorComponentNames,
-    getRootFieldName,
     getStaleExtraValueKeys,
     getToolbarButtons,
     getToolbarMenus,
     resolveAllowNestedComponents,
   } from '$lib/services/contents/fields/rich-text/options';
+  import { updateStatements } from '$lib/services/contents/fields/rich-text/statements';
+  import { getFieldSyntax } from '$lib/services/contents/fields/rich-text/syntax';
   import { getCanonicalLocale, getDirection } from '$lib/services/contents/i18n';
   import { getAcceptedFileTypes } from '$lib/services/integrations/media-libraries/default';
   import { syncValues, watch } from '$lib/services/utils/state.svelte';
@@ -57,11 +57,10 @@
    * @import {
    * ImageInsertionOptions,
    * } from '$lib/services/contents/fields/rich-text/image-insertion.svelte';
-   * @import { FieldEditorProps } from '$lib/types/private';
+   * @import { FieldEditorProps, ResolvedEditorComponentDefinition } from '$lib/types/private';
    * @import {
    * EditorComponentDefinition,
    * ImageField,
-   * JsxComponentOptions,
    * MarkdownField,
    * RichTextField,
    * } from '$lib/types/public';
@@ -148,15 +147,17 @@
   const allowNestedComponents = $derived(resolveAllowNestedComponents(rootFieldConfig));
   const linkFormat = $derived(rootFieldConfig?.link_format ?? defaultConfig.link_format ?? 'url');
   const rootMultiline = $derived(rootFieldConfig?.multiline ?? defaultConfig.multiline ?? true);
-  // A field within an editor component can hold HTML, even if the root field holds MDX
-  const isMdx = $derived(
-    format !== 'html' &&
-      isMdxField({ fieldConfig: rootFieldConfig, keyPath, draft: entryDraft.current }),
+  // A field within an editor component can hold HTML, even if the root field holds a syntax
+  const syntax = $derived(
+    format === 'html'
+      ? undefined
+      : getFieldSyntax({ fieldConfig: rootFieldConfig, keyPath, draft: entryDraft.current }),
   );
   const components = $derived(
     getAvailableComponentDefs({
       fieldConfig,
       format,
+      syntax,
       allowNestedComponents,
       inEditorComponent,
       parentComponentNames,
@@ -164,15 +165,16 @@
       (def) =>
         /** @type {TextEditorComponent} */ (
           new EditorComponent(def, {
-            isMdx,
+            syntax,
             /**
-             * Add the `import` statement of a component being inserted to the field.
-             * @param {JsxComponentOptions} jsx Component options.
+             * Let the syntax add to the statements of the field a component being inserted, e.g.
+             * its `import` statement.
+             * @param {ResolvedEditorComponentDefinition} component Component.
              */
-            onImport: (jsx) => {
+            onInsert: (component) => {
               // There is no place for a statement in a single line of text
-              if (rootMultiline) {
-                importComponent({ jsx, draft: entryDraft.current, locale, keyPath });
+              if (rootMultiline && syntax) {
+                updateStatements({ syntax, component, draft: entryDraft.current, locale, keyPath });
               }
             },
           })
@@ -317,12 +319,13 @@
       Reset the editor when the configuration changes. It happens when fields are reordered or
       removed in a variable type list field. @see https://github.com/sveltia/sveltia-cms/issues/480
     -->
-    {#key JSON.stringify([fieldConfig, isMdx])}
+    {#key JSON.stringify([fieldConfig, syntax?.name])}
       <TextEditor
         bind:this={textEditor}
         lang={getCanonicalLocale(locale)}
         dir={getDirection(locale)}
-        format={isMdx ? 'mdx' : format}
+        {format}
+        {syntax}
         {modes}
         {buttons}
         {menus}
@@ -356,8 +359,8 @@
   {/await}
 </div>
 
-{#if isMdx && !readonly}
-  <MdxWarning value={inputValue} />
+{#if syntax && !readonly}
+  <SyntaxWarning value={inputValue} {syntax} />
 {/if}
 
 {#if srcFieldConfig}

@@ -16,6 +16,9 @@ vi.mock('./methods/register-custom-page', () => ({
 vi.mock('./methods/register-editor-component', () => ({
   registerEditorComponent: vi.fn(),
 }));
+vi.mock('./methods/register-editor-syntax', () => ({
+  registerEditorSyntax: vi.fn(),
+}));
 vi.mock('./methods/register-event-listener', () => ({
   registerEventListener: vi.fn(),
 }));
@@ -137,6 +140,10 @@ describe('CMS - supported methods', () => {
 
   test('registerEditorComponent method is accessible', () => {
     expect(typeof CMS.registerEditorComponent).toBe('function');
+  });
+
+  test('registerEditorSyntax method is accessible', () => {
+    expect(typeof CMS.registerEditorSyntax).toBe('function');
   });
 
   test('registerEventListener method is accessible', () => {

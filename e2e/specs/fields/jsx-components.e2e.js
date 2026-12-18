@@ -82,7 +82,9 @@ test('edits JSX elements with a form, also when they’re nested', async ({ cms,
   await expect(titles.nth(1)).toHaveValue('Inner');
   await expect(editor.getByRole('spinbutton', { name: 'Level' }).first()).toHaveValue('2');
   // Attributes the form doesn’t know are left as code
-  await expect(editor.locator('.mdx', { hasText: '<Callout {...props} />' })).toHaveCount(1);
+  await expect(editor.locator('.syntax-node', { hasText: '<Callout {...props} />' })).toHaveCount(
+    1,
+  );
 
   await expect(
     editor.getByRole('document', { name: 'Content Preview' }).locator('.callout'),
@@ -169,7 +171,7 @@ test('undoes the insertion and the import statement at once', async ({ cms, page
 
   const editor = await openEntry(page, 'Hello');
   const body = editor.getByRole('group', { name: /Body.*Field/ });
-  const statement = body.locator('.mdx', { hasText: 'import Callout' });
+  const statement = body.locator('.syntax-node', { hasText: 'import Callout' });
   const callout = body.getByRole('group', { name: 'Callout', exact: true });
 
   await moveCaretToEnd(body.getByRole('paragraph').getByText('Hello', { exact: true }));

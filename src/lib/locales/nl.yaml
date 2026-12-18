@@ -2062,13 +2062,13 @@ field_options: Veldopties
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Niet-ondersteund veldtype: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
   unclosed_tag: De tag {$tag} op regel {$line} is niet gesloten. Hierdoor kan je site kapotgaan.
   unopened_tag: De tag {$tag} op regel {$line} heeft geen openingstag. Hierdoor kan je site kapotgaan.
   split_tag: De tag {$tag} op regel {$line} en de bijbehorende sluittag staan niet in dezelfde alinea, hetzelfde lijstitem of hetzelfde citaat. Zet ze elk op een eigen regel, op dezelfde plek. Anders kan je site kapotgaan.
-  unreadable: De MDX-syntaxis op regel {$line} kan niet worden gelezen. Hierdoor kan je site kapotgaan.
+  unreadable: De syntaxis op regel {$line} kan niet worden gelezen. Hierdoor kan je site kapotgaan.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
