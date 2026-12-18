@@ -3,6 +3,7 @@
  * is an attribute, while the `children` field, if any, is the content between the tags.
  */
 
+import { findMdxTokens } from '@sveltia/ui';
 import equal from 'fast-deep-equal';
 
 import { convertImageValues } from '$lib/services/contents/fields/image/convert';
@@ -12,13 +13,13 @@ import {
   readSyntax,
   writeAttribute,
 } from '$lib/services/contents/fields/rich-text/components/jsx-attributes';
-import { readContent } from '$lib/services/contents/fields/rich-text/components/jsx-content';
 import {
   escapeText,
   unescapeText,
 } from '$lib/services/contents/fields/rich-text/components/jsx-text';
 
 /**
+ * @import { MdxToken } from '$lib/types/private';
  * @import { Field, JsxEditorComponentDefinition } from '$lib/types/public';
  */
 
@@ -39,6 +40,56 @@ import {
  * Name of the field holding the content between the tags.
  */
 export const CHILDREN_FIELD_NAME = 'children';
+
+/**
+ * Remove the blank lines around the content of a block element, and the indentation all of its
+ * lines have.
+ * @param {string} content Content between the tags.
+ * @returns {string} Content.
+ */
+const dedent = (content) => {
+  const lines = content
+    .replace(/^(?:[ \t]*\n)+/, '')
+    .trimEnd()
+    .split('\n');
+
+  const indent = Math.min(
+    ...lines.filter((line) => line.trim()).map((line) => line.search(/[^ \t]/)),
+  );
+
+  return indent > 0 && Number.isFinite(indent)
+    ? lines.map((line) => line.slice(indent)).join('\n')
+    : lines.join('\n');
+};
+
+/**
+ * Check if any of the given MDX syntax has a string over lines.
+ * @param {string} content Content between the tags.
+ * @param {MdxToken[]} tokens MDX syntax in the content.
+ * @returns {boolean} Result.
+ */
+const hasMultilineString = (content, tokens) =>
+  tokens.some(({ start, end }) =>
+    (content.slice(start, end).match(/"[^"]*"|'[^']*'|`[^`]*`/g) ?? []).some((string) =>
+      string.includes('\n'),
+    ),
+  );
+
+/**
+ * Read the content between the tags of a block element. The content can’t be restored if removing
+ * the indentation changes a string over lines, or if it has syntax that can’t be read.
+ * @param {string} content Content.
+ * @returns {string | undefined} Markdown, or `undefined` if it’s not the same as the content.
+ */
+export const readContent = (content) => {
+  const children = dedent(content);
+  const { tokens, errorIndex } = findMdxTokens(content);
+
+  return errorIndex !== undefined ||
+    (!content.includes(children) && hasMultilineString(content, tokens))
+    ? undefined
+    : children;
+};
 
 /**
  * Read an element.

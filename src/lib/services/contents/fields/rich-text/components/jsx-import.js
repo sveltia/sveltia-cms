@@ -3,12 +3,12 @@
  * MDX.
  */
 
+import { $createMdxNode as createMdxNode, $isMdxNode as isMdxNode } from '@sveltia/ui';
 import {
   $createParagraphNode as createParagraphNode,
   getNearestEditorFromDOMNode,
   $getRoot as getRoot,
   $isElementNode as isElementNode,
-  $parseSerializedNode as parseSerializedNode,
 } from 'lexical';
 
 import { getEntryDraftByElement } from '$lib/services/contents/draft/state.svelte';
@@ -21,17 +21,11 @@ import { getRootFieldName } from '$lib/services/contents/fields/rich-text/option
  */
 
 /**
- * Type of the node that holds a piece of MDX syntax in the Sveltia UI rich text editor.
- */
-const MDX_NODE_TYPE = 'sui-mdx';
-
-/**
  * Check if the given node is a block of `import` and `export` statements.
  * @param {LexicalNode | null} node Node.
  * @returns {node is LexicalNode} Result.
  */
-const isStatementNode = (node) =>
-  node?.getType() === MDX_NODE_TYPE && /^(?:import|export)\b/.test(node.getTextContent());
+const isStatementNode = (node) => isMdxNode(node) && node.isEsm();
 
 /**
  * Check if the given statements import or declare the given name. The name can also be in a string,
@@ -49,25 +43,6 @@ const hasName = (statements, name) =>
     .replace(/[\w$]+\s+as\s+/g, '')
     .split(/[^\w$]+/)
     .includes(name);
-
-/**
- * Create a node for a block of statements, the same way as it’s pasted.
- * @param {string} source Source.
- * @returns {LexicalNode} Node.
- */
-const createStatementNode = (source) =>
-  parseSerializedNode(
-    /** @type {any} */ ({
-      type: MDX_NODE_TYPE,
-      version: 1,
-      text: source,
-      mode: 'token',
-      format: 0,
-      detail: 0,
-      style: '',
-      $: { suiRawSyntax: source },
-    }),
-  );
 
 /**
  * Add an `import` statement to the top of the current rich text editor, after any existing ones,
@@ -103,12 +78,12 @@ export const addImportStatement = ({ name, import: statement }) => {
   }
 
   if (firstNode) {
-    firstNode.replace(createStatementNode(`${firstNode.getTextContent()}\n${source}`));
+    firstNode.replace(createMdxNode(`${firstNode.getTextContent()}\n${source}`));
 
     return;
   }
 
-  const paragraph = createParagraphNode().append(createStatementNode(source));
+  const paragraph = createParagraphNode().append(createMdxNode(source));
   const firstBlock = root.getFirstChild();
 
   if (firstBlock) {

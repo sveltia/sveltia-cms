@@ -97,6 +97,28 @@ test('edits JSX elements with a form, also when they’re nested', async ({ cms,
   );
 });
 
+test('edits an element with a blockquote or a table in a form, keeping them as written', async ({
+  cms,
+  page,
+}) => {
+  const body = [
+    "import Callout from '../callout.astro'",
+    ['<Callout title="Quoted">', '> {a\n>   + b}', '| {c \\| d} |\n| --- |', '</Callout>'].join(
+      '\n\n',
+    ),
+  ].join('\n\n');
+
+  await cms.start({ [PATH]: `${FRONT_MATTER}${body}\n` });
+
+  const editor = await openEntry(page, 'Hello');
+  const title = editor.getByRole('textbox', { name: 'Callout Title' });
+
+  await expect(title).toHaveValue('Quoted');
+  await title.fill('Edited');
+  await saveEntry(editor);
+  await expectFile(cms, PATH, `${FRONT_MATTER}${body.replace('Quoted', 'Edited')}\n`);
+});
+
 test('adds the import statement to the top when a component is inserted', async ({ cms, page }) => {
   await cms.start({ [PATH]: `${FRONT_MATTER}Hello\n` });
 

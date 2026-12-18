@@ -214,6 +214,12 @@ describe('Test getDefaultValueMap()', () => {
         '[&lt;img src=x onerror=alert(1)>]:',
       );
       expect(sanitize('&lt;&#xE002;&#57346;img src=x>')).toBe('&lt;img src=x>');
+      // Sveltia UI 0.104 uses noncharacters instead of private use characters
+      expect(sanitize('a \ufdd8{b}\ufdd9 \ufdd0\ufdefc \ufdcf\ufdf0')).toBe('a {b} c \ufdcf\ufdf0');
+      expect(sanitize('[&lt;\ufdd7img src=x onerror=alert(1)>]:')).toBe(
+        '[&lt;img src=x onerror=alert(1)>]:',
+      );
+      expect(sanitize('&lt;&#xFDD2;&#64976;img src=x>')).toBe('&lt;img src=x>');
       expect(sanitize('&lt;_Foo> &lt;$Foo> &lt;\u00c9a> 1 < 2')).toBe(
         '&lt;_Foo> &lt;$Foo> &lt;\u00c9a> 1 < 2',
       );

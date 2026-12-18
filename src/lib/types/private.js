@@ -1,4 +1,5 @@
 /**
+ * @import { findMdxTokens } from '@sveltia/ui';
  * @import { ComponentType } from 'react';
  * @import { Component } from 'svelte';
  * @import { ImageEdit } from '$lib/services/assets/image-editor/geometry';
@@ -2420,6 +2421,11 @@
  * Key to store the current values in the {@link EntryDraft}. Usually `currentValues`, but can be
  * `extraValues` to store extra values for a rich text editor component.
  * @typedef {'currentValues' | 'extraValues'} DraftValueStoreKey
+ */
+
+/**
+ * Piece of MDX syntax, such as a JSX tag or an expression, found in Markdown by `findMdxTokens()`.
+ * @typedef {ReturnType<typeof findMdxTokens>['tokens'][number]} MdxToken
  */
 
 /**

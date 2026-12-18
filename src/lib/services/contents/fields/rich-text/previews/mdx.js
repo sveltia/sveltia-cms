@@ -5,10 +5,7 @@ import { VOID_ELEMENTS } from '$lib/services/contents/fields/rich-text/previews/
 
 /**
  * @import { TextRange } from '$lib/services/contents/fields/rich-text/previews/syntax';
- */
-
-/**
- * @typedef {ReturnType<typeof findMdxTokens>['tokens'][number]} MdxToken
+ * @import { MdxToken } from '$lib/types/private';
  */
 
 /**

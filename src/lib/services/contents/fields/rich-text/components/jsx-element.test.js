@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fromJsxElement, toJsxElement } from './jsx-element.js';
+import { fromJsxElement, readContent, toJsxElement } from './jsx-element.js';
 
 /**
  * Component with a field of each kind.
@@ -150,5 +150,30 @@ describe('fromJsxElement() and toJsxElement()', () => {
     expect(fromJsxElement(source, BADGE)).toEqual(props);
     expect(toJsxElement(props, BADGE)).toBe(source);
     expect(toJsxElement({ children: 'a\n b' }, BADGE)).toBe('<Badge>a b</Badge>');
+  });
+});
+
+describe('readContent()', () => {
+  it.each([
+    ['\n\na\n\n', 'a'],
+    ['\n  a\n    b\n', 'a\n  b'],
+    ['\n> ```js\n> a\n> ```\nb\n', '> ```js\n> a\n> ```\nb'],
+    ['\n> > ~~~\n> > a\n> > ~~~~\n\n> b\n', '> > ~~~\n> > a\n> > ~~~~\n\n> b'],
+    ['\n````md\n> ```js\na\n````\n', '````md\n> ```js\na\n````'],
+    ['\n> {a\n> + b}\n', '> {a\n> + b}'],
+    ['\n# a <B c="d" />\n', '# a <B c="d" />'],
+    ['\n| {a \\| b} |\n', '| {a \\| b} |'],
+    ['\n{a | b}\n', '{a | b}'],
+    // The editor gives the content as written, with the markers of quotes and the escapes of
+    // tables, so it can be restored even where the syntax depends on them
+    ['\n## a <B\n  c="d"\n/>\n', '## a <B\n  c="d"\n/>'],
+    ['\n| {a \\| b} |\n| --- |\n', '| {a \\| b} |\n| --- |'],
+    ['\n> ```js\na\n```\n', '> ```js\na\n```'],
+  ])('reads %j', (content, children) => {
+    expect(readContent(content)).toBe(children);
+  });
+
+  it.each(['\n{a\n', '\n> {a\n+ b}\n', '\n  {`a\n    b`}\n'])('rejects %j', (content) => {
+    expect(readContent(content)).toBeUndefined();
   });
 });

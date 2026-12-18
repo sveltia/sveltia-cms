@@ -1068,8 +1068,8 @@ test.describe('preview sanitization', () => {
 
   const INJECTED_TAG = 'details open ontoggle="document.body.dataset.injected = 1"';
   // Characters the editor puts in the content while importing it, and removes afterward
-  const PLACEHOLDER = String.fromCharCode(0xe002);
-  const [MDX_START, MDX_END] = [String.fromCharCode(0xe008), String.fromCharCode(0xe009)];
+  const PLACEHOLDER = String.fromCharCode(0xfdd2);
+  const [MDX_START, MDX_END] = [String.fromCharCode(0xfdd8), String.fromCharCode(0xfdd9)];
 
   test.describe('turned off, with the placeholders of the editor in the URL', () => {
     test.use({ config: noteConfig({ sanitize_preview: false }) });
@@ -1190,7 +1190,8 @@ test.describe('preview sanitization', () => {
       cms,
       page,
     }) => {
-      // The editor hides MDX syntax as 4 letters for each character while importing it
+      // The editor hides MDX syntax as 4 letters for each character while importing it, after a
+      // random key that a link can’t know, so try it without and with a guessed one
       const letters = [...`<${INJECTED_TAG}>`]
         .map((char) => char.charCodeAt(0).toString(16).padStart(4, '0'))
         .join('')
@@ -1199,7 +1200,10 @@ test.describe('preview sanitization', () => {
       await expectNoInjection({
         cms,
         page,
-        body: `Start \u27e6${MDX_START}${letters}${MDX_END}\u27e7`,
+        body: [
+          `Start \u27e6${MDX_START}${letters}${MDX_END}\u27e7`,
+          `\u27e6${MDX_START}${'a'.repeat(32)}${letters}${MDX_END}\u27e7`,
+        ].join('\n\n'),
       });
     });
   });

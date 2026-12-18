@@ -13,15 +13,11 @@ import { createMatcher } from '$lib/services/utils/regex';
 
 /**
  * @import { JsxComponent } from '$lib/services/contents/fields/rich-text/components/jsx-element';
- * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
+ * @import { MdxToken, ResolvedEditorComponentDefinition } from '$lib/types/private';
  * @import {
  * CustomEditorComponentDefinition,
  * JsxEditorComponentDefinition,
  * } from '$lib/types/public';
- */
-
-/**
- * @typedef {ReturnType<typeof findMdxTokens>['tokens'][number]} MdxToken
  */
 
 /**

@@ -44,7 +44,31 @@ class MdxNode extends TextNode {
   static importJSON(json) {
     return new MdxNode('').updateFromJSON(json);
   }
+
+  /**
+   * Check if the node is a block of `import` and `export` statements.
+   * @returns {boolean} Result.
+   */
+  isEsm() {
+    return /^(?:import|export)\b/.test(this.getTextContent());
+  }
 }
+
+vi.mock(import('@sveltia/ui'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  /**
+   * Create a stand-in node.
+   * @param {string} source Source.
+   * @returns {any} Node.
+   */
+  $createMdxNode: (source) => new MdxNode(source),
+  /**
+   * Check if the given node is a stand-in node.
+   * @param {any} node Node.
+   * @returns {boolean} Result.
+   */
+  $isMdxNode: (node) => node instanceof MdxNode,
+}));
 
 /**
  * Stand-in for the node of a block component, which has no children.
