@@ -23,6 +23,16 @@ import { user } from '$lib/services/user/account.svelte';
  */
 
 /**
+ * What the service answers from `/version`.
+ * @typedef {object} ServiceInfo
+ * @property {string} site_id Site ID, which salts the password derivation.
+ * @property {string} package Name of the service’s package.
+ * @property {string} version Version of the service, e.g. `1.4.0`.
+ * @property {string[]} [sign_in_methods] Ways to sign in that the service offers now.
+ * @property {string} [sign_in_page] Layout of the sign-in page.
+ */
+
+/**
  * Major version of the Sveltia CMS Additions API this CMS works with.
  */
 const API_VERSION = 1;
@@ -81,20 +91,20 @@ const getOAuthConfig = () => ({
 });
 
 /**
- * Site IDs of the services this CMS has talked to, by service URL. A site’s ID doesn’t change, and
- * it salts every password derivation, so it’s only fetched once.
- * @type {Map<string, string>}
+ * What the services this CMS has talked to answered from `/version`, by service URL, kept as
+ * promises so a request already on its way is shared. It holds the site ID, which never changes and
+ * salts every password derivation, and the version, so the service is only asked once.
+ * @type {Map<string, Promise<ServiceInfo>>}
  */
 // eslint-disable-next-line svelte/prefer-svelte-reactivity
-const siteIds = new Map();
+const serviceInfos = new Map();
 
 /**
- * Get the service’s `/version` and make sure this CMS can work with it.
- * @returns {Promise<{ site_id: string, package: string, version: string,
- * sign_in_methods?: string[], sign_in_page?: string }>} Version info.
+ * Ask the service for its `/version` and make sure this CMS can work with it.
+ * @returns {Promise<ServiceInfo>} Version info.
  * @throws {Error} When the service uses an incompatible API or password derivation.
  */
-export const getServiceInfo = async () => {
+const fetchServiceInfo = async () => {
   const info = await fetchAdditions('/version');
 
   if (info?.api !== API_VERSION || info?.kdf !== KDF_VERSION) {
@@ -105,10 +115,38 @@ export const getServiceInfo = async () => {
     });
   }
 
-  siteIds.set(getAdditionsURL(), info.site_id);
   additionsAuth.serviceVersion = info.version ?? '';
 
   return info;
+};
+
+/**
+ * Get the service’s `/version`, which is only asked for once, unless a fresh answer is wanted.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.fresh] Whether to ask again, e.g. for the sign-in page, which lists
+ * what the service offers now.
+ * @returns {Promise<ServiceInfo>} Version info.
+ * @throws {Error} When the service can’t be reached, or uses an incompatible API or password
+ * derivation. It’s asked again the next time.
+ */
+export const getServiceInfo = ({ fresh = false } = {}) => {
+  const url = getAdditionsURL();
+  const cached = fresh ? undefined : serviceInfos.get(url);
+
+  if (cached) {
+    return cached;
+  }
+
+  const request = fetchServiceInfo();
+
+  serviceInfos.set(url, request);
+  request.catch(() => {
+    if (serviceInfos.get(url) === request) {
+      serviceInfos.delete(url);
+    }
+  });
+
+  return request;
 };
 
 /**
@@ -140,8 +178,7 @@ export const isServiceVersionAtLeast = (minVersion) =>
  * @returns {Promise<string>} Site ID.
  * @throws {Error} When the service can’t be reached, or uses an incompatible API.
  */
-export const getSiteId = async () =>
-  siteIds.get(getAdditionsURL()) ?? (await getServiceInfo()).site_id;
+export const getSiteId = async () => (await getServiceInfo()).site_id;
 
 /**
  * Load the ways to sign in that the service offers, and the layout of the sign-in page. Nothing but
@@ -150,7 +187,9 @@ export const getSiteId = async () =>
  */
 export const loadSignInMethods = async () => {
   try {
-    const { sign_in_methods: methods = [], sign_in_page: page } = await getServiceInfo();
+    const { sign_in_methods: methods = [], sign_in_page: page } = await getServiceInfo({
+      fresh: true,
+    });
 
     additionsAuth.signInMethods = methods.filter(
       (/** @type {string} */ method) => method !== 'password',
@@ -332,7 +371,7 @@ export const signInWithAdditions = async ({
   } catch (ex) {
     // The site ID may have changed, e.g. for a site deleted and added again while this page was
     // open, which makes every password look wrong; it’s read again for the next try
-    siteIds.delete(getAdditionsURL());
+    serviceInfos.delete(getAdditionsURL());
     throw ex;
   }
 
