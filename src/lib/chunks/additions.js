@@ -7,6 +7,7 @@
  */
 import { addMessages } from '@sveltia/i18n';
 
+import AuditPanel from '$lib/components/additions/admin/audit-panel.svelte';
 import ConnectionPanel from '$lib/components/additions/admin/connection-panel.svelte';
 import CredentialsPanel from '$lib/components/additions/admin/credentials-panel.svelte';
 import DomainsPanel from '$lib/components/additions/admin/domains-panel.svelte';
@@ -58,6 +59,7 @@ export const adminSections = [
     icon: 'key',
     component: CredentialsPanel,
   },
+  { key: 'audit', labelKey: 'additions.audit.title', icon: 'history', component: AuditPanel },
 ];
 
 export { default as UpdateInfobar } from '$lib/components/additions/admin/update-infobar.svelte';

@@ -625,6 +625,15 @@ additions:
     saved: The credentials have been saved.
     # {$service} is the service name, e.g. DeepL
     invalid_key: The API key for {$service} doesn’t look right.
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: Audit Log
+    date: Date
+    user: User
+    action: Action
+    target: Target
+    details: Details
+    empty: Nothing has been recorded yet.
   error:
     unauthenticated: Your session has expired. Please sign in again.
     wrong_admin_secret: The admin secret is wrong.

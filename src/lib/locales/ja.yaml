@@ -614,6 +614,15 @@ additions:
     saved: 認証情報を保存しました。
     # {$service} is the service name, e.g. DeepL
     invalid_key: '{$service} の API キーが正しくないようです。'
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: 監査ログ
+    date: 日時
+    user: ユーザー
+    action: 操作
+    target: 対象
+    details: 詳細
+    empty: まだ何も記録されていません。
   error:
     unauthenticated: セッションの有効期限が切れました。もう一度ログインしてください。
     wrong_admin_secret: 管理用シークレットが正しくありません。

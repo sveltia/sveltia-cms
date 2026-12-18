@@ -280,6 +280,7 @@ describe('dependencies', () => {
         'github',
         'connection',
         'credentials',
+        'audit',
       ]);
       expect(module.startSession).toBeTypeOf('function');
     }, 30_000);
