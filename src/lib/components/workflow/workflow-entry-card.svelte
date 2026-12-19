@@ -13,6 +13,7 @@
   import EntryThumbnail from '$lib/components/contents/shared/entry-thumbnail.svelte';
   import DeployStatusBadge from '$lib/components/workflow/deploy-status-badge.svelte';
   import ExternalReviewButton from '$lib/components/workflow/external-review-button.svelte';
+  import { getAdditions } from '$lib/services/app/additions';
   import { goto } from '$lib/services/app/navigation';
   import { isReadonly } from '$lib/services/config/readonly';
   import { getCollection, getCollectionLabel } from '$lib/services/contents/collection';
@@ -54,6 +55,9 @@
     onDelete = undefined,
     onPublish = undefined,
   } = $props();
+
+  // Sveltia CMS Additions, which tells whether the entry is scheduled to be published
+  const additions = $derived(getAdditions());
 
   const { collectionName, fileName, status, pullRequest } = $derived(entry.workflow);
   const deletion = $derived(status === 'pending_deletion');
@@ -165,6 +169,9 @@ a merged or read-only one, or one with no other stage to move to -->
         <span role="none" class="note">{_('workflow.deploying_deletion')}</span>
       {/if}
       <DeployStatusBadge state={deployState} />
+      {#if additions && !gone}
+        <additions.ScheduleBadge {entry} />
+      {/if}
     </div>
     <div role="none" class="actions">
       {#if collection && !gone}

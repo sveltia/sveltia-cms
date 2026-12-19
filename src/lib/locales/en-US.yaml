@@ -753,6 +753,45 @@ additions:
     delete_confirmation: Delete this comment? This can’t be undone.
     send_failed: The comment couldn’t be sent.
 
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: Schedule
+    reschedule: Reschedule
+    dialog_title: Schedule Publishing
+    dialog_description: The entry will be published at the time you choose, even if no one has the CMS open. If it’s saved again before then, the new version takes its place.
+    deletion_dialog_title: Schedule Deletion
+    deletion_dialog_description: The entry will be deleted at the time you choose, even if no one has the CMS open.
+    deletion_no_hooks: Event hooks for unpublishing don’t run when a deletion is carried out on schedule.
+    publish_at: Publish at
+    time_in_past: Choose a time in the future.
+    # {$field} is the label of the entry’s date field
+    set_date: Set {$field} to the publish time
+    date_not_saved: The entry is scheduled, but its date couldn’t be saved. Fix what the editor reports, then save it again.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: Unschedule and Move
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: This entry is scheduled to be published. Moving it to {$status} unschedules it.
+    move_and_unschedule: Move and Unschedule
+    unschedule: Unschedule
+    no_hooks: Event hooks for publishing don’t run when an entry is published on schedule.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: Scheduled for {$date}
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: Scheduled by {$name}
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: Scheduled
+      outdated: Schedule Out of Date
+      failed: Schedule Failed
+      held: Schedule on Hold
+      deletion_scheduled: Deletion Scheduled
+    outdated_description: The entry has changed since it was scheduled. Schedule it again to publish this version.
+    failed_description: The entry couldn’t be published on schedule. Schedule it again, or publish it now.
+    held_description: The entry wasn’t published, as the person who scheduled it can no longer publish entries. Schedule it again, or publish it now.
+    deletion_outdated_description: The deletion has changed since it was scheduled. Schedule it again to carry out this version.
+    deletion_failed_description: The deletion couldn’t be carried out on schedule. Schedule it again, or delete the entry now.
+    deletion_held_description: The deletion wasn’t carried out, as the person who scheduled it can no longer delete entries. Schedule it again, or delete the entry now.
+
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
   provided_by_admin: Provided by your administrator

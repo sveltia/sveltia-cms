@@ -3,6 +3,8 @@ import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { additionsSchedules } from '$lib/services/additions/schedules.svelte';
+import { getAdditions } from '$lib/services/app/additions';
 import { getCollection } from '$lib/services/contents/collection';
 import { getCollectionFile } from '$lib/services/contents/collection/files';
 import { deployments, deployPollTimedOut, productionSHA } from '$lib/services/deployments';
@@ -10,10 +12,15 @@ import { resolveEntryPreviewLink } from '$lib/services/deployments/control';
 import { pingURL } from '$lib/services/deployments/ping';
 import { openNewTab } from '$lib/services/utils/window';
 import { createMockEntry, initTestConfig } from '$lib/test/config';
+import { storeSchedule } from '$lib/test/schedules';
 
 import EntryStatusCell from './entry-status-cell.svelte';
 
 vi.mock('$lib/services/utils/window', () => ({ openNewTab: vi.fn() }));
+vi.mock('$lib/services/app/additions', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getAdditions: vi.fn(() => undefined),
+}));
 // Spy on the link resolution while still running it
 vi.mock('$lib/services/deployments/control', async (importOriginal) => {
   /** @type {typeof import('$lib/services/deployments/control')} */
@@ -156,6 +163,25 @@ describe('EntryStatusCell', () => {
         el.tagName.toLowerCase(),
       ),
     ).toEqual(['span', 'button']);
+  });
+
+  test('shows the schedule of an unpublished entry, with Sveltia CMS Additions', async () => {
+    const collection = /** @type {any} */ (getCollection('posts'));
+    const entry = /** @type {any} */ (createUnpublishedEntry('hello'));
+
+    entry.workflow.pullRequest = { ...entry.workflow.pullRequest, number: 7 };
+    vi.mocked(getAdditions).mockReturnValue(
+      /** @type {any} */ (await import('$lib/chunks/additions')),
+    );
+    storeSchedule({ head_sha: entry.workflow.pullRequest.headSHA });
+
+    try {
+      await render(EntryStatusCell, { collection, subPath: 'hello', entry });
+      await expect.element(page.getByText('Scheduled', { exact: true })).toBeVisible();
+    } finally {
+      additionsSchedules.items = {};
+      vi.mocked(getAdditions).mockReturnValue(undefined);
+    }
   });
 
   test('opens the deploy preview without passing the click on to the row', async () => {

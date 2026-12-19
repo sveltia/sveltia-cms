@@ -67,6 +67,9 @@
   {#if unpublishedEntry}
     <StatusBadge status={getEntryStage(unpublishedEntry, collection)} />
   {/if}
+  {#if unpublishedEntry && additions}
+    <additions.ScheduleBadge entry={unpublishedEntry} />
+  {/if}
   {#if showPreviewLink && entry}
     <!-- The row opens the entry editor on click, so the click is kept from reaching it. The
     button is out of the Tab order like the row’s checkbox: the grid’s arrow keys move from row to

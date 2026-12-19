@@ -17,6 +17,7 @@ const operations = createLazyMethods(workflowServices, (module) => module, [
   'updateWorkflowStatus',
   'publishWorkflowEntry',
   'publishReviewedEntry',
+  'prepareScheduledPublish',
   'discardWorkflowEntry',
   'discardWorkflowEntries',
   'deleteWorkflowEntries',
@@ -27,14 +28,15 @@ const operations = createLazyMethods(workflowServices, (module) => module, [
 
 /**
  * Operations on unpublished entries that are called as they are: saving an entry’s changes to its
- * pull request, moving it to another status and publishing it, in `save.js`, and discarding and
- * deleting entries, in `removal.js`.
+ * pull request, moving it to another status and publishing it, in `save.js`, getting it ready to be
+ * published later, in `prepare-schedule.js`, and discarding and deleting entries, in `removal.js`.
  */
 export const {
   saveWorkflowChanges,
   updateWorkflowStatus,
   publishWorkflowEntry,
   publishReviewedEntry,
+  prepareScheduledPublish,
   discardWorkflowEntry,
   discardWorkflowEntries,
   deleteWorkflowEntries,

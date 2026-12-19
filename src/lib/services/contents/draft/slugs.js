@@ -119,7 +119,7 @@ export const getSlugDirPath = (draft, locale) => {
  * Names of the DateTime field that holds an entry’s date, as inferred by Decap CMS.
  * @type {string[]}
  */
-const ENTRY_DATE_FIELD_NAMES = ['date', 'publishDate', 'publish_date'];
+export const ENTRY_DATE_FIELD_NAMES = ['date', 'publishDate', 'publish_date'];
 
 /**
  * Get the date/time parts that fill the date/time tags, e.g. `{{year}}`, in a new entry’s slug and

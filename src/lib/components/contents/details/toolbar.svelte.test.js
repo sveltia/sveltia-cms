@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 
 import { getConversationCount } from '$lib/services/additions/conversation.svelte';
 import { entryLocks, getLockKey } from '$lib/services/additions/locks.svelte';
+import { additionsSchedules } from '$lib/services/additions/schedules.svelte';
 import { loadAdditions } from '$lib/services/app/additions';
 import { allAssetFolders } from '$lib/services/assets/folders';
 import { backendName } from '$lib/services/backends';
@@ -24,6 +25,7 @@ import { entryEditorSettings } from '$lib/services/contents/editor/settings';
 import { sidebarSheetPanel } from '$lib/services/contents/editor/sidebar';
 import { deployPollTimedOut } from '$lib/services/deployments';
 import { recheckDeployments } from '$lib/services/deployments/poll';
+import { user } from '$lib/services/user/account.svelte';
 import { env } from '$lib/services/user/env.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { formatDate } from '$lib/services/utils/date';
@@ -44,6 +46,7 @@ import {
   setEntries,
 } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
+import { storeSchedule } from '$lib/test/schedules';
 import { getShownToastText, waitForToastsToHide } from '$lib/test/toast';
 
 import Toolbar from './toolbar.svelte';
@@ -1623,6 +1626,73 @@ describe('Toolbar', () => {
         .element(toolbar.getByRole('button', { name: 'Status: \u2068Ready\u2069' }))
         .toBeInTheDocument();
       await expect.element(toolbar.getByRole('button', { name: 'Publish Entry' })).toBeEnabled();
+      // Saving is part of the same control
+      expect(toolbar.getByRole('button', { name: 'Save' }).elements()).toHaveLength(0);
+    });
+
+    test('saves a ready entry with the button that publishes it otherwise', async () => {
+      const readyEntry = {
+        ...unpublishedEntry,
+        workflow: { ...unpublishedEntry.workflow, status: 'pending_publish' },
+      };
+
+      allUnpublishedEntries.current = [readyEntry];
+
+      const { entryDraft } = await renderExisting({ originalEntry: readyEntry });
+      const toolbar = page.getByRole('toolbar', { name: 'Primary' });
+
+      await expect.element(toolbar.getByRole('button', { name: 'Publish Entry' })).toBeEnabled();
+      entryDraft.current.currentValues._default.title = 'Changed';
+
+      const saveButton = toolbar.getByRole('button', { name: 'Save', exact: true });
+
+      await expect.element(saveButton).toBeEnabled();
+      expect(saveButton.elements()).toHaveLength(1);
+      await saveButton.click();
+      await vi.waitFor(() => expect(saveEntry).toHaveBeenCalledOnce());
+    });
+
+    test('offers to schedule a ready entry, and shows its schedule, with Sveltia CMS Additions', async () => {
+      const readyEntry = {
+        ...unpublishedEntry,
+        workflow: {
+          ...unpublishedEntry.workflow,
+          status: 'pending_publish',
+          pullRequest: { ...unpublishedEntry.workflow.pullRequest, number: 7, headSHA: 'abc' },
+        },
+      };
+
+      allUnpublishedEntries.current = [readyEntry];
+      cmsConfig.current = /** @type {any} */ ({
+        ...cmsConfig.current,
+        backend: { name: 'github', repo: 'me/site', auth_type: 'additions' },
+      });
+
+      const { account } = user;
+
+      user.account = /** @type {any} */ ({ role: 'editor' });
+      additionsSchedules.supported = true;
+      storeSchedule({ head_sha: 'abc' });
+
+      try {
+        await loadAdditions();
+        await renderExisting({ originalEntry: readyEntry });
+
+        const toolbar = page.getByRole('toolbar', { name: 'Primary' });
+
+        await expect.element(toolbar.getByText('Scheduled', { exact: true })).toBeVisible();
+        await toolbar
+          .getByRole('group', { name: /Publish/ })
+          .getByRole('button', { name: 'More Options' })
+          .click();
+        await page.getByRole('menuitem', { name: 'Reschedule' }).click();
+        await expect
+          .element(page.getByRole('dialog', { name: 'Schedule Publishing' }))
+          .toBeVisible();
+      } finally {
+        user.account = account;
+        Object.assign(additionsSchedules, { supported: false, items: {} });
+      }
     });
 
     test('keeps the status after the slug has been edited', async () => {

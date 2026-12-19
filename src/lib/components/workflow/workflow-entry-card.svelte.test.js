@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { additionsSchedules } from '$lib/services/additions/schedules.svelte';
+import { getAdditions } from '$lib/services/app/additions';
 import { mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { deployments, productionSHA } from '$lib/services/deployments';
 import { openNewTab } from '$lib/services/utils/window';
@@ -14,10 +16,15 @@ import {
   setEntries,
   TEST_IMAGE_URL,
 } from '$lib/test/config';
+import { storeSchedule } from '$lib/test/schedules';
 
 import WorkflowEntryCard from './workflow-entry-card.svelte';
 
 vi.mock('$lib/services/utils/window', () => ({ openNewTab: vi.fn() }));
+vi.mock('$lib/services/app/additions', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getAdditions: vi.fn(() => undefined),
+}));
 
 const fields = [{ name: 'title', widget: 'string' }];
 
@@ -158,6 +165,24 @@ describe('WorkflowEntryCard', () => {
 
     await page.getByRole('button', { name: 'Publish Entry' }).click();
     expect(onPublish).toHaveBeenCalledOnce();
+  });
+
+  test('shows the entry’s schedule, with Sveltia CMS Additions', async () => {
+    const entry = /** @type {any} */ (createEntry({ status: 'pending_publish' }));
+
+    entry.workflow.pullRequest = { ...entry.workflow.pullRequest, number: 7 };
+    vi.mocked(getAdditions).mockReturnValue(
+      /** @type {any} */ (await import('$lib/chunks/additions')),
+    );
+    storeSchedule({ head_sha: entry.workflow.pullRequest.headSHA });
+
+    try {
+      await render(WorkflowEntryCard, { entry });
+      await expect.element(page.getByText('Scheduled', { exact: true })).toBeVisible();
+    } finally {
+      additionsSchedules.items = {};
+      vi.mocked(getAdditions).mockReturnValue(undefined);
+    }
   });
 
   test('offers to discard the changes to a published entry', async () => {

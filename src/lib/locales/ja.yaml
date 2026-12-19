@@ -742,6 +742,45 @@ additions:
     delete_confirmation: このコメントを削除しますか？この操作は元に戻せません。
     send_failed: コメントを送信できませんでした。
 
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: 予約
+    reschedule: 予約を変更
+    dialog_title: 公開を予約
+    dialog_description: 誰も CMS を開いていなくても、指定した日時にエントリーが公開されます。それまでに再度保存された場合は、新しいバージョンが公開されます。
+    deletion_dialog_title: 削除を予約
+    deletion_dialog_description: 誰も CMS を開いていなくても、指定した日時にエントリーが削除されます。
+    deletion_no_hooks: 予約した削除では、公開取り消し時のイベントフックは実行されません。
+    publish_at: 公開日時
+    time_in_past: 未来の日時を選択してください。
+    # {$field} is the label of the entry’s date field
+    set_date: '{$field} を公開日時に設定'
+    date_not_saved: 予約しましたが、日付を保存できませんでした。エディターに表示された問題を修正してから、もう一度保存してください。
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: 予約を取り消して移動
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: このエントリーは公開が予約されています。{$status} に移動すると予約が取り消されます。
+    move_and_unschedule: 移動して予約を取り消す
+    unschedule: 予約を取り消す
+    no_hooks: 予約公開では、公開時のイベントフックは実行されません。
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: '{$date} に公開予定'
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: '{$name} が予約'
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: 予約済み
+      outdated: 予約が古くなっています
+      failed: 予約公開に失敗
+      held: 予約を保留中
+      deletion_scheduled: 削除予約済み
+    outdated_description: 予約後にエントリーが変更されました。このバージョンを公開するには、もう一度予約してください。
+    failed_description: エントリーを予定どおり公開できませんでした。もう一度予約するか、今すぐ公開してください。
+    held_description: 予約した人がエントリーを公開できなくなったため、公開されませんでした。もう一度予約するか、今すぐ公開してください。
+    deletion_outdated_description: 予約後に削除内容が変更されました。このバージョンで削除するには、もう一度予約してください。
+    deletion_failed_description: 予定どおりに削除できませんでした。もう一度予約するか、今すぐエントリーを削除してください。
+    deletion_held_description: 予約した人がエントリーを削除できなくなったため、削除されませんでした。もう一度予約するか、今すぐエントリーを削除してください。
+
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
   provided_by_admin: 管理者が設定済み

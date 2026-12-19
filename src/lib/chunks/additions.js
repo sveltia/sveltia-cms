@@ -77,6 +77,8 @@ export const adminSections = [
 ];
 
 export { default as UpdateInfobar } from '$lib/components/additions/admin/update-infobar.svelte';
+export { default as ScheduleBadge } from '$lib/components/additions/schedules/schedule-badge.svelte';
+export { default as ScheduleDialog } from '$lib/components/additions/schedules/schedule-dialog.svelte';
 export { default as ConversationPanel } from '$lib/components/additions/conversation/conversation-panel.svelte';
 export { default as EntryActivity } from '$lib/components/additions/locks/entry-activity.svelte';
 export { default as EntryLockInfobar } from '$lib/components/additions/locks/entry-lock-infobar.svelte';
@@ -98,6 +100,14 @@ export {
 } from '$lib/services/additions/conversation.svelte';
 export { sharedCredentials } from '$lib/services/additions/credentials.svelte';
 export { getDraftLockKey, getOthersLock, watchEntry } from '$lib/services/additions/locks.svelte';
+export { renewEntrySchedule } from '$lib/services/additions/schedule-renewal';
+export {
+  additionsSchedules,
+  cancelEntrySchedule,
+  canSchedule,
+  getEntrySchedule,
+  isSchedulePending,
+} from '$lib/services/additions/schedules.svelte';
 export { prepareSignIn, startSession } from '$lib/services/additions/session';
 export { additionsSetup } from '$lib/services/additions/setup.svelte';
 export { checkForUpdate } from '$lib/services/additions/site-settings';

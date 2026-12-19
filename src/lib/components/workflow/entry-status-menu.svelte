@@ -8,11 +8,13 @@
   import { Alert, Menu, MenuButton, MenuItemRadio, Toast } from '@sveltia/ui';
 
   import StatusBadge from '$lib/components/workflow/status-badge.svelte';
+  import UnscheduleDialog from '$lib/components/workflow/unschedule-dialog.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { env } from '$lib/services/user/env.svelte';
   import { WORKFLOW_STATUS_LABELS } from '$lib/services/workflow/constants';
   import { runWorkflowEditorAction } from '$lib/services/workflow/editor';
   import { updateWorkflowStatus } from '$lib/services/workflow/operations';
+  import { isUnscheduledByMove } from '$lib/services/workflow/schedule';
   import { getStageOfEntry, getStagesOfEntry } from '$lib/services/workflow/stages';
   import { canMoveToStatus } from '$lib/services/workflow/validate';
 
@@ -41,6 +43,13 @@
    * picked again to retry.
    */
   let itemsVersion = $state(0);
+  /**
+   * Stage the user has picked for an entry scheduled to be published, which moving it to cancels,
+   * while they’re asked whether to go ahead.
+   * @type {WorkflowStatus | undefined}
+   */
+  let unscheduleStatus = $state();
+  let showUnscheduleDialog = $state(false);
 
   // The stages the collection is configured with, and the one the entry is in. A pull request whose
   // label isn’t among the stages is shown in the nearest earlier one
@@ -54,11 +63,22 @@
   );
 
   /**
-   * Change the entry’s status, which updates the label and draft state on the pull request.
+   * Change the entry’s status, which updates the label and draft state on the pull request. Taking
+   * an entry scheduled to be published back for more work cancels the schedule, so the user is
+   * asked first.
    * @param {WorkflowStatus} newStatus New status.
+   * @param {object} [options] Options.
+   * @param {boolean} [options.confirmed] Whether the user has agreed to cancel the schedule.
    */
-  const changeStatus = async (newStatus) => {
+  const changeStatus = async (newStatus, { confirmed = false } = {}) => {
     if (newStatus === status || updating) {
+      return;
+    }
+
+    if (!confirmed && isUnscheduledByMove(entry, newStatus)) {
+      unscheduleStatus = newStatus;
+      showUnscheduleDialog = true;
+
       return;
     }
 
@@ -129,6 +149,18 @@
     {/snippet}
   </MenuButton>
 {/if}
+
+<UnscheduleDialog
+  bind:open={showUnscheduleDialog}
+  status={unscheduleStatus}
+  onOk={() => {
+    changeStatus(/** @type {WorkflowStatus} */ (unscheduleStatus), { confirmed: true });
+  }}
+  onCancel={() => {
+    // The menu item picked has checked itself, which is undone unless the move goes ahead
+    itemsVersion += 1;
+  }}
+/>
 
 <Toast bind:show={showErrorToast}>
   <Alert status="error">{errorMessage}</Alert>

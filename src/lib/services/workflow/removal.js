@@ -61,10 +61,12 @@ export const discardWorkflowEntry = async (entry) => {
 
   const additions = getAdditions();
 
-  // The rest only tidies up the comments kept by Sveltia CMS Additions
+  // The rest only tidies up what Sveltia CMS Additions keeps: the schedule and the comments
   if (!additions) {
     return;
   }
+
+  additions.cancelEntrySchedule(entry);
 
   const { collectionName, fileName } = entry.workflow;
   // A collection file is keyed by its name, as in the editor, while its `subPath` is the file path
@@ -328,6 +330,12 @@ export const deleteWorkflowEntry = async (
   // Every asset the reused pull request committed is now off its branch, or back as published
   if (existingEntry) {
     removeWorkflowAssets(branch);
+
+    // Nor is it to be published at a set time any more. A deletion scheduled already stands, and
+    // follows the removal to its new commit below
+    if (existingEntry.workflow.status !== 'pending_deletion') {
+      getAdditions()?.cancelEntrySchedule(existingEntry);
+    }
   }
 
   /**
@@ -346,7 +354,11 @@ export const deleteWorkflowEntry = async (
     });
 
   if (pullRequest.status === 'pending_deletion') {
-    return store(pullRequest);
+    const unpublishedEntry = store(pullRequest);
+
+    getAdditions()?.renewEntrySchedule(unpublishedEntry);
+
+    return unpublishedEntry;
   }
 
   // A reused pull request keeps the status it already had, so it still needs the switch. The

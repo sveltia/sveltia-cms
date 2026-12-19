@@ -30,7 +30,12 @@ import { createMockForkPullRequest } from '$lib/test/factories';
 import { classifyFiles, createCompanion, createEntry, workflowService } from '$lib/test/workflow';
 
 const { additions } = vi.hoisted(() => ({
-  additions: { deleteEntryComments: vi.fn(), moveEntryConversation: vi.fn() },
+  additions: {
+    cancelEntrySchedule: vi.fn(),
+    deleteEntryComments: vi.fn(),
+    moveEntryConversation: vi.fn(),
+    renewEntrySchedule: vi.fn(),
+  },
 }));
 
 vi.mock('$lib/services/app/additions', () => ({
@@ -387,6 +392,8 @@ describe('workflow/removal', () => {
       // Closing the pull request first would throw the pending changes away with no way back if
       // the replacement then failed
       expect(workflowService.discard).not.toHaveBeenCalled();
+      // Nor is the entry to be published at a set time any more
+      expect(additions.cancelEntrySchedule).toHaveBeenCalledWith(pending);
 
       expect(workflowService.savePullRequest).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -410,6 +417,18 @@ describe('workflow/removal', () => {
 
       // The entry list matches the removal against where the entry sits on the configured branch
       expect(entry.workflow.previousPaths).toEqual(['content/posts/hello.md']);
+    });
+
+    test('keeps the schedule of a pull request already pending deletion', async () => {
+      const pending = createEntry('cms/posts/hello', 'pending_deletion');
+
+      upsertUnpublishedEntry(pending);
+
+      const entry = await deleteWorkflowEntry(createPublishedEntry(), collection, undefined);
+
+      expect(additions.cancelEntrySchedule).not.toHaveBeenCalled();
+      // The removal was committed again, so the schedule follows it to the new commit
+      expect(additions.renewEntrySchedule).toHaveBeenCalledExactlyOnceWith(entry);
     });
 
     test('takes the new entries riding along in a reused pull request off its branch', async () => {
@@ -1115,6 +1134,8 @@ describe('workflow/removal', () => {
 
       expect(workflowService.discard).toHaveBeenCalledWith(entry.workflow.pullRequest);
       expect(allUnpublishedEntries.current).toEqual([]);
+      // Nothing is left to publish at a set time
+      expect(additions.cancelEntrySchedule).toHaveBeenCalledWith(entry);
       // It was never published, so its comments go with it
       expect(additions.deleteEntryComments).toHaveBeenCalledWith('posts/hello');
     });

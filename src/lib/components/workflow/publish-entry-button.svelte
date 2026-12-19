@@ -1,12 +1,26 @@
 <!--
   @component
-  Editor toolbar button to publish the entry being edited, shown once it’s ready to be published.
+  Editor toolbar button to save and publish the entry being edited, shown once it’s ready to be
+  published. It saves the entry while there are unsaved changes, as only what’s saved is published,
+  and publishes it otherwise, with the other action in the menu. With Sveltia CMS Additions, the
+  menu also offers to schedule publishing.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Alert, Button, ConfirmationDialog, Toast } from '@sveltia/ui';
+  import {
+    Alert,
+    Button,
+    ConfirmationDialog,
+    Menu,
+    MenuItem,
+    SplitButton,
+    Toast,
+  } from '@sveltia/ui';
+  import { matchesShortcuts } from '@sveltia/utils/events';
 
   import ExternalReviewButton from '$lib/components/workflow/external-review-button.svelte';
+  import SaveAndPublishMenuItem from '$lib/components/workflow/save-and-publish-menu-item.svelte';
+  import { getAdditions } from '$lib/services/app/additions';
   import { getCollection } from '$lib/services/contents/collection';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { getPublishAction, publishingBranches } from '$lib/services/workflow';
@@ -24,15 +38,34 @@
    * @property {UnpublishedEntry} entry Unpublished entry being edited.
    * @property {boolean} [disabled] Whether to disable the control.
    * @property {boolean} [modified] Whether the draft has unsaved changes. Publishing would merge
-   * the pull request as it stands and throw those changes away, so the control is disabled until
-   * they’re saved. It doesn’t apply to a removal, which has no content to publish.
+   * the pull request as it stands and throw those changes away, so the control saves them first.
+   * It doesn’t apply to a removal, which has no content to save or publish.
+   * @property {(options?: { publish?: boolean, skipCI?: boolean }) => Promise<boolean>} save
+   * Function that saves the draft, and publishes it as well if asked, resolving to whether it was
+   * saved.
+   * @property {string} [saveLabel] Label of the Save button, which says when a save is in progress.
+   * @property {boolean} [directPublish] Whether the changes can be saved and published in one go.
+   * @property {boolean} [directPublishBlocked] Whether that’s disabled, because an entry that would
+   * be published along with this one has to be reviewed.
    */
 
   const entryDraft = getEntryDraftContext();
 
   /** @type {Props} */
-  let { entry, disabled = false, modified = false } = $props();
+  let {
+    entry,
+    disabled = false,
+    modified = false,
+    save,
+    saveLabel = _('save'),
+    directPublish = false,
+    directPublishBlocked = false,
+  } = $props();
 
+  const SAVE_SHORTCUT = 'Accel+S';
+
+  /** @type {{ show: () => void } | undefined} */
+  let scheduleDialog = $state();
   let showPublishDialog = $state(false);
   let showErrorToast = $state(false);
   /** Message the error toast shows, which says why publishing has failed if it can. */
@@ -52,6 +85,52 @@
   const publishAction = $derived(
     getPublishAction(entry, getCollection(entry.workflow.collectionName)),
   );
+
+  const additions = $derived(getAdditions());
+  const schedulingOffered = $derived(!!additions?.canSchedule());
+  // A removal has nothing to save, and a merge in flight can’t take any more changes
+  const saveFirst = $derived(modified && !deletion && !publishing);
+  const buttonProps = $derived({
+    variant: /** @type {'primary'} */ ('primary'),
+    disabled: disabled || publishing,
+    ...(saveFirst
+      ? {
+          label: saveLabel,
+          keyShortcuts: SAVE_SHORTCUT,
+          /**
+           * Save the entry.
+           */
+          onclick: () => {
+            save();
+          },
+        }
+      : {
+          label: publishing && !deletion ? _('publishing') : dialogStrings.label,
+          'aria-label': dialogStrings.title,
+          /**
+           * Ask whether to publish the entry.
+           */
+          onclick: () => {
+            showPublishDialog = true;
+          },
+        }),
+  });
+
+  /**
+   * Keep the browser from offering to save the page when the shortcut is pressed with nothing to
+   * save, which the Save button would do if it were there.
+   * @param {KeyboardEvent} event `keydown` event.
+   */
+  const onkeydown = (event) => {
+    if (
+      publishAction === 'publish' &&
+      !deletion &&
+      !saveFirst &&
+      matchesShortcuts(event, SAVE_SHORTCUT)
+    ) {
+      event.preventDefault();
+    }
+  };
 
   /**
    * Publish the entry by merging the pull request, then go back to the entry list.
@@ -79,18 +158,45 @@
   };
 </script>
 
+<svelte:window {onkeydown} />
+
 {#if publishAction === 'publish'}
-  <Button
-    variant="primary"
-    label={publishing && !deletion ? _('publishing') : dialogStrings.label}
-    aria-label={dialogStrings.title}
-    disabled={disabled || (modified && !deletion) || publishing}
-    onclick={() => {
-      showPublishDialog = true;
-    }}
-  />
+  {#if !deletion || schedulingOffered}
+    <SplitButton {...buttonProps}>
+      {#snippet popup()}
+        <Menu>
+          {#if saveFirst && directPublish}
+            <SaveAndPublishMenuItem blocked={directPublishBlocked} {save} />
+          {:else if saveFirst}
+            <MenuItem label={dialogStrings.label} disabled />
+          {:else if !deletion}
+            <MenuItem label={_('save')} disabled />
+          {/if}
+          {#if schedulingOffered}
+            <MenuItem
+              label={_(
+                additions?.isSchedulePending(entry)
+                  ? 'additions.schedules.reschedule'
+                  : 'additions.schedules.schedule',
+              )}
+              disabled={saveFirst}
+              onclick={() => {
+                scheduleDialog?.show();
+              }}
+            />
+          {/if}
+        </Menu>
+      {/snippet}
+    </SplitButton>
+  {:else}
+    <Button {...buttonProps} />
+  {/if}
 {:else if publishAction === 'review'}
   <ExternalReviewButton {entry} {disabled} />
+{/if}
+
+{#if additions}
+  <additions.ScheduleDialog {entry} {save} bind:this={scheduleDialog} />
 {/if}
 
 <ConfirmationDialog

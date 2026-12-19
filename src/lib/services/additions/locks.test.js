@@ -431,6 +431,29 @@ describe('onSocketMessage', () => {
     ws.receive({ type: 'comments', key: 'posts/hello', count: 2 });
     expect(comments).toHaveBeenCalledWith({ type: 'comments', key: 'posts/hello', count: 2 });
   });
+
+  test('passes a message to every module that handles it, even when one fails', async () => {
+    const failing = vi.fn(() => {
+      throw new Error('Broken');
+    });
+
+    const other = vi.fn();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    onSocketMessage('connected', failing, 'first');
+    onSocketMessage('connected', other, 'second');
+
+    try {
+      await connectWithSnapshot();
+
+      expect(failing).toHaveBeenCalledOnce();
+      expect(other).toHaveBeenCalledWith({ type: 'connected' });
+      expect(error).toHaveBeenCalledWith(new Error('Broken'));
+    } finally {
+      onSocketMessage('connected', () => {}, 'first');
+      error.mockRestore();
+    }
+  });
 });
 
 describe('locks', () => {

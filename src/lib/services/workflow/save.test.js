@@ -35,6 +35,11 @@ import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/veri
 import { createMockForkPullRequest } from '$lib/test/factories';
 import { classifyFiles, createCompanion, createEntry, workflowService } from '$lib/test/workflow';
 
+const { additions } = vi.hoisted(() => ({
+  additions: { cancelEntrySchedule: vi.fn(), renewEntrySchedule: vi.fn() },
+}));
+
+vi.mock('$lib/services/app/additions', () => ({ getAdditions: vi.fn(() => additions) }));
 vi.mock('$lib/services/api/events');
 vi.mock('$lib/services/assets/info', () => ({ getAssetBlob: vi.fn() }));
 vi.mock('$lib/services/backends', () => ({ backend: { current: undefined } }));
@@ -874,6 +879,14 @@ describe('workflow/save', () => {
       );
 
       expect(results.savedEntries[0].id).toBe(existing.id);
+      // A publish scheduled with Sveltia CMS Additions follows the entry to the new commit
+      expect(additions.renewEntrySchedule).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          workflow: expect.objectContaining({
+            pullRequest: expect.objectContaining({ headSHA: 'def' }),
+          }),
+        }),
+      );
     });
 
     test('records the new entries of other collections committed along with the entry', async () => {
@@ -1098,6 +1111,84 @@ describe('workflow/save', () => {
         expect(workflowService.withdrawApproval).not.toHaveBeenCalled();
       });
 
+      test.each(['draft', 'pending_review'])(
+        'unschedules the publish of an entry moved from pending_publish to %s',
+        async (status) => {
+          const entry = createColleagueEntry('pending_publish');
+
+          await updateWorkflowStatus(entry, /** @type {any} */ (status));
+
+          expect(additions.cancelEntrySchedule).toHaveBeenCalledExactlyOnceWith(entry, {
+            required: true,
+          });
+          expect(additions.cancelEntrySchedule).toHaveBeenCalledAfter(workflowService.updateStatus);
+        },
+      );
+
+      test('unschedules an entry taken back from an earlier stage too', async () => {
+        await updateWorkflowStatus(createColleagueEntry('pending_review'), 'draft');
+
+        expect(additions.cancelEntrySchedule).toHaveBeenCalledOnce();
+      });
+
+      test('keeps the schedule of an entry that couldn’t be moved back', async () => {
+        workflowService.updateStatus.mockRejectedValueOnce(new Error('Rate limited'));
+
+        await expect(
+          updateWorkflowStatus(createColleagueEntry('pending_publish'), 'pending_review'),
+        ).rejects.toThrow('Rate limited');
+        expect(additions.cancelEntrySchedule).not.toHaveBeenCalled();
+      });
+
+      test('puts an entry back whose schedule can’t be canceled', async () => {
+        const entry = createColleagueEntry('pending_publish');
+
+        additions.cancelEntrySchedule.mockRejectedValueOnce(new Error('Offline'));
+
+        await expect(updateWorkflowStatus(entry, 'pending_review')).rejects.toThrow('Offline');
+        expect(
+          workflowService.updateStatus.mock.calls.map((/** @type {any[]} */ [, status]) => status),
+        ).toEqual(['pending_review', 'pending_publish']);
+        expect(getUnpublishedEntryByBranch(entry.workflow.pullRequest.branch)?.workflow).toEqual(
+          expect.objectContaining({
+            status: 'pending_publish',
+            pullRequest: expect.objectContaining({ status: 'pending_publish' }),
+          }),
+        );
+        expect(workflowService.withdrawApproval).not.toHaveBeenCalled();
+      });
+
+      test('reports the schedule even if the entry can’t be put back', async () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { updateStatus } = workflowService;
+        const implementation = updateStatus.getMockImplementation();
+
+        additions.cancelEntrySchedule.mockRejectedValueOnce(new Error('Offline'));
+        updateStatus.mockImplementation(
+          async (/** @type {any} */ pullRequest, /** @type {any} */ status) => {
+            if (status === 'pending_publish') {
+              throw new Error('Rate limited');
+            }
+
+            return { ...pullRequest, status };
+          },
+        );
+
+        await expect(
+          updateWorkflowStatus(createColleagueEntry('pending_publish'), 'pending_review'),
+        ).rejects.toThrow('Offline');
+        expect(consoleError).toHaveBeenCalledWith(new Error('Rate limited'));
+
+        updateStatus.mockImplementation(implementation);
+        consoleError.mockRestore();
+      });
+
+      test('keeps the schedule of an entry moved to pending_publish', async () => {
+        await updateWorkflowStatus(createColleagueEntry('pending_review'), 'pending_publish');
+
+        expect(additions.cancelEntrySchedule).not.toHaveBeenCalled();
+      });
+
       test('doesn’t withdraw an approval of the user’s own pull request', async () => {
         const entry = createColleagueEntry('pending_publish');
 
@@ -1278,6 +1369,8 @@ describe('workflow/save', () => {
       await publishWorkflowEntry(entry);
 
       expect(workflowService.publish).toHaveBeenCalledWith(entry.workflow.pullRequest);
+      // A publish scheduled for later has nothing left to do
+      expect(additions.cancelEntrySchedule).toHaveBeenCalledExactlyOnceWith(entry);
       expect(allUnpublishedEntries.current).toEqual([]);
 
       // The hooks bracket the merge

@@ -38,21 +38,44 @@ let connecting = false;
 /** Bumped on every disconnection, so a connection opened in the meantime is dropped. */
 const generation = createGeneration();
 /**
- * Handlers of the messages on the socket, by message type.
- * @type {Map<string, (message: any) => void>}
+ * Handlers of the messages on the socket, by message type, then by the module that handles it.
+ * @type {Map<string, Map<string, (message: any) => void>>}
  */
 // eslint-disable-next-line svelte/prefer-svelte-reactivity
 const socketListeners = new Map();
 
 /**
  * Handle a type of message the socket sends, e.g. `changed` for a lock or `comments` for a comment
- * count. Each type has one handler. The `snapshot` message comes first on every connection; the
- * `connected` type is sent after it, with no data, so a listener can catch up with what it missed.
+ * count. Each module has one handler of a type, which another call replaces. The `snapshot` message
+ * comes first on every connection; the `connected` type is sent after it, with no data, so a
+ * listener can catch up with what it missed.
  * @param {string} type Message type.
  * @param {(message: any) => void} handler Handler.
+ * @param {string} [owner] Module that handles it, so several can handle the same type, e.g.
+ * `connected`.
  */
-export const onSocketMessage = (type, handler) => {
-  socketListeners.set(type, handler);
+export const onSocketMessage = (type, handler, owner = '') => {
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  const handlers = socketListeners.get(type) ?? new Map();
+
+  handlers.set(owner, handler);
+  socketListeners.set(type, handlers);
+};
+
+/**
+ * Call the handlers of a message, each on its own.
+ * @param {any} message Message.
+ */
+const dispatch = (message) => {
+  socketListeners.get(message.type)?.forEach((handler) => {
+    // One module’s failure doesn’t keep the others from the message
+    try {
+      handler(message);
+    } catch (ex) {
+      // eslint-disable-next-line no-console
+      console.error(ex);
+    }
+  });
 };
 
 /**
@@ -79,10 +102,10 @@ const handleMessage = (message) => {
     }, STABLE_CONNECTION_TIME);
   }
 
-  socketListeners.get(message.type)?.(message);
+  dispatch(message);
 
   if (message.type === 'snapshot') {
-    socketListeners.get('connected')?.({ type: 'connected' });
+    dispatch({ type: 'connected' });
   }
 };
 

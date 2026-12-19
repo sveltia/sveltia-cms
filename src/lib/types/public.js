@@ -2783,6 +2783,13 @@
  * Default: `undefined`. See the
  * [documentation](https://sveltiacms.app/docs/deployments#disabling-automatic-deployments) for
  * details.
+ * @property {boolean} [rebuild_on_future_dates] Whether to rebuild the site when the date of an
+ * entry dated in the future comes, for a site builder that leaves such entries out until then, e.g.
+ * Hugo or Jekyll. It only works with `auth_type: additions`: [Sveltia CMS
+ * Additions](https://github.com/sveltia/sveltia-cms-additions) calls the deploy hook set in its
+ * shared credentials at each date. Default: `false`. See the
+ * [documentation](https://sveltiacms.app/docs/additions/scheduling#rebuilding-on-future-dates) for
+ * details.
  * @property {boolean | 'prefix' | 'suffix'} [prompt_commit_messages] Whether to ask the user for a
  * commit message every time changes are committed. If `true`, the user can replace the message
  * made from the `commit_messages` template, which the text box is filled in with. If `prefix` or

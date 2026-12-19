@@ -1,8 +1,13 @@
-import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { isMac } from '@sveltia/utils/events';
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
+import { additionsSchedules } from '$lib/services/additions/schedules.svelte';
+import { loadAdditions } from '$lib/services/app/additions';
 import { mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
+import { cmsConfig } from '$lib/services/config';
+import { user } from '$lib/services/user/account.svelte';
 import { openNewTab } from '$lib/services/utils/window';
 import { publishingBranches } from '$lib/services/workflow';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
@@ -14,6 +19,7 @@ import {
   initTestConfig,
 } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
+import { storeSchedule } from '$lib/test/schedules';
 import { waitForToastsToHide } from '$lib/test/toast';
 
 import PublishEntryButton from './publish-entry-button.svelte';
@@ -278,15 +284,112 @@ describe('PublishEntryButton', () => {
       );
   });
 
-  test('is disabled while the entry has unsaved changes', async () => {
-    await renderWithDraft(PublishEntryButton, {
-      draft: createMockDraft(),
-      props: { entry: createEntry('pending_publish'), modified: true },
+  describe('with saving', () => {
+    const menuButton = page.getByRole('button', { name: 'More Options' });
+    const saveButton = page.getByRole('button', { name: 'Save', exact: true });
+
+    /**
+     * Render the button.
+     * @param {Record<string, any>} [props] Props.
+     * @returns {Promise<{ save: import('vitest').Mock }>} Mock save function.
+     */
+    const renderButton = async (props = {}) => {
+      const save = vi.fn(async () => true);
+
+      await renderWithDraft(PublishEntryButton, {
+        draft: createMockDraft(),
+        props: { entry: createEntry('pending_publish'), save, ...props },
+      });
+
+      return { save };
+    };
+
+    /**
+     * Press the shortcut to save.
+     * @returns {boolean} Whether the browser’s own action has been prevented.
+     */
+    const pressSaveShortcut = () =>
+      !document.body.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 's',
+          code: 'KeyS',
+          [isMac() ? 'metaKey' : 'ctrlKey']: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+
+    test('saves the entry first while it has unsaved changes', async () => {
+      const { save } = await renderButton({ modified: true });
+
+      await expect
+        .element(page.getByRole('button', { name: 'Publish Entry' }))
+        .not.toBeInTheDocument();
+      await saveButton.click();
+      expect(save).toHaveBeenCalledExactlyOnceWith();
+
+      await menuButton.click();
+      await expect
+        .element(page.getByRole('menuitem', { name: 'Publish' }))
+        .toHaveAttribute('aria-disabled', 'true');
     });
 
-    await expect
-      .element(page.getByRole('button', { name: 'Publish Entry' }))
-      .toHaveAttribute('aria-disabled', 'true');
+    test('saves with the shortcut', async () => {
+      const { save } = await renderButton({ modified: true });
+
+      await expect.element(saveButton).toBeVisible();
+      expect(pressSaveShortcut()).toBe(true);
+      expect(save).toHaveBeenCalledOnce();
+    });
+
+    test('says when a save is in progress', async () => {
+      await renderButton({ modified: true, disabled: true, saveLabel: 'Saving…' });
+
+      await expect
+        .element(page.getByRole('button', { name: 'Saving…', exact: true }))
+        .toBeDisabled();
+    });
+
+    test('has nothing to save once the changes are saved', async () => {
+      const { save } = await renderButton();
+
+      await expect.element(page.getByRole('button', { name: 'Publish Entry' })).toBeEnabled();
+      // The browser doesn’t offer to save the page instead
+      expect(pressSaveShortcut()).toBe(true);
+      expect(save).not.toHaveBeenCalled();
+
+      await menuButton.click();
+      await expect
+        .element(page.getByRole('menuitem', { name: 'Save' }))
+        .toHaveAttribute('aria-disabled', 'true');
+    });
+
+    test('leaves the shortcut alone for a pending deletion', async () => {
+      await renderButton({ entry: createEntry('pending_deletion'), modified: true });
+
+      await expect.element(page.getByRole('button', { name: 'Delete Entry' })).toBeEnabled();
+      await expect.element(menuButton).not.toBeInTheDocument();
+      expect(pressSaveShortcut()).toBe(false);
+    });
+
+    test('saves and publishes in one go when direct publishing is enabled', async () => {
+      const { save } = await renderButton({ modified: true, directPublish: true });
+
+      await menuButton.click();
+      await page.getByRole('menuitem', { name: 'Save and Publish' }).click();
+      expect(save).toHaveBeenCalledExactlyOnceWith({ publish: true, skipCI: false });
+    });
+
+    test('says when direct publishing is blocked by a related entry', async () => {
+      await renderButton({ modified: true, directPublish: true, directPublishBlocked: true });
+      await menuButton.click();
+
+      await expect
+        .element(
+          page.getByRole('menuitem', { name: 'Save and Publish (Related Entries Need Review)' }),
+        )
+        .toHaveAttribute('aria-disabled', 'true');
+    });
   });
 
   test('blocks publishing an invalid entry', async () => {
@@ -347,5 +450,106 @@ describe('PublishEntryButton', () => {
     });
 
     expect(container.querySelector('button')).toBeNull();
+  });
+
+  describe('with Sveltia CMS Additions', () => {
+    /** @type {any} */
+    let originalConfig;
+
+    beforeEach(async () => {
+      originalConfig = cmsConfig.current;
+      cmsConfig.current = /** @type {any} */ ({
+        ...originalConfig,
+        backend: { name: 'github', repo: 'me/site', auth_type: 'additions' },
+      });
+      user.account = /** @type {any} */ ({ role: 'editor' });
+      Object.assign(additionsSchedules, { supported: true, items: {} });
+      await loadAdditions();
+    });
+
+    afterEach(() => {
+      cmsConfig.current = originalConfig;
+      user.account = undefined;
+      Object.assign(additionsSchedules, { supported: false, items: {} });
+    });
+
+    /**
+     * Render the button for an entry.
+     * @param {any} entry Entry.
+     * @param {Record<string, any>} [props] Other props.
+     * @returns {Promise<any>} Render result.
+     */
+    const renderButton = (entry, props = {}) =>
+      renderWithDraft(PublishEntryButton, {
+        draft: createEntryDraft(entry),
+        props: { entry, ...props },
+      });
+
+    const menuButton = page.getByRole('button', { name: 'More Options' });
+
+    test('offers to schedule the entry in the menu', async () => {
+      await renderButton(createEntry('pending_publish'));
+
+      await expect.element(page.getByRole('button', { name: 'Publish Entry' })).toBeEnabled();
+      await menuButton.click();
+      await page.getByRole('menuitem', { name: 'Schedule', exact: true }).click();
+
+      await expect.element(page.getByRole('dialog', { name: 'Schedule Publishing' })).toBeVisible();
+    });
+
+    test('offers to reschedule an entry that is scheduled', async () => {
+      const entry = createEntry('pending_publish', 'hello', { number: 7 });
+
+      storeSchedule();
+      await renderButton(entry);
+      await menuButton.click();
+
+      await expect.element(page.getByRole('menuitem', { name: 'Reschedule' })).toBeVisible();
+    });
+
+    test('offers to schedule a pending deletion', async () => {
+      await renderButton(createEntry('pending_deletion'));
+      await menuButton.click();
+      await page.getByRole('menuitem', { name: 'Schedule', exact: true }).click();
+
+      await expect.element(page.getByRole('dialog', { name: 'Schedule Deletion' })).toBeVisible();
+    });
+
+    test('doesn’t schedule an entry with unsaved changes', async () => {
+      await renderButton(createEntry('pending_publish'), { modified: true });
+      await menuButton.click();
+
+      await expect
+        .element(page.getByRole('menuitem', { name: 'Schedule', exact: true }))
+        .toHaveAttribute('aria-disabled', 'true');
+    });
+
+    test('has no menu for an entry that isn’t ready', async () => {
+      const { container } = await renderButton(createEntry('pending_review'));
+
+      expect(container.querySelector('button')).toBeNull();
+    });
+
+    test.each([
+      [
+        'the service can’t schedule',
+        () => {
+          additionsSchedules.supported = false;
+        },
+      ],
+      [
+        'the user is a viewer',
+        () => {
+          user.account = /** @type {any} */ ({ role: 'viewer' });
+        },
+      ],
+    ])('doesn’t offer to schedule when %s', async (_label, change) => {
+      change();
+      await renderButton(createEntry('pending_publish'));
+
+      await menuButton.click();
+      await expect.element(page.getByRole('menuitem', { name: 'Save' })).toBeVisible();
+      expect(page.getByRole('menuitem', { name: 'Schedule' }).elements()).toHaveLength(0);
+    });
   });
 });

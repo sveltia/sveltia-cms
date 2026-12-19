@@ -26,6 +26,7 @@
   import SaveConflictDialog from '$lib/components/contents/details/save-conflict-dialog.svelte';
   import EntryStatusMenu from '$lib/components/workflow/entry-status-menu.svelte';
   import PublishEntryButton from '$lib/components/workflow/publish-entry-button.svelte';
+  import SaveAndPublishMenuItem from '$lib/components/workflow/save-and-publish-menu-item.svelte';
   import { getAdditions } from '$lib/services/app/additions';
   import { goto, overlayTitle } from '$lib/services/app/navigation';
   import { saveProgress } from '$lib/services/backends/commit-progress';
@@ -61,6 +62,7 @@
   import {
     canSkipReviewAlong,
     checkPublishedVersion,
+    getPublishAction,
     getUnpublishedEntryByDraft,
     isDirectPublishAllowed,
     isDiscardableDraft,
@@ -241,6 +243,14 @@
         ...(unpublishedEntry?.workflow.companions ?? []),
       ]),
   );
+  // Whether the entry can be published from here, in which case the Save button is part of the
+  // control to publish it
+  const publishable = $derived(
+    !!unpublishedEntry &&
+      showPublishControl &&
+      getPublishAction(unpublishedEntry, collection) === 'publish',
+  );
+  const saveLabel = $derived(_(saving ? (publishing ? 'publishing' : 'saving') : 'save'));
   // The review prompt hands the entry over for review, or marks it ready when there’s no review
   const reviewDialogLabel = $derived(
     _(reviewStage === 'pending_publish' ? 'workflow.mark_as_ready' : 'workflow.send_for_review'),
@@ -290,16 +300,19 @@
    * once the user has been asked.
    * @param {boolean} [options.publish] Whether to publish the entry along with the save, bypassing
    * the review.
+   * @returns {Promise<boolean>} Whether the entry has been saved.
    */
   const save = async ({ skipCI = undefined, overwrite = false, publish = false } = {}) => {
     const draft = entryDraft.current;
 
     if (!collection || !draft) {
-      return;
+      return false;
     }
 
     saving = true;
     publishing = publish;
+
+    let saved = false;
 
     try {
       const outcome = await saveEntryDraftFlow({
@@ -313,6 +326,8 @@
       });
 
       if (outcome.type === 'saved') {
+        saved = true;
+
         if (outcome.statusError !== undefined) {
           showErrorDialog = true;
           errorMessage = outcome.statusError;
@@ -348,6 +363,8 @@
       saving = false;
       publishing = false;
     }
+
+    return saved;
   };
 </script>
 
@@ -394,6 +411,9 @@
   {#if !env.isSmallScreen}
     {@render overflowButtons()}
   {/if}
+  {#if unpublishedEntry && additions}
+    <additions.ScheduleBadge entry={unpublishedEntry} />
+  {/if}
   {#if unpublishedEntry && !locked}
     <EntryStatusMenu entry={unpublishedEntry} disabled={controlsDisabled} />
   {/if}
@@ -404,9 +424,9 @@
       {_(`save_progress.${phase}`, { values: { done, total, service } })}
     {/if}
   </span>
-  {#if locked}
+  {#if locked || publishable}
     <!-- Nothing to save: the entry is read-only, or shown for reference until the deletion is
-    carried out -->
+    carried out. Otherwise, the button to publish the entry comes with the one to save it -->
   {:else if skipCIConfigured.current && !useWorkflow}
     <SplitButton
       variant="primary"
@@ -435,7 +455,7 @@
     <!-- Saving keeps the entry as a draft for review, while the popup item publishes it now -->
     <SplitButton
       variant="primary"
-      label={_(saving ? (publishing ? 'publishing' : 'saving') : 'save')}
+      label={saveLabel}
       disabled={controlsDisabled || !modified}
       keyShortcuts="Accel+S"
       onclick={() => {
@@ -444,21 +464,14 @@
     >
       {#snippet popup()}
         <Menu>
-          <MenuItem
-            label={_(directPublishBlocked ? 'save_and_publish_needs_review' : 'save_and_publish')}
-            disabled={directPublishBlocked}
-            onclick={() => {
-              // A change published directly has to be deployed, whatever the `skip_ci` option says
-              save({ publish: true, skipCI: false });
-            }}
-          />
+          <SaveAndPublishMenuItem blocked={directPublishBlocked} {save} />
         </Menu>
       {/snippet}
     </SplitButton>
   {:else}
     <Button
       variant="primary"
-      label={_(saving ? 'saving' : 'save')}
+      label={saveLabel}
       disabled={controlsDisabled || !modified}
       keyShortcuts="Accel+S"
       onclick={() => {
@@ -467,7 +480,15 @@
     />
   {/if}
   {#if unpublishedEntry && showPublishControl}
-    <PublishEntryButton entry={unpublishedEntry} disabled={controlsDisabled} {modified} />
+    <PublishEntryButton
+      entry={unpublishedEntry}
+      disabled={controlsDisabled}
+      {modified}
+      {save}
+      {saveLabel}
+      {directPublish}
+      {directPublishBlocked}
+    />
   {/if}
   <MenuButton
     disabled={controlsDisabled}

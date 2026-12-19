@@ -16,6 +16,7 @@ import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { discardWorkflowEntry } from '$lib/services/workflow/removal';
 import { publishReviewedEntry, updateWorkflowStatus } from '$lib/services/workflow/save';
+import { isUnscheduledByMove } from '$lib/services/workflow/schedule';
 import { canMoveToStatus, canPublish } from '$lib/services/workflow/validate';
 import {
   createMockEntry,
@@ -48,6 +49,7 @@ vi.mock('$lib/services/workflow/removal', () => ({
   discardWorkflowEntries: vi.fn(),
   deleteWorkflowEntries: vi.fn(),
 }));
+vi.mock('$lib/services/workflow/schedule', () => ({ isUnscheduledByMove: vi.fn(() => false) }));
 vi.mock('$lib/services/workflow/validate', () => ({
   canMoveToStatus: vi.fn(() => true),
   canPublish: vi.fn(() => true),
@@ -183,6 +185,75 @@ describe('WorkflowPage', () => {
         timeout: 7000,
       })
       .toBe('true');
+  });
+
+  test('asks before taking back an entry scheduled to be published', async () => {
+    vi.mocked(isUnscheduledByMove).mockReturnValue(true);
+
+    try {
+      const { container } = await render(WorkflowPage);
+
+      await expect.poll(() => container.querySelectorAll('.card').length).toBe(5);
+
+      const card = /** @type {HTMLElement} */ (
+        [...container.querySelectorAll('.card')].find((el) => el.textContent?.includes('ready-1'))
+      );
+
+      const column = /** @type {HTMLElement} */ (
+        page.getByRole('list', { name: 'In Review' }).element()
+      );
+
+      dragTo(card, column);
+
+      const dialog = page.getByRole('alertdialog', { name: 'Unschedule and Move' });
+
+      await expect
+        .element(dialog)
+        .toMatchTextContent(/Moving it to \u2068In Review\u2069 unschedules it\./);
+      expect(updateWorkflowStatus).not.toHaveBeenCalled();
+      await dialog.getByRole('button', { name: 'Move and Unschedule' }).click();
+
+      await vi.waitFor(() =>
+        expect(updateWorkflowStatus).toHaveBeenCalledWith(
+          expect.objectContaining({ slug: 'ready-1' }),
+          'pending_review',
+        ),
+      );
+    } finally {
+      vi.mocked(isUnscheduledByMove).mockReturnValue(false);
+    }
+  });
+
+  test('moves nothing when the scheduled entry has gone meanwhile', async () => {
+    vi.mocked(isUnscheduledByMove).mockReturnValue(true);
+
+    try {
+      const { container } = await render(WorkflowPage);
+
+      await expect.poll(() => container.querySelectorAll('.card').length).toBe(5);
+
+      const card = /** @type {HTMLElement} */ (
+        [...container.querySelectorAll('.card')].find((el) => el.textContent?.includes('ready-1'))
+      );
+
+      dragTo(
+        card,
+        /** @type {HTMLElement} */ (page.getByRole('list', { name: 'Drafts' }).element()),
+      );
+
+      const dialog = page.getByRole('alertdialog', { name: 'Unschedule and Move' });
+
+      await expect.element(dialog).toBeVisible();
+      allUnpublishedEntries.current = allUnpublishedEntries.current.filter(
+        ({ slug }) => slug !== 'ready-1',
+      );
+      await dialog.getByRole('button', { name: 'Move and Unschedule' }).click();
+      await expect.element(dialog).not.toBeInTheDocument();
+
+      expect(updateWorkflowStatus).not.toHaveBeenCalled();
+    } finally {
+      vi.mocked(isUnscheduledByMove).mockReturnValue(false);
+    }
   });
 
   test('says what stands in the way of a status change', async () => {

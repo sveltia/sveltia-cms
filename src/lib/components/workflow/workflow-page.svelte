@@ -14,6 +14,7 @@
 
   import PageContainerMainArea from '$lib/components/common/page-container-main-area.svelte';
   import PageContainer from '$lib/components/common/page-container.svelte';
+  import UnscheduleDialog from '$lib/components/workflow/unschedule-dialog.svelte';
   import WorkflowEntryCard from '$lib/components/workflow/workflow-entry-card.svelte';
   import { announcedPageStatus } from '$lib/services/app/navigation';
   import { retainDeployPolling } from '$lib/services/deployments/poll';
@@ -40,6 +41,7 @@
   import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
   import { discardWorkflowEntry } from '$lib/services/workflow/removal';
   import { publishReviewedEntry, updateWorkflowStatus } from '$lib/services/workflow/save';
+  import { isUnscheduledByMove } from '$lib/services/workflow/schedule';
   import {
     boardStages,
     getStageOfEntry,
@@ -58,6 +60,14 @@
   // so the entry editor would then fail to open the entry
   /** @type {UnpublishedEntry | undefined} */
   let draggedEntry = $state.raw();
+  /**
+   * Column an entry scheduled to be published was dropped on, which moving it to cancels the
+   * schedule, while the user is asked whether to go ahead.
+   * @type {WorkflowStatus | undefined}
+   */
+  let unscheduleStatus = $state();
+  let showUnscheduleDialog = $state(false);
+
   /** @type {WorkflowStatus | undefined} */
   let dropTarget = $state();
   /**
@@ -249,6 +259,15 @@
 
     if (!canMoveToStatus({ entry, status })) {
       reportValidationErrors('workflow.status_change_blocked');
+
+      return;
+    }
+
+    // Taking an entry scheduled to be published back for more work cancels the schedule
+    if (isUnscheduledByMove(entry, status)) {
+      targetEntry = entry;
+      unscheduleStatus = status;
+      showUnscheduleDialog = true;
 
       return;
     }
@@ -462,6 +481,22 @@
 >
   {publishDialogStrings.message}
 </ConfirmationDialog>
+
+<UnscheduleDialog
+  bind:open={showUnscheduleDialog}
+  status={unscheduleStatus}
+  onOk={async () => {
+    const entry = getUnpublishedEntryById(targetEntry?.id);
+
+    if (entry) {
+      await runAction(
+        entry,
+        updateWorkflowStatus(entry, /** @type {WorkflowStatus} */ (unscheduleStatus)),
+        STATUS_UPDATE_MESSAGES,
+      );
+    }
+  }}
+/>
 
 <!-- The `id` makes the auto-hide timer restart when the message changes -->
 {#if toastMessage}

@@ -14,6 +14,7 @@ export {
   loadUnpublishedEntries,
   reloadUnpublishedEntries,
 } from '$lib/services/workflow/load';
+export { prepareScheduledPublish } from '$lib/services/workflow/prepare-schedule';
 export {
   deleteWorkflowEntries,
   discardWorkflowEntries,
