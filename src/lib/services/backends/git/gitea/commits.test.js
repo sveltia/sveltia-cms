@@ -1779,15 +1779,19 @@ describe('Gitea Commits Service', () => {
       expect(result[0]).toEqual({
         sha: 'abc123',
         message: 'Update Post “hello”',
+        // The CRLF line breaks are normalized
+        body: 'With a body',
         authorName: 'Alice',
         authorEmail: 'alice@example.com',
         authorAvatarURL: 'https://example.com/alice.png',
         authorLogin: 'alice',
         date: new Date('2024-06-01T12:00:00Z'),
       });
-      expect(result[1]).toEqual({
+      expect(result[1]).toStrictEqual({
         sha: 'def456',
         message: '',
+        // No message at all
+        body: undefined,
         authorName: 'Bob',
         authorEmail: 'bob@example.com',
         authorAvatarURL: 'https://example.com/bob.png',
@@ -1944,6 +1948,41 @@ describe('Gitea Commits Service', () => {
       expect(result[1].sha).toBe('oldest');
     });
 
+    test('keeps the body of a commit message without its trailers', async () => {
+      fetchAPIMock.mockResolvedValueOnce(
+        toResponse([
+          {
+            sha: 'abc123',
+            commit: {
+              message:
+                'Update Post “hello”\n\nFix the typos.\n\nAdd a summary.\n\n' +
+                'Co-authored-by: Ada <ada@example.com>\nSigned-off-by: Bea <bea@example.com>\n',
+              author: { name: 'Alice', email: 'alice@example.com' },
+              committer: { date: '2024-06-01T12:00:00Z' },
+            },
+            author: { avatar_url: '', login: 'alice' },
+          },
+          {
+            sha: 'def456',
+            commit: {
+              // Nothing but the headline
+              message: 'Update Post “hello”\n',
+              author: { name: 'Alice', email: 'alice@example.com' },
+              committer: { date: '2024-05-01T12:00:00Z' },
+            },
+            author: { avatar_url: '', login: 'alice' },
+          },
+        ]),
+      );
+
+      const result = await fetchFileCommits(['file.md']);
+
+      expect(result.map(({ message, body }) => ({ message, body }))).toStrictEqual([
+        { message: 'Update Post “hello”', body: 'Fix the typos.\n\nAdd a summary.' },
+        { message: 'Update Post “hello”', body: undefined },
+      ]);
+    });
+
     test('handles missing commit author fields gracefully', async () => {
       fetchAPIMock.mockResolvedValueOnce(
         toResponse([
@@ -1962,6 +2001,7 @@ describe('Gitea Commits Service', () => {
       expect(result[0]).toEqual({
         sha: 'no-author',
         message: '',
+        body: undefined,
         authorName: '',
         authorEmail: undefined,
         authorAvatarURL: undefined,

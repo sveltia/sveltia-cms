@@ -384,16 +384,24 @@ export const hasCustomParser = (file) => {
 /**
  * Parse raw content with given file details.
  * @param {BaseEntryListItem} entry Entry file list item.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.detached] Whether the content isn’t that of the file as it is now, e.g.
+ * an earlier version of it. Nothing is remembered about the file then, as a save would write it
+ * back the way the earlier version was written.
  * @returns {Promise<any>} Parsed content.
  * @throws {Error} When the content could not be parsed.
  */
-export const parseEntryFile = async ({ text = '', path, folder }) => {
+export const parseEntryFile = async ({ text = '', path, folder }, { detached = false } = {}) => {
   const resolved = resolveEntryFile({ path, folder });
   const { collection, collectionFile, isIndexFile } = resolved;
   let { format } = resolved;
+  // The parsers only remember something about a file whose path they’re given
+  const statePath = detached ? undefined : path;
 
-  // Forget what was read from an earlier version of the file
-  fileStates.delete(path);
+  if (!detached) {
+    // Forget what was read from an earlier version of the file
+    fileStates.delete(path);
+  }
 
   // Normalize line breaks. The leading whitespace is only dropped where it’s meaningless: the
   // content of a raw file, and the body of a file without front matter, keep theirs, e.g. an
@@ -428,12 +436,12 @@ export const parseEntryFile = async ({ text = '', path, folder }) => {
         isIndexFile,
         format: /** @type {FrontMatterFormat} */ (format),
         text,
-        path,
+        path: statePath,
       });
 
       // Remembered, so the file is saved back in the same format. A file without a front matter
       // block gets the default one, as a new file does
-      if (isDetected && hasFrontMatter) {
+      if (isDetected && hasFrontMatter && !detached) {
         updateFileState(path, { format: /** @type {FrontMatterFormat} */ (format) });
       }
 
@@ -444,7 +452,7 @@ export const parseEntryFile = async ({ text = '', path, folder }) => {
     const syntax = getFormatSyntax(format);
 
     if (syntax) {
-      return PARSERS[syntax](trimmedText, path);
+      return PARSERS[syntax](trimmedText, statePath);
     }
   } catch (/** @type {any} */ ex) {
     throw new Error(`${path} could not be parsed due to ${ex.name}: ${ex.message}`);

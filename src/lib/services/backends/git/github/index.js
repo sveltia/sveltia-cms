@@ -24,6 +24,7 @@ import {
   fetchBlob,
   fetchDirSHA,
   fetchFiles,
+  fetchFilesAtCommit,
   fetchFileText,
 } from '$lib/services/backends/git/github/files';
 import { getBaseURLs, repository } from '$lib/services/backends/git/github/repository';
@@ -124,6 +125,7 @@ export default {
   fetchDirSHA,
   commitChanges,
   fetchFileCommits,
+  fetchFilesAtCommit,
   triggerDeployment,
   fetchBranchHeadSHA,
   fetchDeployments,

@@ -2049,8 +2049,6 @@ entry_sidebar:
     title: इतिहास
     fetch_failed: इतिहास लोड नहीं हो सका।
     no_history: कोई इतिहास नहीं मिला।
-    # Button next to a commit that opens it on the Git hosting service
-    view_commit: कमिट देखें
 
   # Backlinks panel: shows entries referencing this entry
   backlinks:

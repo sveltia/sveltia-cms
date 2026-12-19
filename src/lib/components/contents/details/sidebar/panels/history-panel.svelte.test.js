@@ -1,12 +1,14 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { backend, backendName } from '$lib/services/backends';
+import { backendName } from '$lib/services/backends';
 import { getCommitMessagePromptMode } from '$lib/services/backends/commit-prompt';
 import { fetchEntryHistory } from '$lib/services/contents/entry/history';
-import { openNewTab } from '$lib/services/utils/window';
+import { fetchRevision } from '$lib/services/contents/entry/revisions/fetch';
+import { revisionsChunk } from '$lib/services/contents/entry/revisions-loader';
 import { createMockEntry } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
+import { getShownToastText, waitForToastsToHide } from '$lib/test/toast';
 
 import HistoryPanel from './history-panel.svelte';
 
@@ -14,7 +16,7 @@ vi.mock('$lib/services/contents/entry/history', () => ({
   fetchEntryHistory: vi.fn(),
   clearEntryHistoryCache: vi.fn(),
 }));
-vi.mock('$lib/services/utils/window', () => ({ openNewTab: vi.fn() }));
+vi.mock('$lib/services/contents/entry/revisions/fetch', () => ({ fetchRevision: vi.fn() }));
 
 vi.mock('$lib/services/backends/commit-prompt', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
@@ -99,12 +101,12 @@ describe('HistoryPanel', () => {
       'Real Kohei Jan 13, 2024, 10:00 AM',
     ]);
 
-    // The message headline comes first, shown in full and selectable to copy along with the rest
+    // The message headline comes first, shown in full
     const message = items.nth(0).element().querySelector('.message');
 
     expect(message).toHaveTextContent('Update “Hello”');
     expect(message).not.toHaveAttribute('title');
-    expect(message?.parentElement).toHaveClass('details', 'selectable-text');
+    expect(message?.parentElement).toHaveClass('details');
     expect(message?.querySelector('bdi')).not.toBeNull();
     expect(message?.nextElementSibling).toHaveClass('meta', 'secondary');
     expect(message?.nextElementSibling).toHaveTextContent('Melvin Jan 15, 2024, 10:00 AM');
@@ -116,7 +118,7 @@ describe('HistoryPanel', () => {
       'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=',
     );
     expect(items.nth(1).element().querySelector('.initials')).toHaveTextContent('E');
-    // The test backend has no repository to link to
+    // The commits are only linked to from the Revisions dialog
     expect(panel.getByRole('link').elements()).toHaveLength(0);
   });
 
@@ -146,35 +148,6 @@ describe('HistoryPanel', () => {
     );
     expect(item.element().querySelector('.message')).toBeNull();
     expect(item.element().querySelector('.meta')).not.toHaveClass('secondary');
-  });
-
-  test('links to the commits on the repository', async () => {
-    backendName.current = 'github';
-
-    // The repository info is filled in when the backend is initialized
-    const repository = /** @type {any} */ (backend.current?.repository);
-    const { commitBaseURL } = repository;
-
-    repository.commitBaseURL = 'https://github.com/me/site/commit';
-
-    vi.mocked(fetchEntryHistory).mockResolvedValue({
-      commits: [{ sha: 'abc', message: 'Add a post', authorName: 'Melvin', date: new Date() }],
-      loading: false,
-      error: false,
-    });
-
-    try {
-      await renderPanel();
-
-      const link = page.getByRole('link', { name: 'View Commit' });
-
-      // The button is described by the commit it opens
-      await expect.element(link).toHaveAccessibleDescription(/Add a post Melvin/);
-      await link.click();
-      expect(openNewTab).toHaveBeenCalledWith('https://github.com/me/site/commit/abc');
-    } finally {
-      repository.commitBaseURL = commitBaseURL;
-    }
   });
 
   test('reports an empty history or a failure', async () => {
@@ -239,5 +212,104 @@ describe('HistoryPanel', () => {
     resolvers[1](undefined);
     await expect.element(panel.getByText('Author of second')).toBeInTheDocument();
     expect(panel.getByText('Author of first').query()).toBeNull();
+  });
+
+  describe('Revisions dialog', () => {
+    const fields = [{ name: 'title', label: 'Title', widget: 'string' }];
+    const savedEntry = createMockEntry({ slug: 'hello', content: { _default: { title: 'Now' } } });
+
+    const commits = [
+      { sha: 'new', message: 'Update', authorName: 'Melvin', date: new Date('2024-01-15') },
+      { sha: 'old', message: 'Create', authorName: 'Elsie', date: new Date('2024-01-14') },
+    ];
+
+    /**
+     * Render the panel for an entry with a title, whose history has two commits.
+     * @returns {Promise<import('$lib/types/private').EntryDraft>} Draft.
+     */
+    const renderComparablePanel = async () => {
+      const draft = createMockDraft({
+        fields: /** @type {any} */ (fields),
+        values: { _default: { title: 'Now' } },
+        draft: { isNew: false, originalEntry: savedEntry },
+      });
+
+      await renderWithDraft(HistoryPanel, { draft });
+
+      return draft;
+    };
+
+    beforeEach(() => {
+      backendName.current = 'github';
+
+      vi.mocked(fetchEntryHistory).mockResolvedValue({ commits, loading: false, error: false });
+      vi.mocked(fetchRevision).mockImplementation(async ({ sha }) => ({
+        entry: createMockEntry({
+          slug: 'hello',
+          content: { _default: { title: sha === 'new' ? 'Now' : 'Before' } },
+        }),
+        files: {},
+        deleted: false,
+        unparsable: false,
+      }));
+    });
+
+    afterEach(() => {
+      backendName.current = undefined;
+    });
+
+    test('opens the Revisions dialog on the commit, and restores a revision', async () => {
+      const draft = await renderComparablePanel();
+      const buttons = page.getByRole('listitem').getByRole('button');
+
+      await expect.poll(() => buttons.elements().length).toBe(2);
+      // The button is named after the commit it opens
+      await expect.element(buttons.nth(1)).toHaveAccessibleName(/Create.*Elsie/);
+
+      await buttons.nth(1).click();
+
+      const dialog = page.getByRole('dialog', { name: 'Revisions of “\u2068Now\u2069”' });
+
+      await expect.element(dialog).toBeVisible();
+      // On the commit clicked, the first one
+      await expect
+        .element(dialog.getByText('This is the first revision of the entry.'))
+        .toBeVisible();
+      await expect.element(dialog.getByText('Elsie')).toBeVisible();
+      expect(fetchRevision).toHaveBeenCalledWith(expect.objectContaining({ sha: 'old' }));
+
+      await dialog.getByRole('button', { name: 'Restore This Revision' }).click();
+      await expect.element(dialog).not.toBeInTheDocument();
+      expect(draft.currentValues._default.title).toBe('Before');
+      await expect
+        .poll(() => getShownToastText('success'))
+        .toMatch(/The revision has been restored\. Save the entry to keep it\./);
+      await waitForToastsToHide();
+
+      // Opened again on another commit
+      await buttons.nth(0).click();
+      await expect.element(dialog.getByText('Current revision')).toBeVisible();
+      await expect.element(dialog.getByText('Melvin')).toBeVisible();
+    });
+
+    test('logs a failure to load the dialog', async () => {
+      const error = new Error('Failed to load the revisions chunk.');
+      const load = vi.spyOn(revisionsChunk, 'load').mockRejectedValueOnce(error);
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      try {
+        await renderComparablePanel();
+
+        const button = page.getByRole('listitem').first().getByRole('button');
+
+        await button.click();
+        await expect.poll(() => consoleError).toHaveBeenCalledWith(error);
+        expect(load).toHaveBeenCalledOnce();
+        expect(page.getByRole('dialog').query()).toBeNull();
+      } finally {
+        load.mockRestore();
+        consoleError.mockRestore();
+      }
+    });
   });
 });

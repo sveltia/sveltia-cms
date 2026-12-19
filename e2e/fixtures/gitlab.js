@@ -1045,8 +1045,11 @@ export class MockGitLab extends MockGitRepository {
 
     // A file’s path is a single, encoded segment, followed by `raw`
     if (method === 'GET' && resource === 'files' && rest[1] === 'raw') {
-      const ref = toRef(searchParams.get('ref') ?? this.branch);
-      const sha = this.refs.has(ref) ? this.getHead(ref).tree.get(rest[0]) : undefined;
+      const refName = searchParams.get('ref') ?? this.branch;
+      const ref = toRef(refName);
+      // Like the other endpoints, it takes a commit SHA as well as a branch name as the ref
+      const tree = this.refs.has(ref) ? this.getHead(ref).tree : this.getCommit(refName)?.tree;
+      const sha = tree?.get(rest[0]);
 
       return sha
         ? { json: this.blobs.get(sha) }

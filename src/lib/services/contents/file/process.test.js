@@ -284,7 +284,7 @@ describe('Test parseFileContent()', () => {
 
     expect(result).toEqual(mockContent);
     expect(errors).toHaveLength(0);
-    expect(parseEntryFile).toHaveBeenCalledWith(file);
+    expect(parseEntryFile).toHaveBeenCalledWith(file, { detached: false });
   });
 
   test('handles parsing errors', async () => {
@@ -3561,6 +3561,32 @@ describe('Test array file entries', () => {
 
       expect(entries.map(({ slug }) => slug)).toEqual(['0', '1']);
       expect(arrayFileItems.get(path)).toEqual([{ title: 'A' }, { title: 'B' }]);
+    });
+
+    test('leaves the items a save starts from alone when detached', async () => {
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const items = [{ title: 'A' }, { title: 'B' }, { title: 'C' }];
+      const entries = /** @type {Entry[]} */ ([]);
+      const args = { file, entries, entryMap: new Map(), errors: [], detached: true };
+
+      arrayFileItems.set(path, items);
+      getCollection.mockReturnValue(createCollection());
+
+      // An earlier version of the file, with fewer items
+      parseEntryFile.mockResolvedValue([{ title: 'A' }]);
+      await prepareEntry(args);
+      expect(entries).toHaveLength(1);
+      expect(parseEntryFile).toHaveBeenLastCalledWith(file, { detached: true });
+      expect(arrayFileItems.get(path)).toBe(items);
+
+      // One that doesn’t hold an array, and one that can’t be parsed
+      parseEntryFile.mockResolvedValue({ title: 'A' });
+      await prepareEntry(args);
+      parseEntryFile.mockRejectedValue(new Error('Parsing failed'));
+      await prepareEntry(args);
+      expect(arrayFileItems.get(path)).toBe(items);
+
+      consoleSpy.mockRestore();
     });
 
     test('prepares a regular entry of an entry collection', async () => {

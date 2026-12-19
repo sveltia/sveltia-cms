@@ -162,9 +162,11 @@ const cacheParsedContent = ({ parsedFileMap, path, key, content }) => {
  * @param {Error[]} errors List of parse errors.
  * @param {ParsedFileMap} [parsedFileMap] Map to add the content parsed from the file to, so it can
  * be cached. A file whose content comes from the cache isn’t added.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.detached] See {@link parseEntryFile}.
  * @returns {Promise<RawEntryContent | undefined>} Parsed content or undefined if parsing failed.
  */
-export const parseFileContent = async (file, errors, parsedFileMap) => {
+export const parseFileContent = async (file, errors, parsedFileMap, { detached = false } = {}) => {
   const { path, parsed } = file;
   const key = getParsedContentKey();
   const customParser = hasCustomParser(file);
@@ -186,7 +188,7 @@ export const parseFileContent = async (file, errors, parsedFileMap) => {
       throw new Error(`${path} could not be read.`);
     }
 
-    const content = await parseEntryFile(file);
+    const content = await parseEntryFile(file, { detached });
 
     if (hasCircularReference(content)) {
       throw new Error(`${path} could not be parsed, as it contains a circular reference.`);
@@ -621,18 +623,27 @@ export const createArrayItemEntry = ({ collection, item, index, path, meta = {} 
  * @param {any} args.rawContent Parsed file content.
  * @param {Entry[]} args.entries List of prepared entries.
  * @param {Error[]} args.errors List of parse errors.
+ * @param {boolean} [args.detached] See {@link prepareEntries}.
  */
-export const prepareArrayFileEntries = ({ collection, file, rawContent, entries, errors }) => {
+export const prepareArrayFileEntries = ({
+  collection,
+  file,
+  rawContent,
+  entries,
+  errors,
+  detached = false,
+}) => {
   const { path, meta = {} } = file;
 
+  if (!detached) {
+    arrayFileItems.set(path, Array.isArray(rawContent) ? rawContent : null);
+  }
+
   if (!Array.isArray(rawContent)) {
-    arrayFileItems.set(path, null);
     errors.push(new Error(`${path} could not be parsed, as it doesn’t contain an array.`));
 
     return;
   }
-
-  arrayFileItems.set(path, rawContent);
 
   rawContent.forEach((item, index) => {
     const entry = createArrayItemEntry({ collection, item, index, path, meta });
@@ -653,9 +664,17 @@ export const prepareArrayFileEntries = ({ collection, file, rawContent, entries,
  * @param {Error[]} args.errors List of parse errors.
  * @param {ParsedFileMap} [args.parsedFileMap] Map to add the content parsed from the file to. See
  * {@link parseFileContent}.
+ * @param {boolean} [args.detached] See {@link prepareEntries}.
  */
-export const prepareEntry = async ({ file, entries, entryMap, errors, parsedFileMap }) => {
-  const rawContent = await parseFileContent(file, errors, parsedFileMap);
+export const prepareEntry = async ({
+  file,
+  entries,
+  entryMap,
+  errors,
+  parsedFileMap,
+  detached = false,
+}) => {
+  const rawContent = await parseFileContent(file, errors, parsedFileMap, { detached });
 
   const {
     path,
@@ -671,7 +690,7 @@ export const prepareEntry = async ({ file, entries, entryMap, errors, parsedFile
 
   if (!rawContent) {
     // Make sure the array file is not overwritten
-    if (isArrayFile) {
+    if (isArrayFile && !detached) {
       arrayFileItems.set(path, null);
     }
 
@@ -683,7 +702,7 @@ export const prepareEntry = async ({ file, entries, entryMap, errors, parsedFile
   }
 
   if (isArrayFile) {
-    prepareArrayFileEntries({ collection, file, rawContent, entries, errors });
+    prepareArrayFileEntries({ collection, file, rawContent, entries, errors, detached });
 
     return;
   }
@@ -794,9 +813,12 @@ export const prepareEntry = async ({ file, entries, entryMap, errors, parsedFile
  * @param {object} [options] Options.
  * @param {ParsedFileMap} [options.parsedFileMap] Map to add the content parsed from each file to,
  * so it can be cached. See {@link parseFileContent}.
+ * @param {boolean} [options.detached] Whether the files aren’t the ones in the repository now, e.g.
+ * an earlier revision of them. What a save takes from the files as they were last parsed, such as
+ * {@link arrayFileItems} and the file states, is then left alone.
  * @returns {Promise<{ entries: Entry[], errors: Error[] }>} Entry list and error list.
  */
-export const prepareEntries = async (entryFiles, { parsedFileMap } = {}) => {
+export const prepareEntries = async (entryFiles, { parsedFileMap, detached = false } = {}) => {
   /** @type {Entry[]} */
   const entries = [];
   /** @type {Map<string, Entry>} */
@@ -810,7 +832,7 @@ export const prepareEntries = async (entryFiles, { parsedFileMap } = {}) => {
     // A file that can’t be processed is reported like a parse error, rather than stopping the whole
     // list from loading
     try {
-      await prepareEntry({ file, entries, entryMap, errors, parsedFileMap });
+      await prepareEntry({ file, entries, entryMap, errors, parsedFileMap, detached });
     } catch (/** @type {any} */ ex) {
       // eslint-disable-next-line no-console
       console.error(ex);

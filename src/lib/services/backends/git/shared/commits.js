@@ -398,3 +398,36 @@ export const fetchPerPathCommits = async (paths, fetchHistory, parseCommit) => {
 
   return dedupeFileCommits(results.flat().map(parseCommit));
 };
+
+/**
+ * Regular expression matching a commit message trailer line, e.g. `Co-authored-by: Name <email>`.
+ */
+const TRAILER_REGEX = /^[A-Za-z][\w-]*: .+$/;
+
+/**
+ * Get the part of a commit message to show below its headline: the body without the trailers that
+ * end it, such as `Co-authored-by` and `Signed-off-by`, which are shown as the author instead.
+ * @param {string | undefined} message Full commit message, headline included.
+ * @returns {string | undefined} Body, or `undefined` if there is nothing but the headline.
+ * @see https://git-scm.com/docs/git-interpret-trailers
+ */
+export const getCommitBody = (message) => {
+  // Everything after the headline, which is the first line. A message written on Windows can have
+  // CRLF line breaks
+  const paragraphs = (message ?? '')
+    .replace(/\r\n?/g, '\n')
+    .trim()
+    .split('\n')
+    .slice(1)
+    .join('\n')
+    .trim()
+    .split(/\n{2,}/);
+
+  const last = paragraphs.at(-1);
+
+  if (last !== undefined && last.split('\n').every((line) => TRAILER_REGEX.test(line))) {
+    paragraphs.pop();
+  }
+
+  return paragraphs.join('\n\n').trim() || undefined;
+};

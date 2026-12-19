@@ -1,13 +1,10 @@
 <script>
-  import { untrack } from 'svelte';
-
   import AssetPreview from '$lib/components/assets/shared/asset-preview.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
-  import { getMediaFieldPreview } from '$lib/services/contents/fields/file/preview';
-  import { watchAsync } from '$lib/services/utils/state.svelte';
+  import { watchMediaFieldPreview } from '$lib/services/contents/fields/file/preview-state.svelte';
 
   /**
-   * @import { AssetKind, InternalLocaleCode } from '$lib/types/private';
+   * @import { InternalLocaleCode } from '$lib/types/private';
    * @import { MediaField } from '$lib/types/public';
    */
 
@@ -25,11 +22,6 @@
   /** @type {Props} */
   let { value, fieldConfig, typedKeyPath = undefined, locale = undefined } = $props();
 
-  /** @type {AssetKind | undefined} */
-  let kind = $state();
-  /** @type {string | undefined} */
-  let src = $state();
-
   const { widget: fieldType } = $derived(fieldConfig);
   const isImageField = $derived(fieldType === 'image');
   const entry = $derived(entryDraft.current?.originalEntry);
@@ -38,32 +30,21 @@
   /* v8 ignore stop */
   const fileName = $derived(entryDraft.current?.fileName);
 
-  // The lookup for an earlier value can be answered after the one for a later value, which
-  // `watchAsync` takes care of
-  watchAsync(
-    () => {
-      void [value];
-
-      return untrack(async () =>
-        value
-          ? getMediaFieldPreview({
-              value,
-              // Skip the detection if it’s an Image field because we already know it’s an image
-              kind: isImageField ? 'image' : undefined,
-              entry,
-              collectionName,
-              fileName,
-              fieldConfig,
-              typedKeyPath,
-              locale,
-            })
-          : { kind: undefined, src: undefined },
-      );
-    },
-    (preview) => {
-      ({ kind, src } = preview);
-    },
+  const preview = watchMediaFieldPreview(
+    () => value,
+    () => ({
+      // Skip the detection if it’s an Image field because we already know it’s an image
+      kind: isImageField ? 'image' : undefined,
+      entry,
+      collectionName,
+      fileName,
+      fieldConfig,
+      typedKeyPath,
+      locale,
+    }),
   );
+
+  const { kind, src } = $derived(preview);
 </script>
 
 {#if kind && src}

@@ -412,3 +412,53 @@ export const fetchFileText = async (path) =>
         )
       ),
   });
+
+/**
+ * Number of files whose content at a commit is requested per GraphQL query.
+ */
+const FILES_AT_COMMIT_CHUNK_SIZE = 100;
+
+/**
+ * Read the text of the given files as they were at the given commit, e.g. to show an earlier
+ * revision of an entry. A file that didn’t exist then, or a binary file, gives `undefined`.
+ * @param {string} sha Commit SHA.
+ * @param {string[]} paths File paths, relative to the repository root.
+ * @returns {Promise<(string | undefined)[]>} File contents, in the same order as `paths`.
+ * @see https://docs.github.com/en/graphql/reference/objects#repository
+ */
+export const fetchFilesAtCommit = async (sha, paths) => {
+  const blobs = await fetchAliasedBatch({
+    items: paths,
+    alias: 'file',
+    /**
+     * Build the field selection for a file at the commit.
+     * @param {string} path File path.
+     * @returns {string} Field selection.
+     */
+    getFragment: (path) => `
+      object(expression: ${JSON.stringify(`${sha}:${path}`)}) {
+        ... on Blob {
+          oid
+          isBinary
+          isTruncated
+          text
+        }
+      }
+    `,
+    chunkSize: FILES_AT_COMMIT_CHUNK_SIZE,
+  });
+
+  return mapConcurrently(blobs, async (blob) => {
+    if (!blob || blob.isBinary) {
+      return undefined;
+    }
+
+    // The GraphQL API cuts `Blob.text` off at 512 KB, so read an oversized blob again with the REST
+    // API, which returns it in full
+    if (blob.isTruncated) {
+      return fetchBlobText({ owner: repository.owner, repo: repository.repo, sha: blob.oid });
+    }
+
+    return blob.text ?? undefined;
+  });
+};

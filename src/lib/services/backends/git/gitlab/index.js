@@ -20,6 +20,7 @@ import {
   fetchBlob,
   fetchDirSHA,
   fetchFiles,
+  fetchFilesAtCommit,
   fetchFileText,
 } from '$lib/services/backends/git/gitlab/files';
 import {
@@ -124,6 +125,7 @@ export default {
   fetchDirSHA,
   commitChanges,
   fetchFileCommits,
+  fetchFilesAtCommit,
   triggerDeployment,
   fetchBranchHeadSHA,
   fetchDeployments,

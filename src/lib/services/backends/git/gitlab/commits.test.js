@@ -1889,14 +1889,17 @@ describe('GitLab commits service', () => {
       expect(result[0]).toEqual({
         sha: 'abc123',
         message: 'Update Post “hello”',
+        body: 'With a body',
         authorName: 'Alice',
         authorEmail: 'alice@example.com',
         authorAvatarURL: 'https://example.com/alice.png',
         date: new Date('2024-06-01T12:00:00Z'),
       });
-      expect(result[1]).toEqual({
+      expect(result[1]).toStrictEqual({
         sha: 'def456',
         message: '',
+        // No message at all
+        body: undefined,
         authorName: 'Bob',
         authorEmail: 'bob@example.com',
         authorAvatarURL: 'https://example.com/bob.png',
@@ -1908,6 +1911,39 @@ describe('GitLab commits service', () => {
       );
       expect(fetchAPI).toHaveBeenCalledWith('/avatar?email=alice%40example.com&size=48');
       expect(fetchAPI).toHaveBeenCalledWith('/avatar?email=bob%40example.com&size=48');
+    });
+
+    test('keeps the body of a commit message without its trailers', async () => {
+      vi.mocked(fetchAPI)
+        .mockResolvedValueOnce([
+          {
+            id: 'abc123',
+            title: 'Update Post “hello”',
+            message:
+              'Update Post “hello”\r\n\r\nFix the typos.\r\nAdd a summary.\r\n\r\n' +
+              'Co-authored-by: Ada <ada@example.com>\r\n',
+            author_name: 'Alice',
+            author_email: 'alice@example.com',
+            committed_date: '2024-06-01T12:00:00Z',
+          },
+          {
+            id: 'def456',
+            title: 'Update Post “hello”',
+            // Nothing but the headline and a trailer
+            message: 'Update Post “hello”\n\nSigned-off-by: Alice <alice@example.com>\n',
+            author_name: 'Alice',
+            author_email: 'alice@example.com',
+            committed_date: '2024-05-01T12:00:00Z',
+          },
+        ])
+        .mockResolvedValueOnce({ avatar_url: '' });
+
+      const result = await fetchFileCommits(['file.md']);
+
+      expect(result.map(({ message, body }) => ({ message, body }))).toStrictEqual([
+        { message: 'Update Post “hello”', body: 'Fix the typos.\nAdd a summary.' },
+        { message: 'Update Post “hello”', body: undefined },
+      ]);
     });
 
     test('deduplicates commits across multiple paths', async () => {

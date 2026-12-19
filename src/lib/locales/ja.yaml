@@ -2172,8 +2172,39 @@ entry_sidebar:
     title: 履歴
     fetch_failed: 履歴を読み込めませんでした。
     no_history: 履歴が見つかりませんでした。
-    # Button next to a commit that opens it on the Git hosting service
-    view_commit: コミットを表示
+
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: “{$title}” のリビジョン
+    title_untitled: リビジョン
+    # Label of the slider that selects a revision
+    slider_label: リビジョン
+    from: 比較元
+    to: 比較先
+    previous: 前へ
+    next: 次へ
+    compare_two: 任意の 2 つのリビジョンを比較
+    current: 現在のリビジョン
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: 未保存の変更
+    unsaved_description: まだ保存されていない編集内容
+    restore: このリビジョンを復元
+    restore_from: 比較元のリビジョンを復元
+    show_unchanged: 変更のないフィールドを表示
+    loading: リビジョンを読み込み中…
+    fetch_failed: リビジョンを読み込めませんでした。
+    first_revision: これはエントリーの最初のリビジョンです。
+    no_changes: フィールドに変更はありません。
+    deleted: このリビジョンにはエントリーが存在しません。
+    unparsable: このリビジョンのファイルは現在の設定では読み込めないため、ファイルのテキストを比較しています。
+    # Heading of the values that no field of the current configuration holds
+    other_fields: 現在の設定にないもの
+    kept_notice: 次のフィールドはこのリビジョンの後に追加されたため、復元しても現在の値が保持されます：{$fields}
+    unconverted_notice: 次のフィールドはこのリビジョンの後に種類が変更されたため、復元しても現在の値が保持されます：{$fields}
+    dropped_notice: 次の値は現在どのフィールドにも対応していないため、復元されません：{$fields}
+    confirm_title: リビジョンを復元
+    confirm_message: このリビジョンを復元すると、エントリーへの未保存の変更は置き換えられます。
+    restored: リビジョンを復元しました。保持するにはエントリーを保存してください。
 
   # Backlinks panel: shows entries referencing this entry
   backlinks:

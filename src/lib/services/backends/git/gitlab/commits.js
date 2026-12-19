@@ -25,6 +25,7 @@ import {
 import {
   createCommitMessage,
   fetchPerPathCommits,
+  getCommitBody,
   MAX_FILE_COMMITS,
   signOffCommitMessage,
 } from '$lib/services/backends/git/shared/commits';
@@ -775,6 +776,7 @@ export const fetchFileCommits = async (paths) => {
     (commit) => ({
       sha: commit.id,
       message: commit.title ?? '',
+      body: getCommitBody(commit.message),
       authorName: commit.author_name,
       authorEmail: commit.author_email,
       authorAvatarURL: undefined,

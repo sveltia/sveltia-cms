@@ -52,6 +52,8 @@ import { isFieldMirrored, isFieldTranslatable } from '$lib/services/contents/i18
  * @property {FlattenedEntryContent} [defaultLocaleContent] Already normalized content for the
  * default locale, used as the source for fields with the `duplicate` i18n strategy.
  * @property {boolean} [fillDefaults] Whether to fill in the values missing from the content.
+ * @property {(keyPath: FieldKeyPath) => void} [onUnconvertible] Function called with the key path
+ * of each value that can’t be converted to its field type.
  * @property {Field['i18n']} [inheritedI18n] `i18n` option of the nearest ancestor field that has
  * one, which applies to a field without the option of its own.
  * @property {Record<FieldKeyPath, string>} [variableTypes] Type names of the variable type objects
@@ -478,10 +480,14 @@ const normalizeField = (args) => {
   }
 
   const occupied = !discarded && (Object.hasOwn(content, keyPath) || hasChildKeys(index, keyPath));
+  const reconciled = occupied && reconcileValue(args);
+
+  if (occupied && !reconciled) {
+    args.onUnconvertible?.(keyPath);
+  }
 
   if (
-    !occupied ||
-    !reconcileValue(args) ||
+    !reconciled ||
     // A required single-item list saved without its item gets one, like a new entry does
     (field.widget === 'list' &&
       hasRequiredSingleItem({ fieldConfig: /** @type {ListField} */ (field), locale }) &&
@@ -667,6 +673,7 @@ export const normalizeContent = ({
   defaultLocaleContent,
   fillDefaults = true,
   inheritedI18n,
+  onUnconvertible,
 }) => {
   const index = indexContent(content);
 
@@ -676,6 +683,7 @@ export const normalizeContent = ({
       keyPath: field.name,
       fillDefaults,
       inheritedI18n,
+      onUnconvertible,
       content,
       index,
       locale,

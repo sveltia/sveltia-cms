@@ -2267,8 +2267,39 @@ entry_sidebar:
     title: History
     fetch_failed: Failed to load history.
     no_history: No history found.
-    # Button next to a commit that opens it on the Git hosting service
-    view_commit: View Commit
+
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: Revisions of “{$title}”
+    title_untitled: Revisions
+    # Label of the slider that selects a revision
+    slider_label: Revision
+    from: From
+    to: To
+    previous: Previous
+    next: Next
+    compare_two: Compare any two revisions
+    current: Current revision
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: Unsaved changes
+    unsaved_description: Your edits that haven’t been saved yet
+    restore: Restore This Revision
+    restore_from: Restore “From” Revision
+    show_unchanged: Show unchanged fields
+    loading: Loading revision…
+    fetch_failed: Failed to load the revision.
+    first_revision: This is the first revision of the entry.
+    no_changes: Nothing has changed in the fields.
+    deleted: The entry doesn’t exist in this revision.
+    unparsable: The files of this revision can’t be read with the current configuration, so their text is compared instead.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: No longer in the configuration
+    kept_notice: 'These fields were added after this revision, so restoring it keeps their current value: {$fields}'
+    unconverted_notice: 'These fields have changed type since this revision, so restoring it keeps their current value: {$fields}'
+    dropped_notice: 'These values aren’t held by any field now, so restoring the revision leaves them out: {$fields}'
+    confirm_title: Restore Revision
+    confirm_message: Restoring this revision replaces the unsaved changes you’ve made to the entry.
+    restored: The revision has been restored. Save the entry to keep it.
 
   # Backlinks panel: shows entries referencing this entry
   backlinks:

@@ -20,6 +20,7 @@ import {
 import {
   createCommitMessage,
   fetchPerPathCommits,
+  getCommitBody,
   MAX_FILE_COMMITS,
   signOffCommitMessage,
 } from '$lib/services/backends/git/shared/commits';
@@ -580,6 +581,7 @@ export const fetchFileCommits = async (paths) =>
     sha: commit.sha,
     // A message written on Windows can have CRLF line breaks
     message: (commit.commit?.message ?? '').split(/\r?\n/)[0],
+    body: getCommitBody(commit.commit?.message),
     authorName: commit.commit?.author?.name ?? '',
     authorEmail: commit.commit?.author?.email,
     authorAvatarURL: commit.author?.avatar_url,

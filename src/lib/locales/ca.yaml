@@ -2065,8 +2065,6 @@ entry_sidebar:
     title: Historial
     fetch_failed: No s’ha pogut carregar l’historial.
     no_history: No s’ha trobat cap historial.
-    # Button next to a commit that opens it on the Git hosting service
-    view_commit: Mostra la confirmació
 
   # Backlinks panel: shows entries referencing this entry
   backlinks:

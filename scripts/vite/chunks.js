@@ -47,6 +47,10 @@ const APP_CHUNK_DIRS = {
   gitea: ['src/lib/services/backends/git/gitea'],
   gitlab: ['src/lib/services/backends/git/gitlab'],
   map: ['src/lib/services/contents/fields/map'],
+  revisions: [
+    'src/lib/components/contents/details/revisions',
+    'src/lib/services/contents/entry/revisions',
+  ],
   workflow: [
     'src/lib/components/workflow',
     'src/lib/services/backends/git/github',

@@ -223,6 +223,34 @@ export const getOpenedURL = async (page, control) => {
 };
 
 /**
+ * Turn on Developer Mode. Call it before the CMS is opened.
+ * @param {Page} page Page.
+ */
+export const enableDeveloperMode = async (page) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('sveltia-cms.prefs', JSON.stringify({ devModeEnabled: true }));
+  });
+};
+
+/**
+ * Open the Revisions dialog from a commit in the History panel and get the URL of the commit on the
+ * Git hosting service, which is only linked to in Developer Mode.
+ * @param {Page} page Page.
+ * @param {Locator} commit Commit in the History panel.
+ * @param {string} hostPattern Glob of the hosting service, to answer the page it opens.
+ * @returns {Promise<string>} URL.
+ */
+export const getCommitURL = async (page, commit, hostPattern) => {
+  await page.context().route(hostPattern, (route) => route.fulfill({ body: '' }));
+  await commit.getByRole('button').click();
+
+  return getOpenedURL(
+    page,
+    page.getByRole('dialog', { name: /^Revisions of/ }).getByRole('link', { name: /^View on/ }),
+  );
+};
+
+/**
  * Get the names of the assets listed in the Asset Library, in order.
  * @param {Page} page Page.
  * @returns {Promise<string[]>} File names.
@@ -336,4 +364,77 @@ export const openConfigSection = async (page) => {
     window.location.hash = '/admin/config';
   });
   await expect(page.getByRole('main', { name: 'CMS Configuration' })).toBeVisible();
+};
+
+/**
+ * Open the History panel of the entry open in the Content Editor, then the Revisions dialog on its
+ * newest commit.
+ * @param {Page} page Page.
+ * @param {object} [options] Options.
+ * @param {number} [options.commitCount] Number of commits the panel should list, checked before
+ * opening the dialog.
+ * @returns {Promise<Locator>} Dialog.
+ */
+export const openRevisionsDialog = async (page, { commitCount } = {}) => {
+  await page
+    .getByRole('radiogroup', { name: 'Sidebar Panels' })
+    .getByRole('radio', { name: 'History' })
+    .click();
+
+  const commits = page.getByRole('group', { name: 'History', exact: true }).getByRole('listitem');
+
+  if (commitCount !== undefined) {
+    await expect(commits).toHaveCount(commitCount);
+  }
+
+  await commits.first().getByRole('button').click();
+
+  const dialog = page.getByRole('dialog', { name: /^Revisions of/ });
+
+  await expect(dialog).toBeVisible();
+
+  return dialog;
+};
+
+/**
+ * Open the Revisions dialog of the first post from its History panel, check the diff of the
+ * newest commit, which changed “world” to “Sveltia” in the body, then restore the revision before
+ * it. The first post has to be saved twice: first with “Hello, world!”, then with “Hello,
+ * Sveltia!”, the latter with the given commit message.
+ * @param {Page} page Page.
+ * @param {string} message Message of the newest commit.
+ * @returns {Promise<Locator>} Content editor, holding the restored revision as unsaved changes.
+ */
+export const restoreFirstRevision = async (page, message) => {
+  const editor = getEditor(page);
+
+  await page.getByRole('row', { name: /First Post/ }).click();
+  await expect(editor.getByRole('textbox', { name: 'Body' })).toHaveValue('Hello, Sveltia!');
+
+  // The newest commit opens with the change it made
+  const dialog = await openRevisionsDialog(page, { commitCount: 2 });
+  const body = dialog.getByRole('region', { name: 'Body' });
+
+  await expect(dialog).toHaveAccessibleName(/^Revisions of “\u2068First Post\u2069”$/);
+  await expect(dialog).toContainText(message);
+  await expect(dialog).toContainText('Current revision');
+  await expect(body.locator('del')).toHaveText('world');
+  await expect(body.locator('ins')).toHaveText('Sveltia');
+  // The unchanged title is only shown on demand
+  await expect(dialog.getByRole('region', { name: 'Title' })).toBeHidden();
+  await expect(dialog.getByRole('button', { name: 'Next' })).toBeDisabled();
+  // The current revision can’t be restored
+  await expect(dialog.getByRole('button', { name: 'Restore This Revision' })).toBeDisabled();
+
+  await dialog.getByRole('button', { name: 'Previous' }).click();
+  await expect(dialog).toContainText('This is the first revision of the entry.');
+  await dialog.getByRole('button', { name: 'Restore This Revision' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'The revision has been restored.' }),
+  ).toBeVisible();
+  // Restored as unsaved changes
+  await expect(editor.getByRole('textbox', { name: 'Body' })).toHaveValue('Hello, world!');
+
+  return editor;
 };

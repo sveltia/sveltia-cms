@@ -3,7 +3,15 @@ import { randomBytes } from 'node:crypto';
 import { createPNG } from '../fixtures/files.js';
 import { getBlobSHA } from '../fixtures/git.js';
 import { expect, GITLAB_CONFIG, test } from '../fixtures/test.js';
-import { getEditor, getEntryRows, openFirstPost, uploadAssets } from '../fixtures/ui.js';
+import {
+  enableDeveloperMode,
+  getCommitURL,
+  getEditor,
+  getEntryRows,
+  openFirstPost,
+  restoreFirstRevision,
+  uploadAssets,
+} from '../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -367,6 +375,7 @@ test.describe('with `prompt_commit_messages` on', () => {
     );
     // A commit to another file isn’t listed
     gitlab.commit({ 'content/posts/second-post.md': '---\ntitle: Second Post\n---\n' });
+    await enableDeveloperMode(page);
     await cms.open();
     await page.getByRole('row', { name: /First Post/ }).click();
     await page
@@ -385,16 +394,7 @@ test.describe('with `prompt_commit_messages` on', () => {
     await expect(commits.last()).toContainText(gitlab.colleague.name);
 
     // A commit opens on GitLab in a new tab
-    await page
-      .context()
-      .route('https://gitlab.com/sveltia/**', (route) => route.fulfill({ body: '' }));
-
-    const [popup] = await Promise.all([
-      page.waitForEvent('popup'),
-      commits.last().getByRole('link', { name: 'View Commit' }).click(),
-    ]);
-
-    expect(popup.url()).toBe(
+    expect(await getCommitURL(page, commits.last(), 'https://gitlab.com/sveltia/**')).toBe(
       `https://gitlab.com/sveltia/e2e-site/-/commit/${gitlab.commits.at(-3)?.oid}`,
     );
   });
@@ -467,4 +467,22 @@ test.describe('with a gallery of entry-relative media', () => {
     await page.getByRole('radio', { name: 'Assets' }).click();
     await expect(page.getByRole('row', { name: /^[abc]\.png$/ })).toHaveCount(3);
   });
+});
+
+test('compares the revisions of an entry and restores one as unsaved changes', async ({
+  cms,
+  gitlab,
+  page,
+}) => {
+  gitlab.commit(
+    { [POST_PATH]: FIRST_POST.replace('world', 'Sveltia') },
+    { message: 'Reword the greeting' },
+  );
+  await cms.open();
+
+  const editor = await restoreFirstRevision(page, 'Reword the greeting');
+
+  // Saved as a new commit
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => gitlab.readFile(POST_PATH)).toBe(FIRST_POST);
 });

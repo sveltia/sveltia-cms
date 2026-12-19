@@ -489,6 +489,10 @@
  * backends only, and only when the service exposes deployment or commit status information.
  * @property {(paths: string[]) => Promise<FileCommit[]>} [fetchFileCommits] Function to fetch
  * commit history for given file paths. Git backends only.
+ * @property {(sha: string, paths: string[]) => Promise<(string | undefined)[]>}
+ * [fetchFilesAtCommit] Function to read the text of the given files as they were at the given
+ * commit, in the same order as the paths. A file that didn’t exist then gives `undefined`. Git
+ * backends only.
  * @property {WorkflowBackendService} [workflow] Editorial Workflow implementation. Git backends
  * only, and only when the backend supports the feature.
  */
@@ -742,6 +746,7 @@
  * @property {string} sha Commit SHA hash.
  * @property {string} message Headline of the commit message: its first line. GitHub shortens a
  * long one with an ellipsis.
+ * @property {string} [body] Rest of the commit message after the headline, if any.
  * @property {string} authorName Author’s display name.
  * @property {string} [authorEmail] Author’s email address.
  * @property {string} [authorAvatarURL] Author’s avatar URL.
@@ -2572,6 +2577,10 @@
  * defaults would rewrite the document just by opening the entry.
  * @property {Field['i18n']} [inheritedI18n] `i18n` option that applies to the fields without one of
  * their own, if they’re the subfields of a List or Object field.
+ * @property {(keyPath: FieldKeyPath) => void} [onUnconvertible] Function called with the key path
+ * of each value that can’t be converted to its field type, at any depth. With `fillDefaults`, the
+ * default value takes its place. Otherwise it’s removed, but for a scalar in a Boolean or Number
+ * field, which is left as it is.
  */
 
 /**

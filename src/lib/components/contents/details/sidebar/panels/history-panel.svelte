@@ -1,28 +1,51 @@
 <script>
   import { _, locale as appLocale } from '@sveltia/i18n';
-  import { Button, Icon } from '@sveltia/ui';
+  import { Alert, Button, Toast } from '@sveltia/ui';
   import { untrack } from 'svelte';
 
   import Avatar from '$lib/components/common/avatar.svelte';
   import PanelContainer from '$lib/components/contents/details/sidebar/panels/panel-container.svelte';
-  import { backend } from '$lib/services/backends';
   import { getCommitMessagePromptMode } from '$lib/services/backends/commit-prompt';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { fetchEntryHistory } from '$lib/services/contents/entry/history';
+  import { revisionsChunk } from '$lib/services/contents/entry/revisions-loader';
   import { formatRecentDateTime } from '$lib/services/utils/date';
-  import { openNewTab } from '$lib/services/utils/window';
 
   /**
    * @import { Entry, EntryDraft, FileCommit } from '$lib/types/private';
    */
 
   const entryDraft = getEntryDraftContext();
-  const id = $props.id();
 
   /** @type {FileCommit[]} */
   let commits = $state([]);
   let loading = $state(false);
   let error = $state(false);
+
+  let showRevisionsDialog = $state(false);
+  let showRestoredToast = $state(false);
+  /** @type {string | undefined} */
+  let selectedSha = $state();
+
+  const RevisionsDialog = $derived(
+    revisionsChunk.loaded.current ? revisionsChunk.get().RevisionsDialog : undefined,
+  );
+
+  /**
+   * Open the Revisions dialog on the given commit, loading the dialog first.
+   * @param {string} sha Commit SHA.
+   */
+  const openRevisionsDialog = async (sha) => {
+    selectedSha = sha;
+
+    try {
+      await revisionsChunk.load();
+      showRevisionsDialog = true;
+    } catch (ex) {
+      // eslint-disable-next-line no-console
+      console.error(ex);
+    }
+  };
 
   /**
    * Whether to show the commit messages. Without the commit message prompt, the CMS’s own commit
@@ -75,45 +98,34 @@
   {:else if commits.length > 0}
     <div role="list" class="commits">
       {#each commits as commit (commit.sha)}
-        {@const commitURL = backend.current?.repository?.commitBaseURL
-          ? `${backend.current.repository.commitBaseURL}/${commit.sha}`
-          : undefined}
         {@const message = showMessages ? commit.message : ''}
-        <!-- The item is text rather than a link, so the message can be selected to copy; the commit
-        opens from a button of its own -->
-        <div role="listitem" class="commit">
-          <!-- Initials for someone GitHub doesn’t know, e.g. whom an app committed for -->
-          <Avatar
-            name={commit.authorName}
-            username={commit.authorLogin}
-            src={commit.authorAvatarURL}
-          />
-          <span id="{id}-{commit.sha}" class="details selectable-text">
-            {#if message}
-              <span class="message"><bdi>{message}</bdi></span>
-            {/if}
-            <span class="meta" class:secondary={!!message}>
-              <span class="author"><bdi>{commit.authorName}</bdi></span>
-              <span class="date">
-                {formatRecentDateTime({ timestamp: commit.date, locale: appLocale.current })}
+        <div role="listitem">
+          <Button
+            class="ref"
+            variant="ghost"
+            aria-haspopup="dialog"
+            onclick={() => {
+              openRevisionsDialog(commit.sha);
+            }}
+          >
+            <!-- Initials for someone GitHub doesn’t know, e.g. whom an app committed for -->
+            <Avatar
+              name={commit.authorName}
+              username={commit.authorLogin}
+              src={commit.authorAvatarURL}
+            />
+            <span class="details">
+              {#if message}
+                <span class="message"><bdi>{message}</bdi></span>
+              {/if}
+              <span class="meta" class:secondary={!!message}>
+                <span class="author"><bdi>{commit.authorName}</bdi></span>
+                <span class="date">
+                  {formatRecentDateTime({ timestamp: commit.date, locale: appLocale.current })}
+                </span>
               </span>
             </span>
-          </span>
-          {#if commitURL}
-            <Button
-              variant="ghost"
-              size="small"
-              iconic
-              role="link"
-              aria-label={_('entry_sidebar.history.view_commit')}
-              aria-describedby="{id}-{commit.sha}"
-              onclick={() => {
-                openNewTab(commitURL);
-              }}
-            >
-              <Icon name="open_in_new" />
-            </Button>
-          {/if}
+          </Button>
         </div>
       {/each}
     </div>
@@ -122,16 +134,30 @@
   {/if}
 </PanelContainer>
 
+{#if RevisionsDialog}
+  <RevisionsDialog
+    bind:open={showRevisionsDialog}
+    {commits}
+    sha={selectedSha}
+    onRestored={() => {
+      showRestoredToast = true;
+    }}
+  />
+{/if}
+
+<Toast bind:show={showRestoredToast}>
+  <Alert status="success">{_('entry_sidebar.revisions.restored')}</Alert>
+</Toast>
+
 <style>
   .commits {
     padding: 4px;
   }
 
-  .commit {
-    display: flex;
+  .commits :global(.sui.button.ref) {
     align-items: flex-start;
-    gap: 8px;
-    padding: 8px;
+    text-align: start;
+    white-space: normal;
   }
 
   .details {
@@ -143,7 +169,6 @@
     font-size: var(--sui-font-size-sm);
   }
 
-  /* Shown in full, as it can be selected */
   .message {
     overflow-wrap: anywhere;
   }

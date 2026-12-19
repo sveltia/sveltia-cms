@@ -2,12 +2,9 @@ import { getBlobRegex } from '@sveltia/utils/file';
 import equal from 'fast-deep-equal';
 
 import { createDisplayBlobURL } from '$lib/services/assets/info';
-import { getOrderFieldKey } from '$lib/services/contents/collection/entries/reorder/config';
 import { suspendAutoDuplication } from '$lib/services/contents/draft';
 import { getSavableAssetMetadata } from '$lib/services/contents/draft/asset-metadata';
-import { createProxy } from '$lib/services/contents/draft/create/proxy.svelte';
-import { updateObject } from '$lib/services/contents/draft/update/list';
-import { hasChildKeys, indexContent } from '$lib/services/contents/entry/content-index';
+import { replaceLocaleValues } from '$lib/services/contents/draft/update/replace';
 import { getSnapshot } from '$lib/services/utils/state.svelte';
 
 /**
@@ -123,24 +120,7 @@ export const restoreBackup = async ({ backup, draft }) => {
     // The metadata edits made to the assets the entry uses, those that can still be saved
     draft.assetMetadata = getSavableAssetMetadata(draft, assetMetadata);
 
-    // Reconcile a stale manual-sort order field. The backup may have been taken before another
-    // reorder/renumber operation rewrote this entry’s `order`. For existing entries, prefer the
-    // value persisted on the live entry; for new entries, drop the field entirely so
-    // `assignManualSortOrder` can compute a fresh value at save time. Without this, restoring an
-    // old backup would clobber the latest order with a stale one.
-    const orderKey = getOrderFieldKey(draft.collection);
-
     Object.entries(currentValues).forEach(([locale, valueMap]) => {
-      if (orderKey && orderKey in valueMap) {
-        const liveOrder = draft.originalEntry?.locales[locale]?.content?.[orderKey];
-
-        if (liveOrder !== undefined) {
-          valueMap[orderKey] = liveOrder;
-        } else {
-          delete valueMap[orderKey];
-        }
-      }
-
       Object.entries(valueMap).forEach(([keyPath, value]) => {
         if (typeof value === 'string') {
           [...value.matchAll(getBlobRegex('g'))].forEach(([blobURL]) => {
@@ -162,41 +142,9 @@ export const restoreBackup = async ({ backup, draft }) => {
         }
       });
 
-      if (draft.currentValues[locale]) {
-        // The backup is the whole content, so replace the loaded content rather than merging the
-        // backup into it. A merge can only add or overwrite keys, and the flattened keys of a list
-        // shift when an item is removed or inserted, so a merge would leave the keys the backup no
-        // longer has in place: after removing the first item, the stale trailing keys of every
-        // shifted item would be saved as extra nested values
-        // @see https://github.com/sveltia/sveltia-cms/issues/985
-        updateObject(draft.currentValues[locale], valueMap);
-      } else {
-        draft.currentValues[locale] = createProxy({
-          draft,
-          locale,
-          target: structuredClone(valueMap),
-        });
-      }
-
-      const newValueMap = draft.currentValues[locale];
-      const keys = Object.keys(newValueMap);
-      // The loop only overwrites existing keys, so one index built up front stays valid throughout,
-      // and the child lookup is constant time instead of a scan per key path
-      const index = indexContent(newValueMap);
-
-      keys.forEach((keyPath) => {
-        const value = newValueMap[keyPath];
-
-        // Remove an optional object field’s default `null` value when subfields are added
-        // @see https://github.com/sveltia/sveltia-cms/issues/840
-        if (value === null && hasChildKeys(index, keyPath)) {
-          newValueMap[keyPath] = {};
-        }
-      });
-
-      if (!draft.originalValues[locale]) {
-        draft.originalValues[locale] = {};
-      }
+      // The backup may have been taken before another reorder rewrote the entry’s manual sort
+      // order, which is reconciled with the entry as it is now
+      replaceLocaleValues({ draft, locale, valueMap });
     });
 
     // After the order field has been reconciled with the entry as it is now

@@ -427,6 +427,21 @@ export const fetchBlob = async (asset) => {
 };
 
 /**
+ * Read the text of a file at the given ref.
+ * @param {string} path File path, relative to the repository root.
+ * @param {string} ref Branch name or commit SHA.
+ * @returns {Promise<string | undefined>} File content, or `undefined` if the file doesn’t exist
+ * there.
+ * @see https://docs.gitlab.com/api/repository_files/#get-raw-file-from-repository
+ */
+const fetchRawText = (path, ref) =>
+  /** @type {Promise<string | undefined>} */ (
+    fetchAPIOrUndefined(getRawFilePath({ projectId: getProjectId(), path, ref }), {
+      responseType: 'text',
+    })
+  );
+
+/**
  * Read the text of a single file on the configured branch, before the other files are fetched.
  * See {@link fetchRepositoryFileText} for details.
  * @param {string} path File path, relative to the repository root.
@@ -442,10 +457,15 @@ export const fetchFileText = async (path) =>
      * @param {string} ref Branch name.
      * @returns {Promise<string | undefined>} File content, or `undefined` if it doesn’t exist.
      */
-    fetchText: (ref) =>
-      /** @type {Promise<string | undefined>} */ (
-        fetchAPIOrUndefined(getRawFilePath({ projectId: getProjectId(), path, ref }), {
-          responseType: 'text',
-        })
-      ),
+    fetchText: (ref) => fetchRawText(path, ref),
   });
+
+/**
+ * Read the text of the given files as they were at the given commit, e.g. to show an earlier
+ * revision of an entry. A file that didn’t exist then gives `undefined`.
+ * @param {string} sha Commit SHA.
+ * @param {string[]} paths File paths, relative to the repository root.
+ * @returns {Promise<(string | undefined)[]>} File contents, in the same order as `paths`.
+ */
+export const fetchFilesAtCommit = async (sha, paths) =>
+  mapConcurrently(paths, (path) => fetchRawText(path, sha));

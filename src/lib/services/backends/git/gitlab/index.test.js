@@ -8,6 +8,7 @@ import {
   fetchBlob,
   fetchDirSHA,
   fetchFiles,
+  fetchFilesAtCommit,
   fetchFileText,
 } from '$lib/services/backends/git/gitlab/files';
 import gitlabBackend, { init } from '$lib/services/backends/git/gitlab/index';
@@ -36,6 +37,7 @@ vi.mock('$lib/services/backends/git/gitlab/files', () => ({
   fetchFileText: vi.fn(),
   fetchDirSHA: vi.fn(),
   fetchFiles: vi.fn(),
+  fetchFilesAtCommit: vi.fn(),
 }));
 vi.mock('$lib/services/backends/git/gitlab/repository', () => ({
   repository: {},
@@ -369,6 +371,7 @@ describe('GitLab backend service', () => {
         fetchDirSHA,
         commitChanges,
         fetchFileCommits,
+        fetchFilesAtCommit,
         triggerDeployment: expect.any(Function),
         fetchBranchHeadSHA: expect.any(Function),
         fetchDeployments: expect.any(Function),
