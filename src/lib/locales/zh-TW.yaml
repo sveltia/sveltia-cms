@@ -272,19 +272,19 @@ additions:
     title: 使用連結登入
     description: 請輸入您的使用者名稱或電子郵件地址，登入連結將寄送到您的電子郵件信箱。
     login: 使用者名稱或電子郵件
-    send: 傳送連結
+    send: 寄送連結
     # {$login} is the username or email address the user entered
     sent: 若「{$login}」的帳號設有電子郵件地址，登入連結已寄送到該地址。請在 15 分鐘內於此瀏覽器中開啟連結，或在此輸入郵件中的驗證碼。
     # The 8-digit code the email carries along with the link, to type here when the email is read on another device
     code: 郵件中的驗證碼
-    send_again: 重新傳送
+    send_again: 重新寄送
     back: 返回登入
     # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
     use_password: 使用密碼登入
     email: 電子郵件
     email_description: 請輸入您的電子郵件地址，登入連結將寄送到該地址。
     other_browser: 此登入連結無法在這裡使用。請在當初要求連結的瀏覽器中開啟，或改在該處輸入郵件中的驗證碼。您也可以要求新的連結。
-    code_expired: 此驗證碼已失效，原因是它已過期、已使用過或輸入錯誤次數過多。請要求新的連結。
+    code_expired: 此驗證碼已過期、已使用過，或輸入錯誤次數過多，無法再使用。請要求新的連結。
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: 個人資料
@@ -329,9 +329,9 @@ additions:
     bot_password: 密碼
     oauth_title: OAuth 應用程式（選填）
     # {$service} is the Git host, {$url} the redirect URI to enter there
-    oauth_description: 若要讓擁有 {$service} 帳號的使用者使用該帳號登入，請在該服務建立 OAuth 應用程式，並將重新導向 URI 設為 {$url}，然後輸入其用戶端 ID 和密鑰。
+    oauth_description: 若要讓擁有 {$service} 帳號的使用者使用該帳號登入，請在該服務建立 OAuth 應用程式，並將重新導向 URI 設為 {$url}，然後輸入其用戶端 ID 和金鑰。
     oauth_client_id: 用戶端 ID
-    oauth_client_secret: 用戶端密鑰
+    oauth_client_secret: 用戶端金鑰
     # {$service} is the Git host, e.g. Gitea
     connect_service: 連線到 {$service}
     # {$repo} is the project path, e.g. acme/site
@@ -342,7 +342,7 @@ additions:
     editor_token: 編輯者權杖
     viewer_token: 檢視者權杖
     # {$url} is the redirect URI to enter on GitLab
-    gitlab_oauth_description: 若要讓擁有 GitLab 帳號的使用者使用該帳號登入，請在 GitLab 建立 OAuth 應用程式，設定 `api` 和 `read_user` 範圍，並將重新導向 URI 設為 {$url}，然後輸入其應用程式 ID 和密鑰。
+    gitlab_oauth_description: 若要讓擁有 GitLab 帳號的使用者使用該帳號登入，請在 GitLab 建立 OAuth 應用程式，設定 `api` 和 `read_user` 範圍，並將重新導向 URI 設為 {$url}，然後輸入其應用程式 ID 和金鑰。
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: 第 {$step} 步，共 {$total} 步
     admin_exists: 管理員帳號已存在。
@@ -445,7 +445,7 @@ additions:
     copy_username: 複製使用者名稱
     copy_password: 複製密碼
     # {$name} is the user’s name
-    email_credentials: 以電子郵件傳送給 {$name}
+    email_credentials: 以電子郵件寄送給 {$name}
     # The emails the admin sends from their own email app, with the sign-in details: `new` to a user
     # who has just been added, `reset` to one whose password has been reset. Each line is a string of
     # its own, as line breaks aren’t kept in these files
@@ -498,7 +498,7 @@ additions:
           * {{ 有 {$count} 位使用者只能使用 {$service} 登入。停用後，在您重設其密碼之前，他們將無法登入。 }}
       email: 允許使用電子郵件寄送的連結登入
       email_description: 使用者輸入使用者名稱或電子郵件地址後，會收到一個可在 15 分鐘內於同一瀏覽器中登入的連結。連結只會寄給設有電子郵件地址的使用者，且不會寄給使用臨時密碼的使用者。
-      email_unavailable: Sveltia CMS Additions 目前還無法傳送電子郵件。請在 Cloudflare 上將網域加入 Email Service，並為 Worker 新增名為 `EMAIL` 的 `send_email` 繫結。
+      email_unavailable: Sveltia CMS Additions 目前還無法寄送電子郵件。請在 Cloudflare 上將網域加入 Email Service，並為 Worker 新增名為 `EMAIL` 的 `send_email` 繫結。
       email_page_unsaved: 登入連結只能導向曾儲存過登入設定的 CMS 頁面，每個網域一個。請在此儲存設定，讓連結能導向此頁面。
       email_only_page: 登入頁面只顯示電子郵件連結
       email_only_page_description: 適用於所有人都透過電子郵件登入的網站。登入頁面只要求輸入電子郵件地址，下方附上供管理員使用的密碼表單連結。
@@ -509,18 +509,18 @@ additions:
         .match $count
           * {{ 有 {$count} 位使用者只能使用電子郵件寄送的連結登入。停用後，在您重設其密碼之前，他們將無法登入。 }}
       email_sender: 寄件者地址
-      email_sender_description: 郵件會從此地址寄出，該地址必須位於已設定可傳送電子郵件的網域。
+      email_sender_description: 郵件會從此地址寄出，該地址必須位於已設定可寄送電子郵件的網域。
       email_sender_name: 寄件者名稱（選填）
       # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
-      email_provider: 傳送電子郵件的服務
+      email_provider: 寄送電子郵件的服務
       email_api_key: API 金鑰
-      email_api_key_description: 具有傳送權限的 Resend API 金鑰，或 Postmark 伺服器權杖。它會加密儲存，且不會再次顯示。
+      email_api_key_description: 具有寄送權限的 Resend API 金鑰，或 Postmark 伺服器權杖。它會加密儲存，且不會再次顯示。
       email_api_key_saved: 已儲存 API 金鑰。僅在要取代時才輸入新的金鑰。
-      email_unavailable_providers: Sveltia CMS Additions 目前還無法透過 Cloudflare Email Service 傳送電子郵件。請將網域加入 Email Service，並為 Worker 新增名為 `EMAIL` 的 `send_email` 繫結；或選擇 Resend 或 Postmark 並輸入其 API 金鑰。
-      send_test_email: 傳送測試郵件
+      email_unavailable_providers: Sveltia CMS Additions 目前還無法透過 Cloudflare Email Service 寄送電子郵件。請將網域加入 Email Service，並為 Worker 新增名為 `EMAIL` 的 `send_email` 繫結；或選擇 Resend 或 Postmark 並輸入其 API 金鑰。
+      send_test_email: 寄送測試郵件
       # {$email} is the address of the admin the test email was sent to
       test_email_sent: 測試郵件已寄送到 {$email}。
-      test_email_unsaved: 傳送測試郵件前，請先儲存登入設定。
+      test_email_unsaved: 寄送測試郵件前，請先儲存登入設定。
       rules: 註冊規則
       # {$service} is the Git host, e.g. GitHub
       provider_rules_description: 您輸入的 {$service} 組織成員不需事先新增即可登入。其帳號會取得您選擇的角色；若離開該組織，帳號會停用，除非您接管帳號。
@@ -677,7 +677,7 @@ additions:
     provider_error: '{$provider} 傳回錯誤。請稍後再試。'
     invalid_provider_login: 這不是有效的 {$provider} 使用者名稱。
     provider_user_not_found: 沒有此名稱的 {$provider} 使用者。
-    provider_account_taken: 另一位使用者已使用此 {$provider} 帳號登入。
+    provider_account_taken: 此 {$provider} 帳號已由另一位使用者使用。
     rule_group_not_connected: Sveltia CMS Additions 無法查看 {$provider} 上某個註冊規則所指群組的成員。
     provider_not_set_up: Sveltia CMS Additions 尚未連線到 {$provider}。請聯絡管理員完成設定。
     provider_sign_in_unavailable: 使用 {$provider} 登入需要 OAuth 應用程式。請先在「Git 主機」區段的連線中新增。
@@ -702,20 +702,20 @@ additions:
     not_configured: Sveltia CMS Additions 設定不正確。請向管理員尋求協助。
     origin_not_allowed: 此網站不允許使用 Sveltia CMS Additions。請聯絡管理員將其加入允許的網域。
     provider_mismatch: Sveltia CMS Additions 連線的 Git 主機與此網站使用的不同。請聯絡管理員檢查設定。
-    invalid_grant: 此登入連結已失效，原因是它已過期或已使用過。請要求新的連結。
+    invalid_grant: 此登入連結已過期或已使用過，無法再使用。請要求新的連結。
     invalid_email_code: 驗證碼錯誤。請檢查郵件中的驗證碼後再試一次。
     invalid_redirect_uri: 此網站無法透過電子郵件取得登入連結。請聯絡管理員將其網域（不含萬用字元）加入允許的網域。
     unknown_cms_page: 登入連結目前無法導向此頁面。請聯絡管理員在此頁面儲存一次登入設定。
-    email_sign_in_unavailable: 使用電子郵件寄送的連結登入需要寄件者地址，且 Sveltia CMS Additions 必須能夠傳送電子郵件。
+    email_sign_in_unavailable: 使用電子郵件寄送的連結登入需要寄件者地址，且 Sveltia CMS Additions 必須能夠寄送電子郵件。
     invalid_email_sender: 寄件者地址無效，或寄件者名稱超過 100 個字元或超過一行。
-    email_unavailable: 目前還無法傳送電子郵件。請先儲存寄件者地址，並確認 Sveltia CMS Additions 能傳送電子郵件。
+    email_unavailable: 目前還無法寄送電子郵件。請先儲存寄件者地址，並確認 Sveltia CMS Additions 能寄送電子郵件。
     no_email: 您的帳號沒有可接收測試郵件的電子郵件地址。
-    email_sender_not_verified: 寄件者地址的網域尚未設定可傳送電子郵件。請將其加入 Cloudflare Email Service，或在電子郵件服務供應商完成驗證。
-    email_recipient_not_allowed: 無法傳送電子郵件到此地址。Cloudflare Workers 免費方案僅能寄送到已驗證的目的地地址。
-    email_recipient_suppressed: 不會傳送電子郵件到此地址，因為先前寄出的郵件遭退回或被標示為垃圾郵件。
-    email_rate_limited: 已傳送過多電子郵件。請稍後再試。
-    email_send_failed: 無法傳送電子郵件。請稍後再試。
-    email_api_key_rejected: 電子郵件服務供應商不接受此 API 金鑰。請確認金鑰正確且具有傳送郵件的權限。
+    email_sender_not_verified: 寄件者地址的網域尚未設定可寄送電子郵件。請將其加入 Cloudflare Email Service，或在電子郵件服務供應商完成驗證。
+    email_recipient_not_allowed: 無法寄送電子郵件到此地址。Cloudflare Workers 免費方案僅能寄送到已驗證的目的地地址。
+    email_recipient_suppressed: 不會寄送電子郵件到此地址，因為先前寄出的郵件遭退回或被標示為垃圾郵件。
+    email_rate_limited: 已寄送過多電子郵件。請稍後再試。
+    email_send_failed: 無法寄送電子郵件。請稍後再試。
+    email_api_key_rejected: 電子郵件服務供應商不接受此 API 金鑰。請確認金鑰正確且具有寄送郵件的權限。
     email_api_key_required: 請輸入電子郵件服務供應商的 API 金鑰。
     invalid_email_api_key: API 金鑰無效。請重新貼上，且不要包含換行。
     invalid_email_provider: 不支援此電子郵件服務供應商。
@@ -785,7 +785,7 @@ additions:
     outdated_description: 項目在排程後已有變更。請重新排程以發布此版本。
     failed_description: 無法依排程發布項目。請重新排程，或立即發布。
     held_description: 項目未發布，因為排程者已無法發布項目。請重新排程，或立即發布。
-    deletion_outdated_description: 刪除內容在排程後已有變更。請重新排程以執行此版本。
+    deletion_outdated_description: 這項刪除在排程後已有變更。請重新排程，才會執行最新的刪除。
     deletion_failed_description: 無法依排程執行刪除。請重新排程，或立即刪除項目。
     deletion_held_description: 刪除未執行，因為排程者已無法刪除項目。請重新排程，或立即刪除項目。
 
@@ -2767,7 +2767,7 @@ image_properties:
   # Focal point of an image: the part kept in view when the image is cropped
   focus: 焦點
   # When the photo was taken
-  created_date: 拍攝日期
+  created_date: 建立日期
   # GPS coordinates of where the photo was taken
   latitude: 緯度
   longitude: 經度
@@ -3360,7 +3360,7 @@ config_editor:
   aliases: 「{$path}」使用了 YAML 別名，在此儲存時無法保留。請改用文字編輯器編輯該檔案。
   invalid: 無法將「{$path}」作為設定檔讀取。請先用文字編輯器修正該檔案。
   load_failed: 無法開啟「{$path}」。請檢查連線後再試一次。
-  mismatch_git: 「{$path}」與網站提供的設定不同，可能是因為某項變更尚未部署。您在此所做的變更會儲存在儲存庫版本之上。
+  mismatch_git: 「{$path}」與網站提供的設定不同，可能是因為某項變更尚未部署。您在此所做的變更會以儲存庫中的版本為基礎儲存。
   mismatch_local: 「{$path}」與網站提供的設定不同。編輯前請確認這是正確的檔案。
   editing_file: 正在編輯「{$path}」
   # Tabs of the editor
@@ -3369,7 +3369,7 @@ config_editor:
   singletons: 獨立項目
   # Backend tab
   backend: 後端
-  backend_warning: 這些選項告訴 CMS 要使用哪個儲存庫以及如何登入。設定錯誤可能導致所有人無法登入，或將登入資訊傳送到其他網站，因此請僅在了解其作用時才變更。使用 Git 後端時，變更過後端選項的設定要等網站提供後才會生效，同時儲存的其他所有變更也一樣。
+  backend_warning: 這些選項告訴 CMS 要使用哪個儲存庫以及如何登入。設定錯誤可能導致所有人無法登入，或將登入資訊傳送到其他網站，因此請僅在了解其作用時才變更。使用 Git 後端時，若變更了後端選項，這份設定要等網站部署後才會生效，連同一起儲存的其他變更也是。
   edit_backend: 編輯後端選項
   edit_backend_confirm: 變更後端選項可能導致包括您在內的所有人無法登入 CMS。仍要編輯嗎？
   # Kinds of items in the collection lists
