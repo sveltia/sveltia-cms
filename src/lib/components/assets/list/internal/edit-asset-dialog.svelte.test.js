@@ -149,9 +149,24 @@ describe('EditAssetDialog', () => {
     await expect.element(editor).toHaveTextContent('Hello');
     await waitForDialogToOpen();
     await editor.fill('Hello, world!');
-    await expect.element(dialog.getByRole('button', { name: 'Save' })).toBeEnabled();
+
+    const saveButton = dialog.getByRole('button', { name: 'Save' });
+
+    await expect.element(saveButton).toBeEnabled();
+
+    // Save before the editor has passed the change on, which disables the button. This is done from
+    // within the page: a key press sent after `fill()` may come too late on a slow machine
+    const observer = new MutationObserver(() => {
+      if (editor.element().textContent === 'Hello') {
+        observer.disconnect();
+        setTimeout(() => {
+          /** @type {HTMLElement} */ (saveButton.element()).click();
+        });
+      }
+    });
+
+    observer.observe(editor.element(), { childList: true, characterData: true, subtree: true });
     await editor.fill('Hello');
-    await pressSaveShortcut();
     await expect.poll(() => editingAsset.current).toBeUndefined();
     expect(saveAssets).not.toHaveBeenCalled();
   });
