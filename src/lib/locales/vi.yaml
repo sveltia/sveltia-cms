@@ -2968,8 +2968,8 @@ prefs:
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Đăng ký <a {$homeHref}>{$service}</a> và nhập <a {$apiKeyHref}>khóa API</a> tại đây để dịch nhanh các trường văn bản.
 
-  # Media panel
-  media:
+  # Assets panel
+  assets:
     title: Tệp phương tiện
     stock_photos:
       api_keys:

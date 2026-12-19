@@ -74,14 +74,14 @@ export const getApiKeyServiceGroups = () =>
     },
     {
       key: 'cloud_storage',
-      titleKey: 'prefs.media.cloud_storage.api_keys.title',
-      fieldLabelKey: 'prefs.media.cloud_storage.field_label',
+      titleKey: 'prefs.assets.cloud_storage.api_keys.title',
+      fieldLabelKey: 'prefs.assets.cloud_storage.field_label',
       entries: getCloudStorageServiceEntries(),
     },
     {
       key: 'stock_photos',
-      titleKey: 'prefs.media.stock_photos.api_keys.title',
-      fieldLabelKey: 'prefs.media.stock_photos.field_label',
+      titleKey: 'prefs.assets.stock_photos.api_keys.title',
+      fieldLabelKey: 'prefs.assets.stock_photos.field_label',
       entries: getStockPhotoServiceEntries(),
     },
   ]).filter(({ entries }) => entries.length);

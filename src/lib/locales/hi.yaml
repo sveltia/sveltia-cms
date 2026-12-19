@@ -3259,8 +3259,8 @@ prefs:
       # {$service} is the AI service name
       no_api_key: '{$service} को API कुंजी की ज़रूरत नहीं है।'
 
-  # Media panel
-  media:
+  # Assets panel
+  assets:
     title: मीडिया
     stock_photos:
       api_keys:

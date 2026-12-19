@@ -3381,8 +3381,8 @@ prefs:
       # {$service} is the AI service name
       no_api_key: '{$service} no necessita cap clau de l’API.'
 
-  # Media panel
-  media:
+  # Assets panel
+  assets:
     title: Multimèdia
     stock_photos:
       api_keys:

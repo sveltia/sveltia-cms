@@ -3001,8 +3001,8 @@ prefs:
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Rekisteröidy palveluun <a {$homeHref}>{$service}</a> ja anna <a {$apiKeyHref}>API-avaimesi</a> tähän, jotta voit kääntää tekstikenttiä nopeasti.
 
-  # Media panel
-  media:
+  # Assets panel
+  assets:
     title: Media
     stock_photos:
       api_keys:

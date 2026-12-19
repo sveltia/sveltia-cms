@@ -32,7 +32,7 @@ vi.mock('$lib/components/settings/panels/i18n-panel.svelte', () => ({
 vi.mock('$lib/components/settings/panels/language-panel.svelte', () => ({
   default: {},
 }));
-vi.mock('$lib/components/settings/panels/media-panel.svelte', () => ({
+vi.mock('$lib/components/settings/panels/assets-panel.svelte', () => ({
   default: {},
 }));
 
@@ -72,13 +72,13 @@ describe('Settings panels', () => {
     expect(contentsPanel?.component).toBeDefined();
   });
 
-  test('should have media panel', () => {
+  test('should have assets panel', () => {
     const panelList = panels.current;
-    const mediaPanel = panelList.find((panel) => panel.key === 'media');
+    const assetsPanel = panelList.find((panel) => panel.key === 'assets');
 
-    expect(mediaPanel).toBeDefined();
-    expect(mediaPanel?.icon).toBe('photo_library');
-    expect(mediaPanel?.component).toBeDefined();
+    expect(assetsPanel).toBeDefined();
+    expect(assetsPanel?.icon).toBe('photo_library');
+    expect(assetsPanel?.component).toBeDefined();
   });
 
   test('should have AI panel before accessibility panel', () => {

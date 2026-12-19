@@ -2918,8 +2918,8 @@ prefs:
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: 註冊 <a {$homeHref}>{$service}</a> 並在<a {$apiKeyHref}>此處</a>輸入您的 API 金鑰，即可快速翻譯文字欄位。
 
-  # Media panel
-  media:
+  # Assets panel
+  assets:
     title: 媒體
     stock_photos:
       api_keys:

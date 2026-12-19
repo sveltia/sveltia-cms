@@ -500,7 +500,7 @@
         allStockAssetProviders[/** @type {StockAssetProviderName} */ (libraryName)]}
       {#if showServiceLink}
         <a href={serviceURL} class="service-link">
-          {_('prefs.media.stock_photos.credit', { values: { service: serviceLabel } })}
+          {_('prefs.assets.stock_photos.credit', { values: { service: serviceLabel } })}
         </a>
       {/if}
     {/if}

@@ -179,7 +179,7 @@
       <ForkPermissionDialog />
       <CommitMessageDialog />
       <ConflictResolutionDialog />
-      <ModelApiKeyDialog preference={visionModelPreference} strKeyPrefix="prefs.media.vision" />
+      <ModelApiKeyDialog preference={visionModelPreference} strKeyPrefix="prefs.assets.vision" />
       <ModelApiKeyDialog preference={seoModelPreference} strKeyPrefix="prefs.contents.seo" />
       <!-- The infobars are covered by the content and asset overlays, so they mustn’t take the
       focus then. The dialogs stay outside: the commit message one is opened from the editor -->

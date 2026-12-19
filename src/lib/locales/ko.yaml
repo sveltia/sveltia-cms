@@ -2874,8 +2874,8 @@ prefs:
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: <a {$homeHref}>{$service}</a>에 가입하신 후 여기에 <a {$apiKeyHref}>API 키</a>를 입력하시면 텍스트 입력 필드를 빠르게 번역할 수 있습니다.
 
-  # Media panel
-  media:
+  # Assets panel
+  assets:
     title: 미디어
     stock_photos:
       api_keys:

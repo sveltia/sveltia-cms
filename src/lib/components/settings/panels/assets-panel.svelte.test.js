@@ -5,9 +5,9 @@ import { render } from 'vitest-browser-svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { initTestConfig } from '$lib/test/config';
 
-import MediaPanel from './media-panel.svelte';
+import AssetsPanel from './assets-panel.svelte';
 
-describe('MediaPanel', () => {
+describe('AssetsPanel', () => {
   beforeEach(() => {
     prefs.apiKeys = {};
   });
@@ -16,7 +16,7 @@ describe('MediaPanel', () => {
     prefs.defaultVisionService = undefined;
     prefs.defaultVisionModel = undefined;
     await initTestConfig();
-    await render(MediaPanel, {});
+    await render(AssetsPanel, {});
 
     const select = page.getByRole('combobox', { name: 'Select Model' });
 
@@ -30,7 +30,7 @@ describe('MediaPanel', () => {
   test('offers an API key input for each stock photo provider needing one by default', async () => {
     await initTestConfig();
 
-    const { container } = await render(MediaPanel, {});
+    const { container } = await render(AssetsPanel, {});
 
     // No cloud storage service is configured; Picsum needs no key
     expect(container.querySelectorAll('a')).toHaveLength(2);
@@ -46,7 +46,7 @@ describe('MediaPanel', () => {
       media_libraries: { stock_assets: { providers: ['unsplash', 'pexels'] } },
     });
 
-    const { container } = await render(MediaPanel, {});
+    const { container } = await render(AssetsPanel, {});
 
     expect([...container.querySelectorAll('h4')].map((h4) => h4.textContent)).toEqual([
       'Pexels',
@@ -69,7 +69,7 @@ describe('MediaPanel', () => {
     });
 
     const onChange = vi.fn();
-    const { container } = await render(MediaPanel, { onChange });
+    const { container } = await render(AssetsPanel, { onChange });
 
     expect([...container.querySelectorAll('h4')].map((h4) => h4.textContent)).toEqual([
       'Uploadcare',

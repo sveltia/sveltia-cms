@@ -27,33 +27,33 @@
 </script>
 
 <section>
-  <h3>{_('prefs.media.vision.title')}</h3>
-  <p>{_('prefs.media.vision.hint')}</p>
+  <h3>{_('prefs.assets.vision.title')}</h3>
+  <p>{_('prefs.assets.vision.hint')}</p>
   <div role="none">
     <ModelPreferenceSelector
-      ariaLabel={_('prefs.media.vision.select_model')}
+      ariaLabel={_('prefs.assets.vision.select_model')}
       preference={visionModelPreference}
     />
   </div>
 </section>
 
 <ApiKeySection
-  title={_('prefs.media.cloud_storage.api_keys.title')}
+  title={_('prefs.assets.cloud_storage.api_keys.title')}
   description={enabledCloudServiceEntries.length
-    ? _('prefs.media.cloud_storage.api_keys.description')
-    : _('prefs.media.cloud_storage.no_services')}
+    ? _('prefs.assets.cloud_storage.api_keys.description')
+    : _('prefs.assets.cloud_storage.no_services')}
   docsURL="{DOCS_BASE_URL}/media"
   entries={enabledCloudServiceEntries}
-  getFieldLabel={(service) => _('prefs.media.cloud_storage.field_label', { values: { service } })}
+  getFieldLabel={(service) => _('prefs.assets.cloud_storage.field_label', { values: { service } })}
   {onChange}
 />
 <ApiKeySection
-  title={_('prefs.media.stock_photos.api_keys.title')}
+  title={_('prefs.assets.stock_photos.api_keys.title')}
   description={enabledStockAssetProviderEntries.length
-    ? _('prefs.media.stock_photos.api_keys.description')
-    : _('prefs.media.stock_photos.no_services')}
+    ? _('prefs.assets.stock_photos.api_keys.description')
+    : _('prefs.assets.stock_photos.no_services')}
   docsURL="{DOCS_BASE_URL}/integrations/stock-photos"
   entries={enabledStockAssetProviderEntries}
-  getFieldLabel={(service) => _('prefs.media.stock_photos.field_label', { values: { service } })}
+  getFieldLabel={(service) => _('prefs.assets.stock_photos.field_label', { values: { service } })}
   {onChange}
 />

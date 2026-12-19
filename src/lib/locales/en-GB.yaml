@@ -3889,8 +3889,8 @@ prefs:
       # {$service} is the AI service name
       no_api_key: '{$service} doesn’t require an API key.'
 
-  # Media panel
-  media:
+  # Assets panel
+  assets:
     title: Assets
     # Picker of the AI model used for images
     vision:

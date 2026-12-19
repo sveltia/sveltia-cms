@@ -3064,8 +3064,8 @@ prefs:
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: הירשמו ל-<a {$homeHref}>{$service}</a> והזינו כאן את <a {$apiKeyHref}>מפתח ה-API שלכם</a> כדי לאפשר תרגום מהיר של שדות טקסט.
 
-  # Media panel
-  media:
+  # Assets panel
+  assets:
     title: מדיה
     stock_photos:
       api_keys:

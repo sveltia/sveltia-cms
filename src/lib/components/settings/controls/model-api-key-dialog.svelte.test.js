@@ -28,7 +28,7 @@ describe('ModelApiKeyDialog', () => {
   test('takes the API key of the model selected for images', async () => {
     await render(ModelApiKeyDialog, {
       preference: visionModelPreference,
-      strKeyPrefix: 'prefs.media.vision',
+      strKeyPrefix: 'prefs.assets.vision',
     });
 
     const dialog = page.getByRole('alertdialog', { name: 'Generate with AI' });
@@ -93,7 +93,7 @@ describe('ModelApiKeyDialog', () => {
   test('can be cancelled', async () => {
     await render(ModelApiKeyDialog, {
       preference: visionModelPreference,
-      strKeyPrefix: 'prefs.media.vision',
+      strKeyPrefix: 'prefs.assets.vision',
     });
     visionModelPreference.apiKeyRequest.current = { respond };
 
