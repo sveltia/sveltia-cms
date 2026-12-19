@@ -2619,7 +2619,7 @@
  * default value for a sub-field, injected to avoid a circular dependency between field-type
  * defaults and the centralized `populateDefaultValue` dispatcher.
  * @see https://decapcms.org/docs/dynamic-default-values/
- * @see https://sveltiacms.app/docs/ui/content-editor#dynamic-default-values
+ * @see https://sveltiacms.app/docs/ui/content-editor/links#dynamic-default-values
  */
 
 /**

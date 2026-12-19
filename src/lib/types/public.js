@@ -2368,7 +2368,7 @@
  * editor sidebar, where users can chat with an AI model about the entry, using their own API key,
  * or the options for it. Default: `true`.
  * @see https://decapcms.org/docs/configuration-options/#editor
- * @see https://sveltiacms.app/docs/ui/content-editor#disabling-previews
+ * @see https://sveltiacms.app/docs/ui/content-editor/previews#disabling-previews
  */
 
 /**
