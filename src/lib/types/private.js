@@ -2429,6 +2429,7 @@
  * percentage width of the first pane. It stays the same when the panes are swapped.
  * @property {SelectAssetsView} [selectAssetsView] View settings for the Select Assets dialog.
  * @property {string | null} [sidebarPanel] Active sidebar panel key, e.g. `validation`.
+ * @property {number} [sidebarWidth] Width of the sidebar in pixels, if the user has resized it.
  */
 
 /**

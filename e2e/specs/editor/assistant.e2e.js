@@ -98,7 +98,10 @@ test('chats about an entry, and changes it once the user has reviewed the edits'
       '---\ntitle: Hello\ntags:\n  - one\n  - two\n---\n\nA **better** text.\n\n```js\nlet a;\n```\n',
     );
 
-  // The chat is kept for the entry
+  // The chat is kept for the entry. The editor has to be closed first, or its navigation would
+  // abort the reload
+  await expect(getEntryRows(page)).toHaveCount(1);
+  await expect(panel).toHaveCount(0);
   await page.reload();
   await expect(getEntryRows(page)).toHaveCount(1);
   await page.getByRole('row', { name: /Hello/ }).click();
