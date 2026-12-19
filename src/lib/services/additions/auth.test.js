@@ -152,6 +152,22 @@ describe('getServiceInfo', () => {
     respond({ '/version': VERSION });
     await expect(getServiceInfo()).resolves.toEqual(VERSION);
   });
+
+  test('keeps a newer answer when an older request fails after it', async () => {
+    const { promise, reject } = Promise.withResolvers();
+
+    vi.mocked(fetchAdditions).mockReturnValueOnce(promise).mockResolvedValueOnce(VERSION);
+
+    const older = getServiceInfo({ fresh: true });
+    const newer = getServiceInfo({ fresh: true });
+
+    await expect(newer).resolves.toEqual(VERSION);
+    reject(new Error('Offline'));
+    await expect(older).rejects.toThrow('Offline');
+
+    expect(getServiceInfo()).toBe(newer);
+    expect(fetchAdditions).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('service version', () => {
