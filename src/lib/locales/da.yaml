@@ -124,6 +124,16 @@ loading_cms_config: Indlæser CMS-konfiguration…
 loading_site_data: Indlæser webstedsdata…
 loading_site_data_error: Der opstod en fejl under indlæsning af webstedsdata.
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: Du er offline. Kontrollér din internetforbindelse.
+  # The browser is online, but the server didn’t answer
+  unreachable: Der kunne ikke oprettes forbindelse til serveren. Kontrollér din internetforbindelse.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: Andre loginmuligheder
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -249,20 +259,46 @@ additions:
   change_password: Skift adgangskode
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Logget ind som {$name} ({$role})
+  # {$service} is the Git host, e.g. Gitea
+  link_account: Tilknyt {$service}-konto
+  link_account_error: '{$service}-kontoen kunne ikke tilknyttes'
   current_password: Nuværende adgangskode
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Brugernavnet og adgangskoden er udfyldt fra et link. Log kun ind hvis ”{$username}” er dit brugernavn.
   change_password_description: Du forbliver logget ind her og bliver logget ud på dine andre enheder.
   password_changed: Din adgangskode er ændret.
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: Send mig et loginlink på e-mail
+    title: Log ind med et link
+    description: Indtast dit brugernavn eller din e-mailadresse, så sender vi et loginlink til din e-mail.
+    login: Brugernavn eller e-mail
+    send: Send link
+    # {$login} is the username or email address the user entered
+    sent: Hvis ”{$login}” har en konto med en e-mailadresse, er der sendt et loginlink til den. Åbn linket i denne browser, eller indtast koden fra e-mailen her, inden for 15 minutter.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: Koden fra e-mailen
+    send_again: Send igen
+    back: Tilbage til login
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: Log ind med en adgangskode
+    email: E-mail
+    email_description: Indtast din e-mailadresse, så sender vi et loginlink til den.
+    other_browser: Dette loginlink virker ikke her. Åbn det i den browser hvor du bad om det, eller indtast koden fra e-mailen dér. Du kan også bede om et nyt link.
+    code_expired: Koden virker ikke længere, fordi den er udløbet, allerede er brugt eller er indtastet forkert for mange gange. Bed om et nyt link.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: Profil
     profile_description: Dit navn vises for andre brugere i CMS’et, fx på dokumentlåse og kommentarer, og i dine commits.
     username_description: Dit brugernavn kan ikke ændres.
     email: E-mail
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Den bruges i de commits du laver, så {$service} kan knytte dem til din konto. Uden den bruges en pladsholderadresse. Kun en administrator kan ændre den.
     change_name: Skift navn
     name_changed: Dit navn er ændret.
     password: Adgangskode
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: Din konto logger kun ind med {$service}, så den har ingen adgangskode der kan ændres. En administrator kan give dig en ved at nulstille din adgangskode.
   setup:
     use_admin_secret: Brug administratorhemmelighed
     title: Sæt Sveltia CMS Additions op
@@ -282,6 +318,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: Forbundet til repositoriet ”{$repo}” med GitHub-appen ”{$app}”.
     connect_github: Forbind til GitHub
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: Forbind dette websted til repositoriet ”{$repo}” på {$service} med to botkonti der kun har adgang til dette repository, som samarbejdspartnere. Den ene har skriveadgang til redaktører og administratorer, og den anden læseadgang til læsere. Ingen af dem kan bruge tofaktorgodkendelse.
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: Forbundet til repositoriet ”{$repo}” på {$url} med botkontiene ”{$editor}” og ”{$viewer}”.
+    instance_url: Instansens URL
+    repository: Repository
+    editor_bot: Redaktørbot
+    viewer_bot: Læserbot
+    bot_username: Brugernavn
+    bot_password: Adgangskode
+    oauth_title: OAuth-applikation (valgfrit)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: Hvis personer med en konto på {$service} skal kunne logge ind med den, skal du oprette en OAuth-applikation dér med omdirigerings-URI’en {$url} og indtaste dens klient-id og klienthemmelighed.
+    oauth_client_id: Klient-id
+    oauth_client_secret: Klienthemmelighed
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: Forbind til {$service}
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: Forbind dette websted til projektet ”{$repo}” på GitLab med to tokens, hver enten et projektadgangstoken eller en tjenestekontos personlige adgangstoken. Redaktørtokenet til redaktører og administratorer kræver rollen Developer og omfanget `api`. Læsertokenet til læsere kræver rollen Reporter og omfangene `read_api` og `self_rotate`. Tjenesten udskifter selv begge tokens.
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: Forbundet til projektet ”{$repo}” på {$url}.
+    project: Projekt
+    editor_token: Redaktørtoken
+    viewer_token: Læsertoken
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: Hvis personer med en GitLab-konto skal kunne logge ind med den, skal du oprette en OAuth-applikation dér med omfangene `api` og `read_user` og omdirigerings-URI’en {$url} og indtaste dens applikations-id og hemmelighed.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: Trin {$step} af {$total}
     admin_exists: Der findes en administratorkonto.
@@ -341,12 +403,20 @@ additions:
     name: Navn
     username_description: Et brugernavn kan ikke ændres når brugeren er tilføjet.
     email_optional: E-mail (valgfri)
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Den bruges i de commits denne person laver, så {$service} kan knytte dem til personens konto. Uden den bruges en pladsholderadresse.
     role: Rolle
     status: Status
     last_sign_in: Seneste login
     sign_in_column: Login
     methods:
       password: Adgangskode
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: E-maillink
+      # Shown for a user who has no way to sign in
+      none: Ingen
     actions: Handlinger
     you: (dig)
     never: Aldrig
@@ -407,14 +477,73 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Sveltia CMS Additions {$latest} er tilgængelig. Du kører {$current}.
     release_notes: Release notes
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: '{$service}-brugernavn (valgfrit)'
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: Med et {$service}-brugernavn logger brugeren ind med den pågældende {$service}-konto i stedet for en adgangskode.
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: '{$name} kan kun logge ind med {$service}, så {$service}-brugernavnet kan ikke fjernes. Nulstil først adgangskoden, så brugeren får en adgangskode at logge ind med.'
+    email_only: Log ind med et link sendt på e-mail
+    email_only_description: Brugeren indtaster sin e-mailadresse på loginsiden og får et link, uden en midlertidig adgangskode. Du kan stadig give brugeren en senere med Nulstil adgangskode.
     adopt: Behold konto
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: Tillad login med {$service}
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: Brugere logger ind med deres {$service}-konto og får deres eget {$service}-token, så deres ændringer committes i deres navn. En administrator tilføjer dem først med deres {$service}-brugernavn, medmindre en tilmeldingsregel dækker dem.
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ Én bruger kan kun logge ind med {$service} og vil ikke kunne logge ind når det er slået fra, før du nulstiller vedkommendes adgangskode. }}
+          *   {{ {$count} brugere kan kun logge ind med {$service} og vil ikke kunne logge ind når det er slået fra, før du nulstiller deres adgangskoder. }}
+      email: Tillad login med et link sendt på e-mail
+      email_description: Brugere indtaster deres brugernavn eller e-mailadresse og får et link der logger dem ind inden for 15 minutter i samme browser. Det sendes kun til brugere med en e-mailadresse, og ikke til brugere med en midlertidig adgangskode.
+      email_unavailable: Sveltia CMS Additions kan ikke sende e-mail endnu. På Cloudflare skal du tilmelde et domæne til Email Service og tilføje en `send_email`-binding med navnet `EMAIL` til Workeren.
+      email_page_unsaved: Loginlinks fører kun til en CMS-side som loginindstillingerne er gemt fra, én pr. domæne. Gem dem her, så links kan føre til denne side.
+      email_only_page: Vis kun e-maillinket på loginsiden
+      email_only_page_description: Til et websted hvor alle logger ind via e-mail. Loginsiden beder kun om en e-mailadresse, med et link til adgangskodeformularen nedenunder til administratorer.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ Én bruger kan kun logge ind med et link sendt på e-mail og vil ikke kunne logge ind når det er slået fra, før du nulstiller vedkommendes adgangskode. }}
+          *   {{ {$count} brugere kan kun logge ind med et link sendt på e-mail og vil ikke kunne logge ind når det er slået fra, før du nulstiller deres adgangskoder. }}
+      email_sender: Afsenderadresse
+      email_sender_description: E-mails sendes fra denne adresse, som skal være på et domæne der er sat op til at sende e-mail.
+      email_sender_name: Afsendernavn (valgfrit)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: Send e-mail via
+      email_api_key: API-nøgle
+      email_api_key_description: En API-nøgle fra Resend med adgang til at sende, eller et servertoken fra Postmark. Den krypteres og vises aldrig igen.
+      email_api_key_saved: Der er gemt en API-nøgle. Indtast kun en ny for at erstatte den.
+      email_unavailable_providers: Sveltia CMS Additions kan ikke sende e-mail via Cloudflare Email Service endnu. Tilmeld et domæne til Email Service, og tilføj en `send_email`-binding med navnet `EMAIL` til Workeren, eller vælg Resend eller Postmark, og indtast API-nøglen.
+      send_test_email: Send testmail
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: Der er sendt en testmail til {$email}.
+      test_email_unsaved: Gem loginindstillingerne før du sender en testmail.
       rules: Tilmeldingsregler
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: Medlemmer af den {$service}-organisation du angiver, kan logge ind uden at blive tilføjet først. Deres konto får den rolle du vælger, og deaktiveres hvis de forlader organisationen, medmindre du beholder den.
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: '{$service}-organisation'
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: Medlemmer af den {$service}-gruppe du angiver, kan logge ind uden at blive tilføjet først. Deres konto får den rolle du vælger, og deaktiveres hvis de forlader gruppen, medmindre du beholder den.
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: '{$service}-gruppe'
       add_rule: Tilføj regel
       # {$org} is the name of an organization on the Git host
       remove_rule: Fjern regel for {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Fjern regel
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: Kun medlemmer hvis medlemskab af denne organisation er offentligt, kan tilmelde sig med denne regel, fordi redaktørbotten ikke er medlem af den. Tilføj botten til organisationen for at lukke alle medlemmer ind.
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: Ingen kan tilmelde sig med denne regel, fordi Sveltia CMS Additions ikke kan se hvem der hører til på {$service}.
       save: Gem loginindstillinger
       saved: Loginindstillingerne er gemt.
     domains_tab: Domæner
@@ -437,6 +566,9 @@ additions:
       branch_bypassed: Regelsæt beskytter branchen ”{$branch}”, men appen kan omgå dem, så redaktører stadig kan force pushe til den eller slette den. Fjern appen fra undtagelseslisterne i de pågældende regelsæt.
       branch_unprotected: Intet regelsæt beskytter branchen ”{$branch}” mod force push og sletning, så redaktører kan omskrive dens historik eller slette den. Tilføj et regelsæt i repositoriets indstillinger der blokerer begge dele, uden appen på undtagelseslisten.
       repository_rules: Åbn repositoriets regler
+      permissions_missing: Appen kan ikke læse de check runs og deployments hvor hostingtjenester som Cloudflare Pages og Vercel rapporterer forhåndsvisninger, så CMS’et kan ikke linke til dem. Giv den skrivebeskyttet adgang til Checks og Deployments under Repository permissions i appindstillingerne på GitHub, og accepter derefter de nye tilladelser i installationsindstillingerne.
+      app_permissions: Åbn appens tilladelser
+      installation_settings: Åbn installationsindstillinger
       private_key: Privat nøgle
       private_key_description: For at udskifte den private nøgle skal du generere en ny i appindstillingerne på GitHub og derefter uploade den .pem-fil der bliver downloadet. Slet bagefter den gamle nøgle dér.
       app_settings: Åbn appindstillinger
@@ -449,6 +581,42 @@ additions:
       commit_author_user: Den person der foretog ændringen
       commit_author_bot: GitHub-appen, med personen som medforfatter
       commit_author_saved: Commit-forfatteren er gemt.
+    connection_tab: Git-tjeneste
+    connection:
+      instance: Instans
+      repository: Repository
+      bots: Botkonti
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: ”{$editor}” til redaktører, ”{$viewer}” til læsere
+      oauth: OAuth-login
+      oauth_on: Sat op
+      oauth_off: Ikke sat op
+      repository_tokens: De tokens tjenesten udsteder, er begrænset til repositoriet.
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: '{$service} kan ikke begrænse et token til ét repository, så giv kun botkontiene adgang til dette repository.'
+      statuses:
+        ok: Forbindelsen virker.
+        not_connected: Tjenesten er ikke forbundet endnu. Kør opsætningsguiden fra loginsiden med administratorhemmeligheden.
+        credentials_missing: Botkontienes adgangskoder gik tabt da administratorhemmeligheden blev udskiftet. Indtast dem igen herunder.
+        credentials_rejected: Git-tjenesten accepterer ikke en botkonto, fx fordi dens adgangskode eller adgang til repositoriet er ændret, eller den har slået tofaktorgodkendelse til, hvilket en botkonto ikke kan bruge. Ret kontoen, og vælg Kontrollér igen, eller indtast botkontiene igen herunder.
+        unreachable: Der kunne ikke oprettes forbindelse til Git-tjenesten. Prøv igen senere.
+      check_again: Kontrollér igen
+      replace_title: Udskift forbindelse
+      replace_description: Indtast botkontiene igen, fx efter en ændring af en adgangskode. Lad OAuth-felterne stå tomme for at beholde den nuværende applikation, medmindre du ændrer instansens URL.
+      project: Projekt
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: ”{$username}”, udløber {$date}
+      # {$username} is the user the token belongs to
+      token_no_expiry: ”{$username}”, ingen udløbsdato
+      # {$branch} is the default branch
+      branch_not_writable: Redaktørtokenet kan ikke pushe til branchen ”{$branch}”. Tillad i GitLab at Developers kan pushe til den under Settings → Repository → Protected branches i projektet.
+      replace_tokens_description: Indtast tokens igen, fx efter at have tilbagekaldt et. Lad OAuth-felterne stå tomme for at beholde den nuværende applikation, medmindre du ændrer instansens URL.
+      token_statuses:
+        credentials_missing: Tokens gik tabt da administratorhemmeligheden blev udskiftet. Indtast dem igen herunder.
+        credentials_rejected: GitLab accepterer ikke et token, fx fordi det er tilbagekaldt, udløbet eller har mistet sin rolle. Indtast tokens igen herunder.
+      remove_oauth: Fjern OAuth-applikationen
+      replace: Udskift forbindelse
+      replaced: Forbindelsen er udskiftet.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: Adgangsoplysninger
@@ -457,6 +625,15 @@ additions:
     saved: Adgangsoplysningerne er gemt.
     # {$service} is the service name, e.g. DeepL
     invalid_key: API-nøglen til {$service} ser ikke rigtig ud.
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: Aktivitetslog
+    date: Dato
+    user: Bruger
+    action: Handling
+    target: Mål
+    details: Detaljer
+    empty: Der er endnu ikke registreret noget.
   error:
     unauthenticated: Din session er udløbet. Log ind igen.
     wrong_admin_secret: Administratorhemmeligheden er forkert.
@@ -476,6 +653,8 @@ additions:
     current_origin_removed: De tilladte domæner skal omfatte det websted du bruger nu.
     forbidden: Kun administratorer kan gøre dette.
     invalid_credentials: Brugernavnet eller adgangskoden er forkert.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'Adgangsoplysningerne kunne ikke gemmes: {$detail}'
     user_disabled: Denne konto er deaktiveret. Bed din administrator om hjælp.
     too_many_attempts: For mange forsøg. Prøv igen senere.
     wrong_password: Den nuværende adgangskode er forkert.
@@ -483,7 +662,7 @@ additions:
     invalid_github_login: Dette er ikke et gyldigt GitHub-brugernavn.
     github_user_not_found: Der findes ingen GitHub-bruger med dette navn.
     github_account_taken: En anden bruger logger ind med denne GitHub-konto.
-    invalid_rules: En tilmeldingsregel kræver navnet på en GitHub-organisation.
+    invalid_rules: En tilmeldingsregel kræver et gyldigt navn på en organisation eller gruppe.
     invalid_rule_role: En tilmeldingsregel kan kun give rollen redaktør eller læser.
     rule_org_not_installed: GitHub-appen skal være installeret på organisationen i en tilmeldingsregel.
     not_invited: Du har ingen konto her. Bed din administrator om at tilføje dig.
@@ -497,9 +676,52 @@ additions:
     invalid_private_key: Filen er ikke en gyldig privat nøgle.
     private_key_mismatch: GitHub accepterer ikke denne private nøgle for appen. Sørg for at du har genereret den i appens indstillinger.
     github_error: GitHub svarede med en fejl. Prøv igen senere.
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: '{$provider} svarede med en fejl. Prøv igen senere.'
+    invalid_provider_login: Dette er ikke et gyldigt {$provider}-brugernavn.
+    provider_user_not_found: Der findes ingen {$provider}-bruger med dette navn.
+    provider_account_taken: En anden bruger logger ind med denne {$provider}-konto.
+    rule_group_not_connected: Sveltia CMS Additions kan ikke se hvem der hører til gruppen i en tilmeldingsregel på {$provider}.
+    provider_not_set_up: Sveltia CMS Additions er ikke forbundet til {$provider} endnu. Bed din administrator om at fuldføre opsætningen.
+    provider_sign_in_unavailable: Login med {$provider} kræver en OAuth-applikation. Tilføj først en til forbindelsen i sektionen Git-tjeneste.
+    invalid_url: Der er ingen Gitea- eller Forgejo-instans på denne URL. Sørg for at den begynder med `https://`.
+    invalid_repository: Repositoriet skal angives på formen `owner/name`.
+    invalid_bot_credentials: Git-tjenesten accepterer ikke brugernavnet og adgangskoden for en botkonto. En botkonto kan ikke bruge tofaktorgodkendelse.
+    repository_not_found: En botkonto kan ikke se repositoriet. Tilføj den til repositoriet som samarbejdspartner.
+    bot_is_admin: En botkonto må ikke være administrator af repositoriet. Giv kun redaktørbotten skriveadgang og læserbotten læseadgang.
+    bot_cannot_write: Redaktørbotten skal have skriveadgang til repositoriet.
+    bot_can_write: Læserbotten må kun have læseadgang til repositoriet.
+    same_bot: Redaktøren og læseren skal have hver sin botkonto.
+    provider_connection_exists: Sveltia CMS Additions er allerede forbundet til denne Git-tjeneste.
+    tokens_pending: De nuværende botkontis tokens er endnu ikke alle tilbagekaldt. Prøv igen senere.
+    invalid_token: GitLab accepterer ikke et af tokens, eller det er udløbet eller tilbagekaldt.
+    token_scope_missing: Redaktørtokenet kræver omfanget `api`, og læsertokenet omfangene `read_api` og `self_rotate`.
+    token_cannot_write: Redaktørtokenet kræver rollen Developer i projektet.
+    token_can_write: Læsertokenet kræver rollen Reporter i projektet.
+    token_is_maintainer: Et token må ikke have rollen Maintainer eller Owner. Giv redaktørtokenet rollen Developer og læsertokenet rollen Reporter.
+    project_not_found: Et token kan ikke se projektet. Kontrollér projektets sti og tokenets rolle i det.
+    same_token: Redaktøren og læseren skal have hver sit token, fra forskellige brugere.
     data_key_locked: Sveltia CMS Additions kan ikke bruges før en administrator er færdig med at ændre administratorhemmeligheden.
     not_configured: Sveltia CMS Additions er ikke konfigureret korrekt. Bed din administrator om hjælp.
     origin_not_allowed: Dette websted har ikke tilladelse til at bruge Sveltia CMS Additions. Bed din administrator om at tilføje det til de tilladte domæner.
+    provider_mismatch: Sveltia CMS Additions er forbundet til en anden Git-tjeneste end den dette websted bruger. Bed din administrator om at kontrollere konfigurationen.
+    invalid_grant: Dette loginlink virker ikke længere, fordi det er udløbet eller allerede er brugt. Bed om et nyt.
+    invalid_email_code: Koden er forkert. Kontrollér koden i e-mailen, og prøv igen.
+    invalid_redirect_uri: Dette websted kan ikke få loginlinks via e-mail. Bed din administrator om at tilføje domænet til de tilladte domæner uden jokertegn.
+    unknown_cms_page: Loginlinks kan endnu ikke føre til denne side. Bed din administrator om at gemme loginindstillingerne én gang fra denne side.
+    email_sign_in_unavailable: Login med et link sendt på e-mail kræver en afsenderadresse, og Sveltia CMS Additions skal kunne sende e-mail.
+    invalid_email_sender: Afsenderadressen er ikke gyldig, eller afsendernavnet er længere end 100 tegn eller har mere end én linje.
+    email_unavailable: Der kan ikke sendes e-mail endnu. Gem først en afsenderadresse, og sørg for at Sveltia CMS Additions kan sende e-mail.
+    no_email: Din konto har ingen e-mailadresse som testmailen kan sendes til.
+    email_sender_not_verified: Afsenderadressens domæne er ikke sat op til at sende e-mail. Tilmeld det til Cloudflare Email Service, eller bekræft det hos e-mailudbyderen.
+    email_recipient_not_allowed: Der kan ikke sendes e-mail til denne adresse. Med Cloudflare Workers’ gratisplan får kun bekræftede modtageradresser e-mail.
+    email_recipient_suppressed: Der sendes ikke e-mail til denne adresse, fordi tidligere e-mails til den er blevet afvist eller markeret som spam.
+    email_rate_limited: Der er sendt for mange e-mails. Prøv igen senere.
+    email_send_failed: E-mailen kunne ikke sendes. Prøv igen senere.
+    email_api_key_rejected: E-mailudbyderen accepterer ikke API-nøglen. Sørg for at den er korrekt og kan sende e-mail.
+    email_api_key_required: Indtast e-mailudbyderens API-nøgle.
+    invalid_email_api_key: API-nøglen er ikke gyldig. Indsæt den igen uden linjeskift.
+    invalid_email_provider: Denne e-mailudbyder understøttes ikke.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Din adgangskode er blevet nulstillet. Log ind med dit brugernavn og den midlertidige adgangskode du har fået af din administrator, og vælg derefter en ny.
     # {$url} is the URL of the service
@@ -530,6 +752,45 @@ additions:
     save: Gem
     delete_confirmation: Vil du slette denne kommentar? Det kan ikke fortrydes.
     send_failed: Kommentaren kunne ikke sendes.
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: Planlæg
+    reschedule: Planlæg igen
+    dialog_title: Planlæg udgivelse
+    dialog_description: Dokumentet udgives på det tidspunkt du vælger, selvom ingen har CMS’et åbent. Hvis det gemmes igen inden da, træder den nye version i stedet.
+    deletion_dialog_title: Planlæg sletning
+    deletion_dialog_description: Dokumentet slettes på det tidspunkt du vælger, selvom ingen har CMS’et åbent.
+    deletion_no_hooks: Event hooks for afpublicering kører ikke når en sletning udføres efter tidsplan.
+    publish_at: Udgivelsestidspunkt
+    time_in_past: Vælg et tidspunkt i fremtiden.
+    # {$field} is the label of the entry’s date field
+    set_date: Sæt {$field} til udgivelsestidspunktet
+    date_not_saved: Dokumentet er planlagt, men datoen kunne ikke gemmes. Ret det editoren melder, og gem det derefter igen.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: Annuller planlægning og flyt
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: Dette dokument er planlagt til udgivelse. Hvis du flytter det til {$status}, annulleres planlægningen.
+    move_and_unschedule: Flyt og annuller planlægning
+    unschedule: Annuller planlægning
+    no_hooks: Event hooks for udgivelse kører ikke når et dokument udgives efter tidsplan.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: Planlagt til {$date}
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: Planlagt af {$name}
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: Planlagt
+      outdated: Tidsplan forældet
+      failed: Tidsplan mislykket
+      held: Tidsplan sat på pause
+      deletion_scheduled: Sletning planlagt
+    outdated_description: Dokumentet er ændret siden det blev planlagt. Planlæg det igen for at udgive denne version.
+    failed_description: Dokumentet kunne ikke udgives efter tidsplanen. Planlæg det igen, eller udgiv det nu.
+    held_description: Dokumentet blev ikke udgivet, fordi den person der planlagde det, ikke længere kan udgive dokumenter. Planlæg det igen, eller udgiv det nu.
+    deletion_outdated_description: Sletningen er ændret siden den blev planlagt. Planlæg den igen for at udføre denne version.
+    deletion_failed_description: Sletningen kunne ikke udføres efter tidsplanen. Planlæg den igen, eller slet dokumentet nu.
+    deletion_held_description: Sletningen blev ikke udført, fordi den person der planlagde den, ikke længere kan slette dokumenter. Planlæg den igen, eller slet dokumentet nu.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -677,6 +938,19 @@ bluesky: Følg os på Bluesky
 update_available: Den nyeste version af Sveltia CMS er tilgængelig.
 update_now: Opdater nu
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: Du er offline. Du kan fortsætte med at redigere, men dine ændringer kan ikke gemmes før du er online igen.
+  # With the local backend, which saves the changes to the user’s device
+  local: Du er offline. Funktioner der kræver internetforbindelse, er ikke tilgængelige.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: Du er offline. Indholdet er fra dit seneste besøg, og dine ændringer kan ikke gemmes før du er online igen.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: Genopretter forbindelsen til {$service}…
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: Der kunne ikke oprettes forbindelse til {$service}. Indholdet er fra dit seneste besøg, og dine ændringer kan ikke gemmes endnu.
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -698,6 +972,8 @@ asset_library: Mediebibliotek
 collections: Samlinger
 entries: Dokumenter
 files: Filer
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: Sidepanel
 
 # Asset location selector: option group labels
 asset_location:
@@ -705,6 +981,8 @@ asset_location:
   repository: Dit websted
   external: Eksterne placeringer
   stock_photos: Stockfotos
+  # Ways to create an image, such as a QR code
+  new_image: Nyt billede
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -837,6 +1115,8 @@ video: Video
 audio: Lyd
 document: Dokument
 other: Andet
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: Bruges ikke i dokumenter
 
 # Toolbar toggles: show/hide panels
 show_assets: Vis medier
@@ -892,7 +1172,10 @@ readonly_cms: CMS’et er i skrivebeskyttet tilstand. Du kan se indhold og medie
 readonly_collection: Denne samling er skrivebeskyttet. Du kan se dens indhold, men ikke foretage ændringer.
 readonly_entry: Dette dokument er skrivebeskyttet. Du kan se det, men ikke foretage ændringer.
 readonly_asset_folder: Denne mappe er skrivebeskyttet. Du kan se dens mediefiler, men ikke foretage ændringer.
+readonly_asset_library: Mediebiblioteket er skrivebeskyttet. Du kan se mediefiler, men ikke foretage ændringer. Du kan stadig uploade filer når du redigerer et dokument.
 readonly_branch: Du har ikke tilladelse til at pushe til branchen ”{$branch}”. Du kan se dette indhold, men ikke foretage ændringer.
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: Denne samling kan ikke redigeres før du er online igen, fordi dens kladder ikke er tilgængelige offline.
 readonly_role: Du har kun læseadgang. Du kan se indhold og medier, men ikke foretage ændringer.
 readonly_reference: Dokumentet er skrivebeskyttet, så henvisningen kan ikke fjernes.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -966,6 +1249,84 @@ no_entries_found: Ingen dokumenter fundet.
 # Upload dialog: title and button label
 upload_assets: Upload nye mediefiler
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: Opret billede
+  # Label of the New button in the Asset Library for screen readers
+  button: Nyt billede
+  # Label of the list of the ways to create an image
+  methods_label: Oprettelsesmetoder
+  # Ways to create an image
+  methods:
+    qr_code: QR-kode
+    camera: Kamera
+    screenshot: Skærmbillede
+    ai: AI
+  # Label of the list of the file formats on each panel
+  format: Format
+  # QR Code panel
+  qr_code:
+    text: 'Indtast tekst eller URL til QR-koden:'
+    generate: Generér
+    preview: Forhåndsvisning af QR-kode
+    generated: QR-koden er klar.
+    error:
+      too_long: Teksten er for lang til en QR-kode. Gør den kortere, og prøv igen.
+      failed: QR-koden kunne ikke genereres. Prøv igen senere.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: Tag om
+    edit: Rediger billede
+    preview: Forhåndsvisning af billede
+  # Camera panel
+  camera:
+    requesting: Tillad CMS’et at bruge dit kamera, hvis din browser spørger.
+    live: Livekamera
+    take: Tag foto
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: Skift til frontkamera
+    switch_to_back: Skift til bagsidekamera
+    # Button to switch to another camera connected to a computer
+    switch: Skift kamera
+    error:
+      denied: CMS’et har ikke tilladelse til at bruge dit kamera. Tillad det i din browsers eller enheds indstillinger, og prøv igen.
+      not_found: Der blev ikke fundet noget kamera. Tilslut et, og prøv igen.
+      in_use: Kameraet kunne ikke startes. Måske bruger en anden app det.
+      failed: Fotoet kunne ikke tages. Prøv igen.
+  # Screenshot panel
+  screen:
+    instruction: Vælg en skærm, et vindue eller en fane, og tag derefter et skærmbillede af det.
+    requesting: Vælg hvad der skal deles, i din browsers dialog.
+    live: Liveskærm
+    take: Tag skærmbillede
+    error:
+      denied: Din browser har ikke tilladelse til at optage din skærm. Tillad det i din enheds indstillinger, og prøv igen.
+      not_found: Der blev ikke fundet noget at optage.
+      in_use: Den valgte skærm, det valgte vindue eller den valgte fane kunne ikke optages. Vælg noget andet.
+      failed: Skærmbilledet kunne ikke tages. Prøv igen.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: Model
+    # Placeholder of the text box
+    prompt: Beskriv det billede du vil have
+    generate: Generér
+    generate_again: Generér igen
+    generating: Genererer billedet… Det kan tage et par minutter.
+    generated: Billedet er klar.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: Opret en konto hos <a {$homeHref}>{$service}</a>, og indtast <a {$apiKeyHref}>din API-nøgle</a> her for at generere billeder. Tjenesten opkræver betaling for hvert billede.
+    # {$service} is the service name
+    error:
+      blocked: Billedet kunne ikke genereres, fordi {$service} vurderer at anmodningen er usikker eller ikke tilladt. Ret beskrivelsen, og prøv igen.
+      invalid_key: '{$service} accepterer ikke din API-nøgle. Indtast en anden.'
+      quota: Din {$service}-konto har nået en grænse eller er løbet tør for kredit. Kontrollér din konto, eller prøv igen senere.
+      no_image: Modellen returnerede ikke et billede. Beskriv hvordan billedet skal se ud, og prøv igen.
+      failed: Billedet kunne ikke genereres. Prøv igen senere.
+
 # New Folder button and dialog in the Asset Library
 new_folder: Ny mappe
 new_folder_name: Mappenavn
@@ -1013,6 +1374,10 @@ deleting_folder_failed: Mappen kunne ikke slettes.
 # are listed at once
 external_assets_truncated: Der er for mange filer på tjenesten til at vise dem alle, så nogle af dem er udeladt.
 
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: Det kunne ikke kontrolleres hvilke filer der bruges i dokumenter, så ingen vises som ubrugte.
+
 # Edit options menu: button and item labels
 edit_options: Redigeringsmuligheder
 show_edit_options: Vis redigeringsmuligheder
@@ -1022,6 +1387,34 @@ copy_options: Kopieringsindstillinger
 edit_asset: Rediger mediefil
 # {$name} is the selected asset name
 edit_x: Rediger {$name}
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: Dette billede kan ikke redigeres. Det kan være animeret, beskadiget eller i et format der ikke understøttes.
+  save_failed: Det redigerede billede kunne ikke oprettes.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: Beskæringsområde
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'Vandret: {$x}, lodret: {$y}'
+  rotation: Rotation
+  # Accessible label of the floating toolbar
+  tools: Værktøjer til billedredigering
+  aspect_ratio: Billedformat
+  # Aspect ratio option that allows any ratio
+  freeform: Frit
+  width: Bredde
+  height: Højde
+  swap: Byt bredde og højde
+  lock_ratio: Lås billedformat
+  # Button that undoes all the changes made in the dialog
+  reset: Nulstil
+  # Button that removes the part of the image outside the crop area
+  crop: Beskær
+  zoom: Zoom
+  fit_to_screen: Tilpas til skærm
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: Flyt
@@ -1414,8 +1807,10 @@ uploading_files_failed: Upload mislykkedes.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: Sletning mislykkedes.
 renaming_asset_failed: Omdøbning mislykkedes.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: Lagring mislykkedes.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: Filen kunne ikke downloades.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1557,11 +1952,31 @@ content_editor: Indholdseditor
 restore_backup_title: Gendan kladde
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: Dette dokument har en sikkerhedskopi fra {$datetime}. Vil du gendanne den redigerede kladde?
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: CMS-konfigurationen er ændret siden denne kladde blev lavet, så noget af indholdet mangler måske eller passer ikke længere til felterne. Gennemgå dokumentet før du gemmer det.
 
 # Draft backup notifications
 draft_backup_saved: Sikkerhedskopi af kladden er gemt.
 draft_backup_restored: Sikkerhedskopi af kladden er gendannet.
 draft_backup_deleted: Sikkerhedskopi af kladden er slettet.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: Ikke-gemte kladder
+  saved_entries: Gemte dokumenter
+  # Title of a draft without one
+  untitled: Uden titel
+  # Badge
+  not_saved: Ikke gemt
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'Senest redigeret: {$datetime}. Denne kladde gemmes kun i denne browser.'
+  # Button and dialog title
+  discard: Kassér kladde
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: Kassér kladden ”{$name}”
+  # {$name} is the draft’s title
+  confirm_discarding: Er du sikker på at du vil kassere kladden ”{$name}”? Den slettes fra denne browser og kan ikke gendannes.
 
 # Editor toolbar actions
 cancel_editing: Annuller redigering
@@ -1605,6 +2020,11 @@ switch_locale: Skift sprog
 locale_content_disabled_short: (deaktiveret)
 locale_content_error_short: (fejl)
 
+# Field group tabs in the editor
+field_groups: Feltgrupper
+# Short status indicator appended to field group names
+field_group_error_short: (fejl)
+
 # Pane labels
 edit: Rediger
 preview: Forhåndsvisning
@@ -1641,6 +2061,14 @@ field_options: Feltmuligheder
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Ikke-understøttet felttype: {$name}'
+
+# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: Tagget {$tag} på linje {$line} er ikke lukket. Det kan ødelægge dit websted.
+  unopened_tag: Tagget {$tag} på linje {$line} har intet starttag. Det kan ødelægge dit websted.
+  split_tag: Tagget {$tag} på linje {$line} og dets sluttag er ikke i samme afsnit, listepunkt eller citat. Sæt hver på sin egen linje samme sted. Det kan ødelægge dit websted.
+  unreadable: MDX-syntaksen på linje {$line} kan ikke læses. Det kan ødelægge dit websted.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -1879,10 +2307,116 @@ entry_sidebar:
     fetch_failed: Historikken kunne ikke indlæses.
     no_history: Ingen historik fundet.
 
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: Revisioner af ”{$title}”
+    title_untitled: Revisioner
+    # Label of the slider that selects a revision
+    slider_label: Revision
+    from: Fra
+    to: Til
+    previous: Forrige
+    next: Næste
+    compare_two: Sammenlign to vilkårlige revisioner
+    current: Nuværende revision
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: Ikke-gemte ændringer
+    unsaved_description: Dine redigeringer som endnu ikke er gemt
+    restore: Gendan denne revision
+    restore_from: Gendan ”Fra”-revisionen
+    show_unchanged: Vis uændrede felter
+    loading: Indlæser revision…
+    fetch_failed: Revisionen kunne ikke indlæses.
+    first_revision: Dette er dokumentets første revision.
+    no_changes: Intet er ændret i felterne.
+    deleted: Dokumentet findes ikke i denne revision.
+    unparsable: Filerne i denne revision kan ikke læses med den nuværende konfiguration, så deres tekst sammenlignes i stedet.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: Findes ikke længere i konfigurationen
+    kept_notice: 'Disse felter blev tilføjet efter denne revision, så de beholder deres nuværende værdi ved gendannelse: {$fields}'
+    unconverted_notice: 'Disse felter har skiftet type siden denne revision, så de beholder deres nuværende værdi ved gendannelse: {$fields}'
+    dropped_notice: 'Disse værdier hører ikke til noget felt nu, så de udelades når revisionen gendannes: {$fields}'
+    confirm_title: Gendan revision
+    confirm_message: Hvis du gendanner denne revision, erstattes de ikke-gemte ændringer du har foretaget i dokumentet.
+    restored: Revisionen er gendannet. Gem dokumentet for at beholde den.
+
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: Backlinks
     no_entries: Ingen dokumenter henviser til dette dokument.
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: AI-assistent
+    # aria-label of the list of messages
+    messages: Beskeder
+    empty: Spørg AI-modellen om dette dokument, eller få den til at gennemgå og udarbejde indhold for dig.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: Opsummer dette dokument.
+      proofread: Læs korrektur på dette dokument.
+      title: Foreslå en bedre titel til dette dokument.
+      description: Skriv en kort beskrivelse af dette dokument til søgemaskiner.
+    message_label: Besked
+    placeholder: Spørg om dette dokument
+    send: Send
+    stop: Stop
+    thinking: Tænker…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: Dette dokument
+    entry_context_with_locale: Dette dokument ({$locale})
+    include_entry: Del dette dokument med AI-modellen
+    select_model: Vælg model
+    error: AI-modellen kunne ikke svare.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: Vedhæftede filer
+      attach: Vedhæft billeder eller tekstfiler
+      # {$name} is the file name
+      remove: Fjern {$name}
+      reading: Læser filer…
+      vision_needed: Den valgte AI-model kan ikke se billeder. Vælg en anden model, eller fjern billederne.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: '{$name} kan ikke vedhæftes, fordi den hverken er et billede eller en tekstfil i UTF-8.'
+        too_large: '{$name} er for stor til at blive vedhæftet.'
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            one {{ {$name} kan ikke vedhæftes, fordi en besked kun kan have {$count} fil. }}
+            *   {{ {$name} kan ikke vedhæftes, fordi en besked kun kan have {$count} filer. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: Foreslåede ændringer
+      # Shown while the AI model is writing the changes
+      preparing: Skriver ændringerne…
+      apply_all: Anvend alle
+      apply: Anvend
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: Anvend alligevel
+      undo: Fortryd
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: Fortryd alligevel
+      applied: Anvendt
+      discarded: Kasseret
+      # Captions of the current and new values of a field
+      before: Før
+      after: Efter
+      empty: (Tom)
+      changed: Dette felt er ændret siden.
+      unreadable: Nogle foreslåede ændringer kunne ikke læses. Bed AI-modellen om at foreslå dem igen.
+      problems:
+        not_editable: Dette felt kan ikke ændres her.
+        invalid_value: Den foreslåede værdi passer ikke til dette felt.
+        list_changed: Det listeelement som feltet var i, er blevet flyttet eller fjernet.
+        partial: Værdien er for lang til at AI-modellen har set det hele, så resten går tabt hvis ændringen anvendes.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: Opret en konto hos <a {$homeHref}>{$service}</a>, og indtast <a {$apiKeyHref}>din API-nøgle</a> her for at chatte med AI-modellen om dine dokumenter.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: Indtast din API-nøgle til {$service} her for at chatte med AI-modellen om dine dokumenter.
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -1895,12 +2429,18 @@ entry_sidebar:
 save_progress:
   preparing: 'Forbereder filer: {$done} af {$total}'
   committing: 'Gemmer på {$service}: {$done} af ca. {$total} commits'
+  retrying: Serveren er optaget. Venter på at prøve igen…
 
 # Entry save error dialog
 saving_entry:
   error:
     title: Fejl
     description: Der opstod en fejl da dokumentet skulle gemmes. Prøv igen senere.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: Du er offline. Dine ændringer er stadig i editoren, så du kan gemme dem når du er online igen.
+    unreachable: Der kunne ikke oprettes forbindelse til serveren. Dine ændringer er stadig i editoren. Kontrollér din internetforbindelse, og gem dem igen.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -1998,6 +2538,59 @@ location: Placering
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: Kort der viser breddegrad {$latitude}, længdegrad {$longitude}
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: Generér med AI
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: Generér {$property} med AI
+  # Button filling in every property that’s still empty
+  generate_all: Generér alle med AI
+  failed: Billedet kunne ikke analyseres.
+  image_unavailable: Billedet kunne ikke indlæses.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: Teksten kunne ikke genereres.
+
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: Kreditering
+  source: Kilde
+  alt: Alternativ tekst
+  edit: Rediger metadata
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: Kun tekst og links bevares.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: Alternativ tekst ({$locale})
+  description: Beskrivelse
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: Beskrivelse ({$locale})
+  license: Licens
+  license_name: Licensnavn
+  license_url: Licens-URL
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: Fokuspunkt
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: Klik på billedet for at vælge den del der skal forblive synlig når det beskæres.
+  focal_point_reset: Nulstil til midten
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: '{$x} % fra venstre, {$y} % fra toppen'
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: Tags
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: Nyt tag
+  add_tag: Tilføj tag
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: Ryd kreditering, tags og andre metadata
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2139,6 +2732,9 @@ assets_dialog:
       one {{ {$count} mappe valgt }}
       *   {{ {$count} mapper valgt }}
   no_subfolders: Denne mappe har ingen undermapper.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: Filer der uploades her, gemmes i {$path}.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: Udfyld de felter som denne placering afhænger af, for at gennemse og uploade dens filer.
 
@@ -2164,6 +2760,16 @@ assets_dialog:
   enter_url: Indtast URL
   enter_file_url: 'Indtast URL til filen:'
   enter_image_url: 'Indtast URL til billedet:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: Hent hvis muligt
+  retrieving_url: Henter…
+  retrieve_url_error:
+    network: Filen kunne ikke hentes, sandsynligvis fordi dens server ikke tillader det. Du kan stadig indsætte URL’en som den er, eller downloade filen og uploade den.
+    http: Serveren returnerede en fejl. Kontrollér URL’en, og prøv igen, eller indsæt URL’en som den er.
+    image_type: URL’en peger ikke på et billede.
+    file_type: URL’en peger på en webside, ikke en fil.
+    size: Filen overskrider størrelsesgrænsen.
+    timeout: Serveren var for længe om at svare. Prøv igen senere, eller indsæt URL’en som den er.
 
   # Large file warning dialog
   large_file:
@@ -2228,6 +2834,57 @@ editor_components:
   link: Link
   caption: Billedtekst
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: Kilde
+  alt: Alt-tekst
+  title: Titel
+  caption: Billedtekst
+  description: Beskrivelse
+  credit: Kreditering
+  width: Bredde
+  height: Højde
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: Fokuspunkt
+  # When the photo was taken
+  created_date: Oprettelsesdato
+  # GPS coordinates of where the photo was taken
+  latitude: Breddegrad
+  longitude: Længdegrad
+  link: Link
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: CSS-klasse
+
+# SEO field: labels of the properties
+seo_properties:
+  title: Titel
+  description: Beskrivelse
+  # Image shown when the page is shared on social media
+  image: Billede
+  canonical: Kanonisk URL
+  # Whether to add the `noindex` directive to the page
+  noindex: Skjul for søgemaskiner
+  keywords: Nøgleord
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} af {$min}–{$max} tegn'
+  status:
+    empty: Ikke indtastet
+    too_short: For kort
+    slightly_short: Lidt for kort
+    good: God længde
+    slightly_long: Lidt for lang
+    too_long: For lang
+
+# SEO field: preview of a search result
+seo_preview:
+  label: Forhåndsvisning af søgeresultat
+  noindex: Denne side er skjult for søgemaskiner.
+  no_title: Ingen titel
+  no_description: Ingen beskrivelse
+
 # Key-Value field: column headers and validation
 key_value:
   key: Nøgle
@@ -2287,6 +2944,10 @@ cloud_storage:
       description: Når du er logget ind, skal du klikke på knappen Log ind igen for at fortsætte.
     auth_key_label: API Secret
     open_library: Åbn Cloudinary
+
+  imagekit:
+    iframe_title: ImageKit-mediebibliotek
+    open_library: Åbn ImageKit
 
   uploadcare:
     auth_key_label: API Secret Key
@@ -2351,12 +3012,19 @@ config:
     unsupported_deprecated_backend: Den forældede backend {$name} <a>understøttes ikke</a> i Sveltia CMS.
     unsupported_custom_backend: Brugerdefinerede backends <a>understøttes ikke</a> i Sveltia CMS.
     unsupported_backend_suggestion: Brug i stedet en af de <a>understøttede backends</a>.
+    git_gateway_alternative: Hvis du har brug for brugeradministration, så brug <a>Sveltia CMS Additions</a>.
     missing_repository: Repositoriet er ikke defineret.
     invalid_repository: Det konfigurerede repository er ugyldigt. Det skal have formatet ”owner/repo”.
     # Don’t localize `api_root`
     missing_api_root: Indstillingen `api_root` er ikke defineret. Den er påkrævet for Forgejo-backenden.
     invalid_root_dir: Rodmappen er ugyldig. Den skal være en sti i repositoriet, uden ”..”.
     invalid_root_dir_branch: Rodmappen kan ikke bruges i branchnavnene for udgivelsestilstandene `editorial_workflow` og `preview`. Ingen del af dens sti må begynde med et punktum, slutte med ”.lock” eller indeholde et mellemrum eller et specialtegn som kolon eller stjerne.
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: Indstillingen `private_config` er ugyldig. Den skal være stien til en YAML-, TOML- eller JSON-fil i repositoriet, fx `.sveltia/config.yml`.
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: Den private konfigurationsfil ”{$path}” blev ikke fundet. Kontrollér indstillingen `private_config`, og at du har adgang til repositoriet.
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: Den private konfigurationsfil ”{$path}” kunne ikke fortolkes.
     path_outside_root_dir: Stien ”{$path}” fører uden for rodmappen, hvor CMS’et ikke kan vise filer.
     oauth_implicit_flow: Den konfigurerede autentificeringsmetode (implicit flow) understøttes ikke i Sveltia CMS. Brug en anden <a>autentificeringsmetode</a> i stedet.
     github_pkce_unsupported: PKCE-autorisation understøttes endnu ikke på grund af begrænsninger hos GitHub. Brug en anden <a>autentificeringsmetode</a> i stedet.
@@ -2381,6 +3049,14 @@ config:
     invalid_url_option: Indstillingen `{$option}` er sat til `{$url}`, men den skal være en absolut URL der begynder med `https://` eller `http://`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: Indstillingen `stages` i `publish_mode` skal begynde med `draft` og angive trinnene i rækkefølgen `draft`, `pending_review`, `pending_publish` uden gentagelser.
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: Indstillingen `ai_providers` for udbyderen ”{$provider}” har URL’en `{$url}`, men den skal være en absolut URL der begynder med `https://` eller `http://`.
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: Modellen ”{$model}” hos udbyderen ”{$provider}” i indstillingen `ai_providers` har intet endpoint. Tilføj indstillingen `url` til modellen eller udbyderen.
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: En `customendpoint`-udbyder i indstillingen `ai_providers` skal have indstillingen `name`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: Mere end én udbyder i indstillingen `ai_providers` hedder ”{$provider}”. Hver udbyder skal have et unikt navn.
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: Indstillingen `i18n.locales` skal angive mindst ét sprog.
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2429,6 +3105,12 @@ config:
     invalid_filter_no_condition: Indstillingen `filter` skal have enten indstillingen `value` eller `pattern` at matche dokumenter mod.
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: Indstillingen `{$option}` henviser til `{$name}`, men der er ikke defineret noget sådant felt.
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: Feltsættet ”{$name}” er inkluderet, men det er ikke defineret i indstillingen `fieldsets`.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'Et feltsæt kan ikke inkludere sig selv, hverken direkte eller via et andet: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: Feltsættet ”{$fieldset}” kan ikke inkluderes i indstillingen `types`, fordi dets `{$name}`-felt ikke er et Object-felt med indstillingen `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: Indstillingen `thumbnail` henviser til `{$name}`, men det skal være et Image- eller File-felt, ikke et `{$widget}`-felt.
     # Don’t localize `inline` or `multiple`
@@ -2477,10 +3159,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: Samlingsfilnavnet `{$name}` er ugyldigt. Det må ikke indeholde specialtegn.
     duplicate_collection_file_name: Navne på samlingsfiler skal være unikke, men `{$name}` bruges mere end én gang.
-    # Don’t localize `fields`
-    collection_no_fields: Samlingen skal have indstillingen `fields` defineret med mindst ét felt.
-    # Don’t localize `fields`
-    collection_file_no_fields: Samlingsfilen skal have indstillingen `fields` defineret med mindst ét felt.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: Samlingen skal have indstillingen `fields` eller `field_groups` defineret med mindst ét felt.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: Samlingsfilen skal have indstillingen `fields` eller `field_groups` defineret med mindst ét felt.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: Indstillingerne `fields` og `field_groups` kan ikke bruges sammen. Indstillingen `field_groups` ignoreres.
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: Feltgruppe {$count} skal have indstillingen `name` defineret som en ikke-tom streng.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: Feltgruppenavnet `{$name}` er ugyldigt. Det må ikke indeholde specialtegn.
+    duplicate_field_group_name: Navne på feltgrupper skal være unikke, men `{$name}` bruges mere end én gang.
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: Samlingen skal have indstillingen `i18n` defineret hvis pladsholderen `locale` bruges i stien i `folder`.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2511,6 +3200,14 @@ config:
     invalid_timezone: 'Ugyldig tidszone: {$timeZone}. Den skal være et gyldigt IANA-tidszone-id som `America/New_York` eller `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: Den forældede indstilling `{$prop}` understøttes ikke i Sveltia CMS. Brug indstillingen `{$newProp}` i stedet.
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: 'Backend-indstillingen `automatic_deployments` blev fjernet i Sveltia CMS 5.0. Brug indstillingen `skip_ci` i stedet. `automatic_deployments: false` svarer til `skip_ci: true`, og `automatic_deployments: true` svarer til `skip_ci: false`.'
+    removed_save_all_locales: 'i18n-indstillingen `save_all_locales` blev fjernet i Sveltia CMS 5.0. Brug indstillingen `initial_locales` i stedet. `save_all_locales: false` svarer til `initial_locales: all`.'
+    removed_omit_default_locale_from_filename: i18n-indstillingen `omit_default_locale_from_filename` blev fjernet i Sveltia CMS 5.0. Brug indstillingen `omit_default_locale_from_file_path` i stedet.
+    removed_multiple_folders_i18n_root: i18n-strukturen `multiple_folders_i18n_root` blev fjernet i Sveltia CMS 5.0. Brug strukturen `multiple_root_folders` i stedet, som har samme filstruktur.
+    removed_slug_editor_tag: "Slug-skabelontagsene `\\{\\{fields._slug\\}\\}` og `\\{\\{fields._slug | localize\\}\\}` blev fjernet i Sveltia CMS 5.0. Brug slug-indstillingerne `editable` og `i18n` i stedet. `slug: '\\{\\{fields._slug\\}\\}'` svarer til `slug: \\{ editable: true \\}`, og `slug: '\\{\\{fields._slug | localize\\}\\}'` svarer til `slug: \\{ editable: true, i18n: true \\}`."
+    removed_slug_length: Samlingsindstillingen `slug_length` blev fjernet i Sveltia CMS 5.0. Brug indstillingen `maxlength` i de globale `slug`-indstillinger i stedet.
+    removed_yaml_quote: 'Samlingsindstillingen `yaml_quote` blev fjernet i Sveltia CMS 5.0. Brug indstillingen `quote` i de globale `output.yaml`-indstillinger i stedet. `yaml_quote: true` svarer til `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Indstillingen `allow_multiple` understøttes ikke i Sveltia CMS. Brug indstillingen `multiple` i stedet; den er som standard `false`.
     # Don’t localize `field`, `fields`, and `types`
@@ -2581,6 +3278,20 @@ config:
     number_field_default_not_number: Number-feltets indstilling `default` er sat til `{$value}`, men den skal være et tal, fordi indstillingen `value_type` er `{$valueType}`.
     # Don’t localize `fields` and `types`
     object_field_no_subfields: Objektfeltets indstilling `fields` eller `types` skal have mindst ét element.
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: Indstillingen `{$option}` har et element med navnet `{$name}`, som ikke er en billedegenskab. Tilføj indstillingen `property` til elementet for at angive hvilken egenskab det indeholder.
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: Indstillingen `{$option}` må ikke have egenskaben `{$name}` mere end én gang.
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: Indstillingen `{$option}` skal indeholde egenskaben `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: Indstillingen `fields` har et element med navnet `{$name}`, som ikke er en SEO-egenskab. Tilføj indstillingen `property` til elementet for at angive hvilken egenskab det indeholder, eller indstillingen `widget` for at gøre det til et almindeligt felt.
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: Indstillingen `fields` må ikke have egenskaben `{$name}` mere end én gang.
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: Indstillingen `length` for egenskaben `{$name}` skal være en liste med det mindste og det største antal tegn, fx `[50, 60]`.
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: Indstillingen `use_ai` er ikke tilgængelig for egenskaben `{$name}`. Brug den med `title` eller `description`.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Feltet henviser til en ugyldig eller udefineret samling `{$collection}`.
     relation_field_invalid_collection_file: Feltet henviser til en ugyldig eller udefineret fil `{$file}`.
@@ -2632,14 +3343,30 @@ config:
     oauth_no_app_id: OAuth-applikationens id er ikke defineret. Brugere skal angive et adgangstoken for at logge ind.
     # Don’t localize `prefix`
     site_library_prefix_template: Indstillingen `prefix` i et mediebibliotek indeholder skabelontags, som kun understøttes på feltniveau, da der ikke er noget dokument at udfylde dem med på øverste niveau.
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: Indstillingen `folders` for standardmediebiblioteket er en tom liste, så ingen mappe i repositoriet tilbydes. Sæt i stedet `default` til `false` for at slå repositorielagringen fra.
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: Indstillingen `folders` for standardmediebiblioteket indeholder en ukendt mappe `{$key}`. Den skal være `field`, `entry`, `file`, `collection`, `global` eller `assets:` efterfulgt af navnet på en mediesamling.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Indstillingen `{$prop}` understøttes ikke i Sveltia CMS. Den bliver ignoreret.
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: Indstillingen `{$option}` er sat til `{$value}`, som ikke kan bruges, så standardværdien bruges i stedet.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Indstillingen `stages` i `publish_mode` gælder kun for udgivelsestilstanden `editorial_workflow`, så den ignoreres med `{$type}`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: Indstillingen `apiKey` for udbyderen ”{$provider}” i indstillingen `ai_providers` indeholder en nøgle, som alle der kan læse konfigurationen, kan se. Den ignoreres. Skriv den som en inputvariabel som `$\{input:apiKey\}`, og indtast i stedet nøglen i AI-indstillingerne.
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: Udbyderen ”{$provider}” i indstillingen `ai_providers` har ingen `models`, så den ignoreres.
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: Indstillingerne `url`, `apiType`, `reasoningEffortFormat` og `requestHeaders` for den indbyggede udbyder `{$vendor}` og dens modeller i indstillingen `ai_providers` ignoreres, så anmodningerne går til udbyderens eget API. Brug en `customendpoint`-udbyder til et andet endpoint, fx en proxy.
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: Denne inline-komponents `pattern` har flaget `m` eller `s` eller matcher linjeskift, men en inline-komponent matches kun inden for et afsnit.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Elementet `{$name}` i indstillingen `{$option}` bliver ignoreret, da et felt med `multiline: false` kun kan indeholde inline-indhold.'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: Indstillingen `use_ai` er ikke tilgængelig for egenskaben `{$name}`. Brug den med `alt`, `description` eller `focus`.
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: Indstillingerne `linked_images` og `captioned_images` ignoreres, fordi indstillingen `image_fields` er sat. Tilføj `link` og `caption` til den i stedet.
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: Både `picker_utc` og de nyere tidszoneindstillinger (`input_timezone` eller `output_utc`) er sat. De nye indstillinger har forrang. Overvej at fjerne `picker_utc` fra din konfiguration.
     # Don’t localize `localize_format` and `format`
@@ -2683,9 +3410,156 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 'Se kompatibilitetsnoterne for detaljer: {$link}'
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 'Se migreringsvejledningen for detaljer: {$link}'
 
   # Console tip shown after config load
   schema_tip: Du kan validere din konfigurationsfil mod JSON-skemaet for Sveltia CMS og få en bedre udvikleroplevelse. Se {$link} for detaljer.
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: Konfigurationen kan ikke redigeres her, fordi en del af den angives med metoden `CMS.init()`.
+    multiple_files: Konfigurationen kan ikke redigeres her, fordi den indlæses fra mere end én fil.
+    private_config: Konfigurationen kan ikke redigeres her, fordi en del af den ligger i en privat konfigurationsfil.
+    no_file_access: Konfigurationen kan ikke redigeres med denne backend.
+    read_only: Du kan ikke redigere konfigurationen, fordi du ikke kan foretage ændringer i repositoriet.
+  # Finding the configuration file in the repository
+  locating: Søger efter konfigurationsfilen i repositoriet…
+  # {$url} is the URL the configuration file is served at
+  not_found: Konfigurationsfilen der serveres på {$url}, blev ikke fundet i repositoriet. Indtast stien til den for at redigere den.
+  # {$path} is the path entered by the user
+  path_not_found: Der er ingen fil på {$path}.
+  file_path: Filsti
+  open_file: Åbn
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: ”{$path}” bruger YAML-aliasser, som ikke kan bevares når filen gemmes her. Rediger i stedet filen i en teksteditor.
+  invalid: ”{$path}” kan ikke læses som en konfigurationsfil. Ret først filen i en teksteditor.
+  load_failed: ”{$path}” kunne ikke åbnes. Kontrollér din forbindelse, og prøv igen.
+  mismatch_git: ”{$path}” er forskellig fra den konfiguration webstedet serverer, måske fordi en ændring endnu ikke er udrullet. De ændringer du foretager her, gemmes oven på versionen i repositoriet.
+  mismatch_local: ”{$path}” er forskellig fra den konfiguration webstedet serverer. Sørg for at det er den rigtige fil før du redigerer den.
+  editing_file: Redigerer ”{$path}”
+  # Tabs of the editor
+  global_settings: Globale indstillinger
+  collections: Samlinger
+  singletons: Singletoner
+  # Backend tab
+  backend: Backend
+  backend_warning: Disse indstillinger fortæller CMS’et hvilket repository der skal bruges, og hvordan man logger ind. En fejl kan forhindre alle i at logge ind eller sende deres login til et andet websted, så ændr dem kun hvis du ved hvad de gør. På en Git-backend bruges en konfiguration med ændrede backend-indstillinger først når webstedet serverer den, sammen med alle andre ændringer der er gemt med den.
+  edit_backend: Rediger backend-indstillinger
+  edit_backend_confirm: Ændring af backend-indstillingerne kan forhindre alle, inklusive dig, i at logge ind i CMS’et. Vil du redigere dem alligevel?
+  # Kinds of items in the collection lists
+  entry_collection: Dokumentsamling
+  file_collection: Filsamling
+  singleton: Singleton
+  divider: Skillelinje
+  # Label of a collection list item without a name
+  unnamed: Uden navn
+  add_item: Tilføj
+  # Choice that leaves an option out, so its default applies
+  default: Standard
+  one_per_line: Én værdi pr. linje
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: Brugerdefineret
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: Tekst
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: Liste
+  no_options: Der er intet at redigere her.
+  no_schema: Indstillingerne kan ikke redigeres, fordi denne udgave af CMS’et ikke indeholder konfigurationsskemaet.
+  # Tabs of a collection or singleton
+  settings: Indstillinger
+  fields: Felter
+  files: Filer
+  add_file: Tilføj fil
+  # Field tree
+  add_field: Tilføj felt
+  add_subfield: Tilføj underfelt
+  # A variable type of a List or Object field
+  add_type: Tilføj variabeltype
+  field_type: Felttype
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: Dokumentation til felttypen ”{$type}”
+  no_fields: Der er ingen felter.
+  # Field groups, shown as tabs in the entry editor
+  field_group: Feltgruppe
+  add_field_group: Tilføj feltgruppe
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: Gruppér felter
+  # Button submitting the dialog of the action above
+  group: Gruppér
+  ungroup_fields: Opløs feltgrupper
+  ungroup_fields_confirm: Vil du tage felterne ud af deres grupper? Grupperne og deres indstillinger fjernes.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: Vil du slette ”{$name}” og dens felter? Værdier indtastet i dem bevares i indholdsfilerne.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: Feltsæt
+  fieldset_description: Felterne i dette feltsæt defineres på fanen Feltsæt. Ændringer i dem gælder overalt hvor feltsættet er inkluderet.
+  fieldset_missing: Dette feltsæt er ikke defineret.
+  edit_fieldset: Rediger feltsæt
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: Vælg elementet på listen over felter for at redigere det.
+  # Fieldsets tab
+  fieldsets: Feltsæt
+  fieldsets_description: Et feltsæt er en samling felter der kan inkluderes i en hvilken som helst samling eller fil, eller i et List-, Object- eller SEO-felt.
+  no_fieldsets: Der er ingen feltsæt.
+  add_fieldset: Tilføj feltsæt
+  rename_fieldset: Omdøb feltsæt
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: Vil du slette ”{$name}”?
+  delete_used_fieldset_confirm: Vil du slette ”{$name}”? Dets felter kopieres til de steder hvor det er inkluderet.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: Hvad skal tilføjes
+  new_field: Nyt felt
+  new_type: Ny variabeltype
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: Udtræk til feltsæt
+  extract: Udtræk
+  fields_to_extract: Felter der skal udtrækkes
+  fields_to_extract_error: Vælg mindst ét felt.
+  # {$name} is the collection or singleton name
+  delete_confirm: Vil du slette ”{$name}”? Indholdsfilerne bevares i repositoriet.
+  delete_divider_confirm: Vil du slette denne skillelinje?
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: Vil du slette ”{$name}”? Værdier indtastet i det bevares i indholdsfilerne.
+  # {$name} is the file label or name
+  delete_file_confirm: Vil du slette ”{$name}”? Indholdsfilen bevares i repositoriet.
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: Tilføj dokumentsamling
+    file: Tilføj filsamling
+    singleton: Tilføj singleton
+    collection_file: Tilføj fil
+  name: Navn
+  label: Etiket
+  folder: Mappe
+  file: Fil
+  name_error:
+    empty: Indtast et navn.
+    invalid: Brug kun bogstaver, tal, bindestreger og understregninger.
+    invalid_field: Brug ikke mellemrum, punktummer, stjerner, koloner eller vinkelparenteser.
+    taken: Dette navn er allerede i brug.
+  path_error: Indtast en sti i forhold til projektets rodmappe.
+  # Saving
+  errors: Konfigurationen kan ikke gemmes, fordi den indeholder fejl.
+  comments_warning: ”{$path}” har kommentarer, som går tabt når filen gemmes. Vil du gemme alligevel?
+  saving: Gemmer konfigurationen…
+  conflict: Konfigurationsfilen er ændret i repositoriet siden du åbnede den. Genindlæs CMS’et for at redigere den nyeste version.
+  save_failed: Konfigurationen kunne ikke gemmes.
+  discard_confirm: Vil du kassere ændringerne i konfigurationen?
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: De ændringer du foretog tidligere og endnu ikke har gemt, er gendannet.
+  # Infobars shown after saving to a Git repository
+  pending: De ændringer du har foretaget i CMS-konfigurationen, bruges i denne browser indtil de er udrullet til webstedet.
+  discarded: CMS-konfigurationen blev ændret et andet sted før dine ændringer blev udrullet, så dine ændringer bruges ikke længere.
+  failed: De ændringer du har foretaget i CMS-konfigurationen, indeholder fejl, så de bruges ikke længere. Ret konfigurationsfilen i repositoriet.
+  waiting: De ændringer du har foretaget i CMS-konfigurationen, omfatter backend-indstillingerne, så de bruges først når de er udrullet til webstedet.
 
 # ==============================================================================
 # Local Workflow
@@ -2983,6 +3857,16 @@ prefs:
         switch_label: Luk editoren når en kladde er gemt
       close_with_escape:
         switch_label: Luk editoren med Escape-tasten
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: Standardmodel til SEO
+      hint: Den AI-model der skriver titlen og beskrivelsen i et SEO-felt ud fra dokumentets titel og brødtekst, når du klikker på en Generér-knap.
+      select_model: Vælg model
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Opret en konto hos <a {$homeHref}>{$service}</a>, og indtast <a {$apiKeyHref}>din API-nøgle</a> her for at generere titlen og beskrivelsen i et SEO-felt.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Indtast din API-nøgle til {$service} her for at generere titlen og beskrivelsen i et SEO-felt.
 
   # Internationalization panel
   i18n:
@@ -3000,10 +3884,24 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Opret en konto hos <a {$homeHref}>{$service}</a>, og indtast <a {$apiKeyHref}>din API-nøgle</a> her for hurtigt at kunne oversætte tekstfelter.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Indtast din API-nøgle til {$service} her for hurtigt at kunne oversætte tekstfelter.
+      # {$service} is the AI service name
+      no_api_key: '{$service} kræver ikke en API-nøgle.'
 
   # Assets panel
   assets:
     title: Medier
+    # Picker of the AI model used for images
+    vision:
+      title: Standardmodel til billeder
+      hint: Den AI-model der skriver alternativ tekst og beskrivelser, foreslår tags og finder fokuspunktet i et billede, når du klikker på en Generér-knap.
+      select_model: Vælg model
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Opret en konto hos <a {$homeHref}>{$service}</a>, og indtast <a {$apiKeyHref}>din API-nøgle</a> her for at generere tekst, tags og fokuspunkter ud fra dine billeder.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Indtast din API-nøgle til {$service} her for at generere tekst, tags og fokuspunkter ud fra dine billeder.
     stock_photos:
       api_keys:
         title: API-nøgler til stockfototjenester

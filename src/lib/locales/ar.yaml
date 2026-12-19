@@ -124,6 +124,16 @@ loading_cms_config: تحميل إعدادات نظام إدارة المحتوى
 loading_site_data: جاري تحميل بيانات الموقع…
 loading_site_data_error: حدث خطأ أثناء تحميل بيانات الموقع.
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: أنت غير متصل بالإنترنت. تحقق من اتصالك بالإنترنت.
+  # The browser is online, but the server didn’t answer
+  unreachable: تعذر الاتصال بالخادم. تحقق من اتصالك بالإنترنت.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: خيارات أخرى لتسجيل الدخول
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -253,20 +263,46 @@ additions:
   change_password: تغيير كلمة المرور
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: تم تسجيل الدخول باسم {$name} ({$role})
+  # {$service} is the Git host, e.g. Gitea
+  link_account: ربط حساب {$service}
+  link_account_error: تعذر ربط حساب {$service}
   current_password: كلمة المرور الحالية
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: تم ملء اسم المستخدم وكلمة المرور من رابط. لا تسجّل الدخول إلا إذا كان “{$username}” هو اسم المستخدم الخاص بك.
   change_password_description: ستبقى مسجّلاً الدخول هنا، وسيتم تسجيل خروجك من أجهزتك الأخرى.
   password_changed: تم تغيير كلمة المرور الخاصة بك.
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: أرسل إليّ رابط تسجيل الدخول بالبريد الإلكتروني
+    title: تسجيل الدخول برابط
+    description: أدخل اسم المستخدم أو عنوان البريد الإلكتروني، وسيتم إرسال رابط لتسجيل الدخول إلى بريدك الإلكتروني.
+    login: اسم المستخدم أو البريد الإلكتروني
+    send: إرسال الرابط
+    # {$login} is the username or email address the user entered
+    sent: إذا كان لـ“{$login}” حساب بعنوان بريد إلكتروني، فقد أُرسل إليه رابط لتسجيل الدخول. افتح الرابط في هذا المتصفح، أو أدخل هنا الرمز الوارد في الرسالة، خلال 15 دقيقة.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: الرمز الوارد في رسالة البريد
+    send_again: إرسال مرة أخرى
+    back: العودة إلى تسجيل الدخول
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: تسجيل الدخول بكلمة مرور
+    email: البريد الإلكتروني
+    email_description: أدخل عنوان بريدك الإلكتروني، وسيتم إرسال رابط لتسجيل الدخول إليه.
+    other_browser: رابط تسجيل الدخول هذا لا يعمل هنا. افتحه في المتصفح الذي طلبته منه، أو أدخل هناك الرمز الوارد في الرسالة بدلاً من ذلك. يمكنك أيضاً طلب رابط جديد.
+    code_expired: لم يعد هذا الرمز صالحاً، لأنه انتهت صلاحيته أو سبق استخدامه أو أُدخل بشكل خاطئ مرات كثيرة. اطلب رابطاً جديداً.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: الملف الشخصي
     profile_description: يظهر اسمك للمستخدمين الآخرين في نظام إدارة المحتوى، مثل أقفال العناصر والتعليقات، وفي عمليات الإيداع (Commits) الخاصة بك.
     username_description: لا يمكن تغيير اسم المستخدم الخاص بك.
     email: البريد الإلكتروني
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: يُستخدم في عمليات الإيداع التي تجريها، حتى يتمكن {$service} من ربطها بحسابك. بدونه يُستخدم عنوان بديل. لا يمكن تغييره إلا من قِبل المسؤول.
     change_name: تغيير الاسم
     name_changed: تم تغيير اسمك.
     password: كلمة المرور
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: يسجّل حسابك الدخول عبر {$service} فقط، لذلك ليست له كلمة مرور لتغييرها. يمكن للمسؤول منحك واحدة بإعادة تعيين كلمة مرورك.
   setup:
     use_admin_secret: استخدام سر المسؤول
     title: إعداد Sveltia CMS Additions
@@ -286,6 +322,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: متصل بمستودع “{$repo}” عبر تطبيق GitHub “{$app}”.
     connect_github: الاتصال بـ GitHub
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: اربط هذا الموقع بمستودع “{$repo}” على {$service} باستخدام حسابين آليين (Bot) لا يملكان صلاحية الوصول إلا إلى هذا المستودع، بصفتهما متعاونين. أحدهما له صلاحية الكتابة، للمحررين والمسؤولين، والآخر له صلاحية القراءة، للمشاهدين. لا يمكن لأي منهما استخدام المصادقة الثنائية.
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: متصل بمستودع “{$repo}” على {$url} باستخدام الحسابين الآليين “{$editor}” و“{$viewer}”.
+    instance_url: رابط المثيل
+    repository: المستودع
+    editor_bot: الحساب الآلي للمحرر
+    viewer_bot: الحساب الآلي للمشاهد
+    bot_username: اسم المستخدم
+    bot_password: كلمة المرور
+    oauth_title: تطبيق OAuth (اختياري)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: للسماح للأشخاص الذين لديهم حساب على {$service} بتسجيل الدخول به، أنشئ تطبيق OAuth هناك برابط إعادة التوجيه {$url}، وأدخل معرّف العميل والسر الخاصين به.
+    oauth_client_id: معرّف العميل
+    oauth_client_secret: سر العميل
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: الاتصال بـ {$service}
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: اربط هذا الموقع بمشروع “{$repo}” على GitLab باستخدام رمزين، كل منهما رمز وصول للمشروع أو رمز وصول شخصي لحساب خدمة. يحتاج رمز المحرر، للمحررين والمسؤولين، إلى دور Developer والنطاق `api`. ويحتاج رمز المشاهد، للمشاهدين، إلى دور Reporter والنطاقين `read_api` و`self_rotate`. تتولى الخدمة تدوير الرمزين بنفسها.
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: متصل بمشروع “{$repo}” على {$url}.
+    project: المشروع
+    editor_token: رمز المحرر
+    viewer_token: رمز المشاهد
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: للسماح للأشخاص الذين لديهم حساب GitLab بتسجيل الدخول به، أنشئ تطبيق OAuth هناك بالنطاقين `api` و`read_user` ورابط إعادة التوجيه {$url}، وأدخل معرّف التطبيق والسر الخاصين به.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: الخطوة {$step} من {$total}
     admin_exists: يوجد حساب مسؤول.
@@ -345,12 +407,20 @@ additions:
     name: الاسم
     username_description: لا يمكن تغيير اسم المستخدم بعد إضافة المستخدم.
     email_optional: البريد الإلكتروني (اختياري)
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: يُستخدم في عمليات الإيداع التي يجريها هذا الشخص، حتى يتمكن {$service} من ربطها بحسابه. بدونه يُستخدم عنوان بديل.
     role: الدور
     status: الحالة
     last_sign_in: آخر تسجيل دخول
     sign_in_column: تسجيل الدخول
     methods:
       password: كلمة المرور
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: رابط بالبريد الإلكتروني
+      # Shown for a user who has no way to sign in
+      none: لا شيء
     actions: الإجراءات
     you: (أنت)
     never: أبداً
@@ -411,14 +481,81 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: الإصدار {$latest} من Sveltia CMS Additions متاح. أنت تستخدم الإصدار {$current}.
     release_notes: ملاحظات الإصدار
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: اسم المستخدم على {$service} (اختياري)
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: عند إدخال اسم مستخدم على {$service}، يسجّل المستخدم الدخول بحساب {$service} هذا بدلاً من كلمة مرور.
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: لا يستطيع {$name} تسجيل الدخول إلا عبر {$service}، لذلك لا يمكن إزالة اسم المستخدم على {$service}. أعد تعيين كلمة المرور أولاً لمنح المستخدم كلمة مرور يسجّل بها الدخول.
+    email_only: تسجيل الدخول برابط مرسل بالبريد الإلكتروني
+    email_only_description: يُدخل المستخدم عنوان بريده الإلكتروني في صفحة تسجيل الدخول ويحصل على رابط، دون كلمة مرور مؤقتة. يمكنك منحه كلمة مرور لاحقاً عبر “إعادة تعيين كلمة المرور”.
     adopt: تبنّي الحساب
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: السماح بتسجيل الدخول باستخدام {$service}
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: يسجّل المستخدمون الدخول بحساباتهم على {$service} ويحصلون على رمز {$service} الخاص بهم، فتُودَع تغييراتهم بأسمائهم. يضيفهم المسؤول أولاً باسم المستخدم على {$service}، ما لم تشملهم قاعدة تسجيل.
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |
+        .input {$count :integer}
+        .match $count
+          0    {{ لا يوجد مستخدمون يسجّلون الدخول عبر {$service} فقط. }}
+          one  {{ لا يستطيع مستخدم واحد تسجيل الدخول إلا عبر {$service}، ولن يتمكن من تسجيل الدخول بعد إيقافه حتى تعيد تعيين كلمة مروره. }}
+          two  {{ لا يستطيع مستخدمان تسجيل الدخول إلا عبر {$service}، ولن يتمكنا من تسجيل الدخول بعد إيقافه حتى تعيد تعيين كلمتي مرورهما. }}
+          few  {{ لا يستطيع {$count} مستخدمين تسجيل الدخول إلا عبر {$service}، ولن يتمكنوا من تسجيل الدخول بعد إيقافه حتى تعيد تعيين كلمات مرورهم. }}
+          many {{ لا يستطيع {$count} مستخدماً تسجيل الدخول إلا عبر {$service}، ولن يتمكنوا من تسجيل الدخول بعد إيقافه حتى تعيد تعيين كلمات مرورهم. }}
+          *    {{ لا يستطيع {$count} مستخدم تسجيل الدخول إلا عبر {$service}، ولن يتمكنوا من تسجيل الدخول بعد إيقافه حتى تعيد تعيين كلمات مرورهم. }}
+      email: السماح بتسجيل الدخول برابط مرسل بالبريد الإلكتروني
+      email_description: يُدخل المستخدمون اسم المستخدم أو عنوان البريد الإلكتروني، ويحصلون على رابط يسجّل دخولهم خلال 15 دقيقة، في المتصفح نفسه. لا يُرسل إلا إلى المستخدمين الذين لديهم عنوان بريد إلكتروني، ولا يُرسل إلى أصحاب كلمات المرور المؤقتة.
+      email_unavailable: لا يستطيع Sveltia CMS Additions إرسال البريد الإلكتروني بعد. على Cloudflare، أضف نطاقاً إلى Email Service وأضف ربط `send_email` باسم `EMAIL` إلى الـ Worker.
+      email_page_unsaved: لا تؤدي روابط تسجيل الدخول إلا إلى صفحة من صفحات نظام إدارة المحتوى حُفظت منها إعدادات تسجيل الدخول، واحدة لكل نطاق. احفظها هنا للسماح للروابط بأن تؤدي إلى هذه الصفحة.
+      email_only_page: إظهار رابط البريد الإلكتروني فقط في صفحة تسجيل الدخول
+      email_only_page_description: لموقع يسجّل فيه الجميع الدخول بالبريد الإلكتروني. لا تطلب صفحة تسجيل الدخول سوى عنوان البريد الإلكتروني، مع رابط أسفلها إلى نموذج كلمة المرور للمسؤولين.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          0    {{ لا يوجد مستخدمون يسجّلون الدخول برابط البريد الإلكتروني فقط. }}
+          one  {{ لا يستطيع مستخدم واحد تسجيل الدخول إلا برابط مرسل بالبريد الإلكتروني، ولن يتمكن من تسجيل الدخول بعد إيقافه حتى تعيد تعيين كلمة مروره. }}
+          two  {{ لا يستطيع مستخدمان تسجيل الدخول إلا برابط مرسل بالبريد الإلكتروني، ولن يتمكنا من تسجيل الدخول بعد إيقافه حتى تعيد تعيين كلمتي مرورهما. }}
+          few  {{ لا يستطيع {$count} مستخدمين تسجيل الدخول إلا برابط مرسل بالبريد الإلكتروني، ولن يتمكنوا من تسجيل الدخول بعد إيقافه حتى تعيد تعيين كلمات مرورهم. }}
+          many {{ لا يستطيع {$count} مستخدماً تسجيل الدخول إلا برابط مرسل بالبريد الإلكتروني، ولن يتمكنوا من تسجيل الدخول بعد إيقافه حتى تعيد تعيين كلمات مرورهم. }}
+          *    {{ لا يستطيع {$count} مستخدم تسجيل الدخول إلا برابط مرسل بالبريد الإلكتروني، ولن يتمكنوا من تسجيل الدخول بعد إيقافه حتى تعيد تعيين كلمات مرورهم. }}
+      email_sender: عنوان المرسِل
+      email_sender_description: تأتي رسائل البريد من هذا العنوان، ويجب أن يكون على نطاق مُعدّ لإرسال البريد الإلكتروني.
+      email_sender_name: اسم المرسِل (اختياري)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: إرسال البريد الإلكتروني عبر
+      email_api_key: مفتاح API
+      email_api_key_description: مفتاح API من Resend بصلاحية الإرسال، أو رمز خادم من Postmark. يتم تشفيره، ولا يُعرض مرة أخرى أبداً.
+      email_api_key_saved: يوجد مفتاح API محفوظ. أدخل مفتاحاً جديداً فقط لاستبداله.
+      email_unavailable_providers: لا يستطيع Sveltia CMS Additions إرسال البريد الإلكتروني عبر Cloudflare Email Service بعد. أضف نطاقاً إلى Email Service وأضف ربط `send_email` باسم `EMAIL` إلى الـ Worker، أو اختر Resend أو Postmark وأدخل مفتاح API الخاص به.
+      send_test_email: إرسال رسالة تجريبية
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: أُرسلت رسالة تجريبية إلى {$email}.
+      test_email_unsaved: احفظ إعدادات تسجيل الدخول قبل إرسال رسالة تجريبية.
       rules: قواعد التسجيل
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: يمكن لأعضاء مؤسسة {$service} التي تدخلها تسجيل الدخول دون إضافتهم أولاً. يحصل حسابهم على الدور الذي تختاره، ويُعطَّل إذا غادروا المؤسسة، ما لم تتبنَّه.
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: مؤسسة {$service}
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: يمكن لأعضاء مجموعة {$service} التي تدخلها تسجيل الدخول دون إضافتهم أولاً. يحصل حسابهم على الدور الذي تختاره، ويُعطَّل إذا غادروا المجموعة، ما لم تتبنَّه.
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: مجموعة {$service}
       add_rule: إضافة قاعدة
       # {$org} is the name of an organization on the Git host
       remove_rule: إزالة قاعدة {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: إزالة القاعدة
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: لا يمكن إلا للأعضاء الذين تكون عضويتهم في هذه المؤسسة عامة التسجيل بهذه القاعدة، لأن الحساب الآلي للمحرر ليس عضواً فيها. أضف الحساب الآلي إلى المؤسسة للسماح لجميع الأعضاء بالدخول.
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: لا يستطيع أحد التسجيل بهذه القاعدة، لأن Sveltia CMS Additions لا يمكنه معرفة المنتمين إليها على {$service}.
       save: حفظ إعدادات تسجيل الدخول
       saved: تم حفظ إعدادات تسجيل الدخول.
     domains_tab: النطاقات
@@ -441,6 +578,9 @@ additions:
       branch_bypassed: تحمي مجموعات القواعد الفرع “{$branch}”، لكن التطبيق يمكنه تجاوزها، لذلك قد يظل المحررون قادرين على الدفع القسري إليه أو حذفه. أزل التطبيق من قوائم التجاوز في مجموعات القواعد تلك.
       branch_unprotected: لا توجد مجموعة قواعد تحمي الفرع “{$branch}” من الدفع القسري والحذف، لذلك قد يتمكن المحررون من إعادة كتابة سجله أو حذفه. أضف مجموعة قواعد في إعدادات المستودع تمنع كليهما، دون إدراج التطبيق في قائمة التجاوز الخاصة بها.
       repository_rules: فتح قواعد المستودع
+      permissions_missing: لا يستطيع التطبيق قراءة عمليات التحقق (Check Runs) وعمليات النشر التي تُبلغ فيها خدمات الاستضافة مثل Cloudflare Pages وVercel عن معاينات النشر، لذلك لا يمكن لنظام إدارة المحتوى وضع روابط إليها. في إعدادات التطبيق على GitHub، امنحه صلاحية القراءة فقط لـ Checks وDeployments ضمن Repository permissions، ثم اقبل الصلاحيات الجديدة في إعدادات التثبيت.
+      app_permissions: فتح صلاحيات التطبيق
+      installation_settings: فتح إعدادات التثبيت
       private_key: المفتاح الخاص
       private_key_description: لاستبدال المفتاح الخاص، أنشئ مفتاحاً جديداً في إعدادات التطبيق على GitHub، ثم ارفع ملف .pem الذي يتم تنزيله. احذف المفتاح القديم هناك بعد ذلك.
       app_settings: فتح إعدادات التطبيق
@@ -453,6 +593,42 @@ additions:
       commit_author_user: الشخص الذي أجرى التغيير
       commit_author_bot: تطبيق GitHub، مع الشخص كمؤلف مشارك
       commit_author_saved: تم حفظ مؤلف الإيداع.
+    connection_tab: مضيف Git
+    connection:
+      instance: المثيل
+      repository: المستودع
+      bots: الحسابات الآلية
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: “{$editor}” للمحررين، و“{$viewer}” للمشاهدين
+      oauth: تسجيل الدخول عبر OAuth
+      oauth_on: مُعدّ
+      oauth_off: غير مُعدّ
+      repository_tokens: الرموز التي تصدرها الخدمة مقصورة على المستودع.
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: لا يستطيع {$service} قصر الرمز على مستودع واحد، لذلك امنح الحسابين الآليين صلاحية الوصول إلى هذا المستودع فقط.
+      statuses:
+        ok: الاتصال يعمل.
+        not_connected: لم يتم ربط الخدمة بعد. شغّل معالج الإعداد من صفحة تسجيل الدخول باستخدام سر المسؤول.
+        credentials_missing: فُقدت كلمتا مرور الحسابين الآليين عند استبدال سر المسؤول. أدخلهما مرة أخرى أدناه.
+        credentials_rejected: لا يقبل مضيف Git أحد الحسابين الآليين، مثلاً لأن كلمة مروره أو صلاحية وصوله إلى المستودع تغيّرت، أو لأنه فعّل المصادقة الثنائية، التي لا يمكن للحساب الآلي استخدامها. أصلح الحساب وحدد “التحقق مرة أخرى”، أو أدخل الحسابين الآليين مرة أخرى أدناه.
+        unreachable: تعذر الوصول إلى مضيف Git. يرجى المحاولة مرة أخرى لاحقاً.
+      check_again: التحقق مرة أخرى
+      replace_title: استبدال الاتصال
+      replace_description: أدخل الحسابين الآليين مرة أخرى، مثلاً بعد تغيير كلمة مرور. اترك حقلي OAuth فارغين للإبقاء على التطبيق الحالي، ما لم تغيّر رابط المثيل.
+      project: المشروع
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: “{$username}”، تنتهي صلاحيته في {$date}
+      # {$username} is the user the token belongs to
+      token_no_expiry: “{$username}”، بلا تاريخ انتهاء
+      # {$branch} is the default branch
+      branch_not_writable: لا يستطيع رمز المحرر الدفع إلى الفرع “{$branch}”. على GitLab، اسمح للمطورين (Developers) بالدفع إليه ضمن Settings → Repository → Protected branches في المشروع.
+      replace_tokens_description: أدخل الرمزين مرة أخرى، مثلاً بعد إبطال أحدهما. اترك حقلي OAuth فارغين للإبقاء على التطبيق الحالي، ما لم تغيّر رابط المثيل.
+      token_statuses:
+        credentials_missing: فُقد الرمزان عند استبدال سر المسؤول. أدخلهما مرة أخرى أدناه.
+        credentials_rejected: لا يقبل GitLab أحد الرموز، مثلاً لأنه أُبطل أو انتهت صلاحيته أو فقد دوره. أدخل الرمزين مرة أخرى أدناه.
+      remove_oauth: إزالة تطبيق OAuth
+      replace: استبدال الاتصال
+      replaced: تم استبدال الاتصال.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: بيانات الاعتماد
@@ -461,6 +637,15 @@ additions:
     saved: تم حفظ بيانات الاعتماد.
     # {$service} is the service name, e.g. DeepL
     invalid_key: يبدو أن مفتاح API الخاص بـ {$service} غير صحيح.
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: سجل التدقيق
+    date: التاريخ
+    user: المستخدم
+    action: الإجراء
+    target: الهدف
+    details: التفاصيل
+    empty: لم يتم تسجيل أي شيء بعد.
   error:
     unauthenticated: انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى.
     wrong_admin_secret: سر المسؤول غير صحيح.
@@ -480,6 +665,8 @@ additions:
     current_origin_removed: يجب أن تتضمن النطاقات المسموح بها الموقع الذي تستخدمه الآن.
     forbidden: يمكن للمسؤولين فقط القيام بذلك.
     invalid_credentials: اسم المستخدم أو كلمة المرور غير صحيحة.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'تعذر حفظ بيانات الاعتماد: {$detail}'
     user_disabled: هذا الحساب معطّل. اطلب المساعدة من المسؤول.
     too_many_attempts: محاولات كثيرة جداً. يرجى المحاولة مرة أخرى لاحقاً.
     wrong_password: كلمة المرور الحالية غير صحيحة.
@@ -487,7 +674,7 @@ additions:
     invalid_github_login: هذا ليس اسم مستخدم GitHub صالحاً.
     github_user_not_found: لا يوجد مستخدم GitHub بهذا الاسم.
     github_account_taken: يسجّل مستخدم آخر الدخول بحساب GitHub هذا.
-    invalid_rules: تحتاج قاعدة التسجيل إلى اسم مؤسسة GitHub.
+    invalid_rules: تحتاج قاعدة التسجيل إلى اسم مؤسسة أو مجموعة صالح.
     invalid_rule_role: يمكن لقاعدة التسجيل منح دور المحرر أو المشاهد فقط.
     rule_org_not_installed: يجب تثبيت تطبيق GitHub على المؤسسة الخاصة بقاعدة التسجيل.
     not_invited: ليس لديك حساب هنا. اطلب من المسؤول إضافتك.
@@ -501,9 +688,52 @@ additions:
     invalid_private_key: الملف ليس مفتاحاً خاصاً صالحاً.
     private_key_mismatch: لا يقبل GitHub هذا المفتاح الخاص للتطبيق. تأكد من أنك أنشأته في إعدادات التطبيق.
     github_error: استجاب GitHub بخطأ. يرجى المحاولة مرة أخرى لاحقاً.
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: استجاب {$provider} بخطأ. يرجى المحاولة مرة أخرى لاحقاً.
+    invalid_provider_login: هذا ليس اسم مستخدم {$provider} صالحاً.
+    provider_user_not_found: لا يوجد مستخدم على {$provider} بهذا الاسم.
+    provider_account_taken: يسجّل مستخدم آخر الدخول بحساب {$provider} هذا.
+    rule_group_not_connected: لا يمكن لـ Sveltia CMS Additions معرفة المنتمين إلى مجموعة إحدى قواعد التسجيل على {$provider}.
+    provider_not_set_up: لم يتم ربط Sveltia CMS Additions بـ {$provider} بعد. اطلب من المسؤول إكمال الإعداد.
+    provider_sign_in_unavailable: يحتاج تسجيل الدخول باستخدام {$provider} إلى تطبيق OAuth. أضف تطبيقاً إلى الاتصال في قسم “مضيف Git” أولاً.
+    invalid_url: لا يوجد مثيل Gitea أو Forgejo على هذا الرابط. تأكد من أنه يبدأ بـ `https://`.
+    invalid_repository: يجب أن يكون المستودع بالصيغة `owner/name`.
+    invalid_bot_credentials: لا يقبل مضيف Git اسم المستخدم وكلمة المرور الخاصين بحساب آلي. لا يمكن للحساب الآلي استخدام المصادقة الثنائية.
+    repository_not_found: لا يستطيع أحد الحسابين الآليين رؤية المستودع. أضفه إلى المستودع بصفته متعاوناً.
+    bot_is_admin: يجب ألا يكون الحساب الآلي مسؤولاً عن المستودع. امنح الحساب الآلي للمحرر صلاحية الكتابة، والحساب الآلي للمشاهد صلاحية القراءة فقط.
+    bot_cannot_write: يحتاج الحساب الآلي للمحرر إلى صلاحية الكتابة في المستودع.
+    bot_can_write: يحتاج الحساب الآلي للمشاهد إلى صلاحية القراءة فقط في المستودع.
+    same_bot: يحتاج كل من المحرر والمشاهد إلى حساب آلي خاص به.
+    provider_connection_exists: Sveltia CMS Additions متصل بمضيف Git هذا بالفعل.
+    tokens_pending: لم يتم إبطال جميع رموز الحسابات الآلية الحالية بعد. يرجى المحاولة مرة أخرى لاحقاً.
+    invalid_token: لا يقبل GitLab أحد الرموز، أو أنه انتهت صلاحيته أو أُبطل.
+    token_scope_missing: يحتاج رمز المحرر إلى النطاق `api`، ويحتاج رمز المشاهد إلى النطاقين `read_api` و`self_rotate`.
+    token_cannot_write: يحتاج رمز المحرر إلى دور Developer في المشروع.
+    token_can_write: يحتاج رمز المشاهد إلى دور Reporter في المشروع.
+    token_is_maintainer: يجب ألا يكون للرمز دور Maintainer أو Owner. امنح رمز المحرر دور Developer ورمز المشاهد دور Reporter.
+    project_not_found: لا يستطيع أحد الرموز رؤية المشروع. تحقق من مساره ومن دور الرمز فيه.
+    same_token: يحتاج كل من المحرر والمشاهد إلى رمز خاص به، لمستخدمين مختلفين.
     data_key_locked: لا يمكن استخدام Sveltia CMS Additions حتى ينتهي المسؤول من تغيير سر المسؤول الخاص به.
     not_configured: لم يتم إعداد Sveltia CMS Additions بشكل صحيح. اطلب المساعدة من المسؤول.
     origin_not_allowed: هذا الموقع غير مسموح له باستخدام Sveltia CMS Additions. اطلب من المسؤول إضافته إلى النطاقات المسموح بها.
+    provider_mismatch: Sveltia CMS Additions متصل بمضيف Git مختلف عن الذي يستخدمه هذا الموقع. اطلب من المسؤول التحقق من الإعدادات.
+    invalid_grant: لم يعد رابط تسجيل الدخول هذا يعمل، لأنه انتهت صلاحيته أو سبق استخدامه. اطلب رابطاً جديداً.
+    invalid_email_code: الرمز خاطئ. تحقق من الرمز الوارد في الرسالة وحاول مرة أخرى.
+    invalid_redirect_uri: لا يمكن لهذا الموقع الحصول على روابط تسجيل الدخول بالبريد الإلكتروني. اطلب من المسؤول إضافة نطاقه إلى النطاقات المسموح بها دون حرف بدل.
+    unknown_cms_page: لا يمكن لروابط تسجيل الدخول أن تؤدي إلى هذه الصفحة بعد. اطلب من المسؤول حفظ إعدادات تسجيل الدخول مرة واحدة من هذه الصفحة.
+    email_sign_in_unavailable: يحتاج تسجيل الدخول برابط مرسل بالبريد الإلكتروني إلى عنوان مرسِل، ويجب أن يكون Sveltia CMS Additions قادراً على إرسال البريد الإلكتروني.
+    invalid_email_sender: عنوان المرسِل غير صالح، أو أن اسم المرسِل أطول من 100 حرف أو يتكون من أكثر من سطر.
+    email_unavailable: لا يمكن إرسال البريد الإلكتروني بعد. احفظ عنوان المرسِل أولاً، وتأكد من قدرة Sveltia CMS Additions على إرسال البريد الإلكتروني.
+    no_email: ليس لحسابك عنوان بريد إلكتروني لإرسال الرسالة التجريبية إليه.
+    email_sender_not_verified: نطاق عنوان المرسِل غير مُعدّ لإرسال البريد الإلكتروني. أضفه إلى Cloudflare Email Service، أو تحقق منه لدى مزود البريد الإلكتروني.
+    email_recipient_not_allowed: لا يمكن إرسال البريد إلى هذا العنوان. في خطة Cloudflare Workers Free، لا تتلقى البريد إلا عناوين الوجهة التي تم التحقق منها.
+    email_recipient_suppressed: لا يُرسل البريد إلى هذا العنوان، لأن رسائل سابقة إليه ارتدت أو صُنفت كبريد مزعج.
+    email_rate_limited: تم إرسال رسائل كثيرة جداً. يرجى المحاولة مرة أخرى لاحقاً.
+    email_send_failed: تعذر إرسال الرسالة. يرجى المحاولة مرة أخرى لاحقاً.
+    email_api_key_rejected: لا يقبل مزود البريد الإلكتروني مفتاح API. تأكد من أنه صحيح وأنه يمكنه إرسال البريد الإلكتروني.
+    email_api_key_required: أدخل مفتاح API الخاص بمزود البريد الإلكتروني.
+    invalid_email_api_key: مفتاح API غير صالح. الصقه مرة أخرى، دون فواصل أسطر.
+    invalid_email_provider: مزود البريد الإلكتروني هذا غير مدعوم.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: تمت إعادة تعيين كلمة المرور الخاصة بك. سجّل الدخول باسم المستخدم وكلمة المرور المؤقتة التي أعطاك إياها المسؤول، ثم اختر كلمة مرور جديدة.
     # {$url} is the URL of the service
@@ -534,6 +764,45 @@ additions:
     save: حفظ
     delete_confirmation: هل تريد حذف هذا التعليق؟ لا يمكن التراجع عن ذلك.
     send_failed: تعذر إرسال التعليق.
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: جدولة
+    reschedule: إعادة الجدولة
+    dialog_title: جدولة النشر
+    dialog_description: سيُنشر العنصر في الوقت الذي تختاره، حتى لو لم يكن نظام إدارة المحتوى مفتوحاً لدى أحد. إذا حُفظ مرة أخرى قبل ذلك، تحل النسخة الجديدة محله.
+    deletion_dialog_title: جدولة الحذف
+    deletion_dialog_description: سيُحذف العنصر في الوقت الذي تختاره، حتى لو لم يكن نظام إدارة المحتوى مفتوحاً لدى أحد.
+    deletion_no_hooks: لا تعمل خطافات الأحداث (Event Hooks) الخاصة بإلغاء النشر عند تنفيذ الحذف حسب الجدول.
+    publish_at: النشر في
+    time_in_past: اختر وقتاً في المستقبل.
+    # {$field} is the label of the entry’s date field
+    set_date: ضبط {$field} على وقت النشر
+    date_not_saved: تمت جدولة العنصر، لكن تعذر حفظ تاريخه. أصلح ما يبلغ عنه المحرر، ثم احفظه مرة أخرى.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: إلغاء الجدولة والنقل
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: هذا العنصر مجدول للنشر. نقله إلى “{$status}” يلغي جدولته.
+    move_and_unschedule: النقل وإلغاء الجدولة
+    unschedule: إلغاء الجدولة
+    no_hooks: لا تعمل خطافات الأحداث (Event Hooks) الخاصة بالنشر عند نشر عنصر حسب الجدول.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: مجدول في {$date}
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: جدوله {$name}
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: مجدول
+      outdated: الجدولة قديمة
+      failed: فشلت الجدولة
+      held: الجدولة معلّقة
+      deletion_scheduled: الحذف مجدول
+    outdated_description: تغيّر العنصر منذ جدولته. جدوله مرة أخرى لنشر هذه النسخة.
+    failed_description: تعذر نشر العنصر حسب الجدول. جدوله مرة أخرى، أو انشره الآن.
+    held_description: لم يُنشر العنصر، لأن الشخص الذي جدوله لم يعد قادراً على نشر العناصر. جدوله مرة أخرى، أو انشره الآن.
+    deletion_outdated_description: تغيّر الحذف منذ جدولته. جدوله مرة أخرى لتنفيذ هذه النسخة.
+    deletion_failed_description: تعذر تنفيذ الحذف حسب الجدول. جدوله مرة أخرى، أو احذف العنصر الآن.
+    deletion_held_description: لم يُنفَّذ الحذف، لأن الشخص الذي جدوله لم يعد قادراً على حذف العناصر. جدوله مرة أخرى، أو احذف العنصر الآن.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -681,6 +950,19 @@ bluesky: تابعنا على Bluesky
 update_available: أحدث إصدار من Sveltia CMS متاح الآن.
 update_now: التحديث الآن
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: أنت غير متصل بالإنترنت. يمكنك مواصلة التعديل، لكن لا يمكن حفظ تغييراتك حتى تعود إلى الاتصال.
+  # With the local backend, which saves the changes to the user’s device
+  local: أنت غير متصل بالإنترنت. الميزات التي تحتاج إلى اتصال بالإنترنت غير متاحة.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: أنت غير متصل بالإنترنت. المحتوى من زيارتك الأخيرة، ولا يمكن حفظ تغييراتك حتى تعود إلى الاتصال.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: جارٍ إعادة الاتصال بـ {$service}…
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: تعذر الاتصال بـ {$service}. المحتوى من زيارتك الأخيرة، ولا يمكن حفظ تغييراتك بعد.
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -702,6 +984,8 @@ asset_library: مكتبة الوسائط
 collections: المجموعات
 entries: العناصر
 files: الملفات
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: الشريط الجانبي
 
 # Asset location selector: option group labels
 asset_location:
@@ -709,6 +993,8 @@ asset_location:
   repository: موقعك
   external: مواقع خارجية
   stock_photos: صور مجانية (Stock)
+  # Ways to create an image, such as a QR code
+  new_image: صورة جديدة
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -847,6 +1133,8 @@ video: فيديو
 audio: صوت
 document: مستند
 other: آخر
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: غير مستخدمة في العناصر
 
 # Toolbar toggles: show/hide panels
 show_assets: إظهار الوسائط
@@ -926,7 +1214,10 @@ readonly_cms: نظام إدارة المحتوى في وضع القراءة فق
 readonly_collection: هذه المجموعة للقراءة فقط. يمكنك عرض محتواها ولكن لا يمكنك إجراء أي تغييرات.
 readonly_entry: هذا العنصر للقراءة فقط. يمكنك عرضه ولكن لا يمكنك إجراء أي تغييرات.
 readonly_asset_folder: هذا المجلد للقراءة فقط. يمكنك عرض وسائطه ولكن لا يمكنك إجراء أي تغييرات.
+readonly_asset_library: مكتبة الوسائط للقراءة فقط. يمكنك عرض الوسائط ولكن لا يمكنك إجراء أي تغييرات. لا يزال بإمكانك رفع الملفات عند تعديل عنصر.
 readonly_branch: ليس لديك صلاحية الدفع (Push) إلى الفرع “{$branch}”. يمكنك عرض هذا المحتوى ولكن لا يمكنك إجراء أي تغييرات.
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: لا يمكن تعديل هذه المجموعة حتى تعود إلى الاتصال، لأن مسوداتها غير متاحة دون اتصال.
 readonly_role: لديك صلاحية العرض فقط. يمكنك عرض المحتوى والوسائط ولكن لا يمكنك إجراء أي تغييرات.
 readonly_reference: العنصر للقراءة فقط، لذلك لا يمكن إزالة الإشارة إليه.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -1012,6 +1303,84 @@ no_entries_found: لم يتم العثور على عناصر.
 # Upload dialog: title and button label
 upload_assets: رفع وسائط جديدة
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: إنشاء صورة
+  # Label of the New button in the Asset Library for screen readers
+  button: صورة جديدة
+  # Label of the list of the ways to create an image
+  methods_label: طرق الإنشاء
+  # Ways to create an image
+  methods:
+    qr_code: رمز QR
+    camera: الكاميرا
+    screenshot: لقطة شاشة
+    ai: الذكاء الاصطناعي
+  # Label of the list of the file formats on each panel
+  format: التنسيق
+  # QR Code panel
+  qr_code:
+    text: 'أدخل نصاً أو رابطاً لرمز QR:'
+    generate: إنشاء
+    preview: معاينة رمز QR
+    generated: رمز QR جاهز.
+    error:
+      too_long: النص طويل جداً لرمز QR. يرجى تقصيره والمحاولة مرة أخرى.
+      failed: تعذر إنشاء رمز QR. يرجى المحاولة مرة أخرى لاحقاً.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: إعادة الالتقاط
+    edit: تعديل الصورة
+    preview: معاينة الصورة
+  # Camera panel
+  camera:
+    requesting: اسمح لنظام إدارة المحتوى باستخدام الكاميرا إذا طلب متصفحك ذلك.
+    live: بث الكاميرا المباشر
+    take: التقاط صورة
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: التبديل إلى الكاميرا الأمامية
+    switch_to_back: التبديل إلى الكاميرا الخلفية
+    # Button to switch to another camera connected to a computer
+    switch: تبديل الكاميرا
+    error:
+      denied: لا يُسمح لنظام إدارة المحتوى باستخدام الكاميرا. اسمح بذلك في إعدادات المتصفح أو الجهاز وحاول مرة أخرى.
+      not_found: لم يتم العثور على كاميرا. صِل كاميرا وحاول مرة أخرى.
+      in_use: تعذر تشغيل الكاميرا. قد يكون تطبيق آخر يستخدمها.
+      failed: تعذر التقاط الصورة. يرجى المحاولة مرة أخرى.
+  # Screenshot panel
+  screen:
+    instruction: حدد شاشة أو نافذة أو علامة تبويب، ثم التقط لقطة شاشة لها.
+    requesting: حدد ما تريد مشاركته في مربع حوار المتصفح.
+    live: بث الشاشة المباشر
+    take: التقاط لقطة الشاشة
+    error:
+      denied: لا يُسمح لمتصفحك بالتقاط شاشتك. اسمح بذلك في إعدادات الجهاز وحاول مرة أخرى.
+      not_found: لم يتم العثور على ما يمكن التقاطه.
+      in_use: تعذر التقاط الشاشة أو النافذة أو علامة التبويب المحددة. يرجى تحديد غيرها.
+      failed: تعذر التقاط لقطة الشاشة. يرجى المحاولة مرة أخرى.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: النموذج
+    # Placeholder of the text box
+    prompt: صِف الصورة التي تريدها
+    generate: إنشاء
+    generate_again: إعادة الإنشاء
+    generating: جارٍ إنشاء الصورة… قد يستغرق هذا بضع دقائق.
+    generated: الصورة جاهزة.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: اشترك في <a {$homeHref}>{$service}</a> وأدخل <a {$apiKeyHref}>مفتاح API الخاص بك</a> هنا لإنشاء الصور. تتقاضى الخدمة رسوماً مقابل كل صورة.
+    # {$service} is the service name
+    error:
+      blocked: تعذر إنشاء الصورة لأن {$service} يعدّ الطلب غير آمن أو غير مسموح به. يرجى تغيير الوصف والمحاولة مرة أخرى.
+      invalid_key: لا يقبل {$service} مفتاح API الخاص بك. يرجى إدخال مفتاح آخر.
+      quota: بلغ حسابك على {$service} حداً أو نفد رصيده. تحقق من حسابك، أو حاول مرة أخرى لاحقاً.
+      no_image: لم يُرجع النموذج صورة. يرجى وصف الشكل المطلوب للصورة والمحاولة مرة أخرى.
+      failed: تعذر إنشاء الصورة. يرجى المحاولة مرة أخرى لاحقاً.
+
 # New Folder button and dialog in the Asset Library
 new_folder: مجلد جديد
 new_folder_name: اسم المجلد
@@ -1065,6 +1434,10 @@ deleting_folder_failed: تعذر حذف المجلد.
 # are listed at once
 external_assets_truncated: توجد ملفات كثيرة جداً على الخدمة بحيث لا يمكن عرضها كلها، لذلك تم استبعاد بعضها.
 
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: تعذر التحقق من الملفات المستخدمة في العناصر، لذلك لا يُعرض أي منها على أنه غير مستخدم.
+
 # Edit options menu: button and item labels
 edit_options: خيارات التعديل
 show_edit_options: إظهار خيارات التعديل
@@ -1074,6 +1447,34 @@ copy_options: خيارات النسخ
 edit_asset: تعديل الوسيط
 # {$name} is the selected asset name
 edit_x: تعديل {$name}
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: لا يمكن تعديل هذه الصورة. قد تكون متحركة أو تالفة أو بتنسيق غير مدعوم.
+  save_failed: تعذر إنشاء الصورة المعدّلة.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: منطقة الاقتصاص
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'أفقياً: {$x}، عمودياً: {$y}'
+  rotation: التدوير
+  # Accessible label of the floating toolbar
+  tools: أدوات تعديل الصورة
+  aspect_ratio: نسبة العرض إلى الارتفاع
+  # Aspect ratio option that allows any ratio
+  freeform: حر
+  width: العرض
+  height: الارتفاع
+  swap: تبديل العرض والارتفاع
+  lock_ratio: قفل نسبة العرض إلى الارتفاع
+  # Button that undoes all the changes made in the dialog
+  reset: إعادة الضبط
+  # Button that removes the part of the image outside the crop area
+  crop: اقتصاص
+  zoom: التكبير
+  fit_to_screen: ملاءمة الشاشة
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: نقل
@@ -1555,8 +1956,10 @@ uploading_files_failed: فشل الرفع.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: فشل الحذف.
 renaming_asset_failed: فشلت إعادة التسمية.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: فشل الحفظ.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: تعذر تنزيل الملف.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1757,11 +2160,31 @@ content_editor: محرر المحتوى
 restore_backup_title: استعادة المسودة
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: يحتوي هذا العنصر على نسخة احتياطية من {$datetime}. هل تريد استعادة المسودة المحررة؟
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: تغيّرت إعدادات نظام إدارة المحتوى منذ إنشاء هذه المسودة، لذلك قد يكون بعض محتواها مفقوداً أو لم يعد يناسب الحقول. يرجى مراجعة العنصر قبل حفظه.
 
 # Draft backup notifications
 draft_backup_saved: تم حفظ النسخة الاحتياطية للمسودة.
 draft_backup_restored: تم استعادة النسخة الاحتياطية للمسودة.
 draft_backup_deleted: تم حذف النسخة الاحتياطية للمسودة.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: المسودات غير المحفوظة
+  saved_entries: العناصر المحفوظة
+  # Title of a draft without one
+  untitled: بلا عنوان
+  # Badge
+  not_saved: غير محفوظة
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'آخر تعديل: {$datetime}. هذه المسودة محفوظة في هذا المتصفح فقط.'
+  # Button and dialog title
+  discard: تجاهل المسودة
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: تجاهل المسودة “{$name}”
+  # {$name} is the draft’s title
+  confirm_discarding: هل أنت متأكد من أنك تريد تجاهل المسودة “{$name}”؟ سيتم حذفها من هذا المتصفح ولا يمكن استعادتها.
 
 # Editor toolbar actions
 cancel_editing: إلغاء التحرير
@@ -1805,6 +2228,11 @@ switch_locale: تغيير اللغة
 locale_content_disabled_short: (معطل)
 locale_content_error_short: (خطأ)
 
+# Field group tabs in the editor
+field_groups: مجموعات الحقول
+# Short status indicator appended to field group names
+field_group_error_short: (خطأ)
+
 # Pane labels
 edit: تحرير
 preview: معاينة
@@ -1841,6 +2269,14 @@ field_options: خيارات الحقل
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'نوع الحقل غير مدعوم: {$name}'
+
+# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: الوسم {$tag} في السطر {$line} غير مغلق. قد يؤدي ذلك إلى تعطّل موقعك.
+  unopened_tag: الوسم {$tag} في السطر {$line} ليس له وسم فتح. قد يؤدي ذلك إلى تعطّل موقعك.
+  split_tag: الوسم {$tag} في السطر {$line} ووسم إغلاقه ليسا في الفقرة أو عنصر القائمة أو الاقتباس نفسه. ضع كلاً منهما في سطر مستقل، في الموضع نفسه. قد يؤدي ذلك إلى تعطّل موقعك.
+  unreadable: تعذرت قراءة صياغة MDX في السطر {$line}. قد يؤدي ذلك إلى تعطّل موقعك.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -2109,10 +2545,120 @@ entry_sidebar:
     fetch_failed: فشل تحميل السجل.
     no_history: لم يتم العثور على سجل.
 
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: مراجعات “{$title}”
+    title_untitled: المراجعات
+    # Label of the slider that selects a revision
+    slider_label: المراجعة
+    from: من
+    to: إلى
+    previous: السابقة
+    next: التالية
+    compare_two: مقارنة أي مراجعتين
+    current: المراجعة الحالية
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: تغييرات غير محفوظة
+    unsaved_description: تعديلاتك التي لم تُحفظ بعد
+    restore: استعادة هذه المراجعة
+    restore_from: استعادة مراجعة “من”
+    show_unchanged: إظهار الحقول غير المتغيرة
+    loading: جارٍ تحميل المراجعة…
+    fetch_failed: فشل تحميل المراجعة.
+    first_revision: هذه أول مراجعة للعنصر.
+    no_changes: لم يتغير شيء في الحقول.
+    deleted: العنصر غير موجود في هذه المراجعة.
+    unparsable: تعذرت قراءة ملفات هذه المراجعة بالإعدادات الحالية، لذلك تتم مقارنة نصها بدلاً من ذلك.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: لم تعد في الإعدادات
+    kept_notice: 'أُضيفت هذه الحقول بعد هذه المراجعة، لذلك تُبقي استعادتها على قيمتها الحالية: {$fields}'
+    unconverted_notice: 'تغيّر نوع هذه الحقول منذ هذه المراجعة، لذلك تُبقي استعادتها على قيمتها الحالية: {$fields}'
+    dropped_notice: 'لا يحمل أي حقل هذه القيم الآن، لذلك تستبعدها استعادة المراجعة: {$fields}'
+    confirm_title: استعادة المراجعة
+    confirm_message: تؤدي استعادة هذه المراجعة إلى استبدال التغييرات غير المحفوظة التي أجريتها على العنصر.
+    restored: تمت استعادة المراجعة. احفظ العنصر للإبقاء عليها.
+
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: الروابط الخلفية
     no_entries: لا توجد عناصر تشير إلى هذا العنصر.
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: مساعد الذكاء الاصطناعي
+    # aria-label of the list of messages
+    messages: الرسائل
+    empty: اسأل نموذج الذكاء الاصطناعي عن هذا العنصر، أو اطلب منه مراجعة المحتوى وصياغته لك.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: لخّص هذا العنصر.
+      proofread: دقّق هذا العنصر لغوياً.
+      title: اقترح عنواناً أفضل لهذا العنصر.
+      description: اكتب وصفاً قصيراً لهذا العنصر لمحركات البحث.
+    message_label: الرسالة
+    placeholder: اسأل عن هذا العنصر
+    send: إرسال
+    stop: إيقاف
+    thinking: جارٍ التفكير…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: هذا العنصر
+    entry_context_with_locale: هذا العنصر ({$locale})
+    include_entry: مشاركة هذا العنصر مع نموذج الذكاء الاصطناعي
+    select_model: حدد النموذج
+    error: تعذر على نموذج الذكاء الاصطناعي الإجابة.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: الملفات المرفقة
+      attach: إرفاق صور أو ملفات نصية
+      # {$name} is the file name
+      remove: إزالة {$name}
+      reading: جارٍ قراءة الملفات…
+      vision_needed: لا يستطيع نموذج الذكاء الاصطناعي المحدد رؤية الصور. حدد نموذجاً آخر أو أزل الصور.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: لا يمكن إرفاق {$name}، لأنه ليس صورة ولا ملفاً نصياً بترميز UTF-8.
+        too_large: '{$name} أكبر من أن يُرفق.'
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            0    {{ لا يمكن إرفاق {$name}، لأن الرسالة لا يمكن أن تحتوي على ملفات. }}
+            one  {{ لا يمكن إرفاق {$name}، لأن الرسالة لا يمكن أن تحتوي إلا على ملف واحد. }}
+            two  {{ لا يمكن إرفاق {$name}، لأن الرسالة لا يمكن أن تحتوي إلا على ملفين. }}
+            few  {{ لا يمكن إرفاق {$name}، لأن الرسالة لا يمكن أن تحتوي إلا على {$count} ملفات. }}
+            many {{ لا يمكن إرفاق {$name}، لأن الرسالة لا يمكن أن تحتوي إلا على {$count} ملفاً. }}
+            *    {{ لا يمكن إرفاق {$name}، لأن الرسالة لا يمكن أن تحتوي إلا على {$count} ملف. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: التغييرات المقترحة
+      # Shown while the AI model is writing the changes
+      preparing: جارٍ كتابة التغييرات…
+      apply_all: تطبيق الكل
+      apply: تطبيق
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: تطبيق على أي حال
+      undo: تراجع
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: تراجع على أي حال
+      applied: تم التطبيق
+      discarded: تم التجاهل
+      # Captions of the current and new values of a field
+      before: قبل
+      after: بعد
+      empty: (فارغ)
+      changed: تغيّر هذا الحقل منذ ذلك الحين.
+      unreadable: تعذرت قراءة بعض التغييرات المقترحة. اطلب من نموذج الذكاء الاصطناعي اقتراحها مرة أخرى.
+      problems:
+        not_editable: لا يمكن تغيير هذا الحقل هنا.
+        invalid_value: القيمة المقترحة لا تناسب هذا الحقل.
+        list_changed: عنصر القائمة الذي كان فيه هذا الحقل نُقل أو أُزيل.
+        partial: هذه القيمة أطول من أن يكون نموذج الذكاء الاصطناعي قد رآها كلها، لذلك سيؤدي تطبيق التغيير إلى فقدان الباقي.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: اشترك في <a {$homeHref}>{$service}</a> وأدخل <a {$apiKeyHref}>مفتاح API الخاص بك</a> هنا للدردشة مع نموذج الذكاء الاصطناعي حول عناصرك.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: أدخل مفتاح API الخاص بـ {$service} هنا للدردشة مع نموذج الذكاء الاصطناعي حول عناصرك.
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -2125,12 +2671,18 @@ entry_sidebar:
 save_progress:
   preparing: 'تجهيز الملفات: {$done} من {$total}'
   committing: 'الحفظ على {$service}: {$done} من حوالي {$total} إيداع'
+  retrying: الخادم مشغول. في انتظار المحاولة مرة أخرى…
 
 # Entry save error dialog
 saving_entry:
   error:
     title: خطأ
     description: حدث خطأ أثناء حفظ العنصر. يرجى المحاولة مرة أخرى لاحقاً.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: أنت غير متصل بالإنترنت. ما زالت تغييراتك في المحرر، لذا يمكنك حفظها عند عودتك إلى الاتصال.
+    unreachable: تعذر الاتصال بالخادم. ما زالت تغييراتك في المحرر. تحقق من اتصالك بالإنترنت واحفظها مرة أخرى.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -2236,6 +2788,59 @@ location: الموقع
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: خريطة توضح خط العرض {$latitude}، وخط الطول {$longitude}
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: إنشاء بالذكاء الاصطناعي
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: إنشاء {$property} بالذكاء الاصطناعي
+  # Button filling in every property that’s still empty
+  generate_all: إنشاء الكل بالذكاء الاصطناعي
+  failed: تعذر تحليل الصورة.
+  image_unavailable: تعذر تحميل الصورة.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: تعذر إنشاء النص.
+
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: حقوق الصورة
+  source: المصدر
+  alt: النص البديل
+  edit: تعديل البيانات الوصفية
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: يتم الاحتفاظ بالنص والروابط فقط.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: النص البديل ({$locale})
+  description: الوصف
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: الوصف ({$locale})
+  license: الترخيص
+  license_name: اسم الترخيص
+  license_url: رابط الترخيص
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: نقطة التركيز
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: انقر على الصورة لتحديد الجزء الذي يبقى ظاهراً عند اقتصاصها.
+  focal_point_reset: إعادة الضبط إلى المركز
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: '{$x}% من اليسار، {$y}% من الأعلى'
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: الوسوم
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: وسم جديد
+  add_tag: إضافة وسم
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: مسح حقوق الصورة والوسوم والبيانات الوصفية الأخرى
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2389,6 +2994,9 @@ assets_dialog:
       many {{ تم تحديد {$count} مجلداً }}
       *    {{ تم تحديد {$count} مجلد }}
   no_subfolders: لا يحتوي هذا المجلد على مجلدات فرعية.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: تُحفظ الملفات المرفوعة هنا في {$path}.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: املأ الحقول التي يعتمد عليها هذا الموقع لتصفح ملفاته ورفعها.
 
@@ -2414,6 +3022,16 @@ assets_dialog:
   enter_url: إدخال رابط URL
   enter_file_url: 'إدخال رابط URL للملف:'
   enter_image_url: 'إدخال رابط URL للصورة:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: محاولة الجلب
+  retrieving_url: جارٍ الجلب…
+  retrieve_url_error:
+    network: تعذر جلب الملف، على الأرجح لأن خادمه لا يسمح بذلك. لا يزال بإمكانك إدراج الرابط كما هو، أو تنزيل الملف ورفعه.
+    http: أرجع الخادم خطأ. تحقق من الرابط وحاول مرة أخرى، أو أدرج الرابط كما هو.
+    image_type: الرابط لا يشير إلى صورة.
+    file_type: الرابط يشير إلى صفحة ويب، وليس ملفاً.
+    size: يتجاوز الملف حد الحجم.
+    timeout: استغرق الخادم وقتاً طويلاً للرد. يرجى المحاولة مرة أخرى لاحقاً، أو إدراج الرابط كما هو.
 
   # Large file warning dialog
   large_file:
@@ -2487,6 +3105,57 @@ editor_components:
   link: الرابط
   caption: التعليق التوضيحي
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: المصدر
+  alt: النص البديل
+  title: العنوان
+  caption: التسمية التوضيحية
+  description: الوصف
+  credit: حقوق الصورة
+  width: العرض
+  height: الارتفاع
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: نقطة التركيز
+  # When the photo was taken
+  created_date: تاريخ الإنشاء
+  # GPS coordinates of where the photo was taken
+  latitude: خط العرض
+  longitude: خط الطول
+  link: الرابط
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: صنف CSS
+
+# SEO field: labels of the properties
+seo_properties:
+  title: العنوان
+  description: الوصف
+  # Image shown when the page is shared on social media
+  image: الصورة
+  canonical: الرابط الأساسي (Canonical)
+  # Whether to add the `noindex` directive to the page
+  noindex: الإخفاء من محركات البحث
+  keywords: الكلمات المفتاحية
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} من {$min}–{$max} حرفاً'
+  status:
+    empty: لم يتم الإدخال
+    too_short: قصير جداً
+    slightly_short: قصير قليلاً
+    good: طول جيد
+    slightly_long: طويل قليلاً
+    too_long: طويل جداً
+
+# SEO field: preview of a search result
+seo_preview:
+  label: معاينة نتيجة البحث
+  noindex: هذه الصفحة مخفية عن محركات البحث.
+  no_title: بلا عنوان
+  no_description: بلا وصف
+
 # Key-Value field: column headers and validation
 key_value:
   key: المفتاح
@@ -2546,6 +3215,10 @@ cloud_storage:
       description: بعد تسجيل الدخول، انقر فوق زر تسجيل الدخول مرة أخرى للمتابعة.
     auth_key_label: السر الخاص بـ API
     open_library: فتح Cloudinary
+
+  imagekit:
+    iframe_title: مكتبة وسائط ImageKit
+    open_library: فتح ImageKit
 
   uploadcare:
     auth_key_label: مفتاح السر الخاص بـ API
@@ -2618,12 +3291,19 @@ config:
     unsupported_deprecated_backend: الخادم الخلفي (Backend) المهجور {$name} <a>غير مدعوم</a> في Sveltia CMS.
     unsupported_custom_backend: الخوادم الخلفية (Backends) المخصصة <a>غير مدعومة</a> في Sveltia CMS.
     unsupported_backend_suggestion: استخدم أحد <a>الخوادم الخلفية (Backends) المدعومة</a> بدلاً من ذلك.
+    git_gateway_alternative: إذا كنت بحاجة إلى إدارة المستخدمين، فاستخدم <a>Sveltia CMS Additions</a>.
     missing_repository: لم يتم تعريف المستودع.
     invalid_repository: المستودع المعد غير صالح. يجب أن يكون بصيغة “owner/repo”.
     # Don’t localize `api_root`
     missing_api_root: الخيار `api_root` غير معرّف. وهو مطلوب للخادم الخلفي Forgejo.
     invalid_root_dir: المجلد الجذر غير صالح. يجب أن يكون مساراً داخل المستودع، بدون “..”.
     invalid_root_dir_branch: لا يمكن استخدام المجلد الجذر في أسماء الفروع لوضعي النشر `editorial_workflow` و `preview`. لا يمكن لأي جزء من مساره أن يبدأ بنقطة، أو ينتهي بـ “.lock”، أو يحتوي على مسافة أو رمز خاص مثل النقطتين أو النجمة.
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: الخيار `private_config` غير صالح. يجب أن يكون مساراً إلى ملف YAML أو TOML أو JSON داخل المستودع، مثل `.sveltia/config.yml`.
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: تعذر العثور على ملف الإعدادات الخاص “{$path}”. تحقق من الخيار `private_config`، ومن أن لديك صلاحية الوصول إلى المستودع.
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: تعذر تحليل ملف الإعدادات الخاص “{$path}”.
     path_outside_root_dir: يؤدي المسار “{$path}” إلى خارج المجلد الجذر، حيث لا يمكن لنظام إدارة المحتوى عرض الملفات.
     oauth_implicit_flow: طريقة المصادقة المُعدة (الانسياب الضمني) غير مدعومة في Sveltia CMS. استخدم <a>طريقة مصادقة</a> مختلفة بدلاً من ذلك.
     github_pkce_unsupported: تفويض PKCE غير مدعوم بعد بسبب قيود GitHub. استخدم <a>طريقة مصادقة</a> مختلفة بدلاً من ذلك.
@@ -2648,6 +3328,14 @@ config:
     invalid_url_option: الخيار `{$option}` مضبوط على `{$url}`، لكن يجب أن يكون رابط URL مطلقاً يبدأ بـ `https://` أو `http://`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: يجب أن يبدأ الخيار `stages` الخاص بـ `publish_mode` بـ `draft` وأن يسرد المراحل بالترتيب `draft` و `pending_review` و `pending_publish`، دون تكرار أي منها.
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: يحتوي الخيار `ai_providers` للمزود “{$provider}” على الرابط `{$url}`، لكن يجب أن يكون رابطاً مطلقاً يبدأ بـ `https://` أو `http://`.
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: النموذج “{$model}” للمزود “{$provider}” في الخيار `ai_providers` ليس له نقطة نهاية. أضف الخيار `url` إلى النموذج أو المزود.
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: يجب أن يحتوي مزود `customendpoint` في الخيار `ai_providers` على الخيار `name`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: يوجد أكثر من مزود في الخيار `ai_providers` باسم “{$provider}”. يجب أن يكون لكل مزود اسم فريد.
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: يجب أن يسرد الخيار `i18n.locales` لغة واحدة على الأقل.
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2696,6 +3384,12 @@ config:
     invalid_filter_no_condition: يجب أن يحتوي الخيار `filter` على الخيار `value` أو `pattern` لمطابقة العناصر.
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: يشير الخيار `{$option}` إلى `{$name}`، لكن لم يتم تعريف حقل بهذا الاسم.
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: طقم الحقول “{$name}” مُضمَّن، لكنه غير معرّف في الخيار `fieldsets`.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'لا يمكن لطقم الحقول أن يتضمن نفسه، مباشرة أو من خلال طقم آخر: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: لا يمكن تضمين طقم الحقول “{$fieldset}” في الخيار `types`، لأن حقله `{$name}` ليس حقل Object يحتوي على الخيار `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: يشير الخيار `thumbnail` إلى `{$name}`، لكن يجب أن يكون حقل Image أو File، وليس حقل `{$widget}`.
     # Don’t localize `inline` or `multiple`
@@ -2744,10 +3438,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: اسم ملف المجموعة `{$name}` غير صالح. يجب ألا يحتوي على رموز خاصة.
     duplicate_collection_file_name: يجب أن تكون أسماء ملفات المجموعات فريدة، ولكن `{$name}` مستخدم أكثر من مرة.
-    # Don’t localize `fields`
-    collection_no_fields: يجب أن تحتوي المجموعة على الخيار `fields` محددًا بحقل واحد على الأقل.
-    # Don’t localize `fields`
-    collection_file_no_fields: يجب أن يحتوي ملف المجموعة على الخيار `fields` محددًا بحقل واحد على الأقل.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: يجب أن تحتوي المجموعة على الخيار `fields` أو `field_groups` محدداً بحقل واحد على الأقل.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: يجب أن يحتوي ملف المجموعة على الخيار `fields` أو `field_groups` محدداً بحقل واحد على الأقل.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: لا يمكن استخدام الخيارين `fields` و`field_groups` معاً. يتم تجاهل الخيار `field_groups`.
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: يجب أن تحتوي مجموعة الحقول {$count} على الخيار `name` معرّفاً كسلسلة نصية غير فارغة.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: اسم مجموعة الحقول `{$name}` غير صالح. يجب ألا يحتوي على رموز خاصة.
+    duplicate_field_group_name: يجب أن تكون أسماء مجموعات الحقول فريدة، لكن `{$name}` مستخدم أكثر من مرة.
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: يجب أن تحتوي المجموعة على الخيار `i18n` معرّفاً إذا تم استخدام العنصر النائب `locale` في مسار `folder`.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2778,6 +3479,14 @@ config:
     invalid_timezone: 'منطقة زمنية غير صالحة: {$timeZone}. يجب أن تكون معرف منطقة زمنية صالحة من IANA مثل `America/New_York` أو `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: الخيار المهجور `{$prop}` غير مدعوم في Sveltia CMS. استخدم الخيار `{$newProp}` بدلاً من ذلك.
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: 'أُزيل خيار الخادم الخلفي `automatic_deployments` في Sveltia CMS 5.0. استخدم الخيار `skip_ci` بدلاً منه. `automatic_deployments: false` يعادل `skip_ci: true`، و`automatic_deployments: true` يعادل `skip_ci: false`.'
+    removed_save_all_locales: 'أُزيل خيار i18n `save_all_locales` في Sveltia CMS 5.0. استخدم الخيار `initial_locales` بدلاً منه. `save_all_locales: false` يعادل `initial_locales: all`.'
+    removed_omit_default_locale_from_filename: أُزيل خيار i18n `omit_default_locale_from_filename` في Sveltia CMS 5.0. استخدم الخيار `omit_default_locale_from_file_path` بدلاً منه.
+    removed_multiple_folders_i18n_root: أُزيلت بنية i18n `multiple_folders_i18n_root` في Sveltia CMS 5.0. استخدم البنية `multiple_root_folders` بدلاً منها، وهي تتبع بنية الملفات نفسها.
+    removed_slug_editor_tag: "أُزيل وسما قالب المعرف الفريد `\\{\\{fields._slug\\}\\}` و`\\{\\{fields._slug | localize\\}\\}` في Sveltia CMS 5.0. استخدم خياري المعرف الفريد `editable` و`i18n` بدلاً منهما. `slug: '\\{\\{fields._slug\\}\\}'` يعادل `slug: \\{ editable: true \\}`، و`slug: '\\{\\{fields._slug | localize\\}\\}'` يعادل `slug: \\{ editable: true, i18n: true \\}`."
+    removed_slug_length: أُزيل خيار المجموعة `slug_length` في Sveltia CMS 5.0. استخدم الخيار `maxlength` ضمن خيارات `slug` العامة بدلاً منه.
+    removed_yaml_quote: 'أُزيل خيار المجموعة `yaml_quote` في Sveltia CMS 5.0. استخدم الخيار `quote` ضمن خيارات `output.yaml` العامة بدلاً منه. `yaml_quote: true` يعادل `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: الخيار `allow_multiple` غير مدعوم في Sveltia CMS. استخدم الخيار `multiple` بدلاً من ذلك، والذي يتخفف افتراضياً إلى `false`.
     # Don’t localize `field`, `fields`, and `types`
@@ -2848,6 +3557,20 @@ config:
     number_field_default_not_number: الخيار `default` لحقل Number مضبوط على `{$value}`، لكن يجب أن يكون رقماً لأن الخيار `value_type` هو `{$valueType}`.
     # Don’t localize `fields` and `types`
     object_field_no_subfields: يجب أن يحتوي الخيار `fields` أو `types` لحقل Object على عنصر واحد على الأقل.
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: يحتوي الخيار `{$option}` على عنصر باسم `{$name}`، وهو ليس خاصية صورة. أضف الخيار `property` إلى العنصر لتحديد الخاصية التي يحملها.
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: يجب ألا يحتوي الخيار `{$option}` على الخاصية `{$name}` أكثر من مرة.
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: يجب أن يتضمن الخيار `{$option}` الخاصية `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: يحتوي الخيار `fields` على عنصر باسم `{$name}`، وهو ليس خاصية SEO. أضف الخيار `property` إلى العنصر لتحديد الخاصية التي يحملها، أو الخيار `widget` لجعله حقلاً عادياً.
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: يجب ألا يحتوي الخيار `fields` على الخاصية `{$name}` أكثر من مرة.
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: يجب أن يكون الخيار `length` للخاصية `{$name}` قائمة بالحد الأدنى والأقصى لعدد الأحرف، مثل `[50, 60]`.
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: الخيار `use_ai` غير متاح للخاصية `{$name}`. استخدمه مع `title` أو `description`.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: المجموعة المشار إليها `{$collection}` غير صالحة أو غير معرفة.
     relation_field_invalid_collection_file: الملف المشار إليه `{$file}` غير صالح أو غير معرف.
@@ -2899,14 +3622,30 @@ config:
     oauth_no_app_id: معرف تطبيق OAuth غير محدد. يلزم المستخدمون بتوفير رمز وصول لتسجيل الدخول.
     # Don’t localize `prefix`
     site_library_prefix_template: يحتوي الخيار `prefix` لمكتبة وسائط على وسوم قالب، وهي مدعومة على مستوى الحقل فقط، لأنه لا يوجد عنصر لملئها منه على المستوى الأعلى.
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: الخيار `folders` لمكتبة الوسائط الافتراضية قائمة فارغة، لذلك لا يُعرض أي مجلد من المستودع. لإيقاف تخزين المستودع، اضبط `default` على `false` بدلاً من ذلك.
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: يحتوي الخيار `folders` لمكتبة الوسائط الافتراضية على مجلد `{$key}` غير معروف. يجب أن يكون `field` أو `entry` أو `file` أو `collection` أو `global` أو `assets:` متبوعاً باسم مجموعة وسائط.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: الخيار `{$prop}` غير مدعوم في Sveltia CMS. سيتم تجاهله.
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: الخيار `{$option}` مضبوط على `{$value}`، وهي قيمة لا يمكن استخدامها، لذلك تُستخدم القيمة الافتراضية بدلاً منها.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: ينطبق الخيار `stages` الخاص بـ `publish_mode` على وضع النشر `editorial_workflow` فقط، لذلك يتم تجاهله مع `{$type}`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: الخيار `apiKey` للمزود “{$provider}” في الخيار `ai_providers` يحتوي على مفتاح، ويمكن لأي شخص يستطيع قراءة الإعدادات رؤيته. يتم تجاهله. اكتبه كمتغير إدخال مثل `$\{input:apiKey\}` وأدخل المفتاح في إعدادات الذكاء الاصطناعي بدلاً من ذلك.
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: المزود “{$provider}” في الخيار `ai_providers` ليس له `models`، لذلك يتم تجاهله.
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: يتم تجاهل الخيارات `url` و`apiType` و`reasoningEffortFormat` و`requestHeaders` للمزود المدمج `{$vendor}` ونماذجه في الخيار `ai_providers`، لذلك تذهب طلباته إلى واجهة API الخاصة بالمزود. استخدم مزود `customendpoint` لنقطة نهاية أخرى، مثل وكيل (Proxy).
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: يحتوي `pattern` لهذا المكون المضمن على العلامة `m` أو `s` أو يطابق فواصل الأسطر، لكن المكون المضمن لا تتم مطابقته إلا داخل فقرة.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'يتم تجاهل العنصر `{$name}` في الخيار `{$option}`، لأن الحقل الذي يحتوي على `multiline: false` لا يمكن أن يحتوي إلا على محتوى مضمن.'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: الخيار `use_ai` غير متاح للخاصية `{$name}`. استخدمه مع `alt` أو `description` أو `focus`.
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: يتم تجاهل الخيارين `linked_images` و`captioned_images`، لأن الخيار `image_fields` مضبوط. أضف `link` و`caption` إليه بدلاً من ذلك.
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: تم ضبط كل من `picker_utc` وخيارات المنطقة الزمنية الأحدث (`input_timezone` أو `output_utc`). الخيارات الجديدة لها الأسبقية. يرجى النظر في إزالة `picker_utc` من الأعدادات الخاص بك.
     # Don’t localize `localize_format` and `format`
@@ -2950,9 +3689,156 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 'راجع ملاحظات التوافق لمعرفة التفاصيل: {$link}'
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 'راجع دليل الترحيل للحصول على التفاصيل: {$link}'
 
   # Console tip shown after config load
   schema_tip: للحصول على تجربة تطوير أفضل، يمكنك التحقق من صحة ملف الأعدادات الخاص بك مقابل مخطط JSON الخاص بـ Sveltia CMS. راجع {$link} لمعرفة التفاصيل.
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: لا يمكن تعديل الإعدادات هنا، لأن جزءاً منها محدد باستخدام الدالة `CMS.init()`.
+    multiple_files: لا يمكن تعديل الإعدادات هنا، لأنها تُحمَّل من أكثر من ملف.
+    private_config: لا يمكن تعديل الإعدادات هنا، لأن جزءاً منها في ملف إعدادات خاص.
+    no_file_access: لا يمكن تعديل الإعدادات مع هذا الخادم الخلفي.
+    read_only: لا يمكنك تعديل الإعدادات، لأنه لا يمكنك إجراء تغييرات على المستودع.
+  # Finding the configuration file in the repository
+  locating: جارٍ البحث عن ملف الإعدادات في المستودع…
+  # {$url} is the URL the configuration file is served at
+  not_found: تعذر العثور في المستودع على ملف الإعدادات المقدَّم من {$url}. أدخل مساره لتعديله.
+  # {$path} is the path entered by the user
+  path_not_found: لا يوجد ملف في {$path}.
+  file_path: مسار الملف
+  open_file: فتح
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: يستخدم “{$path}” أسماء YAML المستعارة (Aliases)، التي لا يمكن الاحتفاظ بها عند حفظه هنا. عدّل الملف في محرر نصوص بدلاً من ذلك.
+  invalid: تعذرت قراءة “{$path}” كملف إعدادات. أصلح الملف في محرر نصوص أولاً.
+  load_failed: تعذر فتح “{$path}”. تحقق من اتصالك وحاول مرة أخرى.
+  mismatch_git: “{$path}” يختلف عن الإعدادات التي يقدمها الموقع، ربما لأن تغييراً لم يُنشر بعد. تُحفظ التغييرات التي تجريها هنا فوق نسخة المستودع.
+  mismatch_local: “{$path}” يختلف عن الإعدادات التي يقدمها الموقع. تأكد من أنه الملف الصحيح قبل تعديله.
+  editing_file: جارٍ تعديل “{$path}”
+  # Tabs of the editor
+  global_settings: الإعدادات العامة
+  collections: المجموعات
+  singletons: المفردات
+  # Backend tab
+  backend: الخادم الخلفي
+  backend_warning: تحدد هذه الخيارات لنظام إدارة المحتوى المستودع المستخدم وطريقة تسجيل الدخول. قد يمنع الخطأ الجميع من تسجيل الدخول، أو يرسل تسجيل دخولهم إلى موقع آخر، لذلك لا تغيّرها إلا إذا كنت تعرف وظيفتها. في خادم Git الخلفي، لا تُستخدم إعدادات بخيارات خادم خلفي معدّلة إلا بعد أن يقدمها الموقع، مع كل تغيير آخر حُفظ معها.
+  edit_backend: تعديل خيارات الخادم الخلفي
+  edit_backend_confirm: قد يمنع تغيير خيارات الخادم الخلفي الجميع، بما فيهم أنت، من تسجيل الدخول إلى نظام إدارة المحتوى. هل تريد تعديلها على أي حال؟
+  # Kinds of items in the collection lists
+  entry_collection: مجموعة عناصر
+  file_collection: مجموعة ملفات
+  singleton: مفرد
+  divider: فاصل
+  # Label of a collection list item without a name
+  unnamed: بلا اسم
+  add_item: إضافة
+  # Choice that leaves an option out, so its default applies
+  default: الافتراضي
+  one_per_line: قيمة واحدة في كل سطر
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: مخصص
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: نص
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: قائمة
+  no_options: لا يوجد ما يمكن تعديله هنا.
+  no_schema: لا يمكن تعديل الخيارات، لأن إصدار نظام إدارة المحتوى هذا لا يتضمن مخطط الإعدادات.
+  # Tabs of a collection or singleton
+  settings: الإعدادات
+  fields: الحقول
+  files: الملفات
+  add_file: إضافة ملف
+  # Field tree
+  add_field: إضافة حقل
+  add_subfield: إضافة حقل فرعي
+  # A variable type of a List or Object field
+  add_type: إضافة نوع متغير
+  field_type: نوع الحقل
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: توثيق نوع الحقل “{$type}”
+  no_fields: لا توجد حقول.
+  # Field groups, shown as tabs in the entry editor
+  field_group: مجموعة حقول
+  add_field_group: إضافة مجموعة حقول
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: تجميع الحقول
+  # Button submitting the dialog of the action above
+  group: تجميع
+  ungroup_fields: فك تجميع الحقول
+  ungroup_fields_confirm: هل تريد إخراج الحقول من مجموعاتها؟ ستُزال المجموعات وخياراتها.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: هل تريد حذف “{$name}” وحقولها؟ تبقى القيم المدخلة فيها في ملفات المحتوى.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: طقم حقول
+  fieldset_description: حقول هذا الطقم معرّفة في علامة تبويب “أطقم الحقول”. ينطبق تغييرها في كل موضع يُضمَّن فيه الطقم.
+  fieldset_missing: طقم الحقول هذا غير معرّف.
+  edit_fieldset: تعديل طقم الحقول
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: لتعديل هذا العنصر، حدده في قائمة الحقول.
+  # Fieldsets tab
+  fieldsets: أطقم الحقول
+  fieldsets_description: طقم الحقول هو مجموعة حقول يمكن تضمينها في أي مجموعة أو ملف، أو في حقل List أو Object أو SEO.
+  no_fieldsets: لا توجد أطقم حقول.
+  add_fieldset: إضافة طقم حقول
+  rename_fieldset: إعادة تسمية طقم الحقول
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: هل تريد حذف “{$name}”؟
+  delete_used_fieldset_confirm: هل تريد حذف “{$name}”؟ تُنسخ حقوله إلى المواضع التي يُضمَّن فيها.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: ما المراد إضافته
+  new_field: حقل جديد
+  new_type: نوع متغير جديد
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: استخراج إلى طقم حقول
+  extract: استخراج
+  fields_to_extract: الحقول المراد استخراجها
+  fields_to_extract_error: حدد حقلاً واحداً على الأقل.
+  # {$name} is the collection or singleton name
+  delete_confirm: هل تريد حذف “{$name}”؟ تبقى ملفات محتواه في المستودع.
+  delete_divider_confirm: هل تريد حذف هذا الفاصل؟
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: هل تريد حذف “{$name}”؟ تبقى القيم المدخلة فيه في ملفات المحتوى.
+  # {$name} is the file label or name
+  delete_file_confirm: هل تريد حذف “{$name}”؟ يبقى ملف محتواه في المستودع.
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: إضافة مجموعة عناصر
+    file: إضافة مجموعة ملفات
+    singleton: إضافة مفرد
+    collection_file: إضافة ملف
+  name: الاسم
+  label: التسمية
+  folder: المجلد
+  file: الملف
+  name_error:
+    empty: أدخل اسماً.
+    invalid: استخدم الأحرف والأرقام والشرطات والشرطات السفلية فقط.
+    invalid_field: لا تستخدم المسافات أو النقاط أو النجوم أو النقطتين أو الأقواس الزاوية.
+    taken: هذا الاسم مستخدم بالفعل.
+  path_error: أدخل مساراً نسبياً إلى المجلد الجذر للمشروع.
+  # Saving
+  errors: لا يمكن حفظ الإعدادات لأنها تحتوي على أخطاء.
+  comments_warning: يحتوي “{$path}” على تعليقات ستُفقد عند حفظه. هل تريد الحفظ على أي حال؟
+  saving: جارٍ حفظ الإعدادات…
+  conflict: تغيّر ملف الإعدادات في المستودع منذ أن فتحته. أعد تحميل نظام إدارة المحتوى لتعديل أحدث نسخة.
+  save_failed: تعذر حفظ الإعدادات.
+  discard_confirm: هل تريد تجاهل التغييرات التي أُجريت على الإعدادات؟
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: تمت استعادة التغييرات التي أجريتها سابقاً ولم تحفظها بعد.
+  # Infobars shown after saving to a Git repository
+  pending: تُستخدم التغييرات التي أجريتها على إعدادات نظام إدارة المحتوى في هذا المتصفح إلى أن تُنشر على الموقع.
+  discarded: تغيّرت إعدادات نظام إدارة المحتوى في مكان آخر قبل نشر تغييراتك، لذلك لم تعد تغييراتك مستخدمة.
+  failed: تحتوي التغييرات التي أجريتها على إعدادات نظام إدارة المحتوى على أخطاء، لذلك لم تعد مستخدمة. أصلح ملف الإعدادات في المستودع.
+  waiting: تتضمن التغييرات التي أجريتها على إعدادات نظام إدارة المحتوى خيارات الخادم الخلفي، لذلك ستُستخدم بعد نشرها على الموقع.
 
 # ==============================================================================
 # Local Workflow
@@ -3262,6 +4148,16 @@ prefs:
         switch_label: إغلاق المحرر بعد حفظ المسودة
       close_with_escape:
         switch_label: إغلاق المحرر باستخدام مفتاح Escape
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: النموذج الافتراضي لـ SEO
+      hint: نموذج الذكاء الاصطناعي الذي يكتب عنوان حقل SEO ووصفه من عنوان العنصر ومتنه عند النقر على زر الإنشاء.
+      select_model: حدد النموذج
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: اشترك في <a {$homeHref}>{$service}</a> وأدخل <a {$apiKeyHref}>مفتاح API الخاص بك</a> هنا لإنشاء عنوان حقل SEO ووصفه.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: أدخل مفتاح API الخاص بـ {$service} هنا لإنشاء عنوان حقل SEO ووصفه.
 
   # Internationalization panel
   i18n:
@@ -3279,10 +4175,24 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: اشترك في <a {$homeHref}>{$service}</a> وأدخل <a {$apiKeyHref}>مفتاح API الخاص بك</a> هنا لتمكين الترجمة السريعة لحقول العناصر النصية.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: أدخل مفتاح API الخاص بـ {$service} هنا لتمكين الترجمة السريعة لحقول العناصر النصية.
+      # {$service} is the AI service name
+      no_api_key: لا يتطلب {$service} مفتاح API.
 
   # Assets panel
   assets:
     title: الوسائط
+    # Picker of the AI model used for images
+    vision:
+      title: النموذج الافتراضي للصور
+      hint: نموذج الذكاء الاصطناعي الذي يكتب النص البديل والأوصاف، ويقترح الوسوم، ويحدد نقطة التركيز في الصورة عند النقر على زر الإنشاء.
+      select_model: حدد النموذج
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: اشترك في <a {$homeHref}>{$service}</a> وأدخل <a {$apiKeyHref}>مفتاح API الخاص بك</a> هنا لإنشاء نصوص ووسوم ونقاط تركيز من صورك.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: أدخل مفتاح API الخاص بـ {$service} هنا لإنشاء نصوص ووسوم ونقاط تركيز من صورك.
     stock_photos:
       api_keys:
         title: مفاتيح API لخدمات الصور الجاهزة

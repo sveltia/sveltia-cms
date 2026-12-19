@@ -217,8 +217,7 @@ reload_cms: CMS を再読み込み
 # Entry file parsing errors
 # Toast notification when entry files fail to parse on initial load
 # {$count} is the number of entry files that failed to parse
-entry_parse_errors: |
-  エントリーファイルの読み込み中にエラーが発生しました。詳しくはブラウザーのコンソールを確認してください。
+entry_parse_errors: エントリーファイルの読み込み中にエラーが発生しました。詳しくはブラウザーのコンソールを確認してください。
 
 # ==============================================================================
 # Authentication and Account
@@ -594,9 +593,9 @@ additions:
       replace_description: パスワードを変更した場合などに、ボットアカウントを再入力してください。現在の OAuth アプリケーションをそのまま使う場合は、OAuth の欄を空欄のままにしてください (インスタンスの URL を変更する場合を除く)。
       project: プロジェクト
       # {$username} is the user the token belongs to, {$date} the date the token expires
-      token_expires: '「{$username}」、有効期限 {$date}'
+      token_expires: 「{$username}」、有効期限 {$date}
       # {$username} is the user the token belongs to
-      token_no_expiry: '「{$username}」、有効期限なし'
+      token_no_expiry: 「{$username}」、有効期限なし
       # {$branch} is the default branch
       branch_not_writable: エディタートークンは「{$branch}」ブランチにプッシュできません。GitLab のプロジェクトの「設定」→「リポジトリ」→「保護ブランチ」で、Developer がプッシュできるようにしてください。
       replace_tokens_description: トークンを無効にした場合などに、トークンを再入力してください。現在の OAuth アプリケーションをそのまま使う場合は、OAuth の欄を空欄のままにしてください (インスタンスの URL を変更する場合を除く)。
@@ -1139,8 +1138,7 @@ creating_entries_disabled_by_admin: このコレクションへの新しいエ�
 # {$quota} is the collection’s maximum entry count
 creating_entries_disabled_by_quota: このコレクションは最大の {$quota} エントリーに達したため、新しいエントリーを作成することはできません。
 # {$quota} is the collection limit and {$remaining} is the number of entries that can still be created
-creating_entries_nearing_quota: |
-  このコレクションは {$quota} エントリーの上限に近づいています。あと {$remaining} 件のエントリーしか作成できません。
+creating_entries_nearing_quota: このコレクションは {$quota} エントリーの上限に近づいています。あと {$remaining} 件のエントリーしか作成できません。
 
 # Read-only restrictions set with the `readonly` option: advisory messages
 readonly_cms: CMS は読み取り専用モードです。コンテンツやアセットを閲覧することはできますが、変更することはできません。
@@ -1196,11 +1194,9 @@ viewing_asset_search_results: |
 # Result count labels
 # Used in search result headings to show counts
 # {$count} is the number of matching entries
-x_entries: |
-  {$count} 個のエントリー
+x_entries: '{$count} 個のエントリー'
 # {$count} is the number of matching assets
-x_assets: |
-  {$count} 個のアセット
+x_assets: '{$count} 個のアセット'
 
 # Empty state messages
 no_files_found: ファイルは見つかりませんでした。
@@ -1458,6 +1454,7 @@ file_extension_change_warning: 拡張子が実際のファイル形式と一致�
 replace_asset: アセットを差し替え
 # {$name} is the asset being replaced
 replace_x: '{$name} を差し替え'
+# File/Image field: labels of the Replace and Remove buttons
 replace_file: ファイルを差し替え
 replace_image: 画像を差し替え
 remove_file: ファイルを削除
@@ -1470,18 +1467,15 @@ click_to_browse: クリックして参照…
 tap_to_browse: タップして参照…
 # Drop zone text with browse button
 # {$count} is the number of files expected by the current picker mode
-drop_files_or_click_to_browse: |
-  ここにファイルをドロップするかクリックして参照…
+drop_files_or_click_to_browse: ここにファイルをドロップするかクリックして参照…
 # Partial drop zone text (ends with inline button)
 # {$count} is the number of files expected by the current picker mode
 # After the “or” text, the inline buttons are rendered with the localized strings
-drop_files_or: |
-  ここにファイルをドロップするか
+drop_files_or: ここにファイルをドロップするか
 # Image-specific drop zone text
 # {$count} is the number of image files expected by the current picker mode
 # After the “or” text, the inline buttons are rendered with the localized strings
-drop_image_files_or: |
-  ここに画像ファイルをドロップするか
+drop_image_files_or: ここに画像ファイルをドロップするか
 
 # File picker and clipboard actions used by upload controls
 browse: 参照
@@ -1496,8 +1490,7 @@ clipboard_access_denied: クリップボードへのアクセスが拒否され�
 
 # Drag-and-drop overlay text (shown while dragging)
 # {$count} is the number of files expected by the current picker mode
-drop_files_here: |
-  ここにファイルをドロップ
+drop_files_here: ここにファイルをドロップ
 
 # File type validation errors
 unsupported_file_type: 非対応ファイル形式
@@ -1507,8 +1500,7 @@ dropped_image_type_mismatch: 'ドロップされたファイルはサポート�
 
 # File chooser button label
 # {$count} is the number of files the picker allows the user to choose
-choose_files: |
-  ファイルを選択
+choose_files: ファイルを選択
 
 # ==============================================================================
 # Delete Confirmations
@@ -1517,11 +1509,9 @@ choose_files: |
 
 # Delete assets: dialog titles and confirmation messages
 # {$count} is the number of assets targeted by the action
-delete_assets: |
-  アセットを削除
+delete_assets: アセットを削除
 # {$count} is the number of selected assets
-delete_selected_assets: |
-  選択されたアセットを削除
+delete_selected_assets: 選択されたアセットを削除
 confirm_deleting_this_asset: このアセットを削除してもよろしいですか？
 # {$count} is the number of selected assets
 confirm_deleting_selected_assets: |
@@ -1556,11 +1546,9 @@ checking_asset_references_failed: |
 
 # Delete entries: dialog titles and confirmation messages
 # {$count} is the number of entries targeted by the action
-delete_entries: |
-  エントリーを削除
+delete_entries: エントリーを削除
 # {$count} is the number of selected entries
-delete_selected_entries: |
-  選択されたエントリーを削除
+delete_selected_entries: 選択されたエントリーを削除
 confirm_deleting_this_entry: このエントリーを削除してもよろしいですか？
 confirm_deleting_this_entry_with_assets: このエントリーと関連アセットを削除してもよろしいですか？
 # Error notification shown when an entry could not be deleted
@@ -1650,8 +1638,7 @@ discard_bulk_edits_confirm: エントリーに加えた変更を破棄します�
 
 # Processing indicator shown during file preparation
 # {$count} is the number of files currently being processed
-processing_files: |
-  ファイルを処理しています。これには時間がかかる場合があります。
+processing_files: ファイルを処理しています。これには時間がかかる場合があります。
 
 # Uploading section aria-label
 uploading_files: アップロード対象ファイル
@@ -2051,18 +2038,20 @@ copy_from_x: '{$locale} からコピー'
 translation_options: 翻訳オプション
 translate: 翻訳
 # {$count} is the number of fields selected for translation
-translate_fields: |
-  フィールドを翻訳
+translate_fields: フィールドを翻訳
 translate_from: 他の言語から翻訳…
 # {$locale} is the localized language name of the source content being translated, e.g., English
 translate_from_x: '{$locale} から翻訳'
 
-# Revert changes, restore the default values or clear the fields
+# Revert changes, restore the default values or clear the fields. The field options menu offers
+# them for a field, the content options menu of an editor pane for the locale it shows, and the
+# editor options menu for the whole entry, the latter two asking for confirmation first
 revert_changes: 変更を取り消す
 revert_all_changes: すべての変更を取り消す
 restore_default: デフォルトに戻す
 clear_all: すべてクリア
 confirm_reverting_changes: このエントリーに加えたすべての変更を取り消してもよろしいですか？
+# {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: '{$locale}のコンテンツに加えたすべての変更を取り消してもよろしいですか？'
 confirm_restoring_defaults: このエントリーのすべてのフィールドをデフォルト値に戻してもよろしいですか？変更は失われます。
 confirm_restoring_defaults_x_locale: '{$locale}のコンテンツのすべてのフィールドをデフォルト値に戻してもよろしいですか？変更は失われます。'
@@ -2139,11 +2128,9 @@ validation:
     time: 時刻は {$min} かそれ以降でなければなりません。
     number: 値は {$min} 以上でなければなりません。
     # {$min} is the minimum number of selected options
-    select: |
-      少なくとも {$min} 個の項目を選択してください。
+    select: 少なくとも {$min} 個の項目を選択してください。
     # {$min} is the minimum number of list items
-    add: |
-      少なくとも {$min} 個の項目を追加してください。
+    add: 少なくとも {$min} 個の項目を追加してください。
 
   # Maximum value/count exceeded
   range_overflow:
@@ -2153,18 +2140,14 @@ validation:
     time: 時刻は {$max} かそれ以前でなければなりません。
     number: 値は {$max} 以下でなければなりません。
     # {$max} is the maximum number of selected options
-    select: |
-      これ以上選択できる項目はありません。最大は {$max} 個です。
+    select: これ以上選択できる項目はありません。最大は {$max} 個です。
     # {$max} is the maximum number of list items
-    add: |
-      これ以上追加できる項目はありません。最大は {$max} 個です。
+    add: これ以上追加できる項目はありません。最大は {$max} 個です。
 
   # String length constraints
   # {$min :integer} and {$max :integer} are character-count limits
-  too_short: |
-    少なくとも {$min} 文字は入力してください。
-  too_long: |
-    {$max} 文字を超える入力はできません。
+  too_short: 少なくとも {$min} 文字は入力してください。
+  too_long: '{$max} 文字を超える入力はできません。'
 
   # Type validation errors
   type_mismatch:
@@ -2287,7 +2270,7 @@ entry_sidebar:
       problems:
         unsupported: '{$name} は画像でも UTF-8 のテキストファイルでもないため添付できません。'
         too_large: '{$name} は大きすぎるため添付できません。'
-        too_many: '1 件のメッセージに添付できるファイルは {$count} 個までのため、{$name} は添付できません。'
+        too_many: 1 件のメッセージに添付できるファイルは {$count} 個までのため、{$name} は添付できません。
     # Changes to the fields proposed by the AI model in an answer, which the user reviews
     edits:
       title: 変更案
@@ -2330,7 +2313,7 @@ entry_sidebar:
 save_progress:
   preparing: 'ファイルを準備中: {$done} / {$total}'
   committing: '{$service} に保存中: {$done} / 約 {$total} コミット'
-  retrying: 'サーバーが混み合っています。再試行を待っています…'
+  retrying: サーバーが混み合っています。再試行を待っています…
 
 # Entry save error dialog
 saving_entry:
@@ -2398,15 +2381,12 @@ preview_unavailable: プレビューは表示できません
 
 # Copy menu items: public URLs, file paths, file data
 # {$count} is the number of selected assets
-public_urls: |
-  公開 URL
+public_urls: 公開 URL
 # {$count} is the number of selected assets
-file_paths: |
-  ファイルパス
+file_paths: ファイルパス
 # Identifier of a file on a cloud storage service, e.g. an object key or a UUID
 # {$count} is the number of selected assets
-file_ids: |
-  ファイル ID
+file_ids: ファイル ID
 file_data: ファイルデータ
 
 # ==============================================================================
@@ -2473,7 +2453,7 @@ asset_metadata:
   focal_point_reset: 中央に戻す
   # Position of the focal point, read out by screen readers and shown in the asset info panel
   # {$x} and {$y} are percentages from the left and the top of the image
-  focal_point_value: '左から {$x}%、上から {$y}%'
+  focal_point_value: 左から {$x}%、上から {$y}%
   # Label of a localized custom property for one of the site’s locales
   # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
   field_in_locale: '{$label} ({$locale})'
@@ -2854,8 +2834,7 @@ cloud_storage:
 config:
   # Error count notice on entrance page
   # {$count} is the number of configuration errors found
-  errors: |
-    CMS 設定に問題が見つかりました。問題を解決してから再度お試しください。
+  errors: CMS 設定に問題が見つかりました。問題を解決してから再度お試しください。
 
   # Error location prefixes
   error_locator:
@@ -2900,7 +2879,7 @@ config:
     # Don’t localize `api_root`
     missing_api_root: '`api_root` オプションが定義されていません。Forgejo バックエンドではこの設定が必須です。'
     invalid_root_dir: 設定されているルートディレクトリが正しくありません。この設定は「..」を含まない、リポジトリ内のパスでなければなりません。
-    invalid_root_dir_branch: '設定されているルートディレクトリは `editorial_workflow` および `preview` 公開モードのブランチ名に使用できません。パスの各部分は、ドットで始まったり「.lock」で終わったりせず、スペースやコロン、アスタリスクなどの特殊文字を含まないようにしてください。'
+    invalid_root_dir_branch: 設定されているルートディレクトリは `editorial_workflow` および `preview` 公開モードのブランチ名に使用できません。パスの各部分は、ドットで始まったり「.lock」で終わったりせず、スペースやコロン、アスタリスクなどの特殊文字を含まないようにしてください。
     # Don’t localize `private_config` and `.sveltia/config.yml`
     invalid_private_config: '`private_config` オプションが正しくありません。この設定は `.sveltia/config.yml` のような、リポジトリ内の YAML、TOML、JSON ファイルへのパスでなければなりません。'
     # {$path} is the path to the private configuration file; Don’t localize `private_config`
@@ -3042,9 +3021,9 @@ config:
     invalid_collection_file_name: コレクションファイル名 `{$name}` は無効です。特殊文字を含めることはできません。
     duplicate_collection_file_name: コレクションファイル名は一意でなければなりませんが、`{$name}` が複数回使用されています。
     # Don’t localize `fields` and `field_groups`
-    collection_no_fields: コレクションには少なくとも 1 つのフィールドを定義する必要があります。
+    collection_no_fields: コレクションには、少なくとも 1 つのフィールドを持つ `fields` または `field_groups` オプションを定義する必要があります。
     # Don’t localize `fields` and `field_groups`
-    collection_file_no_fields: コレクションファイルには少なくとも 1 つのフィールドを定義する必要があります。
+    collection_file_no_fields: コレクションファイルには、少なくとも 1 つのフィールドを持つ `fields` または `field_groups` オプションを定義する必要があります。
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: '`fields` オプションと `field_groups` オプションは同時に使用できません。`field_groups` オプションは無視されます。'
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3087,7 +3066,7 @@ config:
     removed_save_all_locales: '`save_all_locales` i18n オプションは Sveltia CMS 5.0 で廃止されました。代わりに `initial_locales` オプションを使用してください。`save_all_locales: false` は `initial_locales: all` に相当します。'
     removed_omit_default_locale_from_filename: '`omit_default_locale_from_filename` i18n オプションは Sveltia CMS 5.0 で廃止されました。代わりに `omit_default_locale_from_file_path` オプションを使用してください。'
     removed_multiple_folders_i18n_root: '`multiple_folders_i18n_root` i18n 構造は Sveltia CMS 5.0 で廃止されました。代わりに、同じファイル構造を持つ `multiple_root_folders` 構造を使用してください。'
-    removed_slug_editor_tag: '`\{\{fields._slug\}\}` および `\{\{fields._slug | localize\}\}` スラッグテンプレートタグは Sveltia CMS 5.0 で廃止されました。代わりに `editable` および `i18n` スラッグオプションを使用してください。`slug: ''\{\{fields._slug\}\}''` は `slug: \{ editable: true \}` に、`slug: ''\{\{fields._slug | localize\}\}''` は `slug: \{ editable: true, i18n: true \}` に相当します。'
+    removed_slug_editor_tag: "`\\{\\{fields._slug\\}\\}` および `\\{\\{fields._slug | localize\\}\\}` スラッグテンプレートタグは Sveltia CMS 5.0 で廃止されました。代わりに `editable` および `i18n` スラッグオプションを使用してください。`slug: '\\{\\{fields._slug\\}\\}'` は `slug: \\{ editable: true \\}` に、`slug: '\\{\\{fields._slug | localize\\}\\}'` は `slug: \\{ editable: true, i18n: true \\}` に相当します。"
     removed_slug_length: '`slug_length` コレクションオプションは Sveltia CMS 5.0 で廃止されました。代わりにグローバルな `slug` オプションの `maxlength` オプションを使用してください。'
     removed_yaml_quote: '`yaml_quote` コレクションオプションは Sveltia CMS 5.0 で廃止されました。代わりにグローバルな `output.yaml` オプションの `quote` オプションを使用してください。`yaml_quote: true` は `quote: double` に相当します。'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
@@ -3242,7 +3221,7 @@ config:
     # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
     ai_provider_endpoint_ignored: '`ai_providers` オプションの組み込みプロバイダー `{$vendor}` とそのモデルの `url`、`apiType`、`reasoningEffortFormat`、`requestHeaders` オプションは無視されるため、リクエストはプロバイダー自身の API に送信されます。プロキシなど別のエンドポイントを使うには `customendpoint` プロバイダーを使用してください。'
     # Don’t localize `pattern`, `m` and `s`
-    inline_component_multiline_pattern: 'このインラインコンポーネントの `pattern` に `m` または `s` フラグが付いているか改行に一致するようになっていますが、インラインコンポーネントは段落内でのみ照合されます。'
+    inline_component_multiline_pattern: このインラインコンポーネントの `pattern` に `m` または `s` フラグが付いているか改行に一致するようになっていますが、インラインコンポーネントは段落内でのみ照合されます。
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: '`multiline: false` のフィールドにはインラインのコンテンツしか入れられないため、`{$option}` オプションの `{$name}` は無視されます。'
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
@@ -3252,7 +3231,7 @@ config:
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: '`picker_utc` と新しいタイムゾーンオプション (`input_timezone` または `output_utc`) の両方が設定されています。新しいオプションが優先されます。設定から `picker_utc` を削除することを検討してください。'
     # Don’t localize `localize_format` and `format`
-    localize_format_without_format: 'フィールドに `format` オプションがなく、値が ISO 8601 形式で保存されるため、`localize_format` オプションは効果がありません。'
+    localize_format_without_format: フィールドに `format` オプションがなく、値が ISO 8601 形式で保存されるため、`localize_format` オプションは効果がありません。
     # {$name} is a template tag like `fields.lines.*.price`; Don’t localize `value`, `*` and `sum()`
     compute_field_wildcard_without_item: Compute フィールドの `value` オプションで `{$name}` が参照されていますが、このフィールドは `*` が表すリストの項目内にないため、空の値になります。リストのすべての項目を使えるのは `sum()` などの集計関数だけです。
     # {$name} is a template tag like `fields.lines.*.amount`; Don’t localize `value`
@@ -3321,12 +3300,12 @@ config_editor:
   file_path: ファイルパス
   open_file: 開く
   # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
-  aliases: '「{$path}」は YAML のエイリアスを使用しており、ここで保存するとエイリアスを維持できません。代わりにテキストエディターでファイルを編集してください。'
-  invalid: '「{$path}」を設定ファイルとして読み込めません。先にテキストエディターでファイルを修正してください。'
+  aliases: 「{$path}」は YAML のエイリアスを使用しており、ここで保存するとエイリアスを維持できません。代わりにテキストエディターでファイルを編集してください。
+  invalid: 「{$path}」を設定ファイルとして読み込めません。先にテキストエディターでファイルを修正してください。
   load_failed: 「{$path}」を開けませんでした。接続を確認して、もう一度お試しください。
-  mismatch_git: '「{$path}」はサイトが配信している設定と異なります。変更がまだデプロイされていない可能性があります。ここで加えた変更はリポジトリのバージョンに対して保存されます。'
-  mismatch_local: '「{$path}」はサイトが配信している設定と異なります。編集する前に正しいファイルかどうか確認してください。'
-  editing_file: '「{$path}」を編集中'
+  mismatch_git: 「{$path}」はサイトが配信している設定と異なります。変更がまだデプロイされていない可能性があります。ここで加えた変更はリポジトリのバージョンに対して保存されます。
+  mismatch_local: 「{$path}」はサイトが配信している設定と異なります。編集する前に正しいファイルかどうか確認してください。
+  editing_file: 「{$path}」を編集中
   # Tabs of the editor
   global_settings: 全体設定
   collections: コレクション
@@ -3394,8 +3373,8 @@ config_editor:
   add_fieldset: フィールドセットを追加
   rename_fieldset: フィールドセットの名前を変更
   # {$name} is the fieldset name
-  delete_fieldset_confirm: '「{$name}」を削除しますか？'
-  delete_used_fieldset_confirm: '「{$name}」を削除しますか？フィールドは、参照されている場所にコピーされます。'
+  delete_fieldset_confirm: 「{$name}」を削除しますか？
+  delete_used_fieldset_confirm: 「{$name}」を削除しますか？フィールドは、参照されている場所にコピーされます。
   # Choice between a new field or variable type, and including a fieldset
   add_kind: 追加する項目
   new_field: 新規フィールド
@@ -3406,7 +3385,7 @@ config_editor:
   fields_to_extract: 抽出するフィールド
   fields_to_extract_error: フィールドを 1 つ以上選択してください。
   # {$name} is the collection or singleton name
-  delete_confirm: '「{$name}」を削除しますか？コンテンツファイルはリポジトリに残ります。'
+  delete_confirm: 「{$name}」を削除しますか？コンテンツファイルはリポジトリに残ります。
   delete_divider_confirm: この区切り線を削除しますか？
   # {$name} is the field or variable type label or name
   delete_field_confirm: 「{$name}」を削除しますか？入力済みの値はコンテンツファイルに残ります。
@@ -3430,7 +3409,7 @@ config_editor:
   path_error: プロジェクトのルートフォルダーからの相対パスを入力してください。
   # Saving
   errors: 設定にエラーがあるため保存できません。
-  comments_warning: '「{$path}」にはコメントがあり、保存するとコメントは失われます。保存しますか？'
+  comments_warning: 「{$path}」にはコメントがあり、保存するとコメントは失われます。保存しますか？
   saving: 設定を保存しています…
   conflict: 設定ファイルを開いた後にリポジトリ内のファイルが変更されました。最新のバージョンを編集するには CMS を再読み込みしてください。
   save_failed: 設定を保存できませんでした。

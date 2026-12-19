@@ -124,6 +124,16 @@ loading_cms_config: A carregar a configuração do CMS…
 loading_site_data: A carregar os dados do site…
 loading_site_data_error: Ocorreu um erro ao carregar os dados do site.
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: Está offline. Verifique a sua ligação à Internet.
+  # The browser is online, but the server didn’t answer
+  unreachable: Não foi possível ligar ao servidor. Verifique a sua ligação à Internet.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: Outras opções de início de sessão
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -249,20 +259,46 @@ additions:
   change_password: Alterar palavra-passe
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Sessão iniciada como {$name} ({$role})
+  # {$service} is the Git host, e.g. Gitea
+  link_account: Associar conta do {$service}
+  link_account_error: Não foi possível associar a conta do {$service}
   current_password: Palavra-passe atual
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: O nome de utilizador e a palavra-passe foram preenchidos a partir de uma ligação. Inicie sessão apenas se «{$username}» for o seu nome de utilizador.
   change_password_description: Irá manter a sessão iniciada aqui e a sessão será terminada nos seus outros dispositivos.
   password_changed: A sua palavra-passe foi alterada.
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: Enviar-me uma ligação de início de sessão
+    title: Iniciar sessão com uma ligação
+    description: Introduza o seu nome de utilizador ou endereço de e-mail e ser-lhe-á enviada uma ligação de início de sessão por e-mail.
+    login: Nome de utilizador ou e-mail
+    send: Enviar ligação
+    # {$login} is the username or email address the user entered
+    sent: Se «{$login}» tiver uma conta com um endereço de e-mail, foi-lhe enviada uma ligação de início de sessão. Abra a ligação neste navegador ou introduza aqui o código do e-mail no prazo de 15 minutos.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: Código do e-mail
+    send_again: Enviar novamente
+    back: Voltar ao início de sessão
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: Iniciar sessão com uma palavra-passe
+    email: E-mail
+    email_description: Introduza o seu endereço de e-mail e ser-lhe-á enviada uma ligação de início de sessão.
+    other_browser: Esta ligação de início de sessão não funciona aqui. Abra-a no navegador em que a pediu ou introduza lá o código do e-mail. Também pode pedir uma nova ligação.
+    code_expired: Este código já não funciona, porque expirou, já foi utilizado ou foi introduzido incorretamente demasiadas vezes. Peça uma nova ligação.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: Perfil
     profile_description: O seu nome é mostrado aos outros utilizadores no CMS, por exemplo nos bloqueios de entradas e nos comentários, bem como nos seus commits.
     username_description: O seu nome de utilizador não pode ser alterado.
     email: E-mail
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: É utilizado nos commits que faz, para que o {$service} os possa associar à sua conta. Sem um endereço, é utilizado um endereço provisório. Apenas um administrador o pode alterar.
     change_name: Alterar nome
     name_changed: O seu nome foi alterado.
     password: Palavra-passe
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: A sua conta inicia sessão apenas com o {$service}, pelo que não tem nenhuma palavra-passe para alterar. Um administrador pode atribuir-lhe uma ao repor a sua palavra-passe.
   setup:
     use_admin_secret: Utilizar segredo de administrador
     title: Configurar o Sveltia CMS Additions
@@ -282,6 +318,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: Ligado ao repositório «{$repo}» com a GitHub App «{$app}».
     connect_github: Ligar ao GitHub
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: Ligue este site ao repositório «{$repo}» no {$service} com duas contas de bot que tenham acesso apenas a este repositório, como colaboradoras. Uma tem acesso de escrita, para editores e administradores, e a outra acesso de leitura, para leitores. Nenhuma pode utilizar a autenticação de dois fatores.
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: Ligado ao repositório «{$repo}» em {$url} com as contas de bot «{$editor}» e «{$viewer}».
+    instance_url: URL da instância
+    repository: Repositório
+    editor_bot: Bot editor
+    viewer_bot: Bot leitor
+    bot_username: Nome de utilizador
+    bot_password: Palavra-passe
+    oauth_title: Aplicação OAuth (opcional)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: Para permitir que as pessoas com uma conta no {$service} iniciem sessão com ela, crie lá uma aplicação OAuth com o URI de redirecionamento {$url} e introduza o respetivo ID de cliente e segredo.
+    oauth_client_id: ID de cliente
+    oauth_client_secret: Segredo de cliente
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: Ligar ao {$service}
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: Ligue este site ao projeto «{$repo}» no GitLab com dois tokens, cada um deles um token de acesso ao projeto ou um token de acesso pessoal de uma conta de serviço. O token de editor, para editores e administradores, precisa da função Developer e do âmbito `api`. O token de leitor, para leitores, precisa da função Reporter e dos âmbitos `read_api` e `self_rotate`. O próprio serviço renova ambos os tokens.
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: Ligado ao projeto «{$repo}» em {$url}.
+    project: Projeto
+    editor_token: Token de editor
+    viewer_token: Token de leitor
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: Para permitir que as pessoas com uma conta do GitLab iniciem sessão com ela, crie lá uma aplicação OAuth com os âmbitos `api` e `read_user` e o URI de redirecionamento {$url} e introduza o respetivo ID de aplicação e segredo.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: Passo {$step} de {$total}
     admin_exists: Existe uma conta de administrador.
@@ -341,12 +403,20 @@ additions:
     name: Nome
     username_description: Não é possível alterar o nome de utilizador depois de o utilizador ter sido adicionado.
     email_optional: E-mail (opcional)
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: É utilizado nos commits que esta pessoa faz, para que o {$service} os possa associar à respetiva conta. Sem um endereço, é utilizado um endereço provisório.
     role: Função
     status: Estado
     last_sign_in: Último início de sessão
     sign_in_column: Início de sessão
     methods:
       password: Palavra-passe
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: Ligação por e-mail
+      # Shown for a user who has no way to sign in
+      none: Nenhum
     actions: Ações
     you: (eu)
     never: Nunca
@@ -407,14 +477,73 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Está disponível o Sveltia CMS Additions {$latest}. Está a utilizar a versão {$current}.
     release_notes: Notas de lançamento
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: Nome de utilizador do {$service} (opcional)
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: Com um nome de utilizador do {$service}, o utilizador inicia sessão com essa conta do {$service} em vez de uma palavra-passe.
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: '{$name} só pode iniciar sessão com o {$service}, pelo que não é possível remover o respetivo nome de utilizador do {$service}. Reponha primeiro a palavra-passe para lhe atribuir uma com que iniciar sessão.'
+    email_only: Iniciar sessão com uma ligação enviada por e-mail
+    email_only_description: O utilizador introduz o seu endereço de e-mail na página de início de sessão e recebe uma ligação, sem palavra-passe temporária. Mais tarde, pode sempre atribuir-lhe uma com Repor palavra-passe.
     adopt: Adotar conta
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: Permitir o início de sessão com o {$service}
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: Os utilizadores iniciam sessão com a sua conta do {$service} e recebem o seu próprio token do {$service}, pelo que os commits das alterações são feitos em seu nome. Um administrador tem de os adicionar primeiro, com o respetivo nome de utilizador do {$service}, a menos que sejam abrangidos por uma regra de registo.
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ Um utilizador só pode iniciar sessão com o {$service} e não poderá iniciar sessão quando esta opção for desativada, até que reponha a respetiva palavra-passe. }}
+          *   {{ {$count} utilizadores só podem iniciar sessão com o {$service} e não poderão iniciar sessão quando esta opção for desativada, até que reponha as respetivas palavras-passe. }}
+      email: Permitir o início de sessão com uma ligação enviada por e-mail
+      email_description: Os utilizadores introduzem o seu nome de utilizador ou endereço de e-mail e recebem uma ligação que inicia sessão no prazo de 15 minutos, no mesmo navegador. Só é enviada a utilizadores com um endereço de e-mail, e não aos que têm uma palavra-passe temporária.
+      email_unavailable: O Sveltia CMS Additions ainda não consegue enviar e-mails. No Cloudflare, registe um domínio no Email Service e adicione ao Worker uma ligação `send_email` com o nome `EMAIL`.
+      email_page_unsaved: As ligações de início de sessão só conduzem a uma página do CMS a partir da qual as definições de início de sessão tenham sido guardadas, uma por domínio. Guarde-as aqui para que as ligações conduzam a esta página.
+      email_only_page: Mostrar apenas a ligação por e-mail na página de início de sessão
+      email_only_page_description: Para um site em que todos iniciam sessão por e-mail. A página de início de sessão pede apenas um endereço de e-mail, com uma ligação por baixo para o formulário de palavra-passe, destinada aos administradores.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ Um utilizador só pode iniciar sessão com uma ligação enviada por e-mail e não poderá iniciar sessão quando esta opção for desativada, até que reponha a respetiva palavra-passe. }}
+          *   {{ {$count} utilizadores só podem iniciar sessão com uma ligação enviada por e-mail e não poderão iniciar sessão quando esta opção for desativada, até que reponha as respetivas palavras-passe. }}
+      email_sender: Endereço do remetente
+      email_sender_description: Os e-mails são enviados a partir deste endereço, que tem de pertencer a um domínio configurado para enviar e-mails.
+      email_sender_name: Nome do remetente (opcional)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: Enviar e-mails através de
+      email_api_key: Chave de API
+      email_api_key_description: Uma chave de API do Resend com acesso de envio ou um token de servidor do Postmark. É encriptada e nunca mais é apresentada.
+      email_api_key_saved: Há uma chave de API guardada. Introduza uma nova apenas para a substituir.
+      email_unavailable_providers: O Sveltia CMS Additions ainda não consegue enviar e-mails através do Cloudflare Email Service. Registe um domínio no Email Service e adicione ao Worker uma ligação `send_email` com o nome `EMAIL` ou escolha o Resend ou o Postmark e introduza a respetiva chave de API.
+      send_test_email: Enviar e-mail de teste
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: Foi enviado um e-mail de teste para {$email}.
+      test_email_unsaved: Guarde as definições de início de sessão antes de enviar um e-mail de teste.
       rules: Regras de registo
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: Os membros da organização do {$service} que introduzir podem iniciar sessão sem serem adicionados primeiro. A respetiva conta recebe a função que escolher e é desativada se saírem da organização, a menos que a adote.
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: Organização do {$service}
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: Os membros do grupo do {$service} que introduzir podem iniciar sessão sem serem adicionados primeiro. A respetiva conta recebe a função que escolher e é desativada se saírem do grupo, a menos que a adote.
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: Grupo do {$service}
       add_rule: Adicionar regra
       # {$org} is the name of an organization on the Git host
       remove_rule: Remover regra de {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Remover regra
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: Apenas os membros cuja pertença a esta organização seja pública se podem registar com esta regra, porque o bot editor não é membro da organização. Adicione o bot à organização para permitir a entrada de todos os membros.
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: Ninguém se pode registar com esta regra, porque o Sveltia CMS Additions não consegue ver quem pertence a ela no {$service}.
       save: Guardar definições de início de sessão
       saved: As definições de início de sessão foram guardadas.
     domains_tab: Domínios
@@ -437,6 +566,9 @@ additions:
       branch_bypassed: Há conjuntos de regras que protegem o ramo «{$branch}», mas a aplicação pode contorná-los, pelo que os editores ainda poderiam fazer force push para o ramo ou eliminá-lo. Remova a aplicação das listas de exceções desses conjuntos de regras.
       branch_unprotected: Nenhum conjunto de regras protege o ramo «{$branch}» contra force pushes e eliminação, pelo que os editores poderiam reescrever o seu histórico ou eliminá-lo. Adicione nas definições do repositório um conjunto de regras que bloqueie ambos, sem a aplicação na respetiva lista de exceções.
       repository_rules: Abrir regras do repositório
+      permissions_missing: A aplicação não consegue ler as verificações e implementações em que serviços de alojamento como o Cloudflare Pages e o Vercel comunicam as pré-visualizações de implementação, pelo que o CMS não pode criar ligações para elas. Nas definições da aplicação no GitHub, conceda-lhe acesso só de leitura a Checks e Deployments em Repository permissions e, em seguida, aceite as novas permissões nas definições da instalação.
+      app_permissions: Abrir permissões da aplicação
+      installation_settings: Abrir definições da instalação
       private_key: Chave privada
       private_key_description: Para substituir a chave privada, gere uma nova nas definições da aplicação no GitHub e, em seguida, carregue o ficheiro .pem que é transferido. Depois, elimine lá a chave antiga.
       app_settings: Abrir definições da aplicação
@@ -449,6 +581,42 @@ additions:
       commit_author_user: A pessoa que fez a alteração
       commit_author_bot: A GitHub App, com a pessoa como coautora
       commit_author_saved: O autor dos commits foi guardado.
+    connection_tab: Serviço Git
+    connection:
+      instance: Instância
+      repository: Repositório
+      bots: Contas de bot
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: «{$editor}» para editores, «{$viewer}» para leitores
+      oauth: Início de sessão com OAuth
+      oauth_on: Configurado
+      oauth_off: Não configurado
+      repository_tokens: Os tokens que o serviço distribui estão limitados ao repositório.
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: O {$service} não consegue limitar um token a um único repositório, por isso dê às contas de bot acesso apenas a este repositório.
+      statuses:
+        ok: A ligação está a funcionar.
+        not_connected: O serviço ainda não está ligado. Execute o assistente de configuração a partir da página de início de sessão com o segredo de administrador.
+        credentials_missing: As palavras-passe das contas de bot perderam-se quando o segredo de administrador foi substituído. Introduza-as novamente abaixo.
+        credentials_rejected: O serviço Git não aceita uma conta de bot, por exemplo porque a respetiva palavra-passe ou o acesso ao repositório foi alterado, ou porque ativou a autenticação de dois fatores, que uma conta de bot não pode utilizar. Corrija a conta e selecione Verificar novamente ou introduza novamente as contas de bot abaixo.
+        unreachable: Não foi possível contactar o serviço Git. Tente novamente mais tarde.
+      check_again: Verificar novamente
+      replace_title: Substituir ligação
+      replace_description: Introduza novamente as contas de bot, por exemplo depois de alterar uma palavra-passe. Deixe os campos de OAuth vazios para manter a aplicação atual, a menos que altere o URL da instância.
+      project: Projeto
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: «{$username}», expira em {$date}
+      # {$username} is the user the token belongs to
+      token_no_expiry: «{$username}», sem data de expiração
+      # {$branch} is the default branch
+      branch_not_writable: O token de editor não consegue fazer push para o ramo «{$branch}». No GitLab, permita que os Developers façam push para esse ramo em Settings → Repository → Protected branches no projeto.
+      replace_tokens_description: Introduza novamente os tokens, por exemplo depois de revogar um. Deixe os campos de OAuth vazios para manter a aplicação atual, a menos que altere o URL da instância.
+      token_statuses:
+        credentials_missing: Os tokens perderam-se quando o segredo de administrador foi substituído. Introduza-os novamente abaixo.
+        credentials_rejected: O GitLab não aceita um token, por exemplo porque foi revogado, expirou ou perdeu a sua função. Introduza novamente os tokens abaixo.
+      remove_oauth: Remover a aplicação OAuth
+      replace: Substituir ligação
+      replaced: A ligação foi substituída.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: Credenciais
@@ -457,6 +625,15 @@ additions:
     saved: As credenciais foram guardadas.
     # {$service} is the service name, e.g. DeepL
     invalid_key: A chave de API do {$service} não parece estar correta.
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: Registo de auditoria
+    date: Data
+    user: Utilizador
+    action: Ação
+    target: Alvo
+    details: Detalhes
+    empty: Ainda não há nada registado.
   error:
     unauthenticated: A sua sessão expirou. Inicie sessão novamente.
     wrong_admin_secret: O segredo de administrador está incorreto.
@@ -476,6 +653,8 @@ additions:
     current_origin_removed: Os domínios permitidos têm de incluir o site que está a utilizar agora.
     forbidden: Apenas os administradores podem fazer isto.
     invalid_credentials: O nome de utilizador ou a palavra-passe estão incorretos.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'Não foi possível guardar as credenciais: {$detail}'
     user_disabled: Esta conta está desativada. Peça ajuda ao seu administrador.
     too_many_attempts: Demasiadas tentativas. Tente novamente mais tarde.
     wrong_password: A palavra-passe atual está incorreta.
@@ -483,7 +662,7 @@ additions:
     invalid_github_login: Este não é um nome de utilizador do GitHub válido.
     github_user_not_found: Não existe nenhum utilizador do GitHub com este nome.
     github_account_taken: Outro utilizador já inicia sessão com esta conta do GitHub.
-    invalid_rules: Uma regra de registo precisa do nome de uma organização do GitHub.
+    invalid_rules: Uma regra de registo precisa de um nome de organização ou de grupo válido.
     invalid_rule_role: Uma regra de registo só pode atribuir a função de editor ou de leitor.
     rule_org_not_installed: A GitHub App tem de estar instalada na organização de uma regra de registo.
     not_invited: Não tem uma conta aqui. Peça ao seu administrador que o adicione.
@@ -497,9 +676,52 @@ additions:
     invalid_private_key: O ficheiro não é uma chave privada válida.
     private_key_mismatch: O GitHub não aceita esta chave privada para a aplicação. Certifique-se de que a gerou nas definições da aplicação.
     github_error: O GitHub respondeu com um erro. Tente novamente mais tarde.
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: O {$provider} respondeu com um erro. Tente novamente mais tarde.
+    invalid_provider_login: Este não é um nome de utilizador do {$provider} válido.
+    provider_user_not_found: Não existe nenhum utilizador do {$provider} com este nome.
+    provider_account_taken: Outro utilizador já inicia sessão com esta conta do {$provider}.
+    rule_group_not_connected: O Sveltia CMS Additions não consegue ver quem pertence ao grupo de uma regra de registo no {$provider}.
+    provider_not_set_up: O Sveltia CMS Additions ainda não está ligado ao {$provider}. Peça ao seu administrador que conclua a configuração.
+    provider_sign_in_unavailable: O início de sessão com o {$provider} requer uma aplicação OAuth. Primeiro, adicione uma à ligação na secção Serviço Git.
+    invalid_url: Não existe nenhuma instância do Gitea ou do Forgejo neste URL. Certifique-se de que começa por `https://`.
+    invalid_repository: O repositório tem de estar no formato `owner/name`.
+    invalid_bot_credentials: O serviço Git não aceita o nome de utilizador e a palavra-passe de uma conta de bot. Uma conta de bot não pode utilizar a autenticação de dois fatores.
+    repository_not_found: Uma conta de bot não consegue ver o repositório. Adicione-a ao repositório como colaboradora.
+    bot_is_admin: Uma conta de bot não pode ser administradora do repositório. Dê ao bot editor acesso de escrita e ao bot leitor apenas acesso de leitura.
+    bot_cannot_write: O bot editor precisa de acesso de escrita ao repositório.
+    bot_can_write: O bot leitor precisa apenas de acesso de leitura ao repositório.
+    same_bot: O editor e o leitor precisam cada um da sua conta de bot.
+    provider_connection_exists: O Sveltia CMS Additions já está ligado a este serviço Git.
+    tokens_pending: Os tokens das contas de bot atuais ainda não foram todos revogados. Tente novamente mais tarde.
+    invalid_token: O GitLab não aceita um dos tokens, ou este expirou ou foi revogado.
+    token_scope_missing: O token de editor precisa do âmbito `api` e o token de leitor dos âmbitos `read_api` e `self_rotate`.
+    token_cannot_write: O token de editor precisa da função Developer no projeto.
+    token_can_write: O token de leitor precisa da função Reporter no projeto.
+    token_is_maintainer: Um token não pode ter a função Maintainer ou Owner. Atribua ao token de editor a função Developer e ao token de leitor a função Reporter.
+    project_not_found: Um token não consegue ver o projeto. Verifique o caminho do projeto e a função do token no mesmo.
+    same_token: O editor e o leitor precisam cada um do seu token, de utilizadores diferentes.
     data_key_locked: Não é possível utilizar o Sveltia CMS Additions até que um administrador conclua a alteração do respetivo segredo de administrador.
     not_configured: O Sveltia CMS Additions não está configurado corretamente. Peça ajuda ao seu administrador.
     origin_not_allowed: Este site não tem permissão para utilizar o Sveltia CMS Additions. Peça ao seu administrador que o adicione aos domínios permitidos.
+    provider_mismatch: O Sveltia CMS Additions está ligado a um serviço Git diferente do utilizado por este site. Peça ao seu administrador que verifique a configuração.
+    invalid_grant: Esta ligação de início de sessão já não funciona, porque expirou ou já foi utilizada. Peça uma nova.
+    invalid_email_code: O código está incorreto. Verifique o código no e-mail e tente novamente.
+    invalid_redirect_uri: Este site não pode receber ligações de início de sessão por e-mail. Peça ao seu administrador que adicione o respetivo domínio aos domínios permitidos sem um caráter universal.
+    unknown_cms_page: As ligações de início de sessão ainda não podem conduzir a esta página. Peça ao seu administrador que guarde uma vez as definições de início de sessão a partir desta página.
+    email_sign_in_unavailable: O início de sessão com uma ligação enviada por e-mail requer um endereço de remetente, e o Sveltia CMS Additions tem de conseguir enviar e-mails.
+    invalid_email_sender: O endereço do remetente não é válido, ou o nome do remetente tem mais de 100 caracteres ou mais de uma linha.
+    email_unavailable: Ainda não é possível enviar e-mails. Guarde primeiro um endereço de remetente e certifique-se de que o Sveltia CMS Additions consegue enviar e-mails.
+    no_email: A sua conta não tem nenhum endereço de e-mail para onde enviar o e-mail de teste.
+    email_sender_not_verified: O domínio do endereço do remetente não está configurado para enviar e-mails. Registe-o no Cloudflare Email Service ou verifique-o junto do fornecedor de e-mail.
+    email_recipient_not_allowed: Não é possível enviar e-mails para este endereço. No plano Free do Cloudflare Workers, apenas os endereços de destino verificados recebem e-mails.
+    email_recipient_suppressed: Não são enviados e-mails para este endereço, porque e-mails anteriores foram devolvidos ou marcados como spam.
+    email_rate_limited: Foram enviados demasiados e-mails. Tente novamente mais tarde.
+    email_send_failed: Não foi possível enviar o e-mail. Tente novamente mais tarde.
+    email_api_key_rejected: O fornecedor de e-mail não aceita a chave de API. Certifique-se de que está correta e permite enviar e-mails.
+    email_api_key_required: Introduza a chave de API do fornecedor de e-mail.
+    invalid_email_api_key: A chave de API não é válida. Cole-a novamente, sem quebras de linha.
+    invalid_email_provider: Este fornecedor de e-mail não é suportado.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: A sua palavra-passe foi reposta. Inicie sessão com o seu nome de utilizador e a palavra-passe temporária que o seu administrador lhe deu e, em seguida, escolha uma nova.
     # {$url} is the URL of the service
@@ -530,6 +752,45 @@ additions:
     save: Guardar
     delete_confirmation: Pretende eliminar este comentário? Esta ação não pode ser anulada.
     send_failed: Não foi possível enviar o comentário.
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: Agendar
+    reschedule: Reagendar
+    dialog_title: Agendar publicação
+    dialog_description: A entrada será publicada à hora que escolher, mesmo que ninguém tenha o CMS aberto. Se for guardada novamente antes disso, a nova versão substitui-a.
+    deletion_dialog_title: Agendar eliminação
+    deletion_dialog_description: A entrada será eliminada à hora que escolher, mesmo que ninguém tenha o CMS aberto.
+    deletion_no_hooks: Os hooks de eventos de anulação da publicação não são executados quando uma eliminação é realizada de forma agendada.
+    publish_at: Publicar em
+    time_in_past: Escolha uma hora no futuro.
+    # {$field} is the label of the entry’s date field
+    set_date: Definir {$field} com a hora de publicação
+    date_not_saved: A entrada está agendada, mas não foi possível guardar a respetiva data. Corrija o que o editor indicar e volte a guardá-la.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: Cancelar agendamento e mover
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: Está agendada a publicação desta entrada. Se a mover para {$status}, o agendamento é cancelado.
+    move_and_unschedule: Mover e cancelar agendamento
+    unschedule: Cancelar agendamento
+    no_hooks: Os hooks de eventos de publicação não são executados quando uma entrada é publicada de forma agendada.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: Agendada para {$date}
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: Agendada por {$name}
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: Agendada
+      outdated: Agendamento desatualizado
+      failed: Falha no agendamento
+      held: Agendamento suspenso
+      deletion_scheduled: Eliminação agendada
+    outdated_description: A entrada foi alterada desde que foi agendada. Volte a agendá-la para publicar esta versão.
+    failed_description: Não foi possível publicar a entrada de forma agendada. Volte a agendá-la ou publique-a agora.
+    held_description: A entrada não foi publicada, porque a pessoa que a agendou já não pode publicar entradas. Volte a agendá-la ou publique-a agora.
+    deletion_outdated_description: A eliminação foi alterada desde que foi agendada. Volte a agendá-la para realizar esta versão.
+    deletion_failed_description: Não foi possível realizar a eliminação de forma agendada. Volte a agendá-la ou elimine a entrada agora.
+    deletion_held_description: A eliminação não foi realizada, porque a pessoa que a agendou já não pode eliminar entradas. Volte a agendá-la ou elimine a entrada agora.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -677,6 +938,19 @@ bluesky: Siga-nos no Bluesky
 update_available: Está disponível a versão mais recente do Sveltia CMS.
 update_now: Atualizar agora
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: Está offline. Pode continuar a editar, mas não é possível guardar as alterações até voltar a estar online.
+  # With the local backend, which saves the changes to the user’s device
+  local: Está offline. As funcionalidades que requerem uma ligação à Internet não estão disponíveis.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: Está offline. O conteúdo é o da sua última visita e não é possível guardar as alterações até voltar a estar online.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: A restabelecer a ligação ao {$service}…
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: Não foi possível ligar ao {$service}. O conteúdo é o da sua última visita e ainda não é possível guardar as alterações.
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -698,6 +972,8 @@ asset_library: Biblioteca de recursos
 collections: Coleções
 entries: Entradas
 files: Ficheiros
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: Barra lateral
 
 # Asset location selector: option group labels
 asset_location:
@@ -705,6 +981,8 @@ asset_location:
   repository: O seu site
   external: Localizações externas
   stock_photos: Fotografias de stock
+  # Ways to create an image, such as a QR code
+  new_image: Nova imagem
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -837,6 +1115,8 @@ video: Vídeo
 audio: Áudio
 document: Documento
 other: Outro
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: Não utilizados em entradas
 
 # Toolbar toggles: show/hide panels
 show_assets: Mostrar recursos
@@ -892,7 +1172,10 @@ readonly_cms: O CMS está em modo só de leitura. Pode ver conteúdos e recursos
 readonly_collection: Esta coleção é só de leitura. Pode ver o seu conteúdo, mas não pode fazer alterações.
 readonly_entry: Esta entrada é só de leitura. Pode vê-la, mas não pode fazer alterações.
 readonly_asset_folder: Esta pasta é só de leitura. Pode ver os seus recursos, mas não pode fazer alterações.
+readonly_asset_library: A biblioteca de recursos é só de leitura. Pode ver os recursos, mas não pode fazer alterações. Continua a poder carregar ficheiros ao editar uma entrada.
 readonly_branch: Não tem permissão para fazer push para o ramo «{$branch}». Pode ver este conteúdo, mas não pode fazer alterações.
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: Esta coleção não pode ser editada até voltar a estar online, porque os respetivos rascunhos não estão disponíveis offline.
 readonly_role: Tem acesso só de visualização. Pode ver conteúdos e recursos, mas não pode fazer alterações.
 readonly_reference: A entrada é só de leitura, pelo que a referência não pode ser removida.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -966,6 +1249,84 @@ no_entries_found: Nenhuma entrada encontrada.
 # Upload dialog: title and button label
 upload_assets: Carregar novos recursos
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: Criar imagem
+  # Label of the New button in the Asset Library for screen readers
+  button: Nova imagem
+  # Label of the list of the ways to create an image
+  methods_label: Métodos de criação
+  # Ways to create an image
+  methods:
+    qr_code: Código QR
+    camera: Câmara
+    screenshot: Captura de ecrã
+    ai: IA
+  # Label of the list of the file formats on each panel
+  format: Formato
+  # QR Code panel
+  qr_code:
+    text: 'Introduza o texto ou URL para o código QR:'
+    generate: Gerar
+    preview: Pré-visualização do código QR
+    generated: O código QR está pronto.
+    error:
+      too_long: O texto é demasiado longo para um código QR. Encurte-o e tente novamente.
+      failed: Não foi possível gerar o código QR. Tente novamente mais tarde.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: Capturar novamente
+    edit: Editar imagem
+    preview: Pré-visualização da imagem
+  # Camera panel
+  camera:
+    requesting: Permita que o CMS utilize a sua câmara, se o navegador o pedir.
+    live: Câmara em direto
+    take: Tirar fotografia
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: Mudar para a câmara frontal
+    switch_to_back: Mudar para a câmara traseira
+    # Button to switch to another camera connected to a computer
+    switch: Mudar de câmara
+    error:
+      denied: O CMS não tem permissão para utilizar a sua câmara. Permita-o nas definições do navegador ou do dispositivo e tente novamente.
+      not_found: Não foi encontrada nenhuma câmara. Ligue uma e tente novamente.
+      in_use: Não foi possível iniciar a câmara. Poderá estar a ser utilizada por outra aplicação.
+      failed: Não foi possível tirar a fotografia. Tente novamente.
+  # Screenshot panel
+  screen:
+    instruction: Selecione um ecrã, janela ou separador e, em seguida, faça uma captura de ecrã.
+    requesting: Selecione o que partilhar na caixa de diálogo do navegador.
+    live: Ecrã em direto
+    take: Capturar ecrã
+    error:
+      denied: O seu navegador não tem permissão para capturar o ecrã. Permita-o nas definições do dispositivo e tente novamente.
+      not_found: Não foi encontrado nada para capturar.
+      in_use: Não foi possível capturar o ecrã, janela ou separador selecionado. Selecione outro.
+      failed: Não foi possível fazer a captura de ecrã. Tente novamente.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: Modelo
+    # Placeholder of the text box
+    prompt: Descreva a imagem que pretende
+    generate: Gerar
+    generate_again: Gerar novamente
+    generating: A gerar a imagem… Isto pode demorar alguns minutos.
+    generated: A imagem está pronta.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: Registe-se na <a {$homeHref}>{$service}</a> e introduza aqui <a {$apiKeyHref}>a sua chave de API</a> para gerar imagens. O serviço cobra cada imagem.
+    # {$service} is the service name
+    error:
+      blocked: Não foi possível gerar a imagem porque o {$service} considera o pedido inseguro ou não permitido. Altere a descrição e tente novamente.
+      invalid_key: O {$service} não aceita a sua chave de API. Introduza outra.
+      quota: A sua conta do {$service} atingiu um limite ou ficou sem créditos. Verifique a sua conta ou tente novamente mais tarde.
+      no_image: O modelo não devolveu nenhuma imagem. Descreva o aspeto que a imagem deve ter e tente novamente.
+      failed: Não foi possível gerar a imagem. Tente novamente mais tarde.
+
 # New Folder button and dialog in the Asset Library
 new_folder: Nova pasta
 new_folder_name: Nome da pasta
@@ -1013,6 +1374,10 @@ deleting_folder_failed: Não foi possível eliminar a pasta.
 # are listed at once
 external_assets_truncated: Existem demasiados ficheiros no serviço para os listar a todos, pelo que alguns não são apresentados.
 
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: Não foi possível verificar que ficheiros são utilizados em entradas, pelo que nenhum é apresentado como não utilizado.
+
 # Edit options menu: button and item labels
 edit_options: Opções de edição
 show_edit_options: Mostrar opções de edição
@@ -1022,6 +1387,34 @@ copy_options: Opções de cópia
 edit_asset: Editar recurso
 # {$name} is the selected asset name
 edit_x: Editar {$name}
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: Não é possível editar esta imagem. Poderá ser animada, estar danificada ou ter um formato não suportado.
+  save_failed: Não foi possível criar a imagem editada.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: Área de recorte
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'Horizontal: {$x}, vertical: {$y}'
+  rotation: Rotação
+  # Accessible label of the floating toolbar
+  tools: Ferramentas de edição de imagem
+  aspect_ratio: Proporção
+  # Aspect ratio option that allows any ratio
+  freeform: Livre
+  width: Largura
+  height: Altura
+  swap: Trocar largura e altura
+  lock_ratio: Bloquear proporção
+  # Button that undoes all the changes made in the dialog
+  reset: Repor
+  # Button that removes the part of the image outside the crop area
+  crop: Recortar
+  zoom: Zoom
+  fit_to_screen: Ajustar ao ecrã
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: Mover
@@ -1414,8 +1807,10 @@ uploading_files_failed: O carregamento falhou.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: Falha ao eliminar.
 renaming_asset_failed: Falha ao mudar o nome.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: Falha ao guardar.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: Não foi possível transferir o ficheiro.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1557,11 +1952,31 @@ content_editor: Editor de conteúdos
 restore_backup_title: Restaurar rascunho
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: Esta entrada tem uma cópia de segurança de {$datetime}. Pretende restaurar o rascunho editado?
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: A configuração do CMS foi alterada desde a criação deste rascunho, pelo que parte do conteúdo poderá estar em falta ou já não se adequar aos campos. Reveja a entrada antes de a guardar.
 
 # Draft backup notifications
 draft_backup_saved: Cópia de segurança do rascunho guardada.
 draft_backup_restored: Cópia de segurança do rascunho restaurada.
 draft_backup_deleted: Cópia de segurança do rascunho eliminada.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: Rascunhos não guardados
+  saved_entries: Entradas guardadas
+  # Title of a draft without one
+  untitled: Sem título
+  # Badge
+  not_saved: Não guardado
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'Última edição: {$datetime}. Este rascunho só é mantido neste navegador.'
+  # Button and dialog title
+  discard: Descartar rascunho
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: Descartar rascunho «{$name}»
+  # {$name} is the draft’s title
+  confirm_discarding: Tem a certeza de que pretende descartar o rascunho «{$name}»? Será eliminado deste navegador e não poderá ser recuperado.
 
 # Editor toolbar actions
 cancel_editing: Cancelar edição
@@ -1605,6 +2020,11 @@ switch_locale: Mudar de idioma
 locale_content_disabled_short: (desativado)
 locale_content_error_short: (erro)
 
+# Field group tabs in the editor
+field_groups: Grupos de campos
+# Short status indicator appended to field group names
+field_group_error_short: (erro)
+
 # Pane labels
 edit: Editar
 preview: Pré-visualização
@@ -1641,6 +2061,14 @@ field_options: Opções do campo
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Tipo de campo não suportado: {$name}'
+
+# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: A etiqueta {$tag} na linha {$line} não está fechada. Isto pode causar problemas no seu site.
+  unopened_tag: A etiqueta {$tag} na linha {$line} não tem etiqueta de abertura. Isto pode causar problemas no seu site.
+  split_tag: A etiqueta {$tag} na linha {$line} e a respetiva etiqueta de fecho não estão no mesmo parágrafo, item de lista ou citação. Coloque cada uma numa linha própria, no mesmo local. Isto pode causar problemas no seu site.
+  unreadable: Não é possível ler a sintaxe MDX na linha {$line}. Isto pode causar problemas no seu site.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -1879,10 +2307,116 @@ entry_sidebar:
     fetch_failed: Não foi possível carregar o histórico.
     no_history: Nenhum histórico encontrado.
 
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: Revisões de «{$title}»
+    title_untitled: Revisões
+    # Label of the slider that selects a revision
+    slider_label: Revisão
+    from: De
+    to: Para
+    previous: Anterior
+    next: Seguinte
+    compare_two: Comparar quaisquer duas revisões
+    current: Revisão atual
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: Alterações não guardadas
+    unsaved_description: As suas edições que ainda não foram guardadas
+    restore: Restaurar esta revisão
+    restore_from: Restaurar a revisão «De»
+    show_unchanged: Mostrar campos sem alterações
+    loading: A carregar a revisão…
+    fetch_failed: Não foi possível carregar a revisão.
+    first_revision: Esta é a primeira revisão da entrada.
+    no_changes: Não houve alterações nos campos.
+    deleted: A entrada não existe nesta revisão.
+    unparsable: Não é possível ler os ficheiros desta revisão com a configuração atual, pelo que é comparado o respetivo texto.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: Já não existem na configuração
+    kept_notice: 'Estes campos foram adicionados depois desta revisão, pelo que o restauro mantém o respetivo valor atual: {$fields}'
+    unconverted_notice: 'Estes campos mudaram de tipo desde esta revisão, pelo que o restauro mantém o respetivo valor atual: {$fields}'
+    dropped_notice: 'Estes valores já não pertencem a nenhum campo, pelo que o restauro da revisão os deixa de fora: {$fields}'
+    confirm_title: Restaurar revisão
+    confirm_message: Restaurar esta revisão substitui as alterações não guardadas que fez à entrada.
+    restored: A revisão foi restaurada. Guarde a entrada para a manter.
+
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: Ligações de retorno
     no_entries: Nenhuma entrada faz referência a esta entrada.
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: Assistente de IA
+    # aria-label of the list of messages
+    messages: Mensagens
+    empty: Faça perguntas ao modelo de IA sobre esta entrada ou peça-lhe que reveja e redija conteúdos.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: Resuma esta entrada.
+      proofread: Reveja a ortografia e a gramática desta entrada.
+      title: Sugira um título melhor para esta entrada.
+      description: Escreva uma breve descrição desta entrada para os motores de pesquisa.
+    message_label: Mensagem
+    placeholder: Pergunte sobre esta entrada
+    send: Enviar
+    stop: Parar
+    thinking: A pensar…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: Esta entrada
+    entry_context_with_locale: Esta entrada ({$locale})
+    include_entry: Partilhar esta entrada com o modelo de IA
+    select_model: Selecionar modelo
+    error: O modelo de IA não conseguiu responder.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: Ficheiros anexados
+      attach: Anexar imagens ou ficheiros de texto
+      # {$name} is the file name
+      remove: Remover {$name}
+      reading: A ler ficheiros…
+      vision_needed: O modelo de IA selecionado não consegue ver imagens. Selecione outro modelo ou remova as imagens.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: Não é possível anexar {$name}, porque não é uma imagem nem um ficheiro de texto em UTF-8.
+        too_large: '{$name} é demasiado grande para ser anexado.'
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            one {{ Não é possível anexar {$name}, porque uma mensagem só pode ter {$count} ficheiro. }}
+            *   {{ Não é possível anexar {$name}, porque uma mensagem só pode ter {$count} ficheiros. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: Alterações propostas
+      # Shown while the AI model is writing the changes
+      preparing: A escrever as alterações…
+      apply_all: Aplicar tudo
+      apply: Aplicar
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: Aplicar mesmo assim
+      undo: Anular
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: Anular mesmo assim
+      applied: Aplicada
+      discarded: Descartada
+      # Captions of the current and new values of a field
+      before: Antes
+      after: Depois
+      empty: (Vazio)
+      changed: Este campo foi alterado entretanto.
+      unreadable: Não foi possível ler algumas alterações propostas. Peça ao modelo de IA que as proponha novamente.
+      problems:
+        not_editable: Este campo não pode ser alterado aqui.
+        invalid_value: O valor proposto não se adequa a este campo.
+        list_changed: O item de lista em que este campo se encontrava foi movido ou removido.
+        partial: Este valor é demasiado longo para o modelo de IA o ter visto por completo, pelo que aplicar a alteração faria perder o restante.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: Registe-se no <a {$homeHref}>{$service}</a> e introduza aqui <a {$apiKeyHref}>a sua chave de API</a> para conversar com o modelo de IA sobre as suas entradas.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: Introduza aqui a sua chave de API do {$service} para conversar com o modelo de IA sobre as suas entradas.
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -1895,12 +2429,18 @@ entry_sidebar:
 save_progress:
   preparing: 'A preparar ficheiros: {$done} de {$total}'
   committing: 'A guardar no {$service}: {$done} de cerca de {$total} commits'
+  retrying: O servidor está ocupado. A aguardar para tentar novamente…
 
 # Entry save error dialog
 saving_entry:
   error:
     title: Erro
     description: Ocorreu um erro ao guardar a entrada. Tente novamente mais tarde.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: Está offline. As suas alterações continuam no editor, pelo que as pode guardar quando voltar a estar online.
+    unreachable: Não foi possível ligar ao servidor. As suas alterações continuam no editor. Verifique a sua ligação à Internet e guarde-as novamente.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -1998,6 +2538,59 @@ location: Localização
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: Mapa que mostra a latitude {$latitude}, longitude {$longitude}
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: Gerar com IA
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: Gerar {$property} com IA
+  # Button filling in every property that’s still empty
+  generate_all: Gerar tudo com IA
+  failed: Não foi possível analisar a imagem.
+  image_unavailable: Não foi possível carregar a imagem.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: Não foi possível gerar o texto.
+
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: Créditos
+  source: Fonte
+  alt: Texto alternativo
+  edit: Editar metadados
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: Apenas são mantidos texto e ligações.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: Texto alternativo ({$locale})
+  description: Descrição
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: Descrição ({$locale})
+  license: Licença
+  license_name: Nome da licença
+  license_url: URL da licença
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: Ponto focal
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: Clique na imagem para definir a parte a manter visível quando for recortada.
+  focal_point_reset: Repor ao centro
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: '{$x}% a partir da esquerda, {$y}% a partir do topo'
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: Etiquetas
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: Nova etiqueta
+  add_tag: Adicionar etiqueta
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: Limpar os créditos, etiquetas e outros metadados
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2139,6 +2732,9 @@ assets_dialog:
       one {{ {$count} pasta selecionada }}
       *   {{ {$count} pastas selecionadas }}
   no_subfolders: Esta pasta não tem subpastas.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: Os ficheiros carregados aqui são guardados em {$path}.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: Preencha os campos de que esta localização depende para procurar e carregar os respetivos ficheiros.
 
@@ -2164,6 +2760,16 @@ assets_dialog:
   enter_url: Introduzir URL
   enter_file_url: 'Introduza o URL do ficheiro:'
   enter_image_url: 'Introduza o URL da imagem:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: Obter, se possível
+  retrieving_url: A obter…
+  retrieve_url_error:
+    network: Não foi possível obter o ficheiro, provavelmente porque o respetivo servidor não o permite. Ainda pode inserir o URL tal como está ou transferir o ficheiro e carregá-lo.
+    http: O servidor devolveu um erro. Verifique o URL e tente novamente ou insira o URL tal como está.
+    image_type: O URL não aponta para uma imagem.
+    file_type: O URL aponta para uma página Web, e não para um ficheiro.
+    size: O ficheiro excede o tamanho máximo.
+    timeout: O servidor demorou demasiado tempo a responder. Tente novamente mais tarde ou insira o URL tal como está.
 
   # Large file warning dialog
   large_file:
@@ -2228,6 +2834,57 @@ editor_components:
   link: Ligação
   caption: Legenda
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: Origem
+  alt: Texto alternativo
+  title: Título
+  caption: Legenda
+  description: Descrição
+  credit: Créditos
+  width: Largura
+  height: Altura
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: Ponto focal
+  # When the photo was taken
+  created_date: Data de criação
+  # GPS coordinates of where the photo was taken
+  latitude: Latitude
+  longitude: Longitude
+  link: Ligação
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: Classe CSS
+
+# SEO field: labels of the properties
+seo_properties:
+  title: Título
+  description: Descrição
+  # Image shown when the page is shared on social media
+  image: Imagem
+  canonical: URL canónico
+  # Whether to add the `noindex` directive to the page
+  noindex: Ocultar dos motores de pesquisa
+  keywords: Palavras-chave
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} de {$min}–{$max} caracteres'
+  status:
+    empty: Por preencher
+    too_short: Texto demasiado curto
+    slightly_short: Texto um pouco curto
+    good: Bom comprimento
+    slightly_long: Texto um pouco longo
+    too_long: Texto demasiado longo
+
+# SEO field: preview of a search result
+seo_preview:
+  label: Pré-visualização do resultado de pesquisa
+  noindex: Esta página está oculta dos motores de pesquisa.
+  no_title: Sem título
+  no_description: Sem descrição
+
 # Key-Value field: column headers and validation
 key_value:
   key: Chave
@@ -2287,6 +2944,10 @@ cloud_storage:
       description: Depois de iniciar sessão, clique novamente no botão Iniciar sessão para continuar.
     auth_key_label: Segredo de API
     open_library: Abrir o Cloudinary
+
+  imagekit:
+    iframe_title: Biblioteca de multimédia do ImageKit
+    open_library: Abrir o ImageKit
 
   uploadcare:
     auth_key_label: Chave secreta de API
@@ -2358,6 +3019,12 @@ config:
     missing_api_root: A opção `api_root` não está definida. É obrigatória para o backend Forgejo.
     invalid_root_dir: O diretório raiz é inválido. Tem de ser um caminho dentro do repositório, sem «..».
     invalid_root_dir_branch: O diretório raiz não pode ser utilizado nos nomes dos ramos dos modos de publicação `editorial_workflow` e `preview`. Nenhuma parte do seu caminho pode começar por um ponto, terminar em «.lock» ou conter um espaço ou um caráter especial, como dois pontos ou um asterisco.
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: A opção `private_config` é inválida. Tem de ser o caminho para um ficheiro YAML, TOML ou JSON dentro do repositório, como `.sveltia/config.yml`.
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: Não foi possível encontrar o ficheiro de configuração privado «{$path}». Verifique a opção `private_config` e se tem acesso ao repositório.
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: Não foi possível analisar o ficheiro de configuração privado «{$path}».
     path_outside_root_dir: O caminho «{$path}» aponta para fora do diretório raiz, onde o CMS não consegue listar ficheiros.
     oauth_implicit_flow: O método de autenticação configurado (fluxo implícito) não é suportado no Sveltia CMS. Utilize antes um <a>método de autenticação</a> diferente.
     github_pkce_unsupported: A autorização PKCE ainda não é suportada devido às limitações do GitHub. Utilize antes um <a>método de autenticação</a> diferente.
@@ -2382,6 +3049,14 @@ config:
     invalid_url_option: A opção `{$option}` está definida como `{$url}`, mas tem de ser um URL absoluto que comece por `https://` ou `http://`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: A opção `stages` de `publish_mode` tem de começar por `draft` e listar as fases pela ordem `draft`, `pending_review`, `pending_publish`, sem repetir nenhuma.
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: A opção `ai_providers` do fornecedor «{$provider}» tem o URL `{$url}`, mas tem de ser um URL absoluto que comece por `https://` ou `http://`.
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: O modelo «{$model}» do fornecedor «{$provider}» na opção `ai_providers` não tem endpoint. Adicione a opção `url` ao modelo ou ao fornecedor.
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: Um fornecedor `customendpoint` na opção `ai_providers` tem de ter a opção `name`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: Há mais do que um fornecedor na opção `ai_providers` com o nome «{$provider}». Cada fornecedor tem de ter um nome único.
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: A opção `i18n.locales` tem de listar pelo menos um idioma.
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2430,6 +3105,12 @@ config:
     invalid_filter_no_condition: A opção `filter` tem de ter a opção `value` ou `pattern` com que comparar as entradas.
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: A opção `{$option}` refere-se a `{$name}`, mas esse campo não está definido.
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: O conjunto de campos «{$name}» é incluído, mas não está definido na opção `fieldsets`.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'Um conjunto de campos não se pode incluir a si próprio, direta ou indiretamente através de outro: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: O conjunto de campos «{$fieldset}» não pode ser incluído na opção `types`, porque o respetivo campo `{$name}` não é um campo Object com a opção `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: A opção `thumbnail` refere-se a `{$name}`, mas tem de ser um campo Image ou File, e não um campo `{$widget}`.
     # Don’t localize `inline` or `multiple`
@@ -2478,10 +3159,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: O nome do ficheiro da coleção `{$name}` é inválido. Não pode conter caracteres especiais.
     duplicate_collection_file_name: Os nomes dos ficheiros das coleções têm de ser únicos, mas `{$name}` é utilizado mais do que uma vez.
-    # Don’t localize `fields`
-    collection_no_fields: A coleção tem de ter a opção `fields` definida com pelo menos um campo.
-    # Don’t localize `fields`
-    collection_file_no_fields: O ficheiro da coleção tem de ter a opção `fields` definida com pelo menos um campo.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: A coleção tem de ter a opção `fields` ou `field_groups` definida com pelo menos um campo.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: O ficheiro da coleção tem de ter a opção `fields` ou `field_groups` definida com pelo menos um campo.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: As opções `fields` e `field_groups` não podem ser utilizadas em conjunto. A opção `field_groups` é ignorada.
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: O grupo de campos {$count} tem de ter a opção `name` definida como uma cadeia de caracteres não vazia.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: O nome do grupo de campos `{$name}` é inválido. Não pode conter caracteres especiais.
+    duplicate_field_group_name: Os nomes dos grupos de campos têm de ser únicos, mas `{$name}` é utilizado mais do que uma vez.
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: A coleção tem de ter a opção `i18n` definida se o marcador de posição `locale` for utilizado no caminho `folder`.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2512,6 +3200,14 @@ config:
     invalid_timezone: 'Fuso horário inválido: {$timeZone}. Tem de ser um identificador de fuso horário IANA válido, como `America/New_York` ou `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: A opção `{$prop}`, descontinuada, não é suportada no Sveltia CMS. Utilize antes a opção `{$newProp}`.
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: 'A opção de backend `automatic_deployments` foi removida no Sveltia CMS 5.0. Utilize antes a opção `skip_ci`. `automatic_deployments: false` equivale a `skip_ci: true` e `automatic_deployments: true` equivale a `skip_ci: false`.'
+    removed_save_all_locales: 'A opção i18n `save_all_locales` foi removida no Sveltia CMS 5.0. Utilize antes a opção `initial_locales`. `save_all_locales: false` equivale a `initial_locales: all`.'
+    removed_omit_default_locale_from_filename: A opção i18n `omit_default_locale_from_filename` foi removida no Sveltia CMS 5.0. Utilize antes a opção `omit_default_locale_from_file_path`.
+    removed_multiple_folders_i18n_root: A estrutura i18n `multiple_folders_i18n_root` foi removida no Sveltia CMS 5.0. Utilize antes a estrutura `multiple_root_folders`, que tem a mesma estrutura de ficheiros.
+    removed_slug_editor_tag: "As etiquetas de modelo de slug `\\{\\{fields._slug\\}\\}` e `\\{\\{fields._slug | localize\\}\\}` foram removidas no Sveltia CMS 5.0. Utilize antes as opções de slug `editable` e `i18n`. `slug: '\\{\\{fields._slug\\}\\}'` equivale a `slug: \\{ editable: true \\}` e `slug: '\\{\\{fields._slug | localize\\}\\}'` equivale a `slug: \\{ editable: true, i18n: true \\}`."
+    removed_slug_length: A opção de coleção `slug_length` foi removida no Sveltia CMS 5.0. Utilize antes a opção `maxlength` nas opções globais de `slug`.
+    removed_yaml_quote: 'A opção de coleção `yaml_quote` foi removida no Sveltia CMS 5.0. Utilize antes a opção `quote` nas opções globais de `output.yaml`. `yaml_quote: true` equivale a `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: A opção `allow_multiple` não é suportada no Sveltia CMS. Utilize antes a opção `multiple`, cujo valor predefinido é `false`.
     # Don’t localize `field`, `fields`, and `types`
@@ -2582,6 +3278,20 @@ config:
     number_field_default_not_number: A opção `default` do campo Number está definida como `{$value}`, mas tem de ser um número, porque a opção `value_type` é `{$valueType}`.
     # Don’t localize `fields` and `types`
     object_field_no_subfields: A opção `fields` ou `types` do campo de Objeto tem de ter pelo menos um item.
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: A opção `{$option}` tem um item com o nome `{$name}`, que não é uma propriedade de imagem. Adicione a opção `property` ao item para indicar que propriedade contém.
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: A opção `{$option}` não pode ter a propriedade `{$name}` mais do que uma vez.
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: A opção `{$option}` tem de incluir a propriedade `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: A opção `fields` tem um item com o nome `{$name}`, que não é uma propriedade de SEO. Adicione a opção `property` ao item para indicar que propriedade contém ou a opção `widget` para o tornar um campo normal.
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: A opção `fields` não pode ter a propriedade `{$name}` mais do que uma vez.
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: A opção `length` da propriedade `{$name}` tem de ser uma lista com os números mínimo e máximo de caracteres, como `[50, 60]`.
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: A opção `use_ai` não está disponível para a propriedade `{$name}`. Utilize-a com `title` ou `description`.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: A coleção `{$collection}` referenciada é inválida ou não está definida.
     relation_field_invalid_collection_file: O ficheiro `{$file}` referenciado é inválido ou não está definido.
@@ -2633,14 +3343,30 @@ config:
     oauth_no_app_id: O ID da aplicação OAuth não está definido. Os utilizadores têm de fornecer um token de acesso para iniciar sessão.
     # Don’t localize `prefix`
     site_library_prefix_template: A opção `prefix` de uma biblioteca de multimédia contém etiquetas de modelo, que só são suportadas ao nível do campo, uma vez que ao nível superior não existe nenhuma entrada com que as preencher.
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: A opção `folders` da biblioteca de multimédia predefinida é uma lista vazia, pelo que não é disponibilizada nenhuma pasta do repositório. Para desativar o armazenamento no repositório, defina antes `default` como `false`.
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: A opção `folders` da biblioteca de multimédia predefinida contém uma pasta `{$key}` desconhecida. Tem de ser `field`, `entry`, `file`, `collection`, `global` ou `assets:` seguido do nome de uma coleção de recursos.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: A opção `{$prop}` não é suportada no Sveltia CMS. Será ignorada.
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: A opção `{$option}` está definida como `{$value}`, que não pode ser utilizado, pelo que é utilizada a predefinição.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: A opção `stages` de `publish_mode` só se aplica ao modo de publicação `editorial_workflow`, pelo que é ignorada com `{$type}`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: A opção `apiKey` do fornecedor «{$provider}» na opção `ai_providers` contém uma chave que qualquer pessoa capaz de ler a configuração pode ver. É ignorada. Escreva-a como uma variável de entrada, como `$\{input:apiKey\}`, e introduza a chave nas definições de IA.
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: O fornecedor «{$provider}» na opção `ai_providers` não tem `models`, pelo que é ignorado.
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: As opções `url`, `apiType`, `reasoningEffortFormat` e `requestHeaders` do fornecedor integrado `{$vendor}` e dos respetivos modelos na opção `ai_providers` são ignoradas, pelo que os pedidos são enviados para a API do próprio fornecedor. Utilize um fornecedor `customendpoint` para outro endpoint, como um proxy.
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: O `pattern` deste componente inline tem a flag `m` ou `s` ou corresponde a quebras de linha, mas um componente inline só é correspondido dentro de um parágrafo.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'O item `{$name}` da opção `{$option}` é ignorado, uma vez que um campo com `multiline: false` só pode conter conteúdo inline.'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: A opção `use_ai` não está disponível para a propriedade `{$name}`. Utilize-a com `alt`, `description` ou `focus`.
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: As opções `linked_images` e `captioned_images` são ignoradas, porque a opção `image_fields` está definida. Em vez disso, adicione-lhe `link` e `caption`.
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: Estão definidas tanto a opção `picker_utc` como as opções de fuso horário mais recentes (`input_timezone` ou `output_utc`). As novas opções têm precedência. Considere remover `picker_utc` da sua configuração.
     # Don’t localize `localize_format` and `format`
@@ -2684,9 +3410,156 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 'Consulte as notas de compatibilidade para mais detalhes: {$link}'
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 'Consulte o guia de migração para mais detalhes: {$link}'
 
   # Console tip shown after config load
   schema_tip: Para uma melhor experiência de programação, pode validar o seu ficheiro de configuração com o esquema JSON do Sveltia CMS. Consulte {$link} para mais detalhes.
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: A configuração não pode ser editada aqui, porque parte dela é fornecida através do método `CMS.init()`.
+    multiple_files: A configuração não pode ser editada aqui, porque é carregada a partir de mais do que um ficheiro.
+    private_config: A configuração não pode ser editada aqui, porque parte dela está num ficheiro de configuração privado.
+    no_file_access: A configuração não pode ser editada com este backend.
+    read_only: Não pode editar a configuração, porque não pode fazer alterações ao repositório.
+  # Finding the configuration file in the repository
+  locating: A procurar o ficheiro de configuração no repositório…
+  # {$url} is the URL the configuration file is served at
+  not_found: Não foi possível encontrar no repositório o ficheiro de configuração servido em {$url}. Introduza o respetivo caminho para o editar.
+  # {$path} is the path entered by the user
+  path_not_found: Não existe nenhum ficheiro em {$path}.
+  file_path: Caminho do ficheiro
+  open_file: Abrir
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: «{$path}» utiliza aliases de YAML, que não podem ser mantidos quando é guardado aqui. Edite antes o ficheiro num editor de texto.
+  invalid: Não é possível ler «{$path}» como ficheiro de configuração. Corrija primeiro o ficheiro num editor de texto.
+  load_failed: Não foi possível abrir «{$path}». Verifique a sua ligação e tente novamente.
+  mismatch_git: «{$path}» é diferente da configuração que o site serve, talvez porque uma alteração ainda não foi implementada. As alterações que fizer aqui são guardadas sobre a versão do repositório.
+  mismatch_local: «{$path}» é diferente da configuração que o site serve. Certifique-se de que é o ficheiro certo antes de o editar.
+  editing_file: A editar «{$path}»
+  # Tabs of the editor
+  global_settings: Definições globais
+  collections: Coleções
+  singletons: Ficheiros únicos
+  # Backend tab
+  backend: Backend
+  backend_warning: Estas opções indicam ao CMS que repositório utilizar e como iniciar sessão. Um erro pode impedir todas as pessoas de iniciar sessão ou enviar o início de sessão para outro site, por isso altere-as apenas se souber o que fazem. Num backend Git, uma configuração com opções de backend alteradas só é utilizada depois de o site a servir, juntamente com todas as outras alterações guardadas com ela.
+  edit_backend: Editar opções do backend
+  edit_backend_confirm: Alterar as opções do backend pode impedir qualquer pessoa, incluindo quem a está a fazer, de iniciar sessão no CMS. Pretende editá-las mesmo assim?
+  # Kinds of items in the collection lists
+  entry_collection: Coleção de entradas
+  file_collection: Coleção de ficheiros
+  singleton: Ficheiro único
+  divider: Divisor
+  # Label of a collection list item without a name
+  unnamed: Sem nome
+  add_item: Adicionar
+  # Choice that leaves an option out, so its default applies
+  default: Predefinição
+  one_per_line: Um valor por linha
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: Personalizado
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: Texto
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: Lista
+  no_options: Não há nada para editar aqui.
+  no_schema: Não é possível editar as opções, porque esta versão do CMS não inclui o esquema de configuração.
+  # Tabs of a collection or singleton
+  settings: Definições
+  fields: Campos
+  files: Ficheiros
+  add_file: Adicionar ficheiro
+  # Field tree
+  add_field: Adicionar campo
+  add_subfield: Adicionar subcampo
+  # A variable type of a List or Object field
+  add_type: Adicionar tipo variável
+  field_type: Tipo de campo
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: Documentação do tipo de campo «{$type}»
+  no_fields: Não há campos.
+  # Field groups, shown as tabs in the entry editor
+  field_group: Grupo de campos
+  add_field_group: Adicionar grupo de campos
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: Agrupar campos
+  # Button submitting the dialog of the action above
+  group: Agrupar
+  ungroup_fields: Desagrupar campos
+  ungroup_fields_confirm: Pretende retirar os campos dos respetivos grupos? Os grupos e as respetivas opções são removidos.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: Eliminar «{$name}» e os respetivos campos? Os valores neles introduzidos são mantidos nos ficheiros de conteúdo.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: Conjunto de campos
+  fieldset_description: Os campos deste conjunto de campos são definidos no separador Conjuntos de campos. As alterações aplicam-se em todos os locais onde o conjunto de campos é incluído.
+  fieldset_missing: Este conjunto de campos não está definido.
+  edit_fieldset: Editar conjunto de campos
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: Para editar este item, selecione-o na lista de campos.
+  # Fieldsets tab
+  fieldsets: Conjuntos de campos
+  fieldsets_description: Um conjunto de campos é um grupo de campos que pode ser incluído em qualquer coleção ou ficheiro, ou num campo List, Object ou SEO.
+  no_fieldsets: Não há conjuntos de campos.
+  add_fieldset: Adicionar conjunto de campos
+  rename_fieldset: Mudar o nome do conjunto de campos
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: Eliminar «{$name}»?
+  delete_used_fieldset_confirm: Eliminar «{$name}»? Os respetivos campos são copiados para os locais onde é incluído.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: O que adicionar
+  new_field: Novo campo
+  new_type: Novo tipo variável
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: Extrair para conjunto de campos
+  extract: Extrair
+  fields_to_extract: Campos a extrair
+  fields_to_extract_error: Selecione pelo menos um campo.
+  # {$name} is the collection or singleton name
+  delete_confirm: Eliminar «{$name}»? Os respetivos ficheiros de conteúdo são mantidos no repositório.
+  delete_divider_confirm: Eliminar este divisor?
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: Eliminar «{$name}»? Os valores nele introduzidos são mantidos nos ficheiros de conteúdo.
+  # {$name} is the file label or name
+  delete_file_confirm: Eliminar «{$name}»? O respetivo ficheiro de conteúdo é mantido no repositório.
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: Adicionar coleção de entradas
+    file: Adicionar coleção de ficheiros
+    singleton: Adicionar ficheiro único
+    collection_file: Adicionar ficheiro
+  name: Nome
+  label: Etiqueta
+  folder: Pasta
+  file: Ficheiro
+  name_error:
+    empty: Introduza um nome.
+    invalid: Utilize apenas letras, números, hífenes e caracteres de sublinhado.
+    invalid_field: Não utilize espaços, pontos, asteriscos, dois pontos ou parênteses angulares.
+    taken: Este nome já é utilizado.
+  path_error: Introduza um caminho relativo à pasta raiz do projeto.
+  # Saving
+  errors: Não é possível guardar a configuração, porque contém erros.
+  comments_warning: «{$path}» tem comentários, que serão perdidos quando for guardado. Pretende guardar mesmo assim?
+  saving: A guardar a configuração…
+  conflict: O ficheiro de configuração foi alterado no repositório depois de o abrir. Recarregue o CMS para editar a versão mais recente.
+  save_failed: Não foi possível guardar a configuração.
+  discard_confirm: Pretende descartar as alterações feitas à configuração?
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: As alterações que fez anteriormente e que ainda não guardou foram restauradas.
+  # Infobars shown after saving to a Git repository
+  pending: As alterações que fez à configuração do CMS são utilizadas neste navegador até serem implementadas no site.
+  discarded: A configuração do CMS foi alterada noutro local antes de as suas alterações serem implementadas, pelo que estas já não são utilizadas.
+  failed: As alterações que fez à configuração do CMS contêm erros, pelo que já não são utilizadas. Corrija o ficheiro de configuração no repositório.
+  waiting: As alterações que fez à configuração do CMS incluem as opções do backend, pelo que serão utilizadas depois de serem implementadas no site.
 
 # ==============================================================================
 # Local Workflow
@@ -2984,6 +3857,16 @@ prefs:
         switch_label: Fechar o editor depois de guardar um rascunho
       close_with_escape:
         switch_label: Fechar o editor com a tecla Escape
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: Modelo predefinido para SEO
+      hint: O modelo de IA que escreve o título e a descrição de um campo SEO a partir do título e do corpo da entrada quando clica num botão Gerar.
+      select_model: Selecionar modelo
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Registe-se no <a {$homeHref}>{$service}</a> e introduza aqui <a {$apiKeyHref}>a sua chave de API</a> para gerar o título e a descrição de um campo SEO.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Introduza aqui a sua chave de API do {$service} para gerar o título e a descrição de um campo SEO.
 
   # Internationalization panel
   i18n:
@@ -3001,10 +3884,24 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Registe-se no <a {$homeHref}>{$service}</a> e introduza aqui <a {$apiKeyHref}>a sua chave de API</a> para ativar a tradução rápida dos campos de texto das entradas.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Introduza aqui a sua chave de API do {$service} para ativar a tradução rápida dos campos de texto.
+      # {$service} is the AI service name
+      no_api_key: O {$service} não requer uma chave de API.
 
   # Assets panel
   assets:
-    title: Multimédia
+    title: Recursos
+    # Picker of the AI model used for images
+    vision:
+      title: Modelo predefinido para imagens
+      hint: O modelo de IA que escreve o texto alternativo e as descrições, sugere etiquetas e encontra o ponto focal de uma imagem quando clica num botão Gerar.
+      select_model: Selecionar modelo
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Registe-se no <a {$homeHref}>{$service}</a> e introduza aqui <a {$apiKeyHref}>a sua chave de API</a> para gerar texto, etiquetas e pontos focais a partir das suas imagens.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Introduza aqui a sua chave de API do {$service} para gerar texto, etiquetas e pontos focais a partir das suas imagens.
     stock_photos:
       api_keys:
         title: Chaves de API dos serviços de fotografias de stock

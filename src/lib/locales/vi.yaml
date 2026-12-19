@@ -124,6 +124,16 @@ loading_cms_config: Đang tải cấu hình CMS…
 loading_site_data: Đang tải dữ liệu trang web…
 loading_site_data_error: Đã xảy ra lỗi khi tải dữ liệu trang web.
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: Bạn đang ngoại tuyến. Hãy kiểm tra kết nối Internet.
+  # The browser is online, but the server didn’t answer
+  unreachable: Không thể kết nối với máy chủ. Hãy kiểm tra kết nối Internet.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: Cách đăng nhập khác
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -249,20 +259,46 @@ additions:
   change_password: Đổi mật khẩu
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Đã đăng nhập với tư cách {$name} ({$role})
+  # {$service} is the Git host, e.g. Gitea
+  link_account: Liên kết tài khoản {$service}
+  link_account_error: Không thể liên kết tài khoản {$service}
   current_password: Mật khẩu hiện tại
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Tên người dùng và mật khẩu đã được điền từ một liên kết. Chỉ đăng nhập nếu “{$username}” là tên người dùng của bạn.
   change_password_description: Bạn sẽ vẫn đăng nhập tại đây và bị đăng xuất trên các thiết bị khác.
   password_changed: Mật khẩu của bạn đã được thay đổi.
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: Gửi liên kết đăng nhập qua email cho tôi
+    title: Đăng nhập bằng liên kết
+    description: Nhập tên người dùng hoặc địa chỉ email của bạn, liên kết đăng nhập sẽ được gửi đến email của bạn.
+    login: Tên người dùng hoặc email
+    send: Gửi liên kết
+    # {$login} is the username or email address the user entered
+    sent: Nếu “{$login}” có tài khoản kèm địa chỉ email, một liên kết đăng nhập đã được gửi đến đó. Hãy mở liên kết trong trình duyệt này hoặc nhập mã trong email vào đây trong vòng 15 phút.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: Mã trong email
+    send_again: Gửi lại
+    back: Quay lại đăng nhập
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: Đăng nhập bằng mật khẩu
+    email: Email
+    email_description: Nhập địa chỉ email của bạn, liên kết đăng nhập sẽ được gửi đến đó.
+    other_browser: Liên kết đăng nhập này không dùng được ở đây. Hãy mở nó trong trình duyệt mà bạn đã yêu cầu liên kết, hoặc nhập mã trong email vào đó. Bạn cũng có thể yêu cầu liên kết mới.
+    code_expired: Mã này không còn dùng được vì đã hết hạn, đã được sử dụng hoặc đã bị nhập sai quá nhiều lần. Hãy yêu cầu liên kết mới.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: Hồ sơ
     profile_description: Tên của bạn được hiển thị cho người dùng khác trong CMS, chẳng hạn trên khóa bài viết và bình luận, cũng như trong các commit của bạn.
     username_description: Không thể thay đổi tên người dùng của bạn.
     email: Email
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Email này được dùng trong các commit bạn tạo để {$service} có thể liên kết chúng với tài khoản của bạn. Nếu không có, một địa chỉ giữ chỗ sẽ được dùng. Chỉ quản trị viên mới có thể thay đổi.
     change_name: Đổi tên
     name_changed: Tên của bạn đã được thay đổi.
     password: Mật khẩu
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: Tài khoản của bạn chỉ đăng nhập bằng {$service} nên không có mật khẩu để đổi. Quản trị viên có thể cấp mật khẩu cho bạn bằng cách đặt lại mật khẩu.
   setup:
     use_admin_secret: Dùng mã bí mật quản trị
     title: Thiết lập Sveltia CMS Additions
@@ -282,6 +318,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: Đã kết nối với kho mã nguồn “{$repo}” bằng GitHub App “{$app}”.
     connect_github: Kết nối với GitHub
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: Kết nối trang web này với kho mã nguồn “{$repo}” trên {$service} bằng hai tài khoản bot chỉ có quyền truy cập kho mã nguồn này, với tư cách cộng tác viên. Một tài khoản có quyền ghi, dành cho biên tập viên và quản trị viên, tài khoản còn lại có quyền đọc, dành cho người xem. Cả hai đều không được dùng xác thực hai yếu tố.
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: Đã kết nối với kho mã nguồn “{$repo}” trên {$url} bằng các tài khoản bot “{$editor}” và “{$viewer}”.
+    instance_url: URL máy chủ
+    repository: Kho mã nguồn
+    editor_bot: Bot biên tập viên
+    viewer_bot: Bot người xem
+    bot_username: Tên người dùng
+    bot_password: Mật khẩu
+    oauth_title: Ứng dụng OAuth (không bắt buộc)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: Để những người có tài khoản trên {$service} đăng nhập bằng tài khoản đó, hãy tạo một ứng dụng OAuth tại đó với URI chuyển hướng {$url}, rồi nhập ID ứng dụng khách và mã bí mật của nó.
+    oauth_client_id: ID ứng dụng khách
+    oauth_client_secret: Mã bí mật ứng dụng khách
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: Kết nối với {$service}
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: Kết nối trang web này với dự án “{$repo}” trên GitLab bằng hai mã truy cập, mỗi mã là mã truy cập dự án hoặc mã truy cập cá nhân của một tài khoản dịch vụ. Mã cho biên tập viên, dành cho biên tập viên và quản trị viên, cần vai trò Developer và phạm vi `api`. Mã cho người xem, dành cho người xem, cần vai trò Reporter cùng các phạm vi `read_api` và `self_rotate`. Dịch vụ sẽ tự xoay vòng cả hai mã.
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: Đã kết nối với dự án “{$repo}” trên {$url}.
+    project: Dự án
+    editor_token: Mã truy cập cho biên tập viên
+    viewer_token: Mã truy cập cho người xem
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: Để những người có tài khoản GitLab đăng nhập bằng tài khoản đó, hãy tạo một ứng dụng OAuth tại đó với các phạm vi `api` và `read_user` cùng URI chuyển hướng {$url}, rồi nhập ID ứng dụng và mã bí mật của nó.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: Bước {$step}/{$total}
     admin_exists: Đã có tài khoản quản trị.
@@ -341,12 +403,20 @@ additions:
     name: Tên
     username_description: Không thể thay đổi tên người dùng sau khi người dùng đã được thêm.
     email_optional: Email (không bắt buộc)
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Email này được dùng trong các commit mà người này tạo để {$service} có thể liên kết chúng với tài khoản của họ. Nếu không có, một địa chỉ giữ chỗ sẽ được dùng.
     role: Vai trò
     status: Trạng thái
     last_sign_in: Lần đăng nhập gần nhất
     sign_in_column: Đăng nhập
     methods:
       password: Mật khẩu
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: Liên kết qua email
+      # Shown for a user who has no way to sign in
+      none: Không có
     actions: Thao tác
     you: (bạn)
     never: Chưa bao giờ
@@ -407,14 +477,73 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Đã có Sveltia CMS Additions {$latest}. Bạn đang dùng phiên bản {$current}.
     release_notes: Ghi chú phát hành
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: Tên người dùng {$service} (không bắt buộc)
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: Khi có tên người dùng {$service}, người dùng sẽ đăng nhập bằng tài khoản {$service} đó thay vì mật khẩu.
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: '{$name} chỉ có thể đăng nhập bằng {$service} nên không thể xóa tên người dùng {$service} của họ. Hãy đặt lại mật khẩu trước để cấp cho họ mật khẩu đăng nhập.'
+    email_only: Đăng nhập bằng liên kết gửi qua email
+    email_only_description: Người dùng nhập địa chỉ email trên trang đăng nhập và nhận một liên kết, không cần mật khẩu tạm thời. Bạn vẫn có thể cấp mật khẩu cho họ sau bằng Đặt lại mật khẩu.
     adopt: Quản lý thủ công
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: Cho phép đăng nhập bằng {$service}
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: Người dùng đăng nhập bằng tài khoản {$service} và nhận mã truy cập {$service} riêng, nên các thay đổi của họ được commit dưới tên họ. Quản trị viên cần thêm họ trước, kèm tên người dùng {$service}, trừ khi có quy tắc đăng ký áp dụng cho họ.
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |
+        .input {$count :integer}
+        .match $count
+          1 {{ Một người dùng chỉ có thể đăng nhập bằng {$service} và sẽ không thể đăng nhập khi tính năng này bị tắt, cho đến khi bạn đặt lại mật khẩu của họ. }}
+          * {{ {$count} người dùng chỉ có thể đăng nhập bằng {$service} và sẽ không thể đăng nhập khi tính năng này bị tắt, cho đến khi bạn đặt lại mật khẩu của họ. }}
+      email: Cho phép đăng nhập bằng liên kết gửi qua email
+      email_description: Người dùng nhập tên người dùng hoặc địa chỉ email và nhận một liên kết giúp họ đăng nhập trong vòng 15 phút, trong cùng trình duyệt. Liên kết chỉ được gửi cho người dùng có địa chỉ email và không gửi cho người đang có mật khẩu tạm thời.
+      email_unavailable: Sveltia CMS Additions chưa thể gửi email. Trên Cloudflare, hãy đăng ký một tên miền với Email Service và thêm binding `send_email` có tên `EMAIL` vào Worker.
+      email_page_unsaved: Liên kết đăng nhập chỉ dẫn đến trang CMS đã lưu cài đặt đăng nhập, mỗi tên miền một trang. Hãy lưu cài đặt tại đây để liên kết có thể dẫn đến trang này.
+      email_only_page: Chỉ hiển thị liên kết qua email trên trang đăng nhập
+      email_only_page_description: Dành cho trang web mà mọi người đều đăng nhập bằng email. Trang đăng nhập chỉ yêu cầu địa chỉ email, bên dưới có liên kết đến biểu mẫu mật khẩu dành cho quản trị viên.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          1 {{ Một người dùng chỉ có thể đăng nhập bằng liên kết gửi qua email và sẽ không thể đăng nhập khi tính năng này bị tắt, cho đến khi bạn đặt lại mật khẩu của họ. }}
+          * {{ {$count} người dùng chỉ có thể đăng nhập bằng liên kết gửi qua email và sẽ không thể đăng nhập khi tính năng này bị tắt, cho đến khi bạn đặt lại mật khẩu của họ. }}
+      email_sender: Địa chỉ người gửi
+      email_sender_description: Email được gửi từ địa chỉ này, địa chỉ phải thuộc một tên miền đã được thiết lập để gửi email.
+      email_sender_name: Tên người gửi (không bắt buộc)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: Gửi email qua
+      email_api_key: Khóa API
+      email_api_key_description: Khóa API Resend có quyền gửi email, hoặc mã máy chủ Postmark. Khóa được mã hóa và sẽ không bao giờ được hiển thị lại.
+      email_api_key_saved: Đã lưu một khóa API. Chỉ nhập khóa mới nếu bạn muốn thay thế.
+      email_unavailable_providers: Sveltia CMS Additions chưa thể gửi email qua Cloudflare Email Service. Hãy đăng ký một tên miền với Email Service và thêm binding `send_email` có tên `EMAIL` vào Worker, hoặc chọn Resend hay Postmark rồi nhập khóa API.
+      send_test_email: Gửi email thử
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: Đã gửi email thử đến {$email}.
+      test_email_unsaved: Hãy lưu cài đặt đăng nhập trước khi gửi email thử.
       rules: Quy tắc đăng ký
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: Thành viên của tổ chức {$service} mà bạn nhập có thể đăng nhập mà không cần được thêm trước. Tài khoản của họ nhận vai trò bạn chọn và sẽ bị tắt nếu họ rời tổ chức, trừ khi bạn chuyển sang quản lý thủ công.
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: Tổ chức {$service}
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: Thành viên của nhóm {$service} mà bạn nhập có thể đăng nhập mà không cần được thêm trước. Tài khoản của họ nhận vai trò bạn chọn và sẽ bị tắt nếu họ rời nhóm, trừ khi bạn chuyển sang quản lý thủ công.
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: Nhóm {$service}
       add_rule: Thêm quy tắc
       # {$org} is the name of an organization on the Git host
       remove_rule: Gỡ bỏ quy tắc cho {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Gỡ bỏ quy tắc
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: Chỉ những thành viên công khai tư cách thành viên trong tổ chức này mới có thể đăng ký theo quy tắc này, vì bot biên tập viên không phải là thành viên của tổ chức. Hãy thêm bot vào tổ chức để mọi thành viên đều được đăng ký.
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: Không ai có thể đăng ký theo quy tắc này, vì Sveltia CMS Additions không thể xem ai thuộc nhóm này trên {$service}.
       save: Lưu cài đặt đăng nhập
       saved: Đã lưu cài đặt đăng nhập.
     domains_tab: Tên miền
@@ -437,6 +566,9 @@ additions:
       branch_bypassed: Bộ quy tắc đang bảo vệ nhánh “{$branch}”, nhưng ứng dụng có thể bỏ qua chúng, nên biên tập viên vẫn có thể force push lên nhánh hoặc xóa nhánh. Hãy gỡ ứng dụng khỏi danh sách bỏ qua của các bộ quy tắc đó.
       branch_unprotected: Không có bộ quy tắc nào bảo vệ nhánh “{$branch}” khỏi bị force push hoặc bị xóa, nên biên tập viên có thể viết lại lịch sử hoặc xóa nhánh. Hãy thêm một bộ quy tắc trong cài đặt kho mã nguồn để chặn cả hai, và đừng đưa ứng dụng vào danh sách bỏ qua của nó.
       repository_rules: Mở bộ quy tắc của kho mã nguồn
+      permissions_missing: Ứng dụng không thể đọc các check run và deployment mà những dịch vụ lưu trữ như Cloudflare Pages và Vercel dùng để báo bản xem trước triển khai, nên CMS không thể liên kết đến chúng. Trong cài đặt ứng dụng trên GitHub, hãy cấp cho ứng dụng quyền chỉ đọc đối với Checks và Deployments trong mục Repository permissions, rồi chấp nhận các quyền mới trong cài đặt của bản cài đặt.
+      app_permissions: Mở quyền của ứng dụng
+      installation_settings: Mở cài đặt của bản cài đặt
       private_key: Khóa riêng tư
       private_key_description: Để thay thế khóa riêng tư, hãy tạo khóa mới trong phần cài đặt ứng dụng trên GitHub, rồi tải lên tệp .pem vừa tải về. Sau đó, hãy xóa khóa cũ trên GitHub.
       app_settings: Mở cài đặt ứng dụng
@@ -449,6 +581,42 @@ additions:
       commit_author_user: Người thực hiện thay đổi
       commit_author_bot: GitHub App, ghi người thực hiện thay đổi là đồng tác giả
       commit_author_saved: Đã lưu tác giả commit.
+    connection_tab: Máy chủ Git
+    connection:
+      instance: Máy chủ
+      repository: Kho mã nguồn
+      bots: Tài khoản bot
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: “{$editor}” cho biên tập viên, “{$viewer}” cho người xem
+      oauth: Đăng nhập OAuth
+      oauth_on: Đã thiết lập
+      oauth_off: Chưa thiết lập
+      repository_tokens: Các mã truy cập mà dịch vụ cấp chỉ giới hạn trong kho mã nguồn này.
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: '{$service} không thể giới hạn mã truy cập trong một kho mã nguồn, vì vậy hãy chỉ cấp cho các tài khoản bot quyền truy cập kho mã nguồn này.'
+      statuses:
+        ok: Kết nối đang hoạt động.
+        not_connected: Dịch vụ chưa được kết nối. Hãy chạy trình hướng dẫn thiết lập từ trang đăng nhập bằng mã bí mật quản trị.
+        credentials_missing: Mật khẩu của các tài khoản bot đã bị mất khi mã bí mật quản trị được thay thế. Hãy nhập lại bên dưới.
+        credentials_rejected: Máy chủ Git không chấp nhận một tài khoản bot, chẳng hạn vì mật khẩu hoặc quyền truy cập kho mã nguồn của nó đã thay đổi, hoặc nó đã bật xác thực hai yếu tố, điều mà tài khoản bot không thể dùng. Hãy sửa tài khoản rồi chọn Kiểm tra lại, hoặc nhập lại các tài khoản bot bên dưới.
+        unreachable: Không thể kết nối với máy chủ Git. Vui lòng thử lại sau.
+      check_again: Kiểm tra lại
+      replace_title: Thay thế kết nối
+      replace_description: Hãy nhập lại các tài khoản bot, chẳng hạn sau khi đổi mật khẩu. Để trống các trường OAuth để giữ ứng dụng hiện tại, trừ khi bạn thay đổi URL máy chủ.
+      project: Dự án
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: “{$username}”, hết hạn ngày {$date}
+      # {$username} is the user the token belongs to
+      token_no_expiry: “{$username}”, không có ngày hết hạn
+      # {$branch} is the default branch
+      branch_not_writable: Mã truy cập của biên tập viên không thể push lên nhánh “{$branch}”. Trên GitLab, hãy cho phép vai trò Developer push lên nhánh này trong Settings → Repository → Protected branches của dự án.
+      replace_tokens_description: Hãy nhập lại các mã truy cập, chẳng hạn sau khi thu hồi một mã. Để trống các trường OAuth để giữ ứng dụng hiện tại, trừ khi bạn thay đổi URL máy chủ.
+      token_statuses:
+        credentials_missing: Các mã truy cập đã bị mất khi mã bí mật quản trị được thay thế. Hãy nhập lại bên dưới.
+        credentials_rejected: GitLab không chấp nhận một mã truy cập, chẳng hạn vì mã đã bị thu hồi, đã hết hạn hoặc mất vai trò. Hãy nhập lại các mã truy cập bên dưới.
+      remove_oauth: Gỡ bỏ ứng dụng OAuth
+      replace: Thay thế kết nối
+      replaced: Đã thay thế kết nối.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: Thông tin xác thực
@@ -457,6 +625,15 @@ additions:
     saved: Đã lưu thông tin xác thực.
     # {$service} is the service name, e.g. DeepL
     invalid_key: Khóa API cho {$service} có vẻ không đúng.
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: Nhật ký kiểm tra
+    date: Ngày
+    user: Người dùng
+    action: Thao tác
+    target: Đối tượng
+    details: Chi tiết
+    empty: Chưa có gì được ghi lại.
   error:
     unauthenticated: Phiên của bạn đã hết hạn. Vui lòng đăng nhập lại.
     wrong_admin_secret: Mã bí mật quản trị không đúng.
@@ -476,6 +653,8 @@ additions:
     current_origin_removed: Các tên miền được phép phải bao gồm trang web bạn đang sử dụng.
     forbidden: Chỉ quản trị viên mới có thể thực hiện thao tác này.
     invalid_credentials: Tên người dùng hoặc mật khẩu không đúng.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'Không thể lưu thông tin xác thực: {$detail}'
     user_disabled: Tài khoản này đã bị tắt. Hãy liên hệ quản trị viên để được trợ giúp.
     too_many_attempts: Quá nhiều lần thử. Vui lòng thử lại sau.
     wrong_password: Mật khẩu hiện tại không đúng.
@@ -483,7 +662,7 @@ additions:
     invalid_github_login: Đây không phải là tên người dùng GitHub hợp lệ.
     github_user_not_found: Không có người dùng GitHub nào có tên này.
     github_account_taken: Một người dùng khác đang đăng nhập bằng tài khoản GitHub này.
-    invalid_rules: Quy tắc đăng ký cần có tên tổ chức GitHub.
+    invalid_rules: Quy tắc đăng ký cần có tên tổ chức hoặc tên nhóm hợp lệ.
     invalid_rule_role: Quy tắc đăng ký chỉ có thể cấp vai trò biên tập viên hoặc người xem.
     rule_org_not_installed: GitHub App phải được cài đặt trên tổ chức của quy tắc đăng ký.
     not_invited: Bạn chưa có tài khoản tại đây. Hãy đề nghị quản trị viên thêm bạn.
@@ -497,9 +676,52 @@ additions:
     invalid_private_key: Tệp này không phải là khóa riêng tư hợp lệ.
     private_key_mismatch: GitHub không chấp nhận khóa riêng tư này cho ứng dụng. Hãy đảm bảo bạn đã tạo khóa trong phần cài đặt của ứng dụng.
     github_error: GitHub đã phản hồi với một lỗi. Vui lòng thử lại sau.
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: '{$provider} đã phản hồi với một lỗi. Vui lòng thử lại sau.'
+    invalid_provider_login: Đây không phải là tên người dùng {$provider} hợp lệ.
+    provider_user_not_found: Không có người dùng {$provider} nào có tên này.
+    provider_account_taken: Một người dùng khác đang đăng nhập bằng tài khoản {$provider} này.
+    rule_group_not_connected: Sveltia CMS Additions không thể xem ai thuộc nhóm của một quy tắc đăng ký trên {$provider}.
+    provider_not_set_up: Sveltia CMS Additions chưa được kết nối với {$provider}. Hãy đề nghị quản trị viên hoàn tất thiết lập.
+    provider_sign_in_unavailable: Đăng nhập bằng {$provider} cần có một ứng dụng OAuth. Trước tiên, hãy thêm ứng dụng vào kết nối trong mục Máy chủ Git.
+    invalid_url: Không có máy chủ Gitea hoặc Forgejo nào tại URL này. Hãy đảm bảo URL bắt đầu bằng `https://`.
+    invalid_repository: Kho mã nguồn phải có dạng `owner/name`.
+    invalid_bot_credentials: Máy chủ Git không chấp nhận tên người dùng và mật khẩu của một tài khoản bot. Tài khoản bot không thể dùng xác thực hai yếu tố.
+    repository_not_found: Một tài khoản bot không thể xem kho mã nguồn. Hãy thêm nó vào kho mã nguồn với tư cách cộng tác viên.
+    bot_is_admin: Tài khoản bot không được là quản trị viên của kho mã nguồn. Hãy chỉ cấp quyền ghi cho bot biên tập viên và quyền đọc cho bot người xem.
+    bot_cannot_write: Bot biên tập viên cần có quyền ghi vào kho mã nguồn.
+    bot_can_write: Bot người xem chỉ được có quyền đọc kho mã nguồn.
+    same_bot: Biên tập viên và người xem mỗi bên cần một tài khoản bot riêng.
+    provider_connection_exists: Sveltia CMS Additions đã được kết nối với máy chủ Git này.
+    tokens_pending: Các mã truy cập của những tài khoản bot hiện tại chưa được thu hồi hết. Vui lòng thử lại sau.
+    invalid_token: GitLab không chấp nhận một trong các mã truy cập, hoặc mã đã hết hạn hay bị thu hồi.
+    token_scope_missing: Mã truy cập của biên tập viên cần phạm vi `api`, còn mã của người xem cần các phạm vi `read_api` và `self_rotate`.
+    token_cannot_write: Mã truy cập của biên tập viên cần vai trò Developer trong dự án.
+    token_can_write: Mã truy cập của người xem cần vai trò Reporter trong dự án.
+    token_is_maintainer: Mã truy cập không được có vai trò Maintainer hoặc Owner. Hãy cấp vai trò Developer cho mã của biên tập viên và vai trò Reporter cho mã của người xem.
+    project_not_found: Một mã truy cập không thể xem dự án. Hãy kiểm tra đường dẫn dự án và vai trò của mã trong dự án.
+    same_token: Biên tập viên và người xem mỗi bên cần một mã truy cập riêng, thuộc những người dùng khác nhau.
     data_key_locked: Không thể sử dụng Sveltia CMS Additions cho đến khi quản trị viên hoàn tất việc thay đổi mã bí mật quản trị.
     not_configured: Sveltia CMS Additions chưa được cấu hình đúng cách. Hãy liên hệ quản trị viên để được trợ giúp.
     origin_not_allowed: Trang web này không được phép sử dụng Sveltia CMS Additions. Hãy đề nghị quản trị viên thêm trang web vào danh sách tên miền được phép.
+    provider_mismatch: Sveltia CMS Additions được kết nối với một máy chủ Git khác với máy chủ mà trang web này đang dùng. Hãy đề nghị quản trị viên kiểm tra cấu hình.
+    invalid_grant: Liên kết đăng nhập này không còn dùng được vì đã hết hạn hoặc đã được sử dụng. Hãy yêu cầu liên kết mới.
+    invalid_email_code: Mã không đúng. Hãy kiểm tra mã trong email và thử lại.
+    invalid_redirect_uri: Trang web này không thể nhận liên kết đăng nhập qua email. Hãy đề nghị quản trị viên thêm tên miền của trang vào danh sách tên miền được phép mà không dùng ký tự đại diện.
+    unknown_cms_page: Liên kết đăng nhập chưa thể dẫn đến trang này. Hãy đề nghị quản trị viên lưu cài đặt đăng nhập một lần từ trang này.
+    email_sign_in_unavailable: Đăng nhập bằng liên kết gửi qua email cần có địa chỉ người gửi, và Sveltia CMS Additions phải gửi được email.
+    invalid_email_sender: Địa chỉ người gửi không hợp lệ, hoặc tên người gửi dài hơn 100 ký tự hay có nhiều hơn một dòng.
+    email_unavailable: Chưa thể gửi email. Trước tiên, hãy lưu địa chỉ người gửi và đảm bảo Sveltia CMS Additions có thể gửi email.
+    no_email: Tài khoản của bạn không có địa chỉ email để nhận email thử.
+    email_sender_not_verified: Tên miền của địa chỉ người gửi chưa được thiết lập để gửi email. Hãy đăng ký nó với Cloudflare Email Service hoặc xác minh nó với nhà cung cấp email.
+    email_recipient_not_allowed: Không thể gửi email đến địa chỉ này. Với gói Cloudflare Workers Free, chỉ các địa chỉ nhận đã được xác minh mới nhận được email.
+    email_recipient_suppressed: Email không được gửi đến địa chỉ này vì các email trước đó đã bị trả lại hoặc bị đánh dấu là thư rác.
+    email_rate_limited: Đã gửi quá nhiều email. Vui lòng thử lại sau.
+    email_send_failed: Không thể gửi email. Vui lòng thử lại sau.
+    email_api_key_rejected: Nhà cung cấp email không chấp nhận khóa API. Hãy đảm bảo khóa đúng và có quyền gửi email.
+    email_api_key_required: Hãy nhập khóa API của nhà cung cấp email.
+    invalid_email_api_key: Khóa API không hợp lệ. Hãy dán lại, không kèm ký tự xuống dòng.
+    invalid_email_provider: Nhà cung cấp email này không được hỗ trợ.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Mật khẩu của bạn đã được đặt lại. Hãy đăng nhập bằng tên người dùng và mật khẩu tạm thời mà quản trị viên đã cung cấp, sau đó chọn mật khẩu mới.
     # {$url} is the URL of the service
@@ -530,6 +752,45 @@ additions:
     save: Lưu
     delete_confirmation: Xóa bình luận này? Thao tác này không thể hoàn tác.
     send_failed: Không thể gửi bình luận.
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: Lên lịch
+    reschedule: Đổi lịch
+    dialog_title: Lên lịch xuất bản
+    dialog_description: Bài viết sẽ được xuất bản vào thời điểm bạn chọn, kể cả khi không ai mở CMS. Nếu bài viết được lưu lại trước lúc đó, phiên bản mới sẽ thay thế.
+    deletion_dialog_title: Lên lịch xóa
+    deletion_dialog_description: Bài viết sẽ bị xóa vào thời điểm bạn chọn, kể cả khi không ai mở CMS.
+    deletion_no_hooks: Các event hook dành cho việc hủy xuất bản sẽ không chạy khi việc xóa được thực hiện theo lịch.
+    publish_at: Xuất bản lúc
+    time_in_past: Hãy chọn một thời điểm trong tương lai.
+    # {$field} is the label of the entry’s date field
+    set_date: Đặt {$field} thành thời điểm xuất bản
+    date_not_saved: Bài viết đã được lên lịch nhưng không thể lưu ngày của nó. Hãy sửa lỗi mà trình soạn thảo báo rồi lưu lại.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: Hủy lịch và chuyển
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: Bài viết này đã được lên lịch xuất bản. Chuyển nó sang {$status} sẽ hủy lịch.
+    move_and_unschedule: Chuyển và hủy lịch
+    unschedule: Hủy lịch
+    no_hooks: Các event hook dành cho việc xuất bản sẽ không chạy khi bài viết được xuất bản theo lịch.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: Đã lên lịch vào {$date}
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: Do {$name} lên lịch
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: Đã lên lịch
+      outdated: Lịch đã lỗi thời
+      failed: Lịch không thành công
+      held: Lịch đang tạm hoãn
+      deletion_scheduled: Đã lên lịch xóa
+    outdated_description: Bài viết đã thay đổi kể từ khi được lên lịch. Hãy lên lịch lại để xuất bản phiên bản này.
+    failed_description: Không thể xuất bản bài viết theo lịch. Hãy lên lịch lại hoặc xuất bản ngay.
+    held_description: Bài viết chưa được xuất bản vì người lên lịch không còn quyền xuất bản bài viết. Hãy lên lịch lại hoặc xuất bản ngay.
+    deletion_outdated_description: Nội dung cần xóa đã thay đổi kể từ khi được lên lịch. Hãy lên lịch lại để thực hiện với phiên bản này.
+    deletion_failed_description: Không thể thực hiện việc xóa theo lịch. Hãy lên lịch lại hoặc xóa bài viết ngay.
+    deletion_held_description: Việc xóa chưa được thực hiện vì người lên lịch không còn quyền xóa bài viết. Hãy lên lịch lại hoặc xóa bài viết ngay.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -677,6 +938,19 @@ bluesky: Theo dõi chúng tôi trên Bluesky
 update_available: Đã có phiên bản mới của Sveltia CMS.
 update_now: Cập nhật ngay
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: Bạn đang ngoại tuyến. Bạn có thể tiếp tục chỉnh sửa, nhưng chỉ lưu được các thay đổi khi đã trực tuyến trở lại.
+  # With the local backend, which saves the changes to the user’s device
+  local: Bạn đang ngoại tuyến. Các tính năng cần kết nối Internet không khả dụng.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: Bạn đang ngoại tuyến. Nội dung là từ lần truy cập trước, và chỉ lưu được các thay đổi khi bạn trực tuyến trở lại.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: Đang kết nối lại với {$service}…
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: Không thể kết nối với {$service}. Nội dung là từ lần truy cập trước, và hiện chưa thể lưu các thay đổi.
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -698,6 +972,8 @@ asset_library: Thư viện tệp
 collections: Chuyên mục
 entries: Bài viết
 files: Tệp
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: Thanh bên
 
 # Asset location selector: option group labels
 asset_location:
@@ -705,6 +981,8 @@ asset_location:
   repository: Kho lưu trữ nội bộ
   external: Nguồn bên ngoài
   stock_photos: Ảnh stock
+  # Ways to create an image, such as a QR code
+  new_image: Ảnh mới
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -837,6 +1115,8 @@ video: Video
 audio: Âm thanh
 document: Tài liệu
 other: Khác
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: Chưa được dùng trong bài viết
 
 # Toolbar toggles: show/hide panels
 show_assets: Hiển thị tệp
@@ -888,7 +1168,10 @@ readonly_cms: CMS đang ở chế độ chỉ đọc. Bạn có thể xem nội 
 readonly_collection: Chuyên mục này ở chế độ chỉ đọc. Bạn có thể xem nội dung nhưng không thể thực hiện bất kỳ thay đổi nào.
 readonly_entry: Bài viết này ở chế độ chỉ đọc. Bạn có thể xem nhưng không thể thực hiện bất kỳ thay đổi nào.
 readonly_asset_folder: Thư mục này ở chế độ chỉ đọc. Bạn có thể xem các tệp trong đó nhưng không thể thực hiện bất kỳ thay đổi nào.
+readonly_asset_library: Thư viện tệp ở chế độ chỉ đọc. Bạn có thể xem tệp nhưng không thể thực hiện bất kỳ thay đổi nào. Bạn vẫn có thể tải tệp lên khi chỉnh sửa bài viết.
 readonly_branch: Bạn không có quyền push lên nhánh “{$branch}”. Bạn có thể xem nội dung này nhưng không thể thực hiện bất kỳ thay đổi nào.
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: Không thể chỉnh sửa chuyên mục này cho đến khi bạn trực tuyến trở lại, vì các bản nháp của nó không có sẵn khi ngoại tuyến.
 readonly_role: Bạn chỉ có quyền xem. Bạn có thể xem nội dung và tệp nhưng không thể thực hiện bất kỳ thay đổi nào.
 readonly_reference: Bài viết ở chế độ chỉ đọc nên không thể gỡ bỏ tham chiếu.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -958,6 +1241,84 @@ no_entries_found: Không tìm thấy bài viết nào.
 # Upload dialog: title and button label
 upload_assets: Tải tệp lên
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: Tạo ảnh
+  # Label of the New button in the Asset Library for screen readers
+  button: Ảnh mới
+  # Label of the list of the ways to create an image
+  methods_label: Cách tạo
+  # Ways to create an image
+  methods:
+    qr_code: Mã QR
+    camera: Máy ảnh
+    screenshot: Ảnh chụp màn hình
+    ai: AI
+  # Label of the list of the file formats on each panel
+  format: Định dạng
+  # QR Code panel
+  qr_code:
+    text: 'Nhập văn bản hoặc URL cho mã QR:'
+    generate: Tạo
+    preview: Xem trước mã QR
+    generated: Mã QR đã sẵn sàng.
+    error:
+      too_long: Văn bản quá dài đối với một mã QR. Vui lòng rút ngắn và thử lại.
+      failed: Không thể tạo mã QR. Vui lòng thử lại sau.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: Chụp lại
+    edit: Chỉnh sửa ảnh
+    preview: Xem trước ảnh
+  # Camera panel
+  camera:
+    requesting: Nếu trình duyệt hỏi, hãy cho phép CMS sử dụng máy ảnh của bạn.
+    live: Máy ảnh trực tiếp
+    take: Chụp ảnh
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: Chuyển sang camera trước
+    switch_to_back: Chuyển sang camera sau
+    # Button to switch to another camera connected to a computer
+    switch: Đổi máy ảnh
+    error:
+      denied: CMS không được phép sử dụng máy ảnh của bạn. Hãy cho phép trong cài đặt trình duyệt hoặc thiết bị rồi thử lại.
+      not_found: Không tìm thấy máy ảnh nào. Hãy kết nối một máy ảnh và thử lại.
+      in_use: Không thể khởi động máy ảnh. Có thể một ứng dụng khác đang sử dụng nó.
+      failed: Không thể chụp ảnh. Vui lòng thử lại.
+  # Screenshot panel
+  screen:
+    instruction: Chọn một màn hình, cửa sổ hoặc thẻ, rồi chụp ảnh màn hình.
+    requesting: Chọn nội dung cần chia sẻ trong hộp thoại của trình duyệt.
+    live: Màn hình trực tiếp
+    take: Chụp màn hình
+    error:
+      denied: Trình duyệt của bạn không được phép ghi lại màn hình. Hãy cho phép trong cài đặt thiết bị rồi thử lại.
+      not_found: Không tìm thấy gì để chụp.
+      in_use: Không thể chụp màn hình, cửa sổ hoặc thẻ đã chọn. Vui lòng chọn mục khác.
+      failed: Không thể chụp màn hình. Vui lòng thử lại.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: Mô hình
+    # Placeholder of the text box
+    prompt: Mô tả ảnh bạn muốn
+    generate: Tạo
+    generate_again: Tạo lại
+    generating: Đang tạo ảnh… Quá trình này có thể mất vài phút.
+    generated: Ảnh đã sẵn sàng.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: Đăng ký <a {$homeHref}>{$service}</a> và nhập <a {$apiKeyHref}>khóa API của bạn</a> tại đây để tạo ảnh. Dịch vụ sẽ tính phí cho mỗi ảnh.
+    # {$service} is the service name
+    error:
+      blocked: Không thể tạo ảnh vì {$service} cho rằng yêu cầu không an toàn hoặc không được phép. Vui lòng thay đổi mô tả và thử lại.
+      invalid_key: '{$service} không chấp nhận khóa API của bạn. Vui lòng nhập khóa khác.'
+      quota: Tài khoản {$service} của bạn đã đạt giới hạn hoặc hết tín dụng. Hãy kiểm tra tài khoản hoặc thử lại sau.
+      no_image: Mô hình không trả về ảnh nào. Vui lòng mô tả ảnh trông như thế nào và thử lại.
+      failed: Không thể tạo ảnh. Vui lòng thử lại sau.
+
 # New Folder button and dialog in the Asset Library
 new_folder: Thư mục mới
 new_folder_name: Tên thư mục
@@ -1005,6 +1366,10 @@ deleting_folder_failed: Không thể xóa thư mục.
 # are listed at once
 external_assets_truncated: Dịch vụ có quá nhiều tệp nên không thể liệt kê hết. Một số tệp đã bị bỏ qua.
 
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: Không thể kiểm tra tệp nào đang được dùng trong bài viết, vì vậy không có tệp nào được hiển thị là chưa dùng.
+
 # Edit options menu: button and item labels
 edit_options: Chỉnh sửa tùy chọn
 show_edit_options: Hiển thị tùy chọn chỉnh sửa
@@ -1014,6 +1379,34 @@ copy_options: Tùy chọn sao chép
 edit_asset: Chỉnh sửa tệp
 # {$name} is the selected asset name
 edit_x: Chỉnh sửa {$name}
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: Không thể chỉnh sửa ảnh này. Có thể đây là ảnh động, ảnh bị hỏng hoặc ở định dạng không được hỗ trợ.
+  save_failed: Không thể tạo ảnh đã chỉnh sửa.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: Vùng cắt
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'Ngang: {$x}, dọc: {$y}'
+  rotation: Xoay
+  # Accessible label of the floating toolbar
+  tools: Công cụ chỉnh sửa ảnh
+  aspect_ratio: Tỷ lệ khung hình
+  # Aspect ratio option that allows any ratio
+  freeform: Tự do
+  width: Chiều rộng
+  height: Chiều cao
+  swap: Hoán đổi chiều rộng và chiều cao
+  lock_ratio: Khóa tỷ lệ khung hình
+  # Button that undoes all the changes made in the dialog
+  reset: Đặt lại
+  # Button that removes the part of the image outside the crop area
+  crop: Cắt
+  zoom: Thu phóng
+  fit_to_screen: Vừa màn hình
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: Di chuyển
@@ -1400,8 +1793,10 @@ uploading_files_failed: Tải lên không thành công.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: Xóa không thành công.
 renaming_asset_failed: Đổi tên không thành công.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: Lưu không thành công.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: Không thể tải tệp xuống.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1541,11 +1936,31 @@ content_editor: Biên tập nội dung
 restore_backup_title: Khôi phục bản nháp
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: Bài viết này có một bản sao lưu lúc {$datetime}. Bạn có muốn khôi phục bản nháp này không?
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: Cấu hình CMS đã thay đổi kể từ khi bản nháp này được tạo, vì vậy một phần nội dung có thể bị thiếu hoặc không còn khớp với các trường. Vui lòng xem lại bài viết trước khi lưu.
 
 # Draft backup notifications
 draft_backup_saved: Đã lưu bản sao lưu của bản nháp.
 draft_backup_restored: Đã khôi phục bản sao lưu của bản nháp.
 draft_backup_deleted: Đã xóa bản sao lưu của bản nháp.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: Bản nháp chưa lưu
+  saved_entries: Bài viết đã lưu
+  # Title of a draft without one
+  untitled: Không có tiêu đề
+  # Badge
+  not_saved: Chưa lưu
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'Chỉnh sửa lần cuối: {$datetime}. Bản nháp này chỉ được lưu trong trình duyệt này.'
+  # Button and dialog title
+  discard: Hủy bản nháp
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: Hủy bản nháp “{$name}”
+  # {$name} is the draft’s title
+  confirm_discarding: Bạn có chắc chắn muốn hủy bản nháp “{$name}” không? Bản nháp sẽ bị xóa khỏi trình duyệt này và không thể khôi phục.
 
 # Editor toolbar actions
 cancel_editing: Hủy chỉnh sửa
@@ -1589,6 +2004,11 @@ switch_locale: Chuyển ngôn ngữ
 locale_content_disabled_short: (đã tắt)
 locale_content_error_short: (lỗi)
 
+# Field group tabs in the editor
+field_groups: Nhóm trường
+# Short status indicator appended to field group names
+field_group_error_short: (lỗi)
+
 # Pane labels
 edit: Chỉnh sửa
 preview: Xem trước
@@ -1625,6 +2045,14 @@ field_options: Tùy chọn trường
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Loại trường không được hỗ trợ: {$name}'
+
+# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: Thẻ {$tag} ở dòng {$line} chưa được đóng. Điều này có thể làm hỏng trang web của bạn.
+  unopened_tag: Thẻ {$tag} ở dòng {$line} không có thẻ mở. Điều này có thể làm hỏng trang web của bạn.
+  split_tag: Thẻ {$tag} ở dòng {$line} và thẻ đóng của nó không nằm trong cùng một đoạn văn, mục danh sách hoặc khối trích dẫn. Hãy đặt mỗi thẻ trên một dòng riêng, ở cùng một nơi. Điều này có thể làm hỏng trang web của bạn.
+  unreadable: Không thể đọc cú pháp MDX ở dòng {$line}. Điều này có thể làm hỏng trang web của bạn.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -1854,10 +2282,115 @@ entry_sidebar:
     fetch_failed: Không tải được lịch sử.
     no_history: Không tìm thấy lịch sử.
 
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: Các bản sửa đổi của “{$title}”
+    title_untitled: Bản sửa đổi
+    # Label of the slider that selects a revision
+    slider_label: Bản sửa đổi
+    from: Từ
+    to: Đến
+    previous: Trước
+    next: Sau
+    compare_two: So sánh hai bản sửa đổi bất kỳ
+    current: Bản sửa đổi hiện tại
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: Thay đổi chưa lưu
+    unsaved_description: Các chỉnh sửa của bạn chưa được lưu
+    restore: Khôi phục bản sửa đổi này
+    restore_from: Khôi phục bản sửa đổi ở mục “Từ”
+    show_unchanged: Hiển thị các trường không thay đổi
+    loading: Đang tải bản sửa đổi…
+    fetch_failed: Không tải được bản sửa đổi.
+    first_revision: Đây là bản sửa đổi đầu tiên của bài viết.
+    no_changes: Không có thay đổi nào trong các trường.
+    deleted: Bài viết không tồn tại trong bản sửa đổi này.
+    unparsable: Không thể đọc các tệp của bản sửa đổi này bằng cấu hình hiện tại, vì vậy văn bản của chúng được so sánh thay thế.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: Không còn trong cấu hình
+    kept_notice: 'Các trường sau được thêm vào sau bản sửa đổi này, vì vậy khi khôi phục, giá trị hiện tại của chúng được giữ nguyên: {$fields}'
+    unconverted_notice: 'Các trường sau đã đổi loại kể từ bản sửa đổi này, vì vậy khi khôi phục, giá trị hiện tại của chúng được giữ nguyên: {$fields}'
+    dropped_notice: 'Hiện không trường nào chứa các giá trị sau, vì vậy khi khôi phục bản sửa đổi, chúng sẽ bị bỏ qua: {$fields}'
+    confirm_title: Khôi phục bản sửa đổi
+    confirm_message: Khôi phục bản sửa đổi này sẽ thay thế các thay đổi chưa lưu mà bạn đã thực hiện với bài viết.
+    restored: Đã khôi phục bản sửa đổi. Hãy lưu bài viết để giữ lại.
+
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: Được liên kết từ
     no_entries: Không có bài viết nào liên kết đến bài viết này.
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: Trợ lý AI
+    # aria-label of the list of messages
+    messages: Tin nhắn
+    empty: Hãy hỏi mô hình AI về bài viết này, hoặc nhờ nó xem xét và soạn nội dung cho bạn.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: Tóm tắt bài viết này.
+      proofread: Đọc soát lỗi bài viết này.
+      title: Gợi ý một tiêu đề hay hơn cho bài viết này.
+      description: Viết một mô tả ngắn về bài viết này cho công cụ tìm kiếm.
+    message_label: Tin nhắn
+    placeholder: Hỏi về bài viết này
+    send: Gửi
+    stop: Dừng
+    thinking: Đang suy nghĩ…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: Bài viết này
+    entry_context_with_locale: Bài viết này ({$locale})
+    include_entry: Chia sẻ bài viết này với mô hình AI
+    select_model: Chọn mô hình
+    error: Mô hình AI không thể trả lời.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: Tệp đính kèm
+      attach: Đính kèm ảnh hoặc tệp văn bản
+      # {$name} is the file name
+      remove: Gỡ bỏ {$name}
+      reading: Đang đọc tệp…
+      vision_needed: Mô hình AI đã chọn không xem được ảnh. Hãy chọn mô hình khác hoặc gỡ bỏ ảnh.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: Không thể đính kèm {$name} vì đây không phải là ảnh hay tệp văn bản UTF-8.
+        too_large: '{$name} quá lớn nên không thể đính kèm.'
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            * {{ Không thể đính kèm {$name} vì mỗi tin nhắn chỉ được có tối đa {$count} tệp. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: Thay đổi được đề xuất
+      # Shown while the AI model is writing the changes
+      preparing: Đang soạn các thay đổi…
+      apply_all: Áp dụng tất cả
+      apply: Áp dụng
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: Vẫn áp dụng
+      undo: Hoàn tác
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: Vẫn hoàn tác
+      applied: Đã áp dụng
+      discarded: Đã bỏ qua
+      # Captions of the current and new values of a field
+      before: Trước
+      after: Sau
+      empty: (Trống)
+      changed: Trường này đã thay đổi kể từ đó.
+      unreadable: Không thể đọc một số thay đổi được đề xuất. Hãy yêu cầu mô hình AI đề xuất lại.
+      problems:
+        not_editable: Không thể thay đổi trường này tại đây.
+        invalid_value: Giá trị được đề xuất không phù hợp với trường này.
+        list_changed: Mục danh sách chứa trường này đã bị di chuyển hoặc gỡ bỏ.
+        partial: Giá trị này quá dài nên mô hình AI chưa xem được toàn bộ, vì vậy áp dụng thay đổi sẽ làm mất phần còn lại.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: Đăng ký <a {$homeHref}>{$service}</a> và nhập <a {$apiKeyHref}>khóa API của bạn</a> tại đây để trò chuyện với mô hình AI về các bài viết của bạn.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: Nhập khóa API {$service} của bạn tại đây để trò chuyện với mô hình AI về các bài viết của bạn.
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -1870,12 +2403,18 @@ entry_sidebar:
 save_progress:
   preparing: 'Đang chuẩn bị tệp: {$done}/{$total}'
   committing: 'Đang lưu lên {$service}: {$done} trong số khoảng {$total} commit'
+  retrying: Máy chủ đang bận. Đang chờ để thử lại…
 
 # Entry save error dialog
 saving_entry:
   error:
     title: Lỗi
     description: Đã xảy ra lỗi khi lưu bài viết. Vui lòng thử lại sau.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: Bạn đang ngoại tuyến. Các thay đổi của bạn vẫn còn trong trình soạn thảo, nên bạn có thể lưu khi đã trực tuyến trở lại.
+    unreachable: Không thể kết nối với máy chủ. Các thay đổi của bạn vẫn còn trong trình soạn thảo. Hãy kiểm tra kết nối Internet và lưu lại.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -1970,6 +2509,59 @@ location: Vị trí
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: Bản đồ hiển thị vĩ độ {$latitude}, kinh độ {$longitude}
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: Tạo bằng AI
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: Tạo {$property} bằng AI
+  # Button filling in every property that’s still empty
+  generate_all: Tạo tất cả bằng AI
+  failed: Không thể phân tích ảnh.
+  image_unavailable: Không thể tải ảnh.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: Không thể tạo văn bản.
+
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: Ghi nguồn
+  source: Nguồn
+  alt: Văn bản thay thế
+  edit: Chỉnh sửa siêu dữ liệu
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: Chỉ giữ lại văn bản và liên kết.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: Văn bản thay thế ({$locale})
+  description: Mô tả
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: Mô tả ({$locale})
+  license: Giấy phép
+  license_name: Tên giấy phép
+  license_url: URL giấy phép
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: Tiêu điểm
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: Nhấp vào ảnh để đặt phần cần giữ trong khung hình khi ảnh bị cắt.
+  focal_point_reset: Đặt lại về giữa
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: '{$x}% từ bên trái, {$y}% từ trên xuống'
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: Thẻ
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: Thẻ mới
+  add_tag: Thêm thẻ
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: Xóa phần ghi nguồn, thẻ và siêu dữ liệu khác
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2110,6 +2702,9 @@ assets_dialog:
     .match $count
       *   {{ Đã chọn {$count} thư mục }}
   no_subfolders: Thư mục này không có thư mục con.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: Các tệp tải lên tại đây được lưu vào {$path}.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: Hãy điền các trường mà vị trí này phụ thuộc vào để duyệt và tải lên tệp.
 
@@ -2135,6 +2730,16 @@ assets_dialog:
   enter_url: Nhập URL
   enter_file_url: 'Nhập URL của tệp:'
   enter_image_url: 'Nhập URL của ảnh:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: Lấy tệp nếu được
+  retrieving_url: Đang lấy tệp…
+  retrieve_url_error:
+    network: Không thể lấy tệp, có lẽ vì máy chủ chứa tệp không cho phép. Bạn vẫn có thể chèn nguyên URL, hoặc tải tệp xuống rồi tải lên.
+    http: Máy chủ trả về lỗi. Hãy kiểm tra URL và thử lại, hoặc chèn nguyên URL.
+    image_type: URL không trỏ đến một ảnh.
+    file_type: URL trỏ đến một trang web, không phải tệp.
+    size: Tệp vượt quá dung lượng cho phép.
+    timeout: Máy chủ phản hồi quá lâu. Vui lòng thử lại sau hoặc chèn nguyên URL.
 
   # Large file warning dialog
   large_file:
@@ -2196,6 +2801,57 @@ editor_components:
   link: Liên kết
   caption: Chú thích
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: Nguồn
+  alt: Văn bản thay thế
+  title: Tiêu đề
+  caption: Chú thích
+  description: Mô tả
+  credit: Ghi nguồn
+  width: Chiều rộng
+  height: Chiều cao
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: Tiêu điểm
+  # When the photo was taken
+  created_date: Ngày tạo
+  # GPS coordinates of where the photo was taken
+  latitude: Vĩ độ
+  longitude: Kinh độ
+  link: Liên kết
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: Lớp CSS
+
+# SEO field: labels of the properties
+seo_properties:
+  title: Tiêu đề
+  description: Mô tả
+  # Image shown when the page is shared on social media
+  image: Ảnh
+  canonical: URL chính tắc
+  # Whether to add the `noindex` directive to the page
+  noindex: Ẩn khỏi công cụ tìm kiếm
+  keywords: Từ khóa
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} trên {$min}–{$max} ký tự'
+  status:
+    empty: Chưa nhập
+    too_short: Quá ngắn
+    slightly_short: Hơi ngắn
+    good: Độ dài phù hợp
+    slightly_long: Hơi dài
+    too_long: Quá dài
+
+# SEO field: preview of a search result
+seo_preview:
+  label: Xem trước kết quả tìm kiếm
+  noindex: Trang này bị ẩn khỏi công cụ tìm kiếm.
+  no_title: Không có tiêu đề
+  no_description: Không có mô tả
+
 # Key-Value field: column headers and validation
 key_value:
   key: Khóa
@@ -2255,6 +2911,10 @@ cloud_storage:
       description: Sau khi đăng nhập, nhấp vào nút Đăng nhập lần nữa để tiếp tục.
     auth_key_label: Khóa API bí mật
     open_library: Mở Cloudinary
+
+  imagekit:
+    iframe_title: Thư viện phương tiện ImageKit
+    open_library: Mở ImageKit
 
   uploadcare:
     auth_key_label: Khóa API bí mật
@@ -2318,12 +2978,19 @@ config:
     unsupported_deprecated_backend: Dịch vụ {$name} đã lỗi thời và <a>không được Sveltia CMS hỗ trợ</a>.
     unsupported_custom_backend: Sveltia CMS <a>không hỗ trợ các dịch vụ tùy chỉnh</a>.
     unsupported_backend_suggestion: Thay vào đó, hãy sử dụng một trong các <a>dịch vụ được hỗ trợ</a>.
+    git_gateway_alternative: Nếu bạn cần quản lý người dùng, hãy dùng <a>Sveltia CMS Additions</a>.
     missing_repository: Chưa xác định kho mã nguồn.
     invalid_repository: Kho mã nguồn được cấu hình không hợp lệ. Giá trị phải có định dạng “chủ sở hữu/repo”.
     # Don’t localize `api_root`
     missing_api_root: Tùy chọn `api_root` chưa được xác định. Tùy chọn này là bắt buộc đối với dịch vụ Forgejo.
     invalid_root_dir: Thư mục gốc không hợp lệ. Giá trị phải là một đường dẫn bên trong kho mã nguồn và không chứa “..”.
     invalid_root_dir_branch: Không thể dùng thư mục gốc trong tên nhánh của các chế độ xuất bản `editorial_workflow` và `preview`. Không phần nào trong đường dẫn được bắt đầu bằng dấu chấm, kết thúc bằng “.lock” hoặc chứa dấu cách hay ký tự đặc biệt như dấu hai chấm hoặc dấu sao.
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: Tùy chọn `private_config` không hợp lệ. Giá trị phải là đường dẫn đến một tệp YAML, TOML hoặc JSON trong kho mã nguồn, chẳng hạn `.sveltia/config.yml`.
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: Không tìm thấy tệp cấu hình riêng tư “{$path}”. Hãy kiểm tra tùy chọn `private_config` và đảm bảo bạn có quyền truy cập kho mã nguồn.
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: Không thể phân tích cú pháp tệp cấu hình riêng tư “{$path}”.
     path_outside_root_dir: Đường dẫn “{$path}” dẫn ra ngoài thư mục gốc, nơi CMS không thể liệt kê tệp.
     oauth_implicit_flow: Sveltia CMS không hỗ trợ phương thức xác thực đã cấu hình (Implicit Flow). Hãy sử dụng <a>phương thức xác thực khác</a>.
     github_pkce_unsupported: Xác thực PKCE chưa được hỗ trợ do các hạn chế của GitHub. Thay vào đó, hãy sử dụng <a>phương thức xác thực khác</a>.
@@ -2348,6 +3015,14 @@ config:
     invalid_url_option: Tùy chọn `{$option}` được đặt thành `{$url}`, nhưng giá trị phải là URL tuyệt đối bắt đầu bằng `https://` hoặc `http://`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: Tùy chọn `stages` của `publish_mode` phải bắt đầu bằng `draft` và liệt kê các giai đoạn theo thứ tự `draft`, `pending_review`, `pending_publish`, không lặp lại giai đoạn nào.
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: Tùy chọn `ai_providers` của nhà cung cấp “{$provider}” có URL `{$url}`, nhưng đó phải là URL tuyệt đối bắt đầu bằng `https://` hoặc `http://`.
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: Mô hình “{$model}” của nhà cung cấp “{$provider}” trong tùy chọn `ai_providers` không có điểm cuối. Hãy thêm tùy chọn `url` cho mô hình hoặc nhà cung cấp.
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: Nhà cung cấp `customendpoint` trong tùy chọn `ai_providers` phải có tùy chọn `name`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: Có nhiều nhà cung cấp trong tùy chọn `ai_providers` cùng tên “{$provider}”. Mỗi nhà cung cấp phải có tên duy nhất.
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: Tùy chọn `i18n.locales` phải liệt kê ít nhất một ngôn ngữ.
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2396,6 +3071,12 @@ config:
     invalid_filter_no_condition: Tùy chọn `filter` phải có tùy chọn `value` hoặc `pattern` để so khớp bài viết.
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: Tùy chọn `{$option}` tham chiếu đến `{$name}`, nhưng không có trường nào như vậy được xác định.
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: Bộ trường “{$name}” được đưa vào nhưng không được xác định trong tùy chọn `fieldsets`.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'Bộ trường không thể chứa chính nó, dù trực tiếp hay thông qua bộ trường khác: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: Không thể đưa bộ trường “{$fieldset}” vào tùy chọn `types`, vì trường `{$name}` của nó không phải là trường Object có tùy chọn `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: Tùy chọn `thumbnail` tham chiếu đến `{$name}`, nhưng đó phải là trường Image hoặc File, không phải trường `{$widget}`.
     # Don’t localize `inline` or `multiple`
@@ -2444,10 +3125,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: Tên tệp `{$name}` trong chuyên mục không hợp lệ. Tên không được chứa ký tự đặc biệt.
     duplicate_collection_file_name: Tên tệp `{$name}` trong chuyên mục đã tồn tại. Hãy chọn tên khác.
-    # Don’t localize `fields`
-    collection_no_fields: Chuyên mục phải có tùy chọn `fields` chứa ít nhất một trường.
-    # Don’t localize `fields`
-    collection_file_no_fields: Tệp trong chuyên mục phải có tùy chọn `fields` chứa ít nhất một trường.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: Chuyên mục phải có tùy chọn `fields` hoặc `field_groups` chứa ít nhất một trường.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: Tệp trong chuyên mục phải có tùy chọn `fields` hoặc `field_groups` chứa ít nhất một trường.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: Không thể dùng đồng thời các tùy chọn `fields` và `field_groups`. Tùy chọn `field_groups` bị bỏ qua.
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: Nhóm trường {$count} phải có tùy chọn `name` là một chuỗi không trống.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: Tên nhóm trường `{$name}` không hợp lệ. Tên không được chứa ký tự đặc biệt.
+    duplicate_field_group_name: Tên nhóm trường phải là duy nhất, nhưng `{$name}` được dùng nhiều lần.
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: Chuyên mục phải có tùy chọn `i18n` nếu trình giữ chỗ `locale` được dùng trong đường dẫn `folder`.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2478,6 +3166,14 @@ config:
     invalid_timezone: 'Múi giờ không hợp lệ: {$timeZone}. Phải là mã định danh múi giờ IANA hợp lệ như `America/New_York` hoặc `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: Tùy chọn `{$prop}` đã lỗi thời và không được Sveltia CMS hỗ trợ. Hãy dùng tùy chọn `{$newProp}` thay thế.
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: 'Tùy chọn backend `automatic_deployments` đã bị loại bỏ trong Sveltia CMS 5.0. Hãy dùng tùy chọn `skip_ci` thay thế. `automatic_deployments: false` tương đương với `skip_ci: true`, còn `automatic_deployments: true` tương đương với `skip_ci: false`.'
+    removed_save_all_locales: 'Tùy chọn i18n `save_all_locales` đã bị loại bỏ trong Sveltia CMS 5.0. Hãy dùng tùy chọn `initial_locales` thay thế. `save_all_locales: false` tương đương với `initial_locales: all`.'
+    removed_omit_default_locale_from_filename: Tùy chọn i18n `omit_default_locale_from_filename` đã bị loại bỏ trong Sveltia CMS 5.0. Hãy dùng tùy chọn `omit_default_locale_from_file_path` thay thế.
+    removed_multiple_folders_i18n_root: Cấu trúc i18n `multiple_folders_i18n_root` đã bị loại bỏ trong Sveltia CMS 5.0. Hãy dùng cấu trúc `multiple_root_folders` thay thế, có cùng cấu trúc tệp.
+    removed_slug_editor_tag: "Các thẻ mẫu slug `\\{\\{fields._slug\\}\\}` và `\\{\\{fields._slug | localize\\}\\}` đã bị loại bỏ trong Sveltia CMS 5.0. Hãy dùng các tùy chọn slug `editable` và `i18n` thay thế. `slug: '\\{\\{fields._slug\\}\\}'` tương đương với `slug: \\{ editable: true \\}`, còn `slug: '\\{\\{fields._slug | localize\\}\\}'` tương đương với `slug: \\{ editable: true, i18n: true \\}`."
+    removed_slug_length: Tùy chọn chuyên mục `slug_length` đã bị loại bỏ trong Sveltia CMS 5.0. Hãy dùng tùy chọn `maxlength` trong các tùy chọn `slug` chung thay thế.
+    removed_yaml_quote: 'Tùy chọn chuyên mục `yaml_quote` đã bị loại bỏ trong Sveltia CMS 5.0. Hãy dùng tùy chọn `quote` trong các tùy chọn `output.yaml` chung thay thế. `yaml_quote: true` tương đương với `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Tùy chọn `allow_multiple` không được hỗ trợ trong Sveltia CMS. Thay vào đó, hãy sử dụng tùy chọn `multiple`, mặc định là `false`.
     # Don’t localize `field`, `fields`, and `types`
@@ -2548,6 +3244,20 @@ config:
     number_field_default_not_number: Tùy chọn `default` của trường Number được đặt thành `{$value}`, nhưng giá trị phải là một số vì tùy chọn `value_type` là `{$valueType}`.
     # Don’t localize `fields` and `types`
     object_field_no_subfields: Tùy chọn `fields` hoặc `types` của trường Đối tượng phải có ít nhất một mục.
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: Tùy chọn `{$option}` có một mục tên `{$name}` không phải là thuộc tính ảnh. Hãy thêm tùy chọn `property` cho mục để cho biết nó chứa thuộc tính nào.
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: Tùy chọn `{$option}` không được có thuộc tính `{$name}` nhiều hơn một lần.
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: Tùy chọn `{$option}` phải bao gồm thuộc tính `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: Tùy chọn `fields` có một mục tên `{$name}` không phải là thuộc tính SEO. Hãy thêm tùy chọn `property` cho mục để cho biết nó chứa thuộc tính nào, hoặc tùy chọn `widget` để biến nó thành trường thông thường.
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: Tùy chọn `fields` không được có thuộc tính `{$name}` nhiều hơn một lần.
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: Tùy chọn `length` của thuộc tính `{$name}` phải là danh sách gồm số ký tự tối thiểu và tối đa, chẳng hạn `[50, 60]`.
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: Tùy chọn `use_ai` không khả dụng cho thuộc tính `{$name}`. Hãy dùng nó với `title` hoặc `description`.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Chuyên mục `{$collection}` được tham chiếu không hợp lệ hoặc không được xác định.
     relation_field_invalid_collection_file: Tệp `{$file}` được tham chiếu không hợp lệ hoặc không được xác định.
@@ -2599,14 +3309,30 @@ config:
     oauth_no_app_id: ID ứng dụng OAuth không được xác định. Người dùng được yêu cầu cung cấp mã truy cập để đăng nhập.
     # Don’t localize `prefix`
     site_library_prefix_template: Tùy chọn `prefix` của một thư viện phương tiện chứa các thẻ mẫu, vốn chỉ được hỗ trợ ở cấp trường, vì ở cấp cao nhất không có bài viết nào để điền giá trị vào.
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: Tùy chọn `folders` của thư viện phương tiện mặc định là danh sách trống, nên không có thư mục kho mã nguồn nào được cung cấp. Để tắt lưu trữ trong kho mã nguồn, hãy đặt `default` thành `false`.
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: Tùy chọn `folders` của thư viện phương tiện mặc định chứa thư mục `{$key}` không xác định. Giá trị phải là `field`, `entry`, `file`, `collection`, `global`, hoặc `assets:` theo sau là tên của một nhóm tệp.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Tùy chọn `{$prop}` không được hỗ trợ trong Sveltia CMS. Nó sẽ bị bỏ qua.
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: Tùy chọn `{$option}` được đặt thành `{$value}`, giá trị này không dùng được nên giá trị mặc định được sử dụng.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Tùy chọn `stages` của `publish_mode` chỉ áp dụng cho chế độ xuất bản `editorial_workflow`, vì vậy nó bị bỏ qua với `{$type}`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: Tùy chọn `apiKey` của nhà cung cấp “{$provider}” trong tùy chọn `ai_providers` chứa một khóa mà bất kỳ ai đọc được cấu hình đều có thể thấy. Khóa này bị bỏ qua. Hãy viết nó dưới dạng biến đầu vào như `$\{input:apiKey\}` và nhập khóa trong cài đặt AI.
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: Nhà cung cấp “{$provider}” trong tùy chọn `ai_providers` không có `models` nên bị bỏ qua.
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: Các tùy chọn `url`, `apiType`, `reasoningEffortFormat` và `requestHeaders` của nhà cung cấp tích hợp sẵn `{$vendor}` và các mô hình của nó trong tùy chọn `ai_providers` bị bỏ qua, vì vậy yêu cầu được gửi đến API của chính nhà cung cấp. Hãy dùng nhà cung cấp `customendpoint` cho điểm cuối khác, chẳng hạn proxy.
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: '`pattern` của thành phần nội tuyến này có cờ `m` hoặc `s` hoặc khớp với ký tự xuống dòng, nhưng thành phần nội tuyến chỉ được so khớp trong phạm vi một đoạn văn.'
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Mục `{$name}` của tùy chọn `{$option}` bị bỏ qua, vì trường có `multiline: false` chỉ có thể chứa nội dung nội tuyến.'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: Tùy chọn `use_ai` không khả dụng cho thuộc tính `{$name}`. Hãy dùng nó với `alt`, `description` hoặc `focus`.
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: Các tùy chọn `linked_images` và `captioned_images` bị bỏ qua vì tùy chọn `image_fields` đã được đặt. Hãy thêm `link` và `caption` vào tùy chọn đó.
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: Cả hai tùy chọn `picker_utc` và múi giờ mới hơn (`input_timezone` hoặc `output_utc`) đều được đặt. Các tùy chọn mới được ưu tiên. Hãy cân nhắc xóa `picker_utc` khỏi cấu hình của bạn.
     # Don’t localize `localize_format` and `format`
@@ -2650,9 +3376,156 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 'Xem ghi chú tương thích để biết chi tiết: {$link}'
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 'Xem hướng dẫn chuyển đổi để biết chi tiết: {$link}'
 
   # Console tip shown after config load
   schema_tip: Để có trải nghiệm tốt hơn cho nhà phát triển, bạn có thể xác thực tệp cấu hình của mình dựa trên lược đồ JSON của Sveltia CMS. Xem {$link} để biết chi tiết.
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: Không thể chỉnh sửa cấu hình tại đây vì một phần cấu hình được truyền qua phương thức `CMS.init()`.
+    multiple_files: Không thể chỉnh sửa cấu hình tại đây vì cấu hình được tải từ nhiều tệp.
+    private_config: Không thể chỉnh sửa cấu hình tại đây vì một phần cấu hình nằm trong tệp cấu hình riêng tư.
+    no_file_access: Không thể chỉnh sửa cấu hình với dịch vụ backend này.
+    read_only: Bạn không thể chỉnh sửa cấu hình vì bạn không thể thay đổi kho mã nguồn.
+  # Finding the configuration file in the repository
+  locating: Đang tìm tệp cấu hình trong kho mã nguồn…
+  # {$url} is the URL the configuration file is served at
+  not_found: Không tìm thấy trong kho mã nguồn tệp cấu hình được phục vụ tại {$url}. Hãy nhập đường dẫn của tệp để chỉnh sửa.
+  # {$path} is the path entered by the user
+  path_not_found: Không có tệp nào tại {$path}.
+  file_path: Đường dẫn tệp
+  open_file: Mở
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: “{$path}” dùng alias YAML, vốn không thể giữ lại khi lưu tại đây. Hãy chỉnh sửa tệp bằng trình soạn thảo văn bản.
+  invalid: Không thể đọc “{$path}” như một tệp cấu hình. Trước tiên, hãy sửa tệp bằng trình soạn thảo văn bản.
+  load_failed: Không thể mở “{$path}”. Hãy kiểm tra kết nối và thử lại.
+  mismatch_git: “{$path}” khác với cấu hình mà trang web đang phục vụ, có thể vì một thay đổi chưa được triển khai. Các thay đổi bạn thực hiện tại đây được lưu dựa trên phiên bản trong kho mã nguồn.
+  mismatch_local: “{$path}” khác với cấu hình mà trang web đang phục vụ. Hãy đảm bảo đây đúng là tệp cần sửa trước khi chỉnh sửa.
+  editing_file: Đang chỉnh sửa “{$path}”
+  # Tabs of the editor
+  global_settings: Cài đặt chung
+  collections: Chuyên mục
+  singletons: Các trang đơn
+  # Backend tab
+  backend: Backend
+  backend_warning: Các tùy chọn này cho CMS biết dùng kho mã nguồn nào và cách đăng nhập. Một sai sót có thể khiến không ai đăng nhập được, hoặc chuyển thông tin đăng nhập của họ đến một trang khác, vì vậy chỉ thay đổi nếu bạn hiểu rõ tác dụng của chúng. Với dịch vụ Git, cấu hình có các tùy chọn backend đã thay đổi chỉ được dùng khi trang web đã phục vụ nó, cùng với mọi thay đổi khác được lưu kèm.
+  edit_backend: Chỉnh sửa tùy chọn backend
+  edit_backend_confirm: Thay đổi các tùy chọn backend có thể khiến mọi người, kể cả bạn, không đăng nhập được vào CMS. Vẫn chỉnh sửa?
+  # Kinds of items in the collection lists
+  entry_collection: Chuyên mục bài viết
+  file_collection: Chuyên mục tệp
+  singleton: Trang đơn
+  divider: Đường phân cách
+  # Label of a collection list item without a name
+  unnamed: Chưa đặt tên
+  add_item: Thêm
+  # Choice that leaves an option out, so its default applies
+  default: Mặc định
+  one_per_line: Mỗi dòng một giá trị
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: Tùy chỉnh
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: Văn bản
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: Danh sách
+  no_options: Không có gì để chỉnh sửa ở đây.
+  no_schema: Không thể chỉnh sửa các tùy chọn vì bản dựng CMS này không bao gồm lược đồ cấu hình.
+  # Tabs of a collection or singleton
+  settings: Cài đặt
+  fields: Trường
+  files: Tệp
+  add_file: Thêm tệp
+  # Field tree
+  add_field: Thêm trường
+  add_subfield: Thêm trường con
+  # A variable type of a List or Object field
+  add_type: Thêm loại biến
+  field_type: Loại trường
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: Tài liệu về loại trường “{$type}”
+  no_fields: Không có trường nào.
+  # Field groups, shown as tabs in the entry editor
+  field_group: Nhóm trường
+  add_field_group: Thêm nhóm trường
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: Nhóm các trường
+  # Button submitting the dialog of the action above
+  group: Nhóm
+  ungroup_fields: Bỏ nhóm các trường
+  ungroup_fields_confirm: Đưa các trường ra khỏi nhóm? Các nhóm và tùy chọn của chúng sẽ bị gỡ bỏ.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: Xóa “{$name}” và các trường của nó? Giá trị đã nhập vào đó vẫn được giữ trong các tệp nội dung.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: Bộ trường
+  fieldset_description: Các trường của bộ trường này được xác định trong thẻ Bộ trường. Thay đổi chúng sẽ áp dụng ở mọi nơi bộ trường được đưa vào.
+  fieldset_missing: Bộ trường này chưa được xác định.
+  edit_fieldset: Chỉnh sửa bộ trường
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: Để chỉnh sửa mục này, hãy chọn nó trong danh sách trường.
+  # Fieldsets tab
+  fieldsets: Bộ trường
+  fieldsets_description: Bộ trường là một tập hợp các trường có thể được đưa vào bất kỳ chuyên mục hay tệp nào, hoặc vào trường List, Object hay SEO.
+  no_fieldsets: Không có bộ trường nào.
+  add_fieldset: Thêm bộ trường
+  rename_fieldset: Đổi tên bộ trường
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: Xóa “{$name}”?
+  delete_used_fieldset_confirm: Xóa “{$name}”? Các trường của nó được sao chép vào những nơi đã đưa nó vào.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: Nội dung cần thêm
+  new_field: Trường mới
+  new_type: Loại biến mới
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: Tách thành bộ trường
+  extract: Tách
+  fields_to_extract: Trường cần tách
+  fields_to_extract_error: Hãy chọn ít nhất một trường.
+  # {$name} is the collection or singleton name
+  delete_confirm: Xóa “{$name}”? Các tệp nội dung của nó vẫn được giữ trong kho mã nguồn.
+  delete_divider_confirm: Xóa đường phân cách này?
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: Xóa “{$name}”? Giá trị đã nhập vào đó vẫn được giữ trong các tệp nội dung.
+  # {$name} is the file label or name
+  delete_file_confirm: Xóa “{$name}”? Tệp nội dung của nó vẫn được giữ trong kho mã nguồn.
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: Thêm chuyên mục bài viết
+    file: Thêm chuyên mục tệp
+    singleton: Thêm trang đơn
+    collection_file: Thêm tệp
+  name: Tên
+  label: Nhãn
+  folder: Thư mục
+  file: Tệp
+  name_error:
+    empty: Hãy nhập tên.
+    invalid: Chỉ dùng chữ cái, chữ số, dấu gạch ngang và dấu gạch dưới.
+    invalid_field: Không dùng dấu cách, dấu chấm, dấu sao, dấu hai chấm hoặc dấu ngoặc nhọn.
+    taken: Tên này đã được sử dụng.
+  path_error: Hãy nhập đường dẫn tương đối so với thư mục gốc của dự án.
+  # Saving
+  errors: Không thể lưu cấu hình vì có lỗi.
+  comments_warning: “{$path}” có chú thích, chúng sẽ bị mất khi lưu. Vẫn lưu?
+  saving: Đang lưu cấu hình…
+  conflict: Tệp cấu hình đã thay đổi trong kho mã nguồn kể từ khi bạn mở nó. Hãy tải lại CMS để chỉnh sửa phiên bản mới nhất.
+  save_failed: Không thể lưu cấu hình.
+  discard_confirm: Hủy các thay đổi đã thực hiện với cấu hình?
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: Các thay đổi bạn thực hiện trước đó và chưa lưu đã được khôi phục.
+  # Infobars shown after saving to a Git repository
+  pending: Các thay đổi bạn thực hiện với cấu hình CMS được dùng trong trình duyệt này cho đến khi chúng được triển khai lên trang web.
+  discarded: Cấu hình CMS đã được thay đổi ở nơi khác trước khi các thay đổi của bạn được triển khai, vì vậy chúng không còn được dùng.
+  failed: Các thay đổi bạn thực hiện với cấu hình CMS có lỗi nên không còn được dùng. Hãy sửa tệp cấu hình trong kho mã nguồn.
+  waiting: Các thay đổi bạn thực hiện với cấu hình CMS bao gồm các tùy chọn backend, vì vậy chúng sẽ được dùng khi đã triển khai lên trang web.
 
 # ==============================================================================
 # Local Workflow
@@ -2950,6 +3823,16 @@ prefs:
         switch_label: Đóng trình soạn thảo sau khi lưu bản nháp
       close_with_escape:
         switch_label: Nhấn phím Esc để đóng trình soạn thảo
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: Mô hình mặc định cho SEO
+      hint: Mô hình AI viết tiêu đề và mô tả của trường SEO từ tiêu đề và phần thân của bài viết khi bạn nhấp vào nút Tạo.
+      select_model: Chọn mô hình
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Đăng ký <a {$homeHref}>{$service}</a> và nhập <a {$apiKeyHref}>khóa API của bạn</a> tại đây để tạo tiêu đề và mô tả cho trường SEO.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Nhập khóa API {$service} của bạn tại đây để tạo tiêu đề và mô tả cho trường SEO.
 
   # Internationalization panel
   i18n:
@@ -2967,10 +3850,24 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Đăng ký <a {$homeHref}>{$service}</a> và nhập <a {$apiKeyHref}>khóa API</a> tại đây để dịch nhanh các trường văn bản.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Nhập khóa API {$service} của bạn tại đây để bật tính năng dịch nhanh các trường nhập văn bản.
+      # {$service} is the AI service name
+      no_api_key: '{$service} không yêu cầu khóa API.'
 
   # Assets panel
   assets:
-    title: Tệp phương tiện
+    title: Thư viện
+    # Picker of the AI model used for images
+    vision:
+      title: Mô hình mặc định cho ảnh
+      hint: Mô hình AI viết văn bản thay thế và mô tả, gợi ý thẻ và tìm tiêu điểm của ảnh khi bạn nhấp vào nút Tạo.
+      select_model: Chọn mô hình
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Đăng ký <a {$homeHref}>{$service}</a> và nhập <a {$apiKeyHref}>khóa API của bạn</a> tại đây để tạo văn bản, thẻ và tiêu điểm từ ảnh của bạn.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Nhập khóa API {$service} của bạn tại đây để tạo văn bản, thẻ và tiêu điểm từ ảnh của bạn.
     stock_photos:
       api_keys:
         title: Khóa API dịch vụ ảnh stock

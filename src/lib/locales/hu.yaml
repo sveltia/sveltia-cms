@@ -124,6 +124,16 @@ loading_cms_config: CMS-konfiguráció betöltése…
 loading_site_data: Webhelyadatok betöltése…
 loading_site_data_error: Hiba történt a webhelyadatok betöltése közben.
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: Nincs internetkapcsolat. Ellenőrizd a kapcsolatot.
+  # The browser is online, but the server didn’t answer
+  unreachable: Nem sikerült csatlakozni a szerverhez. Ellenőrizd az internetkapcsolatot.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: További bejelentkezési lehetőségek
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -249,20 +259,46 @@ additions:
   change_password: Jelszó módosítása
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: 'Bejelentkezve: {$name} ({$role})'
+  # {$service} is the Git host, e.g. Gitea
+  link_account: '{$service}-fiók összekapcsolása'
+  link_account_error: Nem sikerült összekapcsolni a {$service}-fiókot
   current_password: Jelenlegi jelszó
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: A felhasználónevet és a jelszót egy hivatkozásból töltöttük ki. Csak akkor jelentkezz be, ha a felhasználóneved „{$username}”.
   change_password_description: Itt bejelentkezve maradsz, a többi eszközödön viszont kijelentkeztetünk.
   password_changed: A jelszavad megváltozott.
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: Bejelentkezési hivatkozás kérése e-mailben
+    title: Bejelentkezés hivatkozással
+    description: Add meg a felhasználónevedet vagy az e-mail-címedet, és e-mailben küldünk egy bejelentkezési hivatkozást.
+    login: Felhasználónév vagy e-mail-cím
+    send: Hivatkozás küldése
+    # {$login} is the username or email address the user entered
+    sent: Ha a(z) „{$login}” nevű vagy című fiókhoz tartozik e-mail-cím, elküldtük rá a bejelentkezési hivatkozást. 15 percen belül nyisd meg a hivatkozást ebben a böngészőben, vagy írd be ide az e-mailben kapott kódot.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: Kód az e-mailből
+    send_again: Újraküldés
+    back: Vissza a bejelentkezéshez
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: Bejelentkezés jelszóval
+    email: E-mail-cím
+    email_description: Add meg az e-mail-címedet, és küldünk rá egy bejelentkezési hivatkozást.
+    other_browser: Ez a bejelentkezési hivatkozás itt nem működik. Nyisd meg abban a böngészőben, amelyben kérted, vagy inkább ott írd be az e-mailben kapott kódot. Kérhetsz új hivatkozást is.
+    code_expired: Ez a kód már nem használható, mert lejárt, már felhasználták, vagy túl sokszor adták meg hibásan. Kérj új hivatkozást.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: Profil
     profile_description: A neved megjelenik a CMS többi felhasználója számára, például a bejegyzészárolásoknál és a hozzászólásoknál, valamint a commitjaidban is.
     username_description: A felhasználóneved nem módosítható.
     email: E-mail-cím
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: A commitjaidban szerepel, így a {$service} hozzá tudja kapcsolni őket a fiókodhoz. Ha nincs megadva, egy helyőrző cím kerül be. Csak adminisztrátor módosíthatja.
     change_name: Név módosítása
     name_changed: A neved megváltozott.
     password: Jelszó
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: A fiókodba csak {$service}-fiókkal lehet bejelentkezni, ezért nincs módosítható jelszava. Az adminisztrátor a jelszavad visszaállításával adhat neked egyet.
   setup:
     use_admin_secret: Adminisztrátori titkos kulcs használata
     title: A Sveltia CMS Additions beállítása
@@ -282,6 +318,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: 'Csatlakoztatva a következő tárolóhoz: „{$repo}”. GitHub-alkalmazás: „{$app}”.'
     connect_github: Csatlakozás a GitHubhoz
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: 'Csatlakoztasd ezt a webhelyet a következő tárolóhoz: „{$repo}” ({$service}) két botfiókkal, amelyek közreműködőként csak ehhez a tárolóhoz férnek hozzá. Az egyiknek írási hozzáférése van, a szerkesztők és adminisztrátorok számára, a másiknak olvasási hozzáférése, a megtekintők számára. Egyik sem használhat kétfaktoros hitelesítést.'
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: 'Csatlakoztatva a következő tárolóhoz: „{$repo}” ({$url}), a következő botfiókokkal: „{$editor}” és „{$viewer}”.'
+    instance_url: Példány URL-címe
+    repository: Tároló
+    editor_bot: Szerkesztőbot
+    viewer_bot: Megtekintőbot
+    bot_username: Felhasználónév
+    bot_password: Jelszó
+    oauth_title: OAuth-alkalmazás (nem kötelező)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: 'Ha a {$service}-fiókkal rendelkezők számára is engedélyezni szeretnéd a bejelentkezést, hozz létre ott egy OAuth-alkalmazást a következő átirányítási URI-val: {$url}, majd add meg a kliensazonosítóját és a titkos kulcsát.'
+    oauth_client_id: Kliensazonosító
+    oauth_client_secret: Kliens titkos kulcsa
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: 'Csatlakozás: {$service}'
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: 'Csatlakoztasd ezt a webhelyet a következő GitLab-projekthez: „{$repo}” két tokennel, amelyek mindegyike projekt-hozzáférési token vagy egy szolgáltatásfiók személyes hozzáférési tokenje. A szerkesztőtokenhez, a szerkesztők és adminisztrátorok számára, Developer szerepkör és `api` hatókör szükséges. A megtekintőtokenhez, a megtekintők számára, Reporter szerepkör, valamint `read_api` és `self_rotate` hatókör szükséges. A szolgáltatás mindkét tokent maga cseréli rendszeresen.'
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: 'Csatlakoztatva a következő projekthez: „{$repo}” ({$url}).'
+    project: Projekt
+    editor_token: Szerkesztőtoken
+    viewer_token: Megtekintőtoken
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: 'Ha a GitLab-fiókkal rendelkezők számára is engedélyezni szeretnéd a bejelentkezést, hozz létre ott egy OAuth-alkalmazást `api` és `read_user` hatókörrel és a következő átirányítási URI-val: {$url}, majd add meg az alkalmazásazonosítóját és a titkos kulcsát.'
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: '{$step}. lépés (összesen {$total})'
     admin_exists: Létezik adminisztrátori fiók.
@@ -341,12 +403,20 @@ additions:
     name: Név
     username_description: A felhasználónév a felhasználó hozzáadása után nem módosítható.
     email_optional: E-mail-cím (nem kötelező)
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Az illető commitjaiban szerepel, így a {$service} hozzá tudja kapcsolni őket a fiókjához. Ha nincs megadva, egy helyőrző cím kerül be.
     role: Szerepkör
     status: Állapot
     last_sign_in: Utolsó bejelentkezés
     sign_in_column: Bejelentkezés
     methods:
       password: Jelszó
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: E-mailes hivatkozás
+      # Shown for a user who has no way to sign in
+      none: Nincs
     actions: Műveletek
     you: (te)
     never: Soha
@@ -407,14 +477,73 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: 'Elérhető a Sveltia CMS Additions {$latest} verziója. Jelenleg használt verzió: {$current}.'
     release_notes: Kiadási megjegyzések
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: '{$service}-felhasználónév (nem kötelező)'
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: Ha meg van adva {$service}-felhasználónév, a felhasználó jelszó helyett azzal a {$service}-fiókkal jelentkezik be.
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: '{$name} csak {$service}-fiókkal tud bejelentkezni, ezért a {$service}-felhasználónév nem távolítható el. Előbb állítsd vissza a jelszavát, hogy legyen jelszava a bejelentkezéshez.'
+    email_only: Bejelentkezés e-mailben küldött hivatkozással
+    email_only_description: A felhasználó a bejelentkezési oldalon megadja az e-mail-címét, és hivatkozást kap, ideiglenes jelszó nélkül. Később a Jelszó visszaállítása művelettel adhatsz neki jelszót.
     adopt: Fiók átvétele
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: Bejelentkezés engedélyezése {$service}-fiókkal
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: A felhasználók a {$service}-fiókjukkal jelentkeznek be, és saját {$service}-tokent kapnak, így a módosításaik a saját nevükben kerülnek commitra. Előbb egy adminisztrátornak hozzá kell adnia őket a {$service}-felhasználónevükkel, kivéve, ha regisztrációs szabály vonatkozik rájuk.
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ Egy felhasználó csak {$service}-fiókkal tud bejelentkezni, és a kikapcsolás után nem tud majd belépni, amíg vissza nem állítod a jelszavát. }}
+          *   {{ {$count} felhasználó csak {$service}-fiókkal tud bejelentkezni, és a kikapcsolás után nem tudnak majd belépni, amíg vissza nem állítod a jelszavukat. }}
+      email: Bejelentkezés engedélyezése e-mailben küldött hivatkozással
+      email_description: A felhasználók megadják a felhasználónevüket vagy az e-mail-címüket, és kapnak egy hivatkozást, amely 15 percen belül, ugyanabban a böngészőben bejelentkezteti őket. Csak az e-mail-címmel rendelkező felhasználók kapják meg, az ideiglenes jelszavasok nem.
+      email_unavailable: A Sveltia CMS Additions még nem tud e-mailt küldeni. A Cloudflare-en vegyél fel egy domaint az Email Service-be, és adj a Workerhez egy `EMAIL` nevű `send_email` kötést.
+      email_page_unsaved: A bejelentkezési hivatkozások csak olyan CMS-oldalra vezetnek, amelyről a bejelentkezési beállításokat mentették, domainenként egyre. Mentsd a beállításokat innen, hogy a hivatkozások erre az oldalra vezessenek.
+      email_only_page: Csak az e-mailes hivatkozás megjelenítése a bejelentkezési oldalon
+      email_only_page_description: Olyan webhelyhez, ahol mindenki e-maillel jelentkezik be. A bejelentkezési oldal csak e-mail-címet kér, alatta pedig az adminisztrátorok számára egy hivatkozás vezet a jelszavas űrlapra.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ Egy felhasználó csak e-mailben küldött hivatkozással tud bejelentkezni, és a kikapcsolás után nem tud majd belépni, amíg vissza nem állítod a jelszavát. }}
+          *   {{ {$count} felhasználó csak e-mailben küldött hivatkozással tud bejelentkezni, és a kikapcsolás után nem tudnak majd belépni, amíg vissza nem állítod a jelszavukat. }}
+      email_sender: Feladó címe
+      email_sender_description: Az e-mailek erről a címről érkeznek, amelynek e-mail-küldésre beállított domainen kell lennie.
+      email_sender_name: Feladó neve (nem kötelező)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: E-mail küldése ezen keresztül
+      email_api_key: API-kulcs
+      email_api_key_description: Küldési jogosultsággal rendelkező Resend API-kulcs vagy Postmark-szervertoken. Titkosítva tároljuk, és többé nem jelenik meg.
+      email_api_key_saved: Az API-kulcs el van mentve. Csak akkor adj meg újat, ha le szeretnéd cserélni.
+      email_unavailable_providers: A Sveltia CMS Additions még nem tud e-mailt küldeni a Cloudflare Email Service-en keresztül. Vegyél fel egy domaint az Email Service-be, és adj a Workerhez egy `EMAIL` nevű `send_email` kötést, vagy válaszd a Resend vagy a Postmark szolgáltatást, és add meg az API-kulcsát.
+      send_test_email: Teszt-e-mail küldése
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: 'A teszt-e-mailt elküldtük a következő címre: {$email}.'
+      test_email_unsaved: A teszt-e-mail küldése előtt mentsd a bejelentkezési beállításokat.
       rules: Regisztrációs szabályok
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: A megadott {$service}-szervezet tagjai előzetes hozzáadás nélkül is bejelentkezhetnek. A fiókjuk a kiválasztott szerepkört kapja, és letiltásra kerül, ha kilépnek a szervezetből, kivéve, ha átveszed a fiókot.
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: '{$service}-szervezet'
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: A megadott {$service}-csoport tagjai előzetes hozzáadás nélkül is bejelentkezhetnek. A fiókjuk a kiválasztott szerepkört kapja, és letiltásra kerül, ha kilépnek a csoportból, kivéve, ha átveszed a fiókot.
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: '{$service}-csoport'
       add_rule: Szabály hozzáadása
       # {$org} is the name of an organization on the Git host
       remove_rule: 'Szabály eltávolítása: {$org}'
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Szabály eltávolítása
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: Ezzel a szabállyal csak azok a tagok regisztrálhatnak, akiknek a szervezeti tagsága nyilvános, mert a szerkesztőbot nem tagja a szervezetnek. Add hozzá a botot a szervezethez, hogy minden tag beléphessen.
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: Ezzel a szabállyal senki sem tud regisztrálni, mert a Sveltia CMS Additions nem látja, kik tartoznak hozzá a {$service} oldalán.
       save: Bejelentkezési beállítások mentése
       saved: A bejelentkezési beállítások mentve.
     domains_tab: Domainek
@@ -437,6 +566,9 @@ additions:
       branch_bypassed: 'Szabálykészletek védik a következő ágat: „{$branch}”, de az alkalmazás megkerülheti őket, így a szerkesztők továbbra is force pusholhatnak rá, vagy törölhetik. Távolítsd el az alkalmazást ezeknek a szabálykészleteknek a kivétellistáiról.'
       branch_unprotected: 'Egyetlen szabálykészlet sem védi a következő ágat a force pushtól és a törléstől: „{$branch}”, így a szerkesztők átírhatják az előzményeit, vagy törölhetik. Adj hozzá a tároló beállításaiban egy szabálykészletet, amely mindkettőt tiltja, és amelynek kivétellistáján nem szerepel az alkalmazás.'
       repository_rules: Tárolószabályok megnyitása
+      permissions_missing: Az alkalmazás nem tudja olvasni azokat az ellenőrzési futtatásokat (check runs) és telepítéseket, amelyekben az olyan tárhelyszolgáltatások, mint a Cloudflare Pages és a Vercel jelzik a telepítési előnézeteket, ezért a CMS nem tud rájuk hivatkozni. A GitHubon az alkalmazás beállításaiban, a Repository permissions alatt adj neki csak olvasási hozzáférést a Checks és a Deployments jogosultsághoz, majd fogadd el az új jogosultságokat a telepítés beállításaiban.
+      app_permissions: Alkalmazásjogosultságok megnyitása
+      installation_settings: Telepítési beállítások megnyitása
       private_key: Privát kulcs
       private_key_description: A privát kulcs cseréjéhez hozz létre egy újat az alkalmazás beállításaiban a GitHubon, majd töltsd fel a letöltött .pem fájlt. Utána töröld ott a régi kulcsot.
       app_settings: Alkalmazásbeállítások megnyitása
@@ -449,6 +581,42 @@ additions:
       commit_author_user: A módosítást végző személy
       commit_author_bot: A GitHub-alkalmazás, a személlyel mint társszerzővel
       commit_author_saved: A commit szerzője mentve.
+    connection_tab: Git-szolgáltató
+    connection:
+      instance: Példány
+      repository: Tároló
+      bots: Botfiókok
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: „{$editor}” a szerkesztőknek, „{$viewer}” a megtekintőknek
+      oauth: OAuth-bejelentkezés
+      oauth_on: Beállítva
+      oauth_off: Nincs beállítva
+      repository_tokens: A szolgáltatás által kiadott tokenek a tárolóra korlátozódnak.
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: A {$service} nem tudja egyetlen tárolóra korlátozni a tokent, ezért a botfiókoknak csak ehhez a tárolóhoz adj hozzáférést.
+      statuses:
+        ok: A kapcsolat működik.
+        not_connected: A szolgáltatás még nincs csatlakoztatva. Futtasd a beállítási varázslót a bejelentkezési oldalról az adminisztrátori titkos kulccsal.
+        credentials_missing: A botfiókok jelszavai elvesztek, amikor az adminisztrátori titkos kulcsot lecserélték. Add meg őket újra alább.
+        credentials_rejected: A Git-szolgáltató nem fogad el egy botfiókot, például mert megváltozott a jelszava vagy a tárolóhoz való hozzáférése, vagy bekapcsolta a kétfaktoros hitelesítést, amelyet botfiók nem használhat. Javítsd a fiókot, és válaszd az Ellenőrzés újra lehetőséget, vagy add meg újra a botfiókokat alább.
+        unreachable: A Git-szolgáltató nem érhető el. Próbáld újra később.
+      check_again: Ellenőrzés újra
+      replace_title: Kapcsolat cseréje
+      replace_description: Add meg újra a botfiókokat, például jelszómódosítás után. Az OAuth mezőket hagyd üresen a jelenlegi alkalmazás megtartásához, kivéve, ha a példány URL-címét módosítod.
+      project: Projekt
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: '„{$username}”, lejárat: {$date}'
+      # {$username} is the user the token belongs to
+      token_no_expiry: „{$username}”, nincs lejárati dátum
+      # {$branch} is the default branch
+      branch_not_writable: 'A szerkesztőtoken nem tud pusholni a következő ágra: „{$branch}”. A GitLabon a projekt Settings → Repository → Protected branches részében engedélyezd, hogy a Developers szerepkör pusholhasson rá.'
+      replace_tokens_description: Add meg újra a tokeneket, például egy token visszavonása után. Az OAuth mezőket hagyd üresen a jelenlegi alkalmazás megtartásához, kivéve, ha a példány URL-címét módosítod.
+      token_statuses:
+        credentials_missing: A tokenek elvesztek, amikor az adminisztrátori titkos kulcsot lecserélték. Add meg őket újra alább.
+        credentials_rejected: A GitLab nem fogad el egy tokent, például mert visszavonták, lejárt, vagy elvesztette a szerepkörét. Add meg újra a tokeneket alább.
+      remove_oauth: Az OAuth-alkalmazás eltávolítása
+      replace: Kapcsolat cseréje
+      replaced: A kapcsolat lecserélve.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: Hitelesítő adatok
@@ -457,6 +625,15 @@ additions:
     saved: A hitelesítő adatok mentve.
     # {$service} is the service name, e.g. DeepL
     invalid_key: A megadott {$service} API-kulcs nem tűnik helyesnek.
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: Auditnapló
+    date: Dátum
+    user: Felhasználó
+    action: Művelet
+    target: Cél
+    details: Részletek
+    empty: Még nincs rögzített esemény.
   error:
     unauthenticated: A munkameneted lejárt. Jelentkezz be újra.
     wrong_admin_secret: Az adminisztrátori titkos kulcs helytelen.
@@ -476,6 +653,8 @@ additions:
     current_origin_removed: Az engedélyezett domaineknek tartalmazniuk kell azt a webhelyet, amelyet most használsz.
     forbidden: Ezt csak adminisztrátorok tehetik meg.
     invalid_credentials: A felhasználónév vagy a jelszó helytelen.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'A hitelesítő adatokat nem sikerült menteni: {$detail}'
     user_disabled: Ez a fiók le van tiltva. Kérj segítséget az adminisztrátortól.
     too_many_attempts: Túl sok próbálkozás. Próbáld újra később.
     wrong_password: A jelenlegi jelszó helytelen.
@@ -483,7 +662,7 @@ additions:
     invalid_github_login: Ez nem érvényes GitHub-felhasználónév.
     github_user_not_found: Nincs ilyen nevű GitHub-felhasználó.
     github_account_taken: Ezzel a GitHub-fiókkal már egy másik felhasználó jelentkezik be.
-    invalid_rules: A regisztrációs szabályhoz meg kell adni egy GitHub-szervezet nevét.
+    invalid_rules: A regisztrációs szabályhoz érvényes szervezet- vagy csoportnév szükséges.
     invalid_rule_role: Regisztrációs szabály csak szerkesztői vagy megtekintői szerepkört adhat.
     rule_org_not_installed: A GitHub-alkalmazást telepíteni kell a regisztrációs szabályban szereplő szervezetre.
     not_invited: Itt nincs fiókod. Kérd meg az adminisztrátort, hogy adjon hozzá.
@@ -497,9 +676,52 @@ additions:
     invalid_private_key: A fájl nem érvényes privát kulcs.
     private_key_mismatch: A GitHub nem fogadja el ezt a privát kulcsot az alkalmazáshoz. Győződj meg róla, hogy az alkalmazás beállításaiban hoztad létre.
     github_error: A GitHub hibával válaszolt. Próbáld újra később.
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: A szolgáltatás ({$provider}) hibával válaszolt. Próbáld újra később.
+    invalid_provider_login: Ez nem érvényes {$provider}-felhasználónév.
+    provider_user_not_found: Nincs ilyen nevű {$provider}-felhasználó.
+    provider_account_taken: Ezzel a {$provider}-fiókkal már egy másik felhasználó jelentkezik be.
+    rule_group_not_connected: A Sveltia CMS Additions nem látja, kik tartoznak egy regisztrációs szabály csoportjához a {$provider} oldalán.
+    provider_not_set_up: 'A Sveltia CMS Additions még nincs csatlakoztatva a következő szolgáltatáshoz: {$provider}. Kérd meg az adminisztrátort, hogy fejezze be a beállítást.'
+    provider_sign_in_unavailable: A {$provider}-fiókkal való bejelentkezéshez OAuth-alkalmazás szükséges. Előbb adj hozzá egyet a kapcsolathoz a Git-szolgáltató szakaszban.
+    invalid_url: Ezen az URL-címen nincs Gitea- vagy Forgejo-példány. Ellenőrizd, hogy `https://` előtaggal kezdődik-e.
+    invalid_repository: A tárolót `owner/name` formátumban kell megadni.
+    invalid_bot_credentials: A Git-szolgáltató nem fogadja el egy botfiók felhasználónevét és jelszavát. Botfiók nem használhat kétfaktoros hitelesítést.
+    repository_not_found: Egy botfiók nem látja a tárolót. Add hozzá közreműködőként a tárolóhoz.
+    bot_is_admin: Botfiók nem lehet a tároló adminisztrátora. A szerkesztőbotnak adj írási, a megtekintőbotnak pedig csak olvasási hozzáférést.
+    bot_cannot_write: A szerkesztőbotnak írási hozzáférésre van szüksége a tárolóhoz.
+    bot_can_write: A megtekintőbotnak csak olvasási hozzáférésre van szüksége a tárolóhoz.
+    same_bot: A szerkesztőnek és a megtekintőnek külön botfiókra van szüksége.
+    provider_connection_exists: A Sveltia CMS Additions már csatlakoztatva van ehhez a Git-szolgáltatóhoz.
+    tokens_pending: A jelenlegi botfiókok tokenjei még nem lettek mind visszavonva. Próbáld újra később.
+    invalid_token: A GitLab nem fogadja el az egyik tokent, vagy az lejárt, illetve visszavonták.
+    token_scope_missing: A szerkesztőtokenhez `api` hatókör, a megtekintőtokenhez `read_api` és `self_rotate` hatókör szükséges.
+    token_cannot_write: A szerkesztőtokennek Developer szerepkörre van szüksége a projektben.
+    token_can_write: A megtekintőtokennek Reporter szerepkörre van szüksége a projektben.
+    token_is_maintainer: Egy token sem rendelkezhet Maintainer vagy Owner szerepkörrel. A szerkesztőtokennek adj Developer, a megtekintőtokennek Reporter szerepkört.
+    project_not_found: Egy token nem látja a projektet. Ellenőrizd a projekt elérési útját és a tokennek abban betöltött szerepkörét.
+    same_token: A szerkesztőnek és a megtekintőnek külön tokenre van szüksége, különböző felhasználóktól.
     data_key_locked: A Sveltia CMS Additions nem használható, amíg egy adminisztrátor be nem fejezi az adminisztrátori titkos kulcs módosítását.
     not_configured: A Sveltia CMS Additions nincs megfelelően konfigurálva. Kérj segítséget az adminisztrátortól.
     origin_not_allowed: Ez a webhely nem használhatja a Sveltia CMS Additions szolgáltatást. Kérd meg az adminisztrátort, hogy vegye fel az engedélyezett domainek közé.
+    provider_mismatch: A Sveltia CMS Additions más Git-szolgáltatóhoz van csatlakoztatva, mint amelyet ez a webhely használ. Kérd meg az adminisztrátort, hogy ellenőrizze a konfigurációt.
+    invalid_grant: Ez a bejelentkezési hivatkozás már nem működik, mert lejárt, vagy már felhasználták. Kérj újat.
+    invalid_email_code: A kód hibás. Ellenőrizd az e-mailben kapott kódot, és próbáld újra.
+    invalid_redirect_uri: Ez a webhely nem kaphat e-mailben bejelentkezési hivatkozásokat. Kérd meg az adminisztrátort, hogy helyettesítő karakter nélkül vegye fel a domainjét az engedélyezett domainek közé.
+    unknown_cms_page: A bejelentkezési hivatkozások még nem vezethetnek erre az oldalra. Kérd meg az adminisztrátort, hogy egyszer mentse a bejelentkezési beállításokat erről az oldalról.
+    email_sign_in_unavailable: Az e-mailben küldött hivatkozással való bejelentkezéshez feladói cím szükséges, és a Sveltia CMS Additions szolgáltatásnak tudnia kell e-mailt küldeni.
+    invalid_email_sender: A feladó címe érvénytelen, vagy a feladó neve 100 karakternél hosszabb, illetve több sorból áll.
+    email_unavailable: Még nem lehet e-mailt küldeni. Előbb ments el egy feladói címet, és győződj meg róla, hogy a Sveltia CMS Additions tud e-mailt küldeni.
+    no_email: A fiókodhoz nincs e-mail-cím, amelyre a teszt-e-mailt el lehetne küldeni.
+    email_sender_not_verified: A feladói cím domainje nincs e-mail-küldésre beállítva. Vedd fel a Cloudflare Email Service-be, vagy igazoltasd az e-mail-szolgáltatónál.
+    email_recipient_not_allowed: Erre a címre nem lehet e-mailt küldeni. A Cloudflare Workers Free csomagban csak ellenőrzött célcímek kaphatnak e-mailt.
+    email_recipient_suppressed: Erre a címre nem küldünk e-mailt, mert a korábbi levelek visszapattantak, vagy levélszemétnek jelölték őket.
+    email_rate_limited: Túl sok e-mailt küldtek. Próbáld újra később.
+    email_send_failed: Az e-mailt nem sikerült elküldeni. Próbáld újra később.
+    email_api_key_rejected: Az e-mail-szolgáltató nem fogadja el az API-kulcsot. Győződj meg róla, hogy helyes, és tud e-mailt küldeni.
+    email_api_key_required: Add meg az e-mail-szolgáltató API-kulcsát.
+    invalid_email_api_key: Az API-kulcs érvénytelen. Illeszd be újra, sortörések nélkül.
+    invalid_email_provider: Ez az e-mail-szolgáltató nem támogatott.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: A jelszavadat visszaállították. Jelentkezz be a felhasználóneveddel és az adminisztrátortól kapott ideiglenes jelszóval, majd válassz újat.
     # {$url} is the URL of the service
@@ -530,6 +752,45 @@ additions:
     save: Mentés
     delete_confirmation: Biztosan törlöd ezt a hozzászólást? Ez nem vonható vissza.
     send_failed: Nem sikerült elküldeni a hozzászólást.
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: Ütemezés
+    reschedule: Átütemezés
+    dialog_title: Közzététel ütemezése
+    dialog_description: A bejegyzést a választott időpontban közzétesszük, akkor is, ha senki sem tartja nyitva a CMS-t. Ha addig újra mentik, az új verzió lép a helyébe.
+    deletion_dialog_title: Törlés ütemezése
+    deletion_dialog_description: A bejegyzést a választott időpontban töröljük, akkor is, ha senki sem tartja nyitva a CMS-t.
+    deletion_no_hooks: Ütemezett törléskor a közzététel visszavonásához tartozó eseménykezelők nem futnak le.
+    publish_at: Közzététel időpontja
+    time_in_past: Válassz jövőbeli időpontot.
+    # {$field} is the label of the entry’s date field
+    set_date: A mező ({$field}) beállítása a közzététel időpontjára
+    date_not_saved: A bejegyzés ütemezve van, de a dátumát nem sikerült menteni. Javítsd ki a szerkesztő által jelzett hibákat, majd mentsd újra.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: Ütemezés törlése és áthelyezés
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: 'Ez a bejegyzés közzétételre van ütemezve. Ha az állapotát erre módosítod: „{$status}”, az ütemezés törlődik.'
+    move_and_unschedule: Áthelyezés és ütemezés törlése
+    unschedule: Ütemezés törlése
+    no_hooks: Ütemezett közzétételkor a közzétételhez tartozó eseménykezelők nem futnak le.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: 'Ütemezve: {$date}'
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: 'Ütemezte: {$name}'
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: Ütemezve
+      outdated: Elavult ütemezés
+      failed: Sikertelen ütemezés
+      held: Felfüggesztett ütemezés
+      deletion_scheduled: Törlés ütemezve
+    outdated_description: A bejegyzés megváltozott az ütemezés óta. Ütemezd újra ennek a verziónak a közzétételéhez.
+    failed_description: A bejegyzést nem sikerült az ütemezett időpontban közzétenni. Ütemezd újra, vagy tedd közzé most.
+    held_description: A bejegyzés nem lett közzétéve, mert az ütemező már nem tehet közzé bejegyzéseket. Ütemezd újra, vagy tedd közzé most.
+    deletion_outdated_description: A törlés megváltozott az ütemezés óta. Ütemezd újra ennek a verziónak a végrehajtásához.
+    deletion_failed_description: A törlést nem sikerült az ütemezett időpontban végrehajtani. Ütemezd újra, vagy töröld a bejegyzést most.
+    deletion_held_description: A törlés nem lett végrehajtva, mert az ütemező már nem törölhet bejegyzéseket. Ütemezd újra, vagy töröld a bejegyzést most.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -677,6 +938,19 @@ bluesky: Kövess minket a Blueskyon
 update_available: Elérhető a Sveltia CMS legújabb verziója.
 update_now: Frissítés most
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: Nincs internetkapcsolat. Tovább szerkeszthetsz, de a módosításaid nem menthetők, amíg újra online nem leszel.
+  # With the local backend, which saves the changes to the user’s device
+  local: Nincs internetkapcsolat. Az internetet igénylő funkciók nem érhetők el.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: Nincs internetkapcsolat. A tartalom az utolsó látogatásodból származik, és a módosításaid nem menthetők, amíg újra online nem leszel.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: 'Újracsatlakozás: {$service}…'
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: Nem sikerült csatlakozni ({$service}). A tartalom az utolsó látogatásodból származik, és a módosításaid egyelőre nem menthetők.
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -698,6 +972,8 @@ asset_library: Médiatár
 collections: Gyűjtemények
 entries: Bejegyzések
 files: Fájlok
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: Oldalsáv
 
 # Asset location selector: option group labels
 asset_location:
@@ -705,6 +981,8 @@ asset_location:
   repository: Saját webhely
   external: Külső helyek
   stock_photos: Stockfotók
+  # Ways to create an image, such as a QR code
+  new_image: Új kép
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -837,6 +1115,8 @@ video: Videó
 audio: Hang
 document: Dokumentum
 other: Egyéb
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: Bejegyzésekben nem használt
 
 # Toolbar toggles: show/hide panels
 show_assets: Médiafájlok megjelenítése
@@ -892,7 +1172,10 @@ readonly_cms: A CMS csak olvasható módban van. Megtekintheted a tartalmat és 
 readonly_collection: Ez a gyűjtemény csak olvasható. Megtekintheted a tartalmát, de nem módosíthatsz semmit.
 readonly_entry: Ez a bejegyzés csak olvasható. Megtekintheted, de nem módosíthatsz semmit.
 readonly_asset_folder: Ez a mappa csak olvasható. Megtekintheted a médiafájljait, de nem módosíthatsz semmit.
+readonly_asset_library: A médiatár csak olvasható. Megtekintheted a médiafájlokat, de nem módosíthatsz semmit. Bejegyzés szerkesztése közben továbbra is tölthetsz fel fájlokat.
 readonly_branch: 'Nincs jogosultságod pusholni a következő ágra: „{$branch}”. Megtekintheted ezt a tartalmat, de nem módosíthatsz semmit.'
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: Ez a gyűjtemény nem szerkeszthető, amíg újra online nem leszel, mert a piszkozatai offline nem érhetők el.
 readonly_role: Csak megtekintési jogosultságod van. Megtekintheted a tartalmat és a médiafájlokat, de nem módosíthatsz semmit.
 readonly_reference: A bejegyzés csak olvasható, ezért a hivatkozás nem távolítható el.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -966,6 +1249,84 @@ no_entries_found: Nem található bejegyzés.
 # Upload dialog: title and button label
 upload_assets: Új médiafájlok feltöltése
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: Kép létrehozása
+  # Label of the New button in the Asset Library for screen readers
+  button: Új kép
+  # Label of the list of the ways to create an image
+  methods_label: Létrehozási módok
+  # Ways to create an image
+  methods:
+    qr_code: QR-kód
+    camera: Kamera
+    screenshot: Képernyőkép
+    ai: MI
+  # Label of the list of the file formats on each panel
+  format: Formátum
+  # QR Code panel
+  qr_code:
+    text: 'Írd be a QR-kód szövegét vagy URL-jét:'
+    generate: Generálás
+    preview: QR-kód előnézete
+    generated: A QR-kód elkészült.
+    error:
+      too_long: A szöveg túl hosszú egy QR-kódhoz. Rövidítsd le, és próbáld újra.
+      failed: A QR-kódot nem sikerült létrehozni. Próbáld újra később.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: Új felvétel
+    edit: Kép szerkesztése
+    preview: Kép előnézete
+  # Camera panel
+  camera:
+    requesting: Ha a böngésződ kéri, engedélyezd a CMS-nek a kamera használatát.
+    live: Élő kamerakép
+    take: Fénykép készítése
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: Váltás az előlapi kamerára
+    switch_to_back: Váltás a hátlapi kamerára
+    # Button to switch to another camera connected to a computer
+    switch: Kameraváltás
+    error:
+      denied: A CMS nem használhatja a kamerádat. Engedélyezd a böngésző vagy az eszköz beállításaiban, és próbáld újra.
+      not_found: Nem található kamera. Csatlakoztass egyet, és próbáld újra.
+      in_use: A kamerát nem sikerült elindítani. Lehet, hogy egy másik alkalmazás használja.
+      failed: A fényképet nem sikerült elkészíteni. Próbáld újra.
+  # Screenshot panel
+  screen:
+    instruction: Válassz ki egy képernyőt, ablakot vagy lapot, majd készíts róla képernyőképet.
+    requesting: Válaszd ki a böngésző párbeszédpaneljén, mit szeretnél megosztani.
+    live: Élő képernyőkép
+    take: Képernyőkép készítése
+    error:
+      denied: A böngésződ nem rögzítheti a képernyődet. Engedélyezd az eszköz beállításaiban, és próbáld újra.
+      not_found: Nem található rögzíthető tartalom.
+      in_use: A kiválasztott képernyőt, ablakot vagy lapot nem sikerült rögzíteni. Válassz másikat.
+      failed: A képernyőképet nem sikerült elkészíteni. Próbáld újra.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: Modell
+    # Placeholder of the text box
+    prompt: Írd le, milyen képet szeretnél
+    generate: Generálás
+    generate_again: Újragenerálás
+    generating: Kép generálása… Ez néhány percig is eltarthat.
+    generated: A kép elkészült.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: Képek generálásához regisztrálj a szolgáltatásra (<a {$homeHref}>{$service}</a>), és add meg itt <a {$apiKeyHref}>az API-kulcsodat</a>. A szolgáltatás minden képért díjat számít fel.
+    # {$service} is the service name
+    error:
+      blocked: A képet nem sikerült létrehozni, mert a szolgáltatás ({$service}) a kérést nem biztonságosnak vagy nem engedélyezettnek tekinti. Módosítsd a leírást, és próbáld újra.
+      invalid_key: A szolgáltatás ({$service}) nem fogadja el az API-kulcsodat. Adj meg egy másikat.
+      quota: A fiókod ({$service}) elért egy korlátot, vagy elfogyott a kredited. Ellenőrizd a fiókodat, vagy próbáld újra később.
+      no_image: A modell nem adott vissza képet. Írd le, hogyan nézzen ki a kép, és próbáld újra.
+      failed: A képet nem sikerült létrehozni. Próbáld újra később.
+
 # New Folder button and dialog in the Asset Library
 new_folder: Új mappa
 new_folder_name: Mappa neve
@@ -1013,6 +1374,10 @@ deleting_folder_failed: Nem sikerült törölni a mappát.
 # are listed at once
 external_assets_truncated: A szolgáltatáson túl sok fájl van ahhoz, hogy mindet listázni lehessen, ezért néhány kimarad.
 
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: Nem sikerült ellenőrizni, mely fájlokat használják a bejegyzések, ezért egyik sem jelenik meg használaton kívüliként.
+
 # Edit options menu: button and item labels
 edit_options: Szerkesztési beállítások
 show_edit_options: Szerkesztési beállítások megjelenítése
@@ -1022,6 +1387,34 @@ copy_options: Másolási beállítások
 edit_asset: Médiafájl szerkesztése
 # {$name} is the selected asset name
 edit_x: 'Szerkesztés: {$name}'
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: Ez a kép nem szerkeszthető. Lehet, hogy animált, sérült, vagy nem támogatott formátumú.
+  save_failed: Nem sikerült létrehozni a szerkesztett képet.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: Vágási terület
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'Vízszintes: {$x}, függőleges: {$y}'
+  rotation: Elforgatás
+  # Accessible label of the floating toolbar
+  tools: Képszerkesztő eszközök
+  aspect_ratio: Képarány
+  # Aspect ratio option that allows any ratio
+  freeform: Szabad
+  width: Szélesség
+  height: Magasság
+  swap: Szélesség és magasság felcserélése
+  lock_ratio: Képarány zárolása
+  # Button that undoes all the changes made in the dialog
+  reset: Alaphelyzet
+  # Button that removes the part of the image outside the crop area
+  crop: Körülvágás
+  zoom: Nagyítás
+  fit_to_screen: Képernyőhöz igazítás
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: Áthelyezés
@@ -1414,8 +1807,10 @@ uploading_files_failed: A feltöltés sikertelen.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: A törlés sikertelen.
 renaming_asset_failed: Az átnevezés sikertelen.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: A mentés sikertelen.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: Nem sikerült letölteni a fájlt.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1557,11 +1952,31 @@ content_editor: Tartalomszerkesztő
 restore_backup_title: Piszkozat visszaállítása
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: Ehhez a bejegyzéshez van egy biztonsági mentés ({$datetime}). Visszaállítod a szerkesztett piszkozatot?
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: A CMS konfigurációja megváltozott a piszkozat elkészülte óta, ezért a tartalom egy része hiányozhat, vagy már nem illik a mezőkbe. Mentés előtt nézd át a bejegyzést.
 
 # Draft backup notifications
 draft_backup_saved: A piszkozat biztonsági mentése elkészült.
 draft_backup_restored: A piszkozat biztonsági mentése visszaállítva.
 draft_backup_deleted: A piszkozat biztonsági mentése törölve.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: Nem mentett piszkozatok
+  saved_entries: Mentett bejegyzések
+  # Title of a draft without one
+  untitled: Névtelen
+  # Badge
+  not_saved: Nincs mentve
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'Utolsó szerkesztés: {$datetime}. Ez a piszkozat csak ebben a böngészőben van tárolva.'
+  # Button and dialog title
+  discard: Piszkozat elvetése
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: 'Piszkozat elvetése: „{$name}”'
+  # {$name} is the draft’s title
+  confirm_discarding: 'Biztosan elveted ezt a piszkozatot: „{$name}”? Törlődik ebből a böngészőből, és nem állítható vissza.'
 
 # Editor toolbar actions
 cancel_editing: Szerkesztés megszakítása
@@ -1605,6 +2020,11 @@ switch_locale: Nyelv váltása
 locale_content_disabled_short: (letiltva)
 locale_content_error_short: (hiba)
 
+# Field group tabs in the editor
+field_groups: Mezőcsoportok
+# Short status indicator appended to field group names
+field_group_error_short: (hiba)
+
 # Pane labels
 edit: Szerkesztés
 preview: Előnézet
@@ -1641,6 +2061,14 @@ field_options: Mezőbeállítások
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Nem támogatott mezőtípus: {$name}'
+
+# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: '{$line}. sor: a címke ({$tag}) nincs lezárva. Ez hibát okozhat a webhelyen.'
+  unopened_tag: '{$line}. sor: a címkéhez ({$tag}) nincs nyitócímke. Ez hibát okozhat a webhelyen.'
+  split_tag: '{$line}. sor: a címke ({$tag}) és a zárócímkéje nem ugyanabban a bekezdésben, listaelemben vagy idézetben van. Tedd mindkettőt külön sorba, ugyanazon a helyen. Ez hibát okozhat a webhelyen.'
+  unreadable: '{$line}. sor: az MDX-szintaxis nem olvasható. Ez hibát okozhat a webhelyen.'
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -1879,10 +2307,116 @@ entry_sidebar:
     fetch_failed: Nem sikerült betölteni az előzményeket.
     no_history: Nincsenek előzmények.
 
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: „{$title}” változatai
+    title_untitled: Változatok
+    # Label of the slider that selects a revision
+    slider_label: Változat
+    from: Kiindulási
+    to: Cél
+    previous: Előző
+    next: Következő
+    compare_two: Bármely két változat összehasonlítása
+    current: Jelenlegi változat
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: Nem mentett módosítások
+    unsaved_description: A még nem mentett szerkesztéseid
+    restore: Ennek a változatnak a visszaállítása
+    restore_from: A „Kiindulási” változat visszaállítása
+    show_unchanged: Változatlan mezők megjelenítése
+    loading: Változat betöltése…
+    fetch_failed: Nem sikerült betölteni a változatot.
+    first_revision: Ez a bejegyzés első változata.
+    no_changes: A mezőkben semmi sem változott.
+    deleted: A bejegyzés nem létezik ebben a változatban.
+    unparsable: A változat fájljai a jelenlegi konfigurációval nem olvashatók, ezért helyettük a szövegüket hasonlítjuk össze.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: Már nincs a konfigurációban
+    kept_notice: 'Ezeket a mezőket e változat után adták hozzá, ezért a visszaállítás megtartja a jelenlegi értéküket: {$fields}'
+    unconverted_notice: 'Ezeknek a mezőknek a típusa megváltozott e változat óta, ezért a visszaállítás megtartja a jelenlegi értéküket: {$fields}'
+    dropped_notice: 'Ezeket az értékeket most egyetlen mező sem tárolja, ezért a változat visszaállításakor kimaradnak: {$fields}'
+    confirm_title: Változat visszaállítása
+    confirm_message: A változat visszaállítása felülírja a bejegyzésen végzett, nem mentett módosításaidat.
+    restored: A változat visszaállítva. A megtartásához mentsd a bejegyzést.
+
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: Hivatkozó bejegyzések
     no_entries: Egyetlen bejegyzés sem hivatkozik erre a bejegyzésre.
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: MI-asszisztens
+    # aria-label of the list of messages
+    messages: Üzenetek
+    empty: Kérdezd az MI-modellt erről a bejegyzésről, vagy kérd meg, hogy nézze át és fogalmazza meg helyetted a tartalmat.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: Foglald össze ezt a bejegyzést.
+      proofread: Végezz korrektúrát ezen a bejegyzésen.
+      title: Javasolj jobb címet ehhez a bejegyzéshez.
+      description: Írj rövid leírást erről a bejegyzésről a keresőmotorok számára.
+    message_label: Üzenet
+    placeholder: Kérdezz erről a bejegyzésről
+    send: Küldés
+    stop: Leállítás
+    thinking: Gondolkodás…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: Ez a bejegyzés
+    entry_context_with_locale: Ez a bejegyzés ({$locale})
+    include_entry: A bejegyzés megosztása az MI-modellel
+    select_model: Modell kiválasztása
+    error: Az MI-modell nem tudott válaszolni.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: Csatolt fájlok
+      attach: Képek vagy szövegfájlok csatolása
+      # {$name} is the file name
+      remove: '{$name} eltávolítása'
+      reading: Fájlok beolvasása…
+      vision_needed: A kiválasztott MI-modell nem látja a képeket. Válassz másik modellt, vagy távolítsd el a képeket.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: '{$name} nem csatolható, mert sem nem kép, sem nem UTF-8 kódolású szövegfájl.'
+        too_large: '{$name} túl nagy a csatoláshoz.'
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            one {{ {$name} nem csatolható, mert egy üzenethez csak {$count} fájl tartozhat. }}
+            * {{ {$name} nem csatolható, mert egy üzenethez csak {$count} fájl tartozhat. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: Javasolt módosítások
+      # Shown while the AI model is writing the changes
+      preparing: Módosítások írása…
+      apply_all: Összes alkalmazása
+      apply: Alkalmazás
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: Alkalmazás mindenképp
+      undo: Visszavonás
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: Visszavonás mindenképp
+      applied: Alkalmazva
+      discarded: Elvetve
+      # Captions of the current and new values of a field
+      before: Előtte
+      after: Utána
+      empty: (Üres)
+      changed: Ez a mező azóta megváltozott.
+      unreadable: Néhány javasolt módosítást nem sikerült beolvasni. Kérd meg az MI-modellt, hogy javasolja őket újra.
+      problems:
+        not_editable: Ez a mező itt nem módosítható.
+        invalid_value: A javasolt érték nem megfelelő ehhez a mezőhöz.
+        list_changed: A listaelem, amelyben ez a mező volt, át lett helyezve vagy el lett távolítva.
+        partial: Ez az érték túl hosszú ahhoz, hogy az MI-modell az egészet lássa, ezért a módosítás alkalmazásával a többi rész elveszne.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: A bejegyzéseidről való csevegéshez regisztrálj a szolgáltatásra (<a {$homeHref}>{$service}</a>), és add meg itt <a {$apiKeyHref}>az API-kulcsodat</a>.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: A bejegyzéseidről való csevegéshez add meg itt az API-kulcsodat ({$service}).
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -1895,12 +2429,18 @@ entry_sidebar:
 save_progress:
   preparing: 'Fájlok előkészítése: {$done} / {$total}'
   committing: 'Mentés ide: {$service} – {$done} / kb. {$total} commit'
+  retrying: A szerver foglalt. Várakozás az újrapróbálásra…
 
 # Entry save error dialog
 saving_entry:
   error:
     title: Hiba
     description: Hiba történt a bejegyzés mentése közben. Próbáld újra később.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: Nincs internetkapcsolat. A módosításaid még a szerkesztőben vannak, így elmentheted őket, amint újra online leszel.
+    unreachable: Nem sikerült csatlakozni a szerverhez. A módosításaid még a szerkesztőben vannak. Ellenőrizd az internetkapcsolatot, és mentsd őket újra.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -1998,6 +2538,59 @@ location: Hely
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: 'Térkép, szélesség: {$latitude}, hosszúság: {$longitude}'
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: Generálás MI-vel
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: 'Generálás MI-vel: {$property}'
+  # Button filling in every property that’s still empty
+  generate_all: Összes generálása MI-vel
+  failed: A képet nem sikerült elemezni.
+  image_unavailable: A képet nem sikerült betölteni.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: A szöveget nem sikerült létrehozni.
+
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: Forrásmegjelölés
+  source: Forrás
+  alt: Helyettesítő szöveg
+  edit: Metaadatok szerkesztése
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: Csak a szöveg és a hivatkozások maradnak meg.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: Helyettesítő szöveg ({$locale})
+  description: Leírás
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: Leírás ({$locale})
+  license: Licenc
+  license_name: Licenc neve
+  license_url: Licenc URL-címe
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: Fókuszpont
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: Kattints a képre, hogy megjelöld, melyik rész maradjon látható vágáskor.
+  focal_point_reset: Visszaállítás középre
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: '{$x}% balról, {$y}% felülről'
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: Címkék
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: Új címke
+  add_tag: Címke hozzáadása
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: A forrásmegjelölés, a címkék és az egyéb metaadatok törlése
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2139,6 +2732,9 @@ assets_dialog:
       one {{ {$count} mappa kiválasztva }}
       *   {{ {$count} mappa kiválasztva }}
   no_subfolders: Ez a mappa nem tartalmaz almappákat.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: 'Az ide feltöltött fájlok ide mentődnek: {$path}.'
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: Töltsd ki azokat a mezőket, amelyektől ez a hely függ, hogy böngészhesd és feltölthesd a fájljait.
 
@@ -2164,6 +2760,16 @@ assets_dialog:
   enter_url: URL megadása
   enter_file_url: 'Add meg a fájl URL-jét:'
   enter_image_url: 'Add meg a kép URL-jét:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: Lekérés, ha lehetséges
+  retrieving_url: Lekérés…
+  retrieve_url_error:
+    network: A fájlt nem sikerült lekérni, valószínűleg azért, mert a szervere nem engedi. Az URL-t így is beszúrhatod, vagy letöltheted a fájlt, majd feltöltheted.
+    http: A szerver hibát adott vissza. Ellenőrizd az URL-t, és próbáld újra, vagy szúrd be az URL-t változtatás nélkül.
+    image_type: Az URL nem képre mutat.
+    file_type: Az URL weboldalra mutat, nem fájlra.
+    size: A fájl mérete meghaladja a korlátot.
+    timeout: A szerver válasza túl sokáig tartott. Próbáld újra később, vagy szúrd be az URL-t változtatás nélkül.
 
   # Large file warning dialog
   large_file:
@@ -2228,6 +2834,57 @@ editor_components:
   link: Hivatkozás
   caption: Képaláírás
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: Forrás
+  alt: Helyettesítő szöveg
+  title: Cím
+  caption: Képaláírás
+  description: Leírás
+  credit: Forrásmegjelölés
+  width: Szélesség
+  height: Magasság
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: Fókuszpont
+  # When the photo was taken
+  created_date: Készítés dátuma
+  # GPS coordinates of where the photo was taken
+  latitude: Szélességi fok
+  longitude: Hosszúsági fok
+  link: Hivatkozás
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: CSS-osztály
+
+# SEO field: labels of the properties
+seo_properties:
+  title: Cím
+  description: Leírás
+  # Image shown when the page is shared on social media
+  image: Kép
+  canonical: Kanonikus URL
+  # Whether to add the `noindex` directive to the page
+  noindex: Elrejtés a keresőmotorok elől
+  keywords: Kulcsszavak
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} karakter (ajánlott: {$min}–{$max})'
+  status:
+    empty: Nincs megadva
+    too_short: Túl rövid
+    slightly_short: Kicsit rövid
+    good: Megfelelő hosszúság
+    slightly_long: Kicsit hosszú
+    too_long: Túl hosszú
+
+# SEO field: preview of a search result
+seo_preview:
+  label: Keresési találat előnézete
+  noindex: Ez az oldal el van rejtve a keresőmotorok elől.
+  no_title: Nincs cím
+  no_description: Nincs leírás
+
 # Key-Value field: column headers and validation
 key_value:
   key: Kulcs
@@ -2287,6 +2944,10 @@ cloud_storage:
       description: Bejelentkezés után a folytatáshoz kattints újra a Bejelentkezés gombra.
     auth_key_label: API-titok
     open_library: Cloudinary megnyitása
+
+  imagekit:
+    iframe_title: ImageKit médiatár
+    open_library: ImageKit megnyitása
 
   uploadcare:
     auth_key_label: Titkos API-kulcs
@@ -2351,12 +3012,19 @@ config:
     unsupported_deprecated_backend: Az elavult {$name} háttérrendszert a Sveltia CMS <a>nem támogatja</a>.
     unsupported_custom_backend: Az egyéni háttérrendszereket a Sveltia CMS <a>nem támogatja</a>.
     unsupported_backend_suggestion: Használd helyette valamelyik <a>támogatott háttérrendszert</a>.
+    git_gateway_alternative: Ha felhasználókezelésre van szükséged, használd a <a>Sveltia CMS Additions</a> szolgáltatást.
     missing_repository: A tároló nincs megadva.
     invalid_repository: A megadott tároló érvénytelen. „owner/repo” formátumban kell megadni.
     # Don’t localize `api_root`
     missing_api_root: Az `api_root` beállítás nincs megadva. A Forgejo háttérrendszerhez kötelező.
     invalid_root_dir: A gyökérkönyvtár érvénytelen. A tárolón belüli elérési útnak kell lennie, „..” nélkül.
     invalid_root_dir_branch: A gyökérkönyvtár nem használható az `editorial_workflow` és a `preview` közzétételi mód ágneveiben. Az elérési út egyik része sem kezdődhet ponttal, nem végződhet „.lock” karaktersorra, és nem tartalmazhat szóközt vagy különleges karaktert, például kettőspontot vagy csillagot.
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: A `private_config` beállítás érvénytelen. A tárolón belüli YAML-, TOML- vagy JSON-fájl elérési útjának kell lennie, például `.sveltia/config.yml`.
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: A privát konfigurációs fájl („{$path}”) nem található. Ellenőrizd a `private_config` beállítást, és hogy van-e hozzáférésed a tárolóhoz.
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: A privát konfigurációs fájlt („{$path}”) nem sikerült feldolgozni.
     path_outside_root_dir: Az elérési út („{$path}”) a gyökérkönyvtáron kívülre vezet, ahol a CMS nem tudja listázni a fájlokat.
     oauth_implicit_flow: A beállított hitelesítési módszert (implicit folyamat) a Sveltia CMS nem támogatja. Használj helyette egy másik <a>hitelesítési módszert</a>.
     github_pkce_unsupported: A PKCE-hitelesítés a GitHub korlátai miatt még nem támogatott. Használj helyette egy másik <a>hitelesítési módszert</a>.
@@ -2381,6 +3049,14 @@ config:
     invalid_url_option: A beállítás (`{$option}`) értéke `{$url}`, de `https://` vagy `http://` előtaggal kezdődő abszolút URL-nek kell lennie.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: A `publish_mode` `stages` beállításának a `draft` szakasszal kell kezdődnie, és a szakaszokat `draft`, `pending_review`, `pending_publish` sorrendben kell felsorolnia, ismétlés nélkül.
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: 'A következő szolgáltató `ai_providers` beállításában: „{$provider}”, az URL `{$url}`, de `https://` vagy `http://` előtaggal kezdődő abszolút URL-nek kell lennie.'
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: 'Az `ai_providers` beállításban a következő modellnek: „{$model}” (szolgáltató: „{$provider}”) nincs végpontja. Add meg az `url` beállítást a modellnél vagy a szolgáltatónál.'
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: Az `ai_providers` beállítás `customendpoint` szolgáltatójának rendelkeznie kell `name` beállítással.
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: Az `ai_providers` beállításban több szolgáltató neve is „{$provider}”. Minden szolgáltatónak egyedi nevet kell adni.
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: Az `i18n.locales` beállításnak legalább egy nyelvet tartalmaznia kell.
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2429,6 +3105,12 @@ config:
     invalid_filter_no_condition: A `filter` beállításnak tartalmaznia kell a `value` vagy a `pattern` beállítást, amelyhez a bejegyzéseket illeszteni lehet.
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: A beállítás (`{$option}`) olyan mezőre hivatkozik (`{$name}`), amely nincs megadva.
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: A mezőkészlet („{$name}”) be van illesztve, de nincs megadva a `fieldsets` beállításban.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'Egy mezőkészlet nem tartalmazhatja önmagát sem közvetlenül, sem egy másikon keresztül: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: A mezőkészlet („{$fieldset}”) nem illeszthető be a `types` beállításba, mert az egyik mezője (`{$name}`) nem `fields` beállítással rendelkező Object típusú mező.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: A `thumbnail` beállítás egy mezőre hivatkozik (`{$name}`), de ennek Image vagy File típusú mezőnek kell lennie, nem `{$widget}` típusúnak.
     # Don’t localize `inline` or `multiple`
@@ -2477,10 +3159,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: 'Érvénytelen gyűjteményfájlnév: `{$name}`. Nem tartalmazhat különleges karaktereket.'
     duplicate_collection_file_name: 'A gyűjteményfájlok nevének egyedinek kell lennie, de a következő név többször is szerepel: `{$name}`.'
-    # Don’t localize `fields`
-    collection_no_fields: A gyűjteménynek rendelkeznie kell legalább egy mezőt tartalmazó `fields` beállítással.
-    # Don’t localize `fields`
-    collection_file_no_fields: A gyűjteményfájlnak rendelkeznie kell legalább egy mezőt tartalmazó `fields` beállítással.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: A gyűjteménynek rendelkeznie kell legalább egy mezőt tartalmazó `fields` vagy `field_groups` beállítással.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: A gyűjteményfájlnak rendelkeznie kell legalább egy mezőt tartalmazó `fields` vagy `field_groups` beállítással.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: A `fields` és a `field_groups` beállítás nem használható együtt. A `field_groups` beállítás figyelmen kívül marad.
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: A sorban {$count}. mezőcsoportnak nem üres karakterláncként megadott `name` beállítással kell rendelkeznie.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: 'Érvénytelen mezőcsoportnév: `{$name}`. Nem tartalmazhat különleges karaktereket.'
+    duplicate_field_group_name: 'A mezőcsoportok nevének egyedinek kell lennie, de a következő név többször is szerepel: `{$name}`.'
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: Ha a `folder` elérési útban szerepel a `locale` helyőrző, a gyűjteménynek rendelkeznie kell `i18n` beállítással.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2511,6 +3200,14 @@ config:
     invalid_timezone: 'Érvénytelen időzóna: {$timeZone}. Érvényes IANA-időzóna-azonosítónak kell lennie, például `America/New_York` vagy `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: 'Az elavult `{$prop}` beállítást a Sveltia CMS nem támogatja. Használd helyette a következő beállítást: `{$newProp}`.'
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: 'Az `automatic_deployments` háttérrendszer-beállítást a Sveltia CMS 5.0 eltávolította. Használd helyette a `skip_ci` beállítást. Az `automatic_deployments: false` megfelel a `skip_ci: true`, az `automatic_deployments: true` pedig a `skip_ci: false` értéknek.'
+    removed_save_all_locales: 'A `save_all_locales` i18n-beállítást a Sveltia CMS 5.0 eltávolította. Használd helyette az `initial_locales` beállítást. A `save_all_locales: false` megfelel az `initial_locales: all` értéknek.'
+    removed_omit_default_locale_from_filename: Az `omit_default_locale_from_filename` i18n-beállítást a Sveltia CMS 5.0 eltávolította. Használd helyette az `omit_default_locale_from_file_path` beállítást.
+    removed_multiple_folders_i18n_root: A `multiple_folders_i18n_root` i18n-struktúrát a Sveltia CMS 5.0 eltávolította. Használd helyette a `multiple_root_folders` struktúrát, amelynek ugyanaz a fájlszerkezete.
+    removed_slug_editor_tag: "A `\\{\\{fields._slug\\}\\}` és a `\\{\\{fields._slug | localize\\}\\}` URL-azonosító-sabloncímkéket a Sveltia CMS 5.0 eltávolította. Használd helyettük az `editable` és az `i18n` slug-beállítást. A `slug: '\\{\\{fields._slug\\}\\}'` megfelel a `slug: \\{ editable: true \\}`, a `slug: '\\{\\{fields._slug | localize\\}\\}'` pedig a `slug: \\{ editable: true, i18n: true \\}` értéknek."
+    removed_slug_length: A `slug_length` gyűjteménybeállítást a Sveltia CMS 5.0 eltávolította. Használd helyette a globális `slug` beállítások `maxlength` opcióját.
+    removed_yaml_quote: 'A `yaml_quote` gyűjteménybeállítást a Sveltia CMS 5.0 eltávolította. Használd helyette a globális `output.yaml` beállítások `quote` opcióját. A `yaml_quote: true` megfelel a `quote: double` értéknek.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Az `allow_multiple` beállítást a Sveltia CMS nem támogatja. Használd helyette a `multiple` beállítást, amelynek alapértéke `false`.
     # Don’t localize `field`, `fields`, and `types`
@@ -2581,6 +3278,20 @@ config:
     number_field_default_not_number: A Number típusú mező `default` beállításának értéke `{$value}`, de számnak kell lennie, mert a `value_type` beállítás értéke `{$valueType}`.
     # Don’t localize `fields` and `types`
     object_field_no_subfields: Az Object típusú mező `fields` vagy `types` beállításának legalább egy elemet kell tartalmaznia.
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: A beállítás (`{$option}`) tartalmaz egy elemet (`{$name}`), amely nem képtulajdonság. Add hozzá az elemhez a `property` beállítást, amely megadja, melyik tulajdonságot tárolja.
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: 'A beállításban (`{$option}`) ez a tulajdonság nem szerepelhet egynél többször: `{$name}`.'
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: A beállításnak (`{$option}`) tartalmaznia kell az `src` tulajdonságot.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: A `fields` beállítás tartalmaz egy elemet (`{$name}`), amely nem SEO-tulajdonság. Add hozzá az elemhez a `property` beállítást, amely megadja, melyik tulajdonságot tárolja, vagy a `widget` beállítást, hogy közönséges mező legyen.
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: 'A `fields` beállításban ez a tulajdonság nem szerepelhet egynél többször: `{$name}`.'
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: Ennek a tulajdonságnak (`{$name}`) a `length` beállítása a karakterek minimális és maximális számát tartalmazó lista kell, hogy legyen, például `[50, 60]`.
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: 'A `use_ai` beállítás ennél a tulajdonságnál nem érhető el: `{$name}`. A `title` vagy a `description` tulajdonsággal használd.'
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: A hivatkozott `{$collection}` gyűjtemény érvénytelen vagy nincs megadva.
     relation_field_invalid_collection_file: A hivatkozott `{$file}` fájl érvénytelen vagy nincs megadva.
@@ -2632,14 +3343,30 @@ config:
     oauth_no_app_id: Az OAuth-alkalmazásazonosító nincs megadva. A felhasználóknak hozzáférési tokent kell megadniuk a bejelentkezéshez.
     # Don’t localize `prefix`
     site_library_prefix_template: Egy médiatár `prefix` beállítása sabloncímkéket tartalmaz, amelyek azonban csak mezőszinten támogatottak, mert legfelső szinten nincs bejegyzés, amellyel kitölthetők lennének.
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: Az alapértelmezett médiatár `folders` beállítása üres lista, így egyetlen tárolómappa sem választható. A tárhely kikapcsolásához inkább állítsd a `default` értékét `false`-ra.
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: 'Az alapértelmezett médiatár `folders` beállítása ismeretlen mappát tartalmaz (`{$key}`). Az értéknek a következők egyikének kell lennie: `field`, `entry`, `file`, `collection`, `global` vagy `assets:`, utána egy médiagyűjtemény nevével.'
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: A beállítást (`{$prop}`) a Sveltia CMS nem támogatja. Figyelmen kívül marad.
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: A beállítás (`{$option}`) értéke `{$value}`, amely nem használható, ezért az alapértelmezett érték érvényes.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: A `publish_mode` `stages` beállítása csak az `editorial_workflow` közzétételi módra vonatkozik, ezért `{$type}` mód esetén figyelmen kívül marad.
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: 'Az `ai_providers` beállításban a következő szolgáltató `apiKey` beállítása kulcsot tartalmaz: „{$provider}”, amelyet bárki láthat, aki a konfigurációt olvashatja. Figyelmen kívül marad. Add meg bemeneti változóként, például `$\{input:apiKey\}`, a kulcsot pedig az MI-beállításokban írd be.'
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: 'Az `ai_providers` beállításban a következő szolgáltatónak nincs `models` beállítása, ezért figyelmen kívül marad: „{$provider}”.'
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: Az `ai_providers` beállításban a beépített szolgáltató (`{$vendor}`) és modelljei `url`, `apiType`, `reasoningEffortFormat` és `requestHeaders` beállításai figyelmen kívül maradnak, így a kérések a szolgáltató saját API-jához mennek. Más végponthoz, például proxyhoz használj `customendpoint` szolgáltatót.
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: Ennek a soron belüli komponensnek a `pattern` beállítása `m` vagy `s` jelzőt tartalmaz, vagy sortörésekre illeszkedik, de a soron belüli komponensek csak egy bekezdésen belül illeszkednek.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'A `{$option}` beállítás `{$name}` eleme figyelmen kívül marad, mivel a `multiline: false` beállítású mező csak soron belüli tartalmat tartalmazhat.'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: 'A `use_ai` beállítás ennél a tulajdonságnál nem érhető el: `{$name}`. Az `alt`, a `description` vagy a `focus` tulajdonsággal használd.'
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: A `linked_images` és a `captioned_images` beállítás figyelmen kívül marad, mert az `image_fields` beállítás meg van adva. Inkább ahhoz add hozzá a `link` és a `caption` elemet.
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: A `picker_utc` és az újabb időzóna-beállítások (`input_timezone` vagy `output_utc`) egyaránt meg vannak adva. Az új beállítások élveznek elsőbbséget. Érdemes eltávolítani a `picker_utc` beállítást a konfigurációból.
     # Don’t localize `localize_format` and `format`
@@ -2683,9 +3410,156 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 'A részletekért lásd a kompatibilitási megjegyzéseket: {$link}'
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 'A részleteket az átállási útmutatóban találod: {$link}'
 
   # Console tip shown after config load
   schema_tip: 'A jobb fejlesztői élmény érdekében a konfigurációs fájlt ellenőrizheted a Sveltia CMS JSON-sémájával. A részleteket itt találod: {$link}.'
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: A konfiguráció itt nem szerkeszthető, mert egy része a `CMS.init()` metódussal van megadva.
+    multiple_files: A konfiguráció itt nem szerkeszthető, mert egynél több fájlból töltődik be.
+    private_config: A konfiguráció itt nem szerkeszthető, mert egy része privát konfigurációs fájlban van.
+    no_file_access: A konfiguráció ezzel a háttérrendszerrel nem szerkeszthető.
+    read_only: Nem szerkesztheted a konfigurációt, mert nem módosíthatod a tárolót.
+  # Finding the configuration file in the repository
+  locating: Konfigurációs fájl keresése a tárolóban…
+  # {$url} is the URL the configuration file is served at
+  not_found: 'A következő címen kiszolgált konfigurációs fájl nem található a tárolóban: {$url}. A szerkesztéshez add meg az elérési útját.'
+  # {$path} is the path entered by the user
+  path_not_found: 'Nincs fájl ezen az elérési úton: {$path}.'
+  file_path: Fájl elérési útja
+  open_file: Megnyitás
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: A(z) „{$path}” fájl YAML-aliasokat használ, amelyek az itteni mentéskor nem maradnak meg. Inkább szövegszerkesztőben szerkeszd a fájlt.
+  invalid: A(z) „{$path}” fájl nem olvasható konfigurációs fájlként. Előbb javítsd ki szövegszerkesztőben.
+  load_failed: A(z) „{$path}” fájlt nem sikerült megnyitni. Ellenőrizd a kapcsolatot, és próbáld újra.
+  mismatch_git: A(z) „{$path}” fájl eltér a webhely által kiszolgált konfigurációtól, talán azért, mert egy módosítás még nincs telepítve. Az itt végzett módosításaid a tárolóban lévő verzióra mentődnek.
+  mismatch_local: A(z) „{$path}” fájl eltér a webhely által kiszolgált konfigurációtól. Szerkesztés előtt győződj meg róla, hogy a megfelelő fájl.
+  editing_file: „{$path}” szerkesztése
+  # Tabs of the editor
+  global_settings: Globális beállítások
+  collections: Gyűjtemények
+  singletons: Egyedi oldalak
+  # Backend tab
+  backend: Háttérrendszer
+  backend_warning: Ezek a beállítások adják meg a CMS-nek, melyik tárolót használja, és hogyan történjen a bejelentkezés. Egy hiba miatt senki sem tud majd bejelentkezni, vagy a bejelentkezése egy másik webhelyre kerülhet, ezért csak akkor módosítsd őket, ha tudod, mit csinálnak. Git-háttérrendszer esetén a módosított háttérrendszer-beállításokat tartalmazó konfiguráció csak akkor lép érvénybe, amikor a webhely már ezt szolgálja ki, a vele együtt mentett összes többi módosítással együtt.
+  edit_backend: Háttérrendszer-beállítások szerkesztése
+  edit_backend_confirm: A háttérrendszer-beállítások módosítása miatt senki, még te sem tudsz majd bejelentkezni a CMS-be. Mégis szerkeszted őket?
+  # Kinds of items in the collection lists
+  entry_collection: Bejegyzésgyűjtemény
+  file_collection: Fájlgyűjtemény
+  singleton: Egyedi oldal
+  divider: Elválasztó
+  # Label of a collection list item without a name
+  unnamed: Névtelen
+  add_item: Hozzáadás
+  # Choice that leaves an option out, so its default applies
+  default: Alapértelmezett
+  one_per_line: Soronként egy érték
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: Egyéni
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: Szöveg
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: Lista
+  no_options: Nincs itt szerkeszthető elem.
+  no_schema: A beállítások nem szerkeszthetők, mert a CMS ezen buildje nem tartalmazza a konfigurációs sémát.
+  # Tabs of a collection or singleton
+  settings: Beállítások
+  fields: Mezők
+  files: Fájlok
+  add_file: Fájl hozzáadása
+  # Field tree
+  add_field: Mező hozzáadása
+  add_subfield: Almező hozzáadása
+  # A variable type of a List or Object field
+  add_type: Változótípus hozzáadása
+  field_type: Mezőtípus
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: A(z) „{$type}” mezőtípus dokumentációja
+  no_fields: Nincsenek mezők.
+  # Field groups, shown as tabs in the entry editor
+  field_group: Mezőcsoport
+  add_field_group: Mezőcsoport hozzáadása
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: Mezők csoportosítása
+  # Button submitting the dialog of the action above
+  group: Csoportosítás
+  ungroup_fields: Csoportosítás megszüntetése
+  ungroup_fields_confirm: Kiveszed a mezőket a csoportjaikból? A csoportok és beállításaik törlődnek.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: 'Törlöd ezt és a mezőit: „{$name}”? A bennük megadott értékek megmaradnak a tartalomfájlokban.'
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: Mezőkészlet
+  fieldset_description: Ennek a mezőkészletnek a mezői a Mezőkészletek lapon vannak megadva. A módosításuk mindenhol érvényes, ahová a mezőkészlet be van illesztve.
+  fieldset_missing: Ez a mezőkészlet nincs megadva.
+  edit_fieldset: Mezőkészlet szerkesztése
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: Az elem szerkesztéséhez válaszd ki a mezők listájában.
+  # Fieldsets tab
+  fieldsets: Mezőkészletek
+  fieldsets_description: A mezőkészlet olyan mezők együttese, amely bármely gyűjteménybe vagy fájlba, illetve List, Object vagy SEO típusú mezőbe beilleszthető.
+  no_fieldsets: Nincsenek mezőkészletek.
+  add_fieldset: Mezőkészlet hozzáadása
+  rename_fieldset: Mezőkészlet átnevezése
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: 'Törlöd ezt: „{$name}”?'
+  delete_used_fieldset_confirm: 'Törlöd ezt: „{$name}”? A mezői átmásolódnak azokra a helyekre, ahová be van illesztve.'
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: Mit szeretnél hozzáadni?
+  new_field: Új mező
+  new_type: Új változótípus
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: Kiemelés mezőkészletbe
+  extract: Kiemelés
+  fields_to_extract: Kiemelendő mezők
+  fields_to_extract_error: Jelölj ki legalább egy mezőt.
+  # {$name} is the collection or singleton name
+  delete_confirm: 'Törlöd ezt: „{$name}”? A tartalomfájljai megmaradnak a tárolóban.'
+  delete_divider_confirm: Törlöd ezt az elválasztót?
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: 'Törlöd ezt: „{$name}”? A benne megadott értékek megmaradnak a tartalomfájlokban.'
+  # {$name} is the file label or name
+  delete_file_confirm: 'Törlöd ezt: „{$name}”? A tartalomfájlja megmarad a tárolóban.'
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: Bejegyzésgyűjtemény hozzáadása
+    file: Fájlgyűjtemény hozzáadása
+    singleton: Egyedi oldal hozzáadása
+    collection_file: Fájl hozzáadása
+  name: Név
+  label: Címke
+  folder: Mappa
+  file: Fájl
+  name_error:
+    empty: Adj meg egy nevet.
+    invalid: Csak betűket, számokat, kötőjelet és aláhúzásjelet használj.
+    invalid_field: Ne használj szóközt, pontot, csillagot, kettőspontot vagy csúcsos zárójelet.
+    taken: Ez a név már foglalt.
+  path_error: Adj meg a projekt gyökérmappájához képest relatív elérési utat.
+  # Saving
+  errors: A konfiguráció nem menthető, mert hibákat tartalmaz.
+  comments_warning: A(z) „{$path}” fájl megjegyzéseket tartalmaz, amelyek a mentéskor elvesznek. Mindenképp mented?
+  saving: Konfiguráció mentése…
+  conflict: A konfigurációs fájl megváltozott a tárolóban, mióta megnyitottad. Töltsd újra a CMS-t a legújabb verzió szerkesztéséhez.
+  save_failed: A konfigurációt nem sikerült menteni.
+  discard_confirm: Elveted a konfiguráción végzett módosításokat?
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: A korábban végzett, még nem mentett módosításaid visszaállítva.
+  # Infobars shown after saving to a Git repository
+  pending: A CMS konfigurációján végzett módosításaid ebben a böngészőben érvényesek, amíg nem települnek a webhelyre.
+  discarded: A CMS konfigurációját máshol módosították, mielőtt a módosításaid települtek volna, ezért a módosításaid már nincsenek használatban.
+  failed: A CMS konfigurációján végzett módosításaid hibásak, ezért már nincsenek használatban. Javítsd ki a konfigurációs fájlt a tárolóban.
+  waiting: A CMS konfigurációján végzett módosításaid háttérrendszer-beállításokat is tartalmaznak, ezért a webhelyre telepítés után lépnek érvénybe.
 
 # ==============================================================================
 # Local Workflow
@@ -2983,6 +3857,16 @@ prefs:
         switch_label: Szerkesztő bezárása piszkozat mentése után
       close_with_escape:
         switch_label: Szerkesztő bezárása az Escape billentyűvel
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: Alapértelmezett modell SEO-hoz
+      hint: Az az MI-modell, amely egy Generálás gombra kattintva megírja a SEO-mező címét és leírását a bejegyzés címe és törzsszövege alapján.
+      select_model: Modell kiválasztása
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: A SEO-mező címének és leírásának generálásához regisztrálj a szolgáltatásra (<a {$homeHref}>{$service}</a>), és add meg itt <a {$apiKeyHref}>az API-kulcsodat</a>.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: A SEO-mező címének és leírásának generálásához add meg itt az API-kulcsodat ({$service}).
 
   # Internationalization panel
   i18n:
@@ -3000,10 +3884,24 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Regisztrálj a szolgáltatásra (<a {$homeHref}>{$service}</a>), és add meg itt <a {$apiKeyHref}>az API-kulcsodat</a> a szövegmezők gyors fordításához.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: A szövegbeviteli mezők gyors fordításához add meg itt az API-kulcsodat ({$service}).
+      # {$service} is the AI service name
+      no_api_key: Ehhez a szolgáltatáshoz ({$service}) nem szükséges API-kulcs.
 
   # Assets panel
   assets:
-    title: Média
+    title: Médiatár
+    # Picker of the AI model used for images
+    vision:
+      title: Alapértelmezett modell képekhez
+      hint: Az az MI-modell, amely egy Generálás gombra kattintva megírja a kép helyettesítő szövegét és leírását, címkéket javasol, és megkeresi a fókuszpontot.
+      select_model: Modell kiválasztása
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: A képeidből szöveg, címkék és fókuszpontok generálásához regisztrálj a szolgáltatásra (<a {$homeHref}>{$service}</a>), és add meg itt <a {$apiKeyHref}>az API-kulcsodat</a>.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: A képeidből szöveg, címkék és fókuszpontok generálásához add meg itt az API-kulcsodat ({$service}).
     stock_photos:
       api_keys:
         title: Stockfotó-szolgáltatások API-kulcsai

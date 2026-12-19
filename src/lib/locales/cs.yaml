@@ -124,6 +124,16 @@ loading_cms_config: Načítání konfigurace CMS…
 loading_site_data: Načítání dat webu…
 loading_site_data_error: Při načítání dat webu došlo k chybě.
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: Jste offline. Zkontrolujte připojení k internetu.
+  # The browser is online, but the server didn’t answer
+  unreachable: Nepodařilo se připojit k serveru. Zkontrolujte připojení k internetu.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: Další možnosti přihlášení
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -249,20 +259,46 @@ additions:
   change_password: Změnit heslo
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Přihlášen(a) jako {$name} ({$role})
+  # {$service} is the Git host, e.g. Gitea
+  link_account: Propojit účet {$service}
+  link_account_error: Účet {$service} se nepodařilo propojit
   current_password: Současné heslo
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Uživatelské jméno a heslo byly vyplněny z odkazu. Přihlaste se pouze v případě, že „{$username}“ je vaše uživatelské jméno.
   change_password_description: Zde zůstanete přihlášeni a na ostatních zařízeních budete odhlášeni.
   password_changed: Vaše heslo bylo změněno.
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: Poslat mi přihlašovací odkaz e-mailem
+    title: Přihlášení pomocí odkazu
+    description: Zadejte své uživatelské jméno nebo e-mailovou adresu a na váš e-mail přijde přihlašovací odkaz.
+    login: Uživatelské jméno nebo e-mail
+    send: Odeslat odkaz
+    # {$login} is the username or email address the user entered
+    sent: Pokud má „{$login}“ účet s e-mailovou adresou, byl na ni odeslán přihlašovací odkaz. Do 15 minut otevřete odkaz v tomto prohlížeči, nebo sem zadejte kód z e-mailu.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: Kód z e-mailu
+    send_again: Odeslat znovu
+    back: Zpět na přihlášení
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: Přihlásit se heslem
+    email: E-mail
+    email_description: Zadejte svou e-mailovou adresu a přijde na ni přihlašovací odkaz.
+    other_browser: Tento přihlašovací odkaz zde nefunguje. Otevřete jej v prohlížeči, ve kterém jste o něj požádali, nebo tam místo toho zadejte kód z e-mailu. Můžete také požádat o nový odkaz.
+    code_expired: Tento kód již nefunguje, protože vypršel, byl již použit nebo byl příliš mnohokrát zadán chybně. Požádejte o nový odkaz.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: Profil
     profile_description: Vaše jméno se zobrazuje ostatním uživatelům v CMS, např. u zámků položek a komentářů, a také u vašich commitů.
     username_description: Uživatelské jméno nelze změnit.
     email: E-mail
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Používá se v commitech, které vytváříte, aby je služba {$service} mohla propojit s vaším účtem. Bez ní se použije zástupná adresa. Změnit ji může pouze správce.
     change_name: Změnit jméno
     name_changed: Vaše jméno bylo změněno.
     password: Heslo
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: K vašemu účtu se přihlašujete pouze přes {$service}, takže nemá žádné heslo, které by bylo možné změnit. Správce vám může heslo nastavit jeho obnovením.
   setup:
     use_admin_secret: Použít tajný klíč správce
     title: Nastavit Sveltia CMS Additions
@@ -282,6 +318,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: Připojeno k repozitáři „{$repo}“ pomocí aplikace GitHub App „{$app}“.
     connect_github: Připojit ke GitHubu
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: Připojte tento web k repozitáři „{$repo}“ ve službě {$service} pomocí dvou účtů botů, které mají jako spolupracovníci přístup pouze k tomuto repozitáři. Jeden má oprávnění k zápisu a slouží editorům a správcům, druhý pouze ke čtení a slouží čtenářům. Ani jeden nesmí používat dvoufaktorové ověřování.
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: Připojeno k repozitáři „{$repo}“ na {$url} pomocí účtů botů „{$editor}“ a „{$viewer}“.
+    instance_url: URL adresa instance
+    repository: Repozitář
+    editor_bot: Bot pro editory
+    viewer_bot: Bot pro čtenáře
+    bot_username: Uživatelské jméno
+    bot_password: Heslo
+    oauth_title: Aplikace OAuth (volitelné)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: Aby se mohli lidé s účtem ve službě {$service} přihlašovat tímto účtem, vytvořte tam aplikaci OAuth s URI přesměrování {$url} a zadejte její klientské ID a secret.
+    oauth_client_id: Klientské ID
+    oauth_client_secret: Client secret
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: Připojit ke službě {$service}
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: Připojte tento web k projektu „{$repo}“ na GitLabu pomocí dvou tokenů; každý z nich je buď přístupový token projektu, nebo osobní přístupový token servisního účtu. Token pro editory, určený editorům a správcům, vyžaduje roli Developer a rozsah `api`. Token pro čtenáře vyžaduje roli Reporter a rozsahy `read_api` a `self_rotate`. Služba oba tokeny sama obměňuje.
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: Připojeno k projektu „{$repo}“ na {$url}.
+    project: Projekt
+    editor_token: Token pro editory
+    viewer_token: Token pro čtenáře
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: Aby se mohli lidé s účtem GitLab přihlašovat tímto účtem, vytvořte tam aplikaci OAuth s rozsahy `api` a `read_user` a URI přesměrování {$url} a zadejte její ID aplikace a secret.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: Krok {$step} z {$total}
     admin_exists: Účet správce existuje.
@@ -341,12 +403,20 @@ additions:
     name: Jméno
     username_description: Uživatelské jméno nelze po přidání uživatele změnit.
     email_optional: E-mail (volitelné)
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Používá se v commitech, které tento uživatel vytváří, aby je služba {$service} mohla propojit s jeho účtem. Bez ní se použije zástupná adresa.
     role: Role
     status: Stav
     last_sign_in: Poslední přihlášení
     sign_in_column: Přihlášení
     methods:
       password: Heslo
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: Odkaz e-mailem
+      # Shown for a user who has no way to sign in
+      none: Žádné
     actions: Akce
     you: (vy)
     never: Nikdy
@@ -407,14 +477,75 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Je k dispozici Sveltia CMS Additions {$latest}. Používáte verzi {$current}.
     release_notes: Poznámky k vydání
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: Uživatelské jméno na {$service} (volitelné)
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: S uživatelským jménem na {$service} se uživatel místo hesla přihlašuje tímto účtem {$service}.
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: Uživatel {$name} se může přihlásit pouze přes {$service}, takže uživatelské jméno na {$service} nelze odebrat. Nejprve obnovte heslo, aby měl čím se přihlásit.
+    email_only: Přihlašování pomocí odkazu zaslaného e-mailem
+    email_only_description: Uživatel zadá na přihlašovací stránce svou e-mailovou adresu a dostane odkaz, bez dočasného hesla. To mu můžete kdykoli později přidělit pomocí Obnovit heslo.
     adopt: Převzít účet
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: Povolit přihlášení přes {$service}
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: Uživatelé se přihlašují svým účtem {$service} a dostanou vlastní token {$service}, takže jejich změny se commitují pod jejich jménem. Správce je nejprve přidá s jejich uživatelským jménem na {$service}, pokud se na ně nevztahuje pravidlo registrace.
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ Jeden uživatel se může přihlásit pouze přes {$service} a po vypnutí se nebude moci přihlásit, dokud mu neobnovíte heslo. }}
+          few {{ {$count} uživatelé se mohou přihlásit pouze přes {$service} a po vypnutí se nebudou moci přihlásit, dokud jim neobnovíte hesla. }}
+          *   {{ {$count} uživatelů se může přihlásit pouze přes {$service} a po vypnutí se nebude moci přihlásit, dokud jim neobnovíte hesla. }}
+      email: Povolit přihlášení pomocí odkazu zaslaného e-mailem
+      email_description: Uživatelé zadají své uživatelské jméno nebo e-mailovou adresu a dostanou odkaz, který je do 15 minut přihlásí ve stejném prohlížeči. Odesílá se pouze uživatelům s e-mailovou adresou, nikoli těm s dočasným heslem.
+      email_unavailable: Sveltia CMS Additions zatím nemůže odesílat e-maily. Na Cloudflare zaregistrujte doménu ve službě Email Service a přidejte k Workeru vazbu `send_email` s názvem `EMAIL`.
+      email_page_unsaved: Přihlašovací odkazy vedou pouze na stránku CMS, ze které bylo uloženo nastavení přihlášení, jednu pro každou doménu. Uložte jej zde, aby odkazy mohly vést na tuto stránku.
+      email_only_page: Zobrazovat na přihlašovací stránce pouze odkaz e-mailem
+      email_only_page_description: Pro weby, kde se všichni přihlašují e-mailem. Přihlašovací stránka se ptá pouze na e-mailovou adresu a pod ní je odkaz na formulář s heslem pro správce.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ Jeden uživatel se může přihlásit pouze pomocí odkazu zaslaného e-mailem a po vypnutí se nebude moci přihlásit, dokud mu neobnovíte heslo. }}
+          few {{ {$count} uživatelé se mohou přihlásit pouze pomocí odkazu zaslaného e-mailem a po vypnutí se nebudou moci přihlásit, dokud jim neobnovíte hesla. }}
+          *   {{ {$count} uživatelů se může přihlásit pouze pomocí odkazu zaslaného e-mailem a po vypnutí se nebude moci přihlásit, dokud jim neobnovíte hesla. }}
+      email_sender: Adresa odesílatele
+      email_sender_description: E-maily se odesílají z této adresy, která musí být na doméně nastavené pro odesílání e-mailů.
+      email_sender_name: Jméno odesílatele (volitelné)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: Odesílat e-maily přes
+      email_api_key: Klíč API
+      email_api_key_description: Klíč API služby Resend s oprávněním k odesílání, nebo serverový token služby Postmark. Ukládá se zašifrovaný a už se nikdy nezobrazí.
+      email_api_key_saved: Klíč API je uložen. Nový zadejte pouze v případě, že jej chcete nahradit.
+      email_unavailable_providers: Sveltia CMS Additions zatím nemůže odesílat e-maily přes Cloudflare Email Service. Zaregistrujte doménu ve službě Email Service a přidejte k Workeru vazbu `send_email` s názvem `EMAIL`, nebo zvolte Resend či Postmark a zadejte jeho klíč API.
+      send_test_email: Odeslat zkušební e-mail
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: Zkušební e-mail byl odeslán na adresu {$email}.
+      test_email_unsaved: Před odesláním zkušebního e-mailu uložte nastavení přihlášení.
       rules: Pravidla registrace
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: Členové zadané organizace {$service} se mohou přihlásit, aniž by byli nejprve přidáni. Jejich účet získá zvolenou roli a po odchodu z organizace bude zakázán, pokud jej nepřevezmete.
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: Organizace {$service}
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: Členové zadané skupiny {$service} se mohou přihlásit, aniž by byli nejprve přidáni. Jejich účet získá zvolenou roli a po odchodu ze skupiny bude zakázán, pokud jej nepřevezmete.
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: Skupina {$service}
       add_rule: Přidat pravidlo
       # {$org} is the name of an organization on the Git host
       remove_rule: Odebrat pravidlo pro {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Odebrat pravidlo
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: Pomocí tohoto pravidla se mohou zaregistrovat pouze členové, jejichž členství v této organizaci je veřejné, protože bot pro editory není jejím členem. Chcete-li umožnit registraci všem členům, přidejte bota do organizace.
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: Pomocí tohoto pravidla se nikdo nemůže zaregistrovat, protože Sveltia CMS Additions nevidí, kdo na {$service} patří do skupiny z tohoto pravidla.
       save: Uložit nastavení přihlášení
       saved: Nastavení přihlášení bylo uloženo.
     domains_tab: Domény
@@ -437,6 +568,9 @@ additions:
       branch_bypassed: Sady pravidel chrání větev „{$branch}“, ale aplikace je může obejít, takže editoři by do ní stále mohli provést vynucený push nebo ji smazat. Odeberte aplikaci ze seznamů výjimek (bypass) těchto sad pravidel.
       branch_unprotected: Žádná sada pravidel nechrání větev „{$branch}“ před vynuceným pushem a smazáním, takže editoři by mohli přepsat její historii nebo ji smazat. V nastavení repozitáře přidejte sadu pravidel, která blokuje obojí, a aplikaci nezařazujte do jejího seznamu výjimek.
       repository_rules: Otevřít pravidla repozitáře
+      permissions_missing: Aplikace nemůže číst kontroly (check runs) a nasazení, ve kterých hostingové služby jako Cloudflare Pages a Vercel hlásí náhledy nasazení, takže na ně CMS nemůže odkazovat. V nastavení aplikace na GitHubu jí v části Repository permissions udělte přístup pouze pro čtení k Checks a Deployments a poté nová oprávnění přijměte v nastavení instalace.
+      app_permissions: Otevřít oprávnění aplikace
+      installation_settings: Otevřít nastavení instalace
       private_key: Soukromý klíč
       private_key_description: Chcete-li soukromý klíč vyměnit, vygenerujte nový v nastavení aplikace na GitHubu a poté nahrajte stažený soubor .pem. Starý klíč tam následně smažte.
       app_settings: Otevřít nastavení aplikace
@@ -449,6 +583,42 @@ additions:
       commit_author_user: Osoba, která změnu provedla
       commit_author_bot: Aplikace GitHub App s danou osobou jako spoluautorem
       commit_author_saved: Autor commitů byl uložen.
+    connection_tab: Git hosting
+    connection:
+      instance: Instance
+      repository: Repozitář
+      bots: Účty botů
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: „{$editor}“ pro editory, „{$viewer}“ pro čtenáře
+      oauth: Přihlášení přes OAuth
+      oauth_on: Nastaveno
+      oauth_off: Nenastaveno
+      repository_tokens: Tokeny, které služba vydává, jsou omezeny na tento repozitář.
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: '{$service} neumí omezit token na jeden repozitář, proto dejte účtům botů přístup pouze k tomuto repozitáři.'
+      statuses:
+        ok: Připojení funguje.
+        not_connected: Služba zatím není připojena. Spusťte průvodce nastavením ze stránky přihlášení pomocí tajného klíče správce.
+        credentials_missing: Hesla účtů botů byla ztracena při výměně tajného klíče správce. Zadejte je znovu níže.
+        credentials_rejected: Git hosting nepřijímá některý účet bota, například proto, že se změnilo jeho heslo nebo přístup k repozitáři, nebo si zapnul dvoufaktorové ověřování, které účet bota používat nemůže. Opravte účet a vyberte Zkontrolovat znovu, nebo níže znovu zadejte účty botů.
+        unreachable: Git hosting není dostupný. Zkuste to prosím později.
+      check_again: Zkontrolovat znovu
+      replace_title: Nahradit připojení
+      replace_description: Znovu zadejte účty botů, například po změně hesla. Chcete-li zachovat současnou aplikaci, ponechte pole OAuth prázdná, pokud neměníte URL adresu instance.
+      project: Projekt
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: „{$username}“, vyprší {$date}
+      # {$username} is the user the token belongs to
+      token_no_expiry: „{$username}“, bez data vypršení
+      # {$branch} is the default branch
+      branch_not_writable: Token pro editory nemůže pushovat do větve „{$branch}“. Na GitLabu v projektu v části Settings → Repository → Protected branches povolte roli Developer do ní pushovat.
+      replace_tokens_description: Znovu zadejte tokeny, například po zneplatnění některého z nich. Chcete-li zachovat současnou aplikaci, ponechte pole OAuth prázdná, pokud neměníte URL adresu instance.
+      token_statuses:
+        credentials_missing: Tokeny byly ztraceny při výměně tajného klíče správce. Zadejte je znovu níže.
+        credentials_rejected: GitLab nepřijímá některý token, například proto, že byl zneplatněn, vypršel nebo ztratil svou roli. Zadejte tokeny znovu níže.
+      remove_oauth: Odebrat aplikaci OAuth
+      replace: Nahradit připojení
+      replaced: Připojení bylo nahrazeno.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: Přístupové údaje
@@ -457,6 +627,15 @@ additions:
     saved: Přístupové údaje byly uloženy.
     # {$service} is the service name, e.g. DeepL
     invalid_key: Klíč API pro {$service} nevypadá správně.
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: Protokol auditu
+    date: Datum
+    user: Uživatel
+    action: Akce
+    target: Cíl
+    details: Podrobnosti
+    empty: Zatím nebylo nic zaznamenáno.
   error:
     unauthenticated: Vaše relace vypršela. Přihlaste se prosím znovu.
     wrong_admin_secret: Tajný klíč správce je nesprávný.
@@ -476,6 +655,8 @@ additions:
     current_origin_removed: Povolené domény musí zahrnovat web, který právě používáte.
     forbidden: Tuto akci mohou provést pouze správci.
     invalid_credentials: Uživatelské jméno nebo heslo je nesprávné.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'Přístupové údaje se nepodařilo uložit: {$detail}'
     user_disabled: Tento účet je zakázán. Požádejte o pomoc svého správce.
     too_many_attempts: Příliš mnoho pokusů. Zkuste to prosím později.
     wrong_password: Současné heslo je nesprávné.
@@ -483,7 +664,7 @@ additions:
     invalid_github_login: Toto není platné uživatelské jméno na GitHubu.
     github_user_not_found: Uživatel GitHubu s tímto jménem neexistuje.
     github_account_taken: Tímto účtem GitHub se již přihlašuje jiný uživatel.
-    invalid_rules: Pravidlo registrace vyžaduje název organizace GitHub.
+    invalid_rules: Pravidlo registrace vyžaduje platný název organizace nebo skupiny.
     invalid_rule_role: Pravidlo registrace může přidělit pouze roli editora nebo čtenáře.
     rule_org_not_installed: Aplikace GitHub App musí být nainstalována v organizaci uvedené v pravidle registrace.
     not_invited: Nemáte zde účet. Požádejte svého správce, aby vás přidal.
@@ -497,9 +678,52 @@ additions:
     invalid_private_key: Soubor není platný soukromý klíč.
     private_key_mismatch: GitHub tento soukromý klíč pro aplikaci nepřijímá. Ujistěte se, že jste jej vygenerovali v nastavení aplikace.
     github_error: GitHub odpověděl chybou. Zkuste to prosím později.
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: '{$provider} odpověděl chybou. Zkuste to prosím později.'
+    invalid_provider_login: Toto není platné uživatelské jméno na {$provider}.
+    provider_user_not_found: Na {$provider} neexistuje uživatel s tímto jménem.
+    provider_account_taken: Tímto účtem {$provider} se již přihlašuje jiný uživatel.
+    rule_group_not_connected: Sveltia CMS Additions na {$provider} nevidí, kdo patří do skupiny z pravidla registrace.
+    provider_not_set_up: Sveltia CMS Additions zatím není připojeno ke službě {$provider}. Požádejte svého správce o dokončení nastavení.
+    provider_sign_in_unavailable: Přihlášení přes {$provider} vyžaduje aplikaci OAuth. Nejprve ji přidejte k připojení v sekci Git hosting.
+    invalid_url: Na této URL adrese není žádná instance Gitea ani Forgejo. Ujistěte se, že začíná na `https://`.
+    invalid_repository: Repozitář musí být ve tvaru `owner/name`.
+    invalid_bot_credentials: Git hosting nepřijímá uživatelské jméno a heslo účtu bota. Účet bota nemůže používat dvoufaktorové ověřování.
+    repository_not_found: Účet bota repozitář nevidí. Přidejte jej do repozitáře jako spolupracovníka.
+    bot_is_admin: Účet bota nesmí být správcem repozitáře. Botovi pro editory dejte oprávnění k zápisu a botovi pro čtenáře pouze ke čtení.
+    bot_cannot_write: Bot pro editory potřebuje oprávnění k zápisu do repozitáře.
+    bot_can_write: Bot pro čtenáře smí mít k repozitáři pouze přístup pro čtení.
+    same_bot: Editor i čtenář potřebují každý vlastní účet bota.
+    provider_connection_exists: Sveltia CMS Additions je již k tomuto Git hostingu připojeno.
+    tokens_pending: Tokeny současných účtů botů ještě nebyly všechny zneplatněny. Zkuste to prosím později.
+    invalid_token: GitLab nepřijímá některý z tokenů, nebo jeho platnost vypršela či byl zneplatněn.
+    token_scope_missing: Token pro editory vyžaduje rozsah `api` a token pro čtenáře rozsahy `read_api` a `self_rotate`.
+    token_cannot_write: Token pro editory vyžaduje v projektu roli Developer.
+    token_can_write: Token pro čtenáře vyžaduje v projektu roli Reporter.
+    token_is_maintainer: Token nesmí mít roli Maintainer ani Owner. Tokenu pro editory přidělte roli Developer a tokenu pro čtenáře roli Reporter.
+    project_not_found: Některý token projekt nevidí. Zkontrolujte cestu projektu a roli tokenu v něm.
+    same_token: Editor i čtenář potřebují každý vlastní token od různých uživatelů.
     data_key_locked: Sveltia CMS Additions nelze používat, dokud správce nedokončí změnu tajného klíče správce.
     not_configured: Sveltia CMS Additions není správně nakonfigurováno. Požádejte o pomoc svého správce.
     origin_not_allowed: Tento web nemá povoleno používat Sveltia CMS Additions. Požádejte svého správce, aby jej přidal mezi povolené domény.
+    provider_mismatch: Sveltia CMS Additions je připojeno k jinému Git hostingu, než používá tento web. Požádejte svého správce o kontrolu konfigurace.
+    invalid_grant: Tento přihlašovací odkaz již nefunguje, protože vypršel nebo byl již použit. Požádejte o nový.
+    invalid_email_code: Kód je nesprávný. Zkontrolujte kód v e-mailu a zkuste to znovu.
+    invalid_redirect_uri: Tento web nemůže dostávat přihlašovací odkazy e-mailem. Požádejte svého správce, aby jeho doménu přidal mezi povolené domény bez zástupného znaku.
+    unknown_cms_page: Přihlašovací odkazy zatím nemohou vést na tuto stránku. Požádejte svého správce, aby z této stránky jednou uložil nastavení přihlášení.
+    email_sign_in_unavailable: Přihlášení pomocí odkazu zaslaného e-mailem vyžaduje adresu odesílatele a Sveltia CMS Additions musí být schopno odesílat e-maily.
+    invalid_email_sender: Adresa odesílatele není platná, nebo je jméno odesílatele delší než 100 znaků či má více než jeden řádek.
+    email_unavailable: E-maily zatím nelze odesílat. Nejprve uložte adresu odesílatele a ujistěte se, že Sveltia CMS Additions může odesílat e-maily.
+    no_email: Váš účet nemá e-mailovou adresu, na kterou by bylo možné zkušební e-mail odeslat.
+    email_sender_not_verified: Doména adresy odesílatele není nastavena pro odesílání e-mailů. Zaregistrujte ji ve službě Cloudflare Email Service, nebo ji ověřte u poskytovatele e-mailových služeb.
+    email_recipient_not_allowed: Na tuto adresu nelze odeslat e-mail. V tarifu Cloudflare Workers Free dostávají e-maily pouze ověřené cílové adresy.
+    email_recipient_suppressed: Na tuto adresu se e-maily neodesílají, protože předchozí zprávy se vrátily jako nedoručitelné nebo byly označeny jako spam.
+    email_rate_limited: Bylo odesláno příliš mnoho e-mailů. Zkuste to prosím později.
+    email_send_failed: E-mail se nepodařilo odeslat. Zkuste to prosím později.
+    email_api_key_rejected: Poskytovatel e-mailových služeb klíč API nepřijímá. Ujistěte se, že je správný a smí odesílat e-maily.
+    email_api_key_required: Zadejte klíč API poskytovatele e-mailových služeb.
+    invalid_email_api_key: Klíč API není platný. Vložte jej znovu, bez zalomení řádků.
+    invalid_email_provider: Tento poskytovatel e-mailových služeb není podporován.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Vaše heslo bylo obnoveno. Přihlaste se svým uživatelským jménem a dočasným heslem, které vám dal správce, a poté si zvolte nové.
     # {$url} is the URL of the service
@@ -530,6 +754,45 @@ additions:
     save: Uložit
     delete_confirmation: Smazat tento komentář? Tuto akci nelze vrátit zpět.
     send_failed: Komentář se nepodařilo odeslat.
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: Naplánovat
+    reschedule: Přeplánovat
+    dialog_title: Naplánovat publikování
+    dialog_description: Položka bude publikována ve vámi zvolený čas, i když nikdo nebude mít CMS otevřené. Pokud bude do té doby znovu uložena, nahradí ji nová verze.
+    deletion_dialog_title: Naplánovat smazání
+    deletion_dialog_description: Položka bude smazána ve vámi zvolený čas, i když nikdo nebude mít CMS otevřené.
+    deletion_no_hooks: Při naplánovaném smazání se nespouštějí háčky událostí (event hooks) pro zrušení publikování.
+    publish_at: Publikovat v
+    time_in_past: Zvolte čas v budoucnosti.
+    # {$field} is the label of the entry’s date field
+    set_date: Nastavit pole „{$field}“ na čas publikování
+    date_not_saved: Položka je naplánována, ale datum se nepodařilo uložit. Opravte, co editor hlásí, a poté ji znovu uložte.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: Zrušit naplánování a přesunout
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: Tato položka je naplánována k publikování. Přesunutím do stavu „{$status}“ se naplánování zruší.
+    move_and_unschedule: Přesunout a zrušit plán
+    unschedule: Zrušit naplánování
+    no_hooks: Při naplánovaném publikování se nespouštějí háčky událostí (event hooks) pro publikování.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: Naplánováno na {$date}
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: Naplánoval(a) {$name}
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: Naplánováno
+      outdated: Plán je zastaralý
+      failed: Plán selhal
+      held: Plán je pozastaven
+      deletion_scheduled: Smazání naplánováno
+    outdated_description: Položka se od naplánování změnila. Chcete-li publikovat tuto verzi, naplánujte ji znovu.
+    failed_description: Položku se nepodařilo publikovat podle plánu. Naplánujte ji znovu, nebo ji publikujte nyní.
+    held_description: Položka nebyla publikována, protože ten, kdo ji naplánoval, již nemůže publikovat položky. Naplánujte ji znovu, nebo ji publikujte nyní.
+    deletion_outdated_description: Smazání se od naplánování změnilo. Chcete-li provést tuto verzi, naplánujte je znovu.
+    deletion_failed_description: Smazání se nepodařilo provést podle plánu. Naplánujte je znovu, nebo položku smažte nyní.
+    deletion_held_description: Smazání nebylo provedeno, protože ten, kdo je naplánoval, již nemůže mazat položky. Naplánujte je znovu, nebo položku smažte nyní.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -677,6 +940,19 @@ bluesky: Sledujte nás na Bluesky
 update_available: Je k dispozici nejnovější verze Sveltia CMS.
 update_now: Aktualizovat nyní
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: Jste offline. V úpravách můžete pokračovat, ale změny nelze uložit, dokud nebudete znovu online.
+  # With the local backend, which saves the changes to the user’s device
+  local: Jste offline. Funkce vyžadující připojení k internetu nejsou k dispozici.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: Jste offline. Obsah pochází z vaší poslední návštěvy a změny nelze uložit, dokud nebudete znovu online.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: Opětovné připojování ke službě {$service}…
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: Nepodařilo se připojit ke službě {$service}. Obsah pochází z vaší poslední návštěvy a změny zatím nelze uložit.
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -698,6 +974,8 @@ asset_library: Knihovna médií
 collections: Kolekce
 entries: Položky
 files: Soubory
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: Postranní panel
 
 # Asset location selector: option group labels
 asset_location:
@@ -705,6 +983,8 @@ asset_location:
   repository: Váš web
   external: Externí umístění
   stock_photos: Fotobanky
+  # Ways to create an image, such as a QR code
+  new_image: Nový obrázek
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -839,6 +1119,8 @@ video: Video
 audio: Zvuk
 document: Dokument
 other: Ostatní
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: Nepoužito v položkách
 
 # Toolbar toggles: show/hide panels
 show_assets: Zobrazit média
@@ -900,7 +1182,10 @@ readonly_cms: CMS je v režimu pouze pro čtení. Můžete si prohlížet obsah 
 readonly_collection: Tato kolekce je pouze pro čtení. Můžete si prohlížet její obsah, ale nemůžete provádět žádné změny.
 readonly_entry: Tato položka je pouze pro čtení. Můžete si ji prohlížet, ale nemůžete provádět žádné změny.
 readonly_asset_folder: Tato složka je pouze pro čtení. Můžete si prohlížet její média, ale nemůžete provádět žádné změny.
+readonly_asset_library: Knihovna médií je pouze pro čtení. Média si můžete prohlížet, ale nemůžete provádět žádné změny. Soubory můžete stále nahrávat při úpravě položky.
 readonly_branch: Nemáte oprávnění k pushování do větve „{$branch}“. Tento obsah si můžete prohlížet, ale nemůžete provádět žádné změny.
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: Tuto kolekci nelze upravovat, dokud nebudete znovu online, protože její koncepty nejsou offline k dispozici.
 readonly_role: Máte přístup pouze pro čtení. Můžete si prohlížet obsah a média, ale nemůžete provádět žádné změny.
 readonly_reference: Položka je pouze pro čtení, takže odkaz nelze odebrat.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -978,6 +1263,84 @@ no_entries_found: Nebyly nalezeny žádné položky.
 # Upload dialog: title and button label
 upload_assets: Nahrát nová média
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: Vytvořit obrázek
+  # Label of the New button in the Asset Library for screen readers
+  button: Nový obrázek
+  # Label of the list of the ways to create an image
+  methods_label: Způsoby vytvoření
+  # Ways to create an image
+  methods:
+    qr_code: QR kód
+    camera: Kamera
+    screenshot: Snímek obrazovky
+    ai: AI
+  # Label of the list of the file formats on each panel
+  format: Formát
+  # QR Code panel
+  qr_code:
+    text: 'Zadejte text nebo URL adresu pro QR kód:'
+    generate: Vygenerovat
+    preview: Náhled QR kódu
+    generated: QR kód je připraven.
+    error:
+      too_long: Text je pro QR kód příliš dlouhý. Zkraťte jej a zkuste to znovu.
+      failed: QR kód se nepodařilo vygenerovat. Zkuste to prosím později.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: Pořídit znovu
+    edit: Upravit obrázek
+    preview: Náhled obrázku
+  # Camera panel
+  camera:
+    requesting: Pokud se prohlížeč zeptá, povolte CMS používat kameru.
+    live: Živý obraz z kamery
+    take: Vyfotit
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: Přepnout na přední kameru
+    switch_to_back: Přepnout na zadní kameru
+    # Button to switch to another camera connected to a computer
+    switch: Přepnout kameru
+    error:
+      denied: CMS nemá povoleno používat vaši kameru. Povolte to v nastavení prohlížeče nebo zařízení a zkuste to znovu.
+      not_found: Nebyla nalezena žádná kamera. Připojte ji a zkuste to znovu.
+      in_use: Kameru se nepodařilo spustit. Možná ji používá jiná aplikace.
+      failed: Fotografii se nepodařilo pořídit. Zkuste to prosím znovu.
+  # Screenshot panel
+  screen:
+    instruction: Vyberte obrazovku, okno nebo kartu a poté pořiďte její snímek.
+    requesting: V dialogu prohlížeče vyberte, co chcete sdílet.
+    live: Živý obraz obrazovky
+    take: Pořídit snímek obrazovky
+    error:
+      denied: Váš prohlížeč nemá povoleno snímat obrazovku. Povolte to v nastavení zařízení a zkuste to znovu.
+      not_found: Nebylo nalezeno nic, co by bylo možné sejmout.
+      in_use: Vybranou obrazovku, okno nebo kartu se nepodařilo sejmout. Vyberte prosím jinou.
+      failed: Snímek obrazovky se nepodařilo pořídit. Zkuste to prosím znovu.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: Model
+    # Placeholder of the text box
+    prompt: Popište, jaký obrázek chcete
+    generate: Vygenerovat
+    generate_again: Vygenerovat znovu
+    generating: Generování obrázku… To může trvat několik minut.
+    generated: Obrázek je připraven.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: Zaregistrujte se do <a {$homeHref}>služby {$service}</a> a zadejte zde <a {$apiKeyHref}>váš klíč API</a>, abyste mohli generovat obrázky. Služba vám účtuje každý obrázek.
+    # {$service} is the service name
+    error:
+      blocked: Obrázek se nepodařilo vygenerovat, protože služba {$service} považuje požadavek za nebezpečný nebo nepovolený. Upravte popis a zkuste to znovu.
+      invalid_key: Služba {$service} váš klíč API nepřijímá. Zadejte prosím jiný.
+      quota: Váš účet služby {$service} dosáhl limitu nebo mu došel kredit. Zkontrolujte účet, nebo to zkuste znovu později.
+      no_image: Model nevrátil žádný obrázek. Popište, jak má obrázek vypadat, a zkuste to znovu.
+      failed: Obrázek se nepodařilo vygenerovat. Zkuste to prosím později.
+
 # New Folder button and dialog in the Asset Library
 new_folder: Nová složka
 new_folder_name: Název složky
@@ -1027,6 +1390,10 @@ deleting_folder_failed: Složku se nepodařilo smazat.
 # are listed at once
 external_assets_truncated: Ve službě je příliš mnoho souborů na to, aby je bylo možné vypsat všechny, takže některé z nich nejsou zobrazeny.
 
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: Nepodařilo se zjistit, které soubory se v položkách používají, takže žádný není zobrazen jako nepoužitý.
+
 # Edit options menu: button and item labels
 edit_options: Možnosti úprav
 show_edit_options: Zobrazit možnosti úprav
@@ -1036,6 +1403,34 @@ copy_options: Možnosti kopírování
 edit_asset: Upravit médium
 # {$name} is the selected asset name
 edit_x: Upravit {$name}
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: Tento obrázek nelze upravit. Může být animovaný, poškozený nebo v nepodporovaném formátu.
+  save_failed: Upravený obrázek se nepodařilo vytvořit.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: Oblast oříznutí
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'Vodorovně: {$x}, svisle: {$y}'
+  rotation: Otočení
+  # Accessible label of the floating toolbar
+  tools: Nástroje pro úpravu obrázku
+  aspect_ratio: Poměr stran
+  # Aspect ratio option that allows any ratio
+  freeform: Volný
+  width: Šířka
+  height: Výška
+  swap: Prohodit šířku a výšku
+  lock_ratio: Zamknout poměr stran
+  # Button that undoes all the changes made in the dialog
+  reset: Resetovat
+  # Button that removes the part of the image outside the crop area
+  crop: Oříznout
+  zoom: Přiblížení
+  fit_to_screen: Přizpůsobit obrazovce
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: Přesunout
@@ -1440,8 +1835,10 @@ uploading_files_failed: Nahrávání selhalo.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: Smazání se nezdařilo.
 renaming_asset_failed: Přejmenování se nezdařilo.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: Uložení se nezdařilo.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: Soubor se nepodařilo stáhnout.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1598,11 +1995,31 @@ content_editor: Editor obsahu
 restore_backup_title: Obnovit koncept
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: Tato položka má zálohu z {$datetime}. Chcete obnovit upravený koncept?
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: Konfigurace CMS se od vytvoření tohoto konceptu změnila, takže část jeho obsahu může chybět nebo už neodpovídat polím. Před uložením položku zkontrolujte.
 
 # Draft backup notifications
 draft_backup_saved: Záloha konceptu uložena.
 draft_backup_restored: Záloha konceptu obnovena.
 draft_backup_deleted: Záloha konceptu smazána.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: Neuložené koncepty
+  saved_entries: Uložené položky
+  # Title of a draft without one
+  untitled: Bez názvu
+  # Badge
+  not_saved: Neuloženo
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'Naposledy upraveno: {$datetime}. Tento koncept je uložen pouze v tomto prohlížeči.'
+  # Button and dialog title
+  discard: Zahodit koncept
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: Zahodit koncept „{$name}“
+  # {$name} is the draft’s title
+  confirm_discarding: Opravdu chcete zahodit koncept „{$name}“? Bude z tohoto prohlížeče smazán a nepůjde obnovit.
 
 # Editor toolbar actions
 cancel_editing: Zrušit úpravy
@@ -1646,6 +2063,11 @@ switch_locale: Přepnout jazyk
 locale_content_disabled_short: (vypnuto)
 locale_content_error_short: (chyba)
 
+# Field group tabs in the editor
+field_groups: Skupiny polí
+# Short status indicator appended to field group names
+field_group_error_short: (chyba)
+
 # Pane labels
 edit: Upravit
 preview: Náhled
@@ -1682,6 +2104,14 @@ field_options: Možnosti pole
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Nepodporovaný typ pole: {$name}'
+
+# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: Značka {$tag} na řádku {$line} není uzavřena. To může váš web rozbít.
+  unopened_tag: Značka {$tag} na řádku {$line} nemá otevírací značku. To může váš web rozbít.
+  split_tag: Značka {$tag} na řádku {$line} a její uzavírací značka nejsou ve stejném odstavci, položce seznamu nebo citaci. Umístěte každou na samostatný řádek na stejném místě. To může váš web rozbít.
+  unreadable: Syntaxi MDX na řádku {$line} nelze přečíst. To může váš web rozbít.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -1928,10 +2358,117 @@ entry_sidebar:
     fetch_failed: Nepodařilo se načíst historii.
     no_history: Historie nebyla nalezena.
 
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: Revize položky „{$title}“
+    title_untitled: Revize
+    # Label of the slider that selects a revision
+    slider_label: Revize
+    from: Od
+    to: Do
+    previous: Předchozí
+    next: Další
+    compare_two: Porovnat libovolné dvě revize
+    current: Současná revize
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: Neuložené změny
+    unsaved_description: Vaše úpravy, které ještě nebyly uloženy
+    restore: Obnovit tuto revizi
+    restore_from: Obnovit revizi „Od“
+    show_unchanged: Zobrazit nezměněná pole
+    loading: Načítání revize…
+    fetch_failed: Revizi se nepodařilo načíst.
+    first_revision: Toto je první revize položky.
+    no_changes: V polích se nic nezměnilo.
+    deleted: Položka v této revizi neexistuje.
+    unparsable: Soubory této revize nelze se současnou konfigurací přečíst, proto se místo toho porovnává jejich text.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: Již nejsou v konfiguraci
+    kept_notice: 'Tato pole byla přidána po této revizi, takže si při jejím obnovení zachovají současnou hodnotu: {$fields}'
+    unconverted_notice: 'Tato pole od této revize změnila typ, takže si při jejím obnovení zachovají současnou hodnotu: {$fields}'
+    dropped_notice: 'Tyto hodnoty nyní neobsahuje žádné pole, takže při obnovení revize budou vynechány: {$fields}'
+    confirm_title: Obnovit revizi
+    confirm_message: Obnovením této revize se nahradí neuložené změny, které jste v položce provedli.
+    restored: Revize byla obnovena. Chcete-li ji zachovat, uložte položku.
+
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: Zpětné odkazy
     no_entries: Na tuto položku neodkazují žádné jiné položky.
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: Asistent AI
+    # aria-label of the list of messages
+    messages: Zprávy
+    empty: Zeptejte se modelu AI na tuto položku, nebo ho požádejte o kontrolu či návrh obsahu.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: Shrň tuto položku.
+      proofread: Zkontroluj pravopis a gramatiku této položky.
+      title: Navrhni lepší název pro tuto položku.
+      description: Napiš krátký popis této položky pro vyhledávače.
+    message_label: Zpráva
+    placeholder: Zeptejte se na tuto položku
+    send: Odeslat
+    stop: Zastavit
+    thinking: Přemýšlení…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: Tato položka
+    entry_context_with_locale: Tato položka ({$locale})
+    include_entry: Sdílet tuto položku s modelem AI
+    select_model: Vybrat model
+    error: Model AI nedokázal odpovědět.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: Přiložené soubory
+      attach: Přiložit obrázky nebo textové soubory
+      # {$name} is the file name
+      remove: Odebrat {$name}
+      reading: Načítání souborů…
+      vision_needed: Vybraný model AI nevidí obrázky. Vyberte jiný model, nebo obrázky odeberte.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: Soubor {$name} nelze přiložit, protože není obrázkem ani textovým souborem v kódování UTF-8.
+        too_large: Soubor {$name} je pro přiložení příliš velký.
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            one {{ Soubor {$name} nelze přiložit, protože zpráva může mít pouze {$count} soubor. }}
+            few {{ Soubor {$name} nelze přiložit, protože zpráva může mít pouze {$count} soubory. }}
+            *   {{ Soubor {$name} nelze přiložit, protože zpráva může mít pouze {$count} souborů. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: Navrhované změny
+      # Shown while the AI model is writing the changes
+      preparing: Zapisování změn…
+      apply_all: Použít vše
+      apply: Použít
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: Přesto použít
+      undo: Vrátit zpět
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: Přesto vrátit zpět
+      applied: Použito
+      discarded: Zahozeno
+      # Captions of the current and new values of a field
+      before: Před
+      after: Po
+      empty: (Prázdné)
+      changed: Toto pole se mezitím změnilo.
+      unreadable: Některé navrhované změny se nepodařilo přečíst. Požádejte model AI, aby je navrhl znovu.
+      problems:
+        not_editable: Toto pole zde nelze změnit.
+        invalid_value: Navrhovaná hodnota se do tohoto pole nehodí.
+        list_changed: Položka seznamu, ve které se toto pole nacházelo, byla přesunuta nebo odebrána.
+        partial: Tato hodnota je příliš dlouhá na to, aby ji model AI viděl celou, takže použitím změny by se zbytek ztratil.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: Zaregistrujte se do <a {$homeHref}>služby {$service}</a> a zadejte zde <a {$apiKeyHref}>váš klíč API</a>, abyste mohli s modelem AI chatovat o svých položkách.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: Zadejte zde svůj klíč API pro službu {$service}, abyste mohli s modelem AI chatovat o svých položkách.
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -1944,12 +2481,18 @@ entry_sidebar:
 save_progress:
   preparing: 'Příprava souborů: {$done} z {$total}'
   committing: 'Ukládání na {$service}: {$done} z přibližně {$total} commitů'
+  retrying: Server je zaneprázdněn. Čeká se na další pokus…
 
 # Entry save error dialog
 saving_entry:
   error:
     title: Chyba
     description: Při ukládání položky došlo k chybě. Zkuste to prosím později.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: Jste offline. Vaše změny jsou stále v editoru, takže je můžete uložit, až budete znovu online.
+    unreachable: Nepodařilo se připojit k serveru. Vaše změny jsou stále v editoru. Zkontrolujte připojení k internetu a uložte je znovu.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -2047,6 +2590,59 @@ location: Umístění
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: Mapa zobrazující zeměpisnou šířku {$latitude}, zeměpisnou délku {$longitude}
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: Vygenerovat pomocí AI
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: 'Vygenerovat pomocí AI: {$property}'
+  # Button filling in every property that’s still empty
+  generate_all: Vygenerovat vše pomocí AI
+  failed: Obrázek se nepodařilo analyzovat.
+  image_unavailable: Obrázek se nepodařilo načíst.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: Text se nepodařilo vygenerovat.
+
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: Autorství
+  source: Zdroj
+  alt: Alternativní text
+  edit: Upravit metadata
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: Zachovají se pouze text a odkazy.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: Alternativní text ({$locale})
+  description: Popis
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: Popis ({$locale})
+  license: Licence
+  license_name: Název licence
+  license_url: URL adresa licence
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: Ohniskový bod
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: Kliknutím na obrázek nastavte část, která má zůstat viditelná při oříznutí.
+  focal_point_reset: Vrátit na střed
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: '{$x} % zleva, {$y} % shora'
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: Štítky
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: Nový štítek
+  add_tag: Přidat štítek
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: Vymazat autorství, štítky a další metadata
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2191,6 +2787,9 @@ assets_dialog:
       few {{ Vybrány {$count} složky }}
       *   {{ Vybráno {$count} složek }}
   no_subfolders: Tato složka nemá žádné podsložky.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: Soubory nahrané zde se ukládají do {$path}.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: Chcete-li procházet a nahrávat soubory tohoto umístění, vyplňte pole, na kterých závisí.
 
@@ -2216,6 +2815,16 @@ assets_dialog:
   enter_url: Zadat URL adresu
   enter_file_url: 'Zadejte URL adresu souboru:'
   enter_image_url: 'Zadejte URL adresu obrázku:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: Stáhnout, pokud to půjde
+  retrieving_url: Stahování…
+  retrieve_url_error:
+    network: Soubor se nepodařilo stáhnout, pravděpodobně proto, že to jeho server neumožňuje. URL adresu můžete i tak vložit tak, jak je, nebo soubor stáhnout a nahrát.
+    http: Server vrátil chybu. Zkontrolujte URL adresu a zkuste to znovu, nebo ji vložte tak, jak je.
+    image_type: URL adresa neodkazuje na obrázek.
+    file_type: URL adresa odkazuje na webovou stránku, nikoli na soubor.
+    size: Soubor překračuje limit velikosti.
+    timeout: Server odpovídal příliš dlouho. Zkuste to prosím později, nebo vložte URL adresu tak, jak je.
 
   # Large file warning dialog
   large_file:
@@ -2283,6 +2892,57 @@ editor_components:
   link: Odkaz
   caption: Popisek
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: Zdroj
+  alt: Alternativní text
+  title: Název
+  caption: Popisek
+  description: Popis
+  credit: Autorství
+  width: Šířka
+  height: Výška
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: Ohniskový bod
+  # When the photo was taken
+  created_date: Datum vytvoření
+  # GPS coordinates of where the photo was taken
+  latitude: Zeměpisná šířka
+  longitude: Zeměpisná délka
+  link: Odkaz
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: Třída CSS
+
+# SEO field: labels of the properties
+seo_properties:
+  title: Název
+  description: Popis
+  # Image shown when the page is shared on social media
+  image: Obrázek
+  canonical: Kanonická URL adresa
+  # Whether to add the `noindex` directive to the page
+  noindex: Skrýt před vyhledávači
+  keywords: Klíčová slova
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – počet znaků: {$count} (doporučeno {$min}–{$max})'
+  status:
+    empty: Nezadáno
+    too_short: Příliš krátké
+    slightly_short: Trochu krátké
+    good: Dobrá délka
+    slightly_long: Trochu dlouhé
+    too_long: Příliš dlouhé
+
+# SEO field: preview of a search result
+seo_preview:
+  label: Náhled výsledku vyhledávání
+  noindex: Tato stránka je před vyhledávači skrytá.
+  no_title: Bez názvu
+  no_description: Bez popisu
+
 # Key-Value field: column headers and validation
 key_value:
   key: Klíč
@@ -2342,6 +3002,10 @@ cloud_storage:
       description: Po přihlášení pokračujte opětovným kliknutím na tlačítko Přihlásit se.
     auth_key_label: API Secret
     open_library: Otevřít Cloudinary
+
+  imagekit:
+    iframe_title: Knihovna médií ImageKit
+    open_library: Otevřít ImageKit
 
   uploadcare:
     auth_key_label: API Secret Key
@@ -2406,12 +3070,19 @@ config:
     unsupported_deprecated_backend: Zastaralý backend {$name} <a>není podporován</a> ve Sveltia CMS.
     unsupported_custom_backend: Vlastní backendy <a>nejsou podporovány</a> ve Sveltia CMS.
     unsupported_backend_suggestion: Použijte místo toho jeden z <a>podporovaných backendů</a>.
+    git_gateway_alternative: Pokud potřebujete správu uživatelů, použijte <a>Sveltia CMS Additions</a>.
     missing_repository: Repozitář není definován.
     invalid_repository: Nakonfigurovaný repozitář je neplatný. Musí být ve formátu „vlastník/repozitář“.
     # Don’t localize `api_root`
     missing_api_root: Možnost `api_root` není definována. Pro backend Forgejo je povinná.
     invalid_root_dir: Kořenový adresář je neplatný. Musí to být cesta v rámci repozitáře, bez „..“.
     invalid_root_dir_branch: Kořenový adresář nelze použít v názvech větví režimů publikování `editorial_workflow` a `preview`. Žádná část jeho cesty nesmí začínat tečkou, končit na „.lock“ ani obsahovat mezeru nebo speciální znak, jako je dvojtečka nebo hvězdička.
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: Možnost `private_config` je neplatná. Musí to být cesta k souboru YAML, TOML nebo JSON v repozitáři, například `.sveltia/config.yml`.
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: Soukromý konfigurační soubor „{$path}“ nebyl nalezen. Zkontrolujte možnost `private_config` a to, že máte přístup k repozitáři.
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: Soukromý konfigurační soubor „{$path}“ se nepodařilo zpracovat.
     path_outside_root_dir: Cesta „{$path}“ vede mimo kořenový adresář, kde CMS nemůže vypisovat soubory.
     oauth_implicit_flow: Nakonfigurovaná metoda ověření (implicit flow) není ve Sveltia CMS podporována. Použijte jinou <a>metodu ověření</a>.
     github_pkce_unsupported: Autorizace PKCE zatím není podporována kvůli omezením služby GitHub. Použijte jinou <a>metodu ověření</a>.
@@ -2436,6 +3107,14 @@ config:
     invalid_url_option: Možnost `{$option}` je nastavena na `{$url}`, ale musí to být absolutní URL adresa začínající na `https://` nebo `http://`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: Možnost `stages` v `publish_mode` musí začínat fází `draft` a uvádět fáze v pořadí `draft`, `pending_review`, `pending_publish`, bez opakování.
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: Možnost `ai_providers` poskytovatele „{$provider}“ obsahuje URL adresu `{$url}`, ale musí to být absolutní URL adresa začínající na `https://` nebo `http://`.
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: Model „{$model}“ poskytovatele „{$provider}“ v možnosti `ai_providers` nemá koncový bod. Přidejte k modelu nebo poskytovateli možnost `url`.
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: Poskytovatel `customendpoint` v možnosti `ai_providers` musí mít možnost `name`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: V možnosti `ai_providers` má více poskytovatelů název „{$provider}“. Každý poskytovatel musí mít jedinečný název.
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: Možnost `i18n.locales` musí obsahovat alespoň jeden jazyk.
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2484,6 +3163,12 @@ config:
     invalid_filter_no_condition: Možnost `filter` musí mít buď možnost `value`, nebo `pattern`, podle které se položky porovnávají.
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: Možnost `{$option}` odkazuje na `{$name}`, ale žádné takové pole není definováno.
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: Je vložena sada polí „{$name}“, ale není definována v možnosti `fieldsets`.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'Sada polí nemůže obsahovat sama sebe, přímo ani přes jinou sadu: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: Sadu polí „{$fieldset}“ nelze vložit do možnosti `types`, protože její pole `{$name}` není pole typu Object s možností `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: Možnost `thumbnail` odkazuje na `{$name}`, ale musí to být pole Image nebo File, nikoli pole `{$widget}`.
     # Don’t localize `inline` or `multiple`
@@ -2532,10 +3217,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: Název souboru kolekce `{$name}` je neplatný. Nesmí obsahovat speciální znaky.
     duplicate_collection_file_name: Názvy souborů kolekce musí být unikátní, ale `{$name}` je použit více než jednou.
-    # Don’t localize `fields`
-    collection_no_fields: Kolekce musí mít možnost `fields` definovanou s alespoň jedním polem.
-    # Don’t localize `fields`
-    collection_file_no_fields: Soubor kolekce musí mít možnost `fields` definovanou s alespoň jedním polem.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: Kolekce musí mít možnost `fields` nebo `field_groups` definovanou s alespoň jedním polem.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: Soubor kolekce musí mít možnost `fields` nebo `field_groups` definovanou s alespoň jedním polem.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: Možnosti `fields` a `field_groups` nelze používat současně. Možnost `field_groups` je ignorována.
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: Skupina polí {$count} musí mít možnost `name` definovanou jako neprázdný řetězec.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: Název skupiny polí `{$name}` je neplatný. Nesmí obsahovat speciální znaky.
+    duplicate_field_group_name: Názvy skupin polí musí být unikátní, ale `{$name}` je použit více než jednou.
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: Kolekce musí mít definovanou možnost `i18n`, pokud je v cestě `folder` použit zástupný symbol `locale`.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2566,6 +3258,14 @@ config:
     invalid_timezone: 'Neplatné časové pásmo: {$timeZone}. Musí se jednat o platný identifikátor IANA, jako např. `America/New_York` nebo `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: Zastaralá možnost `{$prop}` není ve Sveltia CMS podporována. Použijte místo ní možnost `{$newProp}`.
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: 'Možnost backendu `automatic_deployments` byla ve Sveltia CMS 5.0 odstraněna. Použijte místo ní možnost `skip_ci`. `automatic_deployments: false` odpovídá `skip_ci: true` a `automatic_deployments: true` odpovídá `skip_ci: false`.'
+    removed_save_all_locales: 'Možnost i18n `save_all_locales` byla ve Sveltia CMS 5.0 odstraněna. Použijte místo ní možnost `initial_locales`. `save_all_locales: false` odpovídá `initial_locales: all`.'
+    removed_omit_default_locale_from_filename: Možnost i18n `omit_default_locale_from_filename` byla ve Sveltia CMS 5.0 odstraněna. Použijte místo ní možnost `omit_default_locale_from_file_path`.
+    removed_multiple_folders_i18n_root: Struktura i18n `multiple_folders_i18n_root` byla ve Sveltia CMS 5.0 odstraněna. Použijte místo ní strukturu `multiple_root_folders`, která má stejnou strukturu souborů.
+    removed_slug_editor_tag: "Značky šablony slugu `\\{\\{fields._slug\\}\\}` a `\\{\\{fields._slug | localize\\}\\}` byly ve Sveltia CMS 5.0 odstraněny. Použijte místo nich možnosti slugu `editable` a `i18n`. `slug: '\\{\\{fields._slug\\}\\}'` odpovídá `slug: \\{ editable: true \\}` a `slug: '\\{\\{fields._slug | localize\\}\\}'` odpovídá `slug: \\{ editable: true, i18n: true \\}`."
+    removed_slug_length: Možnost kolekce `slug_length` byla ve Sveltia CMS 5.0 odstraněna. Použijte místo ní možnost `maxlength` v globálních možnostech `slug`.
+    removed_yaml_quote: 'Možnost kolekce `yaml_quote` byla ve Sveltia CMS 5.0 odstraněna. Použijte místo ní možnost `quote` v globálních možnostech `output.yaml`. `yaml_quote: true` odpovídá `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Možnost `allow_multiple` není ve Sveltia CMS podporována. Použijte místo ní možnost `multiple`, která má výchozí hodnotu `false`.
     # Don’t localize `field`, `fields`, and `types`
@@ -2636,6 +3336,20 @@ config:
     number_field_default_not_number: Možnost `default` pole Number je nastavena na `{$value}`, ale musí to být číslo, protože možnost `value_type` je `{$valueType}`.
     # Don’t localize `fields` and `types`
     object_field_no_subfields: Možnost `fields` nebo `types` pole Object musí mít alespoň jednu položku.
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: Možnost `{$option}` obsahuje položku s názvem `{$name}`, která není vlastností obrázku. Přidejte k položce možnost `property`, která určí, jakou vlastnost obsahuje.
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: Možnost `{$option}` nesmí obsahovat vlastnost `{$name}` více než jednou.
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: Možnost `{$option}` musí obsahovat vlastnost `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: Možnost `fields` obsahuje položku s názvem `{$name}`, která není vlastností SEO. Přidejte k položce možnost `property`, která určí, jakou vlastnost obsahuje, nebo možnost `widget`, aby se z ní stalo běžné pole.
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: Možnost `fields` nesmí obsahovat vlastnost `{$name}` více než jednou.
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: Možnost `length` vlastnosti `{$name}` musí být seznam minimálního a maximálního počtu znaků, například `[50, 60]`.
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: Možnost `use_ai` není pro vlastnost `{$name}` k dispozici. Použijte ji s `title` nebo `description`.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Odkazovaná kolekce `{$collection}` je neplatná nebo není definována.
     relation_field_invalid_collection_file: Odkazovaný soubor `{$file}` je neplatný nebo není definován.
@@ -2687,14 +3401,30 @@ config:
     oauth_no_app_id: ID aplikace OAuth není definováno. Uživatelé se musí přihlásit pomocí přístupového tokenu.
     # Don’t localize `prefix`
     site_library_prefix_template: Možnost `prefix` knihovny médií obsahuje značky šablony, které jsou podporovány pouze na úrovni pole, protože na nejvyšší úrovni neexistuje žádná položka, z níž by je bylo možné vyplnit.
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: Možnost `folders` výchozí knihovny médií je prázdný seznam, takže se nenabízí žádná složka repozitáře. Chcete-li úložiště repozitáře vypnout, nastavte místo toho `default` na `false`.
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: Možnost `folders` výchozí knihovny médií obsahuje neznámou složku `{$key}`. Musí to být `field`, `entry`, `file`, `collection`, `global` nebo `assets:` následované názvem kolekce médií.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Možnost `{$prop}` není ve Sveltia CMS podporována a bude ignorována.
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: Možnost `{$option}` je nastavena na `{$value}`, což nelze použít, proto se místo toho použije výchozí hodnota.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Možnost `stages` v `publish_mode` platí pouze pro režim publikování `editorial_workflow`, takže je s `{$type}` ignorována.
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: Možnost `apiKey` poskytovatele „{$provider}“ v možnosti `ai_providers` obsahuje klíč, který vidí každý, kdo může číst konfiguraci. Je ignorována. Zapište ji jako vstupní proměnnou, například `$\{input:apiKey\}`, a klíč zadejte v nastavení AI.
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: Poskytovatel „{$provider}“ v možnosti `ai_providers` nemá žádné `models`, proto je ignorován.
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: Možnosti `url`, `apiType`, `reasoningEffortFormat` a `requestHeaders` vestavěného poskytovatele `{$vendor}` a jeho modelů v možnosti `ai_providers` jsou ignorovány, takže požadavky směřují do vlastního API poskytovatele. Pro jiný koncový bod, například proxy, použijte poskytovatele `customendpoint`.
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: Vzor `pattern` této vložené komponenty má příznak `m` nebo `s` nebo zachycuje zalomení řádků, ale vložená komponenta se vyhledává pouze v rámci odstavce.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Položka `{$name}` možnosti `{$option}` je ignorována, protože pole s `multiline: false` může obsahovat pouze řádkový obsah.'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: Možnost `use_ai` není pro vlastnost `{$name}` k dispozici. Použijte ji s `alt`, `description` nebo `focus`.
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: Možnosti `linked_images` a `captioned_images` jsou ignorovány, protože je nastavena možnost `image_fields`. Přidejte do ní místo toho `link` a `caption`.
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: Jsou nastaveny jak možnost `picker_utc`, tak novější možnosti časového pásma (`input_timezone` nebo `output_utc`). Novější možnosti mají přednost. Zvažte odebrání `picker_utc` z vaší konfigurace.
     # Don’t localize `localize_format` and `format`
@@ -2738,9 +3468,156 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 'Podrobnosti naleznete v poznámkách o kompatibilitě: {$link}'
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 'Podrobnosti najdete v průvodci migrací: {$link}'
 
   # Console tip shown after config load
   schema_tip: Pro lepší vývojářské prostředí můžete svůj konfigurační soubor validovat vůči schématu JSON Sveltia CMS. Podrobnosti naleznete na {$link}.
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: Konfiguraci zde nelze upravovat, protože její část je předána metodou `CMS.init()`.
+    multiple_files: Konfiguraci zde nelze upravovat, protože se načítá z více než jednoho souboru.
+    private_config: Konfiguraci zde nelze upravovat, protože její část je v soukromém konfiguračním souboru.
+    no_file_access: S tímto backendem nelze konfiguraci upravovat.
+    read_only: Konfiguraci nemůžete upravovat, protože v repozitáři nemůžete provádět změny.
+  # Finding the configuration file in the repository
+  locating: Vyhledávání konfiguračního souboru v repozitáři…
+  # {$url} is the URL the configuration file is served at
+  not_found: Konfigurační soubor poskytovaný na adrese {$url} nebyl v repozitáři nalezen. Chcete-li jej upravit, zadejte jeho cestu.
+  # {$path} is the path entered by the user
+  path_not_found: Na cestě {$path} není žádný soubor.
+  file_path: Cesta k souboru
+  open_file: Otevřít
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: Soubor „{$path}“ používá aliasy YAML, které nelze při uložení zde zachovat. Upravte jej raději v textovém editoru.
+  invalid: Soubor „{$path}“ nelze přečíst jako konfigurační soubor. Nejprve jej opravte v textovém editoru.
+  load_failed: Soubor „{$path}“ se nepodařilo otevřít. Zkontrolujte připojení a zkuste to znovu.
+  mismatch_git: Soubor „{$path}“ se liší od konfigurace, kterou web poskytuje, možná proto, že některá změna ještě nebyla nasazena. Změny, které zde provedete, se uloží nad verzi v repozitáři.
+  mismatch_local: Soubor „{$path}“ se liší od konfigurace, kterou web poskytuje. Před úpravou se ujistěte, že je to správný soubor.
+  editing_file: Úprava souboru „{$path}“
+  # Tabs of the editor
+  global_settings: Globální nastavení
+  collections: Kolekce
+  singletons: Samostatné položky
+  # Backend tab
+  backend: Backend
+  backend_warning: Tyto možnosti CMS říkají, který repozitář používat a jak se přihlašovat. Chyba může všem znemožnit přihlášení nebo odeslat jejich přihlášení na jiný web, proto je měňte pouze tehdy, když víte, co dělají. U Git backendu se konfigurace se změněnými možnostmi backendu použije až poté, co ji web začne poskytovat, spolu se všemi ostatními změnami uloženými s ní.
+  edit_backend: Upravit možnosti backendu
+  edit_backend_confirm: Změna možností backendu může všem, včetně vás, znemožnit přihlášení do CMS. Přesto je upravit?
+  # Kinds of items in the collection lists
+  entry_collection: Kolekce položek
+  file_collection: Kolekce souborů
+  singleton: Samostatná položka
+  divider: Oddělovač
+  # Label of a collection list item without a name
+  unnamed: Bez názvu
+  add_item: Přidat
+  # Choice that leaves an option out, so its default applies
+  default: Výchozí
+  one_per_line: Jedna hodnota na řádek
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: Vlastní
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: Text
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: Seznam
+  no_options: Není zde nic k úpravě.
+  no_schema: Možnosti nelze upravovat, protože toto sestavení CMS neobsahuje schéma konfigurace.
+  # Tabs of a collection or singleton
+  settings: Nastavení
+  fields: Pole
+  files: Soubory
+  add_file: Přidat soubor
+  # Field tree
+  add_field: Přidat pole
+  add_subfield: Přidat podpole
+  # A variable type of a List or Object field
+  add_type: Přidat typ proměnné
+  field_type: Typ pole
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: Dokumentace k typu pole „{$type}“
+  no_fields: Nejsou zde žádná pole.
+  # Field groups, shown as tabs in the entry editor
+  field_group: Skupina polí
+  add_field_group: Přidat skupinu polí
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: Seskupit pole
+  # Button submitting the dialog of the action above
+  group: Seskupit
+  ungroup_fields: Zrušit seskupení polí
+  ungroup_fields_confirm: Vyjmout pole z jejich skupin? Skupiny a jejich možnosti budou odstraněny.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: Smazat skupinu „{$name}“ a její pole? Hodnoty v nich zadané zůstanou v souborech obsahu.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: Sada polí
+  fieldset_description: Pole této sady polí jsou definována na kartě Sady polí. Jejich změny se projeví všude, kde je sada vložena.
+  fieldset_missing: Tato sada polí není definována.
+  edit_fieldset: Upravit sadu polí
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: Chcete-li tuto položku upravit, vyberte ji v seznamu polí.
+  # Fieldsets tab
+  fieldsets: Sady polí
+  fieldsets_description: Sada polí je skupina polí, kterou lze vložit do libovolné kolekce nebo souboru, případně do pole typu List, Object nebo SEO.
+  no_fieldsets: Nejsou zde žádné sady polí.
+  add_fieldset: Přidat sadu polí
+  rename_fieldset: Přejmenovat sadu polí
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: Smazat „{$name}“?
+  delete_used_fieldset_confirm: Smazat „{$name}“? Její pole se zkopírují na místa, kde je vložena.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: Co přidat
+  new_field: Nové pole
+  new_type: Nový typ proměnné
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: Extrahovat do sady polí
+  extract: Extrahovat
+  fields_to_extract: Pole k extrahování
+  fields_to_extract_error: Vyberte alespoň jedno pole.
+  # {$name} is the collection or singleton name
+  delete_confirm: Smazat „{$name}“? Soubory obsahu zůstanou v repozitáři.
+  delete_divider_confirm: Smazat tento oddělovač?
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: Smazat „{$name}“? Zadané hodnoty zůstanou v souborech obsahu.
+  # {$name} is the file label or name
+  delete_file_confirm: Smazat „{$name}“? Soubor s obsahem zůstane v repozitáři.
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: Přidat kolekci položek
+    file: Přidat kolekci souborů
+    singleton: Přidat samostatnou položku
+    collection_file: Přidat soubor
+  name: Název
+  label: Popisek
+  folder: Složka
+  file: Soubor
+  name_error:
+    empty: Zadejte název.
+    invalid: Používejte pouze písmena, číslice, spojovníky a podtržítka.
+    invalid_field: Nepoužívejte mezery, tečky, hvězdičky, dvojtečky ani lomené závorky.
+    taken: Tento název je již použit.
+  path_error: Zadejte cestu relativní ke kořenové složce projektu.
+  # Saving
+  errors: Konfiguraci nelze uložit, protože obsahuje chyby.
+  comments_warning: Soubor „{$path}“ obsahuje komentáře, které se při uložení ztratí. Přesto uložit?
+  saving: Ukládání konfigurace…
+  conflict: Konfigurační soubor se v repozitáři od jeho otevření změnil. Chcete-li upravit nejnovější verzi, znovu načtěte CMS.
+  save_failed: Konfiguraci se nepodařilo uložit.
+  discard_confirm: Zahodit změny provedené v konfiguraci?
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: Byly obnoveny změny, které jste dříve provedli a zatím neuložili.
+  # Infobars shown after saving to a Git repository
+  pending: Změny, které jste provedli v konfiguraci CMS, se v tomto prohlížeči používají, dokud nebudou nasazeny na web.
+  discarded: Konfigurace CMS byla před nasazením vašich změn změněna jinde, takže se vaše změny již nepoužívají.
+  failed: Změny, které jste provedli v konfiguraci CMS, obsahují chyby, takže se již nepoužívají. Opravte konfigurační soubor v repozitáři.
+  waiting: Změny, které jste provedli v konfiguraci CMS, zahrnují možnosti backendu, takže se použijí, až budou nasazeny na web.
 
 # ==============================================================================
 # Local Workflow
@@ -3041,6 +3918,16 @@ prefs:
         switch_label: Po uložení konceptu zavřít editor
       close_with_escape:
         switch_label: Zavírat editor klávesou Escape
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: Výchozí model pro SEO
+      hint: Model AI, který po kliknutí na tlačítko Vygenerovat napíše název a popis pole SEO z názvu a obsahu položky.
+      select_model: Vybrat model
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Zaregistrujte se do <a {$homeHref}>služby {$service}</a> a zadejte zde <a {$apiKeyHref}>váš klíč API</a>, abyste mohli generovat název a popis pole SEO.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Zadejte zde svůj klíč API pro službu {$service}, abyste mohli generovat název a popis pole SEO.
 
   # Internationalization panel
   i18n:
@@ -3058,10 +3945,24 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Zaregistrujte se do <a {$homeHref}>služby {$service}</a> a zadejte zde <a {$apiKeyHref}>váš klíč API</a>, abyste umožnili rychlý překlad textových polí.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Zadejte zde svůj klíč API pro službu {$service}, abyste umožnili rychlý překlad textových polí.
+      # {$service} is the AI service name
+      no_api_key: Služba {$service} nevyžaduje klíč API.
 
   # Assets panel
   assets:
     title: Média
+    # Picker of the AI model used for images
+    vision:
+      title: Výchozí model pro obrázky
+      hint: Model AI, který po kliknutí na tlačítko Vygenerovat napíše alternativní text a popisy, navrhne štítky a najde ohniskový bod obrázku.
+      select_model: Vybrat model
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Zaregistrujte se do <a {$homeHref}>služby {$service}</a> a zadejte zde <a {$apiKeyHref}>váš klíč API</a>, abyste mohli z obrázků generovat text, štítky a ohniskové body.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Zadejte zde svůj klíč API pro službu {$service}, abyste mohli z obrázků generovat text, štítky a ohniskové body.
     stock_photos:
       api_keys:
         title: Klíče API fotobank

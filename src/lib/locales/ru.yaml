@@ -124,6 +124,16 @@ loading_cms_config: Загрузка конфигурации CMS…
 loading_site_data: Загрузка данных сайта…
 loading_site_data_error: При загрузке данных сайта произошла ошибка.
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: Нет подключения к сети. Проверьте подключение к интернету.
+  # The browser is online, but the server didn’t answer
+  unreachable: Не удалось подключиться к серверу. Проверьте подключение к интернету.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: Другие способы входа
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -249,20 +259,46 @@ additions:
   change_password: Изменить пароль
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Вы вошли как {$name} ({$role})
+  # {$service} is the Git host, e.g. Gitea
+  link_account: Привязать учётную запись {$service}
+  link_account_error: Не удалось привязать учётную запись {$service}
   current_password: Текущий пароль
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Имя пользователя и пароль заполнены по ссылке. Входите, только если «{$username}» — ваше имя пользователя.
   change_password_description: Здесь вы останетесь в системе, а на других ваших устройствах будет выполнен выход.
   password_changed: Ваш пароль изменён.
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: Отправить мне ссылку для входа
+    title: Вход по ссылке
+    description: Введите имя пользователя или адрес эл. почты, и на вашу эл. почту будет отправлена ссылка для входа.
+    login: Имя пользователя или эл. почта
+    send: Отправить ссылку
+    # {$login} is the username or email address the user entered
+    sent: Если у «{$login}» есть учётная запись с адресом эл. почты, на него отправлена ссылка для входа. В течение 15 минут откройте ссылку в этом браузере или введите здесь код из письма.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: Код из письма
+    send_again: Отправить ещё раз
+    back: Назад ко входу
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: Войти с паролем
+    email: Эл. почта
+    email_description: Введите свой адрес эл. почты, и на него будет отправлена ссылка для входа.
+    other_browser: Эта ссылка для входа здесь не работает. Откройте её в браузере, в котором вы её запросили, или введите там код из письма. Можно также запросить новую ссылку.
+    code_expired: 'Этот код больше не действует: его срок истёк, он уже был использован или слишком много раз введён неправильно. Запросите новую ссылку.'
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: Профиль
     profile_description: Ваше имя видно другим пользователям в CMS, например в блокировках записей и комментариях, а также в ваших коммитах.
     username_description: Имя пользователя изменить нельзя.
     email: Эл. почта
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Этот адрес используется в ваших коммитах, чтобы {$service} мог связать их с вашей учётной записью. Если он не задан, используется адрес-заглушка. Изменить его может только администратор.
     change_name: Изменить имя
     name_changed: Ваше имя изменено.
     password: Пароль
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: В вашу учётную запись можно войти только через {$service}, поэтому у неё нет пароля, который можно было бы изменить. Администратор может выдать пароль, сбросив его.
   setup:
     use_admin_secret: Использовать секрет администратора
     title: Настройка Sveltia CMS Additions
@@ -282,6 +318,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: Подключено к репозиторию «{$repo}» через приложение GitHub App «{$app}».
     connect_github: Подключиться к GitHub
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: Подключите этот сайт к репозиторию «{$repo}» на {$service} с помощью двух учётных записей ботов, имеющих доступ только к этому репозиторию в качестве соавторов. У одной есть доступ на запись — для редакторов и администраторов, у другой — доступ на чтение для читателей. Ни одна из них не может использовать двухфакторную аутентификацию.
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: Подключено к репозиторию «{$repo}» на {$url} с учётными записями ботов «{$editor}» и «{$viewer}».
+    instance_url: URL экземпляра
+    repository: Репозиторий
+    editor_bot: Бот редактора
+    viewer_bot: Бот читателя
+    bot_username: Имя пользователя
+    bot_password: Пароль
+    oauth_title: OAuth-приложение (необязательно)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: Чтобы пользователи с учётной записью {$service} могли входить через неё, создайте там OAuth-приложение с URI перенаправления {$url} и введите его идентификатор клиента и секрет.
+    oauth_client_id: Идентификатор клиента
+    oauth_client_secret: Секрет клиента
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: Подключиться к {$service}
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: Подключите этот сайт к проекту «{$repo}» на GitLab с помощью двух токенов, каждый из которых является токеном доступа к проекту или персональным токеном доступа служебной учётной записи. Токену редактора (для редакторов и администраторов) нужны роль Developer и область доступа `api`. Токену читателя (для читателей) нужны роль Reporter и области доступа `read_api` и `self_rotate`. Сервис сам выполняет ротацию обоих токенов.
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: Подключено к проекту «{$repo}» на {$url}.
+    project: Проект
+    editor_token: Токен редактора
+    viewer_token: Токен читателя
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: Чтобы пользователи с учётной записью GitLab могли входить через неё, создайте там OAuth-приложение с областями доступа `api` и `read_user` и URI перенаправления {$url}, а затем введите его идентификатор приложения и секрет.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: Шаг {$step} из {$total}
     admin_exists: Учётная запись администратора существует.
@@ -341,12 +403,20 @@ additions:
     name: Имя
     username_description: Имя пользователя нельзя изменить после добавления пользователя.
     email_optional: Эл. почта (необязательно)
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Этот адрес используется в коммитах этого пользователя, чтобы {$service} мог связать их с его учётной записью. Если он не задан, используется адрес-заглушка.
     role: Роль
     status: Статус
     last_sign_in: Последний вход
     sign_in_column: Вход
     methods:
       password: Пароль
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: Ссылка по эл. почте
+      # Shown for a user who has no way to sign in
+      none: Нет
     actions: Действия
     you: (вы)
     never: Никогда
@@ -407,14 +477,77 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Доступна версия Sveltia CMS Additions {$latest}. У вас установлена версия {$current}.
     release_notes: Примечания к выпуску
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: Имя пользователя {$service} (необязательно)
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: Если указано имя пользователя {$service}, пользователь входит через эту учётную запись {$service}, а не по паролю.
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: '{$name} может входить только через {$service}, поэтому имя пользователя {$service} нельзя удалить. Сначала сбросьте пароль, чтобы выдать пароль для входа.'
+    email_only: Вход по ссылке, отправленной по эл. почте
+    email_only_description: Пользователь вводит свой адрес эл. почты на странице входа и получает ссылку, временный пароль не нужен. Выдать пароль можно позже с помощью кнопки «Сбросить пароль».
     adopt: Принять учётную запись
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: Разрешить вход через {$service}
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: Пользователи входят через свою учётную запись {$service} и получают собственный токен {$service}, поэтому их изменения фиксируются от их имени. Сначала администратор добавляет их, указав имя пользователя {$service}, если только они не подпадают под правило регистрации.
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one  {{ {$count} пользователь может входить только через {$service} и после отключения этого способа не сможет войти, пока вы не сбросите ему пароль. }}
+          few  {{ {$count} пользователя могут входить только через {$service} и после отключения этого способа не смогут войти, пока вы не сбросите им пароли. }}
+          many {{ {$count} пользователей могут входить только через {$service} и после отключения этого способа не смогут войти, пока вы не сбросите им пароли. }}
+          *    {{ {$count} пользователей могут входить только через {$service} и после отключения этого способа не смогут войти, пока вы не сбросите им пароли. }}
+      email: Разрешить вход по ссылке, отправленной по эл. почте
+      email_description: Пользователи вводят имя пользователя или адрес эл. почты и получают ссылку, по которой можно войти в течение 15 минут в том же браузере. Она отправляется только пользователям с адресом эл. почты, но не тем, у кого временный пароль.
+      email_unavailable: Sveltia CMS Additions пока не может отправлять эл. почту. В Cloudflare подключите домен к Email Service и добавьте в Worker привязку `send_email` с именем `EMAIL`.
+      email_page_unsaved: Ссылки для входа ведут только на страницу CMS, с которой сохраняли настройки входа, по одной на домен. Сохраните их здесь, чтобы ссылки могли вести на эту страницу.
+      email_only_page: Показывать на странице входа только вход по ссылке
+      email_only_page_description: Для сайта, где все входят по эл. почте. На странице входа запрашивается только адрес эл. почты, а под ним есть ссылка на форму с паролем для администраторов.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one  {{ {$count} пользователь может входить только по ссылке, отправленной по эл. почте, и после отключения этого способа не сможет войти, пока вы не сбросите ему пароль. }}
+          few  {{ {$count} пользователя могут входить только по ссылке, отправленной по эл. почте, и после отключения этого способа не смогут войти, пока вы не сбросите им пароли. }}
+          many {{ {$count} пользователей могут входить только по ссылке, отправленной по эл. почте, и после отключения этого способа не смогут войти, пока вы не сбросите им пароли. }}
+          *    {{ {$count} пользователей могут входить только по ссылке, отправленной по эл. почте, и после отключения этого способа не смогут войти, пока вы не сбросите им пароли. }}
+      email_sender: Адрес отправителя
+      email_sender_description: Письма отправляются с этого адреса; он должен быть на домене, настроенном для отправки эл. почты.
+      email_sender_name: Имя отправителя (необязательно)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: Отправлять эл. почту через
+      email_api_key: Ключ API
+      email_api_key_description: Ключ API Resend с правом отправки или токен сервера Postmark. Он хранится в зашифрованном виде и больше не показывается.
+      email_api_key_saved: Ключ API сохранён. Введите новый, только если хотите его заменить.
+      email_unavailable_providers: Sveltia CMS Additions пока не может отправлять эл. почту через Cloudflare Email Service. Подключите домен к Email Service и добавьте в Worker привязку `send_email` с именем `EMAIL` либо выберите Resend или Postmark и введите ключ API.
+      send_test_email: Отправить тестовое письмо
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: Тестовое письмо отправлено на {$email}.
+      test_email_unsaved: Сохраните настройки входа перед отправкой тестового письма.
       rules: Правила регистрации
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: Участники указанной организации {$service} могут входить без предварительного добавления. Их учётные записи получают выбранную вами роль и отключаются, если участник покидает организацию, если только вы не примете такую учётную запись.
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: Организация {$service}
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: Участники указанной группы {$service} могут входить без предварительного добавления. Их учётные записи получают выбранную вами роль и отключаются, если участник покидает группу, если только вы не примете такую учётную запись.
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: Группа {$service}
       add_rule: Добавить правило
       # {$org} is the name of an organization on the Git host
       remove_rule: Удалить правило для {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Удалить правило
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: По этому правилу могут зарегистрироваться только участники, чьё членство в этой организации является публичным, так как бот редактора не состоит в ней. Добавьте бота в организацию, чтобы впустить всех участников.
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: По этому правилу никто не может зарегистрироваться, так как Sveltia CMS Additions не видит на {$service}, кто в неё входит.
       save: Сохранить настройки входа
       saved: Настройки входа сохранены.
     domains_tab: Домены
@@ -437,6 +570,9 @@ additions:
       branch_bypassed: Наборы правил защищают ветку «{$branch}», но приложение может их обходить, поэтому редакторы всё равно могут выполнить в неё принудительную отправку или удалить её. Уберите приложение из списков обхода этих наборов правил.
       branch_unprotected: Ни один набор правил не защищает ветку «{$branch}» от принудительной отправки (force push) и удаления, поэтому редакторы могут переписать её историю или удалить её. Добавьте в настройках репозитория набор правил, блокирующий и то и другое, не включая приложение в его список обхода.
       repository_rules: Открыть правила репозитория
+      permissions_missing: Приложение не может читать проверки (check runs) и развёртывания, в которых хостинг-сервисы, такие как Cloudflare Pages и Vercel, сообщают о предпросмотрах развёртывания, поэтому CMS не может дать на них ссылки. В настройках приложения на GitHub предоставьте ему доступ только для чтения к Checks и Deployments в разделе Repository permissions, а затем примите новые разрешения в настройках установки.
+      app_permissions: Открыть разрешения приложения
+      installation_settings: Открыть настройки установки
       private_key: Закрытый ключ
       private_key_description: Чтобы заменить закрытый ключ, сгенерируйте новый в настройках приложения на GitHub, а затем загрузите скачанный файл .pem. После этого удалите там старый ключ.
       app_settings: Открыть настройки приложения
@@ -449,6 +585,42 @@ additions:
       commit_author_user: Человек, внёсший изменение
       commit_author_bot: Приложение GitHub App, а человек — как соавтор
       commit_author_saved: Автор коммитов сохранён.
+    connection_tab: Git-сервис
+    connection:
+      instance: Экземпляр
+      repository: Репозиторий
+      bots: Учётные записи ботов
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: «{$editor}» для редакторов, «{$viewer}» для читателей
+      oauth: Вход через OAuth
+      oauth_on: Настроен
+      oauth_off: Не настроен
+      repository_tokens: Токены, которые выдаёт сервис, действуют только для этого репозитория.
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: '{$service} не может ограничить токен одним репозиторием, поэтому предоставьте учётным записям ботов доступ только к этому репозиторию.'
+      statuses:
+        ok: Подключение работает.
+        not_connected: Сервис ещё не подключён. Запустите мастер настройки со страницы входа, используя секрет администратора.
+        credentials_missing: Пароли учётных записей ботов были утеряны при замене секрета администратора. Введите их снова ниже.
+        credentials_rejected: Git-сервис не принимает учётную запись бота, например потому что изменился её пароль или доступ к репозиторию либо в ней включили двухфакторную аутентификацию, которую учётная запись бота использовать не может. Исправьте учётную запись и нажмите «Проверить снова» или введите учётные записи ботов заново ниже.
+        unreachable: Не удалось связаться с Git-сервисом. Попробуйте позже.
+      check_again: Проверить снова
+      replace_title: Замена подключения
+      replace_description: Введите учётные записи ботов заново, например после смены пароля. Оставьте поля OAuth пустыми, чтобы сохранить текущее приложение, если только вы не меняете URL экземпляра.
+      project: Проект
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: «{$username}», действует до {$date}
+      # {$username} is the user the token belongs to
+      token_no_expiry: «{$username}», без срока действия
+      # {$branch} is the default branch
+      branch_not_writable: Токен редактора не может отправлять изменения в ветку «{$branch}». На GitLab разрешите роли Developers отправлять в неё изменения в разделе Settings → Repository → Protected branches проекта.
+      replace_tokens_description: Введите токены заново, например после отзыва одного из них. Оставьте поля OAuth пустыми, чтобы сохранить текущее приложение, если только вы не меняете URL экземпляра.
+      token_statuses:
+        credentials_missing: Токены были утеряны при замене секрета администратора. Введите их снова ниже.
+        credentials_rejected: GitLab не принимает один из токенов, например потому что он был отозван, истёк или потерял свою роль. Введите токены снова ниже.
+      remove_oauth: Удалить OAuth-приложение
+      replace: Заменить подключение
+      replaced: Подключение заменено.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: Учётные данные
@@ -457,6 +629,15 @@ additions:
     saved: Учётные данные сохранены.
     # {$service} is the service name, e.g. DeepL
     invalid_key: Ключ API для {$service} выглядит неправильно.
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: Журнал аудита
+    date: Дата
+    user: Пользователь
+    action: Действие
+    target: Объект
+    details: Подробности
+    empty: Записей в журнале пока нет.
   error:
     unauthenticated: Срок действия сеанса истёк. Войдите снова.
     wrong_admin_secret: Неверный секрет администратора.
@@ -476,6 +657,8 @@ additions:
     current_origin_removed: Разрешённые домены должны включать сайт, который вы сейчас используете.
     forbidden: Это могут делать только администраторы.
     invalid_credentials: Неверное имя пользователя или пароль.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'Не удалось сохранить учётные данные: {$detail}'
     user_disabled: Эта учётная запись отключена. Обратитесь за помощью к администратору.
     too_many_attempts: Слишком много попыток. Попробуйте позже.
     wrong_password: Неверный текущий пароль.
@@ -483,7 +666,7 @@ additions:
     invalid_github_login: Это недопустимое имя пользователя GitHub.
     github_user_not_found: Пользователя GitHub с таким именем не существует.
     github_account_taken: Через эту учётную запись GitHub уже входит другой пользователь.
-    invalid_rules: Для правила регистрации требуется имя организации GitHub.
+    invalid_rules: Для правила регистрации требуется допустимое имя организации или группы.
     invalid_rule_role: Правило регистрации может назначать только роль редактора или читателя.
     rule_org_not_installed: Приложение GitHub App должно быть установлено в организации, указанной в правиле регистрации.
     not_invited: У вас здесь нет учётной записи. Попросите администратора добавить вас.
@@ -497,9 +680,52 @@ additions:
     invalid_private_key: Файл не является действительным закрытым ключом.
     private_key_mismatch: GitHub не принимает этот закрытый ключ для приложения. Убедитесь, что вы сгенерировали его в настройках приложения.
     github_error: GitHub ответил ошибкой. Попробуйте позже.
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: '{$provider} ответил ошибкой. Попробуйте позже.'
+    invalid_provider_login: Это недопустимое имя пользователя {$provider}.
+    provider_user_not_found: Пользователя {$provider} с таким именем не существует.
+    provider_account_taken: Через эту учётную запись {$provider} уже входит другой пользователь.
+    rule_group_not_connected: Sveltia CMS Additions не видит на {$provider}, кто входит в группу из правила регистрации.
+    provider_not_set_up: Sveltia CMS Additions ещё не подключён к {$provider}. Попросите администратора завершить настройку.
+    provider_sign_in_unavailable: Для входа через {$provider} нужно OAuth-приложение. Сначала добавьте его к подключению в разделе «Git-сервис».
+    invalid_url: По этому URL нет экземпляра Gitea или Forgejo. Убедитесь, что он начинается с `https://`.
+    invalid_repository: Репозиторий должен быть указан в формате `owner/name`.
+    invalid_bot_credentials: Git-сервис не принимает имя пользователя и пароль учётной записи бота. Учётная запись бота не может использовать двухфакторную аутентификацию.
+    repository_not_found: Учётная запись бота не видит репозиторий. Добавьте её в репозиторий в качестве соавтора.
+    bot_is_admin: Учётная запись бота не должна быть администратором репозитория. Предоставьте боту редактора доступ на запись, а боту читателя — только на чтение.
+    bot_cannot_write: Боту редактора нужен доступ на запись к репозиторию.
+    bot_can_write: Боту читателя нужен доступ к репозиторию только на чтение.
+    same_bot: Редактору и читателю нужны отдельные учётные записи ботов.
+    provider_connection_exists: Sveltia CMS Additions уже подключён к этому Git-сервису.
+    tokens_pending: Ещё не все токены текущих учётных записей ботов отозваны. Попробуйте позже.
+    invalid_token: GitLab не принимает один из токенов, либо он истёк или был отозван.
+    token_scope_missing: Токену редактора нужна область доступа `api`, а токену читателя — `read_api` и `self_rotate`.
+    token_cannot_write: Токену редактора нужна роль Developer в проекте.
+    token_can_write: Токену читателя нужна роль Reporter в проекте.
+    token_is_maintainer: У токена не должно быть роли Maintainer или Owner. Назначьте токену редактора роль Developer, а токену читателя — роль Reporter.
+    project_not_found: Токен не видит проект. Проверьте путь к проекту и роль токена в нём.
+    same_token: Редактору и читателю нужны отдельные токены разных пользователей.
     data_key_locked: Sveltia CMS Additions нельзя использовать, пока администратор не завершит смену секрета администратора.
     not_configured: Sveltia CMS Additions настроен неправильно. Обратитесь за помощью к администратору.
     origin_not_allowed: Этому сайту не разрешено использовать Sveltia CMS Additions. Попросите администратора добавить его в разрешённые домены.
+    provider_mismatch: Sveltia CMS Additions подключён к другому Git-сервису, а не к тому, который использует этот сайт. Попросите администратора проверить конфигурацию.
+    invalid_grant: 'Эта ссылка для входа больше не действует: её срок истёк или она уже была использована. Запросите новую.'
+    invalid_email_code: Неверный код. Проверьте код в письме и попробуйте ещё раз.
+    invalid_redirect_uri: Этот сайт не может получать ссылки для входа по эл. почте. Попросите администратора добавить его домен в разрешённые домены без подстановочного знака.
+    unknown_cms_page: Ссылки для входа пока не могут вести на эту страницу. Попросите администратора один раз сохранить настройки входа с этой страницы.
+    email_sign_in_unavailable: Для входа по ссылке, отправленной по эл. почте, нужен адрес отправителя, а Sveltia CMS Additions должен иметь возможность отправлять эл. почту.
+    invalid_email_sender: Адрес отправителя недействителен, либо имя отправителя длиннее 100 символов или занимает более одной строки.
+    email_unavailable: Отправка эл. почты пока невозможна. Сначала сохраните адрес отправителя и убедитесь, что Sveltia CMS Additions может отправлять эл. почту.
+    no_email: В вашей учётной записи не указан адрес эл. почты, на который можно отправить тестовое письмо.
+    email_sender_not_verified: Домен адреса отправителя не настроен для отправки эл. почты. Подключите его к Cloudflare Email Service или подтвердите его у поставщика эл. почты.
+    email_recipient_not_allowed: Отправить письмо на этот адрес невозможно. На бесплатном тарифе Cloudflare Workers письма получают только подтверждённые адреса назначения.
+    email_recipient_suppressed: Письма на этот адрес не отправляются, так как предыдущие письма не были доставлены или были помечены как спам.
+    email_rate_limited: Отправлено слишком много писем. Попробуйте позже.
+    email_send_failed: Не удалось отправить письмо. Попробуйте позже.
+    email_api_key_rejected: Поставщик эл. почты не принимает ключ API. Убедитесь, что он верен и позволяет отправлять эл. почту.
+    email_api_key_required: Введите ключ API поставщика эл. почты.
+    invalid_email_api_key: Ключ API недействителен. Вставьте его ещё раз без переносов строк.
+    invalid_email_provider: Этот поставщик эл. почты не поддерживается.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Ваш пароль был сброшен. Войдите со своим именем пользователя и временным паролем, который вам выдал администратор, а затем выберите новый.
     # {$url} is the URL of the service
@@ -530,6 +756,45 @@ additions:
     save: Сохранить
     delete_confirmation: Удалить этот комментарий? Это действие нельзя отменить.
     send_failed: Не удалось отправить комментарий.
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: Запланировать
+    reschedule: Перепланировать
+    dialog_title: Запланировать публикацию
+    dialog_description: Запись будет опубликована в выбранное время, даже если CMS ни у кого не открыта. Если до этого её сохранят снова, будет использована новая версия.
+    deletion_dialog_title: Запланировать удаление
+    deletion_dialog_description: Запись будет удалена в выбранное время, даже если CMS ни у кого не открыта.
+    deletion_no_hooks: Обработчики событий отмены публикации не выполняются при удалении по расписанию.
+    publish_at: Время публикации
+    time_in_past: Выберите время в будущем.
+    # {$field} is the label of the entry’s date field
+    set_date: Указать время публикации в поле «{$field}»
+    date_not_saved: Публикация записи запланирована, но её дату сохранить не удалось. Исправьте то, о чём сообщает редактор, и сохраните запись снова.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: Отменить расписание и переместить
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: Публикация этой записи запланирована. При перемещении в статус «{$status}» расписание будет отменено.
+    move_and_unschedule: Переместить и отменить расписание
+    unschedule: Отменить расписание
+    no_hooks: Обработчики событий публикации не выполняются при публикации записи по расписанию.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: Запланировано на {$date}
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: 'Кем запланировано: {$name}'
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: Запланировано
+      outdated: Расписание устарело
+      failed: Ошибка выполнения по расписанию
+      held: Расписание приостановлено
+      deletion_scheduled: Удаление запланировано
+    outdated_description: Запись изменилась после того, как была запланирована. Запланируйте её снова, чтобы опубликовать эту версию.
+    failed_description: Не удалось опубликовать запись по расписанию. Запланируйте её снова или опубликуйте сейчас.
+    held_description: Запись не была опубликована, так как запланировавший это пользователь больше не может публиковать записи. Запланируйте её снова или опубликуйте сейчас.
+    deletion_outdated_description: Удаление изменилось после того, как было запланировано. Запланируйте его снова, чтобы выполнить эту версию.
+    deletion_failed_description: Не удалось выполнить удаление по расписанию. Запланируйте его снова или удалите запись сейчас.
+    deletion_held_description: Удаление не было выполнено, так как запланировавший его пользователь больше не может удалять записи. Запланируйте его снова или удалите запись сейчас.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -677,6 +942,19 @@ bluesky: Следите за нами в Bluesky
 update_available: Доступна новая версия Sveltia CMS.
 update_now: Обновить сейчас
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: Нет подключения к сети. Вы можете продолжать редактирование, но изменения нельзя будет сохранить, пока подключение не восстановится.
+  # With the local backend, which saves the changes to the user’s device
+  local: Нет подключения к сети. Функции, требующие подключения к интернету, недоступны.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: Нет подключения к сети. Показано содержимое с вашего последнего посещения, а изменения нельзя будет сохранить, пока подключение не восстановится.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: Повторное подключение к {$service}…
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: Не удалось подключиться к {$service}. Показано содержимое с вашего последнего посещения, и изменения пока нельзя сохранить.
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -698,6 +976,8 @@ asset_library: Библиотека ресурсов
 collections: Коллекции
 entries: Записи
 files: Файлы
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: Боковая панель
 
 # Asset location selector: option group labels
 asset_location:
@@ -705,6 +985,8 @@ asset_location:
   repository: Ваш сайт
   external: Внешние расположения
   stock_photos: Стоковые фото
+  # Ways to create an image, such as a QR code
+  new_image: Новое изображение
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -841,6 +1123,8 @@ video: Видео
 audio: Аудио
 document: Документ
 other: Другое
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: Не используются в записях
 
 # Toolbar toggles: show/hide panels
 show_assets: Показать ресурсы
@@ -910,7 +1194,10 @@ readonly_cms: CMS работает в режиме только для чтен�
 readonly_collection: Эта коллекция доступна только для чтения. Вы можете просматривать её содержимое, но не можете вносить изменения.
 readonly_entry: Эта запись доступна только для чтения. Вы можете просматривать её, но не можете вносить изменения.
 readonly_asset_folder: Эта папка доступна только для чтения. Вы можете просматривать её ресурсы, но не можете вносить изменения.
+readonly_asset_library: Библиотека ресурсов доступна только для чтения. Вы можете просматривать ресурсы, но не можете вносить изменения. При редактировании записи выгружать файлы по-прежнему можно.
 readonly_branch: У вас нет прав на отправку изменений в ветку «{$branch}». Вы можете просматривать это содержимое, но не можете вносить изменения.
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: Эту коллекцию нельзя редактировать, пока подключение не восстановится, так как её черновики недоступны без подключения к сети.
 readonly_role: У вас доступ только для просмотра. Вы можете просматривать содержимое и ресурсы, но не можете вносить изменения.
 readonly_reference: Запись доступна только для чтения, поэтому ссылку нельзя удалить.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -992,6 +1279,84 @@ no_entries_found: Записи не найдены.
 # Upload dialog: title and button label
 upload_assets: Выгрузить новые ресурсы
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: Создать изображение
+  # Label of the New button in the Asset Library for screen readers
+  button: Новое изображение
+  # Label of the list of the ways to create an image
+  methods_label: Способы создания
+  # Ways to create an image
+  methods:
+    qr_code: QR-код
+    camera: Камера
+    screenshot: Снимок экрана
+    ai: ИИ
+  # Label of the list of the file formats on each panel
+  format: Формат
+  # QR Code panel
+  qr_code:
+    text: 'Введите текст или URL для QR-кода:'
+    generate: Сгенерировать
+    preview: Предпросмотр QR-кода
+    generated: QR-код готов.
+    error:
+      too_long: Текст слишком длинный для QR-кода. Сократите его и попробуйте ещё раз.
+      failed: Не удалось сгенерировать QR-код. Попробуйте позже.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: Переснять
+    edit: Редактировать изображение
+    preview: Предпросмотр изображения
+  # Camera panel
+  camera:
+    requesting: Если браузер спросит, разрешите CMS использовать камеру.
+    live: Изображение с камеры
+    take: Сделать фото
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: Переключиться на фронтальную камеру
+    switch_to_back: Переключиться на заднюю камеру
+    # Button to switch to another camera connected to a computer
+    switch: Сменить камеру
+    error:
+      denied: CMS не разрешено использовать камеру. Разрешите это в настройках браузера или устройства и попробуйте ещё раз.
+      not_found: Камера не найдена. Подключите камеру и попробуйте ещё раз.
+      in_use: Не удалось запустить камеру. Возможно, её использует другое приложение.
+      failed: Не удалось сделать фото. Попробуйте ещё раз.
+  # Screenshot panel
+  screen:
+    instruction: Выберите экран, окно или вкладку, а затем сделайте снимок экрана.
+    requesting: Выберите в диалоге браузера, что показать.
+    live: Изображение с экрана
+    take: Сделать снимок экрана
+    error:
+      denied: Браузеру не разрешено захватывать экран. Разрешите это в настройках устройства и попробуйте ещё раз.
+      not_found: Не найдено, что захватить.
+      in_use: Не удалось захватить выбранный экран, окно или вкладку. Выберите другой вариант.
+      failed: Не удалось сделать снимок экрана. Попробуйте ещё раз.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: Модель
+    # Placeholder of the text box
+    prompt: Опишите нужное изображение
+    generate: Сгенерировать
+    generate_again: Сгенерировать заново
+    generating: Генерация изображения… Это может занять несколько минут.
+    generated: Изображение готово.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: Зарегистрируйтесь в <a {$homeHref}>{$service}</a> и введите здесь <a {$apiKeyHref}>свой ключ API</a>, чтобы генерировать изображения. Сервис взимает плату за каждое изображение.
+    # {$service} is the service name
+    error:
+      blocked: Не удалось сгенерировать изображение, так как сервис {$service} считает запрос небезопасным или недопустимым. Измените описание и попробуйте ещё раз.
+      invalid_key: Сервис {$service} не принимает ваш ключ API. Введите другой.
+      quota: Ваша учётная запись {$service} достигла лимита, или на ней закончились кредиты. Проверьте учётную запись или попробуйте позже.
+      no_image: Модель не вернула изображение. Опишите, как должно выглядеть изображение, и попробуйте ещё раз.
+      failed: Не удалось сгенерировать изображение. Попробуйте позже.
+
 # New Folder button and dialog in the Asset Library
 new_folder: Новая папка
 new_folder_name: Имя папки
@@ -1045,6 +1410,10 @@ deleting_folder_failed: Не удалось удалить папку.
 # are listed at once
 external_assets_truncated: В сервисе слишком много файлов, чтобы показать их все, поэтому некоторые из них не отображаются.
 
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: Не удалось проверить, какие файлы используются в записях, поэтому ни один не показан как неиспользуемый.
+
 # Edit options menu: button and item labels
 edit_options: Параметры редактирования
 show_edit_options: Показать параметры редактирования
@@ -1054,6 +1423,34 @@ copy_options: Параметры копирования
 edit_asset: Редактировать ресурс
 # {$name} is the selected asset name
 edit_x: Редактировать {$name}
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: Это изображение нельзя редактировать. Возможно, оно анимированное, повреждённое или в неподдерживаемом формате.
+  save_failed: Не удалось создать отредактированное изображение.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: Область обрезки
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'По горизонтали: {$x}, по вертикали: {$y}'
+  rotation: Поворот
+  # Accessible label of the floating toolbar
+  tools: Инструменты редактирования изображения
+  aspect_ratio: Соотношение сторон
+  # Aspect ratio option that allows any ratio
+  freeform: Произвольное
+  width: Ширина
+  height: Высота
+  swap: Поменять местами ширину и высоту
+  lock_ratio: Зафиксировать соотношение сторон
+  # Button that undoes all the changes made in the dialog
+  reset: Сбросить
+  # Button that removes the part of the image outside the crop area
+  crop: Обрезать
+  zoom: Масштаб
+  fit_to_screen: По размеру экрана
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: Переместить
@@ -1475,8 +1872,10 @@ uploading_files_failed: Не удалось выгрузить.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: Не удалось удалить.
 renaming_asset_failed: Не удалось переименовать.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: Не удалось сохранить.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: Не удалось скачать файл.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1649,11 +2048,31 @@ content_editor: Редактор содержимого
 restore_backup_title: Восстановить черновик
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: У этой записи есть резервная копия от {$datetime}. Восстановить отредактированный черновик?
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: Конфигурация CMS изменилась после создания этого черновика, поэтому часть его содержимого может отсутствовать или больше не соответствовать полям. Проверьте запись перед сохранением.
 
 # Draft backup notifications
 draft_backup_saved: Резервная копия черновика сохранена.
 draft_backup_restored: Резервная копия черновика восстановлена.
 draft_backup_deleted: Резервная копия черновика удалена.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: Несохранённые черновики
+  saved_entries: Сохранённые записи
+  # Title of a draft without one
+  untitled: Без названия
+  # Badge
+  not_saved: Не сохранено
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'Последнее изменение: {$datetime}. Этот черновик хранится только в этом браузере.'
+  # Button and dialog title
+  discard: Отбросить черновик
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: Отбросить черновик «{$name}»
+  # {$name} is the draft’s title
+  confirm_discarding: Вы уверены, что хотите отбросить черновик «{$name}»? Он будет удалён из этого браузера без возможности восстановления.
 
 # Editor toolbar actions
 cancel_editing: Отменить редактирование
@@ -1697,6 +2116,11 @@ switch_locale: Переключить локаль
 locale_content_disabled_short: (отключено)
 locale_content_error_short: (ошибка)
 
+# Field group tabs in the editor
+field_groups: Группы полей
+# Short status indicator appended to field group names
+field_group_error_short: (ошибка)
+
 # Pane labels
 edit: Редактировать
 preview: Просмотр
@@ -1733,6 +2157,14 @@ field_options: Параметры поля
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Неподдерживаемый тип поля: {$name}'
+
+# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: Тег {$tag} в строке {$line} не закрыт. Это может нарушить работу сайта.
+  unopened_tag: У тега {$tag} в строке {$line} нет открывающего тега. Это может нарушить работу сайта.
+  split_tag: Тег {$tag} в строке {$line} и его закрывающий тег находятся не в одном абзаце, элементе списка или цитате. Поместите каждый из них на отдельную строку в одном и том же месте. Это может нарушить работу сайта.
+  unreadable: Не удаётся прочитать синтаксис MDX в строке {$line}. Это может нарушить работу сайта.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -1987,10 +2419,118 @@ entry_sidebar:
     fetch_failed: Не удалось загрузить историю.
     no_history: История не найдена.
 
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: Версии записи «{$title}»
+    title_untitled: Версии
+    # Label of the slider that selects a revision
+    slider_label: Версия
+    from: Исходная
+    to: Конечная
+    previous: Предыдущая
+    next: Следующая
+    compare_two: Сравнить любые две версии
+    current: Текущая версия
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: Несохранённые изменения
+    unsaved_description: Ваши правки, которые ещё не сохранены
+    restore: Восстановить эту версию
+    restore_from: Восстановить исходную версию
+    show_unchanged: Показывать неизменённые поля
+    loading: Загрузка версии…
+    fetch_failed: Не удалось загрузить версию.
+    first_revision: Это первая версия записи.
+    no_changes: В полях ничего не изменилось.
+    deleted: В этой версии запись не существует.
+    unparsable: Файлы этой версии невозможно прочитать с текущей конфигурацией, поэтому вместо этого сравнивается их текст.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: Больше нет в конфигурации
+    kept_notice: 'Эти поля были добавлены после этой версии, поэтому при её восстановлении их текущее значение сохранится: {$fields}'
+    unconverted_notice: 'Тип этих полей изменился после этой версии, поэтому при её восстановлении их текущее значение сохранится: {$fields}'
+    dropped_notice: 'Этих значений сейчас нет ни в одном поле, поэтому при восстановлении версии они будут пропущены: {$fields}'
+    confirm_title: Восстановление версии
+    confirm_message: Восстановление этой версии заменит несохранённые изменения, внесённые вами в запись.
+    restored: Версия восстановлена. Сохраните запись, чтобы закрепить это.
+
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: Обратные ссылки
     no_entries: Ни одна запись не ссылается на эту запись.
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: ИИ-помощник
+    # aria-label of the list of messages
+    messages: Сообщения
+    empty: Задайте ИИ-модели вопрос об этой записи или попросите её проверить и подготовить для вас содержимое.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: Кратко перескажи эту запись.
+      proofread: Проверь эту запись на ошибки.
+      title: Предложи более удачный заголовок для этой записи.
+      description: Напиши краткое описание этой записи для поисковых систем.
+    message_label: Сообщение
+    placeholder: Спросите об этой записи
+    send: Отправить
+    stop: Остановить
+    thinking: Обдумывание…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: Эта запись
+    entry_context_with_locale: Эта запись ({$locale})
+    include_entry: Передавать эту запись ИИ-модели
+    select_model: Выбрать модель
+    error: ИИ-модель не смогла ответить.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: Прикреплённые файлы
+      attach: Прикрепить изображения или текстовые файлы
+      # {$name} is the file name
+      remove: Убрать {$name}
+      reading: Чтение файлов…
+      vision_needed: Выбранная ИИ-модель не видит изображения. Выберите другую модель или уберите изображения.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: Файл {$name} нельзя прикрепить, так как это не изображение и не текстовый файл в кодировке UTF-8.
+        too_large: Файл {$name} слишком большой, чтобы его прикрепить.
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            one  {{ Файл {$name} нельзя прикрепить, так как в сообщении может быть не более {$count} файла. }}
+            few  {{ Файл {$name} нельзя прикрепить, так как в сообщении может быть не более {$count} файлов. }}
+            many {{ Файл {$name} нельзя прикрепить, так как в сообщении может быть не более {$count} файлов. }}
+            *    {{ Файл {$name} нельзя прикрепить, так как в сообщении может быть не более {$count} файлов. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: Предлагаемые изменения
+      # Shown while the AI model is writing the changes
+      preparing: Подготовка изменений…
+      apply_all: Применить все
+      apply: Применить
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: Всё равно применить
+      undo: Отменить
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: Всё равно отменить
+      applied: Применено
+      discarded: Отброшено
+      # Captions of the current and new values of a field
+      before: До
+      after: После
+      empty: (Пусто)
+      changed: Это поле с тех пор изменилось.
+      unreadable: Некоторые предложенные изменения не удалось прочитать. Попросите ИИ-модель предложить их ещё раз.
+      problems:
+        not_editable: Это поле нельзя изменить здесь.
+        invalid_value: Предложенное значение не подходит для этого поля.
+        list_changed: Элемент списка, в котором было это поле, перемещён или удалён.
+        partial: Это значение слишком длинное, и ИИ-модель не видела его целиком, поэтому при применении изменения остальная часть будет потеряна.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: Зарегистрируйтесь в <a {$homeHref}>{$service}</a> и введите здесь <a {$apiKeyHref}>свой ключ API</a>, чтобы обсуждать свои записи с ИИ-моделью.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: Введите здесь свой ключ API {$service}, чтобы обсуждать свои записи с ИИ-моделью.
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -2003,12 +2543,18 @@ entry_sidebar:
 save_progress:
   preparing: 'Подготовка файлов: {$done} из {$total}'
   committing: 'Сохранение в {$service}: коммитов {$done} из примерно {$total}'
+  retrying: Сервер занят. Ожидание повторной попытки…
 
 # Entry save error dialog
 saving_entry:
   error:
     title: Ошибка
     description: При сохранении записи произошла ошибка. Попробуйте позже.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: Нет подключения к сети. Ваши изменения остаются в редакторе, и вы сможете сохранить их, когда подключение восстановится.
+    unreachable: Не удалось подключиться к серверу. Ваши изменения остаются в редакторе. Проверьте подключение к интернету и сохраните их снова.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -2106,6 +2652,59 @@ location: Расположение
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: Карта с широтой {$latitude}, долготой {$longitude}
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: Сгенерировать с помощью ИИ
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: Сгенерировать «{$property}» с помощью ИИ
+  # Button filling in every property that’s still empty
+  generate_all: Сгенерировать всё с помощью ИИ
+  failed: Не удалось проанализировать изображение.
+  image_unavailable: Не удалось загрузить изображение.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: Не удалось сгенерировать текст.
+
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: Авторство
+  source: Источник
+  alt: Альтернативный текст
+  edit: Редактировать метаданные
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: Сохраняются только текст и ссылки.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: Альтернативный текст ({$locale})
+  description: Описание
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: Описание ({$locale})
+  license: Лицензия
+  license_name: Название лицензии
+  license_url: URL лицензии
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: Точка фокуса
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: Щёлкните по изображению, чтобы указать часть, которая должна оставаться видимой при обрезке.
+  focal_point_reset: Вернуть в центр
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: '{$x}% от левого края, {$y}% от верхнего'
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: Теги
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: Новый тег
+  add_tag: Добавить тег
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: Очистить авторство, теги и другие метаданные
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2255,6 +2854,9 @@ assets_dialog:
       many {{ Выбрано {$count} папок }}
       *    {{ Выбрано {$count} папок }}
   no_subfolders: В этой папке нет подпапок.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: Выгруженные сюда файлы сохраняются в {$path}.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: Заполните поля, от которых зависит это расположение, чтобы просматривать и выгружать его файлы.
 
@@ -2280,6 +2882,16 @@ assets_dialog:
   enter_url: Ввести URL
   enter_file_url: 'Введите URL файла:'
   enter_image_url: 'Введите URL изображения:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: Получить, если возможно
+  retrieving_url: Получение…
+  retrieve_url_error:
+    network: Не удалось получить файл — вероятно, его сервер это не разрешает. Вы всё равно можете вставить URL как есть или скачать файл и выгрузить его.
+    http: Сервер вернул ошибку. Проверьте URL и попробуйте ещё раз или вставьте URL как есть.
+    image_type: URL не указывает на изображение.
+    file_type: URL указывает на веб-страницу, а не на файл.
+    size: Файл превышает ограничение размера.
+    timeout: Сервер слишком долго не отвечал. Попробуйте позже или вставьте URL как есть.
 
   # Large file warning dialog
   large_file:
@@ -2350,6 +2962,57 @@ editor_components:
   link: Ссылка
   caption: Подпись
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: Источник
+  alt: Альтернативный текст
+  title: Заголовок
+  caption: Подпись
+  description: Описание
+  credit: Авторство
+  width: Ширина
+  height: Высота
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: Точка фокуса
+  # When the photo was taken
+  created_date: Дата создания
+  # GPS coordinates of where the photo was taken
+  latitude: Широта
+  longitude: Долгота
+  link: Ссылка
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: CSS-класс
+
+# SEO field: labels of the properties
+seo_properties:
+  title: Заголовок
+  description: Описание
+  # Image shown when the page is shared on social media
+  image: Изображение
+  canonical: Канонический URL
+  # Whether to add the `noindex` directive to the page
+  noindex: Скрыть от поисковых систем
+  keywords: Ключевые слова
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – символов: {$count} из {$min}–{$max}'
+  status:
+    empty: Не заполнено
+    too_short: Слишком коротко
+    slightly_short: Коротковато
+    good: Хорошая длина
+    slightly_long: Длинновато
+    too_long: Слишком длинно
+
+# SEO field: preview of a search result
+seo_preview:
+  label: Предпросмотр результата поиска
+  noindex: Эта страница скрыта от поисковых систем.
+  no_title: Нет заголовка
+  no_description: Нет описания
+
 # Key-Value field: column headers and validation
 key_value:
   key: Ключ
@@ -2409,6 +3072,10 @@ cloud_storage:
       description: После входа снова нажмите кнопку «Войти», чтобы продолжить.
     auth_key_label: Секрет API
     open_library: Открыть Cloudinary
+
+  imagekit:
+    iframe_title: Медиабиблиотека ImageKit
+    open_library: Открыть ImageKit
 
   uploadcare:
     auth_key_label: Секретный ключ API
@@ -2473,12 +3140,19 @@ config:
     unsupported_deprecated_backend: Устаревший бэкенд {$name} <a>не поддерживается</a> в Sveltia CMS.
     unsupported_custom_backend: Пользовательские бэкенды <a>не поддерживаются</a> в Sveltia CMS.
     unsupported_backend_suggestion: Используйте вместо этого один из <a>поддерживаемых бэкендов</a>.
+    git_gateway_alternative: Если вам нужно управление пользователями, используйте <a>Sveltia CMS Additions</a>.
     missing_repository: Репозиторий не определён.
     invalid_repository: Настроенный репозиторий недействителен. Он должен быть в формате «owner/repo».
     # Don’t localize `api_root`
     missing_api_root: Параметр `api_root` не определён. Он обязателен для бэкенда Forgejo.
     invalid_root_dir: Корневой каталог недействителен. Это должен быть путь внутри репозитория без «..».
     invalid_root_dir_branch: Корневой каталог нельзя использовать в именах веток режимов публикации `editorial_workflow` и `preview`. Ни одна часть его пути не может начинаться с точки, заканчиваться на «.lock» или содержать пробел или специальный символ, например двоеточие или звёздочку.
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: Параметр `private_config` недействителен. Это должен быть путь к файлу YAML, TOML или JSON внутри репозитория, например `.sveltia/config.yml`.
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: Приватный файл конфигурации «{$path}» не найден. Проверьте параметр `private_config` и наличие у вас доступа к репозиторию.
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: Не удалось разобрать приватный файл конфигурации «{$path}».
     path_outside_root_dir: Путь «{$path}» ведёт за пределы корневого каталога, где CMS не может получить список файлов.
     oauth_implicit_flow: Настроенный метод аутентификации (implicit flow) не поддерживается в Sveltia CMS. Используйте другой <a>метод аутентификации</a>.
     github_pkce_unsupported: Авторизация PKCE пока не поддерживается из-за ограничений GitHub. Используйте другой <a>метод аутентификации</a>.
@@ -2503,6 +3177,14 @@ config:
     invalid_url_option: Параметр `{$option}` установлен в `{$url}`, но это должен быть абсолютный URL, начинающийся с `https://` или `http://`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: Параметр `stages` в `publish_mode` должен начинаться с `draft` и перечислять этапы в порядке `draft`, `pending_review`, `pending_publish` без повторов.
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: В параметре `ai_providers` у провайдера «{$provider}» указан URL `{$url}`, но это должен быть абсолютный URL, начинающийся с `https://` или `http://`.
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: У модели «{$model}» провайдера «{$provider}» в параметре `ai_providers` нет конечной точки. Добавьте параметр `url` к модели или провайдеру.
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: Провайдер `customendpoint` в параметре `ai_providers` должен иметь параметр `name`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: В параметре `ai_providers` несколько провайдеров с именем «{$provider}». Имя каждого провайдера должно быть уникальным.
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: Параметр `i18n.locales` должен содержать хотя бы одну локаль.
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2551,6 +3233,12 @@ config:
     invalid_filter_no_condition: Параметр `filter` должен иметь параметр `value` или `pattern` для сопоставления записей.
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: Параметр `{$option}` ссылается на `{$name}`, но такое поле не определено.
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: Включён набор полей «{$name}», но он не определён в параметре `fieldsets`.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'Набор полей не может включать сам себя напрямую или через другой набор: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: Набор полей «{$fieldset}» нельзя включить в параметр `types`, так как его поле `{$name}` не является полем Object с параметром `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: Параметр `thumbnail` ссылается на `{$name}`, но это должно быть поле Image или File, а не поле `{$widget}`.
     # Don’t localize `inline` or `multiple`
@@ -2599,10 +3287,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: Имя файла коллекции `{$name}` недействительно. Оно не может содержать специальных символов.
     duplicate_collection_file_name: Имена файлов коллекций должны быть уникальными, но `{$name}` используется более одного раза.
-    # Don’t localize `fields`
-    collection_no_fields: Коллекция должна иметь параметр `fields` хотя бы с одним полем.
-    # Don’t localize `fields`
-    collection_file_no_fields: Файл коллекции должен иметь параметр `fields` хотя бы с одним полем.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: Коллекция должна иметь параметр `fields` или `field_groups` хотя бы с одним полем.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: Файл коллекции должен иметь параметр `fields` или `field_groups` хотя бы с одним полем.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: Параметры `fields` и `field_groups` нельзя использовать вместе. Параметр `field_groups` игнорируется.
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: Группа полей {$count} должна иметь параметр `name`, определённый как непустая строка.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: Имя группы полей `{$name}` недействительно. Оно не должно содержать специальные символы.
+    duplicate_field_group_name: Имена групп полей должны быть уникальными, но `{$name}` используется более одного раза.
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: В коллекции должен быть определён параметр `i18n`, если в пути `folder` используется заполнитель `locale`.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2633,6 +3328,14 @@ config:
     invalid_timezone: 'Недопустимый часовой пояс: {$timeZone}. Должен быть действительным идентификатором часового пояса IANA, например `America/New_York` или `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: Устаревший параметр `{$prop}` не поддерживается в Sveltia CMS. Используйте вместо этого параметр `{$newProp}`.
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: 'Параметр бэкенда `automatic_deployments` удалён в Sveltia CMS 5.0. Используйте вместо него параметр `skip_ci`. `automatic_deployments: false` равнозначно `skip_ci: true`, а `automatic_deployments: true` — `skip_ci: false`.'
+    removed_save_all_locales: 'Параметр i18n `save_all_locales` удалён в Sveltia CMS 5.0. Используйте вместо него параметр `initial_locales`. `save_all_locales: false` равнозначно `initial_locales: all`.'
+    removed_omit_default_locale_from_filename: Параметр i18n `omit_default_locale_from_filename` удалён в Sveltia CMS 5.0. Используйте вместо него параметр `omit_default_locale_from_file_path`.
+    removed_multiple_folders_i18n_root: Структура i18n `multiple_folders_i18n_root` удалена в Sveltia CMS 5.0. Используйте вместо неё структуру `multiple_root_folders` с такой же структурой файлов.
+    removed_slug_editor_tag: "Теги шаблона слага `\\{\\{fields._slug\\}\\}` и `\\{\\{fields._slug | localize\\}\\}` удалены в Sveltia CMS 5.0. Используйте вместо них параметры слага `editable` и `i18n`. `slug: '\\{\\{fields._slug\\}\\}'` равнозначно `slug: \\{ editable: true \\}`, а `slug: '\\{\\{fields._slug | localize\\}\\}'` — `slug: \\{ editable: true, i18n: true \\}`."
+    removed_slug_length: Параметр коллекции `slug_length` удалён в Sveltia CMS 5.0. Используйте вместо него параметр `maxlength` в глобальных параметрах `slug`.
+    removed_yaml_quote: 'Параметр коллекции `yaml_quote` удалён в Sveltia CMS 5.0. Используйте вместо него параметр `quote` в глобальных параметрах `output.yaml`. `yaml_quote: true` равнозначно `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Параметр `allow_multiple` не поддерживается в Sveltia CMS. Используйте вместо этого параметр `multiple`, который по умолчанию имеет значение `false`.
     # Don’t localize `field`, `fields`, and `types`
@@ -2703,6 +3406,20 @@ config:
     number_field_default_not_number: Параметр `default` поля Number установлен в `{$value}`, но это должно быть число, так как параметр `value_type` имеет значение `{$valueType}`.
     # Don’t localize `fields` and `types`
     object_field_no_subfields: Параметр `fields` или `types` поля Object должен содержать хотя бы один элемент.
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: В параметре `{$option}` есть элемент с именем `{$name}`, не являющийся свойством изображения. Добавьте к элементу параметр `property`, чтобы указать, какое свойство он содержит.
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: Параметр `{$option}` не должен содержать свойство `{$name}` более одного раза.
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: Параметр `{$option}` должен включать свойство `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: В параметре `fields` есть элемент с именем `{$name}`, не являющийся свойством SEO. Добавьте к элементу параметр `property`, чтобы указать, какое свойство он содержит, или параметр `widget`, чтобы сделать его обычным полем.
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: Параметр `fields` не должен содержать свойство `{$name}` более одного раза.
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: Параметр `length` свойства `{$name}` должен быть списком из минимального и максимального количества символов, например `[50, 60]`.
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: Параметр `use_ai` недоступен для свойства `{$name}`. Используйте его с `title` или `description`.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Коллекция `{$collection}`, на которую есть ссылка, недействительна или не определена.
     relation_field_invalid_collection_file: Файл `{$file}`, на который есть ссылка, недействителен или не определён.
@@ -2760,14 +3477,30 @@ config:
     oauth_no_app_id: Идентификатор OAuth-приложения не определён. Пользователи должны предоставить токен доступа для входа.
     # Don’t localize `prefix`
     site_library_prefix_template: Параметр `prefix` медиатеки содержит теги шаблона, которые поддерживаются только на уровне поля, так как на верхнем уровне нет записи для их заполнения.
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: Параметр `folders` медиатеки по умолчанию — пустой список, поэтому ни одна папка репозитория не предлагается. Чтобы отключить хранилище репозитория, вместо этого установите `default` в `false`.
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: Параметр `folders` медиатеки по умолчанию содержит неизвестную папку `{$key}`. Допустимы `field`, `entry`, `file`, `collection`, `global` или `assets:` с последующим именем коллекции ресурсов.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Параметр `{$prop}` не поддерживается в Sveltia CMS. Он будет проигнорирован.
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: Параметр `{$option}` установлен в `{$value}`, что нельзя использовать, поэтому применяется значение по умолчанию.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Параметр `stages` в `publish_mode` применяется только к режиму публикации `editorial_workflow`, поэтому с `{$type}` он игнорируется.
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: Параметр `apiKey` провайдера «{$provider}» в `ai_providers` содержит ключ, который может увидеть любой, кто способен прочитать конфигурацию. Он игнорируется. Вместо этого запишите его как входную переменную, например `$\{input:apiKey\}`, и введите ключ в настройках ИИ.
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: У провайдера «{$provider}» в параметре `ai_providers` нет `models`, поэтому он игнорируется.
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: Параметры `url`, `apiType`, `reasoningEffortFormat` и `requestHeaders` встроенного провайдера `{$vendor}` и его моделей в параметре `ai_providers` игнорируются, поэтому запросы отправляются в собственный API провайдера. Для другой конечной точки, например прокси, используйте провайдера `customendpoint`.
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: Параметр `pattern` этого встроенного компонента имеет флаг `m` или `s` либо совпадает с переносами строк, но встроенный компонент сопоставляется только в пределах абзаца.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Элемент `{$name}` параметра `{$option}` игнорируется, так как поле с `multiline: false` может содержать только встроенное содержимое.'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: Параметр `use_ai` недоступен для свойства `{$name}`. Используйте его с `alt`, `description` или `focus`.
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: Параметры `linked_images` и `captioned_images` игнорируются, так как задан параметр `image_fields`. Вместо этого добавьте в него `link` и `caption`.
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: Установлены как `picker_utc`, так и более новые параметры часового пояса (`input_timezone` или `output_utc`). Более новые параметры имеют приоритет. Рассмотрите возможность удаления `picker_utc` из вашей конфигурации.
     # Don’t localize `localize_format` and `format`
@@ -2811,9 +3544,156 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 'Подробнее см. в примечаниях о совместимости: {$link}'
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 'Подробности см. в руководстве по миграции: {$link}'
 
   # Console tip shown after config load
   schema_tip: Для лучшего опыта разработки вы можете проверить свой файл конфигурации по JSON-схеме Sveltia CMS. Подробнее см. {$link}.
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: Конфигурацию нельзя редактировать здесь, так как часть её передаётся через метод `CMS.init()`.
+    multiple_files: Конфигурацию нельзя редактировать здесь, так как она загружается из нескольких файлов.
+    private_config: Конфигурацию нельзя редактировать здесь, так как часть её находится в приватном файле конфигурации.
+    no_file_access: С этим бэкендом конфигурацию редактировать нельзя.
+    read_only: Вы не можете редактировать конфигурацию, так как не можете вносить изменения в репозиторий.
+  # Finding the configuration file in the repository
+  locating: Поиск файла конфигурации в репозитории…
+  # {$url} is the URL the configuration file is served at
+  not_found: Файл конфигурации, доступный по адресу {$url}, не найден в репозитории. Введите путь к нему, чтобы его редактировать.
+  # {$path} is the path entered by the user
+  path_not_found: По пути {$path} нет файла.
+  file_path: Путь к файлу
+  open_file: Открыть
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: В «{$path}» используются псевдонимы YAML, которые невозможно сохранить при сохранении отсюда. Вместо этого отредактируйте файл в текстовом редакторе.
+  invalid: Не удаётся прочитать «{$path}» как файл конфигурации. Сначала исправьте файл в текстовом редакторе.
+  load_failed: Не удалось открыть «{$path}». Проверьте подключение и попробуйте ещё раз.
+  mismatch_git: «{$path}» отличается от конфигурации, которую отдаёт сайт, — возможно, изменение ещё не развёрнуто. Изменения, которые вы вносите здесь, сохраняются поверх версии из репозитория.
+  mismatch_local: «{$path}» отличается от конфигурации, которую отдаёт сайт. Прежде чем редактировать, убедитесь, что это нужный файл.
+  editing_file: Редактирование «{$path}»
+  # Tabs of the editor
+  global_settings: Глобальные настройки
+  collections: Коллекции
+  singletons: Одиночные
+  # Backend tab
+  backend: Бэкенд
+  backend_warning: Эти параметры указывают CMS, какой репозиторий использовать и как входить. Ошибка может лишить всех возможности входа или направить их вход на другой сайт, поэтому меняйте их, только если понимаете, что они делают. На Git-бэкенде конфигурация с изменёнными параметрами бэкенда используется, только когда сайт начнёт её отдавать, вместе со всеми другими изменениями, сохранёнными с ней.
+  edit_backend: Редактировать параметры бэкенда
+  edit_backend_confirm: Изменение параметров бэкенда может лишить всех, включая вас, возможности войти в CMS. Всё равно редактировать?
+  # Kinds of items in the collection lists
+  entry_collection: Коллекция записей
+  file_collection: Файловая коллекция
+  singleton: Одиночный файл
+  divider: Разделитель
+  # Label of a collection list item without a name
+  unnamed: Без имени
+  add_item: Добавить
+  # Choice that leaves an option out, so its default applies
+  default: По умолчанию
+  one_per_line: По одному значению в строке
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: Настраиваемое
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: Текст
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: Список
+  no_options: Здесь нечего редактировать.
+  no_schema: Параметры нельзя редактировать, так как эта сборка CMS не содержит схему конфигурации.
+  # Tabs of a collection or singleton
+  settings: Настройки
+  fields: Поля
+  files: Файлы
+  add_file: Добавить файл
+  # Field tree
+  add_field: Добавить поле
+  add_subfield: Добавить вложенное поле
+  # A variable type of a List or Object field
+  add_type: Добавить переменный тип
+  field_type: Тип поля
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: Документация по типу поля «{$type}»
+  no_fields: Полей нет.
+  # Field groups, shown as tabs in the entry editor
+  field_group: Группа полей
+  add_field_group: Добавить группу полей
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: Сгруппировать поля
+  # Button submitting the dialog of the action above
+  group: Сгруппировать
+  ungroup_fields: Разгруппировать поля
+  ungroup_fields_confirm: Вынести поля из групп? Группы и их параметры будут удалены.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: Удалить «{$name}» и поля в ней? Введённые в них значения сохраняются в файлах содержимого.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: Набор полей
+  fieldset_description: Поля этого набора определены на вкладке «Наборы полей». Их изменения применяются везде, где включён этот набор.
+  fieldset_missing: Этот набор полей не определён.
+  edit_fieldset: Редактировать набор полей
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: Чтобы отредактировать этот элемент, выберите его в списке полей.
+  # Fieldsets tab
+  fieldsets: Наборы полей
+  fieldsets_description: Набор полей — это группа полей, которую можно включить в любую коллекцию или файл либо в поле List, Object или SEO.
+  no_fieldsets: Наборов полей нет.
+  add_fieldset: Добавить набор полей
+  rename_fieldset: Переименовать набор полей
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: Удалить «{$name}»?
+  delete_used_fieldset_confirm: Удалить «{$name}»? Его поля будут скопированы туда, где он включён.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: Что добавить
+  new_field: Новое поле
+  new_type: Новый переменный тип
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: Вынести в набор полей
+  extract: Вынести
+  fields_to_extract: Выносимые поля
+  fields_to_extract_error: Выберите хотя бы одно поле.
+  # {$name} is the collection or singleton name
+  delete_confirm: Удалить «{$name}»? Файлы содержимого останутся в репозитории.
+  delete_divider_confirm: Удалить этот разделитель?
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: Удалить «{$name}»? Введённые значения сохраняются в файлах содержимого.
+  # {$name} is the file label or name
+  delete_file_confirm: Удалить «{$name}»? Файл содержимого останется в репозитории.
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: Добавление коллекции записей
+    file: Добавление файловой коллекции
+    singleton: Добавление одиночного файла
+    collection_file: Добавление файла
+  name: Имя
+  label: Название
+  folder: Папка
+  file: Файл
+  name_error:
+    empty: Введите имя.
+    invalid: Используйте только буквы, цифры, дефисы и подчёркивания.
+    invalid_field: Не используйте пробелы, точки, звёздочки, двоеточия и угловые скобки.
+    taken: Это имя уже используется.
+  path_error: Введите путь относительно корневой папки проекта.
+  # Saving
+  errors: Конфигурацию нельзя сохранить, так как в ней есть ошибки.
+  comments_warning: В «{$path}» есть комментарии, которые будут потеряны при сохранении. Всё равно сохранить?
+  saving: Сохранение конфигурации…
+  conflict: Файл конфигурации изменился в репозитории после того, как вы его открыли. Перезагрузите CMS, чтобы редактировать последнюю версию.
+  save_failed: Не удалось сохранить конфигурацию.
+  discard_confirm: Отбросить изменения конфигурации?
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: Изменения, которые вы внесли ранее и ещё не сохранили, восстановлены.
+  # Infobars shown after saving to a Git repository
+  pending: Ваши изменения конфигурации CMS используются в этом браузере, пока не будут развёрнуты на сайте.
+  discarded: Конфигурацию CMS изменили в другом месте до развёртывания ваших изменений, поэтому они больше не используются.
+  failed: В ваших изменениях конфигурации CMS есть ошибки, поэтому они больше не используются. Исправьте файл конфигурации в репозитории.
+  waiting: Ваши изменения конфигурации CMS затрагивают параметры бэкенда, поэтому они будут применены после развёртывания на сайте.
 
 # ==============================================================================
 # Local Workflow
@@ -3120,6 +4000,16 @@ prefs:
         switch_label: Закрывать редактор после сохранения черновика
       close_with_escape:
         switch_label: Закрывать редактор клавишей Escape
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: Модель по умолчанию для SEO
+      hint: ИИ-модель, которая составляет заголовок и описание для поля SEO по заголовку и тексту записи, когда вы нажимаете кнопку генерации.
+      select_model: Выбрать модель
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Зарегистрируйтесь в <a {$homeHref}>{$service}</a> и введите здесь <a {$apiKeyHref}>свой ключ API</a>, чтобы генерировать заголовок и описание для поля SEO.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Введите здесь свой ключ API {$service}, чтобы генерировать заголовок и описание для поля SEO.
 
   # Internationalization panel
   i18n:
@@ -3137,10 +4027,24 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Зарегистрируйтесь в <a {$homeHref}>{$service}</a> и введите <a {$apiKeyHref}>свой ключ API</a>, чтобы включить быстрый перевод текстовых полей.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Введите здесь свой ключ API {$service}, чтобы включить быстрый перевод текстовых полей.
+      # {$service} is the AI service name
+      no_api_key: '{$service} не требует ключа API.'
 
   # Assets panel
   assets:
-    title: Медиа
+    title: Ресурсы
+    # Picker of the AI model used for images
+    vision:
+      title: Модель по умолчанию для изображений
+      hint: ИИ-модель, которая составляет альтернативный текст и описания, предлагает теги и находит точку фокуса изображения, когда вы нажимаете кнопку генерации.
+      select_model: Выбрать модель
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Зарегистрируйтесь в <a {$homeHref}>{$service}</a> и введите здесь <a {$apiKeyHref}>свой ключ API</a>, чтобы генерировать тексты, теги и точки фокуса по вашим изображениям.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Введите здесь свой ключ API {$service}, чтобы генерировать тексты, теги и точки фокуса по вашим изображениям.
     stock_photos:
       api_keys:
         title: Ключи API служб стоковых фото

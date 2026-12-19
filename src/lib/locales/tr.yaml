@@ -124,6 +124,16 @@ loading_cms_config: CMS Yapılandırması Yükleniyor…
 loading_site_data: Site Verileri Yükleniyor…
 loading_site_data_error: Site verileri yüklenirken bir hata oluştu.
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: Çevrimdışısınız. İnternet bağlantınızı kontrol edin.
+  # The browser is online, but the server didn’t answer
+  unreachable: Sunucuya bağlanılamadı. İnternet bağlantınızı kontrol edin.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: Diğer Giriş Seçenekleri
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -248,20 +258,46 @@ additions:
   change_password: Şifreyi Değiştir
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: '{$name} ({$role}) olarak Giriş Yapıldı'
+  # {$service} is the Git host, e.g. Gitea
+  link_account: '{$service} Hesabını Bağla'
+  link_account_error: '{$service} Hesabı Bağlanamadı'
   current_password: Mevcut şifre
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Kullanıcı adı ve şifre bir bağlantıdan dolduruldu. Yalnızca kullanıcı adınız “{$username}” ise giriş yapın.
   change_password_description: Burada oturumunuz açık kalacak, diğer cihazlarınızda ise oturumunuz kapatılacak.
   password_changed: Şifreniz değiştirildi.
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: Bana Giriş Bağlantısı Gönder
+    title: Bağlantı ile Giriş Yap
+    description: Kullanıcı adınızı veya e-posta adresinizi girin; giriş bağlantısı e-posta adresinize gönderilecek.
+    login: Kullanıcı adı veya e-posta
+    send: Bağlantı Gönder
+    # {$login} is the username or email address the user entered
+    sent: “{$login}” için e-posta adresi olan bir hesap varsa bu adrese bir giriş bağlantısı gönderildi. 15 dakika içinde bağlantıyı bu tarayıcıda açın veya e-postadaki kodu buraya girin.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: E-postadaki kod
+    send_again: Tekrar Gönder
+    back: Girişe Geri Dön
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: Şifre ile Giriş Yap
+    email: E-posta
+    email_description: E-posta adresinizi girin; giriş bağlantısı bu adrese gönderilecek.
+    other_browser: Bu giriş bağlantısı burada çalışmıyor. Bağlantıyı istediğiniz tarayıcıda açın veya e-postadaki kodu orada girin. Yeni bir bağlantı da isteyebilirsiniz.
+    code_expired: Bu kod süresi dolduğu, zaten kullanıldığı veya çok fazla kez yanlış girildiği için artık geçerli değil. Yeni bir bağlantı isteyin.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: Profil
     profile_description: Adınız CMS’te diğer kullanıcılara, örneğin içerik kilitlerinde ve yorumlarda, ayrıca commit’lerinizde görünür.
     username_description: Kullanıcı adınız değiştirilemez.
     email: E-posta
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Yaptığınız commit’lerde kullanılır; böylece {$service} bunları hesabınızla ilişkilendirebilir. E-posta adresi yoksa yer tutucu bir adres kullanılır. Bunu yalnızca bir yönetici değiştirebilir.
     change_name: Adı Değiştir
     name_changed: Adınız değiştirildi.
     password: Şifre
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: Hesabınız yalnızca {$service} ile giriş yapıyor, bu nedenle değiştirilecek bir şifresi yok. Bir yönetici şifrenizi sıfırlayarak size bir şifre verebilir.
   setup:
     use_admin_secret: Yönetici Gizli Anahtarını Kullan
     title: Sveltia CMS Additions’ı Kur
@@ -281,6 +317,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: “{$app}” GitHub App’i ile “{$repo}” reposuna bağlanıldı.
     connect_github: GitHub’a Bağlan
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: Bu siteyi, yalnızca bu repoya ortak çalışan (collaborator) olarak erişimi olan iki bot hesabıyla {$service} üzerindeki “{$repo}” reposuna bağlayın. Birinin editörler ve yöneticiler için yazma erişimi, diğerinin görüntüleyiciler için okuma erişimi vardır. Hiçbiri iki faktörlü kimlik doğrulama kullanamaz.
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: “{$editor}” ve “{$viewer}” bot hesaplarıyla {$url} adresindeki “{$repo}” reposuna bağlanıldı.
+    instance_url: Sunucu URL’i
+    repository: Repo
+    editor_bot: Editör Botu
+    viewer_bot: Görüntüleyici Botu
+    bot_username: Kullanıcı adı
+    bot_password: Şifre
+    oauth_title: OAuth Uygulaması (İsteğe Bağlı)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: '{$service} üzerinde hesabı olan kişilerin bu hesapla giriş yapabilmesi için orada yönlendirme URI’si {$url} olan bir OAuth uygulaması oluşturun ve istemci kimliği ile gizli anahtarını girin.'
+    oauth_client_id: İstemci kimliği (Client ID)
+    oauth_client_secret: İstemci gizli anahtarı (Client Secret)
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: '{$service} Hizmetine Bağlan'
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: Bu siteyi iki token ile GitLab üzerindeki “{$repo}” projesine bağlayın; her biri bir proje erişim token’ı veya bir servis hesabının kişisel erişim token’ı olabilir. Editörler ve yöneticiler için olan editör token’ı Developer rolü ve `api` kapsamı gerektirir. Görüntüleyiciler için olan görüntüleyici token’ı Reporter rolü ile `read_api` ve `self_rotate` kapsamlarını gerektirir. Servis her iki token’ı da kendisi yeniler.
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: '{$url} adresindeki “{$repo}” projesine bağlanıldı.'
+    project: Proje
+    editor_token: Editör Token’ı
+    viewer_token: Görüntüleyici Token’ı
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: GitLab hesabı olan kişilerin bu hesapla giriş yapabilmesi için GitLab’de `api` ve `read_user` kapsamlarına ve yönlendirme URI’si {$url} olan bir OAuth uygulaması oluşturun, ardından uygulama kimliği ile gizli anahtarını girin.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: Adım {$step}/{$total}
     admin_exists: Bir yönetici hesabı mevcut.
@@ -340,12 +402,20 @@ additions:
     name: Ad
     username_description: Kullanıcı eklendikten sonra kullanıcı adı değiştirilemez.
     email_optional: E-posta (isteğe bağlı)
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Bu kişinin yaptığı commit’lerde kullanılır; böylece {$service} bunları hesabıyla ilişkilendirebilir. E-posta adresi yoksa yer tutucu bir adres kullanılır.
     role: Rol
     status: Durum
     last_sign_in: Son Giriş
     sign_in_column: Giriş
     methods:
       password: Şifre
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: E-posta bağlantısı
+      # Shown for a user who has no way to sign in
+      none: Yok
     actions: İşlemler
     you: (siz)
     never: Hiç
@@ -406,14 +476,73 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Sveltia CMS Additions {$latest} mevcut. Şu anda {$current} versiyonunu kullanıyorsunuz.
     release_notes: Versiyon Notları
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: '{$service} kullanıcı adı (isteğe bağlı)'
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: '{$service} kullanıcı adı girilirse kullanıcı şifre yerine bu {$service} hesabıyla giriş yapar.'
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: '{$name} yalnızca {$service} ile giriş yapabildiği için {$service} kullanıcı adı kaldırılamaz. Önce şifresini sıfırlayarak giriş yapabileceği bir şifre verin.'
+    email_only: E-posta ile gönderilen bağlantıyla giriş yapar
+    email_only_description: Kullanıcı giriş sayfasında e-posta adresini girer ve geçici şifre olmadan bir bağlantı alır. Daha sonra Şifreyi Sıfırla ile yine de bir şifre verebilirsiniz.
     adopt: Hesabı Sahiplen
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: '{$service} ile girişe izin ver'
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: Kullanıcılar {$service} hesaplarıyla giriş yapıp kendi {$service} token’larını alır; böylece değişiklikleri kendi adlarına commit edilir. Bir kayıt kuralı kapsamında değillerse önce bir yönetici onları {$service} kullanıcı adlarıyla ekler.
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ Bir kullanıcı yalnızca {$service} ile giriş yapabiliyor; bu seçenek kapatılırsa şifresini sıfırlayana kadar giriş yapamayacak. }}
+          *   {{ {$count} kullanıcı yalnızca {$service} ile giriş yapabiliyor; bu seçenek kapatılırsa şifrelerini sıfırlayana kadar giriş yapamayacaklar. }}
+      email: E-posta ile gönderilen bağlantıyla girişe izin ver
+      email_description: Kullanıcılar kullanıcı adlarını veya e-posta adreslerini girer ve aynı tarayıcıda 15 dakika içinde oturum açmalarını sağlayan bir bağlantı alır. Bağlantı yalnızca e-posta adresi olan kullanıcılara gönderilir, geçici şifresi olanlara gönderilmez.
+      email_unavailable: Sveltia CMS Additions henüz e-posta gönderemiyor. Cloudflare’de Email Service’e bir alan adı ekleyin ve Worker’a `EMAIL` adlı bir `send_email` bağlaması (binding) ekleyin.
+      email_page_unsaved: Giriş bağlantıları yalnızca giriş ayarlarının kaydedildiği bir CMS sayfasına yönlendirir; alan adı başına bir sayfa. Bağlantıların bu sayfaya yönlendirmesi için ayarları burada kaydedin.
+      email_only_page: Giriş sayfasında yalnızca e-posta bağlantısını göster
+      email_only_page_description: Herkesin e-posta ile giriş yaptığı siteler için. Giriş sayfası yalnızca e-posta adresini ister; altında yöneticiler için şifre formuna bir bağlantı bulunur.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ Bir kullanıcı yalnızca e-posta ile gönderilen bağlantıyla giriş yapabiliyor; bu seçenek kapatılırsa şifresini sıfırlayana kadar giriş yapamayacak. }}
+          *   {{ {$count} kullanıcı yalnızca e-posta ile gönderilen bağlantıyla giriş yapabiliyor; bu seçenek kapatılırsa şifrelerini sıfırlayana kadar giriş yapamayacaklar. }}
+      email_sender: Gönderen adresi
+      email_sender_description: E-postalar bu adresten gelir; adres, e-posta göndermek üzere ayarlanmış bir alan adında olmalıdır.
+      email_sender_name: Gönderen adı (isteğe bağlı)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: E-posta gönderim hizmeti
+      email_api_key: API key
+      email_api_key_description: Gönderme erişimi olan bir Resend API key’i veya bir Postmark sunucu token’ı. Şifrelenir ve bir daha gösterilmez.
+      email_api_key_saved: Bir API key kayıtlı. Yalnızca değiştirmek için yeni bir tane girin.
+      email_unavailable_providers: Sveltia CMS Additions henüz Cloudflare Email Service üzerinden e-posta gönderemiyor. Email Service’e bir alan adı ekleyip Worker’a `EMAIL` adlı bir `send_email` bağlaması ekleyin veya Resend ya da Postmark seçip API key’ini girin.
+      send_test_email: Test E-postası Gönder
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: '{$email} adresine bir test e-postası gönderildi.'
+      test_email_unsaved: Test e-postası göndermeden önce giriş ayarlarını kaydedin.
       rules: Kayıt Kuralları
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: Girdiğiniz {$service} organizasyonunun üyeleri, önceden eklenmeden giriş yapabilir. Hesapları seçtiğiniz rolü alır ve hesabı sahiplenmediğiniz sürece organizasyondan ayrıldıklarında devre dışı bırakılır.
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: '{$service} organizasyonu'
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: Girdiğiniz {$service} grubunun üyeleri, önceden eklenmeden giriş yapabilir. Hesapları seçtiğiniz rolü alır ve hesabı sahiplenmediğiniz sürece gruptan ayrıldıklarında devre dışı bırakılır.
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: '{$service} grubu'
       add_rule: Kural Ekle
       # {$org} is the name of an organization on the Git host
       remove_rule: '{$org} Kuralını Kaldır'
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Kuralı Kaldır
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: Editör botu bu organizasyonun üyesi olmadığından bu kuralla yalnızca üyeliği herkese açık olan üyeler kayıt olabilir. Tüm üyelerin girebilmesi için botu organizasyona ekleyin.
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: Sveltia CMS Additions {$service} üzerinde bu gruba kimlerin üye olduğunu göremediği için bu kuralla kimse kayıt olamaz.
       save: Giriş Ayarlarını Kaydet
       saved: Giriş ayarları kaydedildi.
     domains_tab: Alan Adları
@@ -436,6 +565,9 @@ additions:
       branch_bypassed: Kural setleri “{$branch}” branch’ini koruyor, ancak uygulama bu kuralları atlayabildiği için editörler yine de branch’e zorla gönderim yapabilir veya branch’i silebilir. Uygulamayı bu kural setlerinin atlama (bypass) listelerinden kaldırın.
       branch_unprotected: “{$branch}” branch’ini zorla gönderime ve silinmeye karşı koruyan bir kural seti yok; bu nedenle editörler branch’in geçmişini yeniden yazabilir veya branch’i silebilir. Repo ayarlarında, ikisini de engelleyen ve atlama listesinde uygulamanın bulunmadığı bir kural seti ekleyin.
       repository_rules: Repo Kurallarını Aç
+      permissions_missing: Uygulama, Cloudflare Pages ve Vercel gibi barındırma hizmetlerinin dağıtım önizlemelerini bildirdiği check run’ları ve deployment’ları okuyamadığı için CMS bunlara bağlantı veremiyor. GitHub’daki uygulama ayarlarında, Repository permissions altında Checks ve Deployments için salt okunur erişim verin, ardından kurulum ayarlarında yeni izinleri kabul edin.
+      app_permissions: Uygulama İzinlerini Aç
+      installation_settings: Kurulum Ayarlarını Aç
       private_key: Özel Anahtar
       private_key_description: Özel anahtarı değiştirmek için GitHub’daki uygulama ayarlarında yeni bir anahtar oluşturun, ardından indirilen .pem dosyasını yükleyin. Sonrasında eski anahtarı orada silin.
       app_settings: Uygulama Ayarlarını Aç
@@ -448,6 +580,42 @@ additions:
       commit_author_user: Değişikliği yapan kişi
       commit_author_bot: GitHub App (kişi ortak yazar olarak)
       commit_author_saved: Commit yazarı kaydedildi.
+    connection_tab: Git Sunucusu
+    connection:
+      instance: Sunucu
+      repository: Repo
+      bots: Bot Hesapları
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: editörler için “{$editor}”, görüntüleyiciler için “{$viewer}”
+      oauth: OAuth ile Giriş
+      oauth_on: Ayarlandı
+      oauth_off: Ayarlanmadı
+      repository_tokens: Servisin verdiği token’lar bu repo ile sınırlıdır.
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: '{$service} bir token’ı tek bir repo ile sınırlayamadığı için bot hesaplarına yalnızca bu repoya erişim verin.'
+      statuses:
+        ok: Bağlantı çalışıyor.
+        not_connected: Servis henüz bağlanmadı. Kurulum sihirbazını giriş sayfasından yönetici gizli anahtarıyla çalıştırın.
+        credentials_missing: Yönetici gizli anahtarı değiştirildiğinde bot hesaplarının şifreleri kayboldu. Aşağıya tekrar girin.
+        credentials_rejected: Git sunucusu bot hesaplarından birini kabul etmiyor; örneğin şifresi veya repoya erişimi değişmiş ya da hesapta bot hesaplarının kullanamadığı iki faktörlü kimlik doğrulama açılmış olabilir. Hesabı düzeltip Tekrar Kontrol Et’i seçin veya bot hesaplarını aşağıya tekrar girin.
+        unreachable: Git sunucusuna ulaşılamadı. Lütfen daha sonra tekrar deneyin.
+      check_again: Tekrar Kontrol Et
+      replace_title: Bağlantıyı Değiştir
+      replace_description: Bot hesaplarını tekrar girin; örneğin bir şifre değiştirdikten sonra. Sunucu URL’ini değiştirmiyorsanız mevcut uygulamayı korumak için OAuth alanlarını boş bırakın.
+      project: Proje
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: '“{$username}”, son kullanma tarihi: {$date}'
+      # {$username} is the user the token belongs to
+      token_no_expiry: “{$username}”, son kullanma tarihi yok
+      # {$branch} is the default branch
+      branch_not_writable: Editör token’ı “{$branch}” branch’ine push yapamıyor. GitLab’de projenin Settings → Repository → Protected branches bölümünden Developer’ların bu branch’e push yapmasına izin verin.
+      replace_tokens_description: Token’ları tekrar girin; örneğin birini iptal ettikten sonra. Sunucu URL’ini değiştirmiyorsanız mevcut uygulamayı korumak için OAuth alanlarını boş bırakın.
+      token_statuses:
+        credentials_missing: Yönetici gizli anahtarı değiştirildiğinde token’lar kayboldu. Aşağıya tekrar girin.
+        credentials_rejected: GitLab token’lardan birini kabul etmiyor; örneğin iptal edilmiş, süresi dolmuş veya rolünü kaybetmiş olabilir. Token’ları aşağıya tekrar girin.
+      remove_oauth: OAuth uygulamasını kaldır
+      replace: Bağlantıyı Değiştir
+      replaced: Bağlantı değiştirildi.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: Kimlik Bilgileri
@@ -456,6 +624,15 @@ additions:
     saved: Kimlik bilgileri kaydedildi.
     # {$service} is the service name, e.g. DeepL
     invalid_key: '{$service} için girilen API key doğru görünmüyor.'
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: Denetim Günlüğü
+    date: Tarih
+    user: Kullanıcı
+    action: İşlem
+    target: Hedef
+    details: Detaylar
+    empty: Henüz hiçbir şey kaydedilmedi.
   error:
     unauthenticated: Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.
     wrong_admin_secret: Yönetici gizli anahtarı yanlış.
@@ -475,6 +652,8 @@ additions:
     current_origin_removed: İzin verilen alan adları, şu anda kullandığınız siteyi içermelidir.
     forbidden: Bunu yalnızca yöneticiler yapabilir.
     invalid_credentials: Kullanıcı adı veya şifre yanlış.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'Kimlik bilgileri kaydedilemedi: {$detail}'
     user_disabled: Bu hesap devre dışı. Yardım için yöneticinize başvurun.
     too_many_attempts: Çok fazla deneme yapıldı. Lütfen daha sonra tekrar deneyin.
     wrong_password: Mevcut şifre yanlış.
@@ -482,7 +661,7 @@ additions:
     invalid_github_login: Bu geçerli bir GitHub kullanıcı adı değil.
     github_user_not_found: Bu ada sahip bir GitHub kullanıcısı yok.
     github_account_taken: Başka bir kullanıcı bu GitHub hesabıyla giriş yapıyor.
-    invalid_rules: Bir kayıt kuralı için GitHub organizasyon adı gereklidir.
+    invalid_rules: Bir kayıt kuralı için geçerli bir organizasyon veya grup adı gereklidir.
     invalid_rule_role: Bir kayıt kuralı yalnızca editör veya görüntüleyici rolü verebilir.
     rule_org_not_installed: GitHub App, kayıt kuralındaki organizasyona yüklenmiş olmalıdır.
     not_invited: Burada bir hesabınız yok. Sizi eklemesi için yöneticinize başvurun.
@@ -496,9 +675,52 @@ additions:
     invalid_private_key: Dosya geçerli bir özel anahtar değil.
     private_key_mismatch: GitHub bu özel anahtarı uygulama için kabul etmiyor. Anahtarı uygulamanın ayarlarında oluşturduğunuzdan emin olun.
     github_error: GitHub bir hata döndürdü. Lütfen daha sonra tekrar deneyin.
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: '{$provider} bir hata döndürdü. Lütfen daha sonra tekrar deneyin.'
+    invalid_provider_login: Bu geçerli bir {$provider} kullanıcı adı değil.
+    provider_user_not_found: Bu ada sahip bir {$provider} kullanıcısı yok.
+    provider_account_taken: Başka bir kullanıcı bu {$provider} hesabıyla giriş yapıyor.
+    rule_group_not_connected: Sveltia CMS Additions, {$provider} üzerinde bir kayıt kuralındaki gruba kimlerin üye olduğunu göremiyor.
+    provider_not_set_up: Sveltia CMS Additions henüz {$provider} hizmetine bağlı değil. Kurulumu tamamlaması için yöneticinize başvurun.
+    provider_sign_in_unavailable: '{$provider} ile giriş için bir OAuth uygulaması gerekir. Önce Git Sunucusu bölümünde bağlantıya bir uygulama ekleyin.'
+    invalid_url: Bu URL’de bir Gitea veya Forgejo sunucusu yok. URL’in `https://` ile başladığından emin olun.
+    invalid_repository: Repo `owner/name` biçiminde olmalıdır.
+    invalid_bot_credentials: Git sunucusu bir bot hesabının kullanıcı adını ve şifresini kabul etmiyor. Bot hesapları iki faktörlü kimlik doğrulama kullanamaz.
+    repository_not_found: Bot hesaplarından biri repoyu göremiyor. Hesabı repoya ortak çalışan (collaborator) olarak ekleyin.
+    bot_is_admin: Bot hesapları reponun yöneticisi olmamalıdır. Editör botuna yazma, görüntüleyici botuna yalnızca okuma erişimi verin.
+    bot_cannot_write: Editör botunun repoya yazma erişimine ihtiyacı var.
+    bot_can_write: Görüntüleyici botunun repoya yalnızca okuma erişimi olmalıdır.
+    same_bot: Editör ve görüntüleyicinin her biri için ayrı bir bot hesabı gerekir.
+    provider_connection_exists: Sveltia CMS Additions bu Git sunucusuna zaten bağlı.
+    tokens_pending: Mevcut bot hesaplarının token’larının tümü henüz iptal edilmedi. Lütfen daha sonra tekrar deneyin.
+    invalid_token: GitLab token’lardan birini kabul etmiyor veya token’ın süresi dolmuş ya da token iptal edilmiş.
+    token_scope_missing: Editör token’ı `api` kapsamını, görüntüleyici token’ı ise `read_api` ve `self_rotate` kapsamlarını gerektirir.
+    token_cannot_write: Editör token’ının projede Developer rolüne ihtiyacı var.
+    token_can_write: Görüntüleyici token’ının projede Reporter rolüne ihtiyacı var.
+    token_is_maintainer: Hiçbir token Maintainer veya Owner rolüne sahip olmamalıdır. Editör token’ına Developer, görüntüleyici token’ına Reporter rolü verin.
+    project_not_found: Token’lardan biri projeyi göremiyor. Proje yolunu ve token’ın projedeki rolünü kontrol edin.
+    same_token: Editör ve görüntüleyicinin her biri için farklı kullanıcılara ait ayrı bir token gerekir.
     data_key_locked: Bir yönetici, yönetici gizli anahtarını değiştirme işlemini tamamlayana kadar Sveltia CMS Additions kullanılamaz.
     not_configured: Sveltia CMS Additions düzgün yapılandırılmamış. Yardım için yöneticinize başvurun.
     origin_not_allowed: Bu sitenin Sveltia CMS Additions’ı kullanmasına izin verilmiyor. Siteyi izin verilen alan adlarına eklemesi için yöneticinize başvurun.
+    provider_mismatch: Sveltia CMS Additions, bu sitenin kullandığından farklı bir Git sunucusuna bağlı. Yöneticinizden yapılandırmayı kontrol etmesini isteyin.
+    invalid_grant: Bu giriş bağlantısı süresi dolduğu veya zaten kullanıldığı için artık çalışmıyor. Yeni bir bağlantı isteyin.
+    invalid_email_code: Kod yanlış. E-postadaki kodu kontrol edip tekrar deneyin.
+    invalid_redirect_uri: Bu site e-posta ile giriş bağlantısı alamıyor. Yöneticinizden alan adını joker karakter kullanmadan izin verilen alan adlarına eklemesini isteyin.
+    unknown_cms_page: Giriş bağlantıları henüz bu sayfaya yönlendiremiyor. Yöneticinizden giriş ayarlarını bu sayfadan bir kez kaydetmesini isteyin.
+    email_sign_in_unavailable: E-posta ile gönderilen bağlantıyla giriş için bir gönderen adresi gerekir ve Sveltia CMS Additions’ın e-posta gönderebilmesi gerekir.
+    invalid_email_sender: Gönderen adresi geçerli değil veya gönderen adı 100 karakterden uzun ya da birden fazla satır içeriyor.
+    email_unavailable: Henüz e-posta gönderilemiyor. Önce bir gönderen adresi kaydedin ve Sveltia CMS Additions’ın e-posta gönderebildiğinden emin olun.
+    no_email: Hesabınızda test e-postasının gönderileceği bir e-posta adresi yok.
+    email_sender_not_verified: Gönderen adresinin alan adı e-posta göndermek üzere ayarlanmamış. Alan adını Cloudflare Email Service’e ekleyin veya e-posta sağlayıcısında doğrulayın.
+    email_recipient_not_allowed: Bu adrese e-posta gönderilemiyor. Cloudflare Workers Free planında yalnızca doğrulanmış hedef adresler e-posta alabilir.
+    email_recipient_suppressed: Önceki e-postalar geri döndüğü veya istenmeyen olarak işaretlendiği için bu adrese e-posta gönderilmiyor.
+    email_rate_limited: Çok fazla e-posta gönderildi. Lütfen daha sonra tekrar deneyin.
+    email_send_failed: E-posta gönderilemedi. Lütfen daha sonra tekrar deneyin.
+    email_api_key_rejected: E-posta sağlayıcısı API key’i kabul etmiyor. Key’in doğru olduğundan ve e-posta gönderebildiğinden emin olun.
+    email_api_key_required: E-posta sağlayıcısının API key’ini girin.
+    invalid_email_api_key: API key geçersiz. Satır sonu olmadan tekrar yapıştırın.
+    invalid_email_provider: Bu e-posta sağlayıcısı desteklenmiyor.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Şifreniz sıfırlandı. Kullanıcı adınız ve yöneticinizin size verdiği geçici şifreyle giriş yapın, ardından yeni bir şifre belirleyin.
     # {$url} is the URL of the service
@@ -529,6 +751,45 @@ additions:
     save: Kaydet
     delete_confirmation: Bu yorum silinsin mi? Bu işlem geri alınamaz.
     send_failed: Yorum gönderilemedi.
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: Zamanla
+    reschedule: Yeniden Zamanla
+    dialog_title: Yayınlamayı Zamanla
+    dialog_description: CMS’i kimse açmamış olsa bile içerik seçtiğiniz zamanda yayınlanacak. Bu zamandan önce yeniden kaydedilirse yeni sürüm onun yerini alır.
+    deletion_dialog_title: Silmeyi Zamanla
+    deletion_dialog_description: CMS’i kimse açmamış olsa bile içerik seçtiğiniz zamanda silinecek.
+    deletion_no_hooks: Silme zamanlanmış olarak gerçekleştirildiğinde yayından kaldırma olay kancaları (event hook) çalışmaz.
+    publish_at: Yayınlanma zamanı
+    time_in_past: Gelecekte bir zaman seçin.
+    # {$field} is the label of the entry’s date field
+    set_date: '{$field} alanını yayınlanma zamanına ayarla'
+    date_not_saved: İçerik zamanlandı ancak tarihi kaydedilemedi. Düzenleyicinin bildirdiği sorunu giderip tekrar kaydedin.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: Zamanlamayı Kaldır ve Taşı
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: Bu içeriğin yayınlanması zamanlandı. İçeriği {$status} aşamasına taşımak zamanlamayı kaldırır.
+    move_and_unschedule: Taşı ve Zamanlamayı Kaldır
+    unschedule: Zamanlamayı Kaldır
+    no_hooks: İçerik zamanlanmış olarak yayınlandığında yayınlama olay kancaları (event hook) çalışmaz.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: '{$date} için zamanlandı'
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: 'Zamanlayan: {$name}'
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: Zamanlandı
+      outdated: Zamanlama Güncel Değil
+      failed: Zamanlama Başarısız
+      held: Zamanlama Beklemede
+      deletion_scheduled: Silme Zamanlandı
+    outdated_description: İçerik zamanlandıktan sonra değişti. Bu sürümü yayınlamak için yeniden zamanlayın.
+    failed_description: İçerik zamanlandığı gibi yayınlanamadı. Yeniden zamanlayın veya şimdi yayınlayın.
+    held_description: İçeriği zamanlayan kişi artık içerik yayınlayamadığı için içerik yayınlanmadı. Yeniden zamanlayın veya şimdi yayınlayın.
+    deletion_outdated_description: Silme işlemi zamanlandıktan sonra değişti. Bu sürümü gerçekleştirmek için yeniden zamanlayın.
+    deletion_failed_description: Silme işlemi zamanlandığı gibi gerçekleştirilemedi. Yeniden zamanlayın veya içeriği şimdi silin.
+    deletion_held_description: Silmeyi zamanlayan kişi artık içerik silemediği için silme işlemi gerçekleştirilmedi. Yeniden zamanlayın veya içeriği şimdi silin.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -676,6 +937,19 @@ bluesky: Bluesky’da Bizi Takip Edin
 update_available: Sveltia CMS’in en son versiyonu mevcut.
 update_now: Şimdi Güncelle
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: Çevrimdışısınız. Düzenlemeye devam edebilirsiniz ancak tekrar çevrimiçi olana kadar değişiklikleriniz kaydedilemez.
+  # With the local backend, which saves the changes to the user’s device
+  local: Çevrimdışısınız. İnternet bağlantısı gerektiren özellikler kullanılamıyor.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: Çevrimdışısınız. İçerik son ziyaretinizden kalmadır ve tekrar çevrimiçi olana kadar değişiklikleriniz kaydedilemez.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: '{$service} hizmetine yeniden bağlanılıyor…'
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: '{$service} hizmetine bağlanılamadı. İçerik son ziyaretinizden kalmadır ve değişiklikleriniz henüz kaydedilemez.'
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -697,6 +971,8 @@ asset_library: Medya Kütüphanesi
 collections: Koleksiyonlar
 entries: İçerikler
 files: Dosyalar
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: Kenar Çubuğu
 
 # Asset location selector: option group labels
 asset_location:
@@ -704,6 +980,8 @@ asset_location:
   repository: Siteniz
   external: Harici Konumlar
   stock_photos: Stok Fotoğraflar
+  # Ways to create an image, such as a QR code
+  new_image: Yeni Görsel
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -834,6 +1112,8 @@ video: Video
 audio: Ses
 document: Doküman
 other: Diğer
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: İçeriklerde Kullanılmayanlar
 
 # Toolbar toggles: show/hide panels
 show_assets: Medya Dosyalarını Göster
@@ -885,7 +1165,10 @@ readonly_cms: CMS salt okunur modda. İçerikleri ve medya dosyalarını görün
 readonly_collection: Bu koleksiyon salt okunur. İçeriğini görüntüleyebilirsiniz ancak değişiklik yapamazsınız.
 readonly_entry: Bu içerik salt okunur. Görüntüleyebilirsiniz ancak değişiklik yapamazsınız.
 readonly_asset_folder: Bu klasör salt okunur. Medya dosyalarını görüntüleyebilirsiniz ancak değişiklik yapamazsınız.
+readonly_asset_library: Medya Kütüphanesi salt okunur. Medya dosyalarını görüntüleyebilirsiniz ancak değişiklik yapamazsınız. İçerik düzenlerken yine de dosya yükleyebilirsiniz.
 readonly_branch: “{$branch}” branch’ine push yapma izniniz yok. Bu içeriği görüntüleyebilirsiniz ancak değişiklik yapamazsınız.
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: Taslakları çevrimdışı kullanılamadığından, tekrar çevrimiçi olana kadar bu koleksiyon düzenlenemez.
 readonly_role: Yalnızca görüntüleme erişiminiz var. İçerikleri ve medya dosyalarını görüntüleyebilirsiniz ancak değişiklik yapamazsınız.
 readonly_reference: İçerik salt okunur olduğu için referans kaldırılamıyor.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -955,6 +1238,84 @@ no_entries_found: İçerik bulunamadı.
 # Upload dialog: title and button label
 upload_assets: Yeni Medya Dosyaları Yükle
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: Görsel Oluştur
+  # Label of the New button in the Asset Library for screen readers
+  button: Yeni Görsel
+  # Label of the list of the ways to create an image
+  methods_label: Oluşturma Yöntemleri
+  # Ways to create an image
+  methods:
+    qr_code: QR Kod
+    camera: Kamera
+    screenshot: Ekran Görüntüsü
+    ai: Yapay Zekâ
+  # Label of the list of the file formats on each panel
+  format: Biçim
+  # QR Code panel
+  qr_code:
+    text: 'QR kodu için metin veya URL girin:'
+    generate: Oluştur
+    preview: QR Kod Önizlemesi
+    generated: QR kodu hazır.
+    error:
+      too_long: Metin bir QR kodu için çok uzun. Lütfen kısaltıp tekrar deneyin.
+      failed: QR kodu oluşturulamadı. Lütfen daha sonra tekrar deneyin.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: Yeniden Çek
+    edit: Görseli Düzenle
+    preview: Görsel Önizlemesi
+  # Camera panel
+  camera:
+    requesting: Tarayıcınız sorarsa CMS’in kameranızı kullanmasına izin verin.
+    live: Canlı Kamera
+    take: Fotoğraf Çek
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: Ön Kameraya Geç
+    switch_to_back: Arka Kameraya Geç
+    # Button to switch to another camera connected to a computer
+    switch: Kamerayı Değiştir
+    error:
+      denied: CMS’in kameranızı kullanmasına izin verilmiyor. Tarayıcı veya cihaz ayarlarınızdan izin verip tekrar deneyin.
+      not_found: Kamera bulunamadı. Bir kamera bağlayıp tekrar deneyin.
+      in_use: Kamera başlatılamadı. Başka bir uygulama kullanıyor olabilir.
+      failed: Fotoğraf çekilemedi. Lütfen tekrar deneyin.
+  # Screenshot panel
+  screen:
+    instruction: Bir ekran, pencere veya sekme seçin, ardından ekran görüntüsünü alın.
+    requesting: Tarayıcınızın iletişim kutusunda neyi paylaşacağınızı seçin.
+    live: Canlı Ekran
+    take: Ekran Görüntüsü Al
+    error:
+      denied: Tarayıcınızın ekranınızı yakalamasına izin verilmiyor. Cihaz ayarlarınızdan izin verip tekrar deneyin.
+      not_found: Yakalanacak bir şey bulunamadı.
+      in_use: Seçilen ekran, pencere veya sekme yakalanamadı. Lütfen başka birini seçin.
+      failed: Ekran görüntüsü alınamadı. Lütfen tekrar deneyin.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: Model
+    # Placeholder of the text box
+    prompt: İstediğiniz görseli tarif edin
+    generate: Oluştur
+    generate_again: Tekrar Oluştur
+    generating: Görsel oluşturuluyor… Bu birkaç dakika sürebilir.
+    generated: Görsel hazır.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: Görsel oluşturmak için <a {$homeHref}>{$service}</a> servisine kaydolun ve <a {$apiKeyHref}>API Key’inizi</a> buraya girin. Servis her görsel için sizden ücret alır.
+    # {$service} is the service name
+    error:
+      blocked: '{$service} servisi isteği güvensiz veya izin verilmeyen olarak değerlendirdiği için görsel oluşturulamadı. Lütfen tarifi değiştirip tekrar deneyin.'
+      invalid_key: '{$service} servisi API key’inizi kabul etmiyor. Lütfen başka bir key girin.'
+      quota: '{$service} hesabınız bir sınıra ulaştı veya krediniz tükendi. Hesabınızı kontrol edin veya daha sonra tekrar deneyin.'
+      no_image: Model bir görsel döndürmedi. Lütfen görselin nasıl görünmesi gerektiğini tarif edip tekrar deneyin.
+      failed: Görsel oluşturulamadı. Lütfen daha sonra tekrar deneyin.
+
 # New Folder button and dialog in the Asset Library
 new_folder: Yeni Klasör
 new_folder_name: Klasör Adı
@@ -1002,6 +1363,10 @@ deleting_folder_failed: Klasör silinemedi.
 # are listed at once
 external_assets_truncated: Serviste hepsini listelemek için çok fazla dosya var; bu nedenle bazıları gösterilmiyor.
 
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: Hangi dosyaların içeriklerde kullanıldığı kontrol edilemedi, bu nedenle hiçbiri kullanılmıyor olarak gösterilmiyor.
+
 # Edit options menu: button and item labels
 edit_options: Düzenleme Seçenekleri
 show_edit_options: Düzenleme Seçeneklerini Göster
@@ -1011,6 +1376,34 @@ copy_options: Kopyalama Seçenekleri
 edit_asset: Medya Dosyasını Düzenle
 # {$name} is the selected asset name
 edit_x: '{$name} Öğesini Düzenle'
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: Bu görsel düzenlenemiyor. Hareketli, bozuk veya desteklenmeyen bir biçimde olabilir.
+  save_failed: Düzenlenen görsel oluşturulamadı.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: Kırpma Alanı
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'Yatay: {$x}, dikey: {$y}'
+  rotation: Döndürme
+  # Accessible label of the floating toolbar
+  tools: Görsel Düzenleme Araçları
+  aspect_ratio: En Boy Oranı
+  # Aspect ratio option that allows any ratio
+  freeform: Serbest
+  width: Genişlik
+  height: Yükseklik
+  swap: Genişlik ile Yüksekliği Değiştir
+  lock_ratio: En Boy Oranını Kilitle
+  # Button that undoes all the changes made in the dialog
+  reset: Sıfırla
+  # Button that removes the part of the image outside the crop area
+  crop: Kırp
+  zoom: Yakınlaştır
+  fit_to_screen: Ekrana Sığdır
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: Taşı
@@ -1401,8 +1794,10 @@ uploading_files_failed: Yükleme başarısız oldu.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: Silme başarısız oldu.
 renaming_asset_failed: Yeniden adlandırma başarısız oldu.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: Kaydetme başarısız oldu.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: Dosya indirilemedi.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1531,11 +1926,31 @@ content_editor: İçerik Düzenleyici
 restore_backup_title: Taslağı Geri Yükle
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: Bu içeriğin {$datetime} tarihli bir yedeği var. Düzenlenen taslağı geri yüklemek istiyor musunuz?
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: Bu taslak oluşturulduktan sonra CMS yapılandırması değişti; bu nedenle içeriğin bir kısmı eksik olabilir veya artık alanlara uymayabilir. Lütfen kaydetmeden önce içeriği gözden geçirin.
 
 # Draft backup notifications
 draft_backup_saved: Taslak yedeği kaydedildi.
 draft_backup_restored: Taslak yedeği geri yüklendi.
 draft_backup_deleted: Taslak yedeği silindi.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: Kaydedilmemiş Taslaklar
+  saved_entries: Kaydedilmiş İçerikler
+  # Title of a draft without one
+  untitled: Başlıksız
+  # Badge
+  not_saved: Kaydedilmedi
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'Son düzenleme: {$datetime}. Bu taslak yalnızca bu tarayıcıda tutuluyor.'
+  # Button and dialog title
+  discard: Taslaktan Vazgeç
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: “{$name}” Taslağından Vazgeç
+  # {$name} is the draft’s title
+  confirm_discarding: “{$name}” taslağından vazgeçmek istediğinizden emin misiniz? Bu tarayıcıdan silinecek ve geri alınamayacak.
 
 # Editor toolbar actions
 cancel_editing: Düzenlemeyi İptal Et
@@ -1579,6 +1994,11 @@ switch_locale: Dili Değiştir
 locale_content_disabled_short: (devre dışı)
 locale_content_error_short: (hata)
 
+# Field group tabs in the editor
+field_groups: Alan Grupları
+# Short status indicator appended to field group names
+field_group_error_short: (hata)
+
 # Pane labels
 edit: Düzenle
 preview: Önizleme
@@ -1615,6 +2035,14 @@ field_options: Alan Seçenekleri
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Desteklenmeyen alan türü: {$name}'
+
+# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: '{$line}. satırdaki {$tag} etiketi kapatılmamış. Bu, sitenizi bozabilir.'
+  unopened_tag: '{$line}. satırdaki {$tag} etiketinin açılış etiketi yok. Bu, sitenizi bozabilir.'
+  split_tag: '{$line}. satırdaki {$tag} etiketi ile kapanış etiketi aynı paragrafta, liste öğesinde veya alıntıda değil. Her birini aynı yerde, kendi satırına koyun. Bu, sitenizi bozabilir.'
+  unreadable: '{$line}. satırdaki MDX söz dizimi okunamıyor. Bu, sitenizi bozabilir.'
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -1845,10 +2273,116 @@ entry_sidebar:
     fetch_failed: Geçmiş yüklenemedi.
     no_history: Geçmiş bulunamadı.
 
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: “{$title}” Revizyonları
+    title_untitled: Revizyonlar
+    # Label of the slider that selects a revision
+    slider_label: Revizyon
+    from: Başlangıç
+    to: Bitiş
+    previous: Önceki
+    next: Sonraki
+    compare_two: Herhangi iki revizyonu karşılaştır
+    current: Mevcut revizyon
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: Kaydedilmemiş değişiklikler
+    unsaved_description: Henüz kaydedilmemiş düzenlemeleriniz
+    restore: Bu Revizyonu Geri Yükle
+    restore_from: “Başlangıç” Revizyonunu Geri Yükle
+    show_unchanged: Değişmeyen alanları göster
+    loading: Revizyon yükleniyor…
+    fetch_failed: Revizyon yüklenemedi.
+    first_revision: Bu, içeriğin ilk revizyonu.
+    no_changes: Alanlarda hiçbir şey değişmedi.
+    deleted: İçerik bu revizyonda mevcut değil.
+    unparsable: Bu revizyonun dosyaları mevcut yapılandırmayla okunamadığı için bunun yerine metinleri karşılaştırılıyor.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: Artık yapılandırmada olmayanlar
+    kept_notice: 'Bu alanlar bu revizyondan sonra eklendi; bu nedenle revizyonu geri yüklemek mevcut değerlerini korur: {$fields}'
+    unconverted_notice: 'Bu alanların türü bu revizyondan sonra değişti; bu nedenle revizyonu geri yüklemek mevcut değerlerini korur: {$fields}'
+    dropped_notice: 'Bu değerler artık hiçbir alanda tutulmuyor; bu nedenle revizyon geri yüklenirken bunlar dışarıda bırakılır: {$fields}'
+    confirm_title: Revizyonu Geri Yükle
+    confirm_message: Bu revizyonu geri yüklemek, içerikte yaptığınız kaydedilmemiş değişikliklerin yerini alır.
+    restored: Revizyon geri yüklendi. Korumak için içeriği kaydedin.
+
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: Geri Bağlantılar
     no_entries: Bu içeriğe referans veren hiçbir içerik yok.
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: Yapay Zekâ Asistanı
+    # aria-label of the list of messages
+    messages: Mesajlar
+    empty: Yapay zekâ modeline bu içerik hakkında soru sorun veya sizin için içeriği incelemesini ve taslak hazırlamasını isteyin.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: Bu içeriği özetle.
+      proofread: Bu içeriğin yazım ve dil bilgisi denetimini yap.
+      title: Bu içerik için daha iyi bir başlık öner.
+      description: Bu içerik için arama motorlarına yönelik kısa bir açıklama yaz.
+    message_label: Mesaj
+    placeholder: Bu içerik hakkında soru sorun
+    send: Gönder
+    stop: Durdur
+    thinking: Düşünüyor…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: Bu içerik
+    entry_context_with_locale: Bu içerik ({$locale})
+    include_entry: Bu içeriği yapay zekâ modeliyle paylaş
+    select_model: Model Seç
+    error: Yapay zekâ modeli yanıt veremedi.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: Ekli Dosyalar
+      attach: Görsel veya Metin Dosyası Ekle
+      # {$name} is the file name
+      remove: '{$name} Dosyasını Kaldır'
+      reading: Dosyalar okunuyor…
+      vision_needed: Seçilen yapay zekâ modeli görselleri göremiyor. Başka bir model seçin veya görselleri kaldırın.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: '{$name} ne bir görsel ne de UTF-8 metin dosyası olduğu için eklenemiyor.'
+        too_large: '{$name} eklenemeyecek kadar büyük.'
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            one {{ {$name} eklenemiyor, çünkü bir mesajda yalnızca {$count} dosya olabilir. }}
+            *   {{ {$name} eklenemiyor, çünkü bir mesajda yalnızca {$count} dosya olabilir. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: Önerilen Değişiklikler
+      # Shown while the AI model is writing the changes
+      preparing: Değişiklikler yazılıyor…
+      apply_all: Tümünü Uygula
+      apply: Uygula
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: Yine de Uygula
+      undo: Geri Al
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: Yine de Geri Al
+      applied: Uygulandı
+      discarded: Vazgeçildi
+      # Captions of the current and new values of a field
+      before: Önce
+      after: Sonra
+      empty: (Boş)
+      changed: Bu alan o zamandan beri değişti.
+      unreadable: Önerilen bazı değişiklikler okunamadı. Yapay zekâ modelinden tekrar önermesini isteyin.
+      problems:
+        not_editable: Bu alan burada değiştirilemez.
+        invalid_value: Önerilen değer bu alana uygun değil.
+        list_changed: Bu alanın bulunduğu liste öğesi taşındı veya kaldırıldı.
+        partial: Bu değer, yapay zekâ modelinin tamamını görmesi için çok uzun; bu nedenle değişikliği uygulamak geri kalanını kaybettirir.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: İçerikleriniz hakkında yapay zekâ modeliyle sohbet etmek için <a {$homeHref}>{$service}</a> servisine kaydolun ve <a {$apiKeyHref}>API Key’inizi</a> buraya girin.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: İçerikleriniz hakkında yapay zekâ modeliyle sohbet etmek için {$service} API key’inizi buraya girin.
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -1861,12 +2395,18 @@ entry_sidebar:
 save_progress:
   preparing: 'Dosyalar hazırlanıyor: {$done}/{$total}'
   committing: '{$service} hizmetine kaydediliyor: yaklaşık {$total} commit’ten {$done} tanesi'
+  retrying: Sunucu meşgul. Tekrar denemek için bekleniyor…
 
 # Entry save error dialog
 saving_entry:
   error:
     title: Hata
     description: İçerik kaydedilirken bir hata oluştu. Lütfen daha sonra tekrar deneyin.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: Çevrimdışısınız. Değişiklikleriniz hâlâ düzenleyicide; tekrar çevrimiçi olduğunuzda kaydedebilirsiniz.
+    unreachable: Sunucuya bağlanılamadı. Değişiklikleriniz hâlâ düzenleyicide. İnternet bağlantınızı kontrol edip tekrar kaydedin.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -1964,6 +2504,59 @@ location: Konum
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: Enlem {$latitude}, boylam {$longitude} gösteren harita
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: Yapay Zekâ ile Oluştur
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: Yapay Zekâ ile {$property} Oluştur
+  # Button filling in every property that’s still empty
+  generate_all: Tümünü Yapay Zekâ ile Oluştur
+  failed: Görsel analiz edilemedi.
+  image_unavailable: Görsel yüklenemedi.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: Metin oluşturulamadı.
+
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: Telif Bilgisi
+  source: Kaynak
+  alt: Alternatif Metin
+  edit: Üst Verileri Düzenle
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: Yalnızca metin ve bağlantılar korunur.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: Alternatif Metin ({$locale})
+  description: Açıklama
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: Açıklama ({$locale})
+  license: Lisans
+  license_name: Lisans Adı
+  license_url: Lisans URL’i
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: Odak Noktası
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: Kırpıldığında görünür kalacak bölümü ayarlamak için görsele tıklayın.
+  focal_point_reset: Merkeze Sıfırla
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: Soldan %{$x}, üstten %{$y}
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: Etiketler
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: Yeni Etiket
+  add_tag: Etiket Ekle
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: Telif bilgisini, etiketleri ve diğer üst verileri temizle
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2104,6 +2697,9 @@ assets_dialog:
     .match $count
       *   {{ {$count} klasör seçildi }}
   no_subfolders: Bu klasörde alt klasör yok.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: Buraya yüklenen dosyalar {$path} konumuna kaydedilir.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: Bu konumdaki dosyalara göz atmak ve dosya yüklemek için konumun bağlı olduğu alanları doldurun.
 
@@ -2129,6 +2725,16 @@ assets_dialog:
   enter_url: URL Girin
   enter_file_url: 'Dosya URL’ini girin:'
   enter_image_url: 'Görsel URL’ini girin:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: Mümkünse Dosyayı Al
+  retrieving_url: Alınıyor…
+  retrieve_url_error:
+    network: Dosya, muhtemelen sunucusu izin vermediği için alınamadı. URL’i olduğu gibi ekleyebilir veya dosyayı indirip yükleyebilirsiniz.
+    http: Sunucu bir hata döndürdü. URL’i kontrol edip tekrar deneyin veya URL’i olduğu gibi ekleyin.
+    image_type: URL bir görsele işaret etmiyor.
+    file_type: URL bir dosyaya değil, bir web sayfasına işaret ediyor.
+    size: Dosya boyut sınırını aşıyor.
+    timeout: Sunucunun yanıt vermesi çok uzun sürdü. Lütfen daha sonra tekrar deneyin veya URL’i olduğu gibi ekleyin.
 
   # Large file warning dialog
   large_file:
@@ -2190,6 +2796,57 @@ editor_components:
   link: Bağlantı
   caption: Açıklama
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: Kaynak
+  alt: Alt Metin
+  title: Başlık
+  caption: Alt Yazı
+  description: Açıklama
+  credit: Telif Bilgisi
+  width: Genişlik
+  height: Yükseklik
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: Odak Noktası
+  # When the photo was taken
+  created_date: Oluşturulma Tarihi
+  # GPS coordinates of where the photo was taken
+  latitude: Enlem
+  longitude: Boylam
+  link: Bağlantı
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: CSS Sınıfı
+
+# SEO field: labels of the properties
+seo_properties:
+  title: Başlık
+  description: Açıklama
+  # Image shown when the page is shared on social media
+  image: Görsel
+  canonical: Kurallı (Canonical) URL
+  # Whether to add the `noindex` directive to the page
+  noindex: Arama Motorlarından Gizle
+  keywords: Anahtar Kelimeler
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} karakter / {$min}–{$max}'
+  status:
+    empty: Girilmedi
+    too_short: Çok kısa
+    slightly_short: Biraz kısa
+    good: İyi uzunluk
+    slightly_long: Biraz uzun
+    too_long: Çok uzun
+
+# SEO field: preview of a search result
+seo_preview:
+  label: Arama sonucu önizlemesi
+  noindex: Bu sayfa arama motorlarından gizleniyor.
+  no_title: Başlık yok
+  no_description: Açıklama yok
+
 # Key-Value field: column headers and validation
 key_value:
   key: Key
@@ -2249,6 +2906,10 @@ cloud_storage:
       description: Giriş yaptıktan sonra devam etmek için Giriş Yap düğmesine tekrar tıklayın.
     auth_key_label: API Secret
     open_library: Cloudinary’yi Aç
+
+  imagekit:
+    iframe_title: ImageKit medya kütüphanesi
+    open_library: ImageKit’i Aç
 
   uploadcare:
     auth_key_label: API Secret Key
@@ -2313,12 +2974,19 @@ config:
     unsupported_deprecated_backend: Kullanımdan kaldırılan {$name} backend’i Sveltia CMS’te <a>desteklenmiyor</a>.
     unsupported_custom_backend: Özel backend’ler Sveltia CMS’te <a>desteklenmiyor</a>.
     unsupported_backend_suggestion: Bunun yerine <a>desteklenen backend’lerden</a> birini kullanın.
+    git_gateway_alternative: Kullanıcı yönetimine ihtiyacınız varsa <a>Sveltia CMS Additions</a> kullanın.
     missing_repository: Repo tanımlanmamış.
     invalid_repository: Yapılandırılan repo geçersiz. “owner/repo” biçiminde olmalıdır.
     # Don’t localize `api_root`
     missing_api_root: '`api_root` seçeneği tanımlanmamış. Forgejo backend’i için zorunludur.'
     invalid_root_dir: Kök dizin geçersiz. “..” içermeyen, repo içinde bir yol olmalıdır.
     invalid_root_dir_branch: Kök dizin, `editorial_workflow` ve `preview` yayın modlarının branch adlarında kullanılamaz. Yolunun hiçbir bölümü nokta ile başlayamaz, “.lock” ile bitemez veya boşluk ya da iki nokta üst üste veya yıldız gibi özel bir karakter içeremez.
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: '`private_config` seçeneği geçersiz. Repo içindeki bir YAML, TOML veya JSON dosyasının yolu olmalıdır; örneğin `.sveltia/config.yml`.'
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: “{$path}” özel yapılandırma dosyası bulunamadı. `private_config` seçeneğini ve repoya erişiminiz olduğunu kontrol edin.
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: “{$path}” özel yapılandırma dosyası ayrıştırılamadı.
     path_outside_root_dir: “{$path}” yolu, CMS’in dosyaları listeleyemediği kök dizinin dışına çıkıyor.
     oauth_implicit_flow: Yapılandırılan kimlik doğrulama yöntemi (implicit flow) Sveltia CMS’te desteklenmiyor. Bunun yerine farklı bir <a>kimlik doğrulama yöntemi</a> kullanın.
     github_pkce_unsupported: GitHub kısıtlamaları nedeniyle PKCE yetkilendirmesi henüz desteklenmiyor. Bunun yerine farklı bir <a>kimlik doğrulama yöntemi</a> kullanın.
@@ -2343,6 +3011,14 @@ config:
     invalid_url_option: '`{$option}` seçeneği `{$url}` olarak ayarlanmış, ancak `https://` veya `http://` ile başlayan mutlak bir URL olmalıdır.'
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: '`publish_mode` seçeneğinin `stages` seçeneği `draft` ile başlamalı ve aşamaları tekrar etmeden `draft`, `pending_review`, `pending_publish` sırasıyla listelemelidir.'
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: '`ai_providers` seçeneğindeki “{$provider}” sağlayıcısının URL’i `{$url}`, ancak `https://` veya `http://` ile başlayan mutlak bir URL olmalıdır.'
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: '`ai_providers` seçeneğindeki “{$provider}” sağlayıcısının “{$model}” modelinin uç noktası yok. Modele veya sağlayıcıya `url` seçeneğini ekleyin.'
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: '`ai_providers` seçeneğindeki bir `customendpoint` sağlayıcısında `name` seçeneği bulunmalıdır.'
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: '`ai_providers` seçeneğinde birden fazla sağlayıcı “{$provider}” adını taşıyor. Her sağlayıcının adı benzersiz olmalıdır.'
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: '`i18n.locales` seçeneği en az bir dil içermelidir.'
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2391,6 +3067,12 @@ config:
     invalid_filter_no_condition: '`filter` seçeneği, içeriklerin eşleştirileceği `value` veya `pattern` seçeneğinden birine sahip olmalıdır.'
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: '`{$option}` seçeneği `{$name}` öğesine başvuruyor, ancak böyle bir alan tanımlanmamış.'
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: “{$name}” alan kümesi dahil edilmiş, ancak `fieldsets` seçeneğinde tanımlanmamış.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'Bir alan kümesi, doğrudan veya başka bir küme aracılığıyla kendisini içeremez: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: “{$fieldset}” alan kümesi `types` seçeneğine dahil edilemez, çünkü `{$name}` alanı `fields` seçeneğine sahip bir Object alanı değil.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: '`thumbnail` seçeneği `{$name}` alanına başvuruyor, ancak bu alan bir `{$widget}` alanı değil, Image veya File alanı olmalıdır.'
     # Don’t localize `inline` or `multiple`
@@ -2439,10 +3121,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: Koleksiyon dosya adı `{$name}` geçersiz. Özel karakterler içeremez.
     duplicate_collection_file_name: Koleksiyon dosya adları benzersiz olmalıdır, ancak `{$name}` birden fazla kez kullanılmış.
-    # Don’t localize `fields`
-    collection_no_fields: Koleksiyon için `fields` seçeneği en az bir alan içerecek şekilde tanımlanmalıdır.
-    # Don’t localize `fields`
-    collection_file_no_fields: Koleksiyon dosyası için `fields` seçeneği en az bir alan içerecek şekilde tanımlanmalıdır.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: Koleksiyon için `fields` veya `field_groups` seçeneği en az bir alan içerecek şekilde tanımlanmalıdır.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: Koleksiyon dosyası için `fields` veya `field_groups` seçeneği en az bir alan içerecek şekilde tanımlanmalıdır.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: '`fields` ve `field_groups` seçenekleri birlikte kullanılamaz. `field_groups` seçeneği yoksayılır.'
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: Alan grubu {$count} için `name` seçeneği boş olmayan bir metin olarak tanımlanmalıdır.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: Alan grubu adı `{$name}` geçersiz. Özel karakterler içermemelidir.
+    duplicate_field_group_name: Alan grubu adları benzersiz olmalıdır, ancak `{$name}` birden fazla kez kullanılmış.
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: '`folder` yolunda `locale` yer tutucusu kullanılıyorsa koleksiyon için `i18n` seçeneği tanımlanmalıdır.'
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2473,6 +3162,14 @@ config:
     invalid_timezone: 'Geçersiz saat dilimi: {$timeZone}. `America/New_York` veya `Asia/Tokyo` gibi geçerli bir IANA saat dilimi tanımlayıcısı olmalıdır.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: Kullanımdan kaldırılan `{$prop}` seçeneği Sveltia CMS’te desteklenmiyor. Bunun yerine `{$newProp}` seçeneğini kullanın.
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: '`automatic_deployments` backend seçeneği Sveltia CMS 5.0’da kaldırıldı. Bunun yerine `skip_ci` seçeneğini kullanın. `automatic_deployments: false`, `skip_ci: true` ile; `automatic_deployments: true` ise `skip_ci: false` ile eşdeğerdir.'
+    removed_save_all_locales: '`save_all_locales` i18n seçeneği Sveltia CMS 5.0’da kaldırıldı. Bunun yerine `initial_locales` seçeneğini kullanın. `save_all_locales: false`, `initial_locales: all` ile eşdeğerdir.'
+    removed_omit_default_locale_from_filename: '`omit_default_locale_from_filename` i18n seçeneği Sveltia CMS 5.0’da kaldırıldı. Bunun yerine `omit_default_locale_from_file_path` seçeneğini kullanın.'
+    removed_multiple_folders_i18n_root: '`multiple_folders_i18n_root` i18n yapısı Sveltia CMS 5.0’da kaldırıldı. Bunun yerine aynı dosya yapısına sahip `multiple_root_folders` yapısını kullanın.'
+    removed_slug_editor_tag: "`\\{\\{fields._slug\\}\\}` ve `\\{\\{fields._slug | localize\\}\\}` slug şablon etiketleri Sveltia CMS 5.0’da kaldırıldı. Bunun yerine `editable` ve `i18n` slug seçeneklerini kullanın. `slug: '\\{\\{fields._slug\\}\\}'`, `slug: \\{ editable: true \\}` ile; `slug: '\\{\\{fields._slug | localize\\}\\}'` ise `slug: \\{ editable: true, i18n: true \\}` ile eşdeğerdir."
+    removed_slug_length: '`slug_length` koleksiyon seçeneği Sveltia CMS 5.0’da kaldırıldı. Bunun yerine genel `slug` seçeneklerindeki `maxlength` seçeneğini kullanın.'
+    removed_yaml_quote: '`yaml_quote` koleksiyon seçeneği Sveltia CMS 5.0’da kaldırıldı. Bunun yerine genel `output.yaml` seçeneklerindeki `quote` seçeneğini kullanın. `yaml_quote: true`, `quote: double` ile eşdeğerdir.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: '`allow_multiple` seçeneği Sveltia CMS’te desteklenmiyor. Varsayılanı `false` olan `multiple` seçeneğini kullanın.'
     # Don’t localize `field`, `fields`, and `types`
@@ -2543,6 +3240,20 @@ config:
     number_field_default_not_number: Number alanının `default` seçeneği `{$value}` olarak ayarlanmış, ancak `value_type` seçeneği `{$valueType}` olduğundan bir sayı olmalıdır.
     # Don’t localize `fields` and `types`
     object_field_no_subfields: Object alanının `fields` veya `types` seçeneğinde en az bir öğe olmalıdır.
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: '`{$option}` seçeneğinde bir görsel özelliği olmayan `{$name}` adlı bir öğe var. Hangi özelliği tuttuğunu belirtmek için öğeye `property` seçeneğini ekleyin.'
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: '`{$option}` seçeneği `{$name}` özelliğini birden fazla kez içermemelidir.'
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: '`{$option}` seçeneği `src` özelliğini içermelidir.'
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: '`fields` seçeneğinde bir SEO özelliği olmayan `{$name}` adlı bir öğe var. Hangi özelliği tuttuğunu belirtmek için öğeye `property` seçeneğini veya sıradan bir alan yapmak için `widget` seçeneğini ekleyin.'
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: '`fields` seçeneği `{$name}` özelliğini birden fazla kez içermemelidir.'
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: '`{$name}` özelliğinin `length` seçeneği, `[50, 60]` gibi en az ve en fazla karakter sayılarını içeren bir liste olmalıdır.'
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: '`use_ai` seçeneği `{$name}` özelliği için kullanılamaz. `title` veya `description` ile kullanın.'
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Referans verilen `{$collection}` koleksiyonu geçersiz veya tanımlanmamış.
     relation_field_invalid_collection_file: Referans verilen `{$file}` dosyası geçersiz veya tanımlanmamış.
@@ -2594,14 +3305,30 @@ config:
     oauth_no_app_id: OAuth uygulama kimliği (App ID) tanımlanmamış. Kullanıcıların giriş yapabilmesi için bir erişim token’ı sağlaması gerekir.
     # Don’t localize `prefix`
     site_library_prefix_template: Bir medya kütüphanesinin `prefix` seçeneği şablon etiketleri içeriyor; üst düzeyde bunları dolduracak bir içerik olmadığından şablon etiketleri yalnızca alan düzeyinde desteklenir.
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: Varsayılan medya kütüphanesinin `folders` seçeneği boş bir liste olduğundan hiçbir repo klasörü sunulmuyor. Repo depolamasını kapatmak için bunun yerine `default` seçeneğini `false` olarak ayarlayın.
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: Varsayılan medya kütüphanesinin `folders` seçeneği bilinmeyen bir `{$key}` klasörü içeriyor. Bu değer `field`, `entry`, `file`, `collection`, `global` veya ardından bir medya koleksiyonunun adı gelen `assets:` olmalıdır.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: '`{$prop}` seçeneği Sveltia CMS’te desteklenmiyor. Yoksayılacaktır.'
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: '`{$option}` seçeneği kullanılamayan `{$value}` değerine ayarlanmış, bu nedenle bunun yerine varsayılan değer kullanılıyor.'
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: '`publish_mode` seçeneğinin `stages` seçeneği yalnızca `editorial_workflow` yayın modu için geçerlidir; bu nedenle `{$type}` ile yoksayılır.'
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: '`ai_providers` seçeneğindeki “{$provider}” sağlayıcısının `apiKey` seçeneği bir key içeriyor; yapılandırmayı okuyabilen herkes bunu görebilir. Bu değer yoksayılıyor. Bunun yerine `$\{input:apiKey\}` gibi bir girdi değişkeni olarak yazın ve key’i Yapay Zekâ ayarlarından girin.'
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: '`ai_providers` seçeneğindeki “{$provider}” sağlayıcısında `models` yok, bu nedenle yoksayılıyor.'
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: '`ai_providers` seçeneğindeki yerleşik `{$vendor}` sağlayıcısının ve modellerinin `url`, `apiType`, `reasoningEffortFormat` ve `requestHeaders` seçenekleri yoksayılıyor; bu nedenle istekler sağlayıcının kendi API’sine gidiyor. Proxy gibi başka bir uç nokta için `customendpoint` sağlayıcısı kullanın.'
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: Bu satır içi bileşenin `pattern` değeri `m` veya `s` bayrağına sahip ya da satır sonlarıyla eşleşiyor, ancak satır içi bileşenler yalnızca bir paragraf içinde eşleştirilir.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: '`{$option}` seçeneğinin `{$name}` öğesi yoksayılıyor, çünkü `multiline: false` olan bir alan yalnızca satır içi içerik tutabilir.'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: '`use_ai` seçeneği `{$name}` özelliği için kullanılamaz. `alt`, `description` veya `focus` ile kullanın.'
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: '`image_fields` seçeneği ayarlandığı için `linked_images` ve `captioned_images` seçenekleri yoksayılıyor. Bunun yerine `link` ve `caption` öğelerini `image_fields` seçeneğine ekleyin.'
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: Hem `picker_utc` hem de daha yeni saat dilimi seçenekleri (`input_timezone` veya `output_utc`) ayarlanmış. Yeni seçenekler önceliklidir. Yapılandırmanızdan `picker_utc` seçeneğini kaldırmayı düşünün.
     # Don’t localize `localize_format` and `format`
@@ -2645,9 +3372,156 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 'Ayrıntılar için uyumluluk notlarına bakın: {$link}'
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 'Ayrıntılar için geçiş kılavuzuna bakın: {$link}'
 
   # Console tip shown after config load
   schema_tip: Daha iyi bir geliştirici deneyimi için yapılandırma dosyanızı Sveltia CMS JSON şemasına göre doğrulayabilirsiniz. Ayrıntılar için {$link} sayfasına bakın.
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: Yapılandırmanın bir kısmı `CMS.init()` metoduyla verildiği için burada düzenlenemiyor.
+    multiple_files: Yapılandırma birden fazla dosyadan yüklendiği için burada düzenlenemiyor.
+    private_config: Yapılandırmanın bir kısmı özel bir yapılandırma dosyasında olduğu için burada düzenlenemiyor.
+    no_file_access: Yapılandırma bu backend ile düzenlenemiyor.
+    read_only: Repoda değişiklik yapamadığınız için yapılandırmayı düzenleyemezsiniz.
+  # Finding the configuration file in the repository
+  locating: Yapılandırma dosyası repoda aranıyor…
+  # {$url} is the URL the configuration file is served at
+  not_found: '{$url} adresinde sunulan yapılandırma dosyası repoda bulunamadı. Düzenlemek için dosya yolunu girin.'
+  # {$path} is the path entered by the user
+  path_not_found: '{$path} konumunda bir dosya yok.'
+  file_path: Dosya Yolu
+  open_file: Aç
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: “{$path}” dosyası, burada kaydedildiğinde korunamayan YAML takma adları (alias) kullanıyor. Bunun yerine dosyayı bir metin düzenleyicide düzenleyin.
+  invalid: “{$path}” bir yapılandırma dosyası olarak okunamıyor. Önce dosyayı bir metin düzenleyicide düzeltin.
+  load_failed: “{$path}” açılamadı. Bağlantınızı kontrol edip tekrar deneyin.
+  mismatch_git: “{$path}” dosyası, muhtemelen bir değişiklik henüz dağıtılmadığı için sitenin sunduğu yapılandırmadan farklı. Burada yaptığınız değişiklikler repodaki sürümün üzerine kaydedilir.
+  mismatch_local: “{$path}” dosyası sitenin sunduğu yapılandırmadan farklı. Düzenlemeden önce doğru dosya olduğundan emin olun.
+  editing_file: “{$path}” düzenleniyor
+  # Tabs of the editor
+  global_settings: Genel Ayarlar
+  collections: Koleksiyonlar
+  singletons: Tekil Öğeler
+  # Backend tab
+  backend: Backend
+  backend_warning: Bu seçenekler CMS’e hangi reponun kullanılacağını ve nasıl giriş yapılacağını bildirir. Bir hata, herkesin giriş yapmasını engelleyebilir veya girişlerini başka bir siteye gönderebilir; bu nedenle yalnızca ne yaptığınızı biliyorsanız değiştirin. Git backend’inde, backend seçenekleri değiştirilmiş bir yapılandırma, onunla birlikte kaydedilen diğer tüm değişikliklerle beraber ancak site onu sunduktan sonra kullanılır.
+  edit_backend: Backend Seçeneklerini Düzenle
+  edit_backend_confirm: Backend seçeneklerini değiştirmek, siz dahil herkesin CMS’e giriş yapmasını engelleyebilir. Yine de düzenlensin mi?
+  # Kinds of items in the collection lists
+  entry_collection: İçerik Koleksiyonu
+  file_collection: Dosya Koleksiyonu
+  singleton: Tekil Öğe
+  divider: Ayırıcı
+  # Label of a collection list item without a name
+  unnamed: Adsız
+  add_item: Ekle
+  # Choice that leaves an option out, so its default applies
+  default: Varsayılan
+  one_per_line: Her satıra bir değer
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: Özel
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: Metin
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: Liste
+  no_options: Burada düzenlenecek bir şey yok.
+  no_schema: CMS’in bu derlemesi yapılandırma şemasını içermediği için seçenekler düzenlenemiyor.
+  # Tabs of a collection or singleton
+  settings: Ayarlar
+  fields: Alanlar
+  files: Dosyalar
+  add_file: Dosya Ekle
+  # Field tree
+  add_field: Alan Ekle
+  add_subfield: Alt Alan Ekle
+  # A variable type of a List or Object field
+  add_type: Değişken Türü Ekle
+  field_type: Alan Türü
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: “{$type}” alan türü belgeleri
+  no_fields: Hiç alan yok.
+  # Field groups, shown as tabs in the entry editor
+  field_group: Alan Grubu
+  add_field_group: Alan Grubu Ekle
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: Alanları Grupla
+  # Button submitting the dialog of the action above
+  group: Grupla
+  ungroup_fields: Alan Gruplarını Çöz
+  ungroup_fields_confirm: Alanlar gruplarından çıkarılsın mı? Gruplar ve seçenekleri kaldırılır.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: “{$name}” ve alanları silinsin mi? Bunlara girilen değerler içerik dosyalarında korunur.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: Alan Kümesi
+  fieldset_description: Bu alan kümesinin alanları Alan Kümeleri sekmesinde tanımlanır. Alanlarda yapılan değişiklikler kümenin dahil edildiği her yere uygulanır.
+  fieldset_missing: Bu alan kümesi tanımlanmamış.
+  edit_fieldset: Alan Kümesini Düzenle
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: Bu öğeyi düzenlemek için alan listesinden seçin.
+  # Fieldsets tab
+  fieldsets: Alan Kümeleri
+  fieldsets_description: Alan kümesi, herhangi bir koleksiyona veya dosyaya ya da bir List, Object veya SEO alanına dahil edilebilen bir alanlar kümesidir.
+  no_fieldsets: Hiç alan kümesi yok.
+  add_fieldset: Alan Kümesi Ekle
+  rename_fieldset: Alan Kümesini Yeniden Adlandır
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: “{$name}” silinsin mi?
+  delete_used_fieldset_confirm: “{$name}” silinsin mi? Alanları, kümenin dahil edildiği yerlere kopyalanır.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: Ne Eklenecek
+  new_field: Yeni Alan
+  new_type: Yeni Değişken Türü
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: Alan Kümesine Çıkar
+  extract: Çıkar
+  fields_to_extract: Çıkarılacak Alanlar
+  fields_to_extract_error: En az bir alan seçin.
+  # {$name} is the collection or singleton name
+  delete_confirm: “{$name}” silinsin mi? İçerik dosyaları repoda korunur.
+  delete_divider_confirm: Bu ayırıcı silinsin mi?
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: “{$name}” silinsin mi? Girilen değerler içerik dosyalarında korunur.
+  # {$name} is the file label or name
+  delete_file_confirm: “{$name}” silinsin mi? İçerik dosyası repoda korunur.
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: İçerik Koleksiyonu Ekle
+    file: Dosya Koleksiyonu Ekle
+    singleton: Tekil Öğe Ekle
+    collection_file: Dosya Ekle
+  name: Ad
+  label: Etiket
+  folder: Klasör
+  file: Dosya
+  name_error:
+    empty: Bir ad girin.
+    invalid: Yalnızca harf, rakam, kısa çizgi ve alt çizgi kullanın.
+    invalid_field: Boşluk, nokta, yıldız, iki nokta veya açılı ayraç kullanmayın.
+    taken: Bu ad zaten kullanılıyor.
+  path_error: Projenin kök klasörüne göreli bir yol girin.
+  # Saving
+  errors: Yapılandırmada hatalar olduğu için kaydedilemiyor.
+  comments_warning: “{$path}” dosyasında, kaydedildiğinde kaybolacak yorumlar var. Yine de kaydedilsin mi?
+  saving: Yapılandırma kaydediliyor…
+  conflict: Yapılandırma dosyası, siz açtıktan sonra repoda değişti. En son sürümü düzenlemek için CMS’i yeniden yükleyin.
+  save_failed: Yapılandırma kaydedilemedi.
+  discard_confirm: Yapılandırmada yapılan değişikliklerden vazgeçilsin mi?
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: Daha önce yaptığınız ve henüz kaydetmediğiniz değişiklikler geri yüklendi.
+  # Infobars shown after saving to a Git repository
+  pending: CMS yapılandırmasında yaptığınız değişiklikler siteye dağıtılana kadar bu tarayıcıda kullanılır.
+  discarded: Değişiklikleriniz dağıtılmadan önce CMS yapılandırması başka bir yerden değiştirildi; bu nedenle değişiklikleriniz artık kullanılmıyor.
+  failed: CMS yapılandırmasında yaptığınız değişiklikler hata içerdiği için artık kullanılmıyor. Repodaki yapılandırma dosyasını düzeltin.
+  waiting: CMS yapılandırmasında yaptığınız değişiklikler backend seçeneklerini içerdiği için siteye dağıtıldıktan sonra kullanılacak.
 
 # ==============================================================================
 # Local Workflow
@@ -2945,6 +3819,16 @@ prefs:
         switch_label: Bir taslağı kaydettikten sonra düzenleyiciyi kapat
       close_with_escape:
         switch_label: Düzenleyiciyi Escape tuşu ile kapat
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: SEO için Varsayılan Model
+      hint: Oluştur düğmesine tıkladığınızda içeriğin başlığından ve gövdesinden bir SEO alanının başlığını ve açıklamasını yazan yapay zekâ modeli.
+      select_model: Model Seç
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Bir SEO alanının başlığını ve açıklamasını oluşturmak için <a {$homeHref}>{$service}</a> servisine kaydolun ve <a {$apiKeyHref}>API Key’inizi</a> buraya girin.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Bir SEO alanının başlığını ve açıklamasını oluşturmak için {$service} API key’inizi buraya girin.
 
   # Internationalization panel
   i18n:
@@ -2962,10 +3846,24 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Metin alanlarının hızlı çevirisini etkinleştirmek için <a {$homeHref}>{$service}</a> servisine kaydolun ve <a {$apiKeyHref}>API Key’inizi</a> buraya girin.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Metin alanlarının hızlı çevirisini etkinleştirmek için {$service} API key’inizi buraya girin.
+      # {$service} is the AI service name
+      no_api_key: '{$service} için API key gerekmiyor.'
 
   # Assets panel
   assets:
-    title: Medya
+    title: Medya Dosyaları
+    # Picker of the AI model used for images
+    vision:
+      title: Görseller için Varsayılan Model
+      hint: Oluştur düğmesine tıkladığınızda bir görselin alternatif metnini ve açıklamasını yazan, etiket öneren ve odak noktasını bulan yapay zekâ modeli.
+      select_model: Model Seç
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Görsellerinizden metin, etiket ve odak noktası oluşturmak için <a {$homeHref}>{$service}</a> servisine kaydolun ve <a {$apiKeyHref}>API Key’inizi</a> buraya girin.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Görsellerinizden metin, etiket ve odak noktası oluşturmak için {$service} API key’inizi buraya girin.
     stock_photos:
       api_keys:
         title: Stok Fotoğraf Servisi API Key’leri
