@@ -2350,12 +2350,23 @@
  */
 
 /**
+ * Options for the AI Assistant.
+ * @typedef {object} AssistantOptions
+ * @property {string} [instructions] Instructions for the AI model, such as a style guide, which are
+ * added to every request. The instructions for a collection or file are added to those for the
+ * whole site.
+ */
+
+/**
  * Editor options.
  * @typedef {object} EditorOptions
  * @property {boolean} [preview] Whether to show the preview pane. Default: `true`.
  * @property {boolean} [second_pane] Whether to show the second pane, which holds the preview or
  * another locale’s editor next to the first pane. If `false`, the editor has a single pane, where
  * the preview, if enabled, takes turns with the editor. Default: `true`.
+ * @property {boolean | AssistantOptions} [assistant] Whether to offer the AI Assistant panel in the
+ * editor sidebar, where users can chat with an AI model about the entry, using their own API key,
+ * or the options for it. Default: `true`.
  * @see https://decapcms.org/docs/configuration-options/#editor
  * @see https://sveltiacms.app/docs/ui/content-editor#disabling-previews
  */

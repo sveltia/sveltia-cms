@@ -88,7 +88,7 @@ describe('Sidebar', () => {
         .getByRole('radio')
         .elements()
         .map((el) => el.getAttribute('aria-label')),
-    ).toEqual(['Validation', 'History', 'Slug', 'Backlinks']);
+    ).toEqual(['Validation', 'History', 'Slug', 'Backlinks', 'AI Assistant']);
     // No panel is open by default
     expect(page.getByRole('group', { name: 'Validation' }).elements()).toHaveLength(0);
 
@@ -104,6 +104,16 @@ describe('Sidebar', () => {
     await tabs.getByRole('radio', { name: 'Backlinks' }).click();
     await expect.poll(() => page.getByRole('group').elements().length).toBe(0);
     expect(entryEditorSettings.current?.sidebarPanel).toBeNull();
+  });
+
+  test('offers the AI Assistant panel unless the option turns it off', async () => {
+    const { entryDraft } = await renderWithDraft(Sidebar, { draft: createMockDraft() });
+
+    await page.getByRole('radio', { name: 'AI Assistant' }).click();
+    await expect.element(page.getByRole('group', { name: 'AI Assistant' })).toBeInTheDocument();
+
+    entryDraft.current = createMockDraft({ draft: { canUseAssistant: false } });
+    await expect.element(page.getByRole('radio', { name: 'AI Assistant' })).not.toBeInTheDocument();
   });
 
   test('opens the Slug panel for a new entry whose slug has to be typed in', async () => {

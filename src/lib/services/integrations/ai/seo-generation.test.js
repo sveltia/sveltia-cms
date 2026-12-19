@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getSelectedSeoModel, requestSeoApiKey } from '$lib/services/integrations/ai/seo-model';
+import { seoModelPreference } from '$lib/services/integrations/ai/seo-model';
 
 import { generateSeoText } from './seo-generation';
 
@@ -10,8 +10,7 @@ const { generateSeoTextWithAi, load } = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/services/integrations/ai/seo-model', () => ({
-  getSelectedSeoModel: vi.fn(),
-  requestSeoApiKey: vi.fn(),
+  seoModelPreference: { request: vi.fn() },
 }));
 vi.mock('$lib/services/integrations/ai/chunk', () => ({ aiServices: { load } }));
 
@@ -26,9 +25,8 @@ describe('generateSeoText()', () => {
   beforeEach(() => {
     load.mockResolvedValue({ generateSeoTextWithAi });
     generateSeoTextWithAi.mockResolvedValue('Bonjour');
-    vi.mocked(requestSeoApiKey).mockResolvedValue('key');
-    vi.mocked(getSelectedSeoModel).mockReturnValue(
-      /** @type {any} */ ({ service: 'service', model: 'model' }),
+    vi.mocked(seoModelPreference.request).mockResolvedValue(
+      /** @type {any} */ ({ service: 'service', model: 'model', apiKey: 'key' }),
     );
   });
 
@@ -44,7 +42,7 @@ describe('generateSeoText()', () => {
   });
 
   it('should do nothing when no API key is given', async () => {
-    vi.mocked(requestSeoApiKey).mockResolvedValue(undefined);
+    vi.mocked(seoModelPreference.request).mockResolvedValue(undefined);
 
     expect(await generateSeoText(request)).toBeUndefined();
     expect(load).not.toHaveBeenCalled();

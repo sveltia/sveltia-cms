@@ -1,6 +1,6 @@
 import { aiServices } from '$lib/services/integrations/ai/chunk';
 import { getLanguageName } from '$lib/services/integrations/ai/language';
-import { getSelectedSeoModel, requestSeoApiKey } from '$lib/services/integrations/ai/seo-model';
+import { seoModelPreference } from '$lib/services/integrations/ai/seo-model';
 
 /**
  * @import { InternalLocaleCode } from '$lib/types/private';
@@ -31,20 +31,16 @@ const MAX_BODY_LENGTH = 8000;
  * @throws {Error} If the request fails.
  */
 export const generateSeoText = async (request) => {
-  const apiKey = await requestSeoApiKey();
+  const selection = await seoModelPreference.request();
 
-  if (apiKey === undefined) {
+  if (!selection) {
     return undefined;
   }
 
-  // The user may have selected another model along with the key
-  const { service, model } = getSelectedSeoModel();
   const { generateSeoTextWithAi } = await aiServices.load();
 
   return generateSeoTextWithAi({
-    service,
-    model,
-    apiKey,
+    ...selection,
     request: { ...request, body: request.body.slice(0, MAX_BODY_LENGTH) },
     language: getLanguageName(request.locale),
   });

@@ -16,12 +16,7 @@
   import { keepFocusIn } from '$lib/services/app/focus';
   import { AiImageSession } from '$lib/services/assets/image-creation/ai-session.svelte';
   import { convertToFormat, getAcceptedFormats } from '$lib/services/assets/image-creation/format';
-  import {
-    getImageModelOptionGroups,
-    getSelectedImageModel,
-    getSelectedImageModelOptionValue,
-    selectImageModel,
-  } from '$lib/services/integrations/ai/image-models';
+  import { imageModelPreference } from '$lib/services/integrations/ai/image-models';
 
   /**
    * @typedef {object} Props
@@ -38,7 +33,7 @@
   let container = $state();
 
   const { file, error, generating, keyRequired } = $derived(session);
-  const { service } = $derived(getSelectedImageModel());
+  const { service } = $derived(imageModelPreference.getSelected());
 
   const formats = $derived(getAcceptedFormats(accept));
   /** Format selected by the user, which applies to the image already generated as well. */
@@ -100,11 +95,11 @@
 >
   <ModelOptionSelect
     ariaLabel={_('image_creation.ai.model')}
-    groups={getImageModelOptionGroups()}
-    value={getSelectedImageModelOptionValue()}
+    groups={imageModelPreference.getOptionGroups()}
+    value={imageModelPreference.getSelectedOptionValue()}
     disabled={generating}
     onSelect={(value) => {
-      selectImageModel(value);
+      imageModelPreference.select(value);
       session.error = undefined;
     }}
   />

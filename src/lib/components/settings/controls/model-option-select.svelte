@@ -15,12 +15,22 @@
    * @property {ModelOptionGroup[]} groups Groups of options. One without a label is listed as is.
    * @property {string} value Value of the selected option.
    * @property {boolean} [disabled] Whether the picker is disabled.
+   * @property {'ghost'} [variant] Style variant of the picker.
+   * @property {'small' | 'medium'} [size] Size of the picker.
    * @property {(value: string) => void} onSelect Function called with the value of the option the
    * user has selected.
    */
 
   /** @type {Props} */
-  const { ariaLabel, groups, value: selectedValue, disabled = false, onSelect } = $props();
+  const {
+    ariaLabel,
+    groups,
+    value: selectedValue,
+    disabled = false,
+    variant = undefined,
+    size = undefined,
+    onSelect,
+  } = $props();
 </script>
 
 {#snippet options(/** @type {ModelOption[]} */ list)}
@@ -33,6 +43,8 @@
   {ariaLabel}
   value={selectedValue}
   {disabled}
+  {variant}
+  {size}
   onChange={({ detail: { value } }) => {
     // The drop-down list also calls this once it’s shown, when the user hasn’t picked anything
     if (value !== selectedValue) {

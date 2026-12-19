@@ -5,8 +5,17 @@
 
 import { isObject } from '@sveltia/utils/object';
 
+import {
+  ChatCompletionsBuilder,
+  MESSAGE_SEPARATOR,
+  MessagesBuilder,
+  ResponsesBuilder,
+} from '$lib/services/integrations/ai/builders';
+import { readEvents } from '$lib/services/integrations/ai/events';
+
 /**
- * @import { AiImageInput } from '$lib/types/private';
+ * @import { ResponseBuilder } from '$lib/services/integrations/ai/builders';
+ * @import { AiImageInput, AiMessage } from '$lib/types/private';
  */
 
 /**
@@ -16,11 +25,14 @@ import { isObject } from '@sveltia/utils/object';
  * @property {Record<string, string>} headers Request headers, including the authentication.
  * @property {string} model Model ID.
  * @property {string} systemPrompt System prompt.
- * @property {string} userMessage User message.
- * @property {AiImageInput} [image] Image the message is about.
+ * @property {AiMessage[]} messages Messages of the conversation, from the oldest to the newest,
+ * which is the user’s.
  * @property {number} [maxTokens] Maximum number of output tokens, including reasoning tokens.
  * @property {Record<string, any>} [extraBody] Additional body parameters, e.g. the reasoning
  * effort and the model options.
+ * @property {AbortSignal} [signal] Signal to cancel the request.
+ * @property {(text: string) => void} [onText] Function called with the text received so far each
+ * time more of it comes. If given, the response is streamed.
  */
 
 /**
@@ -73,19 +85,24 @@ export const joinTextParts = (parts, isAnswer, apiLabel) => {
  */
 
 /**
- * Send a JSON request to an API endpoint and return the parsed response.
- * @param {object} args Arguments.
- * @param {string} args.endpoint API endpoint URL.
- * @param {Record<string, string>} args.headers Request headers.
- * @param {Record<string, any>} args.body Request body, serialized as JSON.
- * @param {string} args.apiLabel API name to be used in an error message, e.g. `Messages`, which
- * is followed by `API error`.
- * @param {AbortSignal} [args.signal] Signal to cancel the request.
- * @returns {Promise<Record<string, any>>} Parsed response body.
+ * Arguments of a JSON request to an API endpoint.
+ * @typedef {object} PostArgs
+ * @property {string} endpoint API endpoint URL.
+ * @property {Record<string, string>} headers Request headers.
+ * @property {Record<string, any>} body Request body, serialized as JSON.
+ * @property {string} apiLabel API name to be used in an error message, e.g. `Messages`, which is
+ * followed by `API error`.
+ * @property {AbortSignal} [signal] Signal to cancel the request.
+ */
+
+/**
+ * Send a JSON request to an API endpoint.
+ * @param {PostArgs} args Arguments.
+ * @returns {Promise<Response>} Response.
  * @throws {Error} When the API returns a non-OK response, with an {@link ApiErrorCause} as its
  * `cause`.
  */
-export const postJSON = async ({ endpoint, headers, body, apiLabel, signal }) => {
+const post = async ({ endpoint, headers, body, apiLabel, signal }) => {
   const response = await fetch(endpoint, {
     method: 'POST',
     headers,
@@ -111,15 +128,99 @@ export const postJSON = async ({ endpoint, headers, body, apiLabel, signal }) =>
     );
   }
 
-  return response.json();
+  return response;
 };
+
+/**
+ * Send a JSON request to an API endpoint and return the parsed response.
+ * @param {PostArgs} args Arguments.
+ * @returns {Promise<Record<string, any>>} Parsed response body.
+ * @throws {Error} When the API returns a non-OK response, with an {@link ApiErrorCause} as its
+ * `cause`.
+ */
+export const postJSON = async (args) => (await post(args)).json();
+
+/**
+ * Send a JSON request to an API endpoint that streams the response.
+ * @param {PostArgs} args Arguments.
+ * @param {ResponseBuilder} builder Response builder.
+ * @param {(text: string) => void} onText Function called with the text received so far.
+ * @returns {Promise<Record<string, any>>} Response, as if it had come at once.
+ * @throws {Error} When the API returns a non-OK response, reports an error in the stream, or closes
+ * the connection early.
+ */
+export const postStream = async (args, builder, onText) => {
+  const response = await post(args);
+
+  // A custom endpoint may not support streaming, and send the whole response
+  if (!response.headers.get('Content-Type')?.includes('text/event-stream')) {
+    return response.json();
+  }
+
+  let text = '';
+
+  const marked = await readEvents(
+    /** @type {ReadableStream<Uint8Array>} */ (response.body),
+    (event) => {
+      // The services send an error that occurs in the middle of a response as an event
+      const error = event.error ?? event.response?.error;
+
+      if (error || event.type === 'error') {
+        throw new Error(
+          `${args.apiLabel} API error: ${error?.message ?? event.message ?? 'Unknown error'}`,
+        );
+      }
+
+      const addedText = builder.add(event);
+
+      if (addedText) {
+        text += addedText;
+        onText(text);
+      }
+    },
+  );
+
+  const data = builder.build(marked);
+
+  if (!data) {
+    throw new Error(`The connection to the ${args.apiLabel} API was closed before the end.`);
+  }
+
+  return data;
+};
+
+/**
+ * Send a request, streaming the response if there’s a function to be called with the text.
+ * @param {PostArgs} args Arguments.
+ * @param {ResponseBuilder} builder Response builder.
+ * @param {((text: string) => void) | undefined} onText Function called with the text so far.
+ * @returns {Promise<Record<string, any>>} Response.
+ */
+const send = (args, builder, onText) =>
+  onText
+    ? postStream({ ...args, body: { ...args.body, stream: true } }, builder, onText)
+    : postJSON(args);
 
 /**
  * Get the data URL of an image.
  * @param {AiImageInput} image Image.
  * @returns {string} URL.
  */
-const getDataURL = ({ type, data }) => `data:${type};base64,${data}`;
+export const getDataURL = ({ type, data }) => `data:${type};base64,${data}`;
+
+/**
+ * Convert a message to the format of an API: its text alone, or its images followed by its text,
+ * which is how the APIs expect an image to be asked about.
+ * @param {AiMessage} message Message.
+ * @param {(image: AiImageInput) => Record<string, any>} getImagePart Function to get the part of an
+ * image.
+ * @param {string} textType Type of a text part, e.g. `text`.
+ * @returns {{ role: AiMessage['role'], content: string | Record<string, any>[] }} Message.
+ */
+const convertMessage = ({ role, text, images = [] }, getImagePart, textType) => ({
+  role,
+  content: images.length ? [...images.map(getImagePart), { type: textType, text }] : text,
+});
 
 /**
  * Send a message with the Chat Completions API and return the response text.
@@ -132,34 +233,38 @@ export const chatCompletions = async ({
   headers,
   model,
   systemPrompt,
-  userMessage,
-  image = undefined,
+  messages: conversation,
   maxTokens = DEFAULT_MAX_TOKENS,
   extraBody = {},
+  signal,
+  onText,
 }) => {
-  const data = await postJSON({
-    endpoint,
-    headers,
-    apiLabel: 'Chat Completions',
-    body: {
-      model,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        {
-          role: 'user',
-          content: image
-            ? [
-                { type: 'image_url', image_url: { url: getDataURL(image) } },
-                { type: 'text', text: userMessage },
-              ]
-            : userMessage,
-        },
-      ],
-      max_tokens: maxTokens,
-      stream: false,
-      ...extraBody,
+  const data = await send(
+    {
+      endpoint,
+      headers,
+      apiLabel: 'Chat Completions',
+      signal,
+      body: {
+        model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          ...conversation.map((message) =>
+            convertMessage(
+              message,
+              (image) => ({ type: 'image_url', image_url: { url: getDataURL(image) } }),
+              'text',
+            ),
+          ),
+        ],
+        max_tokens: maxTokens,
+        stream: false,
+        ...extraBody,
+      },
     },
-  });
+    new ChatCompletionsBuilder(),
+    onText,
+  );
 
   // The content can be empty or cut off mid-way when the budget runs out, e.g. on reasoning
   if (data.choices?.[0]?.finish_reason === 'length') {
@@ -184,35 +289,43 @@ export const responses = async ({
   headers,
   model,
   systemPrompt,
-  userMessage,
-  image = undefined,
+  messages: conversation,
   maxTokens = DEFAULT_MAX_TOKENS,
   extraBody = {},
+  signal,
+  onText,
 }) => {
-  const data = await postJSON({
-    endpoint,
-    headers,
-    apiLabel: 'Responses',
-    body: {
-      model,
-      instructions: systemPrompt,
-      input: image
-        ? [
-            {
-              role: 'user',
-              content: [
-                { type: 'input_image', image_url: getDataURL(image) },
-                { type: 'input_text', text: userMessage },
-              ],
-            },
-          ]
-        : userMessage,
-      store: false,
-      // Reasoning tokens count toward this limit
-      max_output_tokens: maxTokens,
-      ...extraBody,
+  const [firstMessage] = conversation;
+
+  const data = await send(
+    {
+      endpoint,
+      headers,
+      apiLabel: 'Responses',
+      signal,
+      body: {
+        model,
+        instructions: systemPrompt,
+        // A single message without an image can be given as is
+        input:
+          conversation.length === 1 && !firstMessage.images?.length
+            ? firstMessage.text
+            : conversation.map((message) =>
+                convertMessage(
+                  message,
+                  (image) => ({ type: 'input_image', image_url: getDataURL(image) }),
+                  'input_text',
+                ),
+              ),
+        store: false,
+        // Reasoning tokens count toward this limit
+        max_output_tokens: maxTokens,
+        ...extraBody,
+      },
     },
-  });
+    new ResponsesBuilder(),
+    onText,
+  );
 
   // An incomplete response can also be cut off by a content filter, which is reported as invalid
   if (data.status === 'incomplete' && data.incomplete_details?.reason === 'max_output_tokens') {
@@ -224,41 +337,28 @@ export const responses = async ({
     return data.output_text.trim();
   }
 
-  // Otherwise parse the output array for message items
+  // Otherwise parse the output array for message items. There can be several, e.g. when the model
+  // tells what it’s going to do before the actual answer
   /** @type {unknown[]} */
   const output = Array.isArray(data.output) ? data.output : [];
 
-  /** @type {unknown} */
-  const message = output.find(
-    (item) =>
-      isObject(item) &&
-      'type' in item &&
-      item.type === 'message' &&
-      'content' in item &&
-      Array.isArray(item.content),
-  );
+  const texts = output
+    .map((item) =>
+      isObject(item) && item.type === 'message' && Array.isArray(item.content)
+        ? item.content.filter(
+            (/** @type {unknown} */ part) =>
+              isObject(part) && part.type === 'output_text' && typeof part.text === 'string',
+          )
+        : [],
+    )
+    .filter((parts) => parts.length)
+    .map((parts) => parts.map((/** @type {{ text: string }} */ { text }) => text).join(''));
 
-  if (!isObject(message) || !('content' in message) || !Array.isArray(message.content)) {
+  if (!texts.length) {
     throw new Error('Invalid response format from Responses API.');
   }
 
-  const { content } = message;
-
-  /** @type {unknown} */
-  const textItem = content.find(
-    (item) =>
-      isObject(item) &&
-      'type' in item &&
-      item.type === 'output_text' &&
-      'text' in item &&
-      typeof item.text === 'string',
-  );
-
-  if (isObject(textItem) && 'text' in textItem && typeof textItem.text === 'string') {
-    return textItem.text.trim();
-  }
-
-  throw new Error('Invalid response format from Responses API.');
+  return texts.join(MESSAGE_SEPARATOR).trim();
 };
 
 /**
@@ -272,36 +372,38 @@ export const messages = async ({
   headers,
   model,
   systemPrompt,
-  userMessage,
-  image = undefined,
+  messages: conversation,
   maxTokens = DEFAULT_MAX_TOKENS,
   extraBody = {},
+  signal,
+  onText,
 }) => {
-  const data = await postJSON({
-    endpoint,
-    headers,
-    apiLabel: 'Messages',
-    body: {
-      model,
-      max_tokens: maxTokens,
-      system: systemPrompt,
-      messages: [
-        {
-          role: 'user',
-          content: image
-            ? [
-                {
-                  type: 'image',
-                  source: { type: 'base64', media_type: image.type, data: image.data },
-                },
-                { type: 'text', text: userMessage },
-              ]
-            : userMessage,
-        },
-      ],
-      ...extraBody,
+  const data = await send(
+    {
+      endpoint,
+      headers,
+      apiLabel: 'Messages',
+      signal,
+      body: {
+        model,
+        max_tokens: maxTokens,
+        system: systemPrompt,
+        messages: conversation.map((message) =>
+          convertMessage(
+            message,
+            (image) => ({
+              type: 'image',
+              source: { type: 'base64', media_type: image.type, data: image.data },
+            }),
+            'text',
+          ),
+        ),
+        ...extraBody,
+      },
     },
-  });
+    new MessagesBuilder(),
+    onText,
+  );
 
   if (data.stop_reason === 'refusal') {
     throw new Error('The request was declined by the Messages API.');

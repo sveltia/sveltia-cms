@@ -406,6 +406,7 @@ describe('contents/draft/create/index', () => {
           id: expect.any(String),
           canPreview: true,
           canShowSecondPane: true,
+          canUseAssistant: true,
           fields: collection.fields,
           originalEntry: undefined,
           defaultLocale: 'en',
@@ -668,6 +669,7 @@ describe('contents/draft/create/index', () => {
         expect.objectContaining({
           canPreview: false,
           canShowSecondPane: true,
+          canUseAssistant: true,
         }),
       );
     });
@@ -707,11 +709,15 @@ describe('contents/draft/create/index', () => {
         expect.objectContaining({
           canPreview: false,
           canShowSecondPane: true,
+          canUseAssistant: true,
         }),
       );
     });
 
-    it('should set canShowSecondPane from the most specific editor config', () => {
+    it.each([
+      ['second_pane', 'canShowSecondPane'],
+      ['assistant', 'canUseAssistant'],
+    ])('should set %s from the most specific editor config', (option, property) => {
       const i18n = {
         i18nEnabled: false,
         structureMap: {},
@@ -724,27 +730,27 @@ describe('contents/draft/create/index', () => {
       const entryCollection = { name: 'posts', _type: 'entry', fields: [], _i18n: i18n };
 
       /**
-       * Create a draft and read whether it can show the second pane.
+       * Create a draft and read the property the option sets.
        * @param {any} args Arguments for `createDraft()`.
        * @returns {boolean | undefined} Value.
        */
       const resolve = (args) => {
         createDraft({ entryDraft, ...args });
 
-        return entryDraft.current?.canShowSecondPane;
+        return /** @type {any} */ (entryDraft.current)?.[property];
       };
 
       // Global
-      cmsConfig.current = /** @type {any} */ ({ editor: { second_pane: false } });
+      cmsConfig.current = /** @type {any} */ ({ editor: { [option]: false } });
       expect(resolve({ collection: entryCollection })).toBe(false);
 
       // Collection over global
-      expect(resolve({ collection: { ...entryCollection, editor: { second_pane: true } } })).toBe(
+      expect(resolve({ collection: { ...entryCollection, editor: { [option]: true } } })).toBe(
         true,
       );
 
       cmsConfig.current = /** @type {any} */ ({});
-      expect(resolve({ collection: { ...entryCollection, editor: { second_pane: false } } })).toBe(
+      expect(resolve({ collection: { ...entryCollection, editor: { [option]: false } } })).toBe(
         false,
       );
 
@@ -755,21 +761,60 @@ describe('contents/draft/create/index', () => {
             name: 'pages',
             _type: 'file',
             files: [],
-            editor: { second_pane: true },
+            editor: { [option]: true },
             _i18n: i18n,
           },
           collectionFile: {
             name: 'about',
             fields: [],
-            editor: { second_pane: false },
+            editor: { [option]: false },
             _i18n: i18n,
           },
         }),
       ).toBe(false);
 
       // Index file over collection
-      getIndexFile.mockReturnValue({ fields: [], editor: { second_pane: false } });
+      getIndexFile.mockReturnValue({ fields: [], editor: { [option]: false } });
       expect(resolve({ collection: entryCollection, isIndexFile: true })).toBe(false);
+    });
+
+    it('should collect the instructions for the AI Assistant from each level', () => {
+      const i18n = {
+        i18nEnabled: false,
+        structureMap: {},
+        allLocales: ['_default'],
+        initialLocales: ['_default'],
+        defaultLocale: '_default',
+        canonicalSlug: { key: 'translationKey' },
+      };
+
+      /**
+       * Create an editor configuration with instructions.
+       * @param {any} instructions Instructions.
+       * @returns {any} Configuration.
+       */
+      const config = (instructions) => ({ editor: { assistant: { instructions } } });
+
+      cmsConfig.current = config('Site');
+
+      const collection = { name: 'pages', _type: 'file', files: [], _i18n: i18n };
+      const collectionFile = { name: 'about', fields: [], _i18n: i18n, ...config('File') };
+
+      createDraft({ entryDraft, collection: { ...collection, ...config(' ') }, collectionFile });
+      expect(entryDraft.current).toMatchObject({
+        canUseAssistant: true,
+        assistantInstructions: ['Site', 'File'],
+      });
+
+      createDraft({
+        entryDraft,
+        collection: { ...collection, editor: { assistant: false } },
+        collectionFile: { ...collectionFile, editor: undefined },
+      });
+      expect(entryDraft.current).toMatchObject({
+        canUseAssistant: false,
+        assistantInstructions: ['Site'],
+      });
     });
 
     it('should use true fallback when no editor.preview is set anywhere (line 120)', () => {
@@ -799,6 +844,7 @@ describe('contents/draft/create/index', () => {
         expect.objectContaining({
           canPreview: true, // falls through to the literal `true` at line 120
           canShowSecondPane: true,
+          canUseAssistant: true,
         }),
       );
     });
@@ -1206,6 +1252,7 @@ describe('contents/draft/create/index', () => {
           defaultLocale: 'en',
           canPreview: false,
           canShowSecondPane: true,
+          canUseAssistant: true,
         }),
       );
     });

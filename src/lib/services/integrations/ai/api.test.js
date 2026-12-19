@@ -10,7 +10,7 @@ const defaultOptions = {
   headers: { 'Content-Type': 'application/json', 'x-api-key': 'test-api-key' },
   model: 'test-model',
   systemPrompt: 'You are helpful.',
-  userMessage: 'Hello!',
+  messages: [{ role: /** @type {const} */ ('user'), text: 'Hello!' }],
 };
 
 describe('AI API Utilities', () => {
@@ -52,7 +52,7 @@ describe('AI API Utilities', () => {
         expect(body.max_tokens).toBe(16_000);
         expect(body).not.toHaveProperty('temperature');
         expect(body.system).toBe(defaultOptions.systemPrompt);
-        expect(body.messages).toEqual([{ role: 'user', content: defaultOptions.userMessage }]);
+        expect(body.messages).toEqual([{ role: 'user', content: 'Hello!' }]);
       });
 
       it('should use custom maxTokens', async () => {
@@ -281,7 +281,7 @@ describe('AI API Utilities', () => {
 
         expect(body.messages).toEqual([
           { role: 'system', content: defaultOptions.systemPrompt },
-          { role: 'user', content: defaultOptions.userMessage },
+          { role: 'user', content: 'Hello!' },
         ]);
       });
 
@@ -456,7 +456,7 @@ describe('AI API Utilities', () => {
         const body = JSON.parse(/** @type {string} */ (vi.mocked(fetch).mock.calls[0][1]?.body));
 
         expect(body.instructions).toBe(defaultOptions.systemPrompt);
-        expect(body.input).toBe(defaultOptions.userMessage);
+        expect(body.input).toBe('Hello!');
         expect(body.store).toBe(false);
         expect(body.max_output_tokens).toBe(16_000);
         expect(body).not.toHaveProperty('reasoning');

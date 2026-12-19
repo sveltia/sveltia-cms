@@ -2211,6 +2211,75 @@ entry_sidebar:
     title: バックリンク
     no_entries: このエントリーを参照しているエントリーはありません。
 
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: AI アシスタント
+    # aria-label of the list of messages
+    messages: メッセージ
+    empty: このエントリーについて AI モデルに質問したり、内容の確認や下書きを頼んだりできます。
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: このエントリーを要約してください。
+      proofread: このエントリーを校正してください。
+      title: このエントリーのより良いタイトルを提案してください。
+      description: このエントリーの検索エンジン向けの短い説明文を書いてください。
+    message_label: メッセージ
+    placeholder: このエントリーについて質問
+    send: 送信
+    stop: 停止
+    thinking: 考え中…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: このエントリー
+    entry_context_with_locale: このエントリー ({$locale})
+    include_entry: このエントリーを AI モデルと共有
+    select_model: モデルを選択
+    error: AI モデルが回答できませんでした。
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: 添付ファイル
+      attach: 画像またはテキストファイルを添付
+      # {$name} is the file name
+      remove: '{$name} を削除'
+      reading: ファイルを読み込み中…
+      vision_needed: 選択中の AI モデルは画像を認識できません。別のモデルを選択するか、画像を削除してください。
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: '{$name} は画像でも UTF-8 のテキストファイルでもないため添付できません。'
+        too_large: '{$name} は大きすぎるため添付できません。'
+        too_many: '1 件のメッセージに添付できるファイルは {$count} 個までのため、{$name} は添付できません。'
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: 変更案
+      # Shown while the AI model is writing the changes
+      preparing: 変更案を作成中…
+      apply_all: すべて適用
+      apply: 適用
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: それでも適用
+      undo: 元に戻す
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: それでも元に戻す
+      applied: 適用済み
+      discarded: 破棄済み
+      # Captions of the current and new values of a field
+      before: 変更前
+      after: 変更後
+      empty: （空）
+      changed: このフィールドはその後変更されています。
+      unreadable: 一部の変更案を読み取れませんでした。AI モデルにもう一度提案を依頼してください。
+      problems:
+        not_editable: このフィールドはここでは変更できません。
+        invalid_value: 提案された値はこのフィールドに適していません。
+        list_changed: このフィールドを含むリスト項目は移動または削除されています。
+        partial: この値は長すぎて AI モデルに全体が渡されていないため、変更を適用すると残りの部分が失われます。
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: <a {$homeHref}>{$service}</a> に登録し、<a {$apiKeyHref}>API キー</a>をここに入力すると、エントリーについて AI モデルとチャットできます。
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: '{$service} の API キーをここに入力すると、エントリーについて AI モデルとチャットできます。'
+
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
 

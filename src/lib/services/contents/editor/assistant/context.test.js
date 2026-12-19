@@ -1,0 +1,240 @@
+// @vitest-environment happy-dom
+
+import { describe, expect, test } from 'vitest';
+
+import {
+  createContext,
+  describeEntry,
+  describeFields,
+  getEntryValues,
+  MAX_VALUE_LENGTH,
+  MAX_VALUES_LENGTH,
+} from './context';
+
+/**
+ * @import { Field } from '$lib/types/public';
+ */
+
+const url1 = `blob:${window.location.origin}/00000000-0000-4000-8000-000000000001`;
+const url2 = `blob:${window.location.origin}/00000000-0000-4000-8000-000000000002`;
+
+/** @type {Field[]} */
+const fields = [
+  { name: 'title', label: 'Title', hint: '  Keep it short.  ' },
+  { name: 'draft', widget: 'boolean', required: false, i18n: false },
+  {
+    name: 'category',
+    label: 'Category',
+    widget: 'select',
+    options: ['news', { label: 'Tips', value: 'tips' }],
+    readonly: true,
+  },
+  { name: 'uuid', widget: 'hidden' },
+  { name: 'body', widget: 'richtext', format: 'html' },
+  // @ts-ignore An invalid option is ignored
+  { name: 'kind', widget: 'select', options: 'none', hint: 1 },
+  { name: 'tags', label: 'Tags', widget: 'relation', multiple: true, i18n: true },
+  {
+    name: 'blocks',
+    label: 'Blocks',
+    widget: 'list',
+    i18n: true,
+    types: [{ name: 'image', fields: [{ name: 'src', label: 'Source', widget: 'image' }] }],
+  },
+];
+
+/**
+ * Create a draft.
+ * @param {Record<string, any>} [props] Properties.
+ * @returns {any} Draft.
+ */
+const createDraft = (props = {}) => ({
+  collection: { name: 'posts', label: 'Posts' },
+  fields,
+  assistantInstructions: [],
+  isNew: true,
+  currentLocales: { en: true, fr: true, de: false },
+  currentValues: {
+    en: { title: 'Hello' },
+  },
+  files: { [url1]: { file: new File([], 'photo.jpg') } },
+  ...props,
+});
+
+describe('describeFields()', () => {
+  test('describes each field and subfield on a line', () => {
+    expect(describeFields({ fields, locale: 'en', i18nEnabled: true }).split('\n')).toEqual([
+      '- title: string, "Title", required, same in every locale, hint: "Keep it short."',
+      '- draft: boolean, "draft", optional, same in every locale',
+      '- category: select, "Category", required, read-only, same in every locale, options: ' +
+        '["news","tips"]',
+      '- uuid: hidden, "uuid", required, not shown to the user, same in every locale',
+      '- body: richtext, "body", required, in HTML, same in every locale',
+      '- kind: select, "kind", required, same in every locale, options: []',
+      '- tags: relation, "Tags", required, multiple',
+      '- blocks: list, "Blocks", required',
+      '- blocks.*<image>.src: image, "Source", required, same in every locale',
+    ]);
+  });
+
+  test('leaves out the locales of an entry without i18n', () => {
+    expect(describeFields({ fields: [fields[0]], locale: '_default', i18nEnabled: false })).toBe(
+      '- title: string, "Title", required, hint: "Keep it short."',
+    );
+  });
+});
+
+describe('getEntryValues()', () => {
+  test('leaves out the fields in a hidden field group, like the description of the fields', () => {
+    /** @type {any[]} */
+    const groupedFields = [
+      { name: 'title' },
+      { name: 'internal', widget: 'object', fields: [{ name: 'note' }], _fieldGroupHidden: true },
+    ];
+
+    expect(describeFields({ fields: groupedFields, locale: 'en', i18nEnabled: false })).toBe(
+      '- title: string, "title", required',
+    );
+    expect(
+      getEntryValues(
+        createDraft({
+          fields: groupedFields,
+          currentValues: { en: { title: 'Hello', internal: {}, 'internal.note': 'Secret' } },
+        }),
+        'en',
+      ).values,
+    ).toEqual({ title: 'Hello' });
+  });
+
+  test('refers to new files by name, and leaves out internal properties', () => {
+    expect(
+      getEntryValues(
+        createDraft({
+          currentValues: {
+            en: { body: `${url1} and ${url2}`, 'list.0.__sc_item_id': 'x', count: 1 },
+          },
+        }),
+        'en',
+      ),
+    ).toEqual({
+      values: {
+        body: `unsaved-file:00000000-0000-4000-8000-000000000001/photo.jpg and ${url2}`,
+        count: 1,
+      },
+      truncatedKeyPaths: [],
+    });
+    expect(getEntryValues(createDraft(), 'ja')).toEqual({ values: {}, truncatedKeyPaths: [] });
+  });
+
+  test('cuts a long value short, and those over the limit for all of them', () => {
+    const { values, truncatedKeyPaths } = getEntryValues(
+      createDraft({
+        currentValues: {
+          en: Object.fromEntries([
+            ['long', 'a'.repeat(MAX_VALUE_LENGTH + 1)],
+            ...Array.from({ length: 5 }, (_, index) => [`f${index}`, 'a'.repeat(MAX_VALUE_LENGTH)]),
+            ['last', 'a'],
+          ]),
+        },
+      }),
+      'en',
+    );
+
+    expect(values.long).toBe(`${'a'.repeat(MAX_VALUE_LENGTH)}… [truncated]`);
+    expect(values.f2).toBe('a'.repeat(MAX_VALUE_LENGTH));
+    expect(values.last).toBe('… [truncated]');
+    expect(truncatedKeyPaths).toEqual(['long', 'f3', 'f4', 'last']);
+    expect(JSON.stringify(values).length).toBeLessThan(MAX_VALUES_LENGTH + 500);
+  });
+});
+
+describe('describeEntry()', () => {
+  test('describes a new entry with its locales', () => {
+    const text = describeEntry(createDraft(), 'en', { title: 'Hello' });
+
+    expect(text).toContain('- Collection: Posts\n- Status: new, not saved yet');
+    expect(text).toContain('- Locale being edited: English (en)\n- Other locales: French (fr)\n');
+    expect(text).toContain('- title: string, "Title", required');
+    expect(text).toContain('"title": "Hello"');
+  });
+
+  test('describes a saved entry of a file collection without i18n', () => {
+    const text = describeEntry(
+      createDraft({
+        isNew: false,
+        originalEntry: { subPath: 'about', locales: { _default: { path: 'content/about.md' } } },
+        collectionFile: { name: 'about', label: 'About' },
+        currentLocales: { _default: true },
+      }),
+      '_default',
+      {},
+    );
+
+    expect(text).toContain('- File: About\n- Status: saved as `content/about.md`\n\n## Fields');
+    expect(text).not.toContain('Locale');
+  });
+
+  test('describes a saved entry in a locale added since, unknown to the browser', () => {
+    const text = describeEntry(
+      createDraft({
+        isNew: false,
+        originalEntry: { subPath: 'hello', locales: {} },
+        currentLocales: { 'x-pig': true },
+      }),
+      'x-pig',
+      {},
+    );
+
+    expect(text).toContain('- Status: saved as `hello`\n- Locale being edited: x-pig\n\n## Fields');
+  });
+});
+
+describe('createContext()', () => {
+  const locked = '- You cannot change the entry.';
+
+  test('tells the model how to propose changes to the entry', () => {
+    const draft = createDraft();
+    const { systemPrompt, ...rest } = createContext({ draft, locale: 'en', includeEntry: true });
+
+    expect(rest).toEqual({ truncatedKeyPaths: [], canEdit: true });
+    expect(systemPrompt).toContain('\n# Proposing changes\n');
+    expect(systemPrompt).toContain('```sveltia-edits\n[{ "keyPath"');
+    expect(systemPrompt).toContain('`"locale": "en"`');
+    expect(systemPrompt).toContain('\n\n# The entry\n');
+    expect(systemPrompt).not.toContain(locked);
+    expect(
+      createContext({ draft, locale: '_default', includeEntry: true }).systemPrompt,
+    ).not.toContain('`locale`');
+  });
+
+  test('adds the instructions of the site', () => {
+    const draft = createDraft({ assistantInstructions: ['Use Canadian spelling.', 'Be brief.'] });
+
+    expect(createContext({ draft, locale: 'en', includeEntry: false }).systemPrompt).toContain(
+      '\n\n# Instructions of the site\n\nUse Canadian spelling.\n\nBe brief.\n\n',
+    );
+    expect(
+      createContext({ draft: createDraft(), locale: 'en', includeEntry: true }).systemPrompt,
+    ).not.toContain('# Instructions');
+  });
+
+  test('lets the model change nothing if the entry isn’t shared or is read-only', () => {
+    const draft = createDraft();
+    const unshared = createContext({ draft, locale: 'en', includeEntry: false });
+
+    expect(unshared.canEdit).toBe(false);
+    expect(unshared.systemPrompt).toContain(locked);
+    expect(unshared.systemPrompt).toContain('not to share the entry with you this time.');
+    expect(unshared.systemPrompt).not.toContain('sveltia-edits');
+
+    const readonly = createContext({
+      draft: { ...draft, restorePending: true },
+      locale: 'en',
+      includeEntry: true,
+    });
+
+    expect(readonly.canEdit).toBe(false);
+    expect(readonly.systemPrompt).toContain(locked);
+    expect(readonly.systemPrompt).toContain('# The entry');
+  });
+});

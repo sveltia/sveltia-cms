@@ -142,6 +142,9 @@
  * description of an SEO field, e.g. `anthropic`. Default: the first one the user has an API key
  * for.
  * @property {string} [defaultSeoModel] ID of the model used to write them.
+ * @property {string} [defaultAssistantService] ID of the AI service the AI Assistant chats with,
+ * e.g. `anthropic`. Default: the first one the user has an API key for.
+ * @property {string} [defaultAssistantModel] ID of the model the AI Assistant chats with.
  * @property {string} [defaultImageService] ID of the AI service last picked to generate an image,
  * e.g. `openai`.
  * @property {string} [defaultImageModel] ID of the model of that service, e.g.
@@ -911,18 +914,33 @@
  */
 
 /**
+ * Message of a conversation with an AI model.
+ * @typedef {object} AiMessage
+ * @property {'user' | 'assistant'} role Who wrote it: the user, or the model.
+ * @property {string} text Text.
+ * @property {AiImageInput[]} [images] Images the message is about. User messages only, and the
+ * model must accept images.
+ */
+
+/**
  * Options of a request to an AI model.
  * @typedef {object} AiCompletionOptions
  * @property {AiService} service Service.
  * @property {AiModel} model Model.
  * @property {string} apiKey API key, which can be empty for a service that takes none.
  * @property {string} systemPrompt System/instruction prompt.
- * @property {string} userMessage User message content.
+ * @property {string} [userMessage] User message content. Ignored if `messages` is given.
+ * @property {AiMessage[]} [messages] Whole conversation, from the oldest message to the newest,
+ * which is the user’s, instead of a single user message.
  * @property {AiReasoningEffort} [reasoning] Requested reasoning effort. The model gets the closest
  * level it accepts, if any. With `none`, a model that thinks but doesn’t take an effort has its
  * thinking turned off with the Messages API.
  * @property {boolean} [json] Whether to ask for a JSON response, where the API supports it.
  * @property {AiImageInput} [image] Image the message is about. The model must accept images.
+ * Ignored if `messages` is given.
+ * @property {AbortSignal} [signal] Signal to cancel the request.
+ * @property {(text: string) => void} [onText] Function called with the text received so far each
+ * time more of it comes. If given, the response is streamed, where the service supports it.
  */
 
 /**
@@ -1503,6 +1521,10 @@
  * file used specifically in Hugo.
  * @property {boolean} canPreview Whether the entry draft can show the preview pane.
  * @property {boolean} canShowSecondPane Whether the entry draft can show the second pane.
+ * @property {boolean} canUseAssistant Whether the AI Assistant panel is offered for the entry
+ * draft, as the `editor.assistant` option allows.
+ * @property {string[]} assistantInstructions Instructions for the AI Assistant in the
+ * `editor.assistant` option, from those for the whole site to the most specific ones.
  * @property {string} collectionName Collection name, or `_singletons` for a singleton file.
  * @property {InternalCollection} collection Collection details, or pseudo-collection for a
  * singleton file.

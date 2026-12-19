@@ -6,6 +6,7 @@ import { duplicateDraft } from '$lib/services/contents/draft/create/duplicate';
 import { saveEntry } from '$lib/services/contents/draft/save';
 import { validateDraft } from '$lib/services/contents/draft/validate';
 import { countInvalidFields } from '$lib/services/contents/draft/validate/reveal';
+import { getChatKey, moveChat } from '$lib/services/contents/editor/assistant/storage';
 import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
 import { getEntryEditorPath, getNewEntryPath } from '$lib/services/contents/editor/route';
 import { getSaveFailure } from '$lib/services/contents/editor/toolbar';
@@ -91,6 +92,13 @@ export const saveEntryDraftFlow = async ({
     startPreparing(Object.keys(draft.files ?? {}).length);
 
     let savedEntry = await saveEntry({ draft, skipCI, overwrite, publish });
+
+    // The AI Assistant chat goes along with the entry: from the draft to a new entry, or to the new
+    // path of an existing one, e.g. when its slug has been changed
+    if (isNew || draft.originalEntry?.subPath !== savedEntry.subPath) {
+      await moveChat(getChatKey(draft), getChatKey({ ...draft, originalEntry: savedEntry }));
+    }
+
     const savedDraft = /** @type {UnpublishedEntry} */ (savedEntry);
     /** @type {string | undefined} */
     let statusError = undefined;

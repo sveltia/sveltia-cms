@@ -2306,6 +2306,79 @@ entry_sidebar:
     title: Backlinks
     no_entries: No entries are referencing this entry.
 
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: AI Assistant
+    # aria-label of the list of messages
+    messages: Messages
+    empty: Ask the AI model about this entry, or have it review and draft content for you.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: Summarize this entry.
+      proofread: Proofread this entry.
+      title: Suggest a better title for this entry.
+      description: Write a short description of this entry for search engines.
+    message_label: Message
+    placeholder: Ask about this entry
+    send: Send
+    stop: Stop
+    thinking: Thinking…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: This entry
+    entry_context_with_locale: This entry ({$locale})
+    include_entry: Share this entry with the AI model
+    select_model: Select Model
+    error: The AI model couldn’t answer.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: Attached Files
+      attach: Attach Images or Text Files
+      # {$name} is the file name
+      remove: Remove {$name}
+      reading: Reading files…
+      vision_needed: The selected AI model can’t see images. Select another model or remove the images.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: '{$name} can’t be attached, as it’s neither an image nor a text file in UTF-8.'
+        too_large: '{$name} is too large to be attached.'
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            one {{ {$name} can’t be attached, as a message can only have {$count} file. }}
+            * {{ {$name} can’t be attached, as a message can only have {$count} files. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: Proposed Changes
+      # Shown while the AI model is writing the changes
+      preparing: Writing the changes…
+      apply_all: Apply All
+      apply: Apply
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: Apply Anyway
+      undo: Undo
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: Undo Anyway
+      applied: Applied
+      discarded: Discarded
+      # Captions of the current and new values of a field
+      before: Before
+      after: After
+      empty: (Empty)
+      changed: This field has changed since.
+      unreadable: Some proposed changes couldn’t be read. Ask the AI model to propose them again.
+      problems:
+        not_editable: This field can’t be changed here.
+        invalid_value: The proposed value doesn’t suit this field.
+        list_changed: The list item this field was in has been moved or removed.
+        partial: This value is too long for the AI model to have seen all of it, so applying the change would lose the rest.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: Sign up for <a {$homeHref}>{$service}</a> and enter <a {$apiKeyHref}>your API Key</a> here to chat with the AI model about your entries.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: Enter your {$service} API key here to chat with the AI model about your entries.
+
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
 

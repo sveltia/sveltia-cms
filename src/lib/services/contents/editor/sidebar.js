@@ -57,7 +57,7 @@ export const sidebarSheetPanel = createRawState(null);
  * @returns {SidebarPanelDef[]} Panels.
  */
 export const getSidebarPanels = (draft) => {
-  const { collectionName, fileName, isNew = true } = draft ?? {};
+  const { collectionName, fileName, isNew = true, canUseAssistant = false } = draft ?? {};
 
   return [
     {
@@ -82,7 +82,8 @@ export const getSidebarPanels = (draft) => {
           },
         ]
       : []),
-    // The Slug and Backlinks panels can stay disabled for a whole collection, so they come last
+    // The Slug and Backlinks panels can stay disabled for a whole collection, so they come after
+    // the others
     {
       key: 'slug',
       icon: 'label',
@@ -97,6 +98,8 @@ export const getSidebarPanels = (draft) => {
       disabled:
         !collectionName || !getReferencingRelationFields({ collectionName, fileName }).length,
     },
+    // A chat with an AI model about the entry, unless the `editor.assistant` option turns it off
+    ...(canUseAssistant ? [{ key: 'assistant', icon: 'auto_awesome', disabled: false }] : []),
   ];
 };
 

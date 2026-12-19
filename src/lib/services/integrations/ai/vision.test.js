@@ -2,14 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { builtInAiServices, getAiServices } from '$lib/services/integrations/ai';
 
-import {
-  getSelectedVisionModel,
-  getSelectedVisionModelOptionValue,
-  getVisionModelOptionGroups,
-  requestVisionApiKey,
-  selectVisionModel,
-  visionApiKeyRequest,
-} from './vision';
+import { visionModelPreference } from './vision';
 
 const { mockPrefs } = vi.hoisted(() => ({ mockPrefs: /** @type {Record<string, any>} */ ({}) }));
 
@@ -35,7 +28,7 @@ const customService = /** @type {any} */ ({
  * @returns {string[]} IDs.
  */
 const getSelectedIds = () => {
-  const { service, model } = getSelectedVisionModel();
+  const { service, model } = visionModelPreference.getSelected();
 
   return [service.serviceId, model.id];
 };
@@ -45,7 +38,7 @@ describe('AI vision models', () => {
     Object.keys(mockPrefs).forEach((key) => {
       delete mockPrefs[key];
     });
-    visionApiKeyRequest.current = undefined;
+    visionModelPreference.apiKeyRequest.current = undefined;
     vi.mocked(getAiServices).mockReturnValue({
       ...builtInAiServices,
       [customService.serviceId]: customService,
@@ -54,7 +47,7 @@ describe('AI vision models', () => {
   });
 
   it('should list only the models that accept images', () => {
-    const groups = getVisionModelOptionGroups();
+    const groups = visionModelPreference.getOptionGroups();
 
     expect(groups.map(({ label }) => label)).toEqual([
       'Anthropic',
@@ -77,33 +70,37 @@ describe('AI vision models', () => {
 
   it('should use the selected model', () => {
     mockPrefs.apiKeys = { openai: 'key' };
-    selectVisionModel('["anthropic","claude-opus-5-5"]');
+    visionModelPreference.select('["anthropic","claude-opus-5-5"]');
     expect(getSelectedIds()).toEqual(['anthropic', 'claude-opus-5-5']);
-    expect(getSelectedVisionModelOptionValue()).toBe('["anthropic","claude-opus-5-5"]');
+    expect(visionModelPreference.getSelectedOptionValue()).toBe('["anthropic","claude-opus-5-5"]');
 
     // Replaced by a newer version
-    selectVisionModel('["anthropic","claude-sonnet-4-0"]');
+    visionModelPreference.select('["anthropic","claude-sonnet-4-0"]');
     expect(getSelectedIds()).toEqual(['anthropic', 'claude-sonnet-5-5']);
 
     // A model that takes no images
-    selectVisionModel(JSON.stringify([customService.serviceId, 'text']));
+    visionModelPreference.select(JSON.stringify([customService.serviceId, 'text']));
     expect(getSelectedIds()).toEqual([customService.serviceId, 'llava']);
   });
 
   it('should ask for an API key only if there’s none', async () => {
     mockPrefs.apiKeys = { anthropic: 'key' };
-    expect(await requestVisionApiKey()).toBe('key');
+    expect((await visionModelPreference.request())?.apiKey).toBe('key');
 
     mockPrefs.apiKeys = {};
-    selectVisionModel(JSON.stringify([customService.serviceId, 'llava']));
-    expect(await requestVisionApiKey()).toBe('');
-    expect(visionApiKeyRequest.current).toBeUndefined();
+    visionModelPreference.select(JSON.stringify([customService.serviceId, 'llava']));
+    expect((await visionModelPreference.request())?.apiKey).toBe('');
+    expect(visionModelPreference.apiKeyRequest.current).toBeUndefined();
 
-    selectVisionModel('["openai","gpt-6-luna"]');
+    visionModelPreference.select('["openai","gpt-6-luna"]');
 
-    const promise = requestVisionApiKey();
+    const promise = visionModelPreference.request();
 
-    visionApiKeyRequest.current?.respond('new');
-    expect(await promise).toBe('new');
+    visionModelPreference.apiKeyRequest.current?.respond('new');
+    expect(await promise).toMatchObject({
+      service: { serviceId: 'openai' },
+      model: { id: 'gpt-6-luna' },
+      apiKey: 'new',
+    });
   });
 });

@@ -1,6 +1,6 @@
 import { createImageFile } from '$lib/services/assets/image-creation/file';
 import { aiServices } from '$lib/services/integrations/ai/chunk';
-import { getSelectedImageModel } from '$lib/services/integrations/ai/image-models';
+import { imageModelPreference } from '$lib/services/integrations/ai/image-models';
 import { getApiKey } from '$lib/services/user/api-keys';
 
 /**
@@ -49,7 +49,8 @@ export class AiImageSession {
    */
   get keyRequired() {
     return (
-      this.error?.type === 'invalid_key' || !getApiKey(getSelectedImageModel().service.serviceId)
+      this.error?.type === 'invalid_key' ||
+      !getApiKey(imageModelPreference.getSelected().service.serviceId)
     );
   }
 
@@ -58,7 +59,7 @@ export class AiImageSession {
    * @param {GeneratedImageFormat} format Format asked of the service, which may return another one.
    */
   async generate(format) {
-    const { service, model } = getSelectedImageModel();
+    const { service, model } = imageModelPreference.getSelected();
     const controller = new AbortController();
     const { signal } = controller;
 

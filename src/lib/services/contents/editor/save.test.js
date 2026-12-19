@@ -5,6 +5,7 @@ import { cmsConfig } from '$lib/services/config';
 import { duplicateDraft } from '$lib/services/contents/draft/create/duplicate';
 import { saveEntry } from '$lib/services/contents/draft/save';
 import { validateDraft } from '$lib/services/contents/draft/validate';
+import { moveChat } from '$lib/services/contents/editor/assistant/storage';
 import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
 import { duplicateEntryDraft, saveEntryDraftFlow } from '$lib/services/contents/editor/save';
 import { env } from '$lib/services/user/env.svelte';
@@ -15,6 +16,10 @@ vi.mock('$lib/services/contents/draft/save', () => ({ saveEntry: vi.fn() }));
 vi.mock('$lib/services/contents/draft/validate', () => ({ validateDraft: vi.fn() }));
 vi.mock('$lib/services/contents/draft/validate/reveal', () => ({
   countInvalidFields: vi.fn(() => 3),
+}));
+vi.mock('$lib/services/contents/editor/assistant/storage', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
+  moveChat: vi.fn(async () => {}),
 }));
 vi.mock('$lib/services/contents/editor/pending', () => ({
   awaitPendingFieldUpdates: vi.fn(async () => {}),
@@ -61,7 +66,8 @@ describe('saveEntryDraftFlow()', () => {
   });
 
   test('saves the draft and closes the editor', async () => {
-    const entryDraft = createState();
+    // An existing entry keeps its AI Assistant chat where it is
+    const entryDraft = createState({ originalEntry: { subPath: 'hello' } });
     const savedEntry = { subPath: 'hello' };
 
     vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ (savedEntry));
@@ -74,6 +80,7 @@ describe('saveEntryDraftFlow()', () => {
       next: 'close',
     });
     expect(awaitPendingFieldUpdates).toHaveBeenCalled();
+    expect(moveChat).not.toHaveBeenCalled();
     expect(saveEntry).toHaveBeenCalledWith({
       draft: entryDraft.current,
       skipCI: true,
@@ -144,12 +151,19 @@ describe('saveEntryDraftFlow()', () => {
     }
   });
 
-  test('gives the path of a new entry', async () => {
+  test('moves the AI Assistant chat along with an entry whose path has changed', async () => {
+    vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ ({ subPath: 'hi' }));
+    await saveEntryDraftFlow(getArgs(createState({ originalEntry: { subPath: 'hello' } })));
+    expect(moveChat).toHaveBeenCalledExactlyOnceWith(['posts', 'hello'], ['posts', 'hi']);
+  });
+
+  test('gives the path of a new entry, and moves its AI Assistant chat to it', async () => {
     vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ ({ subPath: 'a b/c' }));
 
-    expect(await saveEntryDraftFlow(getArgs(createState({ isNew: true })))).toMatchObject({
-      path: '/collections/posts/entries/a%20b/c',
-    });
+    expect(await saveEntryDraftFlow(getArgs(createState({ isNew: true, id: 'd1' })))).toMatchObject(
+      { path: '/collections/posts/entries/a%20b/c' },
+    );
+    expect(moveChat).toHaveBeenCalledWith(['posts', '?_draft=d1'], ['posts', 'a b/c']);
     expect(
       await saveEntryDraftFlow(
         getArgs(createState({ isNew: true, collectionFile: { name: 'about' } })),

@@ -2,14 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { builtInAiServices, getAiServices } from '$lib/services/integrations/ai';
 
-import {
-  getSelectedSeoModel,
-  getSelectedSeoModelOptionValue,
-  getSeoModelOptionGroups,
-  requestSeoApiKey,
-  selectSeoModel,
-  seoApiKeyRequest,
-} from './seo-model';
+import { seoModelPreference } from './seo-model';
 
 const { mockPrefs } = vi.hoisted(() => ({ mockPrefs: /** @type {Record<string, any>} */ ({}) }));
 
@@ -35,7 +28,7 @@ const customService = /** @type {any} */ ({
  * @returns {string[]} IDs.
  */
 const getSelectedIds = () => {
-  const { service, model } = getSelectedSeoModel();
+  const { service, model } = seoModelPreference.getSelected();
 
   return [service.serviceId, model.id];
 };
@@ -45,7 +38,7 @@ describe('AI models for SEO', () => {
     Object.keys(mockPrefs).forEach((key) => {
       delete mockPrefs[key];
     });
-    seoApiKeyRequest.current = undefined;
+    seoModelPreference.apiKeyRequest.current = undefined;
     vi.mocked(getAiServices).mockReturnValue({
       ...builtInAiServices,
       [customService.serviceId]: customService,
@@ -53,7 +46,7 @@ describe('AI models for SEO', () => {
   });
 
   it('should list every model', () => {
-    const groups = getSeoModelOptionGroups();
+    const groups = seoModelPreference.getOptionGroups();
 
     expect(groups.map(({ label }) => label)).toEqual([
       'Anthropic',
@@ -76,30 +69,39 @@ describe('AI models for SEO', () => {
   it('should use the selected model, apart from the one for images', () => {
     mockPrefs.apiKeys = { openai: 'key' };
     mockPrefs.defaultVisionModel = 'claude-opus-5-5';
-    selectSeoModel('["anthropic","claude-opus-5-5"]');
+    seoModelPreference.select('["anthropic","claude-opus-5-5"]');
     expect(mockPrefs.defaultVisionModel).toBe('claude-opus-5-5');
     expect(getSelectedIds()).toEqual(['anthropic', 'claude-opus-5-5']);
-    expect(getSelectedSeoModelOptionValue()).toBe('["anthropic","claude-opus-5-5"]');
+    expect(seoModelPreference.getSelectedOptionValue()).toBe('["anthropic","claude-opus-5-5"]');
 
     // Replaced by a newer version
-    selectSeoModel('["anthropic","claude-sonnet-4-0"]');
+    seoModelPreference.select('["anthropic","claude-sonnet-4-0"]');
     expect(getSelectedIds()).toEqual(['anthropic', 'claude-sonnet-5-5']);
   });
 
   it('should ask for an API key only if there’s none', async () => {
     mockPrefs.apiKeys = { anthropic: 'key' };
-    expect(await requestSeoApiKey()).toBe('key');
+    expect((await seoModelPreference.request())?.apiKey).toBe('key');
 
     mockPrefs.apiKeys = {};
-    selectSeoModel(JSON.stringify([customService.serviceId, 'text']));
-    expect(await requestSeoApiKey()).toBe('');
-    expect(seoApiKeyRequest.current).toBeUndefined();
+    seoModelPreference.select(JSON.stringify([customService.serviceId, 'text']));
+    expect((await seoModelPreference.request())?.apiKey).toBe('');
+    expect(seoModelPreference.apiKeyRequest.current).toBeUndefined();
 
-    selectSeoModel('["openai","gpt-6-luna"]');
+    seoModelPreference.select('["openai","gpt-6-luna"]');
 
-    const promise = requestSeoApiKey();
+    const promise = seoModelPreference.request();
 
-    seoApiKeyRequest.current?.respond('new');
-    expect(await promise).toBe('new');
+    seoModelPreference.apiKeyRequest.current?.respond('new');
+    expect(await promise).toMatchObject({
+      service: { serviceId: 'openai' },
+      model: { id: 'gpt-6-luna' },
+      apiKey: 'new',
+    });
+
+    const cancelled = seoModelPreference.request();
+
+    seoModelPreference.apiKeyRequest.current?.respond(undefined);
+    expect(await cancelled).toBeUndefined();
   });
 });

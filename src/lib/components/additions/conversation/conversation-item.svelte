@@ -8,10 +8,10 @@
 
   import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import Avatar from '$lib/components/common/avatar.svelte';
-  import { renderCommentBody } from '$lib/services/additions/comment-body';
   import { removeComment, updateComment } from '$lib/services/additions/conversation.svelte';
   import { TaskRunner } from '$lib/services/additions/task.svelte';
   import { formatRecentDateTime } from '$lib/services/utils/date';
+  import { renderSafeMarkdown } from '$lib/services/utils/safe-markdown';
 
   /**
    * @import { ConversationItem } from '$lib/types/private';
@@ -125,7 +125,7 @@
     </div>
   {:else}
     <div role="none" class="body">
-      {@html renderCommentBody(item.body)}
+      {@html renderSafeMarkdown(item.body)}
     </div>
   {/if}
   <ErrorMessage message={runner.error} />

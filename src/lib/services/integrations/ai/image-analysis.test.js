@@ -1,7 +1,7 @@
 import { locale } from '@sveltia/i18n';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getSelectedVisionModel, requestVisionApiKey } from '$lib/services/integrations/ai/vision';
+import { visionModelPreference } from '$lib/services/integrations/ai/vision';
 import { transformImage } from '$lib/services/utils/media/image/transform';
 
 import { analyzeImage } from './image-analysis';
@@ -12,8 +12,7 @@ const { analyzeImageWithAi, load } = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/services/integrations/ai/vision', () => ({
-  getSelectedVisionModel: vi.fn(),
-  requestVisionApiKey: vi.fn(),
+  visionModelPreference: { request: vi.fn() },
 }));
 vi.mock('$lib/services/integrations/ai/chunk', () => ({
   aiServices: { load },
@@ -29,9 +28,8 @@ describe('analyzeImage()', () => {
     load.mockResolvedValue({ analyzeImageWithAi });
     locale.set('fr');
     getImage.mockResolvedValue(blob);
-    vi.mocked(requestVisionApiKey).mockResolvedValue('key');
-    vi.mocked(getSelectedVisionModel).mockReturnValue(
-      /** @type {any} */ ({ service: 'service', model: 'model' }),
+    vi.mocked(visionModelPreference.request).mockResolvedValue(
+      /** @type {any} */ ({ service: 'service', model: 'model', apiKey: 'key' }),
     );
     vi.mocked(transformImage).mockResolvedValue(new Blob(['b'], { type: 'image/webp' }));
     vi.stubGlobal(
@@ -87,7 +85,7 @@ describe('analyzeImage()', () => {
   });
 
   it('should do nothing when no API key is given', async () => {
-    vi.mocked(requestVisionApiKey).mockResolvedValue(undefined);
+    vi.mocked(visionModelPreference.request).mockResolvedValue(undefined);
 
     expect(await analyzeImage(getImage, { property: 'focus' })).toBeUndefined();
     expect(getImage).not.toHaveBeenCalled();

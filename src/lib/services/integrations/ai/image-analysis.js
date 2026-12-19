@@ -2,7 +2,7 @@ import { encodeBase64 } from '@sveltia/utils/file';
 
 import { aiServices } from '$lib/services/integrations/ai/chunk';
 import { getLanguageName } from '$lib/services/integrations/ai/language';
-import { getSelectedVisionModel, requestVisionApiKey } from '$lib/services/integrations/ai/vision';
+import { visionModelPreference } from '$lib/services/integrations/ai/vision';
 import { transformImage } from '$lib/services/utils/media/image/transform';
 
 /**
@@ -50,23 +50,31 @@ import { transformImage } from '$lib/services/utils/media/image/transform';
  */
 
 /**
- * Options to convert an image before it’s sent. It’s plenty to tell what’s in it, and small enough
- * for no service to scale it down further, which would shift the coordinates a model gives in
- * pixels. WebP keeps the transparency of a logo, which would otherwise be drawn on black.
+ * Options to convert an image before it’s sent. WebP keeps the transparency of a logo, which would
+ * otherwise be drawn on black.
  * @type {InternalImageTransformationOptions}
- * @see https://platform.claude.com/docs/en/build-with-claude/vision-coordinates
  */
-const IMAGE_OPTIONS = { format: 'webp', quality: 85, width: 1024, height: 1024, nativeOnly: true };
+const IMAGE_OPTIONS = { format: 'webp', quality: 85, nativeOnly: true };
 
 /**
  * Convert an image to what’s sent to an AI service. The metadata of the file, such as the location
  * of a photo, isn’t included.
  * @param {Blob} blob Image.
+ * @param {object} [options] Options.
+ * @param {number} [options.maxSize] Maximum width and height in pixels. The default is plenty to
+ * tell what’s in the image, and small enough for no service to scale it down further, which would
+ * shift the coordinates a model gives in pixels.
  * @returns {Promise<AnalyzedImage>} Image.
  * @throws {Error} If the browser can’t decode the image.
+ * @see https://platform.claude.com/docs/en/build-with-claude/vision-coordinates
  */
-const prepareImage = async (blob) => {
-  const newBlob = await transformImage(blob, IMAGE_OPTIONS);
+export const prepareImage = async (blob, { maxSize = 1024 } = {}) => {
+  const newBlob = await transformImage(blob, {
+    ...IMAGE_OPTIONS,
+    width: maxSize,
+    height: maxSize,
+  });
+
   const bitmap = await createImageBitmap(newBlob);
   const { width, height } = bitmap;
 
@@ -85,9 +93,9 @@ const prepareImage = async (blob) => {
  * @throws {Error} If the image can’t be retrieved or the request fails.
  */
 export const analyzeImage = async (getImage, request) => {
-  const apiKey = await requestVisionApiKey();
+  const selection = await visionModelPreference.request();
 
-  if (apiKey === undefined) {
+  if (!selection) {
     return undefined;
   }
 
@@ -95,18 +103,13 @@ export const analyzeImage = async (getImage, request) => {
     'locales' in r ? r.locales : [],
   );
 
-  // The user may have selected another model along with the key
-  const { service, model } = getSelectedVisionModel();
-
   const [image, { analyzeImageWithAi }] = await Promise.all([
     getImage().then(prepareImage),
     aiServices.load(),
   ]);
 
   return analyzeImageWithAi({
-    service,
-    model,
-    apiKey,
+    ...selection,
     image,
     request,
     languages: Object.fromEntries(locales.map((locale) => [locale, getLanguageName(locale)])),

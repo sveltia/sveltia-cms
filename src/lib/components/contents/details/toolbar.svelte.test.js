@@ -1898,6 +1898,7 @@ describe('Toolbar', () => {
         'History',
         'Slug',
         'Backlinks',
+        'AI Assistant',
         'Duplicate',
         'Discard',
         'Delete',

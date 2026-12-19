@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { assistantModelPreference } from '$lib/services/contents/editor/assistant/model';
 import { seoModelPreference } from '$lib/services/integrations/ai/seo-model';
 import { visionModelPreference } from '$lib/services/integrations/ai/vision';
 import { prefs } from '$lib/services/user/prefs.svelte';
@@ -66,6 +67,27 @@ describe('ModelApiKeyDialog', () => {
     await page.getByRole('option', { name: 'DeepSeek V4 Pro' }).click();
     await expect.poll(() => prefs.defaultSeoModel).toBe('deepseek-v4-pro');
     expect(prefs.defaultVisionModel).toBeUndefined();
+  });
+
+  test('can have a title of its own, and is cancelled if it’s removed while open', async () => {
+    const { unmount } = await render(ModelApiKeyDialog, {
+      preference: assistantModelPreference,
+      strKeyPrefix: 'entry_sidebar.assistant',
+      title: 'AI Assistant',
+    });
+
+    const dialog = page.getByRole('alertdialog', { name: 'AI Assistant' });
+
+    // Not the one the other tests share, which is also called as their dialogs are removed
+    const respondToAssistant = vi.fn(() => {
+      assistantModelPreference.apiKeyRequest.current = undefined;
+    });
+
+    assistantModelPreference.apiKeyRequest.current = { respond: respondToAssistant };
+    await expect.element(dialog).toMatchTextContent('to chat with the AI model about your entries');
+    await expect.element(dialog.getByRole('combobox', { name: 'Select Model' })).toBeVisible();
+    await unmount();
+    expect(respondToAssistant).toHaveBeenCalledExactlyOnceWith(undefined);
   });
 
   test('can be cancelled', async () => {

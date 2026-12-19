@@ -2,20 +2,14 @@ import { beforeEach, describe, expect, test } from 'vitest';
 
 import { prefs } from '$lib/services/user/prefs.svelte';
 
-import {
-  getAiImageServices,
-  getImageModelOptionGroups,
-  getSelectedImageModel,
-  getSelectedImageModelOptionValue,
-  selectImageModel,
-} from './image-models';
+import { imageModelPreference } from './image-models';
 
 /**
  * Get the IDs of the selected service and model.
  * @returns {string[]} IDs.
  */
 const getSelectedIds = () => {
-  const { service, model } = getSelectedImageModel();
+  const { service, model } = imageModelPreference.getSelected();
 
   return [service.serviceId, model.id];
 };
@@ -27,10 +21,6 @@ describe('image models', () => {
     prefs.defaultImageModel = undefined;
   });
 
-  test('lists the services that can generate an image', () => {
-    expect(getAiImageServices().map(({ serviceId }) => serviceId)).toEqual(['google-ai', 'openai']);
-  });
-
   test('selects a service the user has an API key for by default', () => {
     expect(getSelectedIds()).toEqual(['google-ai', 'gemini-3.1-flash-lite-image']);
     prefs.apiKeys = { openai: 'sk-test' };
@@ -39,13 +29,15 @@ describe('image models', () => {
 
   test('remembers the model picked by the user', () => {
     prefs.apiKeys = { openai: 'sk-test' };
-    selectImageModel('["google-ai","gemini-nano-banana-3"]');
+    imageModelPreference.select('["google-ai","gemini-nano-banana-3"]');
     expect(getSelectedIds()).toEqual(['google-ai', 'gemini-nano-banana-3']);
-    expect(getSelectedImageModelOptionValue()).toBe('["google-ai","gemini-nano-banana-3"]');
+    expect(imageModelPreference.getSelectedOptionValue()).toBe(
+      '["google-ai","gemini-nano-banana-3"]',
+    );
   });
 
   test('lists the models of each service', () => {
-    const groups = getImageModelOptionGroups();
+    const groups = imageModelPreference.getOptionGroups();
 
     expect(groups.map(({ label }) => label)).toEqual(['Google', 'OpenAI']);
     expect(groups[1].options[0]).toEqual({

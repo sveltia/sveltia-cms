@@ -25,6 +25,7 @@ import { getDefaultValues } from '$lib/services/contents/draft/defaults';
 import { latestDraft } from '$lib/services/contents/draft/state.svelte';
 import { resetCustomFieldValidation } from '$lib/services/contents/draft/validate/custom-fields';
 import { createState, getSnapshot } from '$lib/services/utils/state.svelte';
+import { isNonEmptyString } from '$lib/services/utils/string';
 import { isPendingDeletion } from '$lib/services/workflow';
 
 /**
@@ -38,6 +39,7 @@ import { isPendingDeletion } from '$lib/services/workflow';
  * LocaleExpanderMap,
  * LocaleSlugMap,
  * } from '$lib/types/private';
+ * @import { EditorOptions } from '$lib/types/public';
  */
 
 /**
@@ -210,19 +212,26 @@ export const buildDraft = ({
   const indexFile = isIndexFile ? getIndexFile(collection) : undefined;
   const fields = getEntryFields({ collection, collectionFile, isIndexFile });
 
-  const canPreview =
-    indexFile?.editor?.preview ??
-    collectionFile?.editor?.preview ??
-    collection.editor?.preview ??
-    cmsConfig.current?.editor?.preview ??
+  /**
+   * Get an editor option from the most specific configuration that sets it: the index file, the
+   * collection file, the collection, or else the whole site.
+   * @param {keyof EditorOptions} key Option name.
+   * @returns {any} Value. Default: `true`.
+   */
+  const getEditorOption = (key) =>
+    indexFile?.editor?.[key] ??
+    collectionFile?.editor?.[key] ??
+    collection.editor?.[key] ??
+    cmsConfig.current?.editor?.[key] ??
     true;
 
-  const canShowSecondPane =
-    indexFile?.editor?.second_pane ??
-    collectionFile?.editor?.second_pane ??
-    collection.editor?.second_pane ??
-    cmsConfig.current?.editor?.second_pane ??
-    true;
+  const canPreview = getEditorOption('preview');
+  const canShowSecondPane = getEditorOption('second_pane');
+  const canUseAssistant = getEditorOption('assistant') !== false;
+
+  const assistantInstructions = [cmsConfig.current, collection, collectionFile, indexFile]
+    .map((config) => /** @type {any} */ (config?.editor?.assistant)?.instructions)
+    .filter(isNonEmptyString);
 
   const {
     allLocales,
@@ -291,6 +300,8 @@ export const buildDraft = ({
       isIndexFile,
       canPreview,
       canShowSecondPane,
+      canUseAssistant,
+      assistantInstructions,
       collectionName,
       collection,
       fileName,
