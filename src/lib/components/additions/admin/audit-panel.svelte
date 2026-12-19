@@ -13,6 +13,7 @@
     fetchAuditEvents,
     getAuditActorLabel,
     getAuditDetails,
+    getAuditTargetLabel,
   } from '$lib/services/additions/audit';
   import { TaskRunner } from '$lib/services/additions/task.svelte';
   import { formatDate } from '$lib/services/utils/date';
@@ -103,7 +104,7 @@
           </td>
           <td>{getAuditActorLabel(event)}</td>
           <td class="code">{event.action}</td>
-          <td class="code">{event.target ?? ''}</td>
+          <td class="code">{getAuditTargetLabel(event)}</td>
           <td class="code details">{getAuditDetails(event)}</td>
         </tr>
       {/each}

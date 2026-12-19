@@ -10,6 +10,8 @@ import { fetchWithSession } from '$lib/services/additions/session-api';
  * deleted since.
  * @property {string} action What happened, e.g. `user.update`.
  * @property {string | null} target What it happened to, e.g. a user ID.
+ * @property {string | null} [target_username] Username of the target, if it’s a user who still
+ * exists. Missing from releases of the service that don’t give it.
  * @property {Record<string, any> | null} meta Extra details.
  */
 
@@ -45,3 +47,12 @@ export const getAuditActorLabel = ({ actor }) => actor?.username ?? actor?.id ??
  */
 export const getAuditDetails = ({ meta }) =>
   meta && Object.keys(meta).length ? JSON.stringify(meta) : '';
+
+/**
+ * Get what to show for what an event happened to.
+ * @param {AuditEvent} event Event.
+ * @returns {string} Username of a user, otherwise the target as recorded, or an empty string if
+ * there’s none.
+ */
+export const getAuditTargetLabel = ({ target, target_username: username }) =>
+  username ?? target ?? '';

@@ -4,6 +4,7 @@ import {
   fetchAuditEvents,
   getAuditActorLabel,
   getAuditDetails,
+  getAuditTargetLabel,
 } from '$lib/services/additions/audit';
 import { fetchWithSession } from '$lib/services/additions/session-api';
 
@@ -53,5 +54,16 @@ describe('getAuditDetails', () => {
     expect(getAuditDetails(createEvent({ meta: { reason: 'x' } }))).toBe('{"reason":"x"}');
     expect(getAuditDetails(createEvent({ meta: {} }))).toBe('');
     expect(getAuditDetails(createEvent())).toBe('');
+  });
+});
+
+describe('getAuditTargetLabel', () => {
+  test('returns the username of a user, otherwise the target, or nothing', () => {
+    expect(getAuditTargetLabel(createEvent({ target: 'u1', target_username: 'kohei' }))).toBe(
+      'kohei',
+    );
+    expect(getAuditTargetLabel(createEvent({ target: 'u1', target_username: null }))).toBe('u1');
+    expect(getAuditTargetLabel(createEvent({ target: 'u1' }))).toBe('u1');
+    expect(getAuditTargetLabel(createEvent())).toBe('');
   });
 });
