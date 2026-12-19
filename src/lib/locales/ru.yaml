@@ -128,7 +128,7 @@ loading_site_data_error: При загрузке данных сайта про�
 # saying what has failed, such as “Couldn’t delete the entry. Please try again.”
 connection_error:
   # The browser has no network connection
-  offline: Нет подключения к сети. Проверьте подключение к интернету.
+  offline: Вы не в сети. Проверьте подключение к интернету.
   # The browser is online, but the server didn’t answer
   unreachable: Не удалось подключиться к серверу. Проверьте подключение к интернету.
 # Button shown along with the Try Again button, to sign in some other way
@@ -198,7 +198,7 @@ repository_empty: В репозитории «{$repo}» нет веток.
 # {$repo} is the repository identifier, and {$branch} is the configured branch name
 branch_not_found: В репозитории «{$repo}» нет ветки «{$branch}».
 # {$repo} is the repository identifier, and {$dir} is the configured root directory
-root_dir_not_found: Корневой каталог «{$dir}» не существует в репозитории «{$repo}».
+root_dir_not_found: В репозитории «{$repo}» нет корневой папки «{$dir}».
 
 # General errors
 # Fallback error dialog title for unexpected errors
@@ -281,7 +281,7 @@ additions:
     send_again: Отправить ещё раз
     back: Назад ко входу
     # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
-    use_password: Войти с паролем
+    use_password: Войти по паролю
     email: Эл. почта
     email_description: Введите свой адрес эл. почты, и на него будет отправлена ссылка для входа.
     other_browser: Эта ссылка для входа здесь не работает. Откройте её в браузере, в котором вы её запросили, или введите там код из письма. Можно также запросить новую ссылку.
@@ -307,7 +307,7 @@ additions:
     continue: Продолжить
     back: Назад ко входу
     admin_title: Учётная запись администратора
-    admin_create_description: Создайте первую учётную запись администратора. С ней вы будете входить и управлять другими пользователями.
+    admin_create_description: Создайте первую учётную запись администратора. Под ней вы будете входить в систему и управлять другими пользователями.
     admin_reset_description: Учётная запись администратора уже существует. Чтобы восстановить доступ, сбросьте здесь пароль администратора или создайте ещё одного.
     admin_saved: Учётная запись администратора готова. Войдите с только что введённым паролем.
     create_admin: Создать администратора
@@ -349,10 +349,10 @@ additions:
     admin_exists: Учётная запись администратора существует.
     reset_admin_password: Сбросить пароль администратора
     setup_complete: Настройка завершена. Войдите с учётной записью администратора, чтобы управлять пользователями и настройками. Вы можете вернуться сюда с секретом администратора в любое время.
-    manage_sites: Управление другими сайтами
+    manage_sites: Управлять другими сайтами
     back_to_setup: Назад
     sites_title: Другие сайты
-    sites_description: Этот сервис может обслуживать и другие сайты, у каждого из которых свои пользователи, настройки и приложение GitHub App. Укажите URL сервиса в параметре «base_url» конфигурации CMS сайта, а затем настройте сайт там с помощью секрета администратора.
+    sites_description: Этот сервис может обслуживать и другие сайты, у каждого из которых свои пользователи, настройки и приложение GitHub App. Укажите в параметре «base_url» конфигурации CMS сайта его URL в этом сервисе, а затем настройте сайт там с помощью секрета администратора.
     no_sites: Других сайтов пока нет.
     site_id: Идентификатор сайта
     site_id_description: От 1 до 32 строчных латинских букв, цифр и дефисов, например «acme». Он отображается в URL сайта и не может быть изменён.
@@ -386,15 +386,15 @@ additions:
     being_edited: '{$name} редактирует эту запись с {$time}, поэтому вы можете только просматривать её.'
     being_edited_by_you: Вы редактируете эту запись в другой вкладке, поэтому здесь её можно только просматривать.
     # {$name} is the name of the person who took over the entry
-    taken_over: '{$name} перехватил(а) редактирование этой записи, поэтому теперь вы можете только просматривать её.'
+    taken_over: Эту запись теперь редактирует {$name}, поэтому вы можете только просматривать её.
     take_over: Перехватить
     unavailable: Блокировки записей недоступны, поэтому кто-то другой может одновременно редактировать эту запись.
     # {$name} is the name of the person editing the entry
     being_edited_by_x: 'Редактирует: {$name}'
     # {$names} is a list of the other people who have the entry open in the editor
-    also_open_by_x: 'Также открыта у: {$names}'
+    also_open_by_x: 'Также открыли: {$names}'
     # {$names} is a list of the people who have the entry open, besides anyone editing it
-    open_by_x: 'Открыта у: {$names}'
+    open_by_x: 'Открыли: {$names}'
   users:
     title: Пользователи
     add_user: Добавить пользователя
@@ -446,7 +446,7 @@ additions:
     copy_username: Копировать имя пользователя
     copy_password: Копировать пароль
     # {$name} is the user’s name
-    email_credentials: 'Отправить письмо: {$name}'
+    email_credentials: Отправить письмо пользователю {$name}
     # The emails the admin sends from their own email app, with the sign-in details: `new` to a user
     # who has just been added, `reset` to one whose password has been reset. Each line is a string of
     # its own, as line breaks aren’t kept in these files
@@ -484,8 +484,8 @@ additions:
     # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
     account_required: '{$name} может входить только через {$service}, поэтому имя пользователя {$service} нельзя удалить. Сначала сбросьте пароль, чтобы выдать пароль для входа.'
     email_only: Вход по ссылке, отправленной по эл. почте
-    email_only_description: Пользователь вводит свой адрес эл. почты на странице входа и получает ссылку, временный пароль не нужен. Выдать пароль можно позже с помощью кнопки «Сбросить пароль».
-    adopt: Принять учётную запись
+    email_only_description: Пользователь вводит свой адрес эл. почты на странице входа и получает ссылку, временный пароль не выдаётся. Выдать пароль можно и позже с помощью пункта «Сбросить пароль».
+    adopt: Взять учётную запись под управление
     sign_in:
       # {$service} is the Git host, e.g. GitHub
       provider: Разрешить вход через {$service}
@@ -530,18 +530,18 @@ additions:
       test_email_unsaved: Сохраните настройки входа перед отправкой тестового письма.
       rules: Правила регистрации
       # {$service} is the Git host, e.g. GitHub
-      provider_rules_description: Участники указанной организации {$service} могут входить без предварительного добавления. Их учётные записи получают выбранную вами роль и отключаются, если участник покидает организацию, если только вы не примете такую учётную запись.
+      provider_rules_description: Участники указанной организации {$service} могут входить без предварительного добавления. Их учётные записи получают выбранную вами роль и отключаются при выходе участника из организации, если только вы не возьмёте такую учётную запись под управление.
       # {$service} is the Git host, e.g. GitHub
       provider_org: Организация {$service}
       # {$service} is the Git host that calls its organizations groups, i.e. GitLab
-      provider_group_rules_description: Участники указанной группы {$service} могут входить без предварительного добавления. Их учётные записи получают выбранную вами роль и отключаются, если участник покидает группу, если только вы не примете такую учётную запись.
+      provider_group_rules_description: Участники указанной группы {$service} могут входить без предварительного добавления. Их учётные записи получают выбранную вами роль и отключаются при выходе участника из группы, если только вы не возьмёте такую учётную запись под управление.
       # {$service} is the Git host that calls its organizations groups, i.e. GitLab
       provider_group: Группа {$service}
       add_rule: Добавить правило
       # {$org} is the name of an organization on the Git host
-      remove_rule: Удалить правило для {$org}
+      remove_rule: Убрать правило для {$org}
       # For a rule whose organization hasn’t been entered yet
-      remove_empty_rule: Удалить правило
+      remove_empty_rule: Убрать правило
       # Shown under a sign-up rule for an organization whose members the service sees only some of, as
       # its bot isn’t a member of it
       rule_public_members_only: По этому правилу могут зарегистрироваться только участники, чьё членство в этой организации является публичным, так как бот редактора не состоит в ней. Добавьте бота в организацию, чтобы впустить всех участников.
@@ -578,7 +578,7 @@ additions:
       app_settings: Открыть настройки приложения
       upload_private_key: Загрузить закрытый ключ
       replace_private_key: Заменить закрытый ключ
-      private_key_summary: Сервис использует закрытый ключ приложения для доступа к репозиторию на GitHub. Замените его, если он мог быть раскрыт.
+      private_key_summary: Сервис использует закрытый ключ приложения для доступа к репозиторию на GitHub. Замените его, если он мог быть скомпрометирован.
       private_key_replaced: Закрытый ключ заменён.
       commit_author: Автор коммитов
       commit_author_description: Выберите, кто будет указан автором изменений, сохранённых в CMS. GitHub подписывает только коммиты, автором которых является приложение, поэтому выберите приложение, если набор правил требует подписанных коммитов. Для других пользователей изменение вступит в силу в течение часа.
@@ -618,7 +618,7 @@ additions:
       token_statuses:
         credentials_missing: Токены были утеряны при замене секрета администратора. Введите их снова ниже.
         credentials_rejected: GitLab не принимает один из токенов, например потому что он был отозван, истёк или потерял свою роль. Введите токены снова ниже.
-      remove_oauth: Удалить OAuth-приложение
+      remove_oauth: Убрать OAuth-приложение
       replace: Заменить подключение
       replaced: Подключение заменено.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
@@ -628,7 +628,7 @@ additions:
     save: Сохранить учётные данные
     saved: Учётные данные сохранены.
     # {$service} is the service name, e.g. DeepL
-    invalid_key: Ключ API для {$service} выглядит неправильно.
+    invalid_key: Похоже, ключ API для {$service} указан неверно.
   # Administration section for the audit log of Sveltia CMS Additions
   audit:
     title: Журнал аудита
@@ -765,7 +765,7 @@ additions:
     dialog_description: Запись будет опубликована в выбранное время, даже если CMS ни у кого не открыта. Если до этого её сохранят снова, будет использована новая версия.
     deletion_dialog_title: Запланировать удаление
     deletion_dialog_description: Запись будет удалена в выбранное время, даже если CMS ни у кого не открыта.
-    deletion_no_hooks: Обработчики событий отмены публикации не выполняются при удалении по расписанию.
+    deletion_no_hooks: Обработчики событий снятия с публикации не выполняются при удалении по расписанию.
     publish_at: Время публикации
     time_in_past: Выберите время в будущем.
     # {$field} is the label of the entry’s date field
@@ -786,12 +786,12 @@ additions:
     state:
       scheduled: Запланировано
       outdated: Расписание устарело
-      failed: Ошибка выполнения по расписанию
+      failed: Сбой расписания
       held: Расписание приостановлено
       deletion_scheduled: Удаление запланировано
     outdated_description: Запись изменилась после того, как была запланирована. Запланируйте её снова, чтобы опубликовать эту версию.
     failed_description: Не удалось опубликовать запись по расписанию. Запланируйте её снова или опубликуйте сейчас.
-    held_description: Запись не была опубликована, так как запланировавший это пользователь больше не может публиковать записи. Запланируйте её снова или опубликуйте сейчас.
+    held_description: Запись не была опубликована, так как пользователь, который её запланировал, больше не может публиковать записи. Запланируйте её снова или опубликуйте сейчас.
     deletion_outdated_description: Удаление изменилось после того, как было запланировано. Запланируйте его снова, чтобы выполнить эту версию.
     deletion_failed_description: Не удалось выполнить удаление по расписанию. Запланируйте его снова или удалите запись сейчас.
     deletion_held_description: Удаление не было выполнено, так как запланировавший его пользователь больше не может удалять записи. Запланируйте его снова или удалите запись сейчас.
@@ -812,7 +812,7 @@ working_in_demo_mode: Демо-режим
 # seeded with sample content and the changes are only stored in the browser
 demo_welcome:
   title: Добро пожаловать в демо Sveltia CMS
-  description: Не стесняйтесь изучать CMS и редактировать примеры содержимого. Ваши изменения сохраняются только в этом браузере. Ничего не публикуется в интернете, и никто другой их не увидит.
+  description: Изучайте CMS и свободно редактируйте примеры содержимого. Ваши изменения сохраняются только в этом браузере. Ничего не публикуется в интернете, и никто другой их не увидит.
   reset_hint: Чтобы начать заново с исходным содержимым, выберите «Удалить все данные» в разделе «Настройки» > «Управление данными».
   button_label: Начать
 
@@ -872,7 +872,7 @@ local_git_skip_reasons:
     revert: Выполняется отмена коммита (revert). Завершите её командой git revert --continue или отмените командой git revert --abort.
     am: Выполняется применение патчей с помощью git am. Завершите его командой git am --continue или отмените командой git am --abort.
     conflict: В некоторых файлах есть конфликты. Сначала разрешите их и добавьте результаты в индекс.
-  detached_head: Ни одна ветка не извлечена.
+  detached_head: Нет активной ветки (checkout).
   staged_changes: В индексе есть другие изменения, подготовленные к коммиту. Сначала зафиксируйте их или уберите из индекса.
   # {$path} is the file path
   lfs: '{$path} отслеживается с помощью Git LFS, в который CMS не может делать коммиты.'
@@ -1321,7 +1321,7 @@ image_creation:
     # Button to switch to another camera connected to a computer
     switch: Сменить камеру
     error:
-      denied: CMS не разрешено использовать камеру. Разрешите это в настройках браузера или устройства и попробуйте ещё раз.
+      denied: CMS не разрешено использовать камеру. Разрешите доступ к камере в настройках браузера или устройства и попробуйте ещё раз.
       not_found: Камера не найдена. Подключите камеру и попробуйте ещё раз.
       in_use: Не удалось запустить камеру. Возможно, её использует другое приложение.
       failed: Не удалось сделать фото. Попробуйте ещё раз.
@@ -1332,8 +1332,8 @@ image_creation:
     live: Изображение с экрана
     take: Сделать снимок экрана
     error:
-      denied: Браузеру не разрешено захватывать экран. Разрешите это в настройках устройства и попробуйте ещё раз.
-      not_found: Не найдено, что захватить.
+      denied: Браузеру не разрешено захватывать экран. Разрешите захват экрана в настройках устройства и попробуйте ещё раз.
+      not_found: Не найдено ничего, что можно захватить.
       in_use: Не удалось захватить выбранный экран, окно или вкладку. Выберите другой вариант.
       failed: Не удалось сделать снимок экрана. Попробуйте ещё раз.
   # AI panel
@@ -1469,12 +1469,12 @@ move_assets_title: |
 select_asset_move_destination: |
   .input {$count :integer}
   .match $count
-    0    {{ Выберите папку для перемещения. }}
-    1    {{ Выберите папку для перемещения. Запись, использующая ресурсы, также будет обновлена. }}
-    one  {{ Выберите папку для перемещения. {$count} запись, использующая ресурсы, также будет обновлена. }}
-    few  {{ Выберите папку для перемещения. {$count} записи, использующие ресурсы, также будут обновлены. }}
-    many {{ Выберите папку для перемещения. {$count} записей, использующих ресурсы, также будут обновлены. }}
-    *    {{ Выберите папку для перемещения. {$count} записей, использующих ресурсы, также будут обновлены. }}
+    0    {{ Выберите папку назначения. }}
+    1    {{ Выберите папку назначения. Запись, использующая эти ресурсы, также будет обновлена. }}
+    one  {{ Выберите папку назначения. {$count} запись, использующая эти ресурсы, также будет обновлена. }}
+    few  {{ Выберите папку назначения. {$count} записи, использующие эти ресурсы, также будут обновлены. }}
+    many {{ Выберите папку назначения. {$count} записей, использующих эти ресурсы, также будут обновлены. }}
+    *    {{ Выберите папку назначения. {$count} записей, использующих эти ресурсы, также будут обновлены. }}
 # Accessible label of the folder tree in the Move dialog
 asset_move_destination: Папка назначения
 # Shown when the assets being moved are all in the selected folder already
@@ -1738,7 +1738,7 @@ saving_reorder_failed: Не удалось сохранить новый пор�
 # Strings for editing the fields of many entries at once in a table.
 
 # Bulk edit mode: toggle buttons
-bulk_edit_entries: Массовое редактирование записей
+bulk_edit_entries: Редактировать записи массово
 save_bulk_edits: Сохранить массовые изменения
 cancel_bulk_edits: Отменить массовые изменения
 
@@ -1746,10 +1746,10 @@ cancel_bulk_edits: Отменить массовые изменения
 bulk_edit_entry: Запись
 
 # Bulk edit table: label of the table
-bulk_edit_table: Массовый редактор
+bulk_edit_table: Таблица массового редактирования
 
 # Bulk edit table: label of a cell input; {$field} is the field label, {$entry} is the entry title
-bulk_edit_cell: '{$field}: {$entry}'
+bulk_edit_cell: '{$field} — {$entry}'
 
 # Bulk edit status: number of changed fields
 bulk_edit_count: |
@@ -2441,16 +2441,16 @@ entry_sidebar:
     fetch_failed: Не удалось загрузить версию.
     first_revision: Это первая версия записи.
     no_changes: В полях ничего не изменилось.
-    deleted: В этой версии запись не существует.
-    unparsable: Файлы этой версии невозможно прочитать с текущей конфигурацией, поэтому вместо этого сравнивается их текст.
+    deleted: В этой версии записи не существует.
+    unparsable: Файлы этой версии невозможно прочитать при текущей конфигурации, поэтому вместо этого сравнивается их текст.
     # Heading of the values that no field of the current configuration holds
     other_fields: Больше нет в конфигурации
     kept_notice: 'Эти поля были добавлены после этой версии, поэтому при её восстановлении их текущее значение сохранится: {$fields}'
     unconverted_notice: 'Тип этих полей изменился после этой версии, поэтому при её восстановлении их текущее значение сохранится: {$fields}'
     dropped_notice: 'Этих значений сейчас нет ни в одном поле, поэтому при восстановлении версии они будут пропущены: {$fields}'
-    confirm_title: Восстановление версии
+    confirm_title: Восстановить версию
     confirm_message: Восстановление этой версии заменит несохранённые изменения, внесённые вами в запись.
-    restored: Версия восстановлена. Сохраните запись, чтобы закрепить это.
+    restored: Версия восстановлена. Сохраните запись, чтобы не потерять её.
 
   # Backlinks panel: shows entries referencing this entry
   backlinks:
@@ -2522,7 +2522,7 @@ entry_sidebar:
       changed: Это поле с тех пор изменилось.
       unreadable: Некоторые предложенные изменения не удалось прочитать. Попросите ИИ-модель предложить их ещё раз.
       problems:
-        not_editable: Это поле нельзя изменить здесь.
+        not_editable: Это поле здесь изменить нельзя.
         invalid_value: Предложенное значение не подходит для этого поля.
         list_changed: Элемент списка, в котором было это поле, перемещён или удалён.
         partial: Это значение слишком длинное, и ИИ-модель не видела его целиком, поэтому при применении изменения остальная часть будет потеряна.
@@ -2691,7 +2691,7 @@ asset_metadata:
   # Focal point of an image: the part kept in view when the image is cropped
   focal_point: Точка фокуса
   # Shown below the image in the Edit Metadata dialog
-  focal_point_hint: Щёлкните по изображению, чтобы указать часть, которая должна оставаться видимой при обрезке.
+  focal_point_hint: Нажмите на изображение, чтобы указать часть, которая должна оставаться видимой при обрезке.
   focal_point_reset: Вернуть в центр
   # Position of the focal point, read out by screen readers and shown in the asset info panel
   # {$x} and {$y} are percentages from the left and the top of the image
@@ -2716,7 +2716,7 @@ remove_this_item: Убрать этот элемент
 move_up: Переместить вверх
 move_down: Переместить вниз
 # Menu of a list item or file with the extra reorder actions, shown in a list of 3 or more items
-reorder_options: Параметры порядка
+reorder_options: Параметры изменения порядка
 move_to_top: Переместить в начало
 move_to_bottom: Переместить в конец
 # Opens a dialog asking for the position to move a list item to
@@ -2735,7 +2735,7 @@ list_item_value: Значение элемента
 list_item_position: Элемент {$position} из {$count}
 # Message shown in place of a removed List field item or Object field, next to a Restore button
 # that puts it back
-item_removed: Элемент удалён.
+item_removed: Элемент убран.
 
 # Add item button label, also used by the Relation field to create a new entry in the referenced
 # collection, with the collection’s singular label
@@ -2799,19 +2799,19 @@ unselected_option: (Нет)
 # Relation field: creating or editing a referenced entry without leaving the editor
 relation_field:
   # Note shown in the dialog. {$name} is the singular label of the referenced collection
-  save_together_hint: Новый элемент «{$name}» будет сохранён вместе с редактируемой записью.
+  save_together_hint: Новая запись ({$name}) будет сохранена вместе с редактируемой записью.
   # Error shown when the entry couldn’t be prepared. {$name} is the singular label of the collection
-  add_failed: Не удалось добавить элемент «{$name}». Подробности см. в консоли браузера.
+  add_failed: Не удалось добавить запись ({$name}). Подробности см. в консоли браузера.
   # Title of the dialog to edit an entry selected in the field. {$name} is the singular label of the
   # referenced collection
   edit_entry_title: 'Редактирование: {$name}'
   # Note shown in the dialog. {$name} is the singular label of the referenced collection
-  edit_together_hint: Ваши изменения в элементе «{$name}» будут сохранены вместе с редактируемой записью.
+  edit_together_hint: Ваши изменения в записи ({$name}) будут сохранены вместе с редактируемой записью.
   # Error shown when the changes couldn’t be prepared. {$name} is the singular label of the collection
-  edit_failed: Не удалось применить изменения к элементу «{$name}». Подробности см. в консоли браузера.
+  edit_failed: Не удалось применить изменения к записи ({$name}). Подробности см. в консоли браузера.
   # Error shown when the changes would move the entry to another file path, e.g. through a path
   # template using a field. {$name} is the singular label of the collection
-  move_unsupported: Эти изменения переместят элемент «{$name}» в другое расположение, а это можно сделать, только редактируя его отдельно.
+  move_unsupported: Эти изменения переместили бы запись ({$name}) в другое расположение, а это можно сделать, только редактируя её отдельно.
   # Error shown when saving, if someone else has changed an entry edited from the field since. {$name}
   # is the summary of that entry
   edit_conflict: Запись «{$name}» была изменена другим пользователем после того, как вы её отредактировали. Откройте её снова из поля, чтобы сверить свои изменения с последней версией.
@@ -2823,10 +2823,10 @@ relation_field:
   # Warning shown in the editor of an entry that has been edited from a Relation field of another
   # entry, while the changes wait in that entry’s pull request. {$name} is the summary of that
   # entry
-  edited_with_entry: Изменения в этой записи ожидают публикации вместе с «{$name}». Если сохранить её сейчас, оба набора изменений будут объединены при публикации той записи, что может завершиться ошибкой, если они пересекаются.
+  edited_with_entry: Изменения в этой записи ожидают публикации вместе с записью «{$name}». Если сохранить её сейчас, оба набора изменений будут объединены при публикации той записи, что может завершиться ошибкой, если они пересекаются.
   # Warning shown in the dialog when an entry edited from the field has been changed by someone else
   # since. {$name} is the singular label of the collection
-  changed_since_edit: Этот элемент «{$name}» был изменён другим пользователем после того, как вы его отредактировали. Ваши изменения показаны поверх последней версии. Проверьте их перед обновлением.
+  changed_since_edit: Эта запись ({$name}) была изменена другим пользователем после того, как вы её отредактировали. Ваши изменения показаны поверх последней версии. Проверьте их перед обновлением.
 
 # Select Assets dialog
 assets_dialog:
@@ -2883,14 +2883,14 @@ assets_dialog:
   enter_file_url: 'Введите URL файла:'
   enter_image_url: 'Введите URL изображения:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
-  retrieve_url: Получить, если возможно
+  retrieve_url: Попробовать получить
   retrieving_url: Получение…
   retrieve_url_error:
     network: Не удалось получить файл — вероятно, его сервер это не разрешает. Вы всё равно можете вставить URL как есть или скачать файл и выгрузить его.
     http: Сервер вернул ошибку. Проверьте URL и попробуйте ещё раз или вставьте URL как есть.
     image_type: URL не указывает на изображение.
     file_type: URL указывает на веб-страницу, а не на файл.
-    size: Файл превышает ограничение размера.
+    size: Файл превышает максимальный размер.
     timeout: Сервер слишком долго не отвечал. Попробуйте позже или вставьте URL как есть.
 
   # Large file warning dialog
@@ -2910,7 +2910,7 @@ assets_dialog:
     title: Авторство фото
     description: 'По возможности укажите следующее авторство:'
     # {$field} is the label of the Markdown field the credit is added to
-    insert_to_field: Вставить в {$field}
+    insert_to_field: Вставить в поле «{$field}»
     copy_as_markdown: Копировать как Markdown
 
   # Unsaved asset badge
@@ -3145,15 +3145,15 @@ config:
     invalid_repository: Настроенный репозиторий недействителен. Он должен быть в формате «owner/repo».
     # Don’t localize `api_root`
     missing_api_root: Параметр `api_root` не определён. Он обязателен для бэкенда Forgejo.
-    invalid_root_dir: Корневой каталог недействителен. Это должен быть путь внутри репозитория без «..».
-    invalid_root_dir_branch: Корневой каталог нельзя использовать в именах веток режимов публикации `editorial_workflow` и `preview`. Ни одна часть его пути не может начинаться с точки, заканчиваться на «.lock» или содержать пробел или специальный символ, например двоеточие или звёздочку.
+    invalid_root_dir: Корневая папка недействительна. Это должен быть путь внутри репозитория без «..».
+    invalid_root_dir_branch: Корневую папку нельзя использовать в именах веток режимов публикации `editorial_workflow` и `preview`. Ни одна часть её пути не может начинаться с точки, заканчиваться на «.lock» или содержать пробел или специальный символ, например двоеточие или звёздочку.
     # Don’t localize `private_config` and `.sveltia/config.yml`
     invalid_private_config: Параметр `private_config` недействителен. Это должен быть путь к файлу YAML, TOML или JSON внутри репозитория, например `.sveltia/config.yml`.
     # {$path} is the path to the private configuration file; Don’t localize `private_config`
     private_config_not_found: Приватный файл конфигурации «{$path}» не найден. Проверьте параметр `private_config` и наличие у вас доступа к репозиторию.
     # {$path} is the path to the private configuration file
     private_config_parse_failed: Не удалось разобрать приватный файл конфигурации «{$path}».
-    path_outside_root_dir: Путь «{$path}» ведёт за пределы корневого каталога, где CMS не может получить список файлов.
+    path_outside_root_dir: Путь «{$path}» ведёт за пределы корневой папки, где CMS не может получить список файлов.
     oauth_implicit_flow: Настроенный метод аутентификации (implicit flow) не поддерживается в Sveltia CMS. Используйте другой <a>метод аутентификации</a>.
     github_pkce_unsupported: Авторизация PKCE пока не поддерживается из-за ограничений GitHub. Используйте другой <a>метод аутентификации</a>.
     additions_no_base_url: Параметр `base_url` должен содержать URL вашего сервиса Sveltia CMS Additions.
@@ -3172,7 +3172,7 @@ config:
     # {$option} is `media_folder` or `public_folder` and {$tag} is the template tag from the configuration; Don’t localize the template tags. The curly brackets are escaped with backslashes for MessageFormat 2
     global_folder_template_tag: Параметр `{$option}` содержит тег шаблона `{$tag}`, который можно использовать только в параметре коллекции, файла коллекции или поля, где есть запись для его заполнения.
     # {$replacement} is the configured replacement string; Don’t localize `sanitize_replacement`
-    invalid_sanitize_replacement: Параметр `sanitize_replacement` установлен в `{$replacement}`, но содержит символ, который нельзя использовать в слаге, поэтому не может его заменять.
+    invalid_sanitize_replacement: Параметр `sanitize_replacement` установлен в `{$replacement}`, но содержит символ, недопустимый в слаге, поэтому им нельзя заменять такие символы.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: Параметр `{$option}` установлен в `{$url}`, но это должен быть абсолютный URL, начинающийся с `https://` или `http://`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
@@ -3212,10 +3212,10 @@ config:
     # {$extension} is the file extension and {$format} is the configured content format
     file_format_mismatch: Расширение `{$extension}` не соответствует формату `{$format}`.
     # {$name} is the field name from the configuration and {$widget} is its field type
-    front_matter_body_field_not_text: Поле `{$name}` сохраняется как тело под фронтматтером, которое может содержать только текст, а не число, логическое значение, список или объект, как поле `{$widget}`. Используйте тип поля, содержащий текст, или переименуйте поле.
+    front_matter_body_field_not_text: Поле `{$name}` сохраняется как тело под блоком front matter, которое может содержать только текст, а не число, логическое значение, список или объект, как поле `{$widget}`. Используйте тип поля, содержащий текст, или переименуйте поле.
     # {$file} is the file path from the configuration; Don’t localize `file` and `locale`. The curly
     # brackets are escaped with backslashes for MessageFormat 2
-    invalid_collection_data_file: Параметр `file` `{$file}` недействителен. Это должен быть путь к файлу JSON без заполнителя `\{\{locale\}\}`.
+    invalid_collection_data_file: Параметр `file` со значением `{$file}` недействителен. Это должен быть путь к файлу JSON без заполнителя `\{\{locale\}\}`.
     # {$prop} is the option name; Don’t localize `file`
     unsupported_collection_data_file_option: Параметр `{$prop}` не поддерживается в коллекции с параметром `file`.
     # Don’t localize `file`, `publish_mode` and `simple`
@@ -3302,7 +3302,7 @@ config:
     collection_folder_i18n_required: В коллекции должен быть определён параметр `i18n`, если в пути `folder` используется заполнитель `locale`.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
     # curly brackets in the example are escaped with backslashes for MessageFormat 2
-    invalid_collection_folder_locale: Путь `folder` `{$folder}` недействителен. Заполнитель `locale` должен использоваться только один раз как целое имя папки, например `content/\{\{locale\}\}/posts`.
+    invalid_collection_folder_locale: Путь `folder` со значением `{$folder}` недействителен. Заполнитель `locale` должен использоваться только один раз как целое имя папки, например `content/\{\{locale\}\}/posts`.
     # Don’t localize `i18n`, `locale` and `file`
     collection_file_i18n_required: В файле коллекции должен быть определён параметр `i18n`, если в пути `file` используется заполнитель `locale`.
     # Don’t localize `i18n`, `i18n: true` and `i18n: duplicate`
@@ -3476,27 +3476,27 @@ config:
   warning:
     oauth_no_app_id: Идентификатор OAuth-приложения не определён. Пользователи должны предоставить токен доступа для входа.
     # Don’t localize `prefix`
-    site_library_prefix_template: Параметр `prefix` медиатеки содержит теги шаблона, которые поддерживаются только на уровне поля, так как на верхнем уровне нет записи для их заполнения.
+    site_library_prefix_template: Параметр `prefix` медиабиблиотеки содержит теги шаблона, которые поддерживаются только на уровне поля, так как на верхнем уровне нет записи для их заполнения.
     # Don’t localize `folders`, `default` and `false`
-    empty_library_folders: Параметр `folders` медиатеки по умолчанию — пустой список, поэтому ни одна папка репозитория не предлагается. Чтобы отключить хранилище репозитория, вместо этого установите `default` в `false`.
+    empty_library_folders: Параметр `folders` медиабиблиотеки по умолчанию — пустой список, поэтому ни одна папка репозитория не предлагается. Чтобы отключить хранилище репозитория, вместо этого установите `default` в `false`.
     # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
-    invalid_library_folder: Параметр `folders` медиатеки по умолчанию содержит неизвестную папку `{$key}`. Допустимы `field`, `entry`, `file`, `collection`, `global` или `assets:` с последующим именем коллекции ресурсов.
+    invalid_library_folder: Параметр `folders` медиабиблиотеки по умолчанию содержит неизвестную папку `{$key}`. Допустимы `field`, `entry`, `file`, `collection`, `global` или `assets:` с последующим именем коллекции ресурсов.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Параметр `{$prop}` не поддерживается в Sveltia CMS. Он будет проигнорирован.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
-    invalid_theme_option: Параметр `{$option}` установлен в `{$value}`, что нельзя использовать, поэтому применяется значение по умолчанию.
+    invalid_theme_option: Параметр `{$option}` имеет значение `{$value}`, которое нельзя использовать, поэтому применяется значение по умолчанию.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Параметр `stages` в `publish_mode` применяется только к режиму публикации `editorial_workflow`, поэтому с `{$type}` он игнорируется.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
-    ai_provider_api_key_exposed: Параметр `apiKey` провайдера «{$provider}» в `ai_providers` содержит ключ, который может увидеть любой, кто способен прочитать конфигурацию. Он игнорируется. Вместо этого запишите его как входную переменную, например `$\{input:apiKey\}`, и введите ключ в настройках ИИ.
+    ai_provider_api_key_exposed: Параметр `apiKey` провайдера «{$provider}» в параметре `ai_providers` содержит ключ, который виден любому, кто может прочитать конфигурацию. Он игнорируется. Вместо этого запишите его как входную переменную, например `$\{input:apiKey\}`, и введите ключ в настройках ИИ.
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
     ai_provider_no_models: У провайдера «{$provider}» в параметре `ai_providers` нет `models`, поэтому он игнорируется.
     # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
     ai_provider_endpoint_ignored: Параметры `url`, `apiType`, `reasoningEffortFormat` и `requestHeaders` встроенного провайдера `{$vendor}` и его моделей в параметре `ai_providers` игнорируются, поэтому запросы отправляются в собственный API провайдера. Для другой конечной точки, например прокси, используйте провайдера `customendpoint`.
     # Don’t localize `pattern`, `m` and `s`
-    inline_component_multiline_pattern: Параметр `pattern` этого встроенного компонента имеет флаг `m` или `s` либо совпадает с переносами строк, но встроенный компонент сопоставляется только в пределах абзаца.
+    inline_component_multiline_pattern: Параметр `pattern` этого строчного компонента имеет флаг `m` или `s` либо совпадает с переносами строк, но строчный компонент сопоставляется только в пределах абзаца.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
-    single_line_block_item: 'Элемент `{$name}` параметра `{$option}` игнорируется, так как поле с `multiline: false` может содержать только встроенное содержимое.'
+    single_line_block_item: 'Элемент `{$name}` параметра `{$option}` игнорируется, так как поле с `multiline: false` может содержать только строчное содержимое.'
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: Параметр `use_ai` недоступен для свойства `{$name}`. Используйте его с `alt`, `description` или `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3506,7 +3506,7 @@ config:
     # Don’t localize `localize_format` and `format`
     localize_format_without_format: Параметр `localize_format` не действует, так как у поля нет параметра `format` и его значение хранится в формате ISO 8601.
     # {$name} is a template tag like `fields.lines.*.price`; Don’t localize `value`, `*` and `sum()`
-    compute_field_wildcard_without_item: Параметр `value` поля Compute ссылается на `{$name}`, но поле не находится в элементе списка, который обозначает `*`, поэтому ссылка ничего не возвращает. Использовать все элементы списка может только агрегатная функция, например `sum()`.
+    compute_field_wildcard_without_item: Параметр `value` поля Compute ссылается на `{$name}`, но поле не находится в элементе списка, на который указывает `*`, поэтому ссылка ничего не возвращает. Использовать все элементы списка может только агрегатная функция, например `sum()`.
     # {$name} is a template tag like `fields.lines.*.amount`; Don’t localize `value`
     compute_field_self_reference: Параметр `value` поля Compute ссылается на само поле как `{$name}`, поэтому его значение меняется при каждом вычислении и никогда не стабилизируется.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
@@ -3573,7 +3573,7 @@ config_editor:
   file_path: Путь к файлу
   open_file: Открыть
   # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
-  aliases: В «{$path}» используются псевдонимы YAML, которые невозможно сохранить при сохранении отсюда. Вместо этого отредактируйте файл в текстовом редакторе.
+  aliases: В «{$path}» используются псевдонимы YAML, которые будут потеряны при сохранении здесь. Вместо этого отредактируйте файл в текстовом редакторе.
   invalid: Не удаётся прочитать «{$path}» как файл конфигурации. Сначала исправьте файл в текстовом редакторе.
   load_failed: Не удалось открыть «{$path}». Проверьте подключение и попробуйте ещё раз.
   mismatch_git: «{$path}» отличается от конфигурации, которую отдаёт сайт, — возможно, изменение ещё не развёрнуто. Изменения, которые вы вносите здесь, сохраняются поверх версии из репозитория.
@@ -3585,7 +3585,7 @@ config_editor:
   singletons: Одиночные
   # Backend tab
   backend: Бэкенд
-  backend_warning: Эти параметры указывают CMS, какой репозиторий использовать и как входить. Ошибка может лишить всех возможности входа или направить их вход на другой сайт, поэтому меняйте их, только если понимаете, что они делают. На Git-бэкенде конфигурация с изменёнными параметрами бэкенда используется, только когда сайт начнёт её отдавать, вместе со всеми другими изменениями, сохранёнными с ней.
+  backend_warning: Эти параметры указывают CMS, какой репозиторий использовать и как выполнять вход. Ошибка может лишить всех возможности войти или перенаправить вход на другой сайт, поэтому меняйте их, только если понимаете, что они делают. На Git-бэкенде конфигурация с изменёнными параметрами бэкенда начинает использоваться только после того, как сайт начнёт её отдавать, вместе со всеми другими изменениями, сохранёнными с ней.
   edit_backend: Редактировать параметры бэкенда
   edit_backend_confirm: Изменение параметров бэкенда может лишить всех, включая вас, возможности войти в CMS. Всё равно редактировать?
   # Kinds of items in the collection lists
@@ -3631,23 +3631,23 @@ config_editor:
   ungroup_fields: Разгруппировать поля
   ungroup_fields_confirm: Вынести поля из групп? Группы и их параметры будут удалены.
   # {$name} is the field group label or name
-  delete_field_group_confirm: Удалить «{$name}» и поля в ней? Введённые в них значения сохраняются в файлах содержимого.
+  delete_field_group_confirm: Удалить группу «{$name}» вместе с её полями? Введённые в них значения останутся в файлах содержимого.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Набор полей
-  fieldset_description: Поля этого набора определены на вкладке «Наборы полей». Их изменения применяются везде, где включён этот набор.
+  fieldset_description: Поля этого набора определены на вкладке «Наборы полей». Изменения в них применяются везде, где включён этот набор.
   fieldset_missing: Этот набор полей не определён.
   edit_fieldset: Редактировать набор полей
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: Чтобы отредактировать этот элемент, выберите его в списке полей.
   # Fieldsets tab
   fieldsets: Наборы полей
-  fieldsets_description: Набор полей — это группа полей, которую можно включить в любую коллекцию или файл либо в поле List, Object или SEO.
+  fieldsets_description: Набор полей — это совокупность полей, которую можно включить в любую коллекцию или файл либо в поле List, Object или SEO.
   no_fieldsets: Наборов полей нет.
   add_fieldset: Добавить набор полей
   rename_fieldset: Переименовать набор полей
   # {$name} is the fieldset name
   delete_fieldset_confirm: Удалить «{$name}»?
-  delete_used_fieldset_confirm: Удалить «{$name}»? Его поля будут скопированы туда, где он включён.
+  delete_used_fieldset_confirm: Удалить набор полей «{$name}»? Его поля будут скопированы туда, где он включён.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: Что добавить
   new_field: Новое поле
@@ -3661,15 +3661,15 @@ config_editor:
   delete_confirm: Удалить «{$name}»? Файлы содержимого останутся в репозитории.
   delete_divider_confirm: Удалить этот разделитель?
   # {$name} is the field or variable type label or name
-  delete_field_confirm: Удалить «{$name}»? Введённые значения сохраняются в файлах содержимого.
+  delete_field_confirm: Удалить «{$name}»? Введённые значения останутся в файлах содержимого.
   # {$name} is the file label or name
   delete_file_confirm: Удалить «{$name}»? Файл содержимого останется в репозитории.
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
-    entry: Добавление коллекции записей
-    file: Добавление файловой коллекции
-    singleton: Добавление одиночного файла
-    collection_file: Добавление файла
+    entry: Добавить коллекцию записей
+    file: Добавить файловую коллекцию
+    singleton: Добавить одиночный файл
+    collection_file: Добавить файл
   name: Имя
   label: Название
   folder: Папка
@@ -3809,7 +3809,7 @@ workflow:
   confirm_sending_for_review: Ваши изменения сохранены как черновик. Отправить запись на рассмотрение, чтобы кто-нибудь проверил и опубликовал её?
   # Same as above, when the In Review stage is left out with the `stages` publish mode option, so
   # the next step is to mark the entry as ready to be published
-  mark_as_ready: Отметить как готовое
+  mark_as_ready: Отметить как готовую
   confirm_marking_as_ready: Ваши изменения сохранены как черновик. Отметить запись как готовую, чтобы её можно было опубликовать?
   # Editor toolbar: button shown when the entry is ready to be published
   publish_entry: Опубликовать запись
@@ -3867,8 +3867,8 @@ workflow:
   publish_refused_entry_changed: Запись была изменена после того, как вы её открыли. Перезагрузите страницу, чтобы проверить последнюю версию перед публикацией.
   review_on_x: Проверить на {$service}
   from_fork: Из форка
-  fork_entry_editable: Эта запись взята из пул-реквеста участника, открытого из «{$fork}». Ваши изменения сохраняются в его ветку. Проверьте и слейте пул-реквест в Git-сервисе.
-  fork_entry_locked: Эта запись взята из пул-реквеста участника, открытого из «{$fork}». Участник не разрешает сопровождающим редактировать его, поэтому здесь его можно только просматривать.
+  fork_entry_editable: Эта запись взята из пул-реквеста участника, открытого из «{$fork}». Ваши изменения сохраняются в его ветку. Проверьте и примите пул-реквест в Git-сервисе.
+  fork_entry_locked: Эта запись взята из пул-реквеста участника, открытого из «{$fork}». Участник не разрешает сопровождающим вносить в него изменения, поэтому здесь запись можно только просматривать.
   fork_not_editable: Участник не разрешает сопровождающим редактировать этот пул-реквест.
   fork_entry_gone: Пул-реквест участника больше не открыт, поэтому изменения невозможно в него сохранить.
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
@@ -4020,7 +4020,7 @@ prefs:
         select_service: Выбрать службу
       api_keys:
         title: Ключи API служб перевода
-        description: Управляйте ключами API для <a>служб перевода</a>. Ключами API универсальных ИИ-сервисов можно управлять в настройках ИИ.
+        description: Управляйте ключами API для <a>служб перевода</a>. Ключами API универсальных служб ИИ можно управлять в настройках ИИ.
       # API key input label, e.g., “DeepL Key”
       # {$service} is the translation service name
       field_label: Ключ {$service}
@@ -4072,8 +4072,8 @@ prefs:
   ai:
     title: ИИ
     api_keys:
-      title: Ключи API ИИ-сервисов
-      description: Управляйте ключами API для ИИ-сервисов.
+      title: Ключи API служб ИИ
+      description: Управляйте ключами API для служб ИИ.
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: Ключ API {$service}
