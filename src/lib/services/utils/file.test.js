@@ -13,6 +13,7 @@ import {
   getDirName,
   getDirPrefix,
   getGitHash,
+  getRelativePath,
   getTimestampFileName,
   isEquivalentFileExtension,
   isPlainPath,
@@ -212,6 +213,30 @@ describe('Test renameIfNeeded()', () => {
     renameIfNeeded('photo.png', otherNames);
     // The caller reuses this list for the next file, so its order must survive the call
     expect(otherNames).toEqual(['photo-2.png', 'photo.png', 'photo-1.png']);
+  });
+});
+
+describe('Test getRelativePath()', () => {
+  test('starts with `./` for a file in the same folder or below', () => {
+    expect(getRelativePath('content/posts/a.md', 'content/posts/b.md')).toBe('./b.md');
+    expect(getRelativePath('content/posts/a.md', 'content/posts/2026/b.md')).toBe('./2026/b.md');
+    expect(getRelativePath('content/posts/a.md', 'content/posts/a.md')).toBe('./a.md');
+  });
+
+  test('goes up to the shared folder', () => {
+    expect(getRelativePath('content/posts/a.md', 'content/pages/b.md')).toBe('../pages/b.md');
+    expect(getRelativePath('content/posts/2026/a.md', 'content/b.md')).toBe('../../b.md');
+    expect(getRelativePath('docs/en/a.md', 'pages/b.md')).toBe('../../pages/b.md');
+  });
+
+  test('handles the repository root', () => {
+    expect(getRelativePath('a.md', 'b.md')).toBe('./b.md');
+    expect(getRelativePath('a.md', 'pages/b.md')).toBe('./pages/b.md');
+    expect(getRelativePath('pages/a.md', 'b.md')).toBe('../b.md');
+  });
+
+  test('doesn’t take a file name for a folder of the same name', () => {
+    expect(getRelativePath('content/about/a.md', 'content/about')).toBe('../about');
   });
 });
 

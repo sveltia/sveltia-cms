@@ -10,6 +10,7 @@ import { getSitePath } from '$lib/services/contents/entry/site-path';
 import { getEntrySummary, getEntrySummaryFromContent } from '$lib/services/contents/entry/summary';
 import { normalize, tokenize } from '$lib/services/search/util';
 import { getOrCreate, memoizeOnSource } from '$lib/services/utils/cache';
+import { encodeFilePath, getRelativePath } from '$lib/services/utils/file';
 
 /**
  * @import { LinkSuggestion } from '@sveltia/ui';
@@ -18,15 +19,32 @@ import { getOrCreate, memoizeOnSource } from '$lib/services/utils/cache';
  * FlattenedEntryContent,
  * InternalCollection,
  * InternalCollectionFile,
+ * InternalEntryCollection,
  * InternalLocaleCode,
  * } from '$lib/types/private';
- * @import { CmsConfig } from '$lib/types/public';
+ * @import { CmsConfig, RichTextLinkFormat } from '$lib/types/public';
  */
 
 /**
- * Page on the site an entry is published at, with its title and path normalized to be searched.
- * @typedef {LinkSuggestion & { normalizedLabel: string, normalizedURL: string }} LinkedPage
+ * Page on the site an entry is published at.
+ * @typedef {object} PageInfo
+ * @property {string} label Title.
+ * @property {string} [url] Path on the site. `undefined` if it can’t be filled, which only happens
+ * with a `filePath`.
+ * @property {string} [filePath] Path of the source file in the repository, if it’s to be linked to
+ * rather than the page on the site.
  */
+
+/**
+ * Page with its title and paths normalized to be searched.
+ * @typedef {PageInfo & { normalizedLabel: string, normalizedPaths: string }} LinkedPage
+ */
+
+/**
+ * File extensions that a static site generator builds a page from, so a link to the file can be
+ * turned into one to the page. Any other file, like a YAML one, is data.
+ */
+const PAGE_FILE_REGEX = /\.(?:md|markdown|mdx|mdoc|html?)$/i;
 
 /**
  * Maximum number of suggestions listed at once. The user narrows them down by typing.
@@ -57,11 +75,13 @@ export const hasLinkablePages = (config) =>
  * @param {boolean} args.isIndexFile Whether the entry is the collection’s index file.
  * @param {InternalLocaleCode} args.locale Locale of the content the page is linked from. If the
  * entry isn’t available in the locale, the page in its default locale is used.
- * @returns {LinkSuggestion | undefined} Page, or `undefined` if its path cannot be determined,
- * typically because the `preview_path` option is not defined.
+ * @param {RichTextLinkFormat} args.format What the links are made of.
+ * @returns {PageInfo | undefined} Page, or `undefined` if it has no path to link to, typically
+ * because the `preview_path` option is not defined.
  */
-const getLinkedPage = ({ entry, collection, collectionFile, isIndexFile, locale }) => {
-  const { defaultLocale } = (collectionFile ?? collection)._i18n;
+const getLinkedPage = ({ entry, collection, collectionFile, isIndexFile, locale, format }) => {
+  const config = collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
+  const { defaultLocale } = config._i18n;
 
   const entryLocale = Object.hasOwn(entry.locales, locale)
     ? locale
@@ -81,7 +101,11 @@ const getLinkedPage = ({ entry, collection, collectionFile, isIndexFile, locale 
     isIndexFile,
   });
 
-  if (url === undefined) {
+  // With the `preview_path` option, the entry is a page even if its path can’t be filled
+  const filePath =
+    format === 'file' && config.preview_path && PAGE_FILE_REGEX.test(path) ? path : undefined;
+
+  if (url === undefined && filePath === undefined) {
     return undefined;
   }
 
@@ -109,7 +133,8 @@ const getLinkedPage = ({ entry, collection, collectionFile, isIndexFile, locale 
       useIndexFileLabel: false,
     }),
     // A space, which can come from a field value, ends the link destination in Markdown
-    url: url.replace(/\s/g, encodeURIComponent),
+    url: url?.replace(/\s/g, encodeURIComponent),
+    filePath,
   };
 };
 
@@ -117,28 +142,30 @@ const getLinkedPage = ({ entry, collection, collectionFile, isIndexFile, locale 
  * Get the pages of all the entries that have one, sorted by title.
  * @param {Entry[]} entries Entries.
  * @param {InternalLocaleCode} locale Locale of the content the pages are linked from.
+ * @param {RichTextLinkFormat} format What the links are made of.
  * @returns {LinkedPage[]} Pages, without duplicates: an entry can be listed in two collections.
  */
-const collectLinkedPages = (entries, locale) => {
+const collectLinkedPages = (entries, locale, format) => {
   const pages = entries.flatMap((entry) =>
     getEntryCollectionContexts(entry, getListedCollections(entry))
-      .map((context) => getLinkedPage({ entry, locale, ...context }))
+      .map((context) => getLinkedPage({ entry, locale, format, ...context }))
       .toArray(),
   );
 
   const uniquePages = new Map(
-    pages.filter((page) => !!page).map((page) => [`${page.url}\n${page.label}`, page]),
+    pages
+      .filter((page) => !!page)
+      .map((page) => [`${page.filePath ?? page.url}\n${page.label}`, page]),
   );
 
   const { compare } = new Intl.Collator(undefined, { numeric: true });
 
   return [...uniquePages.values()]
     .sort((a, b) => compare(a.label, b.label))
-    .map(({ label, url }) => ({
-      label,
-      url,
-      normalizedLabel: normalize(label),
-      normalizedURL: normalize(url),
+    .map((page) => ({
+      ...page,
+      normalizedLabel: normalize(page.label),
+      normalizedPaths: normalize([page.url, page.filePath].filter(Boolean).join('\n')),
     }));
 };
 
@@ -157,34 +184,58 @@ const getLinkedPageCache = memoizeOnSource(
  * editor: those of the published entries in the collections with the `preview_path` option. A page
  * matches when its title and path have all the words typed, and one whose title starts with them
  * comes first, then one with all of them in the title.
+ *
+ * With the `file` format, an entry whose file a page is built from is linked to by its file path
+ * relative to the file being edited, and any other one by its path on the site. All of them are
+ * linked to by their paths on the site if the file being edited isn’t one a page is built from, as
+ * the generator wouldn’t turn a relative link in a data file into a URL.
  * @param {object} args Arguments.
  * @param {string} args.query What the user has typed. The first pages are returned if empty.
  * @param {InternalLocaleCode} args.locale Locale being edited.
+ * @param {RichTextLinkFormat} [args.format] What the links are made of.
+ * @param {string} [args.sourcePath] Path of the file being edited. The `file` format only applies
+ * with it.
  * @returns {LinkSuggestion[]} Suggestions, {@link MAX_LINK_SUGGESTIONS} at most.
  * @see https://github.com/sveltia/sveltia-cms/issues/1242
  */
-export const getLinkSuggestions = ({ query, locale }) => {
+export const getLinkSuggestions = ({ query, locale, format = 'url', sourcePath }) => {
+  const linkFiles = format === 'file' && !!sourcePath && PAGE_FILE_REGEX.test(sourcePath);
+  const linkFormat = linkFiles ? 'file' : 'url';
   const tokens = tokenize(query);
   const normalizedQuery = normalize(query);
 
-  const pages = getOrCreate(getLinkedPageCache(), `${locale}\n${appLocale.current}`, () =>
-    collectLinkedPages(allEntries.current, locale),
+  const pages = getOrCreate(
+    getLinkedPageCache(),
+    `${linkFormat}\n${locale}\n${appLocale.current}`,
+    () => collectLinkedPages(allEntries.current, locale, linkFormat),
   );
 
-  /** @type {LinkSuggestion[][]} */
+  /** @type {LinkedPage[][]} */
   const groups = [[], [], []];
 
-  pages.forEach(({ label, url, normalizedLabel, normalizedURL }) => {
+  pages.forEach((page) => {
+    const { normalizedLabel, normalizedPaths } = page;
+
     if (normalizedLabel.startsWith(normalizedQuery)) {
-      groups[0].push({ label, url });
+      groups[0].push(page);
     } else if (tokens.every((token) => normalizedLabel.includes(token))) {
-      groups[1].push({ label, url });
+      groups[1].push(page);
     } else if (
-      tokens.every((token) => normalizedLabel.includes(token) || normalizedURL.includes(token))
+      tokens.every((token) => normalizedLabel.includes(token) || normalizedPaths.includes(token))
     ) {
-      groups[2].push({ label, url });
+      groups[2].push(page);
     }
   });
 
-  return groups.flat().slice(0, MAX_LINK_SUGGESTIONS);
+  // Relative paths depend on the file being edited, so they’re worked out for the listed pages only
+  return groups
+    .flat()
+    .slice(0, MAX_LINK_SUGGESTIONS)
+    .map(({ label, url, filePath }) => ({
+      label,
+      // A page without a file path has a URL, as has every page in the `url` format
+      url: filePath
+        ? encodeFilePath(getRelativePath(/** @type {string} */ (sourcePath), filePath))
+        : /** @type {string} */ (url),
+    }));
 };

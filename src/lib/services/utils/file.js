@@ -293,6 +293,28 @@ export const getDirPrefix = (dirPath) => (dirPath ? `${dirPath}/` : '');
 export const getDirName = (path) => getPathInfo(path).dirname ?? '';
 
 /**
+ * Get the path of a file relative to another one, the way a link in the latter would refer to it.
+ * Both paths are relative to the same root, without a leading slash.
+ * @param {string} fromPath Path of the file the link is in, e.g. `content/posts/hello.md`.
+ * @param {string} toPath Path of the linked file, e.g. `content/pages/team.md`.
+ * @returns {string} Relative path starting with `./` or `../`, e.g. `../pages/team.md`.
+ */
+export const getRelativePath = (fromPath, toPath) => {
+  const fromDirs = getDirName(fromPath).split('/').filter(Boolean);
+  const toSegments = toPath.split('/');
+
+  // The file name is never part of the shared folders
+  const differentIndex = fromDirs.findIndex(
+    (dir, index) => index >= toSegments.length - 1 || dir !== toSegments[index],
+  );
+
+  const commonCount = differentIndex === -1 ? fromDirs.length : differentIndex;
+  const upCount = fromDirs.length - commonCount;
+
+  return `${upCount ? '../'.repeat(upCount) : './'}${toSegments.slice(commonCount).join('/')}`;
+};
+
+/**
  * Get the last segment of a path, e.g. the file name of a file path. Unlike `getPathInfo()`, which
  * ignores trailing slashes, this is an empty string for a path ending with a slash.
  * @param {string} path Path.

@@ -184,6 +184,62 @@ describe('RichTextEditor', () => {
     await expect.poll(() => props.currentValue).toBe('[Hello World](/blog/hello)');
   });
 
+  test.each([
+    ['the field option', { link_format: 'file' }, undefined],
+    ['the field default', {}, 'file'],
+    ['the field option over the default', { link_format: 'file' }, 'url'],
+  ])('suggests the files of the pages with %s', async (_name, options, defaultFormat) => {
+    await initTestConfig({
+      ...(defaultFormat && {
+        field_defaults: {
+          richtext: { link_format: /** @type {'url' | 'file'} */ (defaultFormat) },
+        },
+      }),
+      collections: [
+        {
+          name: 'pages',
+          folder: 'content/pages',
+          preview_path: 'about-us/{{slug}}',
+          fields: [{ name: 'title', widget: 'string' }],
+        },
+        {
+          name: 'posts',
+          folder: 'content/posts',
+          fields: [{ name: 'body', widget: 'richtext' }],
+        },
+      ],
+    });
+    setEntries([
+      createMockEntry({
+        slug: 'team',
+        folder: 'content/pages',
+        content: { _default: { title: 'Our Team' } },
+      }),
+    ]);
+    onTestFinished(() => {
+      setEntries([]);
+    });
+
+    const { props, draft } = await renderEditor(
+      '',
+      /** @type {Partial<RichTextField>} */ (options),
+    );
+
+    // The path of the file being edited is worked out from the collection’s file configuration
+    draft.collection._file = { basePath: 'content/posts', extension: 'md', format: 'frontmatter' };
+
+    await page.getByRole('textbox').click();
+    await page.getByRole('button', { name: 'Link' }).click();
+
+    const url = page.getByRole('combobox', { name: 'URL' });
+
+    await url.fill('team');
+    await page.getByRole('option', { name: /Our Team/ }).click();
+    await expect.element(url).toHaveValue('../pages/team.md');
+    await page.getByRole('button', { name: 'Insert', exact: true }).click();
+    await expect.poll(() => props.currentValue).toBe('[Our Team](../pages/team.md)');
+  });
+
   test('has a plain URL field for a link without pages to suggest', async () => {
     await renderEditor('');
     await page.getByRole('textbox').click();

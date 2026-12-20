@@ -37,6 +37,18 @@ const createPage = (slug, title, content = {}) =>
 const suggest = (query = '', locale = '_default') =>
   getLinkSuggestions({ query, locale }).map(({ label, url }) => `${label} ${url}`);
 
+/**
+ * Get the suggestions of file paths as text.
+ * @param {string} sourcePath Path of the file being edited.
+ * @param {string} [query] What the user has typed.
+ * @param {string} [locale] Locale being edited.
+ * @returns {string[]} Labels and URLs.
+ */
+const suggestFiles = (sourcePath, query = '', locale = '_default') =>
+  getLinkSuggestions({ query, locale, format: 'file', sourcePath }).map(
+    ({ label, url }) => `${label} ${url}`,
+  );
+
 describe('hasLinkablePages()', () => {
   /** @type {Collection} */
   const posts = { name: 'posts', folder: 'content/posts', fields };
@@ -287,5 +299,118 @@ describe('getLinkSuggestions()', () => {
     ]);
 
     expect(suggest('', 'fr')).toEqual(['Notre histoire /fr/history']);
+  });
+
+  test('links to the files relative to the file being edited with the `file` format', () => {
+    setEntries([createPage('our-history', 'Our History'), createPage('a', 'A')]);
+
+    expect(suggestFiles('content/posts/hello.md')).toEqual([
+      'A ../pages/a.md',
+      'Our History ../pages/our-history.md',
+    ]);
+    expect(suggestFiles('content/pages/hello.md', 'history')).toEqual([
+      'Our History ./our-history.md',
+    ]);
+    // The `url` format is unaffected
+    expect(suggest('history')).toEqual(['Our History /about-us/our-history']);
+  });
+
+  test('matches the file path with the `file` format', () => {
+    setEntries([createPage('a', 'A')]);
+
+    expect(suggestFiles('content/posts/b.md', 'content/pages')).toEqual(['A ../pages/a.md']);
+    expect(suggestFiles('content/posts/b.md', 'about-us')).toEqual(['A ../pages/a.md']);
+    expect(suggest('content/pages')).toEqual([]);
+  });
+
+  test('encodes the characters Markdown doesn’t take in a file path', async () => {
+    await initTestConfig({
+      collections: [{ name: 'pages', folder: 'content/pages', preview_path: '{{slug}}', fields }],
+    });
+    setEntries([createPage('a (b)', 'A')]);
+
+    expect(suggestFiles('content/pages/c.md')).toEqual(['A ./a%20%28b%29.md']);
+  });
+
+  test('links to a page whose path can’t be filled with the `file` format', async () => {
+    await initTestConfig({
+      collections: [
+        {
+          name: 'pages',
+          folder: 'content/pages',
+          preview_path: '{{fields.section}}/{{slug}}',
+          fields: [...fields, { name: 'section', widget: 'string' }],
+        },
+      ],
+    });
+    setEntries([createPage('a', 'A')]);
+
+    expect(suggest()).toEqual([]);
+    expect(suggestFiles('content/pages/b.md')).toEqual(['A ./a.md']);
+  });
+
+  test('uses the path on the site for a data file with the `file` format', async () => {
+    await initTestConfig({
+      collections: [
+        {
+          name: 'pages',
+          folder: 'content/pages',
+          extension: 'yml',
+          preview_path: '{{slug}}',
+          fields,
+        },
+      ],
+    });
+    setEntries([
+      {
+        ...createMockEntry({ slug: 'a' }),
+        locales: {
+          _default: { slug: 'a', path: 'content/pages/a.yml', content: { title: 'A' } },
+        },
+      },
+    ]);
+
+    expect(suggestFiles('content/pages/b.md')).toEqual(['A /a']);
+  });
+
+  test('uses the paths on the site in a data file or without a source path', () => {
+    setEntries([createPage('a', 'A')]);
+
+    expect(suggestFiles('data/home.yml')).toEqual(['A /about-us/a']);
+    expect(suggestFiles('')).toEqual(['A /about-us/a']);
+  });
+
+  test('leaves out entries without the `preview_path` option with the `file` format', () => {
+    setEntries([createMockEntry({ slug: 'alice', folder: 'content/authors' })]);
+
+    expect(suggestFiles('content/pages/b.md')).toEqual([]);
+  });
+
+  test('links to the file in the locale being edited', async () => {
+    await initTestConfig({
+      i18n: { structure: 'multiple_folders', locales: ['en', 'fr'], default_locale: 'en' },
+      collections: [
+        {
+          name: 'pages',
+          folder: 'content/pages',
+          i18n: true,
+          preview_path: '{{locale}}/{{slug}}',
+          fields: [{ name: 'title', widget: 'string', i18n: true }],
+        },
+      ],
+    });
+    setEntries([
+      {
+        ...createMockEntry({ slug: 'about' }),
+        locales: Object.fromEntries(
+          ['en', 'fr'].map((locale) => [
+            locale,
+            { slug: 'about', path: `content/pages/${locale}/about.md`, content: { title: 'A' } },
+          ]),
+        ),
+      },
+    ]);
+
+    expect(suggestFiles('content/pages/fr/b.md', '', 'fr')).toEqual(['A ./about.md']);
   });
 });

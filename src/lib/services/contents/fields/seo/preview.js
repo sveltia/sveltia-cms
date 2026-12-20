@@ -1,6 +1,5 @@
 import { cmsConfig } from '$lib/services/config';
-import { createEntryPath } from '$lib/services/contents/draft/save/entry-path';
-import { getSlugs } from '$lib/services/contents/draft/slugs';
+import { getDraftEntryLocation } from '$lib/services/contents/draft/save/entry-path';
 import {
   getFieldValueMapSnapshot,
   getValueMapSnapshot,
@@ -49,8 +48,7 @@ export const getDraftSitePath = (draft, locale) => {
     return '';
   }
 
-  const { defaultLocaleSlug, localizedSlugs } = getSlugs({ draft });
-  const slug = localizedSlugs?.[locale] ?? defaultLocaleSlug;
+  const { slug, path } = getDraftEntryLocation(draft, locale);
 
   return (
     getPreviewPath({
@@ -58,7 +56,7 @@ export const getDraftSitePath = (draft, locale) => {
       collectionFile,
       locale,
       slug,
-      path: createEntryPath({ draft, locale, slug }),
+      path,
       content: getValueMapSnapshot(draft, locale),
       defaultContent: getValueMapSnapshot(draft, defaultLocale),
       isIndexFile,

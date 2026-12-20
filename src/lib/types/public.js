@@ -1454,6 +1454,12 @@
  */
 
 /**
+ * What a link suggestion in the rich text editor fills in the URL field with.
+ * @typedef {'url' | 'file'} RichTextLinkFormat
+ * @see https://sveltiacms.app/docs/fields/richtext#link-suggestions
+ */
+
+/**
  * RichText field base properties.
  * @typedef {object} RichTextFieldBaseProps
  * @property {string} [default] Default value.
@@ -1517,6 +1523,15 @@
  * bulleted list, `1.` creates a numbered list, `>` creates a blockquote, and `#`, `##`, `###`
  * create headings. Note that standard keyboard shortcuts like `Ctrl+B` for bold and `Ctrl+I` for
  * italic are always enabled regardless of this option.
+ * @property {RichTextLinkFormat} [link_format] What a link suggestion fills in the URL field with.
+ * With `url`, it’s the path of the page on the site, filled from the `preview_path` option, like
+ * `/about/team`. With `file`, it’s the path of the entry’s source file relative to the file being
+ * edited, like `./team.md` or `../pages/team.md`, which works in a Git repository viewer or a code
+ * editor, and which the static site generator is expected to turn into the URL of the page, e.g.
+ * with Eleventy’s `InputPathToUrlTransformPlugin`. The path of the page is still used for an entry
+ * whose file isn’t a Markdown or HTML one, such as a YAML file. Either way, only entries with a
+ * `preview_path` are suggested, and the path of the page is used as well when the file being edited
+ * isn’t a Markdown or HTML one. Default: `url`.
  * @see https://decapcms.org/docs/widgets/#Markdown
  * @see https://sveltiacms.app/docs/fields/richtext
  */

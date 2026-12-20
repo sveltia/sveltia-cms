@@ -14,6 +14,7 @@
   import { EditorComponent } from '$lib/components/contents/details/fields/rich-text/custom-node-features';
   import MdxWarning from '$lib/components/contents/details/fields/rich-text/mdx-warning.svelte';
   import { cmsConfig } from '$lib/services/config';
+  import { getDraftEntryLocation } from '$lib/services/contents/draft/save/entry-path';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
   import {
@@ -51,7 +52,7 @@
   import { syncValues, watch } from '$lib/services/utils/state.svelte';
 
   /**
-   * @import { TextEditorComponent } from '@sveltia/ui';
+   * @import { LinkSuggestion, TextEditorComponent } from '@sveltia/ui';
    * @import {
    * ImageInsertionOptions,
    * } from '$lib/services/contents/fields/rich-text/image-insertion.svelte';
@@ -143,6 +144,7 @@
       : fieldConfig,
   );
   const allowNestedComponents = $derived(resolveAllowNestedComponents(rootFieldConfig));
+  const linkFormat = $derived(rootFieldConfig?.link_format ?? defaultConfig.link_format ?? 'url');
   const rootMultiline = $derived(rootFieldConfig?.multiline ?? defaultConfig.multiline ?? true);
   // A field within an editor component can hold HTML, even if the root field holds MDX
   const isMdx = $derived(
@@ -228,6 +230,23 @@
   );
 
   /**
+   * Get the pages to suggest for a link.
+   * @param {string} query What the user has typed.
+   * @returns {LinkSuggestion[]} Suggestions.
+   */
+  const suggestLinks = (query) => {
+    const draft = entryDraft.current;
+
+    return getLinkSuggestions({
+      query,
+      locale,
+      format: linkFormat,
+      sourcePath:
+        linkFormat === 'file' && draft ? getDraftEntryLocation(draft, locale).path : undefined,
+    });
+  };
+
+  /**
    * Remove the extra values of the components that are no longer present in the editor, shortly
    * after {@link currentValue} has changed.
    */
@@ -307,9 +326,7 @@
         components={imageInsertion.editorComponents}
         {useEmojiAutocomplete}
         {useMarkdownShortcuts}
-        getLinkSuggestions={hasLinkablePages(cmsConfig.current)
-          ? (/** @type {string} */ query) => getLinkSuggestions({ query, locale })
-          : undefined}
+        getLinkSuggestions={hasLinkablePages(cmsConfig.current) ? suggestLinks : undefined}
         {minimal}
         {multiline}
         bind:value={inputValue}
