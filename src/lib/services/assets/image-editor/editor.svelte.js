@@ -19,7 +19,7 @@ import {
  * Aspect ratios offered, along with {@link FREEFORM}. The inverse of each ratio is there as well,
  * as swapping the width and height goes from one to the other.
  */
-export const ASPECT_RATIOS = ['1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16'];
+export const ASPECT_RATIOS = ['1:1', '5:4', '4:5', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16'];
 
 /**
  * Value that stands for any aspect ratio.

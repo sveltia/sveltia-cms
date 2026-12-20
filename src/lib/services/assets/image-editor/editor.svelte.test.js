@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 
-import { createImageEditor, FREEFORM } from './editor.svelte';
+import { ASPECT_RATIOS, createImageEditor, FREEFORM } from './editor.svelte';
 
 /**
  * @import { ImageEditor } from './editor.svelte';
@@ -159,6 +159,20 @@ describe('createImageEditor()', () => {
 
     editor.setAspectRatio(FREEFORM);
     expect(editor).toMatchObject({ width: 200, aspectRatio: FREEFORM, locked: false });
+  });
+
+  test('offers the inverse of every aspect ratio, for swapping', () => {
+    ASPECT_RATIOS.forEach((ratio) => {
+      expect(ASPECT_RATIOS).toContain(ratio.split(':').reverse().join(':'));
+    });
+  });
+
+  test('picks a portrait aspect ratio, and swaps it', () => {
+    editor.setAspectRatio('4:5');
+    expect(editor).toMatchObject({ width: 160, height: 200, aspectRatio: '4:5' });
+
+    editor.swap();
+    expect(editor.aspectRatio).toBe('5:4');
   });
 
   test('locks the current aspect ratio', () => {
