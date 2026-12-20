@@ -328,7 +328,7 @@ additions:
     viewer_bot: Bot αναγνώστη
     bot_username: Όνομα χρήστη
     bot_password: Κωδικός πρόσβασης
-    oauth_title: Εφαρμογή OAuth (προαιρετικό)
+    oauth_title: Εφαρμογή OAuth (προαιρετική)
     # {$service} is the Git host, {$url} the redirect URI to enter there
     oauth_description: Για να μπορούν όσοι έχουν λογαριασμό στο {$service} να συνδέονται με αυτόν, δημιουργήστε εκεί μια εφαρμογή OAuth με το redirect URI {$url} και εισαγάγετε το client ID και το secret της.
     oauth_client_id: Client ID
