@@ -81,9 +81,10 @@ export const handleComponentBlockKeyDown = (
 };
 
 /**
- * Handle a key pressed on the placeholder of a component edited in a dialog, which acts as a
- * button: open the dialog with the Enter or Space key, like a native button, and remove the
- * component with the Backspace key. A shortcut that would act on the selection of the outer editor
+ * Handle a key pressed on a component that has no controls in the text and acts as a button: the
+ * placeholder of a component edited in a dialog, or a pattern-based inline component. Open the
+ * dialog with the Enter or Space key, like a native button, and remove the component with the
+ * Backspace key. A shortcut that would act on the selection of the outer editor
  * is kept from it, while undo and redo still reach it, as the focus returns to the placeholder once
  * a change has been made in the dialog.
  * @param {KeyboardEvent} event `keydown` event.
@@ -91,8 +92,12 @@ export const handleComponentBlockKeyDown = (
  * @param {boolean} options.readonly Whether the component is read-only.
  * @param {() => void} options.onOpen Function to call to open the dialog.
  * @param {() => void} options.onRemove Function to call to remove the component.
+ * @param {string[]} [options.removeKeys] Keys that remove the component.
  */
-export const handleComponentPlaceholderKeyDown = (event, { readonly, onOpen, onRemove }) => {
+export const handleComponentPlaceholderKeyDown = (
+  event,
+  { readonly, onOpen, onRemove, removeKeys = ['Backspace'] },
+) => {
   if (matchesShortcuts(event, SELECTION_SHORTCUTS)) {
     event.preventDefault();
     event.stopPropagation();
@@ -108,7 +113,7 @@ export const handleComponentPlaceholderKeyDown = (event, { readonly, onOpen, onR
     onOpen();
   }
 
-  if (event.key === 'Backspace') {
+  if (removeKeys.includes(event.key)) {
     event.preventDefault();
     event.stopPropagation();
 

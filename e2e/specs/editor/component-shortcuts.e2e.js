@@ -180,6 +180,54 @@ test.describe('on a dialog component placeholder', () => {
   });
 });
 
+test.describe('on a pattern-based inline component', () => {
+  test.use({
+    config: {
+      backend: { name: 'test-repo' },
+      media_folder: 'static/uploads',
+      public_folder: '/uploads',
+      collections: [{ name: 'notes', label: 'Notes', folder: 'content/notes', fields: FIELDS }],
+    },
+  });
+
+  test('keeps Enter and Accel+A from the editor around it', async ({ cms, page }) => {
+    await addScripts(page, {
+      after: `
+        CMS.registerEditorComponent({
+          type: 'inline',
+          id: 'wikilink',
+          label: 'Wikilink',
+          pattern: /\\[\\[(?<page>[^\\]]+)\\]\\]/,
+          fromInline: ({ groups }) => ({ page: groups.page }),
+          toInline: ({ page }) => '[[' + page + ']]',
+          toPreview: ({ page }) => page,
+          onEdit: () => undefined,
+        });
+      `,
+    });
+    await cms.open();
+    await cms.seed({
+      'content/notes/note.md': '---\ntitle: Note\n---\n\nHello [[home]] there\n\nLast line\n',
+    });
+    await cms.signIn();
+    await page.getByRole('row', { name: /Note/ }).click();
+
+    const body = getEditor(page).getByRole('textbox', { name: 'Body' });
+    const component = body.getByRole('button', { name: 'home' });
+    const paragraphs = body.getByRole('paragraph');
+
+    await moveCaretToEnd(paragraphs.last());
+    await component.focus();
+    await page.keyboard.press('ControlOrMeta+a');
+    await expect(component).toBeFocused();
+    await page.keyboard.press('Enter');
+    // Give the editor the chance to act on the key, which it shouldn’t
+    await page.waitForTimeout(500);
+    await expect(paragraphs).toHaveCount(2);
+    await expect(component).toBeFocused();
+  });
+});
+
 test.describe('in a component block with nothing to save in Editorial Workflow', () => {
   test.use({
     config: {

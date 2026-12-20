@@ -202,14 +202,15 @@ describe('handleComponentPlaceholderKeyDown', () => {
    * @param {object} [options] Options.
    * @param {boolean} [options.readonly] Whether the component is read-only.
    * @param {KeyboardEventInit} [options.modifiers] Modifier keys held.
+   * @param {string[]} [options.removeKeys] Keys that remove the component.
    * @returns {KeyboardEvent} Event.
    */
-  const press = (key, { readonly = false, modifiers = {} } = {}) => {
+  const press = (key, { readonly = false, modifiers = {}, removeKeys = undefined } = {}) => {
     const event = new KeyboardEvent('keydown', { key, cancelable: true, ...modifiers });
 
     vi.spyOn(event, 'stopPropagation');
 
-    handleComponentPlaceholderKeyDown(event, { readonly, onOpen, onRemove });
+    handleComponentPlaceholderKeyDown(event, { readonly, onOpen, onRemove, removeKeys });
 
     return event;
   };
@@ -230,6 +231,18 @@ describe('handleComponentPlaceholderKeyDown', () => {
     expect(event.stopPropagation).toHaveBeenCalled();
     expect(onRemove).toHaveBeenCalledOnce();
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  test('removes the component with the given keys only', () => {
+    const removeKeys = ['Backspace', 'Delete'];
+    const event = press('Delete', { removeKeys });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(event.stopPropagation).toHaveBeenCalled();
+    expect(onRemove).toHaveBeenCalledOnce();
+
+    press('Delete');
+    expect(onRemove).toHaveBeenCalledOnce();
   });
 
   test('doesn’t remove a read-only component', () => {
