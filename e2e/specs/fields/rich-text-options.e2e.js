@@ -1317,3 +1317,20 @@ test.describe('field defaults', () => {
     await expect(field.getByRole('button', { name: 'Italic' })).toHaveCount(0);
   });
 });
+
+test.describe('More Tag', () => {
+  test.use({ config: noteConfig({ editor_components: ['more'] }) });
+
+  test('inserts the tag as a divider and saves it', async ({ cms, page }) => {
+    const { editor, field, body } = await openNote({ cms, page, body: 'First' });
+
+    await moveCaretToEnd(body);
+    await field.getByRole('button', { name: 'Insert' }).click();
+    await page.getByRole('menuitem', { name: 'More Tag' }).click();
+    await expect(body.getByRole('group', { name: 'More Tag' })).toBeVisible();
+    // The caret is left after the divider
+    await page.keyboard.type('Second');
+
+    await saveAndExpect({ cms, editor, body: 'First\n\n<!--more-->\n\nSecond' });
+  });
+});

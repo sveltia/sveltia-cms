@@ -2838,6 +2838,8 @@ editor_components:
   title: Title
   link: Link
   caption: Caption
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: More Tag
 
 # Image field: labels of the properties saved along with the image
 image_properties:

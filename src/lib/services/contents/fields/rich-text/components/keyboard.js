@@ -33,9 +33,13 @@ const EDITING_SHORTCUTS = `${SELECTION_SHORTCUTS} ${HISTORY_SHORTCUTS}`;
  * @param {HTMLElement | undefined} options.wrapper Element wrapping the block.
  * @param {boolean} options.readonly Whether the block is read-only.
  * @param {() => void} options.onRemove Function to call when the block itself is to be removed
- * with the Backspace key.
+ * with one of the keys below.
+ * @param {string[]} [options.removeKeys] Keys that remove the block. Default: Backspace.
  */
-export const handleComponentBlockKeyDown = (event, { wrapper, readonly, onRemove }) => {
+export const handleComponentBlockKeyDown = (
+  event,
+  { wrapper, readonly, onRemove, removeKeys = ['Backspace'] },
+) => {
   const { target } = /** @type {KeyboardEvent & { target: HTMLElement }} */ (event);
 
   // A nested rich text editor handles its own keys, so leave the event alone when it comes from
@@ -71,7 +75,7 @@ export const handleComponentBlockKeyDown = (event, { wrapper, readonly, onRemove
     event.preventDefault();
   }
 
-  if (target === wrapper && event.key === 'Backspace' && !readonly) {
+  if (target === wrapper && removeKeys.includes(event.key) && !readonly) {
     onRemove();
   }
 };

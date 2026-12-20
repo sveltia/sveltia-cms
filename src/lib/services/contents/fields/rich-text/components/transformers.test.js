@@ -710,6 +710,53 @@ describe('createTransformer', () => {
     });
   });
 
+  describe('divider', () => {
+    /**
+     * Import the line at the given index with the transformer of a divider.
+     * @param {string[]} lines Lines.
+     * @param {number} startLineIndex Index of the line.
+     * @returns {any} Result and the function appending the node.
+     */
+    const importLine = (lines, startLineIndex) => {
+      vi.mocked(isInlineComponentDef).mockReturnValue(false);
+
+      const transformer = createTransformer({
+        componentDef: {
+          ...mockComponentDef,
+          divider: true,
+          pattern: /^<!--more-->$/m,
+          // eslint-disable-next-line jsdoc/require-jsdoc
+          fromBlock: () => ({}),
+        },
+        CustomNode: mockCustomNode,
+      });
+
+      const rootNode = { append: vi.fn() };
+
+      const result = transformer.handleImportAfterStartMatch({
+        lines,
+        rootNode,
+        startLineIndex,
+      });
+
+      return { result, append: rootNode.append };
+    };
+
+    it('should import a tag on a line of its own', () => {
+      const { result, append } = importLine(['a', '', '<!--more-->'], 2);
+
+      expect(result).toEqual([true, 2]);
+      expect(append).toHaveBeenCalled();
+    });
+
+    it('should leave a tag within a literal block', () => {
+      const { result, append } = importLine(['```', '<!--more-->', '```'], 1);
+
+      expect(result).toBeNull();
+      expect(append).not.toHaveBeenCalled();
+    });
+  });
+
   describe('pattern-based inline components', () => {
     /**
      * Inline node for the conversion tests.

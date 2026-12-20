@@ -432,4 +432,24 @@ describe('definitions', () => {
       customComponentRegistry.delete('custom');
     });
   });
+
+  describe('More Tag', () => {
+    it('should resolve the built-in component', () => {
+      expect(getComponentDef('more')).toMatchObject({ id: 'more', divider: true });
+    });
+
+    it('should not show a custom component with a `divider` property as a divider', () => {
+      customComponentRegistry.set('rule', /** @type {any} */ ({ id: 'rule', divider: true }));
+
+      expect(/** @type {any} */ (getComponentDef('rule')).divider).toBe(false);
+      customComponentRegistry.clear();
+    });
+
+    it('should give way to a custom component of the same name', () => {
+      customComponentRegistry.set('more', /** @type {any} */ ({ id: 'more', fields: [] }));
+
+      expect(getComponentDef('more')?.id).toBe('x-more');
+      customComponentRegistry.clear();
+    });
+  });
 });

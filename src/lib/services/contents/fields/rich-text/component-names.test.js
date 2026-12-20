@@ -30,6 +30,12 @@ describe('getToolbarMenuItemKey()', () => {
     expect(getToolbarMenuItemKey('x-link')).toBe('x-link');
   });
 
+  test('accepts the More Tag, unless a custom component has its name', () => {
+    expect(getToolbarMenuItemKey('more')).toBe('more');
+    customComponentRegistry.set('more', /** @type {any} */ ({}));
+    expect(getToolbarMenuItemKey('more')).toBe('x-more');
+  });
+
   test('accepts a custom component with or without its prefix', () => {
     customComponentRegistry.set('note', /** @type {any} */ ({}));
 

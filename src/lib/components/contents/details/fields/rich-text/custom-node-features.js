@@ -3,6 +3,8 @@ import { $getSelection as getSelection } from 'lexical';
 import { createCustomNodeClass } from '$lib/components/contents/details/fields/rich-text/custom-node';
 import { isImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';
 import { convertImageToMdx } from '$lib/services/contents/fields/rich-text/components/image-mdx';
+import { getMoreFeatureOverrides } from '$lib/services/contents/fields/rich-text/components/more-features';
+import { collapseSelection } from '$lib/services/contents/fields/rich-text/components/node-selection';
 import { createTransformer } from '$lib/services/contents/fields/rich-text/components/transformers';
 import { getOrCreate } from '$lib/services/utils/cache';
 
@@ -56,6 +58,11 @@ export const createLexicalNodeFeatures = (componentDef) => {
      * @returns {LexicalNode} Node.
      */
     createNode: (props, context) => {
+      // A divider has no place to keep the selected text, unlike a component with `onInsert`
+      if (componentDef.divider && context) {
+        collapseSelection();
+      }
+
       const node = new CustomNode(props);
 
       if (!props && (componentDef.inlinePattern?.onInsert ?? componentDef.onInsert)) {
@@ -113,6 +120,10 @@ export class EditorComponent {
           return features.createNode(props, context);
         },
       });
+    }
+
+    if (componentDef.divider) {
+      Object.assign(this, getMoreFeatureOverrides(features, { isMdx }));
     }
 
     if (isMdx && isImageComponentId(componentDef.id)) {

@@ -6,6 +6,7 @@
 import { customComponentRegistry } from '$lib/services/api/registries';
 import { BUILTIN_COMPONENTS, TOOLBAR_MENU_ITEMS } from '$lib/services/contents/fields/rich-text';
 import { getCustomComponentName } from '$lib/services/contents/fields/rich-text/components/definitions';
+import { MORE_COMPONENT_ID } from '$lib/services/contents/fields/rich-text/components/more';
 
 /**
  * @import { RichTextFieldDefaults } from '$lib/types/public';
@@ -33,11 +34,12 @@ export const getToolbarMenuItemKey = (name) => {
     return undefined;
   }
 
-  if (TOOLBAR_MENU_ITEMS.includes(name)) {
+  const customName = getCustomComponentName(name);
+
+  // Unlike a button, the built-in More Tag component gives way to a custom one of the same name
+  if (TOOLBAR_MENU_ITEMS.includes(name) && !(name === MORE_COMPONENT_ID && customName)) {
     return name;
   }
-
-  const customName = getCustomComponentName(name);
 
   return customName ? `x-${customName}` : undefined;
 };

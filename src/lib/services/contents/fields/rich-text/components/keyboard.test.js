@@ -175,6 +175,21 @@ describe('handleComponentBlockKeyDown', () => {
 
     expect(onRemove).not.toHaveBeenCalled();
   });
+
+  test('removes the block with any of the given keys', () => {
+    const remove = vi.fn();
+    const event = new KeyboardEvent('keydown', { key: 'Delete' });
+
+    Object.defineProperty(event, 'target', { value: wrapper });
+    handleComponentBlockKeyDown(event, {
+      wrapper,
+      readonly: false,
+      onRemove: remove,
+      removeKeys: ['Backspace', 'Delete'],
+    });
+
+    expect(remove).toHaveBeenCalledOnce();
+  });
 });
 
 describe('handleComponentPlaceholderKeyDown', () => {

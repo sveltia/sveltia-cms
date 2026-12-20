@@ -5,6 +5,7 @@ import {
   findJsxMatches,
   isJsxComponent,
 } from '$lib/services/contents/fields/rich-text/components/jsx';
+import { isMdxMoreTag } from '$lib/services/contents/fields/rich-text/components/more';
 import {
   getPropsFromElement,
   getPropsFromMatch,
@@ -689,7 +690,10 @@ export const buildMarkdownWithPreviews = (
   let regions;
 
   for (let pass = 0; pass < MAX_SUBSTITUTION_PASSES && defs.length; pass += 1) {
-    const matches = findOutermostMatches(string, defs, regions);
+    // The MDX form of the More Tag is only text in Markdown
+    const matches = findOutermostMatches(string, defs, regions).filter(
+      ({ def, match }) => isMdx || !(def.divider && isMdxMoreTag(match[0])),
+    );
 
     if (!matches.length) {
       break;

@@ -2937,10 +2937,12 @@
 /**
  * Editor component definition resolved with `getComponentDef()`. A pattern-based inline component
  * is converted to the shape of a field-based one without fields, with its own options kept in
- * `inlinePattern`. One written as a JSX element gets a `pattern`, `fromBlock` and `toBlock`.
+ * `inlinePattern`. One written as a JSX element gets a `pattern`, `fromBlock` and `toBlock`. The
+ * built-in More Tag component has `divider`, to be shown as a divider rather than with its fields.
  * @typedef {EditorComponentDefinition & {
  * inlinePattern?: InlinePatternOptions,
  * jsx?: JsxComponentOptions,
+ * divider?: boolean,
  * }} ResolvedEditorComponentDefinition
  */
 

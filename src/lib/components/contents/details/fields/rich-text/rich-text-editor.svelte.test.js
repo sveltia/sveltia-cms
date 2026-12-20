@@ -1725,4 +1725,162 @@ describe('RichTextEditor', () => {
         .not.toBeNull();
     });
   });
+
+  describe('More Tag', () => {
+    const config = { editor_components: ['more'] };
+
+    /**
+     * Insert a More Tag from the Insert menu after the given number of characters.
+     * @param {number} offset Number of characters.
+     */
+    const insertMoreTag = async (offset) => {
+      const editor = page.getByRole('textbox');
+
+      await userEvent.click(editor.element().querySelector('p'));
+      await userEvent.keyboard(`{Home}{ArrowRight>${offset}}`);
+      await page.getByRole('button', { name: 'Insert' }).click();
+      await page.getByRole('menuitem', { name: 'More Tag' }).click();
+    };
+
+    test('is inserted as a divider, leaving the caret after it', async () => {
+      const { props } = await renderEditor('HelloWorld', config);
+
+      await expect.element(page.getByRole('textbox')).toBeVisible();
+      await insertMoreTag(5);
+      await expect.element(page.getByRole('group', { name: 'More Tag' })).toBeVisible();
+      await userEvent.keyboard('Big ');
+
+      await expect.poll(() => props.currentValue).toBe('Hello\n\n<!--more-->\n\nBig World');
+    });
+
+    test('goes after the selected text rather than replacing it', async () => {
+      const { props } = await renderEditor('Hello World end', config);
+      const editor = page.getByRole('textbox');
+
+      await expect.element(editor).toMatchTextContent('Hello World end');
+      await userEvent.click(editor.element().querySelector('p'));
+      await userEvent.keyboard('{Home}{ArrowRight>6}{Shift>}{ArrowRight>5}{/Shift}');
+      // The editor picks up the selection a moment later
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
+      await page.getByRole('button', { name: 'Insert' }).click();
+      await page.getByRole('menuitem', { name: 'More Tag' }).click();
+
+      await expect.poll(() => props.currentValue).toBe('Hello World\n\n<!--more-->\n\n end');
+    });
+
+    test('leaves the MDX form as text in Markdown', async () => {
+      await renderEditor('A\n\n{/* more */}\n\nB', config);
+
+      await expect.element(page.getByRole('textbox')).toMatchTextContent('{/* more */}');
+      await expect.element(page.getByRole('group', { name: 'More Tag' })).not.toBeInTheDocument();
+    });
+
+    test('is written as an MDX comment in MDX', async () => {
+      const { props } = await renderEditor('HelloWorld', { ...config, format: 'mdx' });
+
+      await expect.element(page.getByRole('textbox')).toBeVisible();
+      await insertMoreTag(5);
+
+      await expect.poll(() => props.currentValue).toBe('Hello\n\n{/* more */}\n\nWorld');
+    });
+
+    test('keeps the tag as written, and removes it from the keyboard', async () => {
+      const { props } = await renderEditor('A\n\n<!-- more -->\n\nB', config);
+      const divider = page.getByRole('group', { name: 'More Tag' });
+
+      await expect.element(divider).toBeVisible();
+      await userEvent.click(page.getByRole('textbox').element().querySelector('p'));
+      await userEvent.keyboard('{Home}X');
+      await expect.poll(() => props.currentValue).toBe('XA\n\n<!-- more -->\n\nB');
+
+      /** @type {HTMLElement} */ (divider.element()).focus();
+      await userEvent.keyboard('{Delete}');
+
+      await expect.poll(() => props.currentValue).toBe('XA\n\nB');
+    });
+
+    test.each([
+      ['a code block', '```html\n<!--more-->\n```\n\nB'],
+      ['an HTML block', '<div>\n<!--more-->\n</div>\n\nB'],
+      ['a `pre` element', '<pre>\na\n<!--more-->\nb\n</pre>\n\nB'],
+    ])('leaves a tag within %s as is', async (_name, body) => {
+      const { props } = await renderEditor(body, config);
+      const editor = page.getByRole('textbox');
+
+      await expect.element(editor).toMatchTextContent('<!--more-->');
+      await expect.element(page.getByRole('group', { name: 'More Tag' })).not.toBeInTheDocument();
+      await userEvent.click(editor.element().querySelector('p:last-child'));
+      await userEvent.keyboard('{End}X');
+
+      await expect.poll(() => props.currentValue).toBe(`${body}X`);
+    });
+
+    test('can be brought back after it’s removed from the keyboard', async () => {
+      const { props } = await renderEditor('A\n\n<!--more-->\n\nB', config);
+      const divider = page.getByRole('group', { name: 'More Tag' });
+
+      await divider.click();
+      await userEvent.keyboard('{Backspace}');
+      await expect.poll(() => props.currentValue).toBe('A\n\nB');
+      // The editor has the focus again, so the removal can be undone right away
+      await userEvent.keyboard('{ControlOrMeta>}z{/ControlOrMeta}');
+
+      await expect.poll(() => props.currentValue).toBe('A\n\n<!--more-->\n\nB');
+    });
+
+    test.each([
+      ['alone in the field', '<!--more-->', 'X'],
+      ['at the start', '<!--more-->\n\nB', 'XB'],
+      ['at the end', 'A\n\n<!--more-->', 'AX'],
+    ])('leaves the caret to type at when removed %s', async (_name, body, expected) => {
+      const { props } = await renderEditor(body, config);
+
+      await page.getByRole('group', { name: 'More Tag' }).click();
+      await userEvent.keyboard('{Delete}');
+      await expect.element(page.getByRole('group', { name: 'More Tag' })).not.toBeInTheDocument();
+      await userEvent.keyboard('X');
+
+      await expect.poll(() => props.currentValue).toBe(expected);
+    });
+
+    test('is highlighted while an arrow key has selected it', async () => {
+      await renderEditor('A\n\n<!--more-->\n\nB', config);
+
+      const editor = page.getByRole('textbox');
+      const divider = page.getByRole('group', { name: 'More Tag' });
+
+      await expect.element(divider).toBeVisible();
+      // The theme isn’t loaded in the tests, so give the outline a color
+      document.documentElement.style.setProperty('--sui-focus-ring-color', 'red');
+      onTestFinished(() => {
+        document.documentElement.style.removeProperty('--sui-focus-ring-color');
+      });
+
+      /**
+       * Get the outline color of the divider, which is transparent without the highlight.
+       * @returns {string} Color.
+       */
+      const getOutline = () => getComputedStyle(divider.element()).outlineColor;
+
+      await userEvent.click(editor.element().querySelector('p'));
+      await userEvent.keyboard('{End}{ArrowDown}');
+      await expect.element(divider).toHaveClass('selected');
+      expect(getOutline()).toBe('rgb(255, 0, 0)');
+      // The selection stays once the editor loses the focus, but the outline doesn’t
+      /** @type {HTMLElement} */ (editor.element()).blur();
+      expect(getOutline()).toBe('rgba(0, 0, 0, 0)');
+      /** @type {HTMLElement} */ (editor.element()).focus();
+      await userEvent.keyboard('{ArrowDown}');
+      await expect.element(divider).not.toHaveClass('selected');
+    });
+
+    test('is left as text unless enabled', async () => {
+      await renderEditor('A\n\n<!--more-->\n\nB');
+
+      await expect.element(page.getByRole('textbox')).toBeVisible();
+      await expect.element(page.getByRole('group', { name: 'More Tag' })).not.toBeInTheDocument();
+    });
+  });
 });

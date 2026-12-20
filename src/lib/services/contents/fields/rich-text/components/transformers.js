@@ -1,4 +1,5 @@
 import { createInlineMatcher } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
+import { isWithinLiteralBlock } from '$lib/services/contents/fields/rich-text/components/literal-blocks';
 import { getPropsFromMatch } from '$lib/services/contents/fields/rich-text/components/props';
 import {
   isInlineComponentDef,
@@ -36,7 +37,7 @@ import { getRegex } from '$lib/services/utils/regex';
  * @see https://github.com/facebook/lexical/blob/main/packages/lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts#L117-L224
  */
 export const createTransformer = ({ componentDef, CustomNode }) => {
-  const { id: componentName, pattern, toBlock, inlinePattern } = componentDef;
+  const { id: componentName, pattern, toBlock, inlinePattern, divider } = componentDef;
   // Neither global nor sticky, so `lastIndex` isn’t carried over from one match to the next
   const nonGlobalPattern = /** @type {RegExp} */ (getRegex(pattern));
   /**
@@ -85,6 +86,11 @@ export const createTransformer = ({ componentDef, CustomNode }) => {
         // its last line as text, like one preceded by text on its first line, rather than drop that
         // text, e.g. ` trailing` in `<aside>Note</aside> trailing`. The lines then round-trip as is
         if (lines[endLineIndex].slice(/** @type {string} */ (matchLines.at(-1)).length).trim()) {
+          return null;
+        }
+
+        // A divider within code or HTML is part of it, and taking it out would change the block
+        if (divider && isWithinLiteralBlock(lines, startLineIndex)) {
           return null;
         }
 

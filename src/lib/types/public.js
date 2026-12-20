@@ -1433,9 +1433,10 @@
  */
 
 /**
- * Built-in editor component name for the rich text editor. `table` and `hr` (horizontal rule) are
- * not enabled by default; add them to the `editor_components` option to enable them.
- * @typedef {'code-block' | 'image' | 'table' | 'hr'} RichTextEditorComponentName
+ * Built-in editor component name for the rich text editor. `table`, `hr` (horizontal rule) and
+ * `more` (More Tag, written as `<!--more-->` to mark where the excerpt ends) are not enabled by
+ * default; add them to the `editor_components` option to enable them.
+ * @typedef {'code-block' | 'image' | 'table' | 'hr' | 'more'} RichTextEditorComponentName
  * @see https://decapcms.org/docs/widgets/#Markdown
  * @see https://sveltiacms.app/docs/fields/richtext
  */
@@ -1494,8 +1495,8 @@
  * and `task-list`.
  * @property {(RichTextEditorComponentName | string)[]} [editor_components] Names of components to
  * be enabled in the editor UI. This may include custom component names. Default: all the built-in
- * and registered custom component names, except `table` and `hr`, which have to be listed to
- * enable them.
+ * and registered custom component names, except `table`, `hr` and `more`, which have to be listed
+ * to enable them.
  * @property {RichTextToolbarMenu[]} [toolbar_menus] Custom menus on the editor toolbar, placed
  * before the Insert button in the given order. A button or component listed in a menu is moved
  * there from its usual place; it still has to be enabled with the `buttons` or `editor_components`

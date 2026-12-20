@@ -1,3 +1,10 @@
+import {
+  createEditor,
+  $createParagraphNode as createParagraphNode,
+  $createTextNode as createTextNode,
+  $getRoot as getRoot,
+  $getSelection as getSelection,
+} from 'lexical';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createCustomNodeClass } from '$lib/components/contents/details/fields/rich-text/custom-node';
@@ -139,6 +146,38 @@ describe('EditorComponent', () => {
       // Another node
       exportNode.mockReturnValue(null);
       expect(mdxImage.transformer.export({})).toBeNull();
+    });
+
+    it('should write a new More Tag as an MDX comment in MDX only', () => {
+      const dividerDef = { ...mockComponentDef, id: 'more', divider: true };
+      const mdx = /** @type {any} */ (new EditorComponent(dividerDef, { isMdx: true }));
+      const markdown = /** @type {any} */ (new EditorComponent(dividerDef));
+
+      expect(mdx.createNode).not.toBe(markdown.createNode);
+      // One read from the content keeps its values
+      expect(mdx.createNode({ source: '<!--more-->' })).toBeDefined();
+      expect(mdx.createNode()).toBeDefined();
+    });
+
+    it('should collapse the selection for a divider being inserted', () => {
+      const dividerDef = { ...mockComponentDef, id: 'inserted-more', divider: true };
+      const component = /** @type {any} */ (new EditorComponent(dividerDef));
+      const editor = createEditor();
+      let collapsed = false;
+
+      editor.update(
+        () => {
+          const text = createTextNode('Hello');
+
+          getRoot().append(createParagraphNode().append(text));
+          text.select(0, 3);
+          component.createNode(undefined, {});
+          collapsed = /** @type {any} */ (getSelection()).isCollapsed();
+        },
+        { discrete: true },
+      );
+
+      expect(collapsed).toBe(true);
     });
 
     it('should leave any other component as is in MDX', () => {

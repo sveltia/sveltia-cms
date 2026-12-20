@@ -1634,9 +1634,10 @@ describe('createCustomNodeClass', () => {
      * Create a node whose wrapper is rendered in a field.
      * @param {object} [options] Options.
      * @param {boolean} [options.editable] Whether the parent field is editable.
+     * @param {Record<string, any>} [options.def] Component definition.
      * @returns {Promise<{ node: any, mockWrapper: any }>} Node and its wrapper.
      */
-    const createNode = async ({ editable: isEditable = true } = {}) => {
+    const createNode = async ({ editable: isEditable = true, def = mockComponentDef } = {}) => {
       const { mount } = await import('svelte');
       const { $hasUpdateTag } = await import('lexical');
 
@@ -1679,9 +1680,12 @@ describe('createCustomNodeClass', () => {
         this.disconnect = vi.fn();
       });
 
-      const CustomNode = createCustomNodeClass(mockComponentDef);
+      const CustomNode = createCustomNodeClass(def);
+      const node = new CustomNode({ title: 'Test' });
 
-      return { node: new CustomNode({ title: 'Test' }), mockWrapper };
+      node.getKey = () => 'test-key';
+
+      return { node, mockWrapper };
     };
 
     it('should focus the wrapper of a node added by the user when parent field is editable', async () => {
@@ -1729,6 +1733,59 @@ describe('createCustomNodeClass', () => {
       node.createDOM();
 
       expect($hasUpdateTag).not.toHaveBeenCalled();
+      expect(mockWrapper.focus).not.toHaveBeenCalled();
+    });
+
+    it('should watch a divider added by the user, and select around it when removed', async () => {
+      const { mount } = await import('svelte');
+      const { getNearestEditorFromDOMNode } = await import('lexical');
+      const { node } = await createNode({ def: { ...mockComponentDef, divider: true } });
+      const observe = vi.fn();
+      const focus = vi.fn();
+
+      globalThis.MutationObserver = vi.fn(function MockMutationObserver() {
+        this.observe = observe;
+        this.disconnect = vi.fn();
+      });
+
+      const editor = {
+        focus,
+        update: vi.fn((update, { onUpdate }) => {
+          update();
+          onUpdate();
+        }),
+      };
+
+      const stopFollowing = vi.fn();
+
+      vi.mocked(getNearestEditorFromDOMNode).mockReturnValue(editor);
+      node.selectPrevious = vi.fn();
+      node.remove = vi.fn();
+      node.createDOM({}, { registerUpdateListener: () => stopFollowing });
+
+      expect(observe).toHaveBeenCalled();
+      focus.mockClear();
+      await vi.mocked(mount).mock.lastCall[1].props.onChange({ type: 'remove' });
+
+      expect(stopFollowing).toHaveBeenCalled();
+      expect(node.selectPrevious).toHaveBeenCalled();
+      expect(node.remove).toHaveBeenCalled();
+      expect(focus).toHaveBeenCalled();
+    });
+
+    it('should focus the editor, not the wrapper, of a divider added by the user', async () => {
+      const { getNearestEditorFromDOMNode } = await import('lexical');
+
+      const { node, mockWrapper } = await createNode({
+        def: { ...mockComponentDef, divider: true },
+      });
+
+      const focus = vi.fn();
+
+      vi.mocked(getNearestEditorFromDOMNode).mockReturnValue({ focus });
+      node.createDOM({}, { registerUpdateListener: vi.fn() });
+
+      expect(focus).toHaveBeenCalled();
       expect(mockWrapper.focus).not.toHaveBeenCalled();
     });
   });

@@ -11,6 +11,10 @@ import {
   isJsxComponent,
   resolveJsxComponent,
 } from '$lib/services/contents/fields/rich-text/components/jsx';
+import {
+  getMoreComponentDef,
+  MORE_COMPONENT_ID,
+} from '$lib/services/contents/fields/rich-text/components/more';
 
 /**
  * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
@@ -80,10 +84,17 @@ export const getComponentDef = (name) => {
     // built-in node types, such as `code`.
     return {
       ...customComponentDef,
+      // Only the built-in More Tag component is shown as a divider, so ignore a property of the
+      // same name that a custom definition may have
+      ...('divider' in customComponentDef && { divider: false }),
       id: `x-${customComponentName}`,
       // The label is optional; fall back to the registered name
       label: customComponentDef.label ?? customComponentName,
     };
+  }
+
+  if (name === MORE_COMPONENT_ID) {
+    return getMoreComponentDef();
   }
 
   return getCustomImageComponentDef(name) ?? getImageComponentDefs().find(({ id }) => id === name);

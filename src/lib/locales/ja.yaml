@@ -2703,6 +2703,8 @@ editor_components:
   title: タイトル
   link: リンク
   caption: キャプション
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: 「続きを読む」タグ
 
 # Image field: labels of the properties saved along with the image
 image_properties:

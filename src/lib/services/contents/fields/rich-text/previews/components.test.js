@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { getImageComponentDefs } from '$lib/services/contents/fields/rich-text/components/image';
 import { resolveJsxComponent } from '$lib/services/contents/fields/rich-text/components/jsx';
+import { getMoreComponentDef } from '$lib/services/contents/fields/rich-text/components/more';
 import { IMAGE_OR_LINKED_IMAGE_REGEX } from '$lib/services/contents/fields/rich-text/constants';
 import { expectLinearTime } from '$lib/test/complexity';
 
@@ -1354,5 +1355,20 @@ describe('toPreview arguments', () => {
     expect(
       def.toPreview.mock.calls[0][2].find((/** @type {any} */ f) => f.get('widget') === 'image'),
     ).toBeDefined();
+  });
+});
+
+describe('buildMarkdownWithPreviews() with the More Tag', () => {
+  it.each([
+    [false, '<!-- -->\n\n{/* more */}'],
+    [true, '<!-- -->\n\n<!-- -->'],
+  ])('reads the MDX form only in MDX (%s)', (isMdx, expected) => {
+    const { markdown } = buildMarkdownWithPreviews(
+      '<!--more-->\n\n{/* more */}',
+      [getMoreComponentDef()],
+      { isMdx },
+    );
+
+    expect(markdown).toBe(expected);
   });
 });

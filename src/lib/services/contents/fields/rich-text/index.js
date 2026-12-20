@@ -126,9 +126,8 @@ export const BUTTON_COMPONENTS = ['code-block', 'table', 'hr'];
 
 /**
  * Built-in editor component names enabled by default. `code-block` is a button in Sveltia CMS, but
- * it’s included here for consistency with the Netlify/Decap CMS API. The `table` and `hr`
- * components, also buttons, are left out: they have to be enabled with the `editor_components`
- * option.
+ * it’s included here for consistency with the Netlify/Decap CMS API. The `table`, `hr` and `more`
+ * components are left out: they have to be enabled with the `editor_components` option.
  * @type {RichTextEditorComponentName[]}
  */
 export const BUILTIN_COMPONENTS = ['code-block', 'image'];
@@ -139,7 +138,7 @@ export const BUILTIN_COMPONENTS = ['code-block', 'image'];
  * and so does `code-block`, which is one of them.
  * @type {string[]}
  */
-export const TOOLBAR_MENU_ITEMS = [...INLINE_BUTTONS, 'image', 'table', 'hr'];
+export const TOOLBAR_MENU_ITEMS = [...INLINE_BUTTONS, 'image', 'table', 'hr', 'more'];
 
 /**
  * Get the format of the given field’s value, falling back to the `field_defaults.richtext` option.
