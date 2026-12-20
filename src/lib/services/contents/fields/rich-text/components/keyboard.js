@@ -15,7 +15,7 @@ const HISTORY_SHORTCUTS = 'Accel+Y Accel+Z Accel+Shift+Z';
 const SELECTION_SHORTCUTS = [
   'Accel+A Accel+B Accel+I Accel+U',
   // Clipboard, including Paste and Match Style on macOS and the Insert key on Windows and Linux
-  'Accel+C Accel+X Accel+V Accel+Shift+V Meta+Alt+Shift+V Ctrl+Insert',
+  'Accel+C Accel+X Accel+V Accel+Shift+V Meta+Alt+Shift+V Ctrl+Insert Shift+Insert Shift+Delete',
 ].join(' ');
 
 /**
@@ -96,14 +96,17 @@ export const handleComponentPlaceholderKeyDown = (event, { readonly, onOpen, onR
     return;
   }
 
-  // The Space key would otherwise reach the rich text editor
+  // The rich text editor would otherwise act on these keys too, e.g. insert a paragraph with Enter
+  // or delete the character before its caret with Backspace
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
+    event.stopPropagation();
     onOpen();
   }
 
   if (event.key === 'Backspace') {
     event.preventDefault();
+    event.stopPropagation();
 
     if (!readonly) {
       onRemove();

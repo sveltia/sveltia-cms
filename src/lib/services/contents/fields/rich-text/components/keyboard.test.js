@@ -7,6 +7,9 @@ import {
   handleComponentPlaceholderKeyDown,
 } from '$lib/services/contents/fields/rich-text/components/keyboard';
 
+// The primary modifier, which is Command on macOS and Ctrl elsewhere
+const accel = navigator.platform.startsWith('Mac') ? { metaKey: true } : { ctrlKey: true };
+
 describe('handleComponentBlockKeyDown', () => {
   /** @type {HTMLElement} */
   let wrapper;
@@ -95,9 +98,6 @@ describe('handleComponentBlockKeyDown', () => {
     expect(bubbled).toBe(true);
     expect(event.defaultPrevented).toBe(false);
   });
-
-  // The primary modifier, which is Command on macOS and Ctrl elsewhere
-  const accel = navigator.platform.startsWith('Mac') ? { metaKey: true } : { ctrlKey: true };
 
   test.each(['wrapper', 'label', 'input'])('lets Accel+S reach the app from the %s', (id) => {
     const { event, bubbled } = press(id, 's', accel);
@@ -200,13 +200,19 @@ describe('handleComponentPlaceholderKeyDown', () => {
   };
 
   test.each(['Enter', ' '])('opens the dialog with “%s”', (key) => {
-    expect(press(key).defaultPrevented).toBe(true);
+    const event = press(key);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(event.stopPropagation).toHaveBeenCalled();
     expect(onOpen).toHaveBeenCalledOnce();
     expect(onRemove).not.toHaveBeenCalled();
   });
 
   test('removes the component with Backspace', () => {
-    expect(press('Backspace').defaultPrevented).toBe(true);
+    const event = press('Backspace');
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(event.stopPropagation).toHaveBeenCalled();
     expect(onRemove).toHaveBeenCalledOnce();
     expect(onOpen).not.toHaveBeenCalled();
   });
@@ -215,9 +221,6 @@ describe('handleComponentPlaceholderKeyDown', () => {
     expect(press('Backspace', { readonly: true }).defaultPrevented).toBe(true);
     expect(onRemove).not.toHaveBeenCalled();
   });
-
-  // The primary modifier, which is Command on macOS and Ctrl elsewhere
-  const accel = navigator.platform.startsWith('Mac') ? { metaKey: true } : { ctrlKey: true };
 
   test.each(['a', 'b', 'c', 'v', 'x'])('keeps Accel+%s from the outer editor', (key) => {
     const event = press(key, { modifiers: accel });
@@ -231,6 +234,13 @@ describe('handleComponentPlaceholderKeyDown', () => {
 
     expect(event.defaultPrevented).toBe(false);
     expect(event.stopPropagation).not.toHaveBeenCalled();
+  });
+
+  test.each(['Insert', 'Delete'])('keeps Shift+%s from the outer editor', (key) => {
+    const event = press(key, { modifiers: { shiftKey: true } });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(event.stopPropagation).toHaveBeenCalled();
   });
 
   test('leaves other keys alone', () => {

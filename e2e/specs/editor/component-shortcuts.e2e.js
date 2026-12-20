@@ -120,7 +120,7 @@ test.describe('on a dialog component placeholder', () => {
     },
   });
 
-  test('keeps Accel+A from the editor around it, but not Accel+Z', async ({ cms, page }) => {
+  test.beforeEach(async ({ cms, page }) => {
     await addScripts(page, {
       after: `
         CMS.registerEditorComponent({
@@ -134,15 +134,18 @@ test.describe('on a dialog component placeholder', () => {
     });
     await cms.open();
     await cms.seed({
-      'content/notes/note.mdx': '---\ntitle: Note\n---\n\nHello <Icon name="home" /> there\n',
+      'content/notes/note.mdx':
+        '---\ntitle: Note\n---\n\nHello <Icon name="home" /> there\n\nLast line\n',
     });
     await cms.signIn();
     await page.getByRole('row', { name: /Note/ }).click();
+  });
 
+  test('keeps Accel+A from the editor around it, but not Accel+Z', async ({ page }) => {
     const body = getEditor(page).getByRole('textbox', { name: 'Body' });
     const placeholder = body.getByRole('button', { name: 'Icon' });
 
-    await moveCaretToEnd(body.getByRole('paragraph'));
+    await moveCaretToEnd(body.getByRole('paragraph').first());
     await page.keyboard.type(' typed');
     await expect(getEditor(page).getByRole('button', { name: 'Save' })).toBeEnabled();
 
@@ -152,7 +155,28 @@ test.describe('on a dialog component placeholder', () => {
     await expect(placeholder).toBeFocused();
 
     await page.keyboard.press('ControlOrMeta+z');
-    await expect(body.getByRole('paragraph')).not.toContainText('typed');
+    await expect(body.getByRole('paragraph').first()).not.toContainText('typed');
+  });
+
+  test('keeps Enter and Backspace from the editor around it', async ({ page }) => {
+    const body = getEditor(page).getByRole('textbox', { name: 'Body' });
+    const placeholder = body.getByRole('button', { name: 'Icon' });
+    const paragraphs = body.getByRole('paragraph');
+
+    await moveCaretToEnd(paragraphs.last());
+    await placeholder.focus();
+    await page.keyboard.press('Enter');
+
+    const dialog = page.getByRole('dialog', { name: 'Icon' });
+
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(paragraphs).toHaveCount(2);
+
+    await placeholder.focus();
+    await page.keyboard.press('Backspace');
+    await expect(placeholder).toHaveCount(0);
+    await expect(paragraphs.last()).toHaveText('Last line');
   });
 });
 
@@ -174,7 +198,8 @@ test.describe('in a component block with nothing to save in Editorial Workflow',
     });
 
     await cms.open();
-    await openEntry(page, 'Note');
+    // The image component has a Title field of its own
+    await openEntry(page, 'Note', { checkTitle: false });
     await expect(getEditor(page).getByRole('button', { name: 'Publish Entry' })).toBeVisible();
     await getComponent(page).getByRole('textbox', { name: 'Alt Text' }).focus();
 
