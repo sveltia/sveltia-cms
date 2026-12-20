@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { renewEntrySchedule } from '$lib/services/additions/schedule-renewal';
 import { additionsSchedules, getScheduleState } from '$lib/services/additions/schedules.svelte';
@@ -19,8 +19,14 @@ vi.mock('$lib/services/workflow/operations', () => ({
 }));
 
 beforeEach(() => {
+  // Before the time of the schedule, as a time in the past is moved to now
+  vi.setSystemTime(new Date('2026-12-18T00:00:00.000Z'));
   /** @type {any} */ (backend).current = { repository: { branch: 'main' } };
   Object.assign(additionsSchedules, { supported: true, items: {}, renewing: [] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('renewEntrySchedule', () => {
