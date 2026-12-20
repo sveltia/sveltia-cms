@@ -119,6 +119,13 @@ export const createCustomNodeClass = (componentDef) => {
     __replacedContent;
 
     /**
+     * Source a component written as a JSX element has been read from, so it can be written back as
+     * it was; see `createTransformer()`.
+     * @type {string | undefined}
+     */
+    __source;
+
+    /**
      * Create a new {@link CustomNode} instance.
      * @param {Record<string, any>} [props] Field properties.
      * @param {NodeKey} [key] Node key.
@@ -150,28 +157,41 @@ export const createCustomNodeClass = (componentDef) => {
      * @returns {CustomNode} New node.
      */
     static clone(node) {
-      return new CustomNode(node.__props, node.__key);
+      const clone = new CustomNode(node.__props, node.__key);
+
+      clone.__source = node.__source;
+
+      return clone;
     }
 
     /**
      * Import JSON, as exported by {@link exportJSON}, e.g. when a component is pasted or moved by
      * dragging. The base `updateFromJSON()` only restores Lexical’s own node state, so the field
      * properties are read here.
-     * @param {SerializedLexicalNode & { props?: Record<string, any> }} serializedNode Input.
+     * @param {SerializedLexicalNode & { props?: Record<string, any>, source?: string }}
+     * serializedNode Input.
      * @returns {CustomNode} New node.
      */
     static importJSON(serializedNode) {
-      return new CustomNode(serializedNode.props).updateFromJSON(serializedNode);
+      const node = new CustomNode(serializedNode.props);
+      const { source } = serializedNode;
+
+      // The data can come from anywhere through the clipboard, and only reading a JSX element
+      // loses nothing, so no other component can have a source
+      node.__source = jsx && typeof source === 'string' ? source : undefined;
+
+      return node.updateFromJSON(serializedNode);
     }
 
     /**
      * Export the node as JSON. The field properties are kept under a key of their own, so a field
      * named `type` or `version` doesn’t clash with Lexical’s keys.
-     * @returns {SerializedLexicalNode & { props: Record<string, any> }} Output.
+     * @returns {SerializedLexicalNode & { props: Record<string, any>, source?: string }} Output.
      */
     exportJSON() {
       return {
         props: normalizeProps(this.__props ?? {}),
+        source: this.__source,
         type: componentName,
         version: 1,
       };

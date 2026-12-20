@@ -117,9 +117,14 @@ const readElement = (source, { jsx: { name, inline }, fields }) => {
     return { attributes, children: undefined };
   }
 
-  const content = source.slice(tag.length, source.lastIndexOf('</'));
+  const closingIndex = source.lastIndexOf('</');
+  const content = source.slice(tag.length, closingIndex);
 
   if (
+    // Anything else in the closing tag, like a comment, would be hidden in the form
+    !new RegExp(`^</\\s*${name.replaceAll('$', '\\$').replaceAll('.', '\\.')}\\s*>$`).test(
+      source.slice(closingIndex),
+    ) ||
     !fields.some((field) => field.name === CHILDREN_FIELD_NAME) ||
     // The tags of a block are on lines of their own. Text on the same line isn’t a paragraph,
     // unlike in the output below
@@ -220,4 +225,53 @@ export const fromJsxElement = (source, component) => {
     (newElement?.children ?? '') === (children ?? '')
     ? props
     : undefined;
+};
+
+/**
+ * Check if the given tag is self-closing.
+ * @param {string} tag Source of the tag.
+ * @returns {boolean} Result.
+ */
+const isSelfClosing = (tag) => /\/\s*>$/.test(tag);
+/**
+ * Remove the end of a tag, which is `>` or `/>`, leaving the name and attributes.
+ * @param {string} tag Source of the tag.
+ * @returns {string} Rest of the tag.
+ */
+const removeTagEnd = (tag) => tag.replace(/\/?\s*>$/, '').trimEnd();
+
+/**
+ * Keep what the author has written in an element that’s being saved: the whole source if the values
+ * haven’t changed, or else the name and attributes of the opening tag if those haven’t.
+ * @param {object} args Arguments.
+ * @param {string} args.output Element written from the current values.
+ * @param {string} args.source Source the element has been read from.
+ * @param {string} args.rewritten Element written from the values in the source.
+ * @returns {string} Source.
+ */
+export const restoreSource = ({ output, source, rewritten }) => {
+  if (output === rewritten) {
+    return source;
+  }
+
+  const [outputTag, rewrittenTag, sourceTag] = [output, rewritten, source].map(readSyntax);
+
+  if (
+    !outputTag ||
+    !rewrittenTag ||
+    !sourceTag ||
+    removeTagEnd(outputTag) !== removeTagEnd(rewrittenTag)
+  ) {
+    return output;
+  }
+
+  const rest = output.slice(outputTag.length);
+  const selfClosing = isSelfClosing(outputTag);
+
+  if (selfClosing === isSelfClosing(sourceTag)) {
+    return `${sourceTag}${rest}`;
+  }
+
+  // Content has been added to an empty element, or removed from it
+  return `${removeTagEnd(sourceTag)}${selfClosing ? ' />' : '>'}${rest}`;
 };

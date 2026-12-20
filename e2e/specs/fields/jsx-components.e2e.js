@@ -232,3 +232,49 @@ test.describe('in a single-line field', () => {
     await expectFile(cms, PATH, '---\ntitle: Hello\nsummary: Hi<Icon name="home" />\n---\n');
   });
 });
+
+test('keeps elements that haven’t been edited as written', async ({ cms, page }) => {
+  const body = [
+    "import Callout from '../callout.astro'",
+    "Hello <Icon name='home' /> there",
+    [
+      "<Callout level={2} title='Outer'>",
+      '<Callout level={1}  title="Inner">',
+      'Deep',
+      '</Callout>',
+      '</Callout>',
+    ].join('\n\n'),
+    'Last words',
+  ].join('\n\n');
+
+  await cms.start({ [PATH]: `${FRONT_MATTER}${body}\n` });
+
+  const editor = await openEntry(page, 'Hello');
+  const titles = editor.getByRole('textbox', { name: 'Callout Title' });
+
+  // The fields of a component are rendered once they’re on screen
+  await editor.getByRole('group', { name: 'Callout', exact: true }).nth(1).scrollIntoViewIfNeeded();
+  await expect(titles).toHaveCount(2);
+  await expect(titles.nth(1)).toHaveValue('Inner');
+
+  await moveCaretToEnd(
+    editor.getByRole('textbox', { name: 'Body' }).getByText('Last words', { exact: true }),
+  );
+  await page.keyboard.type('!');
+  await saveEntry(editor);
+  await expectFile(cms, PATH, `${FRONT_MATTER}${body}!\n`);
+});
+
+test('keeps the opening tag of an element whose content has been edited', async ({ cms, page }) => {
+  const body = "<Callout level={2} title='Note'>\n\nText\n\n</Callout>";
+
+  await cms.start({ [PATH]: `${FRONT_MATTER}${body}\n` });
+
+  const editor = await openEntry(page, 'Hello');
+  const content = editor.getByRole('group', { name: /Content.*Field/ }).getByRole('textbox');
+
+  await moveCaretToEnd(content.getByText('Text', { exact: true }));
+  await page.keyboard.type('!');
+  await saveEntry(editor);
+  await expectFile(cms, PATH, `${FRONT_MATTER}${body.replace('Text', 'Text!')}\n`);
+});

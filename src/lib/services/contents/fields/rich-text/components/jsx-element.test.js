@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fromJsxElement, readContent, toJsxElement } from './jsx-element.js';
+import { fromJsxElement, readContent, restoreSource, toJsxElement } from './jsx-element.js';
 
 /**
  * Component with a field of each kind.
@@ -175,5 +175,62 @@ describe('readContent()', () => {
 
   it.each(['\n{a\n', '\n> {a\n+ b}\n', '\n  {`a\n    b`}\n'])('rejects %j', (content) => {
     expect(readContent(content)).toBeUndefined();
+  });
+});
+
+describe('closing tag', () => {
+  const component = { jsx: { name: 'A.B$' }, fields: [{ name: 'children' }] };
+
+  it('reads one with nothing but the name', () => {
+    expect(fromJsxElement('<A.B$>\n\nx\n\n</A.B$ >', component)).toEqual({ children: 'x' });
+  });
+
+  it('leaves an element with anything else in it as code', () => {
+    expect(fromJsxElement('<A.B$>\n\nx\n\n</A.B$ /* y */>', component)).toBeUndefined();
+    expect(fromJsxElement('<A.B$>\n\nx\n\n</A.B$ y="z">', component)).toBeUndefined();
+  });
+});
+
+describe('restoreSource', () => {
+  const source = "<A b={1} a='x'>\n  Text\n</A>";
+  const rewritten = '<A a="x" b={1}>\n\nText\n\n</A>';
+
+  it('returns the source if the values haven’t changed', () => {
+    expect(restoreSource({ output: rewritten, source, rewritten })).toBe(source);
+  });
+
+  it('keeps the opening tag if only the content has changed', () => {
+    const output = '<A a="x" b={1}>\n\nNew\n\n</A>';
+
+    expect(restoreSource({ output, source, rewritten })).toBe("<A b={1} a='x'>\n\nNew\n\n</A>");
+  });
+
+  it('writes the element anew if the attributes have changed', () => {
+    const output = '<A a="y" b={1}>\n\nText\n\n</A>';
+
+    expect(restoreSource({ output, source, rewritten })).toBe(output);
+  });
+
+  it('keeps the attributes when content is added to an empty element, or removed', () => {
+    expect(
+      restoreSource({
+        output: '<A a="x" b={1}>y</A>',
+        source: "<A b={1} a='x' />",
+        rewritten: '<A a="x" b={1} />',
+      }),
+    ).toBe("<A b={1} a='x'>y</A>");
+    expect(
+      restoreSource({
+        output: '<A a="x" />',
+        source: "<A a='x'>y</A>",
+        rewritten: '<A a="x">y</A>',
+      }),
+    ).toBe("<A a='x' />");
+  });
+
+  it('writes the element anew if the source has no tag', () => {
+    expect(restoreSource({ output: '<A>x</A>', source: 'text', rewritten: '<A />' })).toBe(
+      '<A>x</A>',
+    );
   });
 });

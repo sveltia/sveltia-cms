@@ -305,6 +305,22 @@ describe('createCustomNodeClass', () => {
       expect(CustomNode.importJSON(node.exportJSON()).__props).toEqual({ title: 'Imported Title' });
     });
 
+    it('should keep the source of a node when it’s cloned or copied', () => {
+      const CustomNode = createCustomNodeClass({ ...mockComponentDef, jsx: { name: 'A' } });
+      const node = new CustomNode({ title: 'Title' });
+
+      node.__source = "<A title='Title' />";
+
+      expect(CustomNode.clone(node).__source).toBe(node.__source);
+      expect(CustomNode.importJSON(node.exportJSON()).__source).toBe(node.__source);
+      expect(CustomNode.importJSON({ ...node.exportJSON(), source: 1 }).__source).toBeUndefined();
+
+      // Only a JSX component can have one
+      const OtherNode = createCustomNodeClass(mockComponentDef);
+
+      expect(OtherNode.importJSON(node.exportJSON()).__source).toBeUndefined();
+    });
+
     it('should have exportJSON method', () => {
       const CustomNode = createCustomNodeClass(mockComponentDef);
       const props = { title: 'Export Title' };

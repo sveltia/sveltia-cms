@@ -17,6 +17,7 @@ import {
 } from 'lexical';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { resolveJsxComponent } from './jsx.js';
 import { createTransformer } from './transformers.js';
 import { isInlineComponentDef, normalizeProps } from './utils.js';
 
@@ -999,6 +1000,103 @@ describe('createTransformer', () => {
       const [[replacementNode]] = mockTextNode.replace.mock.calls;
 
       expect(replacementNode.__props).toEqual({});
+    });
+  });
+
+  describe('source of a JSX element', () => {
+    const jsxDef = {
+      id: 'test-component',
+      jsx: { name: 'A' },
+      fields: [],
+      // Captures the whole element, as a JSX component does
+      pattern: /(<A[^]*?\/>)/,
+      /**
+       * Get the values.
+       * @param {string[]} match Match.
+       * @returns {Record<string, any> | undefined} Values.
+       */
+      fromBlock: ([, source]) =>
+        source.includes('broken') ? undefined : { id: source.match(/\d+/)?.[0] },
+      /**
+       * Write the element.
+       * @param {Record<string, any>} props Values.
+       * @returns {string} Source.
+       */
+      toBlock: ({ id }) => `<A id="${id}" />`,
+    };
+
+    /**
+     * Import a match and export the node, optionally with other values.
+     * @param {object} options Options.
+     * @param {string} options.source Source.
+     * @param {Record<string, any>} [options.props] New values.
+     * @param {object} [options.def] Component definition.
+     * @returns {string} Output.
+     */
+    const roundTrip = ({ source, props, def = jsxDef }) => {
+      vi.mocked(isInlineComponentDef).mockReturnValue(true);
+
+      const transformer = createTransformer({ componentDef: def, CustomNode: mockCustomNode });
+      const textNode = { replace: vi.fn() };
+
+      transformer.replace(textNode, Object.assign([source, source], { groups: undefined }));
+
+      const [[node]] = textNode.replace.mock.calls;
+
+      node.__props = props ?? node.__props;
+
+      return transformer.export(node);
+    };
+
+    it('writes an unchanged element as it was, and a changed one anew', () => {
+      expect(roundTrip({ source: "<A id='1' />" })).toBe("<A id='1' />");
+      expect(roundTrip({ source: "<A id='1' />", props: { id: '2' } })).toBe('<A id="2" />');
+    });
+
+    it('writes an element anew if the source can’t be read, or isn’t that of a JSX element', () => {
+      vi.mocked(isInlineComponentDef).mockReturnValue(true);
+
+      const def = {
+        ...jsxDef,
+        /**
+         * Fail to read the element.
+         * @throws {Error} Always.
+         */
+        fromBlock: () => {
+          throw new Error('Unreadable');
+        },
+      };
+
+      const transformer = createTransformer({ componentDef: def, CustomNode: mockCustomNode });
+      const node = Object.assign(new mockCustomNode({ id: '1' }), { __source: "<A id='1' />" });
+
+      expect(transformer.export(node)).toBe('<A id="1" />');
+      expect(roundTrip({ source: "<A id='1' />", def: { ...jsxDef, jsx: undefined } })).toBe(
+        '<A id="1" />',
+      );
+    });
+
+    it('ignores a source that isn’t an instance of the component as a whole', () => {
+      const def = resolveJsxComponent({
+        id: 'test-component',
+        jsx: { name: 'A' },
+        fields: [{ name: 'children', widget: 'richtext' }],
+      });
+
+      vi.mocked(isInlineComponentDef).mockReturnValue(false);
+
+      const transformer = createTransformer({ componentDef: def, CustomNode: mockCustomNode });
+
+      // As a node could be given by a paste
+      [
+        ['{evil()}', {}, '<A />'],
+        ['<A />\n\n{evil()}', {}, '<A />'],
+        ['<A>\n\nok\n\n</{evil()}', { children: 'ok' }, '<A>\n\nok\n\n</A>'],
+      ].forEach(([source, props, output]) => {
+        const node = Object.assign(new mockCustomNode(props), { __source: source });
+
+        expect(transformer.export(node)).toBe(output);
+      });
     });
   });
 });
