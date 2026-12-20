@@ -1,15 +1,23 @@
 import { matchesShortcuts } from '@sveltia/utils/events';
 
 /**
- * Shortcuts that would edit or select the content of the outer editor if the browser acted on them.
- * A cut or paste event fired in the block bubbles up to that editor too, as does a copy event,
- * which would replace the clipboard with its selection.
+ * Shortcuts that would undo or redo a change in the outer editor.
  */
-const EDITING_SHORTCUTS = [
-  'Accel+A Accel+B Accel+I Accel+U Accel+Y Accel+Z Accel+Shift+Z',
+const HISTORY_SHORTCUTS = 'Accel+Y Accel+Z Accel+Shift+Z';
+/**
+ * Shortcuts that would select or edit the content of the outer editor at its selection. A cut or
+ * paste event fired in the block bubbles up to that editor too, as does a copy event, which would
+ * replace the clipboard with its selection.
+ */
+const SELECTION_SHORTCUTS = [
+  'Accel+A Accel+B Accel+I Accel+U',
   // Clipboard, including Paste and Match Style on macOS and the Insert key on Windows and Linux
   'Accel+C Accel+X Accel+V Accel+Shift+V Meta+Alt+Shift+V Ctrl+Insert',
 ].join(' ');
+/**
+ * Shortcuts that would edit or select the content of the outer editor if the browser acted on them.
+ */
+const EDITING_SHORTCUTS = `${SELECTION_SHORTCUTS} ${HISTORY_SHORTCUTS}`;
 
 /**
  * Handle a key pressed within an editor component block, once the field controls in it have
@@ -67,7 +75,9 @@ export const handleComponentBlockKeyDown = (event, { wrapper, readonly, onRemove
 /**
  * Handle a key pressed on the placeholder of a component edited in a dialog, which acts as a
  * button: open the dialog with the Enter or Space key, like a native button, and remove the
- * component with the Backspace key.
+ * component with the Backspace key. A shortcut that would act on the selection of the outer editor
+ * is kept from it, while undo and redo still reach it, as the focus returns to the placeholder once
+ * a change has been made in the dialog.
  * @param {KeyboardEvent} event `keydown` event.
  * @param {object} options Options.
  * @param {boolean} options.readonly Whether the component is read-only.
@@ -75,6 +85,13 @@ export const handleComponentBlockKeyDown = (event, { wrapper, readonly, onRemove
  * @param {() => void} options.onRemove Function to call to remove the component.
  */
 export const handleComponentPlaceholderKeyDown = (event, { readonly, onOpen, onRemove }) => {
+  if (matchesShortcuts(event, SELECTION_SHORTCUTS)) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    return;
+  }
+
   // The Space key would otherwise reach the rich text editor
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();

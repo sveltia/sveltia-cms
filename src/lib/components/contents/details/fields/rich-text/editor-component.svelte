@@ -344,6 +344,24 @@
   };
 
   /**
+   * Handle a key pressed on the placeholder (dialog mode only). The listener is added with `on()`
+   * rather than as an `onkeydown` attribute, which Svelte delegates to the root, so the rich text
+   * editor would act on the key first.
+   * @param {KeyboardEvent} event `keydown` event.
+   */
+  const handlePlaceholderKeyDown = (event) => {
+    handleComponentPlaceholderKeyDown(event, {
+      readonly,
+      onOpen: openDialog,
+      /**
+       * Remove the component.
+       * @returns {void}
+       */
+      onRemove: () => onChange(new CustomEvent('remove')),
+    });
+  };
+
+  /**
    * Restore values from snapshot, used on cancel (dialog mode only).
    */
   const restoreValues = () => {
@@ -664,17 +682,7 @@
     onclick={() => {
       openDialog();
     }}
-    onkeydown={(event) => {
-      handleComponentPlaceholderKeyDown(event, {
-        readonly,
-        onOpen: openDialog,
-        /**
-         * Remove the component.
-         * @returns {void}
-         */
-        onRemove: () => onChange(new CustomEvent('remove')),
-      });
-    }}
+    {@attach (element) => on(element, 'keydown', handlePlaceholderKeyDown)}
   >
     {#if thumbnailSource}
       <Image

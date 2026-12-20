@@ -1,5 +1,6 @@
 import { openEntryPullRequest, WORKFLOW_CONFIG } from '../../fixtures/configs/workflow.js';
-import { expect, test } from '../../fixtures/test.js';
+import { moveCaretToEnd } from '../../fixtures/rich-text.js';
+import { addScripts, expect, test } from '../../fixtures/test.js';
 import { getEditor, openEntry } from '../../fixtures/ui.js';
 
 /**
@@ -97,6 +98,61 @@ test.describe('in a component block', () => {
     expect(await isPrevented(page, 'ControlOrMeta+a')).toBe(true);
     expect(await isPrevented(page, 'ControlOrMeta+z')).toBe(true);
     await expect(getEditor(page).getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+});
+
+test.describe('on a dialog component placeholder', () => {
+  test.use({
+    config: {
+      backend: { name: 'test-repo' },
+      media_folder: 'static/uploads',
+      public_folder: '/uploads',
+      collections: [
+        {
+          name: 'notes',
+          label: 'Notes',
+          folder: 'content/notes',
+          extension: 'mdx',
+          format: 'frontmatter',
+          fields: FIELDS,
+        },
+      ],
+    },
+  });
+
+  test('keeps Accel+A from the editor around it, but not Accel+Z', async ({ cms, page }) => {
+    await addScripts(page, {
+      after: `
+        CMS.registerEditorComponent({
+          id: 'icon',
+          label: 'Icon',
+          mode: 'dialog',
+          jsx: { name: 'Icon', inline: true },
+          fields: [{ name: 'name', label: 'Icon Name' }],
+        });
+      `,
+    });
+    await cms.open();
+    await cms.seed({
+      'content/notes/note.mdx': '---\ntitle: Note\n---\n\nHello <Icon name="home" /> there\n',
+    });
+    await cms.signIn();
+    await page.getByRole('row', { name: /Note/ }).click();
+
+    const body = getEditor(page).getByRole('textbox', { name: 'Body' });
+    const placeholder = body.getByRole('button', { name: 'Icon' });
+
+    await moveCaretToEnd(body.getByRole('paragraph'));
+    await page.keyboard.type(' typed');
+    await expect(getEditor(page).getByRole('button', { name: 'Save' })).toBeEnabled();
+
+    await placeholder.focus();
+    await page.keyboard.press('ControlOrMeta+a');
+    // Selecting everything in the editor would move the focus there
+    await expect(placeholder).toBeFocused();
+
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(body.getByRole('paragraph')).not.toContainText('typed');
   });
 });
 

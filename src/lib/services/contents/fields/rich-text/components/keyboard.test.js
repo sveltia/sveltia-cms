@@ -186,10 +186,13 @@ describe('handleComponentPlaceholderKeyDown', () => {
    * @param {string} key Key.
    * @param {object} [options] Options.
    * @param {boolean} [options.readonly] Whether the component is read-only.
+   * @param {KeyboardEventInit} [options.modifiers] Modifier keys held.
    * @returns {KeyboardEvent} Event.
    */
-  const press = (key, { readonly = false } = {}) => {
-    const event = new KeyboardEvent('keydown', { key, cancelable: true });
+  const press = (key, { readonly = false, modifiers = {} } = {}) => {
+    const event = new KeyboardEvent('keydown', { key, cancelable: true, ...modifiers });
+
+    vi.spyOn(event, 'stopPropagation');
 
     handleComponentPlaceholderKeyDown(event, { readonly, onOpen, onRemove });
 
@@ -211,6 +214,23 @@ describe('handleComponentPlaceholderKeyDown', () => {
   test('doesn’t remove a read-only component', () => {
     expect(press('Backspace', { readonly: true }).defaultPrevented).toBe(true);
     expect(onRemove).not.toHaveBeenCalled();
+  });
+
+  // The primary modifier, which is Command on macOS and Ctrl elsewhere
+  const accel = navigator.platform.startsWith('Mac') ? { metaKey: true } : { ctrlKey: true };
+
+  test.each(['a', 'b', 'c', 'v', 'x'])('keeps Accel+%s from the outer editor', (key) => {
+    const event = press(key, { modifiers: accel });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(event.stopPropagation).toHaveBeenCalled();
+  });
+
+  test.each(['s', 'z', 'y', 'f'])('lets Accel+%s through', (key) => {
+    const event = press(key, { modifiers: accel });
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(event.stopPropagation).not.toHaveBeenCalled();
   });
 
   test('leaves other keys alone', () => {
