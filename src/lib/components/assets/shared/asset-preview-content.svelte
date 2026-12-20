@@ -1,16 +1,16 @@
 <!--
   @component
-  Preview of an asset in the details overlay, shared by repository folders and external locations:
-  a media player or image for a media file, a sandboxed frame for a PDF, the content of a text file,
-  or a notice that the file can’t be previewed.
+  Preview of a file, shared by the asset details overlays for repository folders and external
+  locations, and by the file viewer dialog of the entry editor: a media player or image for a media
+  file, a frame for a PDF, the content of a text file, or a notice that the file can’t be previewed.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
   import { EmptyState } from '@sveltia/ui';
   import { isTextFileType } from '@sveltia/utils/file';
 
-  import TextPreview from '$lib/components/assets/list/text-preview.svelte';
   import AssetPreview from '$lib/components/assets/shared/asset-preview.svelte';
+  import TextPreview from '$lib/components/assets/shared/text-preview.svelte';
   import { isMediaKind } from '$lib/services/assets/kinds';
 
   /**
@@ -54,8 +54,15 @@
   <EmptyState>
     <span role="alert">{_('loading')}</span>
   </EmptyState>
+{:else if type === 'application/pdf' && src?.startsWith('blob:')}
+  <!--
+    Chrome doesn’t show a PDF in a sandboxed frame. A blob URL is one the app has made with the
+    type of the file, so the frame holds a PDF, which can’t reach the app
+  -->
+  <iframe {src} title={name}></iframe>
 {:else if type === 'application/pdf'}
-  <iframe {src} title={name} sandbox="allow-scripts"></iframe>
+  <!-- An external URL can lead to anything, so it stays sandboxed, which has to be set first -->
+  <iframe sandbox="allow-scripts" {src} title={name}></iframe>
 {:else if type && isTextFileType(type)}
   {#await getText()}
     <EmptyState>

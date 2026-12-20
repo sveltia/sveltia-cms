@@ -52,7 +52,7 @@ describe('AssetPreviewContent', () => {
     await expect.element(page.getByRole('alert')).toHaveTextContent('Loading…');
   });
 
-  test('shows a PDF in a sandboxed frame', async () => {
+  test('shows a PDF at a blob URL in a frame without a sandbox', async () => {
     const { container } = await render(AssetPreviewContent, {
       kind: 'document',
       name: 'doc.pdf',
@@ -65,6 +65,20 @@ describe('AssetPreviewContent', () => {
     expect(container.querySelector('iframe')?.getAttribute('src')).toBe(
       'blob:http://localhost/doc',
     );
+    // Chrome doesn’t show a PDF in a sandboxed frame
+    expect(container.querySelector('iframe')?.hasAttribute('sandbox')).toBe(false);
+  });
+
+  test('shows a PDF at an external URL in a sandboxed frame', async () => {
+    const { container } = await render(AssetPreviewContent, {
+      kind: 'document',
+      name: 'doc.pdf',
+      type: 'application/pdf',
+      src: 'https://cdn.example.com/doc.pdf',
+      getText,
+    });
+
+    await expect.poll(() => container.querySelector('iframe')?.title).toBe('doc.pdf');
     expect(container.querySelector('iframe')?.getAttribute('sandbox')).toBe('allow-scripts');
   });
 

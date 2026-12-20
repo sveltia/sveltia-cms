@@ -23,6 +23,7 @@ reorder: 並び替え
 # Dialog and form actions: confirmation and cancellation
 cancel: キャンセル
 done: 完了
+close: 閉じる
 save: 保存
 # Progress indicator shown on the save button while a save operation is in progress
 saving: 保存中…
@@ -1942,6 +1943,7 @@ editor_options: エディターオプション
 # Preview controls
 show_second_pane: 2 番目のペインを表示
 show_preview: プレビューを表示
+preview_file: '{$name} をプレビュー'
 
 # Editor settings
 sync_scrolling: スクロールを同期

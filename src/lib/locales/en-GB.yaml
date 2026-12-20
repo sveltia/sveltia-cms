@@ -23,6 +23,7 @@ reorder: Reorder
 # Dialog and form actions: confirmation and cancellation
 cancel: Cancel
 done: Done
+close: Close
 save: Save
 # Progress indicator shown on the save button while a save operation is in progress
 saving: Saving…
@@ -2026,6 +2027,7 @@ editor_options: Editor Options
 # Preview controls
 show_second_pane: Show Second Pane
 show_preview: Show Preview
+preview_file: Preview {$name}
 
 # Editor settings
 sync_scrolling: Sync Scrolling
