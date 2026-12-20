@@ -2511,6 +2511,8 @@
  * @property {boolean} [invalid] Whether to mark the field invalid.
  * @property {string} [placeholder] Default locale’s value to be shown as the placeholder of an
  * empty input in another locale. Only the String, Text and Number field editors show it.
+ * @property {boolean} [inline] Whether the control has to be compact, within a line of text or a
+ * table cell. Only the Number field editor uses it, to leave out its slider.
  */
 
 /**

@@ -199,4 +199,97 @@ describe('NumberEditor', () => {
     await input.fill('12345');
     await expect.poll(() => props.currentValue).toBe(12345);
   });
+
+  test('shows a slider when both `min` and `max` are set', async () => {
+    await renderEditor({ currentValue: 4, config: { min: 0, max: 10 } });
+
+    const slider = page.getByRole('slider');
+
+    await expect.element(slider).toHaveAttribute('aria-valuenow', '4');
+    await expect.element(slider).toHaveAttribute('aria-valuemin', '0');
+    await expect.element(slider).toHaveAttribute('aria-valuemax', '10');
+  });
+
+  test.each(
+    /** @type {[string, Partial<NumberField>, boolean][]} */ ([
+      ['without `max`', { min: 0 }, false],
+      ['within a line of text or a table cell', { min: 0, max: 10 }, true],
+    ]),
+  )('shows no slider %s', async (_label, config, inline) => {
+    await renderFieldEditor(NumberEditor, {
+      fieldConfig: /** @type {NumberField} */ ({ name: 'count', widget: 'number', ...config }),
+      fieldLabel: 'Count',
+      currentValue: 4,
+      props: { inline },
+    });
+
+    await expect.element(page.getByRole('spinbutton')).toBeVisible();
+    await expect.element(page.getByRole('slider')).not.toBeInTheDocument();
+  });
+
+  test('stores the number picked with the slider, and follows the input', async () => {
+    const { props } = await renderEditor({ currentValue: 4, config: { min: 0, max: 10 } });
+    const slider = page.getByRole('slider');
+    const input = page.getByRole('spinbutton');
+
+    /** @type {HTMLElement} */ (slider.element()).focus();
+    await userEvent.keyboard('{End}');
+
+    await expect.element(input).toHaveValue('10');
+    await expect.poll(() => props.currentValue).toBe(10);
+
+    await input.fill('3');
+
+    await expect.element(slider).toHaveAttribute('aria-valuenow', '3');
+  });
+
+  test('sets the first value of an empty field, stored as a string', async () => {
+    const { props } = await renderEditor({
+      currentValue: '',
+      config: { min: 1, max: 5, value_type: 'int/string' },
+    });
+
+    const slider = page.getByRole('slider');
+
+    await expect.element(slider).toHaveAttribute('aria-valuetext', 'No value');
+    /** @type {HTMLElement} */ (slider.element()).focus();
+    await userEvent.keyboard('{ArrowRight}');
+
+    await expect.poll(() => props.currentValue).toBe('1');
+    await expect.element(page.getByRole('spinbutton')).toHaveValue('1');
+  });
+
+  test('replaces text that isn’t a number with the slider’s value', async () => {
+    const { props } = await renderEditor({ currentValue: null, config: { min: 0, max: 10 } });
+    const input = page.getByRole('spinbutton');
+    const slider = page.getByRole('slider');
+
+    await userEvent.type(input, 'abc');
+    await expect.poll(() => props.currentValue).toBe('abc');
+    await expect.element(slider).toHaveAttribute('aria-valuetext', 'No value');
+    /** @type {HTMLElement} */ (slider.element()).focus();
+    await userEvent.keyboard('{End}');
+
+    await expect.poll(() => props.currentValue).toBe(10);
+    await expect.element(input).toHaveValue('10');
+  });
+
+  test('keeps a number out of the range until the slider is moved', async () => {
+    const { props } = await renderEditor({ currentValue: 50, config: { min: 0, max: 10 } });
+
+    await expect.element(page.getByRole('spinbutton')).toHaveValue('50');
+    await expect.element(page.getByRole('slider')).toBeVisible();
+    expect(props.currentValue).toBe(50);
+  });
+
+  test('makes the slider read-only along with the input', async () => {
+    await renderFieldEditor(NumberEditor, {
+      fieldConfig: /** @type {NumberField} */ ({ name: 'count', widget: 'number', min: 0, max: 9 }),
+      fieldLabel: 'Count',
+      currentValue: 4,
+      props: { readonly: true },
+    });
+
+    await expect.element(page.getByRole('slider')).toHaveAttribute('aria-readonly', 'true');
+  });
 });

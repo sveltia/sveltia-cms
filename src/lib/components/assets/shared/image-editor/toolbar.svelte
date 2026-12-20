@@ -147,6 +147,7 @@
     background-color: var(--sui-color-background-secondary);
     box-shadow: 0 4px 12px var(--sui-popup-shadow-color);
     --sui-textbox-singleline-min-width: 0;
+    --sui-number-input-min-width: 0;
 
     &:dir(rtl) {
       translate: 50%;

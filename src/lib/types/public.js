@@ -1624,6 +1624,8 @@
  * Setting it to `0` or higher also brings up a numeric keypad on mobile devices. Otherwise, the
  * full keyboard is shown, as the numeric keypad on iOS has no minus key.
  * @property {number} [max] Maximum value that can be entered in the input. Default: `Infinity`.
+ * When both `min` and `max` are set, a slider is also shown, unless the range has fewer than 2 or
+ * more than 1,000 steps.
  * @property {number} [step] Number to increase/decrease with the arrow key/button. Default: `1`.
  * Set to `-1` to hide the buttons and disable stepping with the arrow keys, for a number that isn’t
  * meant to be stepped, like an ID.

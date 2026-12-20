@@ -891,6 +891,7 @@
   .inline-field {
     /* Make the controls as compact as the text around them allows */
     --sui-textbox-singleline-min-width: 8em;
+    --sui-number-input-min-width: 8em;
     --sui-combobox-min-width: 6em;
     display: inline-flex;
     align-items: center;

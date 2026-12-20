@@ -308,6 +308,7 @@
     <ErrorBoundary>
       <Editor
         {...editorProps}
+        inline
         bind:currentValue={() => currentValue, (value) => writeValue(value)}
       />
     </ErrorBoundary>

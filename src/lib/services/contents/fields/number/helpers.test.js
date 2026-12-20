@@ -4,6 +4,7 @@ import {
   getNumberFieldValue,
   getNumberFormatter,
   getNumberInputValue,
+  getSliderRange,
   getValueType,
   isFloatType,
   isInvalidNumberValue,
@@ -314,5 +315,51 @@ describe('getNumberFormatter()', () => {
   test('caches the formatter for each locale', () => {
     expect(getNumberFormatter('de')).toBe(getNumberFormatter('de'));
     expect(getNumberFormatter('de')).not.toBe(getNumberFormatter('en'));
+  });
+});
+
+describe('getSliderRange()', () => {
+  /**
+   * Get the slider range of a field with the given options.
+   * @param {Partial<NumberField>} options Field options.
+   * @returns {ReturnType<typeof getSliderRange>} Range.
+   */
+  const getRange = (options) => getSliderRange({ ...createField(), ...options });
+
+  test('returns the range when both ends are set', () => {
+    expect(getRange({ min: 1, max: 5 })).toEqual({ min: 1, max: 5, step: 1 });
+    expect(getRange({ min: -100, max: 100, step: 5 })).toEqual({ min: -100, max: 100, step: 5 });
+    expect(getRange({ min: 0, max: 1000 })).toEqual({ min: 0, max: 1000, step: 1 });
+  });
+
+  test('allows fractions for a float type', () => {
+    expect(getRange({ min: 0, max: 0.3, step: 0.1, value_type: 'float' })).toEqual({
+      min: 0,
+      max: 0.3,
+      step: 0.1,
+    });
+  });
+
+  test('takes a step of zero or less as 1', () => {
+    expect(getRange({ min: 0, max: 5, step: 0 })?.step).toBe(1);
+    expect(getRange({ min: 0, max: 5, step: -2 })?.step).toBe(1);
+  });
+
+  test.each(
+    /** @type {[string, Partial<NumberField>][]} */ ([
+      ['no `min`', { max: 5 }],
+      ['no `max`', { min: 0 }],
+      ['stepping turned off', { min: 0, max: 5, step: -1 }],
+      ['automatic numbering', { min: 1, max: 99, auto_increment: true }],
+      ['an empty range', { min: 5, max: 5 }],
+      ['a reversed range', { min: 5, max: 0 }],
+      ['a single step', { min: 0, max: 1, value_type: 'float' }],
+      ['too many steps', { min: 0, max: 1001 }],
+      ['an infinite range', { min: 0, max: Infinity }],
+      ['a fraction in an integer field’s step', { min: 0, max: 5, step: 0.5 }],
+      ['a fraction in an integer field’s range', { min: 0.5, max: 5 }],
+    ]),
+  )('returns nothing with %s', (_label, options) => {
+    expect(getRange(options)).toBeUndefined();
   });
 });

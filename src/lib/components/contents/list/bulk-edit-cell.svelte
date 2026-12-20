@@ -105,6 +105,7 @@
     required={isFieldRequired({ fieldConfig, locale })}
     {readonly}
     {invalid}
+    inline
   />
   {#if invalid}
     <div role="alert" id="{fieldId}-error" class="error">
@@ -118,6 +119,7 @@
 <style>
   .cell {
     --sui-textbox-singleline-min-width: 10em;
+    --sui-number-input-min-width: 10em;
     --sui-combobox-min-width: 10em;
     display: flex;
     flex-direction: column;

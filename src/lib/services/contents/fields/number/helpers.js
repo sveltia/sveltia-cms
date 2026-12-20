@@ -185,3 +185,43 @@ export const getNumberInputValue = ({ currentValue, fieldConfig, inputValue = un
 
   return Number.isNaN(value) ? undefined : value;
 };
+
+/**
+ * The most steps a slider is shown for. `Slider` builds a list of every step, so a range like 0 to
+ * a billion would freeze the page, and a single step couldn’t be picked with a pointer anyway.
+ */
+const MAX_SLIDER_STEPS = 1000;
+
+/**
+ * Get the range of the slider shown with a Number field’s input. There is none unless both
+ * `min` and `max` are set, nor if the field is numbered automatically, stepping is turned off with
+ * a `step` of `-1`, the range has fewer than two steps, such as 0 to 1 by 1, or too many steps, or
+ * an integer field has a fraction in its range or step.
+ * @param {NumberField} fieldConfig Field configuration.
+ * @returns {{ min: number, max: number, step: number } | undefined} Range, or `undefined` if no
+ * slider is shown.
+ */
+export const getSliderRange = (fieldConfig) => {
+  const { min, max, step = 1, auto_increment: autoIncrement } = fieldConfig;
+
+  if (typeof min !== 'number' || typeof max !== 'number' || step === -1 || autoIncrement) {
+    return undefined;
+  }
+
+  // A step of zero or less is taken as 1, as the input does
+  const stepSize = Number.isFinite(step) && step > 0 ? step : 1;
+
+  if (!isFloatType(fieldConfig) && ![min, max, stepSize].every(Number.isInteger)) {
+    return undefined;
+  }
+
+  // Tolerate floating point errors, e.g. `0.3 / 0.1` is `2.9999999999999996`
+  const stepCount = Math.floor((max - min) / stepSize + 1e-9);
+
+  // `NaN` or an infinite range fails this too
+  if (!(stepCount >= 2 && stepCount <= MAX_SLIDER_STEPS)) {
+    return undefined;
+  }
+
+  return { min, max, step: stepSize };
+};
