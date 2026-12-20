@@ -36,11 +36,18 @@ describe('handleComponentBlockKeyDown', () => {
    * Dispatch a `keydown` event on the given element.
    * @param {string} id ID of the target element.
    * @param {string} key Key.
+   * @param {KeyboardEventInit} [modifiers] Modifier keys held.
    * @returns {{ event: KeyboardEvent, bubbled: boolean }} Event, and whether it reached the
    * document.
    */
-  const press = (id, key) => {
-    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  const press = (id, key, modifiers = {}) => {
+    const event = new KeyboardEvent('keydown', {
+      key,
+      bubbles: true,
+      cancelable: true,
+      ...modifiers,
+    });
+
     let bubbled = false;
 
     /**
@@ -83,6 +90,58 @@ describe('handleComponentBlockKeyDown', () => {
     const { event, bubbled } = press('input', 'Escape');
 
     expect(bubbled).toBe(true);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  // The primary modifier, which is Command on macOS and Ctrl elsewhere
+  const accel = navigator.platform.startsWith('Mac') ? { metaKey: true } : { ctrlKey: true };
+
+  test.each(['wrapper', 'label', 'input'])('lets Accel+S reach the app from the %s', (id) => {
+    const { event, bubbled } = press(id, 's', accel);
+
+    expect(bubbled).toBe(true);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  test.each([{ ctrlKey: true }, { metaKey: true }])(
+    'leaves a browser shortcut with %o to the browser',
+    (modifier) => {
+      const { event, bubbled } = press('wrapper', 'f', modifier);
+
+      expect(bubbled).toBe(false);
+      expect(event.defaultPrevented).toBe(false);
+    },
+  );
+
+  test.each(['a', 'b', 'c', 'i', 'u', 'v', 'x', 'y', 'z'])(
+    'keeps Accel+%s from acting on the outer editor',
+    (key) => {
+      const { event, bubbled } = press('wrapper', key, accel);
+
+      expect(bubbled).toBe(false);
+      expect(event.defaultPrevented).toBe(true);
+    },
+  );
+
+  test.each(['z', 'v'])('keeps Accel+Shift+%s from acting on the outer editor', (key) => {
+    const { event } = press('wrapper', key, { ...accel, shiftKey: true });
+
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  test.each([
+    ['Insert', { ctrlKey: true }],
+    ['v', { metaKey: true, altKey: true, shiftKey: true }],
+  ])('keeps the other clipboard shortcut with %s from the outer editor', (key, modifiers) => {
+    const { event } = press('wrapper', key, modifiers);
+
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  test('lets a text field handle an editing shortcut', () => {
+    const { event, bubbled } = press('input', 'a', accel);
+
+    expect(bubbled).toBe(false);
     expect(event.defaultPrevented).toBe(false);
   });
 

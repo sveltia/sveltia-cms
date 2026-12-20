@@ -1,0 +1,127 @@
+import { openEntryPullRequest, WORKFLOW_CONFIG } from '../../fixtures/configs/workflow.js';
+import { expect, test } from '../../fixtures/test.js';
+import { getEditor, openEntry } from '../../fixtures/ui.js';
+
+/**
+ * @import { Locator, Page } from '@playwright/test';
+ */
+
+/**
+ * Content of an entry with an image component.
+ */
+const CONTENT = '---\ntitle: Note\n---\n\nText.\n\n![Canoe](/uploads/canoe.jpg)\n';
+
+/**
+ * Fields of the collection, with a rich text editor that renders the image component.
+ */
+const FIELDS = [
+  { name: 'title', label: 'Title' },
+  { name: 'body', label: 'Body', widget: 'richtext' },
+];
+
+/**
+ * Get the image component in the editor.
+ * @param {Page} page Page.
+ * @returns {Locator} Component.
+ */
+const getComponent = (page) => getEditor(page).getByRole('group', { name: 'Image', exact: true });
+
+/**
+ * Press a shortcut, and tell whether the app has kept the browser from acting on it.
+ * @param {Page} page Page.
+ * @param {string} shortcut Shortcut.
+ * @returns {Promise<boolean>} Result.
+ */
+const isPrevented = async (page, shortcut) => {
+  // The block stops the propagation of some keys, so take the event on its way down, and look at
+  // it once every listener has run
+  await page.evaluate(() => {
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        Object.assign(window, { lastKeyDown: event });
+      },
+      { capture: true },
+    );
+  });
+  await page.keyboard.press(shortcut);
+
+  return page.evaluate(
+    () =>
+      /** @type {Window & { lastKeyDown: KeyboardEvent }} */ (/** @type {unknown} */ (window))
+        .lastKeyDown.defaultPrevented,
+  );
+};
+
+test.describe('in a component block', () => {
+  test.use({
+    config: {
+      backend: { name: 'test-repo' },
+      media_folder: 'static/uploads',
+      public_folder: '/uploads',
+      collections: [{ name: 'notes', label: 'Notes', folder: 'content/notes', fields: FIELDS }],
+    },
+  });
+
+  test.beforeEach(async ({ cms, page }) => {
+    await cms.open();
+    await cms.seed({ 'content/notes/note.md': CONTENT });
+    await cms.signIn();
+    await page.getByRole('row', { name: /Note/ }).click();
+  });
+
+  test('saves with Accel+S pressed on the block or in its field', async ({ cms, page }) => {
+    const component = getComponent(page);
+    const altText = component.getByRole('textbox', { name: 'Alt Text' });
+    const saved = page.getByRole('status').filter({ hasText: 'Entry saved.' });
+
+    await altText.fill('Raft');
+    await component.focus();
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(saved).toBeVisible();
+    expect((await cms.readRepo())['content/notes/note.md']).toContain('![Raft]');
+
+    await page.getByRole('row', { name: /Note/ }).click();
+    await altText.fill('Kayak');
+    await altText.press('ControlOrMeta+s');
+    await expect(getEditor(page)).toBeHidden();
+    expect((await cms.readRepo())['content/notes/note.md']).toContain('![Kayak]');
+  });
+
+  test('leaves browser shortcuts to the browser, but not editing ones', async ({ page }) => {
+    await getComponent(page).focus();
+
+    expect(await isPrevented(page, 'ControlOrMeta+f')).toBe(false);
+    expect(await isPrevented(page, 'ControlOrMeta+p')).toBe(false);
+    // These would act on the rich text editor around the block
+    expect(await isPrevented(page, 'ControlOrMeta+a')).toBe(true);
+    expect(await isPrevented(page, 'ControlOrMeta+z')).toBe(true);
+    await expect(getEditor(page).getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+});
+
+test.describe('in a component block with nothing to save in Editorial Workflow', () => {
+  test.use({
+    config: {
+      ...WORKFLOW_CONFIG,
+      media_folder: 'static/uploads',
+      public_folder: '/uploads',
+      collections: [{ ...WORKFLOW_CONFIG.collections[0], fields: FIELDS }],
+    },
+  });
+
+  test('keeps the browser from saving the page with Accel+S', async ({ cms, github, page }) => {
+    openEntryPullRequest(github, {
+      slug: 'note',
+      files: { 'content/posts/note.md': CONTENT },
+      status: 'pending_publish',
+    });
+
+    await cms.open();
+    await openEntry(page, 'Note');
+    await expect(getEditor(page).getByRole('button', { name: 'Publish Entry' })).toBeVisible();
+    await getComponent(page).getByRole('textbox', { name: 'Alt Text' }).focus();
+
+    expect(await isPrevented(page, 'ControlOrMeta+s')).toBe(true);
+  });
+});

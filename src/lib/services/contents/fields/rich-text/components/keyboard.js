@@ -1,7 +1,21 @@
+import { matchesShortcuts } from '@sveltia/utils/events';
+
+/**
+ * Shortcuts that would edit or select the content of the outer editor if the browser acted on them.
+ * A cut or paste event fired in the block bubbles up to that editor too, as does a copy event,
+ * which would replace the clipboard with its selection.
+ */
+const EDITING_SHORTCUTS = [
+  'Accel+A Accel+B Accel+I Accel+U Accel+Y Accel+Z Accel+Shift+Z',
+  // Clipboard, including Paste and Match Style on macOS and the Insert key on Windows and Linux
+  'Accel+C Accel+X Accel+V Accel+Shift+V Meta+Alt+Shift+V Ctrl+Insert',
+].join(' ');
+
 /**
  * Handle a key pressed within an editor component block, once the field controls in it have
  * handled the key. The block is a non-editable island in the outer rich text editor, so the key
- * must not reach the outer editor, while the controls in the block still get it.
+ * must not reach the outer editor, while the controls in the block still get it. A shortcut with
+ * the Control or Command key is left to the browser and the app unless it’s an editing one.
  * @param {KeyboardEvent} event `keydown` event.
  * @param {object} options Options.
  * @param {HTMLElement | undefined} options.wrapper Element wrapping the block.
@@ -25,13 +39,23 @@ export const handleComponentBlockKeyDown = (event, { wrapper, readonly, onRemove
     return;
   }
 
+  // Let the app save the entry, which the outer editor does nothing about. The Save button takes
+  // the shortcut before it gets here, but with nothing to save in Editorial Workflow, a listener on
+  // the window is what keeps the browser from saving the page
+  if (matchesShortcuts(event, 'Accel+S')) {
+    return;
+  }
+
   // Keep the outer editor from acting on the key, e.g. selecting all of its content with Ctrl+A
   // pressed in a `TextInput` within the block
   event.stopPropagation();
 
   // Keep the browser from editing the outer editor’s content, except in a text field or button,
-  // and let Tab move the focus
-  if (!target.matches('button, input, textarea') && event.key !== 'Tab') {
+  // and let Tab move the focus. Other shortcuts, like Ctrl+F, are the browser’s
+  const isBrowserShortcut =
+    (event.ctrlKey || event.metaKey) && !matchesShortcuts(event, EDITING_SHORTCUTS);
+
+  if (!target.matches('button, input, textarea') && event.key !== 'Tab' && !isBrowserShortcut) {
     event.preventDefault();
   }
 
