@@ -2,7 +2,10 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { handleComponentBlockKeyDown } from '$lib/services/contents/fields/rich-text/components/keyboard';
+import {
+  handleComponentBlockKeyDown,
+  handleComponentPlaceholderKeyDown,
+} from '$lib/services/contents/fields/rich-text/components/keyboard';
 
 describe('handleComponentBlockKeyDown', () => {
   /** @type {HTMLElement} */
@@ -170,6 +173,49 @@ describe('handleComponentBlockKeyDown', () => {
     press('input', 'Backspace');
     press('wrapper', 'Delete');
 
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+});
+
+describe('handleComponentPlaceholderKeyDown', () => {
+  const onOpen = vi.fn();
+  const onRemove = vi.fn();
+
+  /**
+   * Handle a `keydown` event.
+   * @param {string} key Key.
+   * @param {object} [options] Options.
+   * @param {boolean} [options.readonly] Whether the component is read-only.
+   * @returns {KeyboardEvent} Event.
+   */
+  const press = (key, { readonly = false } = {}) => {
+    const event = new KeyboardEvent('keydown', { key, cancelable: true });
+
+    handleComponentPlaceholderKeyDown(event, { readonly, onOpen, onRemove });
+
+    return event;
+  };
+
+  test.each(['Enter', ' '])('opens the dialog with “%s”', (key) => {
+    expect(press(key).defaultPrevented).toBe(true);
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+
+  test('removes the component with Backspace', () => {
+    expect(press('Backspace').defaultPrevented).toBe(true);
+    expect(onRemove).toHaveBeenCalledOnce();
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  test('doesn’t remove a read-only component', () => {
+    expect(press('Backspace', { readonly: true }).defaultPrevented).toBe(true);
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+
+  test('leaves other keys alone', () => {
+    expect(press('Tab').defaultPrevented).toBe(false);
+    expect(onOpen).not.toHaveBeenCalled();
     expect(onRemove).not.toHaveBeenCalled();
   });
 });

@@ -19,7 +19,10 @@
   import { getValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
   import { setFieldEditorContext } from '$lib/services/contents/editor/field-context';
   import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
-  import { handleComponentBlockKeyDown } from '$lib/services/contents/fields/rich-text/components/keyboard';
+  import {
+    handleComponentBlockKeyDown,
+    handleComponentPlaceholderKeyDown,
+  } from '$lib/services/contents/fields/rich-text/components/keyboard';
   import {
     getComponentDisplayText,
     getComponentDisplayValues,
@@ -662,20 +665,15 @@
       openDialog();
     }}
     onkeydown={(event) => {
-      // Activate the button with the Enter or Space key, like a native one. The Space key would
-      // otherwise reach the rich text editor
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        openDialog();
-      }
-
-      if (event.key === 'Backspace') {
-        event.preventDefault();
-
-        if (!readonly) {
-          onChange(new CustomEvent('remove'));
-        }
-      }
+      handleComponentPlaceholderKeyDown(event, {
+        readonly,
+        onOpen: openDialog,
+        /**
+         * Remove the component.
+         * @returns {void}
+         */
+        onRemove: () => onChange(new CustomEvent('remove')),
+      });
     }}
   >
     {#if thumbnailSource}

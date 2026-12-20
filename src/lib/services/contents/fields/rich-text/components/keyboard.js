@@ -63,3 +63,29 @@ export const handleComponentBlockKeyDown = (event, { wrapper, readonly, onRemove
     onRemove();
   }
 };
+
+/**
+ * Handle a key pressed on the placeholder of a component edited in a dialog, which acts as a
+ * button: open the dialog with the Enter or Space key, like a native button, and remove the
+ * component with the Backspace key.
+ * @param {KeyboardEvent} event `keydown` event.
+ * @param {object} options Options.
+ * @param {boolean} options.readonly Whether the component is read-only.
+ * @param {() => void} options.onOpen Function to call to open the dialog.
+ * @param {() => void} options.onRemove Function to call to remove the component.
+ */
+export const handleComponentPlaceholderKeyDown = (event, { readonly, onOpen, onRemove }) => {
+  // The Space key would otherwise reach the rich text editor
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    onOpen();
+  }
+
+  if (event.key === 'Backspace') {
+    event.preventDefault();
+
+    if (!readonly) {
+      onRemove();
+    }
+  }
+};
