@@ -16,11 +16,11 @@
    * @typedef {object} Props
    * @property {string} componentName Rich text editor component name.
    * @property {string} label Component label.
-   * @property {(event: CustomEvent) => void} [onChange] Custom `change` event handler.
+   * @property {(event: CustomEvent) => void} onChange Custom `change` event handler.
    */
 
   /** @type {Props} */
-  let { componentName, label, onChange = () => undefined } = $props();
+  let { componentName, label, onChange } = $props();
 
   /** @type {HTMLElement | undefined} */
   let wrapper = $state();
