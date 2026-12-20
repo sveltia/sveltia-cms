@@ -2604,6 +2604,12 @@
  * contain slashes to create subfolders. Default: `{{slug}}`. To use Hugo’s page bundle, set this to
  * `{{slug}}/index`.
  * @property {CollectionFilter} [filter] Entry filter.
+ * @property {(FieldKeyPath | string)[]} [search_fields] Fields to be searched with the content
+ * search, e.g. `[title, author.name, tags]`. Only these are searched, rather than every field and
+ * the entry summary. A field name can contain `*` wildcards for List field items, like
+ * `authors.*.name`, and an Object or List field covers everything inside it. `_summary` for the
+ * entry summary and `slug` can also be listed. Stored values are searched, so a Relation or Select
+ * field is matched by its value rather than its label. Default: all fields.
  * @property {boolean} [create] Whether to allow users to create entries in the collection. Default:
  * `true`. Note that the default value is `false` in Netlify/Decap CMS, whereas Sveltia CMS sets it
  * to `true` to provide a better out-of-the-box experience.
@@ -2689,6 +2695,7 @@
  * @see https://www.11ty.dev/docs/permalinks/
  * @see https://decapcms.org/docs/collection-folder/
  * @see https://sveltiacms.app/docs/collections/entries
+ * @see https://sveltiacms.app/docs/ui/content-library#content-search
  */
 
 /**

@@ -9,7 +9,7 @@
   import { searchMode, searchTerms } from '$lib/services/search';
   import { assetSearchResults } from '$lib/services/search/assets';
   import { entrySearchResults } from '$lib/services/search/entries';
-  import { searchScopeOptions, selectedSearchScopeOption } from '$lib/services/search/scope';
+  import { searchScopeOptions } from '$lib/services/search/scope';
   import { env } from '$lib/services/user/env.svelte';
 
   /**
@@ -42,10 +42,7 @@
         searchAllLabel={_('search_all_contents')}
       >
         {#snippet renderItem(/** @type {EntrySearchResult} */ result)}
-          <EntryResultItem
-            {result}
-            collectionName={selectedSearchScopeOption.current?.scope.collectionName}
-          />
+          <EntryResultItem {result} />
         {/snippet}
       </SearchResultList>
     {/if}

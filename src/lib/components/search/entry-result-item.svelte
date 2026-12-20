@@ -12,7 +12,6 @@
   } from '$lib/services/contents/collection/files';
   import { getEntryEditorPath } from '$lib/services/contents/editor/route';
   import { getEntrySummary } from '$lib/services/contents/entry/summary';
-  import { getSearchedCollections } from '$lib/services/search/entries';
 
   /**
    * @import {
@@ -27,23 +26,23 @@
    * @property {InternalCollection} collection Collection.
    * @property {InternalCollectionFile} [collectionFile] Collection file. File/singleton collection
    * only.
+   * @property {string} [locale] First matching locale.
+   * @property {string} [keyPath] First matching key path.
    */
 
   /**
    * @typedef {object} Props
    * @property {EntrySearchResult} result Single search result.
-   * @property {string} [collectionName] Only collection being searched, if any.
    */
 
   /** @type {Props} */
-  let { result, collectionName = undefined } = $props();
+  let { result } = $props();
 
-  const { entry, locale, keyPath } = $derived(result);
+  const { entry, matches } = $derived(result);
   const { subPath } = $derived(entry);
-  const collections = $derived(getSearchedCollections(entry, collectionName));
 </script>
 
-{#snippet resultRow(/** @type {RowArgs} */ { collection, collectionFile })}
+{#snippet resultRow(/** @type {RowArgs} */ { collection, collectionFile, locale, keyPath })}
   <GridRow
     onclick={() => {
       goto(getEntryEditorPath(collection.name, collectionFile?.name || subPath), {
@@ -83,14 +82,14 @@
   </GridRow>
 {/snippet}
 
-{#each collections as collection (collection.name)}
+{#each matches as { collection, locale, keyPath } (collection.name)}
   {#await sleep() then}
     {#each getCollectionFilesByEntry(collection, entry) as collectionFile (collectionFile.name)}
       {#await sleep() then}
-        {@render resultRow({ collection, collectionFile })}
+        {@render resultRow({ collection, collectionFile, locale, keyPath })}
       {/await}
     {:else}
-      {@render resultRow({ collection })}
+      {@render resultRow({ collection, locale, keyPath })}
     {/each}
   {/await}
 {/each}

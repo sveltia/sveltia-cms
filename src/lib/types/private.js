@@ -1361,8 +1361,16 @@
  * the same entry when the results are reordered.
  * @property {Entry} entry Entry that matched the search terms.
  * @property {number} points Points scored for the entry based on matches.
- * @property {InternalLocaleCode} [locale] First matching locale, if available.
- * @property {FieldKeyPath} [keyPath] First matching key path, if available.
+ * @property {EntrySearchMatch[]} matches Collections the entry is found in, which the result is
+ * shown with. Empty if nothing matches.
+ */
+
+/**
+ * Collection an entry is found in by a search.
+ * @typedef {object} EntrySearchMatch
+ * @property {InternalCollection} collection Collection.
+ * @property {InternalLocaleCode} [locale] First matching locale, if a field value matches.
+ * @property {FieldKeyPath} [keyPath] First matching key path, if a field value matches.
  */
 
 /**

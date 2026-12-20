@@ -387,8 +387,9 @@ describe('searchEntries basic functionality', () => {
 
     const result = scanEntry({ entry, terms: 'highlight' });
 
-    expect(result.locale).toBe('en');
-    expect(result.keyPath).toBe('title');
+    expect(result.matches).toEqual([
+      { collection: expect.anything(), locale: 'en', keyPath: 'title' },
+    ]);
   });
 
   it('should leave locale and key path undefined when only metadata matches', () => {
@@ -400,8 +401,7 @@ describe('searchEntries basic functionality', () => {
     const result = scanEntry({ entry, terms: 'blog' });
 
     expect(result.points).toBeGreaterThan(0);
-    expect(result.locale).toBeUndefined();
-    expect(result.keyPath).toBeUndefined();
+    expect(result.matches).toEqual([{ collection: expect.anything() }]);
   });
 
   it('should score no points for entries not listed in any collection', () => {
@@ -414,8 +414,7 @@ describe('searchEntries basic functionality', () => {
     const result = scanEntry({ entry, terms: 'orphaned' });
 
     expect(result.points).toBe(0);
-    expect(result.locale).toBeUndefined();
-    expect(result.keyPath).toBeUndefined();
+    expect(result.matches).toEqual([]);
   });
 
   it('should exclude entries filtered out of every collection from the results', () => {
@@ -567,6 +566,83 @@ describe('searching a single collection', () => {
     expect(
       searchEntries({ entries: [entry], terms: 'sonata', collectionName: 'repertoire' }),
     ).toHaveLength(1);
+  });
+});
+
+describe('searching with the `search_fields` option', () => {
+  const entry = /** @type {any} */ ({
+    id: 'limited',
+    slug: 'spring-release',
+    locales: {
+      en: {
+        slug: 'spring-release',
+        content: { title: 'Sonata', version: 2, body: 'Concerto', tags: ['piano'] },
+      },
+      fr: { slug: 'printemps', content: { title: 'Sonate' } },
+    },
+  });
+
+  /**
+   * Scan the entry listed in entry collections with the given `search_fields` options.
+   * @param {string} terms Search terms.
+   * @param {(string[] | undefined)[]} options Option of each collection.
+   * @returns {{ points: number, collections: string[], result: any }} Result.
+   */
+  const scan = (terms, ...options) => {
+    vi.mocked(getListedCollections).mockReturnValueOnce(
+      options.map(
+        (searchFields, index) =>
+          /** @type {any} */ ({
+            name: `c${index}`,
+            label: 'Releases',
+            _type: 'entry',
+            search_fields: searchFields,
+          }),
+      ),
+    );
+    vi.mocked(getCollectionFilesByEntry).mockReturnValue([]);
+
+    const result = scanEntry({ entry, terms });
+
+    return {
+      points: result.points,
+      collections: result.matches.map(({ collection }) => collection.name),
+      result,
+    };
+  };
+
+  it('should only match the listed fields', () => {
+    expect(scan('sonat', ['title']).points).toBe(2);
+    expect(scan('concerto', ['title']).points).toBe(0);
+    expect(scan('2', ['version']).points).toBe(1);
+    // Neither the collection label nor the summary is searched
+    expect(scan('releases', ['body']).points).toBe(0);
+    expect(scan('mock entry summary', ['body']).points).toBe(0);
+  });
+
+  it('should match the summary and slug only if listed', () => {
+    expect(scan('mock entry summary', ['_summary']).points).toBe(10);
+    expect(scan('printemps', ['slug']).points).toBe(1);
+    expect(scan('spring', ['slug']).points).toBe(1);
+    expect(scan('spring', ['title']).points).toBe(0);
+  });
+
+  it('should report where the first listed field matches', () => {
+    expect(scan('o', ['body']).result.matches).toEqual([
+      { collection: expect.anything(), locale: 'en', keyPath: 'body' },
+    ]);
+  });
+
+  it('should only show the collections the entry is found in', () => {
+    expect(scan('concerto', ['title'], ['body']).collections).toEqual(['c1']);
+    expect(scan('concerto', ['title'], undefined).collections).toEqual(['c1']);
+    // Only the unlimited collection is found by its label
+    expect(scan('releases', ['title'], undefined).collections).toEqual(['c1']);
+  });
+
+  it('should rank an entry by its best match', () => {
+    expect(scan('sonat', ['title'], ['body']).points).toBe(2);
+    expect(scan('concerto', ['body'], undefined).points).toBe(1);
   });
 });
 

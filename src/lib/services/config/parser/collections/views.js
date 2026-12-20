@@ -124,13 +124,13 @@ const checkNamedViewOptions = ({
 };
 
 /**
- * Validate the `sortable_fields`, `view_groups` and `view_filters` options of an entry collection:
- * the field key paths they refer to, and the name of each view group and filter. An unknown key
- * path is silently ignored at runtime — a sort key disappears from the Sort menu, and a group or
- * filter yields no result — which is hard to tell from a working configuration. Each of these
- * options supports both an array (Netlify/Decap CMS compatible) and an object (Static CMS
- * compatible) format, so the raw options are read through the same parsers the runtime uses, and
- * the option lookup can’t diverge from it.
+ * Validate the `sortable_fields`, `view_groups`, `view_filters` and `search_fields` options of an
+ * entry collection: the field key paths they refer to, and the name of each view group and filter.
+ * An unknown key path is silently ignored at runtime — a sort key disappears from the Sort menu,
+ * and a group or filter yields no result — which is hard to tell from a working configuration.
+ * Each of these options supports both an array (Netlify/Decap CMS compatible) and an object
+ * (Static CMS compatible) format, so the raw options are read through the same parsers the runtime
+ * uses, and the option lookup can’t diverge from it.
  * @param {object} context Context.
  * @param {CmsConfig} context.cmsConfig Raw CMS configuration.
  * @param {EntryCollection} context.collection Collection config to parse.
@@ -140,6 +140,7 @@ const checkNamedViewOptions = ({
 export const checkViewOptions = (context, collectors) => {
   const {
     fields,
+    search_fields: searchFields,
     sortable_fields: sortableFields,
     table_columns: tableColumns,
     view_groups: viewGroups,
@@ -160,6 +161,19 @@ export const checkViewOptions = (context, collectors) => {
   });
 
   const specialKeys = [...METADATA_KEYS, ...(canonicalSlugKey ? [canonicalSlugKey] : [])];
+
+  // A search field naming no field would silently match nothing
+  if (Array.isArray(searchFields)) {
+    checkFieldReferences({
+      option: 'search_fields',
+      keyPaths: searchFields.filter(
+        (key) => key !== SUMMARY_COLUMN_KEY && key !== 'slug' && key !== canonicalSlugKey,
+      ),
+      fields,
+      context,
+      collectors,
+    });
+  }
 
   if (sortableFields) {
     const { keys, defaultKey } = parseCustomSortableFields(sortableFields);

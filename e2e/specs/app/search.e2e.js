@@ -175,3 +175,26 @@ test('goes back to the asset folder the search started from when cleared', async
   await page.goBack();
   await expect(page).toHaveURL(libraryURL);
 });
+
+test.describe('with the `search_fields` option', () => {
+  test.use({
+    config: {
+      ...MEDIA_CONFIG,
+      collections: MEDIA_CONFIG.collections.map((collection) =>
+        collection.name === 'notes' ? { ...collection, search_fields: ['title'] } : collection,
+      ),
+    },
+  });
+
+  test('only searches the listed fields', async ({ page }) => {
+    const search = page.getByRole('searchbox', { name: 'Search for contents…' });
+    const results = page.getByRole('main').getByRole('grid', { name: 'Entries' }).getByRole('row');
+
+    // The Cover field, which isn’t listed, holds `sunset.png`
+    await search.fill('sunset');
+    await expect(page.getByText('No entries found.')).toBeVisible();
+
+    await search.fill('evening');
+    await expect(results).toHaveText([/Notes.*Evening/]);
+  });
+});

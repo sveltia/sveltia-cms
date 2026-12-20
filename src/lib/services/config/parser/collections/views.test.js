@@ -80,6 +80,44 @@ describe('Test checkViewOptions()', () => {
     vi.clearAllMocks();
   });
 
+  it('should accept search fields, the summary, slug and canonical slug key', () => {
+    check(
+      {
+        fields,
+        i18n: true,
+        search_fields: [
+          'title',
+          'fields.title',
+          'author.name',
+          'images.*.alt',
+          '_summary',
+          'slug',
+          'translationKey',
+        ],
+      },
+      { i18n: { structure: 'single_file', locales: ['en', 'fr'] } },
+    );
+
+    expect(mockAddMessage).not.toHaveBeenCalled();
+  });
+
+  it('should add an error for an undefined search field', () => {
+    check({ fields, search_fields: ['title', 'category'] });
+
+    expect(mockAddMessage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        strKey: 'option_field_not_found',
+        values: { option: 'search_fields', name: 'category' },
+      }),
+    );
+  });
+
+  it('should leave a `search_fields` value that is not a list to the schema', () => {
+    check({ fields, search_fields: 'category' });
+
+    expect(mockAddMessage).not.toHaveBeenCalled();
+  });
+
   it('should skip validation when the collection has no fields', () => {
     check({
       fields: [],
