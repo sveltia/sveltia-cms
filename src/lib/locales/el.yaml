@@ -328,7 +328,7 @@ additions:
     viewer_bot: Bot αναγνώστη
     bot_username: Όνομα χρήστη
     bot_password: Κωδικός πρόσβασης
-    oauth_title: Εφαρμογή OAuth (προαιρετικό)
+    oauth_title: Εφαρμογή OAuth (προαιρετική)
     # {$service} is the Git host, {$url} the redirect URI to enter there
     oauth_description: Για να μπορούν όσοι έχουν λογαριασμό στο {$service} να συνδέονται με αυτόν, δημιουργήστε εκεί μια εφαρμογή OAuth με το redirect URI {$url} και εισαγάγετε το client ID και το secret της.
     oauth_client_id: Client ID
@@ -695,7 +695,7 @@ additions:
     provider_connection_exists: Το Sveltia CMS Additions είναι ήδη συνδεδεμένο με αυτή την υπηρεσία Git.
     tokens_pending: Δεν έχουν ανακληθεί ακόμη όλα τα tokens των τρεχόντων λογαριασμών bot. Παρακαλούμε δοκιμάστε ξανά αργότερα.
     invalid_token: Το GitLab δεν αποδέχεται ένα από τα tokens ή αυτό έχει λήξει ή ανακληθεί.
-    token_scope_missing: Το token συντάκτη χρειάζεται το scope `api` και το token αναγνώστη τα scopes `read_api` και `self_rotate`.
+    token_scope_missing: Το token συντάκτη χρειάζεται το scope `api` και το token αναγνώστη, τα scopes `read_api` και `self_rotate`.
     token_cannot_write: Το token συντάκτη χρειάζεται τον ρόλο Developer στο έργο.
     token_can_write: Το token αναγνώστη χρειάζεται τον ρόλο Reporter στο έργο.
     token_is_maintainer: Ένα token δεν πρέπει να έχει τον ρόλο Maintainer ή Owner. Δώστε στο token συντάκτη τον ρόλο Developer και στο token αναγνώστη τον ρόλο Reporter.
@@ -2353,7 +2353,7 @@ entry_sidebar:
     empty: Ρωτήστε το μοντέλο AI για αυτή την καταχώριση ή ζητήστε του να ελέγξει και να συντάξει περιεχόμενο για εσάς.
     # Suggested messages shown in an empty chat, sent as they are when clicked
     suggestions:
-      summarize: Σύνοψε αυτή την καταχώριση.
+      summarize: Συνόψισε αυτή την καταχώριση.
       proofread: Διόρθωσε γλωσσικά αυτή την καταχώριση.
       title: Πρότεινε έναν καλύτερο τίτλο για αυτή την καταχώριση.
       description: Γράψε μια σύντομη περιγραφή αυτής της καταχώρισης για τις μηχανές αναζήτησης.
@@ -2663,7 +2663,7 @@ list_item_pasted_without_files: |
 select_list_type: Επιλογή τύπου λίστας
 
 # Variable-type mismatch
-unknown_variable_type: Αυτό το στοιχείο δεν μπορεί να εμφανιστεί λόγω άγνωστου τύπου. Ελέγξτε την κονσόλα του προγράμματος περιήγησης για λεπτομέρειες.
+unknown_variable_type: Αυτό το στοιχείο δεν μπορεί να εμφανιστεί λόγω άγνωστου τύπου. Ελέγξτε την κονσόλα του φυλλομετρητή για λεπτομέρειες.
 
 # ==============================================================================
 # Field Widgets
@@ -3985,7 +3985,7 @@ prefs:
         removed: Το URL του Hook αφαιρέθηκε.
       # Authorization header input
       auth:
-        field_label: Κεφαλίδα εξουσιοδότησης (π.χ. Bearer <token>) (προαιρετικό)
+        field_label: Κεφαλίδα εξουσιοδότησης (π.χ. Bearer <token>) (προαιρετική)
         saved: Η κεφαλίδα εξουσιοδότησης αποθηκεύτηκε.
         removed: Η κεφαλίδα εξουσιοδότησης αφαιρέθηκε.
 
