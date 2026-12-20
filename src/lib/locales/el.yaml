@@ -3985,7 +3985,7 @@ prefs:
         removed: Το URL του Hook αφαιρέθηκε.
       # Authorization header input
       auth:
-        field_label: Κεφαλίδα εξουσιοδότησης (π.χ. Bearer <token>) (προαιρετικό)
+        field_label: Κεφαλίδα εξουσιοδότησης (π.χ. Bearer <token>) (προαιρετική)
         saved: Η κεφαλίδα εξουσιοδότησης αποθηκεύτηκε.
         removed: Η κεφαλίδα εξουσιοδότησης αφαιρέθηκε.
 
