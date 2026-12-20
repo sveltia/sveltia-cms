@@ -164,11 +164,20 @@ export const generateSchema = async () => {
     markdownDescription: true,
   };
 
-  const schema = {
-    ...createGenerator(config).createSchema(config.type),
-    title: 'Sveltia CMS Configuration',
-    description: 'Sveltia CMS configuration file',
-  };
+  // The generator keeps the compiler program alive until it’s disposed of
+  const generator = createGenerator(config);
+  /** @type {any} */
+  let schema;
+
+  try {
+    schema = {
+      ...generator.createSchema(config.type),
+      title: 'Sveltia CMS Configuration',
+      description: 'Sveltia CMS configuration file',
+    };
+  } finally {
+    generator.dispose();
+  }
 
   // Allow having the `$schema` property at the top of the config file
   // https://json-schema.org/understanding-json-schema/keywords
@@ -195,8 +204,7 @@ export const generateSchema = async () => {
   });
 
   // Disallow built-in field type names for custom fields. TypeScript can’t express this constraint:
-  // `Exclude<string, …>` is still `string`, and the generator doesn’t support `Exclude` anyway.
-  // @see https://github.com/vega/ts-json-schema-generator/issues/993
+  // `Exclude<string, …>` is still `string`.
   Object.assign(schema.definitions.CustomField.properties.widget, {
     minLength: 1,
     not: { enum: BUILTIN_FIELD_TYPES },

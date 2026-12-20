@@ -11,12 +11,8 @@
  * `scripts/vite/schema.js`), which are then distributed via npm. The outdated Netlify/Decap CMS
  * equivalents can be found below.
  *
- * Don’t use the `Omit`, `Pick` or `Exclude` utility types here: the JSON schema generator doesn’t
- * support them properly (see vega/ts-json-schema-generator#993). To leave out some properties of a
- * type, move the shared properties to a type of their own and intersect it with the rest instead.
- * `Exclude<string, …>` doesn’t narrow the type in TypeScript anyway; add such a constraint to the
- * schema in `scripts/vite/schema.js`.
- * @see https://github.com/vega/ts-json-schema-generator/issues/993
+ * `Exclude<string, …>` doesn’t narrow the type in TypeScript, so don’t use it here; add such a
+ * constraint to the schema in `scripts/vite/schema.js` instead.
  * @see https://github.com/decaporg/decap-cms/blob/main/packages/decap-cms-core/index.d.ts
  * @see https://www.schemastore.org/netlify.json
  */
