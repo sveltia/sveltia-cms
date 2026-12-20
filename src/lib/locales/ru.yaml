@@ -547,7 +547,7 @@ additions:
       rule_public_members_only: По этому правилу могут зарегистрироваться только участники, чьё членство в этой организации является публичным, так как бот редактора не состоит в ней. Добавьте бота в организацию, чтобы впустить всех участников.
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
-      rule_members_hidden: По этому правилу никто не может зарегистрироваться, так как Sveltia CMS Additions не видит на {$service}, кто в неё входит.
+      rule_members_hidden: По этому правилу никто не может зарегистрироваться, так как Sveltia CMS Additions не видит на {$service}, кто к нему относится.
       save: Сохранить настройки входа
       saved: Настройки входа сохранены.
     domains_tab: Домены
@@ -2435,7 +2435,7 @@ entry_sidebar:
     unsaved: Несохранённые изменения
     unsaved_description: Ваши правки, которые ещё не сохранены
     restore: Восстановить эту версию
-    restore_from: Восстановить исходную версию
+    restore_from: Восстановить версию «Исходная»
     show_unchanged: Показывать неизменённые поля
     loading: Загрузка версии…
     fetch_failed: Не удалось загрузить версию.
