@@ -26,6 +26,7 @@
   import SaveConflictDialog from '$lib/components/contents/details/save-conflict-dialog.svelte';
   import EntryStatusMenu from '$lib/components/workflow/entry-status-menu.svelte';
   import PublishEntryButton from '$lib/components/workflow/publish-entry-button.svelte';
+  import SaveAndPublishButton from '$lib/components/workflow/save-and-publish-button.svelte';
   import SaveAndPublishMenuItem from '$lib/components/workflow/save-and-publish-menu-item.svelte';
   import { getAdditions } from '$lib/services/app/additions';
   import { goto, overlayTitle } from '$lib/services/app/navigation';
@@ -51,7 +52,7 @@
     showSidebarPanel,
   } from '$lib/services/contents/editor/sidebar';
   import { canUpdateSlug } from '$lib/services/contents/editor/slug';
-  import { getEntryToolbarState } from '$lib/services/contents/editor/toolbar';
+  import { getEntryToolbarState, getSaveControlState } from '$lib/services/contents/editor/toolbar';
   import { getEntryRelativeAssets } from '$lib/services/contents/entry/assets';
   import { getEntrySummary } from '$lib/services/contents/entry/summary';
   import { getLocaleLabel } from '$lib/services/contents/i18n';
@@ -70,11 +71,13 @@
     isOrphanedForkDraft,
     isPendingDeletion,
     isWorkflowEnabled,
+    publishingBranches,
     workflowEnabled,
   } from '$lib/services/workflow';
   import { getDiscardDialogStrings } from '$lib/services/workflow/dialogs';
   import { getForkHead } from '$lib/services/workflow/forks';
   import { openAuthoring } from '$lib/services/workflow/open-authoring';
+  import { getCollectionPublishModeOptions } from '$lib/services/workflow/stages';
 
   /**
    * @import { EntryConflict } from '$lib/services/contents/draft/save/conflict';
@@ -251,7 +254,27 @@
       showPublishControl &&
       getPublishAction(unpublishedEntry, collection) === 'publish',
   );
-  const saveLabel = $derived(_(saving ? (publishing ? 'publishing' : 'saving') : 'save'));
+  // A merge already in flight, which can outlive the editor, can’t take any more changes
+  const merging = $derived(
+    !!unpublishedEntry &&
+      publishingBranches.current.includes(unpublishedEntry.workflow.pullRequest.branch),
+  );
+  const { separatePublishButton, saveBeforePublish, saveLabelKey } = $derived(
+    getSaveControlState({
+      publishMode: getCollectionPublishModeOptions(collection).type,
+      useWorkflow,
+      directPublish,
+      directPublishBlocked,
+      locked,
+      isSmallScreen: env.isSmallScreen,
+      hasPullRequest: !!unpublishedEntry,
+      modified,
+      merging,
+      saving,
+      publishing,
+    }),
+  );
+  const saveLabel = $derived(_(saveLabelKey));
   // The review prompt hands the entry over for review, or marks it ready when there’s no review
   const reviewDialogLabel = $derived(
     _(reviewStage === 'pending_publish' ? 'workflow.mark_as_ready' : 'workflow.send_for_review'),
@@ -425,7 +448,25 @@
       {_(`save_progress.${phase}`, { values: { done, total, service } })}
     {/if}
   </span>
-  {#if locked || publishable}
+  {#if separatePublishButton}
+    <Button
+      variant="secondary"
+      label={saveLabel}
+      disabled={controlsDisabled || !modified || merging}
+      keyShortcuts={SAVE_SHORTCUT}
+      onclick={() => {
+        save();
+      }}
+    />
+    {#if saveBeforePublish}
+      <SaveAndPublishButton
+        entry={unpublishedEntry}
+        disabled={controlsDisabled || !modified}
+        {publishing}
+        {save}
+      />
+    {/if}
+  {:else if locked || publishable}
     <!-- Nothing to save: the entry is read-only, or shown for reference until the deletion is
     carried out. Otherwise, the button to publish the entry comes with the one to save it -->
   {:else if skipCIConfigured.current && !useWorkflow}
@@ -481,6 +522,8 @@
     />
   {/if}
   {#if unpublishedEntry && showPublishControl}
+    <!-- Kept while its button is hidden, so a dialog it has opened survives the draft changing, as
+    the Schedule dialog does when it sets the entry’s date -->
     <PublishEntryButton
       entry={unpublishedEntry}
       disabled={controlsDisabled}
@@ -489,6 +532,8 @@
       {saveLabel}
       {directPublish}
       {directPublishBlocked}
+      separateSave={separatePublishButton}
+      hideButton={separatePublishButton && saveBeforePublish}
     />
   {/if}
   <MenuButton

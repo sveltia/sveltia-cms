@@ -6,6 +6,7 @@ import { isLockedFork } from '$lib/services/workflow/forks';
 /**
  * @import { ForkHead, InternalCollection, InternalCollectionFile } from '$lib/types/private';
  * @import { EntryConflict } from '$lib/services/contents/draft/save/conflict';
+ * @import { PublishMode } from '$lib/services/workflow/config';
  */
 
 /**
@@ -178,4 +179,58 @@ export const getEntryToolbarState = ({
     // service, the only place it can be dealt with
     showPublishControl: hasPullRequest && (!readonly || isLockedFork(fork)),
   };
+};
+
+/**
+ * Decide how the editor toolbar offers to save and publish the entry.
+ * @param {object} args Arguments.
+ * @param {PublishMode} args.publishMode Publish mode of the collection.
+ * @param {boolean} args.useWorkflow Whether the entry is saved to a pull request.
+ * @param {boolean} args.directPublish Whether the changes can be saved and published in one go.
+ * @param {boolean} args.directPublishBlocked Whether that’s disabled, because an entry that would
+ * be published along with this one has to be reviewed.
+ * @param {boolean} args.locked Whether the entry’s content can’t be changed.
+ * @param {boolean} args.isSmallScreen Whether the screen is small.
+ * @param {boolean} args.hasPullRequest Whether the entry already has a pull request.
+ * @param {boolean} args.modified Whether the draft has unsaved changes.
+ * @param {boolean} args.merging Whether the entry’s pull request is being merged.
+ * @param {boolean} args.saving Whether the draft is being saved.
+ * @param {boolean} args.publishing Whether the entry being saved is also being published.
+ * @returns {{ separatePublishButton: boolean, saveBeforePublish: boolean, saveLabelKey: string }}
+ * Whether publishing has a button of its own next to the one to save, whether that button saves the
+ * draft before publishing it, and the i18n key of the Save button’s label.
+ */
+export const getSaveControlState = ({
+  publishMode,
+  useWorkflow,
+  directPublish,
+  directPublishBlocked,
+  locked,
+  isSmallScreen,
+  hasPullRequest,
+  modified,
+  merging,
+  saving,
+  publishing,
+}) => {
+  // With Preview Workflow, every save makes a draft, so the button says so
+  const previewMode = useWorkflow && publishMode === 'preview';
+
+  // Publishing directly then gets a button of its own, rather than a menu item. It stays in the
+  // menu on a small screen, which has no room for both, and while it’s blocked, as the menu item
+  // says why
+  const separatePublishButton =
+    previewMode && directPublish && !directPublishBlocked && !locked && !isSmallScreen;
+
+  // Publishing saves the draft first when it has changes, or has no pull request yet. A merge
+  // already in flight can’t take any more changes
+  const saveBeforePublish = publishing || !hasPullRequest || (modified && !merging);
+  let saveLabelKey = previewMode ? 'save_draft' : 'save';
+
+  // While saving and publishing, the progress shows on the button that was clicked
+  if (saving && !(publishing && separatePublishButton)) {
+    saveLabelKey = publishing ? 'publishing' : 'saving';
+  }
+
+  return { separatePublishButton, saveBeforePublish, saveLabelKey };
 };

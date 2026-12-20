@@ -152,12 +152,19 @@ export const isEntryEditorPath = (path) => {
  * @returns {boolean} Result.
  */
 const isOutsideEntryEditor = (path) => !isEntryEditorPath(path);
+/**
+ * Check whether the given URL path is a page listing entries, which the Content Editor returns to
+ * when it has been opened from there: the search results, or the workflow page.
+ * @param {string} path URL path.
+ * @returns {boolean} Result.
+ */
+const isReturnablePath = (path) => path === '/workflow' || isSearchResultsPath(path);
 
 /**
  * Get where the Content Editor goes when it’s closed. The previous page is returned to if it’s at
- * the fallback path, or if it’s the search results the entry was opened from. Otherwise the editor
- * goes to the fallback path: the collection’s entry list, or the folder being browsed for a
- * collection with nested entries, so the user lands where they opened the entry from.
+ * the fallback path, or if it’s the search results or workflow page the entry was opened from.
+ * Otherwise the editor goes to the fallback path: the collection’s entry list, or the folder being
+ * browsed for a collection with nested entries, so the user lands where they opened the entry from.
  *
  * A singleton has no entry list of its own unless singletons are all there is, so its fallback path
  * is the collection list, which redirects to the first collection otherwise. As a singleton is
@@ -178,5 +185,5 @@ export const getEntryEditorBackTarget = ({ collectionName, dirPath = '' }) => {
     };
   }
 
-  return { path: getCollectionPath(collectionName, { dirPath }), returnTo: isSearchResultsPath };
+  return { path: getCollectionPath(collectionName, { dirPath }), returnTo: isReturnablePath };
 };

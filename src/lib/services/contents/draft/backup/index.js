@@ -181,13 +181,13 @@ const askToRestore = ({ timestamp, outdated }) => {
 /**
  * Check if a draft backup is available, and restore it if requested by the user. The backup of a
  * new entry is stored under the draft’s own ID, so it’s only found when the user has come back to
- * that very draft, e.g. by opening it from the entry list or reloading the page. It’s then restored
- * without asking, unless the CMS configuration has been changed since, which the user is warned
- * about.
+ * that very draft, e.g. by opening it from a list of drafts or reloading the page. It’s then
+ * restored without asking, unless the CMS configuration has been changed since, which the user is
+ * warned about.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft to restore the backup to.
  * @param {boolean} [args.confirmed] Whether the user has already asked for the backup, by opening
- * it from the entry list.
+ * it from a list of drafts.
  */
 export const restoreBackupIfNeeded = async ({ draft, confirmed = false }) => {
   const checkCount = cancelRestoreCheck();

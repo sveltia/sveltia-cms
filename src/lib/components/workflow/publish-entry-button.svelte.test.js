@@ -372,6 +372,19 @@ describe('PublishEntryButton', () => {
       expect(pressSaveShortcut()).toBe(false);
     });
 
+    test('doesn’t offer to save when saving has a button of its own', async () => {
+      await renderButton({ separateSave: true });
+
+      await expect.element(page.getByRole('button', { name: 'Publish Entry' })).toBeVisible();
+      expect(page.getByRole('button', { name: 'More Options' }).elements()).toHaveLength(0);
+    });
+
+    test('leaves its button out while another one publishes the entry', async () => {
+      await renderButton({ separateSave: true, hideButton: true });
+
+      expect(page.getByRole('button').elements()).toHaveLength(0);
+    });
+
     test('saves and publishes in one go when direct publishing is enabled', async () => {
       const { save } = await renderButton({ modified: true, directPublish: true });
 

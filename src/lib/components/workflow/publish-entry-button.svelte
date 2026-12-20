@@ -49,6 +49,10 @@
    * @property {boolean} [directPublish] Whether the changes can be saved and published in one go.
    * @property {boolean} [directPublishBlocked] Whether that’s disabled, because an entry that would
    * be published along with this one has to be reviewed.
+   * @property {boolean} [separateSave] Whether the Save button is a control of its own next to this
+   * one, so it isn’t offered in the menu.
+   * @property {boolean} [hideButton] Whether to leave the button out, while another one publishes
+   * the entry. The dialogs it has opened are kept.
    */
 
   const entryDraft = getEntryDraftContext();
@@ -62,6 +66,8 @@
     saveLabel = _('save'),
     directPublish = false,
     directPublishBlocked = false,
+    separateSave = false,
+    hideButton = false,
   } = $props();
 
   /** @type {{ show: () => void } | undefined} */
@@ -160,8 +166,10 @@
 
 <svelte:window {onkeydown} />
 
-{#if publishAction === 'publish'}
-  {#if !deletion || schedulingOffered}
+{#if hideButton}
+  <!-- Published by another button for now -->
+{:else if publishAction === 'publish'}
+  {#if (!deletion && !separateSave) || schedulingOffered}
     <SplitButton {...buttonProps}>
       {#snippet popup()}
         <Menu>
@@ -169,8 +177,8 @@
             <SaveAndPublishMenuItem blocked={directPublishBlocked} {save} />
           {:else if saveFirst}
             <MenuItem label={dialogStrings.label} disabled />
-          {:else if !deletion}
-            <MenuItem label={_('save')} disabled />
+          {:else if !deletion && !separateSave}
+            <MenuItem label={saveLabel} disabled />
           {/if}
           {#if schedulingOffered}
             <MenuItem

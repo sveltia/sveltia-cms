@@ -6,20 +6,13 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import {
-    Button,
-    ConfirmationDialog,
-    GridBody,
-    GridCell,
-    GridRow,
-    Icon,
-    TruncatedText,
-  } from '@sveltia/ui';
+  import { Button, GridBody, GridCell, GridRow, Icon, TruncatedText } from '@sveltia/ui';
 
   import LocalDraftBadge from '$lib/components/contents/list/local-draft-badge.svelte';
   import StatusCell from '$lib/components/contents/list/status-cell.svelte';
+  import DiscardDraftDialog from '$lib/components/contents/shared/discard-draft-dialog.svelte';
   import { SUMMARY_COLUMN_KEY } from '$lib/services/contents/collection/view/table-keys';
-  import { discardLocalDraft, openLocalDraft } from '$lib/services/contents/draft/local-drafts';
+  import { openLocalDraft } from '$lib/services/contents/draft/local-drafts';
   import { env } from '$lib/services/user/env.svelte';
 
   /**
@@ -124,16 +117,7 @@
   {/each}
 </GridBody>
 
-<ConfirmationDialog
-  bind:open={showDiscardDialog}
-  title={_('local_draft.discard')}
-  okLabel={_('discard')}
-  onOk={() => {
-    discardLocalDraft(/** @type {LocalDraft} */ (discardingDraft));
-  }}
->
-  {_('local_draft.confirm_discarding', { values: { name: discardingDraft?.title } })}
-</ConfirmationDialog>
+<DiscardDraftDialog bind:open={showDiscardDialog} draft={discardingDraft} />
 
 <style>
   .discard {

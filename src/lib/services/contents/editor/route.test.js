@@ -105,7 +105,7 @@ describe('isEntryEditorPath()', () => {
 });
 
 describe('getEntryEditorBackTarget()', () => {
-  test('goes back to the collection’s entry list, or the search results', () => {
+  test('goes back to the collection’s entry list, search results or workflow page', () => {
     const { path, returnTo } = getEntryEditorBackTarget({ collectionName: 'posts' });
 
     expect(path).toBe('/collections/posts');
@@ -114,7 +114,7 @@ describe('getEntryEditorBackTarget()', () => {
     );
     expect(returnTo('/search/hello')).toBe(true);
     expect(returnTo('/collections/pages')).toBe(false);
-    expect(returnTo('/workflow')).toBe(false);
+    expect(returnTo('/workflow')).toBe(true);
   });
 
   test('goes back to the folder being browsed in a collection with nested entries, encoded', () => {

@@ -197,6 +197,13 @@ const resolveListingRoute = ({
 };
 
 /**
+ * Check whether the editor has been opened from a draft in the entry list or on the workflow page,
+ * so its backup is restored without asking. See `getLocalDrafts()` and `getAllLocalDrafts()`.
+ * @returns {boolean} Result.
+ */
+const isRestoreConfirmed = () => !!window.history.state?.restoreDraft;
+
+/**
  * Resolve an editor route of a file/singleton collection, which only has
  * `/collections/{name}/entries/{file}`.
  * @param {CollectionRouteArgs & { fileMap: Record<string, InternalCollectionFile> }} args
@@ -250,7 +257,13 @@ const resolveFileRoute = ({
         ),
       };
 
-  createDraft({ entryDraft, collection, collectionFile, originalEntry });
+  createDraft({
+    entryDraft,
+    collection,
+    collectionFile,
+    originalEntry,
+    restoreConfirmed: isRestoreConfirmed(),
+  });
   // Not awaited: the draft is shown right away, and made again if the entry has changed
   refreshOpenedDraft(entryDraft);
 
@@ -260,13 +273,6 @@ const resolveFileRoute = ({
 
   return state;
 };
-
-/**
- * Check whether the editor has been opened from a draft in the entry list, so its backup is
- * restored without asking. See `getLocalDrafts()`.
- * @returns {boolean} Result.
- */
-const isRestoreConfirmed = () => !!window.history.state?.restoreDraft;
 
 /**
  * Resolve an editor route of an entry collection: `/collections/{name}/new` or

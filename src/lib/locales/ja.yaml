@@ -27,6 +27,9 @@ close: 閉じる
 save: 保存
 # Progress indicator shown on the save button while a save operation is in progress
 saving: 保存中…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: 下書きを保存
 
 # Publishing actions: used when committing changes to the repository
 publish: 公開

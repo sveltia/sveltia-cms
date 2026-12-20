@@ -533,6 +533,7 @@ describe('resolveContentsRoute()', () => {
         collection: settings,
         collectionFile: general,
         originalEntry: entry,
+        restoreConfirmed: false,
       });
       expect(refreshOpenedDraft).toHaveBeenCalledWith(entryDraft);
       expect(announcedPageStatus.current).toBe('edit_file_announcement');
@@ -583,6 +584,7 @@ describe('resolveContentsRoute()', () => {
         collection: settings,
         collectionFile: general,
         originalEntry: { slug: 'general', locales: { en: {}, fr: {} } },
+        restoreConfirmed: false,
       });
     });
 

@@ -5,6 +5,8 @@ import { render } from 'vitest-browser-svelte';
 import { announcedPageStatus } from '$lib/services/app/navigation';
 import { backendName } from '$lib/services/backends';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
+import { backupToastState } from '$lib/services/contents/draft/backup';
+import { deleteBackup, getBackups } from '$lib/services/contents/draft/backup/storage';
 import { deployments, productionSHA } from '$lib/services/deployments';
 import {
   allUnpublishedEntries,
@@ -28,6 +30,11 @@ import { waitForToastsToHide } from '$lib/test/toast';
 
 import WorkflowPage from './workflow-page.svelte';
 
+vi.mock('$lib/services/contents/draft/backup/storage', () => ({
+  backupRevision: { current: 0 },
+  deleteBackup: vi.fn(),
+  getBackups: vi.fn(async () => []),
+}));
 vi.mock('$lib/services/deployments/poll', () => ({
   retainDeployPolling: vi.fn(() => () => {}),
   recheckDeployments: vi.fn(),
@@ -806,5 +813,70 @@ describe('WorkflowPage', () => {
         'pending_publish',
       ),
     );
+  });
+
+  test('lists the unsaved drafts, which can be opened and discarded', async () => {
+    vi.mocked(getBackups).mockResolvedValue(
+      /** @type {any} */ ([
+        {
+          collectionName: 'posts',
+          slug: '?_draft=abc',
+          timestamp: new Date(),
+          currentValues: { _default: { title: 'Unsaved one' } },
+        },
+      ]),
+    );
+
+    await render(WorkflowPage);
+
+    const list = page.getByRole('list', { name: 'Unsaved Drafts' });
+
+    await expect.element(list.getByRole('button', { name: 'Unsaved one' })).toBeVisible();
+    await list.getByRole('button', { name: 'Unsaved one' }).click();
+    await expect.poll(() => window.location.hash).toBe('#/collections/posts/new');
+
+    await list.getByRole('button', { name: 'Discard Draft “\u2068Unsaved one\u2069”' }).click();
+    await page
+      .getByRole('alertdialog', { name: 'Discard Draft' })
+      .getByRole('button', { name: 'Discard' })
+      .click();
+    await vi.waitFor(() => expect(deleteBackup).toHaveBeenCalledWith('posts', '?_draft=abc'));
+    await waitForToastsToHide();
+    backupToastState.current = { saved: false, restored: false, deleted: false };
+  });
+
+  test('lists the unsaved drafts first with Preview Workflow', async () => {
+    await initTestConfig({
+      publish_mode: 'preview',
+      collections: [
+        {
+          name: 'posts',
+          folder: 'content/posts',
+          fields: [{ name: 'title', widget: 'string' }],
+        },
+      ],
+    });
+    allUnpublishedEntries.current = [createEntry('draft-1', 'draft')];
+    vi.mocked(getBackups).mockResolvedValue(
+      /** @type {any} */ ([
+        { collectionName: 'posts', slug: '?_draft=a', timestamp: new Date(), currentValues: {} },
+      ]),
+    );
+
+    await render(WorkflowPage);
+
+    const unsaved = page.getByRole('group', { name: 'Unsaved Drafts' });
+
+    const saved = page
+      .getByRole('group', { name: 'Drafts', exact: true })
+      .getByRole('group', { name: 'Drafts', exact: true });
+
+    await expect.element(unsaved.getByRole('button', { name: 'Untitled' })).toBeInTheDocument();
+    await expect.element(saved.getByRole('button', { name: 'draft-1' })).toBeInTheDocument();
+
+    // Unsaved first
+    const groups = [...document.querySelectorAll('[role="group"]')];
+
+    expect(groups.indexOf(unsaved.element())).toBeLessThan(groups.indexOf(saved.element()));
   });
 });

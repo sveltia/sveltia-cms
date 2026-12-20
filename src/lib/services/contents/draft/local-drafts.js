@@ -2,11 +2,13 @@ import { _ } from '@sveltia/i18n';
 import { untrack } from 'svelte';
 
 import { goto } from '$lib/services/app/navigation';
+import { getCollection } from '$lib/services/contents/collection';
 import {
   getIndexFile,
   getIndexFileName,
   isCollectionIndexFile,
 } from '$lib/services/contents/collection/entries/index-file';
+import { getCollectionFile, getCollectionFileLabel } from '$lib/services/contents/collection/files';
 import { getIdentifierFieldName } from '$lib/services/contents/collection/identifier';
 import { backupToastState } from '$lib/services/contents/draft/backup';
 import { parseBackupKey } from '$lib/services/contents/draft/backup/keys';
@@ -17,13 +19,20 @@ import {
 } from '$lib/services/contents/draft/backup/storage';
 import { showContentOverlay } from '$lib/services/contents/editor';
 import { getEntryEditorPath, getNewEntryPath } from '$lib/services/contents/editor/route';
-import { findRouteEntry } from '$lib/services/contents/editor/route-entry';
+import {
+  findRouteEntry,
+  findRouteUnpublishedEntry,
+} from '$lib/services/contents/editor/route-entry';
 import { getEntrySummary, getEntrySummaryFromContent } from '$lib/services/contents/entry/summary';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { createRawState } from '$lib/services/utils/state.svelte';
 
 /**
- * @import { EntryDraftBackup, InternalEntryCollection } from '$lib/types/private';
+ * @import {
+ * EntryDraftBackup,
+ * InternalCollection,
+ * InternalEntryCollection,
+ * } from '$lib/types/private';
  */
 
 /**
@@ -106,20 +115,26 @@ export const watchStoredBackups = () => {
 };
 
 /**
+ * Get all the backups, the last edited one first. They include those made with another version of
+ * the CMS configuration, which the editor warns about before restoring them.
+ * @returns {EntryDraftBackup[]} Backups.
+ */
+const getAllRestorableBackups = () => {
+  if (!(prefs.useDraftBackup ?? true)) {
+    return [];
+  }
+
+  return storedBackups.current.toSorted((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+};
+
+/**
  * Get the backups of a collection, the last edited one first. They include those made with another
  * version of the CMS configuration, which the editor warns about before restoring them.
  * @param {string} collectionName Collection name.
  * @returns {EntryDraftBackup[]} Backups.
  */
-export const getRestorableBackups = (collectionName) => {
-  if (!(prefs.useDraftBackup ?? true)) {
-    return [];
-  }
-
-  return storedBackups.current
-    .filter((backup) => backup.collectionName === collectionName)
-    .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
-};
+export const getRestorableBackups = (collectionName) =>
+  getAllRestorableBackups().filter((backup) => backup.collectionName === collectionName);
 
 /**
  * Get a draft’s title from its values in the default locale, or another one the draft is written
@@ -187,6 +202,53 @@ const toLocalDraft = (collection, backup) => {
 
   return undefined;
 };
+
+/**
+ * Turn the backup of a file in a file or singleton collection into a draft to be listed.
+ * @param {InternalCollection} collection Collection.
+ * @param {EntryDraftBackup} backup Backup.
+ * @returns {LocalDraft | undefined} Draft, or `undefined` if there’s no way to open it, as when the
+ * file has been removed from the configuration or its pull request has been closed.
+ */
+const toLocalFileDraft = (collection, { collectionName, slug: key, timestamp }) => {
+  const { subPath: fileName = '', pullRequestNumber } = parseBackupKey(key);
+  const file = getCollectionFile(collection, fileName);
+
+  if (
+    !file ||
+    findRouteUnpublishedEntry({ collectionName, subPath: fileName, pullRequestNumber }).missing
+  ) {
+    return undefined;
+  }
+
+  return {
+    key,
+    collectionName,
+    timestamp,
+    title: getCollectionFileLabel(file),
+    path: getEntryEditorPath(collectionName, fileName, { pullRequestNumber }),
+    state: { restoreDraft: true },
+  };
+};
+
+/**
+ * Get the drafts of all the collections that only exist in this browser, the last edited one first.
+ * @returns {LocalDraft[]} Drafts.
+ */
+export const getAllLocalDrafts = () =>
+  getAllRestorableBackups()
+    .map((backup) => {
+      const collection = getCollection(backup.collectionName);
+
+      if (!collection) {
+        return undefined;
+      }
+
+      return '_fileMap' in collection
+        ? toLocalFileDraft(collection, backup)
+        : toLocalDraft(collection, backup);
+    })
+    .filter((draft) => draft !== undefined);
 
 /**
  * Get the drafts of an entry collection that only exist in this browser, the last edited one first.

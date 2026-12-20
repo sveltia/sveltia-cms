@@ -14,10 +14,14 @@
 
   import PageContainerMainArea from '$lib/components/common/page-container-main-area.svelte';
   import PageContainer from '$lib/components/common/page-container.svelte';
+  import DiscardDraftDialog from '$lib/components/contents/shared/discard-draft-dialog.svelte';
   import AttachedFiles from '$lib/components/workflow/attached-files.svelte';
+  import LocalDraftCard from '$lib/components/workflow/local-draft-card.svelte';
   import UnscheduleDialog from '$lib/components/workflow/unschedule-dialog.svelte';
   import WorkflowEntryCard from '$lib/components/workflow/workflow-entry-card.svelte';
   import { announcedPageStatus } from '$lib/services/app/navigation';
+  import { backupToastState } from '$lib/services/contents/draft/backup';
+  import { getAllLocalDrafts, watchStoredBackups } from '$lib/services/contents/draft/local-drafts';
   import { retainDeployPolling } from '$lib/services/deployments/poll';
   import {
     allUnpublishedEntries,
@@ -53,6 +57,7 @@
 
   /**
    * @import { UnpublishedEntry, WorkflowStatus } from '$lib/types/private';
+   * @import { LocalDraft } from '$lib/services/contents/draft/local-drafts';
    * @import { ToastMessages } from '$lib/services/workflow/board';
    */
 
@@ -79,6 +84,9 @@
   let targetEntry = $state.raw();
   let showDeleteDialog = $state(false);
   let showPublishDialog = $state(false);
+  let showDiscardDraftDialog = $state(false);
+  /** @type {LocalDraft | undefined} */
+  let discardingDraft = $state.raw();
   /** @type {'info' | 'success' | 'error'} */
   let toastStatus = $state('info');
   let toastMessage = $state('');
@@ -125,6 +133,10 @@
   // With a single column, as with Preview Workflow, the page title names it already
   const singleColumn = $derived(columns.length === 1);
   const deploying = $derived(deployingEntries.current);
+  // Drafts that only exist in this browser, so they have no pull request and no stage
+  const localDrafts = $derived(getAllLocalDrafts());
+
+  $effect(watchStoredBackups);
 
   // Keep the deploy state fresh while the board is open, so a preview link turns live as soon as
   // its build finishes. One hold covers every card, because the lookup batches across all the open
@@ -293,6 +305,29 @@
   });
 </script>
 
+{#snippet localDraftTray()}
+  {#if localDrafts.length}
+    <div role="none" class="tray" class:top={singleColumn}>
+      <Group class="group" aria-labelledby="unsaved-drafts-title">
+        <header role="none">
+          <h3 role="none" id="unsaved-drafts-title">{_('local_draft.unsaved_drafts')}</h3>
+        </header>
+        <div role="list" class="entries" aria-label={_('local_draft.unsaved_drafts')}>
+          {#each localDrafts as draft (`${draft.collectionName}/${draft.key}`)}
+            <LocalDraftCard
+              {draft}
+              onDiscard={() => {
+                discardingDraft = draft;
+                showDiscardDraftDialog = true;
+              }}
+            />
+          {/each}
+        </div>
+      </Group>
+    </div>
+  {/if}
+{/snippet}
+
 <PageContainer aria-label={_(workflowPageLabelKey.current)}>
   {#snippet main()}
     <PageContainerMainArea aria-label={_(workflowPageLabelKey.current)}>
@@ -328,16 +363,22 @@
             class:single={singleColumn}
             style:--column-count={columns.length}
           >
+            <!-- On the Drafts page, the unsaved drafts come first; below a board, they join the
+            other trays, so the columns stay at the top -->
+            {#if singleColumn}
+              {@render localDraftTray()}
+            {/if}
             <div role="none" class="columns">
               {#each columns as { status, entries } (status)}
                 <!-- A single column is named by the page title already, so its own heading would
-                only repeat it -->
+                only repeat it, unless the unsaved drafts are listed above it -->
+                {@const headed = !singleColumn || !!localDrafts.length}
                 <Group
                   class="column"
-                  aria-label={singleColumn ? _(COLUMN_LABELS[status]) : undefined}
-                  aria-labelledby={singleColumn ? undefined : `${status}-column-title`}
+                  aria-label={headed ? undefined : _(COLUMN_LABELS[status])}
+                  aria-labelledby={headed ? `${status}-column-title` : undefined}
                 >
-                  {#if !singleColumn}
+                  {#if headed}
                     <header role="none">
                       <h3 role="none" id="{status}-column-title">{_(COLUMN_LABELS[status])}</h3>
                     </header>
@@ -394,6 +435,9 @@
                 </Group>
               {/each}
             </div>
+            {#if !singleColumn}
+              {@render localDraftTray()}
+            {/if}
             <!-- Only rendered when something is pending, so the board keeps the height
             otherwise -->
             {#if pendingDeletions.length}
@@ -486,6 +530,12 @@
   <AttachedFiles entry={publishedEntry} />
 </ConfirmationDialog>
 
+<DiscardDraftDialog bind:open={showDiscardDraftDialog} draft={discardingDraft} />
+
+<Toast bind:show={backupToastState.current.deleted}>
+  <Alert status="info">{_('draft_backup_deleted')}</Alert>
+</Toast>
+
 <UnscheduleDialog
   bind:open={showUnscheduleDialog}
   status={unscheduleStatus}
@@ -541,6 +591,11 @@
     max-height: 33%;
     border-block-start: 1px solid var(--sui-color-border-secondary);
     background-color: var(--sui-color-background);
+
+    &.top {
+      border-block-start: 0;
+      border-block-end: 1px solid var(--sui-color-border-secondary);
+    }
 
     :global {
       .group {

@@ -378,7 +378,7 @@ export const buildDraft = ({
  * {@link buildDraft}.
  * @param {string} [args.newDraftId] ID for the draft of a new entry. See {@link buildDraft}.
  * @param {boolean} [args.restoreConfirmed] Whether to restore the backup of the draft, if any,
- * without asking, because the user has opened it from the entry list.
+ * without asking, because the user has opened it from a list of drafts.
  * @returns {EntryDraft} Created draft.
  */
 export const createDraft = ({ entryDraft, restoreConfirmed, ...args }) => {

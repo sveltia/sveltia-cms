@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { goto } from '$lib/services/app/navigation';
+import { getCollection } from '$lib/services/contents/collection';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { backupToastState } from '$lib/services/contents/draft/backup';
 import {
@@ -12,6 +13,7 @@ import {
 } from '$lib/services/contents/draft/backup/storage';
 import {
   discardLocalDraft,
+  getAllLocalDrafts,
   getLocalDrafts,
   getRestorableBackups,
   loadStoredBackups,
@@ -26,6 +28,11 @@ import { createMockEntry } from '$lib/test/factories';
 
 vi.mock('@sveltia/i18n', () => ({ _: vi.fn((key) => key), locale: { current: 'en' } }));
 vi.mock('$lib/services/app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$lib/services/contents/collection', () => ({ getCollection: vi.fn() }));
+vi.mock('$lib/services/contents/collection/files', () => ({
+  getCollectionFile: vi.fn((c, name) => c._fileMap[name]),
+  getCollectionFileLabel: vi.fn(({ label }) => label),
+}));
 vi.mock('$lib/services/config', () => ({
   cmsConfig: { current: {} },
   cmsConfigVersion: { current: 'v1' },
@@ -242,6 +249,60 @@ describe('getLocalDrafts()', () => {
     expect(
       getDraft(createBackup('hello', { baseEntry: { subPath: '2024/hello' } })),
     ).toBeUndefined();
+  });
+});
+
+describe('getAllLocalDrafts()', () => {
+  const pages = /** @type {any} */ ({
+    name: 'pages',
+    _type: 'file',
+    _fileMap: { about: { name: 'about', label: 'About Page' } },
+  });
+
+  beforeEach(() => {
+    vi.mocked(getCollection).mockImplementation((name) =>
+      name === 'posts' ? collection : name === 'pages' ? pages : undefined,
+    );
+  });
+
+  test('lists the drafts of entry and file collections, latest first', () => {
+    storedBackups.current = [
+      createBackup('?_draft=a'),
+      createBackup('about', { collectionName: 'pages', timestamp: new Date(3000) }),
+      createBackup('removed-file', { collectionName: 'pages' }),
+      createBackup('x', { collectionName: 'gone' }),
+    ];
+
+    expect(getAllLocalDrafts()).toEqual([
+      {
+        key: 'about',
+        collectionName: 'pages',
+        timestamp: new Date(3000),
+        title: 'About Page',
+        path: '/collections/pages/entries/about',
+        state: { restoreDraft: true },
+      },
+      expect.objectContaining({ key: '?_draft=a' }),
+    ]);
+  });
+
+  test('leaves out a new entry’s draft once the collection has become a file collection', () => {
+    storedBackups.current = [createBackup('?_draft=a', { collectionName: 'pages' })];
+    expect(getAllLocalDrafts()).toEqual([]);
+  });
+
+  test('leaves out a file draft whose contributor’s pull request is gone', () => {
+    storedBackups.current = [createBackup('about?_pr=7', { collectionName: 'pages' })];
+    expect(getAllLocalDrafts()).toEqual([]);
+
+    vi.mocked(getForkUnpublishedEntry).mockReturnValue(/** @type {any} */ ({}));
+    expect(getAllLocalDrafts()[0].path).toBe('/collections/pages/entries/about?_pr=7');
+  });
+
+  test('lists nothing when draft backups are turned off', () => {
+    prefs.useDraftBackup = false;
+    storedBackups.current = [createBackup('?_draft=a')];
+    expect(getAllLocalDrafts()).toEqual([]);
   });
 });
 
