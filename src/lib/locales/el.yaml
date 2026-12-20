@@ -695,7 +695,7 @@ additions:
     provider_connection_exists: Το Sveltia CMS Additions είναι ήδη συνδεδεμένο με αυτή την υπηρεσία Git.
     tokens_pending: Δεν έχουν ανακληθεί ακόμη όλα τα tokens των τρεχόντων λογαριασμών bot. Παρακαλούμε δοκιμάστε ξανά αργότερα.
     invalid_token: Το GitLab δεν αποδέχεται ένα από τα tokens ή αυτό έχει λήξει ή ανακληθεί.
-    token_scope_missing: Το token συντάκτη χρειάζεται το scope `api` και το token αναγνώστη τα scopes `read_api` και `self_rotate`.
+    token_scope_missing: Το token συντάκτη χρειάζεται το scope `api` και το token αναγνώστη, τα scopes `read_api` και `self_rotate`.
     token_cannot_write: Το token συντάκτη χρειάζεται τον ρόλο Developer στο έργο.
     token_can_write: Το token αναγνώστη χρειάζεται τον ρόλο Reporter στο έργο.
     token_is_maintainer: Ένα token δεν πρέπει να έχει τον ρόλο Maintainer ή Owner. Δώστε στο token συντάκτη τον ρόλο Developer και στο token αναγνώστη τον ρόλο Reporter.
