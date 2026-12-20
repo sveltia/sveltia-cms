@@ -179,7 +179,7 @@
     </thead>
     <tbody>
       {#each additionsUsers.users as target (target.id)}
-        {@const isSelf = target.username === user.account?.login}
+        {const isSelf = $derived(target.username === user.account?.login)}
         <tr>
           <td class="username">{target.username}</td>
           <td class="name">

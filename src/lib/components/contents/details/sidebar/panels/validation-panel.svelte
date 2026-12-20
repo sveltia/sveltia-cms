@@ -101,8 +101,8 @@
   {/snippet}
   {#if hasResults}
     {#each Object.keys(validationMessages) as locale (locale)}
-      {@const label = getLocaleLabel(locale)}
-      {@const { slugValidity, pathMessages, invalidFields } = listErrors(locale)}
+      {const label = $derived(getLocaleLabel(locale))}
+      {const { slugValidity, pathMessages, invalidFields } = $derived(listErrors(locale))}
       <section class="locale" role="group">
         {#if label}
           <h4>{label}</h4>

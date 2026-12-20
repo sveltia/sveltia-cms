@@ -92,7 +92,7 @@
         </OptionGroup>
       {:else}
         <!-- Show the singletons just like a file collection -->
-        {@const count = singletons.filter((file) => !('divider' in file)).length}
+        {const count = $derived(singletons.filter((file) => !('divider' in file)).length)}
         <OptionGroup label={_('collections')}>
           <TreeItem
             label={_('files')}

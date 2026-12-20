@@ -125,7 +125,7 @@
   <StatusLayout>
     <ErrorMessage message={runner.error} />
     {#if connection}
-      <p class:warning={connection.status !== 'ok'}>{_(statusKey)}</p>
+      <p class={[{ warning: connection.status !== 'ok' }]}>{_(statusKey)}</p>
       <!-- Which bot account the instance doesn’t accept, and why -->
       {#if connection.status === 'credentials_rejected' && connection.reason}
         <p class="warning">{getErrorMessage(connection.reason)}</p>

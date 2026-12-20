@@ -52,8 +52,7 @@
 <div
   role="separator"
   tabindex="0"
-  class="handle"
-  class:dragging={!!start}
+  class={['handle', { dragging: !!start }]}
   aria-orientation="vertical"
   aria-label={ariaLabel}
   aria-controls={controls}

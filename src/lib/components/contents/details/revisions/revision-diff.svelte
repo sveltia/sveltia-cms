@@ -50,7 +50,7 @@
   <p class="message">{_('entry_sidebar.revisions.no_changes')}</p>
 {/if}
 {#each localeDiffs as { locale, values, others } (locale)}
-  {@const lang = locale === '_default' ? undefined : locale}
+  {const lang = $derived(locale === '_default' ? undefined : locale)}
   {#if multipleLocales && (values.length || others.length)}
     <h3 class="locale">{getLocaleLabel(locale) ?? locale}</h3>
   {/if}

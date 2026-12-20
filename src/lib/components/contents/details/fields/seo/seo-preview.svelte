@@ -38,7 +38,7 @@
 {#if result?.noindex}
   <Alert status="info">{_('seo_preview.noindex')}</Alert>
 {:else if result}
-  {@const { siteName, breadcrumbs, title, description } = result}
+  {const { siteName, breadcrumbs, title, description } = $derived(result)}
   <div role="group" aria-label={_('seo_preview.label')} class="card" dir={getDirection(locale)}>
     {#if breadcrumbs.length}
       <div role="none" class="site">
@@ -50,13 +50,12 @@
         </div>
       </div>
     {/if}
-    <div role="none" class="title" class:empty={!title} lang={title ? lang : undefined}>
+    <div role="none" class={['title', { empty: !title }]} lang={title ? lang : undefined}>
       {title || _('seo_preview.no_title')}
     </div>
     <div
       role="none"
-      class="description"
-      class:empty={!description}
+      class={['description', { empty: !description }]}
       lang={description ? lang : undefined}
     >
       {description || _('seo_preview.no_description')}

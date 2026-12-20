@@ -37,7 +37,7 @@
   }}
 />
 {#each options as option (getConditionKey(getViewConditions(option)))}
-  {@const conditions = getViewConditions(option)}
+  {const conditions = $derived(getViewConditions(option))}
   <MenuItemRadio
     label={option.label}
     checked={!!selected && getConditionKey(selected) === getConditionKey(conditions)}

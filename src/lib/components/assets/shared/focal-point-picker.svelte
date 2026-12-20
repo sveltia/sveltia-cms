@@ -90,8 +90,7 @@
   <div
     role="slider"
     tabindex="0"
-    class="area"
-    class:dragging
+    class={['area', { dragging }]}
     aria-labelledby={labelId}
     aria-describedby="{id}-hint"
     aria-valuemin={0}

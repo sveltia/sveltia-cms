@@ -41,7 +41,7 @@
       <!-- eslint-disable-next-line svelte/no-useless-mustaches -->
       {' / '}
     {/if}
-    <span role="none" class="count" class:invalid>{count}</span>
+    <span role="none" class={['count', { invalid }]}>{count}</span>
     {#if hasMax}
       <!-- eslint-disable-next-line svelte/no-useless-mustaches -->
       {' / '}

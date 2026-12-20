@@ -431,7 +431,7 @@
     {#if additionsSetup.result}
       <div
         role={additionsSetup.result === 'ok' ? 'status' : 'alert'}
-        class:error={additionsSetup.result !== 'ok'}
+        class={[{ error: additionsSetup.result !== 'ok' }]}
       >
         {getSetupResultMessage(additionsSetup.result)}
       </div>

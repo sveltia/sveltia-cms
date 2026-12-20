@@ -117,9 +117,7 @@
 a merged or read-only one, or one with no other stage to move to -->
 <div
   role="listitem"
-  class="card"
-  class:dragging
-  class:static={!movable}
+  class={['card', { dragging, static: !movable }]}
   draggable={!busy && movable}
   ondragstart={(/** @type {DragEvent} */ event) => {
     if (event.dataTransfer) {

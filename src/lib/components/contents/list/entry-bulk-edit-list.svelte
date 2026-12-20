@@ -110,7 +110,7 @@
       <div role="none" class="cell filler"></div>
     </div>
     {#each groups as { name, entries } (name)}
-      {@const groupLabel = name !== '*' ? getGroupLabel(name) : undefined}
+      {const groupLabel = $derived(name !== '*' ? getGroupLabel(name) : undefined)}
       <!-- The group is named by its row group, so its header isn’t a row that would throw off the
       row count and indexes -->
       <div role="rowgroup" class="rowgroup" aria-label={groupLabel}>
@@ -119,7 +119,7 @@
         {/if}
         <InfiniteScroll items={entries} itemKey="id">
           {#snippet renderItem(/** @type {Entry} */ entry)}
-            {@const summary = getSummary(entry)}
+            {const summary = $derived(getSummary(entry))}
             <div role="row" class="row" aria-rowindex={rowIndexMap.get(entry.id)}>
               <div role="rowheader" class="cell title">
                 <TruncatedText lines={2}>
@@ -136,8 +136,8 @@
                 </TruncatedText>
               </div>
               {#each fields as fieldConfig (fieldConfig.name)}
-                {@const keyPath = fieldConfig.name}
-                {@const edits = bulkEdits.current[entry.id]}
+                {const keyPath = $derived(fieldConfig.name)}
+                {const edits = $derived(bulkEdits.current[entry.id])}
                 <div role="cell" class="cell">
                   <BulkEditCell
                     {locale}

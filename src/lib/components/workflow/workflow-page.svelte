@@ -307,7 +307,7 @@
 
 {#snippet localDraftTray()}
   {#if localDrafts.length}
-    <div role="none" class="tray" class:top={singleColumn}>
+    <div role="none" class={['tray', { top: singleColumn }]}>
       <Group class="group" aria-labelledby="unsaved-drafts-title">
         <header role="none">
           <h3 role="none" id="unsaved-drafts-title">{_('local_draft.unsaved_drafts')}</h3>
@@ -359,8 +359,7 @@
           that says an entry is ready to go live -->
           <div
             role="none"
-            class="board"
-            class:single={singleColumn}
+            class={['board', { single: singleColumn }]}
             style:--column-count={columns.length}
           >
             <!-- On the Drafts page, the unsaved drafts come first; below a board, they join the
@@ -372,7 +371,7 @@
               {#each columns as { status, entries } (status)}
                 <!-- A single column is named by the page title already, so its own heading would
                 only repeat it, unless the unsaved drafts are listed above it -->
-                {@const headed = !singleColumn || !!localDrafts.length}
+                {const headed = $derived(!singleColumn || !!localDrafts.length)}
                 <Group
                   class="column"
                   aria-label={headed ? undefined : _(COLUMN_LABELS[status])}
@@ -385,8 +384,7 @@
                   {/if}
                   <div
                     role="list"
-                    class="entries"
-                    class:drop-target={dropTarget === status}
+                    class={['entries', { 'drop-target': dropTarget === status }]}
                     aria-label={_(COLUMN_LABELS[status])}
                     ondragover={(/** @type {DragEvent} */ event) => {
                       if (!draggedEntry || !isStageAvailable(draggedEntry, status)) {

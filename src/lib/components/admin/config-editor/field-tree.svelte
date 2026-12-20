@@ -285,8 +285,8 @@
         {/snippet}
       </Button>
       {#if canGroup}
-        {@const groupLabel = _(
-          grouped ? 'config_editor.add_field_group' : 'config_editor.group_fields',
+        {const groupLabel = $derived(
+          _(grouped ? 'config_editor.add_field_group' : 'config_editor.group_fields'),
         )}
         <Button
           variant="ghost"
@@ -339,7 +339,7 @@
   </div>
   <div role="none" class="settings">
     {#if selected && definitionName}
-      {@const { item, isType } = selected}
+      {const { item, isType } = $derived(selected)}
       {#key item}
         <h4>{selectedName}</h4>
         {#if isFieldsetInclude(item)}
@@ -359,9 +359,9 @@
           {/if}
         {:else}
           {#if !isType && !selected.isGroup}
-            {@const type = getFieldType(item)}
-            {@const labelId = `${formId}-type-label`}
-            {@const docsURL = getFieldTypeDocsURL(type)}
+            {const type = $derived(getFieldType(item))}
+            {const labelId = $derived(`${formId}-type-label`)}
+            {const docsURL = $derived(getFieldTypeDocsURL(type))}
             <div role="none" class="type">
               <span role="none" id={labelId}>{_('config_editor.field_type')}</span>
               <Select
@@ -383,7 +383,9 @@
                 {/each}
               </Select>
               {#if docsURL}
-                {@const docsLabel = _('config_editor.field_type_docs', { values: { type } })}
+                {const docsLabel = $derived(
+                  _('config_editor.field_type_docs', { values: { type } }),
+                )}
                 <Button
                   variant="ghost"
                   iconic
@@ -401,7 +403,7 @@
             </div>
           {/if}
           {#if selectedFieldGroup && fieldGroups.length > 1}
-            {@const labelId = `${formId}-group-label`}
+            {const labelId = $derived(`${formId}-group-label`)}
             <div role="none" class="type">
               <span role="none" id={labelId}>{_('config_editor.field_group')}</span>
               <Select

@@ -351,14 +351,7 @@
   });
 </script>
 
-<div
-  role="none"
-  class="preview {variant}"
-  class:cover
-  class:checkerboard
-  class:dissolve
-  class:loaded
->
+<div role="none" class={['preview', variant, { cover, checkerboard, dissolve, loaded }]}>
   {#if hasError}
     <Icon name="draft" />
   {:else if isImage}
@@ -388,7 +381,13 @@
           {_('loading')}
         {/if}
       </div>
-      <img role="none" loading="lazy" src={blurImageURL} alt="" class:loaded={!!blurImageURL} />
+      <img
+        role="none"
+        loading="lazy"
+        src={blurImageURL}
+        alt=""
+        class={[{ loaded: !!blurImageURL }]}
+      />
     </div>
   {/if}
 </div>

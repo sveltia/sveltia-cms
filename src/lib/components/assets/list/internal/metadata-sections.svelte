@@ -114,7 +114,7 @@
   </section>
 {/if}
 {#each customFields as field (field.name)}
-  {@const value = getFieldValue(metadata?.fields, field.name)}
+  {const value = $derived(getFieldValue(metadata?.fields, field.name))}
   {#if typeof value === 'object'}
     {@render localizedText(field.label, Object.entries(value))}
   {:else if value !== undefined}

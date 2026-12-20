@@ -60,7 +60,7 @@
   };
 </script>
 
-<div role="none" class="wrapper {viewType}" class:editable={!!onEdit}>
+<div role="none" class={['wrapper', viewType, { editable: !!onEdit }]}>
   <Option label="" aria-label={ariaLabel} {value} {selected} {onChange}>
     {#snippet startIcon()}
       {#if multiple}

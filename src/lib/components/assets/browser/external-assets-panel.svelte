@@ -513,7 +513,7 @@
         itemKey="id"
       >
         {#snippet renderItem(/** @type {ExternalAsset} */ asset)}
-          {@const { id, previewURL, description, kind: _kind } = asset}
+          {const { id, previewURL, description, kind: _kind } = $derived(asset)}
           <SimpleImageGridItem
             value={id}
             ariaLabel={description}

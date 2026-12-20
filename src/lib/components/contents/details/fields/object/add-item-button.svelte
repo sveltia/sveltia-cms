@@ -60,10 +60,10 @@
     {#snippet popup()}
       <Menu ariaLabel={_('select_list_type')}>
         {#each types as type, index (type.name)}
-          {@const { name, description } = type}
-          {@const itemLabel = getFieldLabel({ config: type, locale })}
+          {const { name, description } = $derived(type)}
+          {const itemLabel = $derived(getFieldLabel({ config: type, locale }))}
           {#if description}
-            {@const descriptionId = `${menuId}-type-${index}-description`}
+            {const descriptionId = $derived(`${menuId}-type-${index}-description`)}
             <!-- The description isn’t part of the item’s name, but describes it -->
             <MenuItem
               class="variable-type-described"

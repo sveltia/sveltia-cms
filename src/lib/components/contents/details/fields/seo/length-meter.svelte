@@ -33,8 +33,8 @@
 </script>
 
 {#if range}
-  {@const [min, max] = range}
-  {@const status = getLengthStatus(count, range)}
+  {const [min, max] = $derived(range)}
+  {const status = $derived(getLengthStatus(count, range))}
   <div role="none" class="length-meter {status}">
     <div role="none" class="track">
       <div role="none" class="bar" style:width="{Math.min(count / max, 1) * 100}%"></div>

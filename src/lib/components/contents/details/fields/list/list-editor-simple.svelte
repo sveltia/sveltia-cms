@@ -215,8 +215,7 @@
   {#each sorter.displayOrder as index (rows.ids[index])}
     <div
       role="none"
-      class="item"
-      class:drag-placeholder={sorter.dragIndex === index}
+      class={['item', { 'drag-placeholder': sorter.dragIndex === index }]}
       {...sorter.itemProps(index)}
       animate:flip={{ duration: 200 }}
     >

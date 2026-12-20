@@ -85,7 +85,7 @@
   }}
 >
   {#snippet startIcon()}
-    <span role="none" class:generating>
+    <span role="none" class={[{ generating }]}>
       <Icon name="auto_awesome" />
     </span>
   {/snippet}

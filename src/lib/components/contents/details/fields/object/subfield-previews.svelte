@@ -58,7 +58,7 @@
     {/if}
     <div role="none" class="items">
       {#each subFields as subField (subField.name)}
-        {@const subFieldKeyPath = single ? keyPath : `${keyPath}.${subField.name}`}
+        {const subFieldKeyPath = $derived(single ? keyPath : `${keyPath}.${subField.name}`)}
         <!-- Mark the subfield outside its observer, so that focusing it can scroll the preview to
           it even before it’s rendered -->
         <div role="none" data-lazy-key-path={subFieldKeyPath}>

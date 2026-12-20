@@ -163,8 +163,7 @@
       {#each HANDLES as [x, y] (`${x},${y}`)}
         <div
           role="none"
-          class="handle"
-          class:corner={x && y}
+          class={['handle', { corner: x && y }]}
           data-x={x}
           data-y={y}
           style:left={`${(x + 1) * 50}%`}

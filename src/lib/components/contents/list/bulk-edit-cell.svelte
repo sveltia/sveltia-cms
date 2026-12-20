@@ -90,7 +90,7 @@
   });
 </script>
 
-<div role="none" class="cell" class:edited class:invalid data-field-type={fieldType}>
+<div role="none" class={['cell', { edited, invalid }]} data-field-type={fieldType}>
   <span id="{fieldId}-label" hidden>
     {_('bulk_edit_cell', { values: { field: fieldLabel, entry: entryLabel } })}
   </span>

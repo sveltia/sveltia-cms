@@ -30,7 +30,7 @@
 
 {#snippet conflictDescription()}
   {#if conflict}
-    {@const { description, warning } = describeConflict(conflict, appLocale.current)}
+    {const { description, warning } = $derived(describeConflict(conflict, appLocale.current))}
     {description}
     {warning}
   {/if}

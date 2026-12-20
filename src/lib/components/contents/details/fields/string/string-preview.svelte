@@ -38,7 +38,7 @@
   <p
     lang={getCanonicalLocale(locale)}
     dir={getDirection(locale)}
-    class:title={fieldName === 'title'}
+    class={[{ title: fieldName === 'title' }]}
   >
     {#if previewType === 'youtube'}
       <YouTubeEmbed url={value} />

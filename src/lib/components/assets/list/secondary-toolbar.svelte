@@ -103,7 +103,7 @@
   {/if}
   <ViewSwitcher disabled={!hasListedAssets} {currentView} aria-controls="asset-list" />
   {#if !(env.isSmallScreen || env.isMediumScreen)}
-    {@const label = _(currentView.current.showInfo ? 'hide_info' : 'show_info')}
+    {const label = $derived(_(currentView.current.showInfo ? 'hide_info' : 'show_info'))}
     <Divider orientation="vertical" />
     <Button
       variant="ghost"

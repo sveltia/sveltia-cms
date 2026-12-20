@@ -299,7 +299,7 @@
       {#each sorter.displayOrder as index (rows.ids[index])}
         <tr
           bind:this={rowElements[index]}
-          class:drag-placeholder={sorter.dragIndex === index}
+          class={[{ 'drag-placeholder': sorter.dragIndex === index }]}
           {...sorter.itemProps(index)}
           animate:flip={{ duration: 200 }}
         >

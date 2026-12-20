@@ -86,8 +86,8 @@
   {/each}
 {:else}
   <!-- The summary is only worked out while it’s shown, and only if it’s not drawn otherwise -->
-  {@const summary = summaryContent ? '' : getSummary()}
-  {@const thumbnail = getThumbnail()}
+  {const summary = $derived(summaryContent ? '' : getSummary())}
+  {const thumbnail = $derived(getThumbnail())}
   {#if summaryContent || summary || thumbnail}
     <div role="none" class="summary" id={summaryId}>
       {#if thumbnail}

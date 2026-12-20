@@ -89,7 +89,7 @@
 {/snippet}
 
 {#if position === 'top'}
-  <div role="none" class="toolbar top" class:single={singleItem} bind:this={element}>
+  <div role="none" class={['toolbar top', { single: singleItem }]} bind:this={element}>
     {#if !singleItem}
       <div role="none" class="label">
         <Button

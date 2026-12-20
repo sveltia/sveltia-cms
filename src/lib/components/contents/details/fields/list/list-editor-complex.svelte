@@ -439,14 +439,13 @@
   <div
     role="none"
     id="list-{fieldId}-item-list"
-    class="item-list"
-    class:collapsed={!parentExpanded}
+    class={['item-list', { collapsed: !parentExpanded }]}
     bind:this={itemList}
     {...sorter.listProps}
   >
     <!-- The display index is the position on screen, which follows a drag preview as well -->
     {#each sorter.displayOrder as index, displayIndex (itemKeys.current[index])}
-      {@const item = items[index]}
+      {const item = $derived(items[index])}
       <!--
       The wrapper is what the `flip` animation moves: `animate:` only works on an element at the top
       level of a keyed `each` block, and the item itself sits inside `VisibilityObserver`.
@@ -455,11 +454,13 @@
         <!-- The items removed from this position are shown before the item now there -->
         {@render removedItemNotices(displayIndex)}
         <VisibilityObserver eager={index === listActions.addedItemIndex}>
-          {@const itemKeyPath = `${keyPath}.${index}`}
-          {@const type = hasVariableTypes ? item[typeKey] : undefined}
-          {@const { typeConfig, unknownType, subFields, summaryTemplate } = resolveType(type)}
-          {@const expanded = isExpanded(entryDraft.current, itemKeyPath)}
-          {@const reorderControlProps = sorter.reorderControlProps(index)}
+          {const itemKeyPath = $derived(`${keyPath}.${index}`)}
+          {const type = $derived(hasVariableTypes ? item[typeKey] : undefined)}
+          {const { typeConfig, unknownType, subFields, summaryTemplate } = $derived(
+            resolveType(type),
+          )}
+          {const expanded = $derived(isExpanded(entryDraft.current, itemKeyPath))}
+          {const reorderControlProps = $derived(sorter.reorderControlProps(index))}
           <div
             role="group"
             aria-label={singleItem
@@ -467,9 +468,13 @@
               : _('list_item_position', {
                   values: { position: displayIndex + 1, count: items.length },
                 })}
-            class="item"
-            class:object-unknown-type={unknownType}
-            class:drag-placeholder={sorter.dragIndex === index}
+            class={[
+              'item',
+              {
+                'object-unknown-type': unknownType,
+                'drag-placeholder': sorter.dragIndex === index,
+              },
+            ]}
             {...sorter.itemProps(index, {
               // A nested sortable list starts its own drag; the event just bubbles through here
               ownEventsOnly: true,

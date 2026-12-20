@@ -248,8 +248,8 @@
     )}
   </p>
   {#each rules as rule, index (index)}
-    {@const org = rule.org.trim()}
-    {@const limit = limitedGroups.get(org.toLowerCase())}
+    {const org = $derived(rule.org.trim())}
+    {const limit = $derived(limitedGroups.get(org.toLowerCase()))}
     <div role="group" class="rule" aria-label={org || orgLabel}>
       <TextInput
         bind:value={rule.org}

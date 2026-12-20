@@ -83,7 +83,7 @@
     <div role="none" class="field-groups" bind:this={tabsWrapper}>
       <TabList ariaLabel={_('field_groups')}>
         {#each fieldGroups as { name, label } (name)}
-          {@const hasError = invalidGroupNames.includes(name)}
+          {const hasError = $derived(invalidGroupNames.includes(name))}
           <Tab
             id="{tabIdPrefix}-{name}"
             {label}

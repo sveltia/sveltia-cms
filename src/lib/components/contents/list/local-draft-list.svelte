@@ -54,7 +54,7 @@
 
 <GridBody label={_('local_draft.unsaved_drafts')}>
   {#each drafts as draft, index (draft.key)}
-    {@const { title, timestamp } = draft}
+    {const { title, timestamp } = $derived(draft)}
     <GridRow
       aria-rowindex={index + (viewType === 'table' ? 2 : 1)}
       aria-label={title}

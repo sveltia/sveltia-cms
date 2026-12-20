@@ -96,8 +96,8 @@
 </script>
 
 {#each rows as row (row.locale)}
-  {@const { locale, label, showLabel, value } = row}
-  {@const error = getEditError(locale)}
+  {const { locale, label, showLabel, value } = $derived(row)}
+  {const error = $derived(getEditError(locale))}
   <PanelSection {label} {showLabel}>
     {#snippet children(labelId)}
       <EditableText

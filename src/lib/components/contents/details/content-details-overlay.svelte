@@ -481,8 +481,8 @@
   /** @type {'first' | 'second'} */ position,
   /** @type {EntryEditorPane} */ { locale, mode },
 )}
-  {@const thisPane = position === 'first' ? editorFirstPane : editorSecondPane}
-  {@const thatPane = position === 'first' ? editorSecondPane : editorFirstPane}
+  {const thisPane = $derived(position === 'first' ? editorFirstPane : editorSecondPane)}
+  {const thatPane = $derived(position === 'first' ? editorSecondPane : editorFirstPane)}
   <div class="pane-wrapper">
     <Group
       class="pane"

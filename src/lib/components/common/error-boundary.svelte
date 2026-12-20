@@ -56,10 +56,12 @@
   {@render children()}
 
   {#snippet failed(error, reset)}
-    {@const connectionErrorKey = getConnectionErrorKey(error)}
-    {@const message = _(`${scope}_crashed`, {
-      values: { message: connectionErrorKey ? _(connectionErrorKey) : describeError(error) },
-    })}
+    {const connectionErrorKey = $derived(getConnectionErrorKey(error))}
+    {const message = $derived(
+      _(`${scope}_crashed`, {
+        values: { message: connectionErrorKey ? _(connectionErrorKey) : describeError(error) },
+      }),
+    )}
     {#if scope === 'page'}
       <!-- It takes the place of the page, so it’s directly on the background of the app -->
       <AppFrame>

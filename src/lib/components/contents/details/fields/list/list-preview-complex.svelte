@@ -67,7 +67,7 @@
 </script>
 
 {#each itemTypes as type, index (getListItemKey(items, index))}
-  {@const itemKeyPath = `${keyPath}.${index}`}
+  {const itemKeyPath = $derived(`${keyPath}.${index}`)}
   <!-- Mark the item outside its observer, so that focusing a field in it can scroll the preview to
     the item even before it’s rendered -->
   <div role="none" data-lazy-key-path={itemKeyPath}>

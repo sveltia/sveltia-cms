@@ -63,7 +63,7 @@
 </script>
 
 {#snippet valueBlock(/** @type {string} */ key, /** @type {any} */ val)}
-  {@const text = getText(val)}
+  {const text = $derived(getText(val))}
   <div role="none" class="value {key}">
     <span class="caption">{_(`entry_sidebar.assistant.edits.${key}`)}</span>
     {#if text}

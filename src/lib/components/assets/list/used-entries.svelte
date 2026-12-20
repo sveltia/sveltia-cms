@@ -60,7 +60,7 @@
     {#each usages as { entry, collections } (entry.id)}
       {#each collections as collection (collection.name)}
         {#key appLocale.current}
-          {@const collectionLabel = getCollectionLabel(collection)}
+          {const collectionLabel = $derived(getCollectionLabel(collection))}
           {#each getCollectionFilesByEntry(collection, entry) as file (file.name)}
             {@render usedEntryLink({
               link: getEntryEditorPath(collection.name, file.name),

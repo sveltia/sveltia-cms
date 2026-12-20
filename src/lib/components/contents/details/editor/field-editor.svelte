@@ -295,7 +295,7 @@
 {#if entryDraft.current && canEdit && fieldType !== 'hidden' && inline}
   <!-- Only the field types with a compact control can be inline, which excludes a custom one; see
   `isInlineComponentFieldList()` -->
-  {@const Editor = getEditor(fieldConfig)}
+  {const Editor = $derived(getEditor(fieldConfig))}
   <span
     role="none"
     class="field inline"
@@ -391,7 +391,7 @@
         {entryDraft.current?.validationMessages[locale][keyPath]?.join(' ')}
       </ValidationError>
     {/if}
-    <div role="none" class="field-wrapper" class:has-extra-labels={hasExtraLabels}>
+    <div role="none" class={['field-wrapper', { 'has-extra-labels': hasExtraLabels }]}>
       <ErrorBoundary>
         {#if customFieldType}
           {@render beforeInput()}
@@ -406,7 +406,7 @@
             {_('unsupported_field_type_x', { values: { name: fieldType } })}
           </Alert>
         {:else}
-          {@const Editor = getEditor(fieldConfig)}
+          {const Editor = $derived(getEditor(fieldConfig))}
           {@render beforeInput()}
           <Editor
             {...editorProps}
@@ -418,7 +418,7 @@
       </ErrorBoundary>
     </div>
     {#if !readonly && (hint || extraHint.current)}
-      {@const ExtraHint = extraHint.current}
+      {const ExtraHint = $derived(extraHint.current)}
       <div role="none" class="footer selectable-text">
         {#if hint}
           <p class="hint">{@html sanitizeHelpText(hint)}</p>

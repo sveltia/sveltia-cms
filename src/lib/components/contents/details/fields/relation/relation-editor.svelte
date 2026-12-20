@@ -193,7 +193,7 @@
           {/snippet}
         </MenuButton>
       {:else if editableEntries.length}
-        {@const [{ label, entry }] = editableEntries}
+        {const [{ label, entry }] = $derived(editableEntries)}
         <Button
           variant="tertiary"
           size="small"

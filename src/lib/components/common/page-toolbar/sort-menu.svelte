@@ -52,7 +52,7 @@
   {#snippet popup()}
     <Menu ariaLabel={_('sorting_options')} aria-controls={ariaControls}>
       {#each sortKeys as sortKey (sortKey.key)}
-        {@const { key } = sortKey}
+        {const { key } = $derived(sortKey)}
         {#each SORT_ORDERS as order (order)}
           <MenuItemRadio
             label={getOrderLabel(sortKey, order)}

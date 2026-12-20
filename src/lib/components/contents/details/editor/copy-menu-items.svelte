@@ -67,8 +67,8 @@
 
 {#snippet localeItems()}
   {#each otherLocales as otherLocale (otherLocale)}
-    {@const localeLabel = getLocaleLabel(otherLocale) ?? otherLocale}
-    {@const languagePair = { sourceLanguage: otherLocale, targetLanguage: locale }}
+    {const localeLabel = $derived(getLocaleLabel(otherLocale) ?? otherLocale)}
+    {const languagePair = $derived({ sourceLanguage: otherLocale, targetLanguage: locale })}
     {#await isMenuDisabled(languagePair) then disabled}
       <MenuItem
         label={useSubmenu

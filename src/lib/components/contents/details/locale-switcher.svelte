@@ -79,10 +79,12 @@
     <!-- Need an inner to style elements inside the <dialog> -->
     <div role="none" class="inner">
       {#each listedLocales as locale (locale)}
-        {@const label = hasMultipleLocales ? (getLocaleLabel(locale) ?? locale) : _('edit')}
-        {@const disabled = !entryDraft.current?.currentLocales[locale]}
+        {const label = $derived(
+          hasMultipleLocales ? (getLocaleLabel(locale) ?? locale) : _('edit'),
+        )}
+        {const disabled = $derived(!entryDraft.current?.currentLocales[locale])}
         <!-- A locale without content, e.g. a disabled one, is left out of the validation -->
-        {@const hasError = hasInvalidFields(validities[locale])}
+        {const hasError = $derived(hasInvalidFields(validities[locale]))}
         <OptionComponent
           {variant}
           {size}

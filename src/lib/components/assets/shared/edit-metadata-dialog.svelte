@@ -125,7 +125,7 @@
   /** @type {'alt' | 'description' | undefined} */ property = undefined,
 )}
   {#each locales as locale, index (locale)}
-    {@const localeLabel = getLocaleLabel(label, key, locale)}
+    {const localeLabel = $derived(getLocaleLabel(label, key, locale))}
     <section class="field">
       <!-- The text is written in every language at once -->
       {@render labelRow(localeLabel, {
@@ -268,7 +268,7 @@
     </div>
   </section>
   {#each fields as field, index (field.name)}
-    {@const { name, label, widget, i18n } = field}
+    {const { name, label, widget, i18n } = $derived(field)}
     {#if i18n}
       {@render localizedInputs(
         label,

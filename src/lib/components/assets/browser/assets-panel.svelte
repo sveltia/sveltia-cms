@@ -171,8 +171,8 @@
       itemKey="key"
     >
       {#snippet renderItem(/** @type {{ asset: Asset, relPath: string, key: string }} */ item)}
-        {@const { asset, key, relPath } = item}
-        {@const { kind: assetKind, unsaved } = asset}
+        {const { asset, key, relPath } = $derived(item)}
+        {const { kind: assetKind, unsaved } = $derived(asset)}
         <SimpleImageGridItem
           value={key}
           ariaLabel={relPath}

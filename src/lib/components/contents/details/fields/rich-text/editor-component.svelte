@@ -669,9 +669,12 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <span
     role={hasFields ? 'button' : 'img'}
-    class="component {inline ? 'inline' : 'block'} placeholder"
-    class:static={!hasFields}
-    class:thumbnail-only={!!thumbnailSource && !displayText}
+    class={[
+      'component',
+      inline ? 'inline' : 'block',
+      'placeholder',
+      { static: !hasFields, 'thumbnail-only': !!thumbnailSource && !displayText },
+    ]}
     bind:this={wrapper}
     contenteditable="false"
     tabindex="0"
@@ -782,8 +785,12 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div
     role="group"
-    class="component {inline ? 'inline' : 'block'} wrapper"
-    class:expanded={hasFields && expanded}
+    class={[
+      'component',
+      inline ? 'inline' : 'block',
+      'wrapper',
+      { expanded: hasFields && expanded },
+    ]}
     bind:this={wrapper}
     contenteditable="false"
     tabindex="0"

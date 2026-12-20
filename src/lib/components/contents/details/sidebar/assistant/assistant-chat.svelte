@@ -121,7 +121,7 @@
           <!-- A suggestion is sent from the message box, so it would replace the text there -->
           <div role="none" class="suggestions">
             {#each SUGGESTIONS as key (key)}
-              {@const text = _(`entry_sidebar.assistant.suggestions.${key}`)}
+              {const text = $derived(_(`entry_sidebar.assistant.suggestions.${key}`))}
               <Button
                 variant="secondary"
                 size="small"

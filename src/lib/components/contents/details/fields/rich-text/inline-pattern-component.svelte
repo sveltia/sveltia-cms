@@ -137,8 +137,7 @@ takes its name from it and the label as its description, while a group keeps it 
 <span
   bind:this={wrapper}
   role={onEdit ? 'button' : 'group'}
-  class="component inline-pattern"
-  class:editable={!!onEdit && !readonly}
+  class={['component inline-pattern', { editable: !!onEdit && !readonly }]}
   contenteditable="false"
   tabindex="0"
   aria-label={onEdit ? undefined : label}

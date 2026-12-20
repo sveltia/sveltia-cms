@@ -65,11 +65,13 @@
 </script>
 
 {#if otherLocales.length === 1}
-  {@const [otherLocale] = otherLocales}
-  {@const label = _('translate_from_x', {
-    values: { locale: getLocaleLabel(otherLocale) ?? otherLocale },
-  })}
-  {@const languagePair = { sourceLanguage: otherLocale, targetLanguage: locale }}
+  {const [otherLocale] = $derived(otherLocales)}
+  {const label = $derived(
+    _('translate_from_x', {
+      values: { locale: getLocaleLabel(otherLocale) ?? otherLocale },
+    }),
+  )}
+  {const languagePair = $derived({ sourceLanguage: otherLocale, targetLanguage: locale })}
   {#await isButtonDisabled(languagePair) then disabled}
     <Button
       variant="ghost"

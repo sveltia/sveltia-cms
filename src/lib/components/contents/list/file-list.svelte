@@ -75,7 +75,7 @@
       <InfiniteScroll items={files} itemKey="name">
         {#snippet renderItem(/** @type {CollectionFile} */ { name, label, icon })}
           <!-- HTML, as the summary can contain Markdown, like an entry collection’s -->
-          {@const summary = getCollectionFileSummary(collection, name)}
+          {const summary = $derived(getCollectionFileSummary(collection, name))}
           <GridRow
             onclick={() => {
               goto(getEntryEditorPath(collection.name, name), {

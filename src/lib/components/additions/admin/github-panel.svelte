@@ -104,12 +104,12 @@
           </dd>
         </dl>
       {/if}
-      <p class:warning={github.status !== 'ok'}>
+      <p class={[{ warning: github.status !== 'ok' }]}>
         {_(`additions.users.github.statuses.${github.status}`)}
       </p>
       {#if github.default_branch}
-        {@const { name, protection } = github.default_branch}
-        <p class:warning={protection !== 'protected'}>
+        {const { name, protection } = $derived(github.default_branch)}
+        <p class={[{ warning: protection !== 'protected' }]}>
           {_(`additions.users.github.branch_${protection}`, { values: { branch: name } })}
         </p>
       {/if}

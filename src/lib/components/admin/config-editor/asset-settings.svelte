@@ -34,7 +34,7 @@
 <div role="none" class="wrapper">
   <SchemaForm definitionName="CmsConfig" target={config} include={ASSET_OPTIONS} />
   {#each groups as group (group.path.join('.'))}
-    {@const { path, definitionName, exclude, expanded } = group}
+    {const { path, definitionName, exclude, expanded } = $derived(group)}
     <Disclosure label={path.join('.')} {expanded}>
       <SchemaForm
         {definitionName}

@@ -107,7 +107,7 @@
   {/snippet}
   {#snippet main()}
     {#if section}
-      {@const Panel = panels[section.key]}
+      {const Panel = $derived(panels[section.key])}
       <Panel title={_(section.labelKey)} />
     {:else if sectionKey !== ''}
       <MainArea title={_('page_not_found')}>

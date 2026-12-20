@@ -160,8 +160,8 @@
     {/if}
     <Spacer flex />
     {#if thisPane.current?.mode === 'edit'}
-      {@const paneLocale = thisPane.current.locale}
-      {@const localeLabel = getLocaleLabel(paneLocale) ?? paneLocale}
+      {const paneLocale = $derived(thisPane.current.locale)}
+      {const localeLabel = $derived(getLocaleLabel(paneLocale) ?? paneLocale)}
       {#if canCopy && !readonly}
         <TranslateButton locale={thisPane.current.locale} {otherLocales} />
       {/if}

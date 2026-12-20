@@ -70,7 +70,7 @@
 </script>
 
 {#if src && entryDraft.current}
-  {@const target = { draft: entryDraft.current, locale, valueStoreKey, keyPath }}
+  {const target = $derived({ draft: entryDraft.current, locale, valueStoreKey, keyPath })}
   <GenerateButton
     label={fieldLabel}
     generate={() => analyzeImage(getImage, getPropertyRequest(fieldConfig, locale))}

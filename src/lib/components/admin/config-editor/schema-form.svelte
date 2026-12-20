@@ -131,10 +131,19 @@
 </script>
 
 {#if options.length}
-  <div role="none" class="form" class:nested={path.length > 0}>
+  <div role="none" class={['form', { nested: path.length > 0 }]}>
     {#each options as option (option.key)}
-      {@const { key, required, kind, values: choices, integer, definition, text, list } = option}
-      {@const labelId = `${formId}-${key}-label`}
+      {const {
+        key,
+        required,
+        kind,
+        values: choices,
+        integer,
+        definition,
+        text,
+        list,
+      } = $derived(option)}
+      {const labelId = $derived(`${formId}-${key}-label`)}
       {#if kind === 'object' && definition}
         <div role="none" class="group">
           <Disclosure label={key} expanded={initiallyOpen.has(key)}>
@@ -187,7 +196,7 @@
                 }}
               />
             {:else if kind === 'boolean' || kind === 'select'}
-              {@const selectedValue = toSelectValue(values[key])}
+              {const selectedValue = $derived(toSelectValue(values[key]))}
               <Select
                 aria-labelledby={labelId}
                 {required}

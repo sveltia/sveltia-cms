@@ -78,8 +78,8 @@
     aria-controls={activeKey ? 'entry-sidebar-content' : undefined}
   >
     {#each panels as panel (panel.key)}
-      {@const { key, icon, disabled, badge } = panel}
-      {@const label = getSidebarPanelLabel(panel)}
+      {const { key, icon, disabled, badge } = $derived(panel)}
+      {const label = $derived(getSidebarPanelLabel(panel))}
       <SelectButton
         iconic
         tooltip={label}

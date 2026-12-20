@@ -272,9 +272,7 @@
 
 <div
   role="none"
-  class="filled"
-  class:sortable
-  class:drag-placeholder={dragging}
+  class={['filled', { sortable, 'drag-placeholder': dragging }]}
   draggable={grabbed}
   ondragstart={(/** @type {DragEvent} */ event) => {
     onDragStart?.();

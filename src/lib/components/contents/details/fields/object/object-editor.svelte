@@ -315,9 +315,7 @@
   <div
     bind:this={wrapper}
     role="group"
-    class="wrapper"
-    class:object-unknown-type={unknownType}
-    class:expanded={parentExpanded}
+    class={['wrapper', { 'object-unknown-type': unknownType, expanded: parentExpanded }]}
     aria-labelledby={labelledBy}
   >
     {#if !hideHeader}

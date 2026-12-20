@@ -98,7 +98,7 @@
   {:else if commits.length > 0}
     <div role="list" class="commits">
       {#each commits as commit (commit.sha)}
-        {@const message = showMessages ? commit.message : ''}
+        {const message = $derived(showMessages ? commit.message : '')}
         <div role="listitem">
           <Button
             class="ref"
@@ -118,7 +118,7 @@
               {#if message}
                 <span class="message"><bdi>{message}</bdi></span>
               {/if}
-              <span class="meta" class:secondary={!!message}>
+              <span class={['meta', { secondary: !!message }]}>
                 <span class="author"><bdi>{commit.authorName}</bdi></span>
                 <span class="date">
                   {formatRecentDateTime({ timestamp: commit.date, locale: appLocale.current })}

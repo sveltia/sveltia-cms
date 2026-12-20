@@ -114,10 +114,7 @@ would nest them in a “button” that Enter does nothing with. The paste shortc
 works while any of the buttons has focus. -->
 <div
   role="none"
-  class="empty"
-  class:invalid
-  class:processing
-  class:disabled
+  class={['empty', { invalid, processing, disabled }]}
   onclick={() => {
     if (env.hasMouse && !disabled) {
       replaceMode = false;

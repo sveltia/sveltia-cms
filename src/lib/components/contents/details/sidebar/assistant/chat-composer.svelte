@@ -65,7 +65,7 @@
       }}
     >
       <Icon name={chat.includeEntry ? 'article' : 'visibility_off'} />
-      <span class:excluded={!chat.includeEntry}>{contextLabel}</span>
+      <span class={[{ excluded: !chat.includeEntry }]}>{contextLabel}</span>
     </Button>
   </div>
   {#if chat.attachments.length}

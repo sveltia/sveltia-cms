@@ -109,7 +109,7 @@
   /** @type {string} */ name,
   /** @type {Entry[]} */ entries,
 )}
-  {@const { defaultLocale } = _collection._i18n}
+  {const { defaultLocale } = $derived(_collection._i18n)}
   <GridBody
     label={name !== '*'
       ? getGroupLabel(name)

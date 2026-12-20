@@ -46,7 +46,7 @@
 </script>
 
 {#if issue}
-  {@const { type, line, tag = '' } = issue}
+  {const { type, line, tag = '' } = $derived(issue)}
   <div role="none" class="warning">
     <Alert status="warning">{_(`mdx_issue.${type}`, { values: { line, tag } })}</Alert>
   </div>

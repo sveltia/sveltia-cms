@@ -496,8 +496,9 @@
       </div>
     {/if}
     {#if locations.isStockReady}
-      {@const { showServiceLink, serviceLabel, serviceURL } =
-        allStockAssetProviders[/** @type {StockAssetProviderName} */ (libraryName)]}
+      {const { showServiceLink, serviceLabel, serviceURL } = $derived(
+        allStockAssetProviders[/** @type {StockAssetProviderName} */ (libraryName)],
+      )}
       {#if showServiceLink}
         <a href={serviceURL} class="service-link">
           {_('prefs.assets.stock_photos.credit', { values: { service: serviceLabel } })}

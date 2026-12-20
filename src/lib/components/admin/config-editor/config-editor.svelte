@@ -227,7 +227,7 @@
     <Alert status="info">{_(`config_editor.blocked.${session.blocker}`)}</Alert>
     <ConfigViewer />
   {:else if session.status === 'not_found'}
-    {@const { source } = session}
+    {const { source } = $derived(session)}
     <Alert status="warning">
       {_('config_editor.not_found', { values: { url: session.source.url } })}
       {#if session.path}

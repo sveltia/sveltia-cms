@@ -20,7 +20,7 @@
 </script>
 
 {#if appLocaleLoadError.current}
-  {@const { locale } = appLocaleLoadError.current}
+  {const { locale } = $derived(appLocaleLoadError.current)}
   <Toast bind:show={showToast}>
     <Alert status="error">
       {_('locale_load_failed', { values: { locale: getLocaleLabel(locale) ?? locale } })}

@@ -444,7 +444,7 @@
   <!-- Announced politely as the count changes, for a save that takes a while -->
   <span class="save-progress" aria-live="polite">
     {#if saving && saveProgress.current}
-      {@const { phase, done, total, service } = saveProgress.current}
+      {const { phase, done, total, service } = $derived(saveProgress.current)}
       {_(`save_progress.${phase}`, { values: { done, total, service } })}
     {/if}
   </span>
@@ -664,7 +664,7 @@
 />
 
 <Toast id={copyFromLocaleToast.current.id} bind:show={copyFromLocaleToast.current.show}>
-  {@const { status, message, count, sourceLanguage } = copyFromLocaleToast.current}
+  {const { status, message, count, sourceLanguage } = $derived(copyFromLocaleToast.current)}
   <Alert {status}>
     {_(`editor.${message}`, {
       values: {

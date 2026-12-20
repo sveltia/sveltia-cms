@@ -178,7 +178,7 @@
   {#each entryGroups.current as { name, entries } (name)}
     {#await sleep() then}
       <GridBody label={name !== '*' ? getGroupLabel(name) : undefined}>
-        {@const localEntries = getLocalEntries(name, entries)}
+        {const localEntries = $derived(getLocalEntries(name, entries))}
         {#each localEntries as entry, index (entry.id)}
           <!--
             The row is written out here rather than with `<GridRow>` because `animate:` only works
@@ -188,8 +188,7 @@
           -->
           <div
             role="row"
-            class="sui grid-row"
-            class:drag-placeholder={draggedEntry?.id === entry.id}
+            class={['sui grid-row', { 'drag-placeholder': draggedEntry?.id === entry.id }]}
             tabindex="0"
             aria-rowindex={rowIndex(entry)}
             aria-selected="false"

@@ -105,7 +105,7 @@
   };
 </script>
 
-<div role="none" class:card={showProperties}>
+<div role="none" class={[{ card: showProperties }]}>
   {#if isShown}
     <div
       role="none"
