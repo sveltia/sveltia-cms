@@ -1199,6 +1199,11 @@ back_to_parent_folder: Back to Parent Folder
 
 # Search page: headings and aria-labels
 search_results: Search Results
+search_in: Search In
+all_contents: All Contents
+search_all_contents: Search All Contents
+search_all_assets: Search All Assets
+searching_in_x: Searching in {$target}.
 # {$terms} is the current search query text
 search_results_for_x: Search Results for “{$terms}”
 

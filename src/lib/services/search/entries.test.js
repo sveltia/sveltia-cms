@@ -11,6 +11,10 @@ import { scanEntry, searchEntries } from './entries';
  */
 
 // Mock the dependencies
+vi.mock('$lib/services/search/scope', () => ({
+  selectedSearchScopeOption: { current: undefined },
+}));
+
 vi.mock('$lib/services/contents/collection/files', () => ({
   getCollectionFilesByEntry: vi.fn(() => [
     { name: 'test-file', label: 'Test File' },
@@ -530,6 +534,39 @@ describe('searchEntries basic functionality', () => {
     const result = scanEntry({ entry, terms: 'config' });
 
     expect(result.points).toBeGreaterThan(0);
+  });
+});
+
+describe('searching a single collection', () => {
+  const entry = /** @type {any} */ ({
+    id: 'scoped',
+    locales: { en: { path: '/scoped', content: { title: 'Sonata' } } },
+  });
+
+  const collections = /** @type {any[]} */ ([
+    { name: 'concerts', label: 'Concerts' },
+    { name: 'repertoire', label: 'Repertoire' },
+  ]);
+
+  it('should not match the collection name, which every entry in it has', () => {
+    vi.mocked(getListedCollections).mockReturnValueOnce(collections);
+    vi.mocked(getCollectionFilesByEntry).mockReturnValue([]);
+
+    expect(scanEntry({ entry, terms: 'concert', collectionName: 'concerts' }).points).toBe(0);
+    vi.mocked(getListedCollections).mockReturnValueOnce(collections);
+    expect(scanEntry({ entry, terms: 'concert' }).points).toBeGreaterThan(0);
+  });
+
+  it('should leave out an entry that isn’t listed in the collection', () => {
+    vi.mocked(getListedCollections).mockReturnValueOnce(collections);
+    expect(searchEntries({ entries: [entry], terms: 'sonata', collectionName: 'news' })).toEqual(
+      [],
+    );
+
+    vi.mocked(getListedCollections).mockReturnValueOnce(collections);
+    expect(
+      searchEntries({ entries: [entry], terms: 'sonata', collectionName: 'repertoire' }),
+    ).toHaveLength(1);
   });
 });
 

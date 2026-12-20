@@ -32,7 +32,11 @@ const search = async (page, mode, terms) => {
 
   await expect(searchPage.getByRole('search').getByRole('searchbox', { name })).toBeFocused();
   await page.keyboard.type(terms);
-  await expect(page).toHaveURL(new RegExp(`#/search/${terms}$`));
+
+  // All Assets is named in the URL, unlike All Contents
+  const query = mode === 'assets' ? '\\?folder=-/all' : '';
+
+  await expect(page).toHaveURL(new RegExp(`#/search/${terms}${query}$`));
 
   return searchPage;
 };
@@ -131,7 +135,7 @@ test.describe('assets', () => {
     await expect(assetEditor.getByRole('img', { name: 'forest.png' })).toBeVisible();
     await assetEditor.getByRole('button', { name: 'Cancel Editing' }).click();
     await expect(assetEditor).toBeHidden();
-    await expect(page).toHaveURL(/#\/search\/forest$/);
+    await expect(page).toHaveURL(/#\/search\/forest\?folder=-\/all$/);
     await expect(searchPage.getByRole('row', { name: 'forest.png' })).toBeVisible();
   });
 });

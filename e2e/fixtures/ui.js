@@ -438,3 +438,13 @@ export const restoreFirstRevision = async (page, message) => {
 
   return editor;
 };
+
+/**
+ * Choose what a search is limited to, with the dropdown next to the Search Results heading.
+ * @param {Page} page Page.
+ * @param {string} name Name of the option, e.g. `All Contents` or a collection label.
+ */
+export const selectSearchTarget = async (page, name) => {
+  await page.getByRole('combobox', { name: 'Search In' }).click();
+  await page.getByRole('option', { name }).click();
+};

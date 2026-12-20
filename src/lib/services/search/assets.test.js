@@ -13,6 +13,14 @@ import { hasAllMatches, hasMatch, normalize, tokenize } from './util';
  */
 
 // Mock only the stores, not the util functions
+vi.mock('$lib/services/search/scope', () => ({
+  selectedSearchScopeOption: { current: undefined },
+}));
+
+vi.mock('$lib/services/assets', () => ({
+  isAssetInFolder: vi.fn(({ folder }, target) => folder.internalPath === target.internalPath),
+}));
+
 vi.mock('$lib/services/assets/state', () => ({
   publishedAssets: { current: [] },
 }));
@@ -63,6 +71,14 @@ describe('searchAssets integration', () => {
     const result = searchAssets({ assets, terms: '   ' });
 
     expect(result).toEqual([]);
+  });
+
+  it('should limit the results to the given folder', () => {
+    const folder = createMockAssetFolder({ internalPath: 'other', publicPath: '/other' });
+    const assets = [createAsset('photo-1.jpg'), { ...createAsset('photo-2.jpg'), folder }];
+
+    expect(searchAssets({ assets, terms: 'photo', folder })).toEqual([assets[1]]);
+    expect(searchAssets({ assets, terms: 'photo' })).toEqual(assets);
   });
 
   it('should match the credit and alternative text of an asset', () => {

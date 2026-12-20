@@ -1,6 +1,6 @@
 import { MEDIA_CONFIG, MEDIA_FILES } from '../../fixtures/configs/media.js';
 import { expect, test } from '../../fixtures/test.js';
-import { getEditor } from '../../fixtures/ui.js';
+import { getEditor, selectSearchTarget } from '../../fixtures/ui.js';
 
 test.use({ config: MEDIA_CONFIG });
 
@@ -14,8 +14,10 @@ test('finds entries from the content library, and opens one', async ({ page }) =
   const search = page.getByRole('searchbox', { name: 'Search for contents…' });
 
   // The “Evening” note refers to `sunset.png` in its Cover field
+  // The search is limited to the collection it starts from
   await search.fill('sunset');
-  await expect(page).toHaveURL(/#\/search\/sunset$/);
+  await expect(page).toHaveURL(/#\/search\/sunset\?collection=notes$/);
+  await expect(page.getByRole('combobox', { name: 'Search In' })).toHaveText(/Notes/);
 
   const results = page.getByRole('main').getByRole('grid', { name: 'Entries' }).getByRole('row');
 
@@ -30,11 +32,11 @@ test('finds entries from the content library, and opens one', async ({ page }) =
   // Closing the editor goes back to the results, and so does saving
   await editor.getByRole('button', { name: 'Cancel Editing' }).click();
   await expect(editor).toBeHidden();
-  await expect(page).toHaveURL(/#\/search\/sunset$/);
+  await expect(page).toHaveURL(/#\/search\/sunset\?collection=notes$/);
   await results.first().click();
   await editor.getByRole('textbox', { name: 'Title' }).fill('Late Evening');
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(page).toHaveURL(/#\/search\/sunset$/);
+  await expect(page).toHaveURL(/#\/search\/sunset\?collection=notes$/);
   await expect(page.getByRole('status').filter({ hasText: 'Entry saved.' })).toBeVisible();
   await expect(results).toHaveText([/Notes.*Late Evening/]);
 });
@@ -45,7 +47,7 @@ test('finds assets from the asset library, and opens one', async ({ page }) => {
   const search = page.getByRole('searchbox', { name: 'Search for assets…' });
 
   await search.fill('o');
-  await expect(page).toHaveURL(/#\/search\/o$/);
+  await expect(page).toHaveURL(/#\/search\/o\?folder=-\/all$/);
 
   // The file names are matched, across the media folders
   const results = page.getByRole('main').getByRole('grid', { name: 'Assets' }).getByRole('row');
@@ -62,7 +64,7 @@ test('finds assets from the asset library, and opens one', async ({ page }) => {
 
   await assetEditor.getByRole('button', { name: 'Cancel Editing' }).click();
   await expect(assetEditor).toBeHidden();
-  await expect(page).toHaveURL(/#\/search\/sunset$/);
+  await expect(page).toHaveURL(/#\/search\/sunset\?folder=-\/all$/);
   await expect(results).toHaveCount(1);
 });
 
@@ -82,7 +84,7 @@ test('forgets the search when the browser goes back from the results', async ({ 
   const search = page.getByRole('searchbox', { name: 'Search for contents…' });
 
   await search.fill('sunset');
-  await expect(page).toHaveURL(/#\/search\/sunset$/);
+  await expect(page).toHaveURL(/#\/search\/sunset\?collection=notes$/);
   await page.goBack();
   await expect(page).toHaveURL(/#\/collections\/notes$/);
   await expect(page.getByRole('main', { name: /Notes.*Collection/ })).toBeVisible();
@@ -90,20 +92,61 @@ test('forgets the search when the browser goes back from the results', async ({ 
 
   // A new search then starts from the collection again, which clearing the terms goes back to
   await search.fill('bridge');
-  await expect(page).toHaveURL(/#\/search\/bridge$/);
+  await expect(page).toHaveURL(/#\/search\/bridge\?collection=notes$/);
   await search.fill('');
   await expect(page).toHaveURL(/#\/collections\/notes$/);
 });
 
-test('restores the search from the URL after a reload', async ({ page }) => {
+test('restores the search and its target from the URL after a reload', async ({ page }) => {
   await page.getByRole('searchbox', { name: 'Search for contents…' }).fill('bridge');
+  await expect(page).toHaveURL(/#\/search\/bridge\?collection=notes$/);
+
+  // The entry is in another collection, so the search has to be widened to find it
+  await page.getByRole('main').getByRole('button', { name: 'Search All Contents' }).click();
   await expect(page).toHaveURL(/#\/search\/bridge$/);
   await page.reload();
 
   await expect(page.getByRole('searchbox')).toHaveValue('bridge');
+  await expect(page.getByRole('combobox', { name: 'Search In' })).toHaveText(/All Contents/);
   await expect(
     page.getByRole('main').getByRole('grid', { name: 'Entries' }).getByRole('row'),
   ).toHaveText([/Projects.*Bridge/]);
+});
+
+test('keeps the chosen target while a result is shown', async ({ page }) => {
+  await page.getByRole('searchbox', { name: 'Search for contents…' }).fill('bridge');
+
+  const target = page.getByRole('combobox', { name: 'Search In' });
+  const results = page.getByRole('main').getByRole('grid', { name: 'Entries' }).getByRole('row');
+
+  await selectSearchTarget(page, 'Projects');
+  await expect(page).toHaveURL(/#\/search\/bridge\?collection=projects$/);
+  await results.first().click();
+  await getEditor(page).getByRole('button', { name: 'Cancel Editing' }).click();
+  await expect(page).toHaveURL(/#\/search\/bridge\?collection=projects$/);
+  await expect(target).toHaveText(/Projects/);
+  await expect(results).toHaveText([/Projects.*Bridge/]);
+});
+
+test('searches the asset folder the search starts from', async ({ page }) => {
+  await page.getByRole('radio', { name: 'Assets' }).click();
+  await page
+    .getByRole('listbox', { name: 'Asset Folder List' })
+    .getByRole('option', { name: /Projects/ })
+    .click();
+  await expect(page).toHaveURL(/#\/assets\/static\/projects$/);
+
+  await page.getByRole('searchbox', { name: 'Search for assets…' }).fill('sunset');
+  await expect(page).toHaveURL(/#\/search\/sunset\?folder=static\/projects$/);
+  await expect(page.getByRole('main').getByText('No files found.')).toBeVisible();
+
+  // The target survives a reload, and can be widened
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: 'Search In' })).toHaveText(/Projects/);
+  await page.getByRole('main').getByRole('button', { name: 'Search All Assets' }).click();
+  await expect(
+    page.getByRole('main').getByRole('grid', { name: 'Assets' }).getByRole('row'),
+  ).toHaveCount(1);
 });
 
 test('goes back to the asset folder the search started from when cleared', async ({ page }) => {
@@ -121,7 +164,7 @@ test('goes back to the asset folder the search started from when cleared', async
   const search = page.getByRole('searchbox', { name: 'Search for assets…' });
 
   await search.fill('bridge');
-  await expect(page).toHaveURL(/#\/search\/bridge$/);
+  await expect(page).toHaveURL(/#\/search\/bridge\?folder=static\/projects$/);
 
   // Clearing the terms goes back to the folder, not to the content library
   await search.fill('');

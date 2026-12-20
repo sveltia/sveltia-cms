@@ -402,7 +402,7 @@ export const resolveContentsRoute = ({ entryDraft }) => {
     showContentOverlay.current = false;
 
     // Check if it’s the search page, which has a different URL pattern (`#/search/{query}`)
-    return { ...state, isSearchPage: isSearchRoute(path) }; // Different page
+    return { ...state, isSearchPage: isSearchRoute(path, params) }; // Different page
   }
 
   const { view, collectionName: routeCollectionName, routeType, subPath } = route;

@@ -1199,6 +1199,16 @@ back_to_parent_folder: Back to Parent Folder
 
 # Search page: headings and aria-labels
 search_results: Search Results
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: Search In
+# Dropdown option to search every collection
+all_contents: All Contents
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: Search All Contents
+search_all_assets: Search All Assets
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: Searching in {$target}.
 # {$terms} is the current search query text
 search_results_for_x: Search Results for “{$terms}”
 

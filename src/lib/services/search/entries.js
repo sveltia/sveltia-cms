@@ -3,15 +3,34 @@ import { getListedCollections } from '$lib/services/contents/collection/entries'
 import { getCollectionFilesByEntry } from '$lib/services/contents/collection/files';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { searchTerms } from '$lib/services/search';
+import { selectedSearchScopeOption } from '$lib/services/search/scope';
 import { getNormalizedValueCache, hasMatch, normalize } from '$lib/services/search/util';
 import { createDerivedState } from '$lib/services/utils/state.svelte';
 import { mergeUnpublishedEntries, unpublishedEntries } from '$lib/services/workflow';
 
 /**
- * @import { Entry, EntrySearchResult, InternalLocaleCode } from '$lib/types/private';
+ * @import {
+ * Entry,
+ * EntrySearchResult,
+ * InternalCollection,
+ * InternalLocaleCode,
+ * } from '$lib/types/private';
  * @import { FieldKeyPath } from '$lib/types/public';
  * @import { NormalizedValueCache } from '$lib/services/search/util';
  */
+
+/**
+ * Get the collections an entry is listed in that are being searched, which are the ones its search
+ * result is matched against and shown with.
+ * @param {Entry} entry Entry.
+ * @param {string} [collectionName] Only collection being searched, if any.
+ * @returns {InternalCollection[]} Collections.
+ */
+export const getSearchedCollections = (entry, collectionName = undefined) => {
+  const collections = getListedCollections(entry);
+
+  return collectionName ? collections.filter(({ name }) => name === collectionName) : collections;
+};
 
 /**
  * Scan an entry for matches against the search terms.
@@ -20,16 +39,22 @@ import { mergeUnpublishedEntries, unpublishedEntries } from '$lib/services/workf
  * @param {string} args.terms Search terms.
  * @param {NormalizedValueCache} [args.normalizedValueCache] Normalized value cache shared within
  * one search, for values that many entries have in common, such as collection labels.
+ * @param {string} [args.collectionName] Only collection to search, if any.
  * @returns {EntrySearchResult} Single search result.
  */
-export const scanEntry = ({ entry, terms, normalizedValueCache = undefined }) => {
+export const scanEntry = ({
+  entry,
+  terms,
+  normalizedValueCache = undefined,
+  collectionName = undefined,
+}) => {
   // Count the number of matches, weighting the collection name and title
   let points = 0;
   /** @type {InternalLocaleCode | undefined} */
   let locale = undefined;
   /** @type {FieldKeyPath | undefined} */
   let keyPath = undefined;
-  const collections = getListedCollections(entry);
+  const collections = getSearchedCollections(entry, collectionName);
 
   // An entry that every associated collection filters out can’t be opened — the content editor
   // would show “Entry not found” — so it must not be listed as a result at all
@@ -38,8 +63,12 @@ export const scanEntry = ({ entry, terms, normalizedValueCache = undefined }) =>
   }
 
   collections.forEach((collection) => {
-    // Check if the collection label or name matches
-    if (hasMatch({ value: collection.label || collection.name, terms, normalizedValueCache })) {
+    // Check if the collection label or name matches. Not when searching that collection alone,
+    // where it would list every entry
+    if (
+      !collectionName &&
+      hasMatch({ value: collection.label || collection.name, terms, normalizedValueCache })
+    ) {
       points += 10;
     }
 
@@ -89,9 +118,10 @@ export const scanEntry = ({ entry, terms, normalizedValueCache = undefined }) =>
  * @param {object} args Arguments.
  * @param {Entry[]} args.entries All entries to search in.
  * @param {string} args.terms Search terms.
+ * @param {string} [args.collectionName] Only collection to search, if any.
  * @returns {EntrySearchResult[]} Search results sorted by relevance.
  */
-export const searchEntries = ({ entries, terms }) => {
+export const searchEntries = ({ entries, terms, collectionName = undefined }) => {
   terms = normalize(terms);
 
   if (!entries.length || !terms) {
@@ -102,7 +132,7 @@ export const searchEntries = ({ entries, terms }) => {
   const normalizedValueCache = new Map();
 
   return entries
-    .map((entry) => scanEntry({ entry, terms, normalizedValueCache }))
+    .map((entry) => scanEntry({ entry, terms, normalizedValueCache, collectionName }))
     .filter(({ points }) => points > 0)
     .sort((a, b) => b.points - a.points);
 };
@@ -118,5 +148,6 @@ export const entrySearchResults = createDerivedState(() =>
   searchEntries({
     entries: mergeUnpublishedEntries(allEntries.current, unpublishedEntries.current),
     terms: searchTerms.current,
+    collectionName: selectedSearchScopeOption.current?.scope.collectionName,
   }),
 );

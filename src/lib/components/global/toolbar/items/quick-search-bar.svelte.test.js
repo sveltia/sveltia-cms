@@ -48,7 +48,7 @@ describe('QuickSearchBar', () => {
     await render(QuickSearchBar, {});
 
     await page.getByRole('searchbox').fill('photo');
-    await expect.poll(() => window.location.hash).toBe('#/search/photo');
+    await expect.poll(() => window.location.hash).toBe('#/search/photo?folder=-/all');
 
     await page.getByRole('button', { name: 'Clear' }).click();
     await expect.poll(() => window.location.hash).toBe('#/assets/static/uploads');

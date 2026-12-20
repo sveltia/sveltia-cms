@@ -62,6 +62,17 @@ describe('EntryResultItem', () => {
     expect(window.history.state?.highlight).toEqual({ locale: '_default', keyPath: 'title' });
   });
 
+  test('leaves out the collections that aren’t being searched', async () => {
+    const entry = createMockEntry({ slug: 'hello', content: { _default: { title: 'Hello' } } });
+    const result = { id: entry.id, entry, points: 1 };
+    const { rerender } = await render(EntryResultItem, { result, collectionName: 'posts' });
+
+    await expect.element(page.getByRole('row')).toHaveTextContent('Posts Hello');
+
+    await rerender({ result, collectionName: 'photos' });
+    await expect.poll(() => page.getByRole('row').elements().length).toBe(0);
+  });
+
   test('shows the thumbnail of an entry', async () => {
     const entry = createMockEntry({
       slug: 'sunset',

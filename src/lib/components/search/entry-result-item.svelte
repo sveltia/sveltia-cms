@@ -6,13 +6,13 @@
   import EntryThumbnail from '$lib/components/contents/shared/entry-thumbnail.svelte';
   import { goto } from '$lib/services/app/navigation';
   import { getCollectionLabel } from '$lib/services/contents/collection';
-  import { getListedCollections } from '$lib/services/contents/collection/entries';
   import {
     getCollectionFileLabel,
     getCollectionFilesByEntry,
   } from '$lib/services/contents/collection/files';
   import { getEntryEditorPath } from '$lib/services/contents/editor/route';
   import { getEntrySummary } from '$lib/services/contents/entry/summary';
+  import { getSearchedCollections } from '$lib/services/search/entries';
 
   /**
    * @import {
@@ -32,13 +32,15 @@
   /**
    * @typedef {object} Props
    * @property {EntrySearchResult} result Single search result.
+   * @property {string} [collectionName] Only collection being searched, if any.
    */
 
   /** @type {Props} */
-  let { result } = $props();
+  let { result, collectionName = undefined } = $props();
 
   const { entry, locale, keyPath } = $derived(result);
   const { subPath } = $derived(entry);
+  const collections = $derived(getSearchedCollections(entry, collectionName));
 </script>
 
 {#snippet resultRow(/** @type {RowArgs} */ { collection, collectionFile })}
@@ -81,7 +83,7 @@
   </GridRow>
 {/snippet}
 
-{#each getListedCollections(entry) as collection (collection.name)}
+{#each collections as collection (collection.name)}
   {#await sleep() then}
     {#each getCollectionFilesByEntry(collection, entry) as collectionFile (collectionFile.name)}
       {#await sleep() then}

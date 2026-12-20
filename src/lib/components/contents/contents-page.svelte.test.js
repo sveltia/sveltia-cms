@@ -291,7 +291,7 @@ describe('ContentsPage', () => {
 
     await render(ContentsPage);
 
-    await expect.element(page.getByRole('toolbar')).toHaveTextContent('Search Results');
+    await expect.element(page.getByRole('toolbar')).toMatchTextContent('Search Results');
     await expect
       .element(page.getByRole('grid', { name: 'Entries' }).getByRole('row', { name: /Hello/ }))
       .toBeInTheDocument();

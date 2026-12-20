@@ -201,7 +201,7 @@ describe('MainRouter', () => {
   test('searches the contents or assets, depending on the mode', async () => {
     searchMode.current = 'assets';
     searchTerms.current = 'x';
-    window.location.hash = '#/search/x';
+    window.location.hash = '#/search/x?folder=-/all';
 
     await render(MainRouter);
     await expect.element(page.getByRole('group', { name: 'Asset Library' })).toBeInTheDocument();

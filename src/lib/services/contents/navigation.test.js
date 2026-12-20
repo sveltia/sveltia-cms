@@ -199,7 +199,7 @@ describe('resolveContentsRoute()', () => {
     visit('/search/hello');
 
     expect(resolve()).toEqual({ ...initial, isSearchPage: true });
-    expect(isSearchRoute).toHaveBeenCalledWith('/search/hello');
+    expect(isSearchRoute).toHaveBeenCalledWith('/search/hello', {});
   });
 
   describe('collection list', () => {
