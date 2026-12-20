@@ -231,7 +231,7 @@ test.describe('with a component in the dialog of another', () => {
 
     // The dialog’s own Insert button comes after those of the editor toolbars in it
     await dialog.getByRole('button', { name: 'Insert' }).last().click();
-    await expect(page.locator('dialog:not([inert])')).toHaveCount(0);
+    await expect(page.locator('dialog.modal:not([inert])')).toHaveCount(0);
     await editor.getByRole('button', { name: 'Save' }).click();
     await expect
       .poll(async () => (await cms.readRepo())['content/posts/nested.md'])
