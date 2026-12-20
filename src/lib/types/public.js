@@ -744,7 +744,9 @@
  * comma-separated list of unique file type specifiers, the format used for the HTML
  * [`accept`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/accept)
  * attribute. Default: any file for a File field; the supported image formats for an Image field,
- * including HEIC if a `heic` or `raster_image` transformation is defined.
+ * including HEIC if a `heic` or `raster_image` transformation is defined. With Editorial Workflow,
+ * a File field only lets an entry be published along with images, videos, audio files, documents
+ * and archives by default; other types, such as `.json`, have to be listed here without a wildcard.
  * @property {boolean} [choose_url] Whether to show the URL input UI. Default: `true`.
  * @property {string} [media_folder] Internal media folder path for the field. Default: global or
  * collection-level `media_folder` value.

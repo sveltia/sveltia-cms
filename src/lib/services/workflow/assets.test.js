@@ -1,12 +1,16 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { findEntriesByAssets } from '$lib/services/assets/references';
 import { allAssets } from '$lib/services/assets/state';
 import {
   getEntryAssetVersion,
+  getUsedAssetPaths,
   mergeWorkflowAssets,
   publishWorkflowAssets,
   removeWorkflowAssets,
 } from '$lib/services/workflow/assets';
+
+vi.mock('$lib/services/assets/references', () => ({ findEntriesByAssets: vi.fn() }));
 
 const BRANCH = 'cms/posts/hello';
 /**
@@ -53,6 +57,36 @@ describe('workflow/assets', () => {
       expect(getEntryAssetVersion(pending, publishedEntry)).toBe(published);
       expect(getEntryAssetVersion(added, otherEntry)).toBeUndefined();
       expect(getEntryAssetVersion(added, undefined)).toBeUndefined();
+    });
+  });
+
+  describe('getUsedAssetPaths', () => {
+    const entry = /** @type {any} */ ({ id: 'hello' });
+    const companion = /** @type {any} */ ({ id: 'author' });
+
+    test('looks nothing up without paths', () => {
+      expect(getUsedAssetPaths(entry, [], [])).toEqual(new Set());
+      expect(findEntriesByAssets).not.toHaveBeenCalled();
+    });
+
+    test('returns the paths the entry or its companions use', () => {
+      vi.mocked(findEntriesByAssets).mockReturnValue([[entry], [], [companion]]);
+
+      expect(
+        getUsedAssetPaths(
+          entry,
+          [/** @type {any} */ ({ entry: companion })],
+          ['static/a.png', 'static/b.png', 'static/c.png'],
+        ),
+      ).toEqual(new Set(['static/a.png', 'static/c.png']));
+      expect(findEntriesByAssets).toHaveBeenCalledWith(
+        [
+          { asset: { path: 'static/a.png' } },
+          { asset: { path: 'static/b.png' } },
+          { asset: { path: 'static/c.png' } },
+        ],
+        { entries: [entry, companion] },
+      );
     });
   });
 

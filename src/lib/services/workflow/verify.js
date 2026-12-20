@@ -20,8 +20,9 @@ import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { planCascadeDelete } from '$lib/services/contents/entry/relations/cascade/delete';
 import { collectRenameTargets } from '$lib/services/contents/entry/relations/cascade/update';
 import { getDeletionSelection, getEditedCompanionPaths } from '$lib/services/workflow';
-import { getEntryAssetVersion, getUsedAssetPaths } from '$lib/services/workflow/assets';
+import { getEntryAssetVersion } from '$lib/services/workflow/assets';
 import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
+import { getPublishableAssetPaths } from '$lib/services/workflow/publishable-assets';
 
 /**
  * @import {
@@ -272,7 +273,8 @@ const getMovedAssets = ({ entry, collection, updatedEntry }) => {
  * code, workflows, configuration, another entry, a file in a media folder — would otherwise go
  * live without having been seen. What the CMS itself commits along with an entry is allowed: the
  * entry’s own files, and those of its published version, which a rename removes; the assets the
- * entry uses, which the editor shows, except for any file in an `admin` or `cms` folder, where the
+ * entry uses, which the editor shows, as long as their type suits the field using them (see
+ * {@link getPublishableAssetPaths}), except for any file in an `admin` or `cms` folder, where the
  * CMS itself is served from; in a collection storing assets with the entries, those of the
  * published entry, which are removed when it’s deleted, or moved as they are when it’s moved; the
  * files of the other entries the CMS rewrites along with it, exactly as it writes them (see
@@ -340,7 +342,7 @@ export const findUnexpectedChanges = async (entry, files) => {
   // A removal adds nothing, so it has no asset of its own to bring in
   const usedAssetPaths = deletion
     ? new Set()
-    : getUsedAssetPaths(
+    : await getPublishableAssetPaths(
         entry,
         companions,
         pathChanges

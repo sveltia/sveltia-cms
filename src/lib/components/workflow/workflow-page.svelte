@@ -14,6 +14,7 @@
 
   import PageContainerMainArea from '$lib/components/common/page-container-main-area.svelte';
   import PageContainer from '$lib/components/common/page-container.svelte';
+  import AttachedFiles from '$lib/components/workflow/attached-files.svelte';
   import UnscheduleDialog from '$lib/components/workflow/unschedule-dialog.svelte';
   import WorkflowEntryCard from '$lib/components/workflow/workflow-entry-card.svelte';
   import { announcedPageStatus } from '$lib/services/app/navigation';
@@ -113,6 +114,8 @@
     getDiscardDialogStrings({ pendingDeletion: targetIsDeletion, publishedVersionExists }),
   );
   const publishDialogStrings = $derived(getPublishDialogStrings({ deletion: targetIsDeletion }));
+  // The content of the Publish dialog is only rendered while it’s open, which takes an entry
+  const publishedEntry = $derived(/** @type {UnpublishedEntry} */ (targetEntry));
 
   // A pending deletion has a status of its own, so it never lands in a stage column. It’s listed
   // below the board instead, and its cards don’t drag: there are no stages to move it through
@@ -480,6 +483,7 @@
   }}
 >
   {publishDialogStrings.message}
+  <AttachedFiles entry={publishedEntry} />
 </ConfirmationDialog>
 
 <UnscheduleDialog

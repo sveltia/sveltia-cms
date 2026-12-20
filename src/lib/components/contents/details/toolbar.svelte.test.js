@@ -1366,7 +1366,7 @@ describe('Toolbar', () => {
       workflow: {
         status: 'draft',
         collectionName: 'posts',
-        pullRequest: { number: 1, branch: 'cms/posts/hello' },
+        pullRequest: { number: 1, branch: 'cms/posts/hello', files: [] },
       },
     };
 

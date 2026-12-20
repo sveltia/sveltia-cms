@@ -25,6 +25,7 @@ export const createEntry = (pullRequest = {}, status = 'pending_publish') => ({
       branch: 'cms/posts/hello',
       title: 'Create Post “hello”',
       headSHA: SHA,
+      files: [],
       ...pullRequest,
     },
   },

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { getAssetFolder } from '$lib/services/assets/folders';
 import { assetMetadataFiles } from '$lib/services/assets/metadata';
-import { findEntriesByAssets } from '$lib/services/assets/references';
 import { allAssets } from '$lib/services/assets/state';
 import { allEntries, findEntryByPaths } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
@@ -14,6 +13,7 @@ import { planCascadeDelete } from '$lib/services/contents/entry/relations/cascad
 import { collectRenameTargets } from '$lib/services/contents/entry/relations/cascade/update';
 import { allUnpublishedEntries } from '$lib/services/workflow';
 import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
+import { getPublishableAssetPaths } from '$lib/services/workflow/publishable-assets';
 import {
   checkReviewedHead,
   findUnexpectedChanges,
@@ -54,7 +54,7 @@ vi.mock('$lib/services/backends/process', () => ({
   },
 }));
 vi.mock('$lib/services/assets/folders', () => ({ getAssetFolder: vi.fn() }));
-vi.mock('$lib/services/assets/references', () => ({ findEntriesByAssets: vi.fn() }));
+vi.mock('$lib/services/workflow/publishable-assets', () => ({ getPublishableAssetPaths: vi.fn() }));
 vi.mock('$lib/services/assets/state', () => ({ allAssets: { current: [] } }));
 vi.mock('$lib/services/contents', () => ({
   allEntries: { current: [] },
@@ -161,13 +161,14 @@ const mockPublishedEntries = (entries) => {
 };
 
 /**
- * Make {@link findEntriesByAssets} find the given assets in the entries searched, as if they were
+ * Make {@link getPublishableAssetPaths} find the given assets in the entries, as if they were
  * used in a media field or a Markdown body.
  * @param {string[]} paths Asset paths.
  */
 const mockUsedAssets = (paths) => {
-  vi.mocked(findEntriesByAssets).mockImplementation((targets, { entries = [] } = {}) =>
-    targets.map(({ asset }) => (paths.includes(/** @type {any} */ (asset).path) ? entries : [])),
+  vi.mocked(getPublishableAssetPaths).mockImplementation(
+    async (_entry, _companions, changedPaths) =>
+      new Set(changedPaths.filter((path) => paths.includes(path))),
   );
 };
 
@@ -220,8 +221,10 @@ describe('workflow/verify', () => {
       ]);
 
       // Looked up in one pass over the entry
-      expect(findEntriesByAssets).toHaveBeenCalledOnce();
-      expect(findEntriesByAssets).toHaveBeenCalledWith(
+      expect(getPublishableAssetPaths).toHaveBeenCalledOnce();
+      expect(getPublishableAssetPaths).toHaveBeenCalledWith(
+        entry,
+        [],
         [
           'static/image.png',
           'static/replaced.png',
@@ -229,8 +232,7 @@ describe('workflow/verify', () => {
           'static/evil.js',
           'static/index.html',
           'static/logo.svg',
-        ].map((path) => ({ asset: { path } })),
-        { entries: [entry] },
+        ],
       );
     });
 
@@ -247,18 +249,18 @@ describe('workflow/verify', () => {
           { path: 'static/avatar.png', status: 'added', mode },
         ]),
       ).toEqual([]);
-      expect(findEntriesByAssets).toHaveBeenCalledWith([{ asset: { path: 'static/avatar.png' } }], {
-        entries: [entry, companion],
-      });
+      expect(getPublishableAssetPaths).toHaveBeenCalledWith(entry, entry.workflow.companions, [
+        'static/avatar.png',
+      ]);
     });
 
-    test('looks no asset up when the pull request adds or changes none', async () => {
+    test('passes no asset when the pull request adds or changes none', async () => {
       expect(
         await findUnexpectedChanges(createEntry(), [
           { path: 'content/posts/hello.md', status: 'modified', mode },
         ]),
       ).toEqual([]);
-      expect(findEntriesByAssets).not.toHaveBeenCalled();
+      expect(getPublishableAssetPaths).toHaveBeenCalledWith(expect.anything(), [], []);
     });
 
     test('flags any file in the folder the CMS is served from, even as an asset', async () => {
@@ -389,7 +391,7 @@ describe('workflow/verify', () => {
         collectionName: 'posts',
         fileName: undefined,
       });
-      expect(findEntriesByAssets).not.toHaveBeenCalled();
+      expect(getPublishableAssetPaths).not.toHaveBeenCalled();
     });
 
     test('allows the assets stored with a moved entry to move along, as they are', async () => {

@@ -3722,6 +3722,11 @@ workflow:
       *   {{ {$count} of them haven’t been published yet, so your unpublished changes will be discarded. Any published versions will remain published. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Are you sure you want to publish this entry? Your changes will go live once your site has been rebuilt.
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'These files will be published along with the entry:'
+  file_new: New
+  file_replaced: Replaces the published file
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: Publishing Entry…

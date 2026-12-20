@@ -95,7 +95,12 @@ export const createMockWorkflowEntry = ({
         workflow: {
           status,
           collectionName,
-          pullRequest: { number: 1, branch: `cms/${collectionName}/${slug}`, ...pullRequest },
+          pullRequest: {
+            number: 1,
+            branch: `cms/${collectionName}/${slug}`,
+            files: [],
+            ...pullRequest,
+          },
           ...workflow,
         },
       }),

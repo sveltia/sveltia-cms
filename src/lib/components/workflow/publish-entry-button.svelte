@@ -18,6 +18,7 @@
   } from '@sveltia/ui';
   import { matchesShortcuts } from '@sveltia/utils/events';
 
+  import AttachedFiles from '$lib/components/workflow/attached-files.svelte';
   import ExternalReviewButton from '$lib/components/workflow/external-review-button.svelte';
   import SaveAndPublishMenuItem from '$lib/components/workflow/save-and-publish-menu-item.svelte';
   import { getAdditions } from '$lib/services/app/additions';
@@ -207,6 +208,7 @@
   }}
 >
   {dialogStrings.message}
+  <AttachedFiles {entry} />
 </ConfirmationDialog>
 
 <Toast bind:show={showErrorToast}>
