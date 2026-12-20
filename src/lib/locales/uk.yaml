@@ -244,7 +244,7 @@ sign_in_with_mobile_instruction: Відскануйте QR-код нижче з�
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: Вхід за посиланням
-sign_in_with_link_confirmation: Це посилання виконує вхід як {$account} на {$service} і копіює налаштування з пристрою, на якому його створено. Продовжуйте, лише якщо ви створили посилання самі.
+sign_in_with_link_confirmation: За цим посиланням ви увійдете як {$account} на {$service}, а налаштування буде скопійовано з пристрою, на якому його створено. Продовжуйте, лише якщо ви створили це посилання самі.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -281,7 +281,7 @@ additions:
     send_again: Надіслати ще раз
     back: Назад до входу
     # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
-    use_password: Увійти з паролем
+    use_password: Увійти за паролем
     email: Електронна пошта
     email_description: Введіть свою електронну адресу, і на неї буде надіслано посилання для входу.
     other_browser: Це посилання для входу тут не працює. Відкрийте його в браузері, у якому ви його запитували, або введіть там код із листа. Також можна запросити нове посилання.
@@ -307,7 +307,7 @@ additions:
     continue: Продовжити
     back: Назад до входу
     admin_title: Обліковий запис адміністратора
-    admin_create_description: Створіть перший обліковий запис адміністратора. Ви входитимете з ним і керуватимете іншими користувачами.
+    admin_create_description: Створіть перший обліковий запис адміністратора. Ви використовуватимете його для входу й керування іншими користувачами.
     admin_reset_description: Обліковий запис адміністратора вже існує. Щоб відновити доступ, скиньте тут пароль адміністратора або створіть інший обліковий запис.
     admin_saved: Обліковий запис адміністратора готовий. Увійдіть із паролем, який ви щойно ввели.
     create_admin: Створити адміністратора
@@ -336,7 +336,7 @@ additions:
     # {$service} is the Git host, e.g. Gitea
     connect_service: Підключитися до {$service}
     # {$repo} is the project path, e.g. acme/site
-    gitlab_description: 'Підключіть цей сайт до проєкту «{$repo}» на GitLab за допомогою двох токенів: кожен із них — токен доступу проєкту або персональний токен доступу службового облікового запису. Токену редактора, для редакторів і адміністраторів, потрібні роль Developer і область дії `api`. Токену читача, для читачів, потрібні роль Reporter та області дії `read_api` і `self_rotate`. Служба сама оновлює обидва токени.'
+    gitlab_description: 'Підключіть цей сайт до проєкту «{$repo}» на GitLab за допомогою двох токенів: кожен із них — токен доступу до проєкту або персональний токен доступу службового облікового запису. Токену редактора, для редакторів і адміністраторів, потрібні роль Developer і область дії `api`. Токену читача, для читачів, потрібні роль Reporter та області дії `read_api` і `self_rotate`. Служба сама оновлює обидва токени.'
     # {$repo} is the project path, {$url} the URL of the instance
     gitlab_connected: Підключено до проєкту «{$repo}» за адресою {$url}.
     project: Проєкт
@@ -352,10 +352,10 @@ additions:
     manage_sites: Керувати іншими сайтами
     back_to_setup: Назад
     sites_title: Інші сайти
-    sites_description: Ця служба може обслуговувати й інші сайти, кожен зі своїми користувачами, налаштуваннями та GitHub App. Вкажіть URL служби в параметрі «base_url» у конфігурації CMS сайту, а потім налаштуйте сайт там за допомогою секрету адміністратора.
+    sites_description: Ця служба може обслуговувати й інші сайти, кожен зі своїми користувачами, налаштуваннями та GitHub App. Вкажіть у параметрі «base_url» конфігурації CMS сайту його URL у цій службі, а потім налаштуйте сайт там за допомогою секрету адміністратора.
     no_sites: Інших сайтів поки немає.
     site_id: Ідентифікатор сайту
-    site_id_description: Від 1 до 32 малих літер, цифр і дефісів, наприклад «acme». Він входить до URL сайту, і його неможливо змінити.
+    site_id_description: Від 1 до 32 малих латинських літер, цифр і дефісів, наприклад «acme». Він входить до URL сайту, і його неможливо змінити.
     site_name_optional: Назва (необов’язково)
     add_site: Додати сайт
     # {$name} is the name of the site
@@ -386,15 +386,15 @@ additions:
     being_edited: '{$name} редагує цей запис із {$time}, тому ви можете лише переглядати його.'
     being_edited_by_you: Ви редагуєте цей запис в іншій вкладці, тому тут можете лише переглядати його.
     # {$name} is the name of the person who took over the entry
-    taken_over: '{$name} перебрав(-ла) редагування цього запису, тому тепер ви можете лише переглядати його.'
+    taken_over: Цей запис тепер редагує {$name}, тому ви можете лише переглядати його.
     take_over: Перебрати редагування
     unavailable: Блокування записів недоступні, тому хтось інший може редагувати цей запис одночасно з вами.
     # {$name} is the name of the person editing the entry
     being_edited_by_x: 'Редагує: {$name}'
     # {$names} is a list of the other people who have the entry open in the editor
-    also_open_by_x: 'Також відкрито: {$names}'
+    also_open_by_x: 'Також відкрили: {$names}'
     # {$names} is a list of the people who have the entry open, besides anyone editing it
-    open_by_x: 'Відкрито: {$names}'
+    open_by_x: 'Відкрили: {$names}'
   users:
     title: Користувачі
     add_user: Додати користувача
@@ -404,7 +404,7 @@ additions:
     username_description: Ім’я користувача неможливо змінити після додавання користувача.
     email_optional: Електронна пошта (необов’язково)
     # {$service} is the Git host, e.g. GitHub
-    commit_email_description: Використовується в комітах цієї особи, щоб {$service} міг пов’язати їх з її обліковим записом. Якщо її не вказано, використовується адреса-заповнювач.
+    commit_email_description: Ця адреса використовується в комітах цього користувача, щоб {$service} міг пов’язати їх з його обліковим записом. Якщо її не вказано, використовується адреса-заповнювач.
     role: Роль
     status: Статус
     last_sign_in: Останній вхід
@@ -438,7 +438,7 @@ additions:
     disable: Вимкнути користувача
     delete: Видалити користувача
     # {$name} is the user’s name
-    reset_password_confirmation: Надати користувачу {$name} новий тимчасовий пароль? Для нього буде виконано вихід на всіх пристроях, і під час наступного входу доведеться вибрати новий пароль.
+    reset_password_confirmation: Надати користувачу {$name} новий тимчасовий пароль? Для нього буде виконано вихід на всіх пристроях, і під час наступного входу йому доведеться вибрати новий пароль.
     delete_confirmation: Видалити користувача {$name}? Цю дію неможливо скасувати.
     temporary_password: Тимчасовий пароль
     # {$name} is the user’s name
@@ -480,43 +480,43 @@ additions:
     # {$service} is the Git host, e.g. GitHub
     account_username_optional: Ім’я користувача {$service} (необов’язково)
     # {$service} is the Git host, e.g. GitHub
-    account_username_description: Якщо вказати ім’я користувача {$service}, користувач входитиме з цим обліковим записом {$service} замість пароля.
+    account_username_description: Якщо вказати ім’я користувача {$service}, користувач входитиме через цей обліковий запис {$service}, а не за паролем.
     # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
     account_required: Користувач {$name} може входити лише через {$service}, тому його ім’я користувача {$service} не можна вилучити. Спочатку скиньте пароль, щоб надати пароль для входу.
     email_only: Вхід за посиланням з електронної пошти
-    email_only_description: Користувач вводить свою електронну адресу на сторінці входу й отримує посилання без тимчасового пароля. Пізніше пароль можна надати за допомогою «Скинути пароль».
+    email_only_description: Користувач вводить свою електронну адресу на сторінці входу й отримує посилання без тимчасового пароля. Пізніше пароль усе одно можна надати за допомогою пункту «Скинути пароль».
     adopt: Взяти обліковий запис під керування
     sign_in:
       # {$service} is the Git host, e.g. GitHub
       provider: Дозволити вхід через {$service}
       # {$service} is the Git host, e.g. GitHub
-      provider_description: Користувачі входять зі своїм обліковим записом {$service} і отримують власний токен {$service}, тож їхні зміни фіксуються від їхнього імені. Спочатку їх додає адміністратор за іменем користувача {$service}, якщо на них не поширюється правило реєстрації.
+      provider_description: Користувачі входять через свій обліковий запис {$service} і отримують власний токен {$service}, тож їхні зміни фіксуються від їхнього імені. Спочатку їх додає адміністратор за іменем користувача {$service}, якщо на них не поширюється правило реєстрації.
       # Shown when signing in with the Git host is being turned off while {$count} users can only sign
       # in with it. {$service} is the Git host, e.g. GitHub
       provider_only_warning: |
         .input {$count :integer}
         .match $count
-          1    {{ Один користувач може входити лише через {$service} і не зможе увійти після вимкнення, доки ви не скинете його пароль. }}
-          one  {{ {$count} користувач може входити лише через {$service} і не зможе увійти після вимкнення, доки ви не скинете його пароль. }}
-          few  {{ {$count} користувачі можуть входити лише через {$service} і не зможуть увійти після вимкнення, доки ви не скинете їхні паролі. }}
-          many {{ {$count} користувачів можуть входити лише через {$service} і не зможуть увійти після вимкнення, доки ви не скинете їхні паролі. }}
-          *    {{ {$count} користувачів можуть входити лише через {$service} і не зможуть увійти після вимкнення, доки ви не скинете їхні паролі. }}
+          1    {{ Один користувач може входити лише через {$service} і не зможе увійти після вимкнення цього способу, доки ви не скинете його пароль. }}
+          one  {{ {$count} користувач може входити лише через {$service} і не зможе увійти після вимкнення цього способу, доки ви не скинете його пароль. }}
+          few  {{ {$count} користувачі можуть входити лише через {$service} і не зможуть увійти після вимкнення цього способу, доки ви не скинете їхні паролі. }}
+          many {{ {$count} користувачів можуть входити лише через {$service} і не зможуть увійти після вимкнення цього способу, доки ви не скинете їхні паролі. }}
+          *    {{ {$count} користувачів можуть входити лише через {$service} і не зможуть увійти після вимкнення цього способу, доки ви не скинете їхні паролі. }}
       email: Дозволити вхід за посиланням з електронної пошти
-      email_description: Користувачі вводять своє ім’я користувача або електронну адресу й отримують посилання, яке впродовж 15 хвилин виконує вхід у тому самому браузері. Його надсилають лише користувачам з електронною адресою і не надсилають тим, хто має тимчасовий пароль.
+      email_description: Користувачі вводять своє ім’я користувача або електронну адресу й отримують посилання, за яким можна увійти впродовж 15 хвилин у тому самому браузері. Його надсилають лише користувачам з електронною адресою і не надсилають тим, хто має тимчасовий пароль.
       email_unavailable: Sveltia CMS Additions ще не може надсилати листи. У Cloudflare підключіть домен до Email Service і додайте до Worker прив’язку `send_email` з назвою `EMAIL`.
       email_page_unsaved: Посилання для входу ведуть лише на сторінку CMS, з якої було збережено налаштування входу, по одній на домен. Збережіть їх тут, щоб посилання вели на цю сторінку.
-      email_only_page: Показувати на сторінці входу лише посилання електронною поштою
+      email_only_page: Показувати на сторінці входу лише вхід за посиланням
       email_only_page_description: Для сайту, де всі входять через електронну пошту. Сторінка входу запитує лише електронну адресу, а під нею є посилання на форму з паролем для адміністраторів.
       # Shown when signing in with a link sent by email is being turned off while {$count} users
       # can only sign in with it
       email_only_warning: |
         .input {$count :integer}
         .match $count
-          1    {{ Один користувач може входити лише за посиланням з електронної пошти і не зможе увійти після вимкнення, доки ви не скинете його пароль. }}
-          one  {{ {$count} користувач може входити лише за посиланням з електронної пошти і не зможе увійти після вимкнення, доки ви не скинете його пароль. }}
-          few  {{ {$count} користувачі можуть входити лише за посиланням з електронної пошти і не зможуть увійти після вимкнення, доки ви не скинете їхні паролі. }}
-          many {{ {$count} користувачів можуть входити лише за посиланням з електронної пошти і не зможуть увійти після вимкнення, доки ви не скинете їхні паролі. }}
-          *    {{ {$count} користувачів можуть входити лише за посиланням з електронної пошти і не зможуть увійти після вимкнення, доки ви не скинете їхні паролі. }}
+          1    {{ Один користувач може входити лише за посиланням з електронної пошти і не зможе увійти після вимкнення цього способу, доки ви не скинете його пароль. }}
+          one  {{ {$count} користувач може входити лише за посиланням з електронної пошти і не зможе увійти після вимкнення цього способу, доки ви не скинете його пароль. }}
+          few  {{ {$count} користувачі можуть входити лише за посиланням з електронної пошти і не зможуть увійти після вимкнення цього способу, доки ви не скинете їхні паролі. }}
+          many {{ {$count} користувачів можуть входити лише за посиланням з електронної пошти і не зможуть увійти після вимкнення цього способу, доки ви не скинете їхні паролі. }}
+          *    {{ {$count} користувачів можуть входити лише за посиланням з електронної пошти і не зможуть увійти після вимкнення цього способу, доки ви не скинете їхні паролі. }}
       email_sender: Адреса відправника
       email_sender_description: Листи надходять із цієї адреси, яка має бути на домені, налаштованому для надсилання пошти.
       email_sender_name: Ім’я відправника (необов’язково)
@@ -532,11 +532,11 @@ additions:
       test_email_unsaved: Збережіть налаштування входу перед надсиланням тестового листа.
       rules: Правила реєстрації
       # {$service} is the Git host, e.g. GitHub
-      provider_rules_description: Учасники вказаної організації {$service} можуть входити без попереднього додавання. Їхній обліковий запис отримує вибрану роль і вимикається, якщо вони залишать організацію, якщо тільки ви не візьмете його під керування.
+      provider_rules_description: Учасники вказаної організації {$service} можуть входити без попереднього додавання. Їхній обліковий запис отримує вибрану роль і вимикається в разі виходу з організації, якщо тільки ви не візьмете його під керування.
       # {$service} is the Git host, e.g. GitHub
       provider_org: Організація {$service}
       # {$service} is the Git host that calls its organizations groups, i.e. GitLab
-      provider_group_rules_description: Учасники вказаної групи {$service} можуть входити без попереднього додавання. Їхній обліковий запис отримує вибрану роль і вимикається, якщо вони залишать групу, якщо тільки ви не візьмете його під керування.
+      provider_group_rules_description: Учасники вказаної групи {$service} можуть входити без попереднього додавання. Їхній обліковий запис отримує вибрану роль і вимикається в разі виходу з групи, якщо тільки ви не візьмете його під керування.
       # {$service} is the Git host that calls its organizations groups, i.e. GitLab
       provider_group: Група {$service}
       add_rule: Додати правило
@@ -549,7 +549,7 @@ additions:
       rule_public_members_only: За цим правилом можуть зареєструватися лише учасники, членство яких у цій організації є публічним, оскільки бот редактора не є її учасником. Додайте бота до організації, щоб впустити всіх учасників.
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
-      rule_members_hidden: Ніхто не зможе зареєструватися за цим правилом, оскільки Sveltia CMS Additions не бачить, хто до нього належить на {$service}.
+      rule_members_hidden: Ніхто не зможе зареєструватися за цим правилом, оскільки Sveltia CMS Additions не бачить на {$service}, хто до нього належить.
       save: Зберегти налаштування входу
       saved: Налаштування входу збережено.
     domains_tab: Домени
@@ -572,18 +572,18 @@ additions:
       branch_bypassed: Набори правил захищають гілку «{$branch}», але застосунок може їх обходити, тому редактори все одно можуть примусово надсилати в неї зміни або видалити її. Вилучіть застосунок зі списків обходу цих наборів правил.
       branch_unprotected: Жоден набір правил не захищає гілку «{$branch}» від примусового надсилання (force push) і видалення, тому редактори можуть переписати її історію або видалити її. Додайте в налаштуваннях репозиторію набір правил, що блокує і те, і інше, без застосунку в списку обходу.
       repository_rules: Відкрити правила репозиторію
-      permissions_missing: Застосунок не може читати перевірки та розгортання, у яких служби хостингу, як-от Cloudflare Pages і Vercel, повідомляють про попередні розгортання, тому CMS не може на них посилатися. У налаштуваннях застосунку на GitHub надайте йому доступ лише на читання до Checks і Deployments у розділі Repository permissions, а потім прийміть нові дозволи в налаштуваннях встановлення.
+      permissions_missing: Застосунок не може читати перевірки та розгортання, у яких служби хостингу, як-от Cloudflare Pages і Vercel, повідомляють про розгортання для попереднього перегляду, тому CMS не може на них посилатися. У налаштуваннях застосунку на GitHub надайте йому доступ лише на читання до Checks і Deployments у розділі Repository permissions, а потім прийміть нові дозволи в налаштуваннях встановлення.
       app_permissions: Відкрити дозволи застосунку
       installation_settings: Відкрити налаштування встановлення
       private_key: Приватний ключ
-      private_key_description: Щоб замінити приватний ключ, згенеруйте новий у налаштуваннях застосунку на GitHub, а потім завантажте звантажений файл .pem. Після цього видаліть там старий ключ.
+      private_key_description: Щоб замінити приватний ключ, згенеруйте новий у налаштуваннях застосунку на GitHub, а потім завантажте отриманий файл .pem. Після цього видаліть там старий ключ.
       app_settings: Відкрити налаштування застосунку
       upload_private_key: Завантажити приватний ключ
       replace_private_key: Замінити приватний ключ
       private_key_summary: Служба використовує приватний ключ застосунку, щоб отримати доступ до репозиторію на GitHub. Замініть його, якщо він міг потрапити до сторонніх осіб.
       private_key_replaced: Приватний ключ замінено.
       commit_author: Автор комітів
-      commit_author_description: Виберіть, хто відображатиметься як автор змін, збережених у CMS. GitHub підписує лише коміти, автором яких є застосунок, тому виберіть застосунок, якщо набір правил вимагає підписаних комітів. Інші користувачі отримають зміну протягом години.
+      commit_author_description: Виберіть, хто відображатиметься як автор змін, збережених у CMS. GitHub підписує лише коміти, автором яких є застосунок, тому виберіть застосунок, якщо набір правил вимагає підписаних комітів. Для інших користувачів зміна почне діяти протягом години.
       commit_author_user: Людина, яка внесла зміну
       commit_author_bot: GitHub App, а людина — як співавтор
       commit_author_saved: Автора комітів збережено.
@@ -615,7 +615,7 @@ additions:
       # {$username} is the user the token belongs to
       token_no_expiry: «{$username}», без терміну дії
       # {$branch} is the default branch
-      branch_not_writable: Токен редактора не може надсилати зміни в гілку «{$branch}». У GitLab дозвольте Developers надсилати в неї зміни в проєкті в розділі Settings → Repository → Protected branches.
+      branch_not_writable: Токен редактора не може надсилати зміни в гілку «{$branch}». У GitLab дозвольте ролі Developers надсилати в неї зміни в розділі Settings → Repository → Protected branches проєкту.
       replace_tokens_description: Введіть токени знову, наприклад після відкликання одного з них. Залиште поля OAuth порожніми, щоб зберегти поточний застосунок, якщо не змінюєте URL екземпляра.
       token_statuses:
         credentials_missing: Токени було втрачено під час заміни секрету адміністратора. Введіть їх знову нижче.
@@ -626,11 +626,11 @@ additions:
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: Облікові дані
-    description: Ключі API та хук розгортання, введені тут, використовуються всіма, хто входить, якщо вони не ввели власні в налаштуваннях. Будь-хто, хто увійшов у CMS, може їх прочитати, тому вводьте лише ті ключі, якими ви готові поділитися з командою.
+    description: Ключі API та хук розгортання, введені тут, використовують усі, хто входить у систему, якщо не введуть власні в налаштуваннях. Будь-хто, хто увійшов у CMS, може їх прочитати, тому вводьте лише ті ключі, якими ви готові поділитися з командою.
     save: Зберегти облікові дані
     saved: Облікові дані збережено.
     # {$service} is the service name, e.g. DeepL
-    invalid_key: Ключ API для {$service} виглядає неправильним.
+    invalid_key: Схоже, ключ API для {$service} неправильний.
   # Administration section for the audit log of Sveltia CMS Additions
   audit:
     title: Журнал аудиту
@@ -647,16 +647,16 @@ additions:
     admin_secret_too_short: Секрет адміністратора, заданий у налаштуваннях служби Sveltia CMS Additions, закороткий. Використайте щонайменше 32 випадкові символи.
     wrong_previous_secret: Неправильний попередній секрет адміністратора.
     not_an_admin: Цей користувач не є адміністратором. Виберіть інше ім’я користувача.
-    invalid_username: Ім’я користувача має містити від 3 до 30 малих літер, цифр, крапок, дефісів або підкреслень.
+    invalid_username: Ім’я користувача має містити від 3 до 30 малих латинських літер, цифр, крапок, дефісів або знаків підкреслення.
     last_admin: Має бути щонайменше один адміністратор.
     cannot_disable_self: Ви не можете вимкнути власний обліковий запис.
     cannot_delete_self: Ви не можете видалити власний обліковий запис.
     username_taken: Це ім’я користувача вже має інший користувач.
-    email_taken: Ця електронна адреса вже використовується іншим користувачем.
+    email_taken: Цю електронну адресу вже використовує інший користувач.
     invalid_name: Ім’я має містити від 1 до 100 символів.
     invalid_email: Недійсна електронна адреса.
     invalid_domains: Один із дозволених доменів не є дійсним іменем хоста.
-    current_origin_removed: Дозволені домени мають включати сайт, який ви зараз використовуєте.
+    current_origin_removed: Серед дозволених доменів має бути сайт, який ви зараз використовуєте.
     forbidden: Це можуть робити лише адміністратори.
     invalid_credentials: Неправильне ім’я користувача або пароль.
     # {$detail} is the reason Sveltia CMS Additions gives, in English
@@ -675,7 +675,7 @@ additions:
     method_disabled: Вхід через GitHub вимкнено.
     access_denied: Вхід скасовано.
     github_app_not_set_up: Sveltia CMS Additions ще не підключено до GitHub. Попросіть адміністратора завершити налаштування.
-    invalid_tenant_id: Ідентифікатор сайту має містити від 1 до 32 малих літер, цифр і дефісів і не може бути «default».
+    invalid_tenant_id: Ідентифікатор сайту має містити від 1 до 32 малих латинських літер, цифр і дефісів та не може бути «default».
     invalid_tenant_name: Назва сайту має містити не більше 100 символів.
     tenant_exists: Сайт із таким ідентифікатором уже існує.
     github_app_missing: GitHub App ще не налаштовано.
@@ -683,11 +683,11 @@ additions:
     private_key_mismatch: GitHub не приймає цей приватний ключ для застосунку. Переконайтеся, що ви згенерували його в налаштуваннях застосунку.
     github_error: GitHub повернув помилку. Спробуйте пізніше.
     # {$provider} is the name of the Git host, e.g. GitLab
-    provider_error: '{$provider} відповів помилкою. Спробуйте пізніше.'
+    provider_error: '{$provider} повернув помилку. Спробуйте пізніше.'
     invalid_provider_login: Це недійсне ім’я користувача {$provider}.
-    provider_user_not_found: У {$provider} немає користувача з таким іменем.
-    provider_account_taken: З цим обліковим записом {$provider} уже входить інший користувач.
-    rule_group_not_connected: Sveltia CMS Additions не бачить, хто належить до групи з правила реєстрації в {$provider}.
+    provider_user_not_found: Користувача {$provider} із таким ім’ям не існує.
+    provider_account_taken: Через цей обліковий запис {$provider} уже входить інший користувач.
+    rule_group_not_connected: Sveltia CMS Additions не бачить на {$provider}, хто належить до групи з правила реєстрації.
     provider_not_set_up: Sveltia CMS Additions ще не підключено до {$provider}. Попросіть адміністратора завершити налаштування.
     provider_sign_in_unavailable: Для входу через {$provider} потрібен OAuth-застосунок. Спочатку додайте його до підключення в розділі «Git-хостинг».
     invalid_url: За цією URL-адресою немає екземпляра Gitea чи Forgejo. Переконайтеся, що вона починається з `https://`.
@@ -764,11 +764,11 @@ additions:
     schedule: Запланувати
     reschedule: Перепланувати
     dialog_title: Запланувати публікацію
-    dialog_description: Запис буде опубліковано у вибраний вами час, навіть якщо CMS ні в кого не відкрита. Якщо до того часу його збережуть знову, замість нього буде опубліковано нову версію.
+    dialog_description: Запис буде опубліковано у вибраний вами час, навіть якщо CMS ні в кого не відкрита. Якщо до того часу його збережуть знову, буде опубліковано нову версію.
     deletion_dialog_title: Запланувати видалення
     deletion_dialog_description: Запис буде видалено у вибраний вами час, навіть якщо CMS ні в кого не відкрита.
     deletion_no_hooks: Коли видалення виконується за розкладом, хуки подій зняття з публікації не запускаються.
-    publish_at: Опублікувати о
+    publish_at: Час публікації
     time_in_past: Виберіть час у майбутньому.
     # {$field} is the label of the entry’s date field
     set_date: Установити в полі «{$field}» час публікації
@@ -788,7 +788,7 @@ additions:
     state:
       scheduled: Заплановано
       outdated: Розклад застарів
-      failed: Помилка за розкладом
+      failed: Збій розкладу
       held: Розклад призупинено
       deletion_scheduled: Видалення заплановано
     outdated_description: Запис змінився після того, як його запланували. Заплануйте його знову, щоб опублікувати цю версію.
@@ -814,8 +814,8 @@ working_in_demo_mode: Демо-режим
 # seeded with sample content and the changes are only stored in the browser
 demo_welcome:
   title: Ласкаво просимо до демо Sveltia CMS
-  description: Не соромтеся досліджувати CMS і редагувати приклади вмісту. Ваші зміни зберігаються лише в цьому браузері. Нічого не публікується в мережі, і ніхто інший їх не бачить.
-  reset_hint: Щоб почати спочатку з початковим вмістом, виберіть «Видалити всі дані» в розділі «Налаштування» > «Керування даними».
+  description: Досліджуйте CMS і вільно редагуйте приклади вмісту. Ваші зміни зберігаються лише в цьому браузері. Нічого не публікується в інтернеті, і ніхто інший їх не бачить.
+  reset_hint: Щоб повернутися до початкового вмісту, виберіть «Видалити всі дані» в розділі «Налаштування» > «Керування даними».
   button_label: Почати
 
 # Account menu: action items for sign-out and app installation
@@ -1318,12 +1318,12 @@ image_creation:
     live: Зображення з камери
     take: Зробити фото
     # Buttons to switch to the camera on the other side of a phone
-    switch_to_front: Перейти на передню камеру
-    switch_to_back: Перейти на задню камеру
+    switch_to_front: Перемкнутися на передню камеру
+    switch_to_back: Перемкнутися на задню камеру
     # Button to switch to another camera connected to a computer
     switch: Змінити камеру
     error:
-      denied: CMS не має дозволу використовувати вашу камеру. Дозвольте це в налаштуваннях браузера або пристрою та спробуйте ще раз.
+      denied: CMS не має дозволу використовувати вашу камеру. Дозвольте доступ до камери в налаштуваннях браузера або пристрою та спробуйте ще раз.
       not_found: Камеру не знайдено. Підключіть камеру та спробуйте ще раз.
       in_use: Не вдалося запустити камеру. Можливо, її використовує інша програма.
       failed: Не вдалося зробити фото. Спробуйте ще раз.
@@ -1331,11 +1331,11 @@ image_creation:
   screen:
     instruction: Виберіть екран, вікно або вкладку, а потім зробіть знімок.
     requesting: Виберіть у вікні браузера, чим поділитися.
-    live: Трансляція екрана
+    live: Зображення з екрана
     take: Зробити знімок екрана
     error:
-      denied: Ваш браузер не має дозволу захоплювати екран. Дозвольте це в налаштуваннях пристрою та спробуйте ще раз.
-      not_found: Нічого захоплювати не знайдено.
+      denied: Ваш браузер не має дозволу захоплювати екран. Дозвольте захоплення екрана в налаштуваннях пристрою та спробуйте ще раз.
+      not_found: Не знайдено нічого, що можна захопити.
       in_use: Не вдалося захопити вибраний екран, вікно або вкладку. Виберіть інший варіант.
       failed: Не вдалося зробити знімок екрана. Спробуйте ще раз.
   # AI panel
@@ -1740,7 +1740,7 @@ saving_reorder_failed: Не вдалося зберегти новий поря�
 # Strings for editing the fields of many entries at once in a table.
 
 # Bulk edit mode: toggle buttons
-bulk_edit_entries: Масове редагування записів
+bulk_edit_entries: Редагувати записи масово
 save_bulk_edits: Зберегти масові зміни
 cancel_bulk_edits: Скасувати масові зміни
 
@@ -1748,7 +1748,7 @@ cancel_bulk_edits: Скасувати масові зміни
 bulk_edit_entry: Запис
 
 # Bulk edit table: label of the table
-bulk_edit_table: Масовий редактор
+bulk_edit_table: Таблиця масового редагування
 
 # Bulk edit table: label of a cell input; {$field} is the field label, {$entry} is the entry title
 bulk_edit_cell: '{$field} — {$entry}'
@@ -2382,7 +2382,7 @@ validation:
     url: Введіть дійсний URL.
 
   # Value used for the same field in another entry of the collection
-  value_not_unique: Це значення використовується для іншого запису.
+  value_not_unique: Це значення використовується в іншому записі.
   # Key of a keyed List field item used for another item of the same list
   key_not_unique: Цей ключ використовується для іншого елемента.
   # Key of a keyed List field item that is a whole number, which doesn’t keep its order in a map
@@ -2423,36 +2423,36 @@ entry_sidebar:
 
   # Revisions dialog: compares the revisions of an entry and restores one
   revisions:
-    title: Ревізії «{$title}»
-    title_untitled: Ревізії
+    title: Версії запису «{$title}»
+    title_untitled: Версії
     # Label of the slider that selects a revision
-    slider_label: Ревізія
-    from: З
-    to: До
+    slider_label: Версія
+    from: Початкова
+    to: Кінцева
     previous: Попередня
     next: Наступна
-    compare_two: Порівняти будь-які дві ревізії
-    current: Поточна ревізія
+    compare_two: Порівняти будь-які дві версії
+    current: Поточна версія
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Незбережені зміни
     unsaved_description: Ваші ще не збережені правки
-    restore: Відновити цю ревізію
-    restore_from: Відновити ревізію «З»
-    show_unchanged: Показати незмінені поля
-    loading: Завантаження ревізії…
-    fetch_failed: Не вдалося завантажити ревізію.
-    first_revision: Це перша ревізія запису.
+    restore: Відновити цю версію
+    restore_from: Відновити версію «Початкова»
+    show_unchanged: Показувати незмінені поля
+    loading: Завантаження версії…
+    fetch_failed: Не вдалося завантажити версію.
+    first_revision: Це перша версія запису.
     no_changes: У полях нічого не змінилося.
-    deleted: У цій ревізії запису не існує.
-    unparsable: Файли цієї ревізії неможливо прочитати з поточною конфігурацією, тому порівнюється їхній текст.
+    deleted: У цій версії запису не існує.
+    unparsable: Файли цієї версії неможливо прочитати за поточної конфігурації, тому натомість порівнюється їхній текст.
     # Heading of the values that no field of the current configuration holds
-    other_fields: Більше не в конфігурації
-    kept_notice: 'Ці поля додано після цієї ревізії, тому під час її відновлення вони збережуть поточне значення: {$fields}'
-    unconverted_notice: 'Тип цих полів змінився після цієї ревізії, тому під час її відновлення вони збережуть поточне значення: {$fields}'
-    dropped_notice: 'Ці значення зараз не належать жодному полю, тому під час відновлення ревізії їх буде пропущено: {$fields}'
-    confirm_title: Відновити ревізію
-    confirm_message: Відновлення цієї ревізії замінить незбережені зміни, які ви внесли до запису.
-    restored: Ревізію відновлено. Збережіть запис, щоб залишити її.
+    other_fields: Більше немає в конфігурації
+    kept_notice: 'Ці поля додано після цієї версії, тому під час її відновлення вони збережуть поточне значення: {$fields}'
+    unconverted_notice: 'Тип цих полів змінився після цієї версії, тому під час її відновлення вони збережуть поточне значення: {$fields}'
+    dropped_notice: 'Ці значення зараз не належать жодному полю, тому під час відновлення версії їх буде пропущено: {$fields}'
+    confirm_title: Відновити версію
+    confirm_message: Відновлення цієї версії замінить незбережені зміни, які ви внесли до запису.
+    restored: Версію відновлено. Збережіть запис, щоб не втратити її.
 
   # Backlinks panel: shows entries referencing this entry
   backlinks:
@@ -2467,10 +2467,10 @@ entry_sidebar:
     empty: Запитайте модель ШІ про цей запис або попросіть її переглянути чи написати для вас вміст.
     # Suggested messages shown in an empty chat, sent as they are when clicked
     suggestions:
-      summarize: Коротко підсумуйте цей запис.
-      proofread: Вичитайте цей запис.
-      title: Запропонуйте кращу назву для цього запису.
-      description: Напишіть короткий опис цього запису для пошукових систем.
+      summarize: Коротко підсумуй цей запис.
+      proofread: Вичитай цей запис.
+      title: Запропонуй кращий заголовок для цього запису.
+      description: Напиши короткий опис цього запису для пошукових систем.
     message_label: Повідомлення
     placeholder: Запитайте про цей запис
     send: Надіслати
@@ -2480,7 +2480,7 @@ entry_sidebar:
     # edited, e.g. “English”
     entry_context: Цей запис
     entry_context_with_locale: Цей запис ({$locale})
-    include_entry: Поділитися цим записом із моделлю ШІ
+    include_entry: Передавати цей запис моделі ШІ
     select_model: Вибрати модель
     error: Модель ШІ не змогла відповісти.
     # Files attached to a message, which are sent to the AI model along with it
@@ -2507,7 +2507,7 @@ entry_sidebar:
     edits:
       title: Запропоновані зміни
       # Shown while the AI model is writing the changes
-      preparing: Написання змін…
+      preparing: Підготовка змін…
       apply_all: Застосувати все
       apply: Застосувати
       # Shown instead of “Apply” if the field has changed since the change was proposed
@@ -2544,7 +2544,7 @@ entry_sidebar:
 # turned it down for the time being, e.g. as it’s rate limiting requests
 save_progress:
   preparing: 'Підготовка файлів: {$done} з {$total}'
-  committing: 'Збереження на {$service}: {$done} з приблизно {$total} комітів'
+  committing: 'Збереження на {$service}: комітів {$done} з приблизно {$total}'
   retrying: Сервер зайнятий. Очікування перед повторною спробою…
 
 # Entry save error dialog
@@ -2561,14 +2561,14 @@ saving_entry:
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
 save_conflict:
-  title: Запис змінено іншою особою
+  title: Запис змінив хтось інший
   # `{$name}` is the other person’s name, `{$date}` when they made the change
   modified_by: '{$name} змінив(-ла) цей запис {$date}, після того як ви його відкрили.'
   # Shown instead of `modified_by` when the other person isn’t known
   modified: Цей запис було змінено в репозиторії після того, як ви його відкрили.
   deleted: Цей запис було видалено з репозиторію після того, як ви його відкрили.
   # Follows `modified_by` or `modified`
-  overwrite_warning: Якщо зберегти зараз, їхні зміни буде втрачено.
+  overwrite_warning: Якщо зберегти зараз, ці зміни буде втрачено.
   # Follows `deleted`
   recreate_warning: Якщо зберегти зараз, запис буде створено знову.
   # Follows `modified_by`, `modified` or `deleted` for an entry stored in the same file as the other
@@ -2577,10 +2577,10 @@ save_conflict:
   # OK button label
   save_anyway: Усе одно зберегти
   # Error shown when the repository was updated between the check above and the commit itself
-  branch_moved: Під час збереження репозиторій було оновлено іншою особою. Спробуйте ще раз.
+  branch_moved: Під час збереження хтось інший оновив репозиторій. Спробуйте ще раз.
   # Error shown when saving would change an item in a file storing all the entries of a collection,
   # which someone else has changed or moved since it was loaded
-  array_item_changed: Запис, що зберігається в тому самому файлі, було змінено іншою особою. Спробуйте ще раз.
+  array_item_changed: Хтось інший змінив запис, що зберігається в тому самому файлі. Спробуйте ще раз.
   # {$path} is the file path
   array_file_invalid: Файл {$path} неможливо оновити, оскільки він не містить дійсного списку записів.
 
@@ -2661,7 +2661,7 @@ image_analysis:
   title: Згенерувати за допомогою ШІ
   # Button next to the label of a property
   # {$property} is the label of the property, e.g. `Alternative Text`
-  generate: Згенерувати {$property} за допомогою ШІ
+  generate: Згенерувати «{$property}» за допомогою ШІ
   # Button filling in every property that’s still empty
   generate_all: Згенерувати все за допомогою ШІ
   failed: Не вдалося проаналізувати зображення.
@@ -2693,7 +2693,7 @@ asset_metadata:
   # Focal point of an image: the part kept in view when the image is cropped
   focal_point: Фокусна точка
   # Shown below the image in the Edit Metadata dialog
-  focal_point_hint: Клацніть на зображенні, щоб указати частину, яка залишатиметься в кадрі під час обрізання.
+  focal_point_hint: Натисніть на зображення, щоб указати частину, яка залишатиметься в кадрі під час обрізання.
   focal_point_reset: Повернути в центр
   # Position of the focal point, read out by screen readers and shown in the asset info panel
   # {$x} and {$y} are percentages from the left and the top of the image
@@ -2718,7 +2718,7 @@ remove_this_item: Вилучити цей елемент
 move_up: Перемістити вгору
 move_down: Перемістити вниз
 # Menu of a list item or file with the extra reorder actions, shown in a list of 3 or more items
-reorder_options: Параметри порядку
+reorder_options: Параметри зміни порядку
 move_to_top: Перемістити на початок
 move_to_bottom: Перемістити в кінець
 # Opens a dialog asking for the position to move a list item to
@@ -2816,10 +2816,10 @@ relation_field:
   move_unsupported: Ці зміни перемістили б запис ({$name}) в інше розташування, а це можна зробити, лише редагуючи його окремо.
   # Error shown when saving, if someone else has changed an entry edited from the field since. {$name}
   # is the summary of that entry
-  edit_conflict: Запис «{$name}» було змінено іншою особою після того, як ви його редагували. Відкрийте його знову з поля, щоб порівняти свої зміни з останньою версією.
+  edit_conflict: Хтось інший змінив запис «{$name}» після того, як ви його редагували. Відкрийте його знову з поля, щоб порівняти свої зміни з останньою версією.
   # Error shown when saving, if someone else has deleted an entry edited from the field since.
   # {$name} is the summary of that entry
-  edit_deleted: Запис «{$name}» було видалено іншою особою після того, як ви його редагували. Вилучіть його з поля, щоб зберегти запис.
+  edit_deleted: Хтось інший видалив запис «{$name}» після того, як ви його редагували. Вилучіть його з поля, щоб зберегти запис.
   # Accessible label of the menu listing the selected entries that can be edited
   select_entry_to_edit: Виберіть запис для редагування
   # Warning shown in the editor of an entry that has been edited from a Relation field of another
@@ -2828,7 +2828,7 @@ relation_field:
   edited_with_entry: Зміни в цьому записі очікують публікації разом із записом «{$name}». Якщо зберегти його зараз, обидва набори змін буде об’єднано під час публікації того запису, що може не вдатися, якщо вони перетинаються.
   # Warning shown in the dialog when an entry edited from the field has been changed by someone else
   # since. {$name} is the singular label of the collection
-  changed_since_edit: Цей запис ({$name}) було змінено іншою особою після того, як ви його редагували. Ваші зміни показано поверх останньої версії. Перегляньте їх перед оновленням.
+  changed_since_edit: Хтось інший змінив цей запис ({$name}) після того, як ви його редагували. Ваші зміни показано поверх останньої версії. Перегляньте їх перед оновленням.
 
 # Select Assets dialog
 assets_dialog:
@@ -2888,11 +2888,11 @@ assets_dialog:
   retrieve_url: Спробувати отримати
   retrieving_url: Отримання…
   retrieve_url_error:
-    network: Не вдалося отримати файл — ймовірно, тому що його сервер цього не дозволяє. Ви все ще можете вставити URL як є або звантажити файл і завантажити його сюди.
+    network: Не вдалося отримати файл — ймовірно, тому що його сервер цього не дозволяє. Однак ви можете вставити URL як є або звантажити файл і завантажити його сюди.
     http: Сервер повернув помилку. Перевірте URL і спробуйте ще раз або вставте URL як є.
     image_type: URL не веде на зображення.
     file_type: URL веде на вебсторінку, а не на файл.
-    size: Файл перевищує обмеження розміру.
+    size: Файл перевищує максимальний розмір.
     timeout: Сервер відповідав надто довго. Спробуйте пізніше або вставте URL як є.
 
   # Large file warning dialog
@@ -2968,7 +2968,7 @@ editor_components:
 image_properties:
   src: Джерело
   alt: Альтернативний текст
-  title: Назва
+  title: Заголовок
   caption: Підпис
   description: Опис
   credit: Авторство
@@ -2987,7 +2987,7 @@ image_properties:
 
 # SEO field: labels of the properties
 seo_properties:
-  title: Назва
+  title: Заголовок
   description: Опис
   # Image shown when the page is shared on social media
   image: Зображення
@@ -2999,20 +2999,20 @@ seo_properties:
 # SEO field: length of the title or description compared with the recommended range
 seo_length:
   # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
-  count: '{$status} – {$count} із {$min}–{$max} символів'
+  count: '{$status} – символів: {$count} із {$min}–{$max}'
   status:
     empty: Не введено
-    too_short: Закоротко
-    slightly_short: Трохи закоротко
+    too_short: Закороткий
+    slightly_short: Трохи закороткий
     good: Добра довжина
-    slightly_long: Трохи задовго
-    too_long: Задовго
+    slightly_long: Трохи задовгий
+    too_long: Задовгий
 
 # SEO field: preview of a search result
 seo_preview:
   label: Попередній перегляд результату пошуку
   noindex: Цю сторінку приховано від пошукових систем.
-  no_title: Без назви
+  no_title: Без заголовка
   no_description: Без опису
 
 # Key-Value field: column headers and validation
@@ -3076,7 +3076,7 @@ cloud_storage:
     open_library: Відкрити Cloudinary
 
   imagekit:
-    iframe_title: Медіатека ImageKit
+    iframe_title: Медіабібліотека ImageKit
     open_library: Відкрити ImageKit
 
   uploadcare:
@@ -3152,7 +3152,7 @@ config:
     # Don’t localize `private_config` and `.sveltia/config.yml`
     invalid_private_config: Параметр `private_config` недійсний. Це має бути шлях до файлу YAML, TOML або JSON у репозиторії, наприклад `.sveltia/config.yml`.
     # {$path} is the path to the private configuration file; Don’t localize `private_config`
-    private_config_not_found: Приватний файл конфігурації «{$path}» не знайдено. Перевірте параметр `private_config` і те, що у вас є доступ до репозиторію.
+    private_config_not_found: Приватний файл конфігурації «{$path}» не знайдено. Перевірте параметр `private_config` і чи маєте ви доступ до репозиторію.
     # {$path} is the path to the private configuration file
     private_config_parse_failed: Не вдалося розібрати приватний файл конфігурації «{$path}».
     path_outside_root_dir: Шлях «{$path}» веде за межі кореневої теки, де CMS не може переглядати файли.
@@ -3174,7 +3174,7 @@ config:
     # {$option} is `media_folder` or `public_folder` and {$tag} is the template tag from the configuration; Don’t localize the template tags. The curly brackets are escaped with backslashes for MessageFormat 2
     global_folder_template_tag: Параметр `{$option}` містить шаблонний тег `{$tag}`, який можна використовувати лише в параметрі колекції, файлу колекції або поля, де є запис, з якого його можна заповнити.
     # {$replacement} is the configured replacement string; Don’t localize `sanitize_replacement`
-    invalid_sanitize_replacement: Параметр `sanitize_replacement` має значення `{$replacement}`, але воно містить символ, який не можна використовувати в слагу, тому воно не може його замінювати.
+    invalid_sanitize_replacement: Параметр `sanitize_replacement` має значення `{$replacement}`, але воно містить символ, недопустимий у слагу, тому ним не можна замінювати такі символи.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: Параметр `{$option}` має значення `{$url}`, але це має бути абсолютний URL, що починається з `https://` або `http://`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
@@ -3331,7 +3331,7 @@ config:
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: Застарілий параметр `{$prop}` не підтримується в Sveltia CMS. Натомість використовуйте параметр `{$newProp}`.
     # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
-    removed_automatic_deployments: 'Параметр бекенда `automatic_deployments` вилучено в Sveltia CMS 5.0. Натомість використовуйте параметр `skip_ci`. `automatic_deployments: false` відповідає `skip_ci: true`, а `automatic_deployments: true` — `skip_ci: false`.'
+    removed_automatic_deployments: 'Параметр бекенду `automatic_deployments` вилучено в Sveltia CMS 5.0. Натомість використовуйте параметр `skip_ci`. `automatic_deployments: false` відповідає `skip_ci: true`, а `automatic_deployments: true` — `skip_ci: false`.'
     removed_save_all_locales: 'Параметр i18n `save_all_locales` вилучено в Sveltia CMS 5.0. Натомість використовуйте параметр `initial_locales`. `save_all_locales: false` відповідає `initial_locales: all`.'
     removed_omit_default_locale_from_filename: Параметр i18n `omit_default_locale_from_filename` вилучено в Sveltia CMS 5.0. Натомість використовуйте параметр `omit_default_locale_from_file_path`.
     removed_multiple_folders_i18n_root: Структуру i18n `multiple_folders_i18n_root` вилучено в Sveltia CMS 5.0. Натомість використовуйте структуру `multiple_root_folders`, яка має таку саму структуру файлів.
@@ -3480,9 +3480,9 @@ config:
     # Don’t localize `prefix`
     site_library_prefix_template: Параметр `prefix` медіабібліотеки містить шаблонні теги, які підтримуються лише на рівні поля, оскільки на верхньому рівні немає запису, з якого їх можна заповнити.
     # Don’t localize `folders`, `default` and `false`
-    empty_library_folders: Параметр `folders` стандартної медіатеки — порожній список, тому жодна тека репозиторію не пропонується. Щоб вимкнути сховище репозиторію, натомість установіть для `default` значення `false`.
+    empty_library_folders: Параметр `folders` стандартної медіабібліотеки — порожній список, тому жодна тека репозиторію не пропонується. Щоб вимкнути сховище репозиторію, натомість установіть для `default` значення `false`.
     # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
-    invalid_library_folder: Параметр `folders` стандартної медіатеки містить невідому теку `{$key}`. Це має бути `field`, `entry`, `file`, `collection`, `global` або `assets:`, за яким іде назва колекції ресурсів.
+    invalid_library_folder: Параметр `folders` стандартної медіабібліотеки містить невідому теку `{$key}`. Це має бути `field`, `entry`, `file`, `collection`, `global` або `assets:`, за яким іде назва колекції ресурсів.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Параметр `{$prop}` не підтримується в Sveltia CMS. Його буде проігноровано.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
@@ -3496,9 +3496,9 @@ config:
     # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
     ai_provider_endpoint_ignored: Параметри `url`, `apiType`, `reasoningEffortFormat` і `requestHeaders` вбудованого постачальника `{$vendor}` та його моделей у параметрі `ai_providers` ігноруються, тому запити надсилаються до власного API постачальника. Для іншої кінцевої точки, як-от проксі, використовуйте постачальника `customendpoint`.
     # Don’t localize `pattern`, `m` and `s`
-    inline_component_multiline_pattern: Параметр `pattern` цього вбудованого компонента має прапорець `m` або `s` чи збігається з розривами рядків, але вбудований компонент шукається лише в межах абзацу.
+    inline_component_multiline_pattern: Параметр `pattern` цього рядкового компонента має прапорець `m` або `s` чи збігається з розривами рядків, але рядковий компонент шукається лише в межах абзацу.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
-    single_line_block_item: 'Елемент `{$name}` параметра `{$option}` ігнорується, оскільки поле з `multiline: false` може містити лише вбудований вміст.'
+    single_line_block_item: 'Елемент `{$name}` параметра `{$option}` ігнорується, оскільки поле з `multiline: false` може містити лише рядковий вміст.'
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: Параметр `use_ai` недоступний для властивості `{$name}`. Використовуйте його з `alt`, `description` або `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3506,13 +3506,13 @@ config:
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: Встановлено як `picker_utc`, так і новіші параметри часового поясу (`input_timezone` або `output_utc`). Новіші параметри мають пріоритет. Розгляньте можливість видалення `picker_utc` з вашої конфігурації.
     # Don’t localize `localize_format` and `format`
-    localize_format_without_format: Параметр `localize_format` не діє, оскільки поле не має параметра `format`, і його значення зберігається у форматі ISO 8601.
+    localize_format_without_format: Параметр `localize_format` не діє, оскільки поле не має параметра `format` і його значення зберігається у форматі ISO 8601.
     # {$name} is a template tag like `fields.lines.*.price`; Don’t localize `value`, `*` and `sum()`
-    compute_field_wildcard_without_item: Параметр `value` поля Compute посилається на `{$name}`, але поле не перебуває в елементі списку, який позначає `*`, тому значення виявляється порожнім. Лише агрегатна функція, як-от `sum()`, може використовувати всі елементи списку.
+    compute_field_wildcard_without_item: Параметр `value` поля Compute посилається на `{$name}`, але поле не міститься в елементі списку, на який указує `*`, тому значення виявляється порожнім. Лише агрегатна функція, як-от `sum()`, може використовувати всі елементи списку.
     # {$name} is a template tag like `fields.lines.*.amount`; Don’t localize `value`
-    compute_field_self_reference: Параметр `value` поля Compute посилається на саме поле як `{$name}`, тому його значення змінюється під час кожного обчислення й ніколи не встановлюється.
+    compute_field_self_reference: Параметр `value` поля Compute посилається на саме поле як `{$name}`, тому його значення змінюється під час кожного обчислення й ніколи не стабілізується.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
-    compute_field_reference_cycle: Параметр `value` поля Compute посилається на `{$name}` — інше поле Compute, яке посилається назад на це поле прямо або через інші поля, тому їхні значення ніколи не встановлюються.
+    compute_field_reference_cycle: Параметр `value` поля Compute посилається на `{$name}` — інше поле Compute, яке посилається назад на це поле прямо або через інші поля, тому їхні значення ніколи не стабілізуються.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: Параметр `localize_format` має значення `true`, але i18n для колекції не ввімкнено, тому значення записується англійською. Натомість встановіть для параметра код локалі, наприклад `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3534,7 +3534,7 @@ config:
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: Заповнювач `locale` неможливо вилучити зі шляху `file` `{$file}`, тому локаль за замовчуванням залишається в ньому попри параметр i18n `omit_default_locale_from_file_path`. Щоб пропустити локаль, використовуйте заповнювач як повну назву теки, наприклад `\{\{locale\}\}/about.md`, або між назвою файлу та розширенням, наприклад `about.\{\{locale\}\}.md`. Щоб залишити її, встановіть для параметра значення `false` у параметрі `i18n` файлу.
     # Don’t localize `i18n`
-    i18n_not_configured: Параметр `i18n` увімкнено, але i18n не налаштовано на верхньому рівні конфігурації або в колекції, тому параметр не діє.
+    i18n_not_configured: Параметр `i18n` увімкнено, але i18n не налаштовано ні на верхньому рівні конфігурації, ні в колекції, тому параметр не діє.
     # Don’t localize `public_folder` and `media_folder`
     empty_public_folder: Параметр `public_folder` є порожнім рядком, тому для шляхів до ресурсів, що зберігаються в записах, натомість використовується шлях `media_folder`. Вилучіть параметр або встановіть шлях, який потрібно використовувати, наприклад `/images`.
     # {$option} is an option path from the configuration, such as `filter.Regulation`
@@ -3545,12 +3545,12 @@ config:
     default_localized_unknown_locale: Параметр `default_localized` має значення для `{$locale}`, але цієї локалі немає серед локалей колекції, тому значення ніколи не використовується.
 
   # Compatibility link appended to unsupported feature messages
-  compatibility_link: 'Докладніше дивиться у примітках щодо сумісності: {$link}'
+  compatibility_link: 'Докладніше дивіться у примітках щодо сумісності: {$link}'
   # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
   migration_link: 'Подробиці див. у посібнику з міграції: {$link}'
 
   # Console tip shown after config load
-  schema_tip: Для кращого досвіду розробки ви можете перевірити свій файл конфігурації за JSON-схемою Sveltia CMS. Докладніше дивиться {$link}.
+  schema_tip: Для кращого досвіду розробки ви можете перевірити свій файл конфігурації за JSON-схемою Sveltia CMS. Докладніше дивіться {$link}.
 
 # ==============================================================================
 # Configuration Editor
@@ -3569,16 +3569,16 @@ config_editor:
   # Finding the configuration file in the repository
   locating: Пошук файлу конфігурації в репозиторії…
   # {$url} is the URL the configuration file is served at
-  not_found: Файл конфігурації, доступний за адресою {$url}, не знайдено в репозиторії. Введіть його шлях, щоб редагувати його.
+  not_found: Файл конфігурації, доступний за адресою {$url}, не знайдено в репозиторії. Введіть шлях до нього, щоб його редагувати.
   # {$path} is the path entered by the user
   path_not_found: Файлу {$path} не існує.
   file_path: Шлях до файлу
   open_file: Відкрити
   # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
-  aliases: У файлі «{$path}» використовуються псевдоніми YAML, які неможливо зберегти під час збереження тут. Натомість відредагуйте файл у текстовому редакторі.
+  aliases: У файлі «{$path}» використовуються псевдоніми YAML, які буде втрачено, якщо зберегти його тут. Натомість відредагуйте файл у текстовому редакторі.
   invalid: Файл «{$path}» неможливо прочитати як файл конфігурації. Спочатку виправте його в текстовому редакторі.
   load_failed: Не вдалося відкрити «{$path}». Перевірте з’єднання та спробуйте ще раз.
-  mismatch_git: Файл «{$path}» відрізняється від конфігурації, яку віддає сайт, — можливо, тому що якусь зміну ще не розгорнуто. Зміни, які ви внесете тут, зберігаються поверх версії з репозиторію.
+  mismatch_git: Файл «{$path}» відрізняється від конфігурації, яку віддає сайт, — можливо, тому що якусь зміну ще не розгорнуто. Зміни, які ви вносите тут, зберігаються поверх версії з репозиторію.
   mismatch_local: Файл «{$path}» відрізняється від конфігурації, яку віддає сайт. Перед редагуванням переконайтеся, що це правильний файл.
   editing_file: Редагування «{$path}»
   # Tabs of the editor
@@ -3587,9 +3587,9 @@ config_editor:
   singletons: Одиничні
   # Backend tab
   backend: Бекенд
-  backend_warning: Ці параметри визначають, який репозиторій використовує CMS і як виконується вхід. Помилка може позбавити всіх можливості увійти або перенаправити вхід на інший сайт, тому змінюйте їх, лише якщо знаєте, що вони роблять. Для Git-бекенда конфігурація зі зміненими параметрами бекенда використовується лише після того, як сайт почне її віддавати, разом з усіма іншими змінами, збереженими з нею.
-  edit_backend: Редагувати параметри бекенда
-  edit_backend_confirm: Зміна параметрів бекенда може позбавити всіх, зокрема вас, можливості увійти в CMS. Усе одно редагувати їх?
+  backend_warning: Ці параметри визначають, який репозиторій використовує CMS і як виконується вхід. Помилка може позбавити всіх можливості увійти або перенаправити вхід на інший сайт, тому змінюйте їх, лише якщо знаєте, що вони роблять. Для Git-бекенду конфігурація зі зміненими параметрами бекенду використовується лише після того, як сайт почне її віддавати, разом з усіма іншими змінами, збереженими з нею.
+  edit_backend: Редагувати параметри бекенду
+  edit_backend_confirm: Зміна параметрів бекенду може позбавити всіх, зокрема вас, можливості увійти в CMS. Усе одно редагувати їх?
   # Kinds of items in the collection lists
   entry_collection: Колекція записів
   file_collection: Колекція файлів
@@ -3602,12 +3602,12 @@ config_editor:
   default: За замовчуванням
   one_per_line: По одному значенню в рядку
   # Choice of an option that holds options of its own, like a collection’s `i18n`
-  custom: Власне
+  custom: Власні параметри
   # Choice of an option that takes any text, like a collection’s `slug` template
   text: Текст
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: Список
-  no_options: Тут нічого редагувати.
+  no_options: Тут немає чого редагувати.
   no_schema: Параметри не можна редагувати, оскільки ця збірка CMS не містить схеми конфігурації.
   # Tabs of a collection or singleton
   settings: Налаштування
@@ -3633,23 +3633,23 @@ config_editor:
   ungroup_fields: Розгрупувати поля
   ungroup_fields_confirm: Вилучити поля з груп? Групи та їхні параметри буде видалено.
   # {$name} is the field group label or name
-  delete_field_group_confirm: Видалити «{$name}» і її поля? Введені в них значення зберігаються у файлах вмісту.
+  delete_field_group_confirm: Видалити групу «{$name}» разом з її полями? Введені в них значення залишаться у файлах вмісту.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Набір полів
-  fieldset_description: Поля цього набору визначаються на вкладці «Набори полів». Їх зміна застосовується всюди, де включено набір.
+  fieldset_description: Поля цього набору визначаються на вкладці «Набори полів». Зміни в них застосовуються всюди, де включено цей набір.
   fieldset_missing: Цей набір полів не визначено.
   edit_fieldset: Редагувати набір полів
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: Щоб редагувати цей елемент, виберіть його в списку полів.
   # Fieldsets tab
   fieldsets: Набори полів
-  fieldsets_description: Набір полів — це група полів, яку можна включити в будь-яку колекцію чи файл або в поле List, Object чи SEO.
+  fieldsets_description: Набір полів — це сукупність полів, яку можна включити в будь-яку колекцію чи файл або в поле List, Object чи SEO.
   no_fieldsets: Наборів полів немає.
   add_fieldset: Додати набір полів
   rename_fieldset: Перейменувати набір полів
   # {$name} is the fieldset name
   delete_fieldset_confirm: Видалити «{$name}»?
-  delete_used_fieldset_confirm: Видалити «{$name}»? Його поля буде скопійовано в місця, де він включений.
+  delete_used_fieldset_confirm: Видалити набір полів «{$name}»? Його поля буде скопійовано туди, де його включено.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: Що додати
   new_field: Нове поле
@@ -3663,7 +3663,7 @@ config_editor:
   delete_confirm: Видалити «{$name}»? Файли вмісту залишаться в репозиторії.
   delete_divider_confirm: Видалити цей роздільник?
   # {$name} is the field or variable type label or name
-  delete_field_confirm: Видалити «{$name}»? Введені значення зберігаються у файлах вмісту.
+  delete_field_confirm: Видалити «{$name}»? Введені значення залишаться у файлах вмісту.
   # {$name} is the file label or name
   delete_file_confirm: Видалити «{$name}»? Файл вмісту залишиться в репозиторії.
   # Dialog to add a collection, a file of a file collection, or a singleton
@@ -3695,7 +3695,7 @@ config_editor:
   pending: Внесені вами зміни конфігурації CMS використовуються в цьому браузері, доки їх не розгорнуто на сайті.
   discarded: Конфігурацію CMS змінили деінде до розгортання ваших змін, тому ваші зміни більше не використовуються.
   failed: Внесені вами зміни конфігурації CMS містять помилки, тому вони більше не використовуються. Виправте файл конфігурації в репозиторії.
-  waiting: Внесені вами зміни конфігурації CMS стосуються параметрів бекенда, тому вони почнуть діяти після розгортання на сайті.
+  waiting: Внесені вами зміни конфігурації CMS стосуються параметрів бекенду, тому вони почнуть діяти після розгортання на сайті.
 
 # ==============================================================================
 # Local Workflow
@@ -3867,9 +3867,9 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: Запис було змінено після того, як ви його відкрили. Перезавантажте сторінку, щоб переглянути останню версію перед публікацією.
-  review_on_x: Переглянути на {$service}
+  review_on_x: Перевірити на {$service}
   from_fork: З форку
-  fork_entry_editable: Цей запис походить із запиту на злиття учасника, відкритого з «{$fork}». Ваші зміни зберігаються в його гілці. Перегляньте та злийте запит на злиття в Git-сервісі.
+  fork_entry_editable: Цей запис походить із запиту на злиття учасника, відкритого з «{$fork}». Ваші зміни зберігаються в його гілці. Перевірте й прийміть запит на злиття в Git-сервісі.
   fork_entry_locked: Цей запис походить із запиту на злиття учасника, відкритого з «{$fork}». Учасник не дозволяє супровідникам редагувати його, тому тут його можна лише переглядати.
   fork_not_editable: Учасник не дозволяє супровідникам редагувати цей запит на злиття.
   fork_entry_gone: Запит на злиття учасника більше не відкритий, тому зміни неможливо в нього зберегти.
@@ -4005,13 +4005,13 @@ prefs:
     # Picker of the AI model used for the SEO field
     seo:
       title: Модель за замовчуванням для SEO
-      hint: Модель ШІ, яка пише назву та опис поля SEO на основі назви й тексту запису, коли ви натискаєте кнопку генерації.
+      hint: Модель ШІ, яка пише заголовок і опис поля SEO на основі заголовка й тексту запису, коли ви натискаєте кнопку генерації.
       select_model: Вибрати модель
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
-      description: Зареєструйтеся в <a {$homeHref}>{$service}</a> та введіть тут <a {$apiKeyHref}>свій ключ API</a>, щоб генерувати назву й опис поля SEO.
+      description: Зареєструйтеся в <a {$homeHref}>{$service}</a> та введіть тут <a {$apiKeyHref}>свій ключ API</a>, щоб генерувати заголовок і опис поля SEO.
       # {$service} is the AI service name, which is configured by the site administrator
-      description_custom: Введіть тут свій ключ API {$service}, щоб генерувати назву й опис поля SEO.
+      description_custom: Введіть тут свій ключ API {$service}, щоб генерувати заголовок і опис поля SEO.
 
   # Internationalization panel
   i18n:
@@ -4113,7 +4113,7 @@ prefs:
       switch_label: Увімкнути режим розробника
     local_git:
       title: Коміти Git
-      description: Фіксуйте зміни в поточній гілці вашого локального репозиторію щоразу, коли ви їх зберігаєте, як це робить CMS під час роботи з віддаленим репозиторієм. Потім ви можете переглянути й надіслати коміти звичними інструментами Git.
+      description: Фіксувати зміни в поточній гілці локального репозиторію щоразу, коли ви їх зберігаєте, як це робить CMS під час роботи з віддаленим репозиторієм. Потім ви зможете переглянути й надіслати коміти звичними інструментами Git.
       switch_label: Фіксувати зміни в Git
       checking: Перевірка репозиторію…
       # {$branch} is the branch name, {$name} and {$email} are the commit author’s name and email address
@@ -4130,7 +4130,7 @@ prefs:
         removed: URL хука видалено.
       # Authorization header input
       auth:
-        field_label: Заголовок авторизації (напр., Bearer <token>) (необов'язково)
+        field_label: Заголовок авторизації (напр., Bearer <token>) (необов’язково)
         saved: Заголовок авторизації збережено.
         removed: Заголовок авторизації видалено.
 
