@@ -1470,8 +1470,8 @@
  * icon](https://fontsource.org/fonts/material-symbols-outlined/glyphs) shown on the menu button in
  * place of the label.
  * @property {string[]} items Names of the buttons and editor components in the menu: `bold`,
- * `italic`, `underline`, `strikethrough`, `code`, `link`, `image`, `table`, `hr` and custom
- * component names.
+ * `italic`, `underline`, `strikethrough`, `code`, `link`, `math` (the Insert Equation button of the
+ * `math` option), `image`, `table`, `hr`, `more` and custom component names.
  * @see https://sveltiacms.app/docs/fields/richtext#toolbar-menus
  */
 
@@ -1485,6 +1485,9 @@
  * details.
  * @property {boolean} [minimal] Whether to make the editor compact: it starts with the height of a
  * single line and stops growing at 240 pixels, making the content scrollable. Default: `false`.
+ * @property {boolean} [math] Whether the content can have TeX equations, written as `$…$` within
+ * a line and `$$…$$` on their own lines. The editor keeps them as written, and the preview renders
+ * them. Default: `false`. It has no effect on the HTML output format.
  * @property {boolean} [multiline] Whether the content can span multiple paragraphs and lines.
  * Default: `true`. With `false`, the editor keeps the content in a single paragraph, which suits a
  * title or caption with inline formatting: the Enter key doesn’t start a new line, and the

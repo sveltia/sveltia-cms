@@ -43,6 +43,14 @@ describe('getToolbarMenuItemKey()', () => {
     expect(getToolbarMenuItemKey('x-note')).toBe('x-note');
   });
 
+  test('gives a custom component precedence over the Insert Equation button', () => {
+    expect(getToolbarMenuItemKey('math')).toBe('math');
+
+    customComponentRegistry.set('math', /** @type {any} */ ({}));
+
+    expect(getToolbarMenuItemKey('math')).toBe('x-math');
+  });
+
   test('rejects an item that can’t be placed in a menu', () => {
     expect(getToolbarMenuItemKey('code-block')).toBeUndefined();
     expect(getToolbarMenuItemKey('horizontal-rule')).toBeUndefined();

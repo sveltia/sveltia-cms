@@ -18,7 +18,10 @@ import {
   getImageTitle,
   IMAGE_OR_LINKED_IMAGE_REGEX,
 } from '$lib/services/contents/fields/rich-text/constants';
+import { findMathRanges, maskEquations } from '$lib/services/contents/fields/rich-text/math';
 import { convertSyntaxToMarkdown } from '$lib/services/contents/fields/rich-text/previews/custom-syntax';
+import { hashString } from '$lib/services/contents/fields/rich-text/previews/hash';
+import { addMathPreviews } from '$lib/services/contents/fields/rich-text/previews/math';
 import {
   getCodeRanges,
   isWithinHTMLBlock,
@@ -88,23 +91,6 @@ export const CONTAINER_QUERY_SELECTOR = '[data-rich-text-preview]';
  * `MutationObserver` to identify where to render React element previews.
  */
 export const COMPONENT_QUERY_SELECTOR = 'span[data-component-key]';
-
-/**
- * A simple FNV-1a 32-bit hash of a string, returned as a hex string. Used to produce stable, short,
- * attribute-safe keys from matched component text.
- * @param {string} str The string to hash.
- * @returns {string} Lowercase hex hash string.
- */
-const hashString = (str) => {
-  /* eslint-disable no-bitwise */
-  const hash = Array.from(str).reduce(
-    (h, ch) => (((h ^ ch.charCodeAt(0)) >>> 0) * 0x01000193) >>> 0,
-    0x811c9dc5,
-  );
-  /* eslint-enable no-bitwise */
-
-  return hash.toString(16);
-};
 
 /**
  * Regular expression to find the title at the end of the link of a linked image, in double quotes,
@@ -265,14 +251,16 @@ const findMatches = (string, def) => {
  * substituted string. This makes the result independent of the component registration order.
  * @param {string} string String to search.
  * @param {ResolvedEditorComponentDefinition[]} componentDefs Component definitions.
- * @param {PreviewRegion[]} [regions] Regions of the string previews substituted on the previous
- * pass, if any. On a later pass, only a match within one of these regions that comes from a
- * field value is kept; the rest of the string has already been scanned.
+ * @param {object} [options] Options.
+ * @param {PreviewRegion[]} [options.regions] Regions of the string previews substituted on the
+ * previous pass, if any. On a later pass, only a match within one of these regions that comes from
+ * a field value is kept; the rest of the string has already been scanned.
+ * @param {TextRange[]} [options.mathRanges] Ranges of the equations, within which no match starts.
  * @returns {ComponentMatch[]} Non-overlapping matches sorted by position. A match starting within a
  * code span or fenced code block is left out, as the syntax is literal text there; one starting
  * with the code, e.g. a component made of a fenced code block, is kept.
  */
-const findOutermostMatches = (string, componentDefs, regions) => {
+const findOutermostMatches = (string, componentDefs, { regions, mathRanges = [] } = {}) => {
   /** @type {ComponentMatch[]} */
   const candidates = [];
   const codeRanges = getCodeRanges(string);
@@ -299,6 +287,8 @@ const findOutermostMatches = (string, componentDefs, regions) => {
       if (
         match[0] &&
         !isWithinRanges(match.index, codeRanges) &&
+        // The editor hides equations from the components
+        !isWithinRanges(match.index, mathRanges) &&
         (!regions || isMatchWithinPreviewValues(candidate, regions))
       ) {
         candidates.push(candidate);
@@ -662,6 +652,7 @@ const convertSyntax = (markdown, syntax, excludedRanges) =>
  * @param {CmsEditorSyntax} [options.syntax] Syntax of the value, like MDX, which is converted to
  * Markdown, except the source of the components. See {@link convertSyntaxToMarkdown}, and
  * the `convertToMarkdown` function of the syntax, if any.
+ * @param {boolean} [options.math] Whether to render the equations; see {@link addMathPreviews}.
  * @returns {{
  * markdown: string,
  * previewMap: Map<string, ComponentPreview>,
@@ -673,7 +664,7 @@ const convertSyntax = (markdown, syntax, excludedRanges) =>
 export const buildMarkdownWithPreviews = (
   currentValue,
   componentDefs,
-  { previousPreviewMap, getAsset = getNoAsset, format = 'markdown', syntax } = {},
+  { previousPreviewMap, getAsset = getNoAsset, format = 'markdown', syntax, math = false } = {},
 ) => {
   if (format === 'html') {
     return buildHTMLWithPreviews(currentValue ?? '', componentDefs, previousPreviewMap, getAsset);
@@ -683,18 +674,28 @@ export const buildMarkdownWithPreviews = (
   const { previewMap, assetMap } = context;
   // A component written as a tag is only for the syntax of the tag
   const availableDefs = componentDefs.filter((def) => supportsSyntax(def, syntax));
+  // Equations are only looked for with the `math` option
+  const findMath = math ? findMathRanges : () => [];
 
-  const value = syntax
-    ? convertSyntax(
-        currentValue ?? '',
-        syntax,
-        findOutermostMatches(currentValue ?? '', availableDefs).map(({ index, end }) => [
-          index,
-          end,
-        ]),
-      )
-    : (currentValue ?? '');
+  /**
+   * Convert the value with a syntax to Markdown, leaving the components and the equations as is.
+   * @param {string} source Value.
+   * @param {CmsEditorSyntax} valueSyntax Syntax.
+   * @returns {string} Markdown.
+   */
+  const convertValue = (source, valueSyntax) => {
+    const mathRanges = findMath(source, { syntax: valueSyntax });
+    // TeX like `a <b` would stop the conversion, so the equations are hidden from it
+    const { masked, restore } = maskEquations(source, mathRanges);
 
+    const componentRanges = findOutermostMatches(source, availableDefs, { mathRanges }).map(
+      ({ index, end }) => /** @type {TextRange} */ ([index, end]),
+    );
+
+    return restore(convertSyntax(masked, valueSyntax, componentRanges));
+  };
+
+  const value = syntax ? convertValue(currentValue ?? '', syntax) : (currentValue ?? '');
   const codeRanges = getCodeRanges(value);
   // The Markdown of the built-in image components is left to Marked. Their previews are `<img>`
   // HTML, which would show as text within code, and start an HTML block that leaves the following
@@ -711,9 +712,10 @@ export const buildMarkdownWithPreviews = (
 
   for (let pass = 0; pass < MAX_SUBSTITUTION_PASSES && defs.length; pass += 1) {
     // The MDX form of the More Tag is only text in Markdown
-    const matches = findOutermostMatches(string, defs, regions).filter(
-      ({ def, match }) => !!syntax?.moreTag || !(def.divider && isMdxMoreTag(match[0])),
-    );
+    const matches = findOutermostMatches(string, defs, {
+      regions,
+      mathRanges: findMath(string),
+    }).filter(({ def, match }) => !!syntax?.moreTag || !(def.divider && isMdxMoreTag(match[0])));
 
     if (!matches.length) {
       break;
@@ -730,5 +732,8 @@ export const buildMarkdownWithPreviews = (
     }
   }
 
-  return { markdown: string, previewMap, assetMap };
+  // After the components, whose fields can have equations of their own
+  const markdown = math ? addMathPreviews(string, { previewMap, previousPreviewMap }) : string;
+
+  return { markdown, previewMap, assetMap };
 };

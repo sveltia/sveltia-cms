@@ -36,8 +36,12 @@ export const getToolbarMenuItemKey = (name) => {
 
   const customName = getCustomComponentName(name);
 
-  // Unlike a button, the built-in More Tag component gives way to a custom one of the same name
-  if (TOOLBAR_MENU_ITEMS.includes(name) && !(name === MORE_COMPONENT_ID && customName)) {
+  // Unlike other buttons, the built-in More Tag component and the Insert Equation button give way
+  // to a custom component of the same name
+  if (
+    TOOLBAR_MENU_ITEMS.includes(name) &&
+    !([MORE_COMPONENT_ID, 'math'].includes(name) && customName)
+  ) {
     return name;
   }
 

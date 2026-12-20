@@ -176,6 +176,15 @@ describe('getToolbarMenus()', () => {
     ]);
   });
 
+  test('keeps `math`, the Insert Equation button', () => {
+    expect(
+      getToolbarMenus({
+        fieldConfig: { ...fieldConfig, toolbar_menus: [{ label: 'More', items: ['math'] }] },
+        componentNames: [],
+      })[0].items,
+    ).toEqual(['math']);
+  });
+
   test('keeps `image` when the image component is not enabled', () => {
     expect(
       getToolbarMenus({

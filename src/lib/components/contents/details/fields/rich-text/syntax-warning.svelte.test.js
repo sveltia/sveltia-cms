@@ -83,4 +83,14 @@ describe('SyntaxWarning', () => {
       .element(page.getByRole('alert'))
       .toMatchTextContent(/{% note %}.* tag on line.* 3/);
   });
+
+  test('doesn’t read an equation as syntax', async () => {
+    const props = $state({ value: '$a <b$', syntax: mdxSyntax, math: false });
+
+    await render(SyntaxWarning, props);
+    await expect.element(page.getByRole('alert')).toBeVisible();
+
+    props.math = true;
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+  });
 });

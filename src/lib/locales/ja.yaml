@@ -53,6 +53,17 @@ insert: 挿入
 restore: 復元
 discard: 破棄
 
+# Rich text editor equation dialog
+insert_equation: 数式を挿入
+edit_equation: 数式を編集
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: 表示方法
+equation_inline: 行内
+equation_block: ブロック
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: 'ドル記号で囲んで記述できません。`$` が含まれていないか確認してください。`$` は `\\$` と記述します。'
+
 # ==============================================================================
 # Common UI Elements
 # ==============================================================================
@@ -3237,6 +3248,8 @@ config:
     toolbar_menu_item_duplicate: '`toolbar_menus` オプションで `{$name}` 項目が複数回指定されているため、最初のものだけが使われます。'
     # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
     toolbar_menu_item_disabled: '`toolbar_menus` オプションの `{$name}` 項目は、`buttons` または `editor_components` オプションで有効化されていないため表示されません。'
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: '`toolbar_menus` オプションの `math` 項目は、`math` オプションが有効でないため表示されません。'
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: '`use_ai` オプションは `{$name}` プロパティでは利用できません。`alt`、`description`、`focus` で使用してください。'
     # RichText field: `image_fields` option given along with the options it replaces

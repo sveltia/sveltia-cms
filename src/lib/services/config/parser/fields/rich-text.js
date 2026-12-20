@@ -133,6 +133,7 @@ const checkToolbarMenus = ({ config, context, collectors }) => {
 
   const {
     toolbar_menus: menus = defaults?.toolbar_menus,
+    math = defaults?.math,
     buttons = defaults?.buttons ?? DEFAULT_BUTTONS,
     editor_components: editorComponents = getDefaultEditorComponentNames(defaults),
   } = /** @type {MarkdownField | RichTextField} */ (config);
@@ -175,6 +176,15 @@ const checkToolbarMenus = ({ config, context, collectors }) => {
       }
 
       listed.add(key);
+
+      // The Insert Equation button comes with the `math` option
+      if (key === 'math') {
+        if (isFieldOption && !math) {
+          warn('toolbar_menu_math_disabled', name);
+        }
+
+        return;
+      }
 
       // The name without the `x-` prefix, as `editor_components` takes either
       const target = getCustomComponentName(key) ?? key;

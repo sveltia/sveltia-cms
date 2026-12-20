@@ -246,6 +246,37 @@ describe('parseRichTextFieldConfig with `toolbar_menus`', () => {
     expect(addMessage).not.toHaveBeenCalled();
   });
 
+  test('warns about the `math` item of a field without the `math` option', () => {
+    const toolbarMenus = [{ label: 'A', items: ['math'] }];
+
+    parseRichTextFieldConfig({
+      config: /** @type {any} */ ({
+        name: 'body',
+        widget: 'richtext',
+        toolbar_menus: toolbarMenus,
+      }),
+      context,
+      collectors,
+    });
+
+    expect(getReported()).toEqual(['toolbar_menu_math_disabled:math']);
+  });
+
+  test('accepts the `math` item with the `math` option', () => {
+    parseRichTextFieldConfig({
+      config: /** @type {any} */ ({
+        name: 'body',
+        widget: 'richtext',
+        math: true,
+        toolbar_menus: [{ label: 'A', items: ['math'] }],
+      }),
+      context,
+      collectors,
+    });
+
+    expect(addMessage).not.toHaveBeenCalled();
+  });
+
   test('reports the items as disabled when their option is left empty', () => {
     /** @type {any} */
     const config = {

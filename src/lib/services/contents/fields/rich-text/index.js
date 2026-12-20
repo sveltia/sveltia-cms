@@ -138,7 +138,7 @@ export const BUILTIN_COMPONENTS = ['code-block', 'image'];
  * and so does `code-block`, which is one of them.
  * @type {string[]}
  */
-export const TOOLBAR_MENU_ITEMS = [...INLINE_BUTTONS, 'image', 'table', 'hr', 'more'];
+export const TOOLBAR_MENU_ITEMS = [...INLINE_BUTTONS, 'math', 'image', 'table', 'hr', 'more'];
 
 /**
  * Get the format of the given field’s value, falling back to the `field_defaults.richtext` option.

@@ -92,6 +92,7 @@
     "sanitize-filename": "^1.6.5",
     "smol-toml": "^1.9.1",
     "svgo": "^4.1.0",
+    "temml": "^0.14.1",
     "terra-draw": "^1.41.0",
     "turndown": "^7.2.5",
     "yaml": "^2.9.1"

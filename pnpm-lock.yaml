@@ -112,6 +112,9 @@ importers:
       svgo:
         specifier: ^4.1.0
         version: 4.1.0
+      temml:
+        specifier: ^0.14.1
+        version: 0.14.1
       terra-draw:
         specifier: ^1.41.0
         version: 1.41.0
@@ -3608,6 +3611,10 @@ packages:
   tapable@2.3.6:
     resolution: {integrity: sha512-PLvwBVHOkT+I3o03s88ZTNf9xid1+7kS5qGKxIXUsC8iEfpmvRYCzptLiajDcpbS8tVmMUlAFQk9NdgF1UUQWA==}
     engines: {node: '>=6'}
+
+  temml@0.14.1:
+    resolution: {integrity: sha512-g4mi74qfAvLPLxI6QRnIIxOVhy3q7cZPMrXFWyh0JOVM47yYWpz5zd7n+Sk+aPDEue/t9rvSnxSW7KKvYPJHRg==}
+    engines: {node: '>=18.13.0'}
 
   terra-draw@1.41.0:
     resolution: {integrity: sha512-HdL+yqMPMumcyNmaRAOwsjzrF+LTC4mxZ36YV4/5iEXXKVpp3aiQfAJpHbvSvQXDnZvG8a9EDkV4lUfAk2txSQ==}
@@ -7495,6 +7502,8 @@ snapshots:
       sax: 1.6.1
 
   tapable@2.3.6: {}
+
+  temml@0.14.1: {}
 
   terra-draw@1.41.0: {}
 

@@ -8,6 +8,8 @@
   import { _ } from '@sveltia/i18n';
   import { Alert, findSyntaxIssue } from '@sveltia/ui';
 
+  import { findMathRanges, maskEquations } from '$lib/services/contents/fields/rich-text/math';
+
   /**
    * @import { TextEditorSyntax } from '@sveltia/ui';
    */
@@ -16,10 +18,11 @@
    * @typedef {object} Props
    * @property {string} value Value written in the syntax.
    * @property {TextEditorSyntax} syntax Syntax.
+   * @property {boolean} [math] Whether the value can have equations, which are not checked.
    */
 
   /** @type {Props} */
-  let { value, syntax } = $props();
+  let { value, syntax, math = false } = $props();
 
   /** @type {ReturnType<typeof findSyntaxIssue>} */
   let issue = $state.raw();
@@ -28,9 +31,12 @@
   $effect(() => {
     const currentValue = value;
     const currentSyntax = syntax;
+    const hasMath = math;
 
     const timeout = window.setTimeout(() => {
-      issue = findSyntaxIssue(currentValue, currentSyntax);
+      const ranges = hasMath ? findMathRanges(currentValue, { syntax: currentSyntax }) : [];
+
+      issue = findSyntaxIssue(maskEquations(currentValue, ranges).masked, currentSyntax);
     }, 500);
 
     return () => {

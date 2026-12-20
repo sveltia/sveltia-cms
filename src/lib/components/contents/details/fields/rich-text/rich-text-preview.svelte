@@ -18,6 +18,7 @@
   import { onMount, tick } from 'svelte';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
+  import MathStyles from '$lib/components/contents/details/fields/rich-text/math-styles.svelte';
   import { waitForAssetURL } from '$lib/services/api/asset-proxy';
   import { createGetAsset } from '$lib/services/api/preview-data';
   import { createReactRoot, loadReactDom, reactDomLoaded } from '$lib/services/api/react-dom';
@@ -25,6 +26,7 @@
   import { cmsConfig } from '$lib/services/config';
   import { getEntryDraftContext, latestDraft } from '$lib/services/contents/draft/state.svelte';
   import { getValueFormat } from '$lib/services/contents/fields/rich-text';
+  import { hasMathOption } from '$lib/services/contents/fields/rich-text/math';
   import { getEditorComponentDefs } from '$lib/services/contents/fields/rich-text/options';
   import {
     getFencedCodeLanguages,
@@ -144,6 +146,7 @@
   const format = $derived(getValueFormat(fieldConfig));
   const isHTML = $derived(format === 'html');
   const syntax = $derived(getFieldSyntax({ fieldConfig, keyPath, draft: entryDraft?.current }));
+  const math = $derived(hasMathOption(fieldConfig));
   const componentDefs = $derived(getEditorComponentDefs(fieldConfig));
   const componentNames = $derived(componentDefs.map(({ id }) => id));
   /**
@@ -181,6 +184,7 @@
       getAsset,
       format,
       syntax,
+      math,
     });
 
     previewMap = newMap;
@@ -493,6 +497,10 @@
 </script>
 
 <div role="none" data-rich-text-preview bind:this={container}>
+  <!-- Styles are only needed with an equation, whose placeholder has such a key -->
+  {#if markdown.includes('data-component-key="math-')}
+    <MathStyles trigger={markdown} />
+  {/if}
   {#if observerReady && markdown}
     {#each keyedBlocks as { key, block } (key)}
       {@html parseMarkdown(block)}

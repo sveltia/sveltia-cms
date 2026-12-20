@@ -138,6 +138,22 @@ describe('RichTextEditor', () => {
     await expect.element(page.getByRole('menuitemcheckbox', { name: 'Code' })).toBeVisible();
   });
 
+  test('opens the equation dialog from a toolbar menu', async () => {
+    await renderEditor('Some text.', {
+      math: true,
+      toolbar_menus: [{ label: 'More', items: ['math'] }],
+    });
+
+    await expect
+      .element(page.getByRole('button', { name: 'Insert Equation' }))
+      .not.toBeInTheDocument();
+
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Insert Equation' }).click();
+
+    await expect.element(page.getByRole('dialog', { name: 'Insert Equation' })).toBeVisible();
+  });
+
   test('opens the Select Image dialog from a toolbar menu', async () => {
     await initPostsConfig();
     await renderEditor('Some text.', {
@@ -281,6 +297,36 @@ describe('RichTextEditor', () => {
     await page.getByRole('button', { name: 'Link' }).click();
     await expect.element(page.getByRole('textbox', { name: 'URL' })).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
+  });
+
+  test('keeps the equations of a field with the `math` option as written', async () => {
+    const { props } = await renderEditor('Let $a_1 * b_2$ be', { math: true });
+    const editor = page.getByRole('textbox');
+
+    await expect.element(editor).toMatchTextContent('$a_1 * b_2$');
+    await editor.click();
+    await userEvent.keyboard('{End}!');
+
+    await expect.poll(() => props.currentValue).toBe('Let $a_1 * b_2$ be!');
+  });
+
+  test('writes and changes equations in a dialog', async () => {
+    const { props } = await renderEditor('Let', { math: true });
+    const editor = page.getByRole('textbox');
+    const tex = page.getByRole('textbox', { name: 'TeX' });
+
+    await editor.click();
+    await userEvent.keyboard('{End} ');
+    await page.getByRole('button', { name: 'Insert Equation' }).click();
+    await tex.fill('x^2');
+    await page.getByRole('button', { name: 'Insert', exact: true }).click();
+    await expect.poll(() => props.currentValue).toBe('Let $x^2$');
+
+    await userEvent.click(editor.element().querySelector('.syntax-node'));
+    await expect.element(tex).toHaveValue('x^2');
+    await tex.fill('y');
+    await page.getByRole('button', { name: 'Update' }).click();
+    await expect.poll(() => props.currentValue).toBe('Let $y$');
   });
 
   test('stores the edited content as Markdown', async () => {

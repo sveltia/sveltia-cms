@@ -12,6 +12,7 @@
   import SelectAssetsDialog from '$lib/components/assets/browser/select-assets-dialog.svelte';
   import SelectionFeedbackDialogs from '$lib/components/contents/details/fields/file/selection-feedback-dialogs.svelte';
   import { EditorComponent } from '$lib/components/contents/details/fields/rich-text/custom-node-features';
+  import EquationDialog from '$lib/components/contents/details/fields/rich-text/equation-dialog.svelte';
   import SyntaxWarning from '$lib/components/contents/details/fields/rich-text/syntax-warning.svelte';
   import { cmsConfig } from '$lib/services/config';
   import { getDraftEntryLocation } from '$lib/services/contents/draft/save/entry-path';
@@ -38,6 +39,7 @@
     getLinkSuggestions,
     hasLinkablePages,
   } from '$lib/services/contents/fields/rich-text/link-suggestions';
+  import { hasMathOption } from '$lib/services/contents/fields/rich-text/math';
   import {
     getAvailableComponentDefs,
     getEditorComponentNames,
@@ -53,7 +55,7 @@
   import { syncValues, watch } from '$lib/services/utils/state.svelte';
 
   /**
-   * @import { LinkSuggestion, TextEditorComponent } from '@sveltia/ui';
+   * @import { LinkSuggestion, TextEditorComponent, TextEditorMathRequest } from '@sveltia/ui';
    * @import {
    * ImageInsertionOptions,
    * } from '$lib/services/contents/fields/rich-text/image-insertion.svelte';
@@ -311,6 +313,17 @@
   // once it has been processed, which can take a while, e.g. converting a large HEIC photo, so a
   // save or a locale switch has to wait for that as well
   trackPendingWhile(() => pending || imageInsertion.processing);
+
+  const math = $derived(hasMathOption(fieldConfig, rootFieldConfig));
+  /** @type {EquationDialog | undefined} */
+  let equationDialog = $state();
+
+  /**
+   * Let the user write or change an equation.
+   * @param {TextEditorMathRequest} request Request from the editor.
+   * @returns {Promise<string | undefined>} New source.
+   */
+  const editMath = async (request) => equationDialog?.edit(request);
 </script>
 
 <div role="none" class="wrapper" bind:this={wrapper}>
@@ -332,6 +345,8 @@
         components={imageInsertion.editorComponents}
         {useEmojiAutocomplete}
         {useMarkdownShortcuts}
+        {math}
+        editMath={math ? editMath : undefined}
         getLinkSuggestions={hasLinkablePages(cmsConfig.current) ? suggestLinks : undefined}
         {minimal}
         {multiline}
@@ -359,8 +374,12 @@
   {/await}
 </div>
 
+{#if math && !readonly}
+  <EquationDialog bind:this={equationDialog} />
+{/if}
+
 {#if syntax && !readonly}
-  <SyntaxWarning value={inputValue} {syntax} />
+  <SyntaxWarning value={inputValue} {syntax} {math} />
 {/if}
 
 {#if srcFieldConfig}

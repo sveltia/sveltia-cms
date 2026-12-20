@@ -1407,3 +1407,51 @@ describe('buildMarkdownWithPreviews() with the More Tag', () => {
     expect(markdown).toBe(expected);
   });
 });
+
+describe('buildMarkdownWithPreviews() with `math`', () => {
+  const component = /** @type {any} */ ({
+    id: 'variable',
+    pattern: /\{\{(\w+)\}\}/,
+    fields: [],
+    fromBlock: () => ({}),
+    toPreview: () => '<b>var</b>',
+  });
+
+  it('matches no component inside an equation', () => {
+    const value = '$e^{{x}}$ and {{y}}';
+
+    expect(buildMarkdownWithPreviews(value, [component]).markdown).not.toContain('{{x}}');
+
+    const { markdown, previewMap } = buildMarkdownWithPreviews(value, [component], { math: true });
+
+    expect(previewMap.size).toBe(2);
+    expect(markdown).not.toContain('{{y}}');
+    expect(markdown).not.toContain('$e^');
+  });
+
+  it('keeps an equation out of the syntax of the value', () => {
+    const value = '$e^{x}$ and {y}';
+
+    const { markdown, previewMap } = buildMarkdownWithPreviews(value, [], {
+      syntax: mdxEditorSyntax,
+      math: true,
+    });
+
+    expect(previewMap.size).toBe(1);
+    expect([...previewMap.values()][0].textContent).toContain('x');
+    expect(markdown).toContain('data-component-key="math-');
+    expect(markdown).toContain('<code>');
+  });
+
+  it('converts the syntax after an equation with `<` in it', () => {
+    const value = '$a <b$\n\n{/* note */}\n\n<Callout>\ny\n</Callout>';
+
+    const { markdown } = buildMarkdownWithPreviews(value, [], {
+      syntax: mdxEditorSyntax,
+      math: true,
+    });
+
+    expect(markdown).not.toContain('note');
+    expect(markdown).not.toContain('<Callout>');
+  });
+});

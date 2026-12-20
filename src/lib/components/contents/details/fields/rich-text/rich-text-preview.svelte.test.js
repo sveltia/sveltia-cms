@@ -118,6 +118,27 @@ describe('RichTextPreview', () => {
     expect([...preview.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['a', 'b']);
   });
 
+  test('renders the equations of a field with the `math` option', async () => {
+    const preview = await renderPreview('Let $a_1 * b_2$ be\n\n$$\n\\sum_{i=1} i\n$$', {
+      math: true,
+    });
+
+    await expect.poll(() => preview.querySelectorAll('math').length).toBe(2);
+    expect(preview.querySelector('math.tml-display')).not.toBeNull();
+    expect(preview.querySelector('em')).toBeNull();
+    // The font comes with the styles, as a site doesn’t have it
+    await expect
+      .poll(() => preview.querySelector('style')?.textContent)
+      .toContain('url(data:font/woff2;base64,');
+  });
+
+  test('leaves dollar signs as is without the `math` option', async () => {
+    const preview = await renderPreview('Let $x$ be');
+
+    await expect.poll(() => preview.querySelector('p')?.textContent).toBe('Let $x$ be');
+    expect(preview.querySelector('math')).toBeNull();
+  });
+
   test('sanitizes the HTML unless configured otherwise', async () => {
     const markdown = '<p onclick="alert(1)">Hi</p>\n\n<script>alert(1)</script>';
     const sanitized = await renderPreview(markdown);

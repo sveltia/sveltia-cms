@@ -113,6 +113,11 @@ export const getToolbarMenus = ({ fieldConfig, componentNames }) => {
       return BUTTON_NAME_MAP[/** @type {keyof typeof BUTTON_NAME_MAP} */ (name)];
     }
 
+    // The Insert Equation button, which Sveltia UI adds with the `math` option
+    if (getToolbarMenuItemKey(name) === 'math') {
+      return name;
+    }
+
     const componentName = name === 'image' ? (imageComponentName ?? name) : name;
 
     // The names left by the filter below are all of known components
