@@ -2,6 +2,7 @@
   import { _ } from '@sveltia/i18n';
   import { Dialog, Table, TableCell, TableRow } from '@sveltia/ui';
 
+  import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
   import { env } from '$lib/services/user/env.svelte';
 
   /**
@@ -18,7 +19,7 @@
     { feature: 'view_asset_library', keys: 'Alt+2' },
     { feature: 'search', keys: 'Accel+F' },
     { feature: 'create_entry', keys: 'Accel+E' },
-    { feature: 'save_entry', keys: 'Accel+S' },
+    { feature: 'save_entry', keys: SAVE_SHORTCUT },
     { feature: 'cancel_editing', keys: 'Escape' },
   ];
 </script>

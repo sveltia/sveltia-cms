@@ -10,6 +10,7 @@
 
   import Stage from '$lib/components/assets/shared/image-editor/stage.svelte';
   import Toolbar from '$lib/components/assets/shared/image-editor/toolbar.svelte';
+  import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
   import { createImageEditor } from '$lib/services/assets/image-editor/editor.svelte';
   import { loadEditableImage, renderEditedImage } from '$lib/services/assets/image-editor/file';
   import { createImageViewport, MAX_ZOOM } from '$lib/services/assets/image-editor/viewport.svelte';
@@ -135,7 +136,7 @@
   bind:open
   focusInput={false}
   okLabel={_('save')}
-  okShortcuts="Accel+S"
+  okShortcuts={SAVE_SHORTCUT}
   okDisabled={!image || !editor.modified}
   onBeforeOk={render}
   onOk={() => {

@@ -6,6 +6,7 @@
   import { _ } from '@sveltia/i18n';
   import { CodeEditor, Dialog, getCodeLanguageFromFileName } from '@sveltia/ui';
 
+  import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
   import { createAssetEditSession } from '$lib/services/assets/edit-session.svelte';
   import { isEditableImage } from '$lib/services/assets/kinds';
   import { trackPendingWhile } from '$lib/services/contents/editor/pending.svelte';
@@ -94,7 +95,7 @@
   bind:open={session.open}
   okLabel={_('save')}
   okDisabled={!pending && currentValue === content?.text}
-  okShortcuts="Accel+S"
+  okShortcuts={SAVE_SHORTCUT}
   onOk={() => {
     session.save(getEdit);
   }}

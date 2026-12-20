@@ -1,9 +1,12 @@
 import { matchesShortcuts } from '@sveltia/utils/events';
 
+import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
+
 /**
  * Shortcuts that would undo or redo a change in the outer editor.
  */
 const HISTORY_SHORTCUTS = 'Accel+Y Accel+Z Accel+Shift+Z';
+
 /**
  * Shortcuts that would select or edit the content of the outer editor at its selection. A cut or
  * paste event fired in the block bubbles up to that editor too, as does a copy event, which would
@@ -14,6 +17,7 @@ const SELECTION_SHORTCUTS = [
   // Clipboard, including Paste and Match Style on macOS and the Insert key on Windows and Linux
   'Accel+C Accel+X Accel+V Accel+Shift+V Meta+Alt+Shift+V Ctrl+Insert',
 ].join(' ');
+
 /**
  * Shortcuts that would edit or select the content of the outer editor if the browser acted on them.
  */
@@ -50,7 +54,7 @@ export const handleComponentBlockKeyDown = (event, { wrapper, readonly, onRemove
   // Let the app save the entry, which the outer editor does nothing about. The Save button takes
   // the shortcut before it gets here, but with nothing to save in Editorial Workflow, a listener on
   // the window is what keeps the browser from saving the page
-  if (matchesShortcuts(event, 'Accel+S')) {
+  if (matchesShortcuts(event, SAVE_SHORTCUT)) {
     return;
   }
 

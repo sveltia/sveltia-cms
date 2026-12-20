@@ -21,6 +21,7 @@
   import ExternalReviewButton from '$lib/components/workflow/external-review-button.svelte';
   import SaveAndPublishMenuItem from '$lib/components/workflow/save-and-publish-menu-item.svelte';
   import { getAdditions } from '$lib/services/app/additions';
+  import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
   import { getCollection } from '$lib/services/contents/collection';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { getPublishAction, publishingBranches } from '$lib/services/workflow';
@@ -61,8 +62,6 @@
     directPublish = false,
     directPublishBlocked = false,
   } = $props();
-
-  const SAVE_SHORTCUT = 'Accel+S';
 
   /** @type {{ show: () => void } | undefined} */
   let scheduleDialog = $state();

@@ -29,6 +29,7 @@
   import SaveAndPublishMenuItem from '$lib/components/workflow/save-and-publish-menu-item.svelte';
   import { getAdditions } from '$lib/services/app/additions';
   import { goto, overlayTitle } from '$lib/services/app/navigation';
+  import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
   import { saveProgress } from '$lib/services/backends/commit-progress';
   import { skipCIConfigured, skipCIEnabled } from '$lib/services/backends/git/shared/integration';
   import { isDraftReadonly } from '$lib/services/config/readonly';
@@ -434,7 +435,7 @@
         skipCIEnabled.current ? (saving ? 'saving' : 'save') : saving ? 'publishing' : 'publish',
       )}
       disabled={controlsDisabled || !modified}
-      keyShortcuts="Accel+S"
+      keyShortcuts={SAVE_SHORTCUT}
       onclick={() => {
         save();
       }}
@@ -457,7 +458,7 @@
       variant="primary"
       label={saveLabel}
       disabled={controlsDisabled || !modified}
-      keyShortcuts="Accel+S"
+      keyShortcuts={SAVE_SHORTCUT}
       onclick={() => {
         save();
       }}
@@ -473,7 +474,7 @@
       variant="primary"
       label={saveLabel}
       disabled={controlsDisabled || !modified}
-      keyShortcuts="Accel+S"
+      keyShortcuts={SAVE_SHORTCUT}
       onclick={() => {
         save();
       }}
