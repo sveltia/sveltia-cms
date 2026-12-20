@@ -1478,6 +1478,129 @@ describe('navigation', () => {
       expect(startViewTransitionMock).toHaveBeenCalledTimes(2);
     });
 
+    /**
+     * Mock a transition whose `update` callback the test runs itself.
+     * @returns {Promise<{ update: () => Promise<void>, finish: (error?: Error) => Promise<void> }>}
+     * Controls.
+     */
+    const mockPendingTransition = async () => {
+      const { flushSync } = await import('svelte');
+      const finished = Promise.withResolvers();
+      /** @type {any} */
+      let options;
+
+      vi.mocked(flushSync).mockImplementation((fn) => {
+        if (fn) fn();
+      });
+
+      // @ts-ignore - Simplified mock for testing
+      document.startViewTransition = vi.fn((config) => {
+        options = config;
+
+        return { ready: Promise.resolve(), finished: finished.promise, skipTransition: vi.fn() };
+      });
+
+      return {
+        /**
+         * Run the `update` callback of the transition.
+         * @returns {Promise<void>} Result.
+         */
+        update: () => options.update(),
+        /**
+         * Finish the transition.
+         * @param {Error} [error] Reason the transition failed, if it did.
+         */
+        finish: async (error) => {
+          if (error) {
+            finished.reject(error);
+          } else {
+            finished.resolve(undefined);
+          }
+
+          await new Promise((resolve) => {
+            setTimeout(resolve, 0);
+          });
+        },
+      };
+    };
+
+    it('should not let a pending update overwrite a newer one', async () => {
+      const { update, finish } = await mockPendingTransition();
+      /** @type {string[]} */
+      const calls = [];
+
+      startViewTransition('backwards', () => calls.push('first'));
+      startViewTransition('forwards', () => calls.push('second'));
+
+      // The newer update waits for the older one, which hasn’t run yet
+      expect(calls).toEqual([]);
+
+      await update();
+
+      expect(calls).toEqual(['first', 'second']);
+      expect(document.startViewTransition).toHaveBeenCalledTimes(1);
+
+      // Once the pending update has run, a newer one runs right away
+      startViewTransition('forwards', () => calls.push('third'));
+
+      expect(calls).toEqual(['first', 'second', 'third']);
+
+      await finish();
+    });
+
+    it('should keep the order when an update starts another one', async () => {
+      const { update, finish } = await mockPendingTransition();
+      /** @type {string[]} */
+      const calls = [];
+
+      startViewTransition('forwards', () => {
+        calls.push('first');
+        startViewTransition('unknown', () => calls.push('nested'));
+      });
+      startViewTransition('forwards', () => calls.push('second'));
+
+      await update();
+
+      expect(calls).toEqual(['first', 'second', 'nested']);
+
+      await finish();
+    });
+
+    it('should run the rest of the pending updates when one of them fails', async () => {
+      const { update, finish } = await mockPendingTransition();
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const error = new Error('failed');
+      /** @type {string[]} */
+      const calls = [];
+
+      startViewTransition('forwards', () => {
+        throw error;
+      });
+      startViewTransition('forwards', () => calls.push('second'));
+
+      await update();
+
+      expect(consoleError).toHaveBeenCalledWith(error);
+      expect(calls).toEqual(['second']);
+
+      await finish();
+    });
+
+    it('should run the pending updates when the transition fails without running them', async () => {
+      const { finish } = await mockPendingTransition();
+      /** @type {string[]} */
+      const calls = [];
+
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      startViewTransition('backwards', () => calls.push('first'));
+      startViewTransition('forwards', () => calls.push('second'));
+
+      await finish(new Error('failed'));
+
+      expect(calls).toEqual(['first', 'second']);
+    });
+
     it('should handle TypeError when startViewTransition throws', async () => {
       const mockUpdateContent = vi.fn();
       const { sleep } = await import('@sveltia/utils/misc');

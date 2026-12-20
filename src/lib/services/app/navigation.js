@@ -94,6 +94,28 @@ export const parseLocation = (href = window.location.href) => {
  * @type {ViewTransition | null}
  */
 let activeTransition = null;
+/**
+ * Content updates waiting for the `update` callback of the view transition to run, in the order
+ * they were requested.
+ * @type {(() => void)[]}
+ */
+const pendingUpdates = [];
+
+/**
+ * Run the pending content updates in order, including any added while doing so. A failing one is
+ * reported without stopping the rest, which would otherwise stay queued with nothing to run them,
+ * along with every update requested afterwards.
+ */
+const runPendingUpdates = () => {
+  while (pendingUpdates.length) {
+    try {
+      /** @type {() => void} */ (pendingUpdates.shift())();
+    } catch (ex) {
+      // eslint-disable-next-line no-console
+      console.error(ex);
+    }
+  }
+};
 
 /**
  * Longest time, in milliseconds, the running view transition waits for the holds added with
@@ -181,6 +203,13 @@ globalThis.addEventListener?.(
  * @see https://developer.chrome.com/docs/web-platform/view-transitions/same-document
  */
 export const startViewTransition = (transitionType, updateContent) => {
+  // The `update` callback of a transition runs later. Applying a newer update right away would let
+  // the older one overwrite it, so it has to wait its turn
+  if (pendingUpdates.length) {
+    pendingUpdates.push(updateContent);
+    return;
+  }
+
   // Fall back to a direct update if the View Transitions API is unavailable, or if a transition is
   // already running (e.g. a redirect `goto()` inside `navigate()`), to avoid aborting it.
   if (!document.startViewTransition || activeTransition) {
@@ -188,11 +217,13 @@ export const startViewTransition = (transitionType, updateContent) => {
     return;
   }
 
+  pendingUpdates.push(updateContent);
+
   const options = {
     types: [transitionType],
     // eslint-disable-next-line jsdoc/require-jsdoc
     update: async () => {
-      updateContent();
+      runPendingUpdates();
       await sleep(50);
       await new Promise((resolve) => {
         flushSync(() => {
@@ -228,6 +259,8 @@ export const startViewTransition = (transitionType, updateContent) => {
       })
       .finally(() => {
         activeTransition = null;
+        // Run them here if the `update` callback has never been called
+        runPendingUpdates();
         // A hold added once the new state had been captured has nothing left to delay
         transitionHolds.clear();
       });
@@ -235,7 +268,7 @@ export const startViewTransition = (transitionType, updateContent) => {
     // A browser that throws while the transition is being set up leaves nothing to wait for, so
     // don’t let a stale handle block every later transition
     activeTransition = null;
-    updateContent();
+    runPendingUpdates();
   }
 };
 
