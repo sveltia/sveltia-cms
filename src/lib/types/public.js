@@ -1460,6 +1460,19 @@
  */
 
 /**
+ * A custom menu on the rich text editor toolbar.
+ * @typedef {object} RichTextToolbarMenu
+ * @property {string} label Label of the menu button.
+ * @property {string} [icon] Name of a [Material Symbols
+ * icon](https://fontsource.org/fonts/material-symbols-outlined/glyphs) shown on the menu button in
+ * place of the label.
+ * @property {string[]} items Names of the buttons and editor components in the menu: `bold`,
+ * `italic`, `underline`, `strikethrough`, `code`, `link`, `image`, `table`, `hr` and custom
+ * component names.
+ * @see https://sveltiacms.app/docs/fields/richtext#toolbar-menus
+ */
+
+/**
  * RichText field base properties.
  * @typedef {object} RichTextFieldBaseProps
  * @property {string} [default] Default value.
@@ -1483,6 +1496,11 @@
  * be enabled in the editor UI. This may include custom component names. Default: all the built-in
  * and registered custom component names, except `table` and `hr`, which have to be listed to
  * enable them.
+ * @property {RichTextToolbarMenu[]} [toolbar_menus] Custom menus on the editor toolbar, placed
+ * before the Insert button in the given order. A button or component listed in a menu is moved
+ * there from its usual place; it still has to be enabled with the `buttons` or `editor_components`
+ * option. Block buttons, like headings and lists, `align` and `code-block` can’t be moved. Default:
+ * no custom menus.
  * @property {boolean | 'exclude_self'} [allow_nested_components] Whether to allow nested rich text
  * editor components in the editor UI. If set to `'exclude_self'`, nested components are disabled if
  * the parent components include the current component; this is useful to prevent unexpected

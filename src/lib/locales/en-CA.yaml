@@ -3363,6 +3363,12 @@ config:
     inline_component_multiline_pattern: The `pattern` of this inline component has the `m` or `s` flag or matches line breaks, but an inline component is only matched within a paragraph.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'The `{$name}` item of the `{$option}` option is ignored, as a field with `multiline: false` can only hold inline content.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: 'The `{$name}` item of the `toolbar_menus` option is ignored, as it can’t be placed in a toolbar menu.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: 'The `{$name}` item is listed more than once in the `toolbar_menus` option, so only the first one is used.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: 'The `{$name}` item of the `toolbar_menus` option isn’t shown, as it isn’t enabled with the `buttons` or `editor_components` option.'
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: The `use_ai` option isn’t available for the `{$name}` property. Use it with `alt`, `description` or `focus`.
     # RichText field: `image_fields` option given along with the options it replaces

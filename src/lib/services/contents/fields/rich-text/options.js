@@ -1,20 +1,24 @@
-import { customComponentRegistry } from '$lib/services/api/registries';
 import { cmsConfig } from '$lib/services/config';
 import {
-  BUILTIN_COMPONENTS,
   BUTTON_COMPONENTS,
   BUTTON_NAME_MAP,
   COMPONENT_NAME_PREFIX_REGEX,
+  INLINE_BUTTONS,
 } from '$lib/services/contents/fields/rich-text';
+import {
+  getDefaultEditorComponentNames,
+  getToolbarMenuItemKey,
+} from '$lib/services/contents/fields/rich-text/component-names';
 import { getComponentDef } from '$lib/services/contents/fields/rich-text/components/definitions';
 import {
   getCustomImageComponentId,
   getImageComponentId,
+  isImageComponentId,
 } from '$lib/services/contents/fields/rich-text/components/image';
 import { supportsHTML } from '$lib/services/contents/fields/rich-text/components/utils';
 
 /**
- * @import { TextEditorNodeType } from '@sveltia/ui';
+ * @import { TextEditorNodeType, TextEditorToolbarMenu } from '@sveltia/ui';
  * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
  * @import {
  * MarkdownField,
@@ -38,10 +42,7 @@ export const getEditorComponentNames = (fieldConfig) => {
   const defaultConfig = cmsConfig.current?.field_defaults?.richtext ?? {};
 
   const {
-    editor_components: editorComponents = defaultConfig.editor_components ?? [
-      ...BUILTIN_COMPONENTS,
-      ...customComponentRegistry.keys(),
-    ],
+    editor_components: editorComponents = getDefaultEditorComponentNames(defaultConfig),
     linked_images: linked = defaultConfig.linked_images ?? true,
     captioned_images: captioned = defaultConfig.captioned_images ?? true,
     image_fields: imageFields = defaultConfig.image_fields,
@@ -80,6 +81,54 @@ export const getToolbarButtons = (buttonNames, componentNames) =>
     // @ts-ignore
     .map((name) => BUTTON_NAME_MAP[name])
     .filter(Boolean);
+
+/**
+ * Get the custom toolbar menus of a rich text editor, with the items named as Sveltia UI knows
+ * them: button names, and editor component IDs. An item that can’t be placed in a menu is left out.
+ * The editor in turn ignores one that isn’t enabled.
+ * @param {object} args Arguments.
+ * @param {MarkdownField | RichTextField} args.fieldConfig Field configuration.
+ * @param {string[]} args.componentNames Names of the enabled editor components, as returned by
+ * {@link getEditorComponentNames}.
+ * @returns {TextEditorToolbarMenu[]} Menus.
+ */
+export const getToolbarMenus = ({ fieldConfig, componentNames }) => {
+  const {
+    toolbar_menus: menus = cmsConfig.current?.field_defaults?.richtext?.toolbar_menus ?? [],
+  } = fieldConfig;
+
+  const imageComponentName = componentNames.find(isImageComponentId);
+
+  /**
+   * Get the Sveltia UI ID of the given item.
+   * @param {string} name Button or component name.
+   * @returns {string} ID.
+   */
+  const getItemId = (name) => {
+    if (/** @type {string[]} */ ([...INLINE_BUTTONS, ...BUTTON_COMPONENTS]).includes(name)) {
+      return BUTTON_NAME_MAP[/** @type {keyof typeof BUTTON_NAME_MAP} */ (name)];
+    }
+
+    const componentName = name === 'image' ? (imageComponentName ?? name) : name;
+
+    // The names left by the filter below are all of known components
+    return /** @type {ResolvedEditorComponentDefinition} */ (getComponentDef(componentName)).id;
+  };
+
+  // A key or list entry left empty in the configuration comes as `null`
+  if (!Array.isArray(menus)) {
+    return [];
+  }
+
+  return menus.filter(Boolean).map(({ label, icon, items }) => ({
+    label,
+    icon,
+    items: (Array.isArray(items) ? items : [])
+      // The editor’s own names, like `horizontal-rule`, are not supported in the configuration
+      .filter((name) => !!getToolbarMenuItemKey(name))
+      .map(getItemId),
+  }));
+};
 
 /**
  * Get the `allow_nested_components` option of the given RichText/Markdown field, falling back to

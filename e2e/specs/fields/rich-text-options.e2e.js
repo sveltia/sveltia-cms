@@ -212,6 +212,41 @@ test.describe('buttons', () => {
   });
 });
 
+test.describe('toolbar menus', () => {
+  test.use({
+    config: noteConfig({
+      editor_components: ['table', 'hr'],
+      toolbar_menus: [
+        { label: 'Text', items: ['strikethrough'] },
+        { label: 'Blocks', icon: 'widgets', items: ['hr', 'table'] },
+      ],
+    }),
+  });
+
+  test('moves the items into the menus, which work like buttons', async ({ cms, page }) => {
+    const { editor, field, body } = await openNote({ cms, page, body: 'The dome opens.' });
+    const textMenu = field.getByRole('button', { name: 'Text', exact: true });
+    const blocksMenu = field.getByRole('button', { name: 'Blocks' });
+
+    await expect(field.getByRole('button', { name: 'Strikethrough' })).toHaveCount(0);
+    await expect(field.getByRole('button', { name: 'Insert Horizontal Rule' })).toHaveCount(0);
+
+    await selectText(body, 'dome');
+    await cms.openPopup(textMenu, page.getByRole('menu', { name: 'Text' }));
+    await page.getByRole('menuitemcheckbox', { name: 'Strikethrough' }).click();
+    await expect(body.locator('del, s, .strikethrough, [class*="strikethrough"]')).toHaveText(
+      'dome',
+    );
+
+    await moveCaretToEnd(body);
+    await cms.openPopup(blocksMenu, page.getByRole('menu', { name: 'Blocks' }));
+    await page.getByRole('menuitem', { name: 'Insert Horizontal Rule' }).click();
+    await expect(body.locator('hr')).toHaveCount(1);
+
+    await saveAndExpect({ cms, editor, body: 'The ~~dome~~ opens.\n\n***' });
+  });
+});
+
 test.describe('editor components', () => {
   /**
    * Open the text style menu of a field, which lists the block types it offers.

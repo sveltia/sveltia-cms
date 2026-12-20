@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { customComponentRegistry } from '$lib/services/api/registries';
 import { parseRichTextFieldConfig } from '$lib/services/config/parser/fields/rich-text';
@@ -188,5 +188,134 @@ describe('parseRichTextFieldConfig with `image_fields`', () => {
       'warning:image_fields_precedence',
     ]);
     expect(getMessages({ image_fields: 'src' })).toHaveLength(1);
+  });
+});
+
+describe('parseRichTextFieldConfig with `toolbar_menus`', () => {
+  /**
+   * Get the reported items, as `key:name`.
+   * @returns {string[]} Items.
+   */
+  const getReported = () =>
+    vi.mocked(addMessage).mock.calls.map(([{ strKey, values }]) => `${strKey}:${values?.name}`);
+
+  afterEach(() => {
+    customComponentRegistry.clear();
+  });
+
+  test('warns about unsupported, duplicate and disabled items', () => {
+    customComponentRegistry.set('note', /** @type {any} */ ({}));
+
+    /** @type {any} */
+    const config = {
+      name: 'body',
+      widget: 'richtext',
+      buttons: ['bold'],
+      editor_components: ['note'],
+      toolbar_menus: [
+        { label: 'A', items: ['bold', 'italic', 'table', 'note'] },
+        { label: 'B', items: ['bold', 'x-note', 'heading-one', 'code-block', 'unknown'] },
+      ],
+    };
+
+    parseRichTextFieldConfig({ config, context, collectors });
+
+    expect(getReported()).toEqual([
+      'toolbar_menu_item_disabled:italic',
+      'toolbar_menu_item_disabled:table',
+      'toolbar_menu_item_duplicate:bold',
+      'toolbar_menu_item_duplicate:x-note',
+      'toolbar_menu_item_unsupported:heading-one',
+      'toolbar_menu_item_unsupported:code-block',
+      'toolbar_menu_item_unsupported:unknown',
+    ]);
+  });
+
+  test('accepts the items enabled by default', () => {
+    customComponentRegistry.set('note', /** @type {any} */ ({}));
+
+    /** @type {any} */
+    const config = {
+      name: 'body',
+      widget: 'richtext',
+      toolbar_menus: [{ label: 'A', items: ['link', 'image', 'note'] }, { label: 'B' }],
+    };
+
+    parseRichTextFieldConfig({ config, context, collectors });
+
+    expect(addMessage).not.toHaveBeenCalled();
+  });
+
+  test('reports the items as disabled when their option is left empty', () => {
+    /** @type {any} */
+    const config = {
+      name: 'body',
+      widget: 'richtext',
+      buttons: null,
+      editor_components: null,
+      toolbar_menus: [null, { label: 'A', items: ['bold', 'table', 1] }],
+    };
+
+    parseRichTextFieldConfig({ config, context, collectors });
+
+    expect(getReported()).toEqual([
+      'toolbar_menu_item_disabled:bold',
+      'toolbar_menu_item_disabled:table',
+      'toolbar_menu_item_unsupported:1',
+    ]);
+  });
+
+  test('tells a custom component apart from a button of the same name', () => {
+    customComponentRegistry.set('link', /** @type {any} */ ({}));
+
+    /** @type {any} */
+    const config = {
+      name: 'body',
+      widget: 'richtext',
+      toolbar_menus: [{ label: 'A', items: ['link', 'x-link'] }],
+    };
+
+    parseRichTextFieldConfig({ config, context, collectors });
+
+    expect(addMessage).not.toHaveBeenCalled();
+  });
+
+  test('takes the enabled items from the field defaults', () => {
+    parseRichTextFieldConfig({
+      config: /** @type {any} */ ({
+        name: 'body',
+        widget: 'richtext',
+        toolbar_menus: [{ label: 'A', items: ['bold', 'italic', 'table', 'image'] }],
+      }),
+      context: {
+        ...context,
+        cmsConfig: {
+          field_defaults: { richtext: { buttons: ['bold'], editor_components: ['table'] } },
+        },
+      },
+      collectors,
+    });
+
+    expect(getReported()).toEqual([
+      'toolbar_menu_item_disabled:italic',
+      'toolbar_menu_item_disabled:image',
+    ]);
+  });
+
+  test('doesn’t report disabled items for menus from the field defaults', () => {
+    parseRichTextFieldConfig({
+      config: /** @type {any} */ ({ name: 'body', widget: 'richtext', buttons: ['bold'] }),
+      context: {
+        ...context,
+        cmsConfig: {
+          field_defaults: {
+            richtext: { toolbar_menus: [{ label: 'A', items: ['italic', 'quote'] }] },
+          },
+        },
+      },
+      collectors,
+    });
+
+    expect(getReported()).toEqual(['toolbar_menu_item_unsupported:quote']);
   });
 });

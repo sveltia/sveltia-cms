@@ -1,8 +1,20 @@
 import { getRichTextItemProperty } from '$lib/services/config/image-fields';
 import { checkPropertyList } from '$lib/services/config/parser/fields/image';
 import { addMessage, checkUnsupportedOptions } from '$lib/services/config/parser/utils/validator';
-import { BLOCK_BUTTONS, BUTTON_COMPONENTS } from '$lib/services/contents/fields/rich-text';
-import { getComponentDef } from '$lib/services/contents/fields/rich-text/components/definitions';
+import {
+  BLOCK_BUTTONS,
+  BUTTON_COMPONENTS,
+  DEFAULT_BUTTONS,
+  INLINE_BUTTONS,
+} from '$lib/services/contents/fields/rich-text';
+import {
+  getDefaultEditorComponentNames,
+  getToolbarMenuItemKey,
+} from '$lib/services/contents/fields/rich-text/component-names';
+import {
+  getComponentDef,
+  getCustomComponentName,
+} from '$lib/services/contents/fields/rich-text/components/definitions';
 import { isInlineComponentDef } from '$lib/services/contents/fields/rich-text/components/utils';
 
 /**
@@ -111,6 +123,73 @@ const checkImageFields = ({ config, context, collectors }) => {
 };
 
 /**
+ * Check the items of the `toolbar_menus` option, which can also come from the field defaults: each
+ * has to be a button or component that can be moved into a menu, and be listed once. When the field
+ * has the option itself, warn about an item that isn’t enabled as well.
+ * @param {FieldParserArgs} args Arguments.
+ */
+const checkToolbarMenus = ({ config, context, collectors }) => {
+  const defaults = context.cmsConfig?.field_defaults?.richtext;
+
+  const {
+    toolbar_menus: menus = defaults?.toolbar_menus,
+    buttons = defaults?.buttons ?? DEFAULT_BUTTONS,
+    editor_components: editorComponents = getDefaultEditorComponentNames(defaults),
+  } = /** @type {MarkdownField | RichTextField} */ (config);
+
+  if (!Array.isArray(menus)) {
+    return;
+  }
+
+  const isFieldOption = 'toolbar_menus' in config;
+  // Either option can be `null` if its key is left empty
+  const buttonNames = /** @type {string[]} */ (Array.isArray(buttons) ? buttons : []);
+  const componentNames = Array.isArray(editorComponents) ? editorComponents : [];
+  /** @type {Set<string>} */
+  const listed = new Set();
+
+  /**
+   * Report a problem with an item.
+   * @param {string} strKey Message key.
+   * @param {string} name Item name.
+   */
+  const warn = (strKey, name) => {
+    addMessage({ type: 'warning', strKey, values: { name }, context, collectors });
+  };
+
+  menus
+    .flatMap((menu) => (Array.isArray(menu?.items) ? menu.items : []))
+    .forEach((/** @type {string} */ name) => {
+      const key = getToolbarMenuItemKey(name);
+
+      if (!key) {
+        warn('toolbar_menu_item_unsupported', name);
+
+        return;
+      }
+
+      if (listed.has(key)) {
+        warn('toolbar_menu_item_duplicate', name);
+
+        return;
+      }
+
+      listed.add(key);
+
+      // The name without the `x-` prefix, as `editor_components` takes either
+      const target = getCustomComponentName(key) ?? key;
+
+      const enabled = /** @type {string[]} */ (INLINE_BUTTONS).includes(name)
+        ? buttonNames.includes(name)
+        : componentNames.some((item) => (getCustomComponentName(item) ?? item) === target);
+
+      if (isFieldOption && !enabled) {
+        warn('toolbar_menu_item_disabled', name);
+      }
+    });
+};
+
+/**
  * Parse and validate a RichText field configuration.
  * @param {FieldParserArgs} args Arguments.
  */
@@ -118,4 +197,5 @@ export const parseRichTextFieldConfig = (args) => {
   checkUnsupportedOptions({ ...args, UNSUPPORTED_OPTIONS });
   checkSingleLineOptions(args);
   checkImageFields(args);
+  checkToolbarMenus(args);
 };

@@ -45,6 +45,7 @@
     getRootFieldName,
     getStaleExtraValueKeys,
     getToolbarButtons,
+    getToolbarMenus,
     resolveAllowNestedComponents,
   } from '$lib/services/contents/fields/rich-text/options';
   import { getCanonicalLocale, getDirection } from '$lib/services/contents/i18n';
@@ -129,6 +130,7 @@
   );
   const componentNames = $derived(getEditorComponentNames(fieldConfig));
   const buttons = $derived(getToolbarButtons(_buttons, componentNames));
+  const menus = $derived(getToolbarMenus({ fieldConfig, componentNames }));
   const rootFieldConfig = $derived(
     inEditorComponent
       ? // Retrieve the parent Markdown or RichText field config
@@ -323,6 +325,7 @@
         format={isMdx ? 'mdx' : format}
         {modes}
         {buttons}
+        {menus}
         components={imageInsertion.editorComponents}
         {useEmojiAutocomplete}
         {useMarkdownShortcuts}

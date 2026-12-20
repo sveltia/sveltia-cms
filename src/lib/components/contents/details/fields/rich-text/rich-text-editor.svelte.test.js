@@ -119,6 +119,40 @@ describe('RichTextEditor', () => {
     await expect.element(page.getByRole('button', { name: 'Bold' })).toBeVisible();
   });
 
+  test('moves the items of the `toolbar_menus` option into the menus', async () => {
+    await renderEditor('Some text.', {
+      toolbar_menus: [{ label: 'More', items: ['strikethrough', 'code'] }],
+    });
+
+    await expect.element(page.getByRole('button', { name: 'Bold' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'More', exact: true })).toBeVisible();
+    await expect
+      .element(page.getByRole('button', { name: 'Strikethrough' }))
+      .not.toBeInTheDocument();
+
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await expect
+      .element(page.getByRole('menuitemcheckbox', { name: 'Strikethrough' }))
+      .toBeVisible();
+    await expect.element(page.getByRole('menuitemcheckbox', { name: 'Code' })).toBeVisible();
+  });
+
+  test('opens the Select Image dialog from a toolbar menu', async () => {
+    await initPostsConfig();
+    await renderEditor('Some text.', {
+      toolbar_menus: [{ label: 'More', items: ['image'] }],
+    });
+
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Image' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+    await expect.element(dialog).toBeVisible();
+    // The menu gives the focus back to its button as it closes, which mustn’t take it away
+    await expect.poll(() => dialog.element().contains(document.activeElement)).toBe(true);
+  });
+
   test('lets each paragraph take the direction of its own text without i18n', async () => {
     // An Arabic paragraph, “Hello”, followed by an English one
     const value = 'مرحبا\n\nHello'; // cspell:disable-line
