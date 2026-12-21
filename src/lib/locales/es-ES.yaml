@@ -128,7 +128,7 @@ loading_site_data_error: Se ha producido un error al cargar los datos del sitio.
 # saying what has failed, such as “Couldn’t delete the entry. Please try again.”
 connection_error:
   # The browser has no network connection
-  offline: No tienes conexión a Internet. Compruébala.
+  offline: El navegador no tiene acceso a internet. Comprueba tu conexión a Internet.
   # The browser is online, but the server didn’t answer
   unreachable: No se ha podido conectar con el servidor. Comprueba tu conexión a Internet.
 # Button shown along with the Try Again button, to sign in some other way
@@ -284,7 +284,7 @@ additions:
     use_password: Iniciar sesión con contraseña
     email: Email
     email_description: Introduce tu dirección de email y te enviaremos un enlace para iniciar sesión.
-    other_browser: Este enlace de inicio de sesión no funciona aquí. Ábrelo en el navegador desde el que lo solicitaste o introduce allí el código del email. También puedes solicitar un enlace nuevo.
+    other_browser: Este enlace de inicio de sesión no funciona en este navegador. Ábrelo en el navegador desde el que lo solicitaste o introduce allí el código del email. También puedes solicitar un enlace nuevo.
     code_expired: Este código ya no sirve porque ha caducado, ya se ha usado o se ha introducido mal demasiadas veces. Solicita un enlace nuevo.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
@@ -293,7 +293,7 @@ additions:
     username_description: Tu nombre de usuario no se puede cambiar.
     email: Email
     # {$service} is the Git host, e.g. GitHub
-    commit_email_description: Se usa en los commits que haces, para que {$service} pueda vincularlos a tu cuenta. Si no tienes ninguna, se usa una dirección de relleno. Solo un administrador puede cambiarla.
+    commit_email_description: Se usa en los commits que haces, para que {$service} pueda vincularlos a tu cuenta. Si no tienes ninguna, se usara una dirección de relleno. Solo un administrador puede cambiarla.
     change_name: Cambiar nombre
     name_changed: Se ha cambiado tu nombre.
     password: Contraseña
@@ -330,20 +330,20 @@ additions:
     bot_password: Contraseña
     oauth_title: Aplicación OAuth (opcional)
     # {$service} is the Git host, {$url} the redirect URI to enter there
-    oauth_description: Para que las personas con una cuenta en {$service} puedan iniciar sesión con ella, crea allí una aplicación OAuth con la URI de redirección {$url} e introduce su ID de cliente y su secreto.
+    oauth_description: Para que los usuarios con una cuenta en {$service} puedan iniciar sesión con ella, crea allí una aplicación OAuth con la URI de redirección {$url} e introduce su ID de cliente y su secreto.
     oauth_client_id: ID de cliente
     oauth_client_secret: Secreto de cliente
     # {$service} is the Git host, e.g. Gitea
     connect_service: Conectar con {$service}
     # {$repo} is the project path, e.g. acme/site
-    gitlab_description: Conecta este sitio al proyecto “{$repo}” en GitLab con dos tokens, cada uno de ellos un token de acceso de proyecto o un token de acceso personal de una cuenta de servicio. El token de editor, para editores y administradores, necesita el rol Developer y el ámbito `api`. El token de lector, para lectores, necesita el rol Reporter y los ámbitos `read_api` y `self_rotate`. El propio servicio rota ambos tokens.
+    gitlab_description: Conecta este sitio al proyecto “{$repo}” en GitLab con dos tokens, cada uno de los tokens debe ser un token de acceso de proyecto o un token de acceso personal de una cuenta de servicio. El token de editor, para editores y administradores, necesita el rol Developer y el ámbito `api`. El token de lector, para lectores, necesita el rol Reporter y los ámbitos `read_api` y `self_rotate`. El propio servicio rota ambos tokens.
     # {$repo} is the project path, {$url} the URL of the instance
     gitlab_connected: Conectado al proyecto “{$repo}” en {$url}.
     project: Proyecto
     editor_token: Token de editor
     viewer_token: Token de lector
     # {$url} is the redirect URI to enter on GitLab
-    gitlab_oauth_description: Para que las personas con una cuenta de GitLab puedan iniciar sesión con ella, crea allí una aplicación OAuth con los ámbitos `api` y `read_user` y la URI de redirección {$url}, e introduce su ID de aplicación y su secreto.
+    gitlab_oauth_description: Para que los usuarios con una cuenta de GitLab puedan iniciar sesión con ella, crea allí una aplicación OAuth con los ámbitos `api` y `read_user` y la URI de redirección {$url}, e introduce su ID de aplicación y su secreto.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: Paso {$step} de {$total}
     admin_exists: Ya existe una cuenta de administrador.
@@ -404,7 +404,7 @@ additions:
     username_description: El nombre de usuario no se podrá cambiar una vez añadido el usuario.
     email_optional: Email (opcional)
     # {$service} is the Git host, e.g. GitHub
-    commit_email_description: Se usa en los commits que hace esta persona, para que {$service} pueda vincularlos a su cuenta. Si no tiene ninguna, se usa una dirección de relleno.
+    commit_email_description: Se usa en los commits que hace esta persona, para que {$service} pueda vincularlos a su cuenta. Si no tiene ninguna, se usara una dirección de relleno.
     role: Rol
     status: Estado
     last_sign_in: Último inicio de sesión
@@ -620,7 +620,7 @@ additions:
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: Credenciales
-    description: Las claves de API y el hook de despliegue introducidos aquí los usan todas las personas que inician sesión, salvo que introduzcan los suyos en Ajustes. Cualquier persona con sesión iniciada en el CMS puede leerlos, así que introduce solo claves que no te importe compartir con tu equipo.
+    description: Las claves de API y el hook de despliegue introducidos aquí los usan todos los usuarios que inician sesión, salvo que introduzcan los suyos en Ajustes. Cualquier usuario con sesión iniciada en el CMS puede leerlos, así que introduce solo claves que no te importe compartir con tu equipo.
     save: Guardar credenciales
     saved: Se han guardado las credenciales.
     # {$service} is the service name, e.g. DeepL
