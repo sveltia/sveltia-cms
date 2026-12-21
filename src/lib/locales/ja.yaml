@@ -1937,7 +1937,7 @@ save_and_publish: 保存して公開
 save_without_publishing: 公開せずに保存
 # Shown disabled in place of `save_and_publish` while entries created or edited from a Relation
 # field are in a collection whose review can’t be skipped with the `direct_publish` option
-save_and_publish_needs_review: 保存して公開（関連エントリーのレビューが必要）
+save_and_publish_needs_review: 保存して公開 (関連エントリーのレビューが必要)
 
 # Editor options menu
 show_editor_options: エディターオプションを表示
@@ -2311,7 +2311,7 @@ entry_sidebar:
       # Captions of the current and new values of a field
       before: 変更前
       after: 変更後
-      empty: （空）
+      empty: (空)
       changed: このフィールドはその後変更されています。
       unreadable: 一部の変更案を読み取れませんでした。AI モデルにもう一度提案を依頼してください。
       problems:
@@ -2539,7 +2539,7 @@ paste_item_to_replace: 置き換えて貼り付け
 paste_item: アイテムを貼り付け
 list_item_copied: アイテムをコピーしました。
 # ⋮ stands for the icon of the item menu button; keep it, along with the button’s aria-label
-no_list_item_to_paste: 貼り付けるアイテムがありません。先にアイテムの ⋮（リストアイテムオプション）メニューで「コピー」を選択してください。
+no_list_item_to_paste: 貼り付けるアイテムがありません。先にアイテムの ⋮ (リストアイテムオプション) メニューで「コピー」を選択してください。
 list_item_not_compatible: コピーしたアイテムはこのリストに合いません。
 # {$count} is the number of the values left out, as the list doesn’t have the fields
 list_item_pasted_without_values: |
@@ -3608,11 +3608,11 @@ workflow:
   # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
   # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
   # {$time} when the draft was last saved
-  existing_draft: '{$name}さんがこのエントリーに未公開の変更を保存しています（最終保存: {$time}）。保存した内容はその変更に追加されます。'
+  existing_draft: '{$name} さんがこのエントリーに未公開の変更を保存しています (最終保存: {$time})。保存した内容はその変更に追加されます。'
   compare_with_published: 公開中のものと比較
   # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
   # {$name} is the name of that person
-  publishes_others_changes: '{$name}さんがこのエントリーに保存した変更も一緒に公開されます。'
+  publishes_others_changes: '{$name} さんがこのエントリーに保存した変更も一緒に公開されます。'
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: エントリーを公開しています…
@@ -3872,11 +3872,11 @@ prefs:
       api_type_messages: Messages API
       url: エンドポイント URL
       url_placeholder: 'http://localhost:11434'
-      api_key: API キー（省略可）
+      api_key: API キー (省略可)
       # Model step of the dialog
       model_id: モデル ID
       model_name: 表示名
-      model_url: エンドポイント URL（省略可）
+      model_url: エンドポイント URL (省略可)
       vision: 画像を受け付ける
       thinking: 回答前に思考する
       max_output_tokens: 最大出力トークン数
