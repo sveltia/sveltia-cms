@@ -345,7 +345,7 @@ additions:
     bot_password: Passwort
     oauth_title: OAuth-Anwendung (optional)
     # {$service} is the Git host, {$url} the redirect URI to enter there
-    oauth_description: Damit sich Personen mit einem Konto auf {$service} damit anmelden können, legen Sie dort eine OAuth-Anwendung mit der Weiterleitungs-URI {$url} an und geben Sie deren Client-ID und Secret ein.
+    oauth_description: Damit sich Personen mit einem Konto auf {$service} darüber anmelden können, legen Sie dort eine OAuth-Anwendung mit der Weiterleitungs-URI {$url} an und geben Sie deren Client-ID und Secret ein.
     oauth_client_id: Client-ID
     oauth_client_secret: Client-Secret
     # {$service} is the Git host, e.g. Gitea
@@ -358,7 +358,7 @@ additions:
     editor_token: Bearbeitungs-Token
     viewer_token: Lese-Token
     # {$url} is the redirect URI to enter on GitLab
-    gitlab_oauth_description: Damit sich Personen mit einem GitLab-Konto damit anmelden können, legen Sie dort eine OAuth-Anwendung mit den Scopes `api` und `read_user` und der Weiterleitungs-URI {$url} an und geben Sie deren Anwendungs-ID und Secret ein.
+    gitlab_oauth_description: Damit sich Personen mit einem GitLab-Konto darüber anmelden können, legen Sie dort eine OAuth-Anwendung mit den Scopes `api` und `read_user` und der Weiterleitungs-URI {$url} an und geben Sie deren Anwendungs-ID und Secret ein.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: Schritt {$step} von {$total}
     admin_exists: Ein Admin-Konto ist vorhanden.
@@ -495,7 +495,7 @@ additions:
     # {$service} is the Git host, e.g. GitHub
     account_username_optional: '{$service}-Benutzername (optional)'
     # {$service} is the Git host, e.g. GitHub
-    account_username_description: Mit einem {$service}-Benutzernamen meldet sich der Benutzer mit diesem {$service}-Konto statt mit einem Passwort an.
+    account_username_description: Mit einem {$service}-Benutzernamen meldet sich die Person mit diesem {$service}-Konto statt mit einem Passwort an.
     # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
     account_required: '{$name} kann sich nur mit {$service} anmelden, daher kann der {$service}-Benutzername nicht entfernt werden. Setzen Sie zuerst das Passwort zurück, damit sich die Person mit einem Passwort anmelden kann.'
     email_only: Anmeldung mit einem per E-Mail gesendeten Link
@@ -2584,7 +2584,7 @@ seo_generation:
 # Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
 # a stock photo, shown and edited in the asset information panel
 asset_metadata:
-  credit: Urhebernachweis
+  credit: Bildnachweis
   source: Quelle
   alt: Alternativtext
   edit: Metadaten bearbeiten
@@ -2616,7 +2616,7 @@ asset_metadata:
   new_tag: Neues Schlagwort
   add_tag: Schlagwort hinzufügen
   # Checkbox in the dialog replacing an asset that has metadata
-  clear_on_replace: Urhebernachweis, Schlagwörter und weitere Metadaten löschen
+  clear_on_replace: Bildnachweis, Schlagwörter und weitere Metadaten löschen
 
 # ==============================================================================
 # List and Object Field Controls
@@ -3372,7 +3372,7 @@ config:
     # Don’t localize `prefix`
     site_library_prefix_template: Die Option `prefix` einer Medienbibliothek enthält Vorlagen-Tags. Diese werden nur auf Feldebene unterstützt, da es auf der obersten Ebene keinen Eintrag gibt, aus dem sie gefüllt werden könnten.
     # Don’t localize `folders`, `default` and `false`
-    empty_library_folders: Die Option `folders` der Standard-Medienbibliothek ist eine leere Liste, daher wird kein Ordner des Repositorys angeboten. Um die Ablage im Repository abzuschalten, stattdessen `default` auf `false` setzen.
+    empty_library_folders: Die Option `folders` der Standard-Medienbibliothek ist eine leere Liste, daher wird kein Ordner des Repositorys angeboten. Um die Ablage im Repository abzuschalten, setzen Sie stattdessen `default` auf `false`.
     # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
     invalid_library_folder: Die Option `folders` der Standard-Medienbibliothek enthält den unbekannten Ordner `{$key}`. Zulässig sind `field`, `entry`, `file`, `collection`, `global` oder `assets:`, gefolgt vom Namen einer Mediensammlung.
     # {$prop} is the unsupported option name that will be ignored
@@ -3477,8 +3477,8 @@ config_editor:
   # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
   aliases: „{$path}“ verwendet YAML-Aliase, die beim Speichern hier nicht erhalten bleiben. Bearbeiten Sie die Datei stattdessen in einem Texteditor.
   invalid: „{$path}“ kann nicht als Konfigurationsdatei eingelesen werden. Korrigieren Sie die Datei zuerst in einem Texteditor.
-  load_failed: „{$path}“ konnte nicht geöffnet werden. Bitte die Verbindung prüfen und erneut versuchen.
-  mismatch_git: „{$path}“ weicht von der Konfiguration ab, die von der Website ausgeliefert wird, etwa weil eine Änderung noch nicht bereitgestellt wurde. Was Sie hier ändern, wird auf Grundlage der Fassung im Repository gespeichert.
+  load_failed: „{$path}“ konnte nicht geöffnet werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.
+  mismatch_git: „{$path}“ weicht von der Konfiguration ab, die von der Website ausgeliefert wird, etwa weil eine Änderung noch nicht bereitgestellt wurde. Was Sie hier ändern, wird auf Grundlage der Version im Repository gespeichert.
   mismatch_local: „{$path}“ weicht von der Konfiguration ab, die von der Website ausgeliefert wird. Stellen Sie vor dem Bearbeiten sicher, dass es die richtige Datei ist.
   editing_file: Die Datei „{$path}“ wird bearbeitet
   # Tabs of the editor
@@ -3586,7 +3586,7 @@ config_editor:
   errors: Die Konfiguration kann nicht gespeichert werden, da sie Fehler enthält.
   comments_warning: „{$path}“ enthält Kommentare, die beim Speichern verloren gehen. Trotzdem speichern?
   saving: Die Konfiguration wird gespeichert…
-  conflict: Die Konfigurationsdatei wurde im Repository geändert, seit Sie sie geöffnet haben. Laden Sie das CMS neu, um die aktuelle Fassung zu bearbeiten.
+  conflict: Die Konfigurationsdatei wurde im Repository geändert, seit Sie sie geöffnet haben. Laden Sie das CMS neu, um die aktuelle Version zu bearbeiten.
   save_failed: Die Konfiguration konnte nicht gespeichert werden.
   discard_confirm: Die Änderungen an der Konfiguration verwerfen?
   # Shown when the user comes back to the editor with changes not saved yet
@@ -3762,7 +3762,7 @@ workflow:
   publish_refused_other_changes: Dieser Eintrag kann hier nicht veröffentlicht werden, weil er weitere Änderungen mitbringt, die das CMS nicht anzeigen kann. Bitten Sie die Entwicklung, ihn zu prüfen.
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
-  publish_refused_entry_changed: Der Eintrag wurde geändert, seit Sie ihn geöffnet haben. Laden Sie die Seite neu, um vor dem Veröffentlichen die aktuelle Fassung zu prüfen.
+  publish_refused_entry_changed: Der Eintrag wurde geändert, seit Sie ihn geöffnet haben. Laden Sie die Seite neu, um vor dem Veröffentlichen die aktuelle Version zu prüfen.
   # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
   # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
   # site. Keep the wording free of Git jargon
