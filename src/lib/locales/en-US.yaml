@@ -3884,6 +3884,8 @@ prefs:
     api_key_saved: API key saved.
     api_key_removed: API key removed.
     api_key_invalid: The provided API key is invalid. Please double-check and try again.
+    model_saved: Model saved.
+    model_deleted: Model deleted.
 
   # Preferences operation errors
   error:
@@ -3995,6 +3997,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: '{$service} API Key'
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: Your Own Models
+      description: Add models of your own, such as one served by Ollama on your computer. They are saved in this browser only.
+      add: Add Model
+      edit: Edit Model
+      delete: Delete Model
+      # {$model} is the model name
+      confirm_delete: Are you sure you want to delete the “{$model}” model? Its provider will be removed too if it’s the last one.
+      # Provider step of the dialog
+      provider: Provider
+      provider_description: Select a provider, or add a custom endpoint, such as Ollama or an LLM gateway.
+      new_provider: New Custom Endpoint
+      next: Next
+      provider_name: Provider Name
+      api_type: API Type
+      api_type_default: Default
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: Endpoint URL
+      url_placeholder: 'http://localhost:11434'
+      api_key: API Key (optional)
+      # Model step of the dialog
+      model_id: Model ID
+      model_name: Display Name
+      model_url: Endpoint URL (optional)
+      vision: Accepts images
+      thinking: Thinks before answering
+      max_output_tokens: Maximum Output Tokens
+      error:
+        missing_name: Enter a name for the provider.
+        duplicate_name: A provider with this name already exists.
+        invalid_url: Enter a valid URL starting with http:// or https://.
+        missing_id: Enter the model ID.
+        duplicate_id: This provider already has a model with this ID.
+        missing_url: Enter the endpoint URL of the model or the provider.
 
   # Accessibility panel
   accessibility:

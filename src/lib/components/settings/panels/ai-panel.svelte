@@ -2,6 +2,7 @@
   import { _ } from '@sveltia/i18n';
 
   import ApiKeySection from '$lib/components/settings/controls/api-key-section.svelte';
+  import UserModelSection from '$lib/components/settings/controls/user-model-section.svelte';
   import { getAiServiceEntries } from '$lib/services/integrations/api-key-services';
 
   /**
@@ -24,3 +25,5 @@
   getFieldLabel={(service) => _('prefs.ai.field_label', { values: { service } })}
   {onChange}
 />
+
+<UserModelSection {onChange} />

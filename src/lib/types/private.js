@@ -6,6 +6,7 @@
  * @import {
  * AiApiType,
  * AiModelConfig,
+ * AiProviderConfig,
  * AiReasoningEffort,
  * BackendName,
  * BodyFieldOptions,
@@ -117,6 +118,8 @@
  * User preferences.
  * @typedef {object} Preferences
  * @property {Record<string, string>} [apiKeys] API keys for integrations.
+ * @property {AiProviderConfig[]} [aiProviders] AI providers and models the user has defined, in
+ * the format of the `ai_providers` option. Always replaced as a whole when changed.
  * @property {Record<string, string>} [logins] Log-in credentials (user name and password) for
  * integrations.
  * @property {'auto' | 'dark' | 'light'} [theme] Selected UI theme, or `auto` to follow the system’s

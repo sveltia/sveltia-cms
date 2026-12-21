@@ -82,6 +82,21 @@ $effect.root(() => {
         _prefs.locale = AUTO_PREF_VALUE;
       }
 
+      // Drop AI providers that aren’t in the format the CMS writes, which would break every AI
+      // feature, as the services are built from them
+      if ('aiProviders' in _prefs) {
+        const providers = Array.isArray(_prefs.aiProviders) ? _prefs.aiProviders : [];
+
+        _prefs.aiProviders = providers
+          .filter((provider) => isObject(provider) && typeof provider.vendor === 'string')
+          .map((provider) => ({
+            ...provider,
+            models: (Array.isArray(provider.models) ? provider.models : []).filter(
+              (model) => isObject(model) && typeof model.id === 'string',
+            ),
+          }));
+      }
+
       // Drop the legacy `beta` value, which was used by the removed Beta Features setting
       delete _prefs.beta;
 

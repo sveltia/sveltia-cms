@@ -6,10 +6,11 @@ import deepseek from '$lib/services/integrations/ai/deepseek';
 import google from '$lib/services/integrations/ai/google';
 import mistral from '$lib/services/integrations/ai/mistral';
 import openai from '$lib/services/integrations/ai/openai';
+import { prefs } from '$lib/services/user/prefs.svelte';
 import { isNonEmptyString } from '$lib/services/utils/string';
 
 /**
- * @import { AiModel, AiService, InternalCmsConfig } from '$lib/types/private';
+ * @import { AiModel, AiService } from '$lib/types/private';
  * @import { AiModelConfig, AiProviderConfig } from '$lib/types/public';
  */
 
@@ -133,6 +134,21 @@ const normalizeModels = (models, { builtIn = false } = {}) => {
 };
 
 /**
+ * Get the ID of the service of a custom endpoint provider.
+ * @param {AiProviderConfig} provider Provider.
+ * @param {AiModel[]} [normalizedModels] Its models, normalized, if the caller has them already.
+ * @returns {string} Service ID.
+ */
+export const getProviderServiceId = (
+  { name = '', url, models = [] },
+  normalizedModels = normalizeModels(models),
+) =>
+  getCustomServiceId(
+    name,
+    normalizedModels.map((model) => model.url ?? url),
+  );
+
+/**
  * Create a service for a custom endpoint in the `ai_providers` option.
  * @param {AiProviderConfig} provider Provider.
  * @returns {AiService} Service.
@@ -141,10 +157,7 @@ const createCustomService = ({ name = '', apiKey, apiType, url, models = [] }) =
   const normalizedModels = normalizeModels(models);
 
   return {
-    serviceId: getCustomServiceId(
-      name,
-      normalizedModels.map((model) => model.url ?? url),
-    ),
+    serviceId: getProviderServiceId({ name, url, models }, normalizedModels),
     serviceLabel: name,
     apiLabel: name,
     apiKeyPattern: ANY_API_KEY_PATTERN,
@@ -172,18 +185,22 @@ const addModels = (service, models) => {
 };
 
 /**
- * Merge the `ai_providers` option with the built-in services.
- * @param {AiProviderConfig[]} providers Providers.
+ * Merge the providers of the `ai_providers` option, and the ones the user has defined, with the
+ * built-in services.
+ * @param {AiProviderConfig[]} providers Providers in the configuration.
+ * @param {AiProviderConfig[]} userProviders Providers the user has defined in the browser. A custom
+ * endpoint with the name of one in the configuration is left out.
  * @returns {Record<string, AiService>} Services, keyed by service ID: the built-in ones, then the
- * custom endpoints in the configured order. A custom endpoint without a model is left out.
+ * custom endpoints in the configured order, then the user’s. A custom endpoint without a model is
+ * left out.
  */
-const mergeAiServices = (providers) => {
+const mergeAiServices = (providers, userProviders) => {
   /** @type {Record<string, AiService>} */
   const services = { ...builtInAiServices };
   /** @type {Set<string>} */
   const customNames = new Set();
 
-  providers.forEach((provider) => {
+  [...providers, ...userProviders].forEach((provider) => {
     const { vendor, name, models = [] } = provider;
 
     if (vendor === CUSTOM_VENDOR) {
@@ -210,28 +227,36 @@ const mergeAiServices = (providers) => {
 };
 
 /**
- * Cache of the merged services, keyed by the CMS configuration they come from.
- * @type {WeakMap<InternalCmsConfig, Record<string, AiService>>}
+ * Cache of the merged services, keyed by the CMS configuration they come from, then by the list of
+ * the user’s providers, which is always replaced rather than changed in place.
+ * @type {WeakMap<object, WeakMap<object, Record<string, AiService>>>}
  */
 const cache = new WeakMap();
+/**
+ * Key of the cache without a configuration, or without a list of the user’s providers.
+ */
+const NONE = {};
 
 /**
- * Get all the AI services: the built-in ones, with any model the `ai_providers` option adds, and
- * the custom endpoints the option defines.
+ * Get all the AI services: the built-in ones, with any model the `ai_providers` option or the user
+ * adds, and the custom endpoints they define.
  * @returns {Record<string, AiService>} Services, keyed by service ID.
  */
 export const getAiServices = () => {
   const config = cmsConfig.current;
+  const userProviders = prefs.aiProviders;
 
-  if (!config?.ai_providers?.length) {
+  if (!config?.ai_providers?.length && !userProviders?.length) {
     return builtInAiServices;
   }
 
-  let services = cache.get(config);
+  const byUser = cache.get(config ?? NONE) ?? new WeakMap();
+  let services = byUser.get(userProviders ?? NONE);
 
   if (!services) {
-    services = mergeAiServices(config.ai_providers);
-    cache.set(config, services);
+    services = mergeAiServices(config?.ai_providers ?? [], userProviders ?? []);
+    byUser.set(userProviders ?? NONE, services);
+    cache.set(config ?? NONE, byUser);
   }
 
   return services;

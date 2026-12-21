@@ -3736,6 +3736,8 @@ prefs:
     api_key_saved: API キーが保存されました。
     api_key_removed: API キーが削除されました。
     api_key_invalid: 入力された API キーは無効です。再度確認してお試しください。
+    model_saved: モデルを保存しました。
+    model_deleted: モデルを削除しました。
 
   # Preferences operation errors
   error:
@@ -3847,6 +3849,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: '{$service} API キー'
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: 独自のモデル
+      description: お使いのコンピューターで Ollama などから提供しているモデルを追加できます。このブラウザーにのみ保存されます。
+      add: モデルを追加
+      edit: モデルを編集
+      delete: モデルを削除
+      # {$model} is the model name
+      confirm_delete: 「{$model}」モデルを削除してもよろしいですか？ 最後のモデルの場合は、プロバイダーも削除されます。
+      # Provider step of the dialog
+      provider: プロバイダー
+      provider_description: プロバイダーを選択するか、Ollama や LLM ゲートウェイなどのカスタムエンドポイントを追加します。
+      new_provider: 新しいカスタムエンドポイント
+      next: 次へ
+      provider_name: プロバイダー名
+      api_type: API の種類
+      api_type_default: デフォルト
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: エンドポイント URL
+      url_placeholder: 'http://localhost:11434'
+      api_key: API キー（省略可）
+      # Model step of the dialog
+      model_id: モデル ID
+      model_name: 表示名
+      model_url: エンドポイント URL（省略可）
+      vision: 画像を受け付ける
+      thinking: 回答前に思考する
+      max_output_tokens: 最大出力トークン数
+      error:
+        missing_name: プロバイダー名を入力してください。
+        duplicate_name: この名前のプロバイダーはすでに存在します。
+        invalid_url: http:// または https:// で始まる有効な URL を入力してください。
+        missing_id: モデル ID を入力してください。
+        duplicate_id: このプロバイダーには同じ ID のモデルがすでにあります。
+        missing_url: モデルまたはプロバイダーのエンドポイント URL を入力してください。
 
   # Accessibility panel
   accessibility:

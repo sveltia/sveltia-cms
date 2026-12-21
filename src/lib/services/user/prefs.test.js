@@ -137,6 +137,36 @@ describe('prefs service', () => {
     expect(prefs).not.toHaveProperty('beta');
   });
 
+  it('should drop AI providers and models that are malformed', async () => {
+    mockLocalStorage.get.mockResolvedValue({
+      aiProviders: [
+        null,
+        { vendor: 1 },
+        { vendor: 'openai', models: [{ id: 'a' }, null, { id: 2 }] },
+        { vendor: 'customendpoint', name: 'X' },
+      ],
+    });
+
+    const { prefs } = await import('./prefs.svelte.js');
+
+    await wait();
+
+    expect(prefs.aiProviders).toEqual([
+      { vendor: 'openai', models: [{ id: 'a' }] },
+      { vendor: 'customendpoint', name: 'X', models: [] },
+    ]);
+  });
+
+  it('should drop AI providers that aren’t a list', async () => {
+    mockLocalStorage.get.mockResolvedValue({ aiProviders: {} });
+
+    const { prefs } = await import('./prefs.svelte.js');
+
+    await wait();
+
+    expect(prefs.aiProviders).toEqual([]);
+  });
+
   it('should set app locale when valid locale is loaded', async () => {
     mockLocalStorage.get.mockResolvedValue({ locale: 'ja' });
 
