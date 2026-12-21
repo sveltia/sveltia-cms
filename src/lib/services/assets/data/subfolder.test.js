@@ -253,6 +253,7 @@ describe('assets/data/subfolder', () => {
           { action: 'delete', path: 'static/images/2024/.gitignore', previousSha: 'i' },
         ],
         notify: false,
+        review: false,
       });
       expect(gitConfigFiles.current.map(({ path }) => path)).toEqual([
         '.gitattributes',
@@ -275,6 +276,7 @@ describe('assets/data/subfolder', () => {
           { action: 'delete', path: 'static/images/2024/empty/.gitkeep', previousSha: 'k' },
         ],
         notify: false,
+        review: false,
       });
       expect(gitConfigFiles.current).toHaveLength(3);
     });

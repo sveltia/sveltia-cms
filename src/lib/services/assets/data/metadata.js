@@ -3,12 +3,16 @@ import { assetsLocked, hasReadonlyAsset } from '$lib/services/assets/folders';
 import { getAssetMetadataFile, getAssetMetadataPath } from '$lib/services/assets/metadata';
 import { createMetadataWriteChanges } from '$lib/services/assets/metadata-changes';
 import { createAssetMetadataText } from '$lib/services/assets/metadata-text';
+import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { isPublishingCommit } from '$lib/services/backends/git/shared/integration';
 import { saveChanges } from '$lib/services/backends/save';
 import { cmsConfig } from '$lib/services/config';
 import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/contents/collection/data';
 import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants';
 import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
+import { getAssetReview } from '$lib/services/workflow/asset-branch';
+import { isAssetReviewRequired } from '$lib/services/workflow/asset-review';
+import { saveAssetRequest } from '$lib/services/workflow/operations';
 
 /**
  * @import {
@@ -86,6 +90,21 @@ export const saveAssetMetadata = async (asset, values) => {
 
   /** @type {CommitOptions} */
   const options = { commitType: 'updateMedia' };
+
+  if (isAssetReviewRequired(asset.folder)) {
+    // The metadata of a file that is about to be deleted isn’t edited
+    if (getAssetReview(asset)?.kind === 'delete') {
+      throw createLocalizedError(
+        'The file has changes waiting for review.',
+        'assets_pending_change',
+      );
+    }
+
+    await saveAssetRequest({ changes, savingAssets: [], options });
+    assetUpdatesToast.current = { ...UPDATE_TOAST_DEFAULT_STATE, submitted: true, count: 1 };
+
+    return;
+  }
 
   await saveChanges({ changes, options });
 

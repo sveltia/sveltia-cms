@@ -1926,6 +1926,45 @@ assets_saved_and_published: |
   .match $count
     one {{ Asset saved and published. }}
     *   {{ {$count} assets saved and published. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    one {{ Asset submitted for review. }}
+    *   {{ {$count} assets submitted for review. }}
+assets_replacement_needs_direct_changes: This replacement also changes entries, which can’t be reviewed from the Asset Library yet. Set `direct_asset_changes` to replace the asset.
+assets_replacement_spans_reviews: The files can’t be replaced together, because they’re waiting for review in different pull requests. Publish or discard them first.
+asset_awaiting_review: Awaiting Review
+asset_awaiting_review_note: This file is saved for review and isn’t on your site until it’s published.
+assets_publish_failed: Couldn’t publish the file. Please try again.
+assets_discard_failed: Couldn’t discard the file. Please try again.
+assets_publish_refused_changed: The files have been changed since you opened them. Reload the page to review the latest version before publishing.
+assets_publish_refused_other: These files can’t be published here, because they come with other changes the CMS can’t show you. Ask a developer to review them.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    one {{ Changed file }}
+    *   {{ {$count} changed files }}
+asset_discard_confirm_title: Discard Changes
+asset_discard_confirm_uploads: The uploaded files will be deleted. This can’t be undone.
+asset_discard_confirm_other: The pending changes will be thrown away. The files stay as they are.
+asset_publish_confirm_title: Publish Changes
+asset_publish_confirm_upload: The uploaded files will be published to your site.
+asset_publish_confirm_delete: The deleted files will be removed from your site.
+asset_publish_confirm_metadata: The changes to the metadata will be published.
+assets_pending_change: The file has changes waiting for review. Publish or discard them first.
+asset_request_not_allowed: This can’t be done to the pull request now. Its stage or your permissions may have changed.
+asset_request_move_next: Move to {$stage}
+asset_request_working: Updating the files…
+asset_request_published: The files have been published.
+asset_request_discarded: The files have been discarded.
+asset_awaiting_stage_note: Move it to {$stage} on the Editorial Workflow page before publishing.
+asset_awaiting_review_delete_note: This file’s deletion is saved for review. The file stays on your site until the deletion is published.
+asset_awaiting_review_metadata_note: The changes to this file’s metadata are saved for review and aren’t on your site until they’re published.
+asset_request_file_deleted: '{$path} (deleted)'
+asset_request_file_metadata: Metadata of {$path}
+asset_request_metadata_unavailable: The contents aren’t available. Review the pull request on the Git service.
+assets_deletion_needs_direct_changes: Deleting this asset also changes entries, which can’t be reviewed from the Asset Library yet. Set `direct_asset_changes` to delete the asset.
+assets_deletion_now_used: Entries now use the files to be deleted, so the deletion can’t be published. Update the entries, or discard the deletion.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count

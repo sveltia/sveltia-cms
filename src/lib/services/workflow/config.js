@@ -21,6 +21,8 @@ import { WORKFLOW_STAGES } from '$lib/services/workflow/constants';
  * last one. Preview mode has the drafting stage only, so an entry can be published right away.
  * @property {boolean} directPublish Whether an entry can be saved and published in one go,
  * bypassing the pull request.
+ * @property {boolean} directAssetChanges Whether the Asset Library commits uploads straight to the
+ * configured branch rather than to a pull request that has to be reviewed.
  * @property {boolean} allowIncompleteDrafts Whether an entry in the drafting stage can be saved
  * with its required fields left empty.
  */
@@ -76,6 +78,7 @@ export const getPublishModeOptions = ({ cmsConfig, collection }) => {
     type,
     stages,
     direct_publish: directPublish = false,
+    direct_asset_changes: directAssetChanges = false,
     allow_incomplete_drafts: allowIncompleteDrafts = true,
   } = {
     ...normalizePublishMode(cmsConfig?.publish_mode),
@@ -92,6 +95,7 @@ export const getPublishModeOptions = ({ cmsConfig, collection }) => {
     // contributor or before the option was changed, so they keep all the stages
     stages: mode === 'preview' ? ['draft'] : getConfiguredStages(stages),
     directPublish: mode !== 'simple' && directPublish === true,
+    directAssetChanges: directAssetChanges === true,
     allowIncompleteDrafts: allowIncompleteDrafts !== false,
   };
 };

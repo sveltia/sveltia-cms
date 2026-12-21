@@ -3254,6 +3254,12 @@
  * pull request is merged once the change is saved to it. The option is not offered for a collection
  * with `publish: false`, or to an Open Authoring contributor. Default: `false`. It only applies to
  * the `editorial_workflow` and `preview` publish modes.
+ * @property {boolean} [direct_asset_changes] Whether to let the Asset Library commit uploads
+ * straight to the configured branch, bypassing the review. Otherwise a batch of uploaded files is
+ * saved to a pull request of its own, `cms/@assets/*`, which is published or discarded from the
+ * asset details. The site-level option applies to the global media
+ * folder, and a collection-level one to the media folder of the collection. Default: `false`. It
+ * only applies to the `editorial_workflow` and `preview` publish modes.
  * @property {boolean} [allow_incomplete_drafts] Whether an entry in the `draft` stage can be saved
  * with its required fields left empty. The fields have to be filled in before the entry moves on
  * or is published. Default: `true`. It only applies to the `editorial_workflow` and `preview`

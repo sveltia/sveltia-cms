@@ -13,6 +13,7 @@ import {
 } from '$lib/services/contents/i18n/placeholder';
 import { memoizeOnSource } from '$lib/services/utils/cache';
 import { createDerivedState, createRawState } from '$lib/services/utils/state.svelte';
+import { hasPendingChange, isAwaitingReview } from '$lib/services/workflow/asset-branch';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
 
 /**
@@ -333,10 +334,16 @@ const getReadonlyFolderPaths = memoizeOnSource(
  * @returns {boolean} Result.
  */
 export const hasReadonlyAsset = (assets) =>
-  assets.some(
-    ({ folder, path }) =>
+  assets.some((asset) => {
+    const { folder, path } = asset;
+
+    // A file or a change awaiting review can only be published or discarded
+    return (
+      isAwaitingReview(asset) ||
+      hasPendingChange(asset) ||
       !!folder?.readonly ||
       (!folder?.entryRelative &&
         getReadonlyFolderPaths().has(/** @type {string} */ (folder?.internalPath))) ||
-      isInCmsFolder(path),
-  );
+      isInCmsFolder(path)
+    );
+  });

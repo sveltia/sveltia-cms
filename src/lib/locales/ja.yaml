@@ -1838,6 +1838,43 @@ assets_saved_and_published: |
   .match $count
     1   {{ アセットが保存、公開されました。 }}
     *   {{ {$count} 個のアセットが保存、公開されました。 }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    *   {{ {$count} 件のアセットをレビューに提出しました。 }}
+assets_replacement_needs_direct_changes: この置き換えはエントリーも変更しますが、エントリーの変更はまだアセットライブラリーからレビューできません。アセットを置き換えるには `direct_asset_changes` を設定してください。
+assets_replacement_spans_reviews: これらのファイルは別々のプルリクエストでレビュー待ちのため、まとめて置き換えられません。先に公開または破棄してください。
+asset_awaiting_review: レビュー待ち
+asset_awaiting_review_note: このファイルはレビュー用に保存されており、公開するまでサイトには反映されません。
+assets_publish_failed: ファイルを公開できませんでした。もう一度お試しください。
+assets_discard_failed: ファイルを破棄できませんでした。もう一度お試しください。
+assets_publish_refused_changed: ファイルは開いた後に変更されました。公開する前にページを再読み込みして、最新の状態を確認してください。
+assets_publish_refused_other: これらのファイルには CMS で確認できない他の変更が含まれているため、ここでは公開できません。開発者にレビューを依頼してください。
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    *   {{ 変更したファイル {$count} 件 }}
+asset_discard_confirm_title: 変更を破棄
+asset_discard_confirm_uploads: アップロードしたファイルは削除されます。この操作は元に戻せません。
+asset_discard_confirm_other: 保留中の変更は破棄されます。ファイルはそのまま残ります。
+asset_publish_confirm_title: 変更を公開
+asset_publish_confirm_upload: アップロードしたファイルがサイトに公開されます。
+asset_publish_confirm_delete: 削除したファイルはサイトから取り除かれます。
+asset_publish_confirm_metadata: メタデータの変更が公開されます。
+assets_pending_change: このファイルにはレビュー待ちの変更があります。先に公開または破棄してください。
+asset_request_not_allowed: このプルリクエストには現在この操作を行えません。ステージまたは権限が変更された可能性があります。
+asset_request_move_next: '{$stage} に移動'
+asset_request_working: ファイルを更新しています…
+asset_request_published: ファイルを公開しました。
+asset_request_discarded: ファイルを破棄しました。
+asset_awaiting_stage_note: 公開する前に、エディトリアルワークフローのページで {$stage} に移動してください。
+asset_awaiting_review_delete_note: このファイルの削除はレビュー用に保存されています。削除が公開されるまで、ファイルはサイトに残ります。
+asset_awaiting_review_metadata_note: このファイルのメタデータの変更はレビュー用に保存されており、公開するまでサイトには反映されません。
+asset_request_file_deleted: '{$path}（削除）'
+asset_request_file_metadata: '{$path} のメタデータ'
+asset_request_metadata_unavailable: 内容を表示できません。Git サービスでプルリクエストを確認してください。
+assets_deletion_needs_direct_changes: このアセットの削除はエントリーも変更しますが、エントリーの変更はまだアセットライブラリーからレビューできません。アセットを削除するには `direct_asset_changes` を設定してください。
+assets_deletion_now_used: 削除対象のファイルがエントリーで使われているため、削除を公開できません。エントリーを更新するか、削除を破棄してください。
 asset_urls_copied: |
   .input {$count :integer}
   .match $count

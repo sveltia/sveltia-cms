@@ -14,6 +14,11 @@ export {
   loadUnpublishedEntries,
   reloadUnpublishedEntries,
 } from '$lib/services/workflow/load';
+export {
+  discardAssetRequest,
+  publishAssetRequest,
+  saveAssetRequest,
+} from '$lib/services/workflow/asset-requests';
 export { prepareScheduledPublish } from '$lib/services/workflow/prepare-schedule';
 export {
   deleteWorkflowEntries,

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMockAssetFolder } from '$lib/test/factories';
 
@@ -26,6 +26,11 @@ vi.mock('$lib/services/contents/collection/data', () => ({
   },
 }));
 
+vi.mock('$lib/services/workflow/asset-review', () => ({
+  isAssetReviewRequired: vi.fn(() => false),
+}));
+vi.mock('$lib/services/workflow/operations', () => ({ saveAssetRequest: vi.fn() }));
+
 vi.mock('$lib/services/assets/data/cascade', () => ({
   planAssetDeletion: vi.fn(async () => ({ targets: [], blockers: [] })),
 }));
@@ -34,6 +39,8 @@ vi.mock('$lib/services/contents/entry/cascade', () => ({
   buildTargetChanges: vi.fn(async () => ({ changes: [], savingEntries: [] })),
 }));
 
+const { isAssetReviewRequired } = await import('$lib/services/workflow/asset-review');
+const { saveAssetRequest } = await import('$lib/services/workflow/operations');
 const { planAssetDeletion } = await import('$lib/services/assets/data/cascade');
 const { buildTargetChanges } = await import('$lib/services/contents/entry/cascade');
 
@@ -111,10 +118,21 @@ describe('assets/data/delete', () => {
     });
   });
 
+  describe('updateStores for a deletion saved for review', () => {
+    it('reports it and keeps the focused asset, which is still there', async () => {
+      const { focusedAsset } = await import('$lib/services/assets/state');
+      const { assetUpdatesToast } = await import('$lib/services/assets/data');
+
+      focusedAsset.current = /** @type {any} */ ({ path: 'static/a.png' });
+      updateStores({ assets: /** @type {any[]} */ ([{ path: 'static/a.png' }]), submitted: true });
+
+      expect(focusedAsset.current).toBeDefined();
+      expect(assetUpdatesToast.current).toMatchObject({ submitted: true, count: 1 });
+    });
+  });
+
   describe('deleteAssets', () => {
     it('refuses to delete a file in a folder the CMS is served from', async () => {
-      const { saveChanges } = await import('$lib/services/backends/save');
-
       await expect(
         deleteAssets([/** @type {any} */ ({ path: 'static/admin/index.html', sha: 'a' })]),
       ).rejects.toThrow('Cannot change a file in a folder the CMS is served from');
@@ -122,6 +140,9 @@ describe('assets/data/delete', () => {
       await expect(
         deleteAssets([], { extraChanges: [{ action: 'delete', path: 'static/cms/.gitkeep' }] }),
       ).rejects.toThrow('Cannot change a file in a folder the CMS is served from');
+
+      const { saveChanges } = await import('$lib/services/backends/save');
+
       expect(saveChanges).not.toHaveBeenCalled();
     });
 
@@ -294,6 +315,53 @@ describe('assets/data/delete', () => {
       );
       expect(saveChanges).not.toHaveBeenCalled();
       expect(assetUpdatesToast.current).toBeUndefined();
+    });
+
+    describe('when the folders require a review', () => {
+      const assets = /** @type {any[]} */ ([
+        { path: 'static/a.png', sha: 'a', folder: { collectionName: 'posts' } },
+      ]);
+
+      beforeEach(() => {
+        vi.mocked(isAssetReviewRequired).mockReturnValue(true);
+      });
+
+      afterEach(() => {
+        vi.mocked(isAssetReviewRequired).mockReturnValue(false);
+      });
+
+      it('saves the deletion to a pull request instead of committing it', async () => {
+        await deleteAssets(assets);
+
+        expect(saveAssetRequest).toHaveBeenCalledWith({
+          changes: [{ action: 'delete', path: 'static/a.png', previousSha: 'a' }],
+          savingAssets: [],
+          options: { commitType: 'deleteMedia' },
+        });
+
+        const { saveChanges } = await import('$lib/services/backends/save');
+
+        expect(saveChanges).not.toHaveBeenCalled();
+      });
+
+      it('refuses when entries would have to change as well', async () => {
+        vi.mocked(planAssetDeletion).mockResolvedValue({
+          targets: /** @type {any[]} */ ([{ entry: {} }]),
+          blockers: [],
+        });
+
+        await expect(deleteAssets(assets)).rejects.toThrow('cannot be reviewed');
+        expect(saveAssetRequest).not.toHaveBeenCalled();
+      });
+
+      it('commits a folder deletion straight away', async () => {
+        await deleteAssets(assets, { review: false });
+
+        const { saveChanges } = await import('$lib/services/backends/save');
+
+        expect(saveAssetRequest).not.toHaveBeenCalled();
+        expect(saveChanges).toHaveBeenCalled();
+      });
     });
   });
 });

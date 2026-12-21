@@ -7,6 +7,7 @@ import { getAssetDetails, getAssetUsedEntries } from '$lib/services/assets/detai
 import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { backendName } from '$lib/services/backends';
 import { repository } from '$lib/services/backends/git/github/repository';
+import { assetRequests } from '$lib/services/workflow/asset-branch';
 import { createMockAsset, createMockImageFile, initTestConfig, setEntries } from '$lib/test/config';
 
 import InfoPanel from './info-panel.svelte';
@@ -101,6 +102,22 @@ describe('InfoPanel', () => {
     await expect.poll(() => getSections(container).Dimensions).toBe('4×3');
     expect(getSections(container).Kind).toBe('PNG image');
     await expect.poll(() => container.querySelector('img')?.getAttribute('src')).toMatch(/^blob:/);
+  });
+
+  test('shows that an asset is waiting for review', async () => {
+    const asset = createMockAsset({
+      name: 'logo.png',
+      asset: { workflow: { branch: 'cms/@assets/aaaa1111' } },
+    });
+
+    assetRequests.current = /** @type {any} */ ([
+      { branch: 'cms/@assets/aaaa1111', status: 'draft', files: [] },
+    ]);
+
+    await render(InfoPanel, { asset });
+    await expect.element(page.getByRole('heading', { name: 'Awaiting Review' })).toBeVisible();
+
+    assetRequests.current = [];
   });
 
   test('treats a PDF document as previewable, whatever the case of its extension', async () => {

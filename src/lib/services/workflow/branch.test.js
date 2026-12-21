@@ -161,9 +161,26 @@ describe('workflow/branch', () => {
     test('ignores a branch named for the configured branch', () => {
       expect(parseBranchName('cms/posts/hello-world')).toBeUndefined();
     });
+
+    test('parses the branch of an asset pull request of this base branch only', () => {
+      expect(parseBranchName('cms/@staging/@assets/3f2a9c1b')).toEqual({
+        collectionName: '@assets',
+        slug: '3f2a9c1b',
+      });
+      expect(parseBranchName('cms/@assets/3f2a9c1b')).toBeUndefined();
+    });
   });
 
   describe('with the configured branch', () => {
+    test('parses the branch of an asset pull request, not that of another base branch', () => {
+      expect(parseBranchName('cms/@assets/3f2a9c1b')).toEqual({
+        collectionName: '@assets',
+        slug: '3f2a9c1b',
+      });
+      expect(parseBranchName('cms/@staging/@assets/3f2a9c1b')).toBeUndefined();
+      expect(parseBranchName('cms/@assets/posts/hello')).toBeUndefined();
+    });
+
     test('ignores a branch named for another base branch', () => {
       expect(parseBranchName('cms/@staging/posts/hello-world')).toBeUndefined();
     });

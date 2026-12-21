@@ -19,6 +19,7 @@ export const UPDATE_TOAST_DEFAULT_STATE = {
   discarded: false,
   deletionCancelled: false,
   alreadyPublished: false,
+  submitted: false,
   published: false,
   count: 1,
 };

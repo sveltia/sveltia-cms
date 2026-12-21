@@ -38,6 +38,24 @@ export const STATUS_UPDATE_MESSAGES = {
 };
 
 /**
+ * Messages of the toast notifications reporting the publishing and the discarding of the files
+ * uploaded from the Asset Library.
+ * @type {{ publish: ToastMessages, discard: ToastMessages }}
+ */
+export const ASSET_REQUEST_MESSAGES = {
+  publish: {
+    info: 'asset_request_working',
+    success: 'asset_request_published',
+    error: 'assets_publish_failed',
+  },
+  discard: {
+    info: 'asset_request_working',
+    success: 'asset_request_discarded',
+    error: 'assets_discard_failed',
+  },
+};
+
+/**
  * Messages of the toast notification reporting a reload of the pull requests at the user’s request.
  * @type {ToastMessages}
  */

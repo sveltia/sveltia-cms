@@ -12,14 +12,17 @@
     Toolbar,
   } from '@sveltia/ui';
 
+  import AssetRequestDialogs from '$lib/components/assets/shared/asset-request-dialogs.svelte';
   import PageContainerMainArea from '$lib/components/common/page-container-main-area.svelte';
   import PageContainer from '$lib/components/common/page-container.svelte';
   import DiscardDraftDialog from '$lib/components/contents/shared/discard-draft-dialog.svelte';
+  import AssetRequestCard from '$lib/components/workflow/asset-request-card.svelte';
   import AttachedFiles from '$lib/components/workflow/attached-files.svelte';
   import LocalDraftCard from '$lib/components/workflow/local-draft-card.svelte';
   import UnscheduleDialog from '$lib/components/workflow/unschedule-dialog.svelte';
   import WorkflowEntryCard from '$lib/components/workflow/workflow-entry-card.svelte';
   import { announcedPageStatus } from '$lib/services/app/navigation';
+  import { allAssets } from '$lib/services/assets/state';
   import { backupToastState } from '$lib/services/contents/draft/backup';
   import { getAllLocalDrafts, watchStoredBackups } from '$lib/services/contents/draft/local-drafts';
   import { retainDeployPolling } from '$lib/services/deployments/poll';
@@ -31,7 +34,15 @@
     publishingBranches,
     workflowDataReady,
   } from '$lib/services/workflow';
+  import { assetRequests } from '$lib/services/workflow/asset-branch';
   import {
+    discardAssetRequest,
+    moveAssetRequest,
+    publishAssetRequest,
+  } from '$lib/services/workflow/asset-requests';
+  import { getAssetRequestStage, getAssetRequestStages } from '$lib/services/workflow/asset-stages';
+  import {
+    ASSET_REQUEST_MESSAGES,
     COLUMN_LABELS,
     getBoardAnnouncement,
     getDiscardMessages,
@@ -56,7 +67,7 @@
   import { canMoveToStatus, canPublish } from '$lib/services/workflow/validate';
 
   /**
-   * @import { UnpublishedEntry, WorkflowStatus } from '$lib/types/private';
+   * @import { UnpublishedEntry, WorkflowPullRequest, WorkflowStatus } from '$lib/types/private';
    * @import { LocalDraft } from '$lib/services/contents/draft/local-drafts';
    * @import { ToastMessages } from '$lib/services/workflow/board';
    */
@@ -73,6 +84,19 @@
    */
   let unscheduleStatus = $state();
   let showUnscheduleDialog = $state(false);
+
+  /**
+   * Pull request of the files uploaded from the Asset Library being dragged to another column.
+   * @type {WorkflowPullRequest | undefined}
+   */
+  let draggedRequest = $state.raw();
+  /**
+   * Pull request targeted by the Publish or Discard confirmation dialog.
+   * @type {WorkflowPullRequest | undefined}
+   */
+  let targetRequest = $state.raw();
+  let showDiscardRequestDialog = $state(false);
+  let showPublishRequestDialog = $state(false);
 
   /** @type {WorkflowStatus | undefined} */
   let dropTarget = $state();
@@ -129,6 +153,13 @@
   // below the board instead, and its cards don’t drag: there are no stages to move it through
   const { columns, pendingDeletions } = $derived(
     groupEntriesByStatus(boardStages.current, allUnpublishedEntries.current, getStageOfEntry),
+  );
+  // The files uploaded from the Asset Library wait in a pull request of their own, in the column of
+  // its status like an entry
+  const requestsByStage = $derived(
+    Map.groupBy(assetRequests.current, (request) =>
+      getAssetRequestStage(request, allAssets.current),
+    ),
   );
   // With a single column, as with Preview Workflow, the page title names it already
   const singleColumn = $derived(columns.length === 1);
@@ -290,6 +321,48 @@
     await runAction(entry, updateWorkflowStatus(entry, status), STATUS_UPDATE_MESSAGES);
   };
 
+  /**
+   * Run an action on the given asset pull request, and report it with a toast notification.
+   * @param {WorkflowPullRequest} request Pull request.
+   * @param {Promise<any>} promise Request being performed.
+   * @param {ToastMessages} messages I18n string keys for each state.
+   */
+  const runRequestAction = async (request, promise, messages) => {
+    const { branch } = request;
+
+    busyBranches = [...busyBranches, branch];
+
+    await reportRequest(
+      promise,
+      messages,
+      () => {
+        busyBranches = busyBranches.filter((_branch) => _branch !== branch);
+      },
+      (ex) => getWorkflowErrorMessage(ex, messages.error),
+    );
+  };
+
+  /**
+   * Move the dragged asset pull request to the given column.
+   * @param {WorkflowStatus} status New status.
+   */
+  const moveRequest = async (status) => {
+    const request = draggedRequest;
+
+    draggedRequest = undefined;
+    dropTarget = undefined;
+
+    if (
+      !request ||
+      getAssetRequestStage(request, allAssets.current) === status ||
+      !getAssetRequestStages(request, allAssets.current).includes(status)
+    ) {
+      return;
+    }
+
+    await runRequestAction(request, moveAssetRequest(request, status), STATUS_UPDATE_MESSAGES);
+  };
+
   // Announce the page once the pull requests have been fetched, so the counts are accurate. It’s a
   // one-shot announcement like the other pages; a status change is reported with a toast instead.
   $effect(() => {
@@ -387,7 +460,11 @@
                     class={['entries', { 'drop-target': dropTarget === status }]}
                     aria-label={_(COLUMN_LABELS[status])}
                     ondragover={(/** @type {DragEvent} */ event) => {
-                      if (!draggedEntry || !isStageAvailable(draggedEntry, status)) {
+                      const allowedHere = draggedRequest
+                        ? getAssetRequestStages(draggedRequest, allAssets.current).includes(status)
+                        : !!draggedEntry && isStageAvailable(draggedEntry, status);
+
+                      if (!allowedHere) {
                         return;
                       }
 
@@ -406,7 +483,12 @@
                     }}
                     ondrop={(/** @type {DragEvent} */ event) => {
                       event.preventDefault();
-                      moveEntry(status);
+
+                      if (draggedRequest) {
+                        moveRequest(status);
+                      } else {
+                        moveEntry(status);
+                      }
                     }}
                   >
                     {#each entries as entry (entry.id)}
@@ -424,11 +506,45 @@
                         onDelete={() => confirmDelete(entry)}
                         onPublish={() => confirmPublish(entry)}
                       />
-                    {:else}
+                    {/each}
+                    {#each requestsByStage.get(status) ?? [] as request (request.branch)}
+                      <AssetRequestCard
+                        {request}
+                        busy={busyBranches.includes(request.branch)}
+                        dragging={draggedRequest?.branch === request.branch}
+                        onDragStart={() => {
+                          draggedRequest = request;
+                        }}
+                        onDragEnd={() => {
+                          draggedRequest = undefined;
+                          dropTarget = undefined;
+                        }}
+                        onMove={() => {
+                          draggedRequest = request;
+                          moveRequest(
+                            /** @type {WorkflowStatus} */ (
+                              getAssetRequestStages(request, allAssets.current).at(
+                                getAssetRequestStages(request, allAssets.current).indexOf(status) +
+                                  1,
+                              )
+                            ),
+                          );
+                        }}
+                        onDiscard={() => {
+                          targetRequest = request;
+                          showDiscardRequestDialog = true;
+                        }}
+                        onPublish={() => {
+                          targetRequest = request;
+                          showPublishRequestDialog = true;
+                        }}
+                      />
+                    {/each}
+                    {#if !entries.length && !requestsByStage.get(status)?.length}
                       <EmptyState>
                         <span role="none">{_('workflow.no_entries')}</span>
                       </EmptyState>
-                    {/each}
+                    {/if}
                   </div>
                 </Group>
               {/each}
@@ -527,6 +643,26 @@
   {publishDialogStrings.message}
   <AttachedFiles entry={publishedEntry} />
 </ConfirmationDialog>
+
+<AssetRequestDialogs
+  request={targetRequest}
+  bind:showPublish={showPublishRequestDialog}
+  bind:showDiscard={showDiscardRequestDialog}
+  onPublish={() =>
+    targetRequest &&
+    runRequestAction(
+      targetRequest,
+      publishAssetRequest(targetRequest),
+      ASSET_REQUEST_MESSAGES.publish,
+    )}
+  onDiscard={() =>
+    targetRequest &&
+    runRequestAction(
+      targetRequest,
+      discardAssetRequest(targetRequest),
+      ASSET_REQUEST_MESSAGES.discard,
+    )}
+/>
 
 <DiscardDraftDialog bind:open={showDiscardDraftDialog} draft={discardingDraft} />
 

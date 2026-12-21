@@ -22,6 +22,7 @@ import {
 import { getOrCreate } from '$lib/services/utils/cache';
 import { createPath, getDirName } from '$lib/services/utils/file';
 import { decodeURISafely } from '$lib/services/utils/url';
+import { getAssetReview, isAwaitingReview } from '$lib/services/workflow/asset-branch';
 import { parseForkBranchName } from '$lib/services/workflow/forks';
 
 /**
@@ -551,9 +552,15 @@ export const listAssets = ({
 
   const resolved = resolveUnsavedAssetPaths({
     // An asset from a contributor’s pull request is theirs to show with their entry, not one to
-    // offer for any other: it isn’t on the configured branch, and it may shadow a published file
+    // offer for any other: it isn’t on the configured branch, and it may shadow a published
+    // file. Nor is a file waiting for review, which an entry would link to before it is
+    // published, or one whose deletion is
     savedAssets: allAssets.current.filter(
-      (asset) => isInSelectedFolder(asset) && !parseForkBranchName(asset.workflow?.branch ?? ''),
+      (asset) =>
+        isInSelectedFolder(asset) &&
+        !isAwaitingReview(asset) &&
+        getAssetReview(asset)?.kind !== 'delete' &&
+        !parseForkBranchName(asset.workflow?.branch ?? ''),
     ),
     unsavedAssets: listedUnsavedAssets.filter((asset) => !isSavedElsewhere(asset)),
     slugificationEnabled,

@@ -66,7 +66,7 @@ const REGULAR_FILE_MODES = ['100644', '100755'];
  * @param {PathChange} pathChange Path change.
  * @returns {boolean} Result.
  */
-const isAssetUpload = ({ path, change, mode }) =>
+export const isAssetUpload = ({ path, change, mode }) =>
   change !== 'removed' &&
   REGULAR_FILE_MODES.includes(/** @type {string} */ (mode)) &&
   !isInCmsFolder(path);
@@ -102,7 +102,7 @@ const getPathChanges = (files) =>
  * metadata file, or `undefined` for anything else, including Git config files, which the CMS never
  * commits to a workflow branch.
  */
-const classifyPath = (path) => {
+export const classifyPath = (path) => {
   if (isAssetMetadataPath(path)) {
     return { type: 'assetMetadata' };
   }
@@ -458,7 +458,7 @@ export const findUnexpectedChanges = async (entry, files) => {
  * @param {PublishRefusal} refusal Refusal.
  * @returns {Error} Error.
  */
-const createRefusal = (refusal) => new Error(PUBLISH_REFUSED, { cause: refusal });
+export const createRefusal = (refusal) => new Error(PUBLISH_REFUSED, { cause: refusal });
 
 /**
  * Get the reason to give for refusing to publish the given entry because of the given files. If

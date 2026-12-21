@@ -1937,6 +1937,9 @@
  * the items on the site.
  * @property {boolean} [alreadyPublished] Whether an Open Authoring contributor’s entry turned out
  * to have been published by a maintainer when its status was changed, which closes the editor.
+ * @property {boolean} [submitted] Whether the items have been saved to a pull request to be
+ * reviewed rather than committed to the configured branch, which is how the Asset Library uploads
+ * files under Editorial Workflow.
  * @property {boolean} published Whether the items have been published. This is `true` only when
  * automatic deployments are enabled and triggered.
  */

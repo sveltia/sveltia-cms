@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   allAssets,
   focusedAsset,
+  libraryAssets,
   publishedAssets,
   selectedAssetPathSet,
   selectedAssets,
@@ -33,6 +34,54 @@ describe('assets/state', () => {
   describe('uploadingAssets', () => {
     it('should start with no folder and no files', () => {
       expect(uploadingAssets.current).toEqual({ folder: undefined, files: [] });
+    });
+  });
+
+  describe('libraryAssets', () => {
+    it('should return the same array when no asset is on a workflow branch', () => {
+      const assets = [createAsset('a.jpg'), createAsset('b.jpg')];
+
+      allAssets.current = assets;
+
+      expect(libraryAssets.current).toBe(assets);
+    });
+
+    it('should leave out the assets attached to an unpublished entry', () => {
+      const published = createAsset('a.jpg');
+
+      allAssets.current = [
+        published,
+        createAsset('b.jpg', { workflow: /** @type {any} */ ({ branch: 'cms/posts/b' }) }),
+      ];
+
+      expect(libraryAssets.current).toEqual([published]);
+    });
+
+    it('should keep the assets waiting for review', () => {
+      const published = createAsset('a.jpg');
+
+      const pending = createAsset('c.jpg', {
+        workflow: /** @type {any} */ ({ branch: 'cms/@assets/aaaa1111' }),
+      });
+
+      allAssets.current = [
+        published,
+        createAsset('b.jpg', { workflow: /** @type {any} */ ({ branch: 'cms/posts/b' }) }),
+        pending,
+      ];
+
+      expect(libraryAssets.current).toEqual([published, pending]);
+      expect(publishedAssets.current).toEqual([published]);
+    });
+
+    it('should return the same array when every workflow asset is waiting for review', () => {
+      const assets = [
+        createAsset('c.jpg', { workflow: /** @type {any} */ ({ branch: 'cms/@assets/aaaa1111' }) }),
+      ];
+
+      allAssets.current = assets;
+
+      expect(libraryAssets.current).toBe(assets);
     });
   });
 

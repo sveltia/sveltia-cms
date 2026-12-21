@@ -11,6 +11,7 @@ import {
   unpublishedEntriesLoading,
   workflowEnabled,
 } from '$lib/services/workflow';
+import { assetRequests } from '$lib/services/workflow/asset-branch';
 import { mergeWorkflowAssets, removeWorkflowAssets } from '$lib/services/workflow/assets';
 import { WORKFLOW_CHECK_INTERVAL } from '$lib/services/workflow/constants';
 import { convertPullRequests } from '$lib/services/workflow/entries';
@@ -45,6 +46,7 @@ vi.mock('$lib/services/backends/refresh', () => ({ checkForRemoteChanges: vi.fn(
 vi.mock('$lib/services/config', () => ({ cmsConfig: { current: undefined } }));
 vi.mock('$lib/services/workflow/open-authoring', () => ({
   openAuthoringInitialized: { current: false },
+  forkedRepository: { current: undefined },
 }));
 vi.mock('$lib/services/workflow/assets');
 
@@ -119,6 +121,23 @@ describe('workflow/load', () => {
     expect(unpublishedEntriesLoaded.current).toBe(false);
   });
 
+  test('leaves out the assets of an asset pull request opened from a fork', async () => {
+    const own = { branch: 'cms/@assets/aaaa1111' };
+    const forked = { branch: 'cms/owner/repo/@assets/bbbb2222', fork: { owner: 'o', repo: 'r' } };
+    const ownAsset = { path: 'a.png', workflow: { branch: own.branch } };
+    const forkedAsset = { path: 'b.png', workflow: { branch: forked.branch } };
+    const plainAsset = { path: 'c.png' };
+
+    vi.mocked(convertPullRequests).mockResolvedValue({
+      entries: [],
+      assets: [ownAsset, forkedAsset, plainAsset],
+    });
+
+    await loadUnpublishedEntries(Promise.resolve(/** @type {any} */ ([own, forked])));
+
+    expect(mergeWorkflowAssets).toHaveBeenCalledWith([ownAsset, plainAsset]);
+  });
+
   test('stores the converted entries', async () => {
     const pullRequests = [{ branch: 'cms/posts/hello' }];
     const entries = [{ id: 'x' }];
@@ -139,6 +158,20 @@ describe('workflow/load', () => {
     expect(unpublishedEntriesLoading.current).toBe(false);
     expect(unpublishedEntriesLoaded.current).toBe(true);
     expect(mergeWorkflowAssets).toHaveBeenCalledWith([]);
+  });
+
+  test('keeps the pull requests of the assets uploaded from the Asset Library', async () => {
+    const request = { branch: 'cms/@assets/aaaa1111', files: [] };
+
+    fetchPullRequests.mockResolvedValue([request]);
+    vi.mocked(convertPullRequests).mockResolvedValue(
+      /** @type {any} */ ({ entries: [], assets: [] }),
+    );
+
+    await loadUnpublishedEntries();
+
+    expect(assetRequests.current).toEqual([request]);
+    assetRequests.current = [];
   });
 
   test('merges the draft assets into the asset state', async () => {
@@ -427,6 +460,32 @@ describe('workflow/load', () => {
           .sort(),
       ).toEqual(['cms/posts/changed', 'cms/posts/closed']);
       expect(mergeWorkflowAssets).toHaveBeenCalledWith([changedAsset]);
+    });
+
+    test('takes the asset pull requests as they come', async () => {
+      const request = { branch: 'cms/@assets/aaaa1111', files: [] };
+      const asset = { path: 'a.png', workflow: { branch: request.branch } };
+
+      assetRequests.current = [];
+      fetchPullRequests.mockResolvedValue([request]);
+      vi.mocked(convertPullRequests).mockResolvedValue({ entries: [], assets: [asset] });
+
+      await reloadUnpublishedEntries();
+
+      expect(assetRequests.current).toEqual([request]);
+      expect(mergeWorkflowAssets).toHaveBeenCalledWith([asset]);
+    });
+
+    test('fetches the published asset before dropping an asset pull request that has gone', async () => {
+      assetRequests.current = /** @type {any} */ ([{ branch: 'cms/@assets/aaaa1111', files: [] }]);
+      fetchPullRequests.mockResolvedValue([]);
+      vi.mocked(convertPullRequests).mockResolvedValue({ entries: [], assets: [] });
+
+      await reloadUnpublishedEntries();
+
+      expect(checkForRemoteChanges).toHaveBeenCalled();
+      expect(assetRequests.current).toEqual([]);
+      expect(removeWorkflowAssets).toHaveBeenCalledWith('cms/@assets/aaaa1111');
     });
 
     test('fetches the published version before dropping a pull request that has gone', async () => {

@@ -15,7 +15,14 @@ import { lockedBranch } from '$lib/services/backends/branch-access';
 import { saveChanges } from '$lib/services/backends/save';
 import { cmsConfig } from '$lib/services/config';
 import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
+import { assetRequests } from '$lib/services/workflow/asset-branch';
+import { isAssetReviewRequired } from '$lib/services/workflow/asset-review';
+import { saveAssetRequest } from '$lib/services/workflow/operations';
 
+vi.mock('$lib/services/workflow/asset-review', () => ({
+  isAssetReviewRequired: vi.fn(() => false),
+}));
+vi.mock('$lib/services/workflow/operations', () => ({ saveAssetRequest: vi.fn() }));
 vi.mock('$lib/services/backends/save', () => ({ saveChanges: vi.fn() }));
 vi.mock('$lib/services/integrations/media-libraries/default', () => ({
   getAssetMetadataOptions: vi.fn(() => ({ enabled: false })),
@@ -165,5 +172,43 @@ describe('saveAssetMetadata()', () => {
 
     expect(saveChanges).not.toHaveBeenCalled();
     expect(assetUpdatesToast.current.saved).toBe(false);
+  });
+});
+
+describe('saveAssetMetadata() under review', () => {
+  afterEach(() => {
+    vi.mocked(isAssetReviewRequired).mockReturnValue(false);
+  });
+
+  test('saves the metadata to a pull request instead of committing it', async () => {
+    vi.mocked(isAssetReviewRequired).mockReturnValue(true);
+    setFile('');
+
+    await saveAssetMetadata(/** @type {any} */ ({ path: 'static/a.jpg' }), {
+      credit: 'A',
+      alt: {},
+    });
+
+    expect(saveAssetRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ savingAssets: [], options: { commitType: 'updateMedia' } }),
+    );
+    expect(saveChanges).not.toHaveBeenCalled();
+    expect(assetUpdatesToast.current).toMatchObject({ submitted: true, count: 1 });
+  });
+
+  test('refuses to edit the metadata of a file that is waiting to be deleted', async () => {
+    vi.mocked(isAssetReviewRequired).mockReturnValue(true);
+    setFile('');
+    assetRequests.current = /** @type {any[]} */ ([
+      { branch: 'cms/@assets/aaaa1111', files: [{ path: 'static/a.jpg', deleted: true }] },
+    ]);
+
+    await expect(
+      saveAssetMetadata(/** @type {any} */ ({ path: 'static/a.jpg' }), { credit: 'A', alt: {} }),
+    ).rejects.toThrow('waiting for review');
+
+    assetRequests.current = [];
+
+    expect(saveAssetRequest).not.toHaveBeenCalled();
   });
 });

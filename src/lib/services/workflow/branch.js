@@ -1,5 +1,6 @@
 import { branchSelection } from '$lib/services/backends/branch-selection';
 import { getRootDir } from '$lib/services/backends/root-dir';
+import { ASSET_BRANCH_COLLECTION } from '$lib/services/workflow/asset-branch';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 /**
@@ -36,6 +37,11 @@ const MIN_SLUG_BYTES = 32;
  * Text encoder to count the UTF-8 bytes of a string.
  */
 const encoder = new TextEncoder();
+/**
+ * Pattern matching what follows the prefix in the branch of an asset pull request, which is named
+ * with the pseudo collection `@assets`, e.g. `@assets/3f2a9c1b`.
+ */
+const ASSET_REST_REGEX = new RegExp(`^${ASSET_BRANCH_COLLECTION}/[^/]+$`);
 /**
  * Grapheme segmenter to cut a slug without breaking a character apart: neither a multi-byte UTF-8
  * sequence nor a sequence of code points shown as one character, like an emoji with a skin tone or
@@ -271,8 +277,12 @@ export const parseBranchName = (branch) => {
 
   // Both parts have to be non-empty for the branch to address an entry. A branch that starts with
   // the segment of another base branch, e.g. `cms/@staging/posts/hello` seen from the configured
-  // branch, doesn’t belong to this one
-  if (index < 1 || index === rest.length - 1 || rest.startsWith('@')) {
+  // branch, doesn’t belong to this one, unless it’s the branch of an asset pull request
+  if (
+    index < 1 ||
+    index === rest.length - 1 ||
+    (rest.startsWith('@') && !ASSET_REST_REGEX.test(rest))
+  ) {
     return undefined;
   }
 

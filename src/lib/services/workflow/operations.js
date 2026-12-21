@@ -21,6 +21,9 @@ const operations = createLazyMethods(workflowServices, (module) => module, [
   'discardWorkflowEntry',
   'discardWorkflowEntries',
   'deleteWorkflowEntries',
+  'saveAssetRequest',
+  'publishAssetRequest',
+  'discardAssetRequest',
   'loadUnpublishedEntries',
   'reloadUnpublishedEntries',
   'checkForWorkflowChanges',
@@ -29,7 +32,9 @@ const operations = createLazyMethods(workflowServices, (module) => module, [
 /**
  * Operations on unpublished entries that are called as they are: saving an entry’s changes to its
  * pull request, moving it to another status and publishing it, in `save.js`, getting it ready to be
- * published later, in `prepare-schedule.js`, and discarding and deleting entries, in `removal.js`.
+ * published later, in `prepare-schedule.js`, discarding and deleting entries, in `removal.js`, and
+ * saving, publishing and discarding the assets uploaded from the Asset Library, in
+ * `asset-requests.js`.
  */
 export const {
   saveWorkflowChanges,
@@ -40,6 +45,9 @@ export const {
   discardWorkflowEntry,
   discardWorkflowEntries,
   deleteWorkflowEntries,
+  saveAssetRequest,
+  publishAssetRequest,
+  discardAssetRequest,
 } = operations;
 
 /**

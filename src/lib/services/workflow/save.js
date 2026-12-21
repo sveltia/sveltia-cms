@@ -43,6 +43,7 @@ import {
   removeWorkflowAssetsAt,
 } from '$lib/services/workflow/assets';
 import { getBranchName } from '$lib/services/workflow/branch';
+import { removeByBranch, upsertByBranch } from '$lib/services/workflow/branch-list';
 import { trackDeployingEntry } from '$lib/services/workflow/deploy';
 import { createUnpublishedEntryProps } from '$lib/services/workflow/entries';
 import { parseForkBranchName } from '$lib/services/workflow/forks';
@@ -219,17 +220,24 @@ export const applyCommitToFiles = (files, changes, commit) => {
 };
 
 /**
+ * Get the workflow branch of the given unpublished entry.
+ * @param {UnpublishedEntry} entry Unpublished entry.
+ * @returns {string} Branch name.
+ */
+const getEntryBranch = (entry) => entry.workflow.pullRequest.branch;
+
+/**
  * Replace or append the given unpublished entry in the {@link allUnpublishedEntries} store, keyed
  * by the workflow branch name. An existing entry is replaced in place, so a status change doesn’t
  * make the entry jump to the end of the list on the Editorial Workflow page.
  * @param {UnpublishedEntry} entry Unpublished entry.
  */
 export const upsertUnpublishedEntry = (entry) => {
-  const { branch } = entry.workflow.pullRequest;
-  const entries = allUnpublishedEntries.current;
-  const index = entries.findIndex((e) => e.workflow.pullRequest.branch === branch);
-
-  allUnpublishedEntries.current = index === -1 ? [...entries, entry] : entries.with(index, entry);
+  allUnpublishedEntries.current = upsertByBranch(
+    allUnpublishedEntries.current,
+    entry,
+    getEntryBranch,
+  );
 };
 
 /**
@@ -237,8 +245,10 @@ export const upsertUnpublishedEntry = (entry) => {
  * @param {string} branch Branch name.
  */
 export const removeUnpublishedEntry = (branch) => {
-  allUnpublishedEntries.current = allUnpublishedEntries.current.filter(
-    (e) => e.workflow.pullRequest.branch !== branch,
+  allUnpublishedEntries.current = removeByBranch(
+    allUnpublishedEntries.current,
+    branch,
+    getEntryBranch,
   );
 };
 

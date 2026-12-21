@@ -33,6 +33,17 @@ describe('AssetUpdatesToast', () => {
       .toHaveTextContent('check_circle Success Asset saved and published.');
   }, 20000);
 
+  test('reports assets submitted for review', async () => {
+    await render(AssetUpdatesToast, {});
+
+    assetUpdatesToast.current = { ...UPDATE_TOAST_DEFAULT_STATE, submitted: true, count: 2 };
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('check_circle Success 2 assets submitted for review.');
+    await waitForToastsToHide();
+    expect(assetUpdatesToast.current.submitted).toBe(false);
+  }, 15000);
+
   test('reports a created folder', async () => {
     await render(AssetUpdatesToast, {});
 

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+// Mock dependencies
+import { assetRequests } from '$lib/services/workflow/asset-branch';
 import { createMockAssetFolder } from '$lib/test/factories';
 
 import {
@@ -21,7 +23,6 @@ import {
   resolveUnsavedAssetPaths,
 } from './helpers';
 
-// Mock dependencies
 vi.mock('@sveltia/utils/crypto');
 vi.mock('@sveltia/utils/file');
 vi.mock('$lib/services/assets/entry-relative', () => ({
@@ -2107,6 +2108,43 @@ describe('contents/fields/file/helpers', () => {
       allAssets.current = [
         { ...makeAsset('own.jpg'), workflow: { branch: 'cms/posts/hello' } },
         { ...makeAsset('fork.jpg'), workflow: { branch: 'alice/website:cms/posts/hello' } },
+      ];
+
+      const result = listAssets({
+        kind: undefined,
+        folder,
+        folderPath: 'content/posts/images',
+        unsavedAssets: [],
+      });
+
+      expect(result.map(({ name }) => name)).toEqual(['own.jpg']);
+    });
+
+    it('should leave out the files whose deletion is waiting for review', () => {
+      assetRequests.current = /** @type {any[]} */ ([
+        {
+          branch: 'cms/@assets/bbbb2222',
+          files: [{ path: 'content/posts/images/gone.jpg', deleted: true }],
+        },
+      ]);
+      allAssets.current = [makeAsset('kept.jpg'), makeAsset('gone.jpg')];
+
+      const result = listAssets({
+        kind: undefined,
+        folder,
+        folderPath: 'content/posts/images',
+        unsavedAssets: [],
+      });
+
+      assetRequests.current = [];
+
+      expect(result.map(({ name }) => name)).toEqual(['kept.jpg']);
+    });
+
+    it('should leave out the files waiting for review', () => {
+      allAssets.current = [
+        { ...makeAsset('own.jpg'), workflow: { branch: 'cms/posts/hello' } },
+        { ...makeAsset('pending.jpg'), workflow: { branch: 'cms/@assets/aaaa1111' } },
       ];
 
       const result = listAssets({

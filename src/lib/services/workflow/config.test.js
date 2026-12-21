@@ -70,6 +70,7 @@ describe('workflow/config', () => {
         type: 'simple',
         stages: ['draft', 'pending_review', 'pending_publish'],
         directPublish: false,
+        directAssetChanges: false,
         allowIncompleteDrafts: true,
       });
     });
@@ -82,6 +83,7 @@ describe('workflow/config', () => {
               type: 'editorial_workflow',
               stages: ['draft', 'pending_publish'],
               direct_publish: true,
+              direct_asset_changes: true,
               allow_incomplete_drafts: false,
             },
           }),
@@ -90,6 +92,7 @@ describe('workflow/config', () => {
         type: 'editorial_workflow',
         stages: ['draft', 'pending_publish'],
         directPublish: true,
+        directAssetChanges: true,
         allowIncompleteDrafts: false,
       });
     });

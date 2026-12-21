@@ -1,4 +1,5 @@
 import { createDerivedState, createRawState } from '$lib/services/utils/state.svelte';
+import { isAwaitingReview } from '$lib/services/workflow/asset-branch';
 
 /**
  * @import { Asset, AssetMoveRequest, UploadingAssets } from '$lib/types/private';
@@ -22,6 +23,18 @@ export const publishedAssets = createDerivedState(() =>
   // recomputation
   allAssets.current.some(({ workflow }) => workflow)
     ? allAssets.current.filter(({ workflow }) => !workflow)
+    : allAssets.current,
+);
+
+/**
+ * List of the assets the Asset Library lists: {@link publishedAssets} and the ones uploaded from
+ * the library itself that are waiting for review, which only live on a pull request branch like
+ * those attached to an unpublished entry, but have nowhere else to be found. Nothing but publishing
+ * or discarding them can be done with those.
+ */
+export const libraryAssets = createDerivedState(() =>
+  allAssets.current.some((asset) => asset.workflow && !isAwaitingReview(asset))
+    ? allAssets.current.filter((asset) => !asset.workflow || isAwaitingReview(asset))
     : allAssets.current,
 );
 

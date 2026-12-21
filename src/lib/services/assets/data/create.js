@@ -8,17 +8,22 @@ import { getAssetMetadataFile } from '$lib/services/assets/metadata';
 import { createMetadataDeleteChange } from '$lib/services/assets/metadata-changes';
 import { assertOutsideCmsFolders } from '$lib/services/assets/reserved';
 import { getUploadDirPath } from '$lib/services/assets/subfolders';
+import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { isPublishingCommit } from '$lib/services/backends/git/shared/integration';
 import { saveChanges } from '$lib/services/backends/save';
 import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/contents/collection/data';
 import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
 import { createPath, foldFileName } from '$lib/services/utils/file';
+import { hasPendingEdit } from '$lib/services/workflow/asset-branch';
+import { isAssetReviewRequired } from '$lib/services/workflow/asset-review';
+import { saveAssetRequest } from '$lib/services/workflow/operations';
 
 /**
  * @import {
  * Asset,
  * CommitAction,
  * CommitOptions,
+ * Entry,
  * FileChange,
  * UploadingAssets,
  * } from '$lib/types/private';
@@ -104,14 +109,17 @@ export const createFileList = (uploadingAssets) => {
  * @param {object} args Arguments.
  * @param {number} args.count The number of files that were updated.
  * @param {CommitOptions} args.options Options the files were committed with.
+ * @param {boolean} [args.submitted] Whether the files were saved to a pull request to be reviewed
+ * rather than committed to the configured branch.
  */
-export const updateStores = ({ count, options }) => {
+export const updateStores = ({ count, options, submitted = false }) => {
   refreshFocusedAssets((asset) => asset.path);
 
   assetUpdatesToast.current = {
     ...UPDATE_TOAST_DEFAULT_STATE,
-    saved: true,
-    published: isPublishingCommit(options),
+    saved: !submitted,
+    submitted,
+    published: !submitted && isPublishingCommit(options),
     count,
   };
 };
@@ -158,8 +166,62 @@ export const prepareAssetChanges = (uploadingAssets) => {
 };
 
 /**
+ * Commit the given changes to the configured branch, or save them to a pull request to be reviewed
+ * when the target folder requires it. The entries rewritten along with a replaced image would have
+ * to be reviewed with it, which a pull request of assets alone can’t hold yet, so they aren’t
+ * committed unreviewed instead.
+ * @param {object} args Arguments.
+ * @param {FileChange[]} args.changes Changes to the assets.
+ * @param {Asset[]} args.savingAssets Assets being saved.
+ * @param {FileChange[]} args.entryChanges Changes to the entries holding the properties of an
+ * image being replaced.
+ * @param {Entry[]} args.savingEntries Entries being saved.
+ * @param {UploadingAssets} args.uploadingAssets Assets to be uploaded.
+ * @param {CommitOptions} args.options Options for the backend handler.
+ * @returns {Promise<boolean>} Whether the changes were saved for review rather than committed.
+ * @throws {Error} When a review is required but the entries have to change as well.
+ */
+const commitAssets = async ({
+  changes,
+  savingAssets,
+  entryChanges,
+  savingEntries,
+  uploadingAssets,
+  options,
+}) => {
+  if (!isAssetReviewRequired(uploadingAssets.folder)) {
+    await saveChanges({
+      changes: [...changes, ...entryChanges],
+      savingAssets,
+      ...(savingEntries.length ? { savingEntries } : {}),
+      options,
+    });
+
+    return false;
+  }
+
+  // A file with a deletion or a metadata edit waiting for review isn’t replaced before that is
+  // published or discarded, or the same pull request would hold both
+  if (savingAssets.some(hasPendingEdit)) {
+    throw createLocalizedError('The file has changes waiting for review.', 'assets_pending_change');
+  }
+
+  if (entryChanges.length) {
+    throw createLocalizedError(
+      'The replacement changes entries, which cannot be reviewed from the Asset Library yet.',
+      'assets_replacement_needs_direct_changes',
+    );
+  }
+
+  await saveAssetRequest({ changes, savingAssets, options });
+
+  return true;
+};
+
+/**
  * Upload/save the given assets to the backend, along with the entries holding the size and other
- * properties of an image being replaced.
+ * properties of an image being replaced. Under Editorial Workflow, the assets are saved to a pull
+ * request of their own unless the `direct_asset_changes` option says otherwise.
  * @param {UploadingAssets} uploadingAssets Assets to be uploaded.
  * @param {CommitOptions} options Options for the backend handler.
  */
@@ -172,12 +234,14 @@ export const saveAssets = async (uploadingAssets, options) => {
     { edit, clearMetadata },
   );
 
-  await saveChanges({
-    changes: [...changes, ...entryChanges],
+  const submitted = await commitAssets({
+    changes,
     savingAssets,
-    ...(savingEntries.length ? { savingEntries } : {}),
+    entryChanges,
+    savingEntries,
+    uploadingAssets,
     options,
   });
 
-  updateStores({ count: uploadingAssets.files.length, options });
+  updateStores({ count: uploadingAssets.files.length, options, submitted });
 };

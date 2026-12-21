@@ -164,6 +164,7 @@ export const deleteSubfolder = async (dirPath) => {
       ({ path, sha }) => /** @type {FileChange} */ ({ action: 'delete', path, previousSha: sha }),
     ),
     notify: false,
+    review: false,
   });
 
   gitConfigFiles.current = gitConfigFiles.current.filter((file) => !configFiles.includes(file));

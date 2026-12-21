@@ -95,7 +95,7 @@ vi.mock('$lib/services/contents/collection/files', () => ({
 }));
 
 vi.mock('$lib/services/assets/state', () => ({
-  publishedAssets: _publishedAssets,
+  libraryAssets: _publishedAssets,
   selectedAssets: _selectedAssets,
   focusedAsset: _focusedAsset,
   uploadingAssets: _uploadingAssets,

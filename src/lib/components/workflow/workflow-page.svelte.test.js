@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { announcedPageStatus } from '$lib/services/app/navigation';
+import { allAssets } from '$lib/services/assets/state';
 import { backendName } from '$lib/services/backends';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { backupToastState } from '$lib/services/contents/draft/backup';
@@ -13,6 +14,12 @@ import {
   publishingBranches,
   unpublishedEntriesLoaded,
 } from '$lib/services/workflow';
+import { assetRequests } from '$lib/services/workflow/asset-branch';
+import {
+  discardAssetRequest,
+  moveAssetRequest,
+  publishAssetRequest,
+} from '$lib/services/workflow/asset-requests';
 import { resetDeployingEntries, trackDeployingEntry } from '$lib/services/workflow/deploy';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
@@ -55,6 +62,11 @@ vi.mock('$lib/services/workflow/removal', () => ({
   deleteWorkflowEntry: vi.fn(),
   discardWorkflowEntries: vi.fn(),
   deleteWorkflowEntries: vi.fn(),
+}));
+vi.mock('$lib/services/workflow/asset-requests', () => ({
+  moveAssetRequest: vi.fn(),
+  publishAssetRequest: vi.fn(),
+  discardAssetRequest: vi.fn(),
 }));
 vi.mock('$lib/services/workflow/schedule', () => ({ isUnscheduledByMove: vi.fn(() => false) }));
 vi.mock('$lib/services/workflow/validate', () => ({
@@ -878,5 +890,105 @@ describe('WorkflowPage', () => {
     const groups = [...document.querySelectorAll('[role="group"]')];
 
     expect(groups.indexOf(unsaved.element())).toBeLessThan(groups.indexOf(saved.element()));
+  });
+
+  describe('files uploaded from the Asset Library', () => {
+    /**
+     * Wait for the card of the files and get it.
+     * @param {HTMLElement} container Container.
+     * @returns {Promise<HTMLElement>} Card.
+     */
+    const findCard = async (container) => {
+      await expect.poll(() => container.querySelector('[data-asset-request]')).not.toBeNull();
+
+      return /** @type {HTMLElement} */ (container.querySelector('[data-asset-request]'));
+    };
+
+    /**
+     * Open a pull request of the files.
+     * @param {string} status Status.
+     */
+    const openRequest = (status) => {
+      assetRequests.current = /** @type {any} */ ([
+        {
+          branch: 'cms/@assets/aaaa1111',
+          status,
+          headSHA: 'head1',
+          files: [{ path: 'static/a.png' }],
+          updatedDate: new Date(),
+        },
+      ]);
+      allAssets.current = /** @type {any} */ ([
+        { name: 'a.png', workflow: { branch: 'cms/@assets/aaaa1111' } },
+      ]);
+    };
+
+    afterEach(() => {
+      assetRequests.current = [];
+      allAssets.current = [];
+    });
+
+    test('moves the files to another stage by dragging or with the button', async () => {
+      openRequest('draft');
+
+      const { container } = await render(WorkflowPage);
+      const card = await findCard(container);
+
+      await expect
+        .element(page.getByRole('list', { name: 'Drafts' }).getByText('Changed file'))
+        .toBeVisible();
+
+      dragTo(
+        card,
+        /** @type {HTMLElement} */ (page.getByRole('list', { name: 'In Review' }).element()),
+      );
+
+      await vi.waitFor(() =>
+        expect(moveAssetRequest).toHaveBeenCalledWith(
+          expect.objectContaining({ branch: 'cms/@assets/aaaa1111' }),
+          'pending_review',
+        ),
+      );
+
+      // Dropping it where it is moves nothing
+      vi.mocked(moveAssetRequest).mockClear();
+      dragTo(
+        card,
+        /** @type {HTMLElement} */ (page.getByRole('list', { name: 'Drafts' }).element()),
+      );
+      expect(moveAssetRequest).not.toHaveBeenCalled();
+
+      await page.getByRole('button', { name: /Move to .*In Review/ }).click();
+      await vi.waitFor(() => expect(moveAssetRequest).toHaveBeenCalledTimes(1));
+    });
+
+    test('discards the files after confirmation', async () => {
+      openRequest('draft');
+      await render(WorkflowPage);
+
+      await page.getByRole('button', { name: 'Discard' }).last().click();
+      await page
+        .getByRole('alertdialog', { name: 'Discard Changes' })
+        .getByRole('button', { name: 'Discard' })
+        .click();
+
+      await vi.waitFor(() => expect(discardAssetRequest).toHaveBeenCalled());
+    });
+
+    test('publishes the files from the last stage after confirmation', async () => {
+      openRequest('pending_publish');
+      await render(WorkflowPage);
+
+      await page
+        .getByRole('list', { name: 'Ready' })
+        .getByRole('button', { name: 'Publish' })
+        .click();
+      await page
+        .getByRole('alertdialog', { name: 'Publish Changes' })
+        .getByRole('button', { name: 'Publish' })
+        .click();
+
+      await vi.waitFor(() => expect(publishAssetRequest).toHaveBeenCalled());
+    });
   });
 });

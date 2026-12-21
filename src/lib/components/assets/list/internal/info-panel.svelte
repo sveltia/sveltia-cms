@@ -5,6 +5,7 @@
   import InfoPanelLayout from '$lib/components/assets/list/info-panel-layout.svelte';
   import EditMetadataButton from '$lib/components/assets/list/internal/edit-metadata-button.svelte';
   import MetadataSections from '$lib/components/assets/list/internal/metadata-sections.svelte';
+  import ReviewSection from '$lib/components/assets/list/internal/review-section.svelte';
   import UsedEntries from '$lib/components/assets/list/used-entries.svelte';
   import AssetPreview from '$lib/components/assets/shared/asset-preview.svelte';
   import ErrorBoundary from '$lib/components/common/error-boundary.svelte';
@@ -13,6 +14,7 @@
   import { isMediaKind, isPDF } from '$lib/services/assets/kinds';
   import { getCommitAuthorName } from '$lib/services/utils/commit-author';
   import { formatDate } from '$lib/services/utils/date';
+  import { getAssetReview } from '$lib/services/workflow/asset-branch';
 
   /**
    * @import { Asset } from '$lib/types/private';
@@ -48,6 +50,9 @@
 {/snippet}
 
 <InfoPanelLayout preview={showPreview && canPreview ? preview : undefined}>
+  {#if getAssetReview(asset)}
+    <ReviewSection {asset} />
+  {/if}
   <FileInfoSections
     fileName={path}
     {kind}

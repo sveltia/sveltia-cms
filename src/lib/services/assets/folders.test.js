@@ -1946,6 +1946,21 @@ describe('assets/folders', () => {
     });
   });
 
+  describe('hasReadonlyAsset with an upload waiting for review', () => {
+    it('should take an asset in a pull request of the Asset Library as read-only', () => {
+      const pending = {
+        path: 'static/new.png',
+        folder: { internalPath: 'static' },
+        workflow: { branch: 'cms/@assets/aaaa1111' },
+      };
+
+      const attached = { ...pending, workflow: { branch: 'cms/posts/hello' } };
+
+      expect(hasReadonlyAsset([/** @type {any} */ (pending)])).toBe(true);
+      expect(hasReadonlyAsset([/** @type {any} */ (attached)])).toBe(false);
+    });
+  });
+
   describe('hasReadonlyAsset in a folder sharing its path with a read-only one', () => {
     it('should take an asset as read-only when a folder with the same path is', () => {
       allAssetFolders.current = [
