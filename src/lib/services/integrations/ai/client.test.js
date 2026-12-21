@@ -287,6 +287,25 @@ describe('getRequestHeaders', () => {
     });
   });
 
+  it('should keep special replacement patterns in the API key as they are', () => {
+    const apiKey = "a$$b$&c$`d$'e";
+
+    expect(
+      getRequestHeaders({
+        service: createService({
+          // eslint-disable-next-line no-template-curly-in-string
+          requestHeaders: { Authorization: 'Bearer ${apiKey}' },
+        }),
+        model: createModel(),
+        apiType: 'chat-completions',
+        apiKey,
+      }),
+    ).toEqual({
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    });
+  });
+
   it('should let the model headers override the provider headers', () => {
     expect(
       getRequestHeaders({

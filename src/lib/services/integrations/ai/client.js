@@ -121,7 +121,8 @@ export const getRequestHeaders = ({ service, model, apiType, apiKey }) => {
   const headers = Object.fromEntries(
     Object.entries({ ...service.requestHeaders, ...model.requestHeaders }).map(([name, value]) => [
       name,
-      String(value).replaceAll(API_KEY_PLACEHOLDER, apiKey),
+      // Use a function so that `$` patterns in the key, like `$&`, are not interpreted
+      String(value).replaceAll(API_KEY_PLACEHOLDER, () => apiKey),
     ]),
   );
 

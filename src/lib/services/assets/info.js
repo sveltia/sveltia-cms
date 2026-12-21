@@ -674,7 +674,7 @@ export const getAssetPublicURL = (
   let path = hasTemplateTags
     ? replaceTemplatePath({ path: asset.path, internalPath, publicPath: publicBasePath })
     : internalPath
-      ? asset.path.replace(internalPath, publicBasePath)
+      ? asset.path.replace(internalPath, () => publicBasePath)
       : // An asset in a root media folder has no folder path to swap for the public path
         `${publicBasePath}/${asset.path}`;
 

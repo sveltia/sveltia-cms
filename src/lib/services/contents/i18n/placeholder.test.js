@@ -66,6 +66,12 @@ describe('Test fillLocalePlaceholder()', () => {
     ).toBe('content/ja/ja.yaml');
   });
 
+  test('keeps special replacement patterns in the locale as they are', () => {
+    expect(fillLocalePlaceholder({ path: 'content/{{locale}}/posts', locale: 'a$&b$$' })).toBe(
+      'content/a$&b$$/posts',
+    );
+  });
+
   test('leaves a path without the placeholder as is', () => {
     expect(fillLocalePlaceholder({ path: 'content/posts', locale: 'en' })).toBe('content/posts');
   });

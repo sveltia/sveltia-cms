@@ -130,7 +130,7 @@ export const fillLocalePlaceholder = ({ path, locale, omitLocale = false }) => {
 
   // The placeholder may appear multiple times in a file path
   // @see https://github.com/sveltia/sveltia-cms/issues/462
-  return path.replaceAll(LOCALE_PLACEHOLDER, locale);
+  return path.replaceAll(LOCALE_PLACEHOLDER, () => locale);
 };
 
 /**

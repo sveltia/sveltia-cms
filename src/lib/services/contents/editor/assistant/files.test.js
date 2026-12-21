@@ -21,4 +21,12 @@ describe('references of unsaved files', () => {
   test('are shown as the file name', () => {
     expect(showFileNames(`![](${url})`, draft)).toBe("![](Tom's (1).jpg)");
   });
+
+  test('keep special replacement patterns in the file name', () => {
+    const special = /** @type {any} */ ({
+      files: { [url]: { file: new File([], "a$$b$&c$`d$'e.jpg") } },
+    });
+
+    expect(showFileNames(`![](${url})`, special)).toBe("![](a$$b$&c$`d$'e.jpg)");
+  });
 });

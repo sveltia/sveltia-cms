@@ -3853,6 +3853,39 @@ describe('assets/index', () => {
       expect(createPath).toHaveBeenCalledWith(['content/posts/images/subfolder', 'photo.jpg']);
     });
 
+    it('should keep special replacement patterns in the internal path as they are', async () => {
+      const { stripSlashes } = await import('@sveltia/utils/string');
+      const { getPathInfo } = await import('@sveltia/utils/file');
+      const { getAssetFolder } = await import('$lib/services/assets/folders');
+      const { createPath } = await import('$lib/services/utils/file');
+
+      const mockFolder = createMockAssetFolder({
+        collectionName: 'posts',
+        internalPath: 'content/$&/images',
+        publicPath: '/posts/images',
+      });
+
+      vi.mocked(stripSlashes).mockReturnValue('/posts/images/subfolder/photo.jpg');
+      vi.mocked(getPathInfo).mockReturnValue({
+        dirname: '/posts/images/subfolder',
+        basename: 'photo.jpg',
+        filename: 'photo',
+        extension: '.jpg',
+      });
+      vi.mocked(getAssetFolder).mockReturnValue(mockFolder);
+      vi.mocked(createPath).mockReturnValue('content/$&/images/subfolder/photo.jpg');
+      allAssets.current = [];
+
+      getAssetByAbsolutePath({
+        path: '/posts/images/subfolder/photo.jpg',
+        entry: undefined,
+        collectionName: 'posts',
+        fileName: undefined,
+      });
+
+      expect(createPath).toHaveBeenCalledWith(['content/$&/images/subfolder', 'photo.jpg']);
+    });
+
     it('should not resolve a path outside the public path to the media folder', async () => {
       // A value whose directory isn’t the folder’s public path or below it, such as
       // `/other/directory/photo.jpg` with the `/posts/images` public path, must not be looked up in

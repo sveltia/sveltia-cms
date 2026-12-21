@@ -63,4 +63,7 @@ export const restoreFileURLs = (text, draft) => {
  * @returns {string} Text.
  */
 export const showFileNames = (text, { files }) =>
-  Object.entries(files).reduce((str, [url, { file }]) => str.replaceAll(url, file.name), text);
+  Object.entries(files).reduce(
+    (str, [url, { file }]) => str.replaceAll(url, () => file.name),
+    text,
+  );
