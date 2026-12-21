@@ -1,4 +1,4 @@
-# Read https://github.com/sveltia/sveltia-cms/blob/main/src/lib/locales/README.md
+﻿# Read https://github.com/sveltia/sveltia-cms/blob/main/src/lib/locales/README.md
 # for instructions on how to add new languages or update existing translations.
 
 # ==============================================================================
@@ -10,12 +10,12 @@
 # Primary actions: creation, selection, and file operations
 create: Nou
 select: Selectează
-select_all: Selectează Tot
+select_all: Selectează tot
 select_item: Selectează {$name}
 # Accessible name of the checkbox that selects a single entry or asset in a list
 upload: Încarcă
 copy: Copiază
-download: Descărcă
+download: Descarcă
 duplicate: Fă o copie
 delete: Șterge
 reorder: Reordonează
@@ -44,12 +44,12 @@ clear: Curăță
 
 # Expansion and collapse actions: used for accordions, trees, and expandable sections
 expand: Extinde
-expand_all: Extinde Tot
-collapse: Colapsează
-collapse_all: Colapsează Tot
+expand_all: Extinde tot
+collapse: Restrânge
+collapse_all: Restrânge tot
 
 # Content manipulation: inserting, restoring, and discarding
-insert: Introduce
+insert: Inserează
 restore: Restaurează
 discard: Renunță
 
@@ -71,10 +71,10 @@ primary: Primar
 secondary: Secundar
 collection: Colecție
 folder: Folder
-folders: Foldere
-more_folders: Mai multe foldere
 # Label of the subfolder list in the asset picker
+folders: Foldere
 # Menu in a breadcrumb holding the folders that don’t fit
+more_folders: Mai multe foldere
 
 # ==============================================================================
 # Miscellaneous Labels
@@ -140,7 +140,7 @@ other_sign_in_options: Alte opțiuni de autentificare
 sign_in_with_x: Conectează-te cu {$service}
 
 # Access token dialog: alternative authentication method
-sign_in_using_access_token: Conectează-te folosind Token-ul de acces
+sign_in_using_access_token: Conectează-te folosind tokenul de acces
 sign_in_using_access_token_description: Introdu token-ul tău mai jos. Acesta trebuie să aibă acces de citire/scriere la conținutul repository-ului.
 # Shown after the description above when Editorial Workflow is enabled, which opens and merges pull requests
 sign_in_using_access_token_workflow_note: Deoarece Fluxul editorial este activat, tokenul trebuie să aibă și acces de citire/scriere la cererile pull.
@@ -158,7 +158,7 @@ signing_in: Se efectuează autentificarea…
 # Button label and description for working with a local Git repository
 work_with_local_repo: Lucrează cu Repository Local
 # {$repo} is the configured repository name shown when it is available
-work_with_local_repo_description: Când ți se solicită, selectează directorul rădăcină al repository-ului “{$repo}”.
+work_with_local_repo_description: Când ți se solicită, selectează directorul rădăcină al repository-ului „{$repo}”.
 work_with_local_repo_description_no_repo: După ce ți se solicită, selectează directorul rădăcină al repository-ului tău Git.
 # Button label for demo/test repository
 work_with_test_repo: Lucrează cu Repository de Test
@@ -190,13 +190,13 @@ sign_in_error:
 # {$name} is the backend display name like Forgejo and {$version} is the minimum supported version
 backend_unsupported_version: Backend-ul {$name} necesită {$name} {$version} sau o versiune mai recentă.
 # {$repo} is the repository identifier, typically in owner/repo format
-repository_no_access: Nu ai acces la repository-ul “{$repo}”.
+repository_no_access: Nu ai acces la repository-ul „{$repo}”.
 # {$repo} is the repository identifier, typically in owner/repo format
 repository_no_write_access: Nu ai acces de scriere la repository-ul „{$repo}”.
-repository_not_found: Repository-ul “{$repo}” nu există.
-repository_empty: Repository-ul “{$repo}” nu are branch-uri.
+repository_not_found: Repository-ul „{$repo}” nu există.
+repository_empty: Repository-ul „{$repo}” nu are branch-uri.
 # {$repo} is the repository identifier, and {$branch} is the configured branch name
-branch_not_found: Repository-ul “{$repo}” nu are branch-ul “{$branch}”.
+branch_not_found: Repository-ul „{$repo}” nu are branch-ul „{$branch}”.
 # {$repo} is the repository identifier, and {$dir} is the configured root directory
 root_dir_not_found: Directorul rădăcină „{$dir}” nu există în repository-ul „{$repo}”.
 
@@ -239,13 +239,13 @@ password: Parolă
 sign_in: Autentificare
 
 # Mobile sign-in feature: dialog title and instructions for QR code authentication
-sign_in_with_mobile: Autentificare cu Dispozitiv Mobil
+sign_in_with_mobile: Autentificare de pe dispozitivul mobil
 # Instructions shown in the mobile sign-in dialog for passwordless authentication
-sign_in_with_mobile_instruction: Scanează codul QR de mai jos cu telefonul sau tabletul tău pentru autentificare fără parolă. Setările tale vor fi copiate automat.
+sign_in_with_mobile_instruction: Scanează codul QR de mai jos cu telefonul sau tableta ta pentru autentificare fără parolă. Setările tale vor fi copiate automat.
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
-sign_in_with_link: Autentificare prin legătură
-sign_in_with_link_confirmation: Această legătură te autentifică ca {$account} pe {$service} și copiează setările de pe dispozitivul pe care a fost creată. Continuă numai dacă ai creat singur legătura.
+sign_in_with_link: Autentificare prin link
+sign_in_with_link_confirmation: Acest link te autentifică ca {$account} pe {$service} și copiează setările de pe dispozitivul pe care a fost creată. Continuă numai dacă ai creat singur linkul.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -265,18 +265,18 @@ additions:
   link_account_error: Nu s-a putut lega contul {$service}
   current_password: Parola curentă
   # {$username} is the username filled in from a magic link emailed to the user
-  filled_from_link: Numele de utilizator și parola au fost completate dintr-o legătură. Autentifică-te numai dacă „{$username}” este numele tău de utilizator.
+  filled_from_link: Numele de utilizator și parola au fost completate dintr-un link. Autentifică-te numai dacă „{$username}” este numele tău de utilizator.
   change_password_description: Vei rămâne autentificat aici și vei fi deconectat de pe celelalte dispozitive.
   password_changed: Parola ta a fost schimbată.
   # Signing in with a link sent by email, instead of a password
   email_link:
-    open: Trimite-mi prin e-mail o legătură de autentificare
-    title: Autentificare prin legătură
-    description: Introdu numele de utilizator sau adresa de e-mail și vei primi prin e-mail o legătură de autentificare.
+    open: Trimite-mi prin e-mail un link de autentificare
+    title: Autentificare prin link
+    description: Introdu numele de utilizator sau adresa de e-mail și vei primi prin e-mail un link de autentificare.
     login: Nume de utilizator sau e-mail
-    send: Trimite legătura
+    send: Trimite linkul
     # {$login} is the username or email address the user entered
-    sent: Dacă „{$login}” are un cont cu o adresă de e-mail, i-a fost trimisă o legătură de autentificare. Deschide legătura în acest browser sau introdu aici codul din e-mail în termen de 15 minute.
+    sent: Dacă „{$login}” are un cont cu o adresă de e-mail, i-a fost trimis un link de autentificare. Deschide linkul în acest browser sau introdu aici codul din e-mail în termen de 15 minute.
     # The 8-digit code the email carries along with the link, to type here when the email is read on another device
     code: Codul din e-mail
     send_again: Trimite din nou
@@ -284,8 +284,8 @@ additions:
     # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
     use_password: Autentificare cu parolă
     email: E-mail
-    email_description: Introdu adresa ta de e-mail și vei primi o legătură de autentificare.
-    other_browser: Această legătură de autentificare nu funcționează aici. Deschide-o în browserul în care ai cerut-o sau introdu acolo codul din e-mail. Poți solicita și o legătură nouă.
+    email_description: Introdu adresa ta de e-mail și vei primi un link de autentificare.
+    other_browser: Acest link de autentificare nu funcționează aici. Deschide-l în browserul în care ai cerut-o sau introdu acolo codul din e-mail. Poți solicita și un link nou.
     code_expired: Acest cod nu mai funcționează deoarece a expirat, a fost folosit deja sau a fost introdus greșit de prea multe ori. Solicită un cod nou.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
@@ -294,7 +294,7 @@ additions:
     username_description: Numele tău de utilizator nu poate fi schimbat.
     email: E-mail
     # {$service} is the Git host, e.g. GitHub
-    commit_email_description: Este folosită în commit-urile pe care le faci, astfel încât {$service} să le poată lega de contul tău. Dacă nu este configurată, se folosește o adresă substituent. Numai un administrator o poate modifica.
+    commit_email_description: Este folosită în commit-urile pe care le faci, astfel încât {$service} să le poată lega de contul tău. Dacă nu este configurată, se folosește o adresă de substituție. Numai un administrator o poate modifica.
     change_name: Schimbă numele
     name_changed: Numele tău a fost schimbat.
     password: Parolă
@@ -344,23 +344,23 @@ additions:
     editor_token: Token editor
     viewer_token: Token spectator
     # {$url} is the redirect URI to enter on GitLab
-    gitlab_oauth_description: Creează o aplicație OAuth GitLab cu URI-ul de redirecționare {$url}.
+    gitlab_oauth_description: Pentru a permite persoanelor cu cont GitLab să se autentifice cu acesta, creează acolo o aplicație OAuth cu permisiunile `api` și `read_user` și URI-ul de redirecționare {$url}, apoi introdu ID-ul aplicației și secretul.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: Pasul {$step} din {$total}
     admin_exists: Există deja un cont de administrator.
     reset_admin_password: Resetează parola administratorului
-    setup_complete: Configurarea este finalizată. Autentifică-te cu un cont de administrator pentru a gestiona utilizatorii și setările.
+    setup_complete: Configurarea este finalizată. Autentifică-te cu un cont de administrator pentru a gestiona utilizatorii și setările. Poți reveni oricând aici cu secretul de administrator.
     manage_sites: Gestionează alte site-uri
     back_to_setup: Înapoi
     sites_title: Alte site-uri
-    sites_description: Acest serviciu poate servi mai multe site-uri.
+    sites_description: Acest serviciu poate servi și alte site-uri, fiecare cu propriii utilizatori, setări și aplicație GitHub. Setează „base_url” în configurația CMS a unui site la adresa URL a acestuia, apoi configurează-l acolo cu secretul de administrator.
     no_sites: Nu există încă alte site-uri.
     site_id: ID site
-    site_id_description: Identificatorul site-ului este unice și nu poate fi schimbat.
+    site_id_description: 1-32 de litere mici, cifre și cratime, de exemplu „acme”. Apare în adresa URL a site-ului și nu poate fi schimbat.
     site_name_optional: Nume (opțional)
     add_site: Adaugă site
     # {$name} is the name of the site
-    site_added: „{$name}” a fost adăugat.
+    site_added: „{$name}” a fost adăugat. Setează „base_url” în configurația CMS la adresa sa URL, apoi deschide acolo expertul de configurare.
     # {$name} is the name of the site
     copy_site_url: Copiază adresa URL a {$name}
     delete_site: Șterge site-ul
@@ -370,26 +370,26 @@ additions:
     delete_site_confirmation: Ștergerea site-ului „{$name}” elimină și utilizatorii, setările și comentariile sale. Acțiunea nu poate fi anulată. Aplicația GitHub rămâne pe GitHub, unde o poți șterge. Introdu „{$id}” pentru confirmare.
     site_id_to_confirm: ID-ul site-ului pentru confirmare
     data_key_locked_title: Secretul de administrator a fost schimbat
-    data_key_locked_description: Setările stocate nu mai pot fi citite.
+    data_key_locked_description: Secretul de administrator a fost schimbat, astfel încât setările stocate nu mai pot fi citite. Introdu secretul anterior pentru a le păstra sau reîncepe dacă l-ai pierdut.
     previous_secret: Secretul anterior de administrator
     unlock: Deblochează
     rekey: Reîncepe
-    rekey_confirmation: Reînceperea șterge acreditările GitHub și alte secrete.
+    rekey_confirmation: Reînceperea șterge acreditările aplicației GitHub și celelalte secrete stocate și îi deconectează pe toți. Parolele sunt păstrate. Continui?
     result:
       ok: GitHub este conectat. Te poți autentifica acum.
       github_app_not_created: Aplicația GitHub nu a fost creată. Folosește secretul de administrator pentru a încerca din nou.
       github_app_not_installed: Aplicația GitHub nu a fost instalată. Folosește secretul de administrator pentru a încerca din nou.
-      github_wrong_account: Aplicația GitHub a fost instalată într-un cont care nu deține repository-ul.
-      github_repository_not_included: Aplicația GitHub a fost instalată fără acces la repository.
-      unexpected: Conectarea la GitHub a eșuat din cauza unei erori neașteptate.
+      github_wrong_account: Aplicația GitHub a fost instalată într-un cont care nu deține repository-ul. Instaleaz-o în contul care deține repository-ul și încearcă din nou.
+      github_repository_not_included: Aplicația GitHub a fost instalată fără acces la repository. Oferă-i acces la repository pe GitHub și încearcă din nou.
+      unexpected: Conectarea la GitHub a eșuat din cauza unei erori neașteptate. Încearcă din nou.
   locks:
     # {$name} is the name of the person editing the entry, {$time} when they started
     being_edited: '{$name} editează această intrare de la {$time}, astfel încât o poți numai vizualiza.'
-    being_edited_by_you: Editezi această intrare într-o altă filă.
+    being_edited_by_you: Editezi această intrare într-o altă filă, astfel încât aici o poți doar vizualiza.
     # {$name} is the name of the person who took over the entry
-    taken_over: '{$name} a preluat această intrare.'
+    taken_over: '{$name} a preluat această intrare, astfel încât acum o poți doar vizualiza.'
     take_over: Preia
-    unavailable: Blocările intrărilor nu sunt disponibile.
+    unavailable: Blocările intrărilor nu sunt disponibile, astfel încât altcineva poate edita simultan această intrare.
     # {$name} is the name of the person editing the entry
     being_edited_by_x: Editată de {$name}
     # {$names} is a list of the other people who have the entry open in the editor
@@ -402,10 +402,10 @@ additions:
     edit_user: Editează utilizatorul
     add: Adaugă
     name: Nume
-    username_description: Numele de utilizator nu poate fi schimbat.
+    username_description: Numele de utilizator nu poate fi schimbat după adăugarea utilizatorului.
     email_optional: E-mail (opțional)
     # {$service} is the Git host, e.g. GitHub
-    commit_email_description: Adresa este folosită în commit-urile făcute de această persoană, astfel încât {$service} să le poată asocia contului său. În lipsa unei adrese, este folosită una de substituție.
+    commit_email_description: Adresa este folosită în commit-urile făcute de această persoană, astfel încât {$service} să le poată asocia contului său. În lipsa unei adrese, se folosește o adresă substituent.
     role: Rol
     status: Stare
     last_sign_in: Ultima autentificare
@@ -415,7 +415,7 @@ additions:
       # {$service} is the Git host, e.g. GitHub, {$login} the username there
       provider: '{$service} ({$login})'
       # Signing in with a link sent by email
-      email: Legătură prin e-mail
+      email: Link prin e-mail
       # Shown for a user who has no way to sign in
       none: Niciuna
     actions: Acțiuni
@@ -439,11 +439,11 @@ additions:
     disable: Dezactivează utilizatorul
     delete: Șterge utilizatorul
     # {$name} is the user’s name
-    reset_password_confirmation: Oferi lui {$name} o nouă parolă temporară?
+    reset_password_confirmation: Îi atribui lui {$name} o nouă parolă temporară? Va fi deconectat peste tot și va trebui să aleagă o parolă nouă la autentificarea următoare.
     delete_confirmation: Ștergi {$name}? Acțiunea nu poate fi anulată.
     temporary_password: Parolă temporară
     # {$name} is the user’s name
-    temporary_password_description: Trimite-i lui {$name} acest nume de utilizator și parola temporară.
+    temporary_password_description: Transmite-i lui {$name} acest nume de utilizator și această parolă temporară. Parola nu va mai fi afișată și utilizatorul își va alege propria parolă la autentificare.
     copy_username: Copiază numele de utilizator
     copy_password: Copiază parola
     # {$name} is the user’s name
@@ -455,7 +455,7 @@ additions:
       # {$name} is the user’s name
       greeting: Bună {$name},
       # {$url} is a link to the CMS that fills in the username and the temporary password
-      sign_in_link: 'Legătură de autentificare: {$url}'
+      sign_in_link: 'Link de autentificare: {$url}'
       # {$username} is the username
       username: 'Nume de utilizator: {$username}'
       # {$password} is the temporary password
@@ -464,14 +464,14 @@ additions:
         # {$app} is the name of the CMS
         subject: Detaliile tale de autentificare pentru {$app}
         # {$app} is the name of the CMS
-        message: Te poți autentifica acum în {$app}.
+        message: Te poți autentifica acum în {$app}. Deschide linkul de mai jos, care completează numele de utilizator și parola temporară, apoi alege propria parolă la autentificare.
       reset:
         # {$app} is the name of the CMS
         subject: Parola ta pentru {$app} a fost resetată
         # {$app} is the name of the CMS
-        message: Parola ta pentru {$app} a fost resetată.
+        message: Parola ta pentru {$app} a fost resetată și ai fost deconectat peste tot. Deschide linkul de mai jos, care completează numele de utilizator și parola temporară, apoi alege o parolă nouă la autentificare.
     allowed_domains: Domenii permise
-    allowed_domains_description: Domeniile de unde poate fi folosit Sveltia CMS Additions.
+    allowed_domains_description: Site-urile care pot folosi Sveltia CMS Additions, câte un nume de gazdă pe rând. Metacaracterul (*) corespunde oricărui subdomeniu, de exemplu *.example.com. Listează nume exacte de gazdă acolo unde poți. Lista se aplică numai acestui site, chiar dacă aceeași instanță Sveltia CMS Additions servește și alte site-uri.
     save_allowed_domains: Salvează domeniile permise
     allowed_domains_saved: Domeniile permise au fost salvate.
     sign_in_tab: Autentificare
@@ -481,48 +481,48 @@ additions:
     # {$service} is the Git host, e.g. GitHub
     account_username_optional: 'Nume de utilizator {$service} (opțional)'
     # {$service} is the Git host, e.g. GitHub
-    account_username_description: Cu un nume de utilizator {$service}, utilizatorul se autentifică cu acel cont.
+    account_username_description: Dacă utilizatorul are un nume de utilizator {$service}, se autentifică cu acel cont {$service}, în loc de o parolă.
     # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
-    account_required: '{$name} se poate autentifica numai cu {$service}.'
-    email_only: Autentificare prin legătură trimisă prin e-mail
-    email_only_description: Utilizatorul primește o legătură de autentificare prin e-mail.
+    account_required: '{$name} se poate autentifica numai cu {$service}, astfel încât numele său de utilizator {$service} nu poate fi eliminat. Resetează mai întâi parola pentru a-i oferi o parolă de autentificare.'
+    email_only: Autentificare printr-un link trimis pe e-mail
+    email_only_description: Utilizatorul introduce adresa de e-mail în pagina de autentificare și primește un link, fără parolă temporară. Îi poți atribui ulterior una cu Resetează parola.
     adopt: Preia contul
     sign_in:
       # {$service} is the Git host, e.g. GitHub
       provider: Permite autentificarea cu {$service}
       # {$service} is the Git host, e.g. GitHub
-      provider_description: Utilizatorii se autentifică cu contul lor {$service}.
+      provider_description: Utilizatorii se autentifică cu contul lor {$service} și primesc propriul token {$service}, astfel încât modificările lor sunt înregistrate în commit-uri ca făcute de ei. Un administrator îi adaugă mai întâi, folosind numele lor de utilizator {$service}, dacă nu sunt acoperiți de o regulă de înscriere.
       # Shown when signing in with the Git host is being turned off while {$count} users can only sign
       # in with it. {$service} is the Git host, e.g. GitHub
       provider_only_warning: |
         .input {$count :integer}
         .match $count
-          one {{ Un utilizator se poate autentifica numai cu {$service} și nu va mai putea autentifica după dezactivare decât după resetarea parolei. }}
-          few {{ {$count} utilizatori se pot autentifica numai cu {$service} și nu vor mai putea autentifica după dezactivare decât după resetarea parolelor. }}
-          *   {{ {$count} de utilizatori se pot autentifica numai cu {$service} și nu vor mai putea autentifica după dezactivare decât după resetarea parolelor. }}
-      email: Permite autentificarea prin legătură trimisă prin e-mail
-      email_description: Utilizatorii introduc numele de utilizator sau e-mailul și primesc o legătură de autentificare.
-      email_unavailable: Sveltia CMS Additions nu poate trimite încă e-mailuri.
-      email_page_unsaved: Salvează mai întâi setările de autentificare.
-      email_only_page: Afișează numai legătura prin e-mail în pagina de autentificare
-      email_only_page_description: Afișează în pagina de autentificare numai opțiunea de autentificare prin e-mail.
+          one {{ Un utilizator se poate autentifica numai cu {$service} și nu se va mai putea autentifica după dezactivare până când nu îi resetezi parola. }}
+          few {{ {$count} utilizatori se pot autentifica numai cu {$service} și nu se vor mai putea autentifica după dezactivare până când nu le resetezi parolele. }}
+          *   {{ {$count} de utilizatori se pot autentifica numai cu {$service} și nu se vor mai putea autentifica după dezactivare până când nu le resetezi parolele. }}
+      email: Permite autentificarea printr-un link trimis prin e-mail
+      email_description: Utilizatorii introduc numele de utilizator sau adresa de e-mail și primesc un link care îi autentifică timp de 15 minute, în același browser. Linkul este trimis numai utilizatorilor cu adresă de e-mail și nu celor cu parolă temporară.
+      email_unavailable: Sveltia CMS Additions nu poate trimite încă e-mailuri. În Cloudflare, integrează un domeniu în Email Service și adaugă un link `send_email` numit `EMAIL` la Worker.
+      email_page_unsaved: Linkurile de autentificare duc numai către o pagină CMS din care au fost salvate setările de autentificare, câte una pentru fiecare domeniu. Salvează setările aici pentru ca linkurile să ducă la această pagină.
+      email_only_page: Afișează numai linkul prin e-mail în pagina de autentificare
+      email_only_page_description: Pentru un site în care toți utilizatorii se autentifică prin e-mail. Pagina cere numai o adresă de e-mail și afișează mai jos un link către formularul cu parolă, pentru administratori.
       # Shown when signing in with a link sent by email is being turned off while {$count} users
       # can only sign in with it
       email_only_warning: |
         .input {$count :integer}
         .match $count
-          one {{ Un utilizator se poate autentifica numai prin legătură trimisă prin e-mail și nu va mai putea autentifica după dezactivare decât după resetarea parolei. }}
-          few {{ {$count} utilizatori se pot autentifica numai prin legătură trimisă prin e-mail și nu vor mai putea autentifica după dezactivare decât după resetarea parolelor. }}
-          *   {{ {$count} de utilizatori se pot autentifica numai prin legătură trimisă prin e-mail și nu vor mai putea autentifica după dezactivare decât după resetarea parolelor. }}
+          one {{ Un utilizator se poate autentifica numai printr-un link trimis prin e-mail și nu se va mai putea autentifica după dezactivare până când nu îi resetezi parola. }}
+          few {{ {$count} utilizatori se pot autentifica numai printr-un link trimis prin e-mail și nu se vor mai putea autentifica după dezactivare până când nu le resetezi parolele. }}
+          *   {{ {$count} de utilizatori se pot autentifica numai printr-un link trimis prin e-mail și nu se vor mai putea autentifica după dezactivare până când nu le resetezi parolele. }}
       email_sender: Adresa expeditorului
-      email_sender_description: E-mailurile sunt trimise de această adresă.
+      email_sender_description: E-mailurile provin de la această adresă, care trebuie să aparțină unui domeniu configurat pentru trimiterea de e-mailuri.
       email_sender_name: Numele expeditorului (opțional)
       # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
       email_provider: Trimite e-mailul prin
       email_api_key: Cheie API
-      email_api_key_description: Cheia API de trimitere este criptată și nu mai este afișată.
-      email_api_key_saved: O cheie API este deja salvată.
-      email_unavailable_providers: Niciun furnizor de e-mail nu este configurat.
+      email_api_key_description: Cheia API Resend cu permisiune de trimitere sau token de server Postmark. Este criptată și nu va mai fi afișată.
+      email_api_key_saved: Există o cheie API salvată. Introdu una nouă numai pentru a o înlocui.
+      email_unavailable_providers: Sveltia CMS Additions nu poate trimite încă e-mailuri prin Cloudflare Email Service. Integrează un domeniu în Email Service și adaugă un link `send_email` numit `EMAIL` la Worker sau alege Resend sau Postmark și introdu cheia API.
       send_test_email: Trimite e-mail de test
       # {$email} is the address of the admin the test email was sent to
       test_email_sent: Un e-mail de test a fost trimis la {$email}.
@@ -531,11 +531,11 @@ additions:
       # {$service} is the Git host, e.g. GitHub
       provider_rules_description: Membrii organizației {$service} introduse se pot autentifica fără să fie adăugați mai întâi. Contul lor primește rolul ales de tine și este dezactivat dacă părăsesc organizația, cu excepția cazului în care îl preiei.
       # {$service} is the Git host, e.g. GitHub
-      provider_org: 'Organizație {$service}'
+      provider_org: 'Organizația {$service}'
       # {$service} is the Git host that calls its organizations groups, i.e. GitLab
       provider_group_rules_description: Membrii grupului {$service} introdus se pot autentifica fără să fie adăugați mai întâi. Contul lor primește rolul ales de tine și este dezactivat dacă părăsesc grupul, cu excepția cazului în care îl preiei.
       # {$service} is the Git host that calls its organizations groups, i.e. GitLab
-      provider_group: 'Grup {$service}'
+      provider_group: 'Grupul {$service}'
       add_rule: Adaugă regulă
       # {$org} is the name of an organization on the Git host
       remove_rule: Elimină regula pentru {$org}
@@ -543,7 +543,7 @@ additions:
       remove_empty_rule: Elimină regula
       # Shown under a sign-up rule for an organization whose members the service sees only some of, as
       # its bot isn’t a member of it
-      rule_public_members_only: Numai membrii publici ai organizației se pot înscrie.
+      rule_public_members_only: Doar membrii a căror apartenență la această organizație este publică se pot înregistra folosind această regulă, deoarece botul editor nu este membru al organizației. Adăugați botul în organizație pentru a permite accesul tuturor membrilor.
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Nimeni nu se poate înscrie folosind această regulă, deoarece Sveltia CMS Additions nu poate vedea cine sunt membrii pe {$service}.
@@ -557,30 +557,30 @@ additions:
       not_installed: Neinstalat
       statuses:
         ok: Aplicația funcționează.
-        not_registered: Nu este configurată încă nicio aplicație GitHub.
-        key_missing: Cheia privată a aplicației lipsește.
-        key_rejected: GitHub nu acceptă cheia privată a aplicației.
-        not_installed: Aplicația nu este instalată în repository.
-        suspended: Instalarea aplicației este suspendată.
-        unreachable: GitHub nu poate fi accesat.
+        not_registered: Nu este configurată încă nicio aplicație GitHub. Rulează expertul de configurare din pagina de autentificare cu secretul de administrator.
+        key_missing: Cheia privată a aplicației s-a pierdut când a fost înlocuit secretul de administrator. Generează o cheie privată nouă în setările aplicației pe GitHub și încarc-o mai jos.
+        key_rejected: GitHub nu acceptă cheia privată a aplicației, de exemplu pentru că aceasta a fost ștearsă acolo. Generează o cheie privată nouă în setările aplicației pe GitHub și încarc-o mai jos.
+        not_installed: Aplicația nu este instalată în repository. Instaleaz-o din nou din pagina aplicației pe GitHub sau rulează expertul de configurare.
+        suspended: Instalarea aplicației este suspendată. Reactiveaz-o în setările instalării pe GitHub.
+        unreachable: Nu s-a putut conecta la GitHub. Încearcă din nou mai târziu.
       check_again: Verifică din nou
       # {$branch} is the name of the repository’s default branch
-      branch_protected: Branch-ul „{$branch}” este protejat.
+      branch_protected: Seturile de reguli protejează branch-ul „{$branch}” împotriva push-urilor forțate și a ștergerii.
       branch_bypassed: Seturile de reguli protejează branch-ul „{$branch}”, dar aplicația le poate ocoli, astfel încât editorii ar putea totuși să facă push forțat sau să îl șteargă. Elimină aplicația din listele de excepții ale acestor seturi de reguli.
-      branch_unprotected: Branch-ul „{$branch}” nu este protejat.
+      branch_unprotected: Niciun set de reguli nu protejează branch-ul „{$branch}” împotriva push-urilor forțate și a ștergerii, astfel încât editorii i-ar putea rescrie istoricul sau îl pot șterge. Adaugă în setările repository-ului un set de reguli care blochează ambele acțiuni, fără aplicația în lista sa de exceptări.
       repository_rules: Deschide regulile repository-ului
-      permissions_missing: Aplicația nu are permisiunile necesare pentru previzualizări.
+      permissions_missing: Aplicația nu poate citi verificările și implementările raportate de servicii de găzduire precum Cloudflare Pages și Vercel pentru previzualizări, astfel încât CMS-ul nu poate crea linkuri către acestea. În setările aplicației pe GitHub, acordă permisiuni numai pentru citirea Checks și Deployments la Permisiuni pentru repository, apoi acceptă noile permisiuni în setările instalării.
       app_permissions: Deschide permisiunile aplicației
       installation_settings: Deschide setările instalării
       private_key: Cheie privată
-      private_key_description: Generează o cheie nouă în setările aplicației GitHub, apoi încarcă fișierul `.pem`.
+      private_key_description: Pentru a înlocui cheia privată, generează una nouă în setările aplicației GitHub, apoi încarcă fișierul `.pem` descărcat. Șterge apoi vechea cheie de acolo.
       app_settings: Deschide setările aplicației
       upload_private_key: Încarcă cheia privată
       replace_private_key: Înlocuiește cheia privată
-      private_key_summary: Cheia privată oferă serviciului acces la repository.
+      private_key_summary: Serviciul folosește cheia privată a aplicației pentru a accesa repository-ul pe GitHub. Înlocuiește cheia dacă s-ar putea să fi fost expusă.
       private_key_replaced: Cheia privată a fost înlocuită.
       commit_author: Autorul commit-ului
-      commit_author_description: Alege cine apare ca autor al modificărilor.
+      commit_author_description: Alege cine apare ca autor al modificărilor salvate în CMS. GitHub semnează doar commit-urile ale căror autor este aplicația, deci alege aplicația dacă un set de reguli cere commit-uri semnate. Ceilalți utilizatori vor primi modificarea în termen de o oră.
       commit_author_user: Persoana care a făcut modificarea
       commit_author_bot: Aplicația GitHub, cu persoana ca coautor
       commit_author_saved: Autorul commit-ului a fost salvat.
@@ -588,7 +588,7 @@ additions:
     connection:
       instance: Instanță
       repository: Repository
-      bots: Conturi bot
+      bots: Conturi Bot
       # {$editor} and {$viewer} are the usernames of the bot accounts
       bots_value: „{$editor}” pentru editori, „{$viewer}” pentru spectatori
       oauth: Autentificare OAuth
@@ -596,34 +596,34 @@ additions:
       oauth_off: Neconfigurată
       repository_tokens: Token-urile serviciului sunt limitate la repository.
       # {$service} is the Git host, e.g. Gitea
-      all_repositories: '{$service} nu poate limita un token la un singur repository.'
+      all_repositories: '{$service} nu poate limita un token la un singur repository, așa că acordă conturilor bot acces numai la acest repository.'
       statuses:
         ok: Conexiunea funcționează.
-        not_connected: Serviciul nu este încă conectat.
-        credentials_missing: Parolele conturilor bot au fost pierdute.
-        credentials_rejected: Gazda Git nu acceptă conturile bot.
-        unreachable: Gazda Git nu poate fi accesată.
+        not_connected: Serviciul nu este încă conectat. Rulează expertul de configurare din pagina de autentificare cu secretul de administrator.
+        credentials_missing: Parolele conturilor bot s-au pierdut când a fost înlocuit secretul de administrator. Introdu-le din nou mai jos.
+        credentials_rejected: Gazda Git nu acceptă un cont bot, de exemplu pentru că i-a fost modificată parola sau accesul la repository sau a activat autentificarea cu doi factori, pe care un cont bot nu o poate utiliza. Repară contul și selectează Verifică din nou sau introdu din nou conturile bot mai jos.
+        unreachable: Nu s-a putut conecta la gazda Git. Încearcă din nou mai târziu.
       check_again: Verifică din nou
       replace_title: Înlocuiește conexiunea
-      replace_description: Introdu din nou conturile bot pentru a înlocui conexiunea.
+      replace_description: Introdu din nou conturile bot, de exemplu după schimbarea unei parole. Lasă câmpurile OAuth goale pentru a păstra aplicația curentă, cu excepția cazului în care schimbi adresa URL a instanței.
       project: Proiect
       # {$username} is the user the token belongs to, {$date} the date the token expires
       token_expires: „{$username}”, expiră la {$date}
       # {$username} is the user the token belongs to
       token_no_expiry: „{$username}”, fără dată de expirare
       # {$branch} is the default branch
-      branch_not_writable: Token-ul editorului nu poate transmite modificări pe „{$branch}”.
-      replace_tokens_description: Introdu din nou token-urile pentru a înlocui conexiunea.
+      branch_not_writable: Token-ul editorului nu poate face push pe branch-ul „{$branch}”. În GitLab, permite utilizatorilor Developer să facă push la acesta în Setări → Repository → Protected branches din proiect.
+      replace_tokens_description: Introdu din nou token-urile, de exemplu după revocarea unuia. Lasă câmpurile OAuth goale pentru a păstra aplicația curentă, cu excepția cazului în care schimbi adresa URL a instanței.
       token_statuses:
-        credentials_missing: Token-urile au fost pierdute.
-        credentials_rejected: GitLab nu acceptă token-urile furnizate.
+        credentials_missing: Token-urile s-au pierdut când a fost înlocuit secretul de administrator. Introdu-le din nou mai jos.
+        credentials_rejected: GitLab nu acceptă un token, de exemplu pentru că a fost revocat, a expirat sau și-a pierdut rolul. Introdu din nou token-urile mai jos.
       remove_oauth: Elimină aplicația OAuth
       replace: Înlocuiește conexiunea
       replaced: Conexiunea a fost înlocuită.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: Acreditări
-    description: Cheile API și hook-ul de implementare sunt folosite de utilizatorii autentificați.
+    description: Cheile API și hook-ul de implementare introduse aici sunt folosite de toți utilizatorii autentificați, dacă nu își introduc propriile valori în Setări. Orice utilizator autentificat în CMS le poate citi, așa că introdu numai chei pe care ești dispus să le împărtășești echipei.
     save: Salvează acreditările
     saved: Acreditările au fost salvate.
     # {$service} is the service name, e.g. DeepL
@@ -640,11 +640,11 @@ additions:
   error:
     unauthenticated: Sesiunea ta a expirat. Autentifică-te din nou.
     wrong_admin_secret: Secretul de administrator este greșit.
-    admin_secret_missing: Secretul de administrator nu este configurat.
-    admin_secret_too_short: Secretul de administrator este prea scurt.
+    admin_secret_missing: Secretul de administrator nu este definit în setările serviciului Sveltia CMS Additions.
+    admin_secret_too_short: Secretul de administrator definit în setările serviciului Sveltia CMS Additions este prea scurt. Folosește cel puțin 32 de caractere aleatorii.
     wrong_previous_secret: Secretul anterior de administrator este greșit.
     not_an_admin: Acest utilizator nu este administrator.
-    invalid_username: Numele de utilizator nu este valid.
+    invalid_username: Un nume de utilizator conține 3-30 de litere mici, cifre, puncte, cratime sau caractere de subliniere.
     last_admin: Trebuie să existe cel puțin un administrator.
     cannot_disable_self: Nu îți poți dezactiva propriul cont.
     cannot_delete_self: Nu îți poți șterge propriul cont.
@@ -658,7 +658,7 @@ additions:
     invalid_credentials: Numele de utilizator sau parola sunt incorecte.
     # {$detail} is the reason Sveltia CMS Additions gives, in English
     invalid_credentials_input: 'Acreditările nu au putut fi salvate: {$detail}'
-    user_disabled: Acest cont este dezactivat.
+    user_disabled: Acest cont este dezactivat. Cere ajutorul administratorului.
     too_many_attempts: Prea multe încercări. Încearcă din nou mai târziu.
     wrong_password: Parola curentă este greșită.
     same_password: Alege o parolă nouă, diferită de cea curentă.
@@ -671,129 +671,129 @@ additions:
     not_invited: Nu ai un cont aici. Cere unui administrator să te adauge.
     method_disabled: Autentificarea cu GitHub este dezactivată.
     access_denied: Autentificarea a fost anulată.
-    github_app_not_set_up: Sveltia CMS Additions nu este conectat încă la GitHub.
+    github_app_not_set_up: Sveltia CMS Additions nu este încă conectat la GitHub. Cere administratorului să finalizeze configurarea.
     invalid_tenant_id: ID-ul site-ului trebuie să conțină între 1 și 32 de litere mici, cifre sau cratime.
     invalid_tenant_name: Numele site-ului poate avea maximum 100 de caractere.
     tenant_exists: Există deja un site cu acest ID.
     github_app_missing: Nu este configurată încă nicio aplicație GitHub.
     invalid_private_key: Fișierul nu este o cheie privată validă.
-    private_key_mismatch: GitHub nu acceptă această cheie privată pentru aplicație.
+    private_key_mismatch: GitHub nu acceptă această cheie privată pentru aplicație. Asigură-te că ai generat-o în setările aplicației.
     github_error: GitHub a răspuns cu o eroare. Încearcă din nou mai târziu.
     # {$provider} is the name of the Git host, e.g. GitLab
-    provider_error: '{$provider} a răspuns cu o eroare.'
+    provider_error: '{$provider} a răspuns cu o eroare. Încearcă din nou mai târziu.'
     invalid_provider_login: Acesta nu este un nume de utilizator {$provider} valid.
     provider_user_not_found: Nu există utilizator {$provider} cu acest nume.
     provider_account_taken: Alt utilizator se autentifică cu acest cont {$provider}.
     rule_group_not_connected: Sveltia CMS Additions nu poate vedea cine sunt membrii grupului unei reguli de înscriere pe {$provider}.
-    provider_not_set_up: Sveltia CMS Additions nu este conectat încă la {$provider}.
+    provider_not_set_up: Sveltia CMS Additions nu este conectat încă la {$provider}. Cere administratorului să finalizeze configurarea.
     provider_sign_in_unavailable: Autentificarea cu {$provider} necesită o aplicație OAuth. Adaugă mai întâi una la conexiunea din secțiunea Gazdă Git.
-    invalid_url: Nu există nicio instanță Gitea sau Forgejo la această adresă.
+    invalid_url: Nu există nicio instanță Gitea sau Forgejo la această adresă. Asigură-te că începe cu `https://`.
     invalid_repository: Repository-ul trebuie să fie în formatul `owner/name`.
-    invalid_bot_credentials: Gazda Git nu acceptă numele de utilizator și parola botului.
-    repository_not_found: Un cont bot nu poate accesa repository-ul.
-    bot_is_admin: Un cont bot nu trebuie să fie administrator al repository-ului.
+    invalid_bot_credentials: Gazda Git nu acceptă numele de utilizator și parola contului bot. Un cont bot nu poate utiliza autentificarea cu doi factori.
+    repository_not_found: Un cont bot nu poate vedea repository-ul. Adaugă-l la repository ca colaborator.
+    bot_is_admin: Un cont bot nu trebuie să fie administrator al repository-ului. Oferă botului editor acces de scriere, iar botului spectator numai acces de citire.
     bot_cannot_write: Botul editor trebuie să aibă acces de scriere.
     bot_can_write: Botul spectator trebuie să aibă numai acces de citire.
     same_bot: Editorul și spectatorul au nevoie de câte un cont bot.
     provider_connection_exists: Sveltia CMS Additions este deja conectat la această gazdă Git.
-    tokens_pending: Token-urile conturilor bot nu au fost toate revocate.
+    tokens_pending: Token-urile conturilor bot curente nu au fost încă toate revocate. Încearcă din nou mai târziu.
     invalid_token: GitLab nu acceptă unul dintre token-uri sau acesta a expirat sau a fost revocat.
-    token_scope_missing: Token-ul editorului necesită domeniul `api`.
-    token_cannot_write: Token-ul editorului necesită rolul Developer.
-    token_can_write: Token-ul spectatorului trebuie să aibă numai acces de citire.
-    token_is_maintainer: Token-ul nu poate avea rolul Maintainer.
-    project_not_found: Proiectul nu a fost găsit.
-    same_token: Token-urile trebuie să fie diferite.
-    data_key_locked: Datele sunt protejate de secretul anterior.
-    not_configured: Serviciul nu este configurat.
-    origin_not_allowed: Originea nu este permisă.
-    provider_mismatch: Gazda Git nu corespunde configurației.
-    invalid_grant: Autorizarea nu este validă.
-    invalid_email_code: Codul de e-mail nu este valid.
-    invalid_redirect_uri: URI-ul de redirecționare nu este valid.
-    unknown_cms_page: Pagina CMS nu a fost găsită.
-    email_sign_in_unavailable: Autentificarea prin e-mail nu este disponibilă.
-    invalid_email_sender: Expeditorul de e-mail nu este valid.
-    email_unavailable: Serviciul de e-mail nu este disponibil.
-    no_email: Nu este configurată nicio adresă de e-mail.
-    email_sender_not_verified: Expeditorul de e-mail nu este verificat.
-    email_recipient_not_allowed: Destinatarul nu este permis.
-    email_recipient_suppressed: Destinatarul este blocat.
-    email_rate_limited: Limita de trimitere a fost atinsă.
-    email_send_failed: E-mailul nu a putut fi trimis.
-    email_api_key_rejected: Cheia API de e-mail a fost respinsă.
-    email_api_key_required: Este necesară o cheie API de e-mail.
-    invalid_email_api_key: Cheia API de e-mail nu este validă.
-    invalid_email_provider: Furnizorul de e-mail nu este valid.
+    token_scope_missing: Token-ul editorului necesită permisiunea `api`, iar token-ul spectatorului permisiunile `read_api` și `self_rotate`.
+    token_cannot_write: Token-ul editorului necesită rolul Developer în proiect.
+    token_can_write: Token-ul spectatorului necesită rolul Reporter în proiect.
+    token_is_maintainer: Un token nu trebuie să aibă rolurile Maintainer sau Owner. Acordă tokenului editorului rolul Developer și tokenului spectatorului rolul Reporter.
+    project_not_found: Un token nu poate vedea proiectul. Verifică calea acestuia și rolul tokenului în proiect.
+    same_token: Editorul și spectatorul au nevoie de câte un token, aparținând unor utilizatori diferiți.
+    data_key_locked: Sveltia CMS Additions nu poate fi folosit până când un administrator termină schimbarea secretului de administrator.
+    not_configured: Sveltia CMS Additions nu este configurat corect. Solicită ajutorul administratorului.
+    origin_not_allowed: Acest site nu are permisiunea de a folosi Sveltia CMS Additions. Solicită administratorului să îl adauge la domeniile permise.
+    provider_mismatch: Sveltia CMS Additions este conectat la o gazdă Git diferită de cea folosită de acest site. Solicită administratorului să verifice configurația.
+    invalid_grant: Acest link de autentificare nu mai funcționează, deoarece a expirat sau a fost deja folosită. Solicită una nouă.
+    invalid_email_code: Codul este greșit. Verifică codul din e-mail și încearcă din nou.
+    invalid_redirect_uri: Acest site nu poate primi linkuri de autentificare prin e-mail. Solicită administratorului să adauge domeniul acestuia în lista domeniilor permise, fără a utiliza un wildcard (*).
+    unknown_cms_page: Linkurile de autentificare nu pot duce încă la această pagină. Solicită administratorului să salveze o dată setările de autentificare din această pagină.
+    email_sign_in_unavailable: Autentificarea printr-un link trimis prin e-mail necesită o adresă de expeditor și posibilitatea ca Sveltia CMS Additions să trimită e-mailuri.
+    invalid_email_sender: Adresa expeditorului nu este validă, sau numele expeditorului are mai mult de 100 de caractere ori mai multe rânduri.
+    email_unavailable: E-mailurile nu pot fi trimise încă. Salvează mai întâi o adresă expeditor și verifică că Sveltia CMS Additions poate trimite e-mailuri.
+    no_email: Contul tău nu are nicio adresă de e-mail la care să poată fi trimis e-mailul de test.
+    email_sender_not_verified: Domeniul adresei expeditorului nu este configurat pentru trimiterea de e-mailuri. Integrează-l în Cloudflare Email Service sau verifică-l la furnizorul de e-mail.
+    email_recipient_not_allowed: Nu se poate trimite e-mail la această adresă. În planul Cloudflare Workers Free, numai adresele de destinație verificate primesc e-mailuri.
+    email_recipient_suppressed: Nu se trimite e-mail la această adresă, deoarece e-mailurile anterioare trimise ei au fost respinse sau marcate ca spam.
+    email_rate_limited: Au fost trimise prea multe e-mailuri. Încearcă din nou mai târziu.
+    email_send_failed: E-mailul nu a putut fi trimis. Încearcă din nou mai târziu.
+    email_api_key_rejected: Furnizorul de e-mail nu acceptă cheia API. Verifică că este corectă și poate trimite e-mailuri.
+    email_api_key_required: Introdu cheia API a furnizorului de e-mail.
+    invalid_email_api_key: Cheia API nu este validă. Lipește-o din nou, fără întreruperi de rând.
+    invalid_email_provider: Acest furnizor de e-mail nu este acceptat.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
-    temporary_password: Este necesară o parolă temporară.
+    temporary_password: Parola ta a fost resetată. Autentifică-te cu numele de utilizator și parola temporară primite de la administrator, apoi alege una nouă.
     # {$url} is the URL of the service
     incompatible: Această versiune Sveltia CMS nu funcționează cu serviciul Sveltia CMS Additions de la {$url}.
     unreachable: Serverul nu poate fi accesat. Încearcă din nou mai târziu.
-    insecure_connection: Conexiunea nu este securizată.
-    unexpected: A apărut o eroare neașteptată.
+    insecure_connection: Sveltia CMS Additions trebuie să fie accesibil prin HTTPS. Verifică `base_url` în configurația CMS.
+    unexpected: Cererea către Sveltia CMS Additions a eșuat din cauza unei erori neașteptate. Încearcă din nou mai târziu.
 
   # Conversation panel: comments on the entry, kept by Sveltia CMS Additions
   conversation:
     title: Conversație
-    refresh: Reîmprospătează
-    empty: Niciun mesaj.
+    refresh: Reîmprospătează conversația
+    empty: Niciun comentariu încă.
     # Button above a long conversation, which is loaded from its latest comments
-    show_older: Afișează mai vechi
+    show_older: Afișează comentarii mai vechi
     # Label of the list of comments
-    timeline: Cronologie
+    timeline: Comentarii
     deleted_user: Utilizator șters
     you: Tu
-    edited: Editat
+    edited: editat
     comment_label: Comentariu
-    placeholder: Scrie un mesaj
+    placeholder: Lasă un comentariu (Markdown)
     visible_to_cms_users: Vizibil utilizatorilor CMS
     send: Trimite
-    options: Opțiuni
+    options: Opțiuni comentariu
     edit: Editează
     delete: Șterge
     save: Salvează
-    delete_confirmation: Ștergi acest mesaj?
-    send_failed: Mesajul nu a putut fi trimis.
+    delete_confirmation: Ștergi acest comentariu? Acțiunea nu poate fi anulată.
+    send_failed: Comentariul nu a putut fi trimis.
 
   # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
   schedules:
     schedule: Programează
     reschedule: Reprogramează
     dialog_title: Programează intrarea
-    dialog_description: Alege când să fie publicată intrarea.
+    dialog_description: Intrarea va fi publicată la data și ora alese, chiar dacă nimeni nu are CMS-ul deschis. Dacă este salvată din nou înainte de acel moment, noua versiune îi va lua locul.
     deletion_dialog_title: Programează ștergerea
-    deletion_dialog_description: Alege când să fie ștersă intrarea.
-    deletion_no_hooks: Nu sunt configurate hook-uri pentru ștergere.
+    deletion_dialog_description: Intrarea va fi ștearsă la data și ora alese, chiar dacă nimeni nu are CMS-ul deschis.
+    deletion_no_hooks: Hook-urile pentru anularea publicării nu sunt executate când o ștergere este efectuată conform programării.
     publish_at: Publică la
-    time_in_past: Data aleasă este în trecut.
+    time_in_past: Alege o dată și o oră în viitor.
     # {$field} is the label of the entry’s date field
     set_date: Setează {$field} la data și ora publicării
-    date_not_saved: Data nu a fost salvată.
+    date_not_saved: Intrarea este programată, dar data nu a putut fi salvată. Corectează problemele semnalate de editor, apoi salvează din nou.
     # Asked before an entry scheduled to be published is moved back for more work
     move_dialog_title: Mută intrarea programată
     # {$status} is the name of the stage, e.g. Draft
     move_dialog_message: Această intrare este programată pentru publicare. Mutarea ei în {$status} anulează programarea.
     move_and_unschedule: Mută și anulează programarea
     unschedule: Anulează programarea
-    no_hooks: Nu sunt configurate hook-uri.
+    no_hooks: Hook-urile pentru publicare nu sunt executate când o intrare este publicată conform programării.
     # {$date} is the date and time the entry is to be published
     scheduled_for: Programată pentru {$date}
     # {$name} is the name of the user who scheduled it
     scheduled_by: Programată de {$name}
     # Badges and notes on an entry with a schedule
     state:
-      scheduled: Programată
-      outdated: Depășită
-      failed: Eșuată
-      held: În așteptare
+      scheduled: Programat
+      outdated: Programare expirată
+      failed: Programare eșuată
+      held: Programare suspendată
       deletion_scheduled: Ștergere programată
-    outdated_description: Programarea este depășită.
-    failed_description: Programarea a eșuat.
-    held_description: Programarea este în așteptare.
-    deletion_outdated_description: Ștergerea programată este depășită.
-    deletion_failed_description: Ștergerea programată a eșuat.
-    deletion_held_description: Ștergerea programată este în așteptare.
+    outdated_description: Intrarea a fost modificată de când a fost programată. Programeaz-o din nou pentru a publica această versiune.
+    failed_description: Intrarea nu a putut fi publicată conform programării. Programeaz-o din nou sau public-o acum.
+    held_description: Intrarea nu a fost publicată deoarece persoana care a programat-o nu mai poate publica intrări. Programeaz-o din nou sau public-o acum.
+    deletion_outdated_description: Ștergerea s-a modificat de când a fost programată. Programeaz-o din nou pentru a efectua această versiune.
+    deletion_failed_description: Ștergerea nu a putut fi efectuată conform programării. Programeaz-o din nou sau șterge intrarea acum.
+    deletion_held_description: Ștergerea nu a fost efectuată deoarece persoana care a programat-o nu mai poate șterge intrări. Programeaz-o din nou sau șterge intrarea acum.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -810,9 +810,9 @@ working_in_demo_mode: Mod demonstrație
 # Demo welcome dialog: shown once after signing in to a demo site, where the test repository is
 # seeded with sample content and the changes are only stored in the browser
 demo_welcome:
-  title: Bun venit la demonstrația Sveltia CMS
-  description: Acesta este un repository demo pentru a-ți testa CMS-ul.
-  reset_hint: Modificările demo sunt șterse la reîncărcare.
+  title: Bun venit la Sveltia CMS Demo
+  description: Explorează CMS-ul și editează conținutul demonstrativ. Modificările tale sunt salvate numai în acest browser. Nimic nu este publicat online și nimeni altcineva nu le poate vedea.
+  reset_hint: Pentru a începe din nou cu conținutul original, selectează Șterge toate datele din Setări > Gestionarea datelor.
   button_label: Începe demonstrația
 
 # Account menu: action items for sign-out and app installation
@@ -860,19 +860,19 @@ locale_load_failed: Nu s-a putut încărca traducerea pentru limba {$locale}. V�
 # {$reason} is one of the `local_git_skip_reasons` strings below
 local_git_not_committed: Modificările tale au fost salvate, dar nu au fost salvate într-un commit Git. {$reason} Pentru a salva numai fișierele, dezactivează commit-urile Git în Setări > Dezvoltator.
 local_git_skip_reasons:
-  unsupported_repository: Repository-ul folosește o funcție Git pe care CMS-ul nu o acceptă.
-  missing_identity: Numele și adresa de e-mail nu sunt configurate pentru repository.
-  locked: Alt proces Git utilizează repository-ul.
+  unsupported_repository: Repository-ul folosește o funcție Git pe care CMS-ul nu o acceptă, precum un arbore de lucru legat, nume de obiecte SHA-256, formatul reftable, un index necomplet sau un index în versiunea 3 sau 4, folosite de opțiunea feature.manyFiles și de git add -N.
+  missing_identity: Numele și adresa de e-mail nu sunt configurate în configurația Git a repository-ului, iar CMS-ul nu poate citi configurația globală. Configurează-le în repository cu git config --local user.name "Numele Tău" și git config --local user.email "tu@exemplu.com".
+  locked: Alt proces Git utilizează repository-ul. Dacă nu rulează niciunul, șterge fișierul .git/index.lock.
   # The operation in progress, with how to finish or cancel it
   operation_in_progress:
-    merge: Un merge este în curs. Finalizează-l sau anulează-l.
-    rebase: Un rebase este în curs. Finalizează-l sau anulează-l.
-    cherry_pick: Un cherry-pick este în curs. Finalizează-l sau anulează-l.
-    revert: Un revert este în curs. Finalizează-l sau anulează-l.
-    am: Se aplică patch-uri cu git am.
+    merge: Un merge este în curs. Finalizează-l cu git commit sau anul-o cu git merge --abort.
+    rebase: Un rebase este în curs. Finalizează-l cu git rebase --continue sau anulează-l cu git rebase --abort. Dacă ai trecut mai departe, git rebase --quit îl abandonează fără să modifice fișierele.
+    cherry_pick: Un cherry-pick este în curs. Finalizează-l cu git cherry-pick --continue sau anulează-l cu git cherry-pick --abort.
+    revert: Un revert este în curs. Finalizează-l cu git revert --continue sau anulează-l cu git revert --abort.
+    am: Se aplică patch-uri cu git am. Finalizează operația cu git am --continue sau anul-o cu git am --abort.
     conflict: Există conflicte de fișiere. Rezolvă-le și adaugă rezultatele în zona de staging.
-  detached_head: Nu este bifat niciun branch.
-  staged_changes: Există alte modificări pregătite pentru commit.
+  detached_head: Nu este bifată nicio ramură.
+  staged_changes: Ai alte modificări pregătite pentru commit. Fă commit pentru ele sau elimină-le din zona de staging mai întâi.
   # {$path} is the file path
   lfs: '{$path} este urmărit prin Git LFS, în care CMS-ul nu poate face commit.'
   # {$message} is the error message
@@ -944,11 +944,11 @@ update_now: Actualizează acum
 # Infobar shown while the browser is offline
 offline_notice:
   # With a Git backend such as GitHub, which the changes are sent to
-  remote: Lucrezi offline. Modificările se salvează când te reconectezi.
+  remote: Ești offline. Poți continua să editezi, dar modificările nu pot fi salvate până când nu revii online.
   # With the local backend, which saves the changes to the user’s device
-  local: Lucrezi offline. Datele locale sunt păstrate în acest browser.
+  local: Ești offline. Funcțiile care necesită o conexiune la internet nu sunt disponibile.
   # When the CMS has been started offline, with the content loaded on the last visit
-  cached: Lucrezi cu date păstrate în memoria cache.
+  cached: Ești offline. Conținutul este cel de la ultima ta vizită, iar modificările nu pot fi salvate până când nu revii online.
   # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
   resuming: 'Se restabilește conexiunea la {$service}…'
   # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
@@ -1157,22 +1157,33 @@ entry_not_found: Intrarea nu a fost găsită.
 # Entry creation restrictions: tooltip and advisory messages
 creating_entries_disabled_by_admin: Administratorul a dezactivat crearea unor intrări noi în această colecție.
 # {$quota} is the collection’s maximum entry count
-creating_entries_disabled_by_quota: |-
-  Nu poți adăuga intrări noi în această colecție pentru că a atins limita de {$quota} intrări.
+creating_entries_disabled_by_quota: |
+  .input {$quota :integer}
+  .match $quota
+    one {{ Nu poți adăuga intrări noi în această colecție deoarece a atins limita de {$quota} intrare. }}
+    few {{ Nu poți adăuga intrări noi în această colecție deoarece a atins limita de {$quota} intrări. }}
+    *   {{ Nu poți adăuga intrări noi în această colecție deoarece a atins limita de {$quota} de intrări. }}
 # {$quota} is the collection limit and {$remaining} is the number of entries that can still be created
 creating_entries_nearing_quota: |
+  .input {$quota :integer}
   .input {$remaining :integer}
-  .match $remaining
-    one {{ Această colecție se apropie de limita de {$quota} intrări. Mai poți crea o singură intrare. }}
-    few {{ Această colecție se apropie de limita de {$quota} intrări. Mai poți crea {$remaining} intrări. }}
-    *   {{ Această colecție se apropie de limita de {$quota} intrări. Mai poți crea {$remaining} de intrări. }}
+  .match $quota $remaining
+    one one {{ Această colecție se apropie de limita de {$quota} intrare. Mai poți crea o singură intrare. }}
+    one few {{ Această colecție se apropie de limita de {$quota} intrare. Mai poți crea {$remaining} intrări. }}
+    one *   {{ Această colecție se apropie de limita de {$quota} intrare. Mai poți crea {$remaining} de intrări. }}
+    few one {{ Această colecție se apropie de limita de {$quota} intrări. Mai poți crea o singură intrare. }}
+    few few {{ Această colecție se apropie de limita de {$quota} intrări. Mai poți crea {$remaining} intrări. }}
+    few *   {{ Această colecție se apropie de limita de {$quota} intrări. Mai poți crea {$remaining} de intrări. }}
+    *   one {{ Această colecție se apropie de limita de {$quota} de intrări. Mai poți crea o singură intrare. }}
+    *   few {{ Această colecție se apropie de limita de {$quota} de intrări. Mai poți crea {$remaining} intrări. }}
+    *   *   {{ Această colecție se apropie de limita de {$quota} de intrări. Mai poți crea {$remaining} de intrări. }}
 
 # Read-only restrictions set with the `readonly` option: advisory messages
-readonly_cms: CMS-ul este în modul doar în citire. Poți vizualiza conținutul și resursele, dar nu poți face modificări.
+readonly_cms: CMS-ul este în modul doar citire. Poți vizualiza conținutul și resursele, dar nu poți face modificări.
 readonly_collection: Această colecție este doar în citire. Poți vizualiza conținutul, dar nu poți face modificări.
 readonly_entry: Această intrare este doar în citire. Poți vizualiza-o, dar nu poți face modificări.
 readonly_asset_folder: Acest folder este doar în citire. Poți vizualiza resursele, dar nu poți face modificări.
-readonly_asset_library: Biblioteca de resurse este doar în citire. Poți vizualiza resursele, dar nu poți face modificări. Poți încă încărca fișiere când editezi o intrare.
+readonly_asset_library: Biblioteca de resurse este doar în citire. Poți vizualiza resursele, dar nu poți face modificări. Poți totuși încărca fișiere când editezi o intrare.
 readonly_branch: Nu ai permisiunea de a transmite modificări în branch-ul „{$branch}”. Poți vizualiza acest conținut, dar nu poți face modificări.
 # Shown for a collection that uses Editorial Workflow when the CMS has been started offline
 readonly_offline: Această colecție nu poate fi editată până nu te reconectezi la internet, deoarece ciornele nu sunt disponibile offline.
@@ -1269,9 +1280,9 @@ image_creation:
   # Create Image dialog title
   title: Creează imagine
   # Label of the New button in the Asset Library for screen readers
-  button: Creează imagine
+  button: Imagine nouă
   # Label of the list of the ways to create an image
-  methods_label: Metodă
+  methods_label: Metode de creare
   # Ways to create an image
   methods:
     qr_code: Cod QR
@@ -1282,13 +1293,13 @@ image_creation:
   format: Format
   # QR Code panel
   qr_code:
-    text: 'Text'
+    text: 'Introdu textul sau URL-ul pentru codul QR:'
     generate: Generează codul QR
-    preview: Previzualizare
-    generated: Cod QR generat
+    preview: Previzualizarea codului QR
+    generated: Codul QR este gata.
     error:
-      too_long: Textul este prea lung pentru codul QR.
-      failed: Nu s-a putut genera codul QR.
+      too_long: Textul este prea lung pentru codul QR. Scurtează-l și încearcă din nou.
+      failed: Nu s-a putut genera codul QR. Încearcă din nou mai târziu.
   # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
   capture:
     retake: Refă fotografia
@@ -1296,7 +1307,7 @@ image_creation:
     preview: Previzualizare
   # Camera panel
   camera:
-    requesting: Se solicită accesul la cameră…
+    requesting: Permite CMS-ului să folosească camera dacă browserul o cere.
     live: Cameră activă
     take: Fotografiază
     # Buttons to switch to the camera on the other side of a phone
@@ -1305,31 +1316,31 @@ image_creation:
     # Button to switch to another camera connected to a computer
     switch: Comută camera
     error:
-      denied: Accesul la cameră a fost refuzat.
-      not_found: Nu a fost găsită nicio cameră.
-      in_use: Camera este utilizată de altă aplicație.
-      failed: Nu s-a putut utiliza camera.
+      denied: CMS-ul nu are permisiunea de a folosi camera. Permite-i accesul în setările browserului sau ale dispozitivului și încearcă din nou.
+      not_found: Nu a fost găsită nicio cameră. Conectează una și încearcă din nou.
+      in_use: Camera nu a putut porni. Este posibil ca o altă aplicație să o folosească.
+      failed: Fotografia nu a putut fi făcută. Încearcă din nou.
   # Screenshot panel
   screen:
-    instruction: Selectează o fereastră, fila sau ecranul de capturat.
-    requesting: Se solicită accesul la captură…
+    instruction: Selectează un ecran, o fereastră sau o filă, apoi fă o captură de ecran.
+    requesting: Selectează ce conținut dorești să partajezi în dialogul browserului.
     live: Captură activă
     take: Fă captura
     error:
-      denied: Accesul la captură a fost refuzat.
-      not_found: Nu a fost găsit niciun ecran de capturat.
-      in_use: Captura de ecran este utilizată de altă aplicație.
-      failed: Nu s-a putut face captura.
+      denied: Browserul nu are permisiunea de a captura ecranul. Permite-i accesul în setările dispozitivului și încearcă din nou.
+      not_found: Nu s-a găsit nimic de capturat.
+      in_use: Ecranul, fereastra sau fila selectată nu a putut fi capturată. Selectează altă opțiune.
+      failed: Captura de ecran nu a putut fi făcută. Încearcă din nou.
   # AI panel
   ai:
     # Label of the list of the AI models
     model: Model
     # Placeholder of the text box
-    prompt: Descriere
+    prompt: Descrie imaginea dorită
     generate: Generează
     generate_again: Generează din nou
-    generating: Se generează…
-    generated: Imagine generată
+    generating: Se generează imaginea… Operațiunea poate dura câteva minute.
+    generated: Imaginea este gata.
     # Description with embedded links
     # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
     api_key_description: Creează un cont la <a {$homeHref}>{$service}</a> și introdu aici <a {$apiKeyHref}>cheia ta API</a> pentru a genera imagini. Serviciul percepe o taxă pentru fiecare imagine.
@@ -1338,8 +1349,8 @@ image_creation:
       blocked: Imaginea nu a putut fi generată deoarece {$service} consideră cererea nesigură sau nepermisă. Modifică descrierea și încearcă din nou.
       invalid_key: '{$service} nu acceptă cheia ta API. Introdu o altă cheie.'
       quota: Contul tău {$service} a atins o limită sau a rămas fără credite. Verifică-ți contul sau încearcă din nou mai târziu.
-      no_image: Nu a fost generată nicio imagine.
-      failed: Nu s-a putut genera imaginea.
+      no_image: Modelul nu a returnat nicio imagine. Descrie cum ar trebui să arate imaginea și încearcă din nou.
+      failed: Imaginea nu a putut fi generată. Încearcă din nou mai târziu.
 
 # New Folder button and dialog in the Asset Library
 new_folder: Folder nou
@@ -1350,7 +1361,7 @@ new_folder_description: Folderul nou va fi creat în „{$folder}”.
 # Validation errors for the new folder name
 new_folder_error:
   empty: Numele folderului nu poate fi gol.
-  invalid: Numele folderului nu poate conține bare oblice sau poate începe cu punct.
+  invalid: Numele folderului nu poate conține bare oblice și nu poate începe cu punct.
   # A name the CMS itself is usually served from, e.g. `admin` or `cms`
   reserved: Fișierele dintr-un folder cu acest nume sunt doar în citire, deoarece CMS-ul este de obicei servit dintr-un astfel de folder.
   duplicate: Există deja aici un folder sau fișier cu acest nume.
@@ -1388,11 +1399,11 @@ deleting_folder: Se șterge folderul…
 deleting_folder_failed: Nu s-a putut șterge folderul.
 # Asset Library and asset picker: notice shown when a cloud storage service holds more files than
 # are listed at once
-external_assets_truncated: Serviciul conține prea multe fișiere pentru a le afișa pe toate.
+external_assets_truncated: Sunt prea multe fișiere pe serviciu pentru a le afișa pe toate, astfel încât unele sunt omise.
 
 # Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
 # assets couldn’t be looked up
-checking_asset_usage_failed: Nu s-a putut verifica utilizarea fișierelor în intrări.
+checking_asset_usage_failed: Nu s-a putut verifica ce fișiere sunt utilizate în intrări, astfel încât niciunul nu este marcat drept neutilizat.
 
 # Edit options menu: button and item labels
 edit_options: Opțiuni de editare
@@ -1408,8 +1419,8 @@ edit_x: Editează {$name}
 # the Select Image dialog. The dialog title is the “edit_x” string above
 image_editor:
   # Alert shown in place of the image
-  load_failed: Imaginea nu poate fi încărcată.
-  save_failed: Imaginea editată nu a putut fi creată.
+  load_failed: Această imagine nu poate fi editată. Este posibil să fie animată, deteriorată sau într-un format neacceptat.
+  save_failed: Nu s-a putut crea imaginea editată.
   # Accessible labels of the crop area and the area around the image, which are moved and rotated by
   # dragging or with the arrow keys
   crop_area: Zona de decupare
@@ -1946,8 +1957,8 @@ asset_data_copied: |
   .input {$count :integer}
   .match $count
     one {{ Datele fișierului au fost copiate în clipboard. }}
-    few {{ Datele a {$count} fișiere au fost copiate în clipboard. }}
-    *   {{ Datele a {$count} de fișiere au fost copiate în clipboard. }}
+    few {{ Datele pentru {$count} fișiere au fost copiate în clipboard. }}
+    *   {{ Datele pentru {$count} de fișiere au fost copiate în clipboard. }}
 assets_downloaded: |
   .input {$count :integer}
   .match $count
@@ -2000,7 +2011,7 @@ restore_backup_title: Restaurează ciorna
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: Această intrare are o copie de rezervă din {$datetime}. Vrei să restaurezi ciorna editată?
 # Warning shown in the dialog when the backup may not fit the fields anymore
-restore_backup_outdated: Configurația CMS s-a schimbat de când a fost creată această ciornă, astfel încât unele conținuturi pot lipsi sau nu se mai potrivesc câmpurilor. Verifică intrarea înainte de a o salva.
+restore_backup_outdated: Configurația CMS s-a schimbat de când a fost creată această ciornă, astfel încât unele dintre valorile sale pot lipsi sau nu se mai potrivesc câmpurilor. Verifică intrarea înainte de a o salva.
 
 # Draft backup notifications
 draft_backup_saved: Copia de rezervă a ciornei a fost salvată.
@@ -2112,10 +2123,10 @@ unsupported_field_type_x: 'Tip de câmp neacceptat: {$name}'
 # Warnings below a rich text field holding MDX, whose syntax would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
-  unclosed_tag: 'Eticheta {$tag} de pe linia {$line} nu este închisă. Acest lucru poate afecta funcționarea site-ului.'
-  unopened_tag: 'Eticheta {$tag} de pe linia {$line} nu are etichetă de deschidere. Acest lucru poate afecta funcționarea site-ului.'
-  split_tag: 'Eticheta {$tag} de pe linia {$line} și eticheta ei de închidere nu se află în același paragraf, element de listă sau citat. Pune fiecare pe propria linie, în același loc. Acest lucru poate afecta funcționarea site-ului.'
-  unreadable: Sintaxa MDX de pe linia {$line} nu poate fi citită. Acest lucru poate afecta funcționarea site-ului.
+  unclosed_tag: 'Eticheta {$tag} de pe linia {$line} nu este închisă. Aceasta poate face ca site-ul să nu se compileze.'
+  unopened_tag: 'Eticheta {$tag} de pe linia {$line} nu are etichetă de deschidere. Aceasta poate face ca site-ul să nu se compileze.'
+  split_tag: 'Eticheta {$tag} de pe linia {$line} și eticheta ei de închidere nu se află în același paragraf, element de listă sau citat. Pune fiecare într-o linie separată, în același loc. Aceasta poate face ca site-ul să nu se compileze.'
+  unreadable: Sintaxa MDX de pe linia {$line} nu poate fi citită. Aceasta poate face ca site-ul să nu se compileze.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -2213,12 +2224,12 @@ new_parent_folder_name: Numele folderului
 new_parent_folder_description: Folderul nou va fi creat în „{$folder}”.
 new_parent_folder_error:
   empty: Numele folderului nu poate fi gol.
-  invalid: Numele folderului nu poate conține bare oblice sau poate începe cu punct.
-  duplicate: Există deja un folder cu acest nume.
+  invalid: Numele folderului nu poate conține bare oblice și nu poate începe cu punct. Trebuie să includă litere sau cifre.
+  duplicate: Există deja un folder cu acest nume aici.
 edit_path_error:
-  invalid: Calea nu este validă.
-  recursive: Folderul nu poate fi mutat în interiorul său.
-  duplicate: Calea este deja folosită.
+  invalid: Calea nu poate conține segmente relative, cum ar fi „..”.
+  recursive: Intrarea nu poate fi mutată într-unul dintre subfolderele sale.
+  duplicate: Această cale este folosită pentru o altă intrare.
 
 # Required field indicator
 required: Obligatoriu
@@ -2398,7 +2409,7 @@ entry_sidebar:
 
   # Backlinks panel: shows entries referencing this entry
   backlinks:
-    title: Legături inverse
+    title: Referințe
     no_entries: Nicio intrare nu face referire la această intrare.
 
   # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
@@ -2441,7 +2452,7 @@ entry_sidebar:
         too_many: |
           .input {$count :integer}
           .match $count
-            one {{ {$name} nu poate fi atașat, deoarece un mesaj poate avea o singură fișier. }}
+            one {{ {$name} nu poate fi atașat, deoarece un mesaj poate avea un singur fișier. }}
             few {{ {$name} nu poate fi atașat, deoarece un mesaj poate avea {$count} fișiere. }}
             * {{ {$name} nu poate fi atașat, deoarece un mesaj poate avea {$count} de fișiere. }}
     # Changes to the fields proposed by the AI model in an answer, which the user reviews
@@ -2514,7 +2525,7 @@ save_conflict:
   recreate_warning: Dacă salvezi acum, intrarea va fi creată din nou.
   # Follows `modified_by`, `modified` or `deleted` for an entry stored in the same file as the other
   # entries of the collection, which can’t be saved over the change
-  reload_warning: Deoarece intrarea este stocată în același fișier cu alte intrări, modificarea nu poate fi suprascrisă. Anulează editarea, apoi redeschide intrarea din listă și fă modificările din nou.
+  reload_warning: Deoarece intrarea este stocată în același fișier cu alte intrări, nu poate fi suprascrisă. Anulează editarea, apoi redeschide intrarea din listă și fă modificările din nou.
   # OK button label
   save_anyway: Salvează oricum
   # Error shown when the repository was updated between the check above and the commit itself
@@ -2558,20 +2569,23 @@ public_urls: |
   .input {$count :integer}
   .match $count
     one {{ URL public }}
+    few {{ URL-uri publice }}
     *   {{ URL-uri publice }}
 # {$count} is the number of selected assets
 file_paths: |
   .input {$count :integer}
   .match $count
     one {{ Cale fișier }}
-    *   {{ Căi fișiere }}
+    few {{ Căi către fișiere }}
+    *   {{ Căi către fișiere }}
 # Identifier of a file on a cloud storage service, e.g. an object key or a UUID
 # {$count} is the number of selected assets
 file_ids: |
   .input {$count :integer}
   .match $count
     one {{ ID fișier }}
-    *   {{ ID-uri fișiere }}
+    few {{ ID-uri de fișiere }}
+    *   {{ ID-uri de fișiere }}
 file_data: Datele fișierului
 
 # ==============================================================================
@@ -2618,9 +2632,9 @@ asset_metadata:
   credit: Credit
   source: Sursă
   alt: Text alternativ
-  edit: Editează
+  edit: Editează metadatele
   # Help text below the Credit field of the Edit Metadata dialog
-  credit_hint: Menționează autorul resursei.
+  credit_hint: Se păstrează doar textul și linkurile.
   # Label of the Alternative Text field for one of the site’s locales
   # {$locale} is the language name, e.g. `English`
   alt_in_locale: Text alternativ în {$locale}
@@ -2634,11 +2648,11 @@ asset_metadata:
   # Focal point of an image: the part kept in view when the image is cropped
   focal_point: Punct focal
   # Shown below the image in the Edit Metadata dialog
-  focal_point_hint: Alege punctul principal al imaginii.
-  focal_point_reset: Resetează punctul focal
+  focal_point_hint: Fă clic pe imagine pentru a seta partea care trebuie păstrată la decupare.
+  focal_point_reset: Restabilește la centru
   # Position of the focal point, read out by screen readers and shown in the asset info panel
   # {$x} and {$y} are percentages from the left and the top of the image
-  focal_point_value: 'X: {$x}, Y: {$y}'
+  focal_point_value: '{$x}% din stânga, {$y}% din partea de sus'
   # Label of a localized custom property for one of the site’s locales
   # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
   field_in_locale: '{$label} ({$locale})'
@@ -2647,7 +2661,7 @@ asset_metadata:
   new_tag: Etichetă nouă
   add_tag: Adaugă etichetă
   # Checkbox in the dialog replacing an asset that has metadata
-  clear_on_replace: Golește la înlocuire
+  clear_on_replace: Șterge creditul, etichetele și celelalte metadate
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2691,17 +2705,17 @@ add_x: Adaugă {$name}
 list_item_options: Opțiunile elementului
 add_item_above: Adaugă element deasupra
 add_item_below: Adaugă element dedesubt
-paste_item_above: Lipecște elementul deasupra
-paste_item_below: Lipecște elementul dedesubt
-paste_item_to_replace: Lipecște peste element
+paste_item_above: Lipește elementul deasupra
+paste_item_below: Lipește elementul dedesubt
+paste_item_to_replace: Lipește peste element
 
 # List item clipboard
 # Button in the list toolbar to paste a copied item, from any list in any entry, at the end of the
 # list, or at the start with the `add_to_top` option
-paste_item: Lipecște elementul
+paste_item: Lipește elementul
 list_item_copied: Element copiat.
 # ⋮ stands for the icon of the item menu button; keep it, along with the button’s aria-label
-no_list_item_to_paste: Nu există niciun element copiat pentru lipire.
+no_list_item_to_paste: Nu există niciun element copiat pentru lipire. Pentru a copia unul, deschide meniul ⋮ (Opțiunile elementului) al unui element și selectează Copiază.
 list_item_not_compatible: Elementul copiat nu se potrivește acestei liste.
 # {$count} is the number of the values left out, as the list doesn’t have the fields
 list_item_pasted_without_values: |
@@ -2738,34 +2752,34 @@ unselected_option: (Niciuna)
 # Relation field: creating or editing a referenced entry without leaving the editor
 relation_field:
   # Note shown in the dialog. {$name} is the singular label of the referenced collection
-  save_together_hint: Elementul nou „{$name}” va fi salvat împreună cu intrarea pe care o editezi.
+  save_together_hint: Noua intrare „{$name}” va fi salvată împreună cu intrarea pe care o editezi.
   # Error shown when the entry couldn’t be prepared. {$name} is the singular label of the collection
-  add_failed: Elementul „{$name}” nu a putut fi adăugat. Consultă consola browserului pentru detalii.
+  add_failed: Intrarea „{$name}” nu a putut fi adăugată. Verifică consola browserului pentru detalii.
   # Title of the dialog to edit an entry selected in the field. {$name} is the singular label of the
   # referenced collection
   edit_entry_title: Se editează {$name}
   # Note shown in the dialog. {$name} is the singular label of the referenced collection
-  edit_together_hint: Modificările aduse elementului „{$name}” vor fi salvate împreună cu intrarea pe care o editezi.
+  edit_together_hint: Modificările aduse intrării „{$name}” vor fi salvate împreună cu intrarea pe care o editezi.
   # Error shown when the changes couldn’t be prepared. {$name} is the singular label of the collection
-  edit_failed: Modificările aduse elementului „{$name}” nu au putut fi aplicate. Consultă consola browserului pentru detalii.
+  edit_failed: Modificările aduse intrării „{$name}” nu au putut fi aplicate. Verifică consola browserului pentru detalii.
   # Error shown when the changes would move the entry to another file path, e.g. through a path
   # template using a field. {$name} is the singular label of the collection
-  move_unsupported: Aceste modificări ar muta elementul „{$name}” în altă locație, lucru posibil numai dacă îl editezi separat.
+  move_unsupported: Aceste modificări ar muta intrarea „{$name}” într-o altă locație; această operațiune se poate face numai editând-o separat.
   # Error shown when saving, if someone else has changed an entry edited from the field since. {$name}
   # is the summary of that entry
-  edit_conflict: „{$name}” a fost modificat de altcineva de când l-ai editat. Deschide-l din nou din câmp pentru a compara modificările tale cu cea mai recentă versiune.
+  edit_conflict: „{$name}” a fost modificată de altcineva de când ai editat-o. Deschide-o din nou din câmp pentru a compara modificările tale cu cea mai recentă versiune.
   # Error shown when saving, if someone else has deleted an entry edited from the field since.
   # {$name} is the summary of that entry
-  edit_deleted: „{$name}” a fost șters de altcineva de când l-ai editat. Elimină-l din câmp pentru a salva intrarea.
+  edit_deleted: „{$name}” a fost ștearsă de altcineva de când ai editat-o. Elimină-o din câmp pentru a salva intrarea.
   # Accessible label of the menu listing the selected entries that can be edited
-  select_entry_to_edit: Selectează o intrare de editat.
+  select_entry_to_edit: Selectează o intrare de editat
   # Warning shown in the editor of an entry that has been edited from a Relation field of another
   # entry, while the changes wait in that entry’s pull request. {$name} is the summary of that
   # entry
   edited_with_entry: Modificările acestei intrări așteaptă să fie publicate împreună cu „{$name}”. Dacă o salvezi acum, cele două seturi de modificări vor fi combinate la publicarea acelei intrări, ceea ce poate eșua dacă se suprapun.
   # Warning shown in the dialog when an entry edited from the field has been changed by someone else
   # since. {$name} is the singular label of the collection
-  changed_since_edit: Acest element „{$name}” a fost modificat de altcineva de când l-ai editat. Modificările tale sunt afișate peste cea mai recentă versiune. Verifică-le înainte de actualizare.
+  changed_since_edit: Această intrare „{$name}” a fost modificată de altcineva de când ai editat-o. Modificările tale sunt afișate peste cea mai recentă versiune. Verifică-le înainte de actualizare.
 
 # Select Assets dialog
 assets_dialog:
@@ -2785,14 +2799,18 @@ assets_dialog:
   # Folder selection mode for a File field with the `select_folder` option. {$path} is the public
   # path of the folder to be selected, and {$count} is the number of folders selected
   selected_folder: 'Folder selectat: {$path}'
-  selected_folders: |-
-    Foldere selectate
-  no_subfolders: Niciun subfolder
+  selected_folders: |
+    .input {$count :integer}
+    .match $count
+      one {{ {$count} folder selectat }}
+      few {{ {$count} foldere selectate }}
+      *   {{ {$count} de foldere selectate }}
+  no_subfolders: Acest folder nu are subfoldere.
   # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
   # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
   upload_destination: Fișierele încărcate aici sunt salvate în {$path}.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
-  prefix_unresolved: Prefixul nu a putut fi rezolvat.
+  prefix_unresolved: Completează câmpurile de care depinde această locație pentru a putea naviga și încărca fișierele.
 
   # Asset folder options
   folder:
@@ -2820,12 +2838,12 @@ assets_dialog:
   retrieve_url: Preia URL-ul
   retrieving_url: Se preia URL-ul…
   retrieve_url_error:
-    network: Adresa URL nu a putut fi preluată din cauza unei erori de rețea.
-    http: Serverul a răspuns cu o eroare HTTP.
-    image_type: Fișierul nu este o imagine acceptată.
-    file_type: Tipul fișierului nu este acceptat.
-    size: Fișierul este prea mare.
-    timeout: Preluarea a expirat.
+    network: Fișierul nu a putut fi preluat, probabil deoarece serverul său nu permite această operațiune. Poți totuși să inserezi adresa URL nemodificată sau să descarci fișierul și să-l încarci.
+    http: Serverul a returnat o eroare. Verifică adresa URL și încearcă din nou sau inserează adresa nemodificată.
+    image_type: Adresa URL nu indică o imagine.
+    file_type: Adresa URL indică o pagină web, nu un fișier.
+    size: Fișierul depășește limita de dimensiune.
+    timeout: Serverul a răspuns prea lent. Încearcă din nou mai târziu sau inserează adresa URL nemodificată.
 
   # Large file warning dialog
   large_file:
@@ -2890,8 +2908,10 @@ editor_components:
   src: Sursă
   alt: Text alternativ
   title: Titlu
-  link: Legătură
+  link: Link
   caption: Legendă
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: Etichetă suplimentară
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2910,7 +2930,7 @@ image_properties:
   # GPS coordinates of where the photo was taken
   latitude: Latitudine
   longitude: Longitudine
-  link: Legătură
+  link: Link
   # Class names added to the HTML of an image in the rich text editor, e.g. to align it
   class: Clasă
 
@@ -3073,15 +3093,15 @@ config:
     unsupported_deprecated_backend: Backend-ul învechit {$name} <a>nu este acceptat</a> în Sveltia CMS.
     unsupported_custom_backend: Backend-urile personalizate <a>nu sunt acceptate</a> în Sveltia CMS.
     unsupported_backend_suggestion: Folosește în schimb unul dintre <a>backend-urile acceptate</a>.
-    git_gateway_alternative: Backend-ul `git_gateway` nu mai este acceptat.
+    git_gateway_alternative: Dacă ai nevoie de gestionarea utilizatorilor, folosește <a>Sveltia CMS Additions</a>.
     missing_repository: Repository-ul nu este definit.
     invalid_repository: Repository-ul configurat nu este valid. Trebuie să fie în formatul „owner/repo”.
     # Don’t localize `api_root`
-    missing_api_root: Calea rădăcină API nu este configurată.
-    invalid_root_dir: Directorul rădăcină nu este valid.
-    invalid_root_dir_branch: Branch-ul directorului rădăcină nu este valid.
+    missing_api_root: Opțiunea `api_root` nu este definită. Este necesară pentru backend-ul Forgejo.
+    invalid_root_dir: Directorul rădăcină nu este valid. Trebuie să fie o cale din repository, fără „..”.
+    invalid_root_dir_branch: Directorul rădăcină nu poate fi folosit în numele branch-urilor pentru modurile de publicare `editorial_workflow` și `preview`. Nicio parte a căii nu poate începe cu un punct, nu se poate termina cu „.lock” și nu poate conține un spațiu sau un caracter special, precum două puncte sau un asterisc.
     # Don’t localize `private_config` and `.sveltia/config.yml`
-    invalid_private_config: Fișierul privat de configurație nu este valid.
+    invalid_private_config: Opțiunea `private_config` nu este validă. Trebuie să fie calea către un fișier YAML, TOML sau JSON din repository, precum `.sveltia/config.yml`.
     # {$path} is the path to the private configuration file; Don’t localize `private_config`
     private_config_not_found: Fișierul privat de configurație „{$path}” nu a fost găsit. Verifică opțiunea `private_config` și dacă ai acces la repository.
     # {$path} is the path to the private configuration file
@@ -3092,11 +3112,11 @@ config:
     additions_no_base_url: Opțiunea `base_url` este necesară pentru Sveltia CMS Additions.
     oauth_no_app_id: ID-ul aplicației OAuth nu este definit.
     # Don’t localize `open_authoring`, `editorial_workflow` and `preview`
-    open_authoring_no_workflow: Opțiunea `open_authoring` necesită modul de publicare `editorial_workflow`. Consultă <a>documentația</a> pentru detalii.
+    open_authoring_no_workflow: Opțiunea `open_authoring` necesită modul de publicare `editorial_workflow` sau `preview`. Consultă <a>documentația</a> pentru detalii.
     # Don’t localize `auth_methods`
     no_auth_methods: Opțiunea `auth_methods` trebuie să conțină cel puțin o metodă.
     # Don’t localize `auth_scope`, `repo` and `public_repo`
-    auth_scope_no_repo: Domeniul de autentificare nu permite accesul la repository.
+    auth_scope_no_repo: Opțiunea `auth_scope` trebuie să includă `repo` sau `public_repo`.
     missing_media_folder: Folderul media nu este definit.
     public_folder_relative_path: Folderul public configurat nu este valid. Trebuie să fie o cale absolută care începe cu „/”.
     public_folder_absolute_url: Pentru opțiunea public folder nu este acceptată o adresă URL absolută în Sveltia CMS.
@@ -3109,13 +3129,13 @@ config:
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: Opțiunea `{$option}` este setată la `{$url}`, dar trebuie să fie o adresă URL absolută care începe cu `https://` sau `http://`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
-    invalid_publish_mode_stages: Etapele modului de publicare nu sunt valide.
+    invalid_publish_mode_stages: Opțiunea `stages` a `publish_mode` trebuie să înceapă cu `draft` și să listeze etapele în ordinea `draft`, `pending_review`, `pending_publish`, fără repetări.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
     invalid_ai_provider_url: Furnizorul „{$provider}” din opțiunea `ai_providers` are adresa URL `{$url}`, dar aceasta trebuie să fie o adresă URL absolută care începe cu `https://` sau `http://`.
     # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
     ai_model_missing_url: Modelul „{$model}” al furnizorului „{$provider}” din opțiunea `ai_providers` nu are un punct de acces. Adaugă opțiunea `url` la model sau la furnizor.
     # Don’t localize `ai_providers`, `customendpoint` and `name`
-    ai_provider_missing_name: Furnizorul AI nu are nume configurat.
+    ai_provider_missing_name: Un furnizor `customendpoint` din opțiunea `ai_providers` trebuie să aibă opțiunea `name`.
     # {$provider} is the provider name; Don’t localize `ai_providers`
     duplicate_ai_provider_name: Mai mulți furnizori din opțiunea `ai_providers` au numele „{$provider}”. Fiecare furnizor trebuie să aibă un nume unic.
     # Don’t localize `i18n` and `locales`
@@ -3125,7 +3145,7 @@ config:
     # {$locale} is the locale code from the configuration; Don’t localize `initial_locales` and `locales`
     i18n_invalid_initial_locale: Opțiunea `initial_locales` conține `{$locale}`, dar aceasta nu se află în lista `locales`.
     # Don’t localize `i18n`
-    i18n_no_collections: 'Opțiunea `i18n` este configurată, dar niciun conținut nu poate fi tradus.'
+    i18n_no_collections: 'Opțiunea `i18n` este configurată la nivel superior, dar nicio colecție sau nicio entitate Singleton nu are opțiunea `i18n`, astfel încât niciun conținut nu poate fi tradus. Adaugă `i18n: true` colecțiilor și entităților Singleton pentru traducere.'
     # {$key} is the unsupported key found in the option map; Don’t localize `transformations`, `raster_image` and `svg`
     invalid_transformation_key: Opțiunea `transformations` conține cheia neacceptată `{$key}`. Trebuie să fie `raster_image`, `svg` sau un format raster acceptat.
     # {$key} is the transformation key; Don’t localize `quality`
@@ -3139,9 +3159,9 @@ config:
     # {$name} is the duplicate asset collection name
     duplicate_asset_collection_name: Numele colecțiilor de resurse trebuie să fie unice, însă `{$name}` este folosit mai multe ori.
     # Don’t localize `folder`, `file`, `files`, and `divider`
-    invalid_collection_no_options: Colecția trebuie să aibă definită una dintre opțiunile `folder`, `files` sau `divider`.
+    invalid_collection_no_options: Colecția trebuie să aibă definită una dintre opțiunile `folder`, `file`, `files` sau `divider`.
     # Don’t localize `folder`, `file`, `files`, and `divider`
-    invalid_collection_multiple_options: Colecția nu poate avea împreună opțiunile `folder`, `files` și `divider`.
+    invalid_collection_multiple_options: Colecția nu poate avea simultan mai multe dintre opțiunile `folder`, `file`, `files` și `divider`.
     # {$extension} is the file extension and {$format} is the configured content format
     file_format_mismatch: Extensia `{$extension}` nu corespunde formatului `{$format}`.
     # {$name} is the field name from the configuration and {$widget} is its field type
@@ -3175,7 +3195,7 @@ config:
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: Opțiunea `thumbnail` se referă la `{$name}`, dar acesta trebuie să fie un câmp Image sau File, nu un câmp `{$widget}`.
     # Don’t localize `inline` or `multiple`
-    invalid_inline_component_fields: Componentele inline trebuie să aibă un singur câmp acceptat.
+    invalid_inline_component_fields: Modul `inline` necesită un singur câmp Boolean, Color, DateTime, Number, Relation, Select sau String. Un câmp Relation sau Select nu poate avea activată opțiunea `multiple`.
     # {$option} is an option name such as `pattern` or `filter` and {$pattern} is the configured pattern
     invalid_regex: Opțiunea `{$option}` conține expresia regulată nevalidă `{$pattern}`, care este ignorată.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
@@ -3187,7 +3207,7 @@ config:
     # {$name} is the field name from the configuration; Don’t localize `sortable_fields`
     invalid_sortable_field: Opțiunea `sortable_fields` se referă la câmpul `{$name}`, însă acesta nu este definit în colecție.
     # Don’t localize `sortable_fields` and `default_sort`
-    multiple_sortable_field_defaults: Numai un câmp sortabil poate avea sortarea implicită.
+    multiple_sortable_field_defaults: Numai un element din opțiunea `sortable_fields` poate avea opțiunea `default_sort`.
     # {$option} is `table_columns` or `summary_fields`, and {$name} is the field name from the configuration
     invalid_table_column_field: Opțiunea `{$option}` se referă la un câmp numit `{$name}`, dar în colecție nu este definit un astfel de câmp.
     # {$name} is the field name from the configuration; Don’t localize `view_groups`
@@ -3202,7 +3222,7 @@ config:
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Filtrul de vizualizare {$count} trebuie să aibă opțiunea `name` definită ca șir de caractere nevid.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: Filtrul de vizualizare nu are nicio condiție.
+    invalid_view_filter_no_condition: Filtrul de vizualizare {$count} trebuie să aibă opțiunea `pattern` sau o opțiune de comparație, precum `eq` sau `gte`, pentru potrivirea intrărilor.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Numele filtrului de vizualizare `{$name}` nu este valid. Nu trebuie să conțină caractere speciale.
     duplicate_view_filter_name: Numele filtrelor de vizualizare trebuie să fie unice, însă `{$name}` este folosit mai multe ori.
@@ -3221,29 +3241,29 @@ config:
     invalid_collection_file_name: Numele fișierului de colecție `{$name}` nu este valid. Nu trebuie să conțină caractere speciale.
     duplicate_collection_file_name: Numele fișierelor de colecție trebuie să fie unice, însă `{$name}` este folosit mai multe ori.
     # Don’t localize `fields` and `field_groups`
-    collection_no_fields: Colecția trebuie să aibă opțiunea `fields` definită cu cel puțin un câmp.
+    collection_no_fields: Colecția trebuie să aibă opțiunea `fields` sau `field_groups` definită cu cel puțin un câmp.
     # Don’t localize `fields` and `field_groups`
-    collection_file_no_fields: Fișierul de colecție trebuie să aibă opțiunea `fields` definită cu cel puțin un câmp.
+    collection_file_no_fields: Fișierul de colecție trebuie să aibă opțiunea `fields` sau `field_groups` definită cu cel puțin un câmp.
     # Don’t localize `fields` and `field_groups`
-    field_groups_with_fields: Opțiunile `fields` și `field_groups` nu pot fi folosite împreună.
+    field_groups_with_fields: Opțiunile `fields` și `field_groups` nu pot fi folosite împreună. Opțiunea `field_groups` este ignorată.
     # {$count} is the 1-based field group index; Don’t localize `name`
-    missing_field_group_name: Grupul de câmpuri trebuie să aibă un nume.
+    missing_field_group_name: Grupul de câmpuri {$count} trebuie să aibă opțiunea `name` definită ca șir de caractere nevid.
     # {$name} is the invalid or duplicate field group name
     invalid_field_group_name: Numele grupului de câmpuri `{$name}` nu este valid. Acesta nu trebuie să conțină caractere speciale.
     duplicate_field_group_name: Numele grupurilor de câmpuri trebuie să fie unice, dar `{$name}` este folosit de mai multe ori.
     # Don’t localize `i18n`, `locale` and `folder`
-    collection_folder_i18n_required: Colecția trebuie să aibă opțiunea `i18n` dacă folosește substituentul `locale` în calea folderului.
+    collection_folder_i18n_required: Colecția trebuie să aibă opțiunea `i18n` definită dacă substituentul `locale` este folosit în calea `folder`.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
     # curly brackets in the example are escaped with backslashes for MessageFormat 2
     invalid_collection_folder_locale: Calea `folder` `{$folder}` nu este validă. Substituentul `locale` trebuie folosit o singură dată ca nume complet de folder, de exemplu `content/\{\{locale\}\}/posts`.
     # Don’t localize `i18n`, `locale` and `file`
     collection_file_i18n_required: Fișierul de colecție trebuie să aibă opțiunea `i18n` definită dacă substituentul `locale` este folosit în calea `file`.
     # Don’t localize `i18n`, `i18n: true` and `i18n: duplicate`
-    collection_i18n_no_fields: 'Colecția este tradusă, dar niciun câmp nu are opțiunea `i18n`.'
+    collection_i18n_no_fields: 'Colecția are opțiunea `i18n`, dar niciunul dintre câmpurile ei nu o are, astfel încât niciun câmp nu poate fi tradus. Adaugă `i18n: true` sau `i18n: duplicate` câmpurilor pentru traducere.'
     # Don’t localize `i18n` and `i18n: true`
-    collection_i18n_no_files: 'Colecția este tradusă, dar niciun fișier nu are opțiunea `i18n`.'
+    collection_i18n_no_files: 'Colecția are opțiunea `i18n`, dar niciunul dintre fișierele ei nu o are, astfel încât niciun fișier nu poate fi tradus. Adaugă `i18n: true` fișierelor pentru traducere.'
     # Don’t localize `i18n`, `i18n: true` and `i18n: duplicate`
-    collection_file_i18n_no_fields: 'Fișierul tradus nu are câmpuri configurate pentru i18n.'
+    collection_file_i18n_no_fields: 'Fișierul de colecție are opțiunea `i18n`, dar niciunul dintre câmpurile lui nu o are, astfel încât niciun câmp nu poate fi tradus. Adaugă `i18n: true` sau `i18n: duplicate` câmpurilor pentru traducere.'
     # {$count} is the 1-based field index in the current fields array; Don’t localize `name`
     missing_field_name: Câmpul {$count} trebuie să aibă opțiunea `name` definită ca șir de caractere nevid.
     # {$name} is the invalid or duplicate field name
@@ -3256,19 +3276,19 @@ config:
     duplicate_variable_type: Numele tipurilor variabile trebuie să fie unice, însă `{$name}` este folosit mai multe ori.
     date_field_type: 'Tipul de câmp învechit Date nu este acceptat în Sveltia CMS. Folosește în schimb tipul de câmp DateTime cu opțiunea `type: date`.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
-    hidden_field_locale_without_i18n: Câmpul Hidden folosește `locale`, dar i18n nu este activat.
+    hidden_field_locale_without_i18n: 'Opțiunea `default` a unui câmp Hidden folosește substituentul `\{\{locale\}\}`, dar i18n nu este activat pentru colecție, astfel încât conținutul nu are nicio limbă cu care să fie completat.'
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Fus orar nevalid: {$timeZone}. Trebuie să fie un identificator IANA valid, precum `America/New_York` sau `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: Opțiunea învechită `{$prop}` nu este acceptată în Sveltia CMS. Folosește în schimb opțiunea `{$newProp}`.
     # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
-    removed_automatic_deployments: 'Opțiunea `automatic_deployments` a fost eliminată.'
-    removed_save_all_locales: 'Opțiunea `save_all_locales` a fost eliminată.'
-    removed_omit_default_locale_from_filename: Opțiunea a fost înlocuită de `omit_default_locale_from_file_path`.
-    removed_multiple_folders_i18n_root: Structura `multiple_folders_i18n_root` a fost eliminată.
-    removed_slug_editor_tag: 'Tag-urile vechi pentru identificator au fost eliminate.'
-    removed_slug_length: Opțiunea `slug_length` a fost eliminată.
-    removed_yaml_quote: 'Opțiunea `yaml_quote` a fost eliminată.'
+    removed_automatic_deployments: 'Opțiunea backend `automatic_deployments` a fost eliminată în Sveltia CMS 5.0. Folosește în schimb opțiunea `skip_ci`. `automatic_deployments: false` este echivalent cu `skip_ci: true`, iar `automatic_deployments: true` este echivalent cu `skip_ci: false`.'
+    removed_save_all_locales: 'Opțiunea i18n `save_all_locales` a fost eliminată în Sveltia CMS 5.0. Folosește în schimb opțiunea `initial_locales`. `save_all_locales: false` este echivalent cu `initial_locales: all`.'
+    removed_omit_default_locale_from_filename: 'Opțiunea i18n `omit_default_locale_from_filename` a fost eliminată în Sveltia CMS 5.0. Folosește în schimb opțiunea `omit_default_locale_from_file_path`.'
+    removed_multiple_folders_i18n_root: 'Structura i18n `multiple_folders_i18n_root` a fost eliminată în Sveltia CMS 5.0. Folosește în schimb structura `multiple_root_folders`, care are aceeași structură de fișiere.'
+    removed_slug_editor_tag: 'Etichetele de șablon pentru identificator `\{\{fields._slug\}\}` și `\{\{fields._slug | localize\}\}` au fost eliminate în Sveltia CMS 5.0. Folosește în schimb opțiunile `editable` și `i18n` pentru slug. `slug: ''\{\{fields._slug\}\}''` este echivalent cu `slug: \{ editable: true \}`, iar `slug: ''\{\{fields._slug | localize\}\}''` este echivalent cu `slug: \{ editable: true, i18n: true \}`.'
+    removed_slug_length: 'Opțiunea de colecție `slug_length` a fost eliminată în Sveltia CMS 5.0. Folosește în schimb opțiunea `maxlength` din opțiunile globale `slug`.'
+    removed_yaml_quote: 'Opțiunea de colecție `yaml_quote` a fost eliminată în Sveltia CMS 5.0. Folosește în schimb opțiunea `quote` din opțiunile globale `output.yaml`. `yaml_quote: true` este echivalent cu `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Opțiunea `allow_multiple` nu este acceptată în Sveltia CMS. Folosește în schimb opțiunea `multiple`, care este implicit `false`.
     # Don’t localize `field`, `fields`, and `types`
@@ -3290,7 +3310,7 @@ config:
     # Don’t localize `fields` and `types`
     list_field_no_subfields: Opțiunea `fields` sau `types` a câmpului List trebuie să aibă cel puțin un element. Omite opțiunea pentru o listă de valori simple.
     # Don’t localize `default`, `fields` and `types`
-    list_field_invalid_default_object: Valoarea implicită obiect nu este validă pentru câmpul List.
+    list_field_invalid_default_object: Opțiunea `default` a câmpului List conține un obiect, dar fiecare element trebuie să fie o valoare simplă deoarece câmpul nu are opțiunile `fields` sau `types`.
     # {$value} is the default item from the configuration; Don’t localize `default`, `fields` and `types`
     list_field_invalid_default_item: Opțiunea `default` a câmpului List conține `{$value}`, dar fiecare element trebuie să fie un obiect deoarece câmpul are opțiunea `fields` sau `types`.
     # {$key} is a property name of the default item from the configuration; Don’t localize `default`
@@ -3300,7 +3320,7 @@ config:
     # {$typeKey} is the configured type key, `type` by default, and {$value} is its value in the default item; Don’t localize `default` and `types`
     list_field_invalid_default_type: Opțiunea `default` a câmpului List conține un element a cărui proprietate `{$typeKey}` este `{$value}`, dar aceasta nu este unul dintre tipurile din `types`.
     # Don’t localize `map_key_field`, `fields` and `types`
-    list_field_map_key_no_subfields: Lista cu chei nu are subcâmpuri configurate.
+    list_field_map_key_no_subfields: Opțiunea `map_key_field` a câmpului List necesită opțiunea `fields` sau `types`, deoarece fiecare cheie este preluată dintr-un subcâmp.
     # {$name} is the subfield name; Don’t localize `map_key_field`
     list_field_map_key_not_found: Opțiunea `map_key_field` a câmpului List se referă la `{$name}`, dar niciun subcâmp nu are acest nume.
     # {$name} is the subfield name, and {$type} is the variable type name; Don’t localize `map_key_field`
@@ -3316,10 +3336,10 @@ config:
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'Opțiunea `map_key_field` a câmpului List se referă la `{$name}`, dar subcâmpul nu poate avea `i18n: false`, deoarece elementele au nevoie de o cheie în fiecare limbă. Folosește `i18n: duplicate` sau elimină opțiunea.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
-    duplicate_if_empty_multiple: 'Valoarea `if_empty` este duplicată într-un câmp multiplu.'
+    duplicate_if_empty_multiple: 'Opțiunea `i18n: duplicate_if_empty` nu este acceptată pentru un câmp cu opțiunea `multiple`, astfel încât câmpul funcționează ca unul cu `i18n: true`.'
     # Don’t localize `default` and `multiple`
-    invalid_default_multiple: Valoarea implicită multiplu nu este validă.
-    invalid_default_single: Valoarea implicită simplă nu este validă.
+    invalid_default_multiple: Opțiunea `default` trebuie să fie un array deoarece opțiunea `multiple` este `true`.
+    invalid_default_single: Opțiunea `default` trebuie să fie o singură valoare, nu un array, deoarece opțiunea `multiple` nu este `true`.
     # {$key} is a property name of the default object from the configuration; Don’t localize `default`
     object_field_invalid_default_key: Opțiunea `default` a câmpului Object are proprietatea `{$key}`, dar niciun subcâmp nu are acest nume.
     # {$typeKey} is the configured type key, `type` by default; Don’t localize `default` and `types`
@@ -3327,7 +3347,7 @@ config:
     # {$typeKey} is the configured type key, `type` by default, and {$value} is its value in the default object; Don’t localize `default` and `types`
     object_field_invalid_default_type: Proprietatea `{$typeKey}` a opțiunii `default` a câmpului Object este `{$value}`, dar aceasta nu este unul dintre tipurile din `types`.
     # Don’t localize `default` and `output_code_only`
-    code_field_invalid_default_object: Valoarea implicită a câmpului Code nu este validă.
+    code_field_invalid_default_object: Opțiunea `default` a câmpului Code trebuie să fie un șir de caractere deoarece opțiunea `output_code_only` este `true`.
     # {$key} is a property name of the default object, {$code} and {$lang} are the configured property names; Don’t localize `default` and `keys`
     code_field_invalid_default_key: Opțiunea `default` a câmpului Code are proprietatea `{$key}`, dar opțiunea `keys` permite numai `{$code}` și `{$lang}`.
     # {$valueType} is the configured value type; Don’t localize `value` and `value_type`
@@ -3338,7 +3358,7 @@ config:
     number_field_default_not_integer: Opțiunea `default` a câmpului Number este setată la `{$value}`, dar trebuie să fie un număr întreg deoarece opțiunea `value_type` este `{$valueType}`.
     number_field_default_not_number: Opțiunea `default` a câmpului Number este setată la `{$value}`, dar trebuie să fie un număr deoarece opțiunea `value_type` este `{$valueType}`.
     # Don’t localize `fields` and `types`
-    object_field_no_subfields: Câmpul Object nu are subcâmpuri configurate.
+    object_field_no_subfields: Opțiunea `fields` sau `types` a câmpului Object trebuie să conțină cel puțin un element.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: Opțiunea `{$option}` are un element numit `{$name}`, care nu este o proprietate a imaginii. Adaugă opțiunea `property` la element pentru a indica proprietatea pe care o conține.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
@@ -3369,7 +3389,7 @@ config:
     relation_field_invalid_filter_field: Câmpul de filtrare referit `{$field}` nu este valid sau nu este definit.
     relation_field_invalid_sort_field: Câmpul de sortare referit `{$field}` nu este valid sau nu este definit.
     # Don’t localize `sort_by` and `file`
-    relation_field_sort_by_file_ignored: Sortarea după fișier este ignorată.
+    relation_field_sort_by_file_ignored: Opțiunea `sort_by` nu se aplică unei relații cu un fișier, ale cărui opțiuni urmează ordinea elementelor din listă. Va fi ignorată.
     unexpected: Eroare neașteptată
 
     # Schema validation errors, reported when the configuration doesn’t match the published JSON
@@ -3403,9 +3423,9 @@ config:
   warning:
     oauth_no_app_id: ID-ul aplicației OAuth nu este definit. Utilizatorii trebuie să furnizeze un token de acces pentru autentificare.
     # Don’t localize `prefix`
-    site_library_prefix_template: Prefixul bibliotecii folosește un șablon neacceptat.
+    site_library_prefix_template: Opțiunea `prefix` a unei biblioteci media conține etichete de șablon, care sunt acceptate numai la nivel de câmp, deoarece la nivel superior nu există nicio intrare cu care să fie completate.
     # Don’t localize `folders`, `default` and `false`
-    empty_library_folders: Biblioteca nu conține foldere.
+    empty_library_folders: Opțiunea `folders` a bibliotecii media implicite este o listă goală, astfel încât nu este oferit niciun folder din repository. Pentru a dezactiva stocarea în repository, setează `default` la `false`.
     # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
     invalid_library_folder: 'Opțiunea `folders` a bibliotecii media implicite conține un folder necunoscut `{$key}`. Acesta trebuie să fie `field`, `entry`, `file`, `collection`, `global` sau `assets:` urmat de numele unei colecții de resurse.'
     # {$prop} is the unsupported option name that will be ignored
@@ -3421,23 +3441,23 @@ config:
     # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
     ai_provider_endpoint_ignored: Opțiunile `url`, `apiType`, `reasoningEffortFormat` și `requestHeaders` ale furnizorului integrat `{$vendor}` și ale modelelor sale din `ai_providers` sunt ignorate, astfel încât cererile sunt trimise către API-ul propriu al furnizorului. Folosește un furnizor `customendpoint` pentru un alt punct de acces, precum un proxy.
     # Don’t localize `pattern`, `m` and `s`
-    inline_component_multiline_pattern: Expresia regulată a componentului inline poate potrivi întreruperi de rând, dar componentele inline sunt potrivite numai într-un paragraf.
+    inline_component_multiline_pattern: Opțiunea `pattern` a acestui component inline are indicatorul `m` sau `s` ori se potrivește cu întreruperi de rând, dar un component inline este potrivit numai într-un paragraf.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Elementul `{$name}` al opțiunii `{$option}` este ignorat, deoarece un câmp cu `multiline: false` poate conține numai conținut inline.'
     # {$name} is a button or component name; Don’t localize `toolbar_menus`
-    toolbar_menu_item_unsupported: 'Elementul „{$name}” nu poate fi plasat într-un meniu din bara de instrumente.'
+    toolbar_menu_item_unsupported: 'Elementul `{$name}` al opțiunii `toolbar_menus` este ignorat, deoarece nu poate fi plasat într-un meniu din bara de instrumente.'
     # {$name} is a button or component name; Don’t localize `toolbar_menus`
-    toolbar_menu_item_duplicate: 'Elementul „{$name}” este listat mai multe ori; numai prima apariție este folosită.'
+    toolbar_menu_item_duplicate: 'Elementul `{$name}` este listat mai multe ori în opțiunea `toolbar_menus`, astfel încât este folosită numai prima apariție.'
     # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
-    toolbar_menu_item_disabled: 'Elementul „{$name}” nu este afișat, deoarece nu este activat în opțiunea `buttons` sau `editor_components`.'
+    toolbar_menu_item_disabled: 'Elementul `{$name}` al opțiunii `toolbar_menus` nu este afișat, deoarece nu este activat cu opțiunea `buttons` sau `editor_components`.'
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
-    image_ai_unsupported_property: Opțiunea `use_ai` nu este disponibilă pentru proprietatea „{$name}”.
+    image_ai_unsupported_property: Opțiunea `use_ai` nu este disponibilă pentru proprietatea `{$name}`. Folosește-o cu `alt`, `description` sau `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
-    image_fields_precedence: Opțiunea `image_fields` are prioritate față de `linked_images` și `captioned_images`.
+    image_fields_precedence: Opțiunile `linked_images` și `captioned_images` sunt ignorate, deoarece este setată opțiunea `image_fields`. Adaugă în schimb `link` și `caption` acesteia.
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: Sunt setate atât `picker_utc`, cât și opțiunile mai noi pentru fusul orar (`input_timezone` sau `output_utc`). Opțiunile noi au prioritate. Ia în considerare eliminarea lui `picker_utc` din configurație.
     # Don’t localize `localize_format` and `format`
-    localize_format_without_format: Opțiunea `localize_format` nu are efect deoarece câmpul nu are opțiunea `format`.
+    localize_format_without_format: Opțiunea `localize_format` nu are efect deoarece câmpul nu are opțiunea `format`, iar valoarea sa este stocată în formatul ISO 8601.
     # {$name} is a template tag like `fields.lines.*.price`; Don’t localize `value`, `*` and `sum()`
     compute_field_wildcard_without_item: Opțiunea `value` a câmpului Compute se referă la `{$name}`, dar câmpul nu se află într-un element al listei reprezentate de `*`, așa că referința nu produce nicio valoare. Numai o funcție de agregare precum `sum()` poate folosi toate elementele unei liste.
     # {$name} is a template tag like `fields.lines.*.amount`; Don’t localize `value`
@@ -3445,33 +3465,33 @@ config:
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: Opțiunea `value` a câmpului Compute se referă la `{$name}`, un alt câmp Compute care se referă la acest câmp, direct sau prin alte câmpuri, astfel încât valorile lor nu se stabilizează niciodată.
     # Don’t localize `localize_format`, `true` and `de`
-    localize_format_without_i18n: Opțiunea `localize_format` nu are efect deoarece i18n nu este activat.
+    localize_format_without_i18n: Opțiunea `localize_format` este `true`, dar i18n nu este activat pentru colecție, astfel încât valoarea este scrisă în engleză. Setează în schimb opțiunea la un cod de limbă, precum `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
     localize_format_unsupported_locale: Opțiunea `localize_format` este setată la `{$locale}`, care nu este o limbă acceptată, astfel încât valoarea este scrisă în engleză.
     # Don’t localize `preview_path`
-    preview_path_no_date_field: Opțiunea `preview_path` folosește etichete de dată și oră, însă colecția nu are niciun câmp DateTime din care să le preia, astfel încât legătura de previzualizare nu va fi afișată.
+    preview_path_no_date_field: Opțiunea `preview_path` folosește etichete de dată și oră, însă colecția nu are niciun câmp DateTime din care să le preia, astfel încât linkul de previzualizare nu va fi afișat.
     # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
-    preview_path_date_field_not_found: Opțiunea `preview_path_date_field` se referă la câmpul `{$name}`, însă nu este definit niciun câmp DateTime cu acest nume, astfel încât legătura de previzualizare nu va fi afișată.
+    preview_path_date_field_not_found: Opțiunea `preview_path_date_field` se referă la câmpul `{$name}`, însă nu este definit niciun câmp DateTime cu acest nume, astfel încât linkul de previzualizare nu va fi afișat.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
-    preview_path_field_not_found: Opțiunea `preview_path` se referă la `{$name}`, însă un astfel de câmp nu este definit în colecție, astfel încât legătura de previzualizare nu va fi afișată.
+    preview_path_field_not_found: Opțiunea `preview_path` se referă la `{$name}`, însă un astfel de câmp nu este definit în colecție, astfel încât linkul de previzualizare nu va fi afișat.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: Colecția nu are un câmp `{$name}` cu care să denumească intrările noi, astfel încât fiecare intrare nouă primește un slug aleatoriu. Adaugă un câmp `{$name}` sau setează opțiunea `identifier_field` ori `slug`.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
-    slug_i18n_ineffective: Opțiunea i18n a identificatorului nu are efect cu această structură i18n.
+    slug_i18n_ineffective: Opțiunea `i18n` a `slug` nu are efect, deoarece colecția nu folosește structura i18n `multiple_files`, `multiple_folders` sau `multiple_root_folders`, în care fiecare limbă are propriul fișier.
     # Don’t localize `slug`, `template` and `auto_increment`
-    slug_template_ignored: Șablonul identificatorului este ignorat deoarece este folosită numerotarea automată.
+    slug_template_ignored: Opțiunea `template` a `slug` este ignorată, deoarece opțiunea `auto_increment` numerotează identificatorii în schimb.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: Substituentul `locale` nu poate fi eliminat din calea `file` `{$file}`, așa că limba implicită este păstrată în cale în ciuda opțiunii i18n `omit_default_locale_from_file_path`. Pentru a omite limba, folosește substituentul ca nume complet de folder, de exemplu `\{\{locale\}\}/about.md`, sau între numele fișierului și extensie, de exemplu `about.\{\{locale\}\}.md`. Pentru a o păstra, setează opțiunea la `false` în opțiunea `i18n` a fișierului.
     # Don’t localize `i18n`
-    i18n_not_configured: i18n este activat, dar nu este configurat.
+    i18n_not_configured: Opțiunea `i18n` este activată, dar i18n nu este configurat la nivel superior al configurației sau în colecție, astfel încât opțiunea nu are efect.
     # Don’t localize `public_folder` and `media_folder`
-    empty_public_folder: Folderul public este gol, astfel încât se utilizează `media_folder`.
+    empty_public_folder: Opțiunea `public_folder` este un șir gol, astfel încât în intrări se utilizează calea `media_folder` pentru căile resurselor salvate. Elimină opțiunea sau setează-i calea dorită, precum `/images`.
     # {$option} is an option path from the configuration, such as `filter.Regulation`
     schema_unknown_option: Opțiunea `{$option}` nu este definită în schema de configurație Sveltia CMS. Va fi ignorată. Verifică dacă există o greșeală de scriere sau de sintaxă.
     # Don’t localize `default_localized`, `default` and `i18n`
-    default_localized_without_i18n: Opțiunea `default_localized` nu are efect fără i18n.
+    default_localized_without_i18n: Opțiunea `default_localized` nu are efect, deoarece i18n nu este activat pentru colecție. Folosește în schimb opțiunea `default`.
     # {$locale} is a locale code from the configuration; Don’t localize `default_localized`
     default_localized_unknown_locale: Opțiunea `default_localized` are o valoare pentru `{$locale}`, care nu este una dintre limbile colecției, așa că valoarea nu este folosită niciodată.
 
@@ -3695,9 +3715,9 @@ workflow:
   changes_discarded: |
     .input {$count :integer}
     .match $count
-      one {{ Modificări eliminate. }}
-      few {{ Modificările a {$count} intrări au fost eliminate. }}
-      *   {{ Modificările a {$count} de intrări au fost eliminate. }}
+      one {{ Modificările au fost eliminate. }}
+      few {{ Modificările din {$count} intrări au fost eliminate. }}
+      *   {{ Modificările din {$count} de intrări au fost eliminate. }}
   # Toast notifications shown while a deletion is being called off, and once that has completed
   cancelling_deletion: Se anulează ștergerea…
   deletion_cancelled: Ștergere anulată.
@@ -3948,7 +3968,7 @@ prefs:
         select_service: Selectează serviciul
       api_keys:
         title: Chei API pentru serviciile de traducere
-        description: Gestionează cheile API pentru <a>serviciile de traducere</a>.
+        description: Gestionează cheile API pentru <a>serviciile de traducere</a>. Cheile API pentru serviciile AI generale pot fi gestionate în setările AI.
       # API key input label, e.g., “DeepL Key”
       # {$service} is the translation service name
       field_label: 'Cheie {$service}'
@@ -3975,18 +3995,18 @@ prefs:
       description_custom: Introdu aici cheia ta API {$service} pentru a genera text, etichete și puncte focale din imagini.
     stock_photos:
       api_keys:
-        title: Chei API pentru serviciile de fotografii de stoc
-        description: Gestionează cheile API pentru <a>serviciile de fotografii de stoc</a>.
+        title: Chei API pentru serviciile de fotografii stock
+        description: Gestionează cheile API pentru <a>serviciile de fotografii stock</a>.
       # API key input label, e.g., “Unsplash API Key”
       # {$service} is the stock photo service name
       field_label: 'Cheie API {$service}'
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
-      description: Înregistrează-te la <a {$homeHref}>API-ul {$service}</a> și introdu <a {$apiKeyHref}>cheia ta API</a> aici pentru a insera fotografii gratuite de stoc în câmpurile pentru imagini.
+      description: Înregistrează-te la <a {$homeHref}>API-ul {$service}</a> și introdu <a {$apiKeyHref}>cheia ta API</a> aici pentru a insera fotografii gratuite stock în câmpurile pentru imagini.
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: Fotografii furnizate de {$service}
-      no_services: Nu este configurat niciun <a>serviciu de fotografii de stoc</a>.
+      no_services: Nu este configurat niciun <a>serviciu de fotografii stock</a>.
     cloud_storage:
       api_keys:
         title: Chei API pentru serviciile de stocare în cloud
@@ -4010,8 +4030,8 @@ prefs:
   accessibility:
     title: Accesibilitate
     underline_links:
-      title: Subliniază legăturile
-      description: Afișează linia de sub legăturile din previzualizarea intrărilor și din etichetele interfeței.
+      title: Subliniază linkurile
+      description: Afișează linia de sub linkurile din previzualizarea intrărilor și din etichetele interfeței.
       switch_label: Subliniere întotdeauna
 
   # Data Management panel
