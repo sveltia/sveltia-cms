@@ -1,3 +1,4 @@
+import { branchSelection } from '$lib/services/backends/branch-selection';
 import { getRootDir } from '$lib/services/backends/root-dir';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
@@ -41,16 +42,59 @@ const encoder = new TextEncoder();
  * a letter with a combining accent.
  */
 const segmenter = new Intl.Segmenter();
+/**
+ * Pattern matching the characters of an entry slug or collection name that have to be
+ * percent-encoded in a branch name. Git can’t hold a branch `cms/pages/about` alongside
+ * `cms/pages/about/us`, because the former would have to be both a ref and a directory, so a slash
+ * is encoded, which keeps each entry to a single path segment. The other characters are those Git
+ * doesn’t allow in a ref, as `git check-ref-format` documents: control characters, space, `~`, `^`,
+ * `:`, `?`, `*`, `[` and `\`, a dot at the start or end or followed by another dot, the dot of a
+ * `.lock` suffix, and `@` followed by `{`. In a slug, `%` is encoded as well, so the encoding can
+ * be reversed exactly; a collection name keeps it, see {@link encodeCollectionName}. A slug that
+ * already makes a valid branch name, with only slashes encoded, is encoded the same as before, so
+ * the branch of an existing draft is still found.
+ * @see https://git-scm.com/docs/git-check-ref-format
+ */
+// eslint-disable-next-line no-control-regex
+const UNSAFE_SLUG_CHAR_REGEX = /[\x00-\x20%/:?[\\^~*\x7F]|^\.|\.(?=\.|lock$|$)|@(?=\{)/g;
+
+/**
+ * Encode an entry slug for use in a branch name. See {@link UNSAFE_SLUG_CHAR_REGEX} for the
+ * characters that are percent-encoded.
+ * @param {string} slug Entry slug, e.g. `about/us` or `wait..what`.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.keepPercent] Whether to leave `%` as it is, for a collection name.
+ * @returns {string} Encoded slug, e.g. `about%2Fus` or `wait%2E.what`.
+ */
+const encodeSlug = (slug, { keepPercent = false } = {}) =>
+  slug.replaceAll(UNSAFE_SLUG_CHAR_REGEX, (char) =>
+    keepPercent && char === '%'
+      ? char
+      : `%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`,
+  );
+
+/**
+ * Get the segment of the branch name prefix that names the base branch.
+ * @returns {string} Segment, e.g. `@staging`, or an empty string for the configured branch.
+ */
+const getBaseSegment = () => {
+  const { branch, overridden } = branchSelection.current;
+
+  return overridden && branch ? `@${encodeSlug(branch)}` : '';
+};
 
 /**
  * Join the segments of an Editorial Workflow branch name prefix.
  * @param {string} rootDir Root directory, or an empty string to leave it out.
  * @param {RepositoryPath | null} [fork] Fork whose path goes in the prefix, or `null` for none.
- * Default: the signed-in contributor’s fork with Open Authoring.
+ * Default: the signed-in contributor’s fork with Open Authoring. When the CMS works on a branch
+ * other than the configured one, a segment naming it goes last, e.g. `cms/@staging/`, so the same
+ * entry can have a branch for each base branch. The configured branch needs none, which keeps the
+ * existing branches working.
  * @returns {string} Prefix, including the trailing slash.
  */
 const joinPrefix = (rootDir, fork = forkedRepository.current) =>
-  [WORKFLOW_BRANCH_PREFIX, fork?.owner, fork?.repo, rootDir]
+  [WORKFLOW_BRANCH_PREFIX, fork?.owner, fork?.repo, rootDir, getBaseSegment()]
     .filter(Boolean)
     .map((segment) => `${segment}/`)
     .join('');
@@ -94,37 +138,6 @@ const getBranchPrefix = () => joinPrefix(getRootDir());
  * @returns {string} Branch name prefix, e.g. `cms/` or `cms/contributor/repo/`.
  */
 export const getBranchListPrefix = () => joinPrefix('');
-
-/**
- * Pattern matching the characters of an entry slug or collection name that have to be
- * percent-encoded in a branch name. Git can’t hold a branch `cms/pages/about` alongside
- * `cms/pages/about/us`, because the former would have to be both a ref and a directory, so a slash
- * is encoded, which keeps each entry to a single path segment. The other characters are those Git
- * doesn’t allow in a ref, as `git check-ref-format` documents: control characters, space, `~`, `^`,
- * `:`, `?`, `*`, `[` and `\`, a dot at the start or end or followed by another dot, the dot of a
- * `.lock` suffix, and `@` followed by `{`. In a slug, `%` is encoded as well, so the encoding can
- * be reversed exactly; a collection name keeps it, see {@link encodeCollectionName}. A slug that
- * already makes a valid branch name, with only slashes encoded, is encoded the same as before, so
- * the branch of an existing draft is still found.
- * @see https://git-scm.com/docs/git-check-ref-format
- */
-// eslint-disable-next-line no-control-regex
-const UNSAFE_SLUG_CHAR_REGEX = /[\x00-\x20%/:?[\\^~*\x7F]|^\.|\.(?=\.|lock$|$)|@(?=\{)/g;
-
-/**
- * Encode an entry slug for use in a branch name. See {@link UNSAFE_SLUG_CHAR_REGEX} for the
- * characters that are percent-encoded.
- * @param {string} slug Entry slug, e.g. `about/us` or `wait..what`.
- * @param {object} [options] Options.
- * @param {boolean} [options.keepPercent] Whether to leave `%` as it is, for a collection name.
- * @returns {string} Encoded slug, e.g. `about%2Fus` or `wait%2E.what`.
- */
-const encodeSlug = (slug, { keepPercent = false } = {}) =>
-  slug.replaceAll(UNSAFE_SLUG_CHAR_REGEX, (char) =>
-    keepPercent && char === '%'
-      ? char
-      : `%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`,
-  );
 
 /**
  * Reverse {@link encodeSlug}. A character that wasn’t encoded, like a slash in a branch created by
@@ -256,8 +269,10 @@ export const parseBranchName = (branch) => {
   const rest = branch.slice(legacy ? listPrefix.length : prefix.length);
   const index = rest.indexOf('/');
 
-  // Both parts have to be non-empty for the branch to address an entry
-  if (index < 1 || index === rest.length - 1) {
+  // Both parts have to be non-empty for the branch to address an entry. A branch that starts with
+  // the segment of another base branch, e.g. `cms/@staging/posts/hello` seen from the configured
+  // branch, doesn’t belong to this one
+  if (index < 1 || index === rest.length - 1 || rest.startsWith('@')) {
     return undefined;
   }
 

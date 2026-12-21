@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { goto } from '$lib/services/app/navigation';
+import { branchSelection } from '$lib/services/backends/branch-selection';
 import { getCollection } from '$lib/services/contents/collection';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { backupToastState } from '$lib/services/contents/draft/backup';
@@ -222,6 +223,16 @@ describe('getLocalDrafts()', () => {
       subPath: 'fork',
       number: 7,
     });
+  });
+
+  test('lists a new index file backed up on another branch', () => {
+    branchSelection.current = { branch: 'staging', overridden: true };
+
+    expect(getDraft(createBackup('_index?_branch=staging'))).toMatchObject({
+      title: 'Front Page',
+      state: { index: true, restoreDraft: true },
+    });
+    branchSelection.current = { branch: undefined, overridden: false };
   });
 
   test('lists a new or existing index file by its label', () => {

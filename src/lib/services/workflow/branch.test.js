@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
+import { branchSelection } from '$lib/services/backends/branch-selection';
 import { cmsConfig } from '$lib/services/config';
 import {
   getBranchListPrefix,
@@ -26,6 +27,7 @@ describe('workflow/branch', () => {
   afterEach(() => {
     forkedRepository.current = undefined;
     cmsConfig.current = undefined;
+    branchSelection.current = { branch: undefined, overridden: false };
   });
 
   describe('getBranchName', () => {
@@ -118,6 +120,58 @@ describe('workflow/branch', () => {
       expect(getBranchName({ collectionName: 'posts', slug: 'hello-world' })).toBe(
         'cms/contributor/repo/apps/site/posts/hello-world',
       );
+    });
+  });
+
+  describe('with a branch other than the configured one', () => {
+    beforeEach(() => {
+      branchSelection.current = { branch: 'staging', overridden: true };
+    });
+
+    test('names the base branch in the branch name', () => {
+      expect(getBranchName({ collectionName: 'posts', slug: 'hello-world' })).toBe(
+        'cms/@staging/posts/hello-world',
+      );
+    });
+
+    test('puts the base branch after the root directory', () => {
+      setRootDir('apps/site');
+
+      expect(getBranchName({ collectionName: 'posts', slug: 'hello-world' })).toBe(
+        'cms/apps/site/@staging/posts/hello-world',
+      );
+    });
+
+    test('encodes slashes in the base branch', () => {
+      branchSelection.current = { branch: 'release/2.0', overridden: true };
+
+      expect(getBranchName({ collectionName: 'posts', slug: 'a' })).toBe(
+        'cms/@release%2F2.0/posts/a',
+      );
+      expect(getBranchListPrefix()).toBe('cms/@release%2F2.0/');
+    });
+
+    test('parses the branch name', () => {
+      expect(parseBranchName('cms/@staging/posts/hello-world')).toEqual({
+        collectionName: 'posts',
+        slug: 'hello-world',
+      });
+    });
+
+    test('ignores a branch named for the configured branch', () => {
+      expect(parseBranchName('cms/posts/hello-world')).toBeUndefined();
+    });
+  });
+
+  describe('with the configured branch', () => {
+    test('ignores a branch named for another base branch', () => {
+      expect(parseBranchName('cms/@staging/posts/hello-world')).toBeUndefined();
+    });
+
+    test('doesn’t change the branch name', () => {
+      branchSelection.current = { branch: 'main', overridden: false };
+
+      expect(getBranchName({ collectionName: 'posts', slug: 'a' })).toBe('cms/posts/a');
     });
   });
 

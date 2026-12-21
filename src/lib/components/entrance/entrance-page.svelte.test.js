@@ -5,6 +5,8 @@ import { render } from 'vitest-browser-svelte';
 
 import { missingBrowserFeatures } from '$lib/services/app/browser-support';
 import { announcedPageStatus } from '$lib/services/app/navigation';
+import { switchToConfiguredBranch } from '$lib/services/backends/branch-list';
+import { branchSelection } from '$lib/services/backends/branch-selection';
 import { inAuthPopup } from '$lib/services/backends/git/shared/auth';
 import { cmsConfig, cmsConfigErrors, cmsConfigUnreachable } from '$lib/services/config';
 import { retryCmsConfig } from '$lib/services/config/init';
@@ -38,6 +40,7 @@ vi.mock('$lib/services/user/auth.svelte', async () => {
   };
 });
 
+vi.mock('$lib/services/backends/branch-list', () => ({ switchToConfiguredBranch: vi.fn() }));
 vi.mock('$lib/services/config/init', () => ({ retryCmsConfig: vi.fn() }));
 
 describe('EntrancePage', () => {
@@ -101,6 +104,27 @@ describe('EntrancePage', () => {
     await expect.element(alert).toBeVisible();
     expect(alert.element().querySelectorAll('li')).toHaveLength(2);
     expect(alert.element().querySelector('code')).toHaveTextContent('backend');
+  });
+
+  test('offers a way back from a branch that can’t be loaded', async () => {
+    auth.signInError = { message: 'No such branch.', context: 'dataFetch' };
+    branchSelection.current = { branch: 'typo', overridden: true };
+    await render(EntrancePage, {});
+    await page.getByRole('button', { name: 'Back to the Default Branch' }).click();
+
+    expect(switchToConfiguredBranch).toHaveBeenCalledOnce();
+    branchSelection.current = { branch: undefined, overridden: false };
+  });
+
+  test('offers no way back when the branch is the usual one', async () => {
+    auth.signInError = { message: 'No such branch.', context: 'dataFetch' };
+    branchSelection.current = { branch: undefined, overridden: false };
+    await render(EntrancePage, {});
+
+    await expect.element(page.getByRole('alert')).toBeVisible();
+    expect(
+      page.getByRole('button', { name: 'Back to the Default Branch' }).elements(),
+    ).toHaveLength(0);
   });
 
   test('reports the loading progress once signed in', async () => {

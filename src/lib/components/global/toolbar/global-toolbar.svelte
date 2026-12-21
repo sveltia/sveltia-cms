@@ -3,6 +3,7 @@
   import { Toolbar } from '@sveltia/ui';
 
   import AccountButton from '$lib/components/global/toolbar/items/account-button.svelte';
+  import BranchMenu from '$lib/components/global/toolbar/items/branch-menu.svelte';
   import CreateButton from '$lib/components/global/toolbar/items/create-button.svelte';
   import HelpButton from '$lib/components/global/toolbar/items/help-button.svelte';
   import NotificationsButton from '$lib/components/global/toolbar/items/notifications-button.svelte';
@@ -22,6 +23,7 @@
     </div>
     <QuickSearchBar />
     <div role="none" class="buttons">
+      <BranchMenu />
       <PublishButton />
       <CreateButton />
       <NotificationsButton />

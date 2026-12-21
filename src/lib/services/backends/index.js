@@ -1,5 +1,6 @@
 import { loadAdditions } from '$lib/services/app/additions';
 import { createChunkModule } from '$lib/services/app/chunks';
+import { branchSelection } from '$lib/services/backends/branch-selection';
 import { gitBackendServices, loadGitBackendService } from '$lib/services/backends/git/services';
 import { cmsConfig } from '$lib/services/config';
 import { createDerivedState, createRawState } from '$lib/services/utils/state.svelte';
@@ -152,6 +153,9 @@ export const selectBackend = async (name) => {
   const service = name ? await loadBackendService(name) : undefined;
 
   if (service && service !== backend.current) {
+    // Forget the branch of the previous backend, which a backend that doesn’t read the URL, such as
+    // the test one, would otherwise inherit after the user signs out
+    branchSelection.current = { branch: undefined, overridden: false };
     service.init();
   }
 

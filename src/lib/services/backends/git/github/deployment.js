@@ -26,7 +26,11 @@ export const triggerDeployment = async () =>
   /** @type {Promise<Response>} */ (
     fetchAPI(`${getRepositoryPath(repository)}/dispatches`, {
       method: 'POST',
-      body: { event_type: 'sveltia-cms-publish' },
+      // The workflow always runs on the default branch, but it can read the branch being edited
+      body: {
+        event_type: 'sveltia-cms-publish',
+        client_payload: { branch: repository.branch },
+      },
       responseType: 'raw',
     })
   );

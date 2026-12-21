@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { backend } from '$lib/services/backends';
+import { branchSelection } from '$lib/services/backends/branch-selection';
 import { skipCIConfigured } from '$lib/services/backends/git/shared/integration';
 import { cmsConfig } from '$lib/services/config';
 import { deployments, productionSHA, resetDeployments } from '$lib/services/deployments';
@@ -55,6 +56,7 @@ describe('Deployment resolution', () => {
   });
 
   afterEach(() => {
+    branchSelection.current = { branch: undefined, overridden: false };
     vi.useRealTimers();
   });
 
@@ -67,6 +69,13 @@ describe('Deployment resolution', () => {
       productionSHA.current = 'prod';
 
       expect(getDeployTargets()).toEqual([{ sha: 'prod', branch: 'main', kind: 'production' }]);
+    });
+
+    test('takes the head of another branch for a preview', () => {
+      productionSHA.current = 'prod';
+      branchSelection.current = { branch: 'main', overridden: true };
+
+      expect(getDeployTargets()).toEqual([{ sha: 'prod', branch: 'main', kind: 'preview' }]);
     });
 
     test('includes each pull request head commit', () => {

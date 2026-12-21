@@ -1,5 +1,6 @@
 import { IndexedDB } from '@sveltia/utils/storage';
 
+import { isBranchOverridden } from '$lib/services/backends/branch-selection';
 import { fetchAndParseFiles } from '$lib/services/backends/git/shared/fetch';
 import { getCacheOwner } from '$lib/services/backends/git/shared/file-cache';
 import { NetworkError } from '$lib/services/utils/networking';
@@ -31,10 +32,19 @@ export const loadCachedFiles = async (repository) => {
   const {
     last_commit_hash: hash,
     branch,
+    branch_overridden: overridden = false,
     owner,
   } = Object.fromEntries(/** @type {[string, any][]} */ (await metaDB.entries()));
 
-  if (!hash || owner !== getCacheOwner()) {
+  // The cache holds the files of one branch only, so it can’t stand in for another one. With no
+  // configured branch, the branch of the cache is told from the default one by whether the URL
+  // asked for it
+  if (
+    !hash ||
+    owner !== getCacheOwner() ||
+    overridden !== isBranchOverridden() ||
+    (repository.branch && branch !== repository.branch)
+  ) {
     await fail();
   }
 

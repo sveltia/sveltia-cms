@@ -1,0 +1,336 @@
+// @vitest-environment happy-dom
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  branchSelection,
+  getAllowedBranches,
+  getBranchURL,
+  getConfiguredBranch,
+  getRequestedBranch,
+  isBranchAllowed,
+  isBranchOverridden,
+  isBranchSwitchingEnabled,
+  isValidBranchName,
+  runWithoutBranchSelection,
+  selectBranch,
+} from '$lib/services/backends/branch-selection';
+import { cmsConfig } from '$lib/services/config';
+
+vi.mock('$lib/services/config', () => ({ cmsConfig: { current: undefined } }));
+
+/**
+ * Configure the backend options.
+ * @param {Record<string, any>} options Options.
+ */
+const setBackend = (options) => {
+  // @ts-ignore Partial configuration
+  cmsConfig.current = { backend: { name: 'github', repo: 'owner/repo', ...options } };
+};
+
+/**
+ * Open the page with the given query string.
+ * @param {string} search Query string.
+ */
+const setSearch = (search) => {
+  window.history.replaceState(null, '', `/admin/${search}`);
+};
+
+describe('backends/branch-selection', () => {
+  beforeEach(() => {
+    setSearch('');
+  });
+
+  afterEach(() => {
+    cmsConfig.current = undefined;
+    branchSelection.current = { branch: undefined, overridden: false };
+  });
+
+  describe('getAllowedBranches()', () => {
+    it('should be off by default', () => {
+      setBackend({});
+
+      expect(getAllowedBranches()).toBe(false);
+      expect(isBranchSwitchingEnabled()).toBe(false);
+    });
+
+    it('should return the option', () => {
+      setBackend({ branches: true });
+      expect(getAllowedBranches()).toBe(true);
+      setBackend({ branches: ['staging'] });
+      expect(getAllowedBranches()).toEqual(['staging']);
+      expect(isBranchSwitchingEnabled()).toBe(true);
+    });
+
+    it('should ignore other values', () => {
+      setBackend({ branches: 'staging' });
+
+      expect(getAllowedBranches()).toBe(false);
+    });
+
+    it('should be off with Open Authoring', () => {
+      setBackend({ branches: true, open_authoring: true });
+
+      expect(getAllowedBranches()).toBe(false);
+    });
+
+    it('should be off without a configuration', () => {
+      expect(getAllowedBranches()).toBe(false);
+    });
+  });
+
+  describe('isBranchAllowed()', () => {
+    it('should allow nothing when the option is off', () => {
+      setBackend({});
+
+      expect(isBranchAllowed('staging')).toBe(false);
+    });
+
+    it('should allow any branch with `true`', () => {
+      setBackend({ branches: true });
+
+      expect(isBranchAllowed('anything/at-all')).toBe(true);
+    });
+
+    it('should match names and wildcard patterns as a whole', () => {
+      setBackend({ branches: ['staging', 'release/*', 'v1.0'] });
+
+      expect(isBranchAllowed('staging')).toBe(true);
+      expect(isBranchAllowed('staging-2')).toBe(false);
+      expect(isBranchAllowed('old-staging')).toBe(false);
+      expect(isBranchAllowed('release/2.0')).toBe(true);
+      expect(isBranchAllowed('release/2.0/rc')).toBe(true);
+      expect(isBranchAllowed('release')).toBe(false);
+      expect(isBranchAllowed('v1.0')).toBe(true);
+      expect(isBranchAllowed('v1x0')).toBe(false);
+    });
+
+    it('should skip a pattern that is not a string', () => {
+      setBackend({ branches: [1, 'staging'] });
+
+      expect(isBranchAllowed('staging')).toBe(true);
+      expect(isBranchAllowed('1')).toBe(false);
+    });
+  });
+
+  describe('getBranchURL() with the default branch', () => {
+    it('should drop the parameter without a branch', () => {
+      vi.stubGlobal('location', { href: 'https://example.com/admin/?branch=x#/a' });
+
+      expect(getBranchURL(undefined, undefined)).toBe('https://example.com/admin/');
+      vi.unstubAllGlobals();
+    });
+  });
+
+  describe('wildcard patterns', () => {
+    it('should match a name against several wildcards without backtracking', () => {
+      setBackend({ branches: ['a/*/*/*/*-*', '*end', 'start*', 'x*y*z'] });
+
+      expect(isBranchAllowed('a/b/c/d/e-f')).toBe(true);
+      expect(isBranchAllowed('a/b/c/d')).toBe(false);
+      expect(isBranchAllowed('the-end')).toBe(true);
+      expect(isBranchAllowed('start/anything')).toBe(true);
+      expect(isBranchAllowed('x1y2z')).toBe(true);
+      expect(isBranchAllowed('xyz')).toBe(true);
+      expect(isBranchAllowed('xz')).toBe(false);
+      expect(isBranchAllowed('x-y')).toBe(false);
+      expect(isBranchAllowed(`a/${'/'.repeat(200)}`)).toBe(false);
+    });
+  });
+
+  describe('isValidBranchName()', () => {
+    it('should accept ordinary branch names', () => {
+      ['main', 'staging', 'release/2.0', 'feature/a-b_c', 'v1.0', 'é/日本語', 'a@b'].forEach(
+        (name) => {
+          expect(isValidBranchName(name), name).toBe(true);
+        },
+      );
+    });
+
+    it('should refuse what Git doesn’t allow in a branch name', () => {
+      [
+        '',
+        '@',
+        'a..b',
+        'a//b',
+        '/a',
+        'a/',
+        'a.',
+        '-a',
+        'a b',
+        'a\tb',
+        'a~b',
+        'a^b',
+        'a:b',
+        'a?b',
+        'a*b',
+        'a[b',
+        'a\\b',
+        'a@{b',
+        '.hidden',
+        'a/.hidden',
+        'a.lock',
+        'a.lock/b',
+      ].forEach((name) => {
+        expect(isValidBranchName(name), name).toBe(false);
+      });
+    });
+
+    it('should refuse an Editorial Workflow branch and a name that is too long', () => {
+      expect(isValidBranchName('cms/posts/hello')).toBe(false);
+      expect(isValidBranchName('a'.repeat(255))).toBe(true);
+      expect(isValidBranchName('a'.repeat(256))).toBe(false);
+    });
+
+    it('should keep a name that isn’t valid from being allowed', () => {
+      setBackend({ branches: true });
+
+      expect(isBranchAllowed('cms/posts/hello')).toBe(false);
+      expect(isBranchAllowed('a..b')).toBe(false);
+    });
+  });
+
+  describe('getRequestedBranch()', () => {
+    it('should read the URL parameter', () => {
+      setSearch('?branch=staging');
+
+      expect(getRequestedBranch()).toBe('staging');
+      expect(getRequestedBranch('?a=b&branch=%20dev%20')).toBe('dev');
+    });
+
+    it('should return nothing outside a page', () => {
+      vi.stubGlobal('location', undefined);
+
+      expect(getRequestedBranch()).toBeUndefined();
+      vi.unstubAllGlobals();
+    });
+
+    it('should return nothing for a missing or empty parameter', () => {
+      expect(getRequestedBranch()).toBeUndefined();
+      expect(getRequestedBranch('?branch=')).toBeUndefined();
+    });
+  });
+
+  describe('selectBranch()', () => {
+    it('should use the configured branch without a URL parameter', () => {
+      setBackend({ branches: true });
+
+      expect(selectBranch('main')).toBe('main');
+      expect(branchSelection.current).toEqual({ branch: 'main', overridden: false });
+      expect(isBranchOverridden()).toBe(false);
+    });
+
+    it('should leave the default branch undetermined', () => {
+      expect(selectBranch(undefined)).toBeUndefined();
+      expect(branchSelection.current).toEqual({ branch: undefined, overridden: false });
+    });
+
+    it('should use an allowed branch the URL asks for', () => {
+      setBackend({ branches: ['staging'] });
+      setSearch('?branch=staging');
+
+      expect(selectBranch('main')).toBe('staging');
+      expect(branchSelection.current).toEqual({ branch: 'staging', overridden: true });
+      expect(isBranchOverridden()).toBe(true);
+    });
+
+    it('should not count the configured branch as another one', () => {
+      setBackend({ branches: true });
+      setSearch('?branch=main');
+
+      expect(selectBranch('main')).toBe('main');
+      expect(isBranchOverridden()).toBe(false);
+    });
+
+    it('should refuse a branch the option doesn’t allow, and say so', () => {
+      setBackend({ branches: ['staging'] });
+      setSearch('?branch=secret');
+
+      expect(selectBranch('main')).toBe('main');
+      expect(branchSelection.current).toEqual({
+        branch: 'main',
+        overridden: false,
+        rejected: 'secret',
+      });
+    });
+
+    it('should refuse an invalid branch name, and say so', () => {
+      setBackend({ branches: true });
+      setSearch('?branch=release/x%20[link](https://example.com)');
+
+      expect(selectBranch('main')).toBe('main');
+      expect(branchSelection.current.overridden).toBe(false);
+      expect(branchSelection.current.rejected).toBe('release/x [link](https://example.com)');
+    });
+
+    it('should keep only the start of a long rejected name', () => {
+      setBackend({ branches: ['staging'] });
+      setSearch(`?branch=${'x'.repeat(200)}`);
+
+      selectBranch('main');
+
+      expect(branchSelection.current.rejected).toBe(`${'x'.repeat(59)}…`);
+    });
+
+    it('should ignore the parameter when the option is off', () => {
+      setBackend({});
+      setSearch('?branch=staging');
+
+      expect(selectBranch('main')).toBe('main');
+      expect(branchSelection.current).toEqual({ branch: 'main', overridden: false });
+    });
+  });
+
+  describe('runWithoutBranchSelection()', () => {
+    it('should ignore the URL parameter while the function runs', () => {
+      setBackend({ branches: true });
+      setSearch('?branch=staging');
+
+      expect(runWithoutBranchSelection(() => selectBranch('main'))).toBe('main');
+      expect(isBranchOverridden()).toBe(false);
+      expect(selectBranch('main')).toBe('staging');
+    });
+
+    it('should restore the parameter even if the function throws', () => {
+      setBackend({ branches: true });
+      setSearch('?branch=staging');
+
+      expect(() =>
+        runWithoutBranchSelection(() => {
+          throw new Error('failed');
+        }),
+      ).toThrow('failed');
+      expect(selectBranch('main')).toBe('staging');
+    });
+  });
+
+  describe('getBranchURL()', () => {
+    it('should set the parameter and drop the hash', () => {
+      window.history.replaceState(null, '', '/admin/?x=1#/collections/posts');
+
+      const url = new URL(getBranchURL('staging', 'main'));
+
+      expect(url.pathname).toBe('/admin/');
+      expect(url.searchParams.get('branch')).toBe('staging');
+      expect(url.searchParams.get('x')).toBe('1');
+      expect(url.hash).toBe('');
+    });
+
+    it('should remove the parameter for the configured branch', () => {
+      window.history.replaceState(null, '', '/admin/?branch=staging');
+
+      expect(new URL(getBranchURL('main', 'main')).search).toBe('');
+    });
+  });
+
+  describe('getConfiguredBranch()', () => {
+    it('should return the option, if it’s a string', () => {
+      setBackend({ branch: 'main' });
+      expect(getConfiguredBranch()).toBe('main');
+      setBackend({ branch: 1 });
+      expect(getConfiguredBranch()).toBeUndefined();
+      cmsConfig.current = undefined;
+      expect(getConfiguredBranch()).toBeUndefined();
+    });
+  });
+});

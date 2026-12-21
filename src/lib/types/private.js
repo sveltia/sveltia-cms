@@ -491,6 +491,8 @@
  * deployment on any connected CI/CD provider. GitHub and GitLab only.
  * @property {() => Promise<string | undefined>} [fetchBranchHeadSHA] Function to resolve the head
  * commit of the configured branch, which is the production deployment target. Git backends only.
+ * @property {() => Promise<string[]>} [fetchBranches] Function to fetch the names of the branches
+ * of the repository, for the branch menu. Git backends only.
  * @property {(targets: DeployTarget[]) => Promise<Record<string, DeployStatus>>} [fetchDeployments]
  * Function to resolve the deployment status and URL for the given commits, keyed by commit SHA. Git
  * backends only, and only when the service exposes deployment or commit status information.

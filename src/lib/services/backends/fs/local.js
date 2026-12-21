@@ -1,3 +1,4 @@
+import { runWithoutBranchSelection } from '$lib/services/backends/branch-selection';
 import {
   clearLocalGitCache,
   getLocalGitStatus,
@@ -150,7 +151,7 @@ export const getRootDirHandle = async ({ forceReload = false, showPicker = true 
 const init = () => {
   const { name: service } = /** @type {InternalCmsConfig} */ (cmsConfig.current).backend;
 
-  remoteRepository = gitBackendServices[service]?.init?.();
+  remoteRepository = runWithoutBranchSelection(() => gitBackendServices[service]?.init?.());
 
   rootDirHandleDB = getRepositoryDatabase(remoteRepository, 'file-system-handles') ?? null;
   assetHashDB = getRepositoryDatabase(remoteRepository, 'asset-hashes') ?? null;

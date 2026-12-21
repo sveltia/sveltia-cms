@@ -1,6 +1,7 @@
 import { stripSlashes } from '@sveltia/utils/string';
 
 import { getTokenPageURL, signIn, signOut } from '$lib/services/backends/git/gitlab/auth';
+import { fetchBranches } from '$lib/services/backends/git/gitlab/branches';
 import { commitChanges, fetchFileCommits } from '$lib/services/backends/git/gitlab/commits';
 import {
   BACKEND_LABEL,
@@ -128,6 +129,7 @@ export default {
   fetchFilesAtCommit,
   triggerDeployment,
   fetchBranchHeadSHA,
+  fetchBranches,
   fetchDeployments,
   workflow,
 };

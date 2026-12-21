@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { backend } from '$lib/services/backends';
+import { branchSelection } from '$lib/services/backends/branch-selection';
 import {
   deployments,
   lastCommitPublishHint,
@@ -151,6 +152,16 @@ describe('Publish state', () => {
     test('is true with a backend that can trigger a deployment', () => {
       /** @type {any} */ (backend).current = /** @type {any} */ ({ triggerDeployment: vi.fn() });
       expect(canTriggerDeployment.current).toBe(true);
+    });
+
+    test('is false with only a deploy hook while working on another branch', () => {
+      branchSelection.current = { branch: 'staging', overridden: true };
+      setPrefs({ deployHookURL: 'https://example.com/hook' });
+      expect(canTriggerDeployment.current).toBe(false);
+
+      /** @type {any} */ (backend).current = /** @type {any} */ ({ triggerDeployment: vi.fn() });
+      expect(canTriggerDeployment.current).toBe(true);
+      branchSelection.current = { branch: undefined, overridden: false };
     });
 
     test('is false for a Sveltia CMS Additions viewer', () => {

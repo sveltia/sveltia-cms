@@ -100,6 +100,18 @@ describe('Gitea Index Service', () => {
   });
 
   describe('init', () => {
+    test('works on the branch the URL asks for when allowed', () => {
+      vi.stubGlobal('location', { search: '?branch=staging' });
+      cmsConfig.current = /** @type {any} */ ({
+        backend: { name: 'gitea', repo: 'owner/repo-name', branch: 'main', branches: true },
+      });
+
+      const result = init();
+
+      expect(result?.branch).toBe('staging');
+      vi.unstubAllGlobals();
+    });
+
     test('should initialize Gitea backend with default configuration', () => {
       const result = init();
 
@@ -378,6 +390,7 @@ describe('Gitea Index Service', () => {
       expect(typeof backend.commitChanges).toBe('function');
       expect(typeof backend.fetchFilesAtCommit).toBe('function');
       expect(typeof backend.fetchBranchHeadSHA).toBe('function');
+      expect(typeof backend.fetchBranches).toBe('function');
       expect(typeof backend.fetchDeployments).toBe('function');
     });
   });

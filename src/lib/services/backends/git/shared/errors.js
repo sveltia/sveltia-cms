@@ -1,6 +1,7 @@
 import { _ } from '@sveltia/i18n';
 
 import { getConnectionErrorKey, getFailureMessage } from '$lib/services/app/connectivity';
+import { isBranchOverridden } from '$lib/services/backends/branch-selection';
 
 /**
  * @import { RepositoryPath } from '$lib/types/private';
@@ -40,7 +41,15 @@ export const createLocalizedError = (message, key, values) =>
  * @returns {Error} Error.
  */
 export const createLastCommitError = (key, values) =>
-  createLocalizedError('Failed to retrieve the last commit hash.', key, values);
+  createLocalizedError('Failed to retrieve the last commit hash.', key, {
+    ...values,
+    // The message is rendered as Markdown, and a branch from the URL can have characters that
+    // would turn into a link. `.` is escaped too, to keep `www.example.com` from becoming one
+    ...(values.branch !== undefined &&
+      isBranchOverridden() && {
+        branch: values.branch.replace(/[\\`*_[\]()<>&!#~|.:@]/g, '\\$&'),
+      }),
+  });
 
 /**
  * Get the message to show the user when something has failed. An error created with

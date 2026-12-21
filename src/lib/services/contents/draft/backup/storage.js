@@ -3,7 +3,10 @@ import { untrack } from 'svelte';
 
 import { backend } from '$lib/services/backends';
 import { getBackupDatabaseName } from '$lib/services/backends/fs/test-constants';
-import { getNewDraftKey } from '$lib/services/contents/draft/backup/keys';
+import {
+  getNewDraftKey,
+  isBackupKeyOnCurrentBranch,
+} from '$lib/services/contents/draft/backup/keys';
 import { createRawState, createRootEffect } from '$lib/services/utils/state.svelte';
 
 /**
@@ -83,7 +86,10 @@ export const getBackups = async () => {
     }),
   );
 
-  return results.filter((result) => result.status === 'fulfilled').map(({ value }) => value);
+  return results
+    .filter((result) => result.status === 'fulfilled')
+    .map(({ value }) => value)
+    .filter(({ slug }) => isBackupKeyOnCurrentBranch(slug));
 };
 
 /**

@@ -1,13 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiConfig, graphqlVars } from '$lib/services/backends/git/shared/api';
 import { initGitBackend } from '$lib/services/backends/git/shared/init';
+import { cmsConfig } from '$lib/services/config';
 
 vi.mock('$lib/services/backends/git/shared/api', () => ({
   apiConfig: {},
   graphqlVars: {},
 }));
 
+vi.mock('$lib/services/config', () => ({ cmsConfig: { current: undefined } }));
 vi.mock('$lib/services/user/prefs.svelte', () => ({
   prefs: { devModeEnabled: false },
 }));
@@ -85,6 +87,61 @@ describe('initGitBackend', () => {
       tokenURL: 'https://gitea.example.com/login/oauth/access_token',
       restBaseURL: 'https://gitea.example.com/api/v1',
       includeCredentials: true,
+    });
+  });
+
+  describe('with a branch asked for in the URL', () => {
+    /**
+     * Initialize the backend with the given variables.
+     * @param {Record<string, any>} queryVars GraphQL query variables.
+     * @returns {any} Repository info.
+     */
+    const init = (queryVars) => {
+      const repository = /** @type {any} */ ({});
+
+      initGitBackend(repository, {
+        service: 'github',
+        label: 'GitHub',
+        owner: 'owner',
+        repo: 'repo',
+        branch: 'main',
+        restApiRoot: 'https://api.github.com',
+        defaultApiRoot: 'https://api.github.com',
+        getTokenPageURL: vi.fn(),
+        getBaseURLs: vi.fn((repoURL, branch) => ({ treeBaseURL: `${repoURL}/tree/${branch}` })),
+        authRoot: 'https://api.netlify.com',
+        authPath: 'auth',
+        tokenPath: '/access_token',
+        api: { clientId: '', authScope: 'repo', restBaseURL: '', graphqlBaseURL: '' },
+        queryVars,
+      });
+
+      return repository;
+    };
+
+    beforeEach(() => {
+      vi.stubGlobal('location', { search: '?branch=staging' });
+      cmsConfig.current = /** @type {any} */ ({ backend: { name: 'github', branches: true } });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      cmsConfig.current = undefined;
+    });
+
+    it('should use it for the repository and the query variables', () => {
+      const repository = init({ owner: 'owner', repo: 'repo', branch: 'main' });
+
+      expect(repository.branch).toBe('staging');
+      expect(repository.treeBaseURL).toContain('/tree/staging');
+      expect(graphqlVars.branch).toBe('staging');
+    });
+
+    it('should leave out the branch if the service has no query variable for it', () => {
+      const repository = init({ owner: 'owner' });
+
+      expect(repository.branch).toBe('staging');
+      expect(graphqlVars).toEqual({ owner: 'owner' });
     });
   });
 });

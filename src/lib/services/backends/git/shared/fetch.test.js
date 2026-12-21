@@ -1288,6 +1288,7 @@ describe('git/shared/fetch', () => {
           last_config_hash: lastConfigHash,
           last_commit_hash: 'abc123',
           branch: mockRepository.branch,
+          branch_overridden: false,
           owner: expect.any(String),
           git_config_fetched: true,
           asset_metadata_fetched: true,

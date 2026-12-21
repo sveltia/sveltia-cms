@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { branchSelection } from '$lib/services/backends/branch-selection';
 import { getEntryPreviewURL } from '$lib/services/contents/entry';
 import { getEntryPreviewLink, refineState } from '$lib/services/deployments/link';
 
@@ -62,6 +63,41 @@ describe('Preview link composition', () => {
   });
 
   describe('getEntryPreviewLink', () => {
+    describe('for a published entry on another branch', () => {
+      beforeEach(() => {
+        branchSelection.current = { branch: 'staging', overridden: true };
+      });
+
+      afterEach(() => {
+        branchSelection.current = { branch: undefined, overridden: false };
+      });
+
+      test('links to the branch preview, not the live site', () => {
+        vi.mocked(getEntryPreviewURL).mockImplementation((_e, _l, _c, _f, options) =>
+          options?.baseURL ? `${options.baseURL}/posts/hello` : 'https://example.com/posts/hello',
+        );
+
+        expect(
+          resolve({
+            productionSHA: 'abc',
+            deployments: { abc: { state: 'success', url: 'https://staging.example.com' } },
+          }),
+        ).toEqual({
+          url: 'https://staging.example.com/posts/hello',
+          state: 'success',
+          isDeployPreview: true,
+          awaitingPreview: false,
+          pingable: true,
+        });
+      });
+
+      test('has no link without a preview', () => {
+        vi.mocked(getEntryPreviewURL).mockReturnValue('https://example.com/posts/hello');
+
+        expect(resolve()).toBeUndefined();
+      });
+    });
+
     describe('for a published entry', () => {
       test('returns the live site link', () => {
         vi.mocked(getEntryPreviewURL).mockReturnValue('https://example.com/posts/hello');

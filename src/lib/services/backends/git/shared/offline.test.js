@@ -1,6 +1,7 @@
 import { IndexedDB } from '@sveltia/utils/storage';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { branchSelection } from '$lib/services/backends/branch-selection';
 import { fetchAndParseFiles } from '$lib/services/backends/git/shared/fetch';
 import { loadCachedFiles } from '$lib/services/backends/git/shared/offline';
 import { user } from '$lib/services/user/account.svelte';
@@ -61,6 +62,30 @@ describe('loadCachedFiles()', () => {
 
     metaEntries = [];
     await expect(loadCachedFiles(repository)).rejects.toBeInstanceOf(NetworkError);
+    expect(fetchAndParseFiles).toHaveBeenCalledOnce();
+  });
+
+  test('fails when the cache was made on a branch the URL asked for, or the other way round', async () => {
+    metaEntries.push(['branch_overridden', true]);
+
+    await expect(loadCachedFiles(repository)).rejects.toBeInstanceOf(NetworkError);
+
+    branchSelection.current = { branch: 'trunk', overridden: true };
+    await loadCachedFiles(repository);
+
+    expect(fetchAndParseFiles).toHaveBeenCalledOnce();
+
+    branchSelection.current = { branch: undefined, overridden: false };
+  });
+
+  test('fails when the cache was made for another branch', async () => {
+    await expect(loadCachedFiles({ ...repository, branch: 'staging' })).rejects.toBeInstanceOf(
+      NetworkError,
+    );
+    expect(fetchAndParseFiles).not.toHaveBeenCalled();
+
+    await loadCachedFiles({ ...repository, branch: 'trunk' });
+
     expect(fetchAndParseFiles).toHaveBeenCalledOnce();
   });
 });

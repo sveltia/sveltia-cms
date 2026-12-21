@@ -1,5 +1,6 @@
 import { IndexedDB } from '@sveltia/utils/storage';
 
+import { isBranchOverridden } from '$lib/services/backends/branch-selection';
 import { deferRejection } from '$lib/services/backends/git/shared/defer';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { applyFileMetadata } from '$lib/services/backends/git/shared/parse-files';
@@ -123,6 +124,8 @@ export const saveFileListMeta = async ({
       last_config_hash: lastConfigHash,
       last_commit_hash: lastCommitHash,
       branch,
+      // The default branch is told apart from the one the URL asks for, as `branch` may be unset
+      branch_overridden: isBranchOverridden(),
       owner: cacheOwner,
       git_config_fetched: true,
       asset_metadata_fetched: true,

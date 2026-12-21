@@ -928,6 +928,18 @@ settings: Settings
 # and the CMS configuration
 administration: Administration
 
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: Switch Branch
+# Branch menu: current branch fallback label and menu name
+branch_menu: Branch
+loading_branches: Loading branches…
+no_branches: No branches found.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: The branch “{$branch}” isn’t available, so the default branch is used instead.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: Back to the Default Branch
+
 # Help menu: button aria-labels and section headings
 show_help_menu: Show Help Menu
 # Help section heading in dropdowns and mobile menu
@@ -3467,6 +3479,7 @@ config_editor:
     private_config: The configuration can’t be edited here, as part of it is in a private configuration file.
     no_file_access: The configuration can’t be edited with this backend.
     read_only: You can’t edit the configuration, as you can’t make changes to the repository.
+    other_branch: The configuration can’t be edited here, as you’re working on a branch other than the configured one, while the site serves its own configuration.
   # Finding the configuration file in the repository
   locating: Looking for the configuration file in the repository…
   # {$url} is the URL the configuration file is served at

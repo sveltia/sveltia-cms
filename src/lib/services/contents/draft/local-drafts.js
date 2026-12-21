@@ -191,7 +191,7 @@ const toLocalDraft = (collection, backup) => {
     };
   }
 
-  if (!baseEntry && key === getIndexFileName(collection)) {
+  if (!baseEntry && subPath === getIndexFileName(collection)) {
     return {
       ...base,
       title: /** @type {string} */ (getIndexFile(collection)?.label),

@@ -3,6 +3,7 @@ import {
   normalizeRestBaseURL,
 } from '$lib/services/backends/git/github/api';
 import { getTokenPageURL, signIn, signOut } from '$lib/services/backends/git/github/auth';
+import { fetchBranches } from '$lib/services/backends/git/github/branches';
 import {
   commitChanges,
   fetchFileCommits,
@@ -128,6 +129,7 @@ export default {
   fetchFilesAtCommit,
   triggerDeployment,
   fetchBranchHeadSHA,
+  fetchBranches,
   fetchDeployments,
   workflow: getLazyWorkflowService('githubWorkflow'),
 };

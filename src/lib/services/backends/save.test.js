@@ -243,6 +243,28 @@ describe('save', () => {
       // Test passes if no error is thrown
     });
 
+    test('should not write into a cache that reflects another branch', async () => {
+      /** @type {any} */ (backend).current = {
+        repository: { databaseName: 'test-db', branch: 'main' },
+      };
+      mockCacheDB.get.mockImplementation(async (/** @type {string} */ key) =>
+        key === 'branch' ? 'staging' : undefined,
+      );
+
+      await updateCache({
+        changes: [{ action: /** @type {CommitAction} */ ('create'), path: 'a.md', data: 'a' }],
+        commit: {
+          sha: 'commit-sha',
+          files: { 'a.md': { sha: 'a' } },
+          author: undefined,
+          date: new Date(),
+        },
+      });
+
+      expect(mockCacheDB.set).not.toHaveBeenCalled();
+      expect(mockCacheDB.delete).not.toHaveBeenCalled();
+    });
+
     test('should return early when backend is null', async () => {
       /** @type {any} */ (backend).current = null;
 

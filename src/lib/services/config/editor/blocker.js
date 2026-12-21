@@ -1,5 +1,6 @@
 import { backend } from '$lib/services/backends';
 import { lockedBranch } from '$lib/services/backends/branch-access';
+import { isBranchOverridden } from '$lib/services/backends/branch-selection';
 import { getPublicRawConfig } from '$lib/services/config/init';
 import { configSource } from '$lib/services/config/source';
 import { user } from '$lib/services/user/account.svelte';
@@ -9,9 +10,11 @@ import { openAuthoring } from '$lib/services/workflow/open-authoring';
  * Reason the configuration can’t be edited, which is shown to the user: `manual_config` when a
  * configuration object is given with `CMS.init()`, `multiple_files` when it’s loaded from several
  * files, `private_config` when part of it is in a private configuration file, `no_file_access` when
- * the backend can’t read a file, and `read_only` when the user can’t write to the repository.
- * @typedef {'manual_config' | 'multiple_files' | 'private_config' | 'no_file_access' | 'read_only'}
- * ConfigEditBlocker
+ * the backend can’t read a file, `other_branch` when the CMS works on a branch other than the
+ * configured one, whose configuration the site doesn’t serve, and `read_only` when the user can’t
+ * write to the repository.
+ * @typedef {'manual_config' | 'multiple_files' | 'private_config' | 'no_file_access'
+ * | 'other_branch' | 'read_only'} ConfigEditBlocker
  */
 
 /**
@@ -50,6 +53,10 @@ export const getConfigEditBlocker = () => {
 
   if (!backend.current?.fetchFileText) {
     return 'no_file_access';
+  }
+
+  if (isBranchOverridden()) {
+    return 'other_branch';
   }
 
   if (!canWrite()) {

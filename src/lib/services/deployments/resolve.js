@@ -1,4 +1,5 @@
 import { backend } from '$lib/services/backends';
+import { isBranchOverridden } from '$lib/services/backends/branch-selection';
 import { skipCIConfigured } from '$lib/services/backends/git/shared/integration';
 import { cmsConfig } from '$lib/services/config';
 import { deployments, productionSHA } from '$lib/services/deployments';
@@ -65,7 +66,8 @@ export const getDeployTargets = () => {
   const prodSHA = productionSHA.current;
 
   if (prodSHA) {
-    targets.push({ sha: prodSHA, branch, kind: 'production' });
+    // The head of another branch is only a preview: the production site isn’t built from it
+    targets.push({ sha: prodSHA, branch, kind: isBranchOverridden() ? 'preview' : 'production' });
     seen.add(prodSHA);
   }
 

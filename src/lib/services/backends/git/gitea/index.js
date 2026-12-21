@@ -1,6 +1,7 @@
 import { stripSlashes } from '@sveltia/utils/string';
 
 import { getTokenPageURL, signIn, signOut } from '$lib/services/backends/git/gitea/auth';
+import { fetchBranches } from '$lib/services/backends/git/gitea/branches';
 import { commitChanges, fetchFileCommits } from '$lib/services/backends/git/gitea/commits';
 import { getAuthRoot } from '$lib/services/backends/git/gitea/config';
 import {
@@ -129,6 +130,7 @@ const gitea = {
   fetchFileCommits,
   fetchFilesAtCommit,
   fetchBranchHeadSHA,
+  fetchBranches,
   fetchDeployments,
   workflow,
 };

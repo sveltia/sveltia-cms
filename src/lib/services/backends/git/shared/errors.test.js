@@ -1,6 +1,7 @@
 import { _ } from '@sveltia/i18n';
 import { describe, expect, it, vi } from 'vitest';
 
+import { branchSelection } from '$lib/services/backends/branch-selection';
 import {
   createLastCommitError,
   createLocalizedError,
@@ -161,5 +162,21 @@ describe('createLastCommitError()', () => {
 
     expect(error.message).toBe('Failed to retrieve the last commit hash.');
     expect(/** @type {Error} */ (error.cause).message).toBe(_(key, { values }));
+  });
+
+  it('escapes a branch name from the URL, which is rendered as Markdown', () => {
+    branchSelection.current = { branch: 'x', overridden: true };
+
+    const error = createLastCommitError('branch_not_found', {
+      repo: 'repo',
+      branch: 'a [b](https://c.example)',
+    });
+
+    expect(/** @type {Error} */ (error.cause).message).toBe(
+      _('branch_not_found', {
+        values: { repo: 'repo', branch: 'a \\[b\\]\\(https\\://c\\.example\\)' },
+      }),
+    );
+    branchSelection.current = { branch: undefined, overridden: false };
   });
 });

@@ -916,6 +916,18 @@ settings: 設定
 # and the CMS configuration
 administration: 管理
 
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: ブランチを切り替え
+# Branch menu: current branch fallback label and menu name
+branch_menu: ブランチ
+loading_branches: ブランチを読み込んでいます…
+no_branches: ブランチが見つかりません。
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: ブランチ「{$branch}」は利用できないため、既定のブランチを使用します。
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: 既定のブランチに戻る
+
 # Help menu: button aria-labels and section headings
 show_help_menu: ヘルプメニューを表示
 # Help section heading in dropdowns and mobile menu
@@ -3330,6 +3342,7 @@ config_editor:
     private_config: 設定の一部が非公開設定ファイルにあるため、ここでは設定を編集できません。
     no_file_access: このバックエンドでは設定を編集できません。
     read_only: リポジトリに変更を加える権限がないため、設定を編集できません。
+    other_branch: 設定されたブランチとは別のブランチで作業しているため、設定を編集できません。サイトが配信する設定は別のものです。
   # Finding the configuration file in the repository
   locating: リポジトリ内の設定ファイルを探しています…
   # {$url} is the URL the configuration file is served at

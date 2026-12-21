@@ -65,9 +65,18 @@ export const getCommitAuthor = () => {
  * @param {CommitResults} args.commit Commit results.
  */
 export const updateCache = async ({ changes, commit }) => {
-  const cacheDB = getRepositoryDatabase(backend.current?.repository, 'file-cache');
+  const { repository } = backend.current ?? {};
+  const cacheDB = getRepositoryDatabase(repository, 'file-cache');
 
   if (!cacheDB) {
+    return;
+  }
+
+  // The cache is shared by the branches of the repository, but it reflects the branch recorded in
+  // the meta database. A save in another tab, working on another branch, mustn’t write into it
+  const cachedBranch = await getRepositoryDatabase(repository, 'meta')?.get('branch');
+
+  if (cachedBranch !== undefined && cachedBranch !== repository?.branch) {
     return;
   }
 

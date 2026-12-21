@@ -52,7 +52,7 @@ describe('GitHub deployment service', () => {
 
       expect(fetchAPI).toHaveBeenCalledWith('/repos/test-owner/test-repo/dispatches', {
         method: 'POST',
-        body: { event_type: 'sveltia-cms-publish' },
+        body: { event_type: 'sveltia-cms-publish', client_payload: { branch: 'main' } },
         responseType: 'raw',
       });
       expect(result).toBe(mockResponse);

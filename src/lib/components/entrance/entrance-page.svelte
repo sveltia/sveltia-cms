@@ -7,6 +7,8 @@
   import { appLogoURL, appTitle, DEFAULT_APP_TITLE } from '$lib/services/app/branding';
   import { missingBrowserFeatures } from '$lib/services/app/browser-support';
   import { announcedPageStatus } from '$lib/services/app/navigation';
+  import { switchToConfiguredBranch } from '$lib/services/backends/branch-list';
+  import { isBranchOverridden } from '$lib/services/backends/branch-selection';
   import { inAuthPopup } from '$lib/services/backends/git/shared/auth';
   import {
     cmsConfig,
@@ -125,6 +127,14 @@
             {@render parseMarkdown(auth.signInError.message)}
           </div>
         </div>
+        {#if isBranchOverridden()}
+          <!-- The branch from the URL may not exist, and there is no toolbar to leave it with -->
+          <Button
+            variant="secondary"
+            label={_('back_to_default_branch')}
+            onclick={switchToConfiguredBranch}
+          />
+        {/if}
       {/if}
       {#if !connectionError || showSignInOptions}
         <SignIn />

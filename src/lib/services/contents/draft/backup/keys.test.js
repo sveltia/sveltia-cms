@@ -1,13 +1,53 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
+import { branchSelection } from '$lib/services/backends/branch-selection';
 import {
   getBackupSlug,
   getNewDraftKey,
+  isBackupKeyOnCurrentBranch,
   parseBackupKey,
 } from '$lib/services/contents/draft/backup/keys';
 import { createMockForkPullRequest } from '$lib/test/factories';
 
 describe('draft/backup/keys', () => {
+  afterEach(() => {
+    branchSelection.current = { branch: undefined, overridden: false };
+  });
+
+  describe('branches', () => {
+    const collection = /** @type {any} */ ({ name: 'posts' });
+    const originalEntry = /** @type {any} */ ({ subPath: 'hello' });
+
+    it('should leave the key of the configured branch as it was', () => {
+      expect(getBackupSlug({ collection, originalEntry })).toBe('hello');
+      expect(isBackupKeyOnCurrentBranch('hello')).toBe(true);
+      expect(isBackupKeyOnCurrentBranch('hello?_branch=staging')).toBe(false);
+    });
+
+    it('should tell the branch in the key of another branch', () => {
+      branchSelection.current = { branch: 'release/2.0', overridden: true };
+
+      const key = getBackupSlug({ collection, originalEntry });
+
+      expect(key).toBe('hello?_branch=release%2F2.0');
+      expect(isBackupKeyOnCurrentBranch(key)).toBe(true);
+      expect(isBackupKeyOnCurrentBranch('hello')).toBe(false);
+      expect(isBackupKeyOnCurrentBranch('hello?_branch=staging')).toBe(false);
+    });
+
+    it('should parse the key with the branch left out', () => {
+      expect(parseBackupKey('hello?_branch=staging')).toEqual({
+        subPath: 'hello',
+        pullRequestNumber: undefined,
+      });
+      expect(parseBackupKey('hello?_pr=12?_branch=staging')).toEqual({
+        subPath: 'hello',
+        pullRequestNumber: 12,
+      });
+      expect(parseBackupKey('?_draft=1b2c?_branch=staging')).toEqual({ draftId: '1b2c' });
+    });
+  });
+
   describe('getBackupSlug()', () => {
     it('keys the backup of an entry from a contributor’s pull request apart', () => {
       const collection = /** @type {any} */ ({ name: 'posts' });
