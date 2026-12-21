@@ -122,3 +122,13 @@ export const decodeNumericCharacterReferences = (str) =>
           : String.fromCodePoint(codePoint);
       })
     : str;
+
+/**
+ * Get a value as text in a single line. A title like `1984` is a number in a hand-written file.
+ * @param {any} value Value.
+ * @returns {string} Text, or an empty string if the value can’t be shown as text.
+ */
+export const getPlainText = (value) =>
+  typeof value === 'string' || typeof value === 'number'
+    ? String(value).replace(/\s+/g, ' ').trim()
+    : '';

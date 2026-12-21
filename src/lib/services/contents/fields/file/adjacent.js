@@ -2,6 +2,7 @@ import { updateFieldValue } from '$lib/services/contents/draft/update';
 import { getFieldLocaleAccess } from '$lib/services/contents/editor/locale';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
 import { getComponentDef } from '$lib/services/contents/fields/rich-text/components/definitions';
+import { holdsPlainText } from '$lib/services/contents/fields/string/plain-text';
 
 /**
  * @import { DraftValueStoreKey, EntryDraft, InternalLocaleCode } from '$lib/types/private';
@@ -25,27 +26,14 @@ import { getComponentDef } from '$lib/services/contents/fields/rich-text/compone
  */
 
 /**
- * Field types a text field next to a File or Image field can have.
- */
-const TEXT_FIELD_TYPES = ['string', 'text'];
-
-/**
  * Check whether the given field takes plain text a user can edit, such as a caption, a photo credit
  * or alternative text: a String field without a data type such as URL, or a Text field, which isn’t
  * read-only.
  * @param {Field} fieldConfig Field configuration.
  * @returns {boolean} Result.
  */
-export const isPlainTextField = (fieldConfig) => {
-  const { widget = 'string' } = fieldConfig;
-  const { type = 'text' } = /** @type {StringField} */ (fieldConfig);
-
-  return (
-    TEXT_FIELD_TYPES.includes(widget) &&
-    (widget !== 'string' || type === 'text') &&
-    /** @type {VisibleField} */ (fieldConfig).readonly !== true
-  );
-};
+export const isPlainTextField = (fieldConfig) =>
+  holdsPlainText(fieldConfig) && /** @type {VisibleField} */ (fieldConfig).readonly !== true;
 
 /**
  * Find the text field with the given name in the rich text editor component a File or Image field

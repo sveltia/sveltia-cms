@@ -14,6 +14,8 @@
    * @property {string} ariaLabel Accessible name of the option, typically the file name or the
    * image description. The tile only shows a preview and a caption that isn’t part of the button’s
    * text, so without this the option would be nameless.
+   * @property {string} [description] Accessible description of the option, e.g. the text a search
+   * found it by.
    * @property {boolean} selected Whether the option is selected.
    * @property {ViewType} [viewType] View type.
    * @property {boolean} multiple Whether to allow selecting multiple assets.
@@ -27,6 +29,7 @@
   let {
     value,
     ariaLabel,
+    description = undefined,
     selected,
     viewType = 'grid',
     multiple,
@@ -61,7 +64,14 @@
 </script>
 
 <div role="none" class={['wrapper', viewType, { editable: !!onEdit }]}>
-  <Option label="" aria-label={ariaLabel} {value} {selected} {onChange}>
+  <Option
+    label=""
+    aria-label={ariaLabel}
+    aria-description={description}
+    {value}
+    {selected}
+    {onChange}
+  >
     {#snippet startIcon()}
       {#if multiple}
         <span role="none" class="icon check-background">

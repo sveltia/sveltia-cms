@@ -651,16 +651,18 @@ export const getEntriesUsingTargets = async (targets) =>
 
 /**
  * Find every field holding any of the given targets in the given entries, in one pass over them.
+ * Synchronous, for a caller that can’t wait, like a derived state; see {@link getAssetReferences}
+ * otherwise.
  * @param {AssetReferenceTarget[]} targets Targets.
  * @param {object} [options] Options.
  * @param {Entry[]} [options.entries] Entries to be searched.
  * @param {boolean} [options.displayedOnly] Whether to leave out the media URLs in a body that
  * aren’t displayed, because they’re in a comment or code.
- * @returns {Promise<AssetReference[]>} References, in the order found. An entry that belongs to
- * more than one collection is reported once per collection the field resolves in, and a field
- * holding several of the targets is reported once, with the indexes of them all.
+ * @returns {AssetReference[]} References, in the order found. An entry in more than one collection
+ * is reported once per collection the field resolves in, and a field holding several of the targets
+ * is reported once, with the indexes of them all.
  */
-export const getAssetReferences = async (
+export const findAssetReferenceFields = (
   targets,
   { entries = allEntries.current, displayedOnly = false } = {},
 ) => {
@@ -679,3 +681,17 @@ export const getAssetReferences = async (
 
   return references;
 };
+
+/**
+ * Find every field holding any of the given targets in the given entries, in one pass over them.
+ * @param {AssetReferenceTarget[]} targets Targets.
+ * @param {object} [options] Options.
+ * @param {Entry[]} [options.entries] Entries to be searched.
+ * @param {boolean} [options.displayedOnly] Whether to leave out the media URLs in a body that
+ * aren’t displayed, because they’re in a comment or code.
+ * @returns {Promise<AssetReference[]>} References, in the order found. An entry that belongs to
+ * more than one collection is reported once per collection the field resolves in, and a field
+ * holding several of the targets is reported once, with the indexes of them all.
+ */
+export const getAssetReferences = async (targets, options) =>
+  findAssetReferenceFields(targets, options);

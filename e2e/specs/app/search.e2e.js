@@ -68,6 +68,32 @@ test('finds assets from the asset library, and opens one', async ({ page }) => {
   await expect(results).toHaveCount(1);
 });
 
+test('finds assets by the entry text next to them, as saved', async ({ page }) => {
+  await page.getByRole('radio', { name: 'Assets' }).click();
+
+  const search = page.getByRole('searchbox', { name: 'Search for assets…' });
+  const results = page.getByRole('main').getByRole('grid', { name: 'Assets' }).getByRole('row');
+
+  // `sunset.png` is the cover of the “Evening” note
+  await search.fill('evening');
+  await expect(results).toHaveText([/sunset\.png.*Evening/]);
+
+  await page.getByRole('radio', { name: 'Contents' }).click();
+  await page.getByRole('row', { name: /Evening/ }).click();
+
+  const editor = getEditor(page);
+
+  await editor.getByRole('textbox', { name: 'Title' }).fill('Dusk');
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Entry saved.' })).toBeVisible();
+
+  await page.getByRole('radio', { name: 'Assets' }).click();
+  await search.fill('evening');
+  await expect(page.getByRole('main').getByText('No files found.')).toBeVisible();
+  await search.fill('dusk');
+  await expect(results).toHaveText([/sunset\.png.*Dusk/]);
+});
+
 test('shows no results for unknown terms, and clears the search', async ({ page }) => {
   const search = page.getByRole('searchbox', { name: 'Search for contents…' });
 

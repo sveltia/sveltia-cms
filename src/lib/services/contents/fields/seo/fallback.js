@@ -3,6 +3,7 @@ import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map
 import { isFieldRequired } from '$lib/services/contents/entry/fields';
 import { getSeoProperty } from '$lib/services/contents/fields/seo/properties';
 import { isValueEmpty } from '$lib/services/utils/object';
+import { getPlainText } from '$lib/services/utils/string';
 
 /**
  * @import {
@@ -36,16 +37,6 @@ export const getFallbackKeyPaths = ({ _seoProperty: property, fallback }, { coll
 
   return property === 'description' ? ['description'] : [];
 };
-
-/**
- * Get a value as text in a single line. A title like `1984` is a number in a hand-written file.
- * @param {any} value Value.
- * @returns {string} Text, or an empty string if the value can’t be shown as text.
- */
-export const getPlainText = (value) =>
-  typeof value === 'string' || typeof value === 'number'
-    ? String(value).replace(/\s+/g, ' ').trim()
-    : '';
 
 /**
  * Get the value of a field in a locale. A field that isn’t translated only has a value in the

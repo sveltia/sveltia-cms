@@ -5,9 +5,10 @@ import {
   getValueMapSnapshot,
 } from '$lib/services/contents/draft/value-map.svelte';
 import { getPreviewPath } from '$lib/services/contents/entry';
-import { getPlainText, getSeoFallback } from '$lib/services/contents/fields/seo/fallback';
+import { getSeoFallback } from '$lib/services/contents/fields/seo/fallback';
 import { findSeoPropertyField } from '$lib/services/contents/fields/seo/properties';
 import { isFieldI18nDisabled } from '$lib/services/contents/i18n/fields';
+import { getPlainText } from '$lib/services/utils/string';
 
 /**
  * @import {

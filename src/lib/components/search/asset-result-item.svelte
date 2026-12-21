@@ -3,9 +3,13 @@
   import { GridCell, GridRow, TruncatedText } from '@sveltia/ui';
 
   import AssetPreview from '$lib/components/assets/shared/asset-preview.svelte';
+  import MatchText from '$lib/components/assets/shared/match-text.svelte';
   import { goto } from '$lib/services/app/navigation';
   import { getAssetLibraryPath } from '$lib/services/assets/route';
+  import { getAssetMatchText, getAssetSearchContext } from '$lib/services/assets/search-text';
   import { getFolderLabelByCollection } from '$lib/services/assets/view';
+  import { searchTerms } from '$lib/services/search';
+  import { tokenize } from '$lib/services/search/util';
 
   /**
    * @import { Asset } from '$lib/types/private';
@@ -20,6 +24,10 @@
   let { asset } = $props();
 
   const { path, name, folder, kind } = $derived(asset);
+  /** Text explaining the hit, such as a caption, when the name doesn’t. */
+  const matchText = $derived(
+    getAssetMatchText(asset, name, tokenize(searchTerms.current), getAssetSearchContext()),
+  );
 </script>
 
 <GridRow
@@ -40,6 +48,7 @@
       <TruncatedText lines={2}>
         <bdi>{name}</bdi>
       </TruncatedText>
+      <MatchText text={matchText} />
     </div>
   </GridCell>
 </GridRow>
