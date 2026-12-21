@@ -148,7 +148,7 @@ test('reviews and publishes an author’s changes along with the post', async ({
   await card.getByRole('button', { name: 'Publish Entry' }).click();
   await page
     .getByRole('alertdialog', { name: 'Publish Entry' })
-    .getByRole('button', { name: 'Publish' })
+    .getByRole('button', { name: 'Publish', exact: true })
     .click();
 
   // The merge check lets the author through, as the card lists it

@@ -102,7 +102,7 @@ test('edits the metadata of an image on the branch of an unpublished entry', asy
   await editor.getByRole('button', { name: 'Publish Entry' }).click();
   await page
     .getByRole('alertdialog', { name: 'Publish Entry' })
-    .getByRole('button', { name: 'Publish' })
+    .getByRole('button', { name: 'Publish', exact: true })
     .click();
 
   await expect.poll(() => pullRequest.state).toBe('merged');

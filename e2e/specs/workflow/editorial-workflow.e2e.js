@@ -235,7 +235,7 @@ test.describe('with a singleton', () => {
     await editor.getByRole('button', { name: 'Publish Entry' }).click();
     await page
       .getByRole('alertdialog', { name: 'Publish Entry' })
-      .getByRole('button', { name: 'Publish' })
+      .getByRole('button', { name: 'Publish', exact: true })
       .click();
 
     await expect.poll(() => github.pullRequests[0]?.state).toBe('merged');
@@ -324,7 +324,7 @@ test('publishes an entry by merging its pull request', async ({ cms, github, pag
   await editor.getByRole('button', { name: 'Publish Entry' }).click();
   await page
     .getByRole('alertdialog', { name: 'Publish Entry' })
-    .getByRole('button', { name: 'Publish' })
+    .getByRole('button', { name: 'Publish', exact: true })
     .click();
 
   await expect.poll(() => pullRequest.state).toBe('merged');
@@ -356,7 +356,7 @@ test('publishes an entry once the required check on its pull request passes', as
   await editor.getByRole('button', { name: 'Publish Entry' }).click();
   await page
     .getByRole('alertdialog', { name: 'Publish Entry' })
-    .getByRole('button', { name: 'Publish' })
+    .getByRole('button', { name: 'Publish', exact: true })
     .click();
 
   // GitHub can’t merge it yet, so the CMS sets it to auto-merge once the check passes
@@ -401,7 +401,7 @@ test('refuses to publish an entry whose branch holds other work', async ({ cms, 
   await editor.getByRole('button', { name: 'Publish Entry' }).click();
   await page
     .getByRole('alertdialog', { name: 'Publish Entry' })
-    .getByRole('button', { name: 'Publish' })
+    .getByRole('button', { name: 'Publish', exact: true })
     .click();
 
   // Their post isn’t part of the entry, and the CMS doesn’t show it, so the publish is refused
@@ -435,7 +435,7 @@ test('refuses to publish an entry whose pull request changes other files', async
   await editor.getByRole('button', { name: 'Publish Entry' }).click();
   await page
     .getByRole('alertdialog', { name: 'Publish Entry' })
-    .getByRole('button', { name: 'Publish' })
+    .getByRole('button', { name: 'Publish', exact: true })
     .click();
 
   await expect(page.getByRole('alert')).toContainText(
@@ -474,7 +474,7 @@ test.describe('with a media folder at the root of the public folder', () => {
     await editor.getByRole('button', { name: 'Publish Entry' }).click();
     await page
       .getByRole('alertdialog', { name: 'Publish Entry' })
-      .getByRole('button', { name: 'Publish' })
+      .getByRole('button', { name: 'Publish', exact: true })
       .click();
 
     await expect(page.getByRole('alert')).toContainText(
@@ -511,7 +511,7 @@ test('refuses to publish an entry whose branch has moved on since it was opened'
   await editor.getByRole('button', { name: 'Publish Entry' }).click();
   await page
     .getByRole('alertdialog', { name: 'Publish Entry' })
-    .getByRole('button', { name: 'Publish' })
+    .getByRole('button', { name: 'Publish', exact: true })
     .click();
 
   await expect(page.getByRole('alert')).toContainText(
@@ -542,7 +542,7 @@ test.describe('with `squash_merges`', () => {
     await editor.getByRole('button', { name: 'Publish Entry' }).click();
     await page
       .getByRole('alertdialog', { name: 'Publish Entry' })
-      .getByRole('button', { name: 'Publish' })
+      .getByRole('button', { name: 'Publish', exact: true })
       .click();
 
     await expect.poll(() => pullRequest.state).toBe('merged');
@@ -720,7 +720,7 @@ test('refuses to publish an entry with a required field left empty', async ({
   await editor.getByRole('button', { name: 'Publish Entry' }).click();
   await page
     .getByRole('alertdialog', { name: 'Publish Entry' })
-    .getByRole('button', { name: 'Publish' })
+    .getByRole('button', { name: 'Publish', exact: true })
     .click();
 
   await expect(
@@ -957,7 +957,7 @@ test.describe('with an image field', () => {
     await editor.getByRole('button', { name: 'Publish Entry' }).click();
     await page
       .getByRole('alertdialog', { name: 'Publish Entry' })
-      .getByRole('button', { name: 'Publish' })
+      .getByRole('button', { name: 'Publish', exact: true })
       .click();
 
     await expect.poll(() => pullRequest.state).toBe('merged');
@@ -1042,7 +1042,7 @@ test.describe('with an image field', () => {
     await editor.getByRole('button', { name: 'Publish Entry' }).click();
     await page
       .getByRole('alertdialog', { name: 'Publish Entry' })
-      .getByRole('button', { name: 'Publish' })
+      .getByRole('button', { name: 'Publish', exact: true })
       .click();
 
     await expect.poll(() => pullRequest.state).toBe('merged');

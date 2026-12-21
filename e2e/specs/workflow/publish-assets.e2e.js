@@ -137,7 +137,7 @@ CASES.forEach(
         await expect(dialog.getByRole('listitem')).toHaveText([
           `${path} ${added ? 'New' : 'Replaces the published file'}`,
         ]);
-        await dialog.getByRole('button', { name: 'Publish' }).click();
+        await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
 
         if (allowed) {
           await expect.poll(() => pullRequest.state).toBe('merged');
@@ -180,7 +180,7 @@ test.describe('in the editor', () => {
     await expect(dialog.getByRole('listitem')).toHaveText([
       'static/app.js Replaces the published file',
     ]);
-    await dialog.getByRole('button', { name: 'Publish' }).click();
+    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
     await expect(
       page
         .getByRole('alert')

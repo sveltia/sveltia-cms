@@ -132,7 +132,7 @@ test('reviews and publishes a section along with the post it was added from', as
   await card.getByRole('button', { name: 'Publish Entry' }).click();
   await page
     .getByRole('alertdialog', { name: 'Publish Entry' })
-    .getByRole('button', { name: 'Publish' })
+    .getByRole('button', { name: 'Publish', exact: true })
     .click();
 
   // The merge check lets the section through, as the card lists it

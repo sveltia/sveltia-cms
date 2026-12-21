@@ -49,7 +49,7 @@ test('publishes an entry from its card', async ({ cms, github, page }) => {
   await getCard(board, 'Second Post').getByRole('button', { name: 'Publish Entry' }).click();
   await page
     .getByRole('alertdialog', { name: 'Publish Entry' })
-    .getByRole('button', { name: 'Publish' })
+    .getByRole('button', { name: 'Publish', exact: true })
     .click();
 
   await expect.poll(() => pullRequest.state).toBe('merged');
