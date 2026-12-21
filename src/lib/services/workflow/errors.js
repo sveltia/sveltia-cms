@@ -26,9 +26,15 @@ export const getWorkflowErrorMessage = (ex, fallback) => {
     return getErrorMessage(ex, fallback);
   }
 
-  return _(
-    /** @type {PublishRefusal} */ (ex.cause).reason === 'entry_changed'
-      ? 'workflow.publish_refused_entry_changed'
-      : 'workflow.publish_refused_other_changes',
-  );
+  const { reason } = /** @type {PublishRefusal} */ (ex.cause);
+
+  if (reason === 'entry_changed') {
+    return _('workflow.publish_refused_entry_changed');
+  }
+
+  if (reason === 'svg_images') {
+    return _('workflow.publish_refused_svg_images');
+  }
+
+  return _('workflow.publish_refused_other_changes');
 };

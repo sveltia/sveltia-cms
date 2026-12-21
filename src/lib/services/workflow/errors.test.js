@@ -34,6 +34,13 @@ describe('workflow/errors', () => {
           'fallback',
         ),
       ).toBe('workflow.publish_refused_other_changes');
+
+      expect(
+        getWorkflowErrorMessage(
+          new Error(PUBLISH_REFUSED, { cause: { reason: 'svg_images', paths: ['a.svg'] } }),
+          'fallback',
+        ),
+      ).toBe('workflow.publish_refused_svg_images');
     });
 
     test('falls back for any other failure', () => {

@@ -245,6 +245,10 @@ describe('PublishEntryButton', () => {
       'entry_changed',
       'The entry has been changed since you opened it. Reload the page to review the latest version before publishing it.',
     ],
+    [
+      'svg_images',
+      'This entry can’t be published here, because it uses an SVG image, which can contain a script. Use another image format, or ask a developer to check the image and allow SVG images in the field.',
+    ],
   ])('says why a publish was refused: %s', async (reason, message) => {
     vi.mocked(publishReviewedEntry).mockRejectedValue(
       new Error('publish_refused', { cause: { reason, paths: [] } }),

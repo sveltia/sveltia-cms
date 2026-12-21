@@ -13,7 +13,10 @@ import { planCascadeDelete } from '$lib/services/contents/entry/relations/cascad
 import { collectRenameTargets } from '$lib/services/contents/entry/relations/cascade/update';
 import { allUnpublishedEntries } from '$lib/services/workflow';
 import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
-import { getPublishableAssetPaths } from '$lib/services/workflow/publishable-assets';
+import {
+  getDisplayedAssetPaths,
+  getPublishableAssetPaths,
+} from '$lib/services/workflow/publishable-assets';
 import {
   checkReviewedHead,
   findUnexpectedChanges,
@@ -54,7 +57,16 @@ vi.mock('$lib/services/backends/process', () => ({
   },
 }));
 vi.mock('$lib/services/assets/folders', () => ({ getAssetFolder: vi.fn() }));
-vi.mock('$lib/services/workflow/publishable-assets', () => ({ getPublishableAssetPaths: vi.fn() }));
+vi.mock('$lib/services/workflow/publishable-assets', () => ({
+  getDisplayedAssetPaths: vi.fn(),
+  getPublishableAssetPaths: vi.fn(),
+  /**
+   * Check whether the given file is an SVG image.
+   * @param {string} path File path.
+   * @returns {boolean} Result.
+   */
+  isSVG: (path) => path.endsWith('.svg'),
+}));
 vi.mock('$lib/services/assets/state', () => ({ allAssets: { current: [] } }));
 vi.mock('$lib/services/contents', () => ({
   allEntries: { current: [] },
@@ -1256,6 +1268,72 @@ describe('workflow/verify', () => {
       expect(error.cause).toEqual({ reason: 'other_changes', paths: ['src/app.js'] });
       expect(fetchUnchangedPaths).toHaveBeenCalledWith({ headSHA: 'abc', paths: ['src/app.js'] });
     });
+
+    test('refuses SVG images the entry displays for a reason of their own', async () => {
+      const files = [
+        ...state.files,
+        { path: 'static/logo.svg', status: 'added', mode: '100644' },
+        { path: '.sveltia/media/static/logo.svg.json', status: 'added', mode: '100644' },
+      ];
+
+      vi.mocked(getDisplayedAssetPaths).mockResolvedValueOnce(new Set(['static/logo.svg']));
+
+      expect((await getError(createEntry(), { ...state, files })).cause).toEqual({
+        reason: 'svg_images',
+        paths: ['static/logo.svg', '.sveltia/media/static/logo.svg.json'],
+      });
+      // A metadata file stands for its asset, which is looked up once
+      expect(getDisplayedAssetPaths).toHaveBeenCalledWith(
+        expect.anything(),
+        [],
+        ['static/logo.svg'],
+      );
+
+      // One the entry doesn’t display, or anything else, needs a developer
+      vi.mocked(getDisplayedAssetPaths).mockResolvedValueOnce(new Set());
+
+      expect((await getError(createEntry(), { ...state, files })).cause.reason).toBe(
+        'other_changes',
+      );
+    });
+
+    test.each([
+      ['along with other changes', [{ path: 'src/app.js', status: 'added', mode: '100644' }]],
+      ['as a symbolic link', [{ path: 'static/logo.svg', status: 'added', mode: '120000' }]],
+      ['in the folder the CMS is served from', [{ path: 'admin/logo.svg', status: 'added' }]],
+      ['when one is removed', [{ path: 'static/logo.svg', status: 'removed' }]],
+      [
+        'outside the media folders',
+        [{ path: 'src/icons/logo.svg', status: 'added', mode: '100644' }],
+      ],
+      [
+        'when its metadata file is a symbolic link',
+        [{ path: '.sveltia/media/static/icon.svg.json', status: 'added', mode: '120000' }],
+      ],
+      [
+        'when only its metadata changes',
+        [{ path: '.sveltia/media/static/logo.svg.json', status: 'modified', mode: '100644' }],
+      ],
+    ])(
+      'gives the SVG reason only when allowing SVG images would help: not %s',
+      async (_label, extraFiles) => {
+        // As if the entry displayed every file, so only the changes themselves tell
+        vi.mocked(getDisplayedAssetPaths).mockImplementationOnce(
+          async (_e, _c, paths) => new Set(paths),
+        );
+
+        const error = await getError(createEntry(), {
+          ...state,
+          files: [
+            ...state.files,
+            { path: 'static/icon.svg', status: 'added', mode: '100644' },
+            ...extraFiles.map((file) => ({ mode: '100644', ...file })),
+          ],
+        });
+
+        expect(error.cause.reason).toBe('other_changes');
+      },
+    );
 
     test('lets through a change the configured branch already has', async () => {
       // The reference rewrite every pull request of a selection deleted at once carries, once the

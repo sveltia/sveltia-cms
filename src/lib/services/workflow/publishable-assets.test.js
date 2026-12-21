@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { getAssetReferences } from '$lib/services/assets/references';
 import {
+  getDisplayedAssetPaths,
   getPublishableAssetPaths,
   isSuitableAsset,
+  isSVG,
 } from '$lib/services/workflow/publishable-assets';
 
 vi.mock('$lib/services/assets/references', () => ({ getAssetReferences: vi.fn() }));
@@ -52,8 +54,26 @@ describe('workflow/publishable-assets', () => {
 
     test('takes an image for an Image field', () => {
       expect(
-        filter({ widget: 'image' }, ['a.png', 'b.JPG', 'c.svg', 'd.heic', 'e.mp4', 'f.pdf']),
-      ).toEqual(['a.png', 'b.JPG', 'c.svg', 'd.heic']);
+        filter({ widget: 'image' }, ['a.png', 'b.JPG', 'c.webp', 'd.heic', 'e.mp4', 'f.pdf']),
+      ).toEqual(['a.png', 'b.JPG', 'c.webp', 'd.heic']);
+    });
+
+    test('takes an SVG image, which can carry a script, only when `accept` names it', () => {
+      const names = ['a.svg', 'B.SVG', 'c.svgz'];
+
+      ['image', 'file', 'richtext', 'markdown', 'string', undefined].forEach((widget) => {
+        expect(filter({ widget }, names)).toEqual([]);
+        expect(filter({ widget, accept: 'image/*' }, names)).toEqual([]);
+      });
+
+      expect(filter({ widget: 'image', accept: '.svg, .png' }, [...names, 'd.png'])).toEqual([
+        'a.svg',
+        'B.SVG',
+        'd.png',
+      ]);
+      expect(filter({ widget: 'file', accept: 'image/svg+xml' }, names)).toEqual(names);
+      // Only a File or Image field has the option
+      expect(filter({ widget: 'richtext', accept: '.svg' }, names)).toEqual([]);
     });
 
     test('takes a media file for a rich text field', () => {
@@ -125,6 +145,62 @@ describe('workflow/publishable-assets', () => {
           { asset: { path: 'static/app.js' } },
           { asset: { path: 'static/b.pdf' } },
           { asset: { path: 'static/unused.png' } },
+        ],
+        { entries: [entry, companion], displayedOnly: true },
+      );
+    });
+
+    test('keeps an SVG image used in an Image field out unless `accept` names it', async () => {
+      const paths = ['static/images/logo.svg'];
+
+      vi.mocked(getAssetReferences).mockResolvedValue(
+        /** @type {any} */ ([{ targetIndexes: [0], fieldConfig: { widget: 'image' } }]),
+      );
+      expect(await getPublishableAssetPaths(entry, [], paths)).toEqual(new Set());
+
+      vi.mocked(getAssetReferences).mockResolvedValue(
+        /** @type {any} */ ([
+          { targetIndexes: [0], fieldConfig: { widget: 'image', accept: '.svg' } },
+        ]),
+      );
+      expect(await getPublishableAssetPaths(entry, [], paths)).toEqual(new Set(paths));
+    });
+  });
+
+  describe('isSVG', () => {
+    test('tells an SVG image by its extension', () => {
+      expect(['a.svg', 'B.SVG', 'c.svgz', 'd.png', 'svg', 'e.svg.png'].filter(isSVG)).toEqual([
+        'a.svg',
+        'B.SVG',
+        'c.svgz',
+      ]);
+    });
+  });
+
+  describe('getDisplayedAssetPaths', () => {
+    const entry = /** @type {any} */ ({ id: 'hello' });
+    const companion = /** @type {any} */ ({ id: 'author' });
+
+    test('finds the files displayed in any field by default', async () => {
+      vi.mocked(getAssetReferences).mockResolvedValue(
+        /** @type {any} */ ([
+          { targetIndexes: [0], fieldConfig: { widget: 'image' } },
+          { targetIndexes: [1], fieldConfig: { widget: 'string' } },
+        ]),
+      );
+
+      expect(
+        await getDisplayedAssetPaths(
+          entry,
+          [/** @type {any} */ ({ entry: companion })],
+          ['static/a.svg', 'src/app.js', 'static/unused.svg'],
+        ),
+      ).toEqual(new Set(['static/a.svg', 'src/app.js']));
+      expect(getAssetReferences).toHaveBeenCalledWith(
+        [
+          { asset: { path: 'static/a.svg' } },
+          { asset: { path: 'src/app.js' } },
+          { asset: { path: 'static/unused.svg' } },
         ],
         { entries: [entry, companion], displayedOnly: true },
       );

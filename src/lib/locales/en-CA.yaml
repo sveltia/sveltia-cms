@@ -3753,6 +3753,10 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: The entry has been changed since you opened it. Reload the page to review the latest version before publishing it.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: This entry can’t be published here, because it uses an SVG image, which can contain a script. Use another image format, or ask a developer to check the image and allow SVG images in the field.
   review_on_x: Review on {$service}
   from_fork: From a fork
   fork_entry_editable: This entry comes from a contributor’s pull request opened from “{$fork}”. Your changes are saved to their branch. Review and merge the pull request on the Git service.

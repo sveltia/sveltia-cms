@@ -3615,6 +3615,10 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: エントリーを開いた後に変更が加えられました。ページを再読み込みして最新の内容を確認してから公開してください。
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: このエントリーはスクリプトを含む可能性がある SVG 画像を使用しているため、ここでは公開できません。別の画像形式を使用するか、開発者に画像の確認とフィールドでの SVG 画像の許可を依頼してください。
   review_on_x: '{$service} でレビュー'
   from_fork: フォークから
   fork_entry_editable: このエントリーは「{$fork}」から作成された貢献者のプルリクエストに含まれています。変更は貢献者のブランチに保存されます。プルリクエストのレビューとマージは Git サービス上で行ってください。
