@@ -85,7 +85,7 @@ const PROVIDERS = [
   {
     // A model of a built-in provider other than its first one
     label: 'Anthropic Claude Sonnet',
-    model: 'Claude Sonnet 5.5',
+    model: 'Claude Sonnet 5.6',
     endpoint: 'https://api.anthropic.com/v1/messages',
     apiKey: `sk-ant-api03-${'a'.repeat(80)}`,
     getKey: (request) => request.headers()['x-api-key'],

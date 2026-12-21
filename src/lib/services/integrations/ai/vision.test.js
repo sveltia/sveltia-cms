@@ -70,13 +70,13 @@ describe('AI vision models', () => {
 
   it('should use the selected model', () => {
     mockPrefs.apiKeys = { openai: 'key' };
-    visionModelPreference.select('["anthropic","claude-opus-5-5"]');
-    expect(getSelectedIds()).toEqual(['anthropic', 'claude-opus-5-5']);
-    expect(visionModelPreference.getSelectedOptionValue()).toBe('["anthropic","claude-opus-5-5"]');
+    visionModelPreference.select('["anthropic","claude-opus-5-6"]');
+    expect(getSelectedIds()).toEqual(['anthropic', 'claude-opus-5-6']);
+    expect(visionModelPreference.getSelectedOptionValue()).toBe('["anthropic","claude-opus-5-6"]');
 
     // Replaced by a newer version
     visionModelPreference.select('["anthropic","claude-sonnet-4-0"]');
-    expect(getSelectedIds()).toEqual(['anthropic', 'claude-sonnet-5-5']);
+    expect(getSelectedIds()).toEqual(['anthropic', 'claude-sonnet-5-6']);
 
     // A model that takes no images
     visionModelPreference.select(JSON.stringify([customService.serviceId, 'text']));
