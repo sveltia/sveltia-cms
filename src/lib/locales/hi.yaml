@@ -352,14 +352,14 @@ additions:
     manage_sites: दूसरी साइटें प्रबंधित करें
     back_to_setup: वापस
     sites_title: दूसरी साइटें
-    sites_description: यह सेवा दूसरी साइटों को भी सेवा दे सकती है, हर एक अपने उपयोगकर्ताओं, सेटिंग्स और GitHub App के साथ। किसी साइट के CMS कॉन्फ़िगरेशन में “base_url” को इसके URL पर सेट करें, फिर एडमिन सीक्रेट के साथ वहाँ साइट सेट अप करें।
+    sites_description: यह सेवा दूसरी साइटों को भी सेवा दे सकती है, हर एक अपने उपयोगकर्ताओं, सेटिंग्स और GitHub App के साथ। किसी साइट की CMS कॉन्फ़िगरेशन में “base_url” को इसके URL पर सेट करें, फिर एडमिन सीक्रेट के साथ वहाँ साइट सेट अप करें।
     no_sites: अभी कोई दूसरी साइट नहीं है।
     site_id: साइट ID
     site_id_description: 1 से 32 छोटे अक्षर (lower-case), अंक और हाइफ़न, जैसे “acme”। यह साइट के URL में दिखता है और बदला नहीं जा सकता।
     site_name_optional: नाम (वैकल्पिक)
     add_site: साइट जोड़ें
     # {$name} is the name of the site
-    site_added: “{$name}” जोड़ दी गई है। इसके CMS कॉन्फ़िगरेशन में “base_url” को इसके URL पर सेट करें, फिर वहाँ सेटअप विज़ार्ड खोलें।
+    site_added: “{$name}” जोड़ दी गई है। इसकी CMS कॉन्फ़िगरेशन में “base_url” को इसके URL पर सेट करें, फिर वहाँ सेटअप विज़ार्ड खोलें।
     # {$name} is the name of the site
     copy_site_url: '{$name} का URL कॉपी करें'
     delete_site: साइट हटाएँ
@@ -631,7 +631,7 @@ additions:
     date: तारीख
     user: उपयोगकर्ता
     action: कार्रवाई
-    target: लक्ष्य
+    target: किस पर
     details: विवरण
     empty: अभी तक कुछ भी दर्ज नहीं हुआ है।
   error:
@@ -858,7 +858,7 @@ locale_load_failed: '{$locale} अनुवाद लोड नहीं हो 
 local_git_not_committed: आपके बदलाव सहेज लिए गए हैं, लेकिन Git में कमिट नहीं हुए हैं। {$reason} केवल फ़ाइलें सहेजने के लिए, सेटिंग्स > डेवलपर में Git कमिट बंद करें।
 local_git_skip_reasons:
   unsupported_repository: आपकी रिपॉज़िटरी Git की ऐसी सुविधा का उपयोग करती है जिसे CMS सपोर्ट नहीं करता, जैसे लिंक्ड वर्कट्री, SHA-256 ऑब्जेक्ट नाम, reftable फ़ॉर्मैट, स्पार्स इंडेक्स, या संस्करण 3 या 4 का इंडेक्स, जिसका उपयोग feature.manyFiles विकल्प और git add -N करते हैं।
-  missing_identity: रिपॉज़िटरी के Git कॉन्फ़िगरेशन में आपका नाम और ईमेल पता सेट नहीं है, और CMS आपकी ग्लोबल कॉन्फ़िगरेशन नहीं पढ़ सकता। इन्हें रिपॉज़िटरी में git config --local user.name "Your Name" और git config --local user.email "you@example.com" से सेट करें।
+  missing_identity: रिपॉज़िटरी की Git कॉन्फ़िगरेशन में आपका नाम और ईमेल पता सेट नहीं है, और CMS आपकी ग्लोबल कॉन्फ़िगरेशन नहीं पढ़ सकता। इन्हें रिपॉज़िटरी में git config --local user.name "Your Name" और git config --local user.email "you@example.com" से सेट करें।
   locked: कोई दूसरी Git प्रक्रिया रिपॉज़िटरी का उपयोग कर रही है। अगर कोई नहीं चल रही है, तो .git/index.lock फ़ाइल हटाएँ।
   # The operation in progress, with how to finish or cancel it
   operation_in_progress:
@@ -2021,7 +2021,7 @@ locale_content_disabled_short: (अक्षम)
 locale_content_error_short: (त्रुटि)
 
 # Field group tabs in the editor
-field_groups: फ़ील्ड ग्रुप
+field_groups: फ़ील्ड ग्रुप्स
 # Short status indicator appended to field group names
 field_group_error_short: (त्रुटि)
 
@@ -2869,7 +2869,7 @@ seo_properties:
 # SEO field: length of the title or description compared with the recommended range
 seo_length:
   # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
-  count: '{$status} – {$min}–{$max} में से {$count} वर्ण'
+  count: '{$status} – {$count} वर्ण, सुझाई गई सीमा {$min}–{$max}'
   status:
     empty: दर्ज नहीं किया गया
     too_short: बहुत छोटा
@@ -3018,7 +3018,7 @@ config:
     # Don’t localize `api_root`
     missing_api_root: '`api_root` विकल्प परिभाषित नहीं है। Forgejo बैकएंड के लिए यह ज़रूरी है।'
     invalid_root_dir: रूट डायरेक्टरी अमान्य है। यह रिपॉज़िटरी के भीतर का पाथ होना चाहिए, जिसमें “..” न हो।
-    invalid_root_dir_branch: रूट डायरेक्टरी का इस्तेमाल `editorial_workflow` और `preview` प्रकाशन मोड के ब्रांच नामों में नहीं किया जा सकता। इसके पाथ का कोई भी हिस्सा डॉट से शुरू नहीं हो सकता, “.lock” पर खत्म नहीं हो सकता, और उसमें स्पेस या कोलन या तारांकन जैसा कोई विशेष वर्ण नहीं हो सकता।
+    invalid_root_dir_branch: रूट डायरेक्टरी का इस्तेमाल `editorial_workflow` और `preview` प्रकाशन मोड के ब्रांच नामों में नहीं किया जा सकता। इसके पाथ का कोई भी हिस्सा डॉट से शुरू नहीं हो सकता, “.lock” पर खत्म नहीं हो सकता, और उसमें स्पेस या कोलन या एस्टरिस्क जैसा कोई विशेष वर्ण नहीं हो सकता।
     # Don’t localize `private_config` and `.sveltia/config.yml`
     invalid_private_config: '`private_config` विकल्प अमान्य है। यह रिपॉज़िटरी के भीतर किसी YAML, TOML या JSON फ़ाइल का पाथ होना चाहिए, जैसे `.sveltia/config.yml`।'
     # {$path} is the path to the private configuration file; Don’t localize `private_config`
@@ -3368,7 +3368,7 @@ config:
     # RichText field: `image_fields` option given along with the options it replaces
     image_fields_precedence: '`linked_images` और `captioned_images` विकल्प अनदेखे किए जाते हैं, क्योंकि `image_fields` विकल्प सेट है। इसके बजाय उसमें `link` और `caption` जोड़ें।'
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
-    conflicting_timezone_options: '`picker_utc` और नए टाइमज़ोन विकल्प (`input_timezone` या `output_utc`) दोनों सेट हैं। नए विकल्पों को प्राथमिकता दी जाती है। अपने कॉन्फ़िगरेशन से `picker_utc` हटाने पर विचार करें।'
+    conflicting_timezone_options: '`picker_utc` और नए टाइमज़ोन विकल्प (`input_timezone` या `output_utc`) दोनों सेट हैं। नए विकल्पों को प्राथमिकता दी जाती है। अपनी कॉन्फ़िगरेशन से `picker_utc` हटाने पर विचार करें।'
     # Don’t localize `localize_format` and `format`
     localize_format_without_format: '`localize_format` विकल्प का कोई प्रभाव नहीं है, क्योंकि फ़ील्ड में `format` विकल्प नहीं है और उसका मान ISO 8601 फ़ॉर्मैट में सहेजा जाता है।'
     # {$name} is a template tag like `fields.lines.*.price`; Don’t localize `value`, `*` and `sum()`
@@ -3491,10 +3491,10 @@ config_editor:
   field_group: फ़ील्ड ग्रुप
   add_field_group: फ़ील्ड ग्रुप जोड़ें
   # Action to put the fields of a collection or file in a field group, so more groups can be added
-  group_fields: फ़ील्ड को समूहित करें
+  group_fields: फ़ील्ड को ग्रुप में रखें
   # Button submitting the dialog of the action above
-  group: समूहित करें
-  ungroup_fields: फ़ील्ड का समूह हटाएँ
+  group: ग्रुप में रखें
+  ungroup_fields: फ़ील्ड को ग्रुप से निकालें
   ungroup_fields_confirm: फ़ील्ड को उनके ग्रुप से बाहर निकालें? ग्रुप और उनके विकल्प हटा दिए जाएँगे।
   # {$name} is the field group label or name
   delete_field_group_confirm: “{$name}” और उसके फ़ील्ड हटाएँ? उनमें दर्ज मान सामग्री फ़ाइलों में बने रहेंगे।
@@ -3507,7 +3507,7 @@ config_editor:
   edit_in_field_list: इस आइटम को संपादित करने के लिए, इसे फ़ील्ड की सूची में चुनें।
   # Fieldsets tab
   fieldsets: फ़ील्डसेट
-  fieldsets_description: फ़ील्डसेट फ़ील्ड का एक समूह है जिसे किसी भी कलेक्शन या फ़ाइल में, या किसी List, Object या SEO फ़ील्ड में शामिल किया जा सकता है।
+  fieldsets_description: फ़ील्डसेट फ़ील्ड्स का एक समूह है जिसे किसी भी कलेक्शन या फ़ाइल में, या किसी List, Object या SEO फ़ील्ड में शामिल किया जा सकता है।
   no_fieldsets: कोई फ़ील्डसेट नहीं है।
   add_fieldset: फ़ील्डसेट जोड़ें
   rename_fieldset: फ़ील्डसेट का नाम बदलें
@@ -3543,7 +3543,7 @@ config_editor:
   name_error:
     empty: नाम डालें।
     invalid: केवल अक्षर, अंक, हाइफ़न और अंडरस्कोर का उपयोग करें।
-    invalid_field: स्पेस, डॉट, तारांकन, कोलन या कोण कोष्ठक का उपयोग न करें।
+    invalid_field: स्पेस, डॉट, एस्टरिस्क, कोलन या एंगल ब्रैकेट का उपयोग न करें।
     taken: यह नाम पहले से इस्तेमाल हो रहा है।
   path_error: प्रोजेक्ट के रूट फ़ोल्डर के सापेक्ष पाथ डालें।
   # Saving
@@ -3552,7 +3552,7 @@ config_editor:
   saving: कॉन्फ़िगरेशन सहेजी जा रही है…
   conflict: आपके खोलने के बाद से रिपॉज़िटरी में कॉन्फ़िगरेशन फ़ाइल बदल गई है। नवीनतम संस्करण को संपादित करने के लिए CMS फिर से लोड करें।
   save_failed: कॉन्फ़िगरेशन सहेजी नहीं जा सकी।
-  discard_confirm: कॉन्फ़िगरेशन में किए गए बदलाव खारिज करें?
+  discard_confirm: कॉन्फ़िगरेशन में किए गए बदलाव छोड़ दें?
   # Shown when the user comes back to the editor with changes not saved yet
   restored: आपके पहले किए गए और अभी तक न सहेजे गए बदलाव पुनर्स्थापित कर दिए गए हैं।
   # Infobars shown after saving to a Git repository
