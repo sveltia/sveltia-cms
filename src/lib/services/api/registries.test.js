@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
   customComponentRegistry,
+  customEditorSyntaxRegistry,
   customFieldTypeRegistry,
   customFileFormatRegistry,
   customPageRegistry,
@@ -16,6 +17,7 @@ describe('API registries', () => {
   test('keyed registries are empty maps', () => {
     [
       customComponentRegistry,
+      customEditorSyntaxRegistry,
       customFieldTypeRegistry,
       customFileFormatRegistry,
       customPreviewTemplateRegistry,

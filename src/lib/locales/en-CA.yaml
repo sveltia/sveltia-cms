@@ -23,9 +23,13 @@ reorder: Reorder
 # Dialog and form actions: confirmation and cancellation
 cancel: Cancel
 done: Done
+close: Close
 save: Save
 # Progress indicator shown on the save button while a save operation is in progress
 saving: Saving…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: Save Draft
 
 # Publishing actions: used when committing changes to the repository
 publish: Publish
@@ -52,6 +56,17 @@ collapse_all: Collapse All
 insert: Insert
 restore: Restore
 discard: Discard
+
+# Rich text editor equation dialog
+insert_equation: Insert Equation
+edit_equation: Edit Equation
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: Display
+equation_inline: Inline
+equation_block: Block
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: 'This can’t be written between dollar signs. Check for a `$` in it, which has to be written as `\\$`.'
 
 # ==============================================================================
 # Common UI Elements
@@ -123,6 +138,16 @@ unsupported_browser_error: Your browser is not supported. Please update it to th
 loading_cms_config: Loading CMS Configuration…
 loading_site_data: Loading Site Data…
 loading_site_data_error: There was an error while loading site data.
+
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: You’re offline. Check your internet connection.
+  # The browser is online, but the server didn’t answer
+  unreachable: Couldn’t connect to the server. Check your internet connection.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: Other Sign-In Options
 
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
@@ -615,6 +640,15 @@ additions:
     saved: The credentials have been saved.
     # {$service} is the service name, e.g. DeepL
     invalid_key: The API key for {$service} doesn’t look right.
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: Audit Log
+    date: Date
+    user: User
+    action: Action
+    target: Target
+    details: Details
+    empty: Nothing has been recorded yet.
   error:
     unauthenticated: Your session has expired. Please sign in again.
     wrong_admin_secret: The admin secret is wrong.
@@ -733,6 +767,45 @@ additions:
     save: Save
     delete_confirmation: Delete this comment? This can’t be undone.
     send_failed: The comment couldn’t be sent.
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: Schedule
+    reschedule: Reschedule
+    dialog_title: Schedule Publishing
+    dialog_description: The entry will be published at the time you choose, even if no one has the CMS open. If it’s saved again before then, the new version takes its place.
+    deletion_dialog_title: Schedule Deletion
+    deletion_dialog_description: The entry will be deleted at the time you choose, even if no one has the CMS open.
+    deletion_no_hooks: Event hooks for unpublishing don’t run when a deletion is carried out on schedule.
+    publish_at: Publish at
+    time_in_past: Choose a time in the future.
+    # {$field} is the label of the entry’s date field
+    set_date: Set {$field} to the publish time
+    date_not_saved: The entry is scheduled, but its date couldn’t be saved. Fix what the editor reports, then save it again.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: Unschedule and Move
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: This entry is scheduled to be published. Moving it to {$status} unschedules it.
+    move_and_unschedule: Move and Unschedule
+    unschedule: Unschedule
+    no_hooks: Event hooks for publishing don’t run when an entry is published on schedule.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: Scheduled for {$date}
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: Scheduled by {$name}
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: Scheduled
+      outdated: Schedule Out of Date
+      failed: Schedule Failed
+      held: Schedule on Hold
+      deletion_scheduled: Deletion Scheduled
+    outdated_description: The entry has changed since it was scheduled. Schedule it again to publish this version.
+    failed_description: The entry couldn’t be published on schedule. Schedule it again, or publish it now.
+    held_description: The entry wasn’t published, as the person who scheduled it can no longer publish entries. Schedule it again, or publish it now.
+    deletion_outdated_description: The deletion has changed since it was scheduled. Schedule it again to carry out this version.
+    deletion_failed_description: The deletion couldn’t be carried out on schedule. Schedule it again, or delete the entry now.
+    deletion_held_description: The deletion wasn’t carried out, as the person who scheduled it can no longer delete entries. Schedule it again, or delete the entry now.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -880,6 +953,19 @@ bluesky: Follow Us on Bluesky
 update_available: The latest version of Sveltia CMS is available.
 update_now: Update Now
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: You’re offline. You can keep editing, but your changes can’t be saved until you’re back online.
+  # With the local backend, which saves the changes to the user’s device
+  local: You’re offline. Features that need an internet connection aren’t available.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: You’re offline. The content is from your last visit, and your changes can’t be saved until you’re back online.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: 'Reconnecting to {$service}…'
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: 'Couldn’t connect to {$service}. The content is from your last visit, and your changes can’t be saved yet.'
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -910,6 +996,8 @@ asset_location:
   repository: Your Site
   external: External Locations
   stock_photos: Stock Photos
+  # Ways to create an image, such as a QR code
+  new_image: New Image
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -1101,6 +1189,8 @@ readonly_entry: This entry is read-only. You can view it but cannot make any cha
 readonly_asset_folder: This folder is read-only. You can view its assets but cannot make any changes.
 readonly_asset_library: The Asset Library is read-only. You can view assets but cannot make any changes. You can still upload files when editing an entry.
 readonly_branch: You don’t have permission to push to the “{$branch}” branch. You can view this content but cannot make any changes.
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: This collection can’t be edited until you’re back online, as its drafts aren’t available offline.
 readonly_role: You have view-only access. You can view content and assets but cannot make any changes.
 readonly_reference: The entry is read-only, so the reference can’t be removed.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -1124,6 +1214,11 @@ back_to_parent_folder: Back to Parent Folder
 
 # Search page: headings and aria-labels
 search_results: Search Results
+search_in: Search In
+all_contents: All Contents
+search_all_contents: Search All Contents
+search_all_assets: Search All Assets
+searching_in_x: Searching in {$target}.
 # {$terms} is the current search query text
 search_results_for_x: Search Results for “{$terms}”
 
@@ -1173,6 +1268,84 @@ no_entries_found: No entries found.
 
 # Upload dialog: title and button label
 upload_assets: Upload New Assets
+
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: Create Image
+  # Label of the New button in the Asset Library for screen readers
+  button: New Image
+  # Label of the list of the ways to create an image
+  methods_label: Creation Methods
+  # Ways to create an image
+  methods:
+    qr_code: QR Code
+    camera: Camera
+    screenshot: Screenshot
+    ai: AI
+  # Label of the list of the file formats on each panel
+  format: Format
+  # QR Code panel
+  qr_code:
+    text: 'Enter text or URL for the QR code:'
+    generate: Generate
+    preview: QR Code Preview
+    generated: The QR code is ready.
+    error:
+      too_long: The text is too long for a QR code. Please shorten it and try again.
+      failed: The QR code couldn’t be generated. Please try again later.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: Retake
+    edit: Edit Image
+    preview: Image Preview
+  # Camera panel
+  camera:
+    requesting: Allow the CMS to use your camera if your browser asks.
+    live: Live Camera
+    take: Take Photo
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: Switch to Front Camera
+    switch_to_back: Switch to Back Camera
+    # Button to switch to another camera connected to a computer
+    switch: Switch Camera
+    error:
+      denied: The CMS isn’t allowed to use your camera. Allow it in your browser or device settings and try again.
+      not_found: No camera was found. Connect one and try again.
+      in_use: The camera couldn’t be started. Another app may be using it.
+      failed: The photo couldn’t be taken. Please try again.
+  # Screenshot panel
+  screen:
+    instruction: Select a screen, window or tab, and then take a screenshot of it.
+    requesting: Select what to share in your browser’s dialog.
+    live: Live Screen
+    take: Take Screenshot
+    error:
+      denied: Your browser isn’t allowed to capture your screen. Allow it in your device settings and try again.
+      not_found: Nothing to capture was found.
+      in_use: The selected screen, window or tab couldn’t be captured. Please select another one.
+      failed: The screenshot couldn’t be taken. Please try again.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: Model
+    # Placeholder of the text box
+    prompt: Describe the image you want
+    generate: Generate
+    generate_again: Generate Again
+    generating: Generating the image… This may take a few minutes.
+    generated: The image is ready.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: Sign up for the <a {$homeHref}>{$service}</a> and enter <a {$apiKeyHref}>your API key</a> here to generate images. The service charges you for each image.
+    # {$service} is the service name
+    error:
+      blocked: The image couldn’t be generated because the {$service} considers the request unsafe or not allowed. Please change the description and try again.
+      invalid_key: The {$service} doesn’t accept your API key. Please enter another one.
+      quota: Your {$service} account has reached a limit or run out of credits. Check your account, or try again later.
+      no_image: The model didn’t return an image. Please describe what the image should look like and try again.
+      failed: The image couldn’t be generated. Please try again later.
 
 # New Folder button and dialog in the Asset Library
 new_folder: New Folder
@@ -1234,6 +1407,34 @@ copy_options: Copy Options
 edit_asset: Edit Asset
 # {$name} is the selected asset name
 edit_x: Edit {$name}
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: This image can’t be edited. It may be animated, damaged or in an unsupported format.
+  save_failed: Couldn’t create the edited image.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: Crop Area
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'Horizontal: {$x}, vertical: {$y}'
+  rotation: Rotation
+  # Accessible label of the floating toolbar
+  tools: Image Editing Tools
+  aspect_ratio: Aspect Ratio
+  # Aspect ratio option that allows any ratio
+  freeform: Freeform
+  width: Width
+  height: Height
+  swap: Swap Width and Height
+  lock_ratio: Lock Aspect Ratio
+  # Button that undoes all the changes made in the dialog
+  reset: Reset
+  # Button that removes the part of the image outside the crop area
+  crop: Crop
+  zoom: Zoom
+  fit_to_screen: Fit to Screen
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: Move
@@ -1626,8 +1827,10 @@ uploading_files_failed: Upload failed.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: Delete failed.
 renaming_asset_failed: Rename failed.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: Save failed.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: Couldn’t download the file.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1769,11 +1972,31 @@ content_editor: Content Editor
 restore_backup_title: Restore Draft
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: This entry has a backup from {$datetime}. Do you want to restore the edited draft?
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: The CMS configuration has changed since this draft was made, so some of its content may be missing or no longer fit the fields. Please review the entry before saving it.
 
 # Draft backup notifications
 draft_backup_saved: Draft backup saved.
 draft_backup_restored: Draft backup restored.
 draft_backup_deleted: Draft backup deleted.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: Unsaved Drafts
+  saved_entries: Saved Entries
+  # Title of a draft without one
+  untitled: Untitled
+  # Badge
+  not_saved: Not Saved
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'Last edited: {$datetime}. This draft is only kept in this browser.'
+  # Button and dialog title
+  discard: Discard Draft
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: Discard Draft “{$name}”
+  # {$name} is the draft’s title
+  confirm_discarding: Are you sure you want to discard the draft “{$name}”? It will be deleted from this browser and can’t be recovered.
 
 # Editor toolbar actions
 cancel_editing: Cancel Editing
@@ -1807,6 +2030,7 @@ editor_options: Editor Options
 # Preview controls
 show_second_pane: Show Second Pane
 show_preview: Show Preview
+preview_file: Preview {$name}
 
 # Editor settings
 sync_scrolling: Sync Scrolling
@@ -1816,6 +2040,11 @@ switch_locale: Switch Locale
 # Short status indicators appended to locale names
 locale_content_disabled_short: (disabled)
 locale_content_error_short: (error)
+
+# Field group tabs in the editor
+field_groups: Field Groups
+# Short status indicator appended to field group names
+field_group_error_short: (error)
 
 # Pane labels
 edit: Edit
@@ -1853,6 +2082,14 @@ field_options: Field Options
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Unsupported field type: {$name}'
+
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: 'The {$tag} tag on line {$line} isn’t closed. This may break your site.'
+  unopened_tag: 'The {$tag} tag on line {$line} has no opening tag. This may break your site.'
+  split_tag: 'The {$tag} tag on line {$line} and its closing tag aren’t in the same paragraph, list item or quote. Put each on a line of its own, in the same place. This may break your site.'
+  unreadable: The syntax on line {$line} can’t be read. This may break your site.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -2090,13 +2327,117 @@ entry_sidebar:
     title: History
     fetch_failed: Failed to load history.
     no_history: No history found.
-    # Button next to a commit that opens it on the Git hosting service
-    view_commit: View Commit
+
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: Revisions of “{$title}”
+    title_untitled: Revisions
+    # Label of the slider that selects a revision
+    slider_label: Revision
+    from: From
+    to: To
+    previous: Previous
+    next: Next
+    compare_two: Compare any two revisions
+    current: Current revision
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: Unsaved changes
+    unsaved_description: Your edits that haven’t been saved yet
+    restore: Restore This Revision
+    restore_from: Restore “From” Revision
+    show_unchanged: Show unchanged fields
+    loading: Loading revision…
+    fetch_failed: Failed to load the revision.
+    first_revision: This is the first revision of the entry.
+    no_changes: Nothing has changed in the fields.
+    deleted: The entry doesn’t exist in this revision.
+    unparsable: The files of this revision can’t be read with the current configuration, so their text is compared instead.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: No longer in the configuration
+    kept_notice: 'These fields were added after this revision, so restoring it keeps their current value: {$fields}'
+    unconverted_notice: 'These fields have changed type since this revision, so restoring it keeps their current value: {$fields}'
+    dropped_notice: 'These values aren’t held by any field now, so restoring the revision leaves them out: {$fields}'
+    confirm_title: Restore Revision
+    confirm_message: Restoring this revision replaces the unsaved changes you’ve made to the entry.
+    restored: The revision has been restored. Save the entry to keep it.
 
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: Backlinks
     no_entries: No entries are referencing this entry.
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: AI Assistant
+    # aria-label of the list of messages
+    messages: Messages
+    empty: Ask the AI model about this entry, or have it review and draft content for you.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: Summarize this entry.
+      proofread: Proofread this entry.
+      title: Suggest a better title for this entry.
+      description: Write a short description of this entry for search engines.
+    message_label: Message
+    placeholder: Ask about this entry
+    send: Send
+    stop: Stop
+    thinking: Thinking…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: This entry
+    entry_context_with_locale: This entry ({$locale})
+    include_entry: Share this entry with the AI model
+    select_model: Select Model
+    error: The AI model couldn’t answer.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: Attached Files
+      attach: Attach Images or Text Files
+      # {$name} is the file name
+      remove: Remove {$name}
+      reading: Reading files…
+      vision_needed: The selected AI model can’t see images. Select another model or remove the images.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: '{$name} can’t be attached, as it’s neither an image nor a text file in UTF-8.'
+        too_large: '{$name} is too large to be attached.'
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            one {{ {$name} can’t be attached, as a message can only have {$count} file. }}
+            * {{ {$name} can’t be attached, as a message can only have {$count} files. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: Proposed Changes
+      # Shown while the AI model is writing the changes
+      preparing: Writing the changes…
+      apply_all: Apply All
+      apply: Apply
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: Apply Anyway
+      undo: Undo
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: Undo Anyway
+      applied: Applied
+      discarded: Discarded
+      # Captions of the current and new values of a field
+      before: Before
+      after: After
+      empty: (Empty)
+      changed: This field has changed since.
+      unreadable: Some proposed changes couldn’t be read. Ask the AI model to propose them again.
+      problems:
+        not_editable: This field can’t be changed here.
+        invalid_value: The proposed value doesn’t suit this field.
+        list_changed: The list item this field was in has been moved or removed.
+        partial: This value is too long for the AI model to have seen all of it, so applying the change would lose the rest.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: Sign up for <a {$homeHref}>{$service}</a> and enter <a {$apiKeyHref}>your API Key</a> here to chat with the AI model about your entries.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: Enter your {$service} API key here to chat with the AI model about your entries.
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -2116,6 +2457,11 @@ saving_entry:
   error:
     title: Error
     description: There was an error while saving the entry. Please try again later.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: You’re offline. Your changes are still in the editor, so you can save them once you’re back online.
+    unreachable: Couldn’t connect to the server. Your changes are still in the editor. Check your internet connection and save them again.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -2213,6 +2559,22 @@ location: Location
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: Map showing latitude {$latitude}, longitude {$longitude}
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: Generate with AI
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: Generate {$property} with AI
+  # Button filling in every property that’s still empty
+  generate_all: Generate All with AI
+  failed: The image couldn’t be analyzed.
+  image_unavailable: The image couldn’t be loaded.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: The text couldn’t be generated.
 
 # Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
 # a stock photo, shown and edited in the asset information panel
@@ -2492,6 +2854,59 @@ editor_components:
   title: Title
   link: Link
   caption: Caption
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: More Tag
+
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: Source
+  alt: Alt Text
+  title: Title
+  caption: Caption
+  description: Description
+  credit: Credit
+  width: Width
+  height: Height
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: Focal Point
+  # When the photo was taken
+  created_date: Created Date
+  # GPS coordinates of where the photo was taken
+  latitude: Latitude
+  longitude: Longitude
+  link: Link
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: CSS Class
+
+# SEO field: labels of the properties
+seo_properties:
+  title: Title
+  description: Description
+  # Image shown when the page is shared on social media
+  image: Image
+  canonical: Canonical URL
+  # Whether to add the `noindex` directive to the page
+  noindex: Hide from Search Engines
+  keywords: Keywords
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} of {$min}–{$max} characters'
+  status:
+    empty: Not entered
+    too_short: Too short
+    slightly_short: A bit too short
+    good: Good length
+    slightly_long: A bit too long
+    too_long: Too long
+
+# SEO field: preview of a search result
+seo_preview:
+  label: Search result preview
+  noindex: This page is hidden from search engines.
+  no_title: No title
+  no_description: No description
 
 # Key-Value field: column headers and validation
 key_value:
@@ -2713,6 +3128,12 @@ config:
     invalid_filter_no_condition: The `filter` option must have either the `value` or `pattern` option to match entries against.
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: The `{$option}` option refers to `{$name}`, but no such field is defined.
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: The “{$name}” fieldset is included, but it’s not defined in the `fieldsets` option.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'A fieldset can’t include itself, directly or through another one: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: The “{$fieldset}” fieldset can’t be included in the `types` option, as its `{$name}` field isn’t an Object field with the `fields` option.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: The `thumbnail` option refers to `{$name}`, but it must be an Image or File field, not a `{$widget}` field.
     # Don’t localize `inline` or `multiple`
@@ -2761,10 +3182,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: The collection file name `{$name}` is invalid. It must not contain special characters.
     duplicate_collection_file_name: Collection file names must be unique, but `{$name}` is used more than once.
-    # Don’t localize `fields`
-    collection_no_fields: The collection must have the `fields` option defined with at least one field.
-    # Don’t localize `fields`
-    collection_file_no_fields: The collection file must have the `fields` option defined with at least one field.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: The collection must have the `fields` or `field_groups` option defined with at least one field.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: The collection file must have the `fields` or `field_groups` option defined with at least one field.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: The `fields` and `field_groups` options can’t be used together. The `field_groups` option is ignored.
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: The field group {$count} must have the `name` option defined as a non-empty string.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: The field group name `{$name}` is invalid. It must not contain special characters.
+    duplicate_field_group_name: Field group names must be unique, but `{$name}` is used more than once.
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: The collection must have the `i18n` option defined if the `locale` placeholder is used in the `folder` path.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2873,6 +3301,20 @@ config:
     number_field_default_not_number: The Number field’s `default` option is set to `{$value}`, but it must be a number because the `value_type` option is `{$valueType}`.
     # Don’t localize `fields` and `types`
     object_field_no_subfields: The Object field’s `fields` or `types` option must have at least one item.
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: The `{$option}` option has an item named `{$name}`, which isn’t an image property. Add the `property` option to the item to tell which property it holds.
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: The `{$option}` option must not have the `{$name}` property more than once.
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: The `{$option}` option must include the `src` property.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: The `fields` option has an item named `{$name}`, which isn’t an SEO property. Add the `property` option to the item to tell which property it holds, or the `widget` option to make it an ordinary field.
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: The `fields` option must not have the `{$name}` property more than once.
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: The `length` option of the `{$name}` property must be a list of the minimum and maximum numbers of characters, like `[50, 60]`.
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: The `use_ai` option isn’t available for the `{$name}` property. Use it with `title` or `description`.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: The referenced `{$collection}` collection is invalid or not defined.
     relation_field_invalid_collection_file: The referenced `{$file}` file is invalid or not defined.
@@ -2930,6 +3372,8 @@ config:
     invalid_library_folder: The `folders` option of the default media library contains an unknown `{$key}` folder. It must be `field`, `entry`, `file`, `collection`, `global`, or `assets:` followed by the name of an asset collection.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: The `{$prop}` option is not supported in Sveltia CMS. It will be ignored.
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: The `{$option}` option is set to `{$value}`, which can’t be used, so the default is used instead.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: The `stages` option of `publish_mode` only applies to the `editorial_workflow` publish mode, so it’s ignored with `{$type}`.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
@@ -2942,6 +3386,18 @@ config:
     inline_component_multiline_pattern: The `pattern` of this inline component has the `m` or `s` flag or matches line breaks, but an inline component is only matched within a paragraph.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'The `{$name}` item of the `{$option}` option is ignored, as a field with `multiline: false` can only hold inline content.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: 'The `{$name}` item of the `toolbar_menus` option is ignored, as it can’t be placed in a toolbar menu.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: 'The `{$name}` item is listed more than once in the `toolbar_menus` option, so only the first one is used.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: 'The `{$name}` item of the `toolbar_menus` option isn’t shown, as it isn’t enabled with the `buttons` or `editor_components` option.'
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: 'The `math` item of the `toolbar_menus` option isn’t shown, as the `math` option isn’t turned on.'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: The `use_ai` option isn’t available for the `{$name}` property. Use it with `alt`, `description` or `focus`.
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: The `linked_images` and `captioned_images` options are ignored, because the `image_fields` option is set. Add `link` and `caption` to it instead.
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: Both `picker_utc` and newer timezone options (`input_timezone` or `output_utc`) are set. The new options take precedence. Consider removing `picker_utc` from your configuration.
     # Don’t localize `localize_format` and `format`
@@ -3062,6 +3518,42 @@ config_editor:
   # {$type} is the field type, e.g. `string`
   field_type_docs: Documentation for the “{$type}” field type
   no_fields: There are no fields.
+  # Field groups, shown as tabs in the entry editor
+  field_group: Field Group
+  add_field_group: Add Field Group
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: Group Fields
+  # Button submitting the dialog of the action above
+  group: Group
+  ungroup_fields: Ungroup Fields
+  ungroup_fields_confirm: Take the fields out of their groups? The groups and their options are removed.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: Delete “{$name}” and its fields? Values entered in them are kept in the content files.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: Fieldset
+  fieldset_description: The fields of this fieldset are defined in the Fieldsets tab. Changing them applies wherever the fieldset is included.
+  fieldset_missing: This fieldset is not defined.
+  edit_fieldset: Edit Fieldset
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: To edit this item, select it in the list of fields.
+  # Fieldsets tab
+  fieldsets: Fieldsets
+  fieldsets_description: A fieldset is a set of fields that can be included in any collection or file, or in a List, Object or SEO field.
+  no_fieldsets: There are no fieldsets.
+  add_fieldset: Add Fieldset
+  rename_fieldset: Rename Fieldset
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: Delete “{$name}”?
+  delete_used_fieldset_confirm: Delete “{$name}”? Its fields are copied to the places where it’s included.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: What to Add
+  new_field: New Field
+  new_type: New Variable Type
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: Extract to Fieldset
+  extract: Extract
+  fields_to_extract: Fields to Extract
+  fields_to_extract_error: Select at least one field.
   # {$name} is the collection or singleton name
   delete_confirm: Delete “{$name}”? Its content files are kept in the repository.
   delete_divider_confirm: Delete this divider?
@@ -3261,6 +3753,10 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: The entry has been changed since you opened it. Reload the page to review the latest version before publishing it.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: This entry can’t be published here, because it uses an SVG image, which can contain a script. Use another image format, or ask a developer to check the image and allow SVG images in the field.
   review_on_x: Review on {$service}
   from_fork: From a fork
   fork_entry_editable: This entry comes from a contributor’s pull request opened from “{$fork}”. Your changes are saved to their branch. Review and merge the pull request on the Git service.
@@ -3396,6 +3892,16 @@ prefs:
         switch_label: Close the editor after saving a draft
       close_with_escape:
         switch_label: Close the editor with the Escape key
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: Default Model for SEO
+      hint: The AI model that writes the title and description of an SEO field from the title and body of the entry when you click a Generate button.
+      select_model: Select Model
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Sign up for <a {$homeHref}>{$service}</a> and enter <a {$apiKeyHref}>your API Key</a> here to generate the title and description of an SEO field.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Enter your {$service} API key here to generate the title and description of an SEO field.
 
   # Internationalization panel
   i18n:
@@ -3418,9 +3924,19 @@ prefs:
       # {$service} is the AI service name
       no_api_key: '{$service} doesn’t require an API key.'
 
-  # Media panel
-  media:
-    title: Media
+  # Assets panel
+  assets:
+    title: Assets
+    # Picker of the AI model used for images
+    vision:
+      title: Default Model for Images
+      hint: The AI model that writes alternative text and descriptions, suggests tags and finds the focal point of an image when you click a Generate button.
+      select_model: Select Model
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Sign up for <a {$homeHref}>{$service}</a> and enter <a {$apiKeyHref}>your API Key</a> here to generate text, tags and focal points from your images.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Enter your {$service} API key here to generate text, tags and focal points from your images.
     stock_photos:
       api_keys:
         title: Stock Photo Service API Keys

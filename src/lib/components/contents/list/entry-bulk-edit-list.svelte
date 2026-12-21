@@ -110,7 +110,7 @@
       <div role="none" class="cell filler"></div>
     </div>
     {#each groups as { name, entries } (name)}
-      {@const groupLabel = name !== '*' ? getGroupLabel(name) : undefined}
+      {const groupLabel = $derived(name !== '*' ? getGroupLabel(name) : undefined)}
       <!-- The group is named by its row group, so its header isn’t a row that would throw off the
       row count and indexes -->
       <div role="rowgroup" class="rowgroup" aria-label={groupLabel}>
@@ -119,7 +119,7 @@
         {/if}
         <InfiniteScroll items={entries} itemKey="id">
           {#snippet renderItem(/** @type {Entry} */ entry)}
-            {@const summary = getSummary(entry)}
+            {const summary = $derived(getSummary(entry))}
             <div role="row" class="row" aria-rowindex={rowIndexMap.get(entry.id)}>
               <div role="rowheader" class="cell title">
                 <TruncatedText lines={2}>
@@ -136,8 +136,8 @@
                 </TruncatedText>
               </div>
               {#each fields as fieldConfig (fieldConfig.name)}
-                {@const keyPath = fieldConfig.name}
-                {@const edits = bulkEdits.current[entry.id]}
+                {const keyPath = $derived(fieldConfig.name)}
+                {const edits = $derived(bulkEdits.current[entry.id])}
                 <div role="cell" class="cell">
                   <BulkEditCell
                     {locale}
@@ -198,16 +198,16 @@
 
   .group-header {
     grid-column: 1 / -1;
-    border-bottom: 1px solid var(--sui-secondary-border-color);
+    border-bottom: 1px solid var(--sui-color-border-secondary);
     padding: 4px 8px;
     font-weight: var(--sui-font-weight-bold);
-    background-color: var(--sui-secondary-background-color);
+    background-color: var(--sui-color-background-secondary);
   }
 
   .cell {
     display: flex;
     align-items: center;
-    border-bottom: 1px solid var(--sui-secondary-border-color);
+    border-bottom: 1px solid var(--sui-color-border-secondary);
     padding: 4px 8px;
     min-width: 0;
 
@@ -220,8 +220,8 @@
       position: sticky;
       inset-inline-start: 0;
       z-index: 1;
-      border-inline-end: 1px solid var(--sui-secondary-border-color);
-      background-color: var(--sui-primary-background-color);
+      border-inline-end: 1px solid var(--sui-color-border-secondary);
+      background-color: var(--sui-color-background);
     }
   }
 
@@ -229,8 +229,8 @@
     position: sticky;
     top: 0;
     z-index: 2;
-    background-color: var(--sui-primary-background-color);
-    font-size: var(--sui-font-size-small);
+    background-color: var(--sui-color-background);
+    font-size: var(--sui-font-size-sm);
     font-weight: var(--sui-font-weight-bold);
 
     &.title {

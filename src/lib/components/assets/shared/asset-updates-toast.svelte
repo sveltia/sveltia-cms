@@ -9,7 +9,10 @@
   import { _ } from '@sveltia/i18n';
   import { Alert, Toast } from '@sveltia/ui';
 
+  import { getFailureMessage } from '$lib/services/app/connectivity';
   import { assetCommitToast, assetUpdatesToast } from '$lib/services/assets/data';
+
+  const { failure, reason } = $derived(assetCommitToast.current);
 </script>
 
 <Toast bind:show={assetUpdatesToast.current.saved}>
@@ -56,5 +59,5 @@
 </Toast>
 
 <Toast bind:show={assetCommitToast.current.failed}>
-  <Alert status="error">{_(assetCommitToast.current.failure)}</Alert>
+  <Alert status="error">{getFailureMessage(failure, reason)}</Alert>
 </Toast>

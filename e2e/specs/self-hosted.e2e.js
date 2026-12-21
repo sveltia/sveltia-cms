@@ -7,7 +7,7 @@ import {
   recordCookies,
   test,
 } from '../fixtures/test.js';
-import { openFirstPost } from '../fixtures/ui.js';
+import { enableDeveloperMode, getCommitURL, openFirstPost } from '../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -20,29 +20,23 @@ const POST_PATH = 'content/posts/first-post.md';
 const FIRST_POST = '---\ntitle: First Post\n---\n\nHello, world!\n';
 
 /**
- * Open the History panel of the first post and get the URL its first commit opens.
+ * Open the first post and get the URL the first commit in its history opens.
  * @param {Page} page Page.
  * @param {string} hostPattern Glob of the hosting site, to answer the page it opens.
  * @returns {Promise<string>} URL.
  */
-const getCommitURL = async (page, hostPattern) => {
+const getFirstCommitURL = async (page, hostPattern) => {
   await openFirstPost(page);
   await page
     .getByRole('radiogroup', { name: 'Sidebar Panels' })
     .getByRole('radio', { name: 'History' })
     .click();
-  await page.context().route(hostPattern, (route) => route.fulfill({ body: '' }));
 
-  const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.getByRole('group', { name: 'History', exact: true }).getByRole('link').first().click(),
-  ]);
-
-  const url = popup.url();
-
-  await popup.close();
-
-  return url;
+  return getCommitURL(
+    page,
+    page.getByRole('group', { name: 'History', exact: true }).getByRole('listitem').first(),
+    hostPattern,
+  );
 };
 
 /**
@@ -127,9 +121,10 @@ test.describe('GitHub Enterprise Server', () => {
   });
 
   test('links a commit to the instance', async ({ cms, github, page }) => {
+    await enableDeveloperMode(page);
     await cms.open();
 
-    expect(await getCommitURL(page, 'https://github.example.com/sveltia/**')).toBe(
+    expect(await getFirstCommitURL(page, 'https://github.example.com/sveltia/**')).toBe(
       `https://github.example.com/sveltia/e2e-site/commit/${github.head.oid}`,
     );
   });
@@ -194,9 +189,10 @@ test.describe('self-managed GitLab', () => {
   });
 
   test('links a commit to the instance', async ({ cms, gitlab, page }) => {
+    await enableDeveloperMode(page);
     await cms.open();
 
-    expect(await getCommitURL(page, 'https://gitlab.example.com/sveltia/**')).toBe(
+    expect(await getFirstCommitURL(page, 'https://gitlab.example.com/sveltia/**')).toBe(
       `https://gitlab.example.com/sveltia/e2e-site/-/commit/${gitlab.head.oid}`,
     );
   });
@@ -338,9 +334,10 @@ test.describe('self-hosted Gitea or Forgejo under a subpath', () => {
   });
 
   test('links a commit to the instance, under its subpath', async ({ cms, gitea, page }) => {
+    await enableDeveloperMode(page);
     await cms.open();
 
-    expect(await getCommitURL(page, 'https://code.example.com/git/sveltia/**')).toBe(
+    expect(await getFirstCommitURL(page, 'https://code.example.com/git/sveltia/**')).toBe(
       `https://code.example.com/git/sveltia/e2e-site/commit/${gitea.head.oid}`,
     );
   });

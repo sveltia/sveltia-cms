@@ -47,7 +47,7 @@ export const SUPPORTED_IMAGE_TYPES_WITH_HEIC = [...SUPPORTED_IMAGE_TYPES, ...HEI
  * Display labels of the supported image formats.
  * @type {Record<RasterImageFormat | VectorImageFormat, string>}
  */
-const IMAGE_FORMAT_LABELS = {
+export const IMAGE_FORMAT_LABELS = {
   avif: 'AVIF',
   gif: 'GIF',
   heic: 'HEIC',
@@ -77,3 +77,9 @@ export const getAcceptedImageFormatLabels = (accept) => {
 
 /** @type {RasterImageConversionFormat[]} */
 export const RASTER_IMAGE_CONVERSION_FORMATS = ['webp'];
+
+/**
+ * Quality a JPEG or WebP image edited or created in the CMS is saved with. It’s higher than the
+ * default of the image transformations, as the file may be transformed afterwards.
+ */
+export const EDITED_IMAGE_QUALITY = 92;

@@ -1,4 +1,5 @@
 import { createInlineMatcher } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
+import { isWithinLiteralBlock } from '$lib/services/contents/fields/rich-text/components/literal-blocks';
 import { getPropsFromMatch } from '$lib/services/contents/fields/rich-text/components/props';
 import {
   isInlineComponentDef,
@@ -36,7 +37,15 @@ import { getRegex } from '$lib/services/utils/regex';
  * @see https://github.com/facebook/lexical/blob/main/packages/lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts#L117-L224
  */
 export const createTransformer = ({ componentDef, CustomNode }) => {
-  const { id: componentName, pattern, toBlock, inlinePattern } = componentDef;
+  const {
+    id: componentName,
+    pattern,
+    toBlock,
+    inlinePattern,
+    writeWithSource,
+    divider,
+  } = componentDef;
+
   // Neither global nor sticky, so `lastIndex` isn’t carried over from one match to the next
   const nonGlobalPattern = /** @type {RegExp} */ (getRegex(pattern));
   /**
@@ -47,13 +56,35 @@ export const createTransformer = ({ componentDef, CustomNode }) => {
   const isCustomNode = (node) => node instanceof CustomNode && node.getType() === componentName;
 
   /**
+   * Create a node for an instance found in the document. A component written as a tag keeps its
+   * source, as there is more than one way to write it, e.g. with another attribute order or
+   * quotes.
+   * @param {Record<string, any>} props Field values.
+   * @param {RegExpMatchArray} match Match.
+   * @returns {any} Node.
+   */
+  const createNode = (props, match) => {
+    const node = new CustomNode(props);
+
+    if (writeWithSource) {
+      [, node.__source] = match;
+    }
+
+    return node;
+  };
+
+  /**
    * Convert the given node to Markdown.
    * @param {LexicalNode} node Node.
    * @returns {string | null} Markdown string.
    */
   const exportNode = (node) => {
     if (isCustomNode(node)) {
-      return toBlock(normalizeProps(/** @type {any} */ (node).__props ?? {}));
+      const { __props: props, __source: source } = /** @type {any} */ (node);
+      const values = normalizeProps(props ?? {});
+
+      // Only a component written as a tag has a source
+      return source && writeWithSource ? writeWithSource(values, source) : toBlock(values);
     }
 
     return null;
@@ -88,6 +119,11 @@ export const createTransformer = ({ componentDef, CustomNode }) => {
           return null;
         }
 
+        // A divider within code or HTML is part of it, and taking it out would change the block
+        if (divider && isWithinLiteralBlock(lines, startLineIndex)) {
+          return null;
+        }
+
         if (!matchArray) {
           // this should not happen
           return [false, endLineIndex];
@@ -100,7 +136,7 @@ export const createTransformer = ({ componentDef, CustomNode }) => {
           return null;
         }
 
-        rootNode.append(new CustomNode(props));
+        rootNode.append(createNode(props, matchArray));
 
         return [true, endLineIndex];
       },
@@ -128,7 +164,7 @@ export const createTransformer = ({ componentDef, CustomNode }) => {
 
       // `fromBlock` has thrown, so leave the text as is
       if (props) {
-        textNode.replace(new CustomNode(props));
+        textNode.replace(createNode(props, matchArray));
       }
     },
     export: exportNode,

@@ -227,6 +227,7 @@ describe('Image Transform Functions', () => {
         this.height = height;
         this.getContext = vi.fn(() => ({
           drawImage: vi.fn(),
+          fillRect: vi.fn(),
         }));
       }
     }
@@ -375,6 +376,70 @@ describe('Image Transform Functions', () => {
     expect(result.naturalHeight).toBe(600);
   });
 
+  test('transformImage should report the part of the image that’s kept', async () => {
+    const blob = new Blob(['image data'], { type: 'image/png' });
+    const { resizeCanvas } = await import('$lib/services/utils/media/image/resize');
+    const { transformImage } = await import('./transform.js');
+    const onCrop = vi.fn();
+    const size = { width: 800, height: 600 };
+
+    // Cropped to a square of half the height
+    vi.mocked(resizeCanvas).mockReturnValue({
+      scale: 0.5,
+      width: 300,
+      height: 300,
+      area: [-50, 0, 400, 300],
+    });
+    await transformImage(blob, { fit: 'cover', onCrop });
+    expect(onCrop).toHaveBeenCalledExactlyOnceWith({
+      size,
+      region: { x: 0, y: 0, width: 600, height: 600, angle: 0 },
+    });
+
+    // Padded at the top and bottom
+    vi.mocked(resizeCanvas).mockReturnValue({
+      scale: 0.5,
+      width: 400,
+      height: 400,
+      area: [0, 50, 400, 300],
+    });
+    await transformImage(blob, { fit: 'pad', onCrop });
+    expect(onCrop).toHaveBeenLastCalledWith({
+      size,
+      region: { x: 0, y: 0, width: 800, height: 800, angle: 0 },
+    });
+
+    // Less than a pixel is dropped by rounding the size
+    vi.mocked(resizeCanvas).mockReturnValue({
+      scale: 0.5,
+      width: 400,
+      height: 300,
+      area: [0, -0.4, 400, 300.8],
+    });
+    await transformImage(blob, { fit: 'crop', onCrop });
+    expect(onCrop).toHaveBeenCalledTimes(2);
+  });
+
+  test('transformImage should not report the part kept if the export fails', async () => {
+    const { exportCanvasAsBlob } = await import('$lib/services/utils/media/image/encode');
+    const { resizeCanvas } = await import('$lib/services/utils/media/image/resize');
+    const { transformImage } = await import('./transform.js');
+    const onCrop = vi.fn();
+
+    vi.mocked(exportCanvasAsBlob).mockRejectedValueOnce(new Error('Failed to encode'));
+    vi.mocked(resizeCanvas).mockReturnValue({
+      scale: 0.5,
+      width: 300,
+      height: 300,
+      area: [-50, 0, 400, 300],
+    });
+
+    await expect(transformImage(new Blob([]), { fit: 'cover', onCrop })).rejects.toThrow(
+      'Failed to encode',
+    );
+    expect(onCrop).not.toHaveBeenCalled();
+  });
+
   test('transformImage should transform image using createImageBitmap path', async () => {
     const mockBlob = new Blob(['image data'], { type: 'image/png' });
     const mockResultBlob = new Blob(['transformed'], { type: 'image/png' });
@@ -383,10 +448,15 @@ describe('Image Transform Functions', () => {
     const { transformImage } = await import('./transform.js');
 
     vi.mocked(exportCanvasAsBlob).mockResolvedValue(mockResultBlob);
-    vi.mocked(resizeCanvas).mockReturnValue({ scale: 1, width: 800, height: 600 });
+    vi.mocked(resizeCanvas).mockReturnValue({
+      scale: 1,
+      width: 800,
+      height: 600,
+      area: [-10, 0, 820, 600],
+    });
 
     const { limitImageDecoding } = await import('$lib/services/utils/media/image/decode');
-    const result = await transformImage(mockBlob, { format: 'jpeg', quality: 90 });
+    const result = await transformImage(mockBlob, { format: 'jpeg', quality: 90, fit: 'cover' });
     const bitmap = await vi.mocked(global.createImageBitmap).mock.results[0].value;
 
     // The decoding waits for its turn among the other full-size decodes
@@ -394,7 +464,25 @@ describe('Image Transform Functions', () => {
     expect(global.createImageBitmap).toHaveBeenCalledWith(mockBlob);
     // The decoded pixels are released once drawn
     expect(bitmap.close).toHaveBeenCalledOnce();
-    expect(resizeCanvas).toHaveBeenCalled();
+    expect(resizeCanvas).toHaveBeenCalledWith(
+      expect.anything(),
+      { width: bitmap.width, height: bitmap.height },
+      { fit: 'cover', width: undefined, height: undefined },
+    );
+
+    const canvas = /** @type {any} */ (vi.mocked(exportCanvasAsBlob).mock.calls[0][0]);
+
+    // JPEG has no transparency, so there’s a white background
+    expect(canvas.getContext.mock.results[0].value.fillStyle).toBe('#fff');
+    expect(canvas.getContext.mock.results[0].value.fillRect).toHaveBeenCalledWith(-10, 0, 820, 600);
+    // The image is larger than the canvas, so it’s cropped
+    expect(canvas.getContext.mock.results[0].value.drawImage).toHaveBeenCalledWith(
+      bitmap,
+      -10,
+      0,
+      820,
+      600,
+    );
     expect(exportCanvasAsBlob).toHaveBeenCalledWith(expect.any(Object), {
       format: 'jpeg',
       quality: 90,
@@ -413,7 +501,12 @@ describe('Image Transform Functions', () => {
     // Make createImageBitmap fail for SVG
     vi.mocked(global.createImageBitmap).mockRejectedValue(new Error('SVG not supported'));
     vi.mocked(exportCanvasAsBlob).mockResolvedValue(mockResultBlob);
-    vi.mocked(resizeCanvas).mockReturnValue({ scale: 1, width: 800, height: 600 });
+    vi.mocked(resizeCanvas).mockReturnValue({
+      scale: 1,
+      width: 800,
+      height: 600,
+      area: [0, 0, 800, 600],
+    });
 
     const result = await transformImage(mockBlob);
 
@@ -440,7 +533,12 @@ describe('Image Transform Functions', () => {
     vi.mocked(sniffRasterImageFormat).mockResolvedValue('heic');
     vi.mocked(decodeHEIC).mockResolvedValue(/** @type {any} */ (mockImageData));
     vi.mocked(exportCanvasAsBlob).mockResolvedValue(mockResultBlob);
-    vi.mocked(resizeCanvas).mockReturnValue({ scale: 1, width: 4032, height: 3024 });
+    vi.mocked(resizeCanvas).mockReturnValue({
+      scale: 1,
+      width: 4032,
+      height: 3024,
+      area: [0, 0, 4032, 3024],
+    });
 
     const result = await transformImage(mockBlob, { format: 'webp' });
 
@@ -497,7 +595,12 @@ describe('Image Transform Functions', () => {
     // Make createImageBitmap fail to force createSource path
     vi.mocked(global.createImageBitmap).mockRejectedValue(new Error('Not supported'));
     vi.mocked(exportCanvasAsBlob).mockResolvedValue(mockResultBlob);
-    vi.mocked(resizeCanvas).mockReturnValue({ scale: 1, width: 1920, height: 1080 });
+    vi.mocked(resizeCanvas).mockReturnValue({
+      scale: 1,
+      width: 1920,
+      height: 1080,
+      area: [0, 0, 1920, 1080],
+    });
 
     const { limitImageDecoding } = await import('$lib/services/utils/media/image/decode');
     const result = await transformImage(mockBlob);

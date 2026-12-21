@@ -5,11 +5,13 @@ import { SvelteMap } from 'svelte/reactivity';
  * @import {
  * AppEventListener,
  * CustomFieldControl,
+ * CustomFieldDefault,
  * CustomFieldPreview,
  * CustomFieldSchema,
  * CustomFieldSummary,
  * CustomPreviewTemplate,
  * CustomEditorComponentDefinition,
+ * EditorSyntax,
  * StringTransformer,
  * } from '$lib/types/public';
  */
@@ -34,7 +36,7 @@ export const customPageRegistry = new SvelteMap();
 /**
  * Custom field types registered using the `CMS.registerField` API.
  * @type {Map<string, { control: CustomFieldControl | string, preview?: CustomFieldPreview,
- * summary?: CustomFieldSummary, schema?: CustomFieldSchema }>}
+ * summary?: CustomFieldSummary, schema?: CustomFieldSchema, default?: CustomFieldDefault }>}
  * @see https://decapcms.org/docs/custom-widgets/#registerwidget
  * @see https://sveltiacms.app/docs/api/field-types
  */
@@ -47,6 +49,14 @@ export const customFieldTypeRegistry = new Map();
  * @see https://sveltiacms.app/docs/api/file-formats
  */
 export const customFileFormatRegistry = new Map();
+
+/**
+ * Syntaxes registered using the `CMS.registerEditorSyntax` API, which the rich text editor keeps
+ * intact. The name is the one given to the `format` option of a RichText field.
+ * @type {Map<string, EditorSyntax & { name: string }>}
+ * @see https://sveltiacms.app/docs/api/editor-syntaxes
+ */
+export const customEditorSyntaxRegistry = new Map();
 
 /**
  * Custom entry preview stylesheets registered with the `CMS.registerPreviewStyle` API, each with

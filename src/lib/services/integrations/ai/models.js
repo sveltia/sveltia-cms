@@ -4,7 +4,7 @@
  */
 
 /**
- * @import { AiModel } from '$lib/types/private';
+ * @import { AiImageModel, AiModel } from '$lib/types/private';
  */
 
 /**
@@ -52,9 +52,10 @@ const compareVersions = (a, b) => {
 /**
  * Find a model by its ID. If it’s not available anymore, e.g. it has been replaced by a newer
  * version, the newest model of the same family is returned instead.
- * @param {AiModel[]} models Models.
+ * @template {AiModel | AiImageModel} T
+ * @param {T[]} models Models.
  * @param {string | undefined} id Model ID.
- * @returns {AiModel | undefined} Model, if any.
+ * @returns {T | undefined} Model, if any.
  */
 export const findModel = (models, id) => {
   if (!id) {
@@ -78,3 +79,14 @@ export const findModel = (models, id) => {
     .filter((m) => m.family === family)
     .sort((a, b) => compareVersions(b.version, a.version))[0]?.model;
 };
+
+/**
+ * Find the saved model as {@link findModel} does, or else the default one, or else the first one.
+ * @template {AiModel | AiImageModel} T
+ * @param {T[]} models Models. At least one.
+ * @param {string | undefined} id ID of the saved model, if any.
+ * @param {string | undefined} defaultId ID of the default model, if any.
+ * @returns {T} Model.
+ */
+export const pickModel = (models, id, defaultId) =>
+  findModel(models, id) ?? models.find((model) => model.id === defaultId) ?? models[0];

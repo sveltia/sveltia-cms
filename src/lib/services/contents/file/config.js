@@ -10,8 +10,8 @@ import {
   EXTENSION_FORMAT_MAP,
   FORMAT_EXTENSION_MAP,
   FRONTMATTER_DELIMITER_MAP,
-  MARKDOWN_EXTENSIONS,
 } from '$lib/services/contents/file/constants';
+import { isMarkdownExtension } from '$lib/services/contents/file/extensions';
 import { getLocalePath } from '$lib/services/contents/i18n';
 import {
   getLocaleFolderPattern,
@@ -77,7 +77,7 @@ export const detectFileFormat = ({ extension, format }) => {
     return format; // supported or custom format
   }
 
-  if (MARKDOWN_EXTENSIONS.includes(extension)) {
+  if (isMarkdownExtension(extension)) {
     return 'frontmatter'; // auto detect
   }
 

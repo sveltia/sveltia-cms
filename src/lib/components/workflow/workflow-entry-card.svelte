@@ -13,6 +13,7 @@
   import EntryThumbnail from '$lib/components/contents/shared/entry-thumbnail.svelte';
   import DeployStatusBadge from '$lib/components/workflow/deploy-status-badge.svelte';
   import ExternalReviewButton from '$lib/components/workflow/external-review-button.svelte';
+  import { getAdditions } from '$lib/services/app/additions';
   import { goto } from '$lib/services/app/navigation';
   import { isReadonly } from '$lib/services/config/readonly';
   import { getCollection, getCollectionLabel } from '$lib/services/contents/collection';
@@ -54,6 +55,9 @@
     onDelete = undefined,
     onPublish = undefined,
   } = $props();
+
+  // Sveltia CMS Additions, which tells whether the entry is scheduled to be published
+  const additions = $derived(getAdditions());
 
   const { collectionName, fileName, status, pullRequest } = $derived(entry.workflow);
   const deletion = $derived(status === 'pending_deletion');
@@ -113,9 +117,7 @@
 a merged or read-only one, or one with no other stage to move to -->
 <div
   role="listitem"
-  class="card"
-  class:dragging
-  class:static={!movable}
+  class={['card', { dragging, static: !movable }]}
   draggable={!busy && movable}
   ondragstart={(/** @type {DragEvent} */ event) => {
     if (event.dataTransfer) {
@@ -165,6 +167,9 @@ a merged or read-only one, or one with no other stage to move to -->
         <span role="none" class="note">{_('workflow.deploying_deletion')}</span>
       {/if}
       <DeployStatusBadge state={deployState} />
+      {#if additions && !gone}
+        <additions.ScheduleBadge {entry} />
+      {/if}
     </div>
     <div role="none" class="actions">
       {#if collection && !gone}
@@ -227,10 +232,10 @@ a merged or read-only one, or one with no other stage to move to -->
     display: flex;
     flex-direction: column;
     gap: 4px;
-    border: 1px solid var(--sui-secondary-border-color);
-    border-radius: var(--sui-control-medium-border-radius);
+    border: 1px solid var(--sui-color-border-secondary);
+    border-radius: var(--sui-control-md-border-radius);
     padding: 8px 12px;
-    background-color: var(--sui-primary-background-color);
+    background-color: var(--sui-color-background);
     cursor: grab;
 
     &.dragging {
@@ -268,20 +273,20 @@ a merged or read-only one, or one with no other stage to move to -->
   }
 
   .collection {
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
   }
 
   .title {
-    font-size: var(--sui-font-size-default);
+    font-size: var(--sui-font-size-md);
     line-height: 1.4;
     overflow-wrap: anywhere;
   }
 
   .companions {
     margin: 0;
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
     overflow-wrap: anywhere;
   }
 
@@ -296,8 +301,8 @@ a merged or read-only one, or one with no other stage to move to -->
       align-items: center;
       gap: 6px;
       min-width: 0;
-      color: var(--sui-secondary-foreground-color);
-      font-size: var(--sui-font-size-small);
+      color: var(--sui-color-text-secondary);
+      font-size: var(--sui-font-size-sm);
     }
 
     /* Let a long user name truncate rather than push the date out of the card */

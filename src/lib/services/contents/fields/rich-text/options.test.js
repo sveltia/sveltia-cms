@@ -6,23 +6,22 @@ import {
   getAvailableComponentDefs,
   getEditorComponentDefs,
   getEditorComponentNames,
-  getRootFieldName,
   getStaleExtraValueKeys,
   getToolbarButtons,
+  getToolbarMenus,
   resolveAllowNestedComponents,
 } from '$lib/services/contents/fields/rich-text/options';
 
 vi.mock('$lib/services/config', () => ({ cmsConfig: { current: undefined } }));
-vi.mock('$lib/services/contents/fields/rich-text/components/definitions', async () => ({
-  getImageComponentId: (
-    await vi.importActual('$lib/services/contents/fields/rich-text/components/definitions')
-  ).getImageComponentId,
+vi.mock('$lib/services/contents/fields/rich-text/components/definitions', () => ({
+  getCustomComponentName: vi.fn((name) => (name === 'youtube' ? name : undefined)),
   getComponentDef: vi.fn((name) =>
     name === 'unknown' ? undefined : { id: name === 'youtube' ? 'x-youtube' : name, name },
   ),
 }));
 vi.mock('$lib/services/contents/fields/rich-text/components/utils', () => ({
   supportsHTML: vi.fn(({ id }) => id !== 'x-youtube'),
+  supportsSyntax: vi.fn(({ tag }, syntax) => !tag || syntax?.name === tag.syntax),
 }));
 
 /** @type {any} */
@@ -140,6 +139,91 @@ describe('getToolbarButtons()', () => {
   });
 });
 
+describe('getToolbarMenus()', () => {
+  test('returns no menus by default', () => {
+    expect(getToolbarMenus({ fieldConfig, componentNames: [] })).toEqual([]);
+  });
+
+  test('names the items as the editor knows them', () => {
+    const toolbarMenus = [
+      {
+        label: 'More',
+        icon: 'more',
+        items: [
+          'code',
+          'hr',
+          'table',
+          'image',
+          'youtube',
+          'code-block',
+          'horizontal-rule',
+          'unknown',
+        ],
+      },
+    ];
+
+    expect(
+      getToolbarMenus({
+        fieldConfig: { ...fieldConfig, toolbar_menus: toolbarMenus },
+        componentNames: ['linked-image', 'youtube'],
+      }),
+    ).toEqual([
+      {
+        label: 'More',
+        icon: 'more',
+        items: ['code', 'horizontal-rule', 'table', 'linked-image', 'x-youtube'],
+      },
+    ]);
+  });
+
+  test('keeps `math`, the Insert Equation button', () => {
+    expect(
+      getToolbarMenus({
+        fieldConfig: { ...fieldConfig, toolbar_menus: [{ label: 'More', items: ['math'] }] },
+        componentNames: [],
+      })[0].items,
+    ).toEqual(['math']);
+  });
+
+  test('keeps `image` when the image component is not enabled', () => {
+    expect(
+      getToolbarMenus({
+        fieldConfig: { ...fieldConfig, toolbar_menus: [{ label: 'More', items: ['image'] }] },
+        componentNames: [],
+      })[0].items,
+    ).toEqual(['image']);
+  });
+
+  test('ignores the incomplete parts of the option', () => {
+    /**
+     * Get the menus of a field with the given option.
+     * @param {any} menus The `toolbar_menus` option.
+     * @returns {ReturnType<typeof getToolbarMenus>} Menus.
+     */
+    const getMenus = (menus) =>
+      getToolbarMenus({
+        fieldConfig: { ...fieldConfig, toolbar_menus: menus },
+        componentNames: [],
+      });
+
+    expect(getMenus(null)).toEqual([]);
+    expect(getMenus([null, { label: 'More' }, { label: 'Less', items: null }])).toEqual([
+      { label: 'More', icon: undefined, items: [] },
+      { label: 'Less', icon: undefined, items: [] },
+    ]);
+  });
+
+  test('uses the field defaults', () => {
+    cmsConfig.current = /** @type {any} */ ({
+      field_defaults: { richtext: { toolbar_menus: [{ label: 'More', items: ['bold'] }] } },
+    });
+
+    expect(getToolbarMenus({ fieldConfig, componentNames: [] })).toEqual([
+      { label: 'More', icon: undefined, items: ['bold'] },
+    ]);
+  });
+});
+
 describe('resolveAllowNestedComponents()', () => {
   test('uses the field option, the field defaults, then `true`', () => {
     expect(resolveAllowNestedComponents({ ...fieldConfig, allow_nested_components: false })).toBe(
@@ -150,13 +234,6 @@ describe('resolveAllowNestedComponents()', () => {
       field_defaults: { richtext: { allow_nested_components: 'exclude_self' } },
     });
     expect(resolveAllowNestedComponents(fieldConfig)).toBe('exclude_self');
-  });
-});
-
-describe('getRootFieldName()', () => {
-  test('extracts the root field name', () => {
-    expect(getRootFieldName('body:c55:content')).toBe('body');
-    expect(getRootFieldName('body')).toBe('body');
   });
 });
 

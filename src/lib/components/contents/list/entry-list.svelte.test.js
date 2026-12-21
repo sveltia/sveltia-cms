@@ -1,12 +1,15 @@
 import { flushSync } from 'svelte';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { OTHER_GROUP_NAME } from '$lib/services/common/view';
+import { cmsConfigVersion } from '$lib/services/config';
 import { getCollection, selectedCollection } from '$lib/services/contents/collection';
 import { setBulkEditMode, setReorderMode } from '$lib/services/contents/collection/view';
 import { currentView, entryListSettings } from '$lib/services/contents/collection/view/settings';
+import { backupToastState } from '$lib/services/contents/draft/backup';
+import { deleteBackup, getBackups } from '$lib/services/contents/draft/backup/storage';
 import { retainDeployPolling } from '$lib/services/deployments/poll';
 import { env } from '$lib/services/user/env.svelte';
 import { allUnpublishedEntries } from '$lib/services/workflow';
@@ -19,6 +22,11 @@ const { mockReleaseDeployPolling } = vi.hoisted(() => ({ mockReleaseDeployPollin
 
 vi.mock('$lib/services/deployments/poll', () => ({
   retainDeployPolling: vi.fn(() => mockReleaseDeployPolling),
+}));
+vi.mock('$lib/services/contents/draft/backup/storage', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getBackups: vi.fn(async () => []),
+  deleteBackup: vi.fn(),
 }));
 
 /**
@@ -52,6 +60,20 @@ const NOTES = {
 };
 
 /**
+ * Configuration of a collection whose table view has fields alone, without the summary.
+ */
+const EVENTS = {
+  name: 'events',
+  label: 'Events',
+  folder: 'content/events',
+  summary_fields: ['title', 'place'],
+  fields: [
+    { name: 'title', label: 'Title', widget: 'string' },
+    { name: 'place', label: 'Place', widget: 'string' },
+  ],
+};
+
+/**
  * Configuration of a collection whose groups start collapsed.
  */
 const PHOTOS = {
@@ -70,7 +92,12 @@ const PHOTOS = {
  */
 const initConfig = async () => {
   await initTestConfig({
-    collections: [structuredClone(POSTS), structuredClone(NOTES), structuredClone(PHOTOS)],
+    collections: [
+      structuredClone(POSTS),
+      structuredClone(NOTES),
+      structuredClone(PHOTOS),
+      structuredClone(EVENTS),
+    ],
   });
 };
 
@@ -93,6 +120,7 @@ describe('EntryList', () => {
     env.isLargeScreen = true;
     forkedRepository.current = undefined;
     selectedCollection.current = undefined;
+    vi.mocked(getBackups).mockResolvedValue([]);
     allUnpublishedEntries.current = [];
     setReorderMode(false);
     setBulkEditMode(false);
@@ -621,6 +649,183 @@ describe('EntryList', () => {
     await two.click();
     await expect.element(two).toHaveAttribute('aria-expanded', 'false');
     expect(currentView.current.expandedGroups).toEqual({ '["case"]': ['one'] });
+  });
+
+  describe('drafts only kept in this browser', () => {
+    /**
+     * Store the backup of a new entry and one of edits to an existing entry.
+     */
+    const storeBackups = () => {
+      const base = { collectionName: 'posts', cmsConfigVersion: cmsConfigVersion.current };
+
+      vi.mocked(getBackups).mockResolvedValue(
+        /** @type {any} */ ([
+          {
+            ...base,
+            slug: '?_draft=abc',
+            timestamp: new Date(2026, 11, 2),
+            currentValues: { _default: { title: 'Summer Trip' } },
+          },
+          {
+            ...base,
+            slug: 'hello',
+            timestamp: new Date(2026, 11, 1),
+            currentValues: { _default: { title: 'Hello Again' } },
+          },
+        ]),
+      );
+      setEntries([createMockEntry({ slug: 'hello', content: { _default: { title: 'Hello' } } })]);
+    };
+
+    const grid = page.getByRole('grid', { name: 'Entries' });
+    const drafts = grid.getByRole('rowgroup', { name: 'Unsaved Drafts' });
+
+    test('lists them above the entries, and opens one', async () => {
+      storeBackups();
+      selectCollection();
+
+      await render(EntryList, {});
+
+      const trip = drafts.getByRole('row', { name: 'Summer Trip' });
+
+      await expect.element(trip).toHaveAttribute('aria-rowindex', '1');
+      await expect
+        .element(drafts.getByRole('row', { name: 'Hello Again' }))
+        .toHaveAttribute('aria-rowindex', '2');
+      await expect
+        .element(
+          grid
+            .getByRole('rowgroup', { name: 'Saved Entries' })
+            .getByRole('row', { name: 'Hello', exact: true }),
+        )
+        .toHaveAttribute('aria-rowindex', '3');
+      await expect.element(grid).toHaveAttribute('aria-rowcount', '3');
+      await expect.element(trip).toMatchTextContent(/^\s*Summer Trip\s+Not Saved/);
+      // Only the entries in the repository can be selected
+      expect(drafts.getByRole('checkbox').elements()).toHaveLength(0);
+
+      await trip.click();
+      await expect.poll(() => window.location.hash).toBe('#/collections/posts/new');
+      expect(window.history.state).toMatchObject({ draftId: 'abc' });
+    });
+
+    test('leaves the other columns of the table view empty', async () => {
+      storeBackups();
+      env.isSmallScreen = false;
+      selectCollection({ type: 'table' });
+
+      await render(EntryList, {});
+
+      const trip = drafts.getByRole('row', { name: 'Summer Trip' });
+
+      await expect.element(trip).toHaveAttribute('aria-rowindex', '2');
+      await expect
+        .element(/** @type {any} */ (trip.element().querySelector('[data-key="category"]')))
+        .toHaveTextContent('');
+    });
+
+    test('shows the title in the first column of a table without the summary', async () => {
+      vi.mocked(getBackups).mockResolvedValue(
+        /** @type {any} */ ([
+          {
+            collectionName: 'events',
+            slug: '?_draft=abc',
+            timestamp: new Date(),
+            currentValues: { _default: { title: 'Summer Trip' } },
+          },
+        ]),
+      );
+      setEntries([]);
+      entryListSettings.current = { events: { type: 'table' } };
+      selectedCollection.current = getCollection('events');
+
+      await render(EntryList, {});
+      await expect
+        .element(drafts.getByRole('row', { name: 'Summer Trip' }).getByText('Summer Trip'))
+        .toBeVisible();
+    });
+
+    test('leaves out the cells of a small screen and a collection without thumbnails', async () => {
+      env.isSmallScreen = true;
+      vi.mocked(getBackups).mockResolvedValue(
+        /** @type {any} */ ([
+          {
+            collectionName: 'notes',
+            cmsConfigVersion: cmsConfigVersion.current,
+            slug: '?_draft=abc',
+            timestamp: new Date(),
+            currentValues: {},
+          },
+        ]),
+      );
+      setEntries([]);
+      selectedCollection.current = getCollection('notes');
+
+      await render(EntryList, {});
+
+      // A draft is listed even if there’s no entry yet
+      const untitled = drafts.getByRole('row', { name: 'Untitled' });
+
+      await expect.element(untitled).toBeVisible();
+      expect(untitled.element().querySelector('.checkbox, .image')).toBeNull();
+    });
+
+    test('discards one with the keyboard, after asking', async () => {
+      storeBackups();
+      selectCollection();
+
+      await render(EntryList, {});
+
+      const button = drafts.getByRole('button', {
+        name: 'Discard Draft “\u2068Summer Trip\u2069”',
+      });
+
+      await expect.element(button).toBeVisible();
+      /** @type {HTMLElement} */ (button.element()).focus();
+      // Moving to another row isn’t held back
+      await userEvent.keyboard('{Shift}');
+      await userEvent.keyboard('{Enter}');
+
+      const dialog = page.getByRole('alertdialog', { name: 'Discard Draft' });
+
+      await expect.element(dialog).toMatchTextContent(/“\u2068Summer Trip\u2069”/);
+      // The row isn’t opened
+      expect(window.location.hash).toBe('#/collections/posts');
+
+      await dialog.getByRole('button', { name: 'Discard' }).click();
+      await expect
+        .poll(() => vi.mocked(deleteBackup).mock.calls)
+        .toEqual([['posts', '?_draft=abc']]);
+      await expect.poll(() => backupToastState.current.deleted).toBe(true);
+    });
+
+    test('tells when the filter leaves no entry besides them', async () => {
+      storeBackups();
+      selectCollection({ type: 'list', filters: [{ field: 'title', pattern: 'nothing' }] });
+
+      await render(EntryList, {});
+
+      const message = grid.getByRole('columnheader', { name: 'No entries found.' });
+
+      await expect.element(drafts.getByRole('row', { name: 'Summer Trip' })).toBeVisible();
+      await expect.element(message).toBeVisible();
+
+      // Not for a collection without any entry, which has nothing to filter
+      setEntries([]);
+      await expect.element(message).not.toBeInTheDocument();
+      await expect.element(drafts.getByRole('row', { name: 'Summer Trip' })).toBeVisible();
+    });
+
+    test('hides them while the entries are edited in bulk', async () => {
+      storeBackups();
+      selectCollection();
+
+      await render(EntryList, {});
+      await expect.element(drafts).toBeInTheDocument();
+
+      setBulkEditMode(true);
+      await expect.element(drafts).not.toBeInTheDocument();
+    });
   });
 
   test('offers to create an entry when there is none', async () => {

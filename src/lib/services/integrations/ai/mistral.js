@@ -14,18 +14,21 @@ const modelOptions = { temperature: 0.3 };
  * Models, from the smallest to the largest.
  * @type {AiModel[]}
  * @see https://docs.mistral.ai/inference/conversations/reasoning
+ * @see https://docs.mistral.ai/capabilities/vision/
  */
 const models = [
   {
     id: 'mistral-small-latest',
     name: 'Mistral Small 4',
     supportsReasoningEffort: ['none', 'high'],
+    vision: true,
     modelOptions,
   },
   {
     id: 'mistral-large-4-0',
     name: 'Mistral Large 4',
     supportsReasoningEffort: ['low', 'medium', 'high'],
+    vision: true,
     modelOptions,
   },
 ];

@@ -7,6 +7,7 @@
   import MetadataSections from '$lib/components/assets/list/internal/metadata-sections.svelte';
   import UsedEntries from '$lib/components/assets/list/used-entries.svelte';
   import AssetPreview from '$lib/components/assets/shared/asset-preview.svelte';
+  import ErrorBoundary from '$lib/components/common/error-boundary.svelte';
   import LeafletMap from '$lib/components/common/leaflet-map.svelte';
   import { createAssetDetailsState } from '$lib/services/assets/details-state.svelte';
   import { isMediaKind, isPDF } from '$lib/services/assets/kinds';
@@ -103,7 +104,9 @@
   {#if coordinates}
     <section>
       <h4>{_('location')}</h4>
-      <LeafletMap {coordinates} />
+      <ErrorBoundary>
+        <LeafletMap {coordinates} />
+      </ErrorBoundary>
     </section>
   {/if}
   <MetadataSections {asset} />

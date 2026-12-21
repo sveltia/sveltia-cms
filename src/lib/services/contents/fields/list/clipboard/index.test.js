@@ -2,6 +2,8 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { expandImageField } from '$lib/services/config/image-fields';
+
 /**
  * @import { ComplexListField } from '$lib/types/public';
  */
@@ -451,6 +453,22 @@ describe('conformItemToLocales()', () => {
 
   test('takes a single value from an item with another subfield name', () => {
     expect(conform({ values: { en: { label: 'a' } } })?.conformed[0].value).toEqual({ tag: 'a' });
+  });
+
+  test('takes an image copied from a field that holds a string', () => {
+    const fields = [expandImageField({ name: 'photo', widget: 'image', fields: ['src', 'alt'] })];
+
+    const result = conformItemToLocales({
+      draft,
+      valueStoreKey: 'currentValues',
+      data: createData({ values: { en: { photo: '/a.jpg' } } }),
+      fieldConfig: /** @type {ComplexListField} */ ({ name: 'photos', widget: 'list', fields }),
+      fields,
+      inEditorComponent: false,
+    });
+
+    expect(result?.conformed[0].value).toEqual({ photo: { src: '/a.jpg', alt: '' } });
+    expect(result?.droppedCount).toBe(0);
   });
 
   test('counts the values left out once, and rejects an item none of whose values fit', () => {

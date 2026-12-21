@@ -39,7 +39,7 @@
       inset: auto var(--field-editor-padding) 0 var(--field-editor-padding);
       overflow: hidden;
       height: 1px;
-      background-color: var(--sui-tertiary-background-color);
+      background-color: var(--sui-color-background-tertiary);
       content: '';
     }
 
@@ -53,13 +53,13 @@
         display: flex;
         align-items: center;
         margin: 0 -8px 8px;
-        height: var(--sui-button-small-height);
+        height: var(--sui-button-sm-height);
 
         h4 {
           margin-inline: var(--sui-focus-ring-width) 0;
-          font-size: var(--sui-font-size-small);
+          font-size: var(--sui-font-size-sm);
           font-weight: var(--sui-font-weight-bold);
-          color: var(--sui-secondary-foreground-color);
+          color: var(--sui-color-text-secondary);
         }
       }
 

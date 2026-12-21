@@ -139,6 +139,16 @@ loading_cms_config: טוען את הגדרות המערכת…
 loading_site_data: טוען את נתוני האתר…
 loading_site_data_error: אירעה שגיאה בטעינת נתוני האתר.
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: אין חיבור לאינטרנט. בדקו את החיבור שלכם.
+  # The browser is online, but the server didn’t answer
+  unreachable: לא ניתן היה להתחבר לשרת. בדקו את החיבור לאינטרנט.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: אפשרויות התחברות אחרות
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -264,20 +274,46 @@ additions:
   change_password: שינוי סיסמה
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: מחוברים כ-{$name} ({$role})
+  # {$service} is the Git host, e.g. Gitea
+  link_account: קישור חשבון {$service}
+  link_account_error: לא ניתן היה לקשר את חשבון {$service}
   current_password: הסיסמה הנוכחית
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: שם המשתמש והסיסמה מולאו מתוך קישור. התחברו רק אם „{$username}” הוא שם המשתמש שלכם.
   change_password_description: תישארו מחוברים כאן, ותנותקו במכשירים האחרים שלכם.
   password_changed: הסיסמה שלכם שונתה.
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: שליחת קישור התחברות בדוא״ל
+    title: התחברות באמצעות קישור
+    description: הזינו את שם המשתמש או את כתובת הדוא״ל שלכם, וקישור להתחברות יישלח לדוא״ל שלכם.
+    login: שם משתמש או דוא״ל
+    send: שליחת קישור
+    # {$login} is the username or email address the user entered
+    sent: אם לחשבון „{$login}” יש כתובת דוא״ל, נשלח אליה קישור להתחברות. פתחו את הקישור בדפדפן הזה, או הזינו כאן את הקוד מהדוא״ל, בתוך 15 דקות.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: הקוד מהדוא״ל
+    send_again: שליחה חוזרת
+    back: חזרה להתחברות
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: התחברות באמצעות סיסמה
+    email: דוא״ל
+    email_description: הזינו את כתובת הדוא״ל שלכם, וקישור להתחברות יישלח אליה.
+    other_browser: קישור ההתחברות הזה אינו פועל כאן. פתחו אותו בדפדפן שבו ביקשתם אותו, או הזינו שם את הקוד מהדוא״ל. אפשר גם לבקש קישור חדש.
+    code_expired: הקוד הזה כבר אינו תקף, מפני שתוקפו פג, שכבר נעשה בו שימוש או שהוזן באופן שגוי יותר מדי פעמים. בקשו קישור חדש.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: פרופיל
     profile_description: השם שלכם מוצג למשתמשים אחרים במערכת, למשל בנעילות של פריטים ובתגובות, וגם ב-commits שלכם.
     username_description: לא ניתן לשנות את שם המשתמש שלכם.
     email: דוא״ל
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: הכתובת משמשת ב-commits שאתם יוצרים, כדי ש-{$service} יוכל לקשר אותם לחשבון שלכם. בלעדיה נעשה שימוש בכתובת מציין מקום. רק מנהל יכול לשנות אותה.
     change_name: שינוי שם
     name_changed: השם שלכם שונה.
     password: סיסמה
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: החשבון שלכם מתחבר באמצעות {$service} בלבד, ולכן אין לו סיסמה לשינוי. מנהל יכול לתת לכם סיסמה על ידי איפוס הסיסמה שלכם.
   setup:
     use_admin_secret: שימוש בסוד הניהול
     title: הגדרת Sveltia CMS Additions
@@ -297,6 +333,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: מחובר למאגר „{$repo}” באמצעות ה-GitHub App „{$app}”.
     connect_github: התחברות ל-GitHub
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: חברו את האתר הזה למאגר „{$repo}” ב-{$service} באמצעות שני חשבונות בוט שיש להם גישה למאגר הזה בלבד, כשותפים. לאחד יש הרשאת כתיבה, עבור עורכים ומנהלים, ולאחר הרשאת קריאה, עבור צופים. אף אחד מהם אינו יכול להשתמש באימות דו-שלבי.
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: מחובר למאגר „{$repo}” בכתובת {$url} באמצעות חשבונות הבוט „{$editor}” ו-„{$viewer}”.
+    instance_url: כתובת המופע
+    repository: מאגר
+    editor_bot: בוט העורכים
+    viewer_bot: בוט הצופים
+    bot_username: שם משתמש
+    bot_password: סיסמה
+    oauth_title: יישום OAuth (רשות)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: כדי לאפשר לבעלי חשבון ב-{$service} להתחבר באמצעותו, צרו שם יישום OAuth עם כתובת ההפניה {$url}, והזינו את מזהה הלקוח והסוד שלו.
+    oauth_client_id: מזהה לקוח
+    oauth_client_secret: סוד לקוח
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: התחברות ל-{$service}
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: חברו את האתר הזה לפרויקט „{$repo}” ב-GitLab באמצעות שני אסימונים, שכל אחד מהם הוא אסימון גישה לפרויקט או אסימון גישה אישי של חשבון שירות. אסימון העורכים, עבור עורכים ומנהלים, צריך את התפקיד Developer ואת ההרשאה `api`. אסימון הצופים, עבור צופים, צריך את התפקיד Reporter ואת ההרשאות `read_api` ו-`self_rotate`. השירות מחליף את שני האסימונים בעצמו.
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: מחובר לפרויקט „{$repo}” בכתובת {$url}.
+    project: פרויקט
+    editor_token: אסימון העורכים
+    viewer_token: אסימון הצופים
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: כדי לאפשר לבעלי חשבון GitLab להתחבר באמצעותו, צרו שם יישום OAuth עם ההרשאות `api` ו-`read_user` וכתובת ההפניה {$url}, והזינו את מזהה היישום והסוד שלו.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: שלב {$step} מתוך {$total}
     admin_exists: קיים חשבון מנהל.
@@ -356,12 +418,20 @@ additions:
     name: שם
     username_description: לא ניתן לשנות שם משתמש לאחר שהמשתמש נוסף.
     email_optional: דוא״ל (רשות)
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: הכתובת משמשת ב-commits שהאדם הזה יוצר, כדי ש-{$service} יוכל לקשר אותם לחשבון שלו. בלעדיה נעשה שימוש בכתובת מציין מקום.
     role: תפקיד
     status: סטטוס
     last_sign_in: התחברות אחרונה
     sign_in_column: התחברות
     methods:
       password: סיסמה
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: קישור בדוא״ל
+      # Shown for a user who has no way to sign in
+      none: ללא
     actions: פעולות
     you: (אתם)
     never: אף פעם
@@ -422,14 +492,75 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: גרסה {$latest} של Sveltia CMS Additions זמינה. אתם משתמשים בגרסה {$current}.
     release_notes: מה חדש
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: שם משתמש ב-{$service} (רשות)
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: כשיש שם משתמש ב-{$service}, המשתמש מתחבר עם אותו חשבון {$service} במקום עם סיסמה.
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: '{$name} יכול להתחבר רק באמצעות {$service}, ולכן לא ניתן להסיר את שם המשתמש שלו ב-{$service}. אפסו קודם את הסיסמה שלו כדי לתת לו סיסמה להתחברות.'
+    email_only: התחברות באמצעות קישור שנשלח בדוא״ל
+    email_only_description: המשתמש מזין את כתובת הדוא״ל שלו בעמוד ההתחברות ומקבל קישור, בלי סיסמה זמנית. אפשר לתת לו סיסמה בהמשך באמצעות „איפוס סיסמה”.
     adopt: אימוץ החשבון
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: לאפשר התחברות באמצעות {$service}
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: המשתמשים מתחברים עם חשבון ה-{$service} שלהם ומקבלים אסימון {$service} משלהם, כך שהשינויים שלהם נרשמים בשמם. מנהל מוסיף אותם קודם, עם שם המשתמש שלהם ב-{$service}, אלא אם כלל הרשמה חל עליהם.
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ משתמש אחד יכול להתחבר רק באמצעות {$service}, ולאחר הכיבוי לא יוכל להתחבר עד שתאפסו את הסיסמה שלו. }}
+          two {{ שני משתמשים יכולים להתחבר רק באמצעות {$service}, ולאחר הכיבוי לא יוכלו להתחבר עד שתאפסו את הסיסמאות שלהם. }}
+          *   {{ {$count} משתמשים יכולים להתחבר רק באמצעות {$service}, ולאחר הכיבוי לא יוכלו להתחבר עד שתאפסו את הסיסמאות שלהם. }}
+      email: לאפשר התחברות באמצעות קישור שנשלח בדוא״ל
+      email_description: המשתמשים מזינים את שם המשתמש או את כתובת הדוא״ל שלהם, ומקבלים קישור שמחבר אותם בתוך 15 דקות, באותו דפדפן. הוא נשלח רק למשתמשים שיש להם כתובת דוא״ל, ולא למי שיש להם סיסמה זמנית.
+      email_unavailable: Sveltia CMS Additions עדיין אינו יכול לשלוח דוא״ל. ב-Cloudflare, צרפו דומיין ל-Email Service והוסיפו ל-Worker קישור `send_email` בשם `EMAIL`.
+      email_page_unsaved: קישורי התחברות מובילים רק לעמוד מערכת שהגדרות ההתחברות נשמרו ממנו, אחד לכל דומיין. שמרו אותן כאן כדי לאפשר לקישורים להוביל לעמוד הזה.
+      email_only_page: להציג בעמוד ההתחברות רק את הקישור בדוא״ל
+      email_only_page_description: לאתר שבו כולם מתחברים בדוא״ל. עמוד ההתחברות מבקש רק כתובת דוא״ל, ומתחתיה קישור לטופס הסיסמה עבור מנהלים.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ משתמש אחד יכול להתחבר רק באמצעות קישור שנשלח בדוא״ל, ולאחר הכיבוי לא יוכל להתחבר עד שתאפסו את הסיסמה שלו. }}
+          two {{ שני משתמשים יכולים להתחבר רק באמצעות קישור שנשלח בדוא״ל, ולאחר הכיבוי לא יוכלו להתחבר עד שתאפסו את הסיסמאות שלהם. }}
+          *   {{ {$count} משתמשים יכולים להתחבר רק באמצעות קישור שנשלח בדוא״ל, ולאחר הכיבוי לא יוכלו להתחבר עד שתאפסו את הסיסמאות שלהם. }}
+      email_sender: כתובת השולח
+      email_sender_description: הודעות הדוא״ל נשלחות מהכתובת הזו, שחייבת להיות בדומיין שהוגדר לשליחת דוא״ל.
+      email_sender_name: שם השולח (רשות)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: שליחת דוא״ל באמצעות
+      email_api_key: מפתח API
+      email_api_key_description: מפתח API של Resend עם הרשאת שליחה, או אסימון שרת של Postmark. הוא מוצפן ולא יוצג שוב.
+      email_api_key_saved: מפתח API שמור. הזינו מפתח חדש רק כדי להחליף אותו.
+      email_unavailable_providers: Sveltia CMS Additions עדיין אינו יכול לשלוח דוא״ל דרך Cloudflare Email Service. צרפו דומיין ל-Email Service והוסיפו ל-Worker קישור `send_email` בשם `EMAIL`, או בחרו ב-Resend או ב-Postmark והזינו את מפתח ה-API שלהם.
+      send_test_email: שליחת דוא״ל בדיקה
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: דוא״ל בדיקה נשלח אל {$email}.
+      test_email_unsaved: שמרו את הגדרות ההתחברות לפני שליחת דוא״ל בדיקה.
       rules: כללי הרשמה
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: חברים בארגון {$service} שתזינו יכולים להתחבר בלי שיתווספו קודם. החשבון שלהם מקבל את התפקיד שתבחרו, ומושבת אם יעזבו את הארגון, אלא אם תאמצו אותו.
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: ארגון {$service}
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: חברים בקבוצת {$service} שתזינו יכולים להתחבר בלי שיתווספו קודם. החשבון שלהם מקבל את התפקיד שתבחרו, ומושבת אם יעזבו את הקבוצה, אלא אם תאמצו אותו.
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: קבוצת {$service}
       add_rule: הוספת כלל
       # {$org} is the name of an organization on the Git host
       remove_rule: הסרת הכלל עבור {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: הסרת הכלל
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: רק חברים שחברותם בארגון הזה ציבורית יכולים להירשם באמצעות הכלל הזה, מפני שבוט העורכים אינו חבר בו. הוסיפו את הבוט לארגון כדי לאפשר לכל החברים להיכנס.
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: איש אינו יכול להירשם באמצעות הכלל הזה, מפני ש-Sveltia CMS Additions אינו יכול לראות מי שייך אליו ב-{$service}.
       save: שמירת הגדרות ההתחברות
       saved: הגדרות ההתחברות נשמרו.
     domains_tab: דומיינים
@@ -452,6 +583,9 @@ additions:
       branch_bypassed: ערכות כללים מגנות על הענף „{$branch}”, אבל האפליקציה יכולה לעקוף אותן, כך שעורכים עדיין יוכלו לבצע בו force push או למחוק אותו. הסירו את האפליקציה מרשימות העקיפה של ערכות הכללים האלה.
       branch_unprotected: אף ערכת כללים אינה מגנה על הענף „{$branch}” מפני force push ומחיקה, כך שעורכים יוכלו לשכתב את ההיסטוריה שלו או למחוק אותו. הוסיפו בהגדרות המאגר ערכת כללים שחוסמת את שניהם, בלי האפליקציה ברשימת העקיפה שלה.
       repository_rules: פתיחת כללי המאגר
+      permissions_missing: האפליקציה אינה יכולה לקרוא את בדיקות ה-check runs ואת ה-deployments שבהם שירותי אירוח כמו Cloudflare Pages ו-Vercel מדווחים על תצוגות מקדימות של פרסום, ולכן המערכת אינה יכולה לקשר אליהן. בהגדרות האפליקציה ב-GitHub, תנו לה גישת קריאה בלבד ל-Checks ול-Deployments תחת Repository permissions, ואז אשרו את ההרשאות החדשות בהגדרות ההתקנה.
+      app_permissions: פתיחת הרשאות האפליקציה
+      installation_settings: פתיחת הגדרות ההתקנה
       private_key: מפתח פרטי
       private_key_description: כדי להחליף את המפתח הפרטי, צרו מפתח חדש בהגדרות האפליקציה ב-GitHub, ואז העלו את קובץ ה-.pem שיורד. לאחר מכן מחקו שם את המפתח הישן.
       app_settings: פתיחת הגדרות האפליקציה
@@ -464,6 +598,42 @@ additions:
       commit_author_user: האדם שביצע את השינוי
       commit_author_bot: ה-GitHub App, עם האדם כמחבר שותף
       commit_author_saved: מחבר ה-commit נשמר.
+    connection_tab: מארח Git
+    connection:
+      instance: מופע
+      repository: מאגר
+      bots: חשבונות בוט
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: „{$editor}” לעורכים, „{$viewer}” לצופים
+      oauth: התחברות באמצעות OAuth
+      oauth_on: מוגדרת
+      oauth_off: לא מוגדרת
+      repository_tokens: האסימונים שהשירות מנפיק מוגבלים למאגר.
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: '{$service} אינו יכול להגביל אסימון למאגר אחד, ולכן תנו לחשבונות הבוט גישה למאגר הזה בלבד.'
+      statuses:
+        ok: החיבור פועל.
+        not_connected: השירות עדיין אינו מחובר. הפעילו את אשף ההגדרה מעמוד ההתחברות עם סוד הניהול.
+        credentials_missing: הסיסמאות של חשבונות הבוט אבדו כשסוד הניהול הוחלף. הזינו אותן שוב למטה.
+        credentials_rejected: מארח ה-Git אינו מקבל חשבון בוט, למשל מפני שהסיסמה שלו או הגישה שלו למאגר השתנו, או שהופעל בו אימות דו-שלבי, שחשבון בוט אינו יכול להשתמש בו. תקנו את החשבון ובחרו „בדיקה חוזרת”, או הזינו שוב את חשבונות הבוט למטה.
+        unreachable: לא ניתן היה להתחבר למארח ה-Git. נסו שוב מאוחר יותר.
+      check_again: בדיקה חוזרת
+      replace_title: החלפת החיבור
+      replace_description: הזינו שוב את חשבונות הבוט, למשל לאחר שינוי סיסמה. השאירו את שדות ה-OAuth ריקים כדי לשמור את היישום הנוכחי, אלא אם אתם משנים את כתובת המופע.
+      project: פרויקט
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: „{$username}”, פג ב-{$date}
+      # {$username} is the user the token belongs to
+      token_no_expiry: „{$username}”, ללא תאריך תפוגה
+      # {$branch} is the default branch
+      branch_not_writable: אסימון העורכים אינו יכול לדחוף לענף „{$branch}”. ב-GitLab, אפשרו ל-Developers לדחוף אליו תחת Settings ← Repository ← Protected branches בפרויקט.
+      replace_tokens_description: הזינו שוב את האסימונים, למשל לאחר ביטול של אחד מהם. השאירו את שדות ה-OAuth ריקים כדי לשמור את היישום הנוכחי, אלא אם אתם משנים את כתובת המופע.
+      token_statuses:
+        credentials_missing: האסימונים אבדו כשסוד הניהול הוחלף. הזינו אותם שוב למטה.
+        credentials_rejected: GitLab אינו מקבל אחד מהאסימונים, למשל מפני שהוא בוטל, פג תוקפו או שהוא איבד את התפקיד שלו. הזינו שוב את האסימונים למטה.
+      remove_oauth: הסרת יישום ה-OAuth
+      replace: החלפת החיבור
+      replaced: החיבור הוחלף.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: פרטי גישה
@@ -472,6 +642,15 @@ additions:
     saved: פרטי הגישה נשמרו.
     # {$service} is the service name, e.g. DeepL
     invalid_key: מפתח ה-API עבור {$service} נראה שגוי.
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: יומן ביקורת
+    date: תאריך
+    user: משתמש
+    action: פעולה
+    target: יעד
+    details: פרטים
+    empty: עדיין לא נרשם דבר.
   error:
     unauthenticated: פג תוקף ההתחברות שלכם. התחברו שוב.
     wrong_admin_secret: סוד הניהול שגוי.
@@ -491,6 +670,8 @@ additions:
     current_origin_removed: הדומיינים המורשים חייבים לכלול את האתר שבו אתם משתמשים כעת.
     forbidden: רק מנהלים יכולים לבצע פעולה זו.
     invalid_credentials: שם המשתמש או הסיסמה שגויים.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'לא ניתן היה לשמור את פרטי הגישה: {$detail}'
     user_disabled: החשבון הזה מושבת. פנו למנהל לעזרה.
     too_many_attempts: יותר מדי ניסיונות. נסו שוב מאוחר יותר.
     wrong_password: הסיסמה הנוכחית שגויה.
@@ -498,7 +679,7 @@ additions:
     invalid_github_login: זה אינו שם משתמש תקין ב-GitHub.
     github_user_not_found: אין משתמש GitHub בשם הזה.
     github_account_taken: משתמש אחר כבר מתחבר עם חשבון ה-GitHub הזה.
-    invalid_rules: כלל הרשמה מחייב שם של ארגון GitHub.
+    invalid_rules: כלל הרשמה מחייב שם תקין של ארגון או קבוצה.
     invalid_rule_role: כלל הרשמה יכול להעניק רק את התפקיד עורך או צופה.
     rule_org_not_installed: ה-GitHub App חייבת להיות מותקנת בארגון של כלל ההרשמה.
     not_invited: אין לכם חשבון כאן. בקשו מהמנהל להוסיף אתכם.
@@ -512,9 +693,52 @@ additions:
     invalid_private_key: הקובץ אינו מפתח פרטי תקין.
     private_key_mismatch: GitHub אינו מקבל את המפתח הפרטי הזה עבור האפליקציה. ודאו שיצרתם אותו בהגדרות האפליקציה.
     github_error: GitHub החזיר שגיאה. נסו שוב מאוחר יותר.
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: '{$provider} החזיר שגיאה. נסו שוב מאוחר יותר.'
+    invalid_provider_login: זה אינו שם משתמש תקין ב-{$provider}.
+    provider_user_not_found: אין משתמש {$provider} בשם הזה.
+    provider_account_taken: משתמש אחר כבר מתחבר עם חשבון ה-{$provider} הזה.
+    rule_group_not_connected: Sveltia CMS Additions אינו יכול לראות מי שייך לקבוצה של כלל הרשמה ב-{$provider}.
+    provider_not_set_up: Sveltia CMS Additions עדיין אינו מחובר ל-{$provider}. בקשו מהמנהל להשלים את ההגדרה.
+    provider_sign_in_unavailable: התחברות באמצעות {$provider} מחייבת יישום OAuth. הוסיפו קודם יישום לחיבור באזור „מארח Git”.
+    invalid_url: אין מופע של Gitea או Forgejo בכתובת הזו. ודאו שהיא מתחילה ב-`https://`.
+    invalid_repository: המאגר חייב להיות בתבנית `owner/name`.
+    invalid_bot_credentials: מארח ה-Git אינו מקבל את שם המשתמש והסיסמה של חשבון בוט. חשבון בוט אינו יכול להשתמש באימות דו-שלבי.
+    repository_not_found: חשבון בוט אינו יכול לראות את המאגר. הוסיפו אותו למאגר כשותף.
+    bot_is_admin: אסור שחשבון בוט יהיה מנהל של המאגר. תנו לבוט העורכים הרשאת כתיבה ולבוט הצופים הרשאת קריאה בלבד.
+    bot_cannot_write: בוט העורכים צריך הרשאת כתיבה למאגר.
+    bot_can_write: בוט הצופים צריך הרשאת קריאה בלבד למאגר.
+    same_bot: העורכים והצופים צריכים חשבון בוט לכל אחד.
+    provider_connection_exists: Sveltia CMS Additions כבר מחובר למארח ה-Git הזה.
+    tokens_pending: עדיין לא בוטלו כל האסימונים של חשבונות הבוט הנוכחיים. נסו שוב מאוחר יותר.
+    invalid_token: GitLab אינו מקבל אחד מהאסימונים, או שתוקפו פג או שהוא בוטל.
+    token_scope_missing: אסימון העורכים צריך את ההרשאה `api`, ואסימון הצופים את ההרשאות `read_api` ו-`self_rotate`.
+    token_cannot_write: אסימון העורכים צריך את התפקיד Developer בפרויקט.
+    token_can_write: אסימון הצופים צריך את התפקיד Reporter בפרויקט.
+    token_is_maintainer: אסור שלאסימון יהיה התפקיד Maintainer או Owner. תנו לאסימון העורכים את התפקיד Developer ולאסימון הצופים את התפקיד Reporter.
+    project_not_found: אחד האסימונים אינו יכול לראות את הפרויקט. בדקו את הנתיב שלו ואת התפקיד של האסימון בו.
+    same_token: העורכים והצופים צריכים אסימון לכל אחד, של משתמשים שונים.
     data_key_locked: לא ניתן להשתמש ב-Sveltia CMS Additions עד שמנהל ישלים את שינוי סוד הניהול.
     not_configured: Sveltia CMS Additions אינו מוגדר כראוי. פנו למנהל לעזרה.
     origin_not_allowed: האתר הזה אינו מורשה להשתמש ב-Sveltia CMS Additions. בקשו מהמנהל להוסיף אותו לדומיינים המורשים.
+    provider_mismatch: Sveltia CMS Additions מחובר למארח Git שונה מזה שהאתר הזה משתמש בו. בקשו מהמנהל לבדוק את התצורה.
+    invalid_grant: קישור ההתחברות הזה כבר אינו תקף, מפני שתוקפו פג או שכבר נעשה בו שימוש. בקשו קישור חדש.
+    invalid_email_code: הקוד שגוי. בדקו את הקוד בדוא״ל ונסו שוב.
+    invalid_redirect_uri: האתר הזה אינו יכול לקבל קישורי התחברות בדוא״ל. בקשו מהמנהל להוסיף את הדומיין שלו לדומיינים המורשים בלי תו כללי.
+    unknown_cms_page: קישורי התחברות עדיין אינם יכולים להוביל לעמוד הזה. בקשו מהמנהל לשמור פעם אחת את הגדרות ההתחברות מהעמוד הזה.
+    email_sign_in_unavailable: התחברות באמצעות קישור שנשלח בדוא״ל מחייבת כתובת שולח, ו-Sveltia CMS Additions חייב להיות מסוגל לשלוח דוא״ל.
+    invalid_email_sender: כתובת השולח אינה תקינה, או ששם השולח ארוך מ-100 תווים או כולל יותר משורה אחת.
+    email_unavailable: עדיין לא ניתן לשלוח דוא״ל. שמרו קודם כתובת שולח, וודאו ש-Sveltia CMS Additions יכול לשלוח דוא״ל.
+    no_email: לחשבון שלכם אין כתובת דוא״ל שאפשר לשלוח אליה את דוא״ל הבדיקה.
+    email_sender_not_verified: הדומיין של כתובת השולח לא הוגדר לשליחת דוא״ל. צרפו אותו ל-Cloudflare Email Service, או אמתו אותו אצל ספק הדוא״ל.
+    email_recipient_not_allowed: לא ניתן לשלוח דוא״ל לכתובת הזו. בתוכנית Cloudflare Workers Free, רק כתובות יעד מאומתות מקבלות דוא״ל.
+    email_recipient_suppressed: לא נשלח דוא״ל לכתובת הזו, מפני שהודעות קודמות אליה חזרו או סומנו כדואר זבל.
+    email_rate_limited: נשלחו יותר מדי הודעות דוא״ל. נסו שוב מאוחר יותר.
+    email_send_failed: לא ניתן היה לשלוח את הדוא״ל. נסו שוב מאוחר יותר.
+    email_api_key_rejected: ספק הדוא״ל אינו מקבל את מפתח ה-API. ודאו שהוא נכון ושהוא מורשה לשלוח דוא״ל.
+    email_api_key_required: הזינו את מפתח ה-API של ספק הדוא״ל.
+    invalid_email_api_key: מפתח ה-API אינו תקין. הדביקו אותו שוב, בלי מעברי שורה.
+    invalid_email_provider: ספק הדוא״ל הזה אינו נתמך.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: הסיסמה שלכם אופסה. התחברו עם שם המשתמש שלכם והסיסמה הזמנית שקיבלתם מהמנהל, ואז בחרו סיסמה חדשה.
     # {$url} is the URL of the service
@@ -545,6 +769,45 @@ additions:
     save: שמירה
     delete_confirmation: למחוק את התגובה הזו? לא ניתן לבטל פעולה זו.
     send_failed: לא ניתן היה לשלוח את התגובה.
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: תזמון
+    reschedule: תזמון מחדש
+    dialog_title: תזמון פרסום
+    dialog_description: הפריט יפורסם במועד שתבחרו, גם אם איש אינו פתוח במערכת. אם הוא יישמר שוב לפני כן, הגרסה החדשה תחליף אותו.
+    deletion_dialog_title: תזמון מחיקה
+    deletion_dialog_description: הפריט יימחק במועד שתבחרו, גם אם איש אינו פתוח במערכת.
+    deletion_no_hooks: הוקי אירועים של ביטול פרסום אינם פועלים כשמחיקה מתבצעת לפי תזמון.
+    publish_at: מועד הפרסום
+    time_in_past: בחרו מועד עתידי.
+    # {$field} is the label of the entry’s date field
+    set_date: קביעת {$field} לפי מועד הפרסום
+    date_not_saved: הפריט תוזמן, אבל לא ניתן היה לשמור את התאריך שלו. תקנו את מה שהעורך מדווח עליו, ואז שמרו אותו שוב.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: ביטול התזמון והעברה
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: הפריט הזה מתוזמן לפרסום. העברתו אל „{$status}” תבטל את התזמון.
+    move_and_unschedule: העברה וביטול התזמון
+    unschedule: ביטול התזמון
+    no_hooks: הוקי אירועים של פרסום אינם פועלים כשפריט מתפרסם לפי תזמון.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: מתוזמן ל-{$date}
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: תוזמן על ידי {$name}
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: מתוזמן
+      outdated: התזמון אינו עדכני
+      failed: התזמון נכשל
+      held: התזמון מושהה
+      deletion_scheduled: מתוזמן למחיקה
+    outdated_description: הפריט השתנה מאז שתוזמן. תזמנו אותו שוב כדי לפרסם את הגרסה הזו.
+    failed_description: לא ניתן היה לפרסם את הפריט לפי התזמון. תזמנו אותו שוב, או פרסמו אותו עכשיו.
+    held_description: הפריט לא פורסם, מפני שמי שתזמן אותו כבר אינו יכול לפרסם פריטים. תזמנו אותו שוב, או פרסמו אותו עכשיו.
+    deletion_outdated_description: המחיקה השתנתה מאז שתוזמנה. תזמנו אותה שוב כדי לבצע את הגרסה הזו.
+    deletion_failed_description: לא ניתן היה לבצע את המחיקה לפי התזמון. תזמנו אותה שוב, או מחקו את הפריט עכשיו.
+    deletion_held_description: המחיקה לא בוצעה, מפני שמי שתזמן אותה כבר אינו יכול למחוק פריטים. תזמנו אותה שוב, או מחקו את הפריט עכשיו.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -692,6 +955,19 @@ bluesky: עקבו אחרינו ב-Bluesky
 update_available: קיימת גרסה חדשה של Sveltia CMS.
 update_now: עדכון עכשיו
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: אין חיבור לאינטרנט. אפשר להמשיך לערוך, אבל לא ניתן לשמור את השינויים עד שהחיבור יחזור.
+  # With the local backend, which saves the changes to the user’s device
+  local: אין חיבור לאינטרנט. יכולות שמצריכות חיבור אינן זמינות.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: אין חיבור לאינטרנט. התוכן הוא מהביקור האחרון שלכם, ולא ניתן לשמור את השינויים עד שהחיבור יחזור.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: מתחבר מחדש ל-{$service}…
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: לא ניתן היה להתחבר ל-{$service}. התוכן הוא מהביקור האחרון שלכם, ועדיין לא ניתן לשמור את השינויים.
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -713,6 +989,8 @@ asset_library: ספריית המדיה
 collections: אוספים
 entries: פריטים
 files: קבצים
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: סרגל צד
 
 # Asset location selector: option group labels
 asset_location:
@@ -720,6 +998,8 @@ asset_location:
   repository: האתר שלכם
   external: מיקומים חיצוניים
   stock_photos: תמונות מלאי
+  # Ways to create an image, such as a QR code
+  new_image: תמונה חדשה
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -854,6 +1134,8 @@ video: וידאו
 audio: שמע
 document: מסמך
 other: אחר
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: לא בשימוש בפריטים
 
 # Toolbar toggles: show/hide panels
 show_assets: הצגת קובצי מדיה
@@ -915,7 +1197,10 @@ readonly_cms: המערכת במצב קריאה בלבד. אפשר לצפות ב�
 readonly_collection: האוסף הזה לקריאה בלבד. אפשר לצפות בתוכן שלו אך לא לבצע שינויים.
 readonly_entry: הפריט הזה לקריאה בלבד. אפשר לצפות בו אך לא לבצע שינויים.
 readonly_asset_folder: התיקייה הזו לקריאה בלבד. אפשר לצפות בקובצי המדיה שבה אך לא לבצע שינויים.
+readonly_asset_library: ספריית המדיה היא לקריאה בלבד. אפשר לצפות בקובצי המדיה אך לא לבצע שינויים. עדיין אפשר להעלות קבצים בזמן עריכת פריט.
 readonly_branch: אין לכם הרשאה לדחוף לענף „{$branch}”. אפשר לצפות בתוכן אך לא לבצע שינויים.
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: לא ניתן לערוך את האוסף הזה עד שהחיבור לאינטרנט יחזור, מפני שהטיוטות שלו אינן זמינות במצב לא מקוון.
 readonly_role: יש לכם הרשאת צפייה בלבד. אפשר לצפות בתוכן ובקובצי המדיה אך לא לבצע שינויים.
 readonly_reference: הפריט לקריאה בלבד, ולכן לא ניתן להסיר את ההפניה.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -993,6 +1278,84 @@ no_entries_found: לא נמצאו פריטים.
 # Upload dialog: title and button label
 upload_assets: העלאת קובצי מדיה חדשים
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: יצירת תמונה
+  # Label of the New button in the Asset Library for screen readers
+  button: תמונה חדשה
+  # Label of the list of the ways to create an image
+  methods_label: שיטות יצירה
+  # Ways to create an image
+  methods:
+    qr_code: קוד QR
+    camera: מצלמה
+    screenshot: צילום מסך
+    ai: בינה מלאכותית
+  # Label of the list of the file formats on each panel
+  format: פורמט
+  # QR Code panel
+  qr_code:
+    text: 'הזינו טקסט או כתובת עבור קוד ה-QR:'
+    generate: יצירה
+    preview: תצוגה מקדימה של קוד ה-QR
+    generated: קוד ה-QR מוכן.
+    error:
+      too_long: הטקסט ארוך מדי עבור קוד QR. קצרו אותו ונסו שוב.
+      failed: לא ניתן היה ליצור את קוד ה-QR. נסו שוב מאוחר יותר.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: צילום מחדש
+    edit: עריכת התמונה
+    preview: תצוגה מקדימה של התמונה
+  # Camera panel
+  camera:
+    requesting: אם הדפדפן שואל, אפשרו למערכת להשתמש במצלמה.
+    live: מצלמה בשידור חי
+    take: צילום תמונה
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: מעבר למצלמה הקדמית
+    switch_to_back: מעבר למצלמה האחורית
+    # Button to switch to another camera connected to a computer
+    switch: החלפת מצלמה
+    error:
+      denied: המערכת אינה מורשית להשתמש במצלמה. אפשרו זאת בהגדרות הדפדפן או המכשיר ונסו שוב.
+      not_found: לא נמצאה מצלמה. חברו מצלמה ונסו שוב.
+      in_use: לא ניתן היה להפעיל את המצלמה. ייתכן שאפליקציה אחרת משתמשת בה.
+      failed: לא ניתן היה לצלם את התמונה. נסו שוב.
+  # Screenshot panel
+  screen:
+    instruction: בחרו מסך, חלון או לשונית, ואז צלמו צילום מסך.
+    requesting: בחרו מה לשתף בתיבת הדו-שיח של הדפדפן.
+    live: מסך בשידור חי
+    take: צילום מסך
+    error:
+      denied: הדפדפן אינו מורשה ללכוד את המסך. אפשרו זאת בהגדרות המכשיר ונסו שוב.
+      not_found: לא נמצא מה ללכוד.
+      in_use: לא ניתן היה ללכוד את המסך, החלון או הלשונית שנבחרו. בחרו אחרים.
+      failed: לא ניתן היה לצלם את המסך. נסו שוב.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: מודל
+    # Placeholder of the text box
+    prompt: תארו את התמונה הרצויה
+    generate: יצירה
+    generate_again: יצירה מחדש
+    generating: יוצר את התמונה… זה עשוי לקחת כמה דקות.
+    generated: התמונה מוכנה.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: הירשמו ל-<a {$homeHref}>{$service}</a> והזינו כאן את <a {$apiKeyHref}>מפתח ה-API שלכם</a> כדי ליצור תמונות. השירות מחייב אתכם על כל תמונה.
+    # {$service} is the service name
+    error:
+      blocked: לא ניתן היה ליצור את התמונה, מפני שהשירות {$service} רואה בבקשה לא בטוחה או אסורה. שנו את התיאור ונסו שוב.
+      invalid_key: השירות {$service} אינו מקבל את מפתח ה-API שלכם. הזינו מפתח אחר.
+      quota: החשבון שלכם בשירות {$service} הגיע למגבלה או שנגמרו בו הקרדיטים. בדקו את החשבון, או נסו שוב מאוחר יותר.
+      no_image: המודל לא החזיר תמונה. תארו איך התמונה צריכה להיראות ונסו שוב.
+      failed: לא ניתן היה ליצור את התמונה. נסו שוב מאוחר יותר.
+
 # New Folder button and dialog in the Asset Library
 new_folder: תיקייה חדשה
 new_folder_name: שם התיקייה
@@ -1042,6 +1405,10 @@ deleting_folder_failed: לא ניתן למחוק את התיקייה.
 # are listed at once
 external_assets_truncated: יש בשירות יותר מדי קבצים מכדי להציג את כולם, ולכן חלקם הושמטו.
 
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: לא ניתן היה לבדוק אילו קבצים נמצאים בשימוש בפריטים, ולכן אף קובץ אינו מוצג כלא בשימוש.
+
 # Edit options menu: button and item labels
 edit_options: אפשרויות עריכה
 show_edit_options: הצגת אפשרויות עריכה
@@ -1051,6 +1418,34 @@ copy_options: אפשרויות העתקה
 edit_asset: עריכת קובץ מדיה
 # {$name} is the selected asset name
 edit_x: עריכת {$name}
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: לא ניתן לערוך את התמונה הזו. ייתכן שהיא מונפשת, פגומה או בפורמט שאינו נתמך.
+  save_failed: לא ניתן היה ליצור את התמונה הערוכה.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: אזור החיתוך
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'אופקי: {$x}, אנכי: {$y}'
+  rotation: סיבוב
+  # Accessible label of the floating toolbar
+  tools: כלי עריכת תמונה
+  aspect_ratio: יחס רוחב-גובה
+  # Aspect ratio option that allows any ratio
+  freeform: חופשי
+  width: רוחב
+  height: גובה
+  swap: החלפה בין רוחב לגובה
+  lock_ratio: נעילת יחס הרוחב-גובה
+  # Button that undoes all the changes made in the dialog
+  reset: איפוס
+  # Button that removes the part of the image outside the crop area
+  crop: חיתוך
+  zoom: תקריב
+  fit_to_screen: התאמה למסך
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: העברה
@@ -1455,8 +1850,10 @@ uploading_files_failed: ההעלאה נכשלה.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: המחיקה נכשלה.
 renaming_asset_failed: שינוי השם נכשל.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: השמירה נכשלה.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: לא ניתן היה להוריד את הקובץ.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1613,11 +2010,31 @@ content_editor: עורך התוכן
 restore_backup_title: שחזור טיוטה
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: לפריט הזה יש גיבוי מ-{$datetime}. לשחזר את הטיוטה?
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: תצורת המערכת השתנתה מאז שנוצרה הטיוטה הזו, ולכן ייתכן שחלק מהתוכן שלה חסר או כבר אינו מתאים לשדות. בדקו את הפריט לפני שמירתו.
 
 # Draft backup notifications
 draft_backup_saved: גיבוי הטיוטה נשמר.
 draft_backup_restored: הטיוטה שוחזרה.
 draft_backup_deleted: גיבוי הטיוטה נמחק.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: טיוטות שלא נשמרו
+  saved_entries: פריטים שמורים
+  # Title of a draft without one
+  untitled: ללא כותרת
+  # Badge
+  not_saved: לא נשמרה
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'עריכה אחרונה: {$datetime}. הטיוטה הזו נשמרת בדפדפן הזה בלבד.'
+  # Button and dialog title
+  discard: מחיקת הטיוטה
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: מחיקת הטיוטה „{$name}”
+  # {$name} is the draft’s title
+  confirm_discarding: למחוק את הטיוטה „{$name}”? היא תימחק מהדפדפן הזה ולא ניתן יהיה לשחזר אותה.
 
 # Editor toolbar actions
 cancel_editing: ביטול העריכה
@@ -1661,6 +2078,11 @@ switch_locale: החלפת שפה
 locale_content_disabled_short: (מושבת)
 locale_content_error_short: (שגיאה)
 
+# Field group tabs in the editor
+field_groups: קבוצות שדות
+# Short status indicator appended to field group names
+field_group_error_short: (שגיאה)
+
 # Pane labels
 edit: עריכה
 preview: תצוגה מקדימה
@@ -1697,6 +2119,14 @@ field_options: אפשרויות השדה
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'סוג שדה שאינו נתמך: {$name}'
+
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: התגית {$tag} בשורה {$line} אינה סגורה. הדבר עלול לשבור את האתר.
+  unopened_tag: לתגית {$tag} בשורה {$line} אין תגית פתיחה. הדבר עלול לשבור את האתר.
+  split_tag: התגית {$tag} בשורה {$line} ותגית הסגירה שלה אינן באותה פסקה, פריט רשימה או ציטוט. מקמו כל אחת בשורה משלה, באותו מקום. הדבר עלול לשבור את האתר.
+  unreadable: לא ניתן לקרוא את התחביר בשורה {$line}. הדבר עלול לשבור את האתר.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -1933,10 +2363,117 @@ entry_sidebar:
     fetch_failed: טעינת ההיסטוריה נכשלה.
     no_history: לא נמצאה היסטוריה.
 
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: גרסאות של „{$title}”
+    title_untitled: גרסאות
+    # Label of the slider that selects a revision
+    slider_label: גרסה
+    from: מקור
+    to: יעד
+    previous: הקודמת
+    next: הבאה
+    compare_two: השוואה בין שתי גרסאות כלשהן
+    current: הגרסה הנוכחית
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: שינויים שלא נשמרו
+    unsaved_description: העריכות שלכם שטרם נשמרו
+    restore: שחזור הגרסה הזו
+    restore_from: שחזור גרסת ה„מקור”
+    show_unchanged: הצגת שדות שלא השתנו
+    loading: טוען גרסה…
+    fetch_failed: טעינת הגרסה נכשלה.
+    first_revision: זו הגרסה הראשונה של הפריט.
+    no_changes: שום דבר לא השתנה בשדות.
+    deleted: הפריט אינו קיים בגרסה הזו.
+    unparsable: לא ניתן לקרוא את הקבצים של הגרסה הזו עם התצורה הנוכחית, ולכן מושווה הטקסט שלהם.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: כבר לא בתצורה
+    kept_notice: 'השדות האלה נוספו אחרי הגרסה הזו, ולכן שחזורה ישאיר את ערכם הנוכחי: {$fields}'
+    unconverted_notice: 'סוג השדות האלה השתנה מאז הגרסה הזו, ולכן שחזורה ישאיר את ערכם הנוכחי: {$fields}'
+    dropped_notice: 'הערכים האלה אינם שמורים כעת באף שדה, ולכן שחזור הגרסה ישמיט אותם: {$fields}'
+    confirm_title: שחזור גרסה
+    confirm_message: שחזור הגרסה הזו יחליף את השינויים שלא נשמרו שביצעתם בפריט.
+    restored: הגרסה שוחזרה. שמרו את הפריט כדי לשמור אותה.
+
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: הפניות נכנסות
     no_entries: אף פריט אינו מפנה לפריט הזה.
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: עוזר בינה מלאכותית
+    # aria-label of the list of messages
+    messages: הודעות
+    empty: שאלו את מודל הבינה המלאכותית על הפריט הזה, או בקשו ממנו לסקור ולנסח תוכן עבורכם.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: סכמו את הפריט הזה.
+      proofread: הגיהו את הפריט הזה.
+      title: הציעו כותרת טובה יותר לפריט הזה.
+      description: כתבו תיאור קצר של הפריט הזה למנועי חיפוש.
+    message_label: הודעה
+    placeholder: שאלו על הפריט הזה
+    send: שליחה
+    stop: עצירה
+    thinking: חושב…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: הפריט הזה
+    entry_context_with_locale: הפריט הזה ({$locale})
+    include_entry: שיתוף הפריט הזה עם מודל הבינה המלאכותית
+    select_model: בחירת מודל
+    error: מודל הבינה המלאכותית לא הצליח לענות.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: קבצים מצורפים
+      attach: צירוף תמונות או קובצי טקסט
+      # {$name} is the file name
+      remove: הסרת {$name}
+      reading: קורא קבצים…
+      vision_needed: מודל הבינה המלאכותית שנבחר אינו יכול לראות תמונות. בחרו מודל אחר או הסירו את התמונות.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: לא ניתן לצרף את {$name}, מפני שאינו תמונה או קובץ טקסט בקידוד UTF-8.
+        too_large: '{$name} גדול מדי לצירוף.'
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            one {{ לא ניתן לצרף את {$name}, מפני שאפשר לצרף להודעה קובץ אחד בלבד. }}
+            two {{ לא ניתן לצרף את {$name}, מפני שאפשר לצרף להודעה שני קבצים בלבד. }}
+            *   {{ לא ניתן לצרף את {$name}, מפני שאפשר לצרף להודעה {$count} קבצים בלבד. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: שינויים מוצעים
+      # Shown while the AI model is writing the changes
+      preparing: כותב את השינויים…
+      apply_all: החלת הכול
+      apply: החלה
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: החלה בכל זאת
+      undo: ביטול
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: ביטול בכל זאת
+      applied: הוחל
+      discarded: נדחה
+      # Captions of the current and new values of a field
+      before: לפני
+      after: אחרי
+      empty: (ריק)
+      changed: השדה הזה השתנה מאז.
+      unreadable: לא ניתן היה לקרוא חלק מהשינויים המוצעים. בקשו ממודל הבינה המלאכותית להציע אותם שוב.
+      problems:
+        not_editable: לא ניתן לשנות כאן את השדה הזה.
+        invalid_value: הערך המוצע אינו מתאים לשדה הזה.
+        list_changed: פריט הרשימה שהשדה הזה היה בו הועבר או הוסר.
+        partial: הערך הזה ארוך מדי מכדי שמודל הבינה המלאכותית ראה את כולו, ולכן החלת השינוי תאבד את השאר.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: הירשמו ל-<a {$homeHref}>{$service}</a> והזינו כאן את <a {$apiKeyHref}>מפתח ה-API שלכם</a> כדי לשוחח עם מודל הבינה המלאכותית על הפריטים שלכם.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: הזינו כאן את מפתח ה-API של {$service} שלכם כדי לשוחח עם מודל הבינה המלאכותית על הפריטים שלכם.
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -1949,12 +2486,18 @@ entry_sidebar:
 save_progress:
   preparing: 'מכין קבצים: {$done} מתוך {$total}'
   committing: 'שומר ב-{$service}: {$done} מתוך כ-{$total} commits'
+  retrying: השרת עמוס. ממתין לניסיון נוסף…
 
 # Entry save error dialog
 saving_entry:
   error:
     title: שגיאה
     description: אירעה שגיאה בשמירת הפריט. נסו שוב מאוחר יותר.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: אין חיבור לאינטרנט. השינויים שלכם עדיין בעורך, ואפשר לשמור אותם כשהחיבור יחזור.
+    unreachable: לא ניתן היה להתחבר לשרת. השינויים שלכם עדיין בעורך. בדקו את החיבור לאינטרנט ושמרו אותם שוב.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -2052,6 +2595,59 @@ location: מיקום
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: מפה המציגה קו רוחב {$latitude}, קו אורך {$longitude}
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: יצירה בעזרת בינה מלאכותית
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: יצירת {$property} בעזרת בינה מלאכותית
+  # Button filling in every property that’s still empty
+  generate_all: יצירת הכול בעזרת בינה מלאכותית
+  failed: לא ניתן היה לנתח את התמונה.
+  image_unavailable: לא ניתן היה לטעון את התמונה.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: לא ניתן היה ליצור את הטקסט.
+
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: קרדיט
+  source: מקור
+  alt: טקסט חלופי
+  edit: עריכת מטא-נתונים
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: רק טקסט וקישורים נשמרים.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: טקסט חלופי ({$locale})
+  description: תיאור
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: תיאור ({$locale})
+  license: רישיון
+  license_name: שם הרישיון
+  license_url: כתובת הרישיון
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: נקודת מוקד
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: לחצו על התמונה כדי לקבוע את החלק שיישאר בתצוגה כשהיא נחתכת.
+  focal_point_reset: איפוס למרכז
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: '{$x}% משמאל, {$y}% מלמעלה'
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: תגיות
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: תגית חדשה
+  add_tag: הוספת תגית
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: ניקוי הקרדיט, התגיות ושאר המטא-נתונים
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2196,6 +2792,9 @@ assets_dialog:
       two {{ שתי תיקיות נבחרו }}
       *   {{ {$count} תיקיות נבחרו }}
   no_subfolders: אין תיקיות משנה בתיקייה הזו.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: קבצים שמועלים כאן נשמרים ב-{$path}.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: מלאו את השדות שהמיקום הזה תלוי בהם כדי לעיין בקבצים שלו ולהעלות אליו קבצים.
 
@@ -2221,6 +2820,16 @@ assets_dialog:
   enter_url: הזנת כתובת
   enter_file_url: 'הזינו את כתובת הקובץ:'
   enter_image_url: 'הזינו את כתובת התמונה:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: אחזור אם אפשר
+  retrieving_url: מאחזר…
+  retrieve_url_error:
+    network: לא ניתן היה לאחזר את הקובץ, כנראה מפני שהשרת שלו אינו מתיר זאת. עדיין אפשר להוסיף את הכתובת כפי שהיא, או להוריד את הקובץ ולהעלות אותו.
+    http: השרת החזיר שגיאה. בדקו את הכתובת ונסו שוב, או הוסיפו את הכתובת כפי שהיא.
+    image_type: הכתובת אינה מפנה לתמונה.
+    file_type: הכתובת מפנה לדף אינטרנט ולא לקובץ.
+    size: הקובץ חורג ממגבלת הגודל.
+    timeout: השרת לא השיב בזמן. נסו שוב מאוחר יותר, או הוסיפו את הכתובת כפי שהיא.
 
   # Large file warning dialog
   large_file:
@@ -2288,6 +2897,57 @@ editor_components:
   link: קישור
   caption: כיתוב
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: מקור
+  alt: טקסט חלופי
+  title: כותרת
+  caption: כיתוב
+  description: תיאור
+  credit: קרדיט
+  width: רוחב
+  height: גובה
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: נקודת מוקד
+  # When the photo was taken
+  created_date: תאריך יצירה
+  # GPS coordinates of where the photo was taken
+  latitude: קו רוחב
+  longitude: קו אורך
+  link: קישור
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: מחלקת CSS
+
+# SEO field: labels of the properties
+seo_properties:
+  title: כותרת
+  description: תיאור
+  # Image shown when the page is shared on social media
+  image: תמונה
+  canonical: כתובת קנונית
+  # Whether to add the `noindex` directive to the page
+  noindex: הסתרה ממנועי חיפוש
+  keywords: מילות מפתח
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} מתוך {$min}–{$max} תווים'
+  status:
+    empty: לא הוזן
+    too_short: קצר מדי
+    slightly_short: קצר במקצת
+    good: אורך טוב
+    slightly_long: ארוך במקצת
+    too_long: ארוך מדי
+
+# SEO field: preview of a search result
+seo_preview:
+  label: תצוגה מקדימה של תוצאת חיפוש
+  noindex: העמוד הזה מוסתר ממנועי חיפוש.
+  no_title: ללא כותרת
+  no_description: ללא תיאור
+
 # Key-Value field: column headers and validation
 key_value:
   key: מפתח
@@ -2347,6 +3007,10 @@ cloud_storage:
       description: לאחר ההתחברות, לחצו שוב על כפתור הכניסה כדי להמשיך.
     auth_key_label: סוד API
     open_library: פתיחת Cloudinary
+
+  imagekit:
+    iframe_title: ספריית המדיה של ImageKit
+    open_library: פתיחת ImageKit
 
   uploadcare:
     auth_key_label: מפתח סוד API
@@ -2411,12 +3075,19 @@ config:
     unsupported_deprecated_backend: שירות {$name} המיושן <a>אינו נתמך</a> ב-Sveltia CMS.
     unsupported_custom_backend: שירותי Git מותאמים אישית <a>אינם נתמכים</a> ב-Sveltia CMS.
     unsupported_backend_suggestion: השתמשו באחד <a>השירותים הנתמכים</a> במקום זאת.
+    git_gateway_alternative: אם אתם צריכים ניהול משתמשים, השתמשו ב-<a>Sveltia CMS Additions</a>.
     missing_repository: לא הוגדר מאגר.
     invalid_repository: המאגר שהוגדר אינו תקין. עליו להיות בתבנית „owner/repo”.
     # Don’t localize `api_root`
     missing_api_root: האפשרות `api_root` אינה מוגדרת. היא נדרשת עבור שירות Forgejo.
     invalid_root_dir: תיקיית השורש אינה תקינה. עליה להיות נתיב בתוך המאגר, בלי „..”.
     invalid_root_dir_branch: לא ניתן להשתמש בתיקיית השורש בשמות הענפים של מצבי הפרסום `editorial_workflow` ו-`preview`. אף חלק בנתיב שלה אינו יכול להתחיל בנקודה, להסתיים ב-„.lock” או להכיל רווח או תו מיוחד כגון נקודתיים או כוכבית.
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: האפשרות `private_config` אינה תקינה. עליה להיות נתיב לקובץ YAML, TOML או JSON בתוך המאגר, כגון `.sveltia/config.yml`.
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: קובץ התצורה הפרטי „{$path}” לא נמצא. בדקו את האפשרות `private_config`, ושיש לכם גישה למאגר.
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: לא ניתן היה לפענח את קובץ התצורה הפרטי „{$path}”.
     path_outside_root_dir: הנתיב „{$path}” מוביל אל מחוץ לתיקיית השורש, שם המערכת אינה יכולה להציג קבצים.
     oauth_implicit_flow: שיטת האימות שהוגדרה (implicit flow) אינה נתמכת ב-Sveltia CMS. השתמשו ב<a>שיטת אימות</a> אחרת במקום זאת.
     github_pkce_unsupported: הרשאת PKCE אינה נתמכת עדיין בשל מגבלות של GitHub. השתמשו ב<a>שיטת אימות</a> אחרת במקום זאת.
@@ -2441,6 +3112,14 @@ config:
     invalid_url_option: האפשרות `{$option}` מוגדרת כ-`{$url}`, אך עליה להיות כתובת מוחלטת המתחילה ב-`https://` או ב-`http://`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: האפשרות `stages` של `publish_mode` חייבת להתחיל ב-`draft` ולמנות את השלבים בסדר `draft`, `pending_review`, `pending_publish`, בלי לחזור על אף אחד מהם.
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: באפשרות `ai_providers` של הספק „{$provider}” מוגדרת הכתובת `{$url}`, אך עליה להיות כתובת מוחלטת המתחילה ב-`https://` או ב-`http://`.
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: למודל „{$model}” של הספק „{$provider}” באפשרות `ai_providers` אין נקודת קצה. הוסיפו את האפשרות `url` למודל או לספק.
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: לספק `customendpoint` באפשרות `ai_providers` חייבת להיות האפשרות `name`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: יותר מספק אחד באפשרות `ai_providers` נקרא „{$provider}”. לכל ספק חייב להיות שם ייחודי.
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: האפשרות `i18n.locales` חייבת למנות שפה אחת לפחות.
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2489,6 +3168,12 @@ config:
     invalid_filter_no_condition: לאפשרות `filter` חייבת להיות האפשרות `value` או `pattern` שמולה ייבדקו הפריטים.
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: האפשרות `{$option}` מפנה אל `{$name}`, אך שדה כזה אינו מוגדר.
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: ערכת השדות „{$name}” נכללת, אך היא אינה מוגדרת באפשרות `fieldsets`.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'ערכת שדות אינה יכולה לכלול את עצמה, ישירות או דרך ערכה אחרת: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: לא ניתן לכלול את ערכת השדות „{$fieldset}” באפשרות `types`, מפני שהשדה `{$name}` שלה אינו שדה Object עם האפשרות `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: האפשרות `thumbnail` מפנה אל `{$name}`, אך עליו להיות שדה תמונה או קובץ, ולא שדה `{$widget}`.
     # Don’t localize `inline` or `multiple`
@@ -2537,10 +3222,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: שם הקובץ באוסף `{$name}` אינו תקין. אסור שיכיל תווים מיוחדים.
     duplicate_collection_file_name: שמות קבצים באוסף חייבים להיות ייחודיים, אך `{$name}` מופיע יותר מפעם אחת.
-    # Don’t localize `fields`
-    collection_no_fields: לאוסף חייבת להיות אפשרות `fields` מוגדרת עם שדה אחד לפחות.
-    # Don’t localize `fields`
-    collection_file_no_fields: לקובץ באוסף חייבת להיות אפשרות `fields` מוגדרת עם שדה אחד לפחות.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: לאוסף חייבת להיות אפשרות `fields` או `field_groups` מוגדרת עם שדה אחד לפחות.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: לקובץ באוסף חייבת להיות אפשרות `fields` או `field_groups` מוגדרת עם שדה אחד לפחות.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: לא ניתן להשתמש באפשרויות `fields` ו-`field_groups` יחד. המערכת תתעלם מהאפשרות `field_groups`.
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: לקבוצת השדות {$count} חייבת להיות אפשרות `name` המוגדרת כמחרוזת שאינה ריקה.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: שם קבוצת השדות `{$name}` אינו תקין. אסור שיכיל תווים מיוחדים.
+    duplicate_field_group_name: שמות קבוצות שדות חייבים להיות ייחודיים, אך `{$name}` מופיע יותר מפעם אחת.
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: לאוסף חייבת להיות אפשרות `i18n` מוגדרת אם משתמשים במציין המיקום `locale` בנתיב `folder`.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2571,6 +3263,14 @@ config:
     invalid_timezone: 'אזור זמן לא תקין: {$timeZone}. עליו להיות מזהה אזור זמן תקין של IANA, כגון `America/New_York` או `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: האפשרות המיושנת `{$prop}` אינה נתמכת ב-Sveltia CMS. השתמשו באפשרות `{$newProp}` במקום זאת.
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: 'אפשרות שירות ה-Git בשם `automatic_deployments` הוסרה ב-Sveltia CMS 5.0. השתמשו באפשרות `skip_ci` במקום זאת. `automatic_deployments: false` שקול ל-`skip_ci: true`, ו-`automatic_deployments: true` שקול ל-`skip_ci: false`.'
+    removed_save_all_locales: 'אפשרות ה-i18n בשם `save_all_locales` הוסרה ב-Sveltia CMS 5.0. השתמשו באפשרות `initial_locales` במקום זאת. `save_all_locales: false` שקול ל-`initial_locales: all`.'
+    removed_omit_default_locale_from_filename: אפשרות ה-i18n בשם `omit_default_locale_from_filename` הוסרה ב-Sveltia CMS 5.0. השתמשו באפשרות `omit_default_locale_from_file_path` במקום זאת.
+    removed_multiple_folders_i18n_root: מבנה ה-i18n בשם `multiple_folders_i18n_root` הוסר ב-Sveltia CMS 5.0. השתמשו במבנה `multiple_root_folders` במקום זאת, שמבנה הקבצים שלו זהה.
+    removed_slug_editor_tag: "תגי התבנית `\\{\\{fields._slug\\}\\}` ו-`\\{\\{fields._slug | localize\\}\\}` של מזהה בכתובת הוסרו ב-Sveltia CMS 5.0. השתמשו באפשרויות `editable` ו-`i18n` של המזהה בכתובת במקום זאת. `slug: '\\{\\{fields._slug\\}\\}'` שקול ל-`slug: \\{ editable: true \\}`, ו-`slug: '\\{\\{fields._slug | localize\\}\\}'` שקול ל-`slug: \\{ editable: true, i18n: true \\}`."
+    removed_slug_length: אפשרות האוסף `slug_length` הוסרה ב-Sveltia CMS 5.0. השתמשו באפשרות `maxlength` באפשרויות ה-`slug` הכלליות במקום זאת.
+    removed_yaml_quote: 'אפשרות האוסף `yaml_quote` הוסרה ב-Sveltia CMS 5.0. השתמשו באפשרות `quote` באפשרויות `output.yaml` הכלליות במקום זאת. `yaml_quote: true` שקול ל-`quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: האפשרות `allow_multiple` אינה נתמכת ב-Sveltia CMS. השתמשו באפשרות `multiple` במקום זאת, שברירת המחדל שלה היא `false`.
     # Don’t localize `field`, `fields`, and `types`
@@ -2641,6 +3341,20 @@ config:
     number_field_default_not_number: האפשרות `default` של שדה Number מוגדרת כ-`{$value}`, אך עליה להיות מספר מפני שהאפשרות `value_type` היא `{$valueType}`.
     # Don’t localize `fields` and `types`
     object_field_no_subfields: לאפשרות `fields` או `types` של שדה Object חייב להיות פריט אחד לפחות.
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: באפשרות `{$option}` יש פריט בשם `{$name}`, שאינו מאפיין תמונה. הוסיפו לפריט את האפשרות `property` כדי לציין איזה מאפיין הוא מכיל.
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: אסור שהאפשרות `{$option}` תכלול את המאפיין `{$name}` יותר מפעם אחת.
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: האפשרות `{$option}` חייבת לכלול את המאפיין `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: באפשרות `fields` יש פריט בשם `{$name}`, שאינו מאפיין SEO. הוסיפו לפריט את האפשרות `property` כדי לציין איזה מאפיין הוא מכיל, או את האפשרות `widget` כדי להפוך אותו לשדה רגיל.
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: אסור שהאפשרות `fields` תכלול את המאפיין `{$name}` יותר מפעם אחת.
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: האפשרות `length` של המאפיין `{$name}` חייבת להיות רשימה של מספר התווים המזערי והמרבי, כמו `[50, 60]`.
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: האפשרות `use_ai` אינה זמינה עבור המאפיין `{$name}`. השתמשו בה עם `title` או `description`.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: האוסף `{$collection}` שאליו מפנים אינו תקין או שאינו מוגדר.
     relation_field_invalid_collection_file: הקובץ `{$file}` שאליו מפנים אינו תקין או שאינו מוגדר.
@@ -2692,14 +3406,30 @@ config:
     oauth_no_app_id: לא הוגדר מזהה יישום OAuth. המשתמשים יידרשו לספק אסימון גישה כדי להתחבר.
     # Don’t localize `prefix`
     site_library_prefix_template: האפשרות `prefix` של ספריית מדיה מכילה תגי תבנית, שנתמכים רק ברמת השדה, מפני שברמה העליונה אין פריט שאפשר למלא אותם ממנו.
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: האפשרות `folders` של ספריית המדיה המוגדרת כברירת מחדל היא רשימה ריקה, ולכן לא מוצעת אף תיקיית מאגר. כדי לכבות את האחסון במאגר, הגדירו את `default` כ-`false` במקום זאת.
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: האפשרות `folders` של ספריית המדיה המוגדרת כברירת מחדל מכילה תיקייה לא מוכרת `{$key}`. עליה להיות `field`, `entry`, `file`, `collection`, `global` או `assets:` ואחריו שם של אוסף מדיה.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: האפשרות `{$prop}` אינה נתמכת ב-Sveltia CMS. המערכת תתעלם ממנה.
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: האפשרות `{$option}` מוגדרת כ-`{$value}`, שלא ניתן להשתמש בו, ולכן נעשה שימוש בברירת המחדל.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: האפשרות `stages` של `publish_mode` חלה רק על מצב הפרסום `editorial_workflow`, ולכן המערכת מתעלמת ממנה עם `{$type}`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: האפשרות `apiKey` של הספק „{$provider}” באפשרות `ai_providers` מכילה מפתח, שכל מי שיכול לקרוא את התצורה יכול לראות. המערכת מתעלמת ממנו. כתבו אותו כמשתנה קלט כגון `$\{input:apiKey\}` והזינו את המפתח בהגדרות הבינה המלאכותית.
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: לספק „{$provider}” באפשרות `ai_providers` אין `models`, ולכן המערכת מתעלמת ממנו.
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: המערכת מתעלמת מהאפשרויות `url`, `apiType`, `reasoningEffortFormat` ו-`requestHeaders` של הספק המובנה `{$vendor}` ושל המודלים שלו באפשרות `ai_providers`, ולכן הבקשות שלו נשלחות ל-API של הספק עצמו. השתמשו בספק `customendpoint` עבור נקודת קצה אחרת, כמו שרת proxy.
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: ל-`pattern` של הרכיב המוטבע הזה יש הדגל `m` או `s`, או שהוא מתאים למעברי שורה, אך רכיב מוטבע מזוהה רק בתוך פסקה.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'המערכת מתעלמת מהפריט `{$name}` שבאפשרות `{$option}`, מפני ששדה עם `multiline: false` יכול להכיל תוכן מוטבע בלבד.'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: האפשרות `use_ai` אינה זמינה עבור המאפיין `{$name}`. השתמשו בה עם `alt`, `description` או `focus`.
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: המערכת מתעלמת מהאפשרויות `linked_images` ו-`captioned_images`, מפני שהאפשרות `image_fields` מוגדרת. הוסיפו אליה את `link` ואת `caption` במקום זאת.
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: גם `picker_utc` וגם אפשרויות אזור הזמן החדשות (`input_timezone` או `output_utc`) מוגדרות. לאפשרויות החדשות יש עדיפות. שקלו להסיר את `picker_utc` מהתצורה שלכם.
     # Don’t localize `localize_format` and `format`
@@ -2743,9 +3473,156 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 'ראו את הערות התאימות לפרטים: {$link}'
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 'ראו את מדריך ההגירה לפרטים: {$link}'
 
   # Console tip shown after config load
   schema_tip: לחוויית פיתוח טובה יותר, אפשר לבדוק את קובץ התצורה שלכם מול סכמת ה-JSON של Sveltia CMS. ראו {$link} לפרטים.
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: לא ניתן לערוך כאן את התצורה, מפני שחלקה ניתן באמצעות השיטה `CMS.init()`.
+    multiple_files: לא ניתן לערוך כאן את התצורה, מפני שהיא נטענת מיותר מקובץ אחד.
+    private_config: לא ניתן לערוך כאן את התצורה, מפני שחלקה נמצא בקובץ תצורה פרטי.
+    no_file_access: לא ניתן לערוך את התצורה עם שירות ה-Git הזה.
+    read_only: אי אפשר לערוך את התצורה, מפני שאין לכם אפשרות לבצע שינויים במאגר.
+  # Finding the configuration file in the repository
+  locating: מחפש את קובץ התצורה במאגר…
+  # {$url} is the URL the configuration file is served at
+  not_found: קובץ התצורה שמוגש בכתובת {$url} לא נמצא במאגר. הזינו את הנתיב שלו כדי לערוך אותו.
+  # {$path} is the path entered by the user
+  path_not_found: אין קובץ בנתיב {$path}.
+  file_path: נתיב הקובץ
+  open_file: פתיחה
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: „{$path}” משתמש ב-aliases של YAML, שלא ניתן לשמר כשהקובץ נשמר כאן. ערכו את הקובץ בעורך טקסט במקום זאת.
+  invalid: לא ניתן לקרוא את „{$path}” כקובץ תצורה. תקנו קודם את הקובץ בעורך טקסט.
+  load_failed: לא ניתן היה לפתוח את „{$path}”. בדקו את החיבור ונסו שוב.
+  mismatch_git: „{$path}” שונה מהתצורה שהאתר מגיש, אולי מפני ששינוי עדיין לא פורסם. השינויים שתבצעו כאן יישמרו על גבי הגרסה שבמאגר.
+  mismatch_local: „{$path}” שונה מהתצורה שהאתר מגיש. ודאו שזה הקובץ הנכון לפני עריכתו.
+  editing_file: עריכת „{$path}”
+  # Tabs of the editor
+  global_settings: הגדרות כלליות
+  collections: אוספים
+  singletons: פריטים בודדים
+  # Backend tab
+  backend: שירות Git
+  backend_warning: האפשרויות האלה קובעות באיזה מאגר המערכת משתמשת ואיך מתחברים. טעות עלולה למנוע מכולם להתחבר, או לשלוח את פרטי ההתחברות שלהם לאתר אחר, ולכן שנו אותן רק אם אתם יודעים מה הן עושות. בשירות Git, תצורה שאפשרויות שירות ה-Git שלה שונו תשמש רק לאחר שהאתר יגיש אותה, יחד עם כל שינוי אחר שנשמר איתה.
+  edit_backend: עריכת אפשרויות שירות ה-Git
+  edit_backend_confirm: שינוי אפשרויות שירות ה-Git עלול למנוע מכולם, גם מכם, להתחבר למערכת. לערוך אותן בכל זאת?
+  # Kinds of items in the collection lists
+  entry_collection: אוסף פריטים
+  file_collection: אוסף קבצים
+  singleton: פריט בודד
+  divider: מפריד
+  # Label of a collection list item without a name
+  unnamed: ללא שם
+  add_item: הוספה
+  # Choice that leaves an option out, so its default applies
+  default: ברירת מחדל
+  one_per_line: ערך אחד בכל שורה
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: מותאם אישית
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: טקסט
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: רשימה
+  no_options: אין כאן מה לערוך.
+  no_schema: לא ניתן לערוך את האפשרויות, מפני שגרסת ה-build הזו של המערכת אינה כוללת את סכמת התצורה.
+  # Tabs of a collection or singleton
+  settings: הגדרות
+  fields: שדות
+  files: קבצים
+  add_file: הוספת קובץ
+  # Field tree
+  add_field: הוספת שדה
+  add_subfield: הוספת תת-שדה
+  # A variable type of a List or Object field
+  add_type: הוספת סוג משתנה
+  field_type: סוג השדה
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: תיעוד של סוג השדה „{$type}”
+  no_fields: אין שדות.
+  # Field groups, shown as tabs in the entry editor
+  field_group: קבוצת שדות
+  add_field_group: הוספת קבוצת שדות
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: קיבוץ שדות
+  # Button submitting the dialog of the action above
+  group: קיבוץ
+  ungroup_fields: ביטול קיבוץ השדות
+  ungroup_fields_confirm: להוציא את השדות מהקבוצות שלהם? הקבוצות והאפשרויות שלהן יוסרו.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: למחוק את „{$name}” ואת השדות שבה? הערכים שהוזנו בהם יישמרו בקובצי התוכן.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: ערכת שדות
+  fieldset_description: השדות של ערכת השדות הזו מוגדרים בלשונית „ערכות שדות”. שינוי שלהם חל בכל מקום שבו הערכה נכללת.
+  fieldset_missing: ערכת השדות הזו אינה מוגדרת.
+  edit_fieldset: עריכת ערכת שדות
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: כדי לערוך את הפריט הזה, בחרו אותו ברשימת השדות.
+  # Fieldsets tab
+  fieldsets: ערכות שדות
+  fieldsets_description: ערכת שדות היא קבוצה של שדות שאפשר לכלול בכל אוסף או קובץ, או בשדה List, Object או SEO.
+  no_fieldsets: אין ערכות שדות.
+  add_fieldset: הוספת ערכת שדות
+  rename_fieldset: שינוי שם ערכת השדות
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: למחוק את „{$name}”?
+  delete_used_fieldset_confirm: למחוק את „{$name}”? השדות שלה יועתקו למקומות שבהם היא נכללת.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: מה להוסיף
+  new_field: שדה חדש
+  new_type: סוג משתנה חדש
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: חילוץ לערכת שדות
+  extract: חילוץ
+  fields_to_extract: שדות לחילוץ
+  fields_to_extract_error: בחרו שדה אחד לפחות.
+  # {$name} is the collection or singleton name
+  delete_confirm: למחוק את „{$name}”? קובצי התוכן שלו יישמרו במאגר.
+  delete_divider_confirm: למחוק את המפריד הזה?
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: למחוק את „{$name}”? הערכים שהוזנו בו יישמרו בקובצי התוכן.
+  # {$name} is the file label or name
+  delete_file_confirm: למחוק את „{$name}”? קובץ התוכן שלו יישמר במאגר.
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: הוספת אוסף פריטים
+    file: הוספת אוסף קבצים
+    singleton: הוספת פריט בודד
+    collection_file: הוספת קובץ
+  name: שם
+  label: תווית
+  folder: תיקייה
+  file: קובץ
+  name_error:
+    empty: הזינו שם.
+    invalid: השתמשו רק באותיות, ספרות, מקפים וקווים תחתונים.
+    invalid_field: אל תשתמשו ברווחים, נקודות, כוכביות, נקודתיים או סוגריים זוויתיים.
+    taken: השם הזה כבר בשימוש.
+  path_error: הזינו נתיב יחסי לתיקיית השורש של הפרויקט.
+  # Saving
+  errors: לא ניתן לשמור את התצורה, מפני שיש בה שגיאות.
+  comments_warning: ב-„{$path}” יש הערות, שיאבדו כשהקובץ יישמר. לשמור בכל זאת?
+  saving: שומר את התצורה…
+  conflict: קובץ התצורה השתנה במאגר מאז שפתחתם אותו. טענו מחדש את המערכת כדי לערוך את הגרסה האחרונה.
+  save_failed: לא ניתן היה לשמור את התצורה.
+  discard_confirm: לבטל את השינויים שבוצעו בתצורה?
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: השינויים שביצעתם קודם וטרם שמרתם שוחזרו.
+  # Infobars shown after saving to a Git repository
+  pending: השינויים שביצעתם בתצורת המערכת משמשים בדפדפן הזה עד שיפורסמו באתר.
+  discarded: תצורת המערכת שונתה במקום אחר לפני שהשינויים שלכם פורסמו, ולכן השינויים שלכם כבר אינם בשימוש.
+  failed: בשינויים שביצעתם בתצורת המערכת יש שגיאות, ולכן הם כבר אינם בשימוש. תקנו את קובץ התצורה במאגר.
+  waiting: השינויים שביצעתם בתצורת המערכת כוללים את אפשרויות שירות ה-Git, ולכן ישמשו לאחר שיפורסמו באתר.
 
 # ==============================================================================
 # Local Workflow
@@ -3046,6 +3923,16 @@ prefs:
         switch_label: סגירת העורך לאחר שמירת טיוטה
       close_with_escape:
         switch_label: סגירת העורך במקש Escape
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: מודל ברירת מחדל ל-SEO
+      hint: מודל הבינה המלאכותית שכותב את הכותרת והתיאור של שדה SEO מתוך הכותרת והגוף של הפריט כשלוחצים על כפתור יצירה.
+      select_model: בחירת מודל
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: הירשמו ל-<a {$homeHref}>{$service}</a> והזינו כאן את <a {$apiKeyHref}>מפתח ה-API שלכם</a> כדי ליצור את הכותרת והתיאור של שדה SEO.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: הזינו כאן את מפתח ה-API של {$service} שלכם כדי ליצור את הכותרת והתיאור של שדה SEO.
 
   # Internationalization panel
   i18n:
@@ -3063,10 +3950,24 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: הירשמו ל-<a {$homeHref}>{$service}</a> והזינו כאן את <a {$apiKeyHref}>מפתח ה-API שלכם</a> כדי לאפשר תרגום מהיר של שדות טקסט.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: הזינו כאן את מפתח ה-API של {$service} שלכם כדי לאפשר תרגום מהיר של שדות טקסט.
+      # {$service} is the AI service name
+      no_api_key: '{$service} אינו דורש מפתח API.'
 
-  # Media panel
-  media:
-    title: מדיה
+  # Assets panel
+  assets:
+    title: קובצי מדיה
+    # Picker of the AI model used for images
+    vision:
+      title: מודל ברירת מחדל לתמונות
+      hint: מודל הבינה המלאכותית שכותב טקסט חלופי ותיאורים, מציע תגיות ומוצא את נקודת המוקד של תמונה כשלוחצים על כפתור יצירה.
+      select_model: בחירת מודל
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: הירשמו ל-<a {$homeHref}>{$service}</a> והזינו כאן את <a {$apiKeyHref}>מפתח ה-API שלכם</a> כדי ליצור טקסט, תגיות ונקודות מוקד מהתמונות שלכם.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: הזינו כאן את מפתח ה-API של {$service} שלכם כדי ליצור טקסט, תגיות ונקודות מוקד מהתמונות שלכם.
     stock_photos:
       api_keys:
         title: מפתחות API לשירותי תמונות מלאי

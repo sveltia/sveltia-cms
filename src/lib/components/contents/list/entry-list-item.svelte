@@ -30,22 +30,18 @@
    * @property {Entry} entry Entry.
    * @property {ViewType} viewType View type.
    * @property {EntryTableColumn[]} [columns] Columns of the table view.
+   * @property {number} [rowOffset] Number of the rows that come before the entries in the list.
    */
 
   /** @type {Props} */
-  let { collection, entry, viewType, columns = [] } = $props();
+  let { collection, entry, viewType, columns = [], rowOffset = 0 } = $props();
 
   // `aria-rowindex` is 1-based, unlike the index map. `undefined` for an entry that isn’t listed,
   // e.g. one filtered out, so the attribute is omitted rather than set to an invalid index.
   const rowIndex = $derived.by(() => {
     const index = listedEntryIndexMap.current.get(entry.id);
 
-    if (index === undefined) {
-      return undefined;
-    }
-
-    // The table view’s header row comes first
-    return viewType === 'table' ? index + 2 : index + 1;
+    return index === undefined ? undefined : rowOffset + index + 1;
   });
 
   /* v8 ignore start -- the app locale is always set once the UI strings are loaded */

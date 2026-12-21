@@ -1,6 +1,7 @@
 import { _ } from '@sveltia/i18n';
 
 import { backend } from '$lib/services/backends';
+import { ensureVerifiedSession } from '$lib/services/backends/offline-session';
 import { serializeConfig } from '$lib/services/config/editor/format';
 import { validateConfig } from '$lib/services/config/editor/validate';
 import { rememberConfigFilePath } from '$lib/services/config/locator';
@@ -41,6 +42,8 @@ export class ConfigFileConflictError extends Error {
  * @throws {Error} When the file can’t be read or saved.
  */
 export const saveConfigFile = async ({ source, path, baseText, text }) => {
+  await ensureVerifiedSession();
+
   const service = /** @type {import('$lib/types/private').BackendService} */ (backend.current);
 
   if ((await service.fetchFileText?.(path)) !== baseText) {

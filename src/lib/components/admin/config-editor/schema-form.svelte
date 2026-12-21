@@ -2,8 +2,8 @@
   @component
   A form editing the options of an object in the configuration whose value is a single string,
   number or boolean, or a list of strings, built from the JSON schema bundled with the app. An
-  option holding an object of its own, like `i18n`, gets a nested form. Every other option is left
-  as it is.
+  option holding an object of its own, like `i18n`, gets a nested form, and one listing the
+  properties of an image or a page gets a list of them. Every other option is left as it is.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
@@ -13,6 +13,7 @@
 
   import ChoiceInput from '$lib/components/admin/config-editor/choice-input.svelte';
   import LinesInput from '$lib/components/admin/config-editor/lines-input.svelte';
+  import PropertiesInput from '$lib/components/admin/config-editor/properties-input.svelte';
   // The component renders itself for the options holding an object
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
   import RequiredMark from '$lib/components/common/required-mark.svelte';
@@ -26,6 +27,7 @@
     toLinesValue,
     toSelectValue,
   } from '$lib/services/config/editor/option-values';
+  import { getUnusedOptions, isPropertyList } from '$lib/services/config/editor/properties';
   import {
     getSchemaFormOptions,
     hasSchemaFormOptions,
@@ -38,15 +40,26 @@
    * object, e.g. `CmsConfig`.
    * @property {Record<string, any>} target Object to edit, a deep state.
    * @property {string[]} [exclude] Options to leave out.
+   * @property {string[]} [include] Options to show. Default: all of them.
    * @property {string[]} [path] Option names leading from the target to the object the form edits,
    * for a nested form. The object is created once one of its options is set, and removed once it
    * has none.
    * @property {number} [keepDepth] How many of the objects on the path are kept even when left
    * empty, for an object chosen in a list, whose emptiness means something, e.g. `i18n: {}`.
+   * @property {number} [depth] How many forms this one is nested in. It’s not the length of the
+   * path, as the outermost form can edit an object deep in the target.
    */
 
   /** @type {Props} */
-  let { definitionName, target, exclude = [], path = [], keepDepth = 0 } = $props();
+  let {
+    definitionName,
+    target,
+    exclude = [],
+    include = undefined,
+    path = [],
+    keepDepth = 0,
+    depth = 0,
+  } = $props();
 
   /**
    * How deep forms can be nested, which stops a definition that refers to itself.
@@ -60,20 +73,24 @@
    * @returns {boolean} Result.
    */
   const canNest = (definition) =>
-    path.length < MAX_NESTING && hasSchemaFormOptions(definition, MAX_NESTING - path.length - 1);
+    depth < MAX_NESTING && hasSchemaFormOptions(definition, MAX_NESTING - depth - 1);
 
   /** @type {Record<string, any>} */
   const values = $derived(getNestedObject(target, path) ?? {});
 
   // Found once for each definition, as the schema doesn’t change; only the filtering below depends
   // on the values
-  const allOptions = $derived(getSchemaFormOptions(definitionName, { exclude }));
+  const allOptions = $derived(getSchemaFormOptions(definitionName, { exclude, include }));
 
   const options = $derived(
     allOptions.filter(({ key, kind, definition }) => {
       // A list the input can’t show, e.g. of objects, is left out
       if (kind === 'strings') {
         return toLinesValue(values[key]) !== undefined;
+      }
+
+      if (kind === 'properties') {
+        return isPropertyList(values[key]);
       }
 
       // So is an object that isn’t one, e.g. `true` for options that also take a boolean, or whose
@@ -105,7 +122,7 @@
   /**
    * Set an option of the object the form edits.
    * @param {string} key Option name.
-   * @param {string | number | boolean | string[] | Record<string, any> | undefined} value Value.
+   * @param {string | number | boolean | any[] | Record<string, any> | undefined} value Value.
    */
   const setValue = (key, value) => {
     setNestedOptionValue(target, path, key, value, keepDepth);
@@ -114,14 +131,29 @@
 </script>
 
 {#if options.length}
-  <div role="none" class="form" class:nested={path.length > 0}>
+  <div role="none" class={['form', { nested: path.length > 0 }]}>
     {#each options as option (option.key)}
-      {@const { key, required, kind, values: choices, integer, definition, text, list } = option}
-      {@const labelId = `${formId}-${key}-label`}
+      {const {
+        key,
+        required,
+        kind,
+        values: choices,
+        integer,
+        definition,
+        text,
+        list,
+      } = $derived(option)}
+      {const labelId = $derived(`${formId}-${key}-label`)}
       {#if kind === 'object' && definition}
         <div role="none" class="group">
           <Disclosure label={key} expanded={initiallyOpen.has(key)}>
-            <SchemaForm definitionName={definition} {target} path={[...path, key]} {keepDepth} />
+            <SchemaForm
+              definitionName={definition}
+              {target}
+              path={[...path, key]}
+              {keepDepth}
+              depth={depth + 1}
+            />
           </Disclosure>
         </div>
       {:else}
@@ -133,7 +165,25 @@
             {/if}
           </div>
           <div role="none" class="input">
-            {#if kind === 'choice'}
+            {#if kind === 'properties' && definition}
+              <PropertiesInput
+                label={key}
+                value={values[key]}
+                properties={choices}
+                onChange={(value) => {
+                  setValue(key, value);
+                }}
+              >
+                {#snippet options(item)}
+                  <SchemaForm
+                    definitionName={definition}
+                    target={item}
+                    exclude={getUnusedOptions(item, /** @type {string[]} */ (choices))}
+                    depth={depth + 1}
+                  />
+                {/snippet}
+              </PropertiesInput>
+            {:else if kind === 'choice'}
               <ChoiceInput
                 {labelId}
                 value={values[key]}
@@ -146,7 +196,7 @@
                 }}
               />
             {:else if kind === 'boolean' || kind === 'select'}
-              {@const selectedValue = toSelectValue(values[key])}
+              {const selectedValue = $derived(toSelectValue(values[key]))}
               <Select
                 aria-labelledby={labelId}
                 {required}
@@ -208,6 +258,7 @@
               {target}
               path={[...path, key]}
               keepDepth={path.length + 1}
+              depth={depth + 1}
             />
           </div>
         {/if}
@@ -230,7 +281,7 @@
 
   .form.nested {
     margin-block-start: 8px;
-    border-inline-start: 1px solid var(--sui-secondary-border-color);
+    border-inline-start: 1px solid var(--sui-color-border-secondary);
     padding-inline-start: 16px;
   }
 

@@ -71,6 +71,8 @@ export const createMockDraft = ({
       isIndexFile: false,
       canPreview: true,
       canShowSecondPane: true,
+      canUseAssistant: true,
+      assistantInstructions: [],
       collectionName,
       collection,
       fields,

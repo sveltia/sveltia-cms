@@ -1,8 +1,10 @@
 <!--
   @component
-  A field or variable type in the field tree, along with its subfields or variable types.
+  A field or variable type in the field tree, along with its subfields or variable types, or a
+  fieldset include, whose fields are defined elsewhere.
 -->
 <script>
+  import { _ } from '@sveltia/i18n';
   import { Icon, TreeItem } from '@sveltia/ui';
 
   // The component recursively renders itself for the children
@@ -10,6 +12,7 @@
   import { getItemLabel } from '$lib/services/config/editor/collections';
   import { getFieldChildList, getFieldChildren } from '$lib/services/config/editor/field-tree';
   import { getFieldType, getFieldTypeIcon } from '$lib/services/config/editor/field-types';
+  import { isFieldsetInclude } from '$lib/services/config/fieldsets';
 
   /**
    * @import { createListDrag } from '$lib/services/config/editor/drag.svelte';
@@ -29,7 +32,7 @@
   /** @type {Props} */
   let { node, selectedItem, onSelectNode, drag, list } = $props();
 
-  const { item, isType } = $derived(node);
+  const { item, isType, isGroup = false } = $derived(node);
   const children = $derived(getFieldChildren(node));
   /**
    * Cancel a drag, so it doesn’t reach the item holding this one.
@@ -52,6 +55,18 @@
   // is always `true`; reading the children only makes it start over when they change
   let expanded = $derived(children.length >= 0);
   const label = $derived(getItemLabel(item));
+  const isInclude = $derived(isFieldsetInclude(item));
+  const iconName = $derived.by(() => {
+    if (isGroup) {
+      return 'tab';
+    }
+
+    if (isInclude) {
+      return 'stacks';
+    }
+
+    return isType ? 'category' : getFieldTypeIcon(getFieldType(item));
+  });
 </script>
 
 {#snippet childItems()}
@@ -61,7 +76,15 @@
 {/snippet}
 
 {#snippet fieldType()}
-  <span role="none" class="type">{getFieldType(item)}</span>
+  <span role="none" class="type">
+    {#if isGroup}
+      {_('config_editor.field_group')}
+    {:else if isInclude}
+      {_('config_editor.fieldset')}
+    {:else}
+      {getFieldType(item)}
+    {/if}
+  </span>
 {/snippet}
 
 <TreeItem
@@ -69,14 +92,14 @@
   selected={selectedItem === item}
   bind:expanded
   items={children.length ? childItems : undefined}
-  endIcon={isType ? undefined : fieldType}
+  endIcon={isType && !isInclude ? undefined : fieldType}
   onSelect={() => {
     onSelectNode(node);
   }}
   {...dragProps}
 >
   {#snippet startIcon()}
-    <Icon name={isType ? 'category' : getFieldTypeIcon(getFieldType(item))} />
+    <Icon name={iconName} />
   {/snippet}
 </TreeItem>
 

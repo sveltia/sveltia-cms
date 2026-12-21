@@ -440,11 +440,11 @@ describe('AssetsPage', () => {
   test('shows the search results', async () => {
     searchMode.current = 'assets';
     searchTerms.current = 'a';
-    window.location.hash = '#/search/a';
+    window.location.hash = '#/search/a?folder=-/all';
 
     await render(AssetsPage);
 
-    await expect.element(page.getByRole('toolbar')).toHaveTextContent('Search Results');
+    await expect.element(page.getByRole('toolbar')).toMatchTextContent('Search Results');
     await expect
       .element(page.getByRole('grid', { name: 'Assets' }).getByRole('row', { name: /a\.png/ }))
       .toBeInTheDocument();

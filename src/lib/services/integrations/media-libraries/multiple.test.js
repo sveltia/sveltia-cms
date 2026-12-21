@@ -289,6 +289,15 @@ describe('integrations/media-libraries/shared', () => {
       expect(hasMultipleInMediaLibraries(undefined)).toBeUndefined();
     });
 
+    it('should ignore a library left empty or turned off', () => {
+      const mediaLibraries = /** @type {any} */ ({ lib1: null, lib2: false });
+
+      expect(hasMultipleInMediaLibraries(mediaLibraries)).toBeUndefined();
+      expect(
+        hasMultipleInMediaLibraries({ ...mediaLibraries, lib3: { config: { multiple: true } } }),
+      ).toBe(true);
+    });
+
     it('should return true when any library has multiple: true', () => {
       const mediaLibraries = /** @type {any} */ ({
         lib1: { config: { multiple: true } },

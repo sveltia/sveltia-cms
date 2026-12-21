@@ -8,7 +8,11 @@ import { isDraftReadonly } from '$lib/services/config/readonly';
 import { allEntries, findEntryByPaths } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
-import { createDerivedState, createRawState } from '$lib/services/utils/state.svelte';
+import {
+  createDerivedState,
+  createRawState,
+  createRootEffect,
+} from '$lib/services/utils/state.svelte';
 import { isEntryBranch } from '$lib/services/workflow/branch';
 import {
   getPublishMode,
@@ -121,6 +125,29 @@ export const publishingBranches = createRawState([]);
 export const workflowDataReady = createDerivedState(
   () => !workflowEnabled.current || unpublishedEntriesLoaded.current,
 );
+
+/**
+ * Wait until the unpublished entries are there, for a change that depends on them. It’s only a few
+ * seconds after the initial data load.
+ * @returns {Promise<void>}
+ */
+const waitForWorkflowData = async () => {
+  if (workflowDataReady.current) {
+    return;
+  }
+
+  /** @type {PromiseWithResolvers<void>} */
+  const { promise, resolve } = Promise.withResolvers();
+
+  const stop = createRootEffect(() => {
+    if (workflowDataReady.current) {
+      resolve();
+    }
+  });
+
+  await promise;
+  stop();
+};
 
 /**
  * Get the unpublished entries in the given collection.
@@ -611,6 +638,31 @@ export const getPublishedVersion = (entry) => {
   // `allEntries` only holds published entries; an unpublished one lives in `unpublishedEntries`
   // until it’s merged
   return findEntryByPaths(paths);
+};
+
+/**
+ * Get the IDs of the published entries with changes in an open pull request: those being edited in
+ * one of their own, and those edited along with an entry referring to them. Changing such an entry
+ * on the configured branch as well could leave the pull request with a conflict. The unpublished
+ * entries are waited for if they’re still being loaded.
+ * @returns {Promise<Set<string>>} IDs, which an entry keeps when the published entries are reloaded
+ * in the meantime.
+ */
+export const getEntryIdsInPullRequests = async () => {
+  await waitForWorkflowData();
+
+  return new Set(
+    unpublishedEntries.current.flatMap((unpublishedEntry) => {
+      const publishedEntry = getPublishedVersion(unpublishedEntry);
+      const { companions = [] } = unpublishedEntry.workflow;
+
+      return [
+        ...(publishedEntry ? [publishedEntry.id] : []),
+        // An edited companion keeps the ID of its published version
+        ...companions.flatMap(({ entry, edited }) => (edited ? [entry.id] : [])),
+      ];
+    }),
+  );
 };
 
 /**

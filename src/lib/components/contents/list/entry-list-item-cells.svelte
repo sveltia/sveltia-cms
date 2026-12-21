@@ -101,7 +101,7 @@
     {#if column.key === SUMMARY_COLUMN_KEY}
       {@render title()}
     {:else}
-      {@const { type, value } = getTableCellValue({ collection, entry, column })}
+      {const { type, value } = $derived(getTableCellValue({ collection, entry, column }))}
       <GridCell class="column" data-key={column.key}>
         {#if type === 'boolean'}
           {#if value}

@@ -111,7 +111,8 @@ test('shows the preview of a restored unsaved image replacing a saved one', asyn
 }) => {
   await cms.open();
 
-  const row = page.getByRole('row', { name: /Kite/ });
+  // The saved entry comes after the draft with the unsaved image, which goes by the same title
+  const row = page.getByRole('row', { name: /Kite/ }).last();
   const editor = getEditor(page);
   const cover = editor.getByRole('group', { name: '“\u2068Cover\u2069” Field' });
   const preview = cover.locator('img');

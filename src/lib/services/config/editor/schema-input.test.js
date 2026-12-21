@@ -12,6 +12,7 @@ const DEFINITIONS = {
   Mode: { type: 'string', enum: ['simple', 'preview'] },
   Numbers: { enum: [1, 2] },
   Options: { type: 'object', properties: { a: { type: 'string' } } },
+  Property: { type: 'object', properties: { property: { $ref: '#/definitions/Mode' } } },
   Value: { type: ['string', 'number'] },
   Choice: { type: 'object', properties: { label: { type: 'string' } } },
   Thing: {
@@ -42,6 +43,53 @@ describe('getSchemaInput()', () => {
     expect(getSchemaInput({ type: 'integer' }, DEFINITIONS)).toEqual({
       kind: 'number',
       integer: true,
+    });
+  });
+
+  test('tells a list of names that can have options', () => {
+    const items = { anyOf: [{ $ref: '#/definitions/Mode' }, { $ref: '#/definitions/Options' }] };
+
+    expect(getSchemaInput({ type: 'array', items }, DEFINITIONS)).toEqual({
+      kind: 'properties',
+      values: ['simple', 'preview'],
+      definition: 'Options',
+    });
+
+    // The names can be put together from more than one list
+    expect(
+      getSchemaInput(
+        {
+          type: 'array',
+          items: {
+            anyOf: [
+              { anyOf: [{ $ref: '#/definitions/Mode' }, { type: 'string', const: 'link' }] },
+              { $ref: '#/definitions/Options' },
+            ],
+          },
+        },
+        DEFINITIONS,
+      ),
+    ).toEqual({
+      kind: 'properties',
+      values: ['simple', 'preview', 'link'],
+      definition: 'Options',
+    });
+
+    // Fields can be listed as well if the object names a property
+    expect(
+      getSchemaInput(
+        { type: 'array', items: { anyOf: [...items.anyOf, { $ref: '#/definitions/Property' }] } },
+        DEFINITIONS,
+      ),
+    ).toEqual({ kind: 'properties', values: ['simple', 'preview'], definition: 'Property' });
+
+    // Any text, an object not described by a definition, or a third kind of item
+    [
+      [{ type: 'string' }, { $ref: '#/definitions/Options' }],
+      [{ $ref: '#/definitions/Mode' }, { type: 'object' }],
+      [...items.anyOf, { type: 'boolean' }],
+    ].forEach((anyOf) => {
+      expect(getSchemaInput({ type: 'array', items: { anyOf } }, DEFINITIONS)).toBeUndefined();
     });
   });
 
@@ -240,6 +288,9 @@ describe('getSchemaFormOptions()', () => {
 
     expect(getSchemaFormOptions('Thing')).toBe(options);
     expect(getSchemaFormOptions('Thing', { exclude: ['title'] })).toHaveLength(options.length - 1);
+    expect(getSchemaFormOptions('Thing', { include: ['title'] }).map(({ key }) => key)).toEqual([
+      'title',
+    ]);
 
     // Another schema has options of its own
     mockGetRawConfigSchema.mockReturnValue({

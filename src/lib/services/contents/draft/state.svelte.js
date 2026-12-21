@@ -88,6 +88,14 @@ export class EntryDraftState {
 }
 
 /**
+ * Draft opened last in the main editor. It’s only for a component mounted where neither the context
+ * nor the editor root can be found, like a preview rendered with `CMS.renderRichText()` from a
+ * React effect. Not reactive.
+ * @type {{ current: EntryDraft | undefined }}
+ */
+export const latestDraft = { current: undefined };
+
+/**
  * Provide the given entry draft state to the descendant components. Called by the editor root.
  * @param {EntryDraftState} entryDraft Entry draft state.
  * @returns {EntryDraftState} The same state.

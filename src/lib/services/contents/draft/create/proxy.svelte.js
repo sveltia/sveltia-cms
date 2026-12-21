@@ -5,7 +5,11 @@ import { isAutoDuplicationEnabled, suspendAutoDuplication } from '$lib/services/
 import { createValueMap } from '$lib/services/contents/draft/create/versioned-map.svelte';
 import { revalidateField } from '$lib/services/contents/draft/validate/fields';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
-import { getListItemKeyPaths, hasChildKeyPaths } from '$lib/services/contents/entry/key-paths';
+import {
+  getListItemKeyPaths,
+  hasChildKeyPaths,
+  hasKeyPath,
+} from '$lib/services/contents/entry/key-paths';
 import { getValueOwnerField } from '$lib/services/contents/entry/owner-field';
 import { getLocalizedFieldValue } from '$lib/services/contents/fields/locale';
 import {
@@ -71,8 +75,7 @@ export const getListItemMatcher = ({ fieldConfig, getFieldArgs }) => {
      * @param {string} itemKeyPath Key path of the list item, e.g. `blocks.1`.
      * @returns {boolean} Result.
      */
-    const hasItem = (itemKeyPath) =>
-      keyPath in content || itemKeyPath in content || hasChildKeyPaths(content, itemKeyPath);
+    const hasItem = (itemKeyPath) => keyPath in content || hasKeyPath(content, itemKeyPath);
 
     // A variable type resolves to the same field only if the item has the same type in both
     // locales. That’s checked first, as it rules out a missing variable type item without the scan

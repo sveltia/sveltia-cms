@@ -28,7 +28,7 @@ describe('SettingsPage', () => {
       'palette Appearance',
       'language Language',
       'library_books Contents',
-      'photo_library Media',
+      'photo_library Assets',
       'auto_awesome AI',
       'accessibility_new Accessibility',
       'database Data Management',

@@ -3,7 +3,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { announcedPageStatus } from '$lib/services/app/navigation';
-import { searchMode, searchTerms } from '$lib/services/search';
+import { searchMode, searchScope, searchTerms } from '$lib/services/search';
 import { env } from '$lib/services/user/env.svelte';
 import {
   createMockAsset,
@@ -22,6 +22,7 @@ describe('SearchResults', () => {
 
   beforeEach(() => {
     env.isSmallScreen = false;
+    searchScope.current = {};
     window.location.hash = '#/search/hello';
     setEntries([
       createMockEntry({ slug: 'hello-world', content: { _default: { title: 'Hello, world!' } } }),
@@ -35,7 +36,7 @@ describe('SearchResults', () => {
 
     await render(SearchResults, {});
 
-    await expect.element(page.getByRole('toolbar')).toHaveTextContent('Search Results');
+    await expect.element(page.getByRole('toolbar')).toMatchTextContent('Search Results');
     await expect.element(page.getByRole('group', { name: 'Entries' })).toBeInTheDocument();
 
     const grid = page.getByRole('grid', { name: 'Entries' });
@@ -87,11 +88,58 @@ describe('SearchResults', () => {
     );
   });
 
+  test('limits the search with the dropdown, and offers to search everything', async () => {
+    searchMode.current = 'contents';
+    searchTerms.current = 'nothing';
+
+    await render(SearchResults, {});
+
+    const select = page.getByRole('combobox', { name: 'Search In' });
+
+    await expect.element(select).toMatchTextContent('All Contents');
+    expect(page.getByRole('button', { name: 'Search All Contents' }).elements()).toHaveLength(0);
+
+    await select.click();
+    await page.getByRole('option', { name: 'Posts' }).click();
+    await expect.poll(() => searchScope.current).toEqual({ collectionName: 'posts' });
+    expect(window.location.hash).toBe('#/search/nothing?collection=posts');
+    await expect
+      .poll(() => announcedPageStatus.current)
+      .toMatch(/ Searching in \u2068Posts\u2069\.$/);
+
+    await page.getByRole('button', { name: 'Search All Contents' }).click();
+    await expect.poll(() => searchScope.current).toEqual({});
+    expect(window.location.hash).toBe('#/search/nothing');
+    await expect.element(select).toMatchTextContent('All Contents');
+  });
+
+  test('offers to search all assets when a folder has no match', async () => {
+    searchMode.current = 'assets';
+    searchTerms.current = 'nothing';
+    searchScope.current = { folderPath: 'static/uploads' };
+    setAssets([]);
+
+    await render(SearchResults, {});
+
+    await page.getByRole('button', { name: 'Search All Assets' }).click();
+    await expect.poll(() => searchScope.current).toEqual({});
+  });
+
   test('hides the heading on a small screen', async () => {
     env.isSmallScreen = true;
     searchMode.current = 'contents';
+    searchTerms.current = '';
 
     await render(SearchResults, {});
     expect(page.getByRole('toolbar').elements()).toHaveLength(0);
+  });
+
+  test('shows the dropdown on a small screen once there are terms', async () => {
+    env.isSmallScreen = true;
+    searchMode.current = 'contents';
+    searchTerms.current = 'hello';
+
+    await render(SearchResults, {});
+    await expect.element(page.getByRole('combobox', { name: 'Search In' })).toBeVisible();
   });
 });

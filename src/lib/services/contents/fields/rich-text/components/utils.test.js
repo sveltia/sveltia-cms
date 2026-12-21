@@ -8,6 +8,7 @@ import {
   escapeTitle,
   followReadonly,
   getParentComponentNames,
+  getRootFieldName,
   getSelectorTagNames,
   isInlineComponentDef,
   isMultiLinePattern,
@@ -15,6 +16,7 @@ import {
   normalizeProps,
   observeReadonly,
   supportsHTML,
+  supportsSyntax,
   unescapeTitle,
 } from './utils.js';
 
@@ -424,5 +426,39 @@ describe('followReadonly', () => {
     await nextFrame();
     stop();
     expect(callback).not.toHaveBeenCalled();
+  });
+});
+
+describe('getRootFieldName()', () => {
+  it('extracts the root field name', () => {
+    expect(getRootFieldName('body:c55:content')).toBe('body');
+    expect(getRootFieldName('body')).toBe('body');
+  });
+});
+
+describe('supportsSyntax()', () => {
+  it('only allows a component written as a tag in a field with the syntax of the tag', () => {
+    /** @type {any} */
+    const tag = { tag: { syntax: 'hugo', name: 'note' } };
+    /** @type {any} */
+    const hugo = { name: 'hugo', startCharacters: '{', readToken: () => null, tags: {} };
+
+    expect(supportsSyntax(tag, hugo)).toBe(true);
+    expect(supportsSyntax(tag, { ...hugo, name: 'mdx' })).toBe(false);
+    expect(supportsSyntax(tag, { ...hugo, tags: undefined })).toBe(false);
+    expect(supportsSyntax(tag, undefined)).toBe(false);
+    expect(supportsSyntax(/** @type {any} */ ({}), undefined)).toBe(true);
+    expect(supportsSyntax(/** @type {any} */ ({}), hugo)).toBe(true);
+  });
+
+  it('allows a component with the `jsx` shorthand in any field, as before the `tag` option', () => {
+    /** @type {any} */
+    const jsx = { jsx: { name: 'Callout' }, tag: { syntax: 'mdx', name: 'Callout' } };
+    /** @type {any} */
+    const hugo = { name: 'hugo', startCharacters: '{', readToken: () => null, tags: {} };
+
+    expect(supportsSyntax(jsx, undefined)).toBe(true);
+    expect(supportsSyntax(jsx, hugo)).toBe(true);
+    expect(supportsSyntax(jsx, { ...hugo, name: 'mdx' })).toBe(true);
   });
 });

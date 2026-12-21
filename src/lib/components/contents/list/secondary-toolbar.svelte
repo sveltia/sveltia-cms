@@ -83,7 +83,7 @@
       aria-controls="entry-list"
     />
     {#if !(env.isSmallScreen || env.isMediumScreen)}
-      {@const label = _(currentView.current.showMedia ? 'hide_assets' : 'show_assets')}
+      {const label = $derived(_(currentView.current.showMedia ? 'hide_assets' : 'show_assets'))}
       <Divider orientation="vertical" />
       <Button
         variant="ghost"

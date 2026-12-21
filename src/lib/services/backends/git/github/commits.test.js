@@ -1894,19 +1894,21 @@ describe('GitHub commits service', () => {
       const result = await fetchFileCommits(['content/en/post.md']);
 
       expect(result).toHaveLength(2);
-      expect(result[0]).toEqual({
+      expect(result[0]).toStrictEqual({
         sha: 'abc123',
         message: 'Update Post “hello”',
+        body: undefined,
         authorName: 'Alice',
         authorEmail: 'alice@example.com',
         authorAvatarURL: 'https://example.com/alice.png',
         authorLogin: 'alice',
         date: new Date('2024-06-01T12:00:00Z'),
       });
-      expect(result[1]).toEqual({
+      expect(result[1]).toStrictEqual({
         sha: 'def456',
         // The headline is missing from an incomplete response
         message: '',
+        body: undefined,
         authorName: 'Bob',
         authorEmail: 'bob@example.com',
         // Not a GitHub user, so GitHub’s default avatar is left out
@@ -1960,10 +1962,12 @@ describe('GitHub commits service', () => {
         },
       });
 
-      expect(await fetchFileCommits(['content/en/post.md'])).toEqual([
+      expect(await fetchFileCommits(['content/en/post.md'])).toStrictEqual([
         {
           sha: 'abc123',
           message: 'Update Post “hello”',
+          // The trailer is shown as the author instead
+          body: undefined,
           authorName: 'Ada Lovelace',
           authorEmail: 'ada@example.com',
           authorAvatarURL: 'https://example.com/ada.png',
@@ -1973,12 +1977,78 @@ describe('GitHub commits service', () => {
         {
           sha: 'def456',
           message: 'Update Post “hello”',
+          body: undefined,
           authorName: 'Bea',
           authorEmail: 'bea@example.com',
           authorAvatarURL: undefined,
           authorLogin: undefined,
           date: new Date('2024-05-01T12:00:00Z'),
         },
+      ]);
+    });
+
+    test('keeps the body of a commit message without its trailers', async () => {
+      /**
+       * Create a history node with the given message.
+       * @param {string} oid Commit SHA.
+       * @param {string} messageHeadline Headline.
+       * @param {string} messageBody Body.
+       * @param {number} day Day of the commit date.
+       * @returns {any} Node.
+       */
+      const createNode = (oid, messageHeadline, messageBody, day) => ({
+        oid,
+        messageHeadline,
+        messageBody,
+        author: { name: 'Alice', email: 'alice@example.com', user: null },
+        committedDate: `2024-06-${String(day).padStart(2, '0')}T00:00:00Z`,
+      });
+
+      vi.mocked(fetchGraphQL).mockResolvedValue({
+        repository: {
+          history_0: {
+            target: {
+              history: {
+                nodes: [
+                  createNode(
+                    'sha1',
+                    'Update Post “hello”',
+                    'Fix the typos.\n\nAdd a summary.\n\nSigned-off-by: Alice <alice@example.com>',
+                    5,
+                  ),
+                  // A headline too long for GitHub is cut short with an ellipsis, and goes on at
+                  // the start of the body
+                  createNode(
+                    'sha2',
+                    'Update the post with the title that is far too long to fit in the headl…',
+                    '…ine of the commit\n\nFix the typos.',
+                    4,
+                  ),
+                  createNode(
+                    'sha3',
+                    'Update the post with the title that is far too long to fit in the headl…',
+                    '…ine of the commit',
+                    3,
+                  ),
+                  // A trailer followed by a line that isn’t one is kept
+                  createNode('sha4', 'Update', 'Note: see below\nthe notes', 2),
+                  // A body starting with an ellipsis is kept when the headline isn’t cut short
+                  createNode('sha5', 'Update', '…and more', 1),
+                ],
+              },
+            },
+          },
+        },
+      });
+
+      const result = await fetchFileCommits(['file.md']);
+
+      expect(result.map(({ sha, body }) => ({ sha, body }))).toStrictEqual([
+        { sha: 'sha1', body: 'Fix the typos.\n\nAdd a summary.' },
+        { sha: 'sha2', body: 'Fix the typos.' },
+        { sha: 'sha3', body: undefined },
+        { sha: 'sha4', body: 'Note: see below\nthe notes' },
+        { sha: 'sha5', body: '…and more' },
       ]);
     });
 
@@ -2107,6 +2177,7 @@ describe('GitHub commits service', () => {
         {
           sha: 'no-author',
           message: '',
+          body: undefined,
           authorName: '',
           authorEmail: undefined,
           authorAvatarURL: undefined,

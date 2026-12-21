@@ -1,6 +1,8 @@
 <!--
   @component
-  Implement a static map using Leaflet, showing a marker at the specified coordinates.
+  Implement a static map using Leaflet, showing a marker at the specified coordinates. If the
+  library can’t be loaded, e.g. when the user is offline, the error is left to the closest error
+  boundary, whose button to try again renders this again.
   @see https://leafletjs.com/
 -->
 <script>
@@ -19,8 +21,9 @@
    * @property {GeoCoordinates} [coordinates] GeoCoordinates of the location to show on the map.
    * @property {string} [class] Additional CSS classes to apply to the map container.
    * @property {HTMLElement} [mapElement] The HTML element to bind the map to.
-   * @property {(args: { leaflet: Leaflet, map: Leaflet.Map }) => void} [onReady] Callback function
-   * invoked when the map is ready.
+   * @property {(args: { leaflet: Leaflet, map: Leaflet.Map }) => void | Promise<void>} [onReady]
+   * Callback function invoked when the map is ready. An error it throws is handled like a failure
+   * to load the library.
    */
 
   /** @type {Props & Record<string, any>} */
@@ -41,6 +44,8 @@
    * @type {{ leaflet: Leaflet, map: Leaflet.Map, iconUrl: string } | undefined}
    */
   let instance = $state.raw();
+  /** @type {unknown} */
+  let loadError = $state.raw();
   /** @type {Leaflet.Marker | undefined} */
   let marker;
   /** @type {GeoCoordinates | undefined} */
@@ -120,7 +125,7 @@
 
     resizeObserver.observe(mapElement);
 
-    onReady?.({ leaflet, map });
+    await onReady?.({ leaflet, map });
   };
 
   // Move the marker when the coordinates change
@@ -134,8 +139,16 @@
     });
   });
 
+  $effect(() => {
+    if (loadError) {
+      throw loadError;
+    }
+  });
+
   onMount(() => {
-    init();
+    init().catch((error) => {
+      loadError = error;
+    });
 
     return () => {
       destroyed = true;
@@ -537,23 +550,23 @@
 
   :global(.leaflet-container) {
     font-family: inherit !important;
-    font-size: var(--sui-font-size-small) !important;
+    font-size: var(--sui-font-size-sm) !important;
   }
 
   :global(.leaflet-container a) {
-    color: var(--sui-primary-accent-color-text) !important;
+    color: var(--sui-color-accent-text) !important;
     text-decoration: none !important;
   }
 
   :global(.leaflet-bar a) {
     border-color: var(--sui-button-border-color) !important;
-    color: var(--sui-secondary-foreground-color) !important;
+    color: var(--sui-color-text-secondary) !important;
     background-color: var(--sui-button-background-color) !important;
   }
 
   :global(.leaflet-control) {
-    color: var(--sui-secondary-foreground-color) !important;
-    background-color: var(--sui-secondary-background-color-translucent) !important;
+    color: var(--sui-color-text-secondary) !important;
+    background-color: var(--sui-color-background-secondary-translucent) !important;
   }
 
   :global(.leaflet-control-attribution) {

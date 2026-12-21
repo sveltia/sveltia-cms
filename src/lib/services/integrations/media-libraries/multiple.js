@@ -2,6 +2,7 @@ import { cmsConfig } from '$lib/services/config';
 
 /**
  * @import {
+ * CmsConfig,
  * FieldLegacyMediaLibrary,
  * FieldMediaLibraries,
  * GlobalLegacyMediaLibrary,
@@ -21,15 +22,16 @@ export const hasMultipleInMediaLibraries = (mediaLibraries) => {
     return undefined;
   }
 
+  // An empty YAML key gives `null`, which is the same as not configured
   const libs = Object.values(mediaLibraries);
 
   // @ts-ignore
-  if (libs.some((lib) => lib.config?.multiple === true)) {
+  if (libs.some((lib) => lib?.config?.multiple === true)) {
     return true;
   }
 
   // @ts-ignore
-  if (libs.some((lib) => lib.config?.multiple === false)) {
+  if (libs.some((lib) => lib?.config?.multiple === false)) {
     return false;
   }
 
@@ -61,17 +63,14 @@ export const hasMultipleInMediaLibrary = (mediaLibrary) => {
 /**
  * Check if the field configuration allows multiple files.
  * @param {MediaField} fieldConfig Field configuration to check.
+ * @param {CmsConfig | undefined} [siteConfig] CMS configuration, whose media library options apply
+ * if the field has none. Default: the current one.
  * @returns {boolean} `true` if the field allows multiple files, `false` otherwise.
  */
-export const isMultiple = (fieldConfig) => {
-  const _cmsConfig = cmsConfig.current;
-
-  return (
-    fieldConfig.multiple ??
-    hasMultipleInMediaLibraries(fieldConfig.media_libraries) ??
-    hasMultipleInMediaLibrary(fieldConfig.media_library) ??
-    hasMultipleInMediaLibraries(_cmsConfig?.media_libraries) ??
-    hasMultipleInMediaLibrary(_cmsConfig?.media_library) ??
-    false
-  );
-};
+export const isMultiple = (fieldConfig, siteConfig = cmsConfig.current) =>
+  fieldConfig.multiple ??
+  hasMultipleInMediaLibraries(fieldConfig.media_libraries) ??
+  hasMultipleInMediaLibrary(fieldConfig.media_library) ??
+  hasMultipleInMediaLibraries(siteConfig?.media_libraries) ??
+  hasMultipleInMediaLibrary(siteConfig?.media_library) ??
+  false;

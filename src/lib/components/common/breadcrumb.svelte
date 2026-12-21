@@ -236,7 +236,7 @@
     :global {
       .sui.button.crumb {
         display: block;
-        color: var(--sui-secondary-foreground-color);
+        color: var(--sui-color-text-secondary);
         font-size: inherit;
 
         .label {
@@ -247,14 +247,14 @@
         }
 
         &:hover .label {
-          color: var(--sui-primary-foreground-color);
+          color: var(--sui-color-text);
         }
       }
 
       .separator,
       .more {
         flex: none;
-        color: var(--sui-secondary-foreground-color);
+        color: var(--sui-color-text-secondary);
       }
     }
   }

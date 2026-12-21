@@ -127,4 +127,14 @@ describe('LocationSelector', () => {
 
     await expect.element(page.getByRole('combobox', { name: 'Locations' })).toBeInTheDocument();
   });
+
+  test('lists the ways to create an image', async () => {
+    const { onChange } = await renderSelector({
+      imageCreationMethods: [{ name: 'qr_code', icon: 'qr_code_2' }],
+    });
+
+    await expect.element(page.getByRole('group', { name: 'New Image' })).toBeInTheDocument();
+    await page.getByRole('option', { name: 'QR Code' }).click();
+    expect(onChange).toHaveBeenCalledWith('new-image-qr_code');
+  });
 });

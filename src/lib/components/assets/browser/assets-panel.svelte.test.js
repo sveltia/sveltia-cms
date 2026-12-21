@@ -241,4 +241,30 @@ describe('AssetsPanel', () => {
     });
     expect(container.querySelectorAll('[role="option"]')).toHaveLength(0);
   });
+
+  test('offers to edit unsaved images only', async () => {
+    const onEdit = vi.fn();
+    const unsaved = { unsaved: true, folder: undefined };
+
+    const unsavedImage = createMockAsset({
+      name: 'new.png',
+      asset: { ...unsaved, blobURL: 'blob:http://localhost/new-image' },
+    });
+
+    const unsavedIcon = createMockAsset({
+      name: 'new.svg',
+      asset: { ...unsaved, blobURL: 'blob:http://localhost/new-icon' },
+    });
+
+    await render(AssetsPanel, {
+      assets: [unsavedImage, unsavedIcon, createMockAsset({ name: 'old.png' })],
+      onEdit,
+    });
+
+    const buttons = page.getByRole('button', { name: /^Edit/ });
+
+    await expect.poll(() => buttons.elements().length).toBe(1);
+    await buttons.click();
+    expect(onEdit).toHaveBeenCalledWith(unsavedImage);
+  });
 });

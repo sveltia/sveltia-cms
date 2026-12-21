@@ -1,6 +1,16 @@
 import { goBack, goto, parseLocation } from '$lib/services/app/navigation';
-import { searchTerms } from '$lib/services/search';
-import { getSearchedLibraryPath, isSearchResultsPath } from '$lib/services/search/navigation';
+import { searchMode, searchScope, searchTerms } from '$lib/services/search';
+import {
+  getSearchedLibraryPath,
+  getSearchHistoryState,
+  getSearchResultsPath,
+  isSearchResultsPath,
+} from '$lib/services/search/navigation';
+import { getDefaultSearchScope } from '$lib/services/search/scope';
+
+/**
+ * @import { SearchScope } from '$lib/services/search';
+ */
 
 /**
  * Path of the page the current search has started from, e.g. an asset folder or a collection, to
@@ -12,7 +22,8 @@ let originPath = undefined;
 
 /**
  * Update the search terms typed in the quick search bar. Navigate to the search results page if
- * any terms are given, or back to the page the search has started from if they’re cleared.
+ * any terms are given, or back to the page the search has started from if they’re cleared. A new
+ * search is limited to the collection or asset folder it starts from.
  * @param {string} terms New search terms.
  */
 export const updateSearchTerms = (terms) => {
@@ -23,18 +34,39 @@ export const updateSearchTerms = (terms) => {
   searchTerms.current = terms;
 
   if (terms) {
+    const mode = searchMode.current;
+
     if (!searching) {
       originPath = path;
+      searchScope.current = getDefaultSearchScope(mode);
     }
 
-    // Encode the terms, or a `?` or `#` would cut them short in the URL, and a stray `%` would make
-    // the path impossible to decode
-    goto(`/search/${encodeURIComponent(terms)}`, { replaceState: searching });
+    const scope = searchScope.current;
+
+    goto(getSearchResultsPath({ terms, scope, mode }), {
+      replaceState: searching,
+      state: getSearchHistoryState(scope),
+    });
   } else if (hadTerms && searching) {
     // Without a known origin, go to the library being searched
     goBack(originPath ?? getSearchedLibraryPath());
     originPath = undefined;
   }
+};
+
+/**
+ * Limit the current search to another scope, keeping the URL up to date without adding a page to
+ * the history.
+ * @param {SearchScope} scope Search scope.
+ */
+export const selectSearchScope = (scope) => {
+  searchScope.current = scope;
+
+  goto(getSearchResultsPath({ terms: searchTerms.current, scope, mode: searchMode.current }), {
+    replaceState: true,
+    notifyChange: false,
+    state: getSearchHistoryState(scope),
+  });
 };
 
 /**

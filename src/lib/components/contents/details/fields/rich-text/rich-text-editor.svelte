@@ -12,7 +12,10 @@
   import SelectAssetsDialog from '$lib/components/assets/browser/select-assets-dialog.svelte';
   import SelectionFeedbackDialogs from '$lib/components/contents/details/fields/file/selection-feedback-dialogs.svelte';
   import { EditorComponent } from '$lib/components/contents/details/fields/rich-text/custom-node-features';
+  import EquationDialog from '$lib/components/contents/details/fields/rich-text/equation-dialog.svelte';
+  import SyntaxWarning from '$lib/components/contents/details/fields/rich-text/syntax-warning.svelte';
   import { cmsConfig } from '$lib/services/config';
+  import { getDraftEntryLocation } from '$lib/services/contents/draft/save/entry-path';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
   import {
@@ -28,31 +31,35 @@
     getValueFormat,
     NODE_NAME_MAP,
   } from '$lib/services/contents/fields/rich-text';
-  import { IMAGE_COMPONENT_IDS } from '$lib/services/contents/fields/rich-text/components/definitions';
+  import { isImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';
+  import { getRootFieldName } from '$lib/services/contents/fields/rich-text/components/utils';
   import { createImageInsertion } from '$lib/services/contents/fields/rich-text/image-insertion.svelte';
   import { getImageSrcFieldConfig } from '$lib/services/contents/fields/rich-text/image-uploads';
   import {
     getLinkSuggestions,
     hasLinkablePages,
   } from '$lib/services/contents/fields/rich-text/link-suggestions';
+  import { hasMathOption } from '$lib/services/contents/fields/rich-text/math';
   import {
     getAvailableComponentDefs,
     getEditorComponentNames,
-    getRootFieldName,
     getStaleExtraValueKeys,
     getToolbarButtons,
+    getToolbarMenus,
     resolveAllowNestedComponents,
   } from '$lib/services/contents/fields/rich-text/options';
+  import { updateStatements } from '$lib/services/contents/fields/rich-text/statements';
+  import { getFieldSyntax } from '$lib/services/contents/fields/rich-text/syntax';
   import { getCanonicalLocale, getDirection } from '$lib/services/contents/i18n';
   import { getAcceptedFileTypes } from '$lib/services/integrations/media-libraries/default';
   import { syncValues, watch } from '$lib/services/utils/state.svelte';
 
   /**
-   * @import { TextEditorComponent } from '@sveltia/ui';
+   * @import { LinkSuggestion, TextEditorComponent, TextEditorMathRequest } from '@sveltia/ui';
    * @import {
    * ImageInsertionOptions,
    * } from '$lib/services/contents/fields/rich-text/image-insertion.svelte';
-   * @import { FieldEditorProps } from '$lib/types/private';
+   * @import { FieldEditorProps, ResolvedEditorComponentDefinition } from '$lib/types/private';
    * @import {
    * EditorComponentDefinition,
    * ImageField,
@@ -124,32 +131,59 @@
   );
   const componentNames = $derived(getEditorComponentNames(fieldConfig));
   const buttons = $derived(getToolbarButtons(_buttons, componentNames));
-  const allowNestedComponents = $derived(
-    resolveAllowNestedComponents(
-      inEditorComponent
-        ? // Retrieve the parent Markdown or RichText field config
-          /** @type {MarkdownField | RichTextField | undefined} */ (
-            getField({
-              collectionName,
-              fileName,
-              isIndexFile,
-              valueMap,
-              keyPath: getRootFieldName(keyPath),
-            })
-          )
-        : fieldConfig,
-    ),
+  const menus = $derived(getToolbarMenus({ fieldConfig, componentNames }));
+  const rootFieldConfig = $derived(
+    inEditorComponent
+      ? // Retrieve the parent Markdown or RichText field config
+        /** @type {MarkdownField | RichTextField | undefined} */ (
+          getField({
+            collectionName,
+            fileName,
+            isIndexFile,
+            valueMap,
+            keyPath: getRootFieldName(keyPath),
+          })
+        )
+      : fieldConfig,
+  );
+  const allowNestedComponents = $derived(resolveAllowNestedComponents(rootFieldConfig));
+  const linkFormat = $derived(rootFieldConfig?.link_format ?? defaultConfig.link_format ?? 'url');
+  const rootMultiline = $derived(rootFieldConfig?.multiline ?? defaultConfig.multiline ?? true);
+  // A field within an editor component can hold HTML, even if the root field holds a syntax
+  const syntax = $derived(
+    format === 'html'
+      ? undefined
+      : getFieldSyntax({ fieldConfig: rootFieldConfig, keyPath, draft: entryDraft.current }),
   );
   const components = $derived(
     getAvailableComponentDefs({
       fieldConfig,
       format,
+      syntax,
       allowNestedComponents,
       inEditorComponent,
       parentComponentNames,
-    }).map((def) => /** @type {TextEditorComponent} */ (new EditorComponent(def))),
+    }).map(
+      (def) =>
+        /** @type {TextEditorComponent} */ (
+          new EditorComponent(def, {
+            syntax,
+            /**
+             * Let the syntax add to the statements of the field a component being inserted, e.g.
+             * its `import` statement.
+             * @param {ResolvedEditorComponentDefinition} component Component.
+             */
+            onInsert: (component) => {
+              // There is no place for a statement in a single line of text
+              if (rootMultiline && syntax) {
+                updateStatements({ syntax, component, draft: entryDraft.current, locale, keyPath });
+              }
+            },
+          })
+        ),
+    ),
   );
-  const imageComponent = $derived(components.find(({ id }) => IMAGE_COMPONENT_IDS.includes(id)));
+  const imageComponent = $derived(components.find(({ id }) => isImageComponentId(id)));
   const srcFieldConfig = $derived(
     getImageSrcFieldConfig(
       /** @type {import('@sveltia/ui').TextEditorComponent & EditorComponentDefinition} */ (
@@ -200,6 +234,23 @@
       feedback: selectionFeedback,
     }),
   );
+
+  /**
+   * Get the pages to suggest for a link.
+   * @param {string} query What the user has typed.
+   * @returns {LinkSuggestion[]} Suggestions.
+   */
+  const suggestLinks = (query) => {
+    const draft = entryDraft.current;
+
+    return getLinkSuggestions({
+      query,
+      locale,
+      format: linkFormat,
+      sourcePath:
+        linkFormat === 'file' && draft ? getDraftEntryLocation(draft, locale).path : undefined,
+    });
+  };
 
   /**
    * Remove the extra values of the components that are no longer present in the editor, shortly
@@ -262,6 +313,17 @@
   // once it has been processed, which can take a while, e.g. converting a large HEIC photo, so a
   // save or a locale switch has to wait for that as well
   trackPendingWhile(() => pending || imageInsertion.processing);
+
+  const math = $derived(hasMathOption(fieldConfig, rootFieldConfig));
+  /** @type {EquationDialog | undefined} */
+  let equationDialog = $state();
+
+  /**
+   * Let the user write or change an equation.
+   * @param {TextEditorMathRequest} request Request from the editor.
+   * @returns {Promise<string | undefined>} New source.
+   */
+  const editMath = async (request) => equationDialog?.edit(request);
 </script>
 
 <div role="none" class="wrapper" bind:this={wrapper}>
@@ -270,20 +332,22 @@
       Reset the editor when the configuration changes. It happens when fields are reordered or
       removed in a variable type list field. @see https://github.com/sveltia/sveltia-cms/issues/480
     -->
-    {#key JSON.stringify(fieldConfig)}
+    {#key JSON.stringify([fieldConfig, syntax?.name])}
       <TextEditor
         bind:this={textEditor}
         lang={getCanonicalLocale(locale)}
         dir={getDirection(locale)}
         {format}
+        {syntax}
         {modes}
         {buttons}
+        {menus}
         components={imageInsertion.editorComponents}
         {useEmojiAutocomplete}
         {useMarkdownShortcuts}
-        getLinkSuggestions={hasLinkablePages(cmsConfig.current)
-          ? (/** @type {string} */ query) => getLinkSuggestions({ query, locale })
-          : undefined}
+        {math}
+        editMath={math ? editMath : undefined}
+        getLinkSuggestions={hasLinkablePages(cmsConfig.current) ? suggestLinks : undefined}
         {minimal}
         {multiline}
         bind:value={inputValue}
@@ -309,6 +373,14 @@
     {/key}
   {/await}
 </div>
+
+{#if math && !readonly}
+  <EquationDialog bind:this={equationDialog} />
+{/if}
+
+{#if syntax && !readonly}
+  <SyntaxWarning value={inputValue} {syntax} {math} />
+{/if}
 
 {#if srcFieldConfig}
   <SelectAssetsDialog

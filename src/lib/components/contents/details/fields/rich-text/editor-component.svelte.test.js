@@ -209,6 +209,26 @@ describe('EditorComponent', () => {
       );
     });
 
+    test('keeps newer values when those it has reported come back from the node', async () => {
+      const { draft, onChange, component } = await renderComponent({ values: { title: 'Old' } });
+
+      const title = page.getByRole('group', { name: 'Card' }).getByRole('textbox', {
+        name: 'Title',
+      });
+
+      await expect.element(title).toHaveValue('Old');
+      await title.fill('New');
+      await expect.poll(() => getStoredValues(draft).title).toBe('New');
+      component.setValues({ title: 'Older' }, { reported: true });
+      await vi.waitFor(() =>
+        expect(onChange).toHaveBeenLastCalledWith(
+          expect.objectContaining({ detail: expect.objectContaining({ title: 'New' }) }),
+        ),
+      );
+      expect(getStoredValues(draft).title).toBe('New');
+      await expect.element(title).toHaveValue('New');
+    });
+
     test('handles the keys pressed within the block', async () => {
       const { onChange, wrapper } = await renderComponent({ values: { title: 'Hello' } });
       const block = /** @type {HTMLElement} */ (wrapper.querySelector('.component'));

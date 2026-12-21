@@ -8,10 +8,10 @@
 
   import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import Avatar from '$lib/components/common/avatar.svelte';
-  import { renderCommentBody } from '$lib/services/additions/comment-body';
   import { removeComment, updateComment } from '$lib/services/additions/conversation.svelte';
   import { TaskRunner } from '$lib/services/additions/task.svelte';
   import { formatRecentDateTime } from '$lib/services/utils/date';
+  import { renderSafeMarkdown } from '$lib/services/utils/safe-markdown';
 
   /**
    * @import { ConversationItem } from '$lib/types/private';
@@ -125,7 +125,7 @@
     </div>
   {:else}
     <div role="none" class="body">
-      {@html renderCommentBody(item.body)}
+      {@html renderSafeMarkdown(item.body)}
     </div>
   {/if}
   <ErrorMessage message={runner.error} />
@@ -161,19 +161,19 @@
     flex-direction: column;
     gap: 2px;
     min-width: 0;
-    font-size: var(--sui-font-size-small);
+    font-size: var(--sui-font-size-sm);
     overflow-wrap: anywhere;
   }
 
   .meta {
-    color: var(--sui-tertiary-foreground-color);
+    color: var(--sui-color-text-tertiary);
   }
 
   /* A tinted box, set apart from the header above it */
   .body {
-    border-radius: var(--sui-control-medium-border-radius);
+    border-radius: var(--sui-control-md-border-radius);
     padding: 8px 12px;
-    background-color: var(--sui-secondary-background-color);
+    background-color: var(--sui-color-background-secondary);
     overflow-wrap: anywhere;
 
     :global {

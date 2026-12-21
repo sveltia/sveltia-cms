@@ -31,6 +31,7 @@ import {
   fetchFileContents,
   fetchFileList,
   fetchFiles,
+  fetchFilesAtCommit,
   fetchFileText,
   parseFileContents,
 } from './files.js';
@@ -1373,6 +1374,46 @@ describe('Gitea Files Service', () => {
       vi.mocked(fetchAPI).mockRejectedValue(new Error('Forbidden', { cause: { status: 403 } }));
 
       await expect(fetchFileText('cms.yml')).rejects.toThrow('Forbidden');
+    });
+  });
+
+  describe('fetchFilesAtCommit', () => {
+    test('reads the files as they were at the commit, in the given order', async () => {
+      vi.mocked(fetchAPI).mockImplementation(async (path) => {
+        if (String(path).includes('gone.md')) {
+          throw new Error('Not Found', { cause: { status: 404 } });
+        }
+
+        return `Text of ${path}`;
+      });
+
+      const prefix = '/repos/test-owner/test-repo/raw';
+
+      await expect(
+        fetchFilesAtCommit('abc123', ['content/b.md', 'content/gone.md', 'content/my a.md']),
+      ).resolves.toEqual([
+        `Text of ${prefix}/content/b.md?ref=abc123`,
+        // Missing at the commit
+        undefined,
+        `Text of ${prefix}/content/my%20a.md?ref=abc123`,
+      ]);
+      expect(fetchAPI).toHaveBeenCalledTimes(3);
+      expect(fetchAPI).toHaveBeenCalledWith(`${prefix}/content/b.md?ref=abc123`, {
+        responseType: 'text',
+      });
+      // Not the configured branch
+      expect(fetchDefaultBranchName).not.toHaveBeenCalled();
+    });
+
+    test('throws for another failure', async () => {
+      vi.mocked(fetchAPI).mockRejectedValue(new Error('Forbidden', { cause: { status: 403 } }));
+
+      await expect(fetchFilesAtCommit('abc123', ['content/a.md'])).rejects.toThrow('Forbidden');
+    });
+
+    test('makes no request for an empty path list', async () => {
+      await expect(fetchFilesAtCommit('abc123', [])).resolves.toEqual([]);
+      expect(fetchAPI).not.toHaveBeenCalled();
     });
   });
 });

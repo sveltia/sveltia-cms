@@ -13,7 +13,7 @@ import {
 import { generateContent } from '$lib/services/integrations/ai/google-api';
 
 /**
- * @import { AiCompletionOptions, AiModel, AiService } from '$lib/types/private';
+ * @import { AiCompletionOptions, AiMessage, AiModel, AiService } from '$lib/types/private';
  * @import { AiApiType, AiReasoningEffort } from '$lib/types/public';
  */
 
@@ -121,7 +121,8 @@ export const getRequestHeaders = ({ service, model, apiType, apiKey }) => {
   const headers = Object.fromEntries(
     Object.entries({ ...service.requestHeaders, ...model.requestHeaders }).map(([name, value]) => [
       name,
-      String(value).replaceAll(API_KEY_PLACEHOLDER, apiKey),
+      // Use a function so that `$` patterns in the key, like `$&`, are not interpreted
+      String(value).replaceAll(API_KEY_PLACEHOLDER, () => apiKey),
     ]),
   );
 
@@ -199,10 +200,38 @@ export const getReasoningParams = ({ model, apiType, reasoning }) => {
 };
 
 /**
- * Send a message to an AI model and return the response text.
+ * Parse an answer that should be JSON, which some models put in a code fence no matter what.
+ * @param {string} content Answer.
+ * @returns {unknown} Parsed answer, or `undefined` if it isn’t valid JSON.
+ */
+export const parseJsonAnswer = (content) => {
+  try {
+    return JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Get the messages of a request: the given conversation, or else a single user message, which is
+ * then given.
+ * @param {Pick<AiCompletionOptions, 'messages' | 'userMessage' | 'image'>} options Options.
+ * @returns {AiMessage[]} Messages.
+ */
+const getMessages = ({ messages: conversation, userMessage, image }) =>
+  conversation ?? [
+    {
+      role: 'user',
+      text: /** @type {string} */ (userMessage),
+      ...(image ? { images: [image] } : {}),
+    },
+  ];
+
+/**
+ * Send a message, or a whole conversation, to an AI model and return the response text.
  * @param {AiCompletionOptions} options Options.
  * @returns {Promise<string>} Response text.
- * @throws {Error} When the API call fails or returns an invalid response.
+ * @throws {Error} When the API call fails, returns an invalid response or is aborted.
  */
 export const complete = async ({
   service,
@@ -210,9 +239,14 @@ export const complete = async ({
   apiKey,
   systemPrompt,
   userMessage,
+  image = undefined,
+  messages: conversation = undefined,
   reasoning,
   json,
+  signal,
+  onText,
 }) => {
+  const requestMessages = getMessages({ messages: conversation, userMessage, image });
   const apiType = getApiType(service, model);
   const { maxOutputTokens } = model;
 
@@ -228,11 +262,13 @@ export const complete = async ({
       apiKey,
       model: model.id,
       systemPrompt,
-      userMessage,
+      messages: requestMessages,
       maxTokens,
       thinkingLevel: resolveReasoningEffort(reasoning, model.supportsReasoningEffort),
       json,
       modelOptions: model.modelOptions,
+      signal,
+      onText,
     });
   }
 
@@ -241,8 +277,10 @@ export const complete = async ({
     headers: getRequestHeaders({ service, model, apiType, apiKey }),
     model: model.id,
     systemPrompt,
-    userMessage,
+    messages: requestMessages,
     maxTokens,
     extraBody: { ...getReasoningParams({ model, apiType, reasoning }), ...model.modelOptions },
+    signal,
+    onText,
   });
 };

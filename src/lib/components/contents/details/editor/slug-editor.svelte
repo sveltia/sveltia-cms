@@ -232,8 +232,8 @@
 <style>
   .note {
     margin-block: 4px 0;
-    font-size: var(--sui-font-size-small);
-    line-height: var(--sui-line-height-compact);
-    color: var(--sui-tertiary-foreground-color);
+    font-size: var(--sui-font-size-sm);
+    line-height: var(--sui-line-height-normal);
+    color: var(--sui-color-text-tertiary);
   }
 </style>

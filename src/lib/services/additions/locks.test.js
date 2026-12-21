@@ -1,3 +1,5 @@
+// @vitest-environment happy-dom
+
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { fetchAdditions } from '$lib/services/additions/api';
@@ -27,6 +29,7 @@ import {
   startSocket,
 } from '$lib/services/additions/socket.svelte';
 import { user } from '$lib/services/user/account.svelte';
+import { setOnline } from '$lib/test/connectivity';
 
 vi.mock('@sveltia/i18n', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -273,6 +276,29 @@ describe('connectSocket', () => {
     expect(socketState.status).toBe('connected');
   });
 
+  test('reconnects as soon as the browser is back online', async () => {
+    vi.useFakeTimers();
+    vi.mocked(fetchAdditions).mockRejectedValueOnce(new Error('Unreachable'));
+
+    const stop = startSocket();
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(socketState.status).toBe('unavailable');
+
+    setOnline(false);
+    setOnline(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+
+    // The pending reconnection has been dropped, and nothing is listening once stopped
+    stop();
+    setOnline(false);
+    setOnline(true);
+    await vi.runAllTimersAsync();
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(socketState.status).toBe('disconnected');
+  });
+
   test('reconnects with backoff, then takes back the locks it held', async () => {
     vi.useFakeTimers();
 
@@ -404,6 +430,29 @@ describe('onSocketMessage', () => {
     expect(connected).toHaveBeenCalledWith({ type: 'connected' });
     ws.receive({ type: 'comments', key: 'posts/hello', count: 2 });
     expect(comments).toHaveBeenCalledWith({ type: 'comments', key: 'posts/hello', count: 2 });
+  });
+
+  test('passes a message to every module that handles it, even when one fails', async () => {
+    const failing = vi.fn(() => {
+      throw new Error('Broken');
+    });
+
+    const other = vi.fn();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    onSocketMessage('connected', failing, 'first');
+    onSocketMessage('connected', other, 'second');
+
+    try {
+      await connectWithSnapshot();
+
+      expect(failing).toHaveBeenCalledOnce();
+      expect(other).toHaveBeenCalledWith({ type: 'connected' });
+      expect(error).toHaveBeenCalledWith(new Error('Broken'));
+    } finally {
+      onSocketMessage('connected', () => {}, 'first');
+      error.mockRestore();
+    }
   });
 });
 

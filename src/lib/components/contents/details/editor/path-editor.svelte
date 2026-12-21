@@ -303,24 +303,24 @@
         flex: auto;
         min-width: 0;
         height: var(--sui-textbox-height);
-        color: var(--sui-control-foreground-color);
-        background-color: var(--sui-disabled-background-color);
+        color: var(--sui-control-color);
+        background-color: var(--sui-color-background-disabled);
         font-family: var(--sui-control-font-family);
         font-size: var(--sui-control-font-size);
         font-weight: var(--sui-font-weight-normal, normal);
         line-height: var(--sui-control-line-height);
 
         &:is(:hover, :focus-visible, [aria-expanded='true']) {
-          color: var(--sui-control-foreground-color);
-          background-color: var(--sui-hover-background-color);
+          color: var(--sui-control-color);
+          background-color: var(--sui-color-background-hover);
         }
 
         &[aria-invalid='true'] {
-          border-color: var(--sui-error-border-color);
+          border-color: var(--sui-color-error-border);
         }
 
         .icon {
-          font-size: var(--sui-font-size-xx-large);
+          font-size: var(--sui-font-size-2xl);
           opacity: 0.5;
         }
 
@@ -355,8 +355,8 @@
 
     p {
       margin: 0;
-      color: var(--sui-secondary-foreground-color);
-      font-size: var(--sui-font-size-small);
+      color: var(--sui-color-text-secondary);
+      font-size: var(--sui-font-size-sm);
     }
   }
 </style>

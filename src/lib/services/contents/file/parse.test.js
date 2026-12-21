@@ -1142,6 +1142,37 @@ describe('Test parseEntryFile()', () => {
     expect(fileStates.get(entryBase.path)?.valueSources).toBeUndefined();
   });
 
+  test('remembers nothing about the file when detached', async () => {
+    const state = { leadingComment: '# Now\n' };
+
+    fileStates.clear();
+    fileStates.set(entryBase.path, state);
+
+    getCollection.mockReturnValue({ _file: { format: 'toml' } });
+    getCollectionFile.mockReturnValue({ _file: { format: 'toml' } });
+    expect(
+      await parseEntryFile(
+        { ...entryBase, text: '# Then\ndate = 1979-05-27 07:32:00\n' },
+        { detached: true },
+      ),
+    ).toEqual({ date: '1979-05-27T07:32:00.000' });
+
+    // The format found in the front matter isn’t that of the file now either
+    const { getFrontMatterDelimiters } = await import('$lib/services/contents/file/config');
+
+    vi.mocked(getFrontMatterDelimiters).mockReturnValueOnce(['+++', '+++']);
+    getCollection.mockReturnValue({ _file: { format: 'frontmatter' } });
+    getCollectionFile.mockReturnValue({ _file: { format: 'frontmatter' } });
+    expect(
+      await parseEntryFile(
+        { ...entryBase, text: '+++\n# Then\ntitle = "Old"\n+++\n\nHello\n' },
+        { detached: true },
+      ),
+    ).toEqual({ title: 'Old', body: 'Hello' });
+
+    expect(fileStates.get(entryBase.path)).toBe(state);
+  });
+
   test('remembers the source text of the dates in TOML front matter', async () => {
     getCollection.mockReturnValue({ _file: { format: 'toml-frontmatter' } });
     getCollectionFile.mockReturnValue({

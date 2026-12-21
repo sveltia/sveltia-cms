@@ -2,13 +2,17 @@
   import { AppShell } from '@sveltia/ui';
   import { onMount } from 'svelte';
 
+  import ConflictResolutionDialog from '$lib/components/assets/shared/conflict-resolution-dialog.svelte';
   import ErrorBoundary from '$lib/components/common/error-boundary.svelte';
   import EntrancePage from '$lib/components/entrance/entrance-page.svelte';
+  import AppTheme from '$lib/components/global/app-theme.svelte';
   import CommitMessageDialog from '$lib/components/global/commit-message-dialog.svelte';
   import BackendStatusIndicator from '$lib/components/global/infobars/backend-status-indicator.svelte';
+  import OfflineIndicator from '$lib/components/global/infobars/offline-indicator.svelte';
   import UpdateNotification from '$lib/components/global/infobars/update-notification.svelte';
   import LocaleLoadErrorToast from '$lib/components/global/locale-load-error-toast.svelte';
   import MainRouter from '$lib/components/global/main-router.svelte';
+  import ModelApiKeyDialog from '$lib/components/settings/controls/model-api-key-dialog.svelte';
   import ForkPermissionDialog from '$lib/components/workflow/fork-permission-dialog.svelte';
   import OpenAuthoringIndicator from '$lib/components/workflow/open-authoring-indicator.svelte';
   import {
@@ -28,10 +32,13 @@
     overlayTitle,
     startViewTransition,
   } from '$lib/services/app/navigation';
+  import { syncServiceWorker } from '$lib/services/app/service-worker/registration';
   import { backend } from '$lib/services/backends';
-  import { cmsConfigLoaded, DEV_SITE_URL } from '$lib/services/config';
+  import { cmsConfig, cmsConfigLoaded, DEV_SITE_URL } from '$lib/services/config';
   import { initCmsConfig } from '$lib/services/config/init';
   import { dataLoaded } from '$lib/services/contents';
+  import { seoModelPreference } from '$lib/services/integrations/ai/seo-model';
+  import { visionModelPreference } from '$lib/services/integrations/ai/vision';
   import { user } from '$lib/services/user/account.svelte';
   import { initUserEnvDetection } from '$lib/services/user/env.svelte';
 
@@ -66,6 +73,17 @@
     }
 
     initCmsConfig(config);
+  });
+
+  // Set up the service worker once the configuration tells whether the site wants one, and again
+  // once the site data is there: the backend has been loaded by then, which the service worker may
+  // have missed on the first visit, before it took control
+  $effect(() => {
+    void dataLoaded.current;
+
+    if (cmsConfig.current) {
+      syncServiceWorker(cmsConfig.current);
+    }
   });
 
   // Listen from the start: the browser offers to install the app only once, shortly after the
@@ -150,17 +168,25 @@
   }}
 />
 
+<AppTheme />
+
 <AppShell>
-  <div role="none" class="outer">
+  <div role="none" class="outer app-background">
     <!-- The page has a boundary of its own, so a failing page leaves the infobars and dialogs
     around it working; this one catches a failure in those -->
     <ErrorBoundary scope="page">
       <LocaleLoadErrorToast />
       <ForkPermissionDialog />
       <CommitMessageDialog />
+      <ConflictResolutionDialog />
+      <ModelApiKeyDialog preference={visionModelPreference} strKeyPrefix="prefs.assets.vision" />
+      <ModelApiKeyDialog preference={seoModelPreference} strKeyPrefix="prefs.contents.seo" />
       <!-- The infobars are covered by the content and asset overlays, so they mustn’t take the
       focus then. The dialogs stay outside: the commit message one is opened from the editor -->
       <div role="none" class="infobars" inert={hasOverlay.current}>
+        {#if user.account && dataLoaded.current}
+          <OfflineIndicator />
+        {/if}
         <UpdateNotification />
         {#if backend.current}
           <BackendStatusIndicator />
@@ -426,13 +452,13 @@
       /* A placeholder is often the only visible label of a search box, so it has to meet the 4.5:1
         text contrast. Sveltia UI only renders it at full strength in the high-contrast themes; the
         default themes leave it at 50% opacity, which is 2.6:1 on white. */
-      --sui-textbox-placeholder-foreground-color: var(--sui-tertiary-foreground-color);
+      --sui-textbox-placeholder-color: var(--sui-color-text-tertiary);
       --sui-textbox-placeholder-opacity: 1;
       /* Border drawn where a primary area (page content, editor panes, asset preview) meets a
         secondary one (sidebars, toolbars, the gutter between panes). The default themes tell them
         apart by background alone, so the width is zero; the high-contrast themes, which set
         `--sui-modal-border-width` to outline dialogs for the same reason, get a visible line. */
-      --area-border: var(--sui-modal-border-width) solid var(--sui-primary-border-color);
+      --area-border: var(--sui-modal-border-width) solid var(--sui-color-border);
     }
   }
 
@@ -442,6 +468,7 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
+    background-color: var(--sui-color-background-secondary);
   }
 
   .infobars {
@@ -454,7 +481,6 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background-color: var(--sui-secondary-background-color);
   }
 
   [role='status'] {

@@ -4,8 +4,11 @@
 import { fromJS, isList } from 'immutable';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { getBuiltInComponentDefs } from '$lib/services/contents/fields/rich-text/components/definitions';
+import { getImageComponentDefs } from '$lib/services/contents/fields/rich-text/components/image';
+import { getMoreComponentDef } from '$lib/services/contents/fields/rich-text/components/more';
+import { resolveTagComponent } from '$lib/services/contents/fields/rich-text/components/tag-components';
 import { IMAGE_OR_LINKED_IMAGE_REGEX } from '$lib/services/contents/fields/rich-text/constants';
+import { mdxEditorSyntax } from '$lib/services/contents/fields/rich-text/syntaxes/mdx';
 import { expectLinearTime } from '$lib/test/complexity';
 
 import {
@@ -356,7 +359,7 @@ describe('buildMarkdownWithPreviews', () => {
      * @returns {ReturnType<typeof buildMarkdownWithPreviews>} Result.
      */
     const build = (html, defs = componentDefs, previousPreviewMap = undefined) =>
-      buildMarkdownWithPreviews(html, defs, previousPreviewMap, undefined, 'html');
+      buildMarkdownWithPreviews(html, defs, { previousPreviewMap, format: 'html' });
 
     it('should find the components with the HTML syntax, outermost first', () => {
       const { markdown, previewMap } = build(
@@ -620,7 +623,7 @@ describe('buildMarkdownWithPreviews', () => {
     const { previewMap: secondMap } = buildMarkdownWithPreviews(
       '[warning]Hello[/warning]\n\nMore text',
       componentDefs,
-      firstMap,
+      { previousPreviewMap: firstMap },
     );
 
     const [key] = secondMap.keys();
@@ -632,7 +635,7 @@ describe('buildMarkdownWithPreviews', () => {
     const { previewMap: thirdMap } = buildMarkdownWithPreviews(
       '[warning]Bye[/warning]',
       componentDefs,
-      secondMap,
+      { previousPreviewMap: secondMap },
     );
 
     const [newKey] = thirdMap.keys();
@@ -656,7 +659,9 @@ describe('buildMarkdownWithPreviews', () => {
       },
     ];
 
-    const { markdown } = buildMarkdownWithPreviews('[hr]', componentDefs, new Map());
+    const { markdown } = buildMarkdownWithPreviews('[hr]', componentDefs, {
+      previousPreviewMap: new Map(),
+    });
 
     expect(toPreview).toHaveBeenCalledTimes(1);
     expect(markdown).toBe('<hr>');
@@ -689,10 +694,107 @@ describe('buildMarkdownWithPreviews', () => {
 
   it('should leave the built-in images to Marked', () => {
     const markdown = '![a](b.png)\nSome **bold** caption\n\n[![c](d.png)](e.html) `![f](g.png)`';
-    const result = buildMarkdownWithPreviews(markdown, getBuiltInComponentDefs());
+    const result = buildMarkdownWithPreviews(markdown, getImageComponentDefs());
 
     expect(result.markdown).toBe(markdown);
     expect(result.previewMap.size).toBe(0);
+  });
+
+  describe('with MDX', () => {
+    const def = /** @type {any} */ ({
+      id: 'x-note',
+      fields: [{ name: 'text' }],
+      pattern: /<Note>(?<text>.*?)<\/Note>/,
+      toPreview: ({ text }) => `<aside>${text}</aside>`,
+    });
+
+    it('should convert the syntax, except that of the components', () => {
+      const { markdown } = buildMarkdownWithPreviews(
+        'import A from "a"\n\n<A><Note>{b}</Note></A>',
+        [def],
+        { format: 'markdown', syntax: mdxEditorSyntax },
+      );
+
+      expect(markdown).toBe('\n\n<aside>{b}</aside>');
+      expect(
+        buildMarkdownWithPreviews(undefined, [def], { format: 'markdown', syntax: mdxEditorSyntax })
+          .markdown,
+      ).toBe('');
+    });
+
+    it('should leave the syntax as is in Markdown', () => {
+      expect(buildMarkdownWithPreviews('{a}', [def]).markdown).toBe('{a}');
+    });
+  });
+
+  describe('with components written as JSX elements', () => {
+    const defs = /** @type {any[]} */ ([
+      resolveTagComponent(
+        /** @type {any} */ ({
+          id: 'card',
+          jsx: { name: 'Card' },
+          fields: [{ name: 'title' }, { name: 'children', widget: 'richtext' }],
+          /**
+           * Get the preview.
+           * @param {Record<string, any>} props Field values.
+           * @returns {string} Preview.
+           */
+          toPreview: ({ title, children = '' }) => `<b>${title}</b>\n\n${children}`,
+        }),
+      ),
+      resolveTagComponent(
+        /** @type {any} */ ({ id: 'note', jsx: { name: 'Note' }, fields: [{ name: 'a' }] }),
+      ),
+    ]);
+
+    it('shows the previews, also of nested ones', () => {
+      expect(
+        buildMarkdownWithPreviews(
+          '<Card title="a">\n\nb\n\n<Card title="c" />\n\n</Card>\n\n<Card {...d} />',
+          defs,
+          { syntax: mdxEditorSyntax },
+        ).markdown,
+      ).toBe('<b>a</b>\n\nb\n\n<b>c</b>\n\n\n\n<code>&#60;Card &#47;&#62;</code>');
+    });
+
+    it('shows a component without `toPreview` like any other MDX syntax', () => {
+      expect(
+        buildMarkdownWithPreviews('<Note a="b" />', defs, { syntax: mdxEditorSyntax }).markdown,
+      ).toBe('<code>&#60;Note &#47;&#62;</code>');
+    });
+  });
+
+  describe('with a syntax other than MDX', () => {
+    /** @type {any} */
+    const syntax = {
+      name: 'liquid',
+      startCharacters: '{',
+      readToken: (/** @type {string} */ text, /** @type {number} */ index) => {
+        const match = /\{\{.*?\}\}/y.exec(text.slice(index));
+
+        return match ? { type: 'expression', start: index, end: index + match[0].length } : null;
+      },
+    };
+
+    it('shows its syntax as code, except the source of the components', () => {
+      const defs = [
+        {
+          id: 'note',
+          label: 'Note',
+          fields: [],
+          pattern: /\[note\](?<content>.*?)\[\/note\]/gs,
+          toBlock: ({ content }) => `[note]${content}[/note]`,
+          toPreview: ({ content }) => `<b>${content}</b>`,
+        },
+      ];
+
+      expect(
+        buildMarkdownWithPreviews('a {{ b }} [note]{{ c }}[/note]', defs, { syntax }).markdown,
+      ).toBe('a <code>&#123;&#123; b &#125;&#125;</code> <b>{{ c }}</b>');
+      expect(buildMarkdownWithPreviews('a {{ b }}', [], { syntax: undefined }).markdown).toBe(
+        'a {{ b }}',
+      );
+    });
   });
 
   describe('component syntax in code', () => {
@@ -1043,7 +1145,11 @@ describe('buildMarkdownWithPreviews', () => {
 
       const B = elementDef('B');
       const { previewMap } = buildMarkdownWithPreviews(nested, [A, B]);
-      const { previewMap: secondMap } = buildMarkdownWithPreviews(nested, [A, B], previewMap);
+
+      const { previewMap: secondMap } = buildMarkdownWithPreviews(nested, [A, B], {
+        previousPreviewMap: previewMap,
+      });
+
       const [, keyB] = previewMap.keys();
 
       expect(B.toPreview).toHaveBeenCalledTimes(1);
@@ -1241,8 +1347,7 @@ describe('toPreview arguments', () => {
     const { markdown, previewMap, assetMap } = buildMarkdownWithPreviews(
       ':::figure photo.jpg\n\n:::figure none.jpg',
       [def],
-      undefined,
-      (path) => (path === 'photo.jpg' ? getAsset() : undefined),
+      { getAsset: (path) => (path === 'photo.jpg' ? getAsset() : undefined) },
     );
 
     expect(getAsset).toHaveBeenCalledOnce();
@@ -1258,9 +1363,10 @@ describe('toPreview arguments', () => {
 
     expect([...assetMap.keys()]).toEqual([photoKey]);
     expect(assetMap.get(photoKey)).toEqual([getAsset.mock.results[0].value]);
-    expect(buildMarkdownWithPreviews(':::figure photo.jpg', [def], previewMap).assetMap.size).toBe(
-      0,
-    );
+    expect(
+      buildMarkdownWithPreviews(':::figure photo.jpg', [def], { previousPreviewMap: previewMap })
+        .assetMap.size,
+    ).toBe(0);
     expect(markdown).toBe('<img src="blob:photo" alt="">\n\n<img src="" alt="">');
   });
 
@@ -1284,5 +1390,68 @@ describe('toPreview arguments', () => {
     expect(
       def.toPreview.mock.calls[0][2].find((/** @type {any} */ f) => f.get('widget') === 'image'),
     ).toBeDefined();
+  });
+});
+
+describe('buildMarkdownWithPreviews() with the More Tag', () => {
+  it.each([
+    [false, '<!-- -->\n\n{/* more */}'],
+    [true, '<!-- -->\n\n<!-- -->'],
+  ])('reads the MDX form only in MDX (%s)', (isMdx, expected) => {
+    const { markdown } = buildMarkdownWithPreviews(
+      '<!--more-->\n\n{/* more */}',
+      [getMoreComponentDef()],
+      { syntax: isMdx ? mdxEditorSyntax : undefined },
+    );
+
+    expect(markdown).toBe(expected);
+  });
+});
+
+describe('buildMarkdownWithPreviews() with `math`', () => {
+  const component = /** @type {any} */ ({
+    id: 'variable',
+    pattern: /\{\{(\w+)\}\}/,
+    fields: [],
+    fromBlock: () => ({}),
+    toPreview: () => '<b>var</b>',
+  });
+
+  it('matches no component inside an equation', () => {
+    const value = '$e^{{x}}$ and {{y}}';
+
+    expect(buildMarkdownWithPreviews(value, [component]).markdown).not.toContain('{{x}}');
+
+    const { markdown, previewMap } = buildMarkdownWithPreviews(value, [component], { math: true });
+
+    expect(previewMap.size).toBe(2);
+    expect(markdown).not.toContain('{{y}}');
+    expect(markdown).not.toContain('$e^');
+  });
+
+  it('keeps an equation out of the syntax of the value', () => {
+    const value = '$e^{x}$ and {y}';
+
+    const { markdown, previewMap } = buildMarkdownWithPreviews(value, [], {
+      syntax: mdxEditorSyntax,
+      math: true,
+    });
+
+    expect(previewMap.size).toBe(1);
+    expect([...previewMap.values()][0].textContent).toContain('x');
+    expect(markdown).toContain('data-component-key="math-');
+    expect(markdown).toContain('<code>');
+  });
+
+  it('converts the syntax after an equation with `<` in it', () => {
+    const value = '$a <b$\n\n{/* note */}\n\n<Callout>\ny\n</Callout>';
+
+    const { markdown } = buildMarkdownWithPreviews(value, [], {
+      syntax: mdxEditorSyntax,
+      math: true,
+    });
+
+    expect(markdown).not.toContain('note');
+    expect(markdown).not.toContain('<Callout>');
   });
 });

@@ -1,13 +1,15 @@
+import { tick } from 'svelte';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
-import { globalAssetFolder } from '$lib/services/assets/folders';
+import { selectedCloudService } from '$lib/services/assets/external';
+import { globalAssetFolder, selectedAssetFolder } from '$lib/services/assets/folders';
 import { uploadingAssets } from '$lib/services/assets/state';
 import { selectedSubfolderPath } from '$lib/services/assets/subfolders';
 import { showAssetOverlay, showUploadAssetsDialog } from '$lib/services/assets/view';
 import { env } from '$lib/services/user/env.svelte';
-import { createMockImageFile, initTestConfig } from '$lib/test/config';
+import { createMockCloudService, createMockImageFile, initTestConfig } from '$lib/test/config';
 
 import UploadAssetsDialog from './upload-assets-dialog.svelte';
 
@@ -21,6 +23,8 @@ describe('UploadAssetsDialog', () => {
     showAssetOverlay.current = true;
     uploadingAssets.current = { folder: undefined, files: [] };
     selectedSubfolderPath.current = '';
+    selectedAssetFolder.current = globalAssetFolder.current;
+    selectedCloudService.current = undefined;
   });
 
   test('offers a drop zone for new assets', async () => {
@@ -141,6 +145,61 @@ describe('UploadAssetsDialog', () => {
     } finally {
       click.mockRestore();
     }
+  });
+
+  test('closes when the user moves to a cloud storage service', async () => {
+    showUploadAssetsDialog.current = true;
+
+    await render(UploadAssetsDialog, {});
+    await expect.element(page.getByRole('dialog')).toBeVisible();
+    selectedAssetFolder.current = undefined;
+    selectedCloudService.current = createMockCloudService({ upload: vi.fn() });
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  describe('when the user moves to a read-only folder', () => {
+    /**
+     * Get a read-only folder.
+     * @returns {any} Folder.
+     */
+    const readonlyFolder = () => ({ ...globalAssetFolder.current, readonly: true });
+
+    test('closes', async () => {
+      showUploadAssetsDialog.current = true;
+
+      await render(UploadAssetsDialog, {});
+      await expect.element(page.getByRole('dialog')).toBeVisible();
+      selectedAssetFolder.current = readonlyFolder();
+      await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+      expect(showUploadAssetsDialog.current).toBe(false);
+    });
+
+    test('stays open to replace an asset', async () => {
+      uploadingAssets.current = {
+        folder: undefined,
+        files: [],
+        originalAssets: [
+          /** @type {any} */ ({ name: 'photo.png', folder: globalAssetFolder.current }),
+        ],
+      };
+      showUploadAssetsDialog.current = true;
+
+      await render(UploadAssetsDialog, {});
+      await expect.element(page.getByRole('dialog')).toBeVisible();
+      selectedAssetFolder.current = readonlyFolder();
+      await tick();
+      expect(showUploadAssetsDialog.current).toBe(true);
+    });
+
+    test('can be opened just before a folder that takes files is selected', async () => {
+      selectedAssetFolder.current = readonlyFolder();
+      await render(UploadAssetsDialog, {});
+      showUploadAssetsDialog.current = true;
+      await expect.element(page.getByRole('dialog')).toBeVisible();
+      selectedAssetFolder.current = globalAssetFolder.current;
+      await tick();
+      expect(showUploadAssetsDialog.current).toBe(true);
+    });
   });
 
   test('closes along with the asset library overlay', async () => {

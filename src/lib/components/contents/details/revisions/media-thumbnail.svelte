@@ -1,0 +1,67 @@
+<!--
+  @component
+  A thumbnail of the file a File or Image field refers to in a revision, as it’s found in the
+  repository now. Nothing is shown for a file that has been deleted or isn’t a media file; the diff
+  still shows its path.
+-->
+<script>
+  import AssetPreview from '$lib/components/assets/shared/asset-preview.svelte';
+  import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
+  import { watchMediaFieldPreview } from '$lib/services/contents/fields/file/preview-state.svelte';
+
+  /**
+   * @import { InternalLocaleCode } from '$lib/types/private';
+   * @import { MediaField } from '$lib/types/public';
+   */
+
+  /**
+   * @typedef {object} Props
+   * @property {string} value Field value, either a URL or a file path.
+   * @property {MediaField} field Field configuration.
+   * @property {string} typedKeyPath Field key path for field-level media folders.
+   * @property {InternalLocaleCode} [locale] Locale of the value, which an entry-relative path is
+   * relative to.
+   */
+
+  const entryDraft = getEntryDraftContext();
+
+  /** @type {Props} */
+  let { value, field, typedKeyPath, locale = undefined } = $props();
+
+  const preview = watchMediaFieldPreview(
+    () => value,
+    () => {
+      /* v8 ignore next -- the dialog is only rendered while the draft is there */
+      const { originalEntry, collectionName = '', fileName } = entryDraft.current ?? {};
+
+      return {
+        // An Image field’s value is known to be an image, even without an extension
+        kind: field.widget === 'image' ? 'image' : undefined,
+        entry: originalEntry,
+        collectionName,
+        fileName,
+        fieldConfig: field,
+        typedKeyPath,
+        locale,
+        thumbnail: true,
+      };
+    },
+  );
+
+  const { kind, src } = $derived(preview);
+</script>
+
+{#if kind && src}
+  <div role="none" class="thumbnail">
+    <AssetPreview {kind} {src} variant="tile" checkerboard />
+  </div>
+{/if}
+
+<style>
+  .thumbnail {
+    width: 160px;
+    height: 120px;
+    border-radius: var(--sui-border-radius-md);
+    overflow: hidden;
+  }
+</style>

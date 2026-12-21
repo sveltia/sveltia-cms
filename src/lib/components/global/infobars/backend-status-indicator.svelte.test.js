@@ -1,3 +1,4 @@
+import { flushSync } from 'svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -5,6 +6,7 @@ import { render } from 'vitest-browser-svelte';
 import { backendName } from '$lib/services/backends';
 import { gitBackendServices } from '$lib/services/backends/git/services';
 import { cmsConfig } from '$lib/services/config';
+import { setOnline } from '$lib/test/connectivity';
 
 import BackendStatusIndicator from './backend-status-indicator.svelte';
 
@@ -68,6 +70,23 @@ describe('BackendStatusIndicator', () => {
       .toHaveTextContent(
         'warning Warning \u2068GitHub\u2069 is experiencing a minor incident. Your workflow may be affected. Details',
       );
+  });
+
+  test('checks once back online', async () => {
+    backendName.current = 'github';
+    github.checkStatus = vi.fn().mockResolvedValue('none');
+    cmsConfig.current = /** @type {any} */ ({ backend: { name: 'github' } });
+    setOnline(false);
+
+    try {
+      await render(BackendStatusIndicator, {});
+      flushSync();
+      expect(github.checkStatus).not.toHaveBeenCalled();
+    } finally {
+      setOnline(true);
+    }
+
+    await vi.waitFor(() => expect(github.checkStatus).toHaveBeenCalledOnce());
   });
 
   test('keeps checking periodically', async () => {

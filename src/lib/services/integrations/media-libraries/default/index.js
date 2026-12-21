@@ -15,6 +15,7 @@ import { optimizeSVG, transformImage } from '$lib/services/utils/media/image/tra
 import mime from '$lib/services/utils/mime';
 
 /**
+ * @import { InternalImageTransformationOptions } from '$lib/types/private';
  * @import {
  * AssetMetadataField,
  * AssetMetadataOptions,
@@ -34,6 +35,22 @@ import mime from '$lib/services/utils/mime';
  */
 export const normalizeFileNameTemplate = (template) =>
   typeof template === 'string' && template.trim() ? template.trim() : undefined;
+
+/**
+ * Normalize the `max_file_size` media library option.
+ * @param {unknown} size Option value.
+ * @returns {number} Size in bytes, or `Infinity` if it’s not an integer, e.g. an empty YAML key.
+ */
+export const normalizeMaxFileSize = (size) =>
+  typeof size === 'number' && Number.isInteger(size) ? size : Infinity;
+
+/**
+ * Normalize the `transformations` media library option.
+ * @param {unknown} transformations Option value.
+ * @returns {FileTransformations | undefined} Options, or `undefined` if it’s not an object.
+ */
+export const normalizeTransformations = (transformations) =>
+  isObject(transformations) ? transformations : undefined;
 
 /**
  * Types of the custom properties of the asset metadata.
@@ -89,11 +106,11 @@ export const getDefaultMediaLibraryOptions = ({ fieldConfig } = {}) => {
   return {
     enabled: options !== false,
     config: {
-      max_file_size: typeof maxSize === 'number' && Number.isInteger(maxSize) ? maxSize : Infinity,
+      max_file_size: normalizeMaxFileSize(maxSize),
       multiple: typeof multiple === 'boolean' ? multiple : false,
       slugify_filename: typeof slugify === 'boolean' ? slugify : false,
       filename_template: normalizeFileNameTemplate(fileNameTemplate),
-      transformations: isObject(transformations) ? transformations : undefined,
+      transformations: normalizeTransformations(transformations),
       folders: Array.isArray(folders)
         ? folders.filter((key) => typeof key === 'string')
         : undefined,
@@ -204,6 +221,42 @@ export const isAcceptedFile = ({ name, type }, accept) =>
   );
 
 /**
+ * Find the transformation for a raster image: one specific to its format, or else the general one.
+ * @param {FileTransformations} transformations File transformation options.
+ * @param {string[]} formats Formats of the image, in order of precedence.
+ * @returns {RasterImageTransformationOptions | undefined} Transformation, if any.
+ */
+const findRasterImageTransformation = (transformations, formats) => {
+  const formatTransformations =
+    /** @type {Record<string, RasterImageTransformationOptions | undefined>} */ (transformations);
+
+  // An empty YAML key gives `null`, which is the same as not configured, while `false` keeps the
+  // format from being transformed
+  return (
+    formats
+      .map((format) => formatTransformations[format])
+      .find((options) => options !== undefined && options !== null) ?? transformations.raster_image
+  );
+};
+
+/**
+ * Check if a transformation applies to an image of the given media type. This goes by the type
+ * alone, so it’s only for an image whose type is known to be right, such as one created in the CMS.
+ * @param {string} type Media type, e.g. `image/png`.
+ * @param {FileTransformations | undefined} transformations File transformation options.
+ * @returns {boolean} Result.
+ */
+export const hasImageTransformation = (type, transformations) => {
+  if (!transformations) {
+    return false;
+  }
+
+  return type === 'image/svg+xml'
+    ? !!transformations.svg?.optimize
+    : !!findRasterImageTransformation(transformations, [type.replace('image/', '')]);
+};
+
+/**
  * Get the transformation that applies to a raster image file.
  * @param {File} file File.
  * @param {FileTransformations} transformations File transformation options.
@@ -218,17 +271,14 @@ const getRasterImageTransformation = async (file, transformations) => {
     return {};
   }
 
-  const formatTransformations =
-    /** @type {Record<string, RasterImageTransformationOptions | undefined>} */ (transformations);
-
   // A format-specific transformation for the actual format first, then one for the declared
   // format, so a JPEG image saved with a `.png` extension is still converted with `png` options
   return {
     sourceFormat,
-    transformation:
-      formatTransformations[sourceFormat] ??
-      (declaredFormat ? formatTransformations[declaredFormat] : undefined) ??
-      transformations.raster_image,
+    transformation: findRasterImageTransformation(transformations, [
+      sourceFormat,
+      ...(declaredFormat ? [declaredFormat] : []),
+    ]),
   };
 };
 
@@ -258,12 +308,14 @@ export const keepsFileFormat = async (file, transformations) => {
  * @param {File} file Original file.
  * @param {FileTransformations} transformations File transformation options. The options are
  * validated by the config parser, so they are used as is here.
+ * @param {InternalImageTransformationOptions['onCrop']} [onCrop] Function called with the part of
+ * an image that’s been kept, if it’s been cropped or padded.
  * @returns {Promise<File>} Transformed file, or the original file if no transformation is applied
  * or the transformation fails.
  * @throws {Error} If the file is a HEIC image to be converted that can’t be decoded. Browsers
  * other than Safari can’t display a HEIC image, so it’s not uploaded as is in that case.
  */
-export const transformFile = async (file, transformations) => {
+export const transformFile = async (file, transformations, onCrop) => {
   const [type, subType] = file.type.split('/');
 
   // Process SVG image
@@ -291,12 +343,12 @@ export const transformFile = async (file, transformations) => {
     return file;
   }
 
-  const { format = 'webp', quality = 85, width, height } = transformation;
+  const { format = 'webp', quality = 85, width, height, fit } = transformation;
   /** @type {Blob} */
   let blob;
 
   try {
-    blob = await transformImage(file, { format, quality, width, height });
+    blob = await transformImage(file, { format, quality, width, height, fit, onCrop });
   } catch (error) {
     if (sourceFormat === 'heic') {
       throw new Error('Failed to decode HEIC image', { cause: error });

@@ -382,6 +382,22 @@ describe('buildCascadeChanges()', () => {
     ]);
   });
 
+  test('makes the other changes to a referencing entry', async () => {
+    registerTagRelation();
+    getEntriesByCollection.mockReturnValue([createPost('my-trip', { tag: 'travel' })]);
+
+    const updateEntry = vi.fn(async (entry) => ({ ...entry, updated: true }));
+    const { savingEntries } = await buildCascadeChanges({ ...baseArgs, updateEntry });
+
+    expect(updateEntry).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ slug: 'my-trip' }),
+      expect.objectContaining({ name: 'posts' }),
+      undefined,
+    );
+    expect(savingEntries).toEqual([expect.objectContaining({ slug: 'my-trip', updated: true })]);
+    expect(savingEntries[0].locales._default.content?.tag).toBe('travelling');
+  });
+
   test('refuses the rename when a referencing entry is read-only', async () => {
     registerTagRelation();
     getCollection.mockReturnValue({ ...postsCollection, readonly: true });

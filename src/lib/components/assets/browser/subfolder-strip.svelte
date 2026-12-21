@@ -160,7 +160,7 @@
         }
 
         .option button {
-          border-radius: var(--sui-control-medium-border-radius);
+          border-radius: var(--sui-control-md-border-radius);
           min-width: 0;
           height: 40px;
 

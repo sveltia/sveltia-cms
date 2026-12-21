@@ -83,7 +83,7 @@
     padding: 4px;
 
     &:not(:first-child) {
-      border-top: 2px solid var(--sui-secondary-background-color);
+      border-top: 2px solid var(--sui-color-background-secondary);
     }
   }
 </style>

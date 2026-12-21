@@ -3,6 +3,7 @@
   import { Button, Infobar } from '@sveltia/ui';
   import { onMount } from 'svelte';
 
+  import { offline } from '$lib/services/app/connectivity';
   import { backend } from '$lib/services/backends';
   import { cmsConfig } from '$lib/services/config';
   import { openNewTab } from '$lib/services/utils/window';
@@ -23,6 +24,11 @@
   const checkStatus = async () => {
     /* v8 ignore next 3 -- the checks only run for a backend that reports its status */
     if (!backend.current?.checkStatus) {
+      return;
+    }
+
+    // The service isn’t to blame for a lost connection, so what’s known about it is left as it is
+    if (offline.current) {
       return;
     }
 
@@ -69,9 +75,9 @@
     },
   );
 
-  // Runs once mounted, and again whenever the backend or the configuration changes
+  // Runs once mounted, and again whenever the backend, the configuration or the connection changes
   $effect(() => {
-    void [backend.current, cmsConfig.current];
+    void [backend.current, cmsConfig.current, offline.current];
     init();
   });
 </script>

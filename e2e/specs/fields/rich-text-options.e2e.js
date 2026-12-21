@@ -212,6 +212,41 @@ test.describe('buttons', () => {
   });
 });
 
+test.describe('toolbar menus', () => {
+  test.use({
+    config: noteConfig({
+      editor_components: ['table', 'hr'],
+      toolbar_menus: [
+        { label: 'Text', items: ['strikethrough'] },
+        { label: 'Blocks', icon: 'widgets', items: ['hr', 'table'] },
+      ],
+    }),
+  });
+
+  test('moves the items into the menus, which work like buttons', async ({ cms, page }) => {
+    const { editor, field, body } = await openNote({ cms, page, body: 'The dome opens.' });
+    const textMenu = field.getByRole('button', { name: 'Text', exact: true });
+    const blocksMenu = field.getByRole('button', { name: 'Blocks' });
+
+    await expect(field.getByRole('button', { name: 'Strikethrough' })).toHaveCount(0);
+    await expect(field.getByRole('button', { name: 'Insert Horizontal Rule' })).toHaveCount(0);
+
+    await selectText(body, 'dome');
+    await cms.openPopup(textMenu, page.getByRole('menu', { name: 'Text' }));
+    await page.getByRole('menuitemcheckbox', { name: 'Strikethrough' }).click();
+    await expect(body.locator('del, s, .strikethrough, [class*="strikethrough"]')).toHaveText(
+      'dome',
+    );
+
+    await moveCaretToEnd(body);
+    await cms.openPopup(blocksMenu, page.getByRole('menu', { name: 'Blocks' }));
+    await page.getByRole('menuitem', { name: 'Insert Horizontal Rule' }).click();
+    await expect(body.locator('hr')).toHaveCount(1);
+
+    await saveAndExpect({ cms, editor, body: 'The ~~dome~~ opens.\n\n***' });
+  });
+});
+
 test.describe('editor components', () => {
   /**
    * Open the text style menu of a field, which lists the block types it offers.
@@ -1025,6 +1060,189 @@ test.describe('preview sanitization', () => {
     });
   });
 
+  /**
+   * Open a new entry with the given body in the URL, and type in the body, which makes the editor
+   * write its content back to the entry.
+   * @param {object} args Arguments.
+   * @param {CMS} args.cms CMS fixture.
+   * @param {Page} args.page Page.
+   * @param {string} args.body Body.
+   * @returns {Promise<Locator>} Preview.
+   */
+  const editPrefilledBody = async ({ cms, page, body }) => {
+    await cms.open();
+    await cms.signIn();
+    await page.evaluate((query) => {
+      window.location.hash = `/collections/notes/new?body=${query}`;
+    }, encodeURIComponent(body));
+
+    const editor = getEditor(page);
+    const preview = editor.getByRole('document', { name: 'Content Preview' });
+
+    await expect(preview).toContainText('Start');
+    await moveCaretToEnd(editor.getByRole('textbox', { name: 'Body' }).locator('p').first());
+    await page.keyboard.type(' typed');
+    await expect(preview).toContainText('typed');
+
+    return preview;
+  };
+
+  /**
+   * Check that nothing in the body given in the URL becomes HTML once it’s edited.
+   * @param {object} args Arguments.
+   * @param {CMS} args.cms CMS fixture.
+   * @param {Page} args.page Page.
+   * @param {string} args.body Body.
+   */
+  const expectNoInjection = async ({ cms, page, body }) => {
+    const preview = await editPrefilledBody({ cms, page, body });
+
+    await expect(preview.locator('details')).toHaveCount(0);
+    expect(await page.evaluate(() => document.body.dataset.injected)).toBeUndefined();
+  };
+
+  const INJECTED_TAG = 'details open ontoggle="document.body.dataset.injected = 1"';
+  // Characters the editor puts in the content while importing it, and removes afterward
+  const PLACEHOLDER = String.fromCharCode(0xfdd2);
+  const [MDX_START, MDX_END] = [String.fromCharCode(0xfdd8), String.fromCharCode(0xfdd9)];
+
+  test.describe('turned off, with the placeholders of the editor in the URL', () => {
+    test.use({ config: noteConfig({ sanitize_preview: false }) });
+
+    test('makes no HTML tag once the body is edited', async ({ cms, page }) => {
+      await expectNoInjection({
+        cms,
+        page,
+        body: `Start\n\n[<${PLACEHOLDER}${INJECTED_TAG}>]:\n\na & b`,
+      });
+    });
+  });
+
+  test.describe('turned off, with any values in the URL', () => {
+    test.use({ config: noteConfig({ sanitize_preview: false }) });
+
+    test('still sanitizes the preview, also once the entry is restored and saved', async ({
+      cms,
+      page,
+    }) => {
+      const editor = getEditor(page);
+      const preview = editor.getByRole('document', { name: 'Content Preview' });
+
+      /**
+       * Check that the tag is there, but nothing in it can run.
+       */
+      const expectSanitized = async () => {
+        await expect(preview.locator('details')).toContainText('Typed');
+        await expect(preview.locator('details')).not.toHaveAttribute('ontoggle');
+        expect(await page.evaluate(() => document.body.dataset.injected)).toBeUndefined();
+      };
+
+      // Keep the editor open once the entry is saved
+      await page.addInitScript(() => {
+        localStorage.setItem('sveltia-cms.prefs', JSON.stringify({ closeOnSave: false }));
+      });
+      await cms.open();
+      await cms.signIn();
+      await page.evaluate(() => {
+        window.location.hash = '/collections/notes/new?title=Test';
+      });
+
+      const body = editor.getByRole('group', { name: /Body.*Field/ });
+
+      await body.getByRole('button', { name: 'Edit in Markdown' }).click();
+      await body.getByRole('textbox').first().fill(`<${INJECTED_TAG}>Typed</details>`);
+      await expectSanitized();
+
+      // The backup is made a moment after a change. It’s restored without the values in the URL
+      await page.waitForTimeout(1000);
+      await page.evaluate(() => {
+        window.history.replaceState(window.history.state, '', '#/collections/notes/new');
+      });
+      await page.reload();
+      await expectSanitized();
+
+      await editor.getByRole('button', { name: 'Save' }).click();
+      await expect
+        .poll(async () => (await cms.readRepo())['content/notes/test.md'])
+        .toContain('Typed');
+      await expect(editor.getByRole('button', { name: 'Save' })).toBeDisabled();
+      await expectSanitized();
+    });
+
+    // Character references that are still there after `sanitizeDynamicValue()`, in text the editor
+    // has written back without escaping it properly
+    [
+      { name: 'after a web address', body: `Start http://a.b&amp;#60;${INJECTED_TAG}>` },
+      {
+        name: 'before a table',
+        body: `Start\n\n\\| &amp;#60;${INJECTED_TAG}> \\|\n| a |\n| --- |\n| b |`,
+      },
+    ].forEach(({ name, body }) => {
+      test(`runs nothing in an encoded tag ${name} once the body is edited`, async ({
+        cms,
+        page,
+      }) => {
+        const preview = await editPrefilledBody({ cms, page, body });
+
+        await expect(preview.locator('[ontoggle]')).toHaveCount(0);
+        expect(await page.evaluate(() => document.body.dataset.injected)).toBeUndefined();
+      });
+    });
+  });
+
+  test.describe('turned off for MDX', () => {
+    test.use({ config: noteConfig({ sanitize_preview: false, format: 'mdx' }) });
+
+    test('makes no HTML tag out of a new entry’s body in the URL by removing MDX syntax', async ({
+      cms,
+      page,
+    }) => {
+      const attributes = 'open ontoggle="document.body.dataset.injected = 1"';
+
+      await cms.open();
+      await cms.signIn();
+      await page.evaluate(
+        (query) => {
+          window.location.hash = `/collections/notes/new?body=${query}`;
+        },
+        encodeURIComponent(
+          [
+            `<{/**/}details ${attributes}>One`,
+            `<{"details"} ${attributes}>Two`,
+            `<{#a}details ${attributes}>Done.`,
+          ].join(' '),
+        ),
+      );
+
+      const preview = getEditor(page).getByRole('document', { name: 'Content Preview' });
+
+      await expect(preview).toContainText(`<details ${attributes}>Done.`);
+      await expect(preview.locator('details')).toHaveCount(0);
+      expect(await page.evaluate(() => document.body.dataset.injected)).toBeUndefined();
+    });
+
+    test('makes no HTML tag out of encoded MDX syntax once the body is edited', async ({
+      cms,
+      page,
+    }) => {
+      // The editor hides MDX syntax as 4 letters for each character while importing it, after a
+      // random key that a link can’t know, so try it without and with a guessed one
+      const letters = [...`<${INJECTED_TAG}>`]
+        .map((char) => char.charCodeAt(0).toString(16).padStart(4, '0'))
+        .join('')
+        .replace(/./g, (digit) => String.fromCharCode(97 + parseInt(digit, 16)));
+
+      await expectNoInjection({
+        cms,
+        page,
+        body: [
+          `Start \u27e6${MDX_START}${letters}${MDX_END}\u27e7`,
+          `\u27e6${MDX_START}${'a'.repeat(32)}${letters}${MDX_END}\u27e7`,
+        ].join('\n\n'),
+      });
+    });
+  });
+
   test.describe('turned off for the items of a list', () => {
     test.use({
       config: {
@@ -1097,5 +1315,22 @@ test.describe('field defaults', () => {
     await expect(body).toHaveValue('The dome opens.');
     await expect(field.getByRole('button', { name: 'Bold' })).toBeVisible();
     await expect(field.getByRole('button', { name: 'Italic' })).toHaveCount(0);
+  });
+});
+
+test.describe('More Tag', () => {
+  test.use({ config: noteConfig({ editor_components: ['more'] }) });
+
+  test('inserts the tag as a divider and saves it', async ({ cms, page }) => {
+    const { editor, field, body } = await openNote({ cms, page, body: 'First' });
+
+    await moveCaretToEnd(body);
+    await field.getByRole('button', { name: 'Insert' }).click();
+    await page.getByRole('menuitem', { name: 'More Tag' }).click();
+    await expect(body.getByRole('group', { name: 'More Tag' })).toBeVisible();
+    // The caret is left after the divider
+    await page.keyboard.type('Second');
+
+    await saveAndExpect({ cms, editor, body: 'First\n\n<!--more-->\n\nSecond' });
   });
 });

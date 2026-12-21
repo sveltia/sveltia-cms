@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { endOfflineSession, startOfflineSession } from '$lib/services/backends/offline-session';
+
 import {
   checkConfigBeforeSave,
   ConfigFileConflictError,
@@ -46,6 +48,13 @@ describe('saveConfigFile()', () => {
       fetchFileText: vi.fn().mockResolvedValue('base'),
       commitChanges: vi.fn().mockResolvedValue({}),
     };
+  });
+
+  test('waits for a session started offline to be verified', async () => {
+    startOfflineSession(async () => false);
+    await expect(saveConfigFile(ARGS)).rejects.toThrow('The session has been started offline.');
+    expect(mockBackend.current.commitChanges).not.toHaveBeenCalled();
+    endOfflineSession();
   });
 
   test('commits the file and keeps it until it’s deployed with a Git backend', async () => {

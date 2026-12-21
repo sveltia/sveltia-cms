@@ -2,6 +2,7 @@ import { _ } from '@sveltia/i18n';
 import { stripSlashes } from '@sveltia/utils/string';
 
 import { cmsConfig } from '$lib/services/config';
+import { resolveImageKeyPath } from '$lib/services/config/image-fields';
 import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 import {
   getValidSingletonFiles,
@@ -12,6 +13,7 @@ import {
   isValidCollectionFile,
 } from '$lib/services/contents/collection/predicates';
 import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
+import { isExpandedImageField } from '$lib/services/contents/fields/image/properties';
 import { getFileConfig } from '$lib/services/contents/file/config';
 import { normalizeI18nConfig } from '$lib/services/contents/i18n/config';
 import { isMultiple } from '$lib/services/integrations/media-libraries/multiple';
@@ -111,13 +113,22 @@ export const getThumbnailFieldNames = (rawCollection) => {
 
   // Collect the names of all non-nested Image/File fields for inference
   if (fields?.length) {
-    return /** @type {MediaField[]} */ (
-      fields.filter(({ widget: fieldType = 'string' }) => MEDIA_FIELD_TYPES.includes(fieldType))
-    ).map((field) =>
+    return fields.flatMap((field) => {
+      const { name, widget: fieldType = 'string' } = field;
+
+      // An Image field with the `fields` option holds an object, or a list of objects
+      if (isExpandedImageField(field)) {
+        return resolveImageKeyPath(fields, name, '*');
+      }
+
+      if (!MEDIA_FIELD_TYPES.includes(fieldType)) {
+        return [];
+      }
+
       // If the field takes multiple files, append `.*` to the name to indicate that it’s an array.
       // The option can also come from the media library configuration
-      isMultiple(field) ? `${field.name}.*` : field.name,
-    );
+      return isMultiple(/** @type {MediaField} */ (field)) ? `${name}.*` : name;
+    });
   }
 
   return [];

@@ -8,35 +8,32 @@ import {
   requireAdditions,
   takeEmailLinkCode,
 } from '$lib/services/app/additions';
+import { getConnectionErrorKey, offline, onReconnect } from '$lib/services/app/connectivity';
 import { goto, parseLocation } from '$lib/services/app/navigation';
+import { getServiceWorkerPath } from '$lib/services/app/service-worker/registration';
 import { backend, backendName, selectBackend } from '$lib/services/backends';
-import { lockedBranch, mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { NOT_COLLABORATOR_ERROR_MESSAGE } from '$lib/services/backends/git/shared/errors';
-import { dataGeneration, repositoryHead } from '$lib/services/backends/git/shared/head';
+import { createStaleCheck } from '$lib/services/backends/git/shared/head';
+import { loadCachedFiles } from '$lib/services/backends/git/shared/offline';
+import { TokenRefreshRefusedError } from '$lib/services/backends/git/shared/token-refresh-error';
 import { loadRepositoryData } from '$lib/services/backends/load';
-import { stopRemoteChangePolling } from '$lib/services/backends/poll';
+import {
+  endOfflineSession,
+  offlineSessionStatus,
+  resumeOfflineSession,
+  startOfflineSession,
+} from '$lib/services/backends/offline-session';
+import { discardSiteData, stopLoadingSiteData } from '$lib/services/backends/unload';
 import { cmsConfig } from '$lib/services/config';
 import { resetPrivateConfig } from '$lib/services/config/private';
-import { dataLoaded } from '$lib/services/contents';
-import { arrayFileItems } from '$lib/services/contents/file/process';
-import { resetDeployments } from '$lib/services/deployments';
-import { resetPageLiveness } from '$lib/services/deployments/ping';
+import { prepareCustomFieldDefaults } from '$lib/services/contents/fields/custom/defaults';
 import { user } from '$lib/services/user/account.svelte';
 import { LEGACY_USER_STORAGE_KEYS, USER_STORAGE_KEY } from '$lib/services/user/constants';
 import { decodeMagicLinkData } from '$lib/services/user/magic-link';
 import { prefs } from '$lib/services/user/prefs.svelte';
+import { isNetworkError } from '$lib/services/utils/networking';
 import { createRawState, requestAnswer } from '$lib/services/utils/state.svelte';
-import {
-  allUnpublishedEntries,
-  publishingBranches,
-  unpublishedEntriesLoaded,
-} from '$lib/services/workflow';
-import { resetDeployingEntries } from '$lib/services/workflow/deploy';
-import {
-  forkedRepository,
-  forkPermissionRequest,
-  openAuthoringInitialized,
-} from '$lib/services/workflow/open-authoring';
+import { finishLoadingUnpublishedEntries } from '$lib/services/workflow';
 
 /**
  * @import {
@@ -48,8 +45,10 @@ import {
  */
 
 /**
- * Context of the sign-in error.
- * @typedef {'authentication' | 'dataFetch'} SignInErrorContext
+ * Context of the sign-in error. `connection` means the server couldn’t be reached while signing in
+ * automatically or loading the site data, so the user may well be signed in: they’re offered to try
+ * again rather than the sign-in form.
+ * @typedef {'authentication' | 'dataFetch' | 'connection'} SignInErrorContext
  */
 
 const MAGIC_LINK_REGEX = /^\/signin\/(?<encodedData>.+)/;
@@ -137,6 +136,16 @@ const clearUserCache = async () => {
 };
 
 /**
+ * Check if a request has been refused as the token has expired or been revoked, or the user has no
+ * access. 404 Not Found counts as well, as a service doesn’t tell whether a private repository
+ * exists.
+ * @param {any} ex Exception.
+ * @returns {boolean} Result.
+ * @see https://docs.github.com/en/rest/overview/troubleshooting-the-rest-api#404-not-found-for-an-existing-resource
+ */
+const isAccessRefused = (ex) => [401, 403, 404].includes(ex.cause?.status);
+
+/**
  * Clear the cached token for authentication/access errors so the sign-in form is shown instead of a
  * dead-end error. Don’t clear for configuration errors like missing branches or repositories where
  * the credentials are still valid.
@@ -165,13 +174,20 @@ export const resetError = () => {
  * @param {SignInErrorContext} [context] Context of the error.
  */
 export const logError = (ex, context = 'authentication') => {
-  let message = /** @type {{ message: string }} */ (ex.cause)?.message || _('unexpected_error');
+  const { name, cause } =
+    /** @type {{ name: string, cause?: { message: string, unreachable?: boolean } }} */ (ex);
 
-  if (ex.name === 'NotFoundError') {
+  // Sveltia CMS Additions has a message of its own for when it can’t be reached
+  const connectionErrorKey = cause?.unreachable ? undefined : getConnectionErrorKey(ex);
+
+  let message =
+    (!connectionErrorKey && cause?.message) || _(connectionErrorKey ?? 'unexpected_error');
+
+  if (name === 'NotFoundError') {
     message = _('sign_in_error.not_project_root');
   }
 
-  if (ex.name === 'AbortError') {
+  if (name === 'AbortError') {
     message = _(
       backendName.current === 'local'
         ? 'sign_in_error.picker_dismissed'
@@ -182,6 +198,22 @@ export const logError = (ex, context = 'authentication') => {
   auth.signInError = { message, context };
   // eslint-disable-next-line no-console
   console.error(ex.name, ex.message, ex.cause);
+};
+
+/**
+ * Log an error thrown while the data needed to show the app is being loaded. If the server couldn’t
+ * be reached, the user is offered to try again, with the cached token still in place.
+ * @param {Error} ex Exception.
+ * @param {SignInErrorContext} context Context of any other error.
+ */
+const logLoadError = (ex, context) => {
+  if (isNetworkError(ex)) {
+    logError(ex, 'connection');
+    // Trying again starts over with an automatic sign-in, which the sign-in form makes
+    auth.unauthenticated = true;
+  } else {
+    logError(ex, context);
+  }
 };
 
 /**
@@ -271,14 +303,15 @@ const getCachedBackendName = (_user) =>
  * Select the backend with the given name, loading it if needed. A failure to load it, e.g. when the
  * chunk holding a Git backend can’t be fetched, is reported as a sign-in error.
  * @param {string} _backendName Backend name.
+ * @param {(ex: Error) => void} onError Function to report the failure.
  * @returns {Promise<BackendService | undefined>} Selected backend service, or `undefined` if it
  * couldn’t be loaded or there’s no backend with the name.
  */
-const trySelectBackend = async (_backendName) => {
+const trySelectBackend = async (_backendName, onError) => {
   try {
     return await selectBackend(_backendName);
   } catch (/** @type {any} */ ex) {
-    logError(ex);
+    onError(ex);
 
     return undefined;
   }
@@ -302,7 +335,7 @@ export const getBackend = async (_user) => {
       ? 'local'
       : /** @type {InternalCmsConfig} */ (cmsConfig.current).backend.name;
 
-  return trySelectBackend(_backendName);
+  return trySelectBackend(_backendName, (ex) => logLoadError(ex, 'authentication'));
 };
 
 /**
@@ -407,6 +440,12 @@ export const signInAutomatically = async () => {
   // Initialize the backend, which is needed on the login page
   const _backend = await getBackend(_user);
 
+  // An error left by a magic link, which needs the backend first, is no longer true if it has
+  // loaded this time
+  if (_backend) {
+    resetError();
+  }
+
   // If no cached user info is found, simply return as we cannot sign in automatically
   if (!_user) {
     return;
@@ -440,10 +479,20 @@ export const signInAutomatically = async () => {
 
     try {
       _user = /** @type {User} */ (await _backend.signIn({ token, refreshToken, auto: true }));
-    } catch {
+    } catch (/** @type {any} */ ex) {
+      // eslint-disable-next-line no-use-before-define
+      if (isNetworkError(ex) && (await signInOffline(_backend))) {
+        return;
+      }
+
       // The local backend may throw if the file handle permission is not given
       _user = undefined;
       user.account = undefined;
+
+      // The token may still be valid, so don’t ask the user to sign in again
+      if (isNetworkError(ex)) {
+        logError(ex, 'connection');
+      }
     }
   }
 
@@ -472,17 +521,117 @@ export const signInAutomatically = async () => {
     await loadRepositoryData(_backend);
   } catch (/** @type {any} */ ex) {
     // The API request may fail if the cached token has been expired or revoked. Then let the user
-    // sign in again. 404 Not Found is also considered an authentication error.
-    // https://docs.github.com/en/rest/overview/troubleshooting-the-rest-api#404-not-found-for-an-existing-resource
-    if ([401, 403, 404].includes(ex.cause?.status)) {
+    // sign in again
+    if (isAccessRefused(ex)) {
       auth.unauthenticated = true;
     } else {
-      logError(ex, 'dataFetch');
+      logLoadError(ex, 'dataFetch');
     }
 
     await clearUserCacheIfNeeded(ex);
   }
 };
+
+/**
+ * Verify the cached user of a session started offline and bring the site data up to date, now that
+ * the Git service may be reached. If it can’t, the session stays as it is, to be resumed later. If
+ * it refuses the user, they’re asked to sign in again, and the cached content is no longer shown.
+ * @param {BackendService} _backend Backend.
+ * @returns {Promise<boolean>} Whether the session has been resumed.
+ */
+const resumeSession = async (_backend) => {
+  const isStale = createStaleCheck();
+  const { token, refreshToken } = /** @type {User} */ (user.account);
+
+  try {
+    const _user = /** @type {User} */ (await _backend.signIn({ token, refreshToken, auto: true }));
+
+    if (isStale()) {
+      return false;
+    }
+
+    user.account = _user;
+    await loadRepositoryData(_backend);
+
+    if (isStale()) {
+      return false;
+    }
+
+    endOfflineSession();
+
+    return true;
+  } catch (/** @type {any} */ ex) {
+    if (isStale()) {
+      return false;
+    }
+
+    if (
+      ex instanceof TokenRefreshRefusedError ||
+      isAccessRefused(ex) ||
+      ex.message === NOT_COLLABORATOR_ERROR_MESSAGE
+    ) {
+      stopLoadingSiteData();
+      discardSiteData();
+      logError(ex, 'dataFetch');
+      await clearUserCache();
+    } else {
+      // eslint-disable-next-line no-console
+      console.error('Failed to resume the session.', ex);
+      offlineSessionStatus.current = 'failed';
+    }
+
+    return false;
+  }
+};
+
+/**
+ * Start a session with the cached user and the files cached the last time, if the site has turned
+ * on offline support with the `service_worker` option and the browser is offline. The session is
+ * resumed once it’s back online.
+ * @param {BackendService} _backend Backend.
+ * @returns {Promise<boolean>} Whether the session has been started.
+ */
+const signInOffline = async (_backend) => {
+  const { repository } = _backend;
+
+  if (!offline.current || !repository || !getServiceWorkerPath(cmsConfig.current)) {
+    return false;
+  }
+
+  const { branch } = repository;
+
+  startOfflineSession(async () => {
+    // The default branch may have been changed since, so it’s looked up again if not configured
+    repository.branch = branch;
+
+    return resumeSession(_backend);
+  });
+
+  try {
+    // An entry can be opened as soon as the content is there
+    await prepareCustomFieldDefaults();
+    await loadCachedFiles(repository);
+  } catch (ex) {
+    // eslint-disable-next-line no-console
+    console.error('Failed to load the cached files.', ex);
+    endOfflineSession();
+    repository.branch = branch;
+
+    return false;
+  }
+
+  // There are none to show, as they’re not cached
+  finishLoadingUnpublishedEntries();
+  auth.signingIn = false;
+  auth.unauthenticated = false;
+
+  return true;
+};
+
+// The user can keep working in the meantime, so nothing waits for this
+onReconnect(() => {
+  resumeOfflineSession();
+});
 
 /**
  * Sign in with the given backend.
@@ -500,7 +649,8 @@ export const signInAutomatically = async () => {
 export const signInManually = async (_backendName, token, credentials = {}) => {
   resetError();
 
-  const _backend = await trySelectBackend(_backendName);
+  // The sign-in form stays, so the user can try again or pick another option
+  const _backend = await trySelectBackend(_backendName, logError);
 
   if (!_backend) {
     return;
@@ -547,7 +697,7 @@ export const signInManually = async (_backendName, token, credentials = {}) => {
   try {
     await loadRepositoryData(_backend);
   } catch (/** @type {any} */ ex) {
-    logError(ex, 'dataFetch');
+    logLoadError(ex, 'dataFetch');
     await clearUserCacheIfNeeded(ex);
   }
 };
@@ -588,10 +738,7 @@ export const signOut = async () => {
   // Read before the private configuration file, which may set it, is dropped
   const redirectURL = cmsConfig.current?.logout_redirect_url;
 
-  stopRemoteChangePolling();
-  // A check for remote changes, or a load, still on its way belongs to this session, so it mustn’t
-  // put its results back into the stores once they have been reset below
-  dataGeneration.current += 1;
+  stopLoadingSiteData();
 
   // A failure, e.g. an IndexedDB error, mustn’t keep the user signed in
   try {
@@ -605,24 +752,9 @@ export const signOut = async () => {
   clearIntegrationCredentials();
 
   await selectBackend(undefined);
-  dataLoaded.current = false;
-  // The items of the files storing all the entries of a collection belong to this repository
-  arrayFileItems.clear();
-  repositoryHead.current = '';
-  lockedBranch.current = undefined;
-  mergeLockedBranch.current = undefined;
-  allUnpublishedEntries.current = [];
-  unpublishedEntriesLoaded.current = false;
-  publishingBranches.current = [];
+  discardSiteData();
   // A magic link still waiting for an answer would sign the user back in
   magicLinkConfirmation.current?.respond(false);
-  // The fork belongs to the signed-out user, so the next user needs Open Authoring set up again
-  forkPermissionRequest.current?.respond(false);
-  forkedRepository.current = undefined;
-  openAuthoringInitialized.current = false;
-  resetDeployingEntries();
-  resetDeployments();
-  resetPageLiveness();
   // The next person to sign in starts on the content library, rather than on the page this user
   // left, which they may not be allowed to see, e.g. the Administration page. Nothing is shown at
   // that path until then, so the change isn’t announced

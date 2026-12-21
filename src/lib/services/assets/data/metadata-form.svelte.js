@@ -17,6 +17,10 @@ import { isHttpURL } from '$lib/services/utils/string';
  * AssetMetadata,
  * EditableAssetMetadata,
  * } from '$lib/types/private';
+ * @import {
+ * CombinedImageAnalysisResult,
+ * SingleImageAnalysisRequest,
+ * } from '$lib/services/integrations/ai/image-analysis';
  */
 
 /**
@@ -238,13 +242,65 @@ export class AssetMetadataForm {
    * Add the tag typed in the New Tag box, unless the asset has it already, and clear the box.
    */
   addNewTag = () => {
-    const tag = this.newTag.trim();
+    this.addTags([this.newTag.trim()]);
+    this.newTag = '';
+  };
 
-    if (tag && !this.tags.includes(tag)) {
-      this.tags = [...this.tags, tag];
+  /**
+   * Add the given tags, leaving out any the asset has already.
+   * @param {string[]} tags Tags.
+   */
+  addTags = (tags) => {
+    this.tags = [
+      ...this.tags,
+      ...tags.filter((tag, i) => tag && !this.tags.includes(tag) && tags.indexOf(tag) === i),
+    ];
+  };
+
+  /**
+   * Get the image shown in the dialog, for an AI model to describe.
+   * @returns {Promise<Blob>} Image.
+   */
+  getImage = async () => (await fetch(/** @type {string} */ (this.imageSrc))).blob();
+
+  /**
+   * Get what an AI model can fill in: the alternative text and the description in the locales
+   * without any, the tags if there are none, and the focal point if it’s at the center.
+   * @param {SingleImageAnalysisRequest} [tagRequest] Request for tags, if any can be suggested.
+   * @returns {SingleImageAnalysisRequest[]} Requests, which are empty if nothing is missing.
+   */
+  getMissingRequests = (tagRequest) => [
+    .../** @type {const} */ (['alt', 'description']).flatMap((property) => {
+      const locales = this.locales.filter((locale) => !this[property][locale].trim());
+
+      return locales.length ? [{ property, locales }] : [];
+    }),
+    ...(tagRequest && !this.tags.length ? [tagRequest] : []),
+    ...(getStoredFocalPoint(this.focus) ? [] : [{ property: /** @type {const} */ ('focus') }]),
+  ];
+
+  /**
+   * Fill in what an AI model has generated, leaving alone anything entered in the meantime.
+   * @param {CombinedImageAnalysisResult} result Result of the {@link getMissingRequests}.
+   */
+  fillMissing = ({ alt, description, tags, focus }) => {
+    Object.entries({ alt, description }).forEach(([property, texts = {}]) => {
+      const values = this[/** @type {'alt' | 'description'} */ (property)];
+
+      Object.entries(texts).forEach(([locale, text]) => {
+        if (!values[locale].trim()) {
+          values[locale] = text;
+        }
+      });
+    });
+
+    if (tags && !this.tags.length) {
+      this.addTags(tags);
     }
 
-    this.newTag = '';
+    if (focus && !getStoredFocalPoint(this.focus)) {
+      this.focus = focus;
+    }
   };
 
   /**

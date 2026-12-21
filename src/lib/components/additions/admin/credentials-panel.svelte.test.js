@@ -33,8 +33,8 @@ const GROUPS = [
   },
   {
     key: 'stock_photos',
-    titleKey: 'prefs.media.stock_photos.api_keys.title',
-    fieldLabelKey: 'prefs.media.stock_photos.field_label',
+    titleKey: 'prefs.assets.stock_photos.api_keys.title',
+    fieldLabelKey: 'prefs.assets.stock_photos.field_label',
     entries: [['pexels', { serviceLabel: 'Pexels' }]],
   },
 ];

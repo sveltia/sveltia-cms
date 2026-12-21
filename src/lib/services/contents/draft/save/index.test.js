@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { callEventHooks } from '$lib/services/api/events';
+import { collectImagePropertyChanges } from '$lib/services/assets/data/image-properties';
 import { lockedBranch } from '$lib/services/backends/branch-access';
 import { skipCIConfigured } from '$lib/services/backends/git/shared/integration';
 import { checkForRemoteChanges } from '$lib/services/backends/refresh';
@@ -15,20 +16,25 @@ import {
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { getOrderFieldKey } from '$lib/services/contents/collection/entries/reorder/config';
 import { getDraftAssetMetadataChanges } from '$lib/services/contents/draft/asset-metadata';
-import { cancelBackup, deleteBackup, getBackupSlug } from '$lib/services/contents/draft/backup';
+import { cancelBackup } from '$lib/services/contents/draft/backup';
+import { getBackupSlug } from '$lib/services/contents/draft/backup/keys';
+import { deleteBackup } from '$lib/services/contents/draft/backup/storage';
 import { buildEntryAssetMoveChanges } from '$lib/services/contents/draft/save/asset-move';
 import { createSavingEntryData } from '$lib/services/contents/draft/save/changes';
 import { compareEntries, detectEntryConflict } from '$lib/services/contents/draft/save/conflict';
+import { updateImagesInSavingEntry } from '$lib/services/contents/draft/save/image-properties';
 import { getSlugs } from '$lib/services/contents/draft/slugs';
 import { updateComputedValues } from '$lib/services/contents/draft/update/compute';
 import { validateEntry } from '$lib/services/contents/draft/validate';
 import { expandInvalidFields } from '$lib/services/contents/editor/fields';
 import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
 import { clearEntryHistoryCache } from '$lib/services/contents/entry/history';
+import { buildCascadeChanges } from '$lib/services/contents/entry/relations/cascade/update';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { assignAutoNowValues } from '$lib/services/contents/fields/date-time/auto-now';
 import { assignAutoIncrementValues } from '$lib/services/contents/fields/number/auto-increment';
 import { setLastCommitPublishHint } from '$lib/services/deployments';
+import { NetworkError } from '$lib/services/utils/networking';
 import {
   getUnpublishedEntryByDraft,
   isWorkflowDraft,
@@ -49,7 +55,13 @@ const { additions } = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/services/app/additions', () => ({ getAdditions: vi.fn(() => additions) }));
+vi.mock('$lib/services/assets/data/image-properties', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
+  collectImagePropertyChanges: vi.fn(async () => ({ changes: [], savingEntries: [] })),
+}));
 vi.mock('$lib/services/backends');
+// The partial drafts here have no collection to read the field groups from
+vi.mock('$lib/services/contents/editor/field-groups.svelte');
 vi.mock('$lib/services/backends/git/shared/integration', async () => {
   const { isDeployingCommit } = await import('$lib/services/backends/git/shared/commits');
   const configured = { current: false };
@@ -83,6 +95,8 @@ vi.mock('$lib/services/contents/draft/asset-metadata', () => ({
   getDraftAssetMetadataChanges: vi.fn(() => []),
 }));
 vi.mock('$lib/services/contents/draft/backup');
+vi.mock('$lib/services/contents/draft/backup/keys');
+vi.mock('$lib/services/contents/draft/backup/storage');
 vi.mock('$lib/services/api/events', () => ({
   callEventHooks: vi.fn(),
 }));
@@ -102,12 +116,18 @@ vi.mock('$lib/services/contents/draft/save/changes', async (importOriginal) => {
   };
 });
 vi.mock('$lib/services/contents/draft/save/conflict');
+vi.mock('$lib/services/contents/draft/save/image-properties', () => ({
+  updateImagesInSavingEntry: vi.fn(async ({ entry }) => entry),
+}));
 vi.mock('$lib/services/contents/draft/slugs');
 vi.mock('$lib/services/contents/draft/update/compute');
 vi.mock('$lib/services/contents/draft/validate');
 vi.mock('$lib/services/contents/editor/fields');
 vi.mock('$lib/services/contents/editor/pending');
 vi.mock('$lib/services/contents/entry/history');
+vi.mock('$lib/services/contents/entry/relations/cascade/update', () => ({
+  buildCascadeChanges: vi.fn(async () => ({ changes: [], savingEntries: [] })),
+}));
 vi.mock('$lib/services/contents/entry/summary', () => ({
   getEntrySummary: vi.fn((_collection, entry) => `Summary of ${entry.slug}`),
 }));
@@ -851,6 +871,14 @@ describe('draft/save/index', () => {
       expect(calls).toEqual(['cancelBackup', 'deleteBackup']);
     });
 
+    it('should keep a network error, so a lost connection can be told', async () => {
+      const cause = new NetworkError('No answer', { cause: new TypeError('Failed to fetch') });
+
+      vi.mocked(saveChanges).mockRejectedValue(cause);
+      await expect(saveEntry()).rejects.toMatchObject({ message: 'saving_failed', cause });
+      await expect(saveEntry()).rejects.toHaveProperty('cause', cause);
+    });
+
     it('should keep a scheduled backup if save fails', async () => {
       vi.mocked(saveChanges).mockRejectedValue(new Error('Save failed'));
 
@@ -1185,6 +1213,168 @@ describe('draft/save/index', () => {
 
       // Reads from `ja` (collectionFile defaultLocale), so max = 9 → next = 10.
       expect(mockDraft.currentValues.en.order).toBe(10);
+    });
+  });
+
+  describe('images being replaced', () => {
+    const file = new File(['a'], 'a.png', { type: 'image/png' });
+    const asset = { path: 'uploads/a.png', kind: 'image' };
+    const imageChange = { action: 'update', path: 'uploads/a.png', data: file };
+    const otherEntry = { id: 'other-id', slug: 'other', locales: {} };
+    const otherChange = { action: 'update', path: 'posts/other.md', data: 'title: Other' };
+    const savingEntry = { id: 'test-id', slug: 'test-post', locales: {} };
+
+    beforeEach(() => {
+      vi.mocked(createSavingEntryData).mockResolvedValue({
+        savingEntry,
+        changes: [imageChange],
+        savingAssets: [asset],
+      });
+    });
+
+    it('should update the other entries using the image', async () => {
+      vi.mocked(collectImagePropertyChanges).mockResolvedValueOnce({
+        changes: [otherChange],
+        savingEntries: [otherEntry],
+      });
+
+      await saveEntry();
+
+      expect(collectImagePropertyChanges).toHaveBeenCalledExactlyOnceWith([{ asset, file }], {
+        savingEntries: [savingEntry],
+      });
+      expect(saveChanges).toHaveBeenCalledWith(
+        expect.objectContaining({
+          changes: [imageChange, otherChange],
+          savingEntries: [savingEntry, otherEntry],
+        }),
+      );
+      expect(contentUpdatesToast.current).toEqual(expect.objectContaining({ count: 2 }));
+    });
+
+    it('should update the entries rewritten in the same commit', async () => {
+      const referencingEntry = /** @type {any} */ ({ id: 'ref-id', slug: 'ref', locales: {} });
+
+      vi.mocked(buildCascadeChanges).mockImplementationOnce(async ({ updateEntry }) => ({
+        changes: [],
+        savingEntries: [
+          await /** @type {any} */ (updateEntry)(referencingEntry, { name: 'pages' }, undefined),
+          await /** @type {any} */ (updateEntry)(
+            referencingEntry,
+            { name: 'data' },
+            { name: 'home' },
+          ),
+        ],
+      }));
+
+      await saveEntry();
+
+      const args = { replacements: [{ asset, file }], entry: referencingEntry };
+
+      expect(vi.mocked(updateImagesInSavingEntry).mock.calls).toEqual([
+        [{ ...args, collectionName: 'pages', fileName: undefined }],
+        [{ ...args, collectionName: 'data', fileName: 'home' }],
+      ]);
+    });
+
+    it('should leave the entries rewritten in a pull request as rewritten', async () => {
+      const referencingEntry = /** @type {any} */ ({ id: 'ref-id', slug: 'ref', locales: {} });
+
+      vi.mocked(isWorkflowDraft).mockReturnValue(true);
+      vi.mocked(saveWorkflowChanges).mockResolvedValue({ savedEntries: [], savedAssets: [] });
+      vi.mocked(buildCascadeChanges).mockImplementationOnce(async ({ updateEntry }) => ({
+        changes: [],
+        savingEntries: [
+          await /** @type {any} */ (updateEntry)(referencingEntry, { name: 'pages' }, undefined),
+        ],
+      }));
+
+      await saveEntry();
+
+      // Publishing is refused if the pull request holds anything else in them
+      expect(updateImagesInSavingEntry).not.toHaveBeenCalled();
+      expect(saveWorkflowChanges).toHaveBeenCalledOnce();
+    });
+
+    it('should exchange the images with the pending entries, also in a pull request', async () => {
+      /**
+       * Build a pending entry with a new file for an image.
+       * @param {string} name Name of the entry and the image.
+       * @returns {any} Pending entry.
+       */
+      const createPendingEntry = (name) => ({
+        collectionName: 'tags',
+        entry: { id: name, slug: name, subPath: name, locales: {} },
+        changes: [{ action: 'update', path: `uploads/${name}.png`, data: file }],
+        savingAssets: [{ path: `uploads/${name}.png`, kind: 'image' }],
+        values: [name],
+      });
+
+      vi.mocked(isWorkflowDraft).mockReturnValue(true);
+      vi.mocked(saveWorkflowChanges).mockResolvedValue({ savedEntries: [], savedAssets: [] });
+      mockDraft.currentValues = { en: { 'tags.0': 'b', 'tags.1': 'c' } };
+      mockDraft.pendingEntries = [createPendingEntry('b'), createPendingEntry('c')];
+
+      await saveEntry();
+
+      /**
+       * Get the paths of some images.
+       * @param {any[]} replacements Images.
+       * @returns {string[]} Paths.
+       */
+      const getPaths = (replacements) => replacements.map((r) => r.asset.path);
+
+      expect(
+        getPaths(
+          /** @type {any} */ (vi.mocked(createSavingEntryData).mock.calls[0][0].otherReplacements),
+        ),
+      ).toEqual(['uploads/b.png', 'uploads/c.png']);
+      expect(
+        vi
+          .mocked(updateImagesInSavingEntry)
+          .mock.calls.map(([{ entry, replacements }]) => [entry.id, getPaths(replacements)]),
+      ).toEqual([
+        ['b', ['uploads/a.png', 'uploads/c.png']],
+        ['c', ['uploads/a.png', 'uploads/b.png']],
+      ]);
+    });
+
+    it('should fail without saving when a pending entry cannot be updated', async () => {
+      const cause = new Error('Cannot decode');
+
+      mockDraft.currentValues = { en: { 'tags.0': 'b' } };
+      mockDraft.pendingEntries = [
+        {
+          collectionName: 'tags',
+          entry: { id: 'b', slug: 'b', subPath: 'b', locales: {} },
+          changes: [],
+          savingAssets: [],
+          values: ['b'],
+        },
+      ];
+      vi.mocked(updateImagesInSavingEntry).mockRejectedValueOnce(cause);
+
+      await expect(saveEntry()).rejects.toMatchObject({ message: 'saving_failed', cause });
+      expect(saveChanges).not.toHaveBeenCalled();
+    });
+
+    it('should leave the other entries alone in a pull request', async () => {
+      vi.mocked(isWorkflowDraft).mockReturnValue(true);
+      vi.mocked(saveWorkflowChanges).mockResolvedValue({ savedEntries: [], savedAssets: [] });
+
+      await saveEntry();
+
+      expect(collectImagePropertyChanges).not.toHaveBeenCalled();
+      expect(vi.mocked(saveWorkflowChanges).mock.calls[0][0].changes).toEqual([imageChange]);
+    });
+
+    it('should fail without saving when another entry cannot be updated', async () => {
+      const cause = new Error('Cannot format');
+
+      vi.mocked(collectImagePropertyChanges).mockRejectedValueOnce(cause);
+
+      await expect(saveEntry()).rejects.toMatchObject({ message: 'saving_failed', cause });
+      expect(saveChanges).not.toHaveBeenCalled();
     });
   });
 

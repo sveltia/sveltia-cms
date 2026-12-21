@@ -277,7 +277,7 @@ const announceAssetFolder = async (currentCount) => {
  * @returns {AssetsRouteState} What the page shows.
  */
 export const resolveAssetsRoute = () => {
-  const { path } = parseLocation();
+  const { path, params } = parseLocation();
   const route = parseAssetsPath(path);
   /** @type {AssetsRouteState} */
   const state = { isIndexPage: false, isSearchPage: false, notFound: false };
@@ -290,7 +290,7 @@ export const resolveAssetsRoute = () => {
     showAssetOverlay.current = false;
 
     // Check if it’s the search page, which has a different URL pattern (`#/search/{query}`)
-    return { ...state, isSearchPage: isSearchRoute(path) }; // Different page
+    return { ...state, isSearchPage: isSearchRoute(path, params) }; // Different page
   }
 
   let { folderPath, fileName } = route;

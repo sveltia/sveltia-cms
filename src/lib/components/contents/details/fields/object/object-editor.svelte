@@ -315,9 +315,7 @@
   <div
     bind:this={wrapper}
     role="group"
-    class="wrapper"
-    class:object-unknown-type={unknownType}
-    class:expanded={parentExpanded}
+    class={['wrapper', { 'object-unknown-type': unknownType, expanded: parentExpanded }]}
     aria-labelledby={labelledBy}
   >
     {#if !hideHeader}
@@ -367,8 +365,8 @@
 <style>
   .wrapper {
     border-inline-width: 2px;
-    border-color: var(--sui-secondary-border-color);
-    border-radius: var(--sui-control-medium-border-radius);
+    border-color: var(--sui-color-border-secondary);
+    border-radius: var(--sui-control-md-border-radius);
 
     &.expanded,
     &:has(:global(.summary)) {

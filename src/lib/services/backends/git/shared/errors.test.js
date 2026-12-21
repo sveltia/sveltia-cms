@@ -11,6 +11,7 @@ import {
   NOT_COLLABORATOR_ERROR_MESSAGE,
   toRepositoryAccessError,
 } from '$lib/services/backends/git/shared/errors';
+import { NetworkError } from '$lib/services/utils/networking';
 
 vi.mock('@sveltia/i18n', async () =>
   (await import('$lib/test/i18n')).createI18nMock({ values: true }),
@@ -78,6 +79,14 @@ describe('getErrorMessage', () => {
     ).toBe('fallback');
     expect(getErrorMessage(new Error('Something failed'), 'fallback')).toBe('fallback');
     expect(getErrorMessage(undefined, 'fallback')).toBe('fallback');
+  });
+});
+
+describe('getErrorMessage for a lost connection', () => {
+  it('should say what has failed and that the server couldn’t be reached', () => {
+    expect(getErrorMessage(new NetworkError('No answer'), 'fallback')).toBe(
+      'fallback connection_error.unreachable',
+    );
   });
 });
 

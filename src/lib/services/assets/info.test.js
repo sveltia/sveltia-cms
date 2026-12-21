@@ -1046,6 +1046,15 @@ describe('assets/info', () => {
       expect(result).toBe('https://example.com/assets/images/test.jpg');
     });
 
+    it('should keep special replacement patterns in the public path as they are', () => {
+      const result = getAssetPublicURL(mockAsset, {
+        pathOnly: true,
+        folder: { ...mockAsset.folder, publicPath: '/img/$&' },
+      });
+
+      expect(result).toBe('/img/$&/test.jpg');
+    });
+
     it('should use the public path of the given folder', () => {
       const result = getAssetPublicURL(mockAsset, {
         pathOnly: true,

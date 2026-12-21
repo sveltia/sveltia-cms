@@ -37,8 +37,10 @@
       <GridColHeader class="image" />
     {/if}
     {#each columns as column (column.key)}
-      {@const sortKey = getColumnSortKey({ collection, column, sortKeys: availableSortKeys })}
-      {@const { sort } = currentView.current}
+      {const sortKey = $derived(
+        getColumnSortKey({ collection, column, sortKeys: availableSortKeys }),
+      )}
+      {const { sort } = $derived(currentView.current)}
       {#if sortKey}
         <GridColHeader
           class={column.key === SUMMARY_COLUMN_KEY ? 'title' : 'column'}

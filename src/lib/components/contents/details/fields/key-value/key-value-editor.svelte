@@ -299,7 +299,7 @@
       {#each sorter.displayOrder as index (rows.ids[index])}
         <tr
           bind:this={rowElements[index]}
-          class:drag-placeholder={sorter.dragIndex === index}
+          class={[{ 'drag-placeholder': sorter.dragIndex === index }]}
           {...sorter.itemProps(index)}
           animate:flip={{ duration: 200 }}
         >
@@ -432,8 +432,8 @@
 
   th {
     padding-block: 4px;
-    color: var(--sui-tertiary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-tertiary);
+    font-size: var(--sui-font-size-sm);
     font-weight: var(--sui-font-weight-normal);
     text-align: start;
 

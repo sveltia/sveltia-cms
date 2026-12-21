@@ -6,10 +6,11 @@
   import RequiredMark from '$lib/components/common/required-mark.svelte';
   import CopyMenuItems from '$lib/components/contents/details/editor/copy-menu-items.svelte';
   import FieldEditorGroup from '$lib/components/contents/details/editor/field-editor-group.svelte';
+  import GenerateFieldButton from '$lib/components/contents/details/editor/generate-field-button.svelte';
   import ResetMenuItems from '$lib/components/contents/details/editor/reset-menu-items.svelte';
   import TranslateButton from '$lib/components/contents/details/editor/translate-button.svelte';
   import ValidationError from '$lib/components/contents/details/editor/validation-error.svelte';
-  import { CustomEditor, editors } from '$lib/components/contents/details/fields';
+  import { CustomEditor, getEditor } from '$lib/components/contents/details/fields';
   import { customFieldTypeRegistry } from '$lib/services/api/registries';
   import { isDraftReadonly } from '$lib/services/config/readonly';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
@@ -39,6 +40,7 @@
   } from '$lib/services/contents/entry/fields';
   import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
   import { isAutoIncrementField } from '$lib/services/contents/fields/number/auto-increment';
+  import { getSeoPlaceholder } from '$lib/services/contents/fields/seo/fallback';
   import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
   import { getFieldLabel, getLocalizedOption } from '$lib/services/contents/i18n/options';
   import { createRawState } from '$lib/services/utils/state.svelte';
@@ -210,19 +212,21 @@
   // With the `fallback_placeholders` i18n option, the default locale’s value is shown as the
   // placeholder of an optional field left empty in another locale, to tell what the site falls back
   // to there. Only the field’s own values in the default locale are depended on, and only for a
-  // field that qualifies
-  const fallbackPlaceholder = $derived(
-    getFallbackPlaceholder({
+  // field that qualifies. An empty property of an SEO field falls back to another field of the
+  // entry in the same locale first
+  const fallbackPlaceholder = $derived.by(() => {
+    const args = {
       draft: entryDraft.current,
       fieldConfig,
       keyPath,
-      typedKeyPath,
       locale,
       valueMap,
       inEditorComponent,
       readonly,
-    }),
-  );
+    };
+
+    return getSeoPlaceholder(args) ?? getFallbackPlaceholder({ ...args, typedKeyPath });
+  });
 
   setFieldEditorContext(
     // svelte-ignore state_referenced_locally
@@ -291,7 +295,7 @@
 {#if entryDraft.current && canEdit && fieldType !== 'hidden' && inline}
   <!-- Only the field types with a compact control can be inline, which excludes a custom one; see
   `isInlineComponentFieldList()` -->
-  {@const Editor = editors[fieldType]}
+  {const Editor = $derived(getEditor(fieldConfig))}
   <span
     role="none"
     class="field inline"
@@ -304,6 +308,7 @@
     <ErrorBoundary>
       <Editor
         {...editorProps}
+        inline
         bind:currentValue={() => currentValue, (value) => writeValue(value)}
       />
     </ErrorBoundary>
@@ -322,6 +327,15 @@
         <RequiredMark />
       {/if}
       <Spacer flex />
+      <GenerateFieldButton
+        {fieldConfig}
+        {fieldLabel}
+        {locale}
+        {keyPath}
+        {typedKeyPath}
+        {readonly}
+        {inEditorComponent}
+      />
       {#if canCopy && !draftReadonly && TRANSLATABLE_FIELD_TYPES.includes(fieldType)}
         <TranslateButton size="small" {locale} {otherLocales} {keyPath} />
       {/if}
@@ -377,7 +391,7 @@
         {entryDraft.current?.validationMessages[locale][keyPath]?.join(' ')}
       </ValidationError>
     {/if}
-    <div role="none" class="field-wrapper" class:has-extra-labels={hasExtraLabels}>
+    <div role="none" class={['field-wrapper', { 'has-extra-labels': hasExtraLabels }]}>
       <ErrorBoundary>
         {#if customFieldType}
           {@render beforeInput()}
@@ -392,7 +406,7 @@
             {_('unsupported_field_type_x', { values: { name: fieldType } })}
           </Alert>
         {:else}
-          {@const Editor = editors[fieldType]}
+          {const Editor = $derived(getEditor(fieldConfig))}
           {@render beforeInput()}
           <Editor
             {...editorProps}
@@ -404,12 +418,12 @@
       </ErrorBoundary>
     </div>
     {#if !readonly && (hint || extraHint.current)}
-      {@const ExtraHint = extraHint.current}
+      {const ExtraHint = $derived(extraHint.current)}
       <div role="none" class="footer selectable-text">
         {#if hint}
           <p class="hint">{@html sanitizeHelpText(hint)}</p>
         {/if}
-        <ExtraHint {fieldConfig} {locale} {currentValue} />
+        <ExtraHint {fieldConfig} {locale} {currentValue} placeholder={fallbackPlaceholder} />
       </div>
     {/if}
   </FieldEditorGroup>
@@ -435,9 +449,9 @@
 
       input:is([type='color']:not(.sui), [type='number']) {
         border-width: 1px;
-        border-color: var(--sui-primary-border-color);
-        border-radius: var(--sui-control-medium-border-radius);
-        height: var(--sui-button-medium-height);
+        border-color: var(--sui-color-border);
+        border-radius: var(--sui-control-md-border-radius);
+        height: var(--sui-button-md-height);
         color: inherit;
         background-color: var(--sui-textbox-background-color);
       }
@@ -453,12 +467,12 @@
       input:is([type='date'], [type='datetime-local'], [type='time']):not(.sui) {
         margin: var(--sui-focus-ring-width);
         border-width: var(--sui-textbox-border-width, 1px);
-        border-color: var(--sui-primary-border-color);
-        border-radius: var(--sui-control-medium-border-radius);
+        border-color: var(--sui-color-border);
+        border-radius: var(--sui-control-md-border-radius);
         padding: var(--sui-textbox-singleline-padding);
         width: auto;
         height: var(--sui-textbox-height);
-        color: var(--sui-textbox-foreground-color);
+        color: var(--sui-textbox-color);
         background-color: var(--sui-textbox-background-color);
         font-family: var(--sui-textbox-font-family);
         font-size: var(--sui-textbox-font-size);
@@ -475,7 +489,7 @@
           [type='datetime-local'],
           [type='time']
         ):not(.sui) {
-        border-color: var(--sui-error-border-color);
+        border-color: var(--sui-color-error-border);
       }
 
       input:read-only {
@@ -491,7 +505,7 @@
   .after-input,
   .prefix,
   .suffix {
-    color: var(--sui-secondary-foreground-color);
+    color: var(--sui-color-text-secondary);
     white-space: nowrap;
   }
 
@@ -499,9 +513,9 @@
     flex: auto;
     margin-inline: var(--sui-focus-ring-width) !important;
     margin-block: var(--sui-focus-ring-width) 0 !important;
-    font-size: var(--sui-font-size-small);
-    line-height: var(--sui-line-height-compact);
-    color: var(--sui-tertiary-foreground-color);
+    font-size: var(--sui-font-size-sm);
+    line-height: var(--sui-line-height-normal);
+    color: var(--sui-color-text-tertiary);
   }
 
   .footer {
@@ -509,5 +523,11 @@
     gap: 16px;
     justify-content: flex-end;
     margin-top: 4px;
+
+    /* The length meter of an SEO field takes the whole line below the hint */
+    &:has(:global(.length-meter)) {
+      flex-wrap: wrap;
+      row-gap: 4px;
+    }
   }
 </style>

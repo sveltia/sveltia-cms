@@ -1,6 +1,6 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
-import { customFileFormatRegistry } from '$lib/services/api/registries';
+import { customEditorSyntaxRegistry, customFileFormatRegistry } from '$lib/services/api/registries';
 import {
   detectFileExtension,
   detectFileFormat,
@@ -106,6 +106,24 @@ describe('Test detectFileFormat()', () => {
   test('returns yaml-frontmatter as default', () => {
     expect(detectFileFormat({ extension: 'txt' })).toBe('yaml-frontmatter');
     expect(detectFileFormat({ extension: 'unknown' })).toBe('yaml-frontmatter');
+  });
+
+  test('detects frontmatter from the extension of a registered syntax, whenever it’s registered', () => {
+    expect(detectFileFormat({ extension: 'svx' })).toBe('yaml-frontmatter');
+
+    customEditorSyntaxRegistry.set('mdsvex', {
+      name: 'mdsvex',
+      startCharacters: '{',
+      readToken: vi.fn(),
+      extensions: ['svx'],
+    });
+
+    expect(detectFileFormat({ extension: 'svx' })).toBe('frontmatter');
+    expect(detectFileFormat({ extension: 'svx', format: 'toml-frontmatter' })).toBe(
+      'toml-frontmatter',
+    );
+
+    customEditorSyntaxRegistry.clear();
   });
 });
 

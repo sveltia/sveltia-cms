@@ -22,6 +22,7 @@
   import AddCollectionDialog from '$lib/components/admin/config-editor/add-collection-dialog.svelte';
   import CollectionFiles from '$lib/components/admin/config-editor/collection-files.svelte';
   import FieldTree from '$lib/components/admin/config-editor/field-tree.svelte';
+  import ListLayout from '$lib/components/admin/config-editor/list-layout.svelte';
   import ListToolbar from '$lib/components/admin/config-editor/list-toolbar.svelte';
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
   import {
@@ -48,10 +49,11 @@
   /**
    * @typedef {object} Props
    * @property {Record<string, any>} config Configuration being edited, a deep state.
+   * @property {(name: string) => void} onOpenFieldset Function called to edit a fieldset.
    */
 
   /** @type {Props} */
-  let { config } = $props();
+  let { config, onOpenFieldset } = $props();
 
   /** @type {CollectionListKey[]} */
   const LIST_KEYS = ['collections', 'singletons'];
@@ -163,8 +165,8 @@
   /* v8 ignore stop */
 </script>
 
-<div role="none" class="wrapper">
-  <div role="none" class="list">
+<ListLayout>
+  {#snippet list()}
     <ListToolbar
       ariaLabel={_('config_editor.collections')}
       index={selectedIndex}
@@ -222,8 +224,8 @@
         {/if}
       {/each}
     </Listbox>
-  </div>
-  <div role="none" class="settings">
+  {/snippet}
+  {#snippet settings()}
     {#if selectedItem && selectedKind}
       {#key selectedItem}
         <h3>
@@ -258,9 +260,9 @@
           </TabPanel>
           <TabPanel id="{formId}-fields">
             {#if selectedKind === 'file'}
-              <CollectionFiles collection={selectedItem} />
+              <CollectionFiles collection={selectedItem} {config} {onOpenFieldset} />
             {:else}
-              <FieldTree holder={selectedItem} />
+              <FieldTree holder={selectedItem} {config} {onOpenFieldset} />
             {/if}
           </TabPanel>
         {:else}
@@ -268,8 +270,8 @@
         {/if}
       {/key}
     {/if}
-  </div>
-</div>
+  {/snippet}
+</ListLayout>
 
 <AddCollectionDialog
   bind:open={showAddDialog}
@@ -282,30 +284,3 @@
     );
   }}
 />
-
-<style>
-  .wrapper {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 24px;
-  }
-
-  .list {
-    display: flex;
-    flex: 0 1 320px;
-    flex-direction: column;
-    gap: 8px;
-    min-width: 240px;
-  }
-
-  .settings {
-    flex: 1 1 480px;
-    min-width: 0;
-
-    h3 {
-      margin: 0 0 16px;
-      font-size: var(--sui-font-size-large);
-    }
-  }
-</style>

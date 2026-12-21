@@ -35,6 +35,7 @@ vi.mock('$lib/services/backends/git/gitea/files', () => ({
   fetchFileText: vi.fn(),
   fetchDirSHA: vi.fn(),
   fetchFiles: vi.fn(),
+  fetchFilesAtCommit: vi.fn(),
 }));
 
 vi.mock('$lib/services/backends/git/gitea/repository', () => ({
@@ -375,6 +376,7 @@ describe('Gitea Index Service', () => {
       expect(typeof backend.fetchLastCommit).toBe('function');
       expect(typeof backend.fetchBlob).toBe('function');
       expect(typeof backend.commitChanges).toBe('function');
+      expect(typeof backend.fetchFilesAtCommit).toBe('function');
       expect(typeof backend.fetchBranchHeadSHA).toBe('function');
       expect(typeof backend.fetchDeployments).toBe('function');
     });

@@ -44,4 +44,22 @@ describe('dependencies in the npm build', () => {
 
     await expect(loadChunk('react-dom')).resolves.toHaveProperty('createRoot');
   });
+
+  it('tells a lost connection from any other failure', async () => {
+    const { loadChunk, loadModule } = await importNpmBuild();
+    // The module registry has been reset, so these are the copies the module uses
+    const { offline } = await import('$lib/services/app/connectivity');
+    const { NetworkError } = await import('$lib/services/utils/networking');
+    const failure = new TypeError('Failed to fetch dynamically imported module');
+
+    loadExifr.mockRejectedValueOnce(failure);
+    await expect(loadModule('exifr', 'ignored.js')).rejects.toBe(failure);
+    // No such chunk
+    await expect(loadChunk('unknown')).rejects.not.toBeInstanceOf(NetworkError);
+
+    offline.current = true;
+    loadExifr.mockRejectedValueOnce(failure);
+    await expect(loadModule('exifr', 'ignored.js')).rejects.toBeInstanceOf(NetworkError);
+    await expect(loadChunk('unknown')).rejects.toBeInstanceOf(NetworkError);
+  });
 });

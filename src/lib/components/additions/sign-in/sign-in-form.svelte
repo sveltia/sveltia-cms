@@ -431,7 +431,7 @@
     {#if additionsSetup.result}
       <div
         role={additionsSetup.result === 'ok' ? 'status' : 'alert'}
-        class:error={additionsSetup.result !== 'ok'}
+        class={[{ error: additionsSetup.result !== 'ok' }]}
       >
         {getSetupResultMessage(additionsSetup.result)}
       </div>
@@ -462,7 +462,7 @@
 
     h2 {
       margin: 0;
-      font-size: var(--sui-font-size-x-large);
+      font-size: var(--sui-font-size-xl);
     }
 
     p {
@@ -482,8 +482,8 @@
     }
 
     .note {
-      color: var(--sui-secondary-foreground-color);
-      font-size: var(--sui-font-size-small);
+      color: var(--sui-color-text-secondary);
+      font-size: var(--sui-font-size-sm);
     }
   }
 

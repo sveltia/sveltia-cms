@@ -8,6 +8,7 @@ import { stripFieldTagPrefix } from '$lib/services/common/template/utils';
 import { applyTransformations, parseTransformations } from '$lib/services/common/transformations';
 import { getListItemIndexes, indexListItems } from '$lib/services/contents/entry/content-index';
 import { getField } from '$lib/services/contents/entry/fields';
+import { getContentByPrefix } from '$lib/services/contents/entry/key-paths';
 import { getFieldDisplayValue } from '$lib/services/contents/entry/values';
 import { evaluateExpression } from '$lib/services/contents/fields/compute/expression';
 import {
@@ -323,19 +324,6 @@ export const expandWildcards = ({ fieldKeyPath, ownKeyPath, allItems, valueMap }
 };
 
 /**
- * Get the values of a rich text editor component instance, without its key path prefix.
- * @param {FlattenedEntryContent} valueMap Content of the `extraValues` store.
- * @param {string} keyPathPrefix Key path prefix of the component instance, e.g. `body:c12:`.
- * @returns {FlattenedEntryContent} Component values, e.g. `heading` for `body:c12:heading`.
- */
-const getComponentValues = (valueMap, keyPathPrefix) =>
-  Object.fromEntries(
-    Object.entries(valueMap)
-      .filter(([key]) => key.startsWith(keyPathPrefix))
-      .map(([key, value]) => [key.slice(keyPathPrefix.length), value]),
-  );
-
-/**
  * What a Compute field’s `value` template is resolved against, shared by the functions resolving
  * its template tags; see {@link getComputedValue} for the properties taken from its arguments.
  * @typedef {object} ComputeContext
@@ -374,7 +362,7 @@ const getFieldTagSource = (context, fieldKeyPath) => {
   const getFieldArgs = { collectionName, fileName, isIndexFile, keyPath: fieldKeyPath };
 
   if (componentName && getField({ ...getFieldArgs, componentName })) {
-    context.componentValues ??= getComponentValues(valueMap, keyPathPrefix);
+    context.componentValues ??= getContentByPrefix(valueMap, keyPathPrefix, { live: true });
 
     return {
       valueMap: context.componentValues,

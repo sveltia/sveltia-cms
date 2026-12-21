@@ -13,7 +13,7 @@ const defaultOptions = {
   apiKey: 'AIzaSyTestKey1234567890abcdefghijk',
   model: 'gemini-3.5-flash-lite',
   systemPrompt: 'You are a helpful assistant.',
-  userMessage: 'Hello!',
+  messages: [{ role: /** @type {const} */ ('user'), text: 'Hello!' }],
   maxTokens: 16_000,
 };
 
@@ -129,7 +129,7 @@ describe('Google Gemini AI Client', () => {
       expect(body.system_instruction).toEqual({
         parts: [{ text: defaultOptions.systemPrompt }],
       });
-      expect(body.contents).toEqual([{ parts: [{ text: defaultOptions.userMessage }] }]);
+      expect(body.contents).toEqual([{ role: 'user', parts: [{ text: 'Hello!' }] }]);
     });
 
     it('should send the temperature and the given maxTokens', async () => {

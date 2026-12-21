@@ -19,6 +19,6 @@
 
 <style>
   .error {
-    color: var(--sui-error-foreground-color);
+    color: var(--sui-color-error-text);
   }
 </style>

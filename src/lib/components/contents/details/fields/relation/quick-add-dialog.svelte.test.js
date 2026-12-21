@@ -3,7 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 
 import { allEntries } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
-import { restoreBackup } from '$lib/services/contents/draft/backup';
+import { restoreBackup } from '$lib/services/contents/draft/backup/restore';
 import { trackPendingFieldUpdate } from '$lib/services/contents/editor/pending';
 import { entryEditorSettings } from '$lib/services/contents/editor/settings';
 import { createPendingEntry } from '$lib/services/contents/fields/relation/quick-add';
@@ -18,7 +18,7 @@ import QuickAddDialog from './quick-add-dialog.svelte';
  * @import { RelationField } from '$lib/types/public';
  */
 
-vi.mock('$lib/services/contents/draft/backup', async (importOriginal) => {
+vi.mock('$lib/services/contents/draft/backup/restore', async (importOriginal) => {
   const original = /** @type {any} */ (await importOriginal());
 
   return { ...original, restoreBackup: vi.fn(original.restoreBackup) };

@@ -1,15 +1,27 @@
 import { getImmutable, immutableLoaded } from '$lib/services/api/immutable';
-import { IMAGE_COMPONENT_IDS } from '$lib/services/contents/fields/rich-text/components/definitions';
+import { isImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';
 import { findInlineMatches } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
+import { isMdxMoreTag } from '$lib/services/contents/fields/rich-text/components/more';
 import {
   getPropsFromElement,
   getPropsFromMatch,
 } from '$lib/services/contents/fields/rich-text/components/props';
-import { supportsHTML } from '$lib/services/contents/fields/rich-text/components/utils';
+import {
+  findTagMatches,
+  isTagComponent,
+} from '$lib/services/contents/fields/rich-text/components/tag-components';
+import {
+  supportsHTML,
+  supportsSyntax,
+} from '$lib/services/contents/fields/rich-text/components/utils';
 import {
   getImageTitle,
   IMAGE_OR_LINKED_IMAGE_REGEX,
 } from '$lib/services/contents/fields/rich-text/constants';
+import { findMathRanges, maskEquations } from '$lib/services/contents/fields/rich-text/math';
+import { convertSyntaxToMarkdown } from '$lib/services/contents/fields/rich-text/previews/custom-syntax';
+import { hashString } from '$lib/services/contents/fields/rich-text/previews/hash';
+import { addMathPreviews } from '$lib/services/contents/fields/rich-text/previews/math';
 import {
   getCodeRanges,
   isWithinHTMLBlock,
@@ -22,7 +34,8 @@ import { getRegex } from '$lib/services/utils/regex';
 /**
  * @import { List, MapOf } from 'immutable';
  * @import { ReactElement } from 'react';
- * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
+ * @import { TextRange } from '$lib/services/contents/fields/rich-text/previews/syntax';
+ * @import { CmsEditorSyntax, ResolvedEditorComponentDefinition } from '$lib/types/private';
  * @import {
  * ApiAsset,
  * EditorComponentDefinition,
@@ -78,23 +91,6 @@ export const CONTAINER_QUERY_SELECTOR = '[data-rich-text-preview]';
  * `MutationObserver` to identify where to render React element previews.
  */
 export const COMPONENT_QUERY_SELECTOR = 'span[data-component-key]';
-
-/**
- * A simple FNV-1a 32-bit hash of a string, returned as a hex string. Used to produce stable, short,
- * attribute-safe keys from matched component text.
- * @param {string} str The string to hash.
- * @returns {string} Lowercase hex hash string.
- */
-const hashString = (str) => {
-  /* eslint-disable no-bitwise */
-  const hash = Array.from(str).reduce(
-    (h, ch) => (((h ^ ch.charCodeAt(0)) >>> 0) * 0x01000193) >>> 0,
-    0x811c9dc5,
-  );
-  /* eslint-enable no-bitwise */
-
-  return hash.toString(16);
-};
 
 /**
  * Regular expression to find the title at the end of the link of a linked image, in double quotes,
@@ -231,6 +227,23 @@ const isMatchWithinPreviewValues = ({ match, index, end }, regions) =>
   );
 
 /**
+ * Find the instances of a component in the given string, just like in the rich text editor. A
+ * pattern-based inline component is only matched where its trigger text is found, if any.
+ * @param {string} string String to search.
+ * @param {ResolvedEditorComponentDefinition} def Component definition.
+ * @returns {Iterable<RegExpExecArray>} Matches.
+ */
+const findMatches = (string, def) => {
+  if (isTagComponent(def)) {
+    return findTagMatches(string, def);
+  }
+
+  return def.inlinePattern
+    ? findInlineMatches(string, def.pattern, def.inlinePattern)
+    : string.matchAll(getGlobalPattern(def.pattern));
+};
+
+/**
  * Find all the outermost component matches in the given string. When matches overlap, only the
  * one starting first is kept; on a tie, the longest match wins, then the earliest definition. Any
  * match inside another match is dropped, so a component always receives the raw content of a
@@ -238,26 +251,30 @@ const isMatchWithinPreviewValues = ({ match, index, end }, regions) =>
  * substituted string. This makes the result independent of the component registration order.
  * @param {string} string String to search.
  * @param {ResolvedEditorComponentDefinition[]} componentDefs Component definitions.
- * @param {PreviewRegion[]} [regions] Regions of the string previews substituted on the previous
- * pass, if any. On a later pass, only a match within one of these regions that comes from a
- * field value is kept; the rest of the string has already been scanned.
+ * @param {object} [options] Options.
+ * @param {PreviewRegion[]} [options.regions] Regions of the string previews substituted on the
+ * previous pass, if any. On a later pass, only a match within one of these regions that comes from
+ * a field value is kept; the rest of the string has already been scanned.
+ * @param {TextRange[]} [options.mathRanges] Ranges of the equations, within which no match starts.
  * @returns {ComponentMatch[]} Non-overlapping matches sorted by position. A match starting within a
  * code span or fenced code block is left out, as the syntax is literal text there; one starting
  * with the code, e.g. a component made of a fenced code block, is kept.
  */
-const findOutermostMatches = (string, componentDefs, regions) => {
+const findOutermostMatches = (string, componentDefs, { regions, mathRanges = [] } = {}) => {
   /** @type {ComponentMatch[]} */
   const candidates = [];
   const codeRanges = getCodeRanges(string);
 
   componentDefs.forEach((def, order) => {
-    // A pattern-based inline component is only matched where its trigger text is found, if any,
-    // just like in the rich text editor
-    const matches = def.inlinePattern
-      ? findInlineMatches(string, def.pattern, def.inlinePattern)
-      : string.matchAll(getGlobalPattern(def.pattern));
+    // Without a preview of its own, a tag component is shown like any other syntax, along with its
+    // content, rather than not at all
+    if (isTagComponent(def) && !def.toPreview) {
+      return;
+    }
 
-    matches.forEach((match) => {
+    const matches = findMatches(string, def);
+
+    [...matches].forEach((match) => {
       const candidate = {
         def,
         match,
@@ -270,6 +287,8 @@ const findOutermostMatches = (string, componentDefs, regions) => {
       if (
         match[0] &&
         !isWithinRanges(match.index, codeRanges) &&
+        // The editor hides equations from the components
+        !isWithinRanges(match.index, mathRanges) &&
         (!regions || isMatchWithinPreviewValues(candidate, regions))
       ) {
         candidates.push(candidate);
@@ -596,6 +615,18 @@ const buildHTMLWithPreviews = (html, componentDefs, previousPreviewMap, getAsset
 };
 
 /**
+ * Convert a value with a syntax to Markdown, which MDX does its own way.
+ * @param {string} markdown Markdown with the syntax.
+ * @param {CmsEditorSyntax} syntax Syntax.
+ * @param {TextRange[]} excludedRanges Ranges left as is, like the source of the components.
+ * @returns {string} Markdown.
+ */
+const convertSyntax = (markdown, syntax, excludedRanges) =>
+  syntax.convertToMarkdown
+    ? syntax.convertToMarkdown(markdown, excludedRanges)
+    : convertSyntaxToMarkdown(markdown, syntax, { excludedRanges });
+
+/**
  * Process a Markdown string by extracting editor component instances, computing their previews and
  * replacing each match with a placeholder `<span>` keyed to the preview map. The built-in image
  * components are left to Marked, and component syntax within code is left as is.
@@ -608,15 +639,20 @@ const buildHTMLWithPreviews = (html, componentDefs, previousPreviewMap, getAsset
  * render its nested content with `CMS.renderRichText()`, which runs this whole process recursively.
  * @param {string | undefined} currentValue The raw Markdown field value.
  * @param {ResolvedEditorComponentDefinition[]} componentDefs The resolved component definitions.
- * @param {Map<string, ComponentPreview>} [previousPreviewMap] Preview map from the previous run, if
- * any. Keys are content hashes, so an entry can be reused as long as the matched block is
+ * @param {object} [options] Options.
+ * @param {Map<string, ComponentPreview>} [options.previousPreviewMap] Preview map from the previous
+ * run, if any. Keys are content hashes, so an entry can be reused as long as the matched block is
  * unchanged. This avoids calling `toPreview()` again for every unmodified component on each
  * keystroke, which would orphan the DOM element and any component mounted on it in the case of an
  * element preview.
- * @param {GetAsset} [getAsset] Asset getter passed to `toPreview()`, which resolves a file path to
- * the asset in the context of the entry draft. Defaults to one that never finds an asset.
- * @param {RichTextValueFormat} [format] Format of the value. With `html`, the value is processed by
- * {@link buildHTMLWithPreviews} instead.
+ * @param {GetAsset} [options.getAsset] Asset getter passed to `toPreview()`, which resolves a file
+ * path to the asset in the context of the entry draft. Defaults to one that never finds an asset.
+ * @param {RichTextValueFormat} [options.format] Format of the value. With `html`, the value is
+ * processed by {@link buildHTMLWithPreviews} instead.
+ * @param {CmsEditorSyntax} [options.syntax] Syntax of the value, like MDX, which is converted to
+ * Markdown, except the source of the components. See {@link convertSyntaxToMarkdown}, and
+ * the `convertToMarkdown` function of the syntax, if any.
+ * @param {boolean} [options.math] Whether to render the equations; see {@link addMathPreviews}.
  * @returns {{
  * markdown: string,
  * previewMap: Map<string, ComponentPreview>,
@@ -628,9 +664,7 @@ const buildHTMLWithPreviews = (html, componentDefs, previousPreviewMap, getAsset
 export const buildMarkdownWithPreviews = (
   currentValue,
   componentDefs,
-  previousPreviewMap,
-  getAsset = getNoAsset,
-  format = 'markdown',
+  { previousPreviewMap, getAsset = getNoAsset, format = 'markdown', syntax, math = false } = {},
 ) => {
   if (format === 'html') {
     return buildHTMLWithPreviews(currentValue ?? '', componentDefs, previousPreviewMap, getAsset);
@@ -638,12 +672,35 @@ export const buildMarkdownWithPreviews = (
 
   const context = createPreviewContext(previousPreviewMap, getAsset);
   const { previewMap, assetMap } = context;
-  const value = currentValue ?? '';
+  // A component written as a tag is only for the syntax of the tag
+  const availableDefs = componentDefs.filter((def) => supportsSyntax(def, syntax));
+  // Equations are only looked for with the `math` option
+  const findMath = math ? findMathRanges : () => [];
+
+  /**
+   * Convert the value with a syntax to Markdown, leaving the components and the equations as is.
+   * @param {string} source Value.
+   * @param {CmsEditorSyntax} valueSyntax Syntax.
+   * @returns {string} Markdown.
+   */
+  const convertValue = (source, valueSyntax) => {
+    const mathRanges = findMath(source, { syntax: valueSyntax });
+    // TeX like `a <b` would stop the conversion, so the equations are hidden from it
+    const { masked, restore } = maskEquations(source, mathRanges);
+
+    const componentRanges = findOutermostMatches(source, availableDefs, { mathRanges }).map(
+      ({ index, end }) => /** @type {TextRange} */ ([index, end]),
+    );
+
+    return restore(convertSyntax(masked, valueSyntax, componentRanges));
+  };
+
+  const value = syntax ? convertValue(currentValue ?? '', syntax) : (currentValue ?? '');
   const codeRanges = getCodeRanges(value);
   // The Markdown of the built-in image components is left to Marked. Their previews are `<img>`
   // HTML, which would show as text within code, and start an HTML block that leaves the following
   // lines unparsed when the image is alone on a line, e.g. above a caption.
-  const defs = componentDefs.filter(({ id }) => !IMAGE_COMPONENT_IDS.includes(id));
+  const defs = availableDefs.filter(({ id }) => !isImageComponentId(id));
 
   let string = value.replace(GLOBAL_IMAGE_OR_LINKED_IMAGE_REGEX, (...args) =>
     // The offset comes before the whole string and the named groups
@@ -654,7 +711,11 @@ export const buildMarkdownWithPreviews = (
   let regions;
 
   for (let pass = 0; pass < MAX_SUBSTITUTION_PASSES && defs.length; pass += 1) {
-    const matches = findOutermostMatches(string, defs, regions);
+    // The MDX form of the More Tag is only text in Markdown
+    const matches = findOutermostMatches(string, defs, {
+      regions,
+      mathRanges: findMath(string),
+    }).filter(({ def, match }) => !!syntax?.moreTag || !(def.divider && isMdxMoreTag(match[0])));
 
     if (!matches.length) {
       break;
@@ -671,5 +732,8 @@ export const buildMarkdownWithPreviews = (
     }
   }
 
-  return { markdown: string, previewMap, assetMap };
+  // After the components, whose fields can have equations of their own
+  const markdown = math ? addMathPreviews(string, { previewMap, previousPreviewMap }) : string;
+
+  return { markdown, previewMap, assetMap };
 };

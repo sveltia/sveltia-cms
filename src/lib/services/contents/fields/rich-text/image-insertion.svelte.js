@@ -1,4 +1,6 @@
-import { IMAGE_COMPONENT_IDS } from '$lib/services/contents/fields/rich-text/components/definitions';
+import { getImageProperty } from '$lib/services/contents/fields/image/properties';
+import { isImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';
+import { getInsertedImageProps } from '$lib/services/contents/fields/rich-text/components/image-props';
 import {
   acceptsDroppedFiles,
   prepareImageInsertion,
@@ -191,9 +193,23 @@ export const createImageInsertion = (getComponents, getOptions) => {
   };
 
   /**
+   * Report the files that couldn’t be used, and show the credits of the images, unless they’re
+   * saved along with the images, so they don’t have to be inserted anywhere else.
+   * @param {Omit<SelectedImageResult, 'images'>} result Result of processing the images.
+   */
+  const report = (result) => {
+    // eslint-disable-next-line no-use-before-define
+    const { fields = [] } = imageComponent ?? {};
+    const creditSaved = fields.some((field) => getImageProperty(field) === 'credit');
+
+    getCurrentOptions()?.feedback?.report(creditSaved ? { ...result, credit: '' } : result);
+  };
+
+  /**
    * Process the images selected in the Select Assets dialog, and insert them. Then follow up on the
    * selection like the Image field does: report the files that couldn’t be used, and show the
-   * credits of stock photos, which can be inserted into the field. Nothing is inserted if the
+   * credits of stock photos, which can be inserted into the field, unless the images have a
+   * property for them, which is filled in already. Nothing is inserted if the
    * images couldn’t be processed.
    * @param {ImageProcessingArgs} args Arguments to process the images.
    * @param {SelectedResource[]} resources Selected resources.
@@ -226,7 +242,7 @@ export const createImageInsertion = (getComponents, getOptions) => {
 
     // The editor passes the images on to the draft as soon as a dialog takes the focus, before the
     // credit can be inserted into the field
-    getCurrentOptions()?.feedback?.report(result);
+    report(result);
   };
 
   /**
@@ -239,9 +255,9 @@ export const createImageInsertion = (getComponents, getOptions) => {
    * @returns {Promise<void>} Nothing.
    */
   const insertImageProps = async (images, options) => {
-    const editor = getCurrentOptions()?.editor;
+    const { draft, locale, editor } = getCurrentOptions() ?? {};
 
-    if (!editor) {
+    if (!draft || !editor) {
       return;
     }
 
@@ -249,8 +265,19 @@ export const createImageInsertion = (getComponents, getOptions) => {
     // eslint-disable-next-line no-use-before-define
     const component = imageComponent;
 
-    if (component) {
-      await editor.insertComponent(component, images, options);
+    if (!component) {
+      return;
+    }
+
+    const props = await Promise.all(
+      images.map((image) => getInsertedImageProps({ draft, locale, component, image })),
+    );
+
+    const current = getCurrentOptions();
+
+    // The editor may have moved on to other content while the images were being measured
+    if (current?.draft === draft && current.locale === locale) {
+      await current.editor?.insertComponent(component, props, options);
     }
   };
 
@@ -294,16 +321,12 @@ export const createImageInsertion = (getComponents, getOptions) => {
    */
   const editorComponents = $derived(
     getComponents().map((component) =>
-      IMAGE_COMPONENT_IDS.includes(component.id)
-        ? { ...component, onInsert: selectImages }
-        : component,
+      isImageComponentId(component.id) ? { ...component, onInsert: selectImages } : component,
     ),
   );
 
   /** The image component passed to the editor, if the field has one. */
-  const imageComponent = $derived(
-    editorComponents.find(({ id }) => IMAGE_COMPONENT_IDS.includes(id)),
-  );
+  const imageComponent = $derived(editorComponents.find(({ id }) => isImageComponentId(id)));
 
   /**
    * Options to tell whether the images of a paste or drop event go into the field’s editor.
@@ -361,7 +384,7 @@ export const createImageInsertion = (getComponents, getOptions) => {
 
     // Report the files that couldn’t be used, like an oversized one, as for the images selected in
     // the Select Assets dialog
-    getCurrentOptions()?.feedback?.report(feedback);
+    report(feedback);
 
     if (rejected) {
       state.filesRejected = true;

@@ -286,6 +286,26 @@ describe('getThumbnailFieldNames()', () => {
     expect(getThumbnailFieldNames(collection)).toEqual(['featuredImage', 'image', 'photo']);
   });
 
+  test('infers the source of an image saved with its properties', () => {
+    const image = {
+      fields: [{ name: 'url', widget: 'image', _imageProperty: 'src', _imageSrcName: 'url' }],
+      _imageFields: [{ name: 'url', property: 'src' }],
+    };
+
+    expect(
+      getThumbnailFieldNames(
+        /** @type {any} */ ({
+          name: 'posts',
+          folder: 'content/posts',
+          fields: [
+            { name: 'cover', widget: 'object', ...image },
+            { name: 'gallery', widget: 'list', ...image },
+          ],
+        }),
+      ),
+    ).toEqual(['cover.url', 'gallery.*.url']);
+  });
+
   test('infers image fields when thumbnail not specified', () => {
     const collection = {
       name: 'posts',

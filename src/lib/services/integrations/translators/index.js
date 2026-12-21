@@ -1,5 +1,10 @@
-import { CUSTOM_VENDOR, getAiServices } from '$lib/services/integrations/ai';
-import { findModel } from '$lib/services/integrations/ai/models';
+import { getAiServices } from '$lib/services/integrations/ai';
+import {
+  findAiService,
+  getModelOptionGroups,
+  getModelOptionValue,
+} from '$lib/services/integrations/ai/model-options';
+import { pickModel } from '$lib/services/integrations/ai/models';
 import { createAiTranslationService } from '$lib/services/integrations/translators/ai-translation';
 import google from '$lib/services/integrations/translators/google';
 import { prefs } from '$lib/services/user/prefs.svelte';
@@ -7,6 +12,7 @@ import { createDerivedState } from '$lib/services/utils/state.svelte';
 
 /**
  * @import { AiModel, AiService, TranslationService } from '$lib/types/private';
+ * @import { ModelOptionGroup } from '$lib/services/integrations/ai/model-options';
  */
 
 /**
@@ -62,19 +68,7 @@ export const getTranslationService = (serviceId, modelId) => {
     return machineTranslationServices[serviceId];
   }
 
-  const services = getAiServices();
-
-  // The ID of a custom endpoint changes when its URLs point to another host, so it’s found by its
-  // name then, and its key has to be entered again for the new host
-  const service = Object.hasOwn(services, serviceId)
-    ? services[serviceId]
-    : Object.values(services).find(
-        ({ custom, serviceLabel }) =>
-          custom &&
-          serviceId.startsWith(`${CUSTOM_VENDOR}:`) &&
-          // The name ends at the last `@`, as an origin never contains one
-          serviceId.slice(CUSTOM_VENDOR.length + 1, serviceId.lastIndexOf('@')) === serviceLabel,
-      );
+  const service = findAiService(getAiServices(), serviceId);
 
   if (!service) {
     return google;
@@ -84,9 +78,8 @@ export const getTranslationService = (serviceId, modelId) => {
   // A preference saved before the model could be picked has the service only. A saved model that
   // has been replaced by a newer version gives way to the newest one of the same family, e.g.
   // `claude-haiku-6-5` for `claude-haiku-5-5`, and one that has been removed to the default
-  const model = findModel(models, modelId) ?? findModel(models, defaultModel) ?? models[0];
 
-  return getAiTranslationService(service, model);
+  return getAiTranslationService(service, pickModel(models, modelId, defaultModel));
 };
 
 /**
@@ -100,49 +93,19 @@ export const translator = createDerivedState(() => {
 });
 
 /**
- * Option of the translation service picker.
- * @typedef {object} TranslatorOption
- * @property {string} label Label, e.g. `Claude Haiku 5.5`.
- * @property {string} value Value, which holds the service ID and the model ID, if any.
- */
-
-/**
- * Group of options of the translation service picker.
- * @typedef {object} TranslatorOptionGroup
- * @property {string} [label] Label, e.g. `Anthropic`. The machine translation services come
- * first, in a group without a label.
- * @property {TranslatorOption[]} options Options.
- */
-
-/**
- * Get the value of an option of the translation service picker. A JSON array is used, as an ID can
- * contain any character, e.g. a slash in a model ID.
- * @param {string} serviceId Service ID.
- * @param {string} [modelId] Model ID of an AI service.
- * @returns {string} Value.
- */
-export const getTranslatorOptionValue = (serviceId, modelId) =>
-  JSON.stringify(modelId ? [serviceId, modelId] : [serviceId]);
-
-/**
  * Get the options of the translation service picker: the machine translation services, then each
  * AI service’s models.
- * @returns {TranslatorOptionGroup[]} Groups.
+ * @returns {ModelOptionGroup[]} Groups. The machine translation services come first, in a group
+ * without a label.
  */
 export const getTranslatorOptionGroups = () => [
   {
     options: Object.entries(machineTranslationServices).map(([serviceId, { serviceLabel }]) => ({
       label: serviceLabel,
-      value: getTranslatorOptionValue(serviceId),
+      value: getModelOptionValue(serviceId),
     })),
   },
-  ...Object.values(getAiServices()).map(({ serviceId, serviceLabel, providerLabel, models }) => ({
-    label: providerLabel ?? serviceLabel,
-    options: models.map(({ id, name }) => ({
-      label: name,
-      value: getTranslatorOptionValue(serviceId, id),
-    })),
-  })),
+  ...getModelOptionGroups(Object.values(getAiServices())),
 ];
 
 /**
@@ -152,7 +115,7 @@ export const getTranslatorOptionGroups = () => [
 export const getSelectedTranslatorOptionValue = () => {
   const { serviceId, modelId } = translator.current;
 
-  return getTranslatorOptionValue(serviceId, modelId);
+  return getModelOptionValue(serviceId, modelId);
 };
 
 /**

@@ -124,6 +124,16 @@ loading_cms_config: Φόρτωση ρυθμίσεων CMS…
 loading_site_data: Φόρτωση δεδομένων ιστότοπου…
 loading_site_data_error: Παρουσιάστηκε σφάλμα κατά τη φόρτωση των δεδομένων του ιστότοπου.
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: Είστε εκτός σύνδεσης. Ελέγξτε τη σύνδεσή σας στο διαδίκτυο.
+  # The browser is online, but the server didn’t answer
+  unreachable: Δεν ήταν δυνατή η σύνδεση με τον διακομιστή. Ελέγξτε τη σύνδεσή σας στο διαδίκτυο.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: Άλλες επιλογές σύνδεσης
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -249,20 +259,46 @@ additions:
   change_password: Αλλαγή κωδικού πρόσβασης
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Συνδεδεμένος ως {$name} ({$role})
+  # {$service} is the Git host, e.g. Gitea
+  link_account: Σύνδεση λογαριασμού {$service}
+  link_account_error: Δεν ήταν δυνατή η σύνδεση του λογαριασμού {$service}
   current_password: Τρέχων κωδικός πρόσβασης
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Το όνομα χρήστη και ο κωδικός πρόσβασης συμπληρώθηκαν από έναν σύνδεσμο. Συνδεθείτε μόνο αν το “{$username}” είναι το όνομα χρήστη σας.
   change_password_description: Θα παραμείνετε συνδεδεμένοι εδώ και θα αποσυνδεθείτε από τις άλλες συσκευές σας.
   password_changed: Ο κωδικός πρόσβασής σας άλλαξε.
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: Αποστολή συνδέσμου σύνδεσης στο email μου
+    title: Σύνδεση με σύνδεσμο
+    description: Εισαγάγετε το όνομα χρήστη ή τη διεύθυνση email σας και θα σταλεί στο email σας ένας σύνδεσμος για να συνδεθείτε.
+    login: Όνομα χρήστη ή email
+    send: Αποστολή συνδέσμου
+    # {$login} is the username or email address the user entered
+    sent: Αν ο λογαριασμός “{$login}” έχει διεύθυνση email, στάλθηκε σε αυτήν ένας σύνδεσμος σύνδεσης. Ανοίξτε τον σύνδεσμο σε αυτόν τον φυλλομετρητή ή εισαγάγετε εδώ τον κωδικό από το email, μέσα σε 15 λεπτά.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: Κωδικός από το email
+    send_again: Αποστολή ξανά
+    back: Επιστροφή στη σύνδεση
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: Σύνδεση με κωδικό πρόσβασης
+    email: Email
+    email_description: Εισαγάγετε τη διεύθυνση email σας και θα σταλεί σε αυτήν ένας σύνδεσμος για να συνδεθείτε.
+    other_browser: Αυτός ο σύνδεσμος σύνδεσης δεν λειτουργεί εδώ. Ανοίξτε τον στον φυλλομετρητή από τον οποίο τον ζητήσατε ή εισαγάγετε εκεί τον κωδικό από το email. Μπορείτε επίσης να ζητήσετε νέο σύνδεσμο.
+    code_expired: Αυτός ο κωδικός δεν λειτουργεί πια, επειδή έληξε, χρησιμοποιήθηκε ήδη ή εισήχθη λανθασμένα πάρα πολλές φορές. Ζητήστε νέο σύνδεσμο.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: Προφίλ
     profile_description: Το όνομά σας εμφανίζεται σε άλλους χρήστες στο CMS, π.χ. στα κλειδώματα καταχωρίσεων και στα σχόλια, καθώς και στα commits σας.
     username_description: Το όνομα χρήστη σας δεν μπορεί να αλλάξει.
     email: Email
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Χρησιμοποιείται στα commits που κάνετε, ώστε το {$service} να μπορεί να τα συνδέει με τον λογαριασμό σας. Αν δεν υπάρχει, χρησιμοποιείται μια εικονική διεύθυνση. Μόνο ένας διαχειριστής μπορεί να την αλλάξει.
     change_name: Αλλαγή ονόματος
     name_changed: Το όνομά σας άλλαξε.
     password: Κωδικός πρόσβασης
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: Ο λογαριασμός σας συνδέεται μόνο με το {$service}, επομένως δεν έχει κωδικό πρόσβασης προς αλλαγή. Ένας διαχειριστής μπορεί να σας δώσει έναν με επαναφορά του κωδικού πρόσβασής σας.
   setup:
     use_admin_secret: Χρήση μυστικού διαχειριστή
     title: Ρύθμιση του Sveltia CMS Additions
@@ -282,6 +318,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: Συνδέθηκε με το repository “{$repo}” μέσω της GitHub App “{$app}”.
     connect_github: Σύνδεση με το GitHub
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: Συνδέστε αυτόν τον ιστότοπο με το repository “{$repo}” στο {$service} μέσω δύο λογαριασμών bot, οι οποίοι έχουν πρόσβαση ως συνεργάτες μόνο σε αυτό το repository. Ο ένας έχει πρόσβαση εγγραφής, για συντάκτες και διαχειριστές, και ο άλλος πρόσβαση ανάγνωσης, για αναγνώστες. Κανένας από τους δύο δεν μπορεί να χρησιμοποιεί έλεγχο ταυτότητας δύο παραγόντων.
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: Έγινε σύνδεση με το repository “{$repo}” στο {$url} με τους λογαριασμούς bot “{$editor}” και “{$viewer}”.
+    instance_url: URL εγκατάστασης
+    repository: Repository
+    editor_bot: Bot συντάκτη
+    viewer_bot: Bot αναγνώστη
+    bot_username: Όνομα χρήστη
+    bot_password: Κωδικός πρόσβασης
+    oauth_title: Εφαρμογή OAuth (προαιρετική)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: Για να μπορούν όσοι έχουν λογαριασμό στο {$service} να συνδέονται με αυτόν, δημιουργήστε εκεί μια εφαρμογή OAuth με το redirect URI {$url} και εισαγάγετε το client ID και το secret της.
+    oauth_client_id: Client ID
+    oauth_client_secret: Client secret
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: Σύνδεση με το {$service}
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: Συνδέστε αυτόν τον ιστότοπο με το έργο “{$repo}” στο GitLab με δύο tokens, καθένα από τα οποία είναι token πρόσβασης έργου ή προσωπικό token πρόσβασης ενός λογαριασμού υπηρεσίας. Το token συντάκτη, για συντάκτες και διαχειριστές, χρειάζεται τον ρόλο Developer και το scope `api`. Το token αναγνώστη, για αναγνώστες, χρειάζεται τον ρόλο Reporter και τα scopes `read_api` και `self_rotate`. Η υπηρεσία ανανεώνει η ίδια και τα δύο tokens.
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: Έγινε σύνδεση με το έργο “{$repo}” στο {$url}.
+    project: Έργο
+    editor_token: Token συντάκτη
+    viewer_token: Token αναγνώστη
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: Για να μπορούν όσοι έχουν λογαριασμό GitLab να συνδέονται με αυτόν, δημιουργήστε εκεί μια εφαρμογή OAuth με τα scopes `api` και `read_user` και το redirect URI {$url}, και εισαγάγετε το application ID και το secret της.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: Βήμα {$step} από {$total}
     admin_exists: Υπάρχει λογαριασμός διαχειριστή.
@@ -341,12 +403,20 @@ additions:
     name: Όνομα
     username_description: Το όνομα χρήστη δεν μπορεί να αλλάξει αφού προστεθεί ο χρήστης.
     email_optional: Email (προαιρετικό)
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Χρησιμοποιείται στα commits που κάνει αυτό το άτομο, ώστε το {$service} να μπορεί να τα συνδέει με τον λογαριασμό του. Αν δεν υπάρχει, χρησιμοποιείται μια εικονική διεύθυνση.
     role: Ρόλος
     status: Κατάσταση
     last_sign_in: Τελευταία σύνδεση
     sign_in_column: Σύνδεση
     methods:
       password: Κωδικός πρόσβασης
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: Σύνδεσμος μέσω email
+      # Shown for a user who has no way to sign in
+      none: Καμία
     actions: Ενέργειες
     you: (εσείς)
     never: Ποτέ
@@ -407,14 +477,73 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Το Sveltia CMS Additions {$latest} είναι διαθέσιμο. Χρησιμοποιείτε την έκδοση {$current}.
     release_notes: Σημειώσεις έκδοσης
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: Όνομα χρήστη {$service} (προαιρετικό)
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: Με ένα όνομα χρήστη {$service}, ο χρήστης συνδέεται με αυτόν τον λογαριασμό {$service} αντί με κωδικό πρόσβασης.
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: Ο χρήστης {$name} μπορεί να συνδεθεί μόνο με το {$service}, επομένως το όνομα χρήστη του στο {$service} δεν μπορεί να αφαιρεθεί. Κάντε πρώτα επαναφορά του κωδικού πρόσβασής του για να αποκτήσει κωδικό για σύνδεση.
+    email_only: Σύνδεση με σύνδεσμο που αποστέλλεται μέσω email
+    email_only_description: Ο χρήστης εισάγει τη διεύθυνση email του στη σελίδα σύνδεσης και λαμβάνει έναν σύνδεσμο, χωρίς προσωρινό κωδικό πρόσβασης. Μπορείτε να του δώσετε έναν αργότερα με την Επαναφορά κωδικού πρόσβασης.
     adopt: Υιοθέτηση λογαριασμού
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: Να επιτρέπεται η σύνδεση με το {$service}
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: Οι χρήστες συνδέονται με τον λογαριασμό τους στο {$service} και λαμβάνουν δικό τους token {$service}, ώστε οι αλλαγές τους να γίνονται commit στο όνομά τους. Ένας διαχειριστής τους προσθέτει πρώτα, με το όνομα χρήστη τους στο {$service}, εκτός αν τους καλύπτει ένας κανόνας εγγραφής.
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} χρήστης μπορεί να συνδεθεί μόνο με το {$service} και δεν θα μπορεί να συνδεθεί αν απενεργοποιηθεί, μέχρι να γίνει επαναφορά του κωδικού πρόσβασής του. }}
+          *   {{ {$count} χρήστες μπορούν να συνδεθούν μόνο με το {$service} και δεν θα μπορούν να συνδεθούν αν απενεργοποιηθεί, μέχρι να γίνει επαναφορά των κωδικών πρόσβασής τους. }}
+      email: Να επιτρέπεται η σύνδεση με σύνδεσμο που αποστέλλεται μέσω email
+      email_description: Οι χρήστες εισάγουν το όνομα χρήστη ή τη διεύθυνση email τους και λαμβάνουν έναν σύνδεσμο που τους συνδέει μέσα σε 15 λεπτά, στον ίδιο φυλλομετρητή. Αποστέλλεται μόνο σε χρήστες με διεύθυνση email και όχι σε όσους έχουν προσωρινό κωδικό πρόσβασης.
+      email_unavailable: Το Sveltia CMS Additions δεν μπορεί ακόμη να στείλει email. Στο Cloudflare, προσθέστε ένα domain στο Email Service και προσθέστε στον Worker ένα binding `send_email` με όνομα `EMAIL`.
+      email_page_unsaved: Οι σύνδεσμοι σύνδεσης οδηγούν μόνο σε σελίδα του CMS από την οποία έχουν αποθηκευτεί οι ρυθμίσεις σύνδεσης, μία ανά domain. Αποθηκεύστε τις εδώ, ώστε οι σύνδεσμοι να μπορούν να οδηγούν σε αυτή τη σελίδα.
+      email_only_page: Να εμφανίζεται μόνο ο σύνδεσμος email στη σελίδα σύνδεσης
+      email_only_page_description: Για ιστότοπο όπου όλοι συνδέονται μέσω email. Η σελίδα σύνδεσης ζητά μόνο μια διεύθυνση email, με έναν σύνδεσμο προς τη φόρμα κωδικού πρόσβασης κάτω από αυτήν για τους διαχειριστές.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} χρήστης μπορεί να συνδεθεί μόνο με σύνδεσμο μέσω email και δεν θα μπορεί να συνδεθεί αν απενεργοποιηθεί, μέχρι να γίνει επαναφορά του κωδικού πρόσβασής του. }}
+          *   {{ {$count} χρήστες μπορούν να συνδεθούν μόνο με σύνδεσμο μέσω email και δεν θα μπορούν να συνδεθούν αν απενεργοποιηθεί, μέχρι να γίνει επαναφορά των κωδικών πρόσβασής τους. }}
+      email_sender: Διεύθυνση αποστολέα
+      email_sender_description: Τα email αποστέλλονται από αυτή τη διεύθυνση, η οποία πρέπει να ανήκει σε domain ρυθμισμένο για αποστολή email.
+      email_sender_name: Όνομα αποστολέα (προαιρετικό)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: Αποστολή email μέσω
+      email_api_key: Κλειδί API
+      email_api_key_description: Ένα κλειδί API του Resend με δικαίωμα αποστολής ή ένα server token του Postmark. Κρυπτογραφείται και δεν εμφανίζεται ποτέ ξανά.
+      email_api_key_saved: Έχει αποθηκευτεί ένα κλειδί API. Εισαγάγετε νέο μόνο για να το αντικαταστήσετε.
+      email_unavailable_providers: Το Sveltia CMS Additions δεν μπορεί ακόμη να στείλει email μέσω του Cloudflare Email Service. Προσθέστε ένα domain στο Email Service και ένα binding `send_email` με όνομα `EMAIL` στον Worker ή επιλέξτε Resend ή Postmark και εισαγάγετε το κλειδί API του.
+      send_test_email: Αποστολή δοκιμαστικού email
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: Στάλθηκε ένα δοκιμαστικό email στο {$email}.
+      test_email_unsaved: Αποθηκεύστε τις ρυθμίσεις σύνδεσης πριν στείλετε δοκιμαστικό email.
       rules: Κανόνες εγγραφής
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: Τα μέλη του οργανισμού {$service} που θα εισαγάγετε μπορούν να συνδεθούν χωρίς να έχουν προστεθεί πρώτα. Ο λογαριασμός τους λαμβάνει τον ρόλο που επιλέγετε και απενεργοποιείται αν αποχωρήσουν από τον οργανισμό, εκτός αν τον υιοθετήσετε.
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: Οργανισμός {$service}
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: Τα μέλη της ομάδας {$service} που θα εισαγάγετε μπορούν να συνδεθούν χωρίς να έχουν προστεθεί πρώτα. Ο λογαριασμός τους λαμβάνει τον ρόλο που επιλέγετε και απενεργοποιείται αν αποχωρήσουν από την ομάδα, εκτός αν τον υιοθετήσετε.
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: Ομάδα {$service}
       add_rule: Προσθήκη κανόνα
       # {$org} is the name of an organization on the Git host
       remove_rule: Κατάργηση κανόνα για {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Κατάργηση κανόνα
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: Μόνο τα μέλη των οποίων η συμμετοχή σε αυτόν τον οργανισμό είναι δημόσια μπορούν να εγγραφούν με αυτόν τον κανόνα, επειδή το bot συντάκτη δεν είναι μέλος του. Προσθέστε το bot στον οργανισμό, ώστε να μπορεί να εγγραφεί κάθε μέλος.
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: Κανείς δεν μπορεί να εγγραφεί με αυτόν τον κανόνα, επειδή το Sveltia CMS Additions δεν μπορεί να δει ποιοι ανήκουν σε αυτή την ομάδα στο {$service}.
       save: Αποθήκευση ρυθμίσεων σύνδεσης
       saved: Οι ρυθμίσεις σύνδεσης αποθηκεύτηκαν.
     domains_tab: Domains
@@ -437,6 +566,9 @@ additions:
       branch_bypassed: Σύνολα κανόνων προστατεύουν τον κλάδο “{$branch}”, αλλά η εφαρμογή μπορεί να τα παρακάμψει, επομένως οι συντάκτες θα μπορούσαν ακόμη να κάνουν force push σε αυτόν ή να τον διαγράψουν. Αφαιρέστε την εφαρμογή από τις λίστες παράκαμψης αυτών των συνόλων κανόνων.
       branch_unprotected: Κανένα σύνολο κανόνων δεν προστατεύει τον κλάδο “{$branch}” από force push και διαγραφή, επομένως οι συντάκτες θα μπορούσαν να ξαναγράψουν το ιστορικό του ή να τον διαγράψουν. Προσθέστε στις ρυθμίσεις του repository ένα σύνολο κανόνων που αποκλείει και τα δύο, χωρίς την εφαρμογή στη λίστα παράκαμψής του.
       repository_rules: Άνοιγμα κανόνων repository
+      permissions_missing: Η εφαρμογή δεν μπορεί να διαβάσει τα check runs και τα deployments στα οποία υπηρεσίες φιλοξενίας, όπως το Cloudflare Pages και το Vercel, αναφέρουν τις προεπισκοπήσεις ανάπτυξης, επομένως το CMS δεν μπορεί να συνδέει προς αυτές. Στις ρυθμίσεις της εφαρμογής στο GitHub, δώστε της πρόσβαση μόνο για ανάγνωση στα Checks και Deployments, στην ενότητα Repository permissions, και στη συνέχεια αποδεχτείτε τα νέα δικαιώματα στις ρυθμίσεις εγκατάστασης.
+      app_permissions: Άνοιγμα δικαιωμάτων εφαρμογής
+      installation_settings: Άνοιγμα ρυθμίσεων εγκατάστασης
       private_key: Ιδιωτικό κλειδί
       private_key_description: Για να αντικαταστήσετε το ιδιωτικό κλειδί, δημιουργήστε ένα νέο στις ρυθμίσεις της εφαρμογής στο GitHub και, στη συνέχεια, μεταφορτώστε το αρχείο .pem που θα ληφθεί. Μετά διαγράψτε εκεί το παλιό κλειδί.
       app_settings: Άνοιγμα ρυθμίσεων εφαρμογής
@@ -449,6 +581,42 @@ additions:
       commit_author_user: Το άτομο που έκανε την αλλαγή
       commit_author_bot: Η GitHub App, με το άτομο ως συν-συντάκτη
       commit_author_saved: Ο συντάκτης commit αποθηκεύτηκε.
+    connection_tab: Υπηρεσία Git
+    connection:
+      instance: Εγκατάσταση
+      repository: Repository
+      bots: Λογαριασμοί bot
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: “{$editor}” για συντάκτες, “{$viewer}” για αναγνώστες
+      oauth: Σύνδεση OAuth
+      oauth_on: Έχει ρυθμιστεί
+      oauth_off: Δεν έχει ρυθμιστεί
+      repository_tokens: Τα tokens που εκδίδει η υπηρεσία περιορίζονται σε αυτό το repository.
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: Το {$service} δεν μπορεί να περιορίσει ένα token σε ένα repository, επομένως δώστε στους λογαριασμούς bot πρόσβαση μόνο σε αυτό το repository.
+      statuses:
+        ok: Η σύνδεση λειτουργεί.
+        not_connected: Η υπηρεσία δεν έχει συνδεθεί ακόμη. Εκτελέστε τον οδηγό ρύθμισης από τη σελίδα σύνδεσης με το μυστικό διαχειριστή.
+        credentials_missing: Οι κωδικοί πρόσβασης των λογαριασμών bot χάθηκαν όταν αντικαταστάθηκε το μυστικό διαχειριστή. Εισαγάγετέ τους ξανά παρακάτω.
+        credentials_rejected: Η υπηρεσία Git δεν αποδέχεται έναν λογαριασμό bot, για παράδειγμα επειδή άλλαξε ο κωδικός πρόσβασής του ή η πρόσβασή του στο repository ή ενεργοποίησε τον έλεγχο ταυτότητας δύο παραγόντων, τον οποίο ένας λογαριασμός bot δεν μπορεί να χρησιμοποιήσει. Διορθώστε τον λογαριασμό και επιλέξτε Επανέλεγχος ή εισαγάγετε ξανά τους λογαριασμούς bot παρακάτω.
+        unreachable: Δεν ήταν δυνατή η σύνδεση με την υπηρεσία Git. Παρακαλούμε δοκιμάστε ξανά αργότερα.
+      check_again: Επανέλεγχος
+      replace_title: Αντικατάσταση σύνδεσης
+      replace_description: Εισαγάγετε ξανά τους λογαριασμούς bot, για παράδειγμα αφού αλλάξετε έναν κωδικό πρόσβασης. Αφήστε κενά τα πεδία OAuth για να διατηρήσετε την τρέχουσα εφαρμογή, εκτός αν αλλάξετε το URL εγκατάστασης.
+      project: Έργο
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: “{$username}”, λήγει στις {$date}
+      # {$username} is the user the token belongs to
+      token_no_expiry: “{$username}”, χωρίς ημερομηνία λήξης
+      # {$branch} is the default branch
+      branch_not_writable: Το token συντάκτη δεν μπορεί να κάνει push στον κλάδο “{$branch}”. Στο GitLab, επιτρέψτε στους Developers να κάνουν push σε αυτόν από Settings → Repository → Protected branches στο έργο.
+      replace_tokens_description: Εισαγάγετε ξανά τα tokens, για παράδειγμα αφού ανακαλέσετε ένα. Αφήστε κενά τα πεδία OAuth για να διατηρήσετε την τρέχουσα εφαρμογή, εκτός αν αλλάξετε το URL εγκατάστασης.
+      token_statuses:
+        credentials_missing: Τα tokens χάθηκαν όταν αντικαταστάθηκε το μυστικό διαχειριστή. Εισαγάγετέ τα ξανά παρακάτω.
+        credentials_rejected: Το GitLab δεν αποδέχεται ένα token, για παράδειγμα επειδή ανακλήθηκε, έληξε ή έχασε τον ρόλο του. Εισαγάγετε ξανά τα tokens παρακάτω.
+      remove_oauth: Κατάργηση της εφαρμογής OAuth
+      replace: Αντικατάσταση σύνδεσης
+      replaced: Η σύνδεση αντικαταστάθηκε.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: Διαπιστευτήρια
@@ -457,6 +625,15 @@ additions:
     saved: Τα διαπιστευτήρια αποθηκεύτηκαν.
     # {$service} is the service name, e.g. DeepL
     invalid_key: Το κλειδί API για το {$service} δεν φαίνεται σωστό.
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: Αρχείο καταγραφής ελέγχου
+    date: Ημερομηνία
+    user: Χρήστης
+    action: Ενέργεια
+    target: Στόχος
+    details: Λεπτομέρειες
+    empty: Δεν έχει καταγραφεί τίποτα ακόμη.
   error:
     unauthenticated: Η συνεδρία σας έληξε. Παρακαλούμε συνδεθείτε ξανά.
     wrong_admin_secret: Το μυστικό διαχειριστή είναι λάθος.
@@ -476,6 +653,8 @@ additions:
     current_origin_removed: Τα επιτρεπόμενα domains πρέπει να περιλαμβάνουν τον ιστότοπο που χρησιμοποιείτε τώρα.
     forbidden: Μόνο οι διαχειριστές μπορούν να το κάνουν αυτό.
     invalid_credentials: Το όνομα χρήστη ή ο κωδικός πρόσβασης είναι λάθος.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'Δεν ήταν δυνατή η αποθήκευση των διαπιστευτηρίων: {$detail}'
     user_disabled: Αυτός ο λογαριασμός είναι απενεργοποιημένος. Ζητήστε βοήθεια από τον διαχειριστή σας.
     too_many_attempts: Πάρα πολλές προσπάθειες. Παρακαλούμε δοκιμάστε ξανά αργότερα.
     wrong_password: Ο τρέχων κωδικός πρόσβασης είναι λάθος.
@@ -483,7 +662,7 @@ additions:
     invalid_github_login: Αυτό δεν είναι έγκυρο όνομα χρήστη GitHub.
     github_user_not_found: Δεν υπάρχει χρήστης GitHub με αυτό το όνομα.
     github_account_taken: Άλλος χρήστης συνδέεται με αυτόν τον λογαριασμό GitHub.
-    invalid_rules: Ένας κανόνας εγγραφής χρειάζεται όνομα οργανισμού GitHub.
+    invalid_rules: Ένας κανόνας εγγραφής χρειάζεται έγκυρο όνομα οργανισμού ή ομάδας.
     invalid_rule_role: Ένας κανόνας εγγραφής μπορεί να δώσει μόνο τον ρόλο του συντάκτη ή του αναγνώστη.
     rule_org_not_installed: Η GitHub App πρέπει να είναι εγκατεστημένη στον οργανισμό ενός κανόνα εγγραφής.
     not_invited: Δεν έχετε λογαριασμό εδώ. Ζητήστε από τον διαχειριστή σας να σας προσθέσει.
@@ -497,9 +676,52 @@ additions:
     invalid_private_key: Το αρχείο δεν είναι έγκυρο ιδιωτικό κλειδί.
     private_key_mismatch: Το GitHub δεν αποδέχεται αυτό το ιδιωτικό κλειδί για την εφαρμογή. Βεβαιωθείτε ότι το δημιουργήσατε στις ρυθμίσεις της εφαρμογής.
     github_error: Το GitHub απάντησε με σφάλμα. Παρακαλούμε δοκιμάστε ξανά αργότερα.
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: Το {$provider} απάντησε με σφάλμα. Παρακαλούμε δοκιμάστε ξανά αργότερα.
+    invalid_provider_login: Αυτό δεν είναι έγκυρο όνομα χρήστη {$provider}.
+    provider_user_not_found: Δεν υπάρχει χρήστης {$provider} με αυτό το όνομα.
+    provider_account_taken: Άλλος χρήστης συνδέεται με αυτόν τον λογαριασμό {$provider}.
+    rule_group_not_connected: Το Sveltia CMS Additions δεν μπορεί να δει ποιοι ανήκουν στην ομάδα ενός κανόνα εγγραφής στο {$provider}.
+    provider_not_set_up: Το Sveltia CMS Additions δεν έχει συνδεθεί ακόμη με το {$provider}. Ζητήστε από τον διαχειριστή σας να ολοκληρώσει τη ρύθμιση.
+    provider_sign_in_unavailable: Η σύνδεση με το {$provider} χρειάζεται μια εφαρμογή OAuth. Προσθέστε πρώτα μία στη σύνδεση, στην ενότητα Υπηρεσία Git.
+    invalid_url: Δεν υπάρχει εγκατάσταση Gitea ή Forgejo σε αυτό το URL. Βεβαιωθείτε ότι ξεκινά με `https://`.
+    invalid_repository: Το repository πρέπει να έχει τη μορφή `owner/name`.
+    invalid_bot_credentials: Η υπηρεσία Git δεν αποδέχεται το όνομα χρήστη και τον κωδικό πρόσβασης ενός λογαριασμού bot. Ένας λογαριασμός bot δεν μπορεί να χρησιμοποιεί έλεγχο ταυτότητας δύο παραγόντων.
+    repository_not_found: Ένας λογαριασμός bot δεν μπορεί να δει το repository. Προσθέστε τον στο repository ως συνεργάτη.
+    bot_is_admin: Ένας λογαριασμός bot δεν πρέπει να είναι διαχειριστής του repository. Δώστε στο bot συντάκτη πρόσβαση εγγραφής και στο bot αναγνώστη μόνο πρόσβαση ανάγνωσης.
+    bot_cannot_write: Το bot συντάκτη χρειάζεται πρόσβαση εγγραφής στο repository.
+    bot_can_write: Το bot αναγνώστη χρειάζεται μόνο πρόσβαση ανάγνωσης στο repository.
+    same_bot: Ο συντάκτης και ο αναγνώστης χρειάζονται ξεχωριστό λογαριασμό bot ο καθένας.
+    provider_connection_exists: Το Sveltia CMS Additions είναι ήδη συνδεδεμένο με αυτή την υπηρεσία Git.
+    tokens_pending: Δεν έχουν ανακληθεί ακόμη όλα τα tokens των τρεχόντων λογαριασμών bot. Παρακαλούμε δοκιμάστε ξανά αργότερα.
+    invalid_token: Το GitLab δεν αποδέχεται ένα από τα tokens ή αυτό έχει λήξει ή ανακληθεί.
+    token_scope_missing: Το token συντάκτη χρειάζεται το scope `api` και το token αναγνώστη, τα scopes `read_api` και `self_rotate`.
+    token_cannot_write: Το token συντάκτη χρειάζεται τον ρόλο Developer στο έργο.
+    token_can_write: Το token αναγνώστη χρειάζεται τον ρόλο Reporter στο έργο.
+    token_is_maintainer: Ένα token δεν πρέπει να έχει τον ρόλο Maintainer ή Owner. Δώστε στο token συντάκτη τον ρόλο Developer και στο token αναγνώστη τον ρόλο Reporter.
+    project_not_found: Ένα token δεν μπορεί να δει το έργο. Ελέγξτε τη διαδρομή του και τον ρόλο του token σε αυτό.
+    same_token: Ο συντάκτης και ο αναγνώστης χρειάζονται ένα token ο καθένας, από διαφορετικούς χρήστες.
     data_key_locked: Το Sveltia CMS Additions δεν μπορεί να χρησιμοποιηθεί μέχρι ένας διαχειριστής να ολοκληρώσει την αλλαγή του μυστικού διαχειριστή του.
     not_configured: Το Sveltia CMS Additions δεν έχει ρυθμιστεί σωστά. Ζητήστε βοήθεια από τον διαχειριστή σας.
     origin_not_allowed: Αυτός ο ιστότοπος δεν επιτρέπεται να χρησιμοποιεί το Sveltia CMS Additions. Ζητήστε από τον διαχειριστή σας να τον προσθέσει στα επιτρεπόμενα domains.
+    provider_mismatch: Το Sveltia CMS Additions είναι συνδεδεμένο με διαφορετική υπηρεσία Git από αυτήν που χρησιμοποιεί αυτός ο ιστότοπος. Ζητήστε από τον διαχειριστή σας να ελέγξει τη διαμόρφωση.
+    invalid_grant: Αυτός ο σύνδεσμος σύνδεσης δεν λειτουργεί πια, επειδή έληξε ή χρησιμοποιήθηκε ήδη. Ζητήστε νέο.
+    invalid_email_code: Ο κωδικός είναι λάθος. Ελέγξτε τον κωδικό στο email και δοκιμάστε ξανά.
+    invalid_redirect_uri: Αυτός ο ιστότοπος δεν μπορεί να λαμβάνει συνδέσμους σύνδεσης μέσω email. Ζητήστε από τον διαχειριστή σας να προσθέσει το domain του στα επιτρεπόμενα domains χωρίς χαρακτήρα μπαλαντέρ.
+    unknown_cms_page: Οι σύνδεσμοι σύνδεσης δεν μπορούν ακόμη να οδηγούν σε αυτή τη σελίδα. Ζητήστε από τον διαχειριστή σας να αποθηκεύσει μία φορά τις ρυθμίσεις σύνδεσης από αυτή τη σελίδα.
+    email_sign_in_unavailable: Η σύνδεση με σύνδεσμο μέσω email χρειάζεται διεύθυνση αποστολέα και το Sveltia CMS Additions πρέπει να μπορεί να στέλνει email.
+    invalid_email_sender: Η διεύθυνση αποστολέα δεν είναι έγκυρη ή το όνομα αποστολέα υπερβαίνει τους 100 χαρακτήρες ή έχει περισσότερες από μία γραμμές.
+    email_unavailable: Δεν είναι ακόμη δυνατή η αποστολή email. Αποθηκεύστε πρώτα μια διεύθυνση αποστολέα και βεβαιωθείτε ότι το Sveltia CMS Additions μπορεί να στέλνει email.
+    no_email: Ο λογαριασμός σας δεν έχει διεύθυνση email στην οποία να σταλεί το δοκιμαστικό email.
+    email_sender_not_verified: Το domain της διεύθυνσης αποστολέα δεν έχει ρυθμιστεί για αποστολή email. Προσθέστε το στο Cloudflare Email Service ή επαληθεύστε το στον πάροχο email.
+    email_recipient_not_allowed: Δεν είναι δυνατή η αποστολή email σε αυτή τη διεύθυνση. Στο πρόγραμμα Cloudflare Workers Free, μόνο επαληθευμένες διευθύνσεις προορισμού λαμβάνουν email.
+    email_recipient_suppressed: Δεν αποστέλλονται email σε αυτή τη διεύθυνση, επειδή προηγούμενα email προς αυτήν επιστράφηκαν ή επισημάνθηκαν ως ανεπιθύμητα.
+    email_rate_limited: Στάλθηκαν πάρα πολλά email. Παρακαλούμε δοκιμάστε ξανά αργότερα.
+    email_send_failed: Δεν ήταν δυνατή η αποστολή του email. Παρακαλούμε δοκιμάστε ξανά αργότερα.
+    email_api_key_rejected: Ο πάροχος email δεν αποδέχεται το κλειδί API. Βεβαιωθείτε ότι είναι σωστό και ότι μπορεί να στέλνει email.
+    email_api_key_required: Εισαγάγετε το κλειδί API του παρόχου email.
+    invalid_email_api_key: Το κλειδί API δεν είναι έγκυρο. Επικολλήστε το ξανά, χωρίς αλλαγές γραμμής.
+    invalid_email_provider: Αυτός ο πάροχος email δεν υποστηρίζεται.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Έγινε επαναφορά του κωδικού πρόσβασής σας. Συνδεθείτε με το όνομα χρήστη σας και τον προσωρινό κωδικό πρόσβασης που σας έδωσε ο διαχειριστής σας και, στη συνέχεια, επιλέξτε έναν νέο.
     # {$url} is the URL of the service
@@ -530,6 +752,45 @@ additions:
     save: Αποθήκευση
     delete_confirmation: Διαγραφή αυτού του σχολίου; Αυτή η ενέργεια δεν μπορεί να αναιρεθεί.
     send_failed: Δεν ήταν δυνατή η αποστολή του σχολίου.
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: Προγραμματισμός
+    reschedule: Επαναπρογραμματισμός
+    dialog_title: Προγραμματισμός δημοσίευσης
+    dialog_description: Η καταχώριση θα δημοσιευτεί την ώρα που θα επιλέξετε, ακόμη κι αν κανείς δεν έχει ανοιχτό το CMS. Αν αποθηκευτεί ξανά πριν από τότε, τη θέση της παίρνει η νέα έκδοση.
+    deletion_dialog_title: Προγραμματισμός διαγραφής
+    deletion_dialog_description: Η καταχώριση θα διαγραφεί την ώρα που θα επιλέξετε, ακόμη κι αν κανείς δεν έχει ανοιχτό το CMS.
+    deletion_no_hooks: Τα event hooks κατάργησης δημοσίευσης δεν εκτελούνται όταν μια διαγραφή γίνεται βάσει προγραμματισμού.
+    publish_at: Δημοσίευση στις
+    time_in_past: Επιλέξτε μια μελλοντική ώρα.
+    # {$field} is the label of the entry’s date field
+    set_date: Ορισμός του πεδίου “{$field}” στην ώρα δημοσίευσης
+    date_not_saved: Η καταχώριση προγραμματίστηκε, αλλά δεν ήταν δυνατή η αποθήκευση της ημερομηνίας της. Διορθώστε όσα αναφέρει ο επεξεργαστής και αποθηκεύστε την ξανά.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: Ακύρωση προγραμματισμού και μετακίνηση
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: Αυτή η καταχώριση έχει προγραμματιστεί για δημοσίευση. Η μετακίνησή της στην κατάσταση “{$status}” ακυρώνει τον προγραμματισμό της.
+    move_and_unschedule: Μετακίνηση και ακύρωση προγραμματισμού
+    unschedule: Ακύρωση προγραμματισμού
+    no_hooks: Τα event hooks δημοσίευσης δεν εκτελούνται όταν μια καταχώριση δημοσιεύεται βάσει προγραμματισμού.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: Προγραμματισμένη για {$date}
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: Προγραμματίστηκε από {$name}
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: Προγραμματισμένη
+      outdated: Παρωχημένος προγραμματισμός
+      failed: Ο προγραμματισμός απέτυχε
+      held: Προγραμματισμός σε αναστολή
+      deletion_scheduled: Προγραμματισμένη διαγραφή
+    outdated_description: Η καταχώριση άλλαξε αφότου προγραμματίστηκε. Προγραμματίστε την ξανά για να δημοσιευτεί αυτή η έκδοση.
+    failed_description: Δεν ήταν δυνατή η προγραμματισμένη δημοσίευση της καταχώρισης. Προγραμματίστε την ξανά ή δημοσιεύστε την τώρα.
+    held_description: Η καταχώριση δεν δημοσιεύτηκε, επειδή το άτομο που την προγραμμάτισε δεν μπορεί πλέον να δημοσιεύει καταχωρίσεις. Προγραμματίστε την ξανά ή δημοσιεύστε την τώρα.
+    deletion_outdated_description: Η διαγραφή άλλαξε αφότου προγραμματίστηκε. Προγραμματίστε την ξανά για να εκτελεστεί αυτή η έκδοση.
+    deletion_failed_description: Δεν ήταν δυνατή η εκτέλεση της προγραμματισμένης διαγραφής. Προγραμματίστε την ξανά ή διαγράψτε την καταχώριση τώρα.
+    deletion_held_description: Η διαγραφή δεν εκτελέστηκε, επειδή το άτομο που την προγραμμάτισε δεν μπορεί πλέον να διαγράφει καταχωρίσεις. Προγραμματίστε την ξανά ή διαγράψτε την καταχώριση τώρα.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -677,6 +938,19 @@ bluesky: Ακολουθήστε μας στο Bluesky
 update_available: Μια νέα έκδοση του Sveltia CMS είναι διαθέσιμη.
 update_now: Ενημέρωση τώρα
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: Είστε εκτός σύνδεσης. Μπορείτε να συνεχίσετε την επεξεργασία, αλλά οι αλλαγές σας δεν μπορούν να αποθηκευτούν μέχρι να συνδεθείτε ξανά στο διαδίκτυο.
+  # With the local backend, which saves the changes to the user’s device
+  local: Είστε εκτός σύνδεσης. Οι δυνατότητες που χρειάζονται σύνδεση στο διαδίκτυο δεν είναι διαθέσιμες.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: Είστε εκτός σύνδεσης. Το περιεχόμενο είναι από την τελευταία σας επίσκεψη και οι αλλαγές σας δεν μπορούν να αποθηκευτούν μέχρι να συνδεθείτε ξανά στο διαδίκτυο.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: Επανασύνδεση με το {$service}…
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: Δεν ήταν δυνατή η σύνδεση με το {$service}. Το περιεχόμενο είναι από την τελευταία σας επίσκεψη και οι αλλαγές σας δεν μπορούν ακόμη να αποθηκευτούν.
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -698,6 +972,8 @@ asset_library: Βιβλιοθήκη πόρων
 collections: Συλλογές
 entries: Καταχωρίσεις
 files: Αρχεία
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: Πλευρική στήλη
 
 # Asset location selector: option group labels
 asset_location:
@@ -705,6 +981,8 @@ asset_location:
   repository: Ο ιστότοπος σας
   external: Εξωτερικές τοποθεσίες
   stock_photos: Φωτογραφίες αρχείου (Stock)
+  # Ways to create an image, such as a QR code
+  new_image: Νέα εικόνα
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -837,6 +1115,8 @@ video: Βίντεο
 audio: Ήχος
 document: Έγγραφο
 other: Άλλο
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: Δεν χρησιμοποιούνται σε καταχωρίσεις
 
 # Toolbar toggles: show/hide panels
 show_assets: Εμφάνιση πόρων
@@ -892,7 +1172,10 @@ readonly_cms: Το CMS βρίσκεται σε λειτουργία μόνο α�
 readonly_collection: Αυτή η συλλογή είναι μόνο για ανάγνωση. Μπορείτε να προβάλετε το περιεχόμενό της, αλλά δεν μπορείτε να κάνετε αλλαγές.
 readonly_entry: Αυτή η καταχώριση είναι μόνο για ανάγνωση. Μπορείτε να την προβάλετε, αλλά δεν μπορείτε να κάνετε αλλαγές.
 readonly_asset_folder: Αυτός ο φάκελος είναι μόνο για ανάγνωση. Μπορείτε να προβάλετε τους πόρους του, αλλά δεν μπορείτε να κάνετε αλλαγές.
+readonly_asset_library: Η βιβλιοθήκη πόρων είναι μόνο για ανάγνωση. Μπορείτε να προβάλετε τους πόρους, αλλά δεν μπορείτε να κάνετε αλλαγές. Μπορείτε ακόμη να μεταφορτώνετε αρχεία κατά την επεξεργασία μιας καταχώρισης.
 readonly_branch: Δεν έχετε δικαίωμα push στον κλάδο “{$branch}”. Μπορείτε να προβάλετε αυτό το περιεχόμενο, αλλά δεν μπορείτε να κάνετε αλλαγές.
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: Αυτή η συλλογή δεν μπορεί να υποστεί επεξεργασία μέχρι να συνδεθείτε ξανά στο διαδίκτυο, επειδή τα προσχέδιά της δεν είναι διαθέσιμα εκτός σύνδεσης.
 readonly_role: Έχετε πρόσβαση μόνο για προβολή. Μπορείτε να προβάλετε περιεχόμενο και πόρους, αλλά δεν μπορείτε να κάνετε αλλαγές.
 readonly_reference: Η καταχώριση είναι μόνο για ανάγνωση, επομένως η αναφορά δεν μπορεί να αφαιρεθεί.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -966,6 +1249,84 @@ no_entries_found: Δεν βρέθηκαν καταχωρίσεις.
 # Upload dialog: title and button label
 upload_assets: Μεταφόρτωση νέων πόρων
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: Δημιουργία εικόνας
+  # Label of the New button in the Asset Library for screen readers
+  button: Νέα εικόνα
+  # Label of the list of the ways to create an image
+  methods_label: Τρόποι δημιουργίας
+  # Ways to create an image
+  methods:
+    qr_code: Κωδικός QR
+    camera: Κάμερα
+    screenshot: Στιγμιότυπο οθόνης
+    ai: AI
+  # Label of the list of the file formats on each panel
+  format: Μορφή
+  # QR Code panel
+  qr_code:
+    text: 'Εισαγάγετε κείμενο ή URL για τον κωδικό QR:'
+    generate: Δημιουργία
+    preview: Προεπισκόπηση κωδικού QR
+    generated: Ο κωδικός QR είναι έτοιμος.
+    error:
+      too_long: Το κείμενο είναι πολύ μεγάλο για κωδικό QR. Παρακαλούμε συντομεύστε το και δοκιμάστε ξανά.
+      failed: Δεν ήταν δυνατή η δημιουργία του κωδικού QR. Παρακαλούμε δοκιμάστε ξανά αργότερα.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: Νέα λήψη
+    edit: Επεξεργασία εικόνας
+    preview: Προεπισκόπηση εικόνας
+  # Camera panel
+  camera:
+    requesting: Αν το ζητήσει ο φυλλομετρητής σας, επιτρέψτε στο CMS να χρησιμοποιήσει την κάμερά σας.
+    live: Ζωντανή εικόνα κάμερας
+    take: Λήψη φωτογραφίας
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: Εναλλαγή στην μπροστινή κάμερα
+    switch_to_back: Εναλλαγή στην πίσω κάμερα
+    # Button to switch to another camera connected to a computer
+    switch: Εναλλαγή κάμερας
+    error:
+      denied: Δεν επιτρέπεται στο CMS να χρησιμοποιήσει την κάμερά σας. Επιτρέψτε το στις ρυθμίσεις του φυλλομετρητή ή της συσκευής σας και δοκιμάστε ξανά.
+      not_found: Δεν βρέθηκε κάμερα. Συνδέστε μία και δοκιμάστε ξανά.
+      in_use: Δεν ήταν δυνατή η εκκίνηση της κάμερας. Ενδέχεται να τη χρησιμοποιεί άλλη εφαρμογή.
+      failed: Δεν ήταν δυνατή η λήψη της φωτογραφίας. Παρακαλούμε δοκιμάστε ξανά.
+  # Screenshot panel
+  screen:
+    instruction: Επιλέξτε μια οθόνη, ένα παράθυρο ή μια καρτέλα και, στη συνέχεια, τραβήξτε ένα στιγμιότυπό της.
+    requesting: Επιλέξτε τι θα μοιραστείτε στο παράθυρο διαλόγου του φυλλομετρητή σας.
+    live: Ζωντανή εικόνα οθόνης
+    take: Λήψη στιγμιοτύπου
+    error:
+      denied: Δεν επιτρέπεται στον φυλλομετρητή σας να καταγράφει την οθόνη σας. Επιτρέψτε το στις ρυθμίσεις της συσκευής σας και δοκιμάστε ξανά.
+      not_found: Δεν βρέθηκε τίποτα προς καταγραφή.
+      in_use: Δεν ήταν δυνατή η καταγραφή της επιλεγμένης οθόνης, παραθύρου ή καρτέλας. Παρακαλούμε επιλέξτε κάτι άλλο.
+      failed: Δεν ήταν δυνατή η λήψη του στιγμιοτύπου. Παρακαλούμε δοκιμάστε ξανά.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: Μοντέλο
+    # Placeholder of the text box
+    prompt: Περιγράψτε την εικόνα που θέλετε
+    generate: Δημιουργία
+    generate_again: Δημιουργία ξανά
+    generating: Δημιουργία της εικόνας… Αυτό μπορεί να διαρκέσει μερικά λεπτά.
+    generated: Η εικόνα είναι έτοιμη.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: Εγγραφείτε στο <a {$homeHref}>{$service}</a> και εισαγάγετε εδώ <a {$apiKeyHref}>το κλειδί API σας</a> για να δημιουργείτε εικόνες. Η υπηρεσία σας χρεώνει για κάθε εικόνα.
+    # {$service} is the service name
+    error:
+      blocked: Δεν ήταν δυνατή η δημιουργία της εικόνας, επειδή η υπηρεσία {$service} θεωρεί το αίτημα μη ασφαλές ή μη επιτρεπτό. Παρακαλούμε αλλάξτε την περιγραφή και δοκιμάστε ξανά.
+      invalid_key: Η υπηρεσία {$service} δεν αποδέχεται το κλειδί API σας. Παρακαλούμε εισαγάγετε άλλο.
+      quota: Ο λογαριασμός σας στην υπηρεσία {$service} έφτασε ένα όριο ή εξάντλησε τις πιστώσεις του. Ελέγξτε τον λογαριασμό σας ή δοκιμάστε ξανά αργότερα.
+      no_image: Το μοντέλο δεν επέστρεψε εικόνα. Παρακαλούμε περιγράψτε πώς θα πρέπει να φαίνεται η εικόνα και δοκιμάστε ξανά.
+      failed: Δεν ήταν δυνατή η δημιουργία της εικόνας. Παρακαλούμε δοκιμάστε ξανά αργότερα.
+
 # New Folder button and dialog in the Asset Library
 new_folder: Νέος φάκελος
 new_folder_name: Όνομα φακέλου
@@ -1013,6 +1374,10 @@ deleting_folder_failed: Δεν ήταν δυνατή η διαγραφή του 
 # are listed at once
 external_assets_truncated: Η υπηρεσία περιέχει πάρα πολλά αρχεία για να εμφανιστούν όλα, επομένως ορισμένα παραλείπονται.
 
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: Δεν ήταν δυνατός ο έλεγχος των αρχείων που χρησιμοποιούνται σε καταχωρίσεις, επομένως κανένα δεν εμφανίζεται ως αχρησιμοποίητο.
+
 # Edit options menu: button and item labels
 edit_options: Επιλογές επεξεργασίας
 show_edit_options: Εμφάνιση επιλογών επεξεργασίας
@@ -1022,6 +1387,34 @@ copy_options: Επιλογές αντιγραφής
 edit_asset: Επεξεργασία πόρου
 # {$name} is the selected asset name
 edit_x: Επεξεργασία {$name}
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: Αυτή η εικόνα δεν μπορεί να υποστεί επεξεργασία. Ενδέχεται να είναι κινούμενη, κατεστραμμένη ή σε μη υποστηριζόμενη μορφή.
+  save_failed: Δεν ήταν δυνατή η δημιουργία της επεξεργασμένης εικόνας.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: Περιοχή περικοπής
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'Οριζόντια: {$x}, κατακόρυφα: {$y}'
+  rotation: Περιστροφή
+  # Accessible label of the floating toolbar
+  tools: Εργαλεία επεξεργασίας εικόνας
+  aspect_ratio: Αναλογία διαστάσεων
+  # Aspect ratio option that allows any ratio
+  freeform: Ελεύθερη
+  width: Πλάτος
+  height: Ύψος
+  swap: Εναλλαγή πλάτους και ύψους
+  lock_ratio: Κλείδωμα αναλογίας διαστάσεων
+  # Button that undoes all the changes made in the dialog
+  reset: Επαναφορά
+  # Button that removes the part of the image outside the crop area
+  crop: Περικοπή
+  zoom: Ζουμ
+  fit_to_screen: Προσαρμογή στην οθόνη
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: Μετακίνηση
@@ -1414,8 +1807,10 @@ uploading_files_failed: Η μεταφόρτωση απέτυχε.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: Η διαγραφή απέτυχε.
 renaming_asset_failed: Η μετονομασία απέτυχε.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: Η αποθήκευση απέτυχε.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: Δεν ήταν δυνατή η λήψη του αρχείου.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1557,11 +1952,31 @@ content_editor: Επεξεργαστής περιεχομένου
 restore_backup_title: Επαναφορά προσχεδίου
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: Αυτή η καταχώριση έχει ένα αντίγραφο ασφαλείας από τις {$datetime}. Θέλετε να επαναφέρετε το επεξεργασμένο προσχέδιο;
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: Οι ρυθμίσεις του CMS άλλαξαν από τότε που δημιουργήθηκε αυτό το προσχέδιο, επομένως μέρος του περιεχομένου του ενδέχεται να λείπει ή να μην ταιριάζει πλέον στα πεδία. Παρακαλούμε ελέγξτε την καταχώριση πριν την αποθηκεύσετε.
 
 # Draft backup notifications
 draft_backup_saved: Το αντίγραφο ασφαλείας προσχεδίου αποθηκεύτηκε.
 draft_backup_restored: Το αντίγραφο ασφαλείας προσχεδίου επαναφέρθηκε.
 draft_backup_deleted: Το αντίγραφο ασφαλείας προσχεδίου διαγράφηκε.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: Μη αποθηκευμένα προσχέδια
+  saved_entries: Αποθηκευμένες καταχωρίσεις
+  # Title of a draft without one
+  untitled: Χωρίς τίτλο
+  # Badge
+  not_saved: Δεν έχει αποθηκευτεί
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'Τελευταία επεξεργασία: {$datetime}. Αυτό το προσχέδιο διατηρείται μόνο σε αυτόν τον φυλλομετρητή.'
+  # Button and dialog title
+  discard: Απόρριψη προσχεδίου
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: Απόρριψη προσχεδίου “{$name}”
+  # {$name} is the draft’s title
+  confirm_discarding: Είστε βέβαιοι ότι θέλετε να απορρίψετε το προσχέδιο “{$name}”; Θα διαγραφεί από αυτόν τον φυλλομετρητή και δεν μπορεί να ανακτηθεί.
 
 # Editor toolbar actions
 cancel_editing: Ακύρωση επεξεργασίας
@@ -1605,6 +2020,11 @@ switch_locale: Αλλαγή γλώσσας
 locale_content_disabled_short: (απενεργοποιημένο)
 locale_content_error_short: (σφάλμα)
 
+# Field group tabs in the editor
+field_groups: Ομάδες πεδίων
+# Short status indicator appended to field group names
+field_group_error_short: (σφάλμα)
+
 # Pane labels
 edit: Επεξεργασία
 preview: Προεπισκόπηση
@@ -1641,6 +2061,14 @@ field_options: Επιλογές πεδίου
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Μη υποστηριζόμενος τύπος πεδίου: {$name}'
+
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: Η ετικέτα {$tag} στη γραμμή {$line} δεν έχει κλείσει. Αυτό μπορεί να χαλάσει τον ιστότοπό σας.
+  unopened_tag: Η ετικέτα {$tag} στη γραμμή {$line} δεν έχει ετικέτα ανοίγματος. Αυτό μπορεί να χαλάσει τον ιστότοπό σας.
+  split_tag: Η ετικέτα {$tag} στη γραμμή {$line} και η ετικέτα κλεισίματός της δεν βρίσκονται στην ίδια παράγραφο, στοιχείο λίστας ή παράθεση. Τοποθετήστε την καθεμία σε δική της γραμμή, στο ίδιο σημείο. Αυτό μπορεί να χαλάσει τον ιστότοπό σας.
+  unreadable: Η σύνταξη στη γραμμή {$line} δεν μπορεί να διαβαστεί. Αυτό μπορεί να χαλάσει τον ιστότοπό σας.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -1879,10 +2307,116 @@ entry_sidebar:
     fetch_failed: Αποτυχία φόρτωσης ιστορικού.
     no_history: Δεν βρέθηκε ιστορικό.
 
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: Αναθεωρήσεις της καταχώρισης “{$title}”
+    title_untitled: Αναθεωρήσεις
+    # Label of the slider that selects a revision
+    slider_label: Αναθεώρηση
+    from: Από
+    to: Έως
+    previous: Προηγούμενη
+    next: Επόμενη
+    compare_two: Σύγκριση δύο οποιωνδήποτε αναθεωρήσεων
+    current: Τρέχουσα αναθεώρηση
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: Μη αποθηκευμένες αλλαγές
+    unsaved_description: Οι τροποποιήσεις σας που δεν έχουν αποθηκευτεί ακόμη
+    restore: Επαναφορά αυτής της αναθεώρησης
+    restore_from: Επαναφορά της αναθεώρησης “Από”
+    show_unchanged: Εμφάνιση αμετάβλητων πεδίων
+    loading: Φόρτωση αναθεώρησης…
+    fetch_failed: Αποτυχία φόρτωσης της αναθεώρησης.
+    first_revision: Αυτή είναι η πρώτη αναθεώρηση της καταχώρισης.
+    no_changes: Τίποτα δεν άλλαξε στα πεδία.
+    deleted: Η καταχώριση δεν υπάρχει σε αυτή την αναθεώρηση.
+    unparsable: Τα αρχεία αυτής της αναθεώρησης δεν μπορούν να διαβαστούν με τις τρέχουσες ρυθμίσεις, επομένως συγκρίνεται το κείμενό τους.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: Δεν υπάρχουν πλέον στις ρυθμίσεις
+    kept_notice: 'Αυτά τα πεδία προστέθηκαν μετά από αυτή την αναθεώρηση, επομένως η επαναφορά της διατηρεί την τρέχουσα τιμή τους: {$fields}'
+    unconverted_notice: 'Αυτά τα πεδία έχουν αλλάξει τύπο από αυτή την αναθεώρηση, επομένως η επαναφορά της διατηρεί την τρέχουσα τιμή τους: {$fields}'
+    dropped_notice: 'Αυτές οι τιμές δεν ανήκουν πλέον σε κανένα πεδίο, επομένως η επαναφορά της αναθεώρησης τις παραλείπει: {$fields}'
+    confirm_title: Επαναφορά αναθεώρησης
+    confirm_message: Η επαναφορά αυτής της αναθεώρησης αντικαθιστά τις μη αποθηκευμένες αλλαγές που κάνατε στην καταχώριση.
+    restored: Η αναθεώρηση επαναφέρθηκε. Αποθηκεύστε την καταχώριση για να τη διατηρήσετε.
+
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: Backlinks
     no_entries: Καμία καταχώριση δεν αναφέρεται σε αυτήν.
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: Βοηθός AI
+    # aria-label of the list of messages
+    messages: Μηνύματα
+    empty: Ρωτήστε το μοντέλο AI για αυτή την καταχώριση ή ζητήστε του να ελέγξει και να συντάξει περιεχόμενο για εσάς.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: Συνόψισε αυτή την καταχώριση.
+      proofread: Διόρθωσε γλωσσικά αυτή την καταχώριση.
+      title: Πρότεινε έναν καλύτερο τίτλο για αυτή την καταχώριση.
+      description: Γράψε μια σύντομη περιγραφή αυτής της καταχώρισης για τις μηχανές αναζήτησης.
+    message_label: Μήνυμα
+    placeholder: Ρωτήστε για αυτή την καταχώριση
+    send: Αποστολή
+    stop: Διακοπή
+    thinking: Σκέψη…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: Αυτή η καταχώριση
+    entry_context_with_locale: Αυτή η καταχώριση ({$locale})
+    include_entry: Κοινοποίηση αυτής της καταχώρισης στο μοντέλο AI
+    select_model: Επιλογή μοντέλου
+    error: Το μοντέλο AI δεν μπόρεσε να απαντήσει.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: Συνημμένα αρχεία
+      attach: Επισύναψη εικόνων ή αρχείων κειμένου
+      # {$name} is the file name
+      remove: Κατάργηση {$name}
+      reading: Ανάγνωση αρχείων…
+      vision_needed: Το επιλεγμένο μοντέλο AI δεν μπορεί να δει εικόνες. Επιλέξτε άλλο μοντέλο ή καταργήστε τις εικόνες.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: Το {$name} δεν μπορεί να επισυναφθεί, επειδή δεν είναι ούτε εικόνα ούτε αρχείο κειμένου σε UTF-8.
+        too_large: Το {$name} είναι πολύ μεγάλο για να επισυναφθεί.
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            one {{ Το {$name} δεν μπορεί να επισυναφθεί, επειδή ένα μήνυμα μπορεί να έχει μόνο {$count} αρχείο. }}
+            *   {{ Το {$name} δεν μπορεί να επισυναφθεί, επειδή ένα μήνυμα μπορεί να έχει μόνο {$count} αρχεία. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: Προτεινόμενες αλλαγές
+      # Shown while the AI model is writing the changes
+      preparing: Σύνταξη των αλλαγών…
+      apply_all: Εφαρμογή όλων
+      apply: Εφαρμογή
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: Εφαρμογή ούτως ή άλλως
+      undo: Αναίρεση
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: Αναίρεση ούτως ή άλλως
+      applied: Εφαρμόστηκε
+      discarded: Απορρίφθηκε
+      # Captions of the current and new values of a field
+      before: Πριν
+      after: Μετά
+      empty: (Κενό)
+      changed: Αυτό το πεδίο έχει αλλάξει στο μεταξύ.
+      unreadable: Δεν ήταν δυνατή η ανάγνωση ορισμένων προτεινόμενων αλλαγών. Ζητήστε από το μοντέλο AI να τις προτείνει ξανά.
+      problems:
+        not_editable: Αυτό το πεδίο δεν μπορεί να αλλάξει εδώ.
+        invalid_value: Η προτεινόμενη τιμή δεν ταιριάζει σε αυτό το πεδίο.
+        list_changed: Το στοιχείο λίστας στο οποίο βρισκόταν αυτό το πεδίο μετακινήθηκε ή καταργήθηκε.
+        partial: Αυτή η τιμή είναι πολύ μεγάλη για να την έχει δει ολόκληρη το μοντέλο AI, επομένως η εφαρμογή της αλλαγής θα έχανε το υπόλοιπο.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: Εγγραφείτε στο <a {$homeHref}>{$service}</a> και εισαγάγετε εδώ <a {$apiKeyHref}>το κλειδί API σας</a> για να συνομιλείτε με το μοντέλο AI σχετικά με τις καταχωρίσεις σας.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: Εισαγάγετε εδώ το κλειδί API σας για το {$service} για να συνομιλείτε με το μοντέλο AI σχετικά με τις καταχωρίσεις σας.
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -1895,12 +2429,18 @@ entry_sidebar:
 save_progress:
   preparing: 'Προετοιμασία αρχείων: {$done} από {$total}'
   committing: 'Αποθήκευση στο {$service}: {$done} από περίπου {$total} commits'
+  retrying: Ο διακομιστής είναι απασχολημένος. Αναμονή για νέα προσπάθεια…
 
 # Entry save error dialog
 saving_entry:
   error:
     title: Σφάλμα
     description: Παρουσιάστηκε σφάλμα κατά την αποθήκευση της καταχώρισης. Παρακαλούμε δοκιμάστε αργότερα.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: Είστε εκτός σύνδεσης. Οι αλλαγές σας βρίσκονται ακόμη στον επεξεργαστή, επομένως μπορείτε να τις αποθηκεύσετε μόλις συνδεθείτε ξανά στο διαδίκτυο.
+    unreachable: Δεν ήταν δυνατή η σύνδεση με τον διακομιστή. Οι αλλαγές σας βρίσκονται ακόμη στον επεξεργαστή. Ελέγξτε τη σύνδεσή σας στο διαδίκτυο και αποθηκεύστε τις ξανά.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -1999,6 +2539,59 @@ location: Τοποθεσία
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: Χάρτης που δείχνει γεωγραφικό πλάτος {$latitude}, γεωγραφικό μήκος {$longitude}
 
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: Δημιουργία με AI
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: Δημιουργία “{$property}” με AI
+  # Button filling in every property that’s still empty
+  generate_all: Δημιουργία όλων με AI
+  failed: Δεν ήταν δυνατή η ανάλυση της εικόνας.
+  image_unavailable: Δεν ήταν δυνατή η φόρτωση της εικόνας.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: Δεν ήταν δυνατή η δημιουργία του κειμένου.
+
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: Αναφορά δημιουργού
+  source: Πηγή
+  alt: Εναλλακτικό κείμενο
+  edit: Επεξεργασία μεταδεδομένων
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: Διατηρούνται μόνο το κείμενο και οι σύνδεσμοι.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: Εναλλακτικό κείμενο ({$locale})
+  description: Περιγραφή
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: Περιγραφή ({$locale})
+  license: Άδεια χρήσης
+  license_name: Όνομα άδειας χρήσης
+  license_url: URL άδειας χρήσης
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: Σημείο εστίασης
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: Κάντε κλικ στην εικόνα για να ορίσετε το τμήμα που θα παραμένει ορατό όταν περικόπτεται.
+  focal_point_reset: Επαναφορά στο κέντρο
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: '{$x}% από αριστερά, {$y}% από πάνω'
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: Ετικέτες
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: Νέα ετικέτα
+  add_tag: Προσθήκη ετικέτας
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: Εκκαθάριση της αναφοράς δημιουργού, των ετικετών και των άλλων μεταδεδομένων
+
 # ==============================================================================
 # List and Object Field Controls
 # ==============================================================================
@@ -2070,7 +2663,7 @@ list_item_pasted_without_files: |
 select_list_type: Επιλογή τύπου λίστας
 
 # Variable-type mismatch
-unknown_variable_type: Αυτό το στοιχείο δεν μπορεί να εμφανιστεί λόγω άγνωστου τύπου. Ελέγξτε την κονσόλα του προγράμματος περιήγησης για λεπτομέρειες.
+unknown_variable_type: Αυτό το στοιχείο δεν μπορεί να εμφανιστεί λόγω άγνωστου τύπου. Ελέγξτε την κονσόλα του φυλλομετρητή για λεπτομέρειες.
 
 # ==============================================================================
 # Field Widgets
@@ -2139,6 +2732,9 @@ assets_dialog:
       one {{ {$count} φάκελος επιλέχθηκε }}
       *   {{ {$count} φάκελοι επιλέχθηκαν }}
   no_subfolders: Αυτός ο φάκελος δεν έχει υποφακέλους.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: Τα αρχεία που μεταφορτώνονται εδώ αποθηκεύονται στο {$path}.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: Συμπληρώστε τα πεδία από τα οποία εξαρτάται αυτή η τοποθεσία για να περιηγηθείτε και να μεταφορτώσετε τα αρχεία της.
 
@@ -2164,6 +2760,16 @@ assets_dialog:
   enter_url: Εισαγωγή URL
   enter_file_url: 'Εισαγάγετε το URL του αρχείου:'
   enter_image_url: 'Εισαγάγετε το URL της εικόνας:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: Ανάκτηση αν είναι δυνατόν
+  retrieving_url: Ανάκτηση…
+  retrieve_url_error:
+    network: Δεν ήταν δυνατή η ανάκτηση του αρχείου, πιθανότατα επειδή ο διακομιστής του δεν το επιτρέπει. Μπορείτε ακόμη να εισαγάγετε το URL ως έχει ή να κατεβάσετε το αρχείο και να το μεταφορτώσετε.
+    http: Ο διακομιστής επέστρεψε σφάλμα. Ελέγξτε το URL και δοκιμάστε ξανά ή εισαγάγετε το URL ως έχει.
+    image_type: Το URL δεν οδηγεί σε εικόνα.
+    file_type: Το URL οδηγεί σε ιστοσελίδα, όχι σε αρχείο.
+    size: Το αρχείο υπερβαίνει το όριο μεγέθους.
+    timeout: Ο διακομιστής άργησε πολύ να αποκριθεί. Παρακαλούμε δοκιμάστε ξανά αργότερα ή εισαγάγετε το URL ως έχει.
 
   # Large file warning dialog
   large_file:
@@ -2228,6 +2834,57 @@ editor_components:
   link: Σύνδεσμος
   caption: Λεζάντα
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: Πηγή
+  alt: Εναλλακτικό κείμενο
+  title: Τίτλος
+  caption: Λεζάντα
+  description: Περιγραφή
+  credit: Αναφορά δημιουργού
+  width: Πλάτος
+  height: Ύψος
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: Σημείο εστίασης
+  # When the photo was taken
+  created_date: Ημερομηνία δημιουργίας
+  # GPS coordinates of where the photo was taken
+  latitude: Γεωγραφικό πλάτος
+  longitude: Γεωγραφικό μήκος
+  link: Σύνδεσμος
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: Κλάση CSS
+
+# SEO field: labels of the properties
+seo_properties:
+  title: Τίτλος
+  description: Περιγραφή
+  # Image shown when the page is shared on social media
+  image: Εικόνα
+  canonical: Κανονικό URL
+  # Whether to add the `noindex` directive to the page
+  noindex: Απόκρυψη από τις μηχανές αναζήτησης
+  keywords: Λέξεις-κλειδιά
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} από {$min}–{$max} χαρακτήρες'
+  status:
+    empty: Δεν έχει εισαχθεί
+    too_short: Πολύ σύντομο
+    slightly_short: Λίγο σύντομο
+    good: Καλό μήκος
+    slightly_long: Λίγο μεγάλο
+    too_long: Πολύ μεγάλο
+
+# SEO field: preview of a search result
+seo_preview:
+  label: Προεπισκόπηση αποτελέσματος αναζήτησης
+  noindex: Αυτή η σελίδα είναι κρυφή από τις μηχανές αναζήτησης.
+  no_title: Χωρίς τίτλο
+  no_description: Χωρίς περιγραφή
+
 # Key-Value field: column headers and validation
 key_value:
   key: Κλειδί
@@ -2287,6 +2944,10 @@ cloud_storage:
       description: Αφού συνδεθείτε, κάντε πάλι κλικ στο κουμπί Σύνδεση για να συνεχίσετε.
     auth_key_label: API Secret
     open_library: Άνοιγμα Cloudinary
+
+  imagekit:
+    iframe_title: Βιβλιοθήκη μέσων ImageKit
+    open_library: Άνοιγμα ImageKit
 
   uploadcare:
     auth_key_label: API Secret Key
@@ -2351,12 +3012,19 @@ config:
     unsupported_deprecated_backend: Το παρωχημένο backend {$name} <a>δεν υποστηρίζεται</a> στο Sveltia CMS.
     unsupported_custom_backend: Προσαρμοσμένα backends <a>δεν υποστηρίζονται</a> στο Sveltia CMS.
     unsupported_backend_suggestion: Χρησιμοποιήστε ένα από τα <a>υποστηριζόμενα backends</a> αντ’ αυτού.
+    git_gateway_alternative: Αν χρειάζεστε διαχείριση χρηστών, χρησιμοποιήστε το <a>Sveltia CMS Additions</a>.
     missing_repository: Το repository δεν έχει οριστεί.
     invalid_repository: Το ρυθμισμένο repository είναι άκυρο. Πρέπει να είναι σε μορφή «owner/repo».
     # Don’t localize `api_root`
     missing_api_root: Η επιλογή `api_root` δεν έχει οριστεί. Είναι υποχρεωτική για το backend Forgejo.
     invalid_root_dir: Ο αρχικός κατάλογος δεν είναι έγκυρος. Πρέπει να είναι μια διαδρομή μέσα στο repository, χωρίς “..”.
     invalid_root_dir_branch: Ο αρχικός κατάλογος δεν μπορεί να χρησιμοποιηθεί στα ονόματα κλάδων των λειτουργιών δημοσίευσης `editorial_workflow` και `preview`. Κανένα τμήμα της διαδρομής του δεν μπορεί να ξεκινά με τελεία, να τελειώνει σε “.lock” ή να περιέχει κενό διάστημα ή ειδικό χαρακτήρα, όπως άνω και κάτω τελεία ή αστερίσκο.
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: Η επιλογή `private_config` δεν είναι έγκυρη. Πρέπει να είναι η διαδρομή προς ένα αρχείο YAML, TOML ή JSON μέσα στο repository, όπως `.sveltia/config.yml`.
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: Δεν βρέθηκε το ιδιωτικό αρχείο ρυθμίσεων “{$path}”. Ελέγξτε την επιλογή `private_config` και ότι έχετε πρόσβαση στο repository.
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: Δεν ήταν δυνατή η ανάλυση του ιδιωτικού αρχείου ρυθμίσεων “{$path}”.
     path_outside_root_dir: Η διαδρομή “{$path}” οδηγεί έξω από τον αρχικό κατάλογο, όπου το CMS δεν μπορεί να εμφανίσει αρχεία.
     oauth_implicit_flow: Η ρυθμισμένη μέθοδος ταυτοποίησης (implicit flow) δεν υποστηρίζεται στο Sveltia CMS. Χρησιμοποιήστε μια διαφορετική <a>μέθοδο ταυτοποίησης</a>.
     github_pkce_unsupported: Η εξουσιοδότηση PKCE δεν υποστηρίζεται ακόμη λόγω των περιορισμών του GitHub. Χρησιμοποιήστε μια διαφορετική <a>μέθοδο ταυτοποίησης</a>.
@@ -2381,6 +3049,14 @@ config:
     invalid_url_option: Η επιλογή `{$option}` έχει οριστεί σε `{$url}`, αλλά πρέπει να είναι απόλυτο URL που ξεκινά με `https://` ή `http://`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: Η επιλογή `stages` του `publish_mode` πρέπει να ξεκινά με `draft` και να παραθέτει τα στάδια με τη σειρά `draft`, `pending_review`, `pending_publish`, χωρίς επαναλήψεις.
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: Η επιλογή `ai_providers` του παρόχου “{$provider}” έχει το URL `{$url}`, αλλά πρέπει να είναι απόλυτο URL που ξεκινά με `https://` ή `http://`.
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: Το μοντέλο “{$model}” του παρόχου “{$provider}” στην επιλογή `ai_providers` δεν έχει endpoint. Προσθέστε την επιλογή `url` στο μοντέλο ή στον πάροχο.
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: Ένας πάροχος `customendpoint` στην επιλογή `ai_providers` πρέπει να έχει την επιλογή `name`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: Περισσότεροι από ένας πάροχοι στην επιλογή `ai_providers` έχουν το όνομα “{$provider}”. Κάθε πάροχος πρέπει να έχει μοναδικό όνομα.
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: Η επιλογή `i18n.locales` πρέπει να περιέχει τουλάχιστον μία γλώσσα.
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2429,6 +3105,12 @@ config:
     invalid_filter_no_condition: Η επιλογή `filter` πρέπει να έχει την επιλογή `value` ή `pattern` για την αντιστοίχιση καταχωρίσεων.
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: Η επιλογή `{$option}` αναφέρεται στο `{$name}`, αλλά δεν έχει οριστεί τέτοιο πεδίο.
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: Το σύνολο πεδίων “{$name}” συμπεριλαμβάνεται, αλλά δεν έχει οριστεί στην επιλογή `fieldsets`.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'Ένα σύνολο πεδίων δεν μπορεί να συμπεριλαμβάνει τον εαυτό του, άμεσα ή μέσω άλλου: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: Το σύνολο πεδίων “{$fieldset}” δεν μπορεί να συμπεριληφθεί στην επιλογή `types`, επειδή το πεδίο του `{$name}` δεν είναι πεδίο Object με την επιλογή `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: Η επιλογή `thumbnail` αναφέρεται στο `{$name}`, αλλά πρέπει να είναι πεδίο Image ή File, όχι πεδίο `{$widget}`.
     # Don’t localize `inline` or `multiple`
@@ -2477,10 +3159,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: Το όνομα του αρχείου συλλογής `{$name}` είναι άκυρο. Δεν πρέπει να περιέχει ειδικούς χαρακτήρες.
     duplicate_collection_file_name: Τα ονόματα των αρχείων συλλογής πρέπει να είναι μοναδικά, αλλά το `{$name}` χρησιμοποιείται περισσότερες από μία φορές.
-    # Don’t localize `fields`
-    collection_no_fields: Η συλλογή πρέπει να έχει την επιλογή `fields` ορισμένη με τουλάχιστον ένα πεδίο.
-    # Don’t localize `fields`
-    collection_file_no_fields: Το αρχείο συλλογής πρέπει να έχει την επιλογή `fields` ορισμένη με τουλάχιστον ένα πεδίο.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: Η συλλογή πρέπει να έχει την επιλογή `fields` ή `field_groups` ορισμένη με τουλάχιστον ένα πεδίο.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: Το αρχείο συλλογής πρέπει να έχει την επιλογή `fields` ή `field_groups` ορισμένη με τουλάχιστον ένα πεδίο.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: Οι επιλογές `fields` και `field_groups` δεν μπορούν να χρησιμοποιηθούν μαζί. Η επιλογή `field_groups` αγνοείται.
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: Η ομάδα πεδίων {$count} πρέπει να έχει την επιλογή `name` ορισμένη ως μη κενό string.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: Το όνομα ομάδας πεδίων `{$name}` δεν είναι έγκυρο. Δεν πρέπει να περιέχει ειδικούς χαρακτήρες.
+    duplicate_field_group_name: Τα ονόματα των ομάδων πεδίων πρέπει να είναι μοναδικά, αλλά το `{$name}` χρησιμοποιείται περισσότερες από μία φορές.
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: Η επιλογή `i18n` πρέπει να είναι ορισμένη για τη συλλογή εάν χρησιμοποιείται το placeholder `locale` στη διαδρομή `folder`.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2511,6 +3200,14 @@ config:
     invalid_timezone: 'Άκυρη ζώνη ώρας: {$timeZone}. Πρέπει να είναι ένας έγκυρος αναγνωριστικός κωδικός IANA, όπως `Europe/Athens`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: Η παρωχημένη επιλογή `{$prop}` δεν υποστηρίζεται στο Sveltia CMS. Χρησιμοποιήστε την επιλογή `{$newProp}` αντ’ αυτού.
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: 'Η επιλογή backend `automatic_deployments` καταργήθηκε στο Sveltia CMS 5.0. Χρησιμοποιήστε αντ’ αυτής την επιλογή `skip_ci`. Το `automatic_deployments: false` ισοδυναμεί με `skip_ci: true` και το `automatic_deployments: true` ισοδυναμεί με `skip_ci: false`.'
+    removed_save_all_locales: 'Η επιλογή i18n `save_all_locales` καταργήθηκε στο Sveltia CMS 5.0. Χρησιμοποιήστε αντ’ αυτής την επιλογή `initial_locales`. Το `save_all_locales: false` ισοδυναμεί με `initial_locales: all`.'
+    removed_omit_default_locale_from_filename: Η επιλογή i18n `omit_default_locale_from_filename` καταργήθηκε στο Sveltia CMS 5.0. Χρησιμοποιήστε αντ’ αυτής την επιλογή `omit_default_locale_from_file_path`.
+    removed_multiple_folders_i18n_root: Η δομή i18n `multiple_folders_i18n_root` καταργήθηκε στο Sveltia CMS 5.0. Χρησιμοποιήστε αντ’ αυτής τη δομή `multiple_root_folders`, η οποία έχει την ίδια δομή αρχείων.
+    removed_slug_editor_tag: "Οι ετικέτες προτύπου slug `\\{\\{fields._slug\\}\\}` και `\\{\\{fields._slug | localize\\}\\}` καταργήθηκαν στο Sveltia CMS 5.0. Χρησιμοποιήστε αντ’ αυτών τις επιλογές slug `editable` και `i18n`. Το `slug: '\\{\\{fields._slug\\}\\}'` ισοδυναμεί με `slug: \\{ editable: true \\}` και το `slug: '\\{\\{fields._slug | localize\\}\\}'` ισοδυναμεί με `slug: \\{ editable: true, i18n: true \\}`."
+    removed_slug_length: Η επιλογή συλλογής `slug_length` καταργήθηκε στο Sveltia CMS 5.0. Χρησιμοποιήστε αντ’ αυτής την επιλογή `maxlength` στις καθολικές επιλογές `slug`.
+    removed_yaml_quote: 'Η επιλογή συλλογής `yaml_quote` καταργήθηκε στο Sveltia CMS 5.0. Χρησιμοποιήστε αντ’ αυτής την επιλογή `quote` στις καθολικές επιλογές `output.yaml`. Το `yaml_quote: true` ισοδυναμεί με `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Η επιλογή `allow_multiple` δεν υποστηρίζεται στο Sveltia CMS. Χρησιμοποιήστε την επιλογή `multiple`, η οποία έχει ως προεπιλογή το `false`.
     # Don’t localize `field`, `fields`, and `types`
@@ -2581,6 +3278,20 @@ config:
     number_field_default_not_number: Η επιλογή `default` του πεδίου Number έχει οριστεί σε `{$value}`, αλλά πρέπει να είναι αριθμός, επειδή η επιλογή `value_type` είναι `{$valueType}`.
     # Don’t localize `fields` and `types`
     object_field_no_subfields: Η επιλογή `fields` ή `types` του πεδίου Object πρέπει να έχει τουλάχιστον ένα στοιχείο.
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: Η επιλογή `{$option}` έχει ένα στοιχείο με όνομα `{$name}`, το οποίο δεν είναι ιδιότητα εικόνας. Προσθέστε την επιλογή `property` στο στοιχείο για να δηλώσετε ποια ιδιότητα περιέχει.
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: Η επιλογή `{$option}` δεν πρέπει να έχει την ιδιότητα `{$name}` περισσότερες από μία φορές.
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: Η επιλογή `{$option}` πρέπει να περιλαμβάνει την ιδιότητα `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: Η επιλογή `fields` έχει ένα στοιχείο με όνομα `{$name}`, το οποίο δεν είναι ιδιότητα SEO. Προσθέστε στο στοιχείο την επιλογή `property` για να δηλώσετε ποια ιδιότητα περιέχει ή την επιλογή `widget` για να γίνει κανονικό πεδίο.
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: Η επιλογή `fields` δεν πρέπει να έχει την ιδιότητα `{$name}` περισσότερες από μία φορές.
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: Η επιλογή `length` της ιδιότητας `{$name}` πρέπει να είναι λίστα με τον ελάχιστο και τον μέγιστο αριθμό χαρακτήρων, όπως `[50, 60]`.
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: Η επιλογή `use_ai` δεν είναι διαθέσιμη για την ιδιότητα `{$name}`. Χρησιμοποιήστε την με το `title` ή το `description`.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Η συλλογή αναφοράς `{$collection}` είναι άκυρη ή δεν έχει οριστεί.
     relation_field_invalid_collection_file: Το αρχείο αναφοράς `{$file}` είναι άκυρο ή δεν έχει οριστεί.
@@ -2632,14 +3343,30 @@ config:
     oauth_no_app_id: Το OAuth application ID δεν έχει οριστεί. Οι χρήστες πρέπει να παρέχουν διακριτικό πρόσβασης για να συνδεθούν.
     # Don’t localize `prefix`
     site_library_prefix_template: Η επιλογή `prefix` μιας βιβλιοθήκης πολυμέσων περιέχει ετικέτες προτύπου, οι οποίες υποστηρίζονται μόνο σε επίπεδο πεδίου, καθώς στο ανώτερο επίπεδο δεν υπάρχει καταχώριση από την οποία να συμπληρωθούν.
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: Η επιλογή `folders` της προεπιλεγμένης βιβλιοθήκης μέσων είναι κενή λίστα, επομένως δεν προσφέρεται κανένας φάκελος του repository. Για να απενεργοποιήσετε την αποθήκευση στο repository, ορίστε αντ’ αυτού το `default` σε `false`.
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: Η επιλογή `folders` της προεπιλεγμένης βιβλιοθήκης μέσων περιέχει έναν άγνωστο φάκελο `{$key}`. Πρέπει να είναι `field`, `entry`, `file`, `collection`, `global` ή `assets:` ακολουθούμενο από το όνομα μιας συλλογής πόρων.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Η επιλογή `{$prop}` δεν υποστηρίζεται στο Sveltia CMS και θα αγνοηθεί.
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: Η επιλογή `{$option}` έχει οριστεί σε `{$value}`, το οποίο δεν μπορεί να χρησιμοποιηθεί, επομένως χρησιμοποιείται η προεπιλογή.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Η επιλογή `stages` του `publish_mode` ισχύει μόνο για τη λειτουργία δημοσίευσης `editorial_workflow`, επομένως αγνοείται με το `{$type}`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: Η επιλογή `apiKey` του παρόχου “{$provider}” στην επιλογή `ai_providers` περιέχει ένα κλειδί, το οποίο μπορεί να δει όποιος μπορεί να διαβάσει τις ρυθμίσεις. Αγνοείται. Γράψτε το ως μεταβλητή εισόδου, όπως `$\{input:apiKey\}`, και εισαγάγετε το κλειδί στις ρυθμίσεις AI.
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: Ο πάροχος “{$provider}” στην επιλογή `ai_providers` δεν έχει `models`, επομένως αγνοείται.
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: Οι επιλογές `url`, `apiType`, `reasoningEffortFormat` και `requestHeaders` του ενσωματωμένου παρόχου `{$vendor}` και των μοντέλων του στην επιλογή `ai_providers` αγνοούνται, επομένως τα αιτήματά του αποστέλλονται στο API του ίδιου του παρόχου. Χρησιμοποιήστε έναν πάροχο `customendpoint` για άλλο endpoint, όπως έναν proxy.
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: Το `pattern` αυτού του ενσωματωμένου (inline) στοιχείου έχει τη σημαία `m` ή `s` ή αντιστοιχεί σε αλλαγές γραμμής, αλλά ένα inline στοιχείο αντιστοιχίζεται μόνο μέσα σε μια παράγραφο.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Το στοιχείο `{$name}` της επιλογής `{$option}` αγνοείται, καθώς ένα πεδίο με `multiline: false` μπορεί να περιέχει μόνο ενσωματωμένο (inline) περιεχόμενο.'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: Η επιλογή `use_ai` δεν είναι διαθέσιμη για την ιδιότητα `{$name}`. Χρησιμοποιήστε την με το `alt`, το `description` ή το `focus`.
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: Οι επιλογές `linked_images` και `captioned_images` αγνοούνται, επειδή έχει οριστεί η επιλογή `image_fields`. Προσθέστε αντ’ αυτού τα `link` και `caption` σε αυτήν.
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: Είναι ορισμένες ταυτόχρονα η επιλογή `picker_utc` και οι νεότερες επιλογές ζώνης ώρας (`input_timezone` ή `output_utc`). Οι νέες επιλογές έχουν προτεραιότητα. Σκεφτείτε να αφαιρέσετε το `picker_utc` από τις ρυθμίσεις σας.
     # Don’t localize `localize_format` and `format`
@@ -2683,9 +3410,156 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 'Δείτε τις σημειώσεις συμβατότητας για λεπτομέρειες: {$link}'
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 'Δείτε τον οδηγό μετάβασης για λεπτομέρειες: {$link}'
 
   # Console tip shown after config load
   schema_tip: Για καλύτερη εμπειρία ανάπτυξης (Dx), μπορείτε να επικυρώσετε το αρχείο ρυθμίσεών σας έναντι του JSON σχήματος του Sveltia CMS. Δείτε το {$link} για λεπτομέρειες.
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: Οι ρυθμίσεις δεν μπορούν να υποστούν επεξεργασία εδώ, επειδή μέρος τους παρέχεται με τη μέθοδο `CMS.init()`.
+    multiple_files: Οι ρυθμίσεις δεν μπορούν να υποστούν επεξεργασία εδώ, επειδή φορτώνονται από περισσότερα από ένα αρχεία.
+    private_config: Οι ρυθμίσεις δεν μπορούν να υποστούν επεξεργασία εδώ, επειδή μέρος τους βρίσκεται σε ιδιωτικό αρχείο ρυθμίσεων.
+    no_file_access: Οι ρυθμίσεις δεν μπορούν να υποστούν επεξεργασία με αυτό το backend.
+    read_only: Δεν μπορείτε να επεξεργαστείτε τις ρυθμίσεις, επειδή δεν μπορείτε να κάνετε αλλαγές στο repository.
+  # Finding the configuration file in the repository
+  locating: Αναζήτηση του αρχείου ρυθμίσεων στο repository…
+  # {$url} is the URL the configuration file is served at
+  not_found: Το αρχείο ρυθμίσεων που εξυπηρετείται στο {$url} δεν βρέθηκε στο repository. Εισαγάγετε τη διαδρομή του για να το επεξεργαστείτε.
+  # {$path} is the path entered by the user
+  path_not_found: Δεν υπάρχει αρχείο στη διαδρομή {$path}.
+  file_path: Διαδρομή αρχείου
+  open_file: Άνοιγμα
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: Το “{$path}” χρησιμοποιεί YAML aliases, τα οποία δεν μπορούν να διατηρηθούν όταν αποθηκεύεται εδώ. Επεξεργαστείτε το αρχείο σε έναν επεξεργαστή κειμένου.
+  invalid: Το “{$path}” δεν μπορεί να διαβαστεί ως αρχείο ρυθμίσεων. Διορθώστε πρώτα το αρχείο σε έναν επεξεργαστή κειμένου.
+  load_failed: Δεν ήταν δυνατό το άνοιγμα του “{$path}”. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.
+  mismatch_git: Το “{$path}” διαφέρει από τις ρυθμίσεις που εξυπηρετεί ο ιστότοπος, ίσως επειδή μια αλλαγή δεν έχει αναπτυχθεί ακόμη. Οι αλλαγές που κάνετε εδώ αποθηκεύονται πάνω στην έκδοση του repository.
+  mismatch_local: Το “{$path}” διαφέρει από τις ρυθμίσεις που εξυπηρετεί ο ιστότοπος. Βεβαιωθείτε ότι είναι το σωστό αρχείο πριν το επεξεργαστείτε.
+  editing_file: Επεξεργασία του “{$path}”
+  # Tabs of the editor
+  global_settings: Καθολικές ρυθμίσεις
+  collections: Συλλογές
+  singletons: Singletons
+  # Backend tab
+  backend: Backend
+  backend_warning: Αυτές οι επιλογές ορίζουν στο CMS ποιο repository να χρησιμοποιεί και πώς να γίνεται η σύνδεση. Ένα λάθος μπορεί να εμποδίσει όλους να συνδεθούν ή να στείλει τη σύνδεσή τους σε άλλον ιστότοπο, επομένως αλλάξτε τις μόνο αν γνωρίζετε τι κάνουν. Σε ένα Git backend, μια διαμόρφωση με αλλαγμένες επιλογές backend χρησιμοποιείται μόνο αφού την εξυπηρετήσει ο ιστότοπος, μαζί με κάθε άλλη αλλαγή που αποθηκεύτηκε με αυτήν.
+  edit_backend: Επεξεργασία επιλογών backend
+  edit_backend_confirm: Η αλλαγή των επιλογών backend μπορεί να εμποδίσει όλους, ακόμη κι εσάς, να συνδεθούν στο CMS. Να γίνει επεξεργασία ούτως ή άλλως;
+  # Kinds of items in the collection lists
+  entry_collection: Συλλογή καταχωρίσεων
+  file_collection: Συλλογή αρχείων
+  singleton: Singleton
+  divider: Διαχωριστικό
+  # Label of a collection list item without a name
+  unnamed: Χωρίς όνομα
+  add_item: Προσθήκη
+  # Choice that leaves an option out, so its default applies
+  default: Προεπιλογή
+  one_per_line: Μία τιμή ανά γραμμή
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: Προσαρμοσμένο
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: Κείμενο
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: Λίστα
+  no_options: Δεν υπάρχει τίποτα προς επεξεργασία εδώ.
+  no_schema: Οι επιλογές δεν μπορούν να υποστούν επεξεργασία, επειδή αυτή η έκδοση (build) του CMS δεν περιλαμβάνει το σχήμα ρυθμίσεων.
+  # Tabs of a collection or singleton
+  settings: Ρυθμίσεις
+  fields: Πεδία
+  files: Αρχεία
+  add_file: Προσθήκη αρχείου
+  # Field tree
+  add_field: Προσθήκη πεδίου
+  add_subfield: Προσθήκη υποπεδίου
+  # A variable type of a List or Object field
+  add_type: Προσθήκη τύπου μεταβλητής
+  field_type: Τύπος πεδίου
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: Τεκμηρίωση για τον τύπο πεδίου “{$type}”
+  no_fields: Δεν υπάρχουν πεδία.
+  # Field groups, shown as tabs in the entry editor
+  field_group: Ομάδα πεδίων
+  add_field_group: Προσθήκη ομάδας πεδίων
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: Ομαδοποίηση πεδίων
+  # Button submitting the dialog of the action above
+  group: Ομαδοποίηση
+  ungroup_fields: Κατάργηση ομαδοποίησης πεδίων
+  ungroup_fields_confirm: Να βγουν τα πεδία από τις ομάδες τους; Οι ομάδες και οι επιλογές τους θα καταργηθούν.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: Διαγραφή της ομάδας “{$name}” και των πεδίων της; Οι τιμές που έχουν εισαχθεί σε αυτά διατηρούνται στα αρχεία περιεχομένου.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: Σύνολο πεδίων
+  fieldset_description: Τα πεδία αυτού του συνόλου πεδίων ορίζονται στην καρτέλα Σύνολα πεδίων. Οι αλλαγές σε αυτά ισχύουν παντού όπου συμπεριλαμβάνεται το σύνολο.
+  fieldset_missing: Αυτό το σύνολο πεδίων δεν έχει οριστεί.
+  edit_fieldset: Επεξεργασία συνόλου πεδίων
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: Για να επεξεργαστείτε αυτό το στοιχείο, επιλέξτε το στη λίστα πεδίων.
+  # Fieldsets tab
+  fieldsets: Σύνολα πεδίων
+  fieldsets_description: Ένα σύνολο πεδίων είναι μια ομάδα πεδίων που μπορεί να συμπεριληφθεί σε οποιαδήποτε συλλογή ή αρχείο ή σε ένα πεδίο List, Object ή SEO.
+  no_fieldsets: Δεν υπάρχουν σύνολα πεδίων.
+  add_fieldset: Προσθήκη συνόλου πεδίων
+  rename_fieldset: Μετονομασία συνόλου πεδίων
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: Διαγραφή του “{$name}”;
+  delete_used_fieldset_confirm: Διαγραφή του “{$name}”; Τα πεδία του θα αντιγραφούν στα σημεία όπου συμπεριλαμβάνεται.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: Τι να προστεθεί
+  new_field: Νέο πεδίο
+  new_type: Νέος τύπος μεταβλητής
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: Εξαγωγή σε σύνολο πεδίων
+  extract: Εξαγωγή
+  fields_to_extract: Πεδία προς εξαγωγή
+  fields_to_extract_error: Επιλέξτε τουλάχιστον ένα πεδίο.
+  # {$name} is the collection or singleton name
+  delete_confirm: Διαγραφή του “{$name}”; Τα αρχεία περιεχομένου του διατηρούνται στο repository.
+  delete_divider_confirm: Διαγραφή αυτού του διαχωριστικού;
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: Διαγραφή του “{$name}”; Οι τιμές που έχουν εισαχθεί σε αυτό διατηρούνται στα αρχεία περιεχομένου.
+  # {$name} is the file label or name
+  delete_file_confirm: Διαγραφή του “{$name}”; Το αρχείο περιεχομένου του διατηρείται στο repository.
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: Προσθήκη συλλογής καταχωρίσεων
+    file: Προσθήκη συλλογής αρχείων
+    singleton: Προσθήκη singleton
+    collection_file: Προσθήκη αρχείου
+  name: Όνομα
+  label: Ετικέτα
+  folder: Φάκελος
+  file: Αρχείο
+  name_error:
+    empty: Εισαγάγετε ένα όνομα.
+    invalid: Χρησιμοποιήστε μόνο γράμματα, αριθμούς, παύλες και κάτω παύλες.
+    invalid_field: Μη χρησιμοποιείτε κενά, τελείες, αστερίσκους, άνω και κάτω τελείες ή γωνιακές αγκύλες.
+    taken: Αυτό το όνομα χρησιμοποιείται ήδη.
+  path_error: Εισαγάγετε μια διαδρομή σχετική με τον αρχικό φάκελο του έργου.
+  # Saving
+  errors: Οι ρυθμίσεις δεν μπορούν να αποθηκευτούν, επειδή περιέχουν σφάλματα.
+  comments_warning: Το “{$path}” έχει σχόλια, τα οποία θα χαθούν όταν αποθηκευτεί. Να γίνει αποθήκευση ούτως ή άλλως;
+  saving: Αποθήκευση των ρυθμίσεων…
+  conflict: Το αρχείο ρυθμίσεων άλλαξε στο repository από τότε που το ανοίξατε. Επαναφορτώστε το CMS για να επεξεργαστείτε την πιο πρόσφατη έκδοση.
+  save_failed: Δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων.
+  discard_confirm: Απόρριψη των αλλαγών που έγιναν στις ρυθμίσεις;
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: Οι αλλαγές που κάνατε νωρίτερα και δεν έχετε αποθηκεύσει ακόμη επαναφέρθηκαν.
+  # Infobars shown after saving to a Git repository
+  pending: Οι αλλαγές που κάνατε στις ρυθμίσεις του CMS χρησιμοποιούνται σε αυτόν τον φυλλομετρητή μέχρι να αναπτυχθούν στον ιστότοπο.
+  discarded: Οι ρυθμίσεις του CMS άλλαξαν αλλού πριν αναπτυχθούν οι αλλαγές σας, επομένως οι αλλαγές σας δεν χρησιμοποιούνται πλέον.
+  failed: Οι αλλαγές που κάνατε στις ρυθμίσεις του CMS περιέχουν σφάλματα, επομένως δεν χρησιμοποιούνται πλέον. Διορθώστε το αρχείο ρυθμίσεων στο repository.
+  waiting: Οι αλλαγές που κάνατε στις ρυθμίσεις του CMS περιλαμβάνουν τις επιλογές backend, επομένως θα χρησιμοποιηθούν αφού αναπτυχθούν στον ιστότοπο.
 
 # ==============================================================================
 # Local Workflow
@@ -2983,6 +3857,16 @@ prefs:
         switch_label: Κλείσιμο του επεξεργαστή μετά την αποθήκευση ενός προσχεδίου
       close_with_escape:
         switch_label: Κλείσιμο του επεξεργαστή με το πλήκτρο Escape
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: Προεπιλεγμένο μοντέλο για SEO
+      hint: Το μοντέλο AI που γράφει τον τίτλο και την περιγραφή ενός πεδίου SEO από τον τίτλο και το κυρίως κείμενο της καταχώρισης όταν κάνετε κλικ σε ένα κουμπί Δημιουργία.
+      select_model: Επιλογή μοντέλου
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Εγγραφείτε στο <a {$homeHref}>{$service}</a> και εισαγάγετε εδώ <a {$apiKeyHref}>το κλειδί API σας</a> για να δημιουργείτε τον τίτλο και την περιγραφή ενός πεδίου SEO.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Εισαγάγετε εδώ το κλειδί API σας για το {$service} για να δημιουργείτε τον τίτλο και την περιγραφή ενός πεδίου SEO.
 
   # Internationalization panel
   i18n:
@@ -3000,10 +3884,24 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Εγγραφείτε στο <a {$homeHref}>{$service}</a> και εισαγάγετε <a {$apiKeyHref}>το κλειδί API σας</a> εδώ για να ενεργοποιήσετε τη γρήγορη μετάφραση πεδίων κειμένου.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Εισαγάγετε εδώ το κλειδί API σας για το {$service} για να ενεργοποιήσετε τη γρήγορη μετάφραση πεδίων κειμένου.
+      # {$service} is the AI service name
+      no_api_key: Το {$service} δεν απαιτεί κλειδί API.
 
-  # Media panel
-  media:
-    title: Μέσα
+  # Assets panel
+  assets:
+    title: Πόροι
+    # Picker of the AI model used for images
+    vision:
+      title: Προεπιλεγμένο μοντέλο για εικόνες
+      hint: Το μοντέλο AI που γράφει εναλλακτικό κείμενο και περιγραφές, προτείνει ετικέτες και βρίσκει το σημείο εστίασης μιας εικόνας όταν κάνετε κλικ σε ένα κουμπί Δημιουργία.
+      select_model: Επιλογή μοντέλου
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Εγγραφείτε στο <a {$homeHref}>{$service}</a> και εισαγάγετε εδώ <a {$apiKeyHref}>το κλειδί API σας</a> για να δημιουργείτε κείμενο, ετικέτες και σημεία εστίασης από τις εικόνες σας.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Εισαγάγετε εδώ το κλειδί API σας για το {$service} για να δημιουργείτε κείμενο, ετικέτες και σημεία εστίασης από τις εικόνες σας.
     stock_photos:
       api_keys:
         title: Κλειδιά API υπηρεσιών φωτογραφιών stock
@@ -3087,7 +3985,7 @@ prefs:
         removed: Το URL του Hook αφαιρέθηκε.
       # Authorization header input
       auth:
-        field_label: Κεφαλίδα εξουσιοδότησης (π.χ. Bearer <token>) (προαιρετικό)
+        field_label: Κεφαλίδα εξουσιοδότησης (π.χ. Bearer <token>) (προαιρετική)
         saved: Η κεφαλίδα εξουσιοδότησης αποθηκεύτηκε.
         removed: Η κεφαλίδα εξουσιοδότησης αφαιρέθηκε.
 

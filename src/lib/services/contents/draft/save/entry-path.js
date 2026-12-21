@@ -15,6 +15,7 @@ import {
   getChosenDirPath,
   getEntryDateTimeParts,
   getRandomValues,
+  getSlugs,
 } from '$lib/services/contents/draft/slugs';
 import { resolveFileConfig } from '$lib/services/contents/file/config';
 import { getLocalePath } from '$lib/services/contents/i18n';
@@ -226,4 +227,17 @@ export const createEntryPath = ({ draft, locale, slug }) => {
 
   // Remove unnecessary slashes in case `basePath` is empty
   return createPath(pathString.split('/'));
+};
+
+/**
+ * Get the slug and file path the entry being edited would be saved with now in the given locale.
+ * @param {EntryDraft} draft Entry draft.
+ * @param {InternalLocaleCode} locale Locale code.
+ * @returns {{ slug: string, path: string }} Slug and file path.
+ */
+export const getDraftEntryLocation = (draft, locale) => {
+  const { defaultLocaleSlug, localizedSlugs } = getSlugs({ draft });
+  const slug = localizedSlugs?.[locale] ?? defaultLocaleSlug;
+
+  return { slug, path: createEntryPath({ draft, locale, slug }) };
 };

@@ -311,6 +311,14 @@ export const isValueEmpty = (value) =>
   (isPlainObject(value) && !Object.keys(value).length);
 
 /**
+ * Check whether a value is a promise, or any other object with a `then` method, such as what a
+ * function given by the user returns if it’s async by mistake.
+ * @param {any} value Value to check.
+ * @returns {value is PromiseLike<any>} Result.
+ */
+export const isThenable = (value) => typeof value?.then === 'function';
+
+/**
  * Add one to the count kept in a `Map` under the given key, starting from zero.
  * @template K
  * @param {Map<K, number>} counts Counts by key.

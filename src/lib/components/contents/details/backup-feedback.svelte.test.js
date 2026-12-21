@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { backupToastState, restoreDialogState } from '$lib/services/contents/draft/backup';
@@ -37,6 +37,21 @@ describe('BackupFeedback', () => {
     await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith(true));
   });
 
+  test('warns that the configuration has changed since', async () => {
+    await render(BackupFeedback);
+
+    const dialog = page.getByRole('alertdialog', { name: 'Restore Draft' });
+    const warning = dialog.getByRole('alert');
+
+    restoreDialogState.current = { show: true, timestamp: new Date(), outdated: true };
+    await expect
+      .element(warning)
+      .toMatchTextContent(/The CMS configuration has changed since this draft was made/);
+
+    restoreDialogState.current = { show: true, timestamp: new Date(), outdated: false };
+    await expect.element(warning).not.toBeInTheDocument();
+  });
+
   test('shows the date of an older backup, and can discard it', async () => {
     const resolve = vi.fn();
     const timestamp = new Date(Date.UTC(new Date().getUTCFullYear() - 1, 0, 15, 10, 30));
@@ -54,6 +69,15 @@ describe('BackupFeedback', () => {
         `Restore Draft This entry has a backup from \u2068${datetime}\u2069. ` +
           'Do you want to restore the edited draft? Restore Discard',
       );
+
+    // Escape doesn’t count as Discard
+    /** @type {HTMLElement} */ (dialog.getByRole('button', { name: 'Discard' }).element()).focus();
+    await userEvent.keyboard('{Escape}');
+    await new Promise((done) => {
+      setTimeout(done, 500);
+    });
+    expect(resolve).not.toHaveBeenCalled();
+    await expect.element(dialog).toBeVisible();
 
     await dialog.getByRole('button', { name: 'Discard' }).click();
     await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith(false));

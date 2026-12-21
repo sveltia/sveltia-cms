@@ -8,6 +8,7 @@ import {
   hasIndexLikeChildKey,
   incrementCount,
   isPlainObject,
+  isThenable,
   isValueEmpty,
   mapValuesDeep,
   unescapeKeySegment,
@@ -485,6 +486,21 @@ describe('mapValuesDeep()', () => {
 
     expect(result.date).toBe(date);
     expect(result.nested).toEqual({ n: 2 });
+  });
+});
+
+describe('isThenable()', () => {
+  test('accepts a promise and any other object with a `then` method', () => {
+    expect(isThenable(Promise.resolve())).toBe(true);
+    // oxlint-disable-next-line unicorn/no-thenable -- the method is what’s being checked
+    expect(isThenable(Object.fromEntries([['then', String]]))).toBe(true);
+  });
+
+  test('rejects any other value', () => {
+    // oxlint-disable-next-line unicorn/no-thenable -- the property is what’s being checked
+    const values = [undefined, null, '', 'then', 0, {}, [], Object.fromEntries([['then', true]])];
+
+    expect(values.filter(isThenable)).toEqual([]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import {
@@ -9,6 +9,7 @@ import {
 import { env } from '$lib/services/user/env.svelte';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { updateWorkflowStatus } from '$lib/services/workflow/operations';
+import { isUnscheduledByMove } from '$lib/services/workflow/schedule';
 import { canMoveToStatus } from '$lib/services/workflow/validate';
 import { initTestConfig } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
@@ -21,6 +22,7 @@ vi.mock('$lib/services/workflow/operations', async (importOriginal) => ({
   updateWorkflowStatus: vi.fn(),
 }));
 vi.mock('$lib/services/workflow/validate', () => ({ canMoveToStatus: vi.fn(() => true) }));
+vi.mock('$lib/services/workflow/schedule', () => ({ isUnscheduledByMove: vi.fn(() => false) }));
 
 const entry = /** @type {any} */ ({
   id: 'posts/hello',
@@ -65,6 +67,68 @@ describe('EntryStatusMenu', () => {
     await vi.waitFor(() =>
       expect(updateWorkflowStatus).toHaveBeenCalledWith(entry, 'pending_review'),
     );
+  });
+
+  test('asks before taking back an entry scheduled to be published', async () => {
+    const readyEntry = { ...entry, workflow: { ...entry.workflow, status: 'pending_publish' } };
+
+    vi.mocked(updateWorkflowStatus).mockResolvedValue(readyEntry);
+    vi.mocked(isUnscheduledByMove).mockReturnValue(true);
+
+    try {
+      await renderWithDraft(EntryStatusMenu, {
+        draft: createMockDraft(),
+        props: { entry: readyEntry },
+      });
+
+      const button = page.getByRole('button', { name: 'Status: \u2068Ready\u2069' });
+
+      // Called off: nothing changes, and the stage can be picked again
+      await button.click();
+      await page.getByRole('menuitemradio', { name: 'Draft' }).click();
+
+      let dialog = page.getByRole('alertdialog', { name: 'Unschedule and Move' });
+
+      await expect
+        .element(dialog)
+        .toMatchTextContent(/Moving it to \u2068Draft\u2069 unschedules it\./);
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect.element(dialog).not.toBeInTheDocument();
+      expect(isUnscheduledByMove).toHaveBeenCalledWith(readyEntry, 'draft');
+      expect(updateWorkflowStatus).not.toHaveBeenCalled();
+
+      await button.click();
+      await expect
+        .element(page.getByRole('menuitemradio', { name: 'Ready' }))
+        .toHaveAttribute('aria-checked', 'true');
+
+      // Dismissed with Escape: the same stage can be picked again
+      await page.getByRole('menuitemradio', { name: 'Draft' }).click();
+      await expect.element(dialog).toBeVisible();
+      await userEvent.keyboard('{Escape}');
+      await expect.element(dialog).not.toBeInTheDocument();
+      await button.click();
+      await expect
+        .element(page.getByRole('menuitemradio', { name: 'Ready' }))
+        .toHaveAttribute('aria-checked', 'true');
+      await page.getByRole('menuitemradio', { name: 'Draft' }).click();
+      await expect.element(dialog).toBeVisible();
+      await userEvent.keyboard('{Escape}');
+      await expect.element(dialog).not.toBeInTheDocument();
+      expect(updateWorkflowStatus).not.toHaveBeenCalled();
+
+      await button.click();
+      await page.getByRole('menuitemradio', { name: 'In Review' }).click();
+
+      dialog = page.getByRole('alertdialog', { name: 'Unschedule and Move' });
+      await dialog.getByRole('button', { name: 'Move and Unschedule' }).click();
+
+      await vi.waitFor(() =>
+        expect(updateWorkflowStatus).toHaveBeenCalledWith(readyEntry, 'pending_review'),
+      );
+    } finally {
+      vi.mocked(isUnscheduledByMove).mockReturnValue(false);
+    }
   });
 
   test('shows the status alone on a small screen', async () => {

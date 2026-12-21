@@ -2,13 +2,18 @@
   @component
   The fields of a collection, collection file or singleton, as a tree in which fields and the
   variable types of List and Object fields can be added, reordered and deleted, along with the
-  settings of the one selected. Deleting a field leaves its values in the content files.
+  settings of the one selected. A fieldset can be included instead of a field, and fields can be
+  moved to a new fieldset. The fields of a collection, collection file or singleton can be put in
+  field groups, which are the top level of the tree then. Deleting a field leaves its values in the
+  content files.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Button, Icon, Option, Select, Tree } from '@sveltia/ui';
+  import { Button, ConfirmationDialog, Icon, Option, Select, Tree } from '@sveltia/ui';
 
   import AddFieldDialog from '$lib/components/admin/config-editor/add-field-dialog.svelte';
+  import AddItemDialog from '$lib/components/admin/config-editor/add-item-dialog.svelte';
+  import ExtractFieldsetDialog from '$lib/components/admin/config-editor/extract-fieldset-dialog.svelte';
   import FieldTreeItem from '$lib/components/admin/config-editor/field-tree-item.svelte';
   import ListToolbar from '$lib/components/admin/config-editor/list-toolbar.svelte';
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
@@ -16,11 +21,22 @@
   import { createListDrag } from '$lib/services/config/editor/drag.svelte';
   import {
     addField,
-    FIELD_TREE_OPTIONS,
+    addFieldGroup,
+    checkNewFieldGroupName,
     findFieldLocation,
     getChildListKey,
-    getFieldChildren,
+    getFieldGroupItems,
+    getFieldGroupOfField,
+    getFieldListItems,
+    getFieldTreeOptions,
+    getTopFieldList,
+    getTopFieldNodes,
+    getTopFields,
+    groupFields,
+    hasFieldGroups,
+    moveFieldToGroup,
     removeField,
+    ungroupFields,
   } from '$lib/services/config/editor/field-tree';
   import {
     changeFieldType,
@@ -30,8 +46,17 @@
     getFieldTypeDocsURL,
     getFieldTypeIcon,
     getFieldTypeOptions,
+    isPropertyItem,
   } from '$lib/services/config/editor/field-types';
+  import {
+    extractFieldset,
+    getAvailableFieldsets,
+    getExtractableItems,
+    getFieldsetNames,
+    resolveIncludes,
+  } from '$lib/services/config/editor/fieldsets';
   import { moveListItemBy, moveListItemTo } from '$lib/services/config/editor/list';
+  import { isFieldsetInclude } from '$lib/services/config/fieldsets';
   import { openNewTab } from '$lib/services/utils/window';
 
   /**
@@ -41,11 +66,15 @@
   /**
    * @typedef {object} Props
    * @property {Record<string, any>} holder Collection, collection file or singleton holding the
-   * fields, a deep state.
+   * fields, a deep state, or an object giving those of a fieldset, see `getFieldsetHolder()`.
+   * @property {Record<string, any>} config Configuration being edited, a deep state.
+   * @property {string} [fieldsetName] Name of the fieldset the fields are in, if any.
+   * @property {(name: string) => void} onOpenFieldset Function called to edit a fieldset included
+   * in the fields.
    */
 
   /** @type {Props} */
-  let { holder } = $props();
+  let { holder, config, fieldsetName, onOpenFieldset } = $props();
 
   /**
    * Node selected. Its item is a part of the holder, so it’s kept raw rather than proxied again.
@@ -58,13 +87,65 @@
    * @type {{ parent: Record<string, any>, key: 'fields' | 'types' } | undefined}
    */
   let adding = $state.raw();
+  let showExtractDialog = $state(false);
+  /**
+   * Items checked at first in the dialog moving fields to a fieldset.
+   * @type {Record<string, any>[]}
+   */
+  let initialExtractedItems = $state.raw([]);
+  let showGroupDialog = $state(false);
+  /**
+   * Whether the dialog adds a group, rather than putting the fields in their first one. Kept as
+   * the dialog opens, as grouping the fields would change it while the dialog closes.
+   */
+  let addingGroup = $state(false);
+  let showUngroupDialog = $state(false);
 
-  const topNodes = $derived(getFieldChildren({ item: holder, isType: true }));
+  // A fieldset is included in a list of fields, so its own fields can’t be grouped
+  const canGroup = $derived(fieldsetName === undefined);
+  const grouped = $derived(hasFieldGroups(holder));
+  const topNodes = $derived(getTopFieldNodes(holder));
+  const topList = $derived(getTopFieldList(holder));
+  // The groups, without the items of the list that aren’t, which the JSON schema reports
+  const fieldGroups = $derived(getFieldGroupItems(holder));
   // The location changes when the item moves, which the tree doesn’t know about
   const location = $derived(selected ? findFieldLocation(holder, selected.item) : undefined);
   // The single subfield of a List field has no list to be moved in
   const listLocation = $derived(location?.key === 'field' ? undefined : location);
+  // The list holding the selected item, or the top-level one, or the fields of the selected group.
+  // Nothing can be extracted from the list of groups
+  const currentList = $derived.by(() => {
+    if (selected?.isGroup) {
+      return selected.item.fields ?? [];
+    }
+
+    if (listLocation) {
+      return listLocation.list;
+    }
+
+    return grouped ? [] : holder.fields;
+  });
+  const isCurrentTypeList = $derived(listLocation?.key === 'types');
+  // The properties of an SEO field aren’t fields, so they can’t go to a fieldset
+  const extractableItems = $derived(
+    getExtractableItems(currentList, isCurrentTypeList).filter(
+      (item) => !isPropertyItem(listLocation?.parent ?? holder, item),
+    ),
+  );
+  const availableFieldsets = $derived(
+    adding
+      ? getAvailableFieldsets(config, {
+          list: getFieldListItems(adding.parent, adding.key),
+          isType: adding.key === 'types',
+          currentName: fieldsetName,
+        })
+      : [],
+  );
   const childListKey = $derived(selected ? getChildListKey(selected) : undefined);
+  // The group a selected top-level field is in, which it can be moved out of
+  const selectedFieldGroup = $derived(
+    selected && !selected.isGroup ? getFieldGroupOfField(holder, selected.item) : undefined,
+  );
   const formId = $props.id();
   // Fields and variable types can be dragged within the list they’re in. The selection follows
   // the item, as it’s kept as the item itself
@@ -88,12 +169,35 @@
   };
 
   /**
-   * Open the dialog adding an item to the list holding the selected one, or to the top level.
+   * Add an item to the list the dialog was opened for, and select it.
+   * @param {Record<string, any>} newItem Field, variable type or fieldset include.
+   */
+  const addItem = (newItem) => {
+    /* v8 ignore next -- the dialog is only opened along with `adding` */
+    if (adding) {
+      const { parent, key } = adding;
+
+      selected = { item: addField(parent, key, newItem), isType: key === 'types' };
+    }
+  };
+
+  /**
+   * Open the dialog adding a field to the selected field group, or to the list holding the selected
+   * item, or to the top level, which is the last group if the fields are grouped.
    */
   const addSibling = () => {
-    if (listLocation) {
-      openAddDialog(listLocation.parent, listLocation.key);
+    if (selected?.isGroup) {
+      openAddDialog(selected.item, 'fields');
+    } else if (listLocation) {
+      openAddDialog(listLocation.parent, /** @type {'fields' | 'types'} */ (listLocation.key));
+    } else if (fieldGroups.length) {
+      openAddDialog(fieldGroups.at(-1), 'fields');
     } else {
+      // A list without any group has no fields either, so it goes back to an empty list of them
+      if (grouped) {
+        ungroupFields(holder);
+      }
+
       openAddDialog(holder, 'fields');
     }
   };
@@ -106,6 +210,14 @@
     if (selected && childListKey) {
       openAddDialog(selected.item, childListKey);
     }
+  };
+
+  /**
+   * Open the dialog moving fields of the list the selected item is in to a new fieldset.
+   */
+  const openExtractDialog = () => {
+    initialExtractedItems = extractableItems.filter((item) => item === selected?.item);
+    showExtractDialog = true;
   };
 
   /**
@@ -138,7 +250,12 @@
       index={listLocation ? listLocation.index : -1}
       length={siblingCount}
       canDelete={!!selected}
-      deleteMessage={_('config_editor.delete_field_confirm', { values: { name: selectedName } })}
+      deleteMessage={_(
+        selected?.isGroup
+          ? 'config_editor.delete_field_group_confirm'
+          : 'config_editor.delete_field_confirm',
+        { values: { name: selectedName } },
+      )}
       onMove={moveSelected}
       onDelete={deleteSelected}
     >
@@ -155,6 +272,52 @@
         disabled={!selected || !childListKey}
         onclick={addChild}
       />
+      <Button
+        variant="ghost"
+        iconic
+        aria-label={_('config_editor.extract_fieldset')}
+        tooltip={_('config_editor.extract_fieldset')}
+        disabled={!extractableItems.length}
+        onclick={openExtractDialog}
+      >
+        {#snippet startIcon()}
+          <Icon name="stacks" />
+        {/snippet}
+      </Button>
+      {#if canGroup}
+        {const groupLabel = $derived(
+          _(grouped ? 'config_editor.add_field_group' : 'config_editor.group_fields'),
+        )}
+        <Button
+          variant="ghost"
+          iconic
+          aria-label={groupLabel}
+          tooltip={groupLabel}
+          onclick={() => {
+            addingGroup = grouped;
+            showGroupDialog = true;
+          }}
+        >
+          {#snippet startIcon()}
+            <Icon name="tab" />
+          {/snippet}
+        </Button>
+        {#if grouped}
+          <Button
+            variant="ghost"
+            iconic
+            aria-label={_('config_editor.ungroup_fields')}
+            tooltip={_('config_editor.ungroup_fields')}
+            onclick={() => {
+              showUngroupDialog = true;
+            }}
+          >
+            {#snippet startIcon()}
+              <Icon name="tab_close" />
+            {/snippet}
+          </Button>
+        {/if}
+      {/if}
     </ListToolbar>
     {#if topNodes.length}
       <Tree ariaLabel={_('config_editor.fields')}>
@@ -166,7 +329,7 @@
               selected = newNode;
             }}
             {drag}
-            list={holder.fields}
+            list={topList}
           />
         {/each}
       </Tree>
@@ -176,52 +339,92 @@
   </div>
   <div role="none" class="settings">
     {#if selected && definitionName}
-      {@const { item, isType } = selected}
+      {const { item, isType } = $derived(selected)}
       {#key item}
         <h4>{selectedName}</h4>
-        {#if !isType}
-          {@const type = getFieldType(item)}
-          {@const labelId = `${formId}-type-label`}
-          {@const docsURL = getFieldTypeDocsURL(type)}
-          <div role="none" class="type">
-            <span role="none" id={labelId}>{_('config_editor.field_type')}</span>
-            <Select
-              aria-labelledby={labelId}
-              value={type}
-              onChange={(event) => {
-                // A field without a type stays without one until another type is chosen
-                if (event.detail.value !== type) {
-                  changeFieldType(item, event.detail.value);
-                }
-              }}
-            >
-              {#each getFieldTypeOptions(type) as option (option)}
-                <Option value={option} label={option} selected={type === option}>
-                  {#snippet startIcon()}
-                    <Icon name={getFieldTypeIcon(option)} />
-                  {/snippet}
-                </Option>
-              {/each}
-            </Select>
-            {#if docsURL}
-              {@const docsLabel = _('config_editor.field_type_docs', { values: { type } })}
+        {#if isFieldsetInclude(item)}
+          {#if getFieldsetNames(config).includes(item.include)}
+            <p>{_('config_editor.fieldset_description')}</p>
+            <div role="none">
               <Button
-                variant="ghost"
-                iconic
-                aria-label={docsLabel}
-                tooltip={docsLabel}
+                variant="secondary"
+                label={_('config_editor.edit_fieldset')}
                 onclick={() => {
-                  openNewTab(docsURL);
+                  onOpenFieldset(item.include);
+                }}
+              />
+            </div>
+          {:else}
+            <p>{_('config_editor.fieldset_missing')}</p>
+          {/if}
+        {:else}
+          {#if !isType && !selected.isGroup}
+            {const type = $derived(getFieldType(item))}
+            {const labelId = $derived(`${formId}-type-label`)}
+            {const docsURL = $derived(getFieldTypeDocsURL(type))}
+            <div role="none" class="type">
+              <span role="none" id={labelId}>{_('config_editor.field_type')}</span>
+              <Select
+                aria-labelledby={labelId}
+                value={type}
+                onChange={(event) => {
+                  // A field without a type stays without one until another type is chosen
+                  if (event.detail.value !== type) {
+                    changeFieldType(item, event.detail.value);
+                  }
                 }}
               >
-                {#snippet startIcon()}
-                  <Icon name="help" />
-                {/snippet}
-              </Button>
-            {/if}
-          </div>
+                {#each getFieldTypeOptions(type) as option (option)}
+                  <Option value={option} label={option} selected={type === option}>
+                    {#snippet startIcon()}
+                      <Icon name={getFieldTypeIcon(option)} />
+                    {/snippet}
+                  </Option>
+                {/each}
+              </Select>
+              {#if docsURL}
+                {const docsLabel = $derived(
+                  _('config_editor.field_type_docs', { values: { type } }),
+                )}
+                <Button
+                  variant="ghost"
+                  iconic
+                  aria-label={docsLabel}
+                  tooltip={docsLabel}
+                  onclick={() => {
+                    openNewTab(docsURL);
+                  }}
+                >
+                  {#snippet startIcon()}
+                    <Icon name="help" />
+                  {/snippet}
+                </Button>
+              {/if}
+            </div>
+          {/if}
+          {#if selectedFieldGroup && fieldGroups.length > 1}
+            {const labelId = $derived(`${formId}-group-label`)}
+            <div role="none" class="type">
+              <span role="none" id={labelId}>{_('config_editor.field_group')}</span>
+              <Select
+                aria-labelledby={labelId}
+                value={selectedFieldGroup.name}
+                onChange={(event) => {
+                  moveFieldToGroup(holder, item, event.detail.value);
+                }}
+              >
+                {#each fieldGroups as group (group)}
+                  <Option
+                    value={group.name}
+                    label={getItemLabel(group)}
+                    selected={group === selectedFieldGroup}
+                  />
+                {/each}
+              </Select>
+            </div>
+          {/if}
+          <SchemaForm {definitionName} target={item} exclude={getFieldTreeOptions(selected)} />
         {/if}
-        <SchemaForm {definitionName} target={item} exclude={FIELD_TREE_OPTIONS} />
       {/key}
     {/if}
   </div>
@@ -230,17 +433,66 @@
 <AddFieldDialog
   bind:open={showAddDialog}
   isType={adding?.key === 'types'}
-  siblings={adding?.parent[adding.key]}
+  siblings={resolveIncludes(
+    config,
+    // The names of the top-level fields must be unique across the groups
+    adding && holder.field_groups?.includes(adding.parent)
+      ? getTopFields(holder)
+      : adding && getFieldListItems(adding.parent, adding.key),
+  )}
+  fieldsets={availableFieldsets}
   onAdd={({ name, label, type }) => {
-    /* v8 ignore next -- the dialog is only opened along with `adding` */
-    if (adding) {
-      const isType = adding.key === 'types';
-      const item = addField(adding.parent, adding.key, createField({ name, label, type, isType }));
-
-      selected = { item, isType };
-    }
+    addItem(createField({ name, label, type, isType: adding?.key === 'types' }));
+  }}
+  onInclude={(name) => {
+    addItem({ include: name });
   }}
 />
+
+<ExtractFieldsetDialog
+  bind:open={showExtractDialog}
+  {config}
+  items={extractableItems}
+  initialItems={initialExtractedItems}
+  onExtract={({ name, items }) => {
+    const isType = isCurrentTypeList;
+
+    selected = {
+      item: extractFieldset(config, { name, list: currentList, items, isType }),
+      isType,
+    };
+  }}
+/>
+
+<AddItemDialog
+  bind:open={showGroupDialog}
+  title={_(addingGroup ? 'config_editor.add_field_group' : 'config_editor.group_fields')}
+  okLabel={addingGroup ? undefined : _('config_editor.group')}
+  checkName={(name) => checkNewFieldGroupName(name, holder)}
+  invalidNameKey="invalid_field"
+  onAdd={({ name, label }) => {
+    const group = addingGroup
+      ? addFieldGroup(holder, { name, label })
+      : groupFields(holder, { name, label });
+
+    selected = { item: group, isType: false, isGroup: true };
+  }}
+/>
+
+<ConfirmationDialog
+  bind:open={showUngroupDialog}
+  title={_('config_editor.ungroup_fields')}
+  okLabel={_('config_editor.ungroup_fields')}
+  onOk={() => {
+    if (selected?.isGroup) {
+      selected = undefined;
+    }
+
+    ungroupFields(holder);
+  }}
+>
+  {_('config_editor.ungroup_fields_confirm')}
+</ConfirmationDialog>
 
 <style>
   .wrapper {
@@ -267,7 +519,7 @@
 
     h4 {
       margin: 0;
-      font-size: var(--sui-font-size-default);
+      font-size: var(--sui-font-size-md);
     }
   }
 

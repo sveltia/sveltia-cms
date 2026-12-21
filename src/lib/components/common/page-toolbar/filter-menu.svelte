@@ -41,11 +41,11 @@
     <Menu ariaLabel={_('filtering_options')} aria-controls={ariaControls}>
       {#if multiple}
         {#each filters as filter (getConditionKey(getViewConditions(filter)))}
-          {@const { label: _label } = filter}
-          {@const conditions = getViewConditions(filter)}
-          {@const key = getConditionKey(conditions)}
-          {@const index = (currentView.current.filters || []).findIndex(
-            (f) => getConditionKey(f) === key,
+          {const { label: _label } = $derived(filter)}
+          {const conditions = $derived(getViewConditions(filter))}
+          {const key = $derived(getConditionKey(conditions))}
+          {const index = $derived(
+            (currentView.current.filters || []).findIndex((f) => getConditionKey(f) === key),
           )}
           <MenuItemCheckbox
             label={_label}

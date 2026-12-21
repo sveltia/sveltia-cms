@@ -124,6 +124,16 @@ loading_cms_config: Učitavanje konfiguracije CMS-a…
 loading_site_data: Učitavanje podataka web-mjesta…
 loading_site_data_error: Došlo je do pogreške pri učitavanju podataka web-mjesta.
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: Niste povezani s internetom. Provjerite internetsku vezu.
+  # The browser is online, but the server didn’t answer
+  unreachable: Povezivanje s poslužiteljem nije uspjelo. Provjerite internetsku vezu.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: Druge mogućnosti prijave
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -249,20 +259,46 @@ additions:
   change_password: Promijeni lozinku
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Prijavljeni ste kao {$name} ({$role})
+  # {$service} is the Git host, e.g. Gitea
+  link_account: Poveži račun usluge {$service}
+  link_account_error: Povezivanje računa usluge {$service} nije uspjelo
   current_password: Trenutačna lozinka
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Korisničko ime i lozinka ispunjeni su iz poveznice. Prijavite se samo ako je „{$username}” vaše korisničko ime.
   change_password_description: Ovdje ćete ostati prijavljeni, a na ostalim uređajima bit ćete odjavljeni.
   password_changed: Vaša je lozinka promijenjena.
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: Pošalji mi poveznicu za prijavu e-poštom
+    title: Prijava poveznicom
+    description: Unesite svoje korisničko ime ili adresu e-pošte i na vašu e-poštu poslat ćemo poveznicu za prijavu.
+    login: Korisničko ime ili e-pošta
+    send: Pošalji poveznicu
+    # {$login} is the username or email address the user entered
+    sent: Ako račun „{$login}” ima adresu e-pošte, na nju je poslana poveznica za prijavu. U roku od 15 minuta otvorite poveznicu u ovom pregledniku ili ovdje unesite kôd iz poruke.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: Kôd iz poruke e-pošte
+    send_again: Pošalji ponovno
+    back: Natrag na prijavu
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: Prijava lozinkom
+    email: E-pošta
+    email_description: Unesite svoju adresu e-pošte i na nju ćemo poslati poveznicu za prijavu.
+    other_browser: Ova poveznica za prijavu ovdje ne radi. Otvorite je u pregledniku u kojem ste je zatražili ili ondje unesite kôd iz poruke e-pošte. Možete i zatražiti novu poveznicu.
+    code_expired: Ovaj kôd više ne vrijedi jer je istekao, već je iskorišten ili je previše puta pogrešno unesen. Zatražite novu poveznicu.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: Profil
     profile_description: Vaše ime vide drugi korisnici u CMS-u, npr. na zaključavanjima unosa i komentarima, te u vašim commitovima.
     username_description: Vaše korisničko ime nije moguće promijeniti.
     email: E-pošta
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Koristi se u commitovima koje napravite kako bi ih usluga {$service} mogla povezati s vašim računom. Bez nje se koristi zamjenska adresa. Može je promijeniti samo administrator.
     change_name: Promijeni ime
     name_changed: Vaše je ime promijenjeno.
     password: Lozinka
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: Na svoj se račun prijavljujete samo putem usluge {$service}, pa nema lozinke koju biste mogli promijeniti. Administrator vam je može dodijeliti poništavanjem lozinke.
   setup:
     use_admin_secret: Upotrijebi administratorsku tajnu
     title: Postavljanje Sveltia CMS Additions
@@ -282,6 +318,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: Povezano s repozitorijem „{$repo}” putem GitHub aplikacije „{$app}”.
     connect_github: Poveži se s GitHubom
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: Povežite ovo web-mjesto s repozitorijem „{$repo}” na usluzi {$service} pomoću dvaju bot računa koji kao suradnici imaju pristup samo ovom repozitoriju. Jedan ima pravo pisanja, za urednike i administratore, a drugi pravo čitanja, za promatrače. Nijedan ne smije koristiti dvofaktorsku autentifikaciju.
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: Povezano s repozitorijem „{$repo}” na {$url} s bot računima „{$editor}” i „{$viewer}”.
+    instance_url: URL instance
+    repository: Repozitorij
+    editor_bot: Bot za uređivanje
+    viewer_bot: Bot za pregledavanje
+    bot_username: Korisničko ime
+    bot_password: Lozinka
+    oauth_title: OAuth aplikacija (neobavezno)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: Da biste osobama s računom na usluzi {$service} omogućili prijavu putem njega, ondje stvorite OAuth aplikaciju s URI-jem preusmjeravanja {$url} te unesite njezin ID klijenta i tajnu.
+    oauth_client_id: ID klijenta
+    oauth_client_secret: Tajna klijenta
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: Poveži se s uslugom {$service}
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: Povežite ovo web-mjesto s projektom „{$repo}” na GitLabu pomoću dvaju tokena, od kojih je svaki pristupni token projekta ili osobni pristupni token servisnog računa. Urednički token, za urednike i administratore, zahtijeva ulogu Developer i opseg `api`. Promatrački token, za promatrače, zahtijeva ulogu Reporter te opsege `read_api` i `self_rotate`. Usluga sama rotira oba tokena.
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: Povezano s projektom „{$repo}” na {$url}.
+    project: Projekt
+    editor_token: Urednički token
+    viewer_token: Promatrački token
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: Da biste osobama s GitLab računom omogućili prijavu putem njega, ondje stvorite OAuth aplikaciju s opsezima `api` i `read_user` i URI-jem preusmjeravanja {$url} te unesite njezin ID aplikacije i tajnu.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: Korak {$step} od {$total}
     admin_exists: Administratorski račun postoji.
@@ -341,12 +403,20 @@ additions:
     name: Ime
     username_description: Korisničko ime nije moguće promijeniti nakon dodavanja korisnika.
     email_optional: E-pošta (neobavezno)
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Koristi se u commitovima koje ova osoba napravi kako bi ih usluga {$service} mogla povezati s njezinim računom. Bez nje se koristi zamjenska adresa.
     role: Uloga
     status: Status
     last_sign_in: Posljednja prijava
     sign_in_column: Prijava
     methods:
       password: Lozinka
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: Poveznica e-poštom
+      # Shown for a user who has no way to sign in
+      none: Nema
     actions: Radnje
     you: (vi)
     never: Nikad
@@ -407,14 +477,77 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Dostupan je Sveltia CMS Additions {$latest}. Koristite verziju {$current}.
     release_notes: Bilješke o izdanju
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: Korisničko ime na usluzi {$service} (neobavezno)
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: Ako unesete korisničko ime na usluzi {$service}, korisnik se prijavljuje tim računom umjesto lozinkom.
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: '{$name} se može prijaviti samo putem usluge {$service}, pa korisničko ime na toj usluzi nije moguće ukloniti. Najprije poništite lozinku kako bi korisnik dobio lozinku za prijavu.'
+    email_only: Prijava poveznicom poslanom e-poštom
+    email_only_description: Korisnik na stranici za prijavu unese svoju adresu e-pošte i dobije poveznicu, bez privremene lozinke. Privremenu lozinku možete mu dodijeliti i kasnije opcijom Poništi lozinku.
     adopt: Preuzmi račun
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: Dopusti prijavu putem usluge {$service}
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: Korisnici se prijavljuju svojim računom na usluzi {$service} i dobivaju vlastiti token te usluge, pa se njihove promjene commitaju u njihovo ime. Administrator ih najprije doda s korisničkim imenom na usluzi {$service}, osim ako ih obuhvaća pravilo registracije.
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |
+        .input {$count :integer}
+        .match $count
+          1   {{ Jedan korisnik može se prijaviti samo putem usluge {$service} i nakon isključivanja te prijave neće se moći prijaviti dok mu ne poništite lozinku. }}
+          one {{ {$count} korisnik može se prijaviti samo putem usluge {$service} i nakon isključivanja te prijave neće se moći prijaviti dok mu ne poništite lozinku. }}
+          few {{ {$count} korisnika mogu se prijaviti samo putem usluge {$service} i nakon isključivanja te prijave neće se moći prijaviti dok im ne poništite lozinke. }}
+          *   {{ {$count} korisnika može se prijaviti samo putem usluge {$service} i nakon isključivanja te prijave neće se moći prijaviti dok im ne poništite lozinke. }}
+      email: Dopusti prijavu poveznicom poslanom e-poštom
+      email_description: Korisnici unesu korisničko ime ili adresu e-pošte i dobiju poveznicu koja ih u roku od 15 minuta prijavljuje u istom pregledniku. Šalje se samo korisnicima s adresom e-pošte, i to ne onima s privremenom lozinkom.
+      email_unavailable: Sveltia CMS Additions još ne može slati e-poštu. Na Cloudflareu dodajte domenu u Email Service i Workeru dodajte vezu `send_email` naziva `EMAIL`.
+      email_page_unsaved: Poveznice za prijavu vode samo na stranicu CMS-a s koje su spremljene postavke prijave, po jednu za svaku domenu. Spremite postavke ovdje kako bi poveznice mogle voditi na ovu stranicu.
+      email_only_page: Na stranici za prijavu prikaži samo poveznicu e-poštom
+      email_only_page_description: Za web-mjesto na kojem se svi prijavljuju e-poštom. Stranica za prijavu traži samo adresu e-pošte, a ispod nje je poveznica na obrazac s lozinkom za administratore.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          1   {{ Jedan korisnik može se prijaviti samo poveznicom poslanom e-poštom i nakon isključivanja te prijave neće se moći prijaviti dok mu ne poništite lozinku. }}
+          one {{ {$count} korisnik može se prijaviti samo poveznicom poslanom e-poštom i nakon isključivanja te prijave neće se moći prijaviti dok mu ne poništite lozinku. }}
+          few {{ {$count} korisnika mogu se prijaviti samo poveznicom poslanom e-poštom i nakon isključivanja te prijave neće se moći prijaviti dok im ne poništite lozinke. }}
+          *   {{ {$count} korisnika može se prijaviti samo poveznicom poslanom e-poštom i nakon isključivanja te prijave neće se moći prijaviti dok im ne poništite lozinke. }}
+      email_sender: Adresa pošiljatelja
+      email_sender_description: Poruke e-pošte šalju se s ove adrese, koja mora biti na domeni postavljenoj za slanje e-pošte.
+      email_sender_name: Ime pošiljatelja (neobavezno)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: Šalji e-poštu putem
+      email_api_key: API ključ
+      email_api_key_description: API ključ za Resend s pravom slanja ili poslužiteljski token za Postmark. Šifriran je i nikada se više ne prikazuje.
+      email_api_key_saved: API ključ je spremljen. Unesite novi samo ako ga želite zamijeniti.
+      email_unavailable_providers: Sveltia CMS Additions još ne može slati e-poštu putem usluge Cloudflare Email Service. Dodajte domenu u Email Service i Workeru dodajte vezu `send_email` naziva `EMAIL` ili odaberite Resend ili Postmark i unesite njegov API ključ.
+      send_test_email: Pošalji probnu poruku
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: Probna poruka e-pošte poslana je na adresu {$email}.
+      test_email_unsaved: Spremite postavke prijave prije slanja probne poruke.
       rules: Pravila registracije
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: Članovi organizacije na usluzi {$service} koju unesete mogu se prijaviti bez prethodnog dodavanja. Njihov račun dobiva ulogu koju odaberete i onemogućuje se ako napuste organizaciju, osim ako ga ne preuzmete.
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: Organizacija na usluzi {$service}
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: Članovi grupe na usluzi {$service} koju unesete mogu se prijaviti bez prethodnog dodavanja. Njihov račun dobiva ulogu koju odaberete i onemogućuje se ako napuste grupu, osim ako ga ne preuzmete.
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: Grupa na usluzi {$service}
       add_rule: Dodaj pravilo
       # {$org} is the name of an organization on the Git host
       remove_rule: Ukloni pravilo za {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Ukloni pravilo
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: Ovim pravilom mogu se registrirati samo članovi čije je članstvo u ovoj organizaciji javno jer bot za uređivanje nije njezin član. Dodajte bota u organizaciju kako bi se mogao prijaviti svaki član.
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: Ovim pravilom nitko se ne može registrirati jer Sveltia CMS Additions na usluzi {$service} ne može vidjeti tko pripada grupi.
       save: Spremi postavke prijave
       saved: Postavke prijave su spremljene.
     domains_tab: Domene
@@ -437,6 +570,9 @@ additions:
       branch_bypassed: Skupovi pravila štite granu „{$branch}”, ali ih aplikacija može zaobići, pa bi urednici i dalje mogli prisilno slati promjene u nju ili je izbrisati. Uklonite aplikaciju s popisa za zaobilaženje tih skupova pravila.
       branch_unprotected: Nijedan skup pravila ne štiti granu „{$branch}” od prisilnog slanja (force push) i brisanja, pa bi urednici mogli prepisati njezinu povijest ili je izbrisati. U postavkama repozitorija dodajte skup pravila koji blokira oboje, a da aplikacija nije na njegovu popisu za zaobilaženje.
       repository_rules: Otvori pravila repozitorija
+      permissions_missing: Aplikacija ne može čitati provjere (check runs) i uvođenja (deployments) u kojima usluge hostinga poput Cloudflare Pages i Vercel javljaju preglede uvođenja, pa CMS ne može postaviti poveznice na njih. U postavkama aplikacije na GitHubu, u odjeljku Repository permissions, dodijelite joj pravo samo za čitanje za Checks i Deployments, a zatim prihvatite nova dopuštenja u postavkama instalacije.
+      app_permissions: Otvori dopuštenja aplikacije
+      installation_settings: Otvori postavke instalacije
       private_key: Privatni ključ
       private_key_description: Da biste zamijenili privatni ključ, generirajte novi u postavkama aplikacije na GitHubu, a zatim prenesite preuzetu .pem datoteku. Nakon toga ondje izbrišite stari ključ.
       app_settings: Otvori postavke aplikacije
@@ -449,6 +585,42 @@ additions:
       commit_author_user: Osoba koja je napravila promjenu
       commit_author_bot: GitHub aplikacija, s osobom kao suautorom
       commit_author_saved: Autor commita je spremljen.
+    connection_tab: Git host
+    connection:
+      instance: Instanca
+      repository: Repozitorij
+      bots: Bot računi
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: „{$editor}” za urednike, „{$viewer}” za promatrače
+      oauth: OAuth prijava
+      oauth_on: Postavljeno
+      oauth_off: Nije postavljeno
+      repository_tokens: Tokeni koje usluga izdaje ograničeni su na repozitorij.
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: '{$service} ne može ograničiti token na jedan repozitorij, pa bot računima dodijelite pristup samo ovom repozitoriju.'
+      statuses:
+        ok: Veza radi.
+        not_connected: Usluga još nije povezana. Pokrenite čarobnjak za postavljanje sa stranice za prijavu pomoću administratorske tajne.
+        credentials_missing: Lozinke bot računa izgubljene su pri zamjeni administratorske tajne. Ponovno ih unesite u nastavku.
+        credentials_rejected: Git host ne prihvaća bot račun, primjerice zato što se promijenila njegova lozinka ili pristup repozitoriju ili je na njemu uključena dvofaktorska autentifikacija, koju bot račun ne može koristiti. Popravite račun i odaberite Provjeri ponovno ili u nastavku ponovno unesite bot račune.
+        unreachable: Nije moguće pristupiti Git hostu. Pokušajte ponovno kasnije.
+      check_again: Provjeri ponovno
+      replace_title: Zamijeni vezu
+      replace_description: Ponovno unesite bot račune, primjerice nakon promjene lozinke. Ostavite OAuth polja prazna kako biste zadržali trenutačnu aplikaciju, osim ako mijenjate URL instance.
+      project: Projekt
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: „{$username}”, istječe {$date}
+      # {$username} is the user the token belongs to
+      token_no_expiry: „{$username}”, bez roka trajanja
+      # {$branch} is the default branch
+      branch_not_writable: Urednički token ne može slati promjene u granu „{$branch}”. Na GitLabu u projektu, u odjeljku Settings → Repository → Protected branches, dopustite ulozi Developer slanje promjena u nju.
+      replace_tokens_description: Ponovno unesite tokene, primjerice nakon opoziva jednog od njih. Ostavite OAuth polja prazna kako biste zadržali trenutačnu aplikaciju, osim ako mijenjate URL instance.
+      token_statuses:
+        credentials_missing: Tokeni su izgubljeni pri zamjeni administratorske tajne. Ponovno ih unesite u nastavku.
+        credentials_rejected: GitLab ne prihvaća token, primjerice zato što je opozvan, istekao ili je izgubio ulogu. Ponovno unesite tokene u nastavku.
+      remove_oauth: Ukloni OAuth aplikaciju
+      replace: Zamijeni vezu
+      replaced: Veza je zamijenjena.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: Vjerodajnice
@@ -457,6 +629,15 @@ additions:
     saved: Vjerodajnice su spremljene.
     # {$service} is the service name, e.g. DeepL
     invalid_key: API ključ za {$service} ne izgleda ispravno.
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: Zapisnik aktivnosti
+    date: Datum
+    user: Korisnik
+    action: Radnja
+    target: Cilj
+    details: Pojedinosti
+    empty: Još ništa nije zabilježeno.
   error:
     unauthenticated: Vaša je sesija istekla. Ponovno se prijavite.
     wrong_admin_secret: Administratorska tajna nije točna.
@@ -476,6 +657,8 @@ additions:
     current_origin_removed: Dopuštene domene moraju uključivati web-mjesto koje trenutačno koristite.
     forbidden: To mogu učiniti samo administratori.
     invalid_credentials: Korisničko ime ili lozinka nisu točni.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'Vjerodajnice nije bilo moguće spremiti: {$detail}'
     user_disabled: Ovaj je račun onemogućen. Zatražite pomoć od administratora.
     too_many_attempts: Previše pokušaja. Pokušajte ponovno kasnije.
     wrong_password: Trenutačna lozinka nije točna.
@@ -483,7 +666,7 @@ additions:
     invalid_github_login: Ovo nije valjano GitHub korisničko ime.
     github_user_not_found: Ne postoji GitHub korisnik s tim imenom.
     github_account_taken: Drugi se korisnik prijavljuje ovim GitHub računom.
-    invalid_rules: Pravilo registracije zahtijeva naziv GitHub organizacije.
+    invalid_rules: Pravilo registracije zahtijeva valjani naziv organizacije ili grupe.
     invalid_rule_role: Pravilo registracije može dodijeliti samo ulogu urednika ili promatrača.
     rule_org_not_installed: GitHub aplikacija mora biti instalirana na organizaciji iz pravila registracije.
     not_invited: Ovdje nemate račun. Zamolite administratora da vas doda.
@@ -497,9 +680,52 @@ additions:
     invalid_private_key: Datoteka nije valjani privatni ključ.
     private_key_mismatch: GitHub ne prihvaća ovaj privatni ključ za aplikaciju. Provjerite jeste li ga generirali u postavkama aplikacije.
     github_error: GitHub je vratio pogrešku. Pokušajte ponovno kasnije.
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: '{$provider} je vratio pogrešku. Pokušajte ponovno kasnije.'
+    invalid_provider_login: Ovo nije valjano korisničko ime na usluzi {$provider}.
+    provider_user_not_found: Na usluzi {$provider} ne postoji korisnik s tim imenom.
+    provider_account_taken: Drugi se korisnik prijavljuje ovim računom na usluzi {$provider}.
+    rule_group_not_connected: Sveltia CMS Additions na usluzi {$provider} ne može vidjeti tko pripada grupi iz pravila registracije.
+    provider_not_set_up: Sveltia CMS Additions još nije povezan s uslugom {$provider}. Zamolite administratora da dovrši postavljanje.
+    provider_sign_in_unavailable: Prijava putem usluge {$provider} zahtijeva OAuth aplikaciju. Najprije je dodajte vezi u odjeljku Git host.
+    invalid_url: Na ovom URL-u nema instance usluge Gitea ili Forgejo. Provjerite počinje li s `https://`.
+    invalid_repository: Repozitorij mora biti u obliku `owner/name`.
+    invalid_bot_credentials: Git host ne prihvaća korisničko ime i lozinku bot računa. Bot račun ne smije koristiti dvofaktorsku autentifikaciju.
+    repository_not_found: Bot račun ne može vidjeti repozitorij. Dodajte ga u repozitorij kao suradnika.
+    bot_is_admin: Bot račun ne smije biti administrator repozitorija. Botu za uređivanje dodijelite pravo pisanja, a botu za pregledavanje samo pravo čitanja.
+    bot_cannot_write: Bot za uređivanje treba pravo pisanja u repozitorij.
+    bot_can_write: Bot za pregledavanje treba samo pravo čitanja repozitorija.
+    same_bot: Urednik i promatrač trebaju svaki svoj bot račun.
+    provider_connection_exists: Sveltia CMS Additions već je povezan s ovim Git hostom.
+    tokens_pending: Svi tokeni trenutačnih bot računa još nisu opozvani. Pokušajte ponovno kasnije.
+    invalid_token: GitLab ne prihvaća jedan od tokena ili je on istekao ili opozvan.
+    token_scope_missing: Urednički token zahtijeva opseg `api`, a promatrački token opsege `read_api` i `self_rotate`.
+    token_cannot_write: Urednički token zahtijeva ulogu Developer u projektu.
+    token_can_write: Promatrački token zahtijeva ulogu Reporter u projektu.
+    token_is_maintainer: Token ne smije imati ulogu Maintainer ni Owner. Uredničkom tokenu dodijelite ulogu Developer, a promatračkom ulogu Reporter.
+    project_not_found: Token ne može vidjeti projekt. Provjerite putanju projekta i ulogu tokena u njemu.
+    same_token: Urednik i promatrač trebaju svaki svoj token, različitih korisnika.
     data_key_locked: Sveltia CMS Additions ne može se koristiti dok administrator ne dovrši promjenu administratorske tajne.
     not_configured: Sveltia CMS Additions nije ispravno konfiguriran. Zatražite pomoć od administratora.
     origin_not_allowed: Ovo web-mjesto ne smije koristiti Sveltia CMS Additions. Zamolite administratora da ga doda među dopuštene domene.
+    provider_mismatch: Sveltia CMS Additions povezan je s drugim Git hostom od onoga koji koristi ovo web-mjesto. Zamolite administratora da provjeri konfiguraciju.
+    invalid_grant: Ova poveznica za prijavu više ne vrijedi jer je istekla ili je već iskorištena. Zatražite novu.
+    invalid_email_code: Kôd nije točan. Provjerite kôd u poruci e-pošte i pokušajte ponovno.
+    invalid_redirect_uri: Ovo web-mjesto ne može dobivati poveznice za prijavu e-poštom. Zamolite administratora da njegovu domenu doda među dopuštene domene bez zamjenskog znaka.
+    unknown_cms_page: Poveznice za prijavu još ne mogu voditi na ovu stranicu. Zamolite administratora da jednom spremi postavke prijave s ove stranice.
+    email_sign_in_unavailable: Prijava poveznicom poslanom e-poštom zahtijeva adresu pošiljatelja, a Sveltia CMS Additions mora moći slati e-poštu.
+    invalid_email_sender: Adresa pošiljatelja nije valjana ili je ime pošiljatelja dulje od 100 znakova ili ima više od jednog retka.
+    email_unavailable: E-poštu još nije moguće poslati. Najprije spremite adresu pošiljatelja i provjerite može li Sveltia CMS Additions slati e-poštu.
+    no_email: Vaš račun nema adresu e-pošte na koju bi se poslala probna poruka.
+    email_sender_not_verified: Domena adrese pošiljatelja nije postavljena za slanje e-pošte. Dodajte je u Cloudflare Email Service ili je potvrdite kod pružatelja usluge e-pošte.
+    email_recipient_not_allowed: Na ovu adresu nije moguće poslati e-poštu. U besplatnom planu Cloudflare Workers Free e-poštu primaju samo potvrđene odredišne adrese.
+    email_recipient_suppressed: Na ovu se adresu ne šalje e-pošta jer su prethodne poruke vraćene ili označene kao neželjena pošta.
+    email_rate_limited: Poslano je previše poruka e-pošte. Pokušajte ponovno kasnije.
+    email_send_failed: Poruku e-pošte nije bilo moguće poslati. Pokušajte ponovno kasnije.
+    email_api_key_rejected: Pružatelj usluge e-pošte ne prihvaća API ključ. Provjerite je li točan i smije li slati e-poštu.
+    email_api_key_required: Unesite API ključ pružatelja usluge e-pošte.
+    invalid_email_api_key: API ključ nije valjan. Ponovno ga zalijepite, bez prijeloma retka.
+    invalid_email_provider: Ovaj pružatelj usluge e-pošte nije podržan.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Vaša je lozinka poništena. Prijavite se svojim korisničkim imenom i privremenom lozinkom koju vam je dao administrator, a zatim odaberite novu.
     # {$url} is the URL of the service
@@ -530,6 +756,45 @@ additions:
     save: Spremi
     delete_confirmation: Želite li izbrisati ovaj komentar? To se ne može poništiti.
     send_failed: Komentar nije moguće poslati.
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: Zakaži
+    reschedule: Promijeni termin
+    dialog_title: Zakazivanje objave
+    dialog_description: Unos će biti objavljen u odabrano vrijeme, čak i ako nitko nema otvoren CMS. Ako se prije toga ponovno spremi, umjesto njega bit će objavljena nova verzija.
+    deletion_dialog_title: Zakazivanje brisanja
+    deletion_dialog_description: Unos će biti izbrisan u odabrano vrijeme, čak i ako nitko nema otvoren CMS.
+    deletion_no_hooks: Hookovi događaja za povlačenje objave ne pokreću se kada se brisanje izvrši prema rasporedu.
+    publish_at: Vrijeme objave
+    time_in_past: Odaberite vrijeme u budućnosti.
+    # {$field} is the label of the entry’s date field
+    set_date: Postavi polje „{$field}” na vrijeme objave
+    date_not_saved: Unos je zakazan, ali njegov datum nije bilo moguće spremiti. Ispravite ono što uređivač javlja, a zatim ga ponovno spremite.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: Otkaži termin i premjesti
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: Ovaj je unos zakazan za objavu. Premještanjem u status „{$status}” otkazuje se zakazani termin.
+    move_and_unschedule: Premjesti i otkaži termin
+    unschedule: Otkaži termin
+    no_hooks: Hookovi događaja za objavu ne pokreću se kada se unos objavi prema rasporedu.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: Zakazano za {$date}
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: 'Zakazivanje: {$name}'
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: Zakazano
+      outdated: Termin je zastario
+      failed: Zakazana radnja nije uspjela
+      held: Zakazivanje na čekanju
+      deletion_scheduled: Brisanje je zakazano
+    outdated_description: Unos je promijenjen nakon zakazivanja. Ponovno ga zakažite da biste objavili ovu verziju.
+    failed_description: Unos nije bilo moguće objaviti prema rasporedu. Ponovno ga zakažite ili ga objavite odmah.
+    held_description: Unos nije objavljen jer osoba koja ga je zakazala više ne može objavljivati unose. Ponovno ga zakažite ili ga objavite odmah.
+    deletion_outdated_description: Brisanje je promijenjeno nakon zakazivanja. Ponovno ga zakažite da biste izvršili ovu verziju.
+    deletion_failed_description: Brisanje nije bilo moguće izvršiti prema rasporedu. Ponovno ga zakažite ili izbrišite unos odmah.
+    deletion_held_description: Brisanje nije izvršeno jer osoba koja ga je zakazala više ne može brisati unose. Ponovno ga zakažite ili izbrišite unos odmah.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -677,6 +942,19 @@ bluesky: Pratite nas na Blueskyju
 update_available: Dostupna je najnovija verzija Sveltia CMS-a.
 update_now: Ažuriraj sada
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: Niste povezani s internetom. Možete nastaviti uređivati, ali promjene nije moguće spremiti dok se ponovno ne povežete.
+  # With the local backend, which saves the changes to the user’s device
+  local: Niste povezani s internetom. Značajke koje zahtijevaju internetsku vezu nisu dostupne.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: Niste povezani s internetom. Prikazuje se sadržaj iz vašeg posljednjeg posjeta, a promjene nije moguće spremiti dok se ponovno ne povežete.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: Ponovno povezivanje s uslugom {$service}…
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: Povezivanje s uslugom {$service} nije uspjelo. Prikazuje se sadržaj iz vašeg posljednjeg posjeta, a promjene još nije moguće spremiti.
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -698,6 +976,8 @@ asset_library: Biblioteka resursa
 collections: Zbirke
 entries: Unosi
 files: Datoteke
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: Bočna traka
 
 # Asset location selector: option group labels
 asset_location:
@@ -705,6 +985,8 @@ asset_location:
   repository: Vaše web-mjesto
   external: Vanjske lokacije
   stock_photos: Stock fotografije
+  # Ways to create an image, such as a QR code
+  new_image: Nova slika
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -839,6 +1121,8 @@ video: Videozapis
 audio: Zvuk
 document: Dokument
 other: Ostalo
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: Ne koristi se u unosima
 
 # Toolbar toggles: show/hide panels
 show_assets: Prikaži resurse
@@ -888,7 +1172,10 @@ readonly_cms: CMS je u načinu samo za čitanje. Možete pregledavati sadržaj i
 readonly_collection: Ova je zbirka samo za čitanje. Možete pregledavati njezin sadržaj, ali ne možete unositi promjene.
 readonly_entry: Ovaj je unos samo za čitanje. Možete ga pregledavati, ali ne možete unositi promjene.
 readonly_asset_folder: Ova je mapa samo za čitanje. Možete pregledavati njezine resurse, ali ne možete unositi promjene.
+readonly_asset_library: Biblioteka resursa samo je za čitanje. Možete pregledavati resurse, ali ne možete unositi promjene. Datoteke i dalje možete prenositi tijekom uređivanja unosa.
 readonly_branch: Nemate dopuštenje za slanje promjena u granu „{$branch}”. Možete pregledavati ovaj sadržaj, ali ne možete unositi promjene.
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: Ovu zbirku nije moguće uređivati dok se ponovno ne povežete s internetom jer njezine skice nisu dostupne izvan mreže.
 readonly_role: Imate pristup samo za pregledavanje. Možete pregledavati sadržaj i resurse, ali ne možete unositi promjene.
 readonly_reference: Unos je samo za čitanje, pa referencu nije moguće ukloniti.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -966,6 +1253,84 @@ no_entries_found: Nema pronađenih unosa.
 # Upload dialog: title and button label
 upload_assets: Prijenos novih resursa
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: Stvori sliku
+  # Label of the New button in the Asset Library for screen readers
+  button: Nova slika
+  # Label of the list of the ways to create an image
+  methods_label: Načini stvaranja
+  # Ways to create an image
+  methods:
+    qr_code: QR kôd
+    camera: Kamera
+    screenshot: Snimka zaslona
+    ai: Umjetna inteligencija
+  # Label of the list of the file formats on each panel
+  format: Format
+  # QR Code panel
+  qr_code:
+    text: 'Unesite tekst ili URL za QR kôd:'
+    generate: Generiraj
+    preview: Pretpregled QR koda
+    generated: QR kôd je spreman.
+    error:
+      too_long: Tekst je predug za QR kôd. Skratite ga i pokušajte ponovno.
+      failed: QR kôd nije bilo moguće generirati. Pokušajte ponovno kasnije.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: Snimi ponovno
+    edit: Uredi sliku
+    preview: Pretpregled slike
+  # Camera panel
+  camera:
+    requesting: Ako preglednik to zatraži, dopustite CMS-u korištenje kamere.
+    live: Kamera uživo
+    take: Snimi fotografiju
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: Prebaci na prednju kameru
+    switch_to_back: Prebaci na stražnju kameru
+    # Button to switch to another camera connected to a computer
+    switch: Promijeni kameru
+    error:
+      denied: CMS nema dopuštenje za korištenje vaše kamere. Dopustite mu ga u postavkama preglednika ili uređaja i pokušajte ponovno.
+      not_found: Kamera nije pronađena. Priključite je i pokušajte ponovno.
+      in_use: Kameru nije bilo moguće pokrenuti. Možda je koristi druga aplikacija.
+      failed: Fotografiju nije bilo moguće snimiti. Pokušajte ponovno.
+  # Screenshot panel
+  screen:
+    instruction: Odaberite zaslon, prozor ili karticu, a zatim ga snimite.
+    requesting: U dijalogu preglednika odaberite što želite dijeliti.
+    live: Zaslon uživo
+    take: Snimi zaslon
+    error:
+      denied: Vaš preglednik nema dopuštenje za snimanje zaslona. Dopustite mu ga u postavkama uređaja i pokušajte ponovno.
+      not_found: Nije pronađeno ništa za snimanje.
+      in_use: Odabrani zaslon, prozor ili karticu nije bilo moguće snimiti. Odaberite nešto drugo.
+      failed: Snimku zaslona nije bilo moguće napraviti. Pokušajte ponovno.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: Model
+    # Placeholder of the text box
+    prompt: Opišite sliku koju želite
+    generate: Generiraj
+    generate_again: Generiraj ponovno
+    generating: Generiranje slike… To može potrajati nekoliko minuta.
+    generated: Slika je spremna.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: Registrirajte se za <a {$homeHref}>{$service}</a> i ovdje unesite <a {$apiKeyHref}>svoj API ključ</a> kako biste generirali slike. Usluga naplaćuje svaku sliku.
+    # {$service} is the service name
+    error:
+      blocked: Sliku nije bilo moguće generirati jer {$service} smatra da zahtjev nije siguran ili nije dopušten. Promijenite opis i pokušajte ponovno.
+      invalid_key: '{$service} ne prihvaća vaš API ključ. Unesite drugi.'
+      quota: Vaš račun na usluzi {$service} dosegnuo je ograničenje ili je ostao bez kredita. Provjerite račun ili pokušajte ponovno kasnije.
+      no_image: Model nije vratio sliku. Opišite kako bi slika trebala izgledati i pokušajte ponovno.
+      failed: Sliku nije bilo moguće generirati. Pokušajte ponovno kasnije.
+
 # New Folder button and dialog in the Asset Library
 new_folder: Nova mapa
 new_folder_name: Naziv mape
@@ -1017,6 +1382,10 @@ deleting_folder_failed: Brisanje mape nije uspjelo.
 # are listed at once
 external_assets_truncated: Na usluzi ima previše datoteka da bi se sve prikazale, pa su neke izostavljene.
 
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: Nije bilo moguće provjeriti koje se datoteke koriste u unosima, pa se nijedna ne prikazuje kao nekorištena.
+
 # Edit options menu: button and item labels
 edit_options: Opcije uređivanja
 show_edit_options: Prikaži opcije uređivanja
@@ -1026,6 +1395,34 @@ copy_options: Opcije kopiranja
 edit_asset: Uredi resurs
 # {$name} is the selected asset name
 edit_x: Uredi {$name}
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: Ovu sliku nije moguće uređivati. Možda je animirana, oštećena ili u nepodržanom formatu.
+  save_failed: Stvaranje uređene slike nije uspjelo.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: Područje obrezivanja
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'Vodoravno: {$x}, okomito: {$y}'
+  rotation: Rotacija
+  # Accessible label of the floating toolbar
+  tools: Alati za uređivanje slike
+  aspect_ratio: Omjer slike
+  # Aspect ratio option that allows any ratio
+  freeform: Slobodno
+  width: Širina
+  height: Visina
+  swap: Zamijeni širinu i visinu
+  lock_ratio: Zaključaj omjer slike
+  # Button that undoes all the changes made in the dialog
+  reset: Poništi izmjene
+  # Button that removes the part of the image outside the crop area
+  crop: Obreži
+  zoom: Zumiranje
+  fit_to_screen: Prilagodi zaslonu
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: Premjesti
@@ -1440,8 +1837,10 @@ uploading_files_failed: Prijenos nije uspio.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: Brisanje nije uspjelo.
 renaming_asset_failed: Preimenovanje nije uspjelo.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: Spremanje nije uspjelo.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: Preuzimanje datoteke nije uspjelo.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1612,11 +2011,31 @@ content_editor: Uređivač sadržaja
 restore_backup_title: Vrati skicu
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: Za ovaj unos postoji sigurnosna kopija od {$datetime}. Želite li vratiti uređivanu skicu?
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: Konfiguracija CMS-a promijenjena je otkako je ova skica nastala, pa dio njezina sadržaja možda nedostaje ili više ne odgovara poljima. Pregledajte unos prije spremanja.
 
 # Draft backup notifications
 draft_backup_saved: Sigurnosna kopija skice je spremljena.
 draft_backup_restored: Sigurnosna kopija skice je vraćena.
 draft_backup_deleted: Sigurnosna kopija skice je izbrisana.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: Nespremljene skice
+  saved_entries: Spremljeni unosi
+  # Title of a draft without one
+  untitled: Bez naslova
+  # Badge
+  not_saved: Nije spremljeno
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'Posljednja izmjena: {$datetime}. Ova se skica čuva samo u ovom pregledniku.'
+  # Button and dialog title
+  discard: Odbaci skicu
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: Odbaci skicu „{$name}”
+  # {$name} is the draft’s title
+  confirm_discarding: Jeste li sigurni da želite odbaciti skicu „{$name}”? Bit će izbrisana iz ovog preglednika i neće je biti moguće vratiti.
 
 # Editor toolbar actions
 cancel_editing: Odustani od uređivanja
@@ -1660,6 +2079,11 @@ switch_locale: Promijeni jezik sadržaja
 locale_content_disabled_short: (onemogućeno)
 locale_content_error_short: (pogreška)
 
+# Field group tabs in the editor
+field_groups: Grupe polja
+# Short status indicator appended to field group names
+field_group_error_short: (pogreška)
+
 # Pane labels
 edit: Uredi
 preview: Pretpregled
@@ -1696,6 +2120,14 @@ field_options: Opcije polja
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Nepodržana vrsta polja: {$name}'
+
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: Oznaka {$tag} u retku {$line} nije zatvorena. To može pokvariti vaše web-mjesto.
+  unopened_tag: Oznaka {$tag} u retku {$line} nema početnu oznaku. To može pokvariti vaše web-mjesto.
+  split_tag: Oznaka {$tag} u retku {$line} i njezina završna oznaka nisu u istom odlomku, stavci popisa ili citatu. Stavite svaku u zaseban redak, na istom mjestu. To može pokvariti vaše web-mjesto.
+  unreadable: Sintaksu u retku {$line} nije moguće pročitati. To može pokvariti vaše web-mjesto.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -1944,10 +2376,117 @@ entry_sidebar:
     fetch_failed: Učitavanje povijesti nije uspjelo.
     no_history: Nema pronađene povijesti.
 
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: Revizije unosa „{$title}”
+    title_untitled: Revizije
+    # Label of the slider that selects a revision
+    slider_label: Revizija
+    from: Od
+    to: Do
+    previous: Prethodna
+    next: Sljedeća
+    compare_two: Usporedi bilo koje dvije revizije
+    current: Trenutačna revizija
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: Nespremljene promjene
+    unsaved_description: Vaše izmjene koje još nisu spremljene
+    restore: Vrati ovu reviziju
+    restore_from: Vrati reviziju „Od”
+    show_unchanged: Prikaži nepromijenjena polja
+    loading: Učitavanje revizije…
+    fetch_failed: Učitavanje revizije nije uspjelo.
+    first_revision: Ovo je prva revizija unosa.
+    no_changes: U poljima se ništa nije promijenilo.
+    deleted: Unos ne postoji u ovoj reviziji.
+    unparsable: Datoteke ove revizije nije moguće pročitati uz trenutačnu konfiguraciju, pa se umjesto toga uspoređuje njihov tekst.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: Više nisu u konfiguraciji
+    kept_notice: 'Ova su polja dodana nakon ove revizije, pa se pri njezinu vraćanju zadržava njihova trenutačna vrijednost: {$fields}'
+    unconverted_notice: 'Ovim je poljima promijenjena vrsta nakon ove revizije, pa se pri njezinu vraćanju zadržava njihova trenutačna vrijednost: {$fields}'
+    dropped_notice: 'Ove vrijednosti više ne sadrži nijedno polje, pa se pri vraćanju revizije izostavljaju: {$fields}'
+    confirm_title: Vraćanje revizije
+    confirm_message: Vraćanjem ove revizije zamjenjuju se nespremljene promjene koje ste napravili u unosu.
+    restored: Revizija je vraćena. Spremite unos da biste je zadržali.
+
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: Povratne poveznice
     no_entries: Nijedan unos ne upućuje na ovaj unos.
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: AI pomoćnik
+    # aria-label of the list of messages
+    messages: Poruke
+    empty: Postavite AI modelu pitanje o ovom unosu ili neka vam pregleda i sastavi sadržaj.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: Sažmi ovaj unos.
+      proofread: Lektoriraj ovaj unos.
+      title: Predloži bolji naslov za ovaj unos.
+      description: Napiši kratak opis ovog unosa za tražilice.
+    message_label: Poruka
+    placeholder: Pitajte nešto o ovom unosu
+    send: Pošalji
+    stop: Zaustavi
+    thinking: Razmišljanje…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: Ovaj unos
+    entry_context_with_locale: Ovaj unos ({$locale})
+    include_entry: Dijeli ovaj unos s AI modelom
+    select_model: Odaberi model
+    error: AI model nije mogao odgovoriti.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: Priložene datoteke
+      attach: Priloži slike ili tekstualne datoteke
+      # {$name} is the file name
+      remove: Ukloni {$name}
+      reading: Čitanje datoteka…
+      vision_needed: Odabrani AI model ne vidi slike. Odaberite drugi model ili uklonite slike.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: '{$name} nije moguće priložiti jer nije ni slika ni tekstualna datoteka u formatu UTF-8.'
+        too_large: '{$name} prevelika je datoteka za prilaganje.'
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            one {{ {$name} nije moguće priložiti jer poruka može imati samo {$count} datoteku. }}
+            few {{ {$name} nije moguće priložiti jer poruka može imati samo {$count} datoteke. }}
+            *   {{ {$name} nije moguće priložiti jer poruka može imati samo {$count} datoteka. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: Predložene promjene
+      # Shown while the AI model is writing the changes
+      preparing: Pisanje promjena…
+      apply_all: Primijeni sve
+      apply: Primijeni
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: Svejedno primijeni
+      undo: Poništi
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: Svejedno poništi
+      applied: Primijenjeno
+      discarded: Odbačeno
+      # Captions of the current and new values of a field
+      before: Prije
+      after: Poslije
+      empty: (Prazno)
+      changed: Ovo se polje u međuvremenu promijenilo.
+      unreadable: Neke predložene promjene nije bilo moguće pročitati. Zatražite od AI modela da ih ponovno predloži.
+      problems:
+        not_editable: Ovo polje ovdje nije moguće promijeniti.
+        invalid_value: Predložena vrijednost ne odgovara ovom polju.
+        list_changed: Stavka popisa u kojoj se nalazilo ovo polje premještena je ili uklonjena.
+        partial: Ova je vrijednost preduga da bi je AI model vidio u cijelosti, pa bi se primjenom promjene izgubio ostatak.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: Registrirajte se za <a {$homeHref}>{$service}</a> i ovdje unesite <a {$apiKeyHref}>svoj API ključ</a> kako biste razgovarali s AI modelom o svojim unosima.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: Ovdje unesite API ključ za {$service} kako biste razgovarali s AI modelom o svojim unosima.
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -1960,12 +2499,18 @@ entry_sidebar:
 save_progress:
   preparing: 'Priprema datoteka: {$done} od {$total}'
   committing: 'Spremanje na {$service}: {$done} od približno {$total} commitova'
+  retrying: Poslužitelj je zauzet. Čeka se na ponovni pokušaj…
 
 # Entry save error dialog
 saving_entry:
   error:
     title: Pogreška
     description: Došlo je do pogreške pri spremanju unosa. Pokušajte ponovno kasnije.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: Niste povezani s internetom. Vaše su promjene i dalje u uređivaču, pa ih možete spremiti kada se ponovno povežete.
+    unreachable: Povezivanje s poslužiteljem nije uspjelo. Vaše su promjene i dalje u uređivaču. Provjerite internetsku vezu i ponovno ih spremite.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -2063,6 +2608,59 @@ location: Lokacija
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: Karta prikazuje zemljopisnu širinu {$latitude}, zemljopisnu dužinu {$longitude}
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: Generiraj pomoću AI-ja
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: Generiraj {$property} pomoću AI-ja
+  # Button filling in every property that’s still empty
+  generate_all: Generiraj sve pomoću AI-ja
+  failed: Sliku nije bilo moguće analizirati.
+  image_unavailable: Sliku nije bilo moguće učitati.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: Tekst nije bilo moguće generirati.
+
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: Zasluge
+  source: Izvor
+  alt: Alternativni tekst
+  edit: Uredi metapodatke
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: Zadržavaju se samo tekst i poveznice.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: Alternativni tekst ({$locale})
+  description: Opis
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: Opis ({$locale})
+  license: Licenca
+  license_name: Naziv licence
+  license_url: URL licence
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: Žarišna točka
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: Kliknite sliku da biste odredili dio koji ostaje vidljiv pri obrezivanju.
+  focal_point_reset: Vrati u sredinu
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: '{$x} % slijeva, {$y} % odozgo'
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: Oznake
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: Nova oznaka
+  add_tag: Dodaj oznaku
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: Očisti zasluge, oznake i druge metapodatke
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2209,6 +2807,9 @@ assets_dialog:
       few {{ Odabrane su {$count} mape }}
       *   {{ Odabrano je {$count} mapa }}
   no_subfolders: Ova mapa nema podmapa.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: Datoteke prenesene ovdje spremaju se u {$path}.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: Ispunite polja o kojima ova lokacija ovisi kako biste mogli pregledavati i prenositi njezine datoteke.
 
@@ -2234,6 +2835,16 @@ assets_dialog:
   enter_url: Unesite URL
   enter_file_url: 'Unesite URL datoteke:'
   enter_image_url: 'Unesite URL slike:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: Dohvati ako je moguće
+  retrieving_url: Dohvaćanje…
+  retrieve_url_error:
+    network: Datoteku nije bilo moguće dohvatiti, vjerojatno zato što njezin poslužitelj to ne dopušta. I dalje možete umetnuti URL kakav jest ili preuzeti datoteku pa je prenijeti.
+    http: Poslužitelj je vratio pogrešku. Provjerite URL i pokušajte ponovno ili umetnite URL kakav jest.
+    image_type: URL ne vodi na sliku.
+    file_type: URL vodi na web-stranicu, a ne na datoteku.
+    size: Datoteka premašuje ograničenje veličine.
+    timeout: Poslužitelj je predugo odgovarao. Pokušajte ponovno kasnije ili umetnite URL kakav jest.
 
   # Large file warning dialog
   large_file:
@@ -2301,6 +2912,57 @@ editor_components:
   link: Poveznica
   caption: Opis slike
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: Izvor
+  alt: Alternativni tekst
+  title: Naslov
+  caption: Opis slike
+  description: Opis
+  credit: Zasluge
+  width: Širina
+  height: Visina
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: Žarišna točka
+  # When the photo was taken
+  created_date: Datum stvaranja
+  # GPS coordinates of where the photo was taken
+  latitude: Zemljopisna širina
+  longitude: Zemljopisna dužina
+  link: Poveznica
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: CSS klasa
+
+# SEO field: labels of the properties
+seo_properties:
+  title: Naslov
+  description: Opis
+  # Image shown when the page is shared on social media
+  image: Slika
+  canonical: Kanonski URL
+  # Whether to add the `noindex` directive to the page
+  noindex: Sakrij od tražilica
+  keywords: Ključne riječi
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} od {$min}–{$max} znakova'
+  status:
+    empty: Nije uneseno
+    too_short: Prekratko
+    slightly_short: Malo prekratko
+    good: Dobra duljina
+    slightly_long: Malo predugo
+    too_long: Predugo
+
+# SEO field: preview of a search result
+seo_preview:
+  label: Pretpregled rezultata pretraživanja
+  noindex: Ova je stranica skrivena od tražilica.
+  no_title: Nema naslova
+  no_description: Nema opisa
+
 # Key-Value field: column headers and validation
 key_value:
   key: Ključ
@@ -2360,6 +3022,10 @@ cloud_storage:
       description: Nakon prijave ponovno kliknite gumb Prijava za nastavak.
     auth_key_label: API tajna
     open_library: Otvori Cloudinary
+
+  imagekit:
+    iframe_title: ImageKit medijska biblioteka
+    open_library: Otvori ImageKit
 
   uploadcare:
     auth_key_label: Tajni API ključ
@@ -2424,12 +3090,19 @@ config:
     unsupported_deprecated_backend: Zastarjeli backend {$name} <a>nije podržan</a> u Sveltia CMS-u.
     unsupported_custom_backend: Prilagođeni backendi <a>nisu podržani</a> u Sveltia CMS-u.
     unsupported_backend_suggestion: Umjesto toga upotrijebite jedan od <a>podržanih backenda</a>.
+    git_gateway_alternative: Ako trebate upravljanje korisnicima, upotrijebite <a>Sveltia CMS Additions</a>.
     missing_repository: Repozitorij nije definiran.
     invalid_repository: Konfigurirani repozitorij nije valjan. Mora biti u formatu „vlasnik/repozitorij”.
     # Don’t localize `api_root`
     missing_api_root: Opcija `api_root` nije definirana. Obavezna je za backend Forgejo.
     invalid_root_dir: Korijenski direktorij nije valjan. Mora biti putanja unutar repozitorija, bez „..”.
     invalid_root_dir_branch: Korijenski direktorij nije moguće koristiti u nazivima grana načina objave `editorial_workflow` i `preview`. Nijedan dio njegove putanje ne smije počinjati točkom, završavati s „.lock” ni sadržavati razmak ili poseban znak poput dvotočke ili zvjezdice.
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: Opcija `private_config` nije valjana. Mora biti putanja do YAML, TOML ili JSON datoteke unutar repozitorija, primjerice `.sveltia/config.yml`.
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: Privatnu konfiguracijsku datoteku „{$path}” nije moguće pronaći. Provjerite opciju `private_config` i imate li pristup repozitoriju.
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: Privatnu konfiguracijsku datoteku „{$path}” nije bilo moguće obraditi.
     path_outside_root_dir: Putanja „{$path}” vodi izvan korijenskog direktorija, gdje CMS ne može prikazati datoteke.
     oauth_implicit_flow: Konfigurirana metoda autentifikacije (implicit flow) nije podržana u Sveltia CMS-u. Umjesto nje upotrijebite drugu <a>metodu autentifikacije</a>.
     github_pkce_unsupported: PKCE autorizacija još nije podržana zbog ograničenja GitHuba. Umjesto nje upotrijebite drugu <a>metodu autentifikacije</a>.
@@ -2454,6 +3127,14 @@ config:
     invalid_url_option: Opcija `{$option}` postavljena je na `{$url}`, ali mora biti apsolutni URL koji počinje s `https://` ili `http://`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: Opcija `stages` opcije `publish_mode` mora počinjati s `draft` i navoditi faze redoslijedom `draft`, `pending_review`, `pending_publish`, bez ponavljanja.
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: Opcija `ai_providers` pružatelja „{$provider}” ima URL `{$url}`, ali mora biti apsolutni URL koji počinje s `https://` ili `http://`.
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: Model „{$model}” pružatelja „{$provider}” u opciji `ai_providers` nema krajnju točku. Dodajte opciju `url` modelu ili pružatelju.
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: Pružatelj `customendpoint` u opciji `ai_providers` mora imati opciju `name`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: Više pružatelja u opciji `ai_providers` ima naziv „{$provider}”. Svaki pružatelj mora imati jedinstven naziv.
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: Opcija `i18n.locales` mora navoditi barem jedan jezik.
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2502,6 +3183,12 @@ config:
     invalid_filter_no_condition: Opcija `filter` mora imati opciju `value` ili `pattern` prema kojoj se uspoređuju unosi.
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: Opcija `{$option}` upućuje na `{$name}`, ali takvo polje nije definirano.
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: Skup polja „{$name}” je uključen, ali nije definiran u opciji `fieldsets`.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'Skup polja ne može uključivati sam sebe, ni izravno ni preko drugog skupa: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: Skup polja „{$fieldset}” nije moguće uključiti u opciju `types` jer njegovo polje `{$name}` nije polje vrste Object s opcijom `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: Opcija `thumbnail` upućuje na `{$name}`, ali to mora biti polje vrste Image ili File, a ne polje `{$widget}`.
     # Don’t localize `inline` or `multiple`
@@ -2550,10 +3237,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: Naziv datoteke zbirke `{$name}` nije valjan. Ne smije sadržavati posebne znakove.
     duplicate_collection_file_name: Nazivi datoteka zbirke moraju biti jedinstveni, ali `{$name}` se koristi više puta.
-    # Don’t localize `fields`
-    collection_no_fields: Zbirka mora imati opciju `fields` definiranu s barem jednim poljem.
-    # Don’t localize `fields`
-    collection_file_no_fields: Datoteka zbirke mora imati opciju `fields` definiranu s barem jednim poljem.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: Zbirka mora imati opciju `fields` ili `field_groups` definiranu s barem jednim poljem.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: Datoteka zbirke mora imati opciju `fields` ili `field_groups` definiranu s barem jednim poljem.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: Opcije `fields` i `field_groups` ne mogu se koristiti zajedno. Opcija `field_groups` se zanemaruje.
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: Grupa polja {$count} mora imati opciju `name` definiranu kao neprazan niz znakova.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: Naziv grupe polja `{$name}` nije valjan. Ne smije sadržavati posebne znakove.
+    duplicate_field_group_name: Nazivi grupa polja moraju biti jedinstveni, ali `{$name}` se koristi više puta.
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: Zbirka mora imati definiranu opciju `i18n` ako se u putanji `folder` koristi rezervirano mjesto `locale`.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2584,6 +3278,14 @@ config:
     invalid_timezone: 'Nevaljana vremenska zona: {$timeZone}. Mora biti valjani IANA identifikator vremenske zone poput `America/New_York` ili `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: Zastarjela opcija `{$prop}` nije podržana u Sveltia CMS-u. Umjesto nje upotrijebite opciju `{$newProp}`.
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: 'Opcija backenda `automatic_deployments` uklonjena je u Sveltia CMS-u 5.0. Umjesto nje upotrijebite opciju `skip_ci`. `automatic_deployments: false` istovjetno je s `skip_ci: true`, a `automatic_deployments: true` istovjetno je sa `skip_ci: false`.'
+    removed_save_all_locales: 'I18n opcija `save_all_locales` uklonjena je u Sveltia CMS-u 5.0. Umjesto nje upotrijebite opciju `initial_locales`. `save_all_locales: false` istovjetno je s `initial_locales: all`.'
+    removed_omit_default_locale_from_filename: I18n opcija `omit_default_locale_from_filename` uklonjena je u Sveltia CMS-u 5.0. Umjesto nje upotrijebite opciju `omit_default_locale_from_file_path`.
+    removed_multiple_folders_i18n_root: I18n struktura `multiple_folders_i18n_root` uklonjena je u Sveltia CMS-u 5.0. Umjesto nje upotrijebite strukturu `multiple_root_folders`, koja ima istu strukturu datoteka.
+    removed_slug_editor_tag: "Oznake predloška sluga `\\{\\{fields._slug\\}\\}` i `\\{\\{fields._slug | localize\\}\\}` uklonjene su u Sveltia CMS-u 5.0. Umjesto njih upotrijebite opcije sluga `editable` i `i18n`. `slug: '\\{\\{fields._slug\\}\\}'` istovjetno je sa `slug: \\{ editable: true \\}`, a `slug: '\\{\\{fields._slug | localize\\}\\}'` istovjetno je sa `slug: \\{ editable: true, i18n: true \\}`."
+    removed_slug_length: Opcija zbirke `slug_length` uklonjena je u Sveltia CMS-u 5.0. Umjesto nje upotrijebite opciju `maxlength` u globalnim opcijama `slug`.
+    removed_yaml_quote: 'Opcija zbirke `yaml_quote` uklonjena je u Sveltia CMS-u 5.0. Umjesto nje upotrijebite opciju `quote` u globalnim opcijama `output.yaml`. `yaml_quote: true` istovjetno je s `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Opcija `allow_multiple` nije podržana u Sveltia CMS-u. Umjesto nje upotrijebite opciju `multiple`, koja je prema zadanome `false`.
     # Don’t localize `field`, `fields`, and `types`
@@ -2654,6 +3356,20 @@ config:
     number_field_default_not_number: Opcija `default` polja Number postavljena je na `{$value}`, ali mora biti broj jer je opcija `value_type` postavljena na `{$valueType}`.
     # Don’t localize `fields` and `types`
     object_field_no_subfields: Opcija `fields` ili `types` polja Object mora imati barem jednu stavku.
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: Opcija `{$option}` ima stavku naziva `{$name}`, koja nije svojstvo slike. Dodajte stavci opciju `property` kako biste naveli koje svojstvo sadrži.
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: Opcija `{$option}` ne smije sadržavati svojstvo `{$name}` više puta.
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: Opcija `{$option}` mora sadržavati svojstvo `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: Opcija `fields` ima stavku naziva `{$name}`, koja nije SEO svojstvo. Dodajte stavci opciju `property` kako biste naveli koje svojstvo sadrži ili opciju `widget` kako bi postala obično polje.
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: Opcija `fields` ne smije sadržavati svojstvo `{$name}` više puta.
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: Opcija `length` svojstva `{$name}` mora biti popis najmanjeg i najvećeg broja znakova, poput `[50, 60]`.
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: Opcija `use_ai` nije dostupna za svojstvo `{$name}`. Upotrijebite je sa svojstvom `title` ili `description`.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Referencirana zbirka `{$collection}` nije valjana ili nije definirana.
     relation_field_invalid_collection_file: Referencirana datoteka `{$file}` nije valjana ili nije definirana.
@@ -2705,14 +3421,30 @@ config:
     oauth_no_app_id: ID OAuth aplikacije nije definiran. Korisnici se moraju prijaviti pomoću pristupnog tokena.
     # Don’t localize `prefix`
     site_library_prefix_template: Opcija `prefix` medijske biblioteke sadrži oznake predloška, koje su podržane samo na razini polja jer na najvišoj razini ne postoji unos kojim bi se ispunile.
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: Opcija `folders` zadane medijske biblioteke prazan je popis, pa se ne nudi nijedna mapa repozitorija. Da biste isključili pohranu u repozitoriju, umjesto toga postavite `default` na `false`.
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: Opcija `folders` zadane medijske biblioteke sadrži nepoznatu mapu `{$key}`. Mora biti `field`, `entry`, `file`, `collection`, `global` ili `assets:` iza kojega slijedi naziv zbirke resursa.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Opcija `{$prop}` nije podržana u Sveltia CMS-u. Bit će zanemarena.
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: Opcija `{$option}` postavljena je na `{$value}`, što se ne može koristiti, pa se umjesto toga koristi zadana vrijednost.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Opcija `stages` opcije `publish_mode` primjenjuje se samo na način objave `editorial_workflow`, pa se uz `{$type}` zanemaruje.
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: Opcija `apiKey` pružatelja „{$provider}” u opciji `ai_providers` sadrži ključ koji može vidjeti svatko tko može čitati konfiguraciju. Zanemaruje se. Umjesto toga zapišite je kao ulaznu varijablu poput `$\{input:apiKey\}`, a ključ unesite u postavkama umjetne inteligencije.
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: Pružatelj „{$provider}” u opciji `ai_providers` nema `models`, pa se zanemaruje.
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: Opcije `url`, `apiType`, `reasoningEffortFormat` i `requestHeaders` ugrađenog pružatelja `{$vendor}` i njegovih modela u opciji `ai_providers` zanemaruju se, pa se njegovi zahtjevi šalju na vlastiti API pružatelja. Za drugu krajnju točku, poput proxyja, upotrijebite pružatelja `customendpoint`.
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: Opcija `pattern` ove ugrađene komponente ima zastavicu `m` ili `s` ili odgovara prijelomima redaka, ali ugrađena komponenta prepoznaje se samo unutar odlomka.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Stavka `{$name}` opcije `{$option}` zanemaruje se jer polje s `multiline: false` može sadržavati samo sadržaj unutar retka.'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: Opcija `use_ai` nije dostupna za svojstvo `{$name}`. Upotrijebite je sa svojstvom `alt`, `description` ili `focus`.
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: Opcije `linked_images` i `captioned_images` zanemaruju se jer je postavljena opcija `image_fields`. Umjesto njih dodajte u nju `link` i `caption`.
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: Postavljeni su i `picker_utc` i novije opcije vremenske zone (`input_timezone` ili `output_utc`). Nove opcije imaju prednost. Razmislite o uklanjanju opcije `picker_utc` iz konfiguracije.
     # Don’t localize `localize_format` and `format`
@@ -2756,9 +3488,156 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 'Pojedinosti potražite u napomenama o kompatibilnosti: {$link}'
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 'Pojedinosti potražite u vodiču za migraciju: {$link}'
 
   # Console tip shown after config load
   schema_tip: Za bolje razvojno iskustvo možete provjeriti svoju konfiguracijsku datoteku prema JSON shemi Sveltia CMS-a. Pojedinosti potražite na {$link}.
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: Konfiguraciju ovdje nije moguće uređivati jer je njezin dio zadan metodom `CMS.init()`.
+    multiple_files: Konfiguraciju ovdje nije moguće uređivati jer se učitava iz više datoteka.
+    private_config: Konfiguraciju ovdje nije moguće uređivati jer je njezin dio u privatnoj konfiguracijskoj datoteci.
+    no_file_access: Konfiguraciju nije moguće uređivati s ovim backendom.
+    read_only: Ne možete uređivati konfiguraciju jer ne možete unositi promjene u repozitorij.
+  # Finding the configuration file in the repository
+  locating: Traženje konfiguracijske datoteke u repozitoriju…
+  # {$url} is the URL the configuration file is served at
+  not_found: Konfiguracijska datoteka poslužena na {$url} nije pronađena u repozitoriju. Unesite njezinu putanju da biste je uredili.
+  # {$path} is the path entered by the user
+  path_not_found: Na putanji {$path} nema datoteke.
+  file_path: Putanja datoteke
+  open_file: Otvori
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: Datoteka „{$path}” koristi YAML aliase, koji se ne mogu zadržati kada se ovdje spremi. Umjesto toga uredite datoteku u uređivaču teksta.
+  invalid: Datoteku „{$path}” nije moguće pročitati kao konfiguracijsku datoteku. Najprije je popravite u uređivaču teksta.
+  load_failed: Datoteku „{$path}” nije bilo moguće otvoriti. Provjerite vezu i pokušajte ponovno.
+  mismatch_git: Datoteka „{$path}” razlikuje se od konfiguracije koju poslužuje web-mjesto, možda zato što neka promjena još nije uvedena. Promjene koje ovdje napravite spremaju se povrh verzije u repozitoriju.
+  mismatch_local: Datoteka „{$path}” razlikuje se od konfiguracije koju poslužuje web-mjesto. Prije uređivanja provjerite je li to prava datoteka.
+  editing_file: Uređivanje datoteke „{$path}”
+  # Tabs of the editor
+  global_settings: Globalne postavke
+  collections: Zbirke
+  singletons: Samostalne datoteke
+  # Backend tab
+  backend: Backend
+  backend_warning: Ove opcije određuju koji repozitorij CMS koristi i kako se prijavljuje. Pogreška može svima onemogućiti prijavu ili preusmjeriti njihovu prijavu na drugo web-mjesto, pa ih mijenjajte samo ako znate čemu služe. Na Git backendu konfiguracija s izmijenjenim opcijama backenda koristi se tek kada je web-mjesto poslužuje, zajedno sa svim ostalim promjenama spremljenima s njom.
+  edit_backend: Uredi opcije backenda
+  edit_backend_confirm: Promjena opcija backenda može svima, uključujući vas, onemogućiti prijavu u CMS. Želite li ih ipak urediti?
+  # Kinds of items in the collection lists
+  entry_collection: Zbirka unosa
+  file_collection: Zbirka datoteka
+  singleton: Samostalna datoteka
+  divider: Razdjelnik
+  # Label of a collection list item without a name
+  unnamed: Bez naziva
+  add_item: Dodaj
+  # Choice that leaves an option out, so its default applies
+  default: Zadano
+  one_per_line: Jedna vrijednost po retku
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: Prilagođeno
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: Tekst
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: Popis
+  no_options: Ovdje nema ničega za urediti.
+  no_schema: Opcije nije moguće uređivati jer ovo izdanje CMS-a ne sadrži shemu konfiguracije.
+  # Tabs of a collection or singleton
+  settings: Postavke
+  fields: Polja
+  files: Datoteke
+  add_file: Dodaj datoteku
+  # Field tree
+  add_field: Dodaj polje
+  add_subfield: Dodaj potpolje
+  # A variable type of a List or Object field
+  add_type: Dodaj varijabilnu vrstu
+  field_type: Vrsta polja
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: Dokumentacija za vrstu polja „{$type}”
+  no_fields: Nema polja.
+  # Field groups, shown as tabs in the entry editor
+  field_group: Grupa polja
+  add_field_group: Dodaj grupu polja
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: Grupiraj polja
+  # Button submitting the dialog of the action above
+  group: Grupiraj
+  ungroup_fields: Razgrupiraj polja
+  ungroup_fields_confirm: Želite li izvaditi polja iz njihovih grupa? Grupe i njihove opcije bit će uklonjene.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: Želite li izbrisati „{$name}” i njezina polja? Vrijednosti unesene u njih zadržavaju se u datotekama sadržaja.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: Skup polja
+  fieldset_description: Polja ovog skupa polja definirana su na kartici Skupovi polja. Njihove se izmjene primjenjuju svugdje gdje je skup uključen.
+  fieldset_missing: Ovaj skup polja nije definiran.
+  edit_fieldset: Uredi skup polja
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: Da biste uredili ovu stavku, odaberite je na popisu polja.
+  # Fieldsets tab
+  fieldsets: Skupovi polja
+  fieldsets_description: Skup polja niz je polja koja se mogu uključiti u bilo koju zbirku ili datoteku ili u polje vrste List, Object ili SEO.
+  no_fieldsets: Nema skupova polja.
+  add_fieldset: Dodaj skup polja
+  rename_fieldset: Preimenuj skup polja
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: Želite li izbrisati „{$name}”?
+  delete_used_fieldset_confirm: Želite li izbrisati „{$name}”? Njegova će se polja kopirati na mjesta na kojima je uključen.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: Što dodati
+  new_field: Novo polje
+  new_type: Nova varijabilna vrsta
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: Izdvoji u skup polja
+  extract: Izdvoji
+  fields_to_extract: Polja za izdvajanje
+  fields_to_extract_error: Odaberite barem jedno polje.
+  # {$name} is the collection or singleton name
+  delete_confirm: Želite li izbrisati „{$name}”? Datoteke sadržaja zadržavaju se u repozitoriju.
+  delete_divider_confirm: Želite li izbrisati ovaj razdjelnik?
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: Želite li izbrisati „{$name}”? Vrijednosti unesene u tu stavku zadržavaju se u datotekama sadržaja.
+  # {$name} is the file label or name
+  delete_file_confirm: Želite li izbrisati „{$name}”? Pripadajuća datoteka sadržaja zadržava se u repozitoriju.
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: Dodavanje zbirke unosa
+    file: Dodavanje zbirke datoteka
+    singleton: Dodavanje samostalne datoteke
+    collection_file: Dodavanje datoteke
+  name: Naziv
+  label: Oznaka
+  folder: Mapa
+  file: Datoteka
+  name_error:
+    empty: Unesite naziv.
+    invalid: Upotrijebite samo slova, brojke, crtice i podvlake.
+    invalid_field: Nemojte koristiti razmake, točke, zvjezdice, dvotočke ni izlomljene zagrade.
+    taken: Ovaj se naziv već koristi.
+  path_error: Unesite putanju relativnu u odnosu na korijensku mapu projekta.
+  # Saving
+  errors: Konfiguraciju nije moguće spremiti jer sadrži pogreške.
+  comments_warning: Datoteka „{$path}” sadrži komentare koji će se spremanjem izgubiti. Želite li je ipak spremiti?
+  saving: Spremanje konfiguracije…
+  conflict: Konfiguracijska datoteka promijenjena je u repozitoriju otkako ste je otvorili. Ponovno učitajte CMS kako biste uređivali najnoviju verziju.
+  save_failed: Konfiguraciju nije bilo moguće spremiti.
+  discard_confirm: Želite li odbaciti promjene napravljene u konfiguraciji?
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: Vraćene su ranije promjene koje još niste spremili.
+  # Infobars shown after saving to a Git repository
+  pending: Promjene koje ste napravili u konfiguraciji CMS-a koriste se u ovom pregledniku dok se ne uvedu na web-mjesto.
+  discarded: Konfiguracija CMS-a promijenjena je drugdje prije nego što su vaše promjene uvedene, pa se vaše promjene više ne koriste.
+  failed: Promjene koje ste napravili u konfiguraciji CMS-a sadrže pogreške, pa se više ne koriste. Popravite konfiguracijsku datoteku u repozitoriju.
+  waiting: Promjene koje ste napravili u konfiguraciji CMS-a uključuju opcije backenda, pa će se koristiti tek kada se uvedu na web-mjesto.
 
 # ==============================================================================
 # Local Workflow
@@ -3062,6 +3941,16 @@ prefs:
         switch_label: Zatvori uređivač nakon spremanja skice
       close_with_escape:
         switch_label: Zatvori uređivač tipkom Escape
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: Zadani model za SEO
+      hint: AI model koji iz naslova i teksta unosa piše naslov i opis SEO polja kada kliknete gumb Generiraj.
+      select_model: Odaberite model
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Registrirajte se za <a {$homeHref}>{$service}</a> i ovdje unesite <a {$apiKeyHref}>svoj API ključ</a> kako biste generirali naslov i opis SEO polja.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Ovdje unesite API ključ za {$service} kako biste generirali naslov i opis SEO polja.
 
   # Internationalization panel
   i18n:
@@ -3079,10 +3968,24 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Registrirajte se za <a {$homeHref}>{$service}</a> i ovdje unesite <a {$apiKeyHref}>svoj API ključ</a> kako biste omogućili brzo prevođenje tekstualnih polja unosa.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Ovdje unesite API ključ za {$service} kako biste omogućili brzo prevođenje tekstualnih polja unosa.
+      # {$service} is the AI service name
+      no_api_key: '{$service} ne zahtijeva API ključ.'
 
-  # Media panel
-  media:
-    title: Mediji
+  # Assets panel
+  assets:
+    title: Resursi
+    # Picker of the AI model used for images
+    vision:
+      title: Zadani model za slike
+      hint: AI model koji piše alternativni tekst i opise, predlaže oznake i pronalazi žarišnu točku slike kada kliknete gumb Generiraj.
+      select_model: Odaberite model
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Registrirajte se za <a {$homeHref}>{$service}</a> i ovdje unesite <a {$apiKeyHref}>svoj API ključ</a> kako biste iz svojih slika generirali tekst, oznake i žarišne točke.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Ovdje unesite API ključ za {$service} kako biste iz svojih slika generirali tekst, oznake i žarišne točke.
     stock_photos:
       api_keys:
         title: API ključevi usluga stock fotografija

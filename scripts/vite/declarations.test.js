@@ -6,6 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   addImportExtensions,
+  allowFieldGroups,
+  allowFieldsetIncludes,
   fixDeclarationImports,
   parseEmittedFiles,
   stripEmittedFiles,
@@ -135,5 +137,71 @@ describe('fixDeclarationImports()', () => {
 
     expect(await readFile(mainPath, 'utf-8')).toBe("export * from './services/api/index.js';\n");
     expect(await readFile(apiPath, 'utf-8')).toBe("import type { ReactElement } from 'react';\n");
+  });
+});
+
+describe('allowFieldsetIncludes()', () => {
+  it('adds the include to the types of the list items', () => {
+    expect(
+      allowFieldsetIncludes(
+        'export type FieldListItem = Field;\n' +
+          'export type VariableFieldTypeListItem = VariableFieldType;\n' +
+          'export type Fields = FieldListItem[];\n',
+      ),
+    ).toBe(
+      'export type FieldListItem = Field | FieldsetInclude;\n' +
+        'export type VariableFieldTypeListItem = VariableFieldType | FieldsetInclude;\n' +
+        'export type Fields = FieldListItem[];\n',
+    );
+  });
+
+  it('puts back the alias the compiler leaves out of an optional list', () => {
+    expect(
+      allowFieldsetIncludes(
+        'export type FieldListItem = Field;\n' +
+          'export type VariableFieldTypeListItem = VariableFieldType;\n' +
+          'export type Component = { fields: Field[]; };\n' +
+          'export type IndexFile = { fields?: Field[] | undefined; };\n',
+      ),
+    ).toBe(
+      'export type FieldListItem = Field | FieldsetInclude;\n' +
+        'export type VariableFieldTypeListItem = VariableFieldType | FieldsetInclude;\n' +
+        'export type Component = { fields: Field[]; };\n' +
+        'export type IndexFile = { fields?: FieldListItem[] | undefined; };\n',
+    );
+  });
+
+  it('throws if a type isn’t found', () => {
+    expect(() => allowFieldsetIncludes('export type FieldListItem = Field;\n')).toThrow(
+      'The `VariableFieldTypeListItem` type wasn’t found in the public type declarations',
+    );
+  });
+});
+
+describe('allowFieldGroups()', () => {
+  /**
+   * Declarations of the types holding fields.
+   * @param {string} entryFields `fields` option of an entry collection.
+   * @returns {string} Declarations.
+   */
+  const getDeclarations = (entryFields) =>
+    '\nexport type ListField = {\n    fields: FieldListItem[];\n};\n' +
+    '\nexport type CollectionFile = {\n    name: string;\n    fields: FieldListItem[];\n};\n' +
+    `\nexport type EntryCollectionProps = {\n    folder?: string;\n    ${entryFields}\n};\n`;
+
+  it('makes the `fields` option optional where field groups can be given', () => {
+    expect(allowFieldGroups(getDeclarations('fields: FieldListItem[];'))).toBe(
+      '\nexport type ListField = {\n    fields: FieldListItem[];\n};\n' +
+        '\nexport type CollectionFile = {\n    name: string;\n' +
+        '    fields?: FieldListItem[] | undefined;\n};\n' +
+        '\nexport type EntryCollectionProps = {\n    folder?: string;\n' +
+        '    fields?: FieldListItem[] | undefined;\n};\n',
+    );
+  });
+
+  it('throws if the option isn’t found in a type', () => {
+    expect(() => allowFieldGroups(getDeclarations('files: CollectionFile[];'))).toThrow(
+      'The `fields` option of `EntryCollectionProps` wasn’t found in the public types',
+    );
   });
 });

@@ -132,7 +132,7 @@ test.describe('with entries', () => {
       page.getByRole('menu', { name: 'Editor Options' }).getByRole('menuitem', { name: 'Slug' }),
     );
 
-    const sheet = page.locator('dialog:not([inert])');
+    const sheet = page.locator('dialog.modal:not([inert])');
 
     await expect(sheet.getByRole('textbox', { name: 'Slug' })).toHaveText('2026-01-first-light');
 
@@ -154,7 +154,7 @@ test.describe('with entries', () => {
       .getByRole('button', { name: 'Show Errors' })
       .click();
 
-    const sheet = page.locator('dialog:not([inert])');
+    const sheet = page.locator('dialog.modal:not([inert])');
     const error = sheet.getByRole('button', { name: /Title/ });
 
     await expect(error).toContainText('This field is required.');

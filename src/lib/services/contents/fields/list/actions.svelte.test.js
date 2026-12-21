@@ -408,6 +408,34 @@ describe('createListActions()', () => {
     });
   });
 
+  describe('addNewItems()', () => {
+    test('adds items at once, where the list is now', () => {
+      const { actions, draft, removedItems } = setup();
+
+      mockLocales({ fr: [] });
+      actions.addNewItems({
+        locale: 'fr',
+        keyPath: 'items.1.list',
+        index: 2,
+        count: 2,
+      });
+
+      expect(updateListFieldForLocales).toHaveBeenCalledTimes(2);
+      expect(updateListFieldForLocales).toHaveBeenCalledWith(
+        expect.objectContaining({ locale: 'fr', keyPath: 'items.1.list' }),
+      );
+      expect(vi.mocked(insertListItem).mock.calls.map(([, { index }]) => index)).toEqual([2, 3]);
+      expect(removedItems.shift).toHaveBeenCalledTimes(2);
+      expect(syncExpanderStates).toHaveBeenCalledExactlyOnceWith({
+        draft,
+        stateMap: { 'items.1.list#': true },
+      });
+      // The focus stays where it is
+      expect(actions.addedItemIndex).toBeUndefined();
+      expect(scrollToAddedListItem).not.toHaveBeenCalled();
+    });
+  });
+
   describe('copyItem()', () => {
     test('copies the item and tells so', async () => {
       const { actions, draft, listState } = setup();

@@ -10,6 +10,7 @@ import { parseMediaConfig } from '$lib/services/config/parser/media';
 import { parseMediaLibraries } from '$lib/services/config/parser/media-libraries';
 import { parsePublishMode } from '$lib/services/config/parser/publish-mode';
 import { parseSlugConfig } from '$lib/services/config/parser/slug';
+import { parseThemeConfig } from '$lib/services/config/parser/theme';
 import { addMessage, checkUnsupportedOptions } from '$lib/services/config/parser/utils/validator';
 import { isInlinePatternComponent } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
 import { isHttpURL, isNonEmptyString } from '$lib/services/utils/string';
@@ -77,6 +78,8 @@ export const parseCmsConfig = (cmsConfig, collectors, { partial = false } = {}) 
   if (cmsConfig.logo_url !== undefined) {
     warnDeprecation('logo_url');
   }
+
+  parseThemeConfig(cmsConfig, collectors);
 
   if (partial) {
     return;

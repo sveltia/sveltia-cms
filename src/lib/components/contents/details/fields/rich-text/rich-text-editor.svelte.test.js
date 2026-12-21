@@ -1,21 +1,24 @@
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
-import { customComponentRegistry } from '$lib/services/api/registries';
+import { customComponentRegistry, customEditorSyntaxRegistry } from '$lib/services/api/registries';
 import { globalAssetFolder } from '$lib/services/assets/folders';
 import { cmsConfig } from '$lib/services/config';
 import { trackPendingFieldUpdate } from '$lib/services/contents/editor/pending';
 import { processResource } from '$lib/services/contents/fields/file/process';
+import { updateStatements } from '$lib/services/contents/fields/rich-text/statements';
 import { allCloudStorageServices } from '$lib/services/integrations/media-libraries/cloud';
 import { createMockEntry, createMockImageFile, initTestConfig, setEntries } from '$lib/test/config';
 import { createMockDraft } from '$lib/test/draft';
 import { createMockCloudService, createMockExternalAsset } from '$lib/test/factories';
 import { renderFieldEditor } from '$lib/test/field.svelte';
+import { shortcodeSyntax } from '$lib/test/shortcode-syntax';
 import { getShownToastText, waitForToastsToHide } from '$lib/test/toast';
 
 import RichTextEditor from './rich-text-editor.svelte';
 
 vi.mock('$lib/services/contents/fields/file/process', { spy: true });
+vi.mock('$lib/services/contents/fields/rich-text/statements', { spy: true });
 vi.mock('$lib/services/contents/editor/pending', () => ({
   trackPendingFieldUpdate: vi.fn(),
   awaitPendingFieldUpdates: vi.fn(),
@@ -117,6 +120,56 @@ describe('RichTextEditor', () => {
     await expect.element(page.getByRole('button', { name: 'Bold' })).toBeVisible();
   });
 
+  test('moves the items of the `toolbar_menus` option into the menus', async () => {
+    await renderEditor('Some text.', {
+      toolbar_menus: [{ label: 'More', items: ['strikethrough', 'code'] }],
+    });
+
+    await expect.element(page.getByRole('button', { name: 'Bold' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'More', exact: true })).toBeVisible();
+    await expect
+      .element(page.getByRole('button', { name: 'Strikethrough' }))
+      .not.toBeInTheDocument();
+
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await expect
+      .element(page.getByRole('menuitemcheckbox', { name: 'Strikethrough' }))
+      .toBeVisible();
+    await expect.element(page.getByRole('menuitemcheckbox', { name: 'Code' })).toBeVisible();
+  });
+
+  test('opens the equation dialog from a toolbar menu', async () => {
+    await renderEditor('Some text.', {
+      math: true,
+      toolbar_menus: [{ label: 'More', items: ['math'] }],
+    });
+
+    await expect
+      .element(page.getByRole('button', { name: 'Insert Equation' }))
+      .not.toBeInTheDocument();
+
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Insert Equation' }).click();
+
+    await expect.element(page.getByRole('dialog', { name: 'Insert Equation' })).toBeVisible();
+  });
+
+  test('opens the Select Image dialog from a toolbar menu', async () => {
+    await initPostsConfig();
+    await renderEditor('Some text.', {
+      toolbar_menus: [{ label: 'More', items: ['image'] }],
+    });
+
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Image' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Select Image' });
+
+    await expect.element(dialog).toBeVisible();
+    // The menu gives the focus back to its button as it closes, which mustn’t take it away
+    await expect.poll(() => dialog.element().contains(document.activeElement)).toBe(true);
+  });
+
   test('lets each paragraph take the direction of its own text without i18n', async () => {
     // An Arabic paragraph, “Hello”, followed by an English one
     const value = 'مرحبا\n\nHello'; // cspell:disable-line
@@ -182,12 +235,98 @@ describe('RichTextEditor', () => {
     await expect.poll(() => props.currentValue).toBe('[Hello World](/blog/hello)');
   });
 
+  test.each([
+    ['the field option', { link_format: 'file' }, undefined],
+    ['the field default', {}, 'file'],
+    ['the field option over the default', { link_format: 'file' }, 'url'],
+  ])('suggests the files of the pages with %s', async (_name, options, defaultFormat) => {
+    await initTestConfig({
+      ...(defaultFormat && {
+        field_defaults: {
+          richtext: { link_format: /** @type {'url' | 'file'} */ (defaultFormat) },
+        },
+      }),
+      collections: [
+        {
+          name: 'pages',
+          folder: 'content/pages',
+          preview_path: 'about-us/{{slug}}',
+          fields: [{ name: 'title', widget: 'string' }],
+        },
+        {
+          name: 'posts',
+          folder: 'content/posts',
+          fields: [{ name: 'body', widget: 'richtext' }],
+        },
+      ],
+    });
+    setEntries([
+      createMockEntry({
+        slug: 'team',
+        folder: 'content/pages',
+        content: { _default: { title: 'Our Team' } },
+      }),
+    ]);
+    onTestFinished(() => {
+      setEntries([]);
+    });
+
+    const { props, draft } = await renderEditor(
+      '',
+      /** @type {Partial<RichTextField>} */ (options),
+    );
+
+    // The path of the file being edited is worked out from the collection’s file configuration
+    draft.collection._file = { basePath: 'content/posts', extension: 'md', format: 'frontmatter' };
+
+    await page.getByRole('textbox').click();
+    await page.getByRole('button', { name: 'Link' }).click();
+
+    const url = page.getByRole('combobox', { name: 'URL' });
+
+    await url.fill('team');
+    await page.getByRole('option', { name: /Our Team/ }).click();
+    await expect.element(url).toHaveValue('../pages/team.md');
+    await page.getByRole('button', { name: 'Insert', exact: true }).click();
+    await expect.poll(() => props.currentValue).toBe('[Our Team](../pages/team.md)');
+  });
+
   test('has a plain URL field for a link without pages to suggest', async () => {
     await renderEditor('');
     await page.getByRole('textbox').click();
     await page.getByRole('button', { name: 'Link' }).click();
     await expect.element(page.getByRole('textbox', { name: 'URL' })).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
+  });
+
+  test('keeps the equations of a field with the `math` option as written', async () => {
+    const { props } = await renderEditor('Let $a_1 * b_2$ be', { math: true });
+    const editor = page.getByRole('textbox');
+
+    await expect.element(editor).toMatchTextContent('$a_1 * b_2$');
+    await editor.click();
+    await userEvent.keyboard('{End}!');
+
+    await expect.poll(() => props.currentValue).toBe('Let $a_1 * b_2$ be!');
+  });
+
+  test('writes and changes equations in a dialog', async () => {
+    const { props } = await renderEditor('Let', { math: true });
+    const editor = page.getByRole('textbox');
+    const tex = page.getByRole('textbox', { name: 'TeX' });
+
+    await editor.click();
+    await userEvent.keyboard('{End} ');
+    await page.getByRole('button', { name: 'Insert Equation' }).click();
+    await tex.fill('x^2');
+    await page.getByRole('button', { name: 'Insert', exact: true }).click();
+    await expect.poll(() => props.currentValue).toBe('Let $x^2$');
+
+    await userEvent.click(editor.element().querySelector('.syntax-node'));
+    await expect.element(tex).toHaveValue('x^2');
+    await tex.fill('y');
+    await page.getByRole('button', { name: 'Update' }).click();
+    await expect.poll(() => props.currentValue).toBe('Let $y$');
   });
 
   test('stores the edited content as Markdown', async () => {
@@ -1518,5 +1657,406 @@ describe('RichTextEditor', () => {
         customComponentRegistry.delete(name);
       });
     }
+  });
+
+  describe('with MDX', () => {
+    /**
+     * Load a configuration with a rich text field holding MDX.
+     */
+    const initMdxConfig = async () => {
+      await initTestConfig({
+        collections: [
+          {
+            name: 'posts',
+            label: 'Posts',
+            folder: 'content/posts',
+            fields: [{ name: 'body', widget: 'richtext', format: 'mdx' }],
+          },
+        ],
+      });
+    };
+
+    const mdx = 'Hello\n\n<Counter start={1 * 2 * 3} />';
+
+    test('keeps the syntax while the text around it is edited', async () => {
+      const { props } = await renderEditor(mdx, { format: 'mdx' });
+      const editor = page.getByRole('textbox');
+
+      await expect
+        .poll(() => editor.element().querySelector('.syntax-node')?.textContent)
+        .toBe('<Counter start={1 * 2 * 3} />');
+      await userEvent.click(/** @type {Element} */ (editor.element().querySelector('p')));
+      await userEvent.keyboard('{End} {{a}');
+      await expect.poll(() => props.currentValue).toBe(mdx.replace('Hello', 'Hello \\{a\\}'));
+    });
+
+    test('imports a component being inserted, unless the field has a single line', async () => {
+      const jsx = { name: 'Icon', import: "import Icon from './icon'", inline: true };
+
+      customComponentRegistry.set('icon', { id: 'icon', label: 'Icon', fields: [], jsx });
+      onTestFinished(() => {
+        customComponentRegistry.delete('icon');
+      });
+
+      /**
+       * Insert the component in a new editor.
+       * @param {Partial<RichTextField>} [config] Field options.
+       * @returns {Promise<any>} Draft.
+       */
+      const insert = async (config) => {
+        const { props, draft } = await renderEditor('Hello', { format: 'mdx', ...config });
+
+        await page.getByRole('textbox').last().click();
+        await page.getByRole('button', { name: 'Insert' }).last().click();
+        await page.getByRole('menuitem', { name: 'Icon' }).last().click();
+        await expect.poll(() => props.currentValue).toContain('<Icon />');
+
+        return draft;
+      };
+
+      const draft = await insert();
+
+      expect(updateStatements).toHaveBeenCalledExactlyOnceWith({
+        syntax: expect.objectContaining({ name: 'mdx' }),
+        component: expect.objectContaining({ id: 'x-icon', jsx }),
+        draft,
+        locale: 'en',
+        keyPath: 'body',
+      });
+      await insert({ multiline: false });
+      expect(updateStatements).toHaveBeenCalledOnce();
+    });
+
+    test('escapes the alt text of an image', async () => {
+      const image = '![a \\{b\\}](/b.png)';
+      const { props } = await renderEditor(`Hello\n\n${image}`, { format: 'mdx' });
+      const editor = page.getByRole('textbox').first();
+
+      await expect.poll(() => editor.element().querySelector('p')?.textContent).toBe('Hello');
+      await userEvent.click(/** @type {Element} */ (editor.element().querySelector('p')));
+      await userEvent.keyboard('{End}!');
+      await expect.poll(() => props.currentValue).toBe(`Hello!\n\n${image}`);
+    });
+
+    test('warns of a tag that isn’t closed, unless the field is read-only', async () => {
+      const { props } = await renderEditor('<Callout>\n\nHello', { format: 'mdx' });
+
+      await expect.element(page.getByRole('alert')).toMatchTextContent(/<Callout>/);
+      props.readonly = true;
+      await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+    });
+
+    test('leaves the HTML format of a field in a component alone', async () => {
+      await initMdxConfig();
+      await renderEditor(
+        '<p>Hello</p>',
+        { format: 'html' },
+        { context: { valueStoreKey: 'extraValues', parentComponentNames: ['x-note'] } },
+      );
+
+      const editor = page.getByRole('textbox');
+
+      await expect.poll(() => editor.element().querySelector('p')?.textContent).toBe('Hello');
+      expect(editor.element().querySelector('.syntax-node')).toBeNull();
+    });
+
+    test('reads a field in a component the same way as the field the component is in', async () => {
+      await initMdxConfig();
+      await renderEditor(
+        mdx,
+        {},
+        { context: { valueStoreKey: 'extraValues', parentComponentNames: ['x-note'] } },
+      );
+
+      await expect
+        .poll(() => page.getByRole('textbox').element().querySelector('.syntax-node'))
+        .not.toBeNull();
+    });
+  });
+
+  describe('More Tag', () => {
+    const config = { editor_components: ['more'] };
+
+    /**
+     * Insert a More Tag from the Insert menu after the given number of characters.
+     * @param {number} offset Number of characters.
+     */
+    const insertMoreTag = async (offset) => {
+      const editor = page.getByRole('textbox');
+
+      await userEvent.click(editor.element().querySelector('p'));
+      await userEvent.keyboard(`{Home}{ArrowRight>${offset}}`);
+      await page.getByRole('button', { name: 'Insert' }).click();
+      await page.getByRole('menuitem', { name: 'More Tag' }).click();
+    };
+
+    test('is inserted as a divider, leaving the caret after it', async () => {
+      const { props } = await renderEditor('HelloWorld', config);
+
+      await expect.element(page.getByRole('textbox')).toBeVisible();
+      await insertMoreTag(5);
+      await expect.element(page.getByRole('group', { name: 'More Tag' })).toBeVisible();
+      await userEvent.keyboard('Big ');
+
+      await expect.poll(() => props.currentValue).toBe('Hello\n\n<!--more-->\n\nBig World');
+    });
+
+    test('goes after the selected text rather than replacing it', async () => {
+      const { props } = await renderEditor('Hello World end', config);
+      const editor = page.getByRole('textbox');
+
+      await expect.element(editor).toMatchTextContent('Hello World end');
+      await userEvent.click(editor.element().querySelector('p'));
+      await userEvent.keyboard('{Home}{ArrowRight>6}{Shift>}{ArrowRight>5}{/Shift}');
+      // The editor picks up the selection a moment later
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
+      await page.getByRole('button', { name: 'Insert' }).click();
+      await page.getByRole('menuitem', { name: 'More Tag' }).click();
+
+      await expect.poll(() => props.currentValue).toBe('Hello World\n\n<!--more-->\n\n end');
+    });
+
+    test('leaves the MDX form as text in Markdown', async () => {
+      await renderEditor('A\n\n{/* more */}\n\nB', config);
+
+      await expect.element(page.getByRole('textbox')).toMatchTextContent('{/* more */}');
+      await expect.element(page.getByRole('group', { name: 'More Tag' })).not.toBeInTheDocument();
+    });
+
+    test('is written as an MDX comment in MDX', async () => {
+      const { props } = await renderEditor('HelloWorld', { ...config, format: 'mdx' });
+
+      await expect.element(page.getByRole('textbox')).toBeVisible();
+      await insertMoreTag(5);
+
+      await expect.poll(() => props.currentValue).toBe('Hello\n\n{/* more */}\n\nWorld');
+    });
+
+    test('keeps the tag as written, and removes it from the keyboard', async () => {
+      const { props } = await renderEditor('A\n\n<!-- more -->\n\nB', config);
+      const divider = page.getByRole('group', { name: 'More Tag' });
+
+      await expect.element(divider).toBeVisible();
+      await userEvent.click(page.getByRole('textbox').element().querySelector('p'));
+      await userEvent.keyboard('{Home}X');
+      await expect.poll(() => props.currentValue).toBe('XA\n\n<!-- more -->\n\nB');
+
+      /** @type {HTMLElement} */ (divider.element()).focus();
+      await userEvent.keyboard('{Delete}');
+
+      await expect.poll(() => props.currentValue).toBe('XA\n\nB');
+    });
+
+    test.each([
+      ['a code block', '```html\n<!--more-->\n```\n\nB'],
+      ['an HTML block', '<div>\n<!--more-->\n</div>\n\nB'],
+      ['a `pre` element', '<pre>\na\n<!--more-->\nb\n</pre>\n\nB'],
+    ])('leaves a tag within %s as is', async (_name, body) => {
+      const { props } = await renderEditor(body, config);
+      const editor = page.getByRole('textbox');
+
+      await expect.element(editor).toMatchTextContent('<!--more-->');
+      await expect.element(page.getByRole('group', { name: 'More Tag' })).not.toBeInTheDocument();
+      await userEvent.click(editor.element().querySelector('p:last-child'));
+      await userEvent.keyboard('{End}X');
+
+      await expect.poll(() => props.currentValue).toBe(`${body}X`);
+    });
+
+    test('can be brought back after it’s removed from the keyboard', async () => {
+      const { props } = await renderEditor('A\n\n<!--more-->\n\nB', config);
+      const divider = page.getByRole('group', { name: 'More Tag' });
+
+      await divider.click();
+      await userEvent.keyboard('{Backspace}');
+      await expect.poll(() => props.currentValue).toBe('A\n\nB');
+      // The editor has the focus again, so the removal can be undone right away
+      await userEvent.keyboard('{ControlOrMeta>}z{/ControlOrMeta}');
+
+      await expect.poll(() => props.currentValue).toBe('A\n\n<!--more-->\n\nB');
+    });
+
+    test.each([
+      ['alone in the field', '<!--more-->', 'X'],
+      ['at the start', '<!--more-->\n\nB', 'XB'],
+      ['at the end', 'A\n\n<!--more-->', 'AX'],
+    ])('leaves the caret to type at when removed %s', async (_name, body, expected) => {
+      const { props } = await renderEditor(body, config);
+
+      await page.getByRole('group', { name: 'More Tag' }).click();
+      await userEvent.keyboard('{Delete}');
+      await expect.element(page.getByRole('group', { name: 'More Tag' })).not.toBeInTheDocument();
+      await userEvent.keyboard('X');
+
+      await expect.poll(() => props.currentValue).toBe(expected);
+    });
+
+    test('is highlighted while an arrow key has selected it', async () => {
+      await renderEditor('A\n\n<!--more-->\n\nB', config);
+
+      const editor = page.getByRole('textbox');
+      const divider = page.getByRole('group', { name: 'More Tag' });
+
+      await expect.element(divider).toBeVisible();
+      // The theme isn’t loaded in the tests, so give the outline a color
+      document.documentElement.style.setProperty('--sui-focus-ring-color', 'red');
+      onTestFinished(() => {
+        document.documentElement.style.removeProperty('--sui-focus-ring-color');
+      });
+
+      /**
+       * Get the outline color of the divider, which is transparent without the highlight.
+       * @returns {string} Color.
+       */
+      const getOutline = () => getComputedStyle(divider.element()).outlineColor;
+
+      await userEvent.click(editor.element().querySelector('p'));
+      await userEvent.keyboard('{End}{ArrowDown}');
+      await expect.element(divider).toHaveClass('selected');
+      expect(getOutline()).toBe('rgb(255, 0, 0)');
+      // The selection stays once the editor loses the focus, but the outline doesn’t
+      /** @type {HTMLElement} */ (editor.element()).blur();
+      expect(getOutline()).toBe('rgba(0, 0, 0, 0)');
+      /** @type {HTMLElement} */ (editor.element()).focus();
+      await userEvent.keyboard('{ArrowDown}');
+      await expect.element(divider).not.toHaveClass('selected');
+    });
+
+    test('is left as text unless enabled', async () => {
+      await renderEditor('A\n\n<!--more-->\n\nB');
+
+      await expect.element(page.getByRole('textbox')).toBeVisible();
+      await expect.element(page.getByRole('group', { name: 'More Tag' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('with a syntax registered with `CMS.registerEditorSyntax()`', () => {
+    /** @type {any} */
+    const liquid = {
+      name: 'liquid',
+      startCharacters: '{',
+      escapeCharacters: '{',
+      allowSplitTags: true,
+      /**
+       * Read a tag like `{% note %}`, `{% endnote %}` or an expression like `{{ a }}`.
+       * @param {string} text Text.
+       * @param {number} index Index.
+       * @returns {any} Token.
+       */
+      readToken: (text, index) => {
+        const match = /\{(?:\{[^}]*\}\}|%\s*(end)?(\w+)\s*%\})/y;
+
+        match.lastIndex = index;
+
+        const [source, isClose, name] = match.exec(text) ?? [];
+
+        if (!source) {
+          return null;
+        }
+
+        const end = index + source.length;
+
+        return name
+          ? { type: 'tag', start: index, end, name, kind: isClose ? 'close' : 'open' }
+          : { type: 'expression', start: index, end };
+      },
+    };
+
+    beforeEach(() => {
+      customEditorSyntaxRegistry.set('liquid', liquid);
+    });
+
+    afterEach(() => {
+      customEditorSyntaxRegistry.clear();
+    });
+
+    test('keeps the syntax while the text around it is edited', async () => {
+      const value = 'Hello\n\n{{ page.title }}';
+      const { props } = await renderEditor(value, { format: 'liquid' });
+      const editor = page.getByRole('textbox');
+
+      await expect
+        .poll(() => editor.element().querySelector('.syntax-node')?.textContent)
+        .toBe('{{ page.title }}');
+      await userEvent.click(/** @type {Element} */ (editor.element().querySelector('p')));
+      await userEvent.keyboard('{End} {{a}');
+      await expect.poll(() => props.currentValue).toBe(value.replace('Hello', 'Hello \\{a}'));
+    });
+
+    test('warns of a tag that isn’t closed, in the format of the syntax', async () => {
+      await renderEditor('{% note %}\n\nHello', { format: 'liquid' });
+      await expect.element(page.getByRole('alert')).toMatchTextContent(/<note>/);
+    });
+
+    test('offers a component written as a tag of the syntax, only in a field with it', async () => {
+      customEditorSyntaxRegistry.set('shortcode', /** @type {any} */ (shortcodeSyntax));
+      customComponentRegistry.set('note', {
+        id: 'note',
+        label: 'Note',
+        fields: [{ name: 'title' }, { name: 'children' }],
+        tag: { syntax: 'shortcode', name: 'note', variant: '%', positional: ['title'] },
+      });
+      onTestFinished(() => {
+        customComponentRegistry.delete('note');
+      });
+
+      const value = 'Hello\n\n{{% note "A" %}}\nB\n{{% /note %}}';
+      const { props } = await renderEditor(value, { format: 'shortcode' });
+
+      await page.getByRole('button', { name: 'Insert' }).first().click();
+      await expect.element(page.getByRole('menuitem', { name: 'Note' })).toBeVisible();
+      await userEvent.keyboard('{Escape}');
+      // The component is written back as it was when something else is edited
+      await userEvent.click(
+        /** @type {Element} */ (page.getByRole('textbox').first().element().querySelector('p')),
+      );
+      await userEvent.keyboard('{End} !');
+      await expect.poll(() => props.currentValue).toBe(value.replace('Hello', 'Hello !'));
+    });
+
+    test('doesn’t offer a component written as a tag in a field with another syntax', async () => {
+      customComponentRegistry.set('note', {
+        id: 'note',
+        label: 'Note',
+        fields: [],
+        tag: { syntax: 'shortcode', name: 'note' },
+      });
+      onTestFinished(() => {
+        customComponentRegistry.delete('note');
+      });
+
+      await renderEditor('Hello', { format: 'liquid' });
+      await expect.element(page.getByRole('textbox').first()).toBeVisible();
+      expect(page.getByRole('menuitem', { name: 'Note' }).elements()).toHaveLength(0);
+    });
+
+    test('offers a component with the `jsx` option in a field of any syntax', async () => {
+      customComponentRegistry.set('callout', {
+        id: 'callout',
+        label: 'Callout',
+        fields: [{ name: 'children' }],
+        jsx: { name: 'Callout' },
+      });
+      onTestFinished(() => {
+        customComponentRegistry.delete('callout');
+      });
+
+      await renderEditor('Hello', { format: 'liquid' });
+      await page.getByRole('button', { name: 'Insert' }).first().click();
+      await expect.element(page.getByRole('menuitem', { name: 'Callout' })).toBeVisible();
+      await userEvent.keyboard('{Escape}');
+    });
+
+    test('edits the value as plain Markdown for a syntax that isn’t registered', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      onTestFinished(() => warn.mockRestore());
+      await renderEditor('{{ a }}', { format: 'unregistered' });
+      await expect.poll(() => page.getByRole('textbox').element().textContent).toContain('{{ a }}');
+      expect(page.getByRole('textbox').element().querySelector('.syntax-node')).toBeNull();
+      expect(page.getByRole('alert').elements()).toHaveLength(0);
+    });
   });
 });

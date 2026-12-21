@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+  getEditedImageMetadata,
   getFocalPointAt,
+  getFocalPointInRegion,
   getStoredFocalPoint,
   getUnsizedImageWidth,
   isCenterFocalPoint,
@@ -91,5 +93,69 @@ describe('parseFocalPoint()', () => {
         expect(parseFocalPoint(value)).toBe(undefined);
       },
     );
+  });
+});
+
+describe('getFocalPointInRegion()', () => {
+  const size = { width: 400, height: 200 };
+  const whole = { x: 0, y: 0, ...size, angle: 0 };
+
+  test('keeps the point if the image is only scaled', () => {
+    expect(getFocalPointInRegion({ x: 80, y: 20 }, { size, region: whole })).toEqual({
+      x: 80,
+      y: 20,
+    });
+    expect(getFocalPointInRegion({ x: 100, y: 0 }, { size, region: whole })).toEqual({
+      x: 100,
+      y: 0,
+    });
+  });
+
+  test('follows the spot in a cropped image', () => {
+    // The right half
+    const region = { x: 100, y: 0, width: 200, height: 200, angle: 0 };
+
+    expect(getFocalPointInRegion({ x: 80, y: 20 }, { size, region })).toEqual({ x: 60, y: 20 });
+    // Now the center
+    expect(getFocalPointInRegion({ x: 75, y: 50 }, { size, region })).toBeUndefined();
+    // Cropped out
+    expect(getFocalPointInRegion({ x: 20, y: 20 }, { size, region })).toBeUndefined();
+    expect(
+      getFocalPointInRegion({ x: 75, y: 90 }, { size, region: { ...region, height: 100 } }),
+    ).toBeUndefined();
+  });
+
+  test('follows the spot in a rotated image', () => {
+    const region = { x: 0, y: 0, width: 200, height: 400, angle: 90 };
+
+    // The top right corner goes to the bottom right
+    expect(getFocalPointInRegion({ x: 100, y: 0 }, { size, region })).toEqual({ x: 100, y: 100 });
+    expect(getFocalPointInRegion({ x: 80, y: 20 }, { size, region })).toEqual({ x: 80, y: 80 });
+  });
+});
+
+describe('getEditedImageMetadata()', () => {
+  const size = { width: 400, height: 200 };
+  const edit = { size, region: { x: 0, y: 0, width: 200, height: 200, angle: 0 } };
+
+  test('keeps the metadata with the focal point over the same spot', () => {
+    expect(getEditedImageMetadata({ credit: 'Jane', focus: { x: 60, y: 20 } }, edit)).toEqual({
+      credit: 'Jane',
+      focus: { x: 70, y: 20 },
+    });
+  });
+
+  test('removes the focal point if the spot has been cropped out', () => {
+    expect(getEditedImageMetadata({ credit: 'Jane', focus: { x: 10, y: 20 } }, edit)).toEqual({
+      credit: 'Jane',
+    });
+  });
+
+  test('gives nothing if there was only a focal point', () => {
+    expect(getEditedImageMetadata({ focus: { x: 10, y: 20 } }, edit)).toBeUndefined();
+  });
+
+  test('leaves the metadata without a focal point', () => {
+    expect(getEditedImageMetadata({ credit: 'Jane' }, edit)).toEqual({ credit: 'Jane' });
   });
 });

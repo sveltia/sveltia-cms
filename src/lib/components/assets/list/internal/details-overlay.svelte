@@ -2,13 +2,13 @@
   import { _ } from '@sveltia/i18n';
   import { onDestroy, untrack } from 'svelte';
 
-  import AssetPreviewContent from '$lib/components/assets/list/asset-preview-content.svelte';
   import DetailsOverlay from '$lib/components/assets/list/details-overlay.svelte';
   import DownloadAssetsButton from '$lib/components/assets/list/download-assets-button.svelte';
   import CopyAssetsButton from '$lib/components/assets/list/internal/copy-assets-button.svelte';
   import DeleteAssetsButton from '$lib/components/assets/list/internal/delete-assets-button.svelte';
   import EditOptionsButton from '$lib/components/assets/list/internal/edit-options-button.svelte';
   import InfoPanel from '$lib/components/assets/list/internal/info-panel.svelte';
+  import AssetPreviewContent from '$lib/components/assets/shared/asset-preview-content.svelte';
   import NotFound from '$lib/components/global/not-found.svelte';
   import { getAssetBlob, preloadAssets } from '$lib/services/assets/info';
   import { canPreviewAsset } from '$lib/services/assets/kinds';

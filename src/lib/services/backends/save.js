@@ -8,6 +8,7 @@ import { backend } from '$lib/services/backends';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { isDeployingCommit } from '$lib/services/backends/git/shared/commits';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
+import { ensureVerifiedSession } from '$lib/services/backends/offline-session';
 import { checkForRemoteChanges, suspendChecksWhile } from '$lib/services/backends/refresh';
 import { allEntries } from '$lib/services/contents';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
@@ -183,8 +184,13 @@ export const updateStores = ({
  * @param {CommitOptions} args.options Options for committing changes, such as commit type.
  * @returns {Promise<ChangeResults>} Change results containing the commit information, saved
  * entries, and saved assets.
+ * @throws {Error} When the changes can’t be committed, or the session has been started offline and
+ * can’t be resumed yet.
  */
 export const saveChanges = async ({ changes, savingEntries = [], savingAssets = [], options }) => {
+  // Nothing is committed on the word of a cached user, or on top of data that may be out of date
+  await ensureVerifiedSession();
+
   const { commitChanges, fetchLastCommit } = /** @type {BackendService} */ (backend.current);
   // Ask for a commit message first if configured, so the repository is checked for changes once
   // the user is done, however long that takes. Cancelling it throws, leaving everything as it was

@@ -1,7 +1,11 @@
 import { isObject } from '@sveltia/utils/object';
 
+import { rotatePoint } from '$lib/services/assets/image-editor/geometry';
+import { getArrowKeyDirection, hasShortcutModifier } from '$lib/services/utils/keyboard';
+
 /**
- * @import { AssetFocalPoint } from '$lib/types/private';
+ * @import { AssetFocalPoint, AssetMetadata } from '$lib/types/private';
+ * @import { ImageEdit } from '$lib/services/assets/image-editor/geometry';
  */
 
 /**
@@ -44,6 +48,43 @@ export const isCenterFocalPoint = ({ x, y }) =>
  */
 export const getStoredFocalPoint = (focus) =>
   focus && !isCenterFocalPoint(focus) ? focus : undefined;
+
+/**
+ * Get the focal point of an image that has been cropped or rotated, over the same spot as before.
+ * @param {AssetFocalPoint} focus Focal point in the original image.
+ * @param {ImageEdit} edit What has been done to the image.
+ * @returns {AssetFocalPoint | undefined} Focal point in the new image, as it’s stored, or
+ * `undefined` for the center, which is also where it goes if the spot has been cropped out.
+ */
+export const getFocalPointInRegion = (focus, { size, region }) => {
+  const point = rotatePoint(
+    { x: (focus.x / 100 - 0.5) * size.width, y: (focus.y / 100 - 0.5) * size.height },
+    region.angle,
+  );
+
+  const x = ((point.x - region.x) / region.width + 0.5) * 100;
+  const y = ((point.y - region.y) / region.height + 0.5) * 100;
+
+  // A spot right on the edge may be slightly off it due to a rounding error
+  return [x, y].every((value) => value > -0.05 && value < 100.05)
+    ? getStoredFocalPoint(normalizeFocalPoint({ x, y }))
+    : undefined;
+};
+
+/**
+ * Get the metadata of an image that has been cropped or rotated. Everything is kept, with the focal
+ * point over the same spot as before.
+ * @param {AssetMetadata} metadata Metadata of the original image.
+ * @param {ImageEdit} edit What has been done to the image.
+ * @returns {AssetMetadata | undefined} Metadata of the new image, or `undefined` if there was only
+ * a focal point, and it’s now gone.
+ */
+export const getEditedImageMetadata = ({ focus: oldFocus, ...otherMetadata }, edit) => {
+  const focus = oldFocus ? getFocalPointInRegion(oldFocus, edit) : undefined;
+  const metadata = { ...otherMetadata, ...(focus ? { focus } : {}) };
+
+  return Object.keys(metadata).length ? metadata : undefined;
+};
 
 /**
  * Get the given value if it’s a focal point: an object with an `x` and a `y` position, numbers from
@@ -101,37 +142,29 @@ const LARGE_KEY_STEP = 10;
  * with the Shift key, and Home or End to the left or right edge. Other keys don’t move it, nor do
  * keys pressed with the Ctrl, Alt or Meta key, which are left to browser and system shortcuts.
  * @param {AssetFocalPoint | undefined} focus Current focal point, or `undefined` for the center.
- * @param {object} args Arguments.
- * @param {string} args.key Key, as in `KeyboardEvent.key`.
- * @param {boolean} [args.shiftKey] Whether the Shift key is held.
- * @param {boolean} [args.ctrlKey] Whether the Ctrl key is held.
- * @param {boolean} [args.altKey] Whether the Alt key is held.
- * @param {boolean} [args.metaKey] Whether the Meta key is held.
+ * @param {Partial<KeyboardEvent>} event Keyboard event.
  * @returns {AssetFocalPoint | undefined} New focal point, or `undefined` if the key doesn’t move
  * it.
  */
-export const moveFocalPoint = (
-  focus,
-  { key, shiftKey = false, ctrlKey = false, altKey = false, metaKey = false },
-) => {
-  if (ctrlKey || altKey || metaKey) {
+export const moveFocalPoint = (focus, event) => {
+  if (hasShortcutModifier(event)) {
     return undefined;
   }
 
   const { x, y } = focus ?? CENTER_FOCAL_POINT;
-  const step = shiftKey ? LARGE_KEY_STEP : KEY_STEP;
+  const direction = getArrowKeyDirection(event);
 
-  /** @type {Record<string, AssetFocalPoint>} */
-  const moves = {
-    ArrowLeft: { x: x - step, y },
-    ArrowRight: { x: x + step, y },
-    ArrowUp: { x, y: y - step },
-    ArrowDown: { x, y: y + step },
-    Home: { x: 0, y },
-    End: { x: 100, y },
-  };
+  if (direction) {
+    const step = event.shiftKey ? LARGE_KEY_STEP : KEY_STEP;
 
-  return key in moves ? normalizeFocalPoint(moves[key]) : undefined;
+    return normalizeFocalPoint({ x: x + direction.x * step, y: y + direction.y * step });
+  }
+
+  if (event.key === 'Home' || event.key === 'End') {
+    return normalizeFocalPoint({ x: event.key === 'Home' ? 0 : 100, y });
+  }
+
+  return undefined;
 };
 
 /**

@@ -1,12 +1,9 @@
 import { checkForRemoteChanges, MIN_CHECK_GAP } from '$lib/services/backends/refresh';
 import { isDraftModified } from '$lib/services/contents/draft';
-import {
-  cancelBackup,
-  deleteBackup,
-  getBackup,
-  getBackupSlug,
-} from '$lib/services/contents/draft/backup';
-import { createDraft } from '$lib/services/contents/draft/create';
+import { cancelBackup } from '$lib/services/contents/draft/backup';
+import { getBackupSlug } from '$lib/services/contents/draft/backup/keys';
+import { deleteBackup, getBackup } from '$lib/services/contents/draft/backup/storage';
+import { recreateDraft } from '$lib/services/contents/draft/create';
 import { compareWithStore } from '$lib/services/contents/draft/save/conflict';
 import { isWorkflowDraft } from '$lib/services/workflow';
 
@@ -27,20 +24,12 @@ import { isWorkflowDraft } from '$lib/services/workflow';
  */
 export const reloadDraft = async ({ entryDraft, entry }) => {
   const draft = /** @type {EntryDraft} */ (entryDraft.current);
-  const { collectionName, collection, collectionFile, expanderStates } = draft;
 
   // A backup scheduled for the edits being dropped would otherwise bring them back
   cancelBackup();
-  await deleteBackup(collectionName, getBackupSlug(draft));
+  await deleteBackup(draft.collectionName, getBackupSlug(draft));
 
-  return createDraft({
-    entryDraft,
-    collection,
-    collectionFile,
-    originalEntry: entry,
-    // Keep the fields expanded or collapsed as the user had them
-    expanderStates,
-  });
+  return recreateDraft({ entryDraft, draft, originalEntry: entry });
 };
 
 /**
@@ -94,12 +83,10 @@ export const refreshOpenedDraft = async (entryDraft) => {
     return;
   }
 
-  const { collectionName, collection, collectionFile, expanderStates } = draft;
-
   // A backup from an earlier session is being offered, or about to be — the draft looks it up on
   // its own time, so the dialog can’t be relied upon to be showing yet. Restoring it into a draft
   // that has just been replaced would lose the restored edits, so the draft is left alone
-  if (await getBackup(collectionName, getBackupSlug(draft))) {
+  if (await getBackup(draft.collectionName, getBackupSlug(draft))) {
     return;
   }
 
@@ -108,11 +95,5 @@ export const refreshOpenedDraft = async (entryDraft) => {
     return;
   }
 
-  createDraft({
-    entryDraft,
-    collection,
-    collectionFile,
-    originalEntry: conflict.entry,
-    expanderStates,
-  });
+  recreateDraft({ entryDraft, draft, originalEntry: conflict.entry });
 };

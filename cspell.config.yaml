@@ -76,11 +76,15 @@ words:
   - fanout
   - fastify
   - FedRAMP
+  - fieldset
+  - fieldsets
   - filechooser
   - Flavored
   - Forgejo
   - frontmatter
   - ftyp
+  - gesturechange
+  - gesturestart
   - GHSA
   - Ghsas
   - gitdir
@@ -124,12 +128,15 @@ words:
   - Lume
   - lvml
   - maxresults
+  - mdsvex
   - mdwn
   - messageformat
   - mkdn
   - mstrl
   - Mtei
   - Mullvad
+  - Noto
+  - noncharacters
   - notranslate
   - objectformat
   - oids
@@ -201,7 +208,10 @@ words:
   - Supabase
   - sveltejs
   - Sveltia
+  - svgz
+  - temml
   - templatized
+  - trackpad
   - TSFILE
   - Typecheck
   - ucarecd
@@ -211,6 +221,7 @@ words:
   - unflatten
   - unflattened
   - unflattening
+  - ungroup
   - unlinkable
   - unlocalised
   - unlocalized

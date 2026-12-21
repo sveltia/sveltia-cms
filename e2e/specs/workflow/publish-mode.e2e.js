@@ -80,6 +80,55 @@ test.describe('with Preview Workflow', () => {
   });
 });
 
+test.describe('with Preview Workflow and direct publishing', () => {
+  test.use({
+    config: { ...GITHUB_CONFIG, publish_mode: { type: 'preview', direct_publish: true } },
+  });
+
+  test('offers Publish next to Save Draft', async ({ cms, github, page }) => {
+    await cms.open();
+    await fillNewEntry(page, { title: 'Second Post', body: 'Coming soon.' });
+
+    const editor = getEditor(page);
+
+    await expect(editor.getByRole('button', { name: 'Save Draft' })).toBeEnabled();
+    await editor.getByRole('button', { name: 'Publish Entry' }).click();
+    await page
+      .getByRole('alertdialog', { name: 'Publish Entry' })
+      .getByRole('button', { name: 'Publish' })
+      .click();
+
+    await expect
+      .poll(() => github.readFile('content/posts/second-post.md'))
+      .toBe(post('Second Post', 'Coming soon.'));
+    expect(github.pullRequests).toEqual([]);
+  });
+
+  test('lists an unsaved draft on the Drafts page, and comes back to it', async ({ cms, page }) => {
+    await cms.open();
+    await page.getByRole('button', { name: 'Create New Entry' }).first().click();
+
+    const editor = getEditor(page);
+    const title = editor.getByRole('textbox', { name: 'Title' });
+
+    // A change is only backed up once the user has interacted with the editor
+    await title.click();
+    await title.fill('Summer Trip');
+    // The draft is backed up 500 ms after the last change
+    await page.waitForTimeout(1000);
+    await editor.getByRole('button', { name: 'Cancel Editing' }).click();
+    await page.getByRole('radio', { name: 'Drafts' }).click();
+
+    const drafts = page.getByRole('list', { name: 'Unsaved Drafts' });
+
+    await drafts.getByRole('button', { name: 'Summer Trip', exact: true }).click();
+    await expect(title).toHaveValue('Summer Trip');
+    await expect(page.getByRole('alertdialog', { name: 'Restore Draft' })).toBeHidden();
+    await editor.getByRole('button', { name: 'Cancel Editing' }).click();
+    await expect(drafts).toBeVisible();
+  });
+});
+
 test.describe('with the review stage left out', () => {
   test.use({
     config: {

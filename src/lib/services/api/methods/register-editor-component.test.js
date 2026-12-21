@@ -46,6 +46,26 @@ describe('CMS.registerEditorComponent()', () => {
     expect(definition.fields[0].value).toBe('{{fields.key | upper}}');
   });
 
+  test('expands an SEO field before normalizing the template tags', () => {
+    const definition = {
+      ...validDefinition,
+      id: 'seo-component',
+      fields: [
+        {
+          name: 'seo',
+          widget: 'seo',
+          fields: ['title', { name: 'id', widget: 'compute', value: '{{ fields.key }}' }],
+        },
+      ],
+    };
+
+    registerEditorComponent(/** @type {any} */ (definition));
+    expect(definition.fields[0]).toMatchObject({
+      widget: 'object',
+      fields: [{ name: 'title', widget: 'string' }, { value: '{{fields.key}}' }],
+    });
+  });
+
   test('throws TypeError if definition is not an object', () => {
     // @ts-ignore
     expect(() => registerEditorComponent(null)).toThrow(TypeError);
@@ -301,6 +321,96 @@ describe('CMS.registerEditorComponent()', () => {
       ) => 'preview',
     });
     expect(preloadImmutable).toHaveBeenCalledOnce();
+  });
+
+  describe('components written as tags of a syntax', () => {
+    const definition = {
+      id: 'tag-component',
+      fields: [{ name: 'title' }],
+      tag: { syntax: 'hugo', name: 'note', variant: '%', positional: ['title'] },
+    };
+
+    test('takes the `tag` option in place of the pattern, for a syntax not registered yet', async () => {
+      expect(() => registerEditorComponent(/** @type {any} */ (definition))).not.toThrow();
+      expect(
+        (await import('$lib/services/api/registries')).customComponentRegistry.get('tag-component'),
+      ).toBe(definition);
+    });
+
+    test('rejects `tag` along with `jsx`, and an invalid positional field', () => {
+      expect(() =>
+        registerEditorComponent(/** @type {any} */ ({ ...definition, jsx: { name: 'Note' } })),
+      ).toThrow('definition.jsx');
+      expect(() =>
+        registerEditorComponent(/** @type {any} */ ({ ...definition, fields: [{ name: 'a' }] })),
+      ).toThrow('positional');
+    });
+  });
+
+  describe('components written as JSX elements', () => {
+    const definition = { id: 'jsx-component', fields: [], jsx: { name: 'Tabs.Item' } };
+
+    /**
+     * Register a component with the given options.
+     * @param {any} jsx `jsx` option.
+     * @param {any} [options] Other options.
+     * @returns {() => void} Function.
+     */
+    const register = (jsx, options) => () => {
+      registerEditorComponent({ ...definition, jsx, ...options });
+    };
+
+    test('takes the `jsx` option in place of the pattern', () => {
+      expect(register({ name: 'Tabs.Item' })).not.toThrow();
+      expect(register({ name: 'a-b', import: "import a from 'b';\n", inline: true })).not.toThrow();
+    });
+
+    test('limits the content of an inline component to a single line', () => {
+      /**
+       * Register a component, and get its content field.
+       * @param {boolean} inline Whether the component is inline.
+       * @param {string} widget Field type.
+       * @returns {any} Field.
+       */
+      const getField = (inline, widget) => {
+        const field = { name: 'children', widget };
+
+        register({ name: 'Tabs', inline }, { fields: [field] })();
+
+        return field;
+      };
+
+      expect(getField(true, 'richtext').multiline).toBe(false);
+      expect(getField(true, 'markdown').multiline).toBe(false);
+      expect(getField(true, 'text').multiline).toBeUndefined();
+      expect(getField(false, 'richtext').multiline).toBeUndefined();
+    });
+
+    test('rejects invalid options', () => {
+      expect(register('Tabs')).toThrow('jsx');
+      expect(register({})).toThrow('jsx.name');
+      expect(register({ name: '<Tabs>' })).toThrow('jsx.name');
+      expect(register({ name: 'Tabs', import: 'Tabs' })).toThrow('jsx.import');
+      expect(register({ name: 'Tabs', import: "import a from 'b'\na()" })).toThrow('jsx.import');
+      expect(register({ name: 'Tabs', import: '' })).toThrow('jsx.import');
+      expect(register({ name: 'Tabs', inline: 1 })).toThrow('jsx.inline');
+      expect(register({ name: 'Tabs' }, { fields: undefined })).toThrow('fields');
+      expect(
+        register({ name: 'Tabs' }, { fields: [{ name: 'children', widget: 'list' }] }),
+      ).toThrow('children');
+      expect(
+        register({ name: 'Tabs' }, { fields: [{ name: 'children', widget: 'text' }] }),
+      ).not.toThrow();
+      expect(register({ name: 'Tabs' }, { fields: [{ name: 'children' }] })).not.toThrow();
+      expect(register({ name: 'Tabs' }, { fields: [{ name: 'alt text' }] })).toThrow('attribute');
+      expect(register({ name: 'Tabs' }, { fields: [{ name: '1x' }] })).toThrow('attribute');
+      expect(register({ name: 'Tabs' }, { fields: [{ name: 'a.b' }] })).toThrow('attribute');
+      expect(
+        register({ name: 'Tabs' }, { fields: [{ name: 'data-x' }, { name: 'xlink:href' }] }),
+      ).not.toThrow();
+      expect(register({ name: 'Tabs' }, { pattern: /a/ })).toThrow('can’t be used with');
+      expect(register({ name: 'Tabs' }, { toBlock: () => '' })).toThrow('can’t be used with');
+    });
   });
 
   describe('pattern-based inline components', () => {

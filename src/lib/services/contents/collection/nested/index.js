@@ -2,7 +2,8 @@ import { getPathInfo } from '@sveltia/utils/file';
 import { stripSlashes } from '@sveltia/utils/string';
 
 import { isEntryCollection } from '$lib/services/contents/collection/predicates';
-import { EXTENSION_FORMAT_MAP, MARKDOWN_EXTENSIONS } from '$lib/services/contents/file/constants';
+import { EXTENSION_FORMAT_MAP } from '$lib/services/contents/file/constants';
+import { getMarkdownExtensions } from '$lib/services/contents/file/extensions';
 import { getDirPrefix } from '$lib/services/utils/file';
 import { createRawState } from '$lib/services/utils/state.svelte';
 import { isNonEmptyString } from '$lib/services/utils/string';
@@ -38,10 +39,14 @@ import { isNonEmptyString } from '$lib/services/utils/string';
 export const DEFAULT_INDEX_FILE_NAMES = ['index', '_index'];
 
 /**
- * File extensions that can be written by the CMS. Used to spot an `index_file` option that has been
- * given with an extension.
+ * Get the file extensions that can be written by the CMS. Used to spot an `index_file` option that
+ * has been given with an extension.
+ * @returns {string[]} Extensions.
  */
-const CONTENT_EXTENSIONS = [...MARKDOWN_EXTENSIONS, ...Object.keys(EXTENSION_FORMAT_MAP)];
+const getContentExtensions = () => [
+  ...getMarkdownExtensions(),
+  ...Object.keys(EXTENSION_FORMAT_MAP),
+];
 
 /**
  * Normalize the `meta.path.index_file` option. The option is a file name without an extension, but
@@ -57,7 +62,7 @@ const normalizeIndexFileName = (name) => {
   const path = stripSlashes(name.trim());
   const { filename, extension } = getPathInfo(path);
 
-  return extension !== undefined && CONTENT_EXTENSIONS.includes(extension) ? filename : path;
+  return extension !== undefined && getContentExtensions().includes(extension) ? filename : path;
 };
 
 /**

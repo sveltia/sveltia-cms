@@ -21,6 +21,7 @@ import {
   createCommitMessage,
   dedupeFileCommits,
   formatPersonTrailer,
+  getCommitBody,
   MAX_FILE_COMMITS,
   signOffCommitMessage,
 } from '$lib/services/backends/git/shared/commits';
@@ -683,6 +684,12 @@ export const fetchFileCommits = async (paths) => {
         // GitHub user’s avatar is taken: anyone else gets GitHub’s default one, which tells nothing
         // about them, so their initials are shown instead
         const coAuthor = getBotCoAuthor(node.author, node.messageBody);
+        const headline = node.messageHeadline ?? '';
+
+        // A headline cut short with an ellipsis goes on in the first line of the body
+        const messageBody = headline.endsWith('…')
+          ? node.messageBody.replace(/^.*\n*/, '')
+          : (node.messageBody ?? '');
 
         const author = coAuthor
           ? {
@@ -696,7 +703,8 @@ export const fetchFileCommits = async (paths) => {
 
         return {
           sha: node.oid,
-          message: node.messageHeadline ?? '',
+          message: headline,
+          body: getCommitBody(`${headline}\n${messageBody}`),
           // The author can be `null` when the commit has no valid author info
           authorName: coAuthor?.name ?? node.author?.name ?? '',
           authorEmail: coAuthor ? coAuthor.email : node.author?.email,

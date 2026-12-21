@@ -1,5 +1,5 @@
+import { aiServices } from '$lib/services/integrations/ai/chunk';
 import { createLanguageResolver } from '$lib/services/integrations/translators/ai-translation';
-import { aiServices } from '$lib/services/integrations/translators/chunk';
 import { getLikelyLocale } from '$lib/services/utils/locale';
 
 /**

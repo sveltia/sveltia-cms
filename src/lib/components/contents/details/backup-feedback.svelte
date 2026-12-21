@@ -31,10 +31,12 @@
 
 <!-- Neither modal nor fixed in place, so the user can look through the entry, which is read-only
 meanwhile, before deciding. The backdrop only dims the editor to draw attention to the dialog; the
-entry can still be scrolled through it -->
+entry can still be scrolled through it. Escape doesn’t dismiss the dialog, as it would count as
+Discard, which can’t be undone -->
 <ConfirmationDialog
   bind:open={restoreDialogState.current.show}
   modal={false}
+  escapeDismiss={false}
   showBackdrop
   movable
   title={_('restore_backup_title')}
@@ -47,7 +49,10 @@ entry can still be scrolled through it -->
     resolve?.(false);
   }}
 >
-  {_('restore_backup_description', { values: { datetime } })}
+  <p>{_('restore_backup_description', { values: { datetime } })}</p>
+  {#if restoreDialogState.current.outdated}
+    <Alert status="warning">{_('restore_backup_outdated')}</Alert>
+  {/if}
 </ConfirmationDialog>
 
 <Toast bind:show={backupToastState.current.saved}>

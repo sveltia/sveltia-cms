@@ -11,7 +11,7 @@ import {
   isInsideTag,
   parseHTMLFragment,
   parseStartTag,
-  serializeStartTag,
+  updateStartTag,
 } from '$lib/services/utils/html';
 
 /**
@@ -163,7 +163,7 @@ export const updateMediaElementURLs = (element, callback) => {
  * @param {number} args.index Position of the tag in the body.
  * @param {MediaURLCallback} args.callback Callback.
  * @returns {Element | undefined} Parsed element with the URLs updated, to be serialized with
- * `serializeStartTag()` as needed, or `undefined` if the tag is left as is, because it sits inside
+ * `updateStartTag()` as needed, or `undefined` if the tag is left as is, because it sits inside
  * another tag or none of its URLs is changed.
  */
 export const rewriteMediaStartTag = ({ value, tag, index, callback }) => {
@@ -181,7 +181,7 @@ export const rewriteMediaStartTag = ({ value, tag, index, callback }) => {
  * source of a Markdown image, or a URL attribute of a media element written as raw HTML. Only the
  * URL within each image or tag is replaced, so the same file name mentioned anywhere else in the
  * text, or a source whose name contains another’s, e.g. `hero-image.png` for `image.png`, isn’t
- * hit. A tag is serialized again only if one of its URLs is replaced.
+ * hit.
  * @param {string} value Markdown body.
  * @param {MediaURLCallback} callback Callback. Removing a URL isn’t supported here, so `null`
  * leaves it as is.
@@ -208,7 +208,7 @@ const updateMarkdownMediaURLs = (value, callback) =>
         callback: (url, source) => callback(url, source) ?? undefined,
       });
 
-      return element ? serializeStartTag(element) : markup;
+      return element ? updateStartTag(tag, element) : markup;
     }
 
     const source = /** @type {string} */ (src);

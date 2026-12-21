@@ -48,6 +48,7 @@ const SCHEMA = {
         site_url: { type: 'string' },
         load_config_file: { type: 'boolean' },
         logo_url: { type: 'string' },
+        media_folder: { type: 'string' },
       },
     },
     EntryCollection: { properties: { name: { type: 'string' } } },
@@ -217,6 +218,7 @@ describe('ConfigEditor', () => {
     await expect.element(discardButton).toBeDisabled();
 
     const globalTab = page.getByRole('tab', { name: 'Global Settings' });
+    const assetsTab = page.getByRole('tab', { name: 'Assets' });
     const collectionsTab = page.getByRole('tab', { name: 'Collections' });
 
     await expect.element(globalTab).toHaveAttribute('aria-selected', 'true');
@@ -226,6 +228,14 @@ describe('ConfigEditor', () => {
       .element(page.getByRole('combobox', { name: 'load_config_file' }))
       .not.toBeInTheDocument();
     await expect.element(page.getByRole('textbox', { name: 'logo_url' })).not.toBeInTheDocument();
+
+    // The asset options have a tab of their own
+    await expect
+      .element(page.getByRole('textbox', { name: 'media_folder' }))
+      .not.toBeInTheDocument();
+    await assetsTab.click();
+    await expect.element(assetsTab).toHaveAttribute('aria-selected', 'true');
+    await expect.element(page.getByRole('textbox', { name: 'media_folder' })).toBeVisible();
 
     await collectionsTab.click();
     await expect.element(collectionsTab).toHaveAttribute('aria-selected', 'true');
@@ -247,6 +257,33 @@ describe('ConfigEditor', () => {
 
     await globalTab.click();
     await expect.element(globalTab).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('opens a fieldset included in a collection', async () => {
+    const session = /** @type {any} */ (createReadySession());
+
+    session.config.fieldsets = { link: [{ name: 'url' }], seo: [{ name: 'description' }] };
+    session.config.collections[0].fields = [{ include: 'seo' }];
+    await renderEditor(session);
+
+    await page.getByRole('tab', { name: 'Collections' }).click();
+    await page.getByRole('option', { name: 'posts' }).click();
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
+    await page.getByRole('treeitem', { name: 'seo Fieldset' }).click();
+    await page.getByRole('button', { name: 'Edit Fieldset' }).click();
+
+    await expect
+      .element(page.getByRole('tab', { name: 'Fieldsets' }))
+      .toHaveAttribute('aria-selected', 'true');
+    await expect
+      .element(page.getByRole('option', { name: 'seo' }))
+      .toHaveAttribute('aria-selected', 'true');
+    await expect.element(page.getByRole('treeitem', { name: 'description string' })).toBeVisible();
+
+    // Another one can be selected from there
+    await page.getByRole('option', { name: 'link' }).click();
+    await expect.element(page.getByRole('treeitem', { name: 'url string' })).toBeVisible();
+    await expect.element(saveButton).toBeDisabled();
   });
 
   test('asks before editing a file that differs from the served configuration, in Git', async () => {

@@ -6,11 +6,13 @@ import { render } from 'vitest-browser-svelte';
 import { missingBrowserFeatures } from '$lib/services/app/browser-support';
 import { announcedPageStatus } from '$lib/services/app/navigation';
 import { inAuthPopup } from '$lib/services/backends/git/shared/auth';
-import { cmsConfig, cmsConfigErrors } from '$lib/services/config';
+import { cmsConfig, cmsConfigErrors, cmsConfigUnreachable } from '$lib/services/config';
+import { retryCmsConfig } from '$lib/services/config/init';
 import { dataLoaded, dataLoadedProgress } from '$lib/services/contents';
 import { user } from '$lib/services/user/account.svelte';
-import { auth, signInAutomatically } from '$lib/services/user/auth.svelte';
+import { auth, resetError, signInAutomatically } from '$lib/services/user/auth.svelte';
 import { prefs, prefsError } from '$lib/services/user/prefs.svelte';
+import { setOnline } from '$lib/test/connectivity';
 
 import EntrancePage from './entrance-page.svelte';
 
@@ -36,8 +38,11 @@ vi.mock('$lib/services/user/auth.svelte', async () => {
   };
 });
 
+vi.mock('$lib/services/config/init', () => ({ retryCmsConfig: vi.fn() }));
+
 describe('EntrancePage', () => {
   beforeEach(() => {
+    cmsConfigUnreachable.current = false;
     missingBrowserFeatures.current = [];
     cmsConfig.current = /** @type {any} */ ({
       backend: { name: 'github', repo: 'acme/site' },
@@ -118,6 +123,65 @@ describe('EntrancePage', () => {
       .element(page.getByRole('alert'))
       .toHaveTextContent('There was an error while loading site data. Repository not found');
     await expect.element(page.getByRole('button', { name: /Sign In with/ })).toBeVisible();
+  });
+
+  test('offers to load the configuration again when offline', async () => {
+    cmsConfig.current = undefined;
+    cmsConfigUnreachable.current = true;
+
+    await render(EntrancePage, {});
+
+    await expect.element(page.getByRole('heading', { name: 'Sveltia CMS' })).toBeVisible();
+    await expect.element(page.getByRole('alert')).toMatchTextContent('You’re offline.');
+    await page.getByRole('button', { name: 'Try Again' }).click();
+    expect(retryCmsConfig).toHaveBeenCalledOnce();
+  });
+
+  test('offers to try again rather than to sign in when the server can’t be reached', async () => {
+    auth.signInError = { message: 'Couldn’t connect', context: 'connection' };
+    vi.mocked(resetError).mockImplementationOnce(() => {
+      auth.signInError = { message: '', context: 'authentication' };
+    });
+
+    await render(EntrancePage, {});
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Couldn’t connect');
+    await expect.element(page.getByRole('button', { name: /Sign In/ })).not.toBeInTheDocument();
+    expect(signInAutomatically).not.toHaveBeenCalled();
+
+    // The sign-in form signs in automatically with the cached user
+    await page.getByRole('button', { name: 'Try Again' }).click();
+    await expect.poll(() => vi.mocked(signInAutomatically).mock.calls).toHaveLength(1);
+  });
+
+  test('offers the sign-in options when the server can’t be reached', async () => {
+    auth.signInError = { message: 'Couldn’t connect', context: 'connection' };
+
+    await render(EntrancePage, {});
+    await page.getByRole('button', { name: 'Other Sign-In Options' }).click();
+
+    const button = page.getByRole('button', { name: /Sign In with/ });
+
+    await expect.element(button).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Other' })).not.toBeInTheDocument();
+    expect(signInAutomatically).not.toHaveBeenCalled();
+
+    // Back online, the user may be signing in another way
+    setOnline(false);
+    setOnline(true);
+    expect(signInAutomatically).not.toHaveBeenCalled();
+
+    // The form is there already, so it doesn’t sign in by itself
+    await page.getByRole('button', { name: 'Try Again' }).click();
+    expect(signInAutomatically).toHaveBeenCalledOnce();
+
+    const element = button.element();
+
+    // A manual sign-in clears the error, which leaves the form alone
+    auth.signInError = { message: '', context: 'authentication' };
+    flushSync();
+    expect(button.element()).toBe(element);
+    expect(signInAutomatically).toHaveBeenCalledOnce();
   });
 
   test('keeps the sign-in form when a manual sign-in clears the data loading error', async () => {

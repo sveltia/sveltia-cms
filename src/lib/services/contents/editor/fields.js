@@ -1,6 +1,7 @@
 import { sleep } from '@sveltia/utils/misc';
 
 import { getValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
+import { revealFieldGroup } from '$lib/services/contents/editor/field-groups.svelte';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getKeysByPrefix, ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
 
@@ -237,15 +238,17 @@ const getLastRenderedParentField = (pane, keyPath) => {
   for (let depth = parts.length - 1; depth >= 0; depth -= 1) {
     const parentKeyPath = parts.slice(0, depth).join('.');
 
-    /** @type {NodeListOf<HTMLElement>} */
-    const fields = pane.querySelectorAll(
-      parentKeyPath
-        ? `.field[data-key-path^="${CSS.escape(`${parentKeyPath}.`)}"]`
-        : '.field[data-key-path]',
-    );
+    // The fields of the other field groups can’t be scrolled to, as their panels are hidden
+    const lastField = /** @type {HTMLElement[]} */ ([
+      ...pane.querySelectorAll(
+        parentKeyPath
+          ? `.field[data-key-path^="${CSS.escape(`${parentKeyPath}.`)}"]`
+          : '.field[data-key-path]',
+      ),
+    ]).findLast((field) => !field.closest('[role="tabpanel"][hidden]'));
 
-    if (fields.length) {
-      return fields[fields.length - 1];
+    if (lastField) {
+      return lastField;
     }
 
     // Moving up to the grandparent would scroll to its last subfield, which may be well past the
@@ -326,9 +329,9 @@ export const findEditorField = async ({ locale, keyPath, maxAttempts = 20, inter
 };
 
 /**
- * Reveal the field with the given key path in the edit pane for the given locale: expand its parent
- * List and Object fields, move it into the viewport, and focus any control within it, such as a
- * text input or button.
+ * Reveal the field with the given key path in the edit pane for the given locale: select its field
+ * group, expand its parent List and Object fields, move it into the viewport, and focus any control
+ * within it, such as a text input or button.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
  * @param {InternalLocaleCode} args.locale Locale of the edit pane.
@@ -349,6 +352,7 @@ export const revealEditorField = async ({ draft, locale, keyPath, isOutdated = (
     isIndexFile,
   });
 
+  revealFieldGroup(draft, keyPath);
   syncExpanderStates({
     draft,
     stateMap: Object.fromEntries(expanderKeys.map((key) => [key, true])),

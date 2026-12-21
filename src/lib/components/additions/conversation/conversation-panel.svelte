@@ -125,11 +125,11 @@
 
   .empty {
     padding: 8px 0;
-    color: var(--sui-secondary-foreground-color);
+    color: var(--sui-color-text-secondary);
   }
 
   .error {
     padding: 8px 0;
-    color: var(--sui-error-foreground-color);
+    color: var(--sui-color-error-text);
   }
 </style>

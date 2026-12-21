@@ -93,6 +93,7 @@ vi.mock('$lib/services/user/prefs.svelte', () => ({
 
 vi.mock('$lib/services/workflow', () => ({
   allUnpublishedEntries: mockUnpublishedEntries,
+  finishLoadingUnpublishedEntries: vi.fn(),
   unpublishedEntriesLoaded: mockUnpublishedEntriesLoaded,
   publishingBranches: mockPublishingBranches,
 }));
@@ -130,7 +131,22 @@ vi.mock('$lib/services/backends/branch-access', () => ({
   mergeLockedBranch: mockMergeLockedBranch,
 }));
 
+const mockLoadCachedFiles = vi.hoisted(() => vi.fn());
+
+vi.mock('$lib/services/backends/git/shared/offline', () => ({
+  loadCachedFiles: mockLoadCachedFiles,
+}));
+vi.mock('$lib/services/contents/fields/custom/defaults', () => ({
+  prepareCustomFieldDefaults: vi.fn(),
+}));
+
 vi.mock('$lib/services/backends/git/shared/head', () => ({
+  // eslint-disable-next-line jsdoc/require-jsdoc
+  createStaleCheck: () => {
+    const { current } = mockDataGeneration;
+
+    return () => current !== mockDataGeneration.current;
+  },
   dataGeneration: mockDataGeneration,
   repositoryHead: mockRepositoryHead,
 }));
@@ -678,6 +694,302 @@ describe('auth service', () => {
         message: 'Data fetch error',
         context: 'dataFetch',
       });
+    });
+  });
+
+  describe('when the server can’t be reached', () => {
+    /** @type {Error} */
+    let networkError;
+
+    beforeEach(async () => {
+      // The module registry has been reset, so this is the class the module uses
+      const { NetworkError } = await import('$lib/services/utils/networking');
+
+      networkError = new NetworkError('No answer', { cause: new TypeError('Failed to fetch') });
+      mockLocalStorage.get.mockResolvedValue({ backendName: 'github', token: 'cached-token' });
+      mockBackend.signIn.mockResolvedValue({ backendName: 'github', token: 'cached-token' });
+      mockBackend.fetchFiles.mockResolvedValue(undefined);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    /**
+     * Check that the user is offered to try again, with the cached token kept.
+     */
+    const expectConnectionError = () => {
+      expect(auth.signInError).toEqual({
+        message: 'connection_error.unreachable',
+        context: 'connection',
+      });
+      expect(auth.signingIn).toBe(false);
+      expect(auth.unauthenticated).toBe(true);
+      expect(mockLocalStorage.set).not.toHaveBeenCalled();
+    };
+
+    it('should keep the cached user when the token can’t be verified', async () => {
+      mockBackend.signIn.mockRejectedValueOnce(networkError);
+      await authModule.signInAutomatically();
+      expectConnectionError();
+      expect(mockUser.account).toBeUndefined();
+      expect(mockLoadRepositoryData).not.toHaveBeenCalled();
+
+      // Trying again
+      await authModule.signInAutomatically();
+      expect(auth.signInError.message).toBe('');
+      expect(auth.unauthenticated).toBe(false);
+      expect(mockUser.account.token).toBe('cached-token');
+    });
+
+    it('should keep the cached user when the data can’t be loaded', async () => {
+      mockLoadRepositoryData.mockRejectedValueOnce(networkError);
+      await authModule.signInAutomatically();
+      expectConnectionError();
+    });
+
+    it('should offer to try again when the data can’t be loaded after a manual sign-in', async () => {
+      mockLoadRepositoryData.mockRejectedValueOnce(networkError);
+      await authModule.signInManually('github', 'cached-token');
+      expectConnectionError();
+    });
+
+    it('should offer to try again when the backend can’t be loaded', async () => {
+      const { selectBackend } = await import('$lib/services/backends');
+
+      vi.mocked(selectBackend).mockRejectedValueOnce(networkError);
+      await authModule.getBackend(undefined);
+      expectConnectionError();
+    });
+
+    it('should clear the error when the backend is loaded after a failure for a magic link', async () => {
+      const { selectBackend } = await import('$lib/services/backends');
+
+      mockParseLocation.mockReturnValue({
+        path: `/signin/${btoa(JSON.stringify({ token: 'magic-token' }))}`,
+      });
+      vi.mocked(selectBackend).mockRejectedValueOnce(networkError);
+      await authModule.signInAutomatically();
+      expect(selectBackend).toHaveBeenCalledTimes(2);
+      expect(auth.signInError.message).toBe('');
+      expect(mockUser.account.token).toBe('cached-token');
+    });
+
+    it('should keep the sign-in form when the backend can’t be loaded for a manual sign-in', async () => {
+      const { selectBackend } = await import('$lib/services/backends');
+
+      vi.mocked(selectBackend).mockRejectedValueOnce(networkError);
+      await authModule.signInManually('local');
+      expect(auth.signInError).toEqual({
+        message: 'connection_error.unreachable',
+        context: 'authentication',
+      });
+    });
+
+    it('should keep the sign-in form when a manual sign-in fails', async () => {
+      mockBackend.signIn.mockRejectedValueOnce(networkError);
+      await authModule.signInManually('github', 'new-token');
+      expect(auth.signInError).toEqual({
+        message: 'connection_error.unreachable',
+        context: 'authentication',
+      });
+    });
+
+    it('should show the message of Sveltia CMS Additions', () => {
+      authModule.logError(
+        Object.assign(networkError, { cause: { message: 'Additions is down', unreachable: true } }),
+      );
+      expect(auth.signInError.message).toBe('Additions is down');
+    });
+  });
+
+  describe('offline session', () => {
+    /** @type {any} */
+    let session;
+    /** @type {any} */
+    let connectivity;
+    /** @type {Error} */
+    let networkError;
+    const cachedUser = { backendName: 'github', token: 'cached-token', login: 'alice' };
+
+    beforeEach(async () => {
+      session = await import('$lib/services/backends/offline-session');
+      connectivity = await import('$lib/services/app/connectivity');
+
+      const { NetworkError } = await import('$lib/services/utils/networking');
+
+      networkError = new NetworkError('No answer');
+      connectivity.offline.current = true;
+      mockCmsConfigStore.current = { ...mockCmsConfig, service_worker: 'sw.js' };
+      mockBackendStore.current = { ...mockBackend, repository: { branch: 'main' } };
+      mockLocalStorage.get.mockResolvedValue(cachedUser);
+      mockBackend.signIn.mockReset().mockRejectedValue(networkError);
+      mockLoadCachedFiles.mockReset().mockResolvedValue(undefined);
+      mockLoadRepositoryData.mockReset().mockResolvedValue(undefined);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    it('should start with the cached user and files', async () => {
+      await authModule.signInAutomatically();
+
+      expect(mockLoadCachedFiles).toHaveBeenCalledWith(mockBackendStore.current.repository);
+      expect(mockLoadRepositoryData).not.toHaveBeenCalled();
+      expect(mockUser.account).toEqual(cachedUser);
+      expect(auth.unauthenticated).toBe(false);
+      expect(auth.signInError.message).toBe('');
+      expect(session.offlineSessionStatus.current).toBe('offline');
+    });
+
+    it('should only start when the site and the browser call for it', async () => {
+      /**
+       * Check that the user is offered to try again instead.
+       */
+      const expectNoSession = async () => {
+        await authModule.signInAutomatically();
+        expect(session.offlineSessionStatus.current).toBe('none');
+        expect(auth.signInError.context).toBe('connection');
+        expect(mockUser.account).toBeUndefined();
+      };
+
+      connectivity.offline.current = false;
+      await expectNoSession();
+      connectivity.offline.current = true;
+
+      mockCmsConfigStore.current = mockCmsConfig;
+      await expectNoSession();
+
+      mockCmsConfigStore.current = {
+        backend: { name: 'github', private_config: 'config.yml' },
+        service_worker: 'sw.js',
+      };
+      await expectNoSession();
+      expect(mockLoadCachedFiles).not.toHaveBeenCalled();
+
+      // The cache is incomplete
+      mockCmsConfigStore.current = { ...mockCmsConfig, service_worker: 'sw.js' };
+      mockBackendStore.current.repository.branch = '';
+      mockLoadCachedFiles.mockImplementation(async (repository) => {
+        repository.branch = 'main';
+        throw networkError;
+      });
+      await expectNoSession();
+      // The default branch is looked up once back online
+      expect(mockBackendStore.current.repository.branch).toBe('');
+    });
+
+    it('should verify the user and load the latest data once back online', async () => {
+      const { repository } = mockBackendStore.current;
+
+      // The default branch found the last time
+      repository.branch = '';
+      mockLoadCachedFiles.mockImplementation(async () => {
+        repository.branch = 'main';
+      });
+      await authModule.signInAutomatically();
+
+      mockBackend.signIn.mockResolvedValue({ ...cachedUser, name: 'Alice' });
+      await session.resumeOfflineSession();
+
+      expect(repository.branch).toBe('');
+      expect(mockUser.account.name).toBe('Alice');
+      expect(mockLoadRepositoryData).toHaveBeenCalledOnce();
+      expect(session.offlineSessionStatus.current).toBe('none');
+    });
+
+    it('should stay as it is while the service can’t be reached', async () => {
+      await authModule.signInAutomatically();
+      await session.resumeOfflineSession();
+
+      expect(session.offlineSessionStatus.current).toBe('failed');
+      expect(mockUser.account).toEqual(cachedUser);
+      expect(auth.unauthenticated).toBe(false);
+    });
+
+    it('should discard the cached content when the user is refused', async () => {
+      await authModule.signInAutomatically();
+      mockDataLoaded.current = true;
+      mockBackend.signIn.mockRejectedValue(new Error('Refused', { cause: { status: 401 } }));
+      await session.resumeOfflineSession();
+
+      expect(mockDataLoaded.current).toBe(false);
+      expect(mockUser.account).toBeUndefined();
+      expect(auth.unauthenticated).toBe(true);
+      expect(session.offlineSessionStatus.current).toBe('none');
+
+      // The token is fine, but no longer for this repository
+      mockBackend.signIn.mockRejectedValue(networkError);
+      await authModule.signInAutomatically();
+      mockDataLoaded.current = true;
+      mockBackend.signIn.mockResolvedValue(cachedUser);
+      mockLoadRepositoryData.mockRejectedValue(
+        new Error('Not a collaborator of the repository', { cause: new Error('No access') }),
+      );
+      await session.resumeOfflineSession();
+      expect(mockDataLoaded.current).toBe(false);
+      expect(auth.unauthenticated).toBe(true);
+
+      // The token has expired, and can’t be renewed any more
+      const { TokenRefreshRefusedError } =
+        await import('$lib/services/backends/git/shared/token-refresh-error');
+
+      mockBackend.signIn.mockRejectedValue(networkError);
+      await authModule.signInAutomatically();
+      mockDataLoaded.current = true;
+      mockBackend.signIn.mockRejectedValue(new TokenRefreshRefusedError());
+      await expect(session.resumeOfflineSession()).resolves.toBe(false);
+      expect(mockDataLoaded.current).toBe(false);
+      expect(auth.unauthenticated).toBe(true);
+    });
+
+    it('should drop the result once the user has signed out', async () => {
+      /**
+       * End the session, as signing out does, while something is on its way.
+       * @returns {void}
+       */
+      const signOut = () => {
+        mockDataGeneration.current += 1;
+      };
+
+      await authModule.signInAutomatically();
+      mockBackend.signIn.mockImplementation(async () => {
+        signOut();
+
+        return { ...cachedUser, name: 'Alice' };
+      });
+      await session.resumeOfflineSession();
+      expect(mockUser.account).toEqual(cachedUser);
+      expect(mockLoadRepositoryData).not.toHaveBeenCalled();
+
+      mockBackend.signIn.mockImplementation(async () => {
+        signOut();
+        throw networkError;
+      });
+      await session.resumeOfflineSession();
+      expect(session.offlineSessionStatus.current).toBe('resuming');
+
+      mockBackend.signIn.mockResolvedValue(cachedUser);
+      mockLoadRepositoryData.mockImplementation(async () => signOut());
+      await session.resumeOfflineSession();
+      expect(session.offlineSessionStatus.current).toBe('resuming');
+    });
+
+    it('should be resumed by itself once back online', async () => {
+      const listeners = /** @type {Record<string, () => void>} */ ({});
+
+      vi.resetModules();
+      vi.doMock('$lib/services/app/connectivity', () => ({
+        offline: { current: false },
+        getConnectionErrorKey: vi.fn(),
+        onReconnect: vi.fn((callback) => {
+          listeners.reconnect = callback;
+        }),
+      }));
+      await import('./auth.svelte.js');
+      session = await import('$lib/services/backends/offline-session');
+
+      const resume = vi.fn(async () => undefined);
+
+      session.startOfflineSession(resume);
+      listeners.reconnect();
+      expect(resume).toHaveBeenCalledOnce();
+      vi.doUnmock('$lib/services/app/connectivity');
     });
   });
 

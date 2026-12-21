@@ -696,6 +696,35 @@ describe('draft/validate/fields', () => {
     });
   });
 
+  describe('validateAnyField with an image property', () => {
+    it('should skip a property of an image that hasn’t been selected', () => {
+      vi.mocked(getField).mockReturnValue({
+        name: 'alt',
+        widget: 'string',
+        required: true,
+        _imageProperty: 'alt',
+        _imageSrcName: 'src',
+      });
+      vi.mocked(getFieldKind).mockReturnValue('builtin');
+      vi.mocked(isFieldMultiple).mockReturnValue(false);
+      vi.mocked(isFieldRequired).mockReturnValue(true);
+
+      const args = {
+        draft: { collection: {}, files: {}, collectionName: 'posts', isIndexFile: false },
+        validities: { _default: {} },
+        locale: '_default',
+        keyPath: 'cover.alt',
+        value: '',
+      };
+
+      expect(validateAnyField({ ...args, valueMap: { 'cover.src': '' } })).toBeUndefined();
+      expect(validateAnyField({ ...args, valueMap: { 'cover.src': '/a.jpg' } })).toMatchObject({
+        valid: false,
+        valueMissing: true,
+      });
+    });
+  });
+
   describe('validateFields with KeyValue pairs', () => {
     /** @type {any} */
     const metadataField = { name: 'metadata', widget: 'keyvalue', max: 1 };
@@ -1341,6 +1370,47 @@ describe('draft/validate/fields', () => {
     });
 
     describe('validateAnyField', () => {
+      it('should skip validation for a field in a hidden field group, at any depth', () => {
+        const meta = {
+          name: 'meta',
+          widget: 'object',
+          fields: [{ name: 'title', required: true }],
+          _fieldGroup: 'internal',
+          _fieldGroupHidden: true,
+        };
+
+        const title = { name: 'title', widget: 'string', required: true };
+
+        vi.mocked(getField).mockImplementation(({ keyPath }) =>
+          keyPath === 'meta' ? meta : title,
+        );
+        vi.mocked(isFieldRequired).mockReturnValue(true);
+
+        /**
+         * Validate the field, left empty, under the given key path.
+         * @param {string} keyPath Field key path.
+         * @param {string} [componentName] Name of the rich text editor component.
+         * @returns {object | undefined} Validity.
+         */
+        const validate = (keyPath, componentName) =>
+          validateAnyField({
+            draft: mockEntryDraft,
+            validities: { en: {} },
+            locale: 'en',
+            keyPath,
+            componentName,
+            valueMap: { [keyPath]: '' },
+            value: '',
+          });
+
+        expect(validate('meta.title')).toBeUndefined();
+        expect(getField).toHaveBeenCalledWith(expect.objectContaining({ keyPath: 'meta' }));
+        // A top-level field of another group is validated
+        expect(validate('title')).toMatchObject({ valueMissing: true, valid: false });
+        // So is a component field, whose key path doesn’t start with the top-level field
+        expect(validate('meta.title', 'image')).toMatchObject({ valueMissing: true });
+      });
+
       it('should skip validation for a Number field numbered automatically on save', () => {
         vi.mocked(getField).mockReturnValue({
           name: 'number',

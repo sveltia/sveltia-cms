@@ -13,6 +13,8 @@ import {
 vi.mock('$lib/services/contents/collection');
 vi.mock('$lib/services/contents/draft/create');
 vi.mock('$lib/services/contents/draft/validate');
+// The partial drafts here have no collection to read the field groups from
+vi.mock('$lib/services/contents/editor/field-groups.svelte');
 vi.mock('$lib/services/contents/editor/fields');
 
 /** @type {any} */

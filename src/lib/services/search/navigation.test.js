@@ -1,9 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { parseLocation } from '$lib/services/app/navigation';
-import { searchMode, searchTerms } from '$lib/services/search';
+import { searchMode, searchScope, searchTerms } from '$lib/services/search';
 
-import { getSearchedLibraryPath, isSearchResultsPath, isSearchRoute } from './navigation';
+import {
+  getSearchedLibraryPath,
+  getSearchHistoryState,
+  getSearchResultsPath,
+  isSearchResultsPath,
+  isSearchRoute,
+} from './navigation';
 
 describe('isSearchRoute', () => {
   beforeEach(() => {
@@ -105,12 +111,12 @@ describe('isSearchRoute', () => {
       expect(searchMode.current).toBe('contents');
     });
 
-    it('should not override existing searchMode if already set', () => {
+    it('should take a URL without a folder for a content search', () => {
       searchMode.current = 'assets';
 
       isSearchRoute('/search/test');
 
-      expect(searchMode.current).toBe('assets');
+      expect(searchMode.current).toBe('contents');
     });
 
     it('should set searchMode to "contents" even if searchTerms are not updated', () => {
@@ -151,15 +157,6 @@ describe('isSearchRoute', () => {
       isSearchRoute('/search/third');
       expect(searchTerms.current).toBe('third');
       expect(searchMode.current).toBe('contents');
-    });
-
-    it('should handle switching between different search modes', () => {
-      isSearchRoute('/search/results1');
-      expect(searchMode.current).toBe('contents');
-
-      searchMode.current = 'assets';
-      isSearchRoute('/search/results2');
-      expect(searchMode.current).toBe('assets');
     });
   });
 
@@ -244,5 +241,73 @@ describe('getSearchedLibraryPath', () => {
 
     searchMode.current = null;
     expect(getSearchedLibraryPath()).toBe('/collections');
+  });
+});
+
+describe('search scope in the URL', () => {
+  const folder = /** @type {any} */ ({ internalPath: 'static/a b' });
+
+  beforeEach(() => {
+    searchMode.current = null;
+    searchScope.current = {};
+    vi.stubGlobal('window', { history: { state: null } });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /**
+   * Follow the URL built for the given scope.
+   * @param {'contents' | 'assets'} mode Search mode.
+   * @param {any} scope Scope.
+   * @returns {{ path: string, params: Record<string, string> }} Parsed URL.
+   */
+  const follow = (mode, scope) => {
+    const url = `https://example.com/#${getSearchResultsPath({ terms: 'a?b', scope, mode })}`;
+    const location = parseLocation(url);
+
+    searchMode.current = null;
+    isSearchRoute(location.path, location.params);
+
+    return location;
+  };
+
+  it('should leave All Contents out, and keep a collection', () => {
+    expect(getSearchResultsPath({ terms: 'a', scope: {}, mode: 'contents' })).toBe('/search/a');
+    follow('contents', { collectionName: 'posts' });
+    expect(searchScope.current).toEqual({ collectionName: 'posts' });
+    expect(searchTerms.current).toBe('a?b');
+    expect(searchMode.current).toBe('contents');
+  });
+
+  it('should tell that assets are searched, even All Assets', () => {
+    expect(getSearchResultsPath({ terms: 'a', scope: {}, mode: 'assets' })).toBe(
+      '/search/a?folder=-/all',
+    );
+    follow('assets', {});
+    expect(searchScope.current).toEqual({});
+    expect(searchMode.current).toBe('assets');
+  });
+
+  it('should keep a folder, taking the one in the history state if it has that path', () => {
+    follow('assets', { folderPath: 'static/a b', folder });
+    expect(searchScope.current).toEqual({ folderPath: 'static/a b' });
+
+    vi.stubGlobal('window', { history: { state: getSearchHistoryState({ folder }) } });
+    follow('assets', { folderPath: 'static/a b', folder });
+    expect(searchScope.current).toEqual({ folderPath: 'static/a b', folder });
+
+    follow('assets', { folderPath: 'other' });
+    expect(searchScope.current).toEqual({ folderPath: 'other' });
+  });
+
+  it('should keep the same object while the scope is unchanged', () => {
+    follow('contents', { collectionName: 'posts' });
+
+    const scope = searchScope.current;
+
+    follow('contents', { collectionName: 'posts' });
+    expect(searchScope.current).toBe(scope);
   });
 });

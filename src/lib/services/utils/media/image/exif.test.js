@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { extractExifData } from './exif';
+import { extractExifData, readExifData } from './exif';
 
 // Mock exifr
 vi.mock('exifr', () => ({
@@ -178,6 +178,20 @@ describe('extractExifData', () => {
     expect(result.coordinates).toBeUndefined();
   });
 
+  test('should ignore zeros written without a GPS fix, but not a single zero', async () => {
+    const blob = new Blob([''], { type: 'image/jpeg' });
+    const mockParse = vi.fn().mockResolvedValue({ latitude: 0, longitude: 0 });
+    const { loadModule } = await import('$lib/services/app/dependencies');
+    const { toFixed } = await import('$lib/services/utils/number');
+
+    vi.mocked(loadModule).mockResolvedValue({ parse: mockParse });
+    expect((await readExifData(blob)).coordinates).toBeUndefined();
+
+    mockParse.mockResolvedValue({ latitude: 0, longitude: -73.6 });
+    vi.mocked(toFixed).mockReturnValueOnce(0).mockReturnValueOnce(-73.6);
+    expect((await readExifData(blob)).coordinates).toEqual({ latitude: 0, longitude: -73.6 });
+  });
+
   test('should handle missing GPS data', async () => {
     const mockAsset = /** @type {any} */ ({});
     const mockBlob = new Blob([''], { type: 'image/jpeg' });
@@ -252,5 +266,18 @@ describe('extractExifData', () => {
       createdDate: undefined,
       coordinates: undefined,
     });
+  });
+
+  test('should ignore a blank date', async () => {
+    const { loadModule } = await import('$lib/services/app/dependencies');
+    const { getAssetBlob } = await import('$lib/services/assets/info');
+
+    vi.mocked(getAssetBlob).mockResolvedValue(new Blob([''], { type: 'image/jpeg' }));
+    // What the library gives for `0000:00:00 00:00:00`
+    vi.mocked(loadModule).mockResolvedValue({
+      parse: vi.fn().mockResolvedValue({ CreateDate: new Date(0, -1, 0) }),
+    });
+
+    expect((await extractExifData(/** @type {any} */ ({}), 'image')).createdDate).toBeUndefined();
   });
 });

@@ -21,6 +21,7 @@ const renderList = (items) =>
     label: 'Entries',
     emptyMessage: 'No entries found.',
     statusMessageKey: 'viewing_entry_search_results',
+    searchAllLabel: 'Search All Contents',
     renderItem: createRawSnippet((/** @type {() => { name: string }} */ item) => ({
       /**
        * Render the item.

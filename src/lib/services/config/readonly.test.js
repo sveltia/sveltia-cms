@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { getAdditions } from '$lib/services/app/additions';
 import { lockedBranch } from '$lib/services/backends/branch-access';
+import { offlineSessionStatus } from '$lib/services/backends/offline-session';
 
 import {
   getAssetFolderReadonlyMessage,
@@ -14,6 +15,7 @@ import {
   isDraftLockedByOthers,
   isDraftReadonly,
   isLockedByBranch,
+  isLockedOffline,
   isReadonly,
   isViewer,
 } from './readonly';
@@ -58,6 +60,29 @@ describe('Test isViewer()', () => {
     expect(getReadonlyMessage('entry')).toBe('readonly_cms');
 
     cmsConfig.current = undefined;
+  });
+});
+
+describe('in a session started offline', () => {
+  afterEach(() => {
+    offlineSessionStatus.current = 'none';
+    cmsConfig.current = undefined;
+  });
+
+  test('only a collection using a workflow is read-only', () => {
+    const collection = { name: 'posts' };
+
+    cmsConfig.current = { publish_mode: 'editorial_workflow' };
+    expect(isLockedOffline(collection)).toBe(false);
+
+    offlineSessionStatus.current = 'offline';
+    expect(isLockedOffline(collection)).toBe(true);
+    expect(isLockedOffline(undefined)).toBe(false);
+    expect(isReadonly({ collection })).toBe(true);
+    expect(getReadonlyMessage('entry', { collection })).toBe('readonly_offline');
+
+    cmsConfig.current = {};
+    expect(isReadonly({ collection })).toBe(false);
   });
 });
 

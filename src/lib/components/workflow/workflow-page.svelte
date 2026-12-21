@@ -14,8 +14,14 @@
 
   import PageContainerMainArea from '$lib/components/common/page-container-main-area.svelte';
   import PageContainer from '$lib/components/common/page-container.svelte';
+  import DiscardDraftDialog from '$lib/components/contents/shared/discard-draft-dialog.svelte';
+  import AttachedFiles from '$lib/components/workflow/attached-files.svelte';
+  import LocalDraftCard from '$lib/components/workflow/local-draft-card.svelte';
+  import UnscheduleDialog from '$lib/components/workflow/unschedule-dialog.svelte';
   import WorkflowEntryCard from '$lib/components/workflow/workflow-entry-card.svelte';
   import { announcedPageStatus } from '$lib/services/app/navigation';
+  import { backupToastState } from '$lib/services/contents/draft/backup';
+  import { getAllLocalDrafts, watchStoredBackups } from '$lib/services/contents/draft/local-drafts';
   import { retainDeployPolling } from '$lib/services/deployments/poll';
   import {
     allUnpublishedEntries,
@@ -40,6 +46,7 @@
   import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
   import { discardWorkflowEntry } from '$lib/services/workflow/removal';
   import { publishReviewedEntry, updateWorkflowStatus } from '$lib/services/workflow/save';
+  import { isUnscheduledByMove } from '$lib/services/workflow/schedule';
   import {
     boardStages,
     getStageOfEntry,
@@ -50,6 +57,7 @@
 
   /**
    * @import { UnpublishedEntry, WorkflowStatus } from '$lib/types/private';
+   * @import { LocalDraft } from '$lib/services/contents/draft/local-drafts';
    * @import { ToastMessages } from '$lib/services/workflow/board';
    */
 
@@ -58,6 +66,14 @@
   // so the entry editor would then fail to open the entry
   /** @type {UnpublishedEntry | undefined} */
   let draggedEntry = $state.raw();
+  /**
+   * Column an entry scheduled to be published was dropped on, which moving it to cancels the
+   * schedule, while the user is asked whether to go ahead.
+   * @type {WorkflowStatus | undefined}
+   */
+  let unscheduleStatus = $state();
+  let showUnscheduleDialog = $state(false);
+
   /** @type {WorkflowStatus | undefined} */
   let dropTarget = $state();
   /**
@@ -68,6 +84,9 @@
   let targetEntry = $state.raw();
   let showDeleteDialog = $state(false);
   let showPublishDialog = $state(false);
+  let showDiscardDraftDialog = $state(false);
+  /** @type {LocalDraft | undefined} */
+  let discardingDraft = $state.raw();
   /** @type {'info' | 'success' | 'error'} */
   let toastStatus = $state('info');
   let toastMessage = $state('');
@@ -103,6 +122,8 @@
     getDiscardDialogStrings({ pendingDeletion: targetIsDeletion, publishedVersionExists }),
   );
   const publishDialogStrings = $derived(getPublishDialogStrings({ deletion: targetIsDeletion }));
+  // The content of the Publish dialog is only rendered while it’s open, which takes an entry
+  const publishedEntry = $derived(/** @type {UnpublishedEntry} */ (targetEntry));
 
   // A pending deletion has a status of its own, so it never lands in a stage column. It’s listed
   // below the board instead, and its cards don’t drag: there are no stages to move it through
@@ -112,6 +133,10 @@
   // With a single column, as with Preview Workflow, the page title names it already
   const singleColumn = $derived(columns.length === 1);
   const deploying = $derived(deployingEntries.current);
+  // Drafts that only exist in this browser, so they have no pull request and no stage
+  const localDrafts = $derived(getAllLocalDrafts());
+
+  $effect(watchStoredBackups);
 
   // Keep the deploy state fresh while the board is open, so a preview link turns live as soon as
   // its build finishes. One hold covers every card, because the lookup batches across all the open
@@ -253,6 +278,15 @@
       return;
     }
 
+    // Taking an entry scheduled to be published back for more work cancels the schedule
+    if (isUnscheduledByMove(entry, status)) {
+      targetEntry = entry;
+      unscheduleStatus = status;
+      showUnscheduleDialog = true;
+
+      return;
+    }
+
     await runAction(entry, updateWorkflowStatus(entry, status), STATUS_UPDATE_MESSAGES);
   };
 
@@ -270,6 +304,29 @@
     announcedPageStatus.current = _(key, { values });
   });
 </script>
+
+{#snippet localDraftTray()}
+  {#if localDrafts.length}
+    <div role="none" class={['tray', { top: singleColumn }]}>
+      <Group class="group" aria-labelledby="unsaved-drafts-title">
+        <header role="none">
+          <h3 role="none" id="unsaved-drafts-title">{_('local_draft.unsaved_drafts')}</h3>
+        </header>
+        <div role="list" class="entries" aria-label={_('local_draft.unsaved_drafts')}>
+          {#each localDrafts as draft (`${draft.collectionName}/${draft.key}`)}
+            <LocalDraftCard
+              {draft}
+              onDiscard={() => {
+                discardingDraft = draft;
+                showDiscardDraftDialog = true;
+              }}
+            />
+          {/each}
+        </div>
+      </Group>
+    </div>
+  {/if}
+{/snippet}
 
 <PageContainer aria-label={_(workflowPageLabelKey.current)}>
   {#snippet main()}
@@ -302,28 +359,32 @@
           that says an entry is ready to go live -->
           <div
             role="none"
-            class="board"
-            class:single={singleColumn}
+            class={['board', { single: singleColumn }]}
             style:--column-count={columns.length}
           >
+            <!-- On the Drafts page, the unsaved drafts come first; below a board, they join the
+            other trays, so the columns stay at the top -->
+            {#if singleColumn}
+              {@render localDraftTray()}
+            {/if}
             <div role="none" class="columns">
               {#each columns as { status, entries } (status)}
                 <!-- A single column is named by the page title already, so its own heading would
-                only repeat it -->
+                only repeat it, unless the unsaved drafts are listed above it -->
+                {const headed = $derived(!singleColumn || !!localDrafts.length)}
                 <Group
                   class="column"
-                  aria-label={singleColumn ? _(COLUMN_LABELS[status]) : undefined}
-                  aria-labelledby={singleColumn ? undefined : `${status}-column-title`}
+                  aria-label={headed ? undefined : _(COLUMN_LABELS[status])}
+                  aria-labelledby={headed ? `${status}-column-title` : undefined}
                 >
-                  {#if !singleColumn}
+                  {#if headed}
                     <header role="none">
                       <h3 role="none" id="{status}-column-title">{_(COLUMN_LABELS[status])}</h3>
                     </header>
                   {/if}
                   <div
                     role="list"
-                    class="entries"
-                    class:drop-target={dropTarget === status}
+                    class={['entries', { 'drop-target': dropTarget === status }]}
                     aria-label={_(COLUMN_LABELS[status])}
                     ondragover={(/** @type {DragEvent} */ event) => {
                       if (!draggedEntry || !isStageAvailable(draggedEntry, status)) {
@@ -372,6 +433,9 @@
                 </Group>
               {/each}
             </div>
+            {#if !singleColumn}
+              {@render localDraftTray()}
+            {/if}
             <!-- Only rendered when something is pending, so the board keeps the height
             otherwise -->
             {#if pendingDeletions.length}
@@ -461,7 +525,30 @@
   }}
 >
   {publishDialogStrings.message}
+  <AttachedFiles entry={publishedEntry} />
 </ConfirmationDialog>
+
+<DiscardDraftDialog bind:open={showDiscardDraftDialog} draft={discardingDraft} />
+
+<Toast bind:show={backupToastState.current.deleted}>
+  <Alert status="info">{_('draft_backup_deleted')}</Alert>
+</Toast>
+
+<UnscheduleDialog
+  bind:open={showUnscheduleDialog}
+  status={unscheduleStatus}
+  onOk={async () => {
+    const entry = getUnpublishedEntryById(targetEntry?.id);
+
+    if (entry) {
+      await runAction(
+        entry,
+        updateWorkflowStatus(entry, /** @type {WorkflowStatus} */ (unscheduleStatus)),
+        STATUS_UPDATE_MESSAGES,
+      );
+    }
+  }}
+/>
 
 <!-- The `id` makes the auto-hide timer restart when the message changes -->
 {#if toastMessage}
@@ -500,8 +587,13 @@
     display: flex;
     flex-direction: column;
     max-height: 33%;
-    border-block-start: 1px solid var(--sui-secondary-border-color);
-    background-color: var(--sui-primary-background-color);
+    border-block-start: 1px solid var(--sui-color-border-secondary);
+    background-color: var(--sui-color-background);
+
+    &.top {
+      border-block-start: 0;
+      border-block-end: 1px solid var(--sui-color-border-secondary);
+    }
 
     :global {
       .group {
@@ -516,10 +608,10 @@
       align-items: center;
       padding: 0 16px;
       height: 40px;
-      background-color: var(--sui-tertiary-background-color);
+      background-color: var(--sui-color-background-tertiary);
 
       h3 {
-        font-size: var(--sui-font-size-x-large);
+        font-size: var(--sui-font-size-xl);
       }
     }
 
@@ -541,7 +633,7 @@
     flex: auto;
     display: flex;
     gap: 4px;
-    background-color: var(--sui-secondary-background-color); /* same as toolbar */
+    background-color: var(--sui-color-background-secondary); /* same as toolbar */
 
     @media (width < 768px) {
       flex-direction: column;
@@ -554,7 +646,7 @@
         display: flex;
         flex-direction: column;
         width: calc(100% / var(--column-count));
-        background-color: var(--sui-primary-background-color);
+        background-color: var(--sui-color-background);
 
         @media (width < 768px) {
           width: 100%;
@@ -569,10 +661,10 @@
       align-items: center;
       padding: 0 16px;
       height: 40px;
-      background-color: var(--sui-tertiary-background-color);
+      background-color: var(--sui-color-background-tertiary);
 
       h3 {
-        font-size: var(--sui-font-size-x-large);
+        font-size: var(--sui-font-size-xl);
       }
     }
 
@@ -585,7 +677,7 @@
       overflow-y: auto;
 
       &.drop-target {
-        background-color: var(--sui-selected-background-color);
+        background-color: var(--sui-color-background-selected);
       }
     }
   }

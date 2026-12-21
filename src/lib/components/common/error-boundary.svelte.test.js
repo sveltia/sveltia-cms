@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { NetworkError } from '$lib/services/utils/networking';
+import { setOnline } from '$lib/test/connectivity';
+
 import ErrorBoundary from './error-boundary.svelte';
 
 /**
@@ -44,6 +47,42 @@ describe('ErrorBoundary', () => {
     await expect.element(page.getByText('Field content')).toBeVisible();
     expect(consoleErrorSpy).not.toHaveBeenCalled();
   });
+
+  test.each(/** @type {const} */ (['field', 'page']))(
+    'tells a lost connection, and renders the %s again once back online',
+    async (scope) => {
+      let connected = false;
+
+      await render(ErrorBoundary, {
+        scope,
+        children: createRawSnippet(() => ({
+          /**
+           * Render the content.
+           * @returns {string} HTML.
+           * @throws {NetworkError} While there’s no connection.
+           */
+          render: () => {
+            if (!connected) {
+              throw new NetworkError('No answer');
+            }
+
+            return '<p>Loaded content</p>';
+          },
+        })),
+      });
+
+      const alert = page.getByRole('alert');
+
+      await expect.element(alert).toMatchTextContent('Couldn’t connect to the server.');
+      setOnline(false);
+      await expect.element(alert).toMatchTextContent('You’re offline.');
+
+      connected = true;
+      setOnline(true);
+      await expect.element(page.getByText('Loaded content')).toBeVisible();
+      await expect.element(alert).not.toBeInTheDocument();
+    },
+  );
 
   test('shows an inline message in place of a field that fails, and renders it again', async () => {
     const state = { broken: true };

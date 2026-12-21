@@ -1,6 +1,7 @@
 import { stripSlashes } from '@sveltia/utils/string';
 
 import { cmsConfig } from '$lib/services/config';
+import { getEntryFields } from '$lib/services/contents/collection/entries/field-holder';
 import {
   getIndexFile,
   isCollectionIndexFile,
@@ -21,8 +22,10 @@ import {
 } from '$lib/services/contents/draft/create/unique-values';
 import { createValueMap } from '$lib/services/contents/draft/create/versioned-map.svelte';
 import { getDefaultValues } from '$lib/services/contents/draft/defaults';
+import { latestDraft } from '$lib/services/contents/draft/state.svelte';
 import { resetCustomFieldValidation } from '$lib/services/contents/draft/validate/custom-fields';
 import { createState, getSnapshot } from '$lib/services/utils/state.svelte';
+import { isNonEmptyString } from '$lib/services/utils/string';
 import { isPendingDeletion } from '$lib/services/workflow';
 
 /**
@@ -36,6 +39,7 @@ import { isPendingDeletion } from '$lib/services/workflow';
  * LocaleExpanderMap,
  * LocaleSlugMap,
  * } from '$lib/types/private';
+ * @import { EditorOptions } from '$lib/types/public';
  */
 
 /**
@@ -180,6 +184,11 @@ export const getOriginalPath = ({ collection, originalEntry, initialPath }) => {
  * @param {string} [args.initialSlug] Slug for a new entry, passed through the `_slug` URL
  * parameter. See {@link getInitialSlugs}.
  * @param {boolean} [args.isIndexFile] Whether to edit the collection’s index file.
+ * @param {boolean} [args.prefilled] Whether the entry was opened with values given in the URL.
+ * This is carried over when the draft is made again, e.g. once the entry is saved. Default: whether
+ * there are any `dynamicValues` for a new entry.
+ * @param {string} [args.newDraftId] ID for the draft of a new entry. Given when the user comes back
+ * to a draft started earlier, as its backup is stored under the ID.
  * @returns {EntryDraft} Entry draft.
  */
 export const buildDraft = ({
@@ -192,31 +201,37 @@ export const buildDraft = ({
   initialPath,
   initialSlug,
   isIndexFile = isCollectionIndexFile(collection, originalEntry),
+  prefilled = originalEntry.id === undefined && Object.keys(dynamicValues ?? {}).length > 0,
+  newDraftId = crypto.randomUUID(),
 }) => {
   const collectionName = collection.name;
   const fileName = collectionFile?.name;
   const { id, locales } = originalEntry;
   const isNew = id === undefined;
-
-  const { fields: regularFields = [], _i18n } =
-    collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
-
+  const { _i18n } = collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
   const indexFile = isIndexFile ? getIndexFile(collection) : undefined;
-  const fields = indexFile?.fields ?? regularFields;
+  const fields = getEntryFields({ collection, collectionFile, isIndexFile });
 
-  const canPreview =
-    indexFile?.editor?.preview ??
-    collectionFile?.editor?.preview ??
-    collection.editor?.preview ??
-    cmsConfig.current?.editor?.preview ??
+  /**
+   * Get an editor option from the most specific configuration that sets it: the index file, the
+   * collection file, the collection, or else the whole site.
+   * @param {keyof EditorOptions} key Option name.
+   * @returns {any} Value. Default: `true`.
+   */
+  const getEditorOption = (key) =>
+    indexFile?.editor?.[key] ??
+    collectionFile?.editor?.[key] ??
+    collection.editor?.[key] ??
+    cmsConfig.current?.editor?.[key] ??
     true;
 
-  const canShowSecondPane =
-    indexFile?.editor?.second_pane ??
-    collectionFile?.editor?.second_pane ??
-    collection.editor?.second_pane ??
-    cmsConfig.current?.editor?.second_pane ??
-    true;
+  const canPreview = getEditorOption('preview');
+  const canShowSecondPane = getEditorOption('second_pane');
+  const canUseAssistant = getEditorOption('assistant') !== false;
+
+  const assistantInstructions = [cmsConfig.current, collection, collectionFile, indexFile]
+    .map((config) => /** @type {any} */ (config?.editor?.assistant)?.instructions)
+    .filter(isNonEmptyString);
 
   const {
     allLocales,
@@ -279,12 +294,14 @@ export const buildDraft = ({
   /** @type {EntryDraft} */
   const draft = createState(
     {
-      id: isNew ? crypto.randomUUID() : id,
+      id: isNew ? newDraftId : id,
       createdAt: Date.now(),
       isNew,
       isIndexFile,
       canPreview,
       canShowSecondPane,
+      canUseAssistant,
+      assistantInstructions,
       collectionName,
       collection,
       fileName,
@@ -321,6 +338,7 @@ export const buildDraft = ({
       interacted: false,
       pendingEntries: [],
       assetMetadata: {},
+      prefilled,
     },
     STATIC_DRAFT_KEYS,
   );
@@ -356,9 +374,14 @@ export const buildDraft = ({
  * @param {string} [args.initialSlug] Slug for a new entry, passed through the `_slug` URL
  * parameter.
  * @param {boolean} [args.isIndexFile] Whether to edit the collection’s index file.
+ * @param {boolean} [args.prefilled] Whether the entry was opened with values given in the URL. See
+ * {@link buildDraft}.
+ * @param {string} [args.newDraftId] ID for the draft of a new entry. See {@link buildDraft}.
+ * @param {boolean} [args.restoreConfirmed] Whether to restore the backup of the draft, if any,
+ * without asking, because the user has opened it from a list of drafts.
  * @returns {EntryDraft} Created draft.
  */
-export const createDraft = ({ entryDraft, ...args }) => {
+export const createDraft = ({ entryDraft, restoreConfirmed, ...args }) => {
   const { originalEntry = {} } = args;
 
   // Custom field validation state is keyed by locale and key path only, so discard it to prevent
@@ -370,15 +393,44 @@ export const createDraft = ({ entryDraft, ...args }) => {
   const draft = buildDraft(args);
 
   entryDraft.current = draft;
+  latestDraft.current = draft;
 
   // An entry awaiting deletion is read-only, so a cached draft would be neither restorable nor
   // useful
   if (!isPendingDeletion(originalEntry)) {
-    restoreBackupIfNeeded({ draft });
+    restoreBackupIfNeeded({ draft, confirmed: restoreConfirmed });
   } else {
     // The previous draft’s backup isn’t this one’s to ask about
     cancelRestoreCheck();
   }
 
   return draft;
+};
+
+/**
+ * Replace the draft in the editor with a new one made from the given version of its entry, e.g. the
+ * one just saved, or the one someone else has changed. Always use this rather than
+ * {@link createDraft} for an entry that’s already open, so nothing that belongs to the editor
+ * rather than the entry is lost: which fields are expanded, and whether the content may have come
+ * from the URL, in which case the preview has to be sanitized.
+ * @param {object} args Arguments.
+ * @param {EntryDraftState} args.entryDraft Entry draft state of the editor.
+ * @param {EntryDraft} args.draft Draft to be replaced.
+ * @param {any} args.originalEntry Entry to make the new draft from.
+ * @param {LocaleContentMap} [args.extraValues] Values in rich text editor components to keep, if
+ * the content is the same as in the current draft.
+ * @returns {EntryDraft} Created draft.
+ */
+export const recreateDraft = ({ entryDraft, draft, originalEntry, extraValues }) => {
+  const { collection, collectionFile, expanderStates, prefilled } = draft;
+
+  return createDraft({
+    entryDraft,
+    collection,
+    collectionFile,
+    originalEntry,
+    extraValues,
+    expanderStates,
+    prefilled,
+  });
 };

@@ -1,6 +1,9 @@
 import { $getSelection as getSelection } from 'lexical';
 
 import { createCustomNodeClass } from '$lib/components/contents/details/fields/rich-text/custom-node';
+import { isImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';
+import { getMoreFeatureOverrides } from '$lib/services/contents/fields/rich-text/components/more-features';
+import { collapseSelection } from '$lib/services/contents/fields/rich-text/components/node-selection';
 import { createTransformer } from '$lib/services/contents/fields/rich-text/components/transformers';
 import { getOrCreate } from '$lib/services/utils/cache';
 
@@ -8,7 +11,10 @@ import { getOrCreate } from '$lib/services/utils/cache';
  * @import { LexicalNode } from 'lexical';
  * @import { Transformer } from '@lexical/markdown';
  * @import { TextEditorComponentInsertionContext } from '@sveltia/ui';
- * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
+ * @import {
+ * CmsEditorSyntax,
+ * ResolvedEditorComponentDefinition,
+ * } from '$lib/types/private';
  */
 
 /**
@@ -53,6 +59,11 @@ export const createLexicalNodeFeatures = (componentDef) => {
      * @returns {LexicalNode} Node.
      */
     createNode: (props, context) => {
+      // A divider has no place to keep the selected text, unlike a component with `onInsert`
+      if (componentDef.divider && context) {
+        collapseSelection();
+      }
+
       const node = new CustomNode(props);
 
       if (!props && (componentDef.inlinePattern?.onInsert ?? componentDef.onInsert)) {
@@ -76,8 +87,15 @@ export class EditorComponent {
    * Create an `EditorComponent` instance.
    * @param {ResolvedEditorComponentDefinition} componentDef Component definition passed with the
    * `CMS.registerEditorComponent()` API.
+   * @param {object} [options] Options.
+   * @param {CmsEditorSyntax} [options.syntax] Syntax of the field the component is in, if any. It
+   * can add to the component being inserted, like the `import` statement MDX needs, and convert
+   * the built-in image components, which have to escape some text for it. The output of any other
+   * component is up to its developer.
+   * @param {(component: ResolvedEditorComponentDefinition) => void} [options.onInsert] Function
+   * called when a component is inserted, to let the syntax add to the field.
    */
-  constructor(componentDef) {
+  constructor(componentDef, { syntax, onInsert } = {}) {
     const features = getOrCreate(featureCacheMap, componentDef.id, () =>
       createLexicalNodeFeatures(componentDef),
     );
@@ -87,5 +105,53 @@ export class EditorComponent {
     const { onInsert: _onInsert, ...options } = componentDef;
 
     Object.assign(this, { ...options, ...features });
+
+    if (syntax?.onInsertComponent && onInsert) {
+      Object.assign(this, {
+        /**
+         * Create a new node, and let the syntax add to the field if it’s about to be inserted.
+         * @type {LexicalNodeFeatures['createNode']}
+         */
+        createNode: (props, context) => {
+          if (context) {
+            onInsert(componentDef);
+          }
+
+          return features.createNode(props, context);
+        },
+      });
+    }
+
+    if (componentDef.divider) {
+      // Built on the instance, whose `createNode` may let the syntax add to the field
+      const base = /** @type {LexicalNodeFeatures} */ (/** @type {unknown} */ (this));
+
+      Object.assign(this, getMoreFeatureOverrides(base, { moreTag: syntax?.moreTag }));
+    }
+
+    if (syntax?.convertImage && isImageComponentId(componentDef.id)) {
+      const { transformer } = features;
+
+      // The features are shared with the fields holding Markdown, so leave them as they are
+      Object.assign(this, {
+        transformer: {
+          ...transformer,
+          /**
+           * Export the node in the syntax.
+           * @param {LexicalNode} node Node.
+           * @returns {string | null} Source, or `null` if the node is not an image.
+           */
+          export: (node) => {
+            const image = /** @type {(node: LexicalNode) => string | null} */ (transformer.export)(
+              node,
+            );
+
+            return image === null
+              ? null
+              : /** @type {NonNullable<typeof syntax.convertImage>} */ (syntax.convertImage)(image);
+          },
+        },
+      });
+    }
   }
 }

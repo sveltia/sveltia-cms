@@ -90,8 +90,7 @@
   <div
     role="slider"
     tabindex="0"
-    class="area"
-    class:dragging
+    class={['area', { dragging }]}
     aria-labelledby={labelId}
     aria-describedby="{id}-hint"
     aria-valuemin={0}
@@ -169,7 +168,7 @@
     touch-action: none;
 
     &:focus-visible {
-      outline: 2px solid var(--sui-primary-accent-color);
+      outline: 2px solid var(--sui-color-accent-border);
       outline-offset: 2px;
     }
 
@@ -197,8 +196,8 @@
   /* Spaced like the other hints of the Edit Metadata dialog */
   .hint {
     margin: 4px 0 0;
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
   }
 
   .actions {

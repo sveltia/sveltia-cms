@@ -90,7 +90,7 @@
   });
 </script>
 
-<div role="none" class="cell" class:edited class:invalid data-field-type={fieldType}>
+<div role="none" class={['cell', { edited, invalid }]} data-field-type={fieldType}>
   <span id="{fieldId}-label" hidden>
     {_('bulk_edit_cell', { values: { field: fieldLabel, entry: entryLabel } })}
   </span>
@@ -105,6 +105,7 @@
     required={isFieldRequired({ fieldConfig, locale })}
     {readonly}
     {invalid}
+    inline
   />
   {#if invalid}
     <div role="alert" id="{fieldId}-error" class="error">
@@ -118,15 +119,16 @@
 <style>
   .cell {
     --sui-textbox-singleline-min-width: 10em;
+    --sui-number-input-min-width: 10em;
     --sui-combobox-min-width: 10em;
     display: flex;
     flex-direction: column;
     gap: 4px;
-    border-radius: var(--sui-control-medium-border-radius);
+    border-radius: var(--sui-control-md-border-radius);
     padding: 2px;
 
     &.edited {
-      background-color: var(--sui-secondary-background-color);
+      background-color: var(--sui-color-background-secondary);
     }
 
     :global {
@@ -137,7 +139,7 @@
   }
 
   .error {
-    color: var(--sui-error-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-error-text);
+    font-size: var(--sui-font-size-sm);
   }
 </style>

@@ -1,11 +1,15 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import {
   canDuplicateEntry,
   getEntryToolbarState,
   getRemovalMenuItems,
+  getSaveControlState,
   getSaveFailure,
 } from '$lib/services/contents/editor/toolbar';
+import { NetworkError } from '$lib/services/utils/networking';
+
+vi.mock('@sveltia/i18n', () => ({ _: vi.fn((key) => key) }));
 
 describe('canDuplicateEntry', () => {
   /** @type {any} */
@@ -113,6 +117,20 @@ describe('getSaveFailure', () => {
       type: 'conflict',
       conflict,
     });
+  });
+
+  test('says the changes are kept when the server couldn’t be reached', () => {
+    const failure = {
+      type: 'error',
+      message: 'saving_entry.connection_error.unreachable',
+      unexpected: false,
+    };
+
+    const error = new NetworkError('No answer');
+
+    expect(getSaveFailure(new Error('saving_failed', { cause: error }))).toEqual(failure);
+    // Thrown before the changes are committed, e.g. while checking the workflow branch
+    expect(getSaveFailure(error)).toEqual(failure);
   });
 
   test('reports the backend’s message', () => {
@@ -268,5 +286,68 @@ describe('getEntryToolbarState', () => {
         discardsDraft: true,
       }).removalMenuItems,
     ).toEqual({ discard: true, delete: false });
+  });
+});
+
+describe('getSaveControlState', () => {
+  const args = /** @type {any} */ ({
+    publishMode: 'preview',
+    useWorkflow: true,
+    directPublish: true,
+    directPublishBlocked: false,
+    locked: false,
+    isSmallScreen: false,
+    hasPullRequest: true,
+    modified: false,
+    merging: false,
+    saving: false,
+    publishing: false,
+  });
+
+  test('gives publishing a button of its own with Preview Workflow', () => {
+    expect(getSaveControlState(args)).toEqual({
+      separatePublishButton: true,
+      saveBeforePublish: false,
+      saveLabelKey: 'save_draft',
+    });
+  });
+
+  test.each([
+    { directPublish: false },
+    { directPublishBlocked: true },
+    { locked: true },
+    { isSmallScreen: true },
+  ])('keeps the one control with %o', (override) => {
+    expect(getSaveControlState({ ...args, ...override }).separatePublishButton).toBe(false);
+  });
+
+  test.each([{ publishMode: 'editorial_workflow' }, { useWorkflow: false }])(
+    'says Save outside Preview Workflow with %o',
+    (override) => {
+      expect(getSaveControlState({ ...args, ...override })).toMatchObject({
+        separatePublishButton: false,
+        saveLabelKey: 'save',
+      });
+    },
+  );
+
+  test.each([
+    [{ hasPullRequest: false }, true],
+    [{ modified: true }, true],
+    [{ modified: true, merging: true }, false],
+    [{ publishing: true, merging: true }, true],
+    [{}, false],
+  ])('saves before publishing with %o: %s', (override, result) => {
+    expect(getSaveControlState({ ...args, ...override }).saveBeforePublish).toBe(result);
+  });
+
+  test('shows the progress on the button that was clicked', () => {
+    const saving = { ...args, saving: true };
+
+    expect(getSaveControlState(saving).saveLabelKey).toBe('saving');
+    expect(getSaveControlState({ ...saving, publishing: true }).saveLabelKey).toBe('save_draft');
+    expect(
+      getSaveControlState({ ...saving, publishing: true, isSmallScreen: true }).saveLabelKey,
+    ).toBe('publishing');
   });
 });

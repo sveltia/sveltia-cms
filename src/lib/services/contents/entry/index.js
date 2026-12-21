@@ -9,10 +9,8 @@ import { getSlugTimeZone } from '$lib/services/common/slug';
 import { fillTemplate } from '$lib/services/common/template';
 import { DATE_TIME_TEMPLATE_REGEX } from '$lib/services/common/template/constants';
 import { cmsConfig } from '$lib/services/config';
-import {
-  getIndexFile,
-  isCollectionIndexFile,
-} from '$lib/services/contents/collection/entries/index-file';
+import { getEntryFields } from '$lib/services/contents/collection/entries/field-holder';
+import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
 import { getDate, isValidDate } from '$lib/services/contents/fields/date-time/parse';
 import { omitLocalePlaceholder } from '$lib/services/contents/i18n/placeholder';
@@ -175,7 +173,6 @@ export const getPreviewPath = ({
   const {
     preview_path: pathTemplate,
     preview_path_date_field: dateFieldName,
-    fields: regularFields = [],
     _i18n: { defaultLocale, omitDefaultLocaleFromPreviewPath },
   } = collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
 
@@ -183,7 +180,6 @@ export const getPreviewPath = ({
     return undefined;
   }
 
-  const indexFile = isIndexFile ? getIndexFile(collection) : undefined;
   let template = pathTemplate;
 
   // Handle the case where the default locale is omitted from the preview path, ensuring that the
@@ -195,7 +191,7 @@ export const getPreviewPath = ({
   return fillEntryPathTemplate({
     pathTemplate: template,
     dateFieldName,
-    fields: indexFile?.fields ?? regularFields,
+    fields: getEntryFields({ collection, collectionFile, isIndexFile }),
     collection,
     collectionFile,
     locale,

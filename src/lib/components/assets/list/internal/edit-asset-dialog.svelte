@@ -1,27 +1,38 @@
+<!--
+  @component
+  Code editor dialog for the text file being edited in the Asset Library.
+-->
 <script>
   import { _ } from '@sveltia/i18n';
   import { CodeEditor, Dialog, getCodeLanguageFromFileName } from '@sveltia/ui';
-  import { untrack } from 'svelte';
 
-  import { runAssetCommit } from '$lib/services/assets/data/commit';
-  import { saveAssets } from '$lib/services/assets/data/create';
-  import { getAssetBlob } from '$lib/services/assets/info';
-  import { editingAsset } from '$lib/services/assets/state';
-  import { showAssetOverlay } from '$lib/services/assets/view';
+  import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
+  import { createAssetEditSession } from '$lib/services/assets/edit-session.svelte';
+  import { isEditableImage } from '$lib/services/assets/kinds';
   import { trackPendingWhile } from '$lib/services/contents/editor/pending.svelte';
 
   /**
    * @import { Asset } from '$lib/types/private';
    */
 
-  const asset = $derived(editingAsset.current);
-  let open = $state(false);
-  /** @type {Blob | undefined} */
-  let blob = $state();
-  /** @type {string | undefined} */
-  let originalValue = $state();
-  /** @type {string | undefined} */
-  let currentValue = $state();
+  const session = createAssetEditSession({
+    /**
+     * Check if the asset is a text file. An image is edited in a dialog of its own.
+     * @param {Asset} asset Asset.
+     * @returns {boolean} Result.
+     */
+    canEdit: ({ name }) => !isEditableImage(name),
+    /**
+     * Read the text.
+     * @param {Blob} blob File.
+     * @returns {Promise<{ text: string, type: string }>} Text and MIME type.
+     */
+    read: async (blob) => ({ text: await blob.text(), type: blob.type }),
+  });
+
+  const { asset, content } = $derived(session);
+  /** Text being edited, which starts over from that of the file once another one is opened. */
+  let currentValue = $derived(content?.text);
   /**
    * Whether the user has changed the text, and the editor has yet to update {@link currentValue},
    * which it does a moment later.
@@ -31,88 +42,22 @@
   let changeSettled = Promise.resolve();
   /** Whether to wrap long lines. Kept here, so the user’s choice carries over to the next file. */
   let wrap = $state(false);
-  /** Whether the edited text is being saved, during which the state is kept for a retry. */
-  let saving = false;
-  /**
-   * Whether the dialog was opened from the asset details overlay rather than from the asset list.
-   * The dialog closes along with that overlay.
-   */
-  let openedFromOverlay = false;
 
   /**
-   * Initialize the state.
+   * Make the edited file.
+   * @param {Asset} originalAsset Original file.
+   * @returns {Promise<{ file: File } | undefined>} File, or `undefined` if the change has been
+   * undone.
    */
-  const initState = async () => {
-    // Called from an effect, which shouldn’t rerun when the overlay is opened or closed
-    openedFromOverlay = untrack(() => showAssetOverlay.current);
-    blob = await getAssetBlob(/** @type {Asset} */ (asset));
-    originalValue = await blob.text();
-    currentValue = originalValue;
-    open = true;
-  };
+  const getEdit = async ({ name }) => {
+    const { text, type } = /** @type {{ text: string, type: string }} */ (content);
 
-  /**
-   * Reset the state.
-   */
-  const resetState = () => {
-    editingAsset.current = undefined;
-    blob = undefined;
-    originalValue = undefined;
-    currentValue = undefined;
-  };
-
-  /**
-   * Save the edited asset. If saving fails, the dialog is opened again with the edited text, so the
-   * user can retry without losing it.
-   */
-  const saveAsset = async () => {
-    /* v8 ignore next 3 -- the dialog is only shown once the asset is loaded */
-    if (!asset || !blob) {
-      return;
-    }
-
-    // Set right away, as the dialog closes before the change made just now is settled
-    saving = true;
-
+    // The dialog closes before the change made just now is settled
     await changeSettled;
 
-    // The change may have been undone
-    if (currentValue === originalValue) {
-      saving = false;
-      resetState();
-
-      return;
-    }
-
-    const { folder, name } = asset;
-    const text = /** @type {string} */ (currentValue);
-    const { type } = blob;
-
-    const { ok } = await runAssetCommit(
-      () =>
-        saveAssets(
-          {
-            folder,
-            files: [new File([text], name, { type })],
-            originalAssets: [asset],
-          },
-          { commitType: 'uploadMedia' },
-        ),
-      { failure: 'saving_asset_failed' },
-    );
-
-    saving = false;
-
-    if (!ok) {
-      // The asset details overlay the dialog was opened from may have been closed in the meantime
-      if (!openedFromOverlay || showAssetOverlay.current) {
-        open = true;
-
-        return;
-      }
-    }
-
-    resetState();
+    return currentValue === text
+      ? undefined
+      : { file: new File([/** @type {string} */ (currentValue)], name, { type }) };
   };
 
   /* v8 ignore start -- read while the dialog is open, or closing with the text already reset */
@@ -135,12 +80,6 @@
     currentValue = value;
   };
 
-  $effect(() => {
-    if (asset && blob === undefined) {
-      initState();
-    }
-  });
-
   // The editor passes a change on a moment later, so a save right after a change waits for it
   trackPendingWhile(
     () => pending,
@@ -148,30 +87,19 @@
       changeSettled = promise;
     },
   );
-
-  $effect(() => {
-    if (!showAssetOverlay.current && openedFromOverlay) {
-      open = false;
-    }
-  });
 </script>
 
 <Dialog
   size="x-large"
   {title}
-  bind:open
+  bind:open={session.open}
   okLabel={_('save')}
-  okDisabled={!pending && currentValue === originalValue}
-  okShortcuts="Accel+S"
+  okDisabled={!pending && currentValue === content?.text}
+  okShortcuts={SAVE_SHORTCUT}
   onOk={() => {
-    saveAsset();
+    session.save(getEdit);
   }}
-  onClose={() => {
-    // Keep the state while saving, in case the dialog has to be reopened
-    if (!saving) {
-      resetState();
-    }
-  }}
+  onClose={session.onClose}
 >
   <div role="none" class="wrapper" style:--sui-code-editor-min-height="40dvh">
     <CodeEditor

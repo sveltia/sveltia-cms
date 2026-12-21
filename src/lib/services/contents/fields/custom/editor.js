@@ -1,7 +1,8 @@
 import { isReactComponent } from '$lib/services/api/react';
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
 import { BUILTIN_FIELD_TYPES } from '$lib/services/contents/fields';
-import { getFieldConfigMap, getPreviewData } from '$lib/services/contents/fields/custom/helpers';
+import { getFieldConfigMap } from '$lib/services/contents/fields/custom/field-config';
+import { getPreviewData } from '$lib/services/contents/fields/custom/helpers';
 
 /**
  * @import { EntryDraft, InternalLocaleCode } from '$lib/types/private';

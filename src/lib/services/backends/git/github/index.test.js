@@ -43,6 +43,7 @@ vi.mock('$lib/services/backends/git/github/files', () => ({
   fetchBlob: vi.fn(),
   fetchFileText: vi.fn(),
   fetchDirSHA: vi.fn(),
+  fetchFilesAtCommit: vi.fn(),
 }));
 vi.mock('$lib/services/backends/git/github/repository', () => ({
   repository: {},
@@ -88,6 +89,7 @@ describe('GitHub backend service', () => {
       fetchDirSHA: expect.any(Function),
       commitChanges: expect.any(Function),
       fetchFileCommits: expect.any(Function),
+      fetchFilesAtCommit: expect.any(Function),
       triggerDeployment: expect.any(Function),
       fetchBranchHeadSHA: expect.any(Function),
       fetchDeployments: expect.any(Function),

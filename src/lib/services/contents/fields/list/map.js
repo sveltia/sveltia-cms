@@ -1,7 +1,7 @@
 import { isObject } from '@sveltia/utils/object';
 
 import { getField } from '$lib/services/contents/entry/fields';
-import { mapSubValues, someSubField } from '$lib/services/contents/fields/list/subfields';
+import { createContentConverter } from '$lib/services/contents/fields/list/converter';
 import { isNumeric } from '$lib/services/utils/number';
 
 /**
@@ -95,52 +95,29 @@ export const itemsToMap = (value, keyField) => {
 };
 
 /**
- * Cache of whether a field is, or contains at any depth, a List field stored as a map.
- * @type {WeakMap<Field, boolean>}
- */
-const mapListCache = new WeakMap();
-
-/**
- * Check whether the given field is, or contains at any depth, a List field with the
- * `map_key_field` option, so content without any can skip the conversion entirely.
- * @param {Field} fieldConfig Field configuration.
+ * Check whether the given field is a List field stored as a map.
+ * @param {Field} field Field configuration.
  * @returns {boolean} Result.
  */
-const hasMapList = (fieldConfig) =>
-  someSubField(fieldConfig, (field) => !!getMapKeyField(field), mapListCache);
+const isMapList = (field) => !!getMapKeyField(field);
 
 /**
- * Convert the keyed List fields in the given value of a field, at any depth.
- * @param {any} value Field value.
- * @param {Field} fieldConfig Field configuration.
- * @param {boolean} toItems Whether to convert maps to list items, as when a file is loaded, rather
- * than list items to maps, as when it’s saved.
- * @returns {any} Converted value. It’s the same value if nothing has changed.
+ * Function converting the maps in a file to list items.
  */
-const convertValue = (value, fieldConfig, toItems) => {
-  if (!hasMapList(fieldConfig)) {
-    return value;
-  }
+const convertToItems = createContentConverter({
+  matches: isMapList,
+  // eslint-disable-next-line jsdoc/require-jsdoc
+  before: (value, field) => mapToItems(value, /** @type {string} */ (getMapKeyField(field))),
+});
 
-  const keyField = getMapKeyField(fieldConfig);
-  const source = keyField && toItems ? mapToItems(value, keyField) : value;
-
-  const converted = mapSubValues(
-    source,
-    fieldConfig,
-    // eslint-disable-next-line no-use-before-define
-    (obj, fields) => convertMapLists(obj, fields, toItems),
-    (item, field) => convertValue(item, field, toItems),
-  );
-
-  // Keep the same array if none of the items has changed
-  const result =
-    Array.isArray(converted) && converted.every((item, index) => item === source[index])
-      ? source
-      : converted;
-
-  return keyField && !toItems ? itemsToMap(result, keyField) : result;
-};
+/**
+ * Function converting list items to the maps stored in a file.
+ */
+const convertToMaps = createContentConverter({
+  matches: isMapList,
+  // eslint-disable-next-line jsdoc/require-jsdoc
+  after: (value, field) => itemsToMap(value, /** @type {string} */ (getMapKeyField(field))),
+});
 
 /**
  * Convert the List fields with the `map_key_field` option in the given content, at any depth: a
@@ -153,34 +130,8 @@ const convertValue = (value, fieldConfig, toItems) => {
  * @returns {RawEntryContent} Converted content.
  * @see https://github.com/sveltia/sveltia-cms/issues/1077
  */
-export const convertMapLists = (content, fields, toItems) => {
-  if (!isObject(content)) {
-    return content;
-  }
-
-  /** @type {RawEntryContent} */
-  let result = content;
-
-  fields.forEach((fieldConfig) => {
-    const { name } = fieldConfig;
-
-    if (!Object.hasOwn(content, name)) {
-      return;
-    }
-
-    const value = convertValue(content[name], fieldConfig, toItems);
-
-    if (value !== content[name]) {
-      if (result === content) {
-        result = { ...content };
-      }
-
-      result[name] = value;
-    }
-  });
-
-  return result;
-};
+export const convertMapLists = (content, fields, toItems) =>
+  (toItems ? convertToItems : convertToMaps)(content, fields);
 
 /**
  * Get the List field the given key path is the key subfield of, if any, e.g. `references` for

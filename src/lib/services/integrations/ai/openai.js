@@ -5,7 +5,7 @@
  */
 
 /**
- * @import { AiModel, AiService } from '$lib/types/private';
+ * @import { AiImageModel, AiModel, AiService } from '$lib/types/private';
  */
 
 /**
@@ -18,26 +18,40 @@ const models = [
     id: 'gpt-6-luna',
     name: 'GPT-6 Luna',
     maxOutputTokens: 128_000,
+    vision: true,
     supportsReasoningEffort: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
   },
   {
     id: 'gpt-6.1-terra',
     name: 'GPT-6.1 Terra',
     maxOutputTokens: 128_000,
+    vision: true,
     supportsReasoningEffort: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
   },
   {
     id: 'gpt-6.2-sol',
     name: 'GPT-6.2 Sol',
     maxOutputTokens: 128_000,
+    vision: true,
     supportsReasoningEffort: ['low', 'medium', 'high', 'xhigh', 'max'],
   },
   {
     id: 'gpt-6.3-astra',
     name: 'GPT-6.3 Astra',
     maxOutputTokens: 128_000,
+    vision: true,
     supportsReasoningEffort: ['low', 'medium', 'high', 'xhigh', 'max'],
   },
+];
+
+/**
+ * Models that generate an image, from the fastest to the most precise.
+ * @type {AiImageModel[]}
+ * @see https://developers.openai.com/api/docs/guides/image-generation
+ */
+const imageModels = [
+  { id: 'gpt-image-2.6-flare', name: 'GPT-Image-2.6 Flare' },
+  { id: 'gpt-image-2.6-sunburst', name: 'GPT-Image-2.6 Sunburst' },
 ];
 
 /**
@@ -59,4 +73,5 @@ export default {
   models,
   // The fastest and cheapest model, which is good enough for translation
   defaultModel: 'gpt-6-luna',
+  imageModels,
 };

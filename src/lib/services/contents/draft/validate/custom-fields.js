@@ -1,7 +1,7 @@
 import { _ } from '@sveltia/i18n';
 
 import { loadImmutable } from '$lib/services/api/immutable';
-import { getFieldConfigMap } from '$lib/services/contents/fields/custom/helpers';
+import { getFieldConfigMap } from '$lib/services/contents/fields/custom/field-config';
 import { incrementCount } from '$lib/services/utils/object';
 
 /**

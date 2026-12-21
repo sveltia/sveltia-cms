@@ -26,15 +26,18 @@
   import SaveConflictDialog from '$lib/components/contents/details/save-conflict-dialog.svelte';
   import EntryStatusMenu from '$lib/components/workflow/entry-status-menu.svelte';
   import PublishEntryButton from '$lib/components/workflow/publish-entry-button.svelte';
+  import SaveAndPublishButton from '$lib/components/workflow/save-and-publish-button.svelte';
+  import SaveAndPublishMenuItem from '$lib/components/workflow/save-and-publish-menu-item.svelte';
   import { getAdditions } from '$lib/services/app/additions';
   import { goto, overlayTitle } from '$lib/services/app/navigation';
+  import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
   import { saveProgress } from '$lib/services/backends/commit-progress';
   import { skipCIConfigured, skipCIEnabled } from '$lib/services/backends/git/shared/integration';
   import { isDraftReadonly } from '$lib/services/config/readonly';
   import { getCollectionLabel } from '$lib/services/contents/collection';
   import { getCollectionFileLabel } from '$lib/services/contents/collection/files';
   import { collectionState } from '$lib/services/contents/collection/view';
-  import { createDraft } from '$lib/services/contents/draft/create';
+  import { recreateDraft } from '$lib/services/contents/draft/create';
   import { getReferencedPendingEntrySet } from '$lib/services/contents/draft/pending-entries';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { canResetEntry } from '$lib/services/contents/draft/update/reset';
@@ -49,7 +52,7 @@
     showSidebarPanel,
   } from '$lib/services/contents/editor/sidebar';
   import { canUpdateSlug } from '$lib/services/contents/editor/slug';
-  import { getEntryToolbarState } from '$lib/services/contents/editor/toolbar';
+  import { getEntryToolbarState, getSaveControlState } from '$lib/services/contents/editor/toolbar';
   import { getEntryRelativeAssets } from '$lib/services/contents/entry/assets';
   import { getEntrySummary } from '$lib/services/contents/entry/summary';
   import { getLocaleLabel } from '$lib/services/contents/i18n';
@@ -61,17 +64,20 @@
   import {
     canSkipReviewAlong,
     checkPublishedVersion,
+    getPublishAction,
     getUnpublishedEntryByDraft,
     isDirectPublishAllowed,
     isDiscardableDraft,
     isOrphanedForkDraft,
     isPendingDeletion,
     isWorkflowEnabled,
+    publishingBranches,
     workflowEnabled,
   } from '$lib/services/workflow';
   import { getDiscardDialogStrings } from '$lib/services/workflow/dialogs';
   import { getForkHead } from '$lib/services/workflow/forks';
   import { openAuthoring } from '$lib/services/workflow/open-authoring';
+  import { getCollectionPublishModeOptions } from '$lib/services/workflow/stages';
 
   /**
    * @import { EntryConflict } from '$lib/services/contents/draft/save/conflict';
@@ -241,6 +247,34 @@
         ...(unpublishedEntry?.workflow.companions ?? []),
       ]),
   );
+  // Whether the entry can be published from here, in which case the Save button is part of the
+  // control to publish it
+  const publishable = $derived(
+    !!unpublishedEntry &&
+      showPublishControl &&
+      getPublishAction(unpublishedEntry, collection) === 'publish',
+  );
+  // A merge already in flight, which can outlive the editor, can’t take any more changes
+  const merging = $derived(
+    !!unpublishedEntry &&
+      publishingBranches.current.includes(unpublishedEntry.workflow.pullRequest.branch),
+  );
+  const { separatePublishButton, saveBeforePublish, saveLabelKey } = $derived(
+    getSaveControlState({
+      publishMode: getCollectionPublishModeOptions(collection).type,
+      useWorkflow,
+      directPublish,
+      directPublishBlocked,
+      locked,
+      isSmallScreen: env.isSmallScreen,
+      hasPullRequest: !!unpublishedEntry,
+      modified,
+      merging,
+      saving,
+      publishing,
+    }),
+  );
+  const saveLabel = $derived(_(saveLabelKey));
   // The review prompt hands the entry over for review, or marks it ready when there’s no review
   const reviewDialogLabel = $derived(
     _(reviewStage === 'pending_publish' ? 'workflow.mark_as_ready' : 'workflow.send_for_review'),
@@ -290,16 +324,19 @@
    * once the user has been asked.
    * @param {boolean} [options.publish] Whether to publish the entry along with the save, bypassing
    * the review.
+   * @returns {Promise<boolean>} Whether the entry has been saved.
    */
   const save = async ({ skipCI = undefined, overwrite = false, publish = false } = {}) => {
     const draft = entryDraft.current;
 
     if (!collection || !draft) {
-      return;
+      return false;
     }
 
     saving = true;
     publishing = publish;
+
+    let saved = false;
 
     try {
       const outcome = await saveEntryDraftFlow({
@@ -313,6 +350,8 @@
       });
 
       if (outcome.type === 'saved') {
+        saved = true;
+
         if (outcome.statusError !== undefined) {
           showErrorDialog = true;
           errorMessage = outcome.statusError;
@@ -326,13 +365,11 @@
           goBackFromEntryEditor(collectionName);
           entryDraft.current = null;
         } else if (outcome.next === 'reset') {
-          createDraft({
+          recreateDraft({
             entryDraft,
-            collection,
-            collectionFile,
+            draft,
             originalEntry: outcome.savedEntry,
             extraValues: draft.extraValues,
-            expanderStates: draft.expanderStates,
           });
         }
       } else if (outcome.type === 'invalid') {
@@ -350,6 +387,8 @@
       saving = false;
       publishing = false;
     }
+
+    return saved;
   };
 </script>
 
@@ -367,7 +406,7 @@
   {/if}
 {/snippet}
 
-<Toolbar variant="primary" ariaLabel={_('primary')}>
+<Toolbar variant="primary" class="app-frame" ariaLabel={_('primary')}>
   <BackButton
     aria-label={_('cancel_editing')}
     useShortcut={prefs.closeWithEscape}
@@ -396,19 +435,40 @@
   {#if !env.isSmallScreen}
     {@render overflowButtons()}
   {/if}
+  {#if unpublishedEntry && additions}
+    <additions.ScheduleBadge entry={unpublishedEntry} />
+  {/if}
   {#if unpublishedEntry && !locked}
     <EntryStatusMenu entry={unpublishedEntry} disabled={controlsDisabled} />
   {/if}
   <!-- Announced politely as the count changes, for a save that takes a while -->
   <span class="save-progress" aria-live="polite">
     {#if saving && saveProgress.current}
-      {@const { phase, done, total, service } = saveProgress.current}
+      {const { phase, done, total, service } = $derived(saveProgress.current)}
       {_(`save_progress.${phase}`, { values: { done, total, service } })}
     {/if}
   </span>
-  {#if locked}
+  {#if separatePublishButton}
+    <Button
+      variant="secondary"
+      label={saveLabel}
+      disabled={controlsDisabled || !modified || merging}
+      keyShortcuts={SAVE_SHORTCUT}
+      onclick={() => {
+        save();
+      }}
+    />
+    {#if saveBeforePublish}
+      <SaveAndPublishButton
+        entry={unpublishedEntry}
+        disabled={controlsDisabled || !modified}
+        {publishing}
+        {save}
+      />
+    {/if}
+  {:else if locked || publishable}
     <!-- Nothing to save: the entry is read-only, or shown for reference until the deletion is
-    carried out -->
+    carried out. Otherwise, the button to publish the entry comes with the one to save it -->
   {:else if skipCIConfigured.current && !useWorkflow}
     <SplitButton
       variant="primary"
@@ -416,7 +476,7 @@
         skipCIEnabled.current ? (saving ? 'saving' : 'save') : saving ? 'publishing' : 'publish',
       )}
       disabled={controlsDisabled || !modified}
-      keyShortcuts="Accel+S"
+      keyShortcuts={SAVE_SHORTCUT}
       onclick={() => {
         save();
       }}
@@ -437,39 +497,44 @@
     <!-- Saving keeps the entry as a draft for review, while the popup item publishes it now -->
     <SplitButton
       variant="primary"
-      label={_(saving ? (publishing ? 'publishing' : 'saving') : 'save')}
+      label={saveLabel}
       disabled={controlsDisabled || !modified}
-      keyShortcuts="Accel+S"
+      keyShortcuts={SAVE_SHORTCUT}
       onclick={() => {
         save();
       }}
     >
       {#snippet popup()}
         <Menu>
-          <MenuItem
-            label={_(directPublishBlocked ? 'save_and_publish_needs_review' : 'save_and_publish')}
-            disabled={directPublishBlocked}
-            onclick={() => {
-              // A change published directly has to be deployed, whatever the `skip_ci` option says
-              save({ publish: true, skipCI: false });
-            }}
-          />
+          <SaveAndPublishMenuItem blocked={directPublishBlocked} {save} />
         </Menu>
       {/snippet}
     </SplitButton>
   {:else}
     <Button
       variant="primary"
-      label={_(saving ? 'saving' : 'save')}
+      label={saveLabel}
       disabled={controlsDisabled || !modified}
-      keyShortcuts="Accel+S"
+      keyShortcuts={SAVE_SHORTCUT}
       onclick={() => {
         save();
       }}
     />
   {/if}
   {#if unpublishedEntry && showPublishControl}
-    <PublishEntryButton entry={unpublishedEntry} disabled={controlsDisabled} {modified} />
+    <!-- Kept while its button is hidden, so a dialog it has opened survives the draft changing, as
+    the Schedule dialog does when it sets the entry’s date -->
+    <PublishEntryButton
+      entry={unpublishedEntry}
+      disabled={controlsDisabled}
+      {modified}
+      {save}
+      {saveLabel}
+      {directPublish}
+      {directPublishBlocked}
+      separateSave={separatePublishButton}
+      hideButton={separatePublishButton && saveBeforePublish}
+    />
   {/if}
   <MenuButton
     disabled={controlsDisabled}
@@ -512,12 +577,13 @@
                 duplicating = true;
 
                 // The URL is updated only once the duplicate is in place
-                const path = await duplicateEntryDraft(entryDraft);
+                const duplicate = await duplicateEntryDraft(entryDraft);
 
                 duplicating = false;
 
-                if (path) {
-                  goto(path, {
+                if (duplicate) {
+                  goto(duplicate.path, {
+                    state: duplicate.state,
                     replaceState: true,
                     notifyChange: false,
                     transitionType: 'forwards',
@@ -598,7 +664,7 @@
 />
 
 <Toast id={copyFromLocaleToast.current.id} bind:show={copyFromLocaleToast.current.show}>
-  {@const { status, message, count, sourceLanguage } = copyFromLocaleToast.current}
+  {const { status, message, count, sourceLanguage } = $derived(copyFromLocaleToast.current)}
   <Alert {status}>
     {_(`editor.${message}`, {
       values: {
@@ -692,8 +758,8 @@
 
 <style>
   .save-progress {
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
     white-space: nowrap;
     min-width: 0;
     overflow: hidden;
@@ -702,10 +768,10 @@
 
   .error {
     margin-top: 8px;
-    border-radius: var(--sui-control-medium-border-radius);
+    border-radius: var(--sui-control-md-border-radius);
     padding: 12px;
-    background-color: var(--sui-secondary-background-color);
-    font-size: var(--sui-font-size-default);
+    background-color: var(--sui-color-background-secondary);
+    font-size: var(--sui-font-size-md);
     line-height: 1.5;
   }
 </style>

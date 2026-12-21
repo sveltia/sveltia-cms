@@ -177,17 +177,17 @@
   .message {
     margin: 8px 0 0;
     min-height: 1lh;
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
 
     &.error {
-      color: var(--sui-error-foreground-color);
+      color: var(--sui-color-error-text);
     }
   }
 
   :global(.destination-tree) {
     border: 1px solid var(--sui-control-border-color);
-    border-radius: var(--sui-control-medium-border-radius);
+    border-radius: var(--sui-control-md-border-radius);
     max-height: 50vh;
     overflow: auto;
   }

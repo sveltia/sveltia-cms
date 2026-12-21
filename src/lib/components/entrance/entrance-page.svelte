@@ -1,16 +1,23 @@
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Progressbar } from '@sveltia/ui';
+  import { Button, Progressbar } from '@sveltia/ui';
 
+  import ConnectionError from '$lib/components/entrance/connection-error.svelte';
   import SignIn from '$lib/components/entrance/sign-in.svelte';
   import { appLogoURL, appTitle, DEFAULT_APP_TITLE } from '$lib/services/app/branding';
   import { missingBrowserFeatures } from '$lib/services/app/browser-support';
   import { announcedPageStatus } from '$lib/services/app/navigation';
   import { inAuthPopup } from '$lib/services/backends/git/shared/auth';
-  import { cmsConfig, cmsConfigErrors, cmsConfigLoaded } from '$lib/services/config';
+  import {
+    cmsConfig,
+    cmsConfigErrors,
+    cmsConfigLoaded,
+    cmsConfigUnreachable,
+  } from '$lib/services/config';
+  import { retryCmsConfig } from '$lib/services/config/init';
   import { dataLoaded, dataLoadedProgress } from '$lib/services/contents';
   import { user } from '$lib/services/user/account.svelte';
-  import { auth } from '$lib/services/user/auth.svelte';
+  import { auth, resetError, signInAutomatically } from '$lib/services/user/auth.svelte';
   import { prefs, prefsError } from '$lib/services/user/prefs.svelte';
   import { sanitizeInlineMarkdown } from '$lib/services/utils/string';
 
@@ -18,6 +25,33 @@
   const dataFetchError = $derived(
     !!auth.signInError.message && auth.signInError.context === 'dataFetch',
   );
+
+  const connectionError = $derived(
+    !!auth.signInError.message && auth.signInError.context === 'connection',
+  );
+  const signInNeeded = $derived(
+    connectionError ||
+      dataFetchError ||
+      (!inAuthPopup.current && (!user.account || auth.unauthenticated)),
+  );
+  /**
+   * Whether the sign-in form is shown along with a connection error. It’s hidden at first, as the
+   * user may well be signed in already, but the server may only refuse the cached session in a way
+   * the browser can’t tell from a lost connection, and the local backend needs no connection.
+   */
+  let showSignInOptions = $state(false);
+
+  /**
+   * Sign in automatically again after a connection error.
+   */
+  const retrySignIn = () => {
+    if (showSignInOptions) {
+      signInAutomatically();
+    } else {
+      // Without the error, the sign-in form is mounted, which signs in automatically
+      resetError();
+    }
+  };
 
   $effect(() => {
     if (cmsConfigLoaded.current) {
@@ -30,10 +64,11 @@
   {@html sanitizeInlineMarkdown(str, { allowedTags: ['a', 'code'] })}
 {/snippet}
 
-<div role="none" class="container">
+<div role="none" class="container app-frame">
   <div role="none" class="inner">
-    <!-- An unsupported browser doesn’t load the configuration, so it gets the default branding -->
-    {#if cmsConfigLoaded.current || unsupportedBrowser}
+    <!-- The configuration isn’t loaded in an unsupported browser, and can’t be while offline, so
+    the default branding is shown then -->
+    {#if cmsConfigLoaded.current || unsupportedBrowser || cmsConfigUnreachable.current}
       <img src={appLogoURL.current} alt="" class="logo" />
       <h1>{appTitle.current}</h1>
     {/if}
@@ -56,14 +91,34 @@
       <div role="alert" class="message">
         {_(`prefs.error.${prefsError.current.type}`)}
       </div>
+    {:else if cmsConfigUnreachable.current}
+      <ConnectionError message={_('connection_error.offline')} onRetry={retryCmsConfig} />
     {:else if !cmsConfig.current || !Object.keys(prefs).length}
       <div role="alert" class="message">{_('loading_cms_config')}</div>
-    {:else if dataFetchError || (!inAuthPopup.current && (!user.account || auth.unauthenticated))}
+    {:else if signInNeeded}
       <!--
-        One branch for both cases, so that the sign-in form isn’t mounted again — which would start
-        an automatic sign-in — when a manual sign-in clears the data loading error
+        One branch for all the cases, including the errors above the form, so that the sign-in form
+        isn’t mounted again — which would start an automatic sign-in — when a manual sign-in clears
+        the error
       -->
-      {#if dataFetchError}
+      {#if connectionError}
+        <!-- Someone signing in another way mustn’t be signed in with the cached account -->
+        <ConnectionError
+          message={auth.signInError.message}
+          autoRetry={!showSignInOptions}
+          onRetry={retrySignIn}
+        >
+          {#if !showSignInOptions}
+            <Button
+              variant="secondary"
+              label={_('other_sign_in_options')}
+              onclick={() => {
+                showSignInOptions = true;
+              }}
+            />
+          {/if}
+        </ConnectionError>
+      {:else if dataFetchError}
         <div role="alert">
           <div role="none" class="message">{_('loading_site_data_error')}</div>
           <div role="none" class="error">
@@ -71,7 +126,9 @@
           </div>
         </div>
       {/if}
-      <SignIn />
+      {#if !connectionError || showSignInOptions}
+        <SignIn />
+      {/if}
     {:else if inAuthPopup.current}
       <div role="alert" class="message">{_('authorizing')}</div>
     {:else if !dataLoaded.current}
@@ -84,7 +141,7 @@
 </div>
 
 {#if cmsConfigLoaded.current && appTitle.current !== DEFAULT_APP_TITLE}
-  <div role="none" class="powered-by">
+  <div role="none" class="powered-by app-frame">
     {_('powered_by', { values: { name: DEFAULT_APP_TITLE } })}
   </div>
 {/if}
@@ -127,14 +184,14 @@
     }
 
     .logo ~ h1 {
-      font-size: var(--sui-font-size-xxx-large);
+      font-size: var(--sui-font-size-3xl);
     }
 
     .error {
-      border-radius: var(--sui-control-medium-border-radius);
+      border-radius: var(--sui-control-md-border-radius);
       padding: 12px;
-      background-color: var(--sui-tertiary-background-color);
-      font-size: var(--sui-font-size-default);
+      background-color: var(--sui-color-background-tertiary);
+      font-size: var(--sui-font-size-md);
       text-align: center;
       -webkit-user-select: text;
       user-select: text;
@@ -145,7 +202,7 @@
       /* `<SignIn>` also has `.message` */
       .message {
         margin: 0 0 16px;
-        font-size: var(--sui-font-size-large);
+        font-size: var(--sui-font-size-lg);
         font-weight: var(--sui-font-weight-normal);
         text-align: center;
 
@@ -168,8 +225,8 @@
   .powered-by {
     position: absolute;
     inset: auto 24px 24px;
-    color: var(--sui-tertiary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-tertiary);
+    font-size: var(--sui-font-size-sm);
     text-align: center;
   }
 </style>

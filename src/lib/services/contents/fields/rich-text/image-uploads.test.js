@@ -327,9 +327,9 @@ describe('image insertion', () => {
         {
           // An existing asset comes with its alternative text for the locale
           images: [
-            { src: '/uploads/a.png', alt: 'A cat' },
+            { src: '/uploads/a.png', alt: 'A cat', credit: 'Photo by A' },
             { src: 'https://example.com/c.png', alt: '' },
-            { src: 'https://example.com/d.png', alt: '' },
+            { src: 'https://example.com/d.png', alt: '', credit: 'Photo by D' },
           ],
           // Only the credits of the images inserted
           credit: 'Photo by A\nPhoto by D',

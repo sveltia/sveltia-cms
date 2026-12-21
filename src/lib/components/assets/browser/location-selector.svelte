@@ -1,8 +1,8 @@
 <!--
   @component
   List of the locations the Select Assets dialog can pick assets from: the repository folders, the
-  cloud storage services and Enter URL, and the stock asset providers. It’s a list box on a large
-  screen, and a drop-down list on a small one.
+  cloud storage services and Enter URL, the stock asset providers, and the ways to create a new
+  image. It’s a list box on a large screen, and a drop-down list on a small one.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
@@ -10,8 +10,9 @@
 
   import {
     getDefaultLibraryName,
+    getImageCreationLocationName,
     isFolderOffered,
-  } from '$lib/services/assets/browser/select-assets-dialog.svelte';
+  } from '$lib/services/assets/browser/locations.svelte';
   import {
     activated as cloudinaryActivated,
     dialogOpen as cloudinaryDialogOpen,
@@ -20,6 +21,7 @@
 
   /**
    * @import { AssetLibraryFolderMap, MediaLibraryService } from '$lib/types/private';
+   * @import { ImageCreationMethod } from '$lib/services/assets/image-creation/methods';
    */
 
   /**
@@ -33,6 +35,7 @@
    * @property {boolean} showURLInput Whether to offer Enter URL.
    * @property {[string, MediaLibraryService][]} stockAssetProviderEntries Stock asset providers
    * offered.
+   * @property {ImageCreationMethod[]} [imageCreationMethods] Ways to create an image offered.
    * @property {string} controlsId ID of the content pane the selected location is shown in.
    * @property {(name: string) => void} onChange Function called with the name of the location
    * selected by the user.
@@ -47,6 +50,7 @@
     cloudServiceEntries,
     showURLInput,
     stockAssetProviderEntries,
+    imageCreationMethods = [],
     controlsId,
     onChange,
   } = $props();
@@ -64,7 +68,7 @@
    * }}
    */ { name, label, icon, onclick },
 )}
-  <Option {name} {label} selected={libraryName === name} {onclick}>
+  <Option {name} {label} value={name} selected={libraryName === name} {onclick}>
     {#snippet startIcon()}
       <Icon name={icon} />
     {/snippet}
@@ -76,8 +80,12 @@
   ariaLabel={_('assets_dialog.locations')}
   aria-controls={controlsId}
   filterThreshold={-1}
-  onChange={(event) => {
-    onChange(event.detail.name);
+  {...env.isSmallScreen ? { value: libraryName } : {}}
+  onChange={({ detail: { name } }) => {
+    // The drop-down list also calls this once it’s shown, when the user hasn’t picked anything
+    if (name !== libraryName) {
+      onChange(name);
+    }
   }}
 >
   {#if showRepository}
@@ -126,6 +134,17 @@
           name: serviceId,
           label: serviceLabel,
           icon: 'photo_camera_back',
+        })}
+      {/each}
+    </OptionGroup>
+  {/if}
+  {#if imageCreationMethods.length}
+    <OptionGroup label={_('asset_location.new_image')}>
+      {#each imageCreationMethods as { name, icon } (name)}
+        {@render locationOption({
+          name: getImageCreationLocationName(name),
+          label: _(`image_creation.methods.${name}`),
+          icon,
         })}
       {/each}
     </OptionGroup>

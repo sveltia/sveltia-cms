@@ -4,6 +4,7 @@ import { dataGeneration, repositoryHead } from '$lib/services/backends/git/share
 import { startRemoteChangePolling } from '$lib/services/backends/poll';
 import { checkLocalConfigFile } from '$lib/services/config/editor-availability';
 import { loadPrivateConfig } from '$lib/services/config/private';
+import { prepareCustomFieldDefaults } from '$lib/services/contents/fields/custom/defaults';
 import { initDeployments } from '$lib/services/deployments/resolve';
 import { loadUnpublishedEntries } from '$lib/services/workflow/operations';
 import { startLoadingPullRequests } from '$lib/services/workflow/ready';
@@ -13,6 +14,9 @@ import { loadRepositoryData } from './load';
 vi.mock('$lib/services/backends/poll', () => ({ startRemoteChangePolling: vi.fn() }));
 vi.mock('$lib/services/config/editor-availability', () => ({ checkLocalConfigFile: vi.fn() }));
 vi.mock('$lib/services/config/private', () => ({ loadPrivateConfig: vi.fn() }));
+vi.mock('$lib/services/contents/fields/custom/defaults', () => ({
+  prepareCustomFieldDefaults: vi.fn(),
+}));
 vi.mock('$lib/services/deployments/resolve', () => ({ initDeployments: vi.fn() }));
 vi.mock('$lib/services/workflow/operations', () => ({ loadUnpublishedEntries: vi.fn() }));
 vi.mock('$lib/services/workflow/ready', () => ({ startLoadingPullRequests: vi.fn() }));
@@ -46,6 +50,7 @@ describe('loadRepositoryData()', () => {
       isStale: expect.any(Function),
     });
     expect(loadPrivateConfig).toHaveBeenCalledBefore(fetchFiles);
+    expect(prepareCustomFieldDefaults).toHaveBeenCalledBefore(fetchFiles);
     expect(fetchFiles).toHaveBeenCalledOnce();
     // Started before the files, so the two requests overlap, and handed over afterwards
     expect(startLoadingPullRequests).toHaveBeenCalledBefore(fetchFiles);

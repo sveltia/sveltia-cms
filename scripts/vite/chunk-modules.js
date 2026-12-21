@@ -32,6 +32,10 @@ import svelteConfig from '../../svelte.config.js';
  */
 const LIB_DIR = path.resolve('src/lib');
 /**
+ * Directory of the test helpers.
+ */
+const TEST_DIR = `${path.join(LIB_DIR, 'test')}${path.sep}`;
+/**
  * Suffixes tried in turn to resolve a source module specifier, as with the `resolve.extensions`
  * option of the build.
  */
@@ -159,7 +163,8 @@ const getNamespaceMembers = (ast, namespace) => {
 };
 
 /**
- * List the source modules of the app, leaving out the tests.
+ * List the source modules of the app, leaving out the tests and their helpers, which aren’t in the
+ * main bundle, so what they import isn’t either.
  * @param {string} dir Directory to look in.
  * @returns {string[]} Absolute file paths.
  */
@@ -167,7 +172,8 @@ const listSourceModules = (dir) =>
   readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && /\.(?:js|svelte)$/.test(entry.name))
     .filter((entry) => !entry.name.endsWith('.test.js'))
-    .map((entry) => path.join(entry.parentPath, entry.name));
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .filter((file) => !file.startsWith(TEST_DIR));
 
 /**
  * Get the static imports and re-exports of a JavaScript module, along with the names it takes.

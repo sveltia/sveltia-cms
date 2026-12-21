@@ -66,6 +66,7 @@ import { awaitLater, createConcurrencyLimiter } from '$lib/services/utils/schedu
  * @typedef {object} ImageProps
  * @property {string} src Image URL.
  * @property {string} alt Alternative text.
+ * @property {string} [credit] Credit of a stock photo, in HTML.
  */
 
 /**
@@ -233,8 +234,16 @@ export const processSelectedImages = async ({
   }
 
   return {
-    images: results.flatMap(({ value, alt }) =>
-      value ? [{ src: toImageSrc(value), alt: getAltTextForLocale(alt, locale) ?? '' }] : [],
+    images: results.flatMap(({ value, alt, credit }) =>
+      value
+        ? [
+            {
+              src: toImageSrc(value),
+              alt: getAltTextForLocale(alt, locale) ?? '',
+              ...(credit ? { credit } : {}),
+            },
+          ]
+        : [],
     ),
     credit: getCredits(results),
     rejected: getRejectedFileNames(results),

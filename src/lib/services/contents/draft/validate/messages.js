@@ -1,7 +1,7 @@
 import { _ } from '@sveltia/i18n';
 
 import { getDraftFieldArgs, getField, isFieldMultiple } from '$lib/services/contents/entry/fields';
-import { hasChildKeyPaths } from '$lib/services/contents/entry/key-paths';
+import { hasKeyPath } from '$lib/services/contents/entry/key-paths';
 import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
 import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
 import { getFormattedDateTime } from '$lib/services/contents/fields/date-time/validate';
@@ -228,7 +228,7 @@ export const getInvalidFields = ({ draft, locale }) => {
       // The messages are kept until the next validation, so skip a field removed since then, e.g. a
       // list item or a rich text editor component. A list is kept as long as it has an item, which
       // is stored under `tags.0`, etc. while the list itself is validated as `tags`
-      .filter(({ keyPath, valueMap }) => keyPath in valueMap || hasChildKeyPaths(valueMap, keyPath))
+      .filter(({ keyPath, valueMap }) => hasKeyPath(valueMap, keyPath))
       .map(({ keyPath, messages, prefix, valueMap }) => {
         const field = getField(
           getDraftFieldArgs(draft, {

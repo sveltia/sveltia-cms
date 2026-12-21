@@ -38,26 +38,25 @@ test.beforeEach(({ github }) => {
  * @returns {Promise<boolean[]>} Whether each module is dark, row by row.
  */
 const readQRModules = (page) =>
-  page.locator('dialog:not([inert]) canvas').evaluate((/** @type {HTMLCanvasElement} */ canvas) => {
-    const scale = 4;
-    const margin = 4;
-    const size = canvas.width / scale - margin * 2;
+  page
+    .locator('dialog.modal:not([inert]) canvas')
+    .evaluate((/** @type {HTMLCanvasElement} */ canvas) => {
+      const scale = 4;
+      const margin = 4;
+      const size = canvas.width / scale - margin * 2;
 
-    const { data } = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(
-      0,
-      0,
-      canvas.width,
-      canvas.height,
-    );
+      const { data } = /** @type {CanvasRenderingContext2D} */ (
+        canvas.getContext('2d')
+      ).getImageData(0, 0, canvas.width, canvas.height);
 
-    return Array.from({ length: size * size }, (_, index) => {
-      // The centre of the module
-      const x = (margin + (index % size)) * scale + scale / 2;
-      const y = (margin + Math.floor(index / size)) * scale + scale / 2;
+      return Array.from({ length: size * size }, (_, index) => {
+        // The centre of the module
+        const x = (margin + (index % size)) * scale + scale / 2;
+        const y = (margin + Math.floor(index / size)) * scale + scale / 2;
 
-      return data[(y * canvas.width + x) * 4] < 128;
+        return data[(y * canvas.width + x) * 4] < 128;
+      });
     });
-  });
 
 /**
  * Open the CMS on a phone: another browser context, which shares nothing with the desktop one but

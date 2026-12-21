@@ -992,7 +992,7 @@ folder = "content/pages"
       );
 
       await expect(fetchFile({ href: '/config.toml', type: 'application/toml' })).rejects.toThrow(
-        expect.objectContaining({ cause: fetchError }),
+        expect.objectContaining({ cause: expect.objectContaining({ cause: fetchError }) }),
       );
       await new Promise((resolve) => {
         setTimeout(resolve, 0);

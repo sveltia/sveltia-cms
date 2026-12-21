@@ -14,21 +14,7 @@ import {
 /** @type {any} */
 const fieldConfig = { widget: 'custom', name: 'title' };
 
-// The library is loaded from the CDN at runtime; hand the real module to the code under test
-vi.mock('$lib/services/api/immutable', async () => {
-  const immutable = /** @type {typeof import('immutable')} */ (await vi.importActual('immutable'));
-
-  return {
-    /**
-     * Get the preloaded Immutable module.
-     * @returns {typeof import('immutable')} Immutable module.
-     */
-    getImmutable: () => immutable,
-    loadImmutable: vi.fn(async () => immutable),
-    preloadImmutable: vi.fn(),
-    immutableLoaded: { current: true },
-  };
-});
+vi.mock('$lib/services/api/immutable', () => import('$lib/test/immutable'));
 
 describe('draft/validate/custom-fields', () => {
   beforeEach(() => {

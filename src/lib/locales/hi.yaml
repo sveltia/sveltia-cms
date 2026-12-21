@@ -124,6 +124,16 @@ loading_cms_config: CMS कॉन्फ़िगरेशन लोड हो �
 loading_site_data: साइट डेटा लोड हो रहा है…
 loading_site_data_error: साइट डेटा लोड करते समय एक त्रुटि हुई।
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: आप ऑफ़लाइन हैं। अपना इंटरनेट कनेक्शन जाँचें।
+  # The browser is online, but the server didn’t answer
+  unreachable: सर्वर से कनेक्ट नहीं हो सका। अपना इंटरनेट कनेक्शन जाँचें।
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: साइन इन के अन्य विकल्प
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -266,9 +276,16 @@ additions:
     send: लिंक भेजें
     # {$login} is the username or email address the user entered
     sent: अगर “{$login}” से जुड़ा कोई ऐसा खाता है जिसमें ईमेल पता दर्ज है, तो उस पर साइन-इन लिंक भेज दिया गया है। 15 मिनट के अंदर इसी ब्राउज़र में लिंक खोलें।
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: ईमेल में मिला कोड
     send_again: फिर से भेजें
     back: साइन इन पर वापस जाएँ
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: पासवर्ड से साइन इन करें
+    email: ईमेल
+    email_description: अपना ईमेल पता डालें, और साइन इन करने के लिए एक लिंक उस पर भेजा जाएगा।
     other_browser: यह साइन-इन लिंक यहाँ काम नहीं करता। इसे उसी ब्राउज़र में खोलें जिसमें आपने इसका अनुरोध किया था, या नए लिंक का अनुरोध करें।
+    code_expired: यह कोड अब काम नहीं करता, क्योंकि इसकी अवधि समाप्त हो गई है, इसका पहले ही उपयोग हो चुका है या इसे बहुत बार गलत डाला गया है। नया लिंक माँगें।
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: प्रोफ़ाइल
@@ -335,14 +352,14 @@ additions:
     manage_sites: दूसरी साइटें प्रबंधित करें
     back_to_setup: वापस
     sites_title: दूसरी साइटें
-    sites_description: यह सेवा दूसरी साइटों को भी सेवा दे सकती है, हर एक अपने उपयोगकर्ताओं, सेटिंग्स और GitHub App के साथ। किसी साइट के CMS कॉन्फ़िगरेशन में “base_url” को इसके URL पर सेट करें, फिर एडमिन सीक्रेट के साथ वहाँ साइट सेट अप करें।
+    sites_description: यह सेवा दूसरी साइटों को भी सेवा दे सकती है, हर एक अपने उपयोगकर्ताओं, सेटिंग्स और GitHub App के साथ। किसी साइट की CMS कॉन्फ़िगरेशन में “base_url” को इसके URL पर सेट करें, फिर एडमिन सीक्रेट के साथ वहाँ साइट सेट अप करें।
     no_sites: अभी कोई दूसरी साइट नहीं है।
     site_id: साइट ID
     site_id_description: 1 से 32 छोटे अक्षर (lower-case), अंक और हाइफ़न, जैसे “acme”। यह साइट के URL में दिखता है और बदला नहीं जा सकता।
     site_name_optional: नाम (वैकल्पिक)
     add_site: साइट जोड़ें
     # {$name} is the name of the site
-    site_added: “{$name}” जोड़ दी गई है। इसके CMS कॉन्फ़िगरेशन में “base_url” को इसके URL पर सेट करें, फिर वहाँ सेटअप विज़ार्ड खोलें।
+    site_added: “{$name}” जोड़ दी गई है। इसकी CMS कॉन्फ़िगरेशन में “base_url” को इसके URL पर सेट करें, फिर वहाँ सेटअप विज़ार्ड खोलें।
     # {$name} is the name of the site
     copy_site_url: '{$name} का URL कॉपी करें'
     delete_site: साइट हटाएँ
@@ -396,6 +413,10 @@ additions:
       password: पासवर्ड
       # {$service} is the Git host, e.g. GitHub, {$login} the username there
       provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: ईमेल लिंक
+      # Shown for a user who has no way to sign in
+      none: कोई नहीं
     actions: कार्रवाइयाँ
     you: (आप)
     never: कभी नहीं
@@ -462,6 +483,8 @@ additions:
     account_username_description: '{$service} उपयोगकर्ता नाम होने पर, उपयोगकर्ता पासवर्ड के बजाय उस {$service} खाते से साइन इन करता है।'
     # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
     account_required: '{$name} केवल {$service} से साइन इन कर सकते हैं, इसलिए उनका {$service} उपयोगकर्ता नाम हटाया नहीं जा सकता। साइन इन करने के लिए उन्हें पासवर्ड देने हेतु पहले उनका पासवर्ड रीसेट करें।'
+    email_only: ईमेल से भेजे गए लिंक से साइन इन करें
+    email_only_description: उपयोगकर्ता साइन-इन पेज पर अपना ईमेल पता डालता है और उसे अस्थायी पासवर्ड के बिना एक लिंक मिलता है। आप बाद में “पासवर्ड रीसेट करें” से उन्हें पासवर्ड दे सकते हैं।
     adopt: खाता अपने अधीन करें
     sign_in:
       # {$service} is the Git host, e.g. GitHub
@@ -479,9 +502,24 @@ additions:
       email_description: उपयोगकर्ता अपना उपयोगकर्ता नाम या ईमेल पता दर्ज करते हैं, और उन्हें एक लिंक मिलता है जो 15 मिनट के भीतर, उसी ब्राउज़र में उन्हें साइन इन कराता है। यह केवल उन उपयोगकर्ताओं को भेजा जाता है जिनका ईमेल पता है, और अस्थायी पासवर्ड वाले उपयोगकर्ताओं को नहीं।
       email_unavailable: Sveltia CMS Additions अभी ईमेल नहीं भेज सकता। Cloudflare पर, किसी डोमेन को Email Service से जोड़ें और Worker में `EMAIL` नाम की एक `send_email` बाइंडिंग जोड़ें।
       email_page_unsaved: साइन-इन लिंक केवल उसी CMS पेज पर ले जाते हैं जहाँ से साइन-इन सेटिंग्स सहेजी गई थीं, हर डोमेन के लिए एक। लिंक को इस पेज पर ले जाने के लिए उन्हें यहाँ सहेजें।
+      email_only_page: साइन-इन पेज पर केवल ईमेल लिंक दिखाएँ
+      email_only_page_description: ऐसी साइट के लिए जहाँ हर कोई ईमेल से साइन इन करता है। साइन-इन पेज केवल ईमेल पता माँगता है, और उसके नीचे एडमिन के लिए पासवर्ड फ़ॉर्म का लिंक होता है।
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} उपयोगकर्ता केवल ईमेल से भेजे गए लिंक से साइन इन कर सकता है, और इसे बंद करने के बाद तब तक साइन इन नहीं कर पाएगा, जब तक आप उसका पासवर्ड रीसेट न करें। }}
+          *   {{ {$count} उपयोगकर्ता केवल ईमेल से भेजे गए लिंक से साइन इन कर सकते हैं, और इसे बंद करने के बाद तब तक साइन इन नहीं कर पाएँगे, जब तक आप उनके पासवर्ड रीसेट न करें। }}
       email_sender: प्रेषक का पता
       email_sender_description: ईमेल इसी पते से भेजे जाते हैं, जो ईमेल भेजने के लिए सेट किए गए डोमेन पर होना चाहिए।
       email_sender_name: प्रेषक का नाम (वैकल्पिक)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: ईमेल इसके ज़रिए भेजें
+      email_api_key: API कुंजी
+      email_api_key_description: भेजने की अनुमति वाली Resend API कुंजी, या Postmark सर्वर टोकन। इसे एन्क्रिप्ट किया जाता है और दोबारा कभी नहीं दिखाया जाता।
+      email_api_key_saved: एक API कुंजी सहेजी हुई है। उसे बदलने के लिए ही नई कुंजी डालें।
+      email_unavailable_providers: Sveltia CMS Additions अभी Cloudflare Email Service से ईमेल नहीं भेज सकता। किसी डोमेन को Email Service से जोड़ें और Worker में `EMAIL` नाम की एक `send_email` बाइंडिंग जोड़ें, या Resend या Postmark चुनकर उसकी API कुंजी डालें।
       send_test_email: टेस्ट ईमेल भेजें
       # {$email} is the address of the admin the test email was sent to
       test_email_sent: '{$email} पर एक टेस्ट ईमेल भेजा गया है।'
@@ -528,6 +566,9 @@ additions:
       branch_bypassed: रूलसेट “{$branch}” ब्रांच को सुरक्षित रखते हैं, लेकिन ऐप उन्हें बायपास कर सकता है, इसलिए एडिटर अब भी उस पर फ़ोर्स पुश कर सकते हैं या उसे हटा सकते हैं। उन रूलसेट की बायपास सूचियों से ऐप को हटाएँ।
       branch_unprotected: कोई भी रूलसेट “{$branch}” ब्रांच को फ़ोर्स पुश और हटाए जाने से सुरक्षित नहीं रखता, इसलिए एडिटर उसका इतिहास दोबारा लिख सकते हैं या उसे हटा सकते हैं। रिपॉज़िटरी सेटिंग्स में ऐसा रूलसेट जोड़ें जो दोनों को रोके, और जिसकी बायपास सूची में ऐप न हो।
       repository_rules: रिपॉज़िटरी नियम खोलें
+      permissions_missing: ऐप उन check run और डिप्लॉयमेंट को नहीं पढ़ सकता जिनमें Cloudflare Pages और Vercel जैसी होस्टिंग सेवाएँ डिप्लॉय पूर्वावलोकन की जानकारी देती हैं, इसलिए CMS उनका लिंक नहीं दे सकता। GitHub पर ऐप सेटिंग्स में, Repository permissions के अंतर्गत इसे Checks और Deployments का केवल पढ़ने का एक्सेस दें, फिर इंस्टॉलेशन सेटिंग्स में नई अनुमतियाँ स्वीकार करें।
+      app_permissions: ऐप अनुमतियाँ खोलें
+      installation_settings: इंस्टॉलेशन सेटिंग्स खोलें
       private_key: प्राइवेट कुंजी
       private_key_description: प्राइवेट कुंजी बदलने के लिए, GitHub पर ऐप सेटिंग्स में नई कुंजी बनाएँ, फिर डाउनलोड होने वाली .pem फ़ाइल अपलोड करें। इसके बाद पुरानी कुंजी को वहाँ से हटा दें।
       app_settings: ऐप सेटिंग्स खोलें
@@ -584,6 +625,15 @@ additions:
     saved: क्रेडेंशियल सहेज लिए गए हैं।
     # {$service} is the service name, e.g. DeepL
     invalid_key: '{$service} की API कुंजी सही नहीं लगती।'
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: ऑडिट लॉग
+    date: तारीख
+    user: उपयोगकर्ता
+    action: कार्रवाई
+    target: किस पर
+    details: विवरण
+    empty: अभी तक कुछ भी दर्ज नहीं हुआ है।
   error:
     unauthenticated: आपका सत्र समाप्त हो गया है। कृपया फिर से साइन इन करें।
     wrong_admin_secret: एडमिन सीक्रेट गलत है।
@@ -603,6 +653,8 @@ additions:
     current_origin_removed: अनुमत डोमेन में वह साइट शामिल होनी चाहिए जिसका आप अभी उपयोग कर रहे हैं।
     forbidden: केवल एडमिन ही ऐसा कर सकते हैं।
     invalid_credentials: उपयोगकर्ता नाम या पासवर्ड गलत है।
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'क्रेडेंशियल सहेजे नहीं जा सके: {$detail}'
     user_disabled: यह खाता अक्षम है। मदद के लिए अपने एडमिन से संपर्क करें।
     too_many_attempts: बहुत अधिक प्रयास हो गए। कृपया बाद में फिर से कोशिश करें।
     wrong_password: मौजूदा पासवर्ड गलत है।
@@ -654,6 +706,7 @@ additions:
     origin_not_allowed: इस साइट को Sveltia CMS Additions का उपयोग करने की अनुमति नहीं है। अपने एडमिन से इसे अनुमत डोमेन में जोड़ने के लिए कहें।
     provider_mismatch: Sveltia CMS Additions उस Git होस्ट से अलग होस्ट से कनेक्ट है जिसका यह साइट उपयोग करती है। अपने एडमिन से कॉन्फ़िगरेशन जाँचने के लिए कहें।
     invalid_grant: यह साइन-इन लिंक अब काम नहीं करता, क्योंकि इसकी अवधि समाप्त हो गई है या इसका उपयोग पहले ही हो चुका है। नया लिंक माँगें।
+    invalid_email_code: कोड गलत है। ईमेल में मिला कोड जाँचें और फिर से कोशिश करें।
     invalid_redirect_uri: यह साइट ईमेल से साइन-इन लिंक नहीं पा सकती। अपने एडमिन से इसका डोमेन वाइल्डकार्ड के बिना अनुमत डोमेन में जोड़ने के लिए कहें।
     unknown_cms_page: साइन-इन लिंक अभी इस पेज पर नहीं ले जा सकते। अपने एडमिन से इस पेज से एक बार साइन-इन सेटिंग्स सहेजने के लिए कहें।
     email_sign_in_unavailable: ईमेल से भेजे गए लिंक से साइन इन करने के लिए प्रेषक का पता ज़रूरी है, और Sveltia CMS Additions का ईमेल भेज पाना ज़रूरी है।
@@ -665,6 +718,10 @@ additions:
     email_recipient_suppressed: इस पते पर ईमेल नहीं भेजा जाता, क्योंकि इस पर भेजे गए पिछले ईमेल बाउंस हो गए थे या स्पैम के रूप में चिह्नित किए गए थे।
     email_rate_limited: बहुत अधिक ईमेल भेजे जा चुके हैं। कृपया बाद में फिर से कोशिश करें।
     email_send_failed: ईमेल नहीं भेजा जा सका। कृपया बाद में फिर से कोशिश करें।
+    email_api_key_rejected: ईमेल प्रोवाइडर API कुंजी स्वीकार नहीं करता। पक्का करें कि यह सही है और ईमेल भेज सकती है।
+    email_api_key_required: ईमेल प्रोवाइडर की API कुंजी डालें।
+    invalid_email_api_key: API कुंजी मान्य नहीं है। इसे बिना लाइन ब्रेक के फिर से पेस्ट करें।
+    invalid_email_provider: यह ईमेल प्रोवाइडर समर्थित नहीं है।
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: आपका पासवर्ड रीसेट कर दिया गया है। अपने उपयोगकर्ता नाम और एडमिन द्वारा दिए गए अस्थायी पासवर्ड से साइन इन करें, फिर नया पासवर्ड चुनें।
     # {$url} is the URL of the service
@@ -695,6 +752,45 @@ additions:
     save: सहेजें
     delete_confirmation: यह टिप्पणी हटाएँ? इसे पूर्ववत नहीं किया जा सकता।
     send_failed: टिप्पणी नहीं भेजी जा सकी।
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: शेड्यूल करें
+    reschedule: दोबारा शेड्यूल करें
+    dialog_title: प्रकाशन शेड्यूल करें
+    dialog_description: एंट्री आपके चुने हुए समय पर प्रकाशित की जाएगी, भले ही किसी के पास CMS खुला न हो। अगर उससे पहले इसे फिर से सहेजा जाता है, तो नया संस्करण इसकी जगह ले लेता है।
+    deletion_dialog_title: हटाना शेड्यूल करें
+    deletion_dialog_description: एंट्री आपके चुने हुए समय पर हटाई जाएगी, भले ही किसी के पास CMS खुला न हो।
+    deletion_no_hooks: शेड्यूल के अनुसार हटाने पर अप्रकाशित करने के इवेंट हुक नहीं चलते।
+    publish_at: प्रकाशन का समय
+    time_in_past: भविष्य का कोई समय चुनें।
+    # {$field} is the label of the entry’s date field
+    set_date: '{$field} को प्रकाशन के समय पर सेट करें'
+    date_not_saved: एंट्री शेड्यूल हो गई है, लेकिन इसकी तारीख सहेजी नहीं जा सकी। एडिटर जो समस्या बताए उसे ठीक करें, फिर इसे दोबारा सहेजें।
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: शेड्यूल रद्द करके ले जाएँ
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: यह एंट्री प्रकाशन के लिए शेड्यूल है। इसे {$status} में ले जाने पर इसका शेड्यूल रद्द हो जाएगा।
+    move_and_unschedule: ले जाएँ और शेड्यूल रद्द करें
+    unschedule: शेड्यूल रद्द करें
+    no_hooks: एंट्री के शेड्यूल के अनुसार प्रकाशित होने पर प्रकाशन के इवेंट हुक नहीं चलते।
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: '{$date} के लिए शेड्यूल'
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: '{$name} द्वारा शेड्यूल किया गया'
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: शेड्यूल की गई
+      outdated: शेड्यूल पुराना हो गया
+      failed: शेड्यूल विफल रहा
+      held: शेड्यूल रुका हुआ है
+      deletion_scheduled: हटाना शेड्यूल है
+    outdated_description: शेड्यूल करने के बाद एंट्री बदल गई है। इस संस्करण को प्रकाशित करने के लिए इसे फिर से शेड्यूल करें।
+    failed_description: एंट्री शेड्यूल के अनुसार प्रकाशित नहीं हो सकी। इसे फिर से शेड्यूल करें, या अभी प्रकाशित करें।
+    held_description: एंट्री प्रकाशित नहीं हुई, क्योंकि इसे शेड्यूल करने वाला व्यक्ति अब एंट्रियाँ प्रकाशित नहीं कर सकता। इसे फिर से शेड्यूल करें, या अभी प्रकाशित करें।
+    deletion_outdated_description: शेड्यूल करने के बाद हटाने का अनुरोध बदल गया है। इस संस्करण को लागू करने के लिए इसे फिर से शेड्यूल करें।
+    deletion_failed_description: एंट्री शेड्यूल के अनुसार हटाई नहीं जा सकी। इसे फिर से शेड्यूल करें, या एंट्री अभी हटाएँ।
+    deletion_held_description: एंट्री हटाई नहीं गई, क्योंकि इसे शेड्यूल करने वाला व्यक्ति अब एंट्रियाँ हटा नहीं सकता। इसे फिर से शेड्यूल करें, या एंट्री अभी हटाएँ।
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -762,7 +858,7 @@ locale_load_failed: '{$locale} अनुवाद लोड नहीं हो 
 local_git_not_committed: आपके बदलाव सहेज लिए गए हैं, लेकिन Git में कमिट नहीं हुए हैं। {$reason} केवल फ़ाइलें सहेजने के लिए, सेटिंग्स > डेवलपर में Git कमिट बंद करें।
 local_git_skip_reasons:
   unsupported_repository: आपकी रिपॉज़िटरी Git की ऐसी सुविधा का उपयोग करती है जिसे CMS सपोर्ट नहीं करता, जैसे लिंक्ड वर्कट्री, SHA-256 ऑब्जेक्ट नाम, reftable फ़ॉर्मैट, स्पार्स इंडेक्स, या संस्करण 3 या 4 का इंडेक्स, जिसका उपयोग feature.manyFiles विकल्प और git add -N करते हैं।
-  missing_identity: रिपॉज़िटरी के Git कॉन्फ़िगरेशन में आपका नाम और ईमेल पता सेट नहीं है, और CMS आपकी ग्लोबल कॉन्फ़िगरेशन नहीं पढ़ सकता। इन्हें रिपॉज़िटरी में git config --local user.name "Your Name" और git config --local user.email "you@example.com" से सेट करें।
+  missing_identity: रिपॉज़िटरी की Git कॉन्फ़िगरेशन में आपका नाम और ईमेल पता सेट नहीं है, और CMS आपकी ग्लोबल कॉन्फ़िगरेशन नहीं पढ़ सकता। इन्हें रिपॉज़िटरी में git config --local user.name "Your Name" और git config --local user.email "you@example.com" से सेट करें।
   locked: कोई दूसरी Git प्रक्रिया रिपॉज़िटरी का उपयोग कर रही है। अगर कोई नहीं चल रही है, तो .git/index.lock फ़ाइल हटाएँ।
   # The operation in progress, with how to finish or cancel it
   operation_in_progress:
@@ -842,6 +938,19 @@ bluesky: Bluesky पर हमें फ़ॉलो करें
 update_available: Sveltia CMS का नवीनतम संस्करण उपलब्ध है।
 update_now: अभी अपडेट करें
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: आप ऑफ़लाइन हैं। आप संपादन जारी रख सकते हैं, लेकिन दोबारा ऑनलाइन होने तक आपके बदलाव सहेजे नहीं जा सकते।
+  # With the local backend, which saves the changes to the user’s device
+  local: आप ऑफ़लाइन हैं। इंटरनेट कनेक्शन की ज़रूरत वाली सुविधाएँ उपलब्ध नहीं हैं।
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: आप ऑफ़लाइन हैं। यह सामग्री आपकी पिछली विज़िट की है, और दोबारा ऑनलाइन होने तक आपके बदलाव सहेजे नहीं जा सकते।
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: '{$service} से फिर से कनेक्ट किया जा रहा है…'
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: '{$service} से कनेक्ट नहीं हो सका। यह सामग्री आपकी पिछली विज़िट की है, और आपके बदलाव अभी सहेजे नहीं जा सकते।'
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -863,6 +972,8 @@ asset_library: एसेट लाइब्रेरी
 collections: कलेक्शन
 entries: एंट्रियाँ
 files: फ़ाइलें
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: साइडबार
 
 # Asset location selector: option group labels
 asset_location:
@@ -870,6 +981,8 @@ asset_location:
   repository: आपकी साइट
   external: बाहरी स्थान
   stock_photos: स्टॉक फ़ोटो
+  # Ways to create an image, such as a QR code
+  new_image: नई इमेज
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -965,7 +1078,7 @@ sort_keys:
   commit_author: किसने अपडेट किया
   # Sort by the last commit date
   commit_date: अपडेट की तारीख
-  # Sort by the date a file on a cloud storage service was last modified
+  # Sort by the date a file on a cloud storage service or the local disk was last modified
   last_modified: संशोधन की तारीख
   # Sort by file size
   size: आकार
@@ -1059,7 +1172,10 @@ readonly_cms: CMS रीड-ओनली मोड में है। आप �
 readonly_collection: यह कलेक्शन रीड-ओनली है। आप इसकी सामग्री देख सकते हैं, लेकिन कोई बदलाव नहीं कर सकते।
 readonly_entry: यह एंट्री रीड-ओनली है। आप इसे देख सकते हैं, लेकिन कोई बदलाव नहीं कर सकते।
 readonly_asset_folder: यह फ़ोल्डर रीड-ओनली है। आप इसके एसेट देख सकते हैं, लेकिन कोई बदलाव नहीं कर सकते।
+readonly_asset_library: एसेट लाइब्रेरी रीड-ओनली है। आप एसेट देख सकते हैं, लेकिन कोई बदलाव नहीं कर सकते। एंट्री संपादित करते समय आप अब भी फ़ाइलें अपलोड कर सकते हैं।
 readonly_branch: आपको ब्रांच “{$branch}” पर पुश करने की अनुमति नहीं है। आप यह सामग्री देख सकते हैं, लेकिन कोई बदलाव नहीं कर सकते।
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: दोबारा ऑनलाइन होने तक इस कलेक्शन को संपादित नहीं किया जा सकता, क्योंकि इसके ड्राफ़्ट ऑफ़लाइन उपलब्ध नहीं हैं।
 readonly_role: आपके पास केवल देखने की पहुँच है। आप सामग्री और एसेट देख सकते हैं, लेकिन कोई बदलाव नहीं कर सकते।
 readonly_reference: एंट्री रीड-ओनली है, इसलिए संदर्भ नहीं हटाया जा सकता।
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -1133,6 +1249,84 @@ no_entries_found: कोई एंट्री नहीं मिली।
 # Upload dialog: title and button label
 upload_assets: नए एसेट अपलोड करें
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: इमेज बनाएँ
+  # Label of the New button in the Asset Library for screen readers
+  button: नई इमेज
+  # Label of the list of the ways to create an image
+  methods_label: बनाने के तरीके
+  # Ways to create an image
+  methods:
+    qr_code: QR कोड
+    camera: कैमरा
+    screenshot: स्क्रीनशॉट
+    ai: AI
+  # Label of the list of the file formats on each panel
+  format: फ़ॉर्मैट
+  # QR Code panel
+  qr_code:
+    text: 'QR कोड के लिए टेक्स्ट या URL डालें:'
+    generate: जनरेट करें
+    preview: QR कोड पूर्वावलोकन
+    generated: QR कोड तैयार है।
+    error:
+      too_long: टेक्स्ट QR कोड के लिए बहुत लंबा है। कृपया इसे छोटा करें और फिर से कोशिश करें।
+      failed: QR कोड जनरेट नहीं हो सका। कृपया बाद में फिर से कोशिश करें।
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: दोबारा लें
+    edit: इमेज संपादित करें
+    preview: इमेज पूर्वावलोकन
+  # Camera panel
+  camera:
+    requesting: अगर आपका ब्राउज़र पूछे, तो CMS को अपने कैमरे का उपयोग करने की अनुमति दें।
+    live: लाइव कैमरा
+    take: फ़ोटो लें
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: फ़्रंट कैमरे पर स्विच करें
+    switch_to_back: बैक कैमरे पर स्विच करें
+    # Button to switch to another camera connected to a computer
+    switch: कैमरा बदलें
+    error:
+      denied: CMS को आपका कैमरा इस्तेमाल करने की अनुमति नहीं है। अपने ब्राउज़र या डिवाइस की सेटिंग्स में अनुमति दें और फिर से कोशिश करें।
+      not_found: कोई कैमरा नहीं मिला। एक कैमरा कनेक्ट करें और फिर से कोशिश करें।
+      in_use: कैमरा शुरू नहीं हो सका। हो सकता है कोई दूसरा ऐप इसका उपयोग कर रहा हो।
+      failed: फ़ोटो नहीं ली जा सकी। कृपया फिर से कोशिश करें।
+  # Screenshot panel
+  screen:
+    instruction: कोई स्क्रीन, विंडो या टैब चुनें, फिर उसका स्क्रीनशॉट लें।
+    requesting: अपने ब्राउज़र के डायलॉग में चुनें कि क्या साझा करना है।
+    live: लाइव स्क्रीन
+    take: स्क्रीनशॉट लें
+    error:
+      denied: आपके ब्राउज़र को आपकी स्क्रीन कैप्चर करने की अनुमति नहीं है। अपने डिवाइस की सेटिंग्स में अनुमति दें और फिर से कोशिश करें।
+      not_found: कैप्चर करने के लिए कुछ नहीं मिला।
+      in_use: चुनी गई स्क्रीन, विंडो या टैब कैप्चर नहीं हो सका। कृपया कोई दूसरा चुनें।
+      failed: स्क्रीनशॉट नहीं लिया जा सका। कृपया फिर से कोशिश करें।
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: मॉडल
+    # Placeholder of the text box
+    prompt: अपनी मनचाही इमेज का वर्णन करें
+    generate: जनरेट करें
+    generate_again: फिर से जनरेट करें
+    generating: इमेज जनरेट की जा रही है… इसमें कुछ मिनट लग सकते हैं।
+    generated: इमेज तैयार है।
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: इमेज जनरेट करने के लिए <a {$homeHref}>{$service}</a> पर साइन अप करें और <a {$apiKeyHref}>अपनी API कुंजी</a> यहाँ दर्ज करें। सेवा हर इमेज के लिए आपसे शुल्क लेती है।
+    # {$service} is the service name
+    error:
+      blocked: इमेज जनरेट नहीं हो सकी, क्योंकि {$service} इस अनुरोध को असुरक्षित या अनुमत नहीं मानता। कृपया विवरण बदलें और फिर से कोशिश करें।
+      invalid_key: '{$service} आपकी API कुंजी स्वीकार नहीं करता। कृपया कोई दूसरी कुंजी डालें।'
+      quota: आपका {$service} खाता किसी सीमा तक पहुँच गया है या उसके क्रेडिट खत्म हो गए हैं। अपना खाता जाँचें, या बाद में फिर से कोशिश करें।
+      no_image: मॉडल ने कोई इमेज नहीं लौटाई। कृपया बताएँ कि इमेज कैसी दिखनी चाहिए और फिर से कोशिश करें।
+      failed: इमेज जनरेट नहीं हो सकी। कृपया बाद में फिर से कोशिश करें।
+
 # New Folder button and dialog in the Asset Library
 new_folder: नया फ़ोल्डर
 new_folder_name: फ़ोल्डर का नाम
@@ -1193,6 +1387,34 @@ copy_options: कॉपी विकल्प
 edit_asset: एसेट संपादित करें
 # {$name} is the selected asset name
 edit_x: '{$name} संपादित करें'
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: इस इमेज को संपादित नहीं किया जा सकता। हो सकता है यह एनिमेटेड, क्षतिग्रस्त या असमर्थित फ़ॉर्मैट में हो।
+  save_failed: संपादित इमेज नहीं बनाई जा सकी।
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: क्रॉप क्षेत्र
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'क्षैतिज: {$x}, लंबवत: {$y}'
+  rotation: रोटेशन
+  # Accessible label of the floating toolbar
+  tools: इमेज संपादन टूल
+  aspect_ratio: आस्पेक्ट रेशियो
+  # Aspect ratio option that allows any ratio
+  freeform: मुक्त आकार
+  width: चौड़ाई
+  height: ऊँचाई
+  swap: चौड़ाई और ऊँचाई आपस में बदलें
+  lock_ratio: आस्पेक्ट रेशियो लॉक करें
+  # Button that undoes all the changes made in the dialog
+  reset: रीसेट करें
+  # Button that removes the part of the image outside the crop area
+  crop: क्रॉप करें
+  zoom: ज़ूम
+  fit_to_screen: स्क्रीन के अनुसार फ़िट करें
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: ले जाएँ
@@ -1585,8 +1807,10 @@ uploading_files_failed: अपलोड विफल रहा।
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: हटाना विफल रहा।
 renaming_asset_failed: नाम बदलना विफल रहा।
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: सहेजना विफल रहा।
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: फ़ाइल डाउनलोड नहीं हो सकी।
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1728,11 +1952,31 @@ content_editor: सामग्री एडिटर
 restore_backup_title: ड्राफ़्ट पुनर्स्थापित करें
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: इस एंट्री का {$datetime} का एक बैकअप मौजूद है। क्या आप संपादित ड्राफ़्ट को पुनर्स्थापित करना चाहते हैं?
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: यह ड्राफ़्ट बनने के बाद CMS कॉन्फ़िगरेशन बदल गई है, इसलिए हो सकता है कि इसकी कुछ सामग्री गायब हो या अब फ़ील्ड में फ़िट न होती हो। कृपया सहेजने से पहले एंट्री की समीक्षा करें।
 
 # Draft backup notifications
 draft_backup_saved: ड्राफ़्ट बैकअप सहेजा गया।
 draft_backup_restored: ड्राफ़्ट बैकअप पुनर्स्थापित किया गया।
 draft_backup_deleted: ड्राफ़्ट बैकअप हटाया गया।
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: बिना सहेजे ड्राफ़्ट
+  saved_entries: सहेजी गई एंट्रियाँ
+  # Title of a draft without one
+  untitled: बिना शीर्षक
+  # Badge
+  not_saved: सहेजा नहीं गया
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'पिछला संपादन: {$datetime}। यह ड्राफ़्ट केवल इसी ब्राउज़र में रखा गया है।'
+  # Button and dialog title
+  discard: ड्राफ़्ट खारिज करें
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: ड्राफ़्ट “{$name}” खारिज करें
+  # {$name} is the draft’s title
+  confirm_discarding: क्या आप वाकई ड्राफ़्ट “{$name}” खारिज करना चाहते हैं? इसे इस ब्राउज़र से हटा दिया जाएगा और वापस नहीं पाया जा सकेगा।
 
 # Editor toolbar actions
 cancel_editing: संपादन रद्द करें
@@ -1776,6 +2020,11 @@ switch_locale: लोकेल बदलें
 locale_content_disabled_short: (अक्षम)
 locale_content_error_short: (त्रुटि)
 
+# Field group tabs in the editor
+field_groups: फ़ील्ड ग्रुप्स
+# Short status indicator appended to field group names
+field_group_error_short: (त्रुटि)
+
 # Pane labels
 edit: संपादित करें
 preview: पूर्वावलोकन
@@ -1812,6 +2061,14 @@ field_options: फ़ील्ड विकल्प
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'असमर्थित फ़ील्ड प्रकार: {$name}'
+
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: लाइन {$line} पर {$tag} टैग बंद नहीं है। इससे आपकी साइट खराब हो सकती है।
+  unopened_tag: लाइन {$line} पर {$tag} टैग का कोई ओपनिंग टैग नहीं है। इससे आपकी साइट खराब हो सकती है।
+  split_tag: लाइन {$line} पर {$tag} टैग और उसका क्लोज़िंग टैग एक ही पैराग्राफ़, सूची आइटम या उद्धरण में नहीं हैं। दोनों को एक ही जगह अपनी-अपनी लाइन पर रखें। इससे आपकी साइट खराब हो सकती है।
+  unreadable: लाइन {$line} पर सिंटैक्स पढ़ा नहीं जा सकता। इससे आपकी साइट खराब हो सकती है।
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -2049,13 +2306,117 @@ entry_sidebar:
     title: इतिहास
     fetch_failed: इतिहास लोड नहीं हो सका।
     no_history: कोई इतिहास नहीं मिला।
-    # Button next to a commit that opens it on the Git hosting service
-    view_commit: कमिट देखें
+
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: “{$title}” के रिवीज़न
+    title_untitled: रिवीज़न
+    # Label of the slider that selects a revision
+    slider_label: रिवीज़न
+    from: से
+    to: तक
+    previous: पिछला
+    next: अगला
+    compare_two: किन्हीं दो रिवीज़न की तुलना करें
+    current: मौजूदा रिवीज़न
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: बिना सहेजे बदलाव
+    unsaved_description: आपके संपादन जो अभी सहेजे नहीं गए हैं
+    restore: यह रिवीज़न पुनर्स्थापित करें
+    restore_from: “से” वाला रिवीज़न पुनर्स्थापित करें
+    show_unchanged: बिना बदले फ़ील्ड दिखाएँ
+    loading: रिवीज़न लोड हो रहा है…
+    fetch_failed: रिवीज़न लोड नहीं हो सका।
+    first_revision: यह एंट्री का पहला रिवीज़न है।
+    no_changes: फ़ील्ड में कुछ भी नहीं बदला है।
+    deleted: इस रिवीज़न में एंट्री मौजूद नहीं है।
+    unparsable: इस रिवीज़न की फ़ाइलें मौजूदा कॉन्फ़िगरेशन से पढ़ी नहीं जा सकतीं, इसलिए उनके टेक्स्ट की तुलना की गई है।
+    # Heading of the values that no field of the current configuration holds
+    other_fields: अब कॉन्फ़िगरेशन में नहीं हैं
+    kept_notice: 'ये फ़ील्ड इस रिवीज़न के बाद जोड़े गए थे, इसलिए इसे पुनर्स्थापित करने पर इनका मौजूदा मान बना रहेगा: {$fields}'
+    unconverted_notice: 'इस रिवीज़न के बाद इन फ़ील्ड का प्रकार बदल गया है, इसलिए इसे पुनर्स्थापित करने पर इनका मौजूदा मान बना रहेगा: {$fields}'
+    dropped_notice: 'ये मान अब किसी फ़ील्ड में नहीं रखे जाते, इसलिए रिवीज़न पुनर्स्थापित करने पर ये शामिल नहीं होंगे: {$fields}'
+    confirm_title: रिवीज़न पुनर्स्थापित करें
+    confirm_message: इस रिवीज़न को पुनर्स्थापित करने पर एंट्री में आपके बिना सहेजे बदलाव बदल दिए जाएँगे।
+    restored: रिवीज़न पुनर्स्थापित कर दिया गया है। इसे बनाए रखने के लिए एंट्री सहेजें।
 
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: बैकलिंक
     no_entries: कोई भी एंट्री इस एंट्री का संदर्भ नहीं दे रही है।
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: AI सहायक
+    # aria-label of the list of messages
+    messages: संदेश
+    empty: इस एंट्री के बारे में AI मॉडल से पूछें, या उससे सामग्री की समीक्षा और ड्राफ़्ट करवाएँ।
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: इस एंट्री का सारांश दें।
+      proofread: इस एंट्री की प्रूफ़रीडिंग करें।
+      title: इस एंट्री के लिए बेहतर शीर्षक सुझाएँ।
+      description: सर्च इंजनों के लिए इस एंट्री का छोटा विवरण लिखें।
+    message_label: संदेश
+    placeholder: इस एंट्री के बारे में पूछें
+    send: भेजें
+    stop: रोकें
+    thinking: सोच रहा है…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: यह एंट्री
+    entry_context_with_locale: यह एंट्री ({$locale})
+    include_entry: इस एंट्री को AI मॉडल के साथ साझा करें
+    select_model: मॉडल चुनें
+    error: AI मॉडल जवाब नहीं दे सका।
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: संलग्न फ़ाइलें
+      attach: इमेज या टेक्स्ट फ़ाइलें संलग्न करें
+      # {$name} is the file name
+      remove: '{$name} हटाएँ'
+      reading: फ़ाइलें पढ़ी जा रही हैं…
+      vision_needed: चुना गया AI मॉडल इमेज नहीं देख सकता। कोई दूसरा मॉडल चुनें या इमेज हटाएँ।
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: '{$name} संलग्न नहीं की जा सकती, क्योंकि यह न तो इमेज है और न ही UTF-8 वाली टेक्स्ट फ़ाइल।'
+        too_large: '{$name} संलग्न करने के लिए बहुत बड़ी है।'
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            one {{ {$name} संलग्न नहीं की जा सकती, क्योंकि एक संदेश में केवल {$count} फ़ाइल हो सकती है। }}
+            *   {{ {$name} संलग्न नहीं की जा सकती, क्योंकि एक संदेश में केवल {$count} फ़ाइलें हो सकती हैं। }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: प्रस्तावित बदलाव
+      # Shown while the AI model is writing the changes
+      preparing: बदलाव लिखे जा रहे हैं…
+      apply_all: सभी लागू करें
+      apply: लागू करें
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: फिर भी लागू करें
+      undo: पूर्ववत करें
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: फिर भी पूर्ववत करें
+      applied: लागू किया गया
+      discarded: खारिज किया गया
+      # Captions of the current and new values of a field
+      before: पहले
+      after: बाद में
+      empty: (खाली)
+      changed: इस फ़ील्ड में तब से बदलाव हुआ है।
+      unreadable: कुछ प्रस्तावित बदलाव पढ़े नहीं जा सके। AI मॉडल से उन्हें दोबारा प्रस्तावित करने के लिए कहें।
+      problems:
+        not_editable: इस फ़ील्ड को यहाँ बदला नहीं जा सकता।
+        invalid_value: प्रस्तावित मान इस फ़ील्ड के लिए उपयुक्त नहीं है।
+        list_changed: जिस सूची आइटम में यह फ़ील्ड था, उसे कहीं और ले जाया गया या हटा दिया गया है।
+        partial: यह मान इतना लंबा है कि AI मॉडल इसे पूरा नहीं देख सका, इसलिए बदलाव लागू करने पर बाकी हिस्सा खो जाएगा।
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: अपनी एंट्रियों के बारे में AI मॉडल से चैट करने के लिए <a {$homeHref}>{$service}</a> पर साइन अप करें और <a {$apiKeyHref}>अपनी API कुंजी</a> यहाँ दर्ज करें।
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: अपनी एंट्रियों के बारे में AI मॉडल से चैट करने के लिए अपनी {$service} API कुंजी यहाँ दर्ज करें।
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -2075,6 +2436,11 @@ saving_entry:
   error:
     title: त्रुटि
     description: एंट्री सहेजते समय एक त्रुटि हुई। कृपया बाद में फिर से कोशिश करें।
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: आप ऑफ़लाइन हैं। आपके बदलाव अभी भी एडिटर में हैं, इसलिए दोबारा ऑनलाइन होने पर आप उन्हें सहेज सकते हैं।
+    unreachable: सर्वर से कनेक्ट नहीं हो सका। आपके बदलाव अभी भी एडिटर में हैं। अपना इंटरनेट कनेक्शन जाँचें और उन्हें दोबारा सहेजें।
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -2172,6 +2538,22 @@ location: स्थान
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: अक्षांश {$latitude}, देशांतर {$longitude} दिखाता मानचित्र
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: AI से जनरेट करें
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: AI से {$property} जनरेट करें
+  # Button filling in every property that’s still empty
+  generate_all: AI से सभी जनरेट करें
+  failed: इमेज का विश्लेषण नहीं हो सका।
+  image_unavailable: इमेज लोड नहीं हो सकी।
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: टेक्स्ट जनरेट नहीं हो सका।
 
 # Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
 # a stock photo, shown and edited in the asset information panel
@@ -2350,6 +2732,9 @@ assets_dialog:
       one {{ {$count} फ़ोल्डर चुना गया }}
       *   {{ {$count} फ़ोल्डर्स चुने गए }}
   no_subfolders: इस फ़ोल्डर में कोई सबफ़ोल्डर नहीं है।
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: यहाँ अपलोड की गई फ़ाइलें {$path} में सहेजी जाती हैं।
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: इस स्थान की फ़ाइलें ब्राउज़ और अपलोड करने के लिए, वे फ़ील्ड भरें जिन पर यह स्थान निर्भर करता है।
 
@@ -2449,6 +2834,57 @@ editor_components:
   link: लिंक
   caption: कैप्शन
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: स्रोत
+  alt: वैकल्पिक टेक्स्ट
+  title: शीर्षक
+  caption: कैप्शन
+  description: विवरण
+  credit: श्रेय
+  width: चौड़ाई
+  height: ऊँचाई
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: फ़ोकल पॉइंट
+  # When the photo was taken
+  created_date: बनाने की तारीख
+  # GPS coordinates of where the photo was taken
+  latitude: अक्षांश
+  longitude: देशांतर
+  link: लिंक
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: CSS क्लास
+
+# SEO field: labels of the properties
+seo_properties:
+  title: शीर्षक
+  description: विवरण
+  # Image shown when the page is shared on social media
+  image: इमेज
+  canonical: कैनॉनिकल URL
+  # Whether to add the `noindex` directive to the page
+  noindex: सर्च इंजनों से छिपाएँ
+  keywords: कीवर्ड
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} वर्ण, सुझाई गई सीमा {$min}–{$max}'
+  status:
+    empty: दर्ज नहीं किया गया
+    too_short: बहुत छोटा
+    slightly_short: थोड़ा छोटा
+    good: अच्छी लंबाई
+    slightly_long: थोड़ा लंबा
+    too_long: बहुत लंबा
+
+# SEO field: preview of a search result
+seo_preview:
+  label: खोज परिणाम का पूर्वावलोकन
+  noindex: यह पेज सर्च इंजनों से छिपा है।
+  no_title: कोई शीर्षक नहीं
+  no_description: कोई विवरण नहीं
+
 # Key-Value field: column headers and validation
 key_value:
   key: कुंजी
@@ -2508,6 +2944,10 @@ cloud_storage:
       description: साइन इन करने के बाद, जारी रखने के लिए साइन इन बटन पर फिर से क्लिक करें।
     auth_key_label: API सीक्रेट
     open_library: Cloudinary खोलें
+
+  imagekit:
+    iframe_title: ImageKit मीडिया लाइब्रेरी
+    open_library: ImageKit खोलें
 
   uploadcare:
     auth_key_label: API सीक्रेट कुंजी
@@ -2578,7 +3018,7 @@ config:
     # Don’t localize `api_root`
     missing_api_root: '`api_root` विकल्प परिभाषित नहीं है। Forgejo बैकएंड के लिए यह ज़रूरी है।'
     invalid_root_dir: रूट डायरेक्टरी अमान्य है। यह रिपॉज़िटरी के भीतर का पाथ होना चाहिए, जिसमें “..” न हो।
-    invalid_root_dir_branch: रूट डायरेक्टरी का इस्तेमाल `editorial_workflow` और `preview` प्रकाशन मोड के ब्रांच नामों में नहीं किया जा सकता। इसके पाथ का कोई भी हिस्सा डॉट से शुरू नहीं हो सकता, “.lock” पर खत्म नहीं हो सकता, और उसमें स्पेस या कोलन या तारांकन जैसा कोई विशेष वर्ण नहीं हो सकता।
+    invalid_root_dir_branch: रूट डायरेक्टरी का इस्तेमाल `editorial_workflow` और `preview` प्रकाशन मोड के ब्रांच नामों में नहीं किया जा सकता। इसके पाथ का कोई भी हिस्सा डॉट से शुरू नहीं हो सकता, “.lock” पर खत्म नहीं हो सकता, और उसमें स्पेस या कोलन या एस्टरिस्क जैसा कोई विशेष वर्ण नहीं हो सकता।
     # Don’t localize `private_config` and `.sveltia/config.yml`
     invalid_private_config: '`private_config` विकल्प अमान्य है। यह रिपॉज़िटरी के भीतर किसी YAML, TOML या JSON फ़ाइल का पाथ होना चाहिए, जैसे `.sveltia/config.yml`।'
     # {$path} is the path to the private configuration file; Don’t localize `private_config`
@@ -2665,6 +3105,12 @@ config:
     invalid_filter_no_condition: एंट्रियों से मिलान करने के लिए `filter` विकल्प में `value` या `pattern` में से कोई एक विकल्प होना चाहिए।
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: '`{$option}` विकल्प `{$name}` को संदर्भित करता है, लेकिन ऐसा कोई फ़ील्ड परिभाषित नहीं है।'
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: “{$name}” फ़ील्डसेट शामिल किया गया है, लेकिन यह `fieldsets` विकल्प में परिभाषित नहीं है।
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'कोई फ़ील्डसेट सीधे या किसी दूसरे के ज़रिए ख़ुद को शामिल नहीं कर सकता: {$path}।'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: “{$fieldset}” फ़ील्डसेट को `types` विकल्प में शामिल नहीं किया जा सकता, क्योंकि इसका `{$name}` फ़ील्ड `fields` विकल्प वाला Object फ़ील्ड नहीं है।
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: '`thumbnail` विकल्प `{$name}` को संदर्भित करता है, लेकिन यह Image या File फ़ील्ड होना चाहिए, `{$widget}` फ़ील्ड नहीं।'
     # Don’t localize `inline` or `multiple`
@@ -2713,10 +3159,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: कलेक्शन फ़ाइल का नाम `{$name}` अमान्य है। इसमें विशेष वर्ण नहीं होने चाहिए।
     duplicate_collection_file_name: कलेक्शन फ़ाइलों के नाम अलग-अलग होने चाहिए, लेकिन `{$name}` एक से ज़्यादा बार इस्तेमाल किया गया है।
-    # Don’t localize `fields`
-    collection_no_fields: कलेक्शन में `fields` विकल्प कम से कम एक फ़ील्ड के साथ परिभाषित होना चाहिए।
-    # Don’t localize `fields`
-    collection_file_no_fields: कलेक्शन फ़ाइल में `fields` विकल्प कम से कम एक फ़ील्ड के साथ परिभाषित होना चाहिए।
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: कलेक्शन में `fields` या `field_groups` विकल्प कम से कम एक फ़ील्ड के साथ परिभाषित होना चाहिए।
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: कलेक्शन फ़ाइल में `fields` या `field_groups` विकल्प कम से कम एक फ़ील्ड के साथ परिभाषित होना चाहिए।
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: '`fields` और `field_groups` विकल्प एक साथ इस्तेमाल नहीं किए जा सकते। `field_groups` विकल्प को अनदेखा किया जाता है।'
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: फ़ील्ड ग्रुप {$count} में `name` विकल्प एक गैर-खाली स्ट्रिंग के रूप में परिभाषित होना चाहिए।
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: फ़ील्ड ग्रुप का नाम `{$name}` अमान्य है। इसमें विशेष वर्ण नहीं होने चाहिए।
+    duplicate_field_group_name: फ़ील्ड ग्रुप के नाम अलग-अलग होने चाहिए, लेकिन `{$name}` एक से ज़्यादा बार इस्तेमाल किया गया है।
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: अगर `folder` पाथ में `locale` प्लेसहोल्डर का इस्तेमाल किया गया है, तो कलेक्शन में `i18n` विकल्प परिभाषित होना चाहिए।
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2825,6 +3278,20 @@ config:
     number_field_default_not_number: Number फ़ील्ड का `default` विकल्प `{$value}` पर सेट है, लेकिन यह एक संख्या होना चाहिए, क्योंकि `value_type` विकल्प `{$valueType}` है।
     # Don’t localize `fields` and `types`
     object_field_no_subfields: Object फ़ील्ड के `fields` या `types` विकल्प में कम से कम एक आइटम होना चाहिए।
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: '`{$option}` विकल्प में `{$name}` नाम का एक आइटम है, जो कोई इमेज प्रॉपर्टी नहीं है। आइटम में `property` विकल्प जोड़कर बताएँ कि इसमें कौन-सी प्रॉपर्टी है।'
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: '`{$option}` विकल्प में `{$name}` प्रॉपर्टी एक से ज़्यादा बार नहीं होनी चाहिए।'
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: '`{$option}` विकल्प में `src` प्रॉपर्टी होनी चाहिए।'
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: '`fields` विकल्प में `{$name}` नाम का एक आइटम है, जो कोई SEO प्रॉपर्टी नहीं है। आइटम में `property` विकल्प जोड़कर बताएँ कि इसमें कौन-सी प्रॉपर्टी है, या उसे साधारण फ़ील्ड बनाने के लिए `widget` विकल्प जोड़ें।'
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: '`fields` विकल्प में `{$name}` प्रॉपर्टी एक से ज़्यादा बार नहीं होनी चाहिए।'
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: '`{$name}` प्रॉपर्टी का `length` विकल्प वर्णों की न्यूनतम और अधिकतम संख्या की सूची होना चाहिए, जैसे `[50, 60]`।'
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: '`{$name}` प्रॉपर्टी के लिए `use_ai` विकल्प उपलब्ध नहीं है। इसे `title` या `description` के साथ इस्तेमाल करें।'
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: संदर्भित `{$collection}` कलेक्शन अमान्य है या परिभाषित नहीं है।
     relation_field_invalid_collection_file: संदर्भित `{$file}` फ़ाइल अमान्य है या परिभाषित नहीं है।
@@ -2882,6 +3349,8 @@ config:
     invalid_library_folder: डिफ़ॉल्ट मीडिया लाइब्रेरी के `folders` विकल्प में एक अज्ञात `{$key}` फ़ोल्डर है। यह `field`, `entry`, `file`, `collection`, `global` या `assets:` के बाद किसी एसेट कलेक्शन का नाम होना चाहिए।
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: '`{$prop}` विकल्प Sveltia CMS में समर्थित नहीं है। इसे अनदेखा किया जाएगा।'
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: '`{$option}` विकल्प `{$value}` पर सेट है, जिसका उपयोग नहीं किया जा सकता, इसलिए इसके बजाय डिफ़ॉल्ट का उपयोग किया जाता है।'
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: '`publish_mode` का `stages` विकल्प केवल `editorial_workflow` प्रकाशन मोड पर लागू होता है, इसलिए `{$type}` के साथ इसे अनदेखा किया जाता है।'
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
@@ -2894,8 +3363,12 @@ config:
     inline_component_multiline_pattern: इस इनलाइन कॉम्पोनेंट के `pattern` में `m` या `s` फ़्लैग है या यह लाइन ब्रेक से मेल खाता है, लेकिन इनलाइन कॉम्पोनेंट का मिलान केवल एक पैराग्राफ़ के भीतर किया जाता है।
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: '`{$option}` विकल्प के `{$name}` आइटम को अनदेखा किया जाता है, क्योंकि `multiline: false` वाले फ़ील्ड में केवल इनलाइन सामग्री हो सकती है।'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: '`{$name}` प्रॉपर्टी के लिए `use_ai` विकल्प उपलब्ध नहीं है। इसे `alt`, `description` या `focus` के साथ इस्तेमाल करें।'
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: '`linked_images` और `captioned_images` विकल्प अनदेखे किए जाते हैं, क्योंकि `image_fields` विकल्प सेट है। इसके बजाय उसमें `link` और `caption` जोड़ें।'
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
-    conflicting_timezone_options: '`picker_utc` और नए टाइमज़ोन विकल्प (`input_timezone` या `output_utc`) दोनों सेट हैं। नए विकल्पों को प्राथमिकता दी जाती है। अपने कॉन्फ़िगरेशन से `picker_utc` हटाने पर विचार करें।'
+    conflicting_timezone_options: '`picker_utc` और नए टाइमज़ोन विकल्प (`input_timezone` या `output_utc`) दोनों सेट हैं। नए विकल्पों को प्राथमिकता दी जाती है। अपनी कॉन्फ़िगरेशन से `picker_utc` हटाने पर विचार करें।'
     # Don’t localize `localize_format` and `format`
     localize_format_without_format: '`localize_format` विकल्प का कोई प्रभाव नहीं है, क्योंकि फ़ील्ड में `format` विकल्प नहीं है और उसका मान ISO 8601 फ़ॉर्मैट में सहेजा जाता है।'
     # {$name} is a template tag like `fields.lines.*.price`; Don’t localize `value`, `*` and `sum()`
@@ -2942,6 +3415,151 @@ config:
 
   # Console tip shown after config load
   schema_tip: बेहतर डेवलपर अनुभव के लिए, आप अपनी कॉन्फ़िगरेशन फ़ाइल को Sveltia CMS के JSON स्कीमा के आधार पर सत्यापित कर सकते हैं। विवरण के लिए {$link} देखें।
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: कॉन्फ़िगरेशन को यहाँ संपादित नहीं किया जा सकता, क्योंकि इसका कुछ हिस्सा `CMS.init()` मेथड से दिया गया है।
+    multiple_files: कॉन्फ़िगरेशन को यहाँ संपादित नहीं किया जा सकता, क्योंकि यह एक से ज़्यादा फ़ाइलों से लोड होती है।
+    private_config: कॉन्फ़िगरेशन को यहाँ संपादित नहीं किया जा सकता, क्योंकि इसका कुछ हिस्सा एक निजी कॉन्फ़िगरेशन फ़ाइल में है।
+    no_file_access: इस बैकएंड के साथ कॉन्फ़िगरेशन को संपादित नहीं किया जा सकता।
+    read_only: आप कॉन्फ़िगरेशन संपादित नहीं कर सकते, क्योंकि आप रिपॉज़िटरी में बदलाव नहीं कर सकते।
+  # Finding the configuration file in the repository
+  locating: रिपॉज़िटरी में कॉन्फ़िगरेशन फ़ाइल खोजी जा रही है…
+  # {$url} is the URL the configuration file is served at
+  not_found: '{$url} पर सर्व की गई कॉन्फ़िगरेशन फ़ाइल रिपॉज़िटरी में नहीं मिली। इसे संपादित करने के लिए उसका पाथ डालें।'
+  # {$path} is the path entered by the user
+  path_not_found: '{$path} पर कोई फ़ाइल नहीं है।'
+  file_path: फ़ाइल पाथ
+  open_file: खोलें
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: “{$path}” YAML एलियस का उपयोग करती है, जो यहाँ सहेजने पर बनाए नहीं रखे जा सकते। इसके बजाय फ़ाइल को किसी टेक्स्ट एडिटर में संपादित करें।
+  invalid: “{$path}” को कॉन्फ़िगरेशन फ़ाइल के रूप में पढ़ा नहीं जा सकता। पहले फ़ाइल को किसी टेक्स्ट एडिटर में ठीक करें।
+  load_failed: “{$path}” खोली नहीं जा सकी। अपना कनेक्शन जाँचें और फिर से कोशिश करें।
+  mismatch_git: “{$path}” साइट पर सर्व की जा रही कॉन्फ़िगरेशन से अलग है, शायद इसलिए कि कोई बदलाव अभी डिप्लॉय नहीं हुआ है। यहाँ किए गए आपके बदलाव रिपॉज़िटरी वाले संस्करण के ऊपर सहेजे जाते हैं।
+  mismatch_local: “{$path}” साइट पर सर्व की जा रही कॉन्फ़िगरेशन से अलग है। संपादित करने से पहले पक्का करें कि यह सही फ़ाइल है।
+  editing_file: “{$path}” संपादित की जा रही है
+  # Tabs of the editor
+  global_settings: ग्लोबल सेटिंग्स
+  collections: कलेक्शन
+  singletons: सिंगलटन्स
+  # Backend tab
+  backend: बैकएंड
+  backend_warning: ये विकल्प CMS को बताते हैं कि कौन-सी रिपॉज़िटरी का उपयोग करना है और साइन इन कैसे करना है। कोई गलती सबको साइन इन करने से रोक सकती है, या उनका साइन-इन किसी दूसरी साइट पर भेज सकती है, इसलिए इन्हें तभी बदलें जब आप जानते हों कि ये क्या करते हैं। Git बैकएंड पर, बदले हुए बैकएंड विकल्पों वाली कॉन्फ़िगरेशन, उसके साथ सहेजे गए हर दूसरे बदलाव सहित, तभी इस्तेमाल होती है जब साइट उसे सर्व करने लगती है।
+  edit_backend: बैकएंड विकल्प संपादित करें
+  edit_backend_confirm: बैकएंड विकल्प बदलने से आप सहित सभी लोग CMS में साइन इन करने से रुक सकते हैं। फिर भी इन्हें संपादित करें?
+  # Kinds of items in the collection lists
+  entry_collection: एंट्री कलेक्शन
+  file_collection: फ़ाइल कलेक्शन
+  singleton: सिंगलटन
+  divider: विभाजक
+  # Label of a collection list item without a name
+  unnamed: बेनाम
+  add_item: जोड़ें
+  # Choice that leaves an option out, so its default applies
+  default: डिफ़ॉल्ट
+  one_per_line: हर लाइन में एक मान
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: कस्टम
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: टेक्स्ट
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: सूची
+  no_options: यहाँ संपादित करने के लिए कुछ नहीं है।
+  no_schema: विकल्प संपादित नहीं किए जा सकते, क्योंकि CMS के इस बिल्ड में कॉन्फ़िगरेशन स्कीमा शामिल नहीं है।
+  # Tabs of a collection or singleton
+  settings: सेटिंग्स
+  fields: फ़ील्ड
+  files: फ़ाइलें
+  add_file: फ़ाइल जोड़ें
+  # Field tree
+  add_field: फ़ील्ड जोड़ें
+  add_subfield: सबफ़ील्ड जोड़ें
+  # A variable type of a List or Object field
+  add_type: वेरिएबल टाइप जोड़ें
+  field_type: फ़ील्ड टाइप
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: “{$type}” फ़ील्ड टाइप के लिए दस्तावेज़ीकरण
+  no_fields: कोई फ़ील्ड नहीं है।
+  # Field groups, shown as tabs in the entry editor
+  field_group: फ़ील्ड ग्रुप
+  add_field_group: फ़ील्ड ग्रुप जोड़ें
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: फ़ील्ड को ग्रुप में रखें
+  # Button submitting the dialog of the action above
+  group: ग्रुप में रखें
+  ungroup_fields: फ़ील्ड को ग्रुप से निकालें
+  ungroup_fields_confirm: फ़ील्ड को उनके ग्रुप से बाहर निकालें? ग्रुप और उनके विकल्प हटा दिए जाएँगे।
+  # {$name} is the field group label or name
+  delete_field_group_confirm: “{$name}” और उसके फ़ील्ड हटाएँ? उनमें दर्ज मान सामग्री फ़ाइलों में बने रहेंगे।
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: फ़ील्डसेट
+  fieldset_description: इस फ़ील्डसेट के फ़ील्ड “फ़ील्डसेट” टैब में परिभाषित हैं। उन्हें बदलने का असर हर उस जगह होता है जहाँ यह फ़ील्डसेट शामिल है।
+  fieldset_missing: यह फ़ील्डसेट परिभाषित नहीं है।
+  edit_fieldset: फ़ील्डसेट संपादित करें
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: इस आइटम को संपादित करने के लिए, इसे फ़ील्ड की सूची में चुनें।
+  # Fieldsets tab
+  fieldsets: फ़ील्डसेट
+  fieldsets_description: फ़ील्डसेट फ़ील्ड्स का एक समूह है जिसे किसी भी कलेक्शन या फ़ाइल में, या किसी List, Object या SEO फ़ील्ड में शामिल किया जा सकता है।
+  no_fieldsets: कोई फ़ील्डसेट नहीं है।
+  add_fieldset: फ़ील्डसेट जोड़ें
+  rename_fieldset: फ़ील्डसेट का नाम बदलें
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: “{$name}” हटाएँ?
+  delete_used_fieldset_confirm: “{$name}” हटाएँ? जहाँ-जहाँ यह शामिल है, वहाँ इसके फ़ील्ड कॉपी कर दिए जाएँगे।
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: क्या जोड़ना है
+  new_field: नया फ़ील्ड
+  new_type: नया वेरिएबल टाइप
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: फ़ील्डसेट में निकालें
+  extract: निकालें
+  fields_to_extract: निकाले जाने वाले फ़ील्ड
+  fields_to_extract_error: कम से कम एक फ़ील्ड चुनें।
+  # {$name} is the collection or singleton name
+  delete_confirm: “{$name}” हटाएँ? इसकी सामग्री फ़ाइलें रिपॉज़िटरी में बनी रहेंगी।
+  delete_divider_confirm: यह विभाजक हटाएँ?
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: “{$name}” हटाएँ? इसमें दर्ज मान सामग्री फ़ाइलों में बने रहेंगे।
+  # {$name} is the file label or name
+  delete_file_confirm: “{$name}” हटाएँ? इसकी सामग्री फ़ाइल रिपॉज़िटरी में बनी रहेगी।
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: एंट्री कलेक्शन जोड़ें
+    file: फ़ाइल कलेक्शन जोड़ें
+    singleton: सिंगलटन जोड़ें
+    collection_file: फ़ाइल जोड़ें
+  name: नाम
+  label: लेबल
+  folder: फ़ोल्डर
+  file: फ़ाइल
+  name_error:
+    empty: नाम डालें।
+    invalid: केवल अक्षर, अंक, हाइफ़न और अंडरस्कोर का उपयोग करें।
+    invalid_field: स्पेस, डॉट, एस्टरिस्क, कोलन या एंगल ब्रैकेट का उपयोग न करें।
+    taken: यह नाम पहले से इस्तेमाल हो रहा है।
+  path_error: प्रोजेक्ट के रूट फ़ोल्डर के सापेक्ष पाथ डालें।
+  # Saving
+  errors: कॉन्फ़िगरेशन सहेजी नहीं जा सकती, क्योंकि इसमें त्रुटियाँ हैं।
+  comments_warning: “{$path}” में टिप्पणियाँ हैं, जो सहेजने पर खो जाएँगी। फिर भी सहेजें?
+  saving: कॉन्फ़िगरेशन सहेजी जा रही है…
+  conflict: आपके खोलने के बाद से रिपॉज़िटरी में कॉन्फ़िगरेशन फ़ाइल बदल गई है। नवीनतम संस्करण को संपादित करने के लिए CMS फिर से लोड करें।
+  save_failed: कॉन्फ़िगरेशन सहेजी नहीं जा सकी।
+  discard_confirm: कॉन्फ़िगरेशन में किए गए बदलाव छोड़ दें?
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: आपके पहले किए गए और अभी तक न सहेजे गए बदलाव पुनर्स्थापित कर दिए गए हैं।
+  # Infobars shown after saving to a Git repository
+  pending: CMS कॉन्फ़िगरेशन में आपके किए गए बदलाव साइट पर डिप्लॉय होने तक इस ब्राउज़र में इस्तेमाल होते हैं।
+  discarded: आपके बदलाव डिप्लॉय होने से पहले CMS कॉन्फ़िगरेशन कहीं और बदल दी गई, इसलिए आपके बदलाव अब इस्तेमाल नहीं होते।
+  failed: CMS कॉन्फ़िगरेशन में आपके किए गए बदलावों में त्रुटियाँ हैं, इसलिए वे अब इस्तेमाल नहीं होते। रिपॉज़िटरी में कॉन्फ़िगरेशन फ़ाइल ठीक करें।
+  waiting: CMS कॉन्फ़िगरेशन में आपके बदलावों में बैकएंड विकल्प शामिल हैं, इसलिए साइट पर डिप्लॉय होने के बाद ही वे इस्तेमाल होंगे।
 
 # ==============================================================================
 # Local Workflow
@@ -3239,6 +3857,16 @@ prefs:
         switch_label: ड्राफ़्ट सहेजने के बाद एडिटर बंद करें
       close_with_escape:
         switch_label: Escape कुंजी से एडिटर बंद करें
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: SEO के लिए डिफ़ॉल्ट मॉडल
+      hint: वह AI मॉडल, जो “जनरेट करें” बटन पर क्लिक करने पर एंट्री के शीर्षक और बॉडी से SEO फ़ील्ड का शीर्षक और विवरण लिखता है।
+      select_model: मॉडल चुनें
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: SEO फ़ील्ड का शीर्षक और विवरण जनरेट करने के लिए <a {$homeHref}>{$service}</a> पर साइन अप करें और <a {$apiKeyHref}>अपनी API कुंजी</a> यहाँ दर्ज करें।
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: SEO फ़ील्ड का शीर्षक और विवरण जनरेट करने के लिए अपनी {$service} API कुंजी यहाँ दर्ज करें।
 
   # Internationalization panel
   i18n:
@@ -3261,9 +3889,19 @@ prefs:
       # {$service} is the AI service name
       no_api_key: '{$service} को API कुंजी की ज़रूरत नहीं है।'
 
-  # Media panel
-  media:
-    title: मीडिया
+  # Assets panel
+  assets:
+    title: एसेट
+    # Picker of the AI model used for images
+    vision:
+      title: इमेज के लिए डिफ़ॉल्ट मॉडल
+      hint: वह AI मॉडल, जो “जनरेट करें” बटन पर क्लिक करने पर वैकल्पिक टेक्स्ट और विवरण लिखता है, टैग सुझाता है और इमेज का फ़ोकल पॉइंट ढूँढता है।
+      select_model: मॉडल चुनें
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: अपनी इमेज से टेक्स्ट, टैग और फ़ोकल पॉइंट जनरेट करने के लिए <a {$homeHref}>{$service}</a> पर साइन अप करें और <a {$apiKeyHref}>अपनी API कुंजी</a> यहाँ दर्ज करें।
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: अपनी इमेज से टेक्स्ट, टैग और फ़ोकल पॉइंट जनरेट करने के लिए अपनी {$service} API कुंजी यहाँ दर्ज करें।
     stock_photos:
       api_keys:
         title: स्टॉक फ़ोटो सेवा API कुंजियाँ

@@ -15,7 +15,7 @@
 </script>
 
 <div role="none" class="toolbar-wrapper" inert={hasOverlay.current}>
-  <Toolbar variant="primary" ariaLabel={_('global')}>
+  <Toolbar variant="primary" class="app-frame" ariaLabel={_('global')}>
     <div role="none" class="buttons">
       <SiteLogo />
       <PageSwitcher />

@@ -34,6 +34,12 @@ export const cmsConfigVersion = createRawState();
 export const cmsConfigErrors = createRawState([]);
 
 /**
+ * Whether the CMS configuration couldn’t be loaded because the user is offline. It says nothing
+ * about the configuration itself, so it’s not one of the {@link cmsConfigErrors}.
+ */
+export const cmsConfigUnreachable = createRawState(false);
+
+/**
  * Whether the CMS configuration has been loaded, regardless of whether it contains errors.
  */
 export const cmsConfigLoaded = createDerivedState(

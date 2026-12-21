@@ -4,6 +4,7 @@ import { sanitize } from 'isomorphic-dompurify';
 import { isAssetInFolder } from '$lib/services/assets';
 import { getEntryAssetFolderPath } from '$lib/services/assets/entry-folder';
 import { formatFileName, isSameFileName } from '$lib/services/assets/file-name';
+import { getEditedImageMetadata } from '$lib/services/assets/focal-point';
 import { createDisplayBlobURL } from '$lib/services/assets/info';
 import { getAssetKind } from '$lib/services/assets/kinds';
 import { getAssetsBySha } from '$lib/services/assets/lookup';
@@ -19,12 +20,15 @@ import {
   keepsFileFormat,
 } from '$lib/services/integrations/media-libraries/default';
 import { createPath, getDirName, getGitHash } from '$lib/services/utils/file';
+import { setSourceFile } from '$lib/services/utils/media/image/source-file';
 import { LINK_SANITIZE_OPTIONS } from '$lib/services/utils/string';
 
 /**
+ * @import { ProcessFileResult } from '$lib/services/assets/process';
  * @import {
  * Asset,
  * AssetFolderInfo,
+ * AssetMetadata,
  * EntryDraft,
  * InternalLocaleCode,
  * SelectedResource,
@@ -101,6 +105,7 @@ export const getExistingBlobURL = async ({
  * @param {string} [args.targetFolderPath] Target folder path.
  * @param {string} [args.subfolderPath] Subfolder below the target folder the file is saved to.
  * @param {boolean} [args.replace] Whether the file overwrites an existing asset with the same name.
+ * @param {AssetMetadata} [args.metadata] Metadata to be saved along with the file, if any.
  * @returns {Promise<Asset>} Asset.
  */
 export const convertFileItemToAsset = async ({
@@ -111,6 +116,7 @@ export const convertFileItemToAsset = async ({
   targetFolderPath,
   subfolderPath,
   replace,
+  metadata,
 }) => {
   const { size } = file;
 
@@ -127,6 +133,7 @@ export const convertFileItemToAsset = async ({
     size,
     kind: getAssetKind(name),
     folder,
+    ...(metadata ? { unsavedMetadata: metadata } : {}),
   });
 };
 
@@ -156,7 +163,7 @@ export const getUnsavedAssets = async ({ draft, targetFolderPath, sha }) => {
 
   return Promise.all(
     items.map(async ([blobURL, item]) => {
-      const { file, folder, replace, subfolderPath } = item;
+      const { file, folder, replace, subfolderPath, metadata } = item;
       const name = getPendingFileName({ draft, item, defaultLocaleSlug });
 
       return convertFileItemToAsset({
@@ -167,6 +174,7 @@ export const getUnsavedAssets = async ({ draft, targetFolderPath, sha }) => {
         targetFolderPath,
         subfolderPath,
         replace,
+        metadata,
       });
     }),
   );
@@ -432,11 +440,13 @@ const resolveFileResource = async ({ draft, resource, libraryConfig, accept, loc
       : undefined;
 
   let oversized = false;
+  /** @type {ProcessFileResult['edit']} */
+  let edit;
 
   if (!existingAsset) {
     const result = await processFile(file, libraryConfig ?? {});
 
-    ({ file, oversized } = result);
+    ({ file, oversized, edit } = result);
 
     if (result.invalid) {
       return { failed: getFailedResult({ invalidFileName: file.name }) };
@@ -464,16 +474,24 @@ const resolveFileResource = async ({ draft, resource, libraryConfig, accept, loc
     return { failed: getFailedResult({ oversizedFileName: file.name }) };
   }
 
+  // A converted image has no Exif data
+  setSourceFile(file, resource.file);
+
   // Set a temporary blob URL, which will be later replaced with the actual file path. The URL
   // is made for display, e.g. an SVG image can’t run script, while the file itself is cached
   const value = await createDisplayBlobURL(file);
   // Cache the file itself for later upload. A file replacing an existing one keeps its name
   const template = replace ? undefined : libraryConfig?.filename_template;
 
-  // The credit, source and license of a stock photo are saved along with the file if enabled
-  const metadata = getAssetMetadataOptions().enabled
-    ? createAssetMetadata({ credit, source, license })
+  // The credit, source and license of a stock photo are saved along with the file if enabled. The
+  // edited copy of a file in the draft comes with the metadata of that file
+  const originalMetadata = getAssetMetadataOptions().enabled
+    ? (resource.metadata ?? createAssetMetadata({ credit, source, license }))
     : undefined;
+
+  // The transformation may have cropped the image, which moves its focal point
+  const metadata =
+    originalMetadata && edit ? getEditedImageMetadata(originalMetadata, edit) : originalMetadata;
 
   draft.files[value] = {
     file,
@@ -574,7 +592,9 @@ export const processResource = async ({
   // one imported in this draft and not saved yet
   const metadata = asset?.unsaved
     ? draft.files[asset.blobURL ?? '']?.metadata
-    : asset && getAssetMetadata(asset);
+    : asset
+      ? getAssetMetadata(asset)
+      : resource.metadata;
 
   const resolvedCredit = credit || metadata?.credit;
 

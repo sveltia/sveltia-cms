@@ -1,7 +1,7 @@
 import { Listbox } from '@sveltia/ui';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import SimpleImageGridItem from './simple-image-grid-item.svelte';
@@ -63,4 +63,40 @@ describe('SimpleImageGridItem', () => {
     expect(container.querySelector('[role="option"]')?.closest('.wrapper')).toHaveClass('list');
     expect(container.querySelector('.check-background')).not.toBeNull();
   });
+
+  test.each(/** @type {const} */ (['grid', 'list']))(
+    'has an Edit button next to the option in the %s view',
+    async (viewType) => {
+      const onChange = vi.fn();
+      const onEdit = vi.fn();
+
+      await render(
+        SimpleImageGridItem,
+        {
+          value: 'photo',
+          ariaLabel: 'photo.png',
+          selected: false,
+          multiple: false,
+          viewType,
+          children,
+          onChange,
+          onEdit,
+        },
+        { wrapper: Listbox },
+      );
+
+      const button = page.getByRole('button', { name: 'Edit \u2068photo.png\u2069' });
+
+      await button.click();
+      expect(onEdit).toHaveBeenCalledOnce();
+
+      // The keys don’t select the option either
+      /** @type {HTMLElement} */ (button.element()).focus();
+      await userEvent.keyboard('{Enter}');
+      await userEvent.keyboard(' ');
+      await userEvent.keyboard('a');
+      expect(onEdit).toHaveBeenCalledTimes(3);
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
 });

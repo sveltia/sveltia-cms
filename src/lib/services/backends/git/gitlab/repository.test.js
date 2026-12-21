@@ -15,6 +15,7 @@ import {
   repository,
 } from '$lib/services/backends/git/gitlab/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
+import { NetworkError } from '$lib/services/utils/networking';
 
 // Mock dependencies
 vi.mock('$lib/services/backends/git/shared/api');
@@ -258,6 +259,13 @@ describe('GitLab repository service', () => {
       await expect(checkRepositoryAccess()).rejects.toThrow(
         'Failed to check the repository permission.',
       );
+    });
+
+    test('passes on a network error', async () => {
+      const error = new NetworkError('No answer');
+
+      vi.mocked(fetchGraphQL).mockRejectedValue(error);
+      await expect(checkRepositoryAccess()).rejects.toBe(error);
     });
 
     test('reports a failed check when the GraphQL endpoint is missing', async () => {

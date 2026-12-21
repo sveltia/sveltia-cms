@@ -27,11 +27,11 @@ describe('SearchPage', () => {
   });
 
   test('follows a change to the URL', async () => {
-    window.location.hash = '#/search/hello';
-    searchMode.current = 'assets';
+    window.location.hash = '#/search/hello?folder=-/all';
+    searchMode.current = null;
 
     await render(SearchPage, {});
-    window.location.hash = '#/search/world';
+    window.location.hash = '#/search/world?folder=-/all';
 
     await expect.poll(() => searchTerms.current).toBe('world');
     expect(searchMode.current).toBe('assets');

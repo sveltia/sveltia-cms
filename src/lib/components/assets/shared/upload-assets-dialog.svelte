@@ -4,9 +4,10 @@
   import { untrack } from 'svelte';
 
   import DropZone from '$lib/components/assets/shared/drop-zone.svelte';
+  import { selectedCloudService } from '$lib/services/assets/external';
   import { targetAssetFolder } from '$lib/services/assets/folders';
   import { uploadingAssets } from '$lib/services/assets/state';
-  import { selectedSubfolderPath } from '$lib/services/assets/subfolders';
+  import { canAddAssets, selectedSubfolderPath } from '$lib/services/assets/subfolders';
   import { showAssetOverlay, showUploadAssetsDialog } from '$lib/services/assets/view';
   import { env } from '$lib/services/user/env.svelte';
   import mime from '$lib/services/utils/mime';
@@ -42,6 +43,17 @@
     // Open the file picker directly if drag & drop is not supported (on mobile)
     if (!env.hasMouse && showUploadAssetsDialog.current) {
       filePicker?.open();
+    }
+  });
+
+  $effect(() => {
+    // The user may move to another location while the dialog is open, e.g. with the browser’s Back
+    // button, such as a read-only folder or a cloud storage service, which takes files in its own
+    // way. A replacement goes to the original asset’s own folder.
+    // This only runs when the location stops taking files, as the dialog can be opened with the
+    // Create button on the global toolbar just before another folder is selected
+    if (!originalAsset && (!!selectedCloudService.current || !canAddAssets.current)) {
+      showUploadAssetsDialog.current = false;
     }
   });
 

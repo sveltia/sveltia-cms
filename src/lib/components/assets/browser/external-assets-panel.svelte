@@ -6,7 +6,7 @@
 <script>
   import { _ } from '@sveltia/i18n';
   import { EmptyState } from '@sveltia/ui';
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
 
   import AssetPath from '$lib/components/assets/browser/asset-path.svelte';
   import PickerBreadcrumb from '$lib/components/assets/browser/picker-breadcrumb.svelte';
@@ -21,7 +21,7 @@
   import {
     getSelectionWithResource,
     trackInsertedExternalAssets,
-  } from '$lib/services/assets/browser/select-assets-dialog.svelte';
+  } from '$lib/services/assets/browser/selection.svelte';
   import { runAssetCommit } from '$lib/services/assets/data/commit';
   import { getFetchOptions, mergeUploadedExternalAssets } from '$lib/services/assets/external';
   import {
@@ -99,9 +99,7 @@
   const isStockAssets = $derived(serviceType === 'stock_assets');
   const allMediaLibraryOptions = $derived(getSharedMediaLibraryOptions(fieldConfig));
   /* v8 ignore start -- only read to report a file exceeding the configured size */
-  const maxSize = $derived(
-    /** @type {number} */ (allMediaLibraryOptions.max_file_size ?? Infinity),
-  );
+  const maxSize = $derived(allMediaLibraryOptions.max_file_size);
   /* v8 ignore stop */
 
   let hasConfig = $state(true);
@@ -131,6 +129,8 @@
    */
   let truncated = $state(false);
   let newFolderDialogOpen = $state(false);
+  /** Whether the panel is gone, as the user has moved to another location or closed the dialog. */
+  let destroyed = false;
   /** @type {string | undefined} */
   let error = $state();
   /** @type {RejectedFilesAlertDialog | undefined} */
@@ -259,11 +259,13 @@
   /**
    * Handle `Drop` event to upload files.
    * @param {File[]} files Dropped files.
+   * @returns {Promise<boolean>} `false` if the upload failed, so the files may be uploaded again.
+   * Files that can’t be uploaded, e.g. as they’re too large, are reported here instead.
    */
   export const uploadFiles = async (files) => {
     // A request without the credentials would only fail
     if (!canUpload()) {
-      return;
+      return false;
     }
 
     const prepared = await prepareExternalUploads(files, allMediaLibraryOptions, { draft });
@@ -272,7 +274,7 @@
     rejectedFilesAlert?.report(prepared);
 
     if (!files.length) {
-      return;
+      return true;
     }
 
     const { ok } = await runAssetCommit(
@@ -284,6 +286,11 @@
         });
 
         const resources = await Promise.all(uploaded.map((asset) => getResource(asset)));
+
+        // The user has moved to another location, which has a selection of its own
+        if (destroyed) {
+          return;
+        }
 
         // The uploaded files, listed first and selected, confirm the upload
         selectedResources = resources.filter((r) => !!r).slice(0, multiple ? undefined : 1);
@@ -297,6 +304,8 @@
       // already. Reload the list to show them rather than leave them out until the next reload
       getAssets(searchQuery);
     }
+
+    return ok;
   };
 
   /**
@@ -397,8 +406,9 @@
     if (selected) {
       const resource = await getResource(asset);
 
-      // Read the selection again, as it may have changed during the `await`
-      if (resource && requestedSelection.get(downloadURL)) {
+      // Read the selection again, as it may have changed during the `await`. The user may also
+      // have moved to another location, which has a selection of its own
+      if (resource && !destroyed && requestedSelection.get(downloadURL)) {
         pickedAssets.set(downloadURL, asset);
         selectedResources = getSelectionWithResource({
           resources: selectedResources,
@@ -429,6 +439,10 @@
     password = options.password;
     hasAuthInfo = authType === 'none' || !!apiKey || !!password;
   };
+
+  onDestroy(() => {
+    destroyed = true;
+  });
 
   onMount(() => {
     (async () => {
@@ -499,7 +513,7 @@
         itemKey="id"
       >
         {#snippet renderItem(/** @type {ExternalAsset} */ asset)}
-          {@const { id, previewURL, description, kind: _kind } = asset}
+          {const { id, previewURL, description, kind: _kind } = $derived(asset)}
           <SimpleImageGridItem
             value={id}
             ariaLabel={description}

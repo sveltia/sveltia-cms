@@ -279,6 +279,66 @@ describe('changeFieldType()', () => {
     });
   });
 
+  test('removes the `fields` option when changing to or from an Image field', () => {
+    const image = { name: 'a', widget: 'image', fields: ['src', 'alt'] };
+    const object = { name: 'b', widget: 'object', fields: [{ name: 'c' }] };
+
+    changeFieldType(image, 'list');
+    expect(image).toEqual({ name: 'a', widget: 'list' });
+
+    changeFieldType(object, 'image');
+    expect(object).not.toHaveProperty('fields');
+  });
+
+  test('removes the properties of an SEO field, but keeps its fields', () => {
+    const creator = { name: 'creator', widget: 'string' };
+    const include = { include: 'social' };
+
+    const seo = {
+      name: 'a',
+      widget: 'seo',
+      fields: ['title', { name: 'noindex' }, creator, include],
+    };
+
+    changeFieldType(seo, 'seo');
+    expect(seo.fields).toHaveLength(4);
+    changeFieldType(seo, 'object');
+    expect(seo).toEqual({ name: 'a', widget: 'object', fields: [creator, include] });
+
+    // An Image field only has properties
+    const other = { name: 'a', widget: 'seo', fields: ['title', creator] };
+
+    changeFieldType(other, 'image');
+    expect(other).not.toHaveProperty('fields');
+
+    const plain = { name: 'a', widget: 'seo', fields: ['title'] };
+
+    changeFieldType(plain, 'list');
+    expect(plain).not.toHaveProperty('fields');
+  });
+
+  test('keeps the subfields in an SEO field', () => {
+    const object = { name: 'a', widget: 'object', fields: [{ name: 'title' }, { include: 'b' }] };
+
+    changeFieldType(object, 'seo');
+    // A field without a type would be taken for a property
+    expect(object).toEqual({
+      name: 'a',
+      widget: 'seo',
+      fields: [{ name: 'title', widget: 'string' }, { include: 'b' }],
+    });
+
+    const list = { name: 'a', widget: 'list', field: { name: 'b' } };
+
+    changeFieldType(list, 'seo');
+    expect(list).toHaveProperty('fields', [{ name: 'b', widget: 'string' }]);
+
+    const empty = { name: 'a', widget: 'object', fields: [] };
+
+    changeFieldType(empty, 'seo');
+    expect(empty).not.toHaveProperty('fields');
+  });
+
   test('turns the single subfield of a List field into a subfield of an Object field', () => {
     const sub = { name: 'b' };
     const item = { name: 'a', widget: 'list', field: sub };

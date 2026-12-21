@@ -93,7 +93,7 @@
 
 <style>
   .count {
-    font-size: var(--sui-font-size-small);
+    font-size: var(--sui-font-size-sm);
     opacity: 0.8;
     white-space: nowrap;
   }

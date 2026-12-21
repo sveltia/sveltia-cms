@@ -107,4 +107,50 @@ describe('AddFieldDialog', () => {
       .poll(() => props.onAdd)
       .toHaveBeenCalledExactlyOnceWith({ name: 'hero', label: '', type: 'string' });
   });
+
+  test('offers the fieldsets that can be included', async () => {
+    const props = $state({
+      open: true,
+      isType: false,
+      siblings: [],
+      fieldsets: ['seo', 'link'],
+      onAdd: vi.fn(),
+      onInclude: vi.fn(),
+    });
+
+    await render(AddFieldDialog, props);
+
+    const dialog = page.getByRole('dialog', { name: 'Add Field' });
+    const name = dialog.getByRole('textbox', { name: 'Name' });
+
+    await expect.element(dialog.getByRole('radio', { name: 'New Field' })).toBeChecked();
+    await expect.element(name).toBeVisible();
+    await dialog.getByRole('radio', { name: 'Fieldset' }).click();
+    await expect.element(name).not.toBeInTheDocument();
+
+    const select = dialog.getByRole('combobox', { name: 'Fieldset' });
+
+    await expect.element(select).toHaveTextContent('seo');
+    await select.click();
+    await page.getByRole('option', { name: 'link' }).click();
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect.poll(() => props.onInclude).toHaveBeenCalledExactlyOnceWith('link');
+    expect(props.onAdd).not.toHaveBeenCalled();
+    await expect.element(dialog).not.toBeInTheDocument();
+
+    // Opening it again starts afresh
+    props.isType = true;
+    props.open = true;
+
+    const typeDialog = page.getByRole('dialog', { name: 'Add Variable Type' });
+
+    await expect
+      .element(typeDialog.getByRole('radio', { name: 'New Variable Type' }))
+      .toBeChecked();
+    await typeDialog.getByRole('radio', { name: 'Fieldset' }).click();
+    await expect.element(select).not.toBeInTheDocument();
+    await expect
+      .element(typeDialog.getByRole('combobox', { name: 'Fieldset' }))
+      .toHaveTextContent('seo');
+  });
 });

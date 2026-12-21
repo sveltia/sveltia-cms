@@ -66,15 +66,15 @@
     align-items: center;
     width: var(--size);
     height: var(--size);
-    background-color: var(--sui-info-background-color);
-    color: var(--sui-info-foreground-color);
+    background-color: var(--sui-color-info-background);
+    color: var(--sui-color-info-text);
     font-size: calc(var(--size) * 0.42);
     font-weight: var(--sui-font-weight-bold);
     line-height: 1;
 
     &.neutral {
-      background-color: var(--sui-secondary-background-color);
-      color: var(--sui-secondary-foreground-color);
+      background-color: var(--sui-color-background-secondary);
+      color: var(--sui-color-text-secondary);
     }
   }
 </style>

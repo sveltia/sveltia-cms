@@ -1,6 +1,12 @@
 import { loadModule } from '$lib/services/app/dependencies';
 import { RASTER_IMAGE_CONVERSION_FORMATS } from '$lib/services/utils/media/image';
 
+/**
+ * Options for the jSquash library to encode a lossless image. The quality is the effort in this
+ * case, and along with the fastest method, a 4K screenshot takes 0.2 seconds on the main thread
+ * rather than 5, while the file is still smaller than PNG.
+ */
+const LOSSLESS_OPTIONS = { lossless: 1, quality: 75, method: 0 };
 /** @type {Record<string, boolean>} */
 const encodingSupportMap = {};
 
@@ -55,7 +61,10 @@ const hasTransparency = (canvas) => {
  * @param {OffscreenCanvas} canvas Canvas to be exported.
  * @param {object} [options] Options.
  * @param {string} [options.format] Format, like `webp`.
- * @param {number} [options.quality] Image quality between 0 and 100.
+ * @param {number} [options.quality] Image quality between 0 and 100. Ignored if `lossless` is set.
+ * @param {boolean} [options.lossless] Whether to keep every pixel as is in a WebP image, which also
+ * makes a flat image like a QR code smaller. Browsers do so with the highest quality, while the
+ * library has an option for it.
  * @param {boolean} [options.nativeOnly] Whether to use JPEG, or PNG for an image with transparency,
  * rather than load an encoder for a format the browser can’t encode. Encoding with the library
  * takes a while on the main thread, which is fine for a file the user is uploading, but not for
@@ -65,8 +74,9 @@ const hasTransparency = (canvas) => {
  */
 export const exportCanvasAsBlob = async (
   canvas,
-  { format = 'webp', quality = 85, nativeOnly = false } = {},
+  { format = 'webp', quality: lossyQuality = 85, lossless = false, nativeOnly = false } = {},
 ) => {
+  const quality = lossless ? 100 : lossyQuality;
   const type = `image/${format}`;
   const supported = await checkIfEncodingIsSupported(format);
 
@@ -85,7 +95,7 @@ export const exportCanvasAsBlob = async (
     try {
       /** @type {import('@jsquash/webp').encode} */
       const encode = (await loadModule(`@jsquash/${format}`, 'encode.js?module')).default;
-      const buffer = await encode(imageData, { quality });
+      const buffer = await encode(imageData, lossless ? LOSSLESS_OPTIONS : { quality });
 
       return new Blob([buffer], { type });
     } catch {
@@ -94,4 +104,27 @@ export const exportCanvasAsBlob = async (
   }
 
   return canvas.convertToBlob({ type, quality: quality / 100 });
+};
+
+/**
+ * Export Canvas data as an image blob, like {@link exportCanvasAsBlob}, but only in the given
+ * format. A browser falls back to PNG for a format it can’t encode, like WebP in Safari, which
+ * takes a library that may fail to load.
+ * @param {OffscreenCanvas} canvas Canvas to be exported.
+ * @param {object} options Options.
+ * @param {string} options.format Format, like `webp`.
+ * @param {number} [options.quality] Image quality between 0 and 100. Ignored if `lossless` is set.
+ * @param {boolean} [options.lossless] Whether to keep every pixel as is in a WebP image.
+ * @returns {Promise<Blob>} Image blob.
+ * @throws {Error} If the image can’t be encoded in the format.
+ */
+export const exportCanvasAsFormat = async (canvas, options) => {
+  const { format } = options;
+  const blob = await exportCanvasAsBlob(canvas, options);
+
+  if (blob.type !== `image/${format}`) {
+    throw new Error(`Failed to encode the image as ${format}`);
+  }
+
+  return blob;
 };

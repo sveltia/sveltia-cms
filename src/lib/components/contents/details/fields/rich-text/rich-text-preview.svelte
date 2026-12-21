@@ -18,13 +18,15 @@
   import { onMount, tick } from 'svelte';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
+  import MathStyles from '$lib/components/contents/details/fields/rich-text/math-styles.svelte';
   import { waitForAssetURL } from '$lib/services/api/asset-proxy';
   import { createGetAsset } from '$lib/services/api/preview-data';
   import { createReactRoot, loadReactDom, reactDomLoaded } from '$lib/services/api/react-dom';
   import { getRichTextMediaURL } from '$lib/services/assets/media-field';
   import { cmsConfig } from '$lib/services/config';
-  import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
+  import { getEntryDraftContext, latestDraft } from '$lib/services/contents/draft/state.svelte';
   import { getValueFormat } from '$lib/services/contents/fields/rich-text';
+  import { hasMathOption } from '$lib/services/contents/fields/rich-text/math';
   import { getEditorComponentDefs } from '$lib/services/contents/fields/rich-text/options';
   import {
     getFencedCodeLanguages,
@@ -43,6 +45,7 @@
   } from '$lib/services/contents/fields/rich-text/previews/media-urls';
   import { removeScriptURLs } from '$lib/services/contents/fields/rich-text/previews/script-urls';
   import { sanitizeRichTextHTML } from '$lib/services/contents/fields/rich-text/sanitize';
+  import { getFieldSyntax } from '$lib/services/contents/fields/rich-text/syntax';
 
   /**
    * @import { ReactElement } from 'react';
@@ -100,7 +103,7 @@
   let blockItems = new Map();
 
   /** @type {FieldPreviewProps & Props} */
-  let { locale, typedKeyPath, fieldConfig, currentValue } = $props();
+  let { locale, keyPath, typedKeyPath, fieldConfig, currentValue } = $props();
 
   /** @type {HTMLElement | undefined} */
   let container = $state();
@@ -124,10 +127,26 @@
   const entry = $derived(entryDraft?.current?.originalEntry);
   const collectionName = $derived(entryDraft?.current?.collectionName ?? '');
   const fileName = $derived(entryDraft?.current?.fileName);
-  const { sanitize_preview: doSanitize = defaultConfig.sanitize_preview ?? true } =
-    $derived(fieldConfig);
+  /**
+   * Draft open when the preview is created, which the value comes from. A preview rendered with
+   * `CMS.renderRichText()` keeps its value after the entry has been closed or replaced, unless the
+   * developer removes it.
+   */
+  const initialDraft = entryDraft ? entryDraft.current : latestDraft.current;
+  /**
+   * Whether to sanitize the HTML. It always is if the entry was opened with values given in the
+   * URL, which anyone can craft: `sanitizeDynamicValue()` has escaped the tags in them, but an edit
+   * in the rich text editor could still turn some text into a tag.
+   */
+  const doSanitize = $derived(
+    !!initialDraft?.prefilled ||
+      !!entryDraft?.current?.prefilled ||
+      (fieldConfig.sanitize_preview ?? defaultConfig.sanitize_preview ?? true),
+  );
   const format = $derived(getValueFormat(fieldConfig));
   const isHTML = $derived(format === 'html');
+  const syntax = $derived(getFieldSyntax({ fieldConfig, keyPath, draft: entryDraft?.current }));
+  const math = $derived(hasMathOption(fieldConfig));
   const componentDefs = $derived(getEditorComponentDefs(fieldConfig));
   const componentNames = $derived(componentDefs.map(({ id }) => id));
   /**
@@ -160,7 +179,13 @@
       markdown: string,
       previewMap: newMap,
       assetMap,
-    } = buildMarkdownWithPreviews(currentValue, componentDefs, previewMap, getAsset, format);
+    } = buildMarkdownWithPreviews(currentValue, componentDefs, {
+      previousPreviewMap: previewMap,
+      getAsset,
+      format,
+      syntax,
+      math,
+    });
 
     previewMap = newMap;
     newPreviewAssets = assetMap;
@@ -472,6 +497,10 @@
 </script>
 
 <div role="none" data-rich-text-preview bind:this={container}>
+  <!-- Styles are only needed with an equation, whose placeholder has such a key -->
+  {#if markdown.includes('data-component-key="math-')}
+    <MathStyles trigger={markdown} />
+  {/if}
   {#if observerReady && markdown}
     {#each keyedBlocks as { key, block } (key)}
       {@html parseMarkdown(block)}
@@ -489,6 +518,7 @@
       :is(video, img) {
         max-width: 100%;
         max-height: 100%;
+        object-fit: contain;
       }
 
       :is(a:has(img)) {
@@ -500,7 +530,7 @@
       }
 
       pre.shiki {
-        background-color: var(--sui-code-background-color) !important;
+        background-color: var(--sui-color-background-code) !important;
       }
     }
   }

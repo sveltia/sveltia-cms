@@ -8,7 +8,6 @@ import { cmsConfig } from '$lib/services/config';
  * RichTextEditorComponentName,
  * RichTextEditorMode,
  * RichTextField,
- * RichTextValueFormat,
  * } from '$lib/types/public';
  */
 
@@ -127,19 +126,26 @@ export const BUTTON_COMPONENTS = ['code-block', 'table', 'hr'];
 
 /**
  * Built-in editor component names enabled by default. `code-block` is a button in Sveltia CMS, but
- * it’s included here for consistency with the Netlify/Decap CMS API. The `table` and `hr`
- * components, also buttons, are left out: they have to be enabled with the `editor_components`
- * option.
+ * it’s included here for consistency with the Netlify/Decap CMS API. The `table`, `hr` and `more`
+ * components are left out: they have to be enabled with the `editor_components` option.
  * @type {RichTextEditorComponentName[]}
  */
 export const BUILTIN_COMPONENTS = ['code-block', 'image'];
 
 /**
+ * Names of the buttons and built-in editor components that can be moved into a custom toolbar menu,
+ * in addition to custom components. The other buttons format a whole block and stay where they are,
+ * and so does `code-block`, which is one of them.
+ * @type {string[]}
+ */
+export const TOOLBAR_MENU_ITEMS = [...INLINE_BUTTONS, 'math', 'image', 'table', 'hr', 'more'];
+
+/**
  * Get the format of the given field’s value, falling back to the `field_defaults.richtext` option.
- * Only the RichText field type supports the `format` option, as the Markdown field type, its alias,
- * always holds Markdown.
+ * MDX counts as Markdown; use `getFieldSyntax()` to tell them apart. Only the RichText field type
+ * supports the `format` option, as the Markdown field type, its alias, always holds Markdown.
  * @param {MarkdownField | RichTextField} fieldConfig Field configuration.
- * @returns {RichTextValueFormat} Format.
+ * @returns {'markdown' | 'html'} Format.
  */
 export const getValueFormat = (fieldConfig) => {
   if (fieldConfig.widget !== 'richtext') {

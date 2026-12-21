@@ -294,7 +294,7 @@
       </Alert>
     {/if}
     {#if entryDraft.current && pane.current}
-      {@const { locale } = pane.current}
+      {const { locale } = $derived(pane.current)}
       <!-- A rich text editor component, mounted outside the component tree, reads the locale from
         `data-locale` through the DOM, like in the entry editor’s pane -->
       <div role="none" id="{componentId}-body" class="fields" data-locale={locale}>
@@ -362,8 +362,8 @@
 
   .hint {
     margin: 0;
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
   }
 
   .fields {

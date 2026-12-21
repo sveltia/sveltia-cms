@@ -41,7 +41,7 @@
       <!-- eslint-disable-next-line svelte/no-useless-mustaches -->
       {' / '}
     {/if}
-    <span role="none" class="count" class:invalid>{count}</span>
+    <span role="none" class={['count', { invalid }]}>{count}</span>
     {#if hasMax}
       <!-- eslint-disable-next-line svelte/no-useless-mustaches -->
       {' / '}
@@ -53,19 +53,19 @@
 <style>
   .wrapper {
     flex: none;
-    color: var(--sui-tertiary-foreground-color) !important;
-    font-size: var(--sui-font-size-small);
-    line-height: var(--sui-line-height-compact);
+    color: var(--sui-color-text-tertiary) !important;
+    font-size: var(--sui-font-size-sm);
+    line-height: var(--sui-line-height-normal);
     text-align: end;
   }
 
   .count {
     &.invalid {
-      color: var(--sui-error-foreground-color);
+      color: var(--sui-color-error-text);
     }
 
     &:not(.invalid) {
-      color: var(--sui-success-foreground-color);
+      color: var(--sui-color-success-text);
     }
   }
 </style>

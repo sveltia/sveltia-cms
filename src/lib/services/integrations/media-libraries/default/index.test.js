@@ -712,6 +712,21 @@ describe('integrations/media-libraries/default', () => {
         expect(result.type).toBe('image/webp');
       });
 
+      it('should fit the image as configured', async () => {
+        const { transformImage } = await import('$lib/services/utils/media/image/transform');
+        const file = new File([HEIC_HEADER], 'IMG_0001.HEIC', { type: 'image/heic' });
+        const size = /** @type {const} */ ({ width: 1600, height: 900, fit: 'cover' });
+        const onCrop = vi.fn();
+
+        await transformFile(file, { raster_image: size }, onCrop);
+        expect(vi.mocked(transformImage)).toHaveBeenCalledWith(file, {
+          format: 'webp',
+          quality: 85,
+          ...size,
+          onCrop,
+        });
+      });
+
       it('should convert a HEIC image with a `.jpg` extension, detected by its content', async () => {
         const { transformImage } = await import('$lib/services/utils/media/image/transform');
         // A photo that was renamed rather than converted declares `image/jpeg`

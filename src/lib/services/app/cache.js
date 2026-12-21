@@ -1,5 +1,6 @@
 import { IndexedDB, LocalStorage } from '@sveltia/utils/storage';
 
+import { syncServiceWorker } from '$lib/services/app/service-worker/registration';
 import { backend } from '$lib/services/backends';
 import {
   getBackupDatabaseName,
@@ -133,11 +134,15 @@ const clearLocalStorage = async () => {
 /**
  * Delete all the data the CMS keeps in the browser: the IndexedDB databases holding cached files,
  * asset thumbnails, draft backups and UI settings, the local storage entries holding the user’s
- * sign-in state and preferences, and the files stored by the `test-repo` backend.
+ * sign-in state and preferences, the files stored by the `test-repo` backend, and the service
+ * worker with the files it keeps.
  * @returns {Promise<void>}
  */
 export const eraseAllData = async () => {
   const names = await getDatabaseNames();
+
+  // Before the local storage is cleared, which tells the service worker to remove
+  await syncServiceWorker(undefined);
 
   // None of these reject, so they can all run at once
   await Promise.all([

@@ -1,6 +1,8 @@
 /**
+ * @import { findSyntaxTokens } from '@sveltia/ui';
  * @import { ComponentType } from 'react';
  * @import { Component } from 'svelte';
+ * @import { ImageEdit } from '$lib/services/assets/image-editor/geometry';
  * @import {
  * AiApiType,
  * AiModelConfig,
@@ -26,15 +28,24 @@
  * FrontMatterFormat,
  * GitBackendName,
  * I18nFileStructure,
+ * ImageFit,
+ * ImagePropertyName,
+ * ImagePropertyOptions,
  * InlineEditorComponentDefinition,
+ * JsxComponentOptions,
+ * TagComponentOptions,
+ * ListFieldWithSubFields,
  * LocaleCode,
  * MediaField,
+ * ObjectFieldWithSubFields,
  * RasterImageFormat,
  * RawEntryContent,
  * RelationField,
  * S3MediaLibrary,
  * SelectField,
  * SelectFieldValue,
+ * SeoPropertyName,
+ * SeoPropertyOptions,
  * ViewComparisonOptions,
  * } from './public';
  */
@@ -125,6 +136,20 @@
  * @property {string} [defaultTranslationService] Default translation service ID, e.g. `google`.
  * @property {string} [defaultTranslationModel] ID of the model of the default translation service
  * if it’s an AI service, e.g. `claude-haiku-5-5`. Default: the service’s default model.
+ * @property {string} [defaultVisionService] ID of the AI service used to describe images, e.g.
+ * `anthropic`. Default: the first one the user has an API key for.
+ * @property {string} [defaultVisionModel] ID of the model used to describe images.
+ * @property {string} [defaultSeoService] ID of the AI service used to write the title and
+ * description of an SEO field, e.g. `anthropic`. Default: the first one the user has an API key
+ * for.
+ * @property {string} [defaultSeoModel] ID of the model used to write them.
+ * @property {string} [defaultAssistantService] ID of the AI service the AI Assistant chats with,
+ * e.g. `anthropic`. Default: the first one the user has an API key for.
+ * @property {string} [defaultAssistantModel] ID of the model the AI Assistant chats with.
+ * @property {string} [defaultImageService] ID of the AI service last picked to generate an image,
+ * e.g. `openai`.
+ * @property {string} [defaultImageModel] ID of the model of that service, e.g.
+ * `gpt-image-2.6-flare`.
  * @property {boolean} [localGitCommits] Whether the local backend commits the saved changes to the
  * current branch of the local Git repository, like the `MODE=git` option of Netlify/Decap CMS’s
  * local proxy server. Default: `false`.
@@ -468,6 +493,10 @@
  * backends only, and only when the service exposes deployment or commit status information.
  * @property {(paths: string[]) => Promise<FileCommit[]>} [fetchFileCommits] Function to fetch
  * commit history for given file paths. Git backends only.
+ * @property {(sha: string, paths: string[]) => Promise<(string | undefined)[]>}
+ * [fetchFilesAtCommit] Function to read the text of the given files as they were at the given
+ * commit, in the same order as the paths. A file that didn’t exist then gives `undefined`. Git
+ * backends only.
  * @property {WorkflowBackendService} [workflow] Editorial Workflow implementation. Git backends
  * only, and only when the backend supports the feature.
  */
@@ -721,6 +750,7 @@
  * @property {string} sha Commit SHA hash.
  * @property {string} message Headline of the commit message: its first line. GitHub shortens a
  * long one with an ellipsis.
+ * @property {string} [body] Rest of the commit message after the headline, if any.
  * @property {string} authorName Author’s display name.
  * @property {string} [authorEmail] Author’s email address.
  * @property {string} [authorAvatarURL] Author’s avatar URL.
@@ -844,6 +874,13 @@
  */
 
 /**
+ * AI model that generates an image.
+ * @typedef {object} AiImageModel
+ * @property {string} id Model ID, e.g. `gpt-image-2.6-flare`.
+ * @property {string} name Model name.
+ */
+
+/**
  * AI service, such as a large language model provider: a built-in one, or a custom endpoint in the
  * `ai_providers` option.
  * @typedef {object} AiService
@@ -864,9 +901,26 @@
  * @property {string} [url] Default endpoint URL of the models.
  * @property {Record<string, string>} [requestHeaders] Additional headers sent with every request.
  * @property {AiModel[]} models Models.
- * @property {string} [defaultModel] ID of the model used for translation unless the user picks
- * another one. Default: the first model.
+ * @property {string} [defaultModel] ID of the model used to translate text and describe images
+ * unless the user picks another one. Default: the first model.
+ * @property {AiImageModel[]} [imageModels] Models that generate an image. Built-in services only.
  * @property {boolean} [custom] Whether the service is a custom endpoint.
+ */
+
+/**
+ * Image sent to an AI model.
+ * @typedef {object} AiImageInput
+ * @property {string} type Media type, e.g. `image/webp`.
+ * @property {string} data Base64-encoded content.
+ */
+
+/**
+ * Message of a conversation with an AI model.
+ * @typedef {object} AiMessage
+ * @property {'user' | 'assistant'} role Who wrote it: the user, or the model.
+ * @property {string} text Text.
+ * @property {AiImageInput[]} [images] Images the message is about. User messages only, and the
+ * model must accept images.
  */
 
 /**
@@ -876,11 +930,18 @@
  * @property {AiModel} model Model.
  * @property {string} apiKey API key, which can be empty for a service that takes none.
  * @property {string} systemPrompt System/instruction prompt.
- * @property {string} userMessage User message content.
+ * @property {string} [userMessage] User message content. Ignored if `messages` is given.
+ * @property {AiMessage[]} [messages] Whole conversation, from the oldest message to the newest,
+ * which is the user’s, instead of a single user message.
  * @property {AiReasoningEffort} [reasoning] Requested reasoning effort. The model gets the closest
  * level it accepts, if any. With `none`, a model that thinks but doesn’t take an effort has its
  * thinking turned off with the Messages API.
  * @property {boolean} [json] Whether to ask for a JSON response, where the API supports it.
+ * @property {AiImageInput} [image] Image the message is about. The model must accept images.
+ * Ignored if `messages` is given.
+ * @property {AbortSignal} [signal] Signal to cancel the request.
+ * @property {(text: string) => void} [onText] Function called with the text received so far each
+ * time more of it comes. If given, the response is streamed, where the service supports it.
  */
 
 /**
@@ -1300,8 +1361,16 @@
  * the same entry when the results are reordered.
  * @property {Entry} entry Entry that matched the search terms.
  * @property {number} points Points scored for the entry based on matches.
- * @property {InternalLocaleCode} [locale] First matching locale, if available.
- * @property {FieldKeyPath} [keyPath] First matching key path, if available.
+ * @property {EntrySearchMatch[]} matches Collections the entry is found in, which the result is
+ * shown with. Empty if nothing matches.
+ */
+
+/**
+ * Collection an entry is found in by a search.
+ * @typedef {object} EntrySearchMatch
+ * @property {InternalCollection} collection Collection.
+ * @property {InternalLocaleCode} [locale] First matching locale, if a field value matches.
+ * @property {FieldKeyPath} [keyPath] First matching key path, if a field value matches.
  */
 
 /**
@@ -1461,6 +1530,10 @@
  * file used specifically in Hugo.
  * @property {boolean} canPreview Whether the entry draft can show the preview pane.
  * @property {boolean} canShowSecondPane Whether the entry draft can show the second pane.
+ * @property {boolean} canUseAssistant Whether the AI Assistant panel is offered for the entry
+ * draft, as the `editor.assistant` option allows.
+ * @property {string[]} assistantInstructions Instructions for the AI Assistant in the
+ * `editor.assistant` option, from those for the whole site to the most specific ones.
  * @property {string} collectionName Collection name, or `_singletons` for a singleton file.
  * @property {InternalCollection} collection Collection details, or pseudo-collection for a
  * singleton file.
@@ -1507,6 +1580,9 @@
  * scrolled, so the user can look through the entry before deciding.
  * @property {PendingEntry[]} pendingEntries Entries created from a Relation field while editing
  * this entry, to be saved along with it.
+ * @property {boolean} [prefilled] Whether the entry was opened with values given in the URL, which
+ * anyone can craft, so its preview is always sanitized. It stays so once the entry is saved, as
+ * long as the editor is open.
  * @property {QuickAddHost} [quickAddHost] Entry the pending entries go along with, when this is
  * the draft of an entry being added with a quick-add dialog. Missing from any other draft, which
  * is its own host.
@@ -1558,20 +1634,21 @@
 /**
  * The values of an entry draft that a backup restores, see {@link EntryDraftBackup}.
  * @typedef {Pick<EntryDraftBackup, 'currentLocales' | 'currentSlugs' | 'currentPath' |
- * 'currentValues' | 'files' | 'assetMetadata'>} EntryDraftValues
+ * 'currentValues' | 'files' | 'assetMetadata' | 'prefilled'>} EntryDraftValues
  */
 
 /**
  * Entry draft backup, which is a subset of {@link EntryDraft} plus metadata.
  * @typedef {object} EntryDraftBackup
  * @property {Date} timestamp When the backup was created.
- * @property {string} cmsConfigVersion The SHA-1 hash of the CMS configuration file, which is used
- * to verify that the backup can be safely restored.
+ * @property {string} cmsConfigVersion The SHA-1 hash of the CMS configuration file, which tells
+ * whether the configuration has been changed since, so the backup may no longer fit it.
  * @property {string} collectionName Collection name.
  * @property {string} slug The `subPath` of an existing entry, which is unique in the collection
  * unlike its slug, or the file name for a collection file. The index file name for a new index
- * file, or an empty string for any other new entry. A backup taken before the `subPath` was used is
- * stored under the entry slug.
+ * file, or `?_draft=` followed by the draft ID for any other new entry. A backup taken before the
+ * `subPath` was used is stored under the entry slug, and one of a new entry taken before the draft
+ * ID was used under an empty string.
  * @property {LocaleStateMap} currentLocales Current locale state.
  * @property {LocaleSlugMap} currentSlugs Key is a locale code, value is the current slug.
  * @property {string} [currentPath] Folder the entry will be stored in, relative to the collection
@@ -1583,6 +1660,8 @@
  * @property {Record<string, EditableAssetMetadata>} [assetMetadata] Metadata edits made to the
  * saved assets the entry uses, keyed by asset path. Missing from a backup taken before they were
  * introduced.
+ * @property {boolean} [prefilled] Whether the entry was opened with values given in the URL. See
+ * {@link EntryDraft}.
  * @property {PendingEntry[]} [pendingEntries] Entries created from a Relation field, to be saved
  * along with the entry. Missing from a backup taken before they were introduced.
  * @property {Entry} [baseEntry] Existing entry the edits were made to, as it was when the draft was
@@ -1872,6 +1951,10 @@
  * asset in the target folder overwrites it. Otherwise the file is saved under a unique name.
  * @property {boolean} [clearMetadata] Whether to delete the metadata of the assets being replaced,
  * such as the credit of a stock photo, which is kept otherwise.
+ * @property {FileChange[]} [metadataChanges] Changes to the metadata files of the assets being
+ * replaced, to be committed along with the files.
+ * @property {ImageEdit} [imageEdit] What has been done to the image being replaced, if the file is
+ * an edited copy of it.
  */
 
 /**
@@ -1902,6 +1985,8 @@
  * @property {boolean} [unsaved] Whether the asset is unsaved.
  * @property {boolean} [replace] Whether the asset overwrites an existing asset with the same name
  * once the entry is saved. Unsaved files only.
+ * @property {AssetMetadata} [unsavedMetadata] Metadata to be saved along with the asset, e.g. the
+ * credit of a stock photo. Unsaved files only.
  * @property {UnpublishedAssetProps} [workflow] Editorial Workflow information. It’s only set while
  * the asset lives on a workflow branch, and removed once the entry has been published.
  */
@@ -1923,8 +2008,10 @@
 /**
  * Values of the asset metadata the user can edit.
  * @typedef {object} EditableAssetMetadata
- * @property {string} credit Attribution HTML, containing only text and links.
- * @property {Record<string, string>} alt Alternative text, keyed by locale.
+ * @property {string} [credit] Attribution HTML, containing only text and links. Left as it is if
+ * omitted.
+ * @property {Record<string, string>} [alt] Alternative text, keyed by locale. Left as it is if
+ * omitted.
  * @property {Record<string, string>} [description] Description, keyed by locale. Left as it is if
  * omitted.
  * @property {{ name: string, url: string }} [license] License name and URL. Left as it is if
@@ -1978,6 +2065,80 @@
  * @typedef {object} AssetFocalPoint
  * @property {number} x Horizontal position, from 0 to 100.
  * @property {number} y Vertical position, from 0 to 100.
+ */
+
+/**
+ * Internal options of a subfield holding a property of an image, added when an Image field with the
+ * `fields` option is expanded with `expandImageField()`.
+ * @typedef {object} ImagePropertyFieldProps
+ * @property {ImagePropertyName} _imageProperty Property the subfield holds.
+ * @property {string} _imageSrcName Name of the subfield holding the source of the same image.
+ */
+
+/**
+ * Subfield holding a property of an image.
+ * @typedef {Field & ImagePropertyFieldProps} ImagePropertyField
+ */
+
+/**
+ * Internal options of an expanded Image field.
+ * @typedef {object} ExpandedImageFieldProps
+ * @property {ImagePropertyField[]} fields Subfields, including the one holding the source.
+ * @property {(ImagePropertyName | ImagePropertyOptions)[]} _imageFields The `fields` option as
+ * given by the user, which the configuration parser checks.
+ */
+
+/**
+ * Image field with the `fields` option, expanded into an Object field, or a List field if it takes
+ * multiple images.
+ * @typedef {(ObjectFieldWithSubFields | ListFieldWithSubFields) & ExpandedImageFieldProps}
+ * ExpandedImageField
+ */
+
+/**
+ * Internal options of a subfield holding a property of an SEO field, added when the field is
+ * expanded with `expandSeoField()`.
+ * @typedef {object} SeoPropertyFieldProps
+ * @property {SeoPropertyName} _seoProperty Property the subfield holds.
+ * @property {SeoPropertyOptions['length']} [length] Recommended length.
+ * @property {SeoPropertyOptions['fallback']} [fallback] Fields the site falls back to.
+ * @property {boolean} [use_ai] Whether an AI model can write the text.
+ */
+
+/**
+ * Subfield holding a property of an SEO field.
+ * @typedef {Field & SeoPropertyFieldProps} SeoPropertyField
+ */
+
+/**
+ * Internal options of an expanded SEO field.
+ * @typedef {object} ExpandedSeoFieldProps
+ * @property {(SeoPropertyName | SeoPropertyOptions | Field)[]} _seoFields The `fields` option as
+ * given by the user, or its default value, which the configuration parser checks.
+ * @property {string} [site_name] Name of the site.
+ */
+
+/**
+ * SEO field, expanded into an Object field.
+ * @typedef {ObjectFieldWithSubFields & ExpandedSeoFieldProps} ExpandedSeoField
+ */
+
+/**
+ * Field group as kept on a collection, collection file or index file once its fields have been
+ * moved to the `fields` option, see `flattenFieldGroups()`.
+ * @typedef {object} FieldGroupInfo
+ * @property {string} name Group name.
+ * @property {string} label Group label, which is the name if the label isn’t given.
+ * @property {boolean} hidden Whether the group is hidden from the editor.
+ * @property {boolean} readonly Whether the fields of the group are read-only.
+ */
+
+/**
+ * Internal options of a field moved from a field group to the `fields` option.
+ * @typedef {object} FieldGroupMemberProps
+ * @property {string} [_fieldGroup] Name of the group the field belongs to.
+ * @property {boolean} [_fieldGroupHidden] Whether the group is hidden from the editor, which leaves
+ * the field out of the editor, the preview and validation.
  */
 
 /**
@@ -2142,6 +2303,8 @@
  * name/link and service name/link.
  * @property {AssetMetadataSource} [source] Stock asset service the `file` comes from.
  * @property {AssetMetadataLicense} [license] License of the stock asset.
+ * @property {AssetMetadata} [metadata] Metadata to save along with the `file`, in place of the
+ * credit, source and license, for the edited copy of an image in the entry draft.
  * @property {boolean} [replace] Whether to replace an existing file.
  */
 
@@ -2275,6 +2438,7 @@
  * percentage width of the first pane. It stays the same when the panes are swapped.
  * @property {SelectAssetsView} [selectAssetsView] View settings for the Select Assets dialog.
  * @property {string | null} [sidebarPanel] Active sidebar panel key, e.g. `validation`.
+ * @property {number} [sidebarWidth] Width of the sidebar in pixels, if the user has resized it.
  */
 
 /**
@@ -2320,6 +2484,11 @@
  */
 
 /**
+ * Piece of syntax, such as a tag or an expression, found in Markdown by `findSyntaxTokens()`.
+ * @typedef {ReturnType<typeof findSyntaxTokens>['tokens'][number]} SyntaxToken
+ */
+
+/**
  * Context for a field, which may change the behavior of the editor/preview.
  * @typedef {'rich-text-editor-component' | 'single-subfield-list-field'} FieldContext
  */
@@ -2351,6 +2520,8 @@
  * @property {boolean} [invalid] Whether to mark the field invalid.
  * @property {string} [placeholder] Default locale’s value to be shown as the placeholder of an
  * empty input in another locale. Only the String, Text and Number field editors show it.
+ * @property {boolean} [inline] Whether the control has to be compact, within a line of text or a
+ * table cell. Only the Number field editor uses it, to leave out its slider.
  */
 
 /**
@@ -2440,6 +2611,10 @@
  * defaults would rewrite the document just by opening the entry.
  * @property {Field['i18n']} [inheritedI18n] `i18n` option that applies to the fields without one of
  * their own, if they’re the subfields of a List or Object field.
+ * @property {(keyPath: FieldKeyPath) => void} [onUnconvertible] Function called with the key path
+ * of each value that can’t be converted to its field type, at any depth. With `fillDefaults`, the
+ * default value takes its place. Otherwise it’s removed, but for a scalar in a Boolean or Number
+ * field, which is left as it is.
  */
 
 /**
@@ -2455,7 +2630,7 @@
  * default value for a sub-field, injected to avoid a circular dependency between field-type
  * defaults and the centralized `populateDefaultValue` dispatcher.
  * @see https://decapcms.org/docs/dynamic-default-values/
- * @see https://sveltiacms.app/docs/ui/content-editor#dynamic-default-values
+ * @see https://sveltiacms.app/docs/ui/content-editor/links#dynamic-default-values
  */
 
 /**
@@ -2514,22 +2689,20 @@
  */
 
 /**
- * Supported image fit option.
- * @typedef {'scale-down' | 'contain'} ImageFitOption
- */
-
-/**
  * Image transformation options used internally.
  * @typedef {object} InternalImageTransformationOptions
  * @property {RasterImageFormat} [format] New image format. Default: original format.
  * @property {number} [quality] Image quality between 0 and 100. Default: 85.
  * @property {number} [width] Width. Default: original width.
  * @property {number} [height] Height. Default: original height.
- * @property {ImageFitOption} [fit] Fit option. Default: `scale-down`.
+ * @property {ImageFit} [fit] Fit option. Default: `scale-down`.
  * @property {boolean} [nativeOnly] Whether to use a format the browser encodes natively when it
  * can’t encode the given `format`, such as WebP in Safari, rather than load an encoder for it:
  * JPEG, or PNG for an image with transparency. For an image that’s only shown in the CMS, like a
  * thumbnail. Default: `false`.
+ * @property {(edit: ImageEdit) => void} [onCrop] Function called with the part of the image that’s
+ * been kept, if the `fit` option has cropped it. The part is larger than the image if it’s been
+ * padded instead.
  * @see https://developers.cloudflare.com/images/transform-images/transform-via-url/
  * @see https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types
  */
@@ -2575,6 +2748,8 @@
  * @property {CollectionFile} [collectionFile] File config to parse.
  * @property {string} [componentName] Name of the editor component.
  * @property {boolean} [isIndexFile] Whether the field is part of an index file.
+ * @property {boolean} [isFieldGroup] Whether the holder of the fields is a field group, which
+ * belongs to the collection, collection file or index file in the context.
  * @property {TypedFieldKeyPath} [typedKeyPath] Key path to the field being parsed.
  */
 
@@ -2622,6 +2797,17 @@
  */
 
 /**
+ * Function to change an entry rewritten along with the one being saved before its files are
+ * written, given the collection and the collection file, if any, the entry belongs to. It returns
+ * an updated copy, or the same entry if there’s nothing to change.
+ * @typedef {(
+ * entry: Entry,
+ * collection: InternalCollection,
+ * collectionFile?: InternalCollectionFile,
+ * ) => Promise<Entry>} SavingEntryUpdater
+ */
+
+/**
  * A Relation field that would no longer be valid once its references to the entries being deleted
  * are removed, e.g. a required field with nothing left selected, which is what stops the deletion.
  * @typedef {object} CascadeDeleteBlockerProps
@@ -2643,6 +2829,9 @@
  * @property {InternalCollection} collection Collection the field is resolved in.
  * @property {InternalCollectionFile} [collectionFile] Collection file, for file/singleton
  * collections.
+ * @property {boolean} isIndexFile Whether the entry is the collection’s special index file.
+ * @property {number[]} targetIndexes Indexes of the targets found in the field, among those looked
+ * up.
  * @property {InternalLocaleCode} locale Locale of the content holding the field.
  * @property {FieldKeyPath} keyPath Key path of the value holding the reference. For a multi-value
  * field, that of the item, e.g. `images.1`.
@@ -2755,11 +2944,35 @@
  */
 
 /**
+ * Syntax with the parts the CMS adds to it. `onInsertComponent` is public, so a syntax registered
+ * with `CMS.registerEditorSyntax()` can have it, while the other three are only for the built-in
+ * MDX syntax.
+ * @typedef {import('@sveltia/ui').TextEditorSyntax & {
+ * convertToMarkdown?: (markdown: string, excludedRanges?: [number, number][]) => string,
+ * convertImage?: (image: string) => string,
+ * moreTag?: string,
+ * onInsertComponent?: import('$lib/types/public').EditorSyntax['onInsertComponent'],
+ * }} CmsEditorSyntax
+ * Functions: `convertToMarkdown` converts a value with the syntax to Markdown for the preview, in
+ * place of the generic conversion; `convertImage` converts the Markdown or HTML of a built-in image
+ * component to the syntax; `moreTag` is how a new More Tag is written in a syntax without HTML
+ * comments, which is also only read as one there; `onInsertComponent` is called when a component is
+ * inserted from the toolbar, within the update that inserts it.
+ */
+
+/**
  * Editor component definition resolved with `getComponentDef()`. A pattern-based inline component
  * is converted to the shape of a field-based one without fields, with its own options kept in
- * `inlinePattern`.
- * @typedef {EditorComponentDefinition & { inlinePattern?: InlinePatternOptions }}
- * ResolvedEditorComponentDefinition
+ * `inlinePattern`. One written as a tag, with the `tag` option or the `jsx` shorthand, gets a
+ * `pattern`, `fromBlock` and `toBlock`, and its `tag` is always there, the `jsx` one resolved. The
+ * built-in More Tag component has `divider`, to be shown as a divider rather than with its fields.
+ * @typedef {EditorComponentDefinition & {
+ * inlinePattern?: InlinePatternOptions,
+ * jsx?: JsxComponentOptions,
+ * tag?: TagComponentOptions,
+ * divider?: boolean,
+ * writeWithSource?: (props: Record<string, any>, source: string) => string,
+ * }} ResolvedEditorComponentDefinition
  */
 
 /**

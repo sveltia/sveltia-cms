@@ -1,4 +1,5 @@
 import { callEventHooks } from '$lib/services/api/events';
+import { getAdditions } from '$lib/services/app/additions';
 import { getAssetBlob } from '$lib/services/assets/info';
 import {
   getAssetMetadataFile,
@@ -46,6 +47,7 @@ import { trackDeployingEntry } from '$lib/services/workflow/deploy';
 import { createUnpublishedEntryProps } from '$lib/services/workflow/entries';
 import { parseForkBranchName } from '$lib/services/workflow/forks';
 import { isEntryAlreadyPublished, openAuthoring } from '$lib/services/workflow/open-authoring';
+import { isTakenBack } from '$lib/services/workflow/schedule';
 import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/verify';
 
 /**
@@ -611,6 +613,9 @@ export const saveWorkflowChanges = async ({
 
   removeWorkflowAssetsAt(branch, new Set(replacedAssetChanges.map(({ path }) => path)));
   mergeWorkflowAssets(savedAssets);
+  // A publish scheduled with Sveltia CMS Additions is pinned to the commit it was checked at, so it
+  // follows the entry to the new one, once checked again. Not awaited, as the save is done
+  getAdditions()?.renewEntrySchedule(unpublishedEntry);
 
   return {
     commit: { ...commit, author: commitAuthor },
@@ -659,6 +664,33 @@ const reviewPullRequest = async (pullRequest, approved) => {
 };
 
 /**
+ * Cancel the publish scheduled for an entry that has just been taken back for more work, if any.
+ * Its commit stays the same, so Sveltia CMS Additions would still publish it. If the schedule can’t
+ * be canceled, the entry goes back to the stage it was in, so the two still agree.
+ * @param {UnpublishedEntry} entry Entry as it was.
+ * @param {WorkflowPullRequest} pullRequest Its pull request, with the new status.
+ * @returns {Promise<void>}
+ * @throws {Error} When the schedule can’t be canceled.
+ */
+const cancelScheduleOfMovedEntry = async (entry, pullRequest) => {
+  try {
+    await getAdditions()?.cancelEntrySchedule(entry, { required: true });
+  } catch (/** @type {any} */ ex) {
+    try {
+      const restored = await getWorkflowService().updateStatus(pullRequest, entry.workflow.status);
+
+      upsertUnpublishedEntry({ ...entry, workflow: { ...entry.workflow, pullRequest: restored } });
+    } catch (/** @type {any} */ restoreError) {
+      // Left in the new stage, with its schedule still shown
+      // eslint-disable-next-line no-console
+      console.error(restoreError);
+    }
+
+    throw ex;
+  }
+};
+
+/**
  * Change the Editorial Workflow status of the given unpublished entry, which updates the label and
  * the draft state on the corresponding pull request. Moving the entry from the drafting or review
  * stage to the ready stage also approves the pull request, and moving it back withdraws the
@@ -669,7 +701,8 @@ const reviewPullRequest = async (pullRequest, approved) => {
  */
 export const updateWorkflowStatus = async (entry, status) => {
   const workflow = getWorkflowService();
-  const { pullRequest } = entry.workflow;
+  const { pullRequest, status: prevStatus } = entry.workflow;
+  const editable = ['draft', 'pending_review'];
 
   // Update the store before the request so the UI reflects the new status right away, rather than
   // after the round trip to the backend. The change is rolled back if the request fails.
@@ -703,8 +736,10 @@ export const updateWorkflowStatus = async (entry, status) => {
 
   upsertUnpublishedEntry(updatedEntry);
 
-  const { status: prevStatus } = entry.workflow;
-  const editable = ['draft', 'pending_review'];
+  // Only once the entry has moved, so one that couldn’t be keeps its schedule
+  if (isTakenBack(prevStatus, status)) {
+    await cancelScheduleOfMovedEntry(entry, newPullRequest);
+  }
 
   // The approval is awaited, so a publish right after doesn’t race it to the merge
   if (status === 'pending_publish' && editable.includes(prevStatus)) {
@@ -772,6 +807,8 @@ const mergeWorkflowEntry = async (entry) => {
   }
 
   await workflow.publish(pullRequest);
+  // There’s nothing left to publish at a set time
+  getAdditions()?.cancelEntrySchedule(entry);
 
   // A removal also rewrote the entries referencing the deleted one and the rest of the selection it
   // was deleted with, so the store is brought up to date with those as well, or they would show the

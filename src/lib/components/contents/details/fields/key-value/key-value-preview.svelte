@@ -73,9 +73,9 @@
   th {
     padding-block: 4px;
     width: 50%;
-    color: var(--sui-tertiary-foreground-color);
-    background-color: var(--sui-tertiary-background-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-tertiary);
+    background-color: var(--sui-color-background-tertiary);
+    font-size: var(--sui-font-size-sm);
     font-weight: var(--sui-font-weight-normal);
     text-align: start;
   }

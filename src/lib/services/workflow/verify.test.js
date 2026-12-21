@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { getAssetFolder } from '$lib/services/assets/folders';
 import { assetMetadataFiles } from '$lib/services/assets/metadata';
-import { findEntriesByAssets } from '$lib/services/assets/references';
 import { allAssets } from '$lib/services/assets/state';
 import { allEntries, findEntryByPaths } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
@@ -14,6 +13,10 @@ import { planCascadeDelete } from '$lib/services/contents/entry/relations/cascad
 import { collectRenameTargets } from '$lib/services/contents/entry/relations/cascade/update';
 import { allUnpublishedEntries } from '$lib/services/workflow';
 import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
+import {
+  getDisplayedAssetPaths,
+  getPublishableAssetPaths,
+} from '$lib/services/workflow/publishable-assets';
 import {
   checkReviewedHead,
   findUnexpectedChanges,
@@ -54,7 +57,16 @@ vi.mock('$lib/services/backends/process', () => ({
   },
 }));
 vi.mock('$lib/services/assets/folders', () => ({ getAssetFolder: vi.fn() }));
-vi.mock('$lib/services/assets/references', () => ({ findEntriesByAssets: vi.fn() }));
+vi.mock('$lib/services/workflow/publishable-assets', () => ({
+  getDisplayedAssetPaths: vi.fn(),
+  getPublishableAssetPaths: vi.fn(),
+  /**
+   * Check whether the given file is an SVG image.
+   * @param {string} path File path.
+   * @returns {boolean} Result.
+   */
+  isSVG: (path) => path.endsWith('.svg'),
+}));
 vi.mock('$lib/services/assets/state', () => ({ allAssets: { current: [] } }));
 vi.mock('$lib/services/contents', () => ({
   allEntries: { current: [] },
@@ -161,13 +173,14 @@ const mockPublishedEntries = (entries) => {
 };
 
 /**
- * Make {@link findEntriesByAssets} find the given assets in the entries searched, as if they were
+ * Make {@link getPublishableAssetPaths} find the given assets in the entries, as if they were
  * used in a media field or a Markdown body.
  * @param {string[]} paths Asset paths.
  */
 const mockUsedAssets = (paths) => {
-  vi.mocked(findEntriesByAssets).mockImplementation((targets, { entries = [] } = {}) =>
-    targets.map(({ asset }) => (paths.includes(/** @type {any} */ (asset).path) ? entries : [])),
+  vi.mocked(getPublishableAssetPaths).mockImplementation(
+    async (_entry, _companions, changedPaths) =>
+      new Set(changedPaths.filter((path) => paths.includes(path))),
   );
 };
 
@@ -220,8 +233,10 @@ describe('workflow/verify', () => {
       ]);
 
       // Looked up in one pass over the entry
-      expect(findEntriesByAssets).toHaveBeenCalledOnce();
-      expect(findEntriesByAssets).toHaveBeenCalledWith(
+      expect(getPublishableAssetPaths).toHaveBeenCalledOnce();
+      expect(getPublishableAssetPaths).toHaveBeenCalledWith(
+        entry,
+        [],
         [
           'static/image.png',
           'static/replaced.png',
@@ -229,8 +244,7 @@ describe('workflow/verify', () => {
           'static/evil.js',
           'static/index.html',
           'static/logo.svg',
-        ].map((path) => ({ asset: { path } })),
-        { entries: [entry] },
+        ],
       );
     });
 
@@ -247,18 +261,18 @@ describe('workflow/verify', () => {
           { path: 'static/avatar.png', status: 'added', mode },
         ]),
       ).toEqual([]);
-      expect(findEntriesByAssets).toHaveBeenCalledWith([{ asset: { path: 'static/avatar.png' } }], {
-        entries: [entry, companion],
-      });
+      expect(getPublishableAssetPaths).toHaveBeenCalledWith(entry, entry.workflow.companions, [
+        'static/avatar.png',
+      ]);
     });
 
-    test('looks no asset up when the pull request adds or changes none', async () => {
+    test('passes no asset when the pull request adds or changes none', async () => {
       expect(
         await findUnexpectedChanges(createEntry(), [
           { path: 'content/posts/hello.md', status: 'modified', mode },
         ]),
       ).toEqual([]);
-      expect(findEntriesByAssets).not.toHaveBeenCalled();
+      expect(getPublishableAssetPaths).toHaveBeenCalledWith(expect.anything(), [], []);
     });
 
     test('flags any file in the folder the CMS is served from, even as an asset', async () => {
@@ -389,7 +403,7 @@ describe('workflow/verify', () => {
         collectionName: 'posts',
         fileName: undefined,
       });
-      expect(findEntriesByAssets).not.toHaveBeenCalled();
+      expect(getPublishableAssetPaths).not.toHaveBeenCalled();
     });
 
     test('allows the assets stored with a moved entry to move along, as they are', async () => {
@@ -1254,6 +1268,72 @@ describe('workflow/verify', () => {
       expect(error.cause).toEqual({ reason: 'other_changes', paths: ['src/app.js'] });
       expect(fetchUnchangedPaths).toHaveBeenCalledWith({ headSHA: 'abc', paths: ['src/app.js'] });
     });
+
+    test('refuses SVG images the entry displays for a reason of their own', async () => {
+      const files = [
+        ...state.files,
+        { path: 'static/logo.svg', status: 'added', mode: '100644' },
+        { path: '.sveltia/media/static/logo.svg.json', status: 'added', mode: '100644' },
+      ];
+
+      vi.mocked(getDisplayedAssetPaths).mockResolvedValueOnce(new Set(['static/logo.svg']));
+
+      expect((await getError(createEntry(), { ...state, files })).cause).toEqual({
+        reason: 'svg_images',
+        paths: ['static/logo.svg', '.sveltia/media/static/logo.svg.json'],
+      });
+      // A metadata file stands for its asset, which is looked up once
+      expect(getDisplayedAssetPaths).toHaveBeenCalledWith(
+        expect.anything(),
+        [],
+        ['static/logo.svg'],
+      );
+
+      // One the entry doesn’t display, or anything else, needs a developer
+      vi.mocked(getDisplayedAssetPaths).mockResolvedValueOnce(new Set());
+
+      expect((await getError(createEntry(), { ...state, files })).cause.reason).toBe(
+        'other_changes',
+      );
+    });
+
+    test.each([
+      ['along with other changes', [{ path: 'src/app.js', status: 'added', mode: '100644' }]],
+      ['as a symbolic link', [{ path: 'static/logo.svg', status: 'added', mode: '120000' }]],
+      ['in the folder the CMS is served from', [{ path: 'admin/logo.svg', status: 'added' }]],
+      ['when one is removed', [{ path: 'static/logo.svg', status: 'removed' }]],
+      [
+        'outside the media folders',
+        [{ path: 'src/icons/logo.svg', status: 'added', mode: '100644' }],
+      ],
+      [
+        'when its metadata file is a symbolic link',
+        [{ path: '.sveltia/media/static/icon.svg.json', status: 'added', mode: '120000' }],
+      ],
+      [
+        'when only its metadata changes',
+        [{ path: '.sveltia/media/static/logo.svg.json', status: 'modified', mode: '100644' }],
+      ],
+    ])(
+      'gives the SVG reason only when allowing SVG images would help: not %s',
+      async (_label, extraFiles) => {
+        // As if the entry displayed every file, so only the changes themselves tell
+        vi.mocked(getDisplayedAssetPaths).mockImplementationOnce(
+          async (_e, _c, paths) => new Set(paths),
+        );
+
+        const error = await getError(createEntry(), {
+          ...state,
+          files: [
+            ...state.files,
+            { path: 'static/icon.svg', status: 'added', mode: '100644' },
+            ...extraFiles.map((file) => ({ mode: '100644', ...file })),
+          ],
+        });
+
+        expect(error.cause.reason).toBe('other_changes');
+      },
+    );
 
     test('lets through a change the configured branch already has', async () => {
       // The reference rewrite every pull request of a selection deleted at once carries, once the

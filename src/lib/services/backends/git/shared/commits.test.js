@@ -11,6 +11,7 @@ import {
   dedupeFileCommits,
   fetchPerPathCommits,
   formatPersonTrailer,
+  getCommitBody,
   hasSkipCIMarker,
   isDeployingCommit,
   signOffCommitMessage,
@@ -1171,5 +1172,70 @@ describe('fetchPerPathCommits()', () => {
     expect(fetchHistory).toHaveBeenCalledTimes(paths.length);
     expect(probe.max).toBe(MAX_CONCURRENT_REQUESTS);
     expect(result).toHaveLength(paths.length);
+  });
+});
+
+describe('getCommitBody()', () => {
+  it('returns nothing for a missing or empty message', () => {
+    expect(getCommitBody(undefined)).toBeUndefined();
+    expect(getCommitBody('')).toBeUndefined();
+    expect(getCommitBody('\n\n')).toBeUndefined();
+  });
+
+  it('keeps the lines that follow the headline without a blank line', () => {
+    expect(getCommitBody('Line 1\nLine 2\n\nBody')).toBe('Line 2\n\nBody');
+  });
+
+  it('returns nothing for a message with only a headline', () => {
+    expect(getCommitBody('Update Post “hello”')).toBeUndefined();
+    expect(getCommitBody('Update Post “hello”\n')).toBeUndefined();
+  });
+
+  it('keeps every paragraph of the body', () => {
+    expect(getCommitBody('Update\n\nFix the typos.\nAnd more.\n\nAdd a summary.\n')).toBe(
+      'Fix the typos.\nAnd more.\n\nAdd a summary.',
+    );
+  });
+
+  it('joins paragraphs separated by several blank lines with one', () => {
+    expect(getCommitBody('Update\n\n\n\nFix the typos.\n\n\nAdd a summary.')).toBe(
+      'Fix the typos.\n\nAdd a summary.',
+    );
+  });
+
+  it('strips the trailers that end the message', () => {
+    expect(
+      getCommitBody(
+        'Update\n\nFix the typos.\n\n' +
+          'Co-authored-by: Ada <ada@example.com>\nSigned-off-by: Bea <bea@example.com>\n',
+      ),
+    ).toBe('Fix the typos.');
+  });
+
+  it('returns nothing when the body only holds trailers', () => {
+    expect(getCommitBody('Update\n\nCo-authored-by: Ada <ada@example.com>')).toBeUndefined();
+  });
+
+  it('keeps a last paragraph that isn’t made of trailers only', () => {
+    expect(getCommitBody('Update\n\nCo-authored-by: Ada <ada@example.com>\nand others')).toBe(
+      'Co-authored-by: Ada <ada@example.com>\nand others',
+    );
+    // No space after the colon
+    expect(getCommitBody('Update\n\nSee:https://example.com/')).toBe('See:https://example.com/');
+  });
+
+  it('keeps a paragraph of trailers that isn’t the last one', () => {
+    expect(getCommitBody('Update\n\nFixes: #1\n\nFix the typos.')).toBe(
+      'Fixes: #1\n\nFix the typos.',
+    );
+  });
+
+  it('normalizes CRLF and CR line breaks', () => {
+    expect(
+      getCommitBody(
+        'Update\r\n\r\nFix the typos.\r\nAnd more.\r\n\r\nSigned-off-by: Bea <bea@example.com>\r\n',
+      ),
+    ).toBe('Fix the typos.\nAnd more.');
+    expect(getCommitBody('Update\r\rFix the typos.')).toBe('Fix the typos.');
   });
 });

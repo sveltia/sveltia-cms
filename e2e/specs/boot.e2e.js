@@ -107,6 +107,43 @@ test.describe('with the Git Gateway backend', () => {
   });
 });
 
+test.describe('with top-level keys holding YAML anchors', () => {
+  test.use({
+    config: `
+backend: { name: test-repo }
+media_folder: static/images
+x-fields:
+  title: &title { name: title, label: Title }
+_body: &body { name: body, label: Body, widget: text }
+my_fields: []
+collections:
+  - name: posts
+    label: Posts
+    folder: content/posts
+    fields: [*title, *body]
+`,
+  });
+
+  test('only warns about a key without the prefix', async ({ cms, page }) => {
+    /** @type {string[]} */
+    const warnings = [];
+
+    page.on('console', (message) => {
+      if (message.type() === 'warning') {
+        warnings.push(message.text());
+      }
+    });
+
+    await cms.open();
+    await cms.signIn();
+    await expect(page.getByRole('main', { name: /Posts.*Collection/ })).toBeVisible();
+
+    expect(warnings.filter((warning) => warning.includes('is not defined'))).toEqual([
+      expect.stringContaining('`\u2068my_fields\u2069` option is not defined'),
+    ]);
+  });
+});
+
 test.describe('with the legacy `media_library` option', () => {
   /**
    * Legacy Cloudinary options, as written for Netlify/Decap CMS.

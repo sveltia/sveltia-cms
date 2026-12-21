@@ -12,6 +12,10 @@
     getCollectionFileEntry,
   } from '$lib/services/contents/collection/files';
   import { isValidCollectionFile } from '$lib/services/contents/collection/predicates';
+  import {
+    getRestorableBackups,
+    watchStoredBackups,
+  } from '$lib/services/contents/draft/local-drafts';
   import { getEntryEditorPath } from '$lib/services/contents/editor/route';
   import { getCollectionFileSummary } from '$lib/services/contents/entry/summary';
   import { retainDeployPolling } from '$lib/services/deployments/poll';
@@ -42,6 +46,21 @@
     ),
   );
 
+  /**
+   * Time of the last edit of each file with edits that only exist in this browser, keyed by file
+   * name. The editor offers to restore them.
+   * @type {Record<string, Date>}
+   */
+  const localDraftTimes = $derived(
+    Object.fromEntries(
+      collection
+        ? getRestorableBackups(collection.name).map(({ slug, timestamp }) => [slug, timestamp])
+        : [],
+    ),
+  );
+
+  $effect(watchStoredBackups);
+
   const hasUnpublishedFiles = $derived(Object.keys(unpublishedFiles).length > 0);
 
   // Keep the deploy state of the unpublished files up to date while they’re listed, so their
@@ -56,7 +75,7 @@
       <InfiniteScroll items={files} itemKey="name">
         {#snippet renderItem(/** @type {CollectionFile} */ { name, label, icon })}
           <!-- HTML, as the summary can contain Markdown, like an entry collection’s -->
-          {@const summary = getCollectionFileSummary(collection, name)}
+          {const summary = $derived(getCollectionFileSummary(collection, name))}
           <GridRow
             onclick={() => {
               goto(getEntryEditorPath(collection.name, name), {
@@ -84,6 +103,7 @@
               entry={unpublishedFiles[name] ?? getCollectionFileEntry(collection.name, name)}
               collectionFile={getCollectionFile(collection, name)}
               showPreviewLink
+              localDraftTime={localDraftTimes[name]}
             />
           </GridRow>
         {/snippet}
@@ -106,10 +126,10 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      border-radius: var(--sui-control-medium-border-radius);
+      border-radius: var(--sui-control-md-border-radius);
       width: var(--icon-size);
       height: var(--icon-size);
-      background-color: var(--sui-secondary-background-color);
+      background-color: var(--sui-color-background-secondary);
     }
   }
 </style>

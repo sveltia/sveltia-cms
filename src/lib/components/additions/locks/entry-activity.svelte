@@ -26,13 +26,15 @@
 </script>
 
 {#if lock}
-  {@const label = _('additions.locks.being_edited_by_x', { values: { name: lock.name } })}
+  {const label = $derived(_('additions.locks.being_edited_by_x', { values: { name: lock.name } }))}
   <span role="img" class="lock" aria-label={label} title={label}>
     <Icon name="edit_note" />
   </span>
 {/if}
 {#if readers.length}
-  {@const label = _('additions.locks.open_by_x', { values: { names: formatNames(readers) } })}
+  {const label = $derived(
+    _('additions.locks.open_by_x', { values: { names: formatNames(readers) } }),
+  )}
   <span role="img" class="readers" aria-label={label} title={label}>
     <Icon name="visibility" />
     <span class="count" aria-hidden="true">{readers.length}</span>
@@ -45,15 +47,15 @@
     display: inline-flex;
     align-items: center;
     vertical-align: middle;
-    color: var(--sui-info-foreground-color);
+    color: var(--sui-color-info-text);
   }
 
   .readers {
     gap: 2px;
-    color: var(--sui-secondary-foreground-color);
+    color: var(--sui-color-text-secondary);
   }
 
   .count {
-    font-size: var(--sui-font-size-small);
+    font-size: var(--sui-font-size-sm);
   }
 </style>

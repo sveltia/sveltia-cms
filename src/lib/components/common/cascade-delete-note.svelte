@@ -53,10 +53,10 @@
 
   .blockers {
     margin: 8px 0 0;
-    border-radius: var(--sui-control-medium-border-radius);
+    border-radius: var(--sui-control-md-border-radius);
     padding: 12px;
-    background-color: var(--sui-tertiary-background-color);
-    font-size: var(--sui-font-size-default);
+    background-color: var(--sui-color-background-tertiary);
+    font-size: var(--sui-font-size-md);
     list-style: none;
 
     li {
@@ -73,7 +73,7 @@
     }
 
     .field {
-      color: var(--sui-secondary-foreground-color);
+      color: var(--sui-color-text-secondary);
     }
   }
 </style>

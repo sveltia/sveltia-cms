@@ -15,6 +15,7 @@
   import RemoveButton from '$lib/components/common/remove-button.svelte';
   import ReorderControls from '$lib/components/common/reorder-controls.svelte';
   import CustomPreview from '$lib/components/contents/details/fields/custom/custom-preview.svelte';
+  import ImageListItems from '$lib/components/contents/details/fields/image/image-list-items.svelte';
   import ListItemMenu from '$lib/components/contents/details/fields/list/list-item-menu.svelte';
   import ListToolbar from '$lib/components/contents/details/fields/list/list-toolbar.svelte';
   import ObjectBody from '$lib/components/contents/details/fields/object/object-body.svelte';
@@ -29,6 +30,7 @@
   import { isExpanded } from '$lib/services/contents/editor/fields';
   import { getMemoizedSubtree } from '$lib/services/contents/entry/subtree';
   import { getCustomFieldSummary } from '$lib/services/contents/fields/custom/preview';
+  import { isExpandedImageField } from '$lib/services/contents/fields/image/properties';
   import {
     createListActions,
     LIST_RENDER_DELAY,
@@ -91,6 +93,7 @@
     required = true,
     readonly = false,
     summaryId,
+    ...editorProps
   } = $props();
 
   const fieldId = $props.id();
@@ -115,6 +118,11 @@
   const { field } = $derived(/** @type {ListFieldWithSubField} */ (fieldConfig));
   const { fields } = $derived(/** @type {ListFieldWithSubFields} */ (fieldConfig));
   const { types, typeKey = 'type' } = $derived(/** @type {ListFieldWithTypes} */ (fieldConfig));
+  /**
+   * Whether the list is an Image field with the `fields` option that takes multiple images, which
+   * are added in an area below the items, several at once.
+   */
+  const isImageList = $derived(isExpandedImageField(fieldConfig));
   const { hasSingleSubField, hasVariableTypes } = $derived(getListFieldInfo(fieldConfig));
   /* v8 ignore start -- a list has either types, subfields or a single subfield */
   /** The types of a list with variable types. */
@@ -262,6 +270,7 @@
     updateExpanderStates,
     initializeExpanderStates,
     addItem,
+    addNewItems,
     copyItem,
     pasteItem,
     removeItem,
@@ -394,6 +403,7 @@
     parentExpandedKeyPath,
     itemExpanderStates,
     allowAdd,
+    showAddButton: !isImageList,
     addToTop,
     isAddDisabled,
     hasMaxItems,
@@ -425,150 +435,177 @@
 {#if !singleItem || !items.length}
   <ListToolbar position="top" bind:element={topToolbar} {...toolbarProps} />
 {/if}
-<div
-  role="none"
-  id="list-{fieldId}-item-list"
-  class="item-list"
-  class:collapsed={!parentExpanded}
-  bind:this={itemList}
-  {...sorter.listProps}
->
-  <!-- The display index is the position on screen, which follows a drag preview as well -->
-  {#each sorter.displayOrder as index, displayIndex (itemKeys.current[index])}
-    {@const item = items[index]}
-    <!--
+{#snippet itemListContent()}
+  <div
+    role="none"
+    id="list-{fieldId}-item-list"
+    class={['item-list', { collapsed: !parentExpanded }]}
+    bind:this={itemList}
+    {...sorter.listProps}
+  >
+    <!-- The display index is the position on screen, which follows a drag preview as well -->
+    {#each sorter.displayOrder as index, displayIndex (itemKeys.current[index])}
+      {const item = $derived(items[index])}
+      <!--
       The wrapper is what the `flip` animation moves: `animate:` only works on an element at the top
       level of a keyed `each` block, and the item itself sits inside `VisibilityObserver`.
     -->
-    <div role="none" class="item-wrapper" animate:flip={{ duration: 200 }}>
-      <!-- The items removed from this position are shown before the item now there -->
-      {@render removedItemNotices(displayIndex)}
-      <VisibilityObserver eager={index === listActions.addedItemIndex}>
-        {@const itemKeyPath = `${keyPath}.${index}`}
-        {@const type = hasVariableTypes ? item[typeKey] : undefined}
-        {@const { typeConfig, unknownType, subFields, summaryTemplate } = resolveType(type)}
-        {@const expanded = isExpanded(entryDraft.current, itemKeyPath)}
-        {@const reorderControlProps = sorter.reorderControlProps(index)}
-        <div
-          role="group"
-          aria-label={singleItem
-            ? undefined
-            : _('list_item_position', {
-                values: { position: displayIndex + 1, count: items.length },
-              })}
-          class="item"
-          class:object-unknown-type={unknownType}
-          class:drag-placeholder={sorter.dragIndex === index}
-          {...sorter.itemProps(index, {
-            // A nested sortable list starts its own drag; the event just bubbles through here
-            ownEventsOnly: true,
-          })}
-        >
-          <ObjectHeader
-            label={hasVariableTypes && typeConfig
-              ? getFieldLabel({ config: typeConfig, locale })
-              : ''}
-            position={singleItem ? undefined : displayIndex + 1}
-            controlId="list-{fieldId}-item-{index}-body"
-            {expanded}
-            expandable={subFields.length > 0}
-            toggleExpanded={() => updateExpanderStates({ [itemKeyPath]: !expanded })}
+      <div role="none" class="item-wrapper" animate:flip={{ duration: 200 }}>
+        <!-- The items removed from this position are shown before the item now there -->
+        {@render removedItemNotices(displayIndex)}
+        <VisibilityObserver eager={index === listActions.addedItemIndex}>
+          {const itemKeyPath = $derived(`${keyPath}.${index}`)}
+          {const type = $derived(hasVariableTypes ? item[typeKey] : undefined)}
+          {const { typeConfig, unknownType, subFields, summaryTemplate } = $derived(
+            resolveType(type),
+          )}
+          {const expanded = $derived(isExpanded(entryDraft.current, itemKeyPath))}
+          {const reorderControlProps = $derived(sorter.reorderControlProps(index))}
+          <div
+            role="group"
+            aria-label={singleItem
+              ? undefined
+              : _('list_item_position', {
+                  values: { position: displayIndex + 1, count: items.length },
+                })}
+            class={[
+              'item',
+              {
+                'object-unknown-type': unknownType,
+                'drag-placeholder': sorter.dragIndex === index,
+              },
+            ]}
+            {...sorter.itemProps(index, {
+              // A nested sortable list starts its own drag; the event just bubbles through here
+              ownEventsOnly: true,
+            })}
           >
-            {#snippet centerContent()}
-              {#if showReorderControls}
-                <ReorderControls
-                  {index}
-                  itemCount={items.length}
-                  disabled={isReorderDisabled}
-                  icon="drag_handle"
-                  part="handle"
-                  {...reorderControlProps}
-                />
-              {/if}
-            {/snippet}
-            {#snippet endContent()}
-              {#if showReorderControls}
-                <ReorderControls
-                  {index}
-                  itemCount={items.length}
-                  disabled={isReorderDisabled}
-                  part="buttons"
-                  menu={false}
-                  onMove={reorderControlProps.onMove}
-                />
-              {/if}
-              <ListItemMenu
-                {index}
-                {locale}
-                variableTypes={hasVariableTypes ? variableTypes : undefined}
-                {unknownType}
-                {allowAdd}
-                {allowRemove}
-                {allowDuplicate}
-                {hasMaxItems}
-                {isAddDisabled}
-                itemCount={items.length}
-                canReorder={showReorderControls && !isLocked}
-                moveItem={reorderControlProps.onMove}
-                {copyItem}
-                {pasteItem}
-                {addItem}
-              />
-              {#if canRemoveItem}
-                <RemoveButton
-                  variant="ghost"
-                  disabled={isLocked}
-                  onclick={() => removeItem(index)}
-                />
-              {/if}
-            {/snippet}
-          </ObjectHeader>
-          <div role="none" class="item-body" id="list-{fieldId}-item-{index}-body">
-            {#snippet customSummaryContent()}
-              <CustomPreview
-                {locale}
-                keyPath={itemKeyPath}
-                typedKeyPath="{typedKeyPath}.*"
-                currentValue={item}
-                {...{
-                  fieldConfig: /** @type {CustomField} */ (field),
-                  preview: /** @type {CustomFieldSummary} */ (customSummary),
-                }}
-              />
-            {/snippet}
-            <ObjectBody
-              {locale}
-              {subFields}
-              getSubFieldProps={(subField) => ({
-                keyPath: hasSingleSubField ? itemKeyPath : `${itemKeyPath}.${subField.name}`,
-                typedKeyPath: getTypedSubKeyPath({
-                  typedKeyPath: `${typedKeyPath}.*`,
-                  type,
-                  subFieldName: subField.name,
-                }),
-                context: hasSingleSubField ? 'single-subfield-list-field' : undefined,
-              })}
+            <ObjectHeader
+              label={hasVariableTypes && typeConfig
+                ? getFieldLabel({ config: typeConfig, locale })
+                : ''}
+              position={singleItem ? undefined : displayIndex + 1}
+              controlId="list-{fieldId}-item-{index}-body"
               {expanded}
-              {unknownType}
-              {typeConfig}
-              {readonly}
-              getSummary={() => _formatSummary(index, summaryTemplate, getItemValueMap(index))}
-              getThumbnail={() => getThumbnail(index, type)}
-              summaryContent={customSummary ? customSummaryContent : undefined}
-            />
+              expandable={subFields.length > 0}
+              toggleExpanded={() => updateExpanderStates({ [itemKeyPath]: !expanded })}
+            >
+              {#snippet centerContent()}
+                {#if showReorderControls}
+                  <ReorderControls
+                    {index}
+                    itemCount={items.length}
+                    disabled={isReorderDisabled}
+                    icon="drag_handle"
+                    part="handle"
+                    {...reorderControlProps}
+                  />
+                {/if}
+              {/snippet}
+              {#snippet endContent()}
+                {#if showReorderControls}
+                  <ReorderControls
+                    {index}
+                    itemCount={items.length}
+                    disabled={isReorderDisabled}
+                    part="buttons"
+                    menu={false}
+                    onMove={reorderControlProps.onMove}
+                  />
+                {/if}
+                <ListItemMenu
+                  {index}
+                  {locale}
+                  variableTypes={hasVariableTypes ? variableTypes : undefined}
+                  {unknownType}
+                  {allowAdd}
+                  {allowRemove}
+                  {allowDuplicate}
+                  {hasMaxItems}
+                  {isAddDisabled}
+                  itemCount={items.length}
+                  canReorder={showReorderControls && !isLocked}
+                  moveItem={reorderControlProps.onMove}
+                  {copyItem}
+                  {pasteItem}
+                  {addItem}
+                />
+                {#if canRemoveItem}
+                  <RemoveButton
+                    variant="ghost"
+                    disabled={isLocked}
+                    onclick={() => removeItem(index)}
+                  />
+                {/if}
+              {/snippet}
+            </ObjectHeader>
+            <div role="none" class="item-body" id="list-{fieldId}-item-{index}-body">
+              {#snippet customSummaryContent()}
+                <CustomPreview
+                  {locale}
+                  keyPath={itemKeyPath}
+                  typedKeyPath="{typedKeyPath}.*"
+                  currentValue={item}
+                  {...{
+                    fieldConfig: /** @type {CustomField} */ (field),
+                    preview: /** @type {CustomFieldSummary} */ (customSummary),
+                  }}
+                />
+              {/snippet}
+              <ObjectBody
+                {locale}
+                {subFields}
+                getSubFieldProps={(subField) => ({
+                  keyPath: hasSingleSubField ? itemKeyPath : `${itemKeyPath}.${subField.name}`,
+                  typedKeyPath: getTypedSubKeyPath({
+                    typedKeyPath: `${typedKeyPath}.*`,
+                    type,
+                    subFieldName: subField.name,
+                  }),
+                  context: hasSingleSubField ? 'single-subfield-list-field' : undefined,
+                })}
+                {expanded}
+                {unknownType}
+                {typeConfig}
+                {readonly}
+                getSummary={() => _formatSummary(index, summaryTemplate, getItemValueMap(index))}
+                getThumbnail={() => getThumbnail(index, type)}
+                summaryContent={customSummary ? customSummaryContent : undefined}
+              />
+            </div>
           </div>
-        </div>
-      </VisibilityObserver>
-    </div>
-  {/each}
-</div>
-{#if removedItems.byIndex.has(items.length) && (parentExpanded || !items.length)}
-  <!-- The items removed from the end of the list -->
-  <div role="none" class="removed-item-list">
-    {@render removedItemNotices(items.length)}
+        </VisibilityObserver>
+      </div>
+    {/each}
   </div>
+  {#if removedItems.byIndex.has(items.length) && (parentExpanded || !items.length)}
+    <!-- The items removed from the end of the list -->
+    <div role="none" class="removed-item-list">
+      {@render removedItemNotices(items.length)}
+    </div>
+  {/if}
+{/snippet}
+
+{#if isImageList}
+  <ImageListItems
+    {locale}
+    {keyPath}
+    {typedKeyPath}
+    {...editorProps}
+    {fieldConfig}
+    {required}
+    readonly={isAddDisabled}
+    images={items}
+    {addNewItems}
+    collapsed={!parentExpanded && items.length > 0}
+    dragging={sorter.dragIndex !== undefined}
+  >
+    {@render itemListContent()}
+  </ImageListItems>
+{:else}
+  {@render itemListContent()}
 {/if}
-{#if allowAdd && !addToTop && items.length && parentExpanded && !hasMaxItems}
+{#if !isImageList && allowAdd && !addToTop && items.length && parentExpanded && !hasMaxItems}
   <ListToolbar position="bottom" {...toolbarProps} />
 {/if}
 
@@ -598,9 +635,9 @@
     flex: none;
     position: relative;
     border-width: 2px;
-    border-color: var(--sui-secondary-border-color);
-    border-radius: var(--sui-control-medium-border-radius);
-    background-color: var(--sui-primary-background-color); /* for dragging opacity */
+    border-color: var(--sui-color-border-secondary);
+    border-radius: var(--sui-control-md-border-radius);
+    background-color: var(--sui-color-background); /* for dragging opacity */
 
     /* Like the field menus, the buttons at the end of the header (Move Up/Down, options and
       remove) are shown on hover, and kept visible while a keyboard user is in the item, so the

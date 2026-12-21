@@ -1,4 +1,5 @@
 import { PACKAGE_NAME, UNPKG_ORIGIN, version as userVersion } from '$lib/services/app';
+import { offline } from '$lib/services/app/connectivity';
 import { getScriptVersionSpec } from '$lib/services/app/dependencies';
 
 /**
@@ -78,9 +79,14 @@ const isNewerVersion = (latestVersion) => compareVersions(latestVersion, userVer
  * as long as the new version is within the range in the URL, e.g. `^1`: the URL is resolved the way
  * the CDN would. If it’s pinned in the script tag, a newer release is outside its range or it’s
  * installed via npm, a reload won’t update the instance, so a console warning is shown instead.
+ * Nothing is checked while the user is offline.
  * @returns {Promise<boolean>} `true` if a reload would update the application.
  */
 export const isUpdateAvailable = async () => {
+  if (offline.current) {
+    return false;
+  }
+
   const versionSpec = getScriptVersionSpec();
 
   if (versionSpec !== undefined) {

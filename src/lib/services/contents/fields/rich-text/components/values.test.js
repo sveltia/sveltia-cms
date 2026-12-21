@@ -109,6 +109,21 @@ describe('contents/fields/rich-text/components/values', () => {
       });
     });
 
+    test('converts an image saved as a string for a field holding an object', () => {
+      const imageFields = /** @type {any[]} */ ([
+        {
+          name: 'cover',
+          widget: 'object',
+          fields: [{ name: 'url', widget: 'image', _imageProperty: 'src' }],
+          _imageFields: [{ name: 'url', property: 'src' }],
+        },
+      ]);
+
+      expect(
+        reconcileComponentValues({ ...args, fields: imageFields, values: { cover: '/a.jpg' } }),
+      ).toEqual({ cover: { url: '/a.jpg' }, __sc_component_name: 'image' });
+    });
+
     test('gives a new component the initial values over the default values', () => {
       expect(
         reconcileComponentValues({ ...args, values: undefined, initialValues: { alt: 'Text' } }),
@@ -211,6 +226,8 @@ describe('contents/fields/rich-text/components/values', () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
       expect(getValues(async () => ({ text: 'A' }))).toBeUndefined();
+      // Vitest fails the run if the rejection is left unhandled
+      expect(getValues(() => Promise.reject(new Error('Offline')))).toBeUndefined();
       // Any thenable, not only a native promise
       expect(
         getValues(() => ({
@@ -221,7 +238,7 @@ describe('contents/fields/rich-text/components/values', () => {
           then: () => undefined,
         })),
       ).toBeUndefined();
-      expect(consoleError).toHaveBeenCalledTimes(2);
+      expect(consoleError).toHaveBeenCalledTimes(3);
       consoleError.mock.calls.forEach(([error]) => {
         expect(error).toMatchObject({ message: expect.stringContaining('must be synchronous') });
       });

@@ -85,12 +85,12 @@
   }
 
   h4 {
-    font-size: var(--sui-font-size-default);
+    font-size: var(--sui-font-size-md);
   }
 
   p {
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
     overflow-wrap: anywhere;
   }
 </style>

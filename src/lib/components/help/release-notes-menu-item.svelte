@@ -24,10 +24,10 @@
 
 <style>
   .version {
-    border-radius: 4px;
+    border-radius: var(--sui-border-radius-md);
     padding: 0 6px;
-    color: var(--sui-secondary-foreground-color);
-    background-color: var(--sui-selected-background-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    background-color: var(--sui-color-background-selected);
+    font-size: var(--sui-font-size-sm);
   }
 </style>

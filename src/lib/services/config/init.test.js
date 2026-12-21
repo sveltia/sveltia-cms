@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { cmsConfig, cmsConfigErrors, cmsConfigVersion } from '$lib/services/config';
+import { offline } from '$lib/services/app/connectivity';
+import {
+  cmsConfig,
+  cmsConfigErrors,
+  cmsConfigUnreachable,
+  cmsConfigVersion,
+} from '$lib/services/config';
+import { NetworkError } from '$lib/services/utils/networking';
 
 // Mock external dependencies
 vi.mock('@sveltia/utils/crypto', () => ({
@@ -153,6 +160,46 @@ describe('config/init', () => {
 
       expect(errors).toBeDefined();
       expect(errors).toContain('config.error.no_secure_context');
+    });
+
+    it('should say the config is unreachable while offline, and load it again', async () => {
+      const { initCmsConfig, retryCmsConfig } = await import('./init');
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      const manualConfig = /** @type {any} */ ({
+        backend: { name: 'github', repo: 'owner/repo' },
+        media_folder: 'uploads',
+        collections: [{ name: 'posts', folder: 'posts', fields: [{ name: 'title' }] }],
+      });
+
+      const error = new Error('Not retrieved', { cause: new NetworkError('No answer') });
+
+      // It’s an error as usual while online, e.g. a missing CORS header
+      fetchcmsConfigMock.mockRejectedValueOnce(error);
+      await initCmsConfig(manualConfig);
+      expect(cmsConfigUnreachable.current).toBe(false);
+      expect(cmsConfigErrors.current).toEqual(['Not retrieved']);
+
+      offline.current = true;
+
+      // So is another error while offline
+      fetchcmsConfigMock.mockRejectedValueOnce(new Error('Parse error'));
+      await initCmsConfig(manualConfig);
+      expect(cmsConfigUnreachable.current).toBe(false);
+      expect(cmsConfigErrors.current).toEqual(['Parse error']);
+
+      fetchcmsConfigMock.mockRejectedValueOnce(error);
+      await initCmsConfig(manualConfig);
+      expect(cmsConfigUnreachable.current).toBe(true);
+      expect(cmsConfigErrors.current).toEqual([]);
+
+      offline.current = false;
+      fetchcmsConfigMock.mockResolvedValue({});
+      await retryCmsConfig();
+      // The configuration given with `CMS.init()` is used again
+      expect(cmsConfig.current?.backend.name).toBe('github');
+      expect(cmsConfigUnreachable.current).toBe(false);
+      consoleError.mockRestore();
     });
 
     it('should load config from file when no manual config provided', async () => {

@@ -6,6 +6,8 @@ import { redeemEmailLink } from '$lib/services/additions/email-link';
 import { derivePrehash, KDF_VERSION } from '$lib/services/additions/kdf';
 import { fetchWithSession } from '$lib/services/additions/session-api';
 import { getAdditionsURL } from '$lib/services/app/additions';
+import { offline } from '$lib/services/app/connectivity';
+import { compareVersions } from '$lib/services/app/update';
 import { refreshAccessToken } from '$lib/services/backends/git/shared/api';
 import {
   handleClientSideAuthPopup,
@@ -18,6 +20,16 @@ import { user } from '$lib/services/user/account.svelte';
 
 /**
  * @import { InternalCmsConfig, SignInOptions, User } from '$lib/types/private';
+ */
+
+/**
+ * What the service answers from `/version`.
+ * @typedef {object} ServiceInfo
+ * @property {string} site_id Site ID, which salts the password derivation.
+ * @property {string} package Name of the service’s package.
+ * @property {string} version Version of the service, e.g. `1.4.0`.
+ * @property {string[]} [sign_in_methods] Ways to sign in that the service offers now.
+ * @property {string} [sign_in_page] Layout of the sign-in page.
  */
 
 /**
@@ -63,6 +75,10 @@ export const additionsAuth = $state({
    * @type {'default' | 'email'}
    */
   signInPage: 'default',
+  /**
+   * Version of the service, from its `/version`, once known; an empty string until then.
+   */
+  serviceVersion: '',
 });
 
 /**
@@ -75,20 +91,20 @@ const getOAuthConfig = () => ({
 });
 
 /**
- * Site IDs of the services this CMS has talked to, by service URL. A site’s ID doesn’t change, and
- * it salts every password derivation, so it’s only fetched once.
- * @type {Map<string, string>}
+ * What the services this CMS has talked to answered from `/version`, by service URL, kept as
+ * promises so a request already on its way is shared. It holds the site ID, which never changes and
+ * salts every password derivation, and the version, so the service is only asked once.
+ * @type {Map<string, Promise<ServiceInfo>>}
  */
 // eslint-disable-next-line svelte/prefer-svelte-reactivity
-const siteIds = new Map();
+const serviceInfos = new Map();
 
 /**
- * Get the service’s `/version` and make sure this CMS can work with it.
- * @returns {Promise<{ site_id: string, package: string, version: string,
- * sign_in_methods?: string[], sign_in_page?: string }>} Version info.
+ * Ask the service for its `/version` and make sure this CMS can work with it.
+ * @returns {Promise<ServiceInfo>} Version info.
  * @throws {Error} When the service uses an incompatible API or password derivation.
  */
-export const getServiceInfo = async () => {
+const fetchServiceInfo = async () => {
   const info = await fetchAdditions('/version');
 
   if (info?.api !== API_VERSION || info?.kdf !== KDF_VERSION) {
@@ -99,10 +115,62 @@ export const getServiceInfo = async () => {
     });
   }
 
-  siteIds.set(getAdditionsURL(), info.site_id);
+  additionsAuth.serviceVersion = info.version ?? '';
 
   return info;
 };
+
+/**
+ * Get the service’s `/version`, which is only asked for once, unless a fresh answer is wanted.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.fresh] Whether to ask again, e.g. for the sign-in page, which lists
+ * what the service offers now.
+ * @returns {Promise<ServiceInfo>} Version info.
+ * @throws {Error} When the service can’t be reached, or uses an incompatible API or password
+ * derivation. It’s asked again the next time.
+ */
+export const getServiceInfo = ({ fresh = false } = {}) => {
+  const url = getAdditionsURL();
+  const cached = fresh ? undefined : serviceInfos.get(url);
+
+  if (cached) {
+    return cached;
+  }
+
+  const request = fetchServiceInfo();
+
+  serviceInfos.set(url, request);
+  request.catch(() => {
+    if (serviceInfos.get(url) === request) {
+      serviceInfos.delete(url);
+    }
+  });
+
+  return request;
+};
+
+/**
+ * Find out the version of the service, so the Administration page can leave out the sections it’s
+ * too old for. Nothing happens if it can’t be reached.
+ * @returns {Promise<void>}
+ */
+export const loadServiceVersion = async () => {
+  try {
+    await getServiceInfo();
+  } catch {
+    // The sections stay, and fail with the reason if they’re opened
+  }
+};
+
+/**
+ * Check whether the service is at least the given version. It’s taken to be while its version isn’t
+ * known yet, so a section isn’t missing from the page for a moment, or for good if `/version` can’t
+ * be read.
+ * @param {string} minVersion Version, e.g. `1.4.0`.
+ * @returns {boolean} Result.
+ */
+export const isServiceVersionAtLeast = (minVersion) =>
+  !additionsAuth.serviceVersion || compareVersions(additionsAuth.serviceVersion, minVersion) >= 0;
 
 /**
  * Get the ID of the site, which salts the password derivation. It’s read from `/version` the first
@@ -110,8 +178,7 @@ export const getServiceInfo = async () => {
  * @returns {Promise<string>} Site ID.
  * @throws {Error} When the service can’t be reached, or uses an incompatible API.
  */
-export const getSiteId = async () =>
-  siteIds.get(getAdditionsURL()) ?? (await getServiceInfo()).site_id;
+export const getSiteId = async () => (await getServiceInfo()).site_id;
 
 /**
  * Load the ways to sign in that the service offers, and the layout of the sign-in page. Nothing but
@@ -120,7 +187,9 @@ export const getSiteId = async () =>
  */
 export const loadSignInMethods = async () => {
   try {
-    const { sign_in_methods: methods = [], sign_in_page: page } = await getServiceInfo();
+    const { sign_in_methods: methods = [], sign_in_page: page } = await getServiceInfo({
+      fresh: true,
+    });
 
     additionsAuth.signInMethods = methods.filter(
       (/** @type {string} */ method) => method !== 'password',
@@ -302,7 +371,7 @@ export const signInWithAdditions = async ({
   } catch (ex) {
     // The site ID may have changed, e.g. for a site deleted and added again while this page was
     // open, which makes every password look wrong; it’s read again for the next try
-    siteIds.delete(getAdditionsURL());
+    serviceInfos.delete(getAdditionsURL());
     throw ex;
   }
 
@@ -528,6 +597,7 @@ export const refreshTokenIfNeeded = async () => {
   const { tokenExpiresAt, refreshToken } = user.account ?? {};
 
   if (
+    offline.current ||
     !tokenExpiresAt ||
     !refreshToken ||
     Date.parse(tokenExpiresAt) - Date.now() > REFRESH_MARGIN

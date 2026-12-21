@@ -1,3 +1,8 @@
+<!--
+  @component
+  Implement the dialog asking what to do with uploaded files whose names are already taken. It’s
+  rendered once for the whole app, as the files can come from any field or dialog.
+-->
 <script>
   import { _ } from '@sveltia/i18n';
   import { Button, ConfirmationDialog, Spacer } from '@sveltia/ui';

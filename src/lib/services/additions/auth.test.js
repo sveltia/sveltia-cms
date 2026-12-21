@@ -12,7 +12,9 @@ import {
   getServiceInfo,
   getSessionUser,
   getSiteId,
+  isServiceVersionAtLeast,
   linkProviderAccount,
+  loadServiceVersion,
   loadSignInMethods,
   REFRESH_CHECK_INTERVAL,
   refreshTokenIfNeeded,
@@ -23,6 +25,7 @@ import {
 import { redeemEmailLink } from '$lib/services/additions/email-link';
 import { derivePrehash } from '$lib/services/additions/kdf';
 import { getAdditionsURL } from '$lib/services/app/additions';
+import { offline } from '$lib/services/app/connectivity';
 import { refreshAccessToken } from '$lib/services/backends/git/shared/api';
 import {
   handleClientSideAuthPopup,
@@ -112,20 +115,98 @@ describe('getServiceInfo', () => {
   test('returns the version info of a compatible service', async () => {
     respond({ '/version': VERSION });
 
-    await expect(getServiceInfo()).resolves.toEqual(VERSION);
+    await expect(getServiceInfo({ fresh: true })).resolves.toEqual(VERSION);
   });
 
   test('refuses an incompatible API or password derivation', async () => {
     respond({ '/version': { ...VERSION, api: 2 } });
-    await expect(getServiceInfo()).rejects.toMatchObject({
+    await expect(getServiceInfo({ fresh: true })).rejects.toMatchObject({
       cause: { message: 'additions.error.incompatible' },
     });
 
     respond({ '/version': { ...VERSION, kdf: 'v2' } });
-    await expect(getServiceInfo()).rejects.toThrow('Incompatible');
+    await expect(getServiceInfo({ fresh: true })).rejects.toThrow('Incompatible');
 
     respond({ '/version': undefined });
-    await expect(getServiceInfo()).rejects.toThrow('Incompatible');
+    await expect(getServiceInfo({ fresh: true })).rejects.toThrow('Incompatible');
+  });
+
+  test('asks once, for callers at the same time too, unless a fresh answer is wanted', async () => {
+    respond({ '/version': { ...VERSION, version: '1.4.0' } });
+
+    const [first, second] = await Promise.all([getServiceInfo({ fresh: true }), getServiceInfo()]);
+
+    expect(first).toBe(second);
+    await getServiceInfo();
+    expect(fetchAdditions).toHaveBeenCalledOnce();
+
+    respond({ '/version': { ...VERSION, version: '1.5.0' } });
+    await expect(getServiceInfo({ fresh: true })).resolves.toMatchObject({ version: '1.5.0' });
+    await expect(getServiceInfo()).resolves.toMatchObject({ version: '1.5.0' });
+  });
+
+  test('asks again after a failure', async () => {
+    respond({ '/version': new Error('Offline') });
+    await expect(getServiceInfo({ fresh: true })).rejects.toThrow('Offline');
+
+    respond({ '/version': VERSION });
+    await expect(getServiceInfo()).resolves.toEqual(VERSION);
+  });
+
+  test('keeps a newer answer when an older request fails after it', async () => {
+    const { promise, reject } = Promise.withResolvers();
+
+    vi.mocked(fetchAdditions).mockReturnValueOnce(promise).mockResolvedValueOnce(VERSION);
+
+    const older = getServiceInfo({ fresh: true });
+    const newer = getServiceInfo({ fresh: true });
+
+    await expect(newer).resolves.toEqual(VERSION);
+    reject(new Error('Offline'));
+    await expect(older).rejects.toThrow('Offline');
+
+    expect(getServiceInfo()).toBe(newer);
+    expect(fetchAdditions).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('service version', () => {
+  beforeEach(() => {
+    additionsAuth.serviceVersion = '';
+  });
+
+  test('is remembered once read, and compared', async () => {
+    respond({ '/version': { ...VERSION, version: '1.3.3' } });
+    await getServiceInfo({ fresh: true });
+
+    expect(additionsAuth.serviceVersion).toBe('1.3.3');
+    expect(isServiceVersionAtLeast('1.3.3')).toBe(true);
+    expect(isServiceVersionAtLeast('1.4.0')).toBe(false);
+
+    respond({ '/version': { ...VERSION, version: '1.4.0' } });
+    await getServiceInfo({ fresh: true });
+    expect(isServiceVersionAtLeast('1.4.0')).toBe(true);
+  });
+
+  test('is taken to be new enough while it’s unknown', async () => {
+    expect(isServiceVersionAtLeast('1.4.0')).toBe(true);
+
+    respond({ '/version': { ...VERSION, version: undefined } });
+    await getServiceInfo({ fresh: true });
+    expect(additionsAuth.serviceVersion).toBe('');
+    expect(isServiceVersionAtLeast('1.4.0')).toBe(true);
+  });
+});
+
+describe('loadServiceVersion', () => {
+  test('reads the version, and keeps quiet when it can’t', async () => {
+    respond({ '/version': new Error('Offline') });
+    await getServiceInfo({ fresh: true }).catch(() => undefined);
+    await expect(loadServiceVersion()).resolves.toBeUndefined();
+
+    respond({ '/version': { ...VERSION, version: '1.4.0' } });
+    await loadServiceVersion();
+    expect(additionsAuth.serviceVersion).toBe('1.4.0');
   });
 });
 
@@ -705,6 +786,17 @@ describe('token refresh', () => {
     vi.mocked(refreshAccessToken).mockClear();
     user.account = undefined;
     await refreshTokenIfNeeded();
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+
+    // Nor while offline
+    vi.mocked(refreshAccessToken).mockClear();
+    user.account = /** @type {any} */ ({
+      refreshToken: 'session-1',
+      tokenExpiresAt: new Date(Date.now() + 60 * 1000).toISOString(),
+    });
+    offline.current = true;
+    await refreshTokenIfNeeded();
+    offline.current = false;
     expect(refreshAccessToken).not.toHaveBeenCalled();
 
     // Nothing to refresh without an expiry, e.g. a session from before

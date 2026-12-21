@@ -26,7 +26,7 @@
   let { sections, selectedKey } = $props();
 </script>
 
-<nav class="primary-sidebar" aria-label={_('administration')}>
+<nav class="primary-sidebar app-frame" aria-label={_('administration')}>
   {#if env.isSmallScreen}
     <Toolbar variant="primary">
       <BackButton onclick={() => goBack('/menu')} />

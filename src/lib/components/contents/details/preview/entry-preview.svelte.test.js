@@ -6,6 +6,7 @@ import {
   customPreviewStyleRegistry,
   customPreviewTemplateRegistry,
 } from '$lib/services/api/registries';
+import { selectFieldGroup } from '$lib/services/contents/editor/field-groups.svelte';
 import { initTestConfig } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 
@@ -73,6 +74,69 @@ describe('EntryPreview', () => {
     await expect.element(document).toHaveClass('selectable-text');
     // What the styles of the field previews and the check for a text selection look for
     await expect.element(document).toHaveClass('entry-preview');
+  });
+
+  test('leaves out the fields of a hidden field group', async () => {
+    const draft = createMockDraft({
+      fields: [
+        ...fields,
+        {
+          name: 'legacy_id',
+          label: 'Legacy ID',
+          widget: 'string',
+          _fieldGroup: 'internal',
+          _fieldGroupHidden: true,
+        },
+      ],
+      values: { _default: { title: 'Hello', body: 'World', legacy_id: '42' } },
+    });
+
+    await renderWithDraft(EntryPreview, { draft, props: { locale: '_default' } });
+
+    const document = page.getByRole('document', { name: 'Content Preview' });
+
+    await expect.element(document.getByText('World')).toBeInTheDocument();
+    expect(
+      [...document.element().children].map((el) => el.getAttribute('data-lazy-key-path')),
+    ).toEqual(['title', 'body']);
+    expect(document.getByText('42').elements()).toHaveLength(0);
+  });
+
+  test('follows the field group selected in the editor', async () => {
+    const draft = /** @type {any} */ (
+      createMockDraft({
+        collectionName: 'grouped',
+        fields: [
+          { name: 'title', label: 'Title', widget: 'string', _fieldGroup: 'content' },
+          { name: 'body', label: 'Body', widget: 'text', _fieldGroup: 'meta' },
+        ],
+        values: { _default: { title: 'Hello', body: 'World' } },
+      })
+    );
+
+    draft.collection._fieldGroups = [
+      { name: 'content', label: 'Content', hidden: false, readonly: false },
+      { name: 'meta', label: 'Metadata', hidden: false, readonly: false },
+    ];
+
+    await renderWithDraft(EntryPreview, { draft, props: { locale: '_default' } });
+
+    const document = page.getByRole('document', { name: 'Content Preview' });
+
+    /**
+     * Get the key paths of the fields in the preview.
+     * @returns {(string | null)[]} Key paths.
+     */
+    const getKeyPaths = () =>
+      [...document.element().children].map((el) => el.getAttribute('data-lazy-key-path'));
+
+    await expect.element(document.getByText('Hello')).toBeInTheDocument();
+    expect(getKeyPaths()).toEqual(['title']);
+
+    selectFieldGroup(draft, 'meta');
+
+    await expect.element(document.getByText('World')).toBeInTheDocument();
+    expect(getKeyPaths()).toEqual(['body']);
   });
 
   test('is a single named tab stop', async () => {

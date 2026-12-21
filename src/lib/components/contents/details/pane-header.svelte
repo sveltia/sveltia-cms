@@ -160,8 +160,8 @@
     {/if}
     <Spacer flex />
     {#if thisPane.current?.mode === 'edit'}
-      {@const paneLocale = thisPane.current.locale}
-      {@const localeLabel = getLocaleLabel(paneLocale) ?? paneLocale}
+      {const paneLocale = $derived(thisPane.current.locale)}
+      {const localeLabel = $derived(getLocaleLabel(paneLocale) ?? paneLocale)}
       {#if canCopy && !readonly}
         <TranslateButton locale={thisPane.current.locale} {otherLocales} />
       {/if}
@@ -275,7 +275,7 @@
 
         h3 {
           margin: 0 8px;
-          font-size: var(--sui-font-size-default);
+          font-size: var(--sui-font-size-md);
         }
       }
     }

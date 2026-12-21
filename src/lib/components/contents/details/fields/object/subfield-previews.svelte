@@ -58,7 +58,7 @@
     {/if}
     <div role="none" class="items">
       {#each subFields as subField (subField.name)}
-        {@const subFieldKeyPath = single ? keyPath : `${keyPath}.${subField.name}`}
+        {const subFieldKeyPath = $derived(single ? keyPath : `${keyPath}.${subField.name}`)}
         <!-- Mark the subfield outside its observer, so that focusing it can scroll the preview to
           it even before it’s rendered -->
         <div role="none" data-lazy-key-path={subFieldKeyPath}>
@@ -83,8 +83,8 @@
 <style>
   .subsection {
     margin: 16px auto;
-    border: 2px solid var(--sui-secondary-border-color);
-    border-radius: var(--sui-control-medium-border-radius);
+    border: 2px solid var(--sui-color-border-secondary);
+    border-radius: var(--sui-control-md-border-radius);
 
     :global(.title) {
       font-size: inherit;
@@ -97,9 +97,9 @@
     align-items: center;
     height: 24px;
     padding-inline: 8px;
-    color: var(--sui-secondary-foreground-color);
-    background-color: var(--sui-secondary-border-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    background-color: var(--sui-color-border-secondary);
+    font-size: var(--sui-font-size-sm);
     font-weight: var(--sui-font-weight-bold);
   }
 

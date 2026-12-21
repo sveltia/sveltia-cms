@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { assetCommitToast } from '$lib/services/assets/data';
 import { runCommit } from '$lib/services/backends/commit-prompt';
+import { NetworkError } from '$lib/services/utils/networking';
 
 import { runAssetCommit } from './commit.js';
 
@@ -31,6 +32,23 @@ describe('assets/data/commit', () => {
 
     beforeEach(() => {
       assetCommitToast.current = { pending: 0, progress: '', failed: false, failure: '' };
+    });
+
+    it('says the server couldn’t be reached when that’s why it failed', async () => {
+      vi.mocked(runCommit).mockResolvedValue({
+        ok: false,
+        cancelled: false,
+        result: undefined,
+        error: new NetworkError('No answer'),
+      });
+
+      await runAssetCommit(vi.fn(), messages);
+
+      expect(assetCommitToast.current).toMatchObject({
+        failed: true,
+        failure: 'creating_folder_failed',
+        reason: 'connection_error.unreachable',
+      });
     });
 
     it('runs the action, showing the progress while it’s under way', async () => {

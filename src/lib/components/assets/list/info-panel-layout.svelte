@@ -41,8 +41,8 @@
     .preview {
       overflow: hidden;
       margin: 0 0 16px;
-      border-radius: var(--sui-control-large-border-radius);
-      background-color: var(--sui-content-background-color);
+      border-radius: var(--sui-control-lg-border-radius);
+      background-color: var(--sui-color-background-content);
       aspect-ratio: 1 / 1;
     }
 
@@ -59,9 +59,9 @@
       }
 
       h4 {
-        font-size: var(--sui-font-size-small);
+        font-size: var(--sui-font-size-sm);
         font-weight: var(--sui-font-weight-bold);
-        color: var(--sui-secondary-foreground-color);
+        color: var(--sui-color-text-secondary);
       }
     }
   }

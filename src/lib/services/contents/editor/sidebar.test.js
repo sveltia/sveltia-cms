@@ -88,6 +88,27 @@ describe('getSidebarPanels()', () => {
     }
   });
 
+  test('offers the AI Assistant unless the `editor.assistant` option turns it off', () => {
+    /**
+     * Get the panel keys for a draft.
+     * @param {any} draft Draft.
+     * @returns {string[]} Keys.
+     */
+    const getKeys = (draft) => getSidebarPanels(draft).map(({ key }) => key);
+
+    expect(getKeys({ collectionName: 'posts', canUseAssistant: true })).toEqual([
+      'validation',
+      'history',
+      'slug',
+      'backlinks',
+      'assistant',
+    ]);
+    expect(getDisabledKeys({ collectionName: 'posts', canUseAssistant: true })).not.toContain(
+      'assistant',
+    );
+    expect(getKeys({ collectionName: 'posts', canUseAssistant: false })).not.toContain('assistant');
+  });
+
   test('offers the slug of an entry that has one', () => {
     const draft = { collectionName: 'posts' };
 

@@ -6,6 +6,7 @@ import {
   attachParsedContents,
   cacheFiles,
   completeMetadata,
+  getCacheOwner,
   getFileList,
   readDatabaseEntries,
   restoreCachedFileData,
@@ -14,6 +15,7 @@ import {
 import { createStaleCheck, repositoryHead } from '$lib/services/backends/git/shared/head';
 import { parseFiles, updateStores } from '$lib/services/backends/git/shared/parse-files';
 import { scopeFileFetchers } from '$lib/services/backends/git/shared/scope';
+import { offlineSessionStatus } from '$lib/services/backends/offline-session';
 import { cmsConfigVersion } from '$lib/services/config';
 import { setLastCommitPublishHint } from '$lib/services/deployments';
 import { createDebugLogger } from '$lib/services/utils/logging';
@@ -206,6 +208,8 @@ const loadContents = async ({
  * @param {string | undefined} args.lastConfigHash The CMS configuration hash the files were
  * fetched for.
  * @param {string} args.lastCommitHash The commit hash the files were fetched at.
+ * @param {string | undefined} args.branch Branch the files were fetched from.
+ * @param {string} args.cacheOwner User the files were fetched by.
  * @param {() => Promise<void>} args.startCacheUpdate Function to update the file cache, called once
  * the stores have been updated.
  * @param {DebugLogger} args.log Function to trace the loading in the console.
@@ -221,6 +225,8 @@ const finishLoad = async ({
   metaDB,
   lastConfigHash,
   lastCommitHash,
+  branch,
+  cacheOwner,
   startCacheUpdate,
   log,
   readyMessage,
@@ -238,7 +244,14 @@ const finishLoad = async ({
   repositoryHead.current = lastCommitHash;
   log(readyMessage);
 
-  await cacheFiles({ metaDB, lastConfigHash, lastCommitHash, cacheUpdate: startCacheUpdate() });
+  await cacheFiles({
+    metaDB,
+    lastConfigHash,
+    lastCommitHash,
+    branch,
+    cacheOwner,
+    cacheUpdate: startCacheUpdate(),
+  });
 };
 
 /**
@@ -296,11 +309,14 @@ export const fetchAndParseFiles = async ({
   // the files are on their way
   const parseKey = getParseKey(databaseName);
   const isStale = createStaleCheck();
+  // Taken now as well: someone else may have signed in by the time the files are cached
+  const cacheOwner = getCacheOwner();
   const incremental = !!repositoryHead.current && lastParseKey === parseKey;
   const metaDB = new IndexedDB(/** @type {string} */ (databaseName), 'meta');
   const cacheDB = new IndexedDB(/** @type {string} */ (databaseName), 'file-cache');
-  // The access was verified when the data was first loaded; a later call only brings it up to date
-  const initialLoad = !repositoryHead.current;
+  // The access was verified when the data was first loaded; a later call only brings it up to date.
+  // It couldn’t be in a session started offline, so it’s verified as that is resumed
+  const initialLoad = !repositoryHead.current || offlineSessionStatus.current === 'resuming';
   const accessPromise = checkAccess && initialLoad ? deferRejection(checkAccess()) : undefined;
   // Start reading the databases right away, but only wait for them once the last commit is known,
   // so the reads — the file cache holds the text of every entry — overlap the network round trips
@@ -336,7 +352,16 @@ export const fetchAndParseFiles = async ({
   setLastCommitPublishHint(!hasSkipCIMarker(message));
   await branchAccessPromise;
 
-  const finishArgs = { isStale, parseKey, metaDB, lastConfigHash, lastCommitHash, log };
+  const finishArgs = {
+    isStale,
+    parseKey,
+    metaDB,
+    lastConfigHash,
+    lastCommitHash,
+    branch: repository.branch,
+    cacheOwner,
+    log,
+  };
 
   // Skip fetching files if no files found
   if (!fileList.count) {

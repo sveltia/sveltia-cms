@@ -1,14 +1,13 @@
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Button, Icon } from '@sveltia/ui';
+  import { Button } from '@sveltia/ui';
   import { getPathInfo } from '@sveltia/utils/file';
 
-  import AssetPreview from '$lib/components/assets/shared/asset-preview.svelte';
   import EditMetadataDialog from '$lib/components/assets/shared/edit-metadata-dialog.svelte';
   import FileExtensionChangeDialog from '$lib/components/assets/shared/file-extension-change-dialog.svelte';
   import EditableText from '$lib/components/common/editable-text.svelte';
   import ReorderControls from '$lib/components/common/reorder-controls.svelte';
-  import { getAssetByPath } from '$lib/services/assets';
+  import FileThumbnail from '$lib/components/contents/details/fields/file/file-thumbnail.svelte';
   import { AssetMetadataForm } from '$lib/services/assets/data/metadata-form.svelte';
   import { formatFileName } from '$lib/services/assets/file-name';
   import {
@@ -21,15 +20,14 @@
     getFileDisplayPath,
     getUnsavedFileName,
   } from '$lib/services/contents/fields/file/helpers';
-  import { getMediaFieldPreview } from '$lib/services/contents/fields/file/preview';
+  import { getFileSource } from '$lib/services/contents/fields/file/source';
   import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
   import { isEquivalentFileExtension } from '$lib/services/utils/file';
-  import { watch } from '$lib/services/utils/state.svelte';
+  import { setSourceFile } from '$lib/services/utils/media/image/source-file';
 
   /**
    * @import {
    * Asset,
-   * AssetKind,
    * EditableAssetMetadata,
    * Entry,
    * EntryDraft,
@@ -95,14 +93,6 @@
     onMove,
   } = $props();
 
-  /** @type {Asset | undefined} */
-  let asset = $state();
-  /** @type {File | undefined} */
-  let file = $state();
-  /** @type {AssetKind | undefined} */
-  let kind = $state();
-  /** @type {string | undefined} */
-  let src = $state();
   /** Whether the file name is being edited. */
   let editing = $state(false);
   /** File name being edited. */
@@ -123,12 +113,28 @@
   let grabbed = $state(false);
 
   const { widget: fieldType } = $derived(fieldConfig);
-  const isImageField = $derived(fieldType === 'image');
   /** Whether the value is a folder path, with the File field’s `select_folder` option. */
   const isFolder = $derived(
     fieldType === 'file' && /** @type {FileField} */ (fieldConfig).select_folder === true,
   );
   const sortable = $derived(!!onMove && !readonly);
+  const getURLArgs = $derived({
+    value,
+    entry,
+    collectionName,
+    fileName,
+    componentName,
+    typedKeyPath,
+    fieldConfig,
+    locale,
+  });
+  /** File the value refers to. A folder path doesn’t refer to one. */
+  const source = $derived(
+    isFolder ? undefined : getFileSource({ ...getURLArgs, draft: entryDraft.current }),
+  );
+  const asset = $derived(source?.asset);
+  /** File held in the draft, which is there until the entry is saved. */
+  const file = $derived(source?.file);
   /**
    * Whether the file is not yet saved to the repository. An unsaved file is a pending upload cached
    * in the draft and referenced with a temporary blob URL, so it can still be renamed.
@@ -178,17 +184,6 @@
       canEditDraftAssetMetadata(entryDraft.current, { value, asset }),
   );
 
-  const getURLArgs = $derived({
-    value,
-    entry,
-    collectionName,
-    fileName,
-    componentName,
-    typedKeyPath,
-    fieldConfig,
-    locale,
-  });
-
   /**
    * Path to display for the asset or file. For an unsaved file, this is the public path where the
    * file will be stored.
@@ -216,10 +211,10 @@
       lastModified: file.lastModified,
     });
 
+    setSourceFile(newFile, file);
     entryDraft.current.files[value].file = newFile;
     // The name is set by hand, so the file name template no longer applies
     delete entryDraft.current.files[value].nameTemplate;
-    file = newFile;
     editing = false;
   };
 
@@ -273,69 +268,11 @@
 
     return true;
   };
-
-  /**
-   * Update properties when value changes.
-   * @param {() => boolean} isStale Function telling whether the value has changed since, so the
-   * result of a slow lookup for an earlier value doesn’t replace the preview of the current one.
-   */
-  const updateProps = async (isStale) => {
-    // Restore `file` after a draft backup is restored, and drop it once the value is no longer an
-    // unsaved file, e.g. after the changes are reverted, so its name isn’t shown for another value
-    file = value?.startsWith('blob:') ? entryDraft.current?.files[value]?.file : undefined;
-
-    // Remove the preview of the previous value, so it’s not shown for another one, e.g. a saved
-    // asset or an unsaved file replaced with another unsaved file
-    asset = undefined;
-    kind = undefined;
-    src = undefined;
-
-    // A folder has no preview, nor has an empty value
-    if (isFolder || !value) {
-      return;
-    }
-
-    if (isImageField && /^https?:/.test(value)) {
-      kind = 'image';
-      src = value;
-
-      return;
-    }
-
-    // Update the `src` when an asset is selected
-    if (!value.startsWith('blob:')) {
-      asset = getAssetByPath({ ...getURLArgs });
-    }
-
-    if (!asset) {
-      // Take the arguments before waiting, as the value may have changed by then
-      const preview = await getMediaFieldPreview({ ...getURLArgs, thumbnail: true });
-
-      if (!isStale()) {
-        ({ kind, src } = preview);
-      }
-    }
-  };
-
-  watch(
-    () => value,
-    () => {
-      let stale = false;
-
-      updateProps(() => stale);
-
-      return () => {
-        stale = true;
-      };
-    },
-  );
 </script>
 
 <div
   role="none"
-  class="filled"
-  class:sortable
-  class:drag-placeholder={dragging}
+  class={['filled', { sortable, 'drag-placeholder': dragging }]}
   draggable={grabbed}
   ondragstart={(/** @type {DragEvent} */ event) => {
     onDragStart?.();
@@ -367,15 +304,7 @@
       />
     </div>
   {/if}
-  {#if kind && src}
-    <AssetPreview {kind} {src} variant="tile" checkerboard={true} />
-  {:else if asset}
-    <AssetPreview kind={asset.kind} {asset} variant="tile" checkerboard={true} />
-  {:else}
-    <span role="none" class="preview no-thumbnail">
-      <Icon name={isFolder ? 'folder' : 'draft'} />
-    </span>
-  {/if}
+  <FileThumbnail urlArgs={getURLArgs} {source} {isFolder} {unsavedFileName} />
   <div role="none">
     <div role="none" class="path">
       <EditableText
@@ -473,29 +402,9 @@
     position: relative;
     gap: 12px;
     margin: var(--sui-focus-ring-width);
-    background-color: var(--sui-primary-background-color); /* for dragging opacity */
+    background-color: var(--sui-color-background); /* for dragging opacity */
 
     :global {
-      .preview {
-        flex: none;
-        width: 120px !important;
-        height: 120px !important;
-        border-color: var(--sui-control-border-color) !important;
-        border-radius: var(--sui-control-medium-border-radius);
-        padding: 8px !important;
-
-        &.no-thumbnail {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background-color: var(--sui-secondary-background-color);
-
-          .icon {
-            font-size: 64px;
-          }
-        }
-      }
-
       .sui.button.tertiary.small {
         margin: var(--sui-focus-ring-width);
       }
@@ -507,13 +416,13 @@
 
       .note {
         margin: 4px 0;
-        color: var(--sui-secondary-foreground-color);
-        font-size: var(--sui-font-size-small);
+        color: var(--sui-color-text-secondary);
+        font-size: var(--sui-font-size-sm);
       }
 
       .path {
         @media (width < 768px) {
-          font-size: var(--sui-font-size-small);
+          font-size: var(--sui-font-size-sm);
         }
       }
     }
@@ -523,13 +432,20 @@
       border-width: 1px;
       border-style: solid;
       border-color: var(--sui-control-border-color) !important;
-      border-radius: var(--sui-control-medium-border-radius);
+      border-radius: var(--sui-control-md-border-radius);
 
       :global {
-        .preview {
+        .file-thumbnail {
           margin-inline-end: 12px;
-          border-radius: 0;
-          border-width: 0 1px 0 0;
+
+          .thumbnail {
+            border-radius: 0;
+          }
+
+          .preview {
+            border-radius: 0;
+            border-width: 0 1px 0 0;
+          }
         }
       }
     }
@@ -544,6 +460,6 @@
     gap: 4px;
     align-self: stretch;
     width: 28px;
-    background-color: var(--sui-secondary-border-color);
+    background-color: var(--sui-color-border-secondary);
   }
 </style>

@@ -199,3 +199,33 @@ test('accepts a URL that isn’t a page of the site', async ({ cms, page }) => {
     '---\ntitle: First Post\n---\n\nRead [our history](https://example.com/) here.\n',
   );
 });
+
+test.describe('with the `file` link format', () => {
+  test.use({
+    config: {
+      ...CONFIG,
+      field_defaults: { richtext: { link_format: 'file' } },
+    },
+  });
+
+  test('links to the source file relative to the file being edited', async ({ cms, page }) => {
+    const editor = getEditor(page);
+
+    await selectText(editor.getByRole('textbox', { name: 'Body' }), 'our history');
+
+    const url = await openURLField(page);
+
+    await url.pressSequentially('our history');
+    await url.press('Enter');
+    await expect(url).toHaveValue('../pages/our-history.md');
+    await url.press('Enter');
+    await expect(url).toBeHidden();
+
+    await saveEntry(editor);
+    await expectFile(
+      cms,
+      'content/posts/first-post.md',
+      '---\ntitle: First Post\n---\n\nRead [our history](../pages/our-history.md) here.\n',
+    );
+  });
+});

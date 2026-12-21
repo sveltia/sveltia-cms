@@ -71,7 +71,7 @@
 </script>
 
 {#if conflict && show}
-  {@const { description, warning } = describeConflict(conflict, appLocale.current)}
+  {const { description, warning } = $derived(describeConflict(conflict, appLocale.current))}
   <Infobar
     status="warning"
     --sui-infobar-message-justify-content="center"

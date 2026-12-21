@@ -2,10 +2,12 @@ import equal from 'fast-deep-equal';
 
 import { normalizeContent } from '$lib/services/contents/draft/create/normalize';
 import { getDefaultValues } from '$lib/services/contents/draft/defaults';
-import { getKeysByPrefix } from '$lib/services/contents/entry/key-paths';
+import { getContentByPrefix } from '$lib/services/contents/entry/key-paths';
+import { convertImageValues } from '$lib/services/contents/fields/image/convert';
 import {
   flattenKeys,
   isPlainObject,
+  isThenable,
   unflattenKeys,
   unflattenMap,
 } from '$lib/services/utils/object';
@@ -69,14 +71,7 @@ export const flattenWithPrefix = (values, keyPathPrefix) =>
  * @returns {RawEntryContent} Component values (unflattened).
  */
 export const getValuesByPrefix = (valueMap, keyPathPrefix) =>
-  unflattenMap(
-    Object.fromEntries(
-      getKeysByPrefix(valueMap, keyPathPrefix).map((key) => [
-        key.slice(keyPathPrefix.length),
-        valueMap[key],
-      ]),
-    ),
-  );
+  unflattenMap(getContentByPrefix(valueMap, keyPathPrefix));
 
 /**
  * Reconcile the values of a rich text editor component, as parsed from the document, with the
@@ -105,14 +100,17 @@ export const reconcileComponentValues = ({
   locale,
   defaultLocale,
 }) => {
-  const _values = /** @type {Record<string, any>} */ (
-    values ?? {
-      // The component values live in the document of the locale they’re inserted in, so they have
-      // no i18n options of their own: give them the defaults in every locale, rather than only in
-      // the default locale as with an entry field without the `i18n` option
-      ...unflattenKeys(getDefaultValues({ fields, locale, defaultLocale: locale })),
-      ...initialValues,
-    }
+  const _values = convertImageValues(
+    /** @type {Record<string, any>} */ (
+      values ?? {
+        // The component values live in the document of the locale they’re inserted in, so they have
+        // no i18n options of their own: give them the defaults in every locale, rather than only in
+        // the default locale as with an entry field without the `i18n` option
+        ...unflattenKeys(getDefaultValues({ fields, locale, defaultLocale: locale })),
+        ...initialValues,
+      }
+    ),
+    fields,
   );
 
   _values.__sc_component_name = componentName;
@@ -158,8 +156,10 @@ export const getInitialComponentValues = (onInsert, context) => {
     return undefined;
   }
 
-  // A promise, or any other object with a `then` method
-  if (typeof (/** @type {any} */ (data)?.then) === 'function') {
+  if (isThenable(data)) {
+    // Avoid an unhandled rejection
+    data.then(undefined, () => undefined);
+
     // eslint-disable-next-line no-console
     console.error(
       new TypeError(

@@ -2,9 +2,17 @@ import { isObject } from '@sveltia/utils/object';
 
 /**
  * Options holding a list of objects the parser goes through: collections, collection files and
- * singletons, fields, and variable types.
+ * singletons, field groups, fields, and variable types.
  */
-const OBJECT_LIST_OPTIONS = ['collections', 'singletons', 'files', 'fields', 'types'];
+const OBJECT_LIST_OPTIONS = [
+  'collections',
+  'singletons',
+  'files',
+  'field_groups',
+  'fields',
+  'types',
+];
+
 /**
  * Options telling the types of collections apart, besides `divider`, whose item is a divider
  * whatever its value.
@@ -12,9 +20,23 @@ const OBJECT_LIST_OPTIONS = ['collections', 'singletons', 'files', 'fields', 'ty
 const COLLECTION_TYPE_OPTIONS = ['files', 'folder', 'file'];
 
 /**
+ * Remove the empty items from the lists held in the given options of an object, in place. Only
+ * `null` and `undefined` are removed.
+ * @param {Record<string, any>} target Object holding the options.
+ * @param {string[]} options Option names. One that doesn’t hold a list is left as it is.
+ */
+const removeEmptyItems = (target, options) => {
+  options.forEach((option) => {
+    if (Array.isArray(target[option])) {
+      target[option] = target[option].filter((item) => item !== null && item !== undefined);
+    }
+  });
+};
+
+/**
  * Remove the empty items from the lists of objects in a configuration, in place, and in the objects
- * those hold, at any depth. Only `null` and `undefined` are removed, so a list of another kind
- * under the same name, like the field names of `bulk_edit.fields`, is left as it is.
+ * those hold, at any depth. A list of another kind under the same name, like the field names of
+ * `bulk_edit.fields`, only loses its empty items, if any.
  * @param {unknown} value Configuration, or a value in it.
  */
 const removeEmptyListItems = (value) => {
@@ -28,13 +50,8 @@ const removeEmptyListItems = (value) => {
     return;
   }
 
-  Object.entries(value).forEach(([key, child]) => {
-    if (OBJECT_LIST_OPTIONS.includes(key) && Array.isArray(child)) {
-      value[key] = child.filter((item) => item !== null && item !== undefined);
-    }
-
-    removeEmptyListItems(value[key]);
-  });
+  removeEmptyItems(value, OBJECT_LIST_OPTIONS);
+  Object.values(value).forEach(removeEmptyListItems);
 };
 
 /**
@@ -95,6 +112,11 @@ const removeEmptyCollectionOptions = (config) => {
  * @param {Record<string, any>} config Configuration.
  */
 export const removeEmptyValues = (config) => {
+  // The fieldsets are lists of fields as well, but keyed by a name of the user’s choice
+  if (isObject(config.fieldsets)) {
+    removeEmptyItems(config.fieldsets, Object.keys(config.fieldsets));
+  }
+
   removeEmptyListItems(config);
   removeInvalidCollectionItems(config);
   removeEmptyCollectionOptions(config);

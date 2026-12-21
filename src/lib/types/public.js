@@ -11,12 +11,8 @@
  * `scripts/vite/schema.js`), which are then distributed via npm. The outdated Netlify/Decap CMS
  * equivalents can be found below.
  *
- * Don’t use the `Omit`, `Pick` or `Exclude` utility types here: the JSON schema generator doesn’t
- * support them properly (see vega/ts-json-schema-generator#993). To leave out some properties of a
- * type, move the shared properties to a type of their own and intersect it with the rest instead.
- * `Exclude<string, …>` doesn’t narrow the type in TypeScript anyway; add such a constraint to the
- * schema in `scripts/vite/schema.js`.
- * @see https://github.com/vega/ts-json-schema-generator/issues/993
+ * `Exclude<string, …>` doesn’t narrow the type in TypeScript, so don’t use it here; add such a
+ * constraint to the schema in `scripts/vite/schema.js` instead.
  * @see https://github.com/decaporg/decap-cms/blob/main/packages/decap-cms-core/index.d.ts
  * @see https://www.schemastore.org/netlify.json
  */
@@ -50,7 +46,8 @@
 
 /**
  * Supported media storage name.
- * @typedef {'default' | CloudMediaLibraryName | 'stock_assets'} MediaLibraryName
+ * @typedef {'default' | CloudMediaLibraryName | 'stock_assets' | 'image_creation'}
+ * MediaLibraryName
  */
 
 /**
@@ -74,6 +71,24 @@
  */
 
 /**
+ * How an image is fitted to the `width` and `height` of a transformation:
+ * - `scale-down`: The whole image is scaled down to fit within the size.
+ * - `contain`: Same as `scale-down`, but a smaller image is scaled up.
+ * - `scale-up`: A smaller image is scaled up to fit within the size, while a larger one is kept as
+ * is.
+ * - `cover`: The image is scaled to fill the size, and what’s left outside is cropped.
+ * - `crop`: Same as `cover`, but a smaller image is never scaled up, so it can end up smaller than
+ * the size.
+ * - `aspect-crop`: Same as `crop`, but a smaller image is also cropped to the aspect ratio of the
+ * size.
+ * - `pad`: Same as `scale-down`, but transparent space is added around the image to fill the size.
+ * - `squeeze`: The image is stretched to the size, without keeping the aspect ratio.
+ * @typedef {'scale-down' | 'contain' | 'scale-up' | 'cover' | 'crop' | 'aspect-crop' | 'pad' |
+ * 'squeeze'} ImageFit
+ * @see https://developers.cloudflare.com/images/optimization/features/#fit
+ */
+
+/**
  * Raster image transformation options. See the
  * [documentation](https://sveltiacms.app/docs/media#image-optimization) for details.
  * @typedef {object} RasterImageTransformationOptions
@@ -81,10 +96,15 @@
  * can’t encode WebP, the image may be saved as PNG instead, with the file extension changed
  * accordingly.
  * @property {number} [quality] Image quality as an integer between 0 and 100. Default: `85`.
- * @property {number} [width] Maximum width in pixels. A wider image is scaled down, keeping the
- * aspect ratio, while a smaller one is never scaled up. Default: original width.
- * @property {number} [height] Maximum height in pixels. A taller image is scaled down, keeping the
- * aspect ratio, while a smaller one is never scaled up. Default: original height.
+ * @property {number} [width] Width in pixels, which is the maximum width unless the `fit` option is
+ * set. If only one of `width` and `height` is given, the other follows from the aspect ratio.
+ * Default: original width.
+ * @property {number} [height] Height in pixels, which is the maximum height unless the `fit` option
+ * is set. Default: original height.
+ * @property {ImageFit} [fit] How the image is fitted to the `width` and `height`. The part kept by
+ * the options that crop the image is its center. Both `width` and `height` are needed to change the
+ * aspect ratio. Default: `scale-down`, with which a larger image is scaled down, keeping the aspect
+ * ratio, while a smaller one is never scaled up.
  */
 
 /**
@@ -402,6 +422,24 @@
  */
 
 /**
+ * Name of a way to create an image: `ai` generates an image from a description with OpenAI or
+ * Google Gemini, which takes the user’s API key, `camera` takes a photo, `screenshot` captures a
+ * screen, window or tab, and `qr_code` generates a QR code from text or a URL. The camera and
+ * screen are only offered if the browser supports them, which takes an HTTPS site.
+ * @typedef {'ai' | 'camera' | 'screenshot' | 'qr_code'} ImageCreationMethodName
+ */
+
+/**
+ * Options for creating images in the CMS instead of uploading them. In the asset browser, this is
+ * only offered for an Image field, and if it’s clear where the image goes: when more than one
+ * storage can take it, such as the repository and Amazon S3, mark one with the `default` option.
+ * @typedef {object} ImageCreationOptions
+ * @property {ImageCreationMethodName[]} [methods] Enabled ways to create an image. The New Image
+ * section in the asset browser is hidden if an empty array is given, and so is the New button in
+ * the Asset Library, which follows the global option. Default: all supported methods.
+ */
+
+/**
  * Supported cloud media storage options.
  * @typedef {CloudinaryMediaLibrary | ImageKitMediaLibrary | UploadcareMediaLibrary |
  * S3MediaLibrary | AzureMediaLibrary} CloudMediaLibrary
@@ -482,6 +520,9 @@
  * Options for the Uploadcare media storage. Set to `false` to explicitly disable.
  * @property {StockMediaLibrary | false} [stock_assets] Options for the unified stock photo/video
  * media library. Set to `false` to explicitly disable.
+ * @property {ImageCreationOptions | false} [image_creation] Options for creating images in the CMS,
+ * such as QR codes, photos and AI-generated images, offered in the Select Image dialog and the
+ * Asset Library. Set to `false` to explicitly disable.
  */
 
 /**
@@ -699,7 +740,9 @@
  * comma-separated list of unique file type specifiers, the format used for the HTML
  * [`accept`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/accept)
  * attribute. Default: any file for a File field; the supported image formats for an Image field,
- * including HEIC if a `heic` or `raster_image` transformation is defined.
+ * including HEIC if a `heic` or `raster_image` transformation is defined. With Editorial Workflow,
+ * a File field only lets an entry be published along with images, videos, audio files, documents
+ * and archives by default; other types, such as `.json`, have to be listed here without a wildcard.
  * @property {boolean} [choose_url] Whether to show the URL input UI. Default: `true`.
  * @property {string} [media_folder] Internal media folder path for the field. Default: global or
  * collection-level `media_folder` value.
@@ -769,8 +812,8 @@
  * @property {Record<LocaleCode, string>} [hint_localized] Help messages of the type for specific
  * locales, keyed by locale code, taking precedence over `hint`.
  * @property {string} [summary] Template of a label to be displayed on a collapsed object.
- * @property {Field[]} [fields] Set of subfields. This option can be omitted; in that case, only the
- * `type` property will be saved.
+ * @property {FieldListItem[]} [fields] Set of subfields. This option can be omitted; in that case,
+ * only the `type` property will be saved.
  * @see https://decapcms.org/docs/variable-type-widgets/
  * @see https://sveltiacms.app/docs/fields/list#variable-type
  */
@@ -778,7 +821,8 @@
 /**
  * Variable field properties.
  * @typedef {object} VariableFieldProps
- * @property {VariableFieldType[]} types Set of nested Object fields to be selected or added.
+ * @property {VariableFieldTypeListItem[]} types Set of nested Object fields to be selected or
+ * added.
  * @property {string} [typeKey] Property name to store the type name in nested objects. Default:
  * `type`.
  * @see https://decapcms.org/docs/variable-type-widgets/
@@ -1063,9 +1107,107 @@
  */
 
 /**
+ * Property an Image field can hold with the `fields` option.
+ * - `src`: image path or URL. Always required in the list.
+ * - `alt`, `description` and `credit`: text filled in from the asset’s metadata, if it has any. The
+ * credit can contain links in HTML.
+ * - `title` and `caption`: text entered by the user.
+ * - `width` and `height`: size of the image file in pixels, filled in when an image is selected,
+ * and updated when the file is edited in the Asset Library, or replaced there or from another
+ * entry, unless the entry is being edited in a pull request.
+ * - `focus`: focal point as an object with the `x` and `y` percentages from the top left corner,
+ * filled in from the asset’s metadata, and kept over the same spot when the image is edited in the
+ * Asset Library. The center if not set.
+ * - `created_date`: date and time the photo was taken, filled in from its Exif data, which an
+ * image on an external location can’t be read from, and updated when the file is replaced with one
+ * that has another date.
+ * - `latitude` and `longitude`: GPS coordinates of where the photo was taken in decimal degrees,
+ * filled in and updated the same way as the date. Keep in mind that they can reveal a private
+ * location once the entry is published.
+ * @typedef {'src' | 'alt' | 'title' | 'caption' | 'description' | 'credit' | 'width' | 'height' |
+ * 'focus' | 'created_date' | 'latitude' | 'longitude'} ImagePropertyName
+ */
+
+/**
+ * Property of an Image field with its options.
+ * @typedef {object} ImagePropertyOptions
+ * @property {string} name Key the property is saved under, e.g. `url`.
+ * @property {ImagePropertyName} [property] Property to be saved. Default: the `name` option value,
+ * which has to be a property name then.
+ * @property {string} [label] Label of the property to be displayed in the editor UI. Default:
+ * localized property name. For `src` of a single image, the label and the hint of the field itself
+ * are displayed instead.
+ * @property {Record<LocaleCode, string>} [label_localized] Labels for specific locales, keyed by
+ * locale code, taking precedence over `label`.
+ * @property {string} [hint] Help message to be displayed below the input UI.
+ * @property {Record<LocaleCode, string>} [hint_localized] Help messages for specific locales, keyed
+ * by locale code, taking precedence over `hint`.
+ * @property {boolean | LocaleCode[]} [required] Whether the property has to be filled in once an
+ * image is selected. Default: `false`. Ignored for `src`, which follows the field’s own `required`
+ * option, for `focus`, and for a read-only property.
+ * @property {boolean} [readonly] Whether to prevent users from editing the property. It’s still
+ * filled in when an image is selected. Default: `false`.
+ * @property {boolean} [use_ai] Whether to show a button that has an AI model write the text, or
+ * find the subject of the image for the focal point. `alt`, `description` and `focus` only. The
+ * image is only sent to the AI service when the user clicks the button, with their own API key or
+ * the one an admin of Sveltia CMS Additions has shared. Default: `false`.
+ * @property {FieldI18nStrategy} [i18n] I18n strategy of the property. Default: `true` for a text
+ * property if the field has i18n enabled, so it can be translated even if the image is the same in
+ * every locale; otherwise the same as the field. The focal point doesn’t support the
+ * `duplicate_if_empty` strategy, so a point set by hand only applies to the locale it’s set in.
+ * @property {[string | RegExp, string]} [pattern] Validation format of a text property: a regular
+ * expression and an error message. Use the field’s own `pattern` option for `src`.
+ * @property {string} [format] Storage format of `created_date` written in [Day.js
+ * tokens](https://day.js.org/docs/en/display/format). Default: ISO 8601 format.
+ */
+
+/**
+ * Property the built-in `image` component can hold with the `image_fields` option: those of the
+ * Image field, and the following.
+ * - `link`: URL the image is linked to.
+ * - `class`: CSS class names, e.g. to align the image. Use the `options` option to let users choose
+ * from a list.
+ * @typedef {ImagePropertyName | 'link' | 'class'} RichTextImagePropertyName
+ */
+
+/**
+ * Property of the built-in `image` component with its options.
+ * @typedef {object} RichTextImagePropertyOptions
+ * @property {string} name Name of the property, unless the `property` option is given.
+ * @property {RichTextImagePropertyName} [property] Property to be edited. Default: the `name`
+ * option value, which has to be a property name then.
+ * @property {string} [label] Label of the property to be displayed in the editor UI. Default:
+ * localized property name.
+ * @property {Record<LocaleCode, string>} [label_localized] Labels for specific locales, keyed by
+ * locale code, taking precedence over `label`.
+ * @property {string} [hint] Help message to be displayed below the input UI.
+ * @property {Record<LocaleCode, string>} [hint_localized] Help messages for specific locales, keyed
+ * by locale code, taking precedence over `hint`.
+ * @property {boolean} [required] Whether the property has to be filled in. Default: `false`.
+ * Ignored for `src`, which is always required, for `focus`, and for a read-only property.
+ * @property {boolean} [readonly] Whether to prevent users from editing the property. It’s still
+ * filled in when an image is selected. Default: `false`.
+ * @property {boolean} [use_ai] Whether to show a button that has an AI model write the text, or
+ * find the subject of the image for the focal point. `alt`, `description` and `focus` only. The
+ * image is only sent to the AI service when the user clicks the button, with their own API key or
+ * the one an admin of Sveltia CMS Additions has shared. Default: `false`.
+ * @property {[string | RegExp, string]} [pattern] Validation format of a text property: a regular
+ * expression and an error message.
+ * @property {string} [format] Storage format of `created_date` written in [Day.js
+ * tokens](https://day.js.org/docs/en/display/format). Default: ISO 8601 format.
+ * @property {(string | { label: string, value: string })[]} [options] Values to choose from.
+ * `class` only. Default: none, so users can enter any class names.
+ */
+
+/**
  * Image field properties.
  * @typedef {object} ImageFieldProps
  * @property {'image'} widget Field type.
+ * @property {(ImagePropertyName | ImagePropertyOptions)[]} [fields] Properties to be saved along
+ * with the image, such as the alternative text. With this option, the field value is an object
+ * holding the properties rather than a string, or a list of such objects if the field takes
+ * multiple images. A value saved as a string is still read. Default: none, so only the path or URL
+ * of the image is saved.
  * @see https://decapcms.org/docs/widgets/#Image
  * @see https://sveltiacms.app/docs/fields/image
  */
@@ -1206,7 +1348,7 @@
 /**
  * Properties for a List field with multiple subfields.
  * @typedef {object} ListFieldSubFieldsProps
- * @property {Field[]} fields Set of fields to be included in a list item.
+ * @property {FieldListItem[]} fields Set of fields to be included in a list item.
  */
 
 /**
@@ -1289,9 +1431,10 @@
  */
 
 /**
- * Built-in editor component name for the rich text editor. `table` and `hr` (horizontal rule) are
- * not enabled by default; add them to the `editor_components` option to enable them.
- * @typedef {'code-block' | 'image' | 'table' | 'hr'} RichTextEditorComponentName
+ * Built-in editor component name for the rich text editor. `table`, `hr` (horizontal rule) and
+ * `more` (More Tag, written as `<!--more-->` to mark where the excerpt ends) are not enabled by
+ * default; add them to the `editor_components` option to enable them.
+ * @typedef {'code-block' | 'image' | 'table' | 'hr' | 'more'} RichTextEditorComponentName
  * @see https://decapcms.org/docs/widgets/#Markdown
  * @see https://sveltiacms.app/docs/fields/richtext
  */
@@ -1305,8 +1448,27 @@
 
 /**
  * Value format of a RichText field.
- * @typedef {'markdown' | 'html'} RichTextValueFormat
+ * @typedef {'markdown' | 'mdx' | 'html'} RichTextValueFormat
  * @see https://sveltiacms.app/docs/fields/richtext
+ */
+
+/**
+ * What a link suggestion in the rich text editor fills in the URL field with.
+ * @typedef {'url' | 'file'} RichTextLinkFormat
+ * @see https://sveltiacms.app/docs/fields/richtext#link-suggestions
+ */
+
+/**
+ * A custom menu on the rich text editor toolbar.
+ * @typedef {object} RichTextToolbarMenu
+ * @property {string} label Label of the menu button.
+ * @property {string} [icon] Name of a [Material Symbols
+ * icon](https://fontsource.org/fonts/material-symbols-outlined/glyphs) shown on the menu button in
+ * place of the label.
+ * @property {string[]} items Names of the buttons and editor components in the menu: `bold`,
+ * `italic`, `underline`, `strikethrough`, `code`, `link`, `math` (the Insert Equation button of the
+ * `math` option), `image`, `table`, `hr`, `more` and custom component names.
+ * @see https://sveltiacms.app/docs/fields/richtext#toolbar-menus
  */
 
 /**
@@ -1319,6 +1481,9 @@
  * details.
  * @property {boolean} [minimal] Whether to make the editor compact: it starts with the height of a
  * single line and stops growing at 240 pixels, making the content scrollable. Default: `false`.
+ * @property {boolean} [math] Whether the content can have TeX equations, written as `$…$` within
+ * a line and `$$…$$` on their own lines. The editor keeps them as written, and the preview renders
+ * them. Default: `false`. It has no effect on the HTML output format.
  * @property {boolean} [multiline] Whether the content can span multiple paragraphs and lines.
  * Default: `true`. With `false`, the editor keeps the content in a single paragraph, which suits a
  * title or caption with inline formatting: the Enter key doesn’t start a new line, and the
@@ -1331,15 +1496,21 @@
  * and `task-list`.
  * @property {(RichTextEditorComponentName | string)[]} [editor_components] Names of components to
  * be enabled in the editor UI. This may include custom component names. Default: all the built-in
- * and registered custom component names, except `table` and `hr`, which have to be listed to
- * enable them.
+ * and registered custom component names, except `table`, `hr` and `more`, which have to be listed
+ * to enable them.
+ * @property {RichTextToolbarMenu[]} [toolbar_menus] Custom menus on the editor toolbar, placed
+ * before the Insert button in the given order. A button or component listed in a menu is moved
+ * there from its usual place; it still has to be enabled with the `buttons` or `editor_components`
+ * option. Block buttons, like headings and lists, `align` and `code-block` can’t be moved. Default:
+ * no custom menus.
  * @property {boolean | 'exclude_self'} [allow_nested_components] Whether to allow nested rich text
  * editor components in the editor UI. If set to `'exclude_self'`, nested components are disabled if
  * the parent components include the current component; this is useful to prevent unexpected
  * behavior due to regex matching limitations. Default: `true`.
  * @property {RichTextEditorMode[]} [modes] Editor modes to be enabled. The first one is selected
  * initially, so with `[raw, rich_text]`, the editor opens in raw mode. Default: `[rich_text, raw]`.
- * @property {boolean} [sanitize_preview] Whether to sanitize the preview HTML. Default: `true`.
+ * @property {boolean} [sanitize_preview] Whether to sanitize the preview HTML. The preview of an
+ * entry opened with values given in the URL is always sanitized. Default: `true`.
  * Note that Sveltia CMS has changed the default value from `false` to `true` to enhance security,
  * whereas Netlify/Decap CMS keeps it as `false`. We recommend keeping this option enabled unless
  * disabling it fixes a broken preview and you fully trust all users of your CMS. `javascript:`
@@ -1356,6 +1527,14 @@
  * formatting. This feature can be disabled if your framework or theme doesn’t support such HTML,
  * or you don’t want editors to write it. A `<figure>` element is then left as raw HTML in
  * Markdown, and can only be edited in the raw mode with the `html` format.
+ * @property {(RichTextImagePropertyName | RichTextImagePropertyOptions)[]} [image_fields]
+ * Properties the built-in `image` component can hold, such as the size of the image. It takes the
+ * place of the `linked_images` and `captioned_images` options: list `link` and `caption` to have
+ * them. An image with any property Markdown has no syntax for is written as an HTML `<img>`
+ * element: `class`, `width` and `height` as the attributes of the same name, `focus` as the
+ * `object-position` style, and `credit`, `description`, `created_date`, `latitude` and `longitude`
+ * as `data-*` attributes. Make sure that your framework or theme supports such HTML. Default:
+ * `src`, `alt` and `title`, along with `link` and `caption` depending on those options.
  * @property {boolean} [use_emoji_autocomplete] Whether to enable emoji autocomplete in the rich
  * text editor. Default: `true`. When enabled, typing `:` followed by a few letters will show a list
  * of matching emojis that can be selected to insert into the text.
@@ -1364,6 +1543,15 @@
  * bulleted list, `1.` creates a numbered list, `>` creates a blockquote, and `#`, `##`, `###`
  * create headings. Note that standard keyboard shortcuts like `Ctrl+B` for bold and `Ctrl+I` for
  * italic are always enabled regardless of this option.
+ * @property {RichTextLinkFormat} [link_format] What a link suggestion fills in the URL field with.
+ * With `url`, it’s the path of the page on the site, filled from the `preview_path` option, like
+ * `/about/team`. With `file`, it’s the path of the entry’s source file relative to the file being
+ * edited, like `./team.md` or `../pages/team.md`, which works in a Git repository viewer or a code
+ * editor, and which the static site generator is expected to turn into the URL of the page, e.g.
+ * with Eleventy’s `InputPathToUrlTransformPlugin`. The path of the page is still used for an entry
+ * whose file isn’t a Markdown or HTML one, such as a YAML file. Either way, only entries with a
+ * `preview_path` are suggested, and the path of the page is used as well when the file being edited
+ * isn’t a Markdown or HTML one. Default: `url`.
  * @see https://decapcms.org/docs/widgets/#Markdown
  * @see https://sveltiacms.app/docs/fields/richtext
  */
@@ -1371,13 +1559,22 @@
 /**
  * RichText field properties for the value format, which the Markdown field type doesn’t support.
  * @typedef {object} RichTextFieldFormatProps
- * @property {RichTextValueFormat} [format] Format of the field value: `markdown` or `html`.
- * Default: `markdown`. With `html`, the value is saved as HTML, and the raw mode shows the HTML
- * source. Only the editor components that support HTML with the `htmlSelector`, `fromBlockHTML`
- * and `toBlockHTML` options are available, including the built-in `code-block`, `image`, `table`
- * and `hr` components. HTML with an element the rich text mode cannot handle, like `<video>`
- * without a component for it, can only be edited in the raw mode. Attributes the editor doesn’t
- * use, like `class`, are dropped once the content is changed in the rich text mode.
+ * @property {RichTextValueFormat | (string & {})} [format] Format of the field value: `markdown`,
+ * `mdx`, `html`, or the name of a syntax registered with `CMS.registerEditorSyntax()`. Default:
+ * `mdx` for the body of an `.mdx` file, the syntax with the file’s extension in its `extensions`
+ * option, or `markdown` otherwise. With `mdx`, the MDX syntax, like a JSX tag, an expression or an
+ * `import` statement, is shown as source in the rich text mode, where it can be removed but not
+ * edited, and is kept as is. Any other `{` or `<` is escaped. A value with MDX syntax that can’t be
+ * read can only be edited in the raw mode. The name of a registered syntax does the same for that
+ * syntax, and can be given before the syntax is registered, until the field is shown. A name that
+ * isn’t registered is reported in the browser console, and the field is edited as plain Markdown.
+ * With `html`, the value is saved as HTML, and the raw mode shows the HTML source. Only the editor
+ * components that support HTML with the `htmlSelector`, `fromBlockHTML` and `toBlockHTML` options
+ * are available, including the built-in `code-block`, `image`, `table` and `hr` components. HTML
+ * with an element the rich text mode cannot handle, like `<video>` without a component for it, can
+ * only be edited in the raw mode. Attributes the editor doesn’t use, like `class`, are dropped once
+ * the content is changed in the rich text mode.
+ * @see https://sveltiacms.app/docs/api/editor-syntaxes
  * @see https://sveltiacms.app/docs/fields/richtext
  */
 
@@ -1434,6 +1631,8 @@
  * Setting it to `0` or higher also brings up a numeric keypad on mobile devices. Otherwise, the
  * full keyboard is shown, as the numeric keypad on iOS has no minus key.
  * @property {number} [max] Maximum value that can be entered in the input. Default: `Infinity`.
+ * When both `min` and `max` are set, a slider is also shown, unless the range has fewer than 2 or
+ * more than 1,000 steps.
  * @property {number} [step] Number to increase/decrease with the arrow key/button. Default: `1`.
  * Set to `-1` to hide the buttons and disable stepping with the arrow keys, for a number that isn’t
  * meant to be stepped, like an ID.
@@ -1483,7 +1682,7 @@
 /**
  * Properties for an Object field with multiple subfields.
  * @typedef {object} ObjectFieldSubFieldsProps
- * @property {Field[]} fields Set of fields to be included.
+ * @property {FieldListItem[]} fields Set of fields to be included.
  */
 
 /**
@@ -1650,6 +1849,88 @@
  */
 
 /**
+ * Property an SEO field can hold.
+ * - `title`: title of the page shown in search results.
+ * - `description`: description of the page shown in search results.
+ * - `image`: image shown when the page is shared on social media.
+ * - `canonical`: canonical URL of the page.
+ * - `noindex`: whether to hide the page from search engines, as a boolean.
+ * - `keywords`: list of keywords.
+ * @typedef {'title' | 'description' | 'image' | 'canonical' | 'noindex' | 'keywords'
+ * } SeoPropertyName
+ */
+
+/**
+ * Property of an SEO field with its options.
+ * @typedef {object} SeoPropertyOptions
+ * @property {string} name Key the property is saved under, e.g. `metaTitle`.
+ * @property {SeoPropertyName} [property] Property to be saved. Default: the `name` option value,
+ * which has to be a property name then.
+ * @property {string} [label] Label of the property to be displayed in the editor UI. Default:
+ * localized property name.
+ * @property {Record<LocaleCode, string>} [label_localized] Labels for specific locales, keyed by
+ * locale code, taking precedence over `label`.
+ * @property {string} [hint] Help message to be displayed below the input UI.
+ * @property {Record<LocaleCode, string>} [hint_localized] Help messages for specific locales, keyed
+ * by locale code, taking precedence over `hint`.
+ * @property {boolean | LocaleCode[]} [required] Whether the property has to be filled in. Default:
+ * `false`. Ignored for a read-only property.
+ * @property {boolean} [readonly] Whether to prevent users from editing the property. Default:
+ * `false`.
+ * @property {FieldI18nStrategy} [i18n] I18n strategy of the property. Default: the same as the
+ * field.
+ * @property {[string | RegExp, string]} [pattern] Validation format of a text property: a regular
+ * expression and an error message.
+ * @property {[number, number] | false} [length] Recommended minimum and maximum numbers of
+ * characters, or `false` to hide the length bar. `title` and `description` only. Unlike the
+ * `minlength` and `maxlength` options of the String and Text fields, a text out of the range can be
+ * saved. A full-width character, such as a Chinese or Japanese one, counts as two. Default:
+ * `[50, 60]` for `title`, `[120, 160]` for `description`.
+ * @property {boolean} [use_ai] Whether to show a button that has an AI model write the text from
+ * the title and the body of the entry. `title` and `description` only. The button is enabled once
+ * the entry’s title field, which is the one the `identifier_field` option of the collection gives,
+ * and a Markdown or RichText field, preferably `body`, are filled in. Only their text is sent to
+ * the AI service, when the user clicks the button, with their own API key or the one an admin of
+ * Sveltia CMS Additions has shared. Default: `false`.
+ * @property {FieldKeyPath | FieldKeyPath[] | false} [fallback] Key path of the entry’s own field
+ * the site uses when the property is empty, or a list of them in the order of precedence. Its value
+ * is shown as a placeholder and in the preview, but never saved. `title` and `description` only.
+ * `false` if there’s none. Default: the collection’s `identifier_field` for `title`, and
+ * `description` for `description`.
+ * @property {(ImagePropertyName | ImagePropertyOptions)[]} [fields] Properties to be saved along
+ * with the image, the same as the `fields` option of the Image field. `image` only.
+ * @property {string} [media_folder] Internal media folder path. `image` only.
+ * @property {string} [public_folder] Public media folder path. `image` only.
+ */
+
+/**
+ * SEO field properties.
+ * @typedef {object} SeoFieldProps
+ * @property {'seo'} widget Field type.
+ * @property {(SeoPropertyName | SeoPropertyOptions | Field | FieldsetInclude)[]} [fields]
+ * Properties to be saved. Each item is the name of a property, an object to give it options, or the
+ * definition of an ordinary field, which needs the `widget` option, for anything else the site
+ * uses. A fieldset of ordinary fields can be included as well. An empty optional value is never
+ * saved. Default: `[title, description]`.
+ * @property {string} [site_name] Name of the site to be shown in the preview. Default: host name of
+ * the `site_url` option value.
+ * @property {Record<string, any>} [default] Default values.
+ * @property {Record<LocaleCode, Record<string, any>>} [default_localized] Default values for
+ * specific locales, keyed by locale code. A value given for a locale takes precedence over
+ * `default` in that locale. See the
+ * [documentation](https://sveltiacms.app/docs/i18n/options#localized-field-options) for details.
+ * @property {boolean | 'auto'} [collapsed] Whether to collapse the field by default. Default:
+ * `false`. If set to `auto`, the UI is collapsed if any property is filled in and expanded if all
+ * the properties are empty.
+ * @see https://sveltiacms.app/docs/fields/seo
+ */
+
+/**
+ * SEO field definition.
+ * @typedef {CommonFieldProps & VisibleFieldProps & SeoFieldProps} SeoField
+ */
+
+/**
  * UUID field properties.
  * @typedef {object} UuidFieldProps
  * @property {'uuid'} widget Field type.
@@ -1677,7 +1958,8 @@
  * Visible field types.
  * @typedef {BooleanField | CodeField | ColorField | ComputeField | DateTimeField | FileField |
  * ImageField | KeyValueField | ListField | MapField | MarkdownField | NumberField | ObjectField |
- * RelationField | RichTextField | SelectField | StringField | TextField | UuidField} VisibleField
+ * RelationField | RichTextField | SelectField | SeoField | StringField | TextField | UuidField
+ * } VisibleField
  */
 
 /**
@@ -1718,7 +2000,7 @@
  * as well as some new field types.
  * @typedef {'boolean' | 'code' | 'color' | 'compute' | 'datetime' | 'file' | 'hidden' | 'image' |
  * 'keyvalue' | 'list' | 'map' | 'markdown' | 'number' | 'object' | 'relation' | 'richtext' |
- * 'select' | 'string' | 'text' | 'uuid'} BuiltInFieldType
+ * 'select' | 'seo' | 'string' | 'text' | 'uuid'} BuiltInFieldType
  * @see https://decapcms.org/docs/widgets/
  * @see https://sveltiacms.app/docs/fields
  */
@@ -1740,6 +2022,51 @@
 /**
  * Entry field.
  * @typedef {StandardField | CustomField} Field
+ */
+
+/**
+ * Include of a fieldset, which is replaced by the fields defined under its name in the `fieldsets`
+ * option. It can be used in the `fields` option of a collection, a collection file, a singleton or
+ * a List or Object field, and in the `types` option of a List or Object field.
+ * @typedef {object} FieldsetInclude
+ * @property {string} include Name of the fieldset.
+ * @see https://sveltiacms.app/docs/fieldsets
+ */
+
+// The published types, and the JSON schema generated from them, also allow a `FieldsetInclude` as
+// an item of the two kinds below, see `allowFieldsetIncludes()`. The app itself only deals with
+// fields and variable types, as the includes are replaced before the configuration is parsed
+
+/**
+ * Item of a list of fields: a field, or an include of a fieldset.
+ * @typedef {Field} FieldListItem
+ */
+
+/**
+ * Item of a list of variable types: a variable type, or an include of a fieldset.
+ * @typedef {VariableFieldType} VariableFieldTypeListItem
+ */
+
+/**
+ * Group of fields, shown as a tab in the entry editor. The fields of every group are saved
+ * together, as if they were listed in the `fields` option, so their names must be unique across the
+ * groups.
+ * @typedef {object} FieldGroup
+ * @property {string} name Unique identifier for the group among its sibling groups.
+ * @property {string} [label] Label to be displayed in the editor UI. Default: `name` option value.
+ * @property {FieldListItem[]} fields Set of fields to be included in the group.
+ * @property {boolean} [hidden] Whether to hide the group and its fields from the editor. The values
+ * of the fields are kept, their default values still apply, and they’re not validated, as they
+ * can’t be changed. Default: `false`.
+ * @property {boolean} [readonly] Whether to make every field in the group read-only. Default:
+ * `false`.
+ * @see https://sveltiacms.app/docs/field-groups
+ */
+
+/**
+ * Reusable sets of fields, keyed by name.
+ * @typedef {{ [name: string]: FieldListItem[] }} Fieldsets
+ * @see https://sveltiacms.app/docs/fieldsets
  */
 
 /**
@@ -1831,7 +2158,10 @@
  * special tags and transformations as an entry collection’s `summary` option; `{{title}}` falls
  * back to the label without a `title` field. Default: the `label` option value.
  * @property {string} file File path relative to the project root.
- * @property {Field[]} fields Set of fields to be included in the file.
+ * @property {FieldListItem[]} fields Set of fields to be included in the file. Either this or the
+ * `field_groups` option is required.
+ * @property {FieldGroup[]} [field_groups] Set of field groups, each shown as a tab in the editor,
+ * to be used in place of the `fields` option.
  * @property {string} [media_folder] Internal media folder path for the collection. This overrides
  * the global or collection-level `media_folder` option.
  * @property {string} [public_folder] Public media folder path for the file. This overrides the
@@ -2062,14 +2392,25 @@
  */
 
 /**
+ * Options for the AI Assistant.
+ * @typedef {object} AssistantOptions
+ * @property {string} [instructions] Instructions for the AI model, such as a style guide, which are
+ * added to every request. The instructions for a collection or file are added to those for the
+ * whole site.
+ */
+
+/**
  * Editor options.
  * @typedef {object} EditorOptions
  * @property {boolean} [preview] Whether to show the preview pane. Default: `true`.
  * @property {boolean} [second_pane] Whether to show the second pane, which holds the preview or
  * another locale’s editor next to the first pane. If `false`, the editor has a single pane, where
  * the preview, if enabled, takes turns with the editor. Default: `true`.
+ * @property {boolean | AssistantOptions} [assistant] Whether to offer the AI Assistant panel in the
+ * editor sidebar, where users can chat with an AI model about the entry, using their own API key,
+ * or the options for it. Default: `true`.
  * @see https://decapcms.org/docs/configuration-options/#editor
- * @see https://sveltiacms.app/docs/ui/content-editor#disabling-previews
+ * @see https://sveltiacms.app/docs/ui/content-editor/previews#disabling-previews
  */
 
 /**
@@ -2140,8 +2481,10 @@
  * e.g. `{{title}} ({{locales}})`. It can use the index file’s fields and the same special tags and
  * transformations as the collection’s `summary` option; `{{title}}` falls back to the label without
  * a `title` field. Default: the `label` option value.
- * @property {Field[]} [fields] Set of fields for the index file. If omitted, the regular entry
- * collection `fields` will be used instead.
+ * @property {FieldListItem[]} [fields] Set of fields for the index file. If omitted, the regular
+ * entry collection `fields` will be used instead.
+ * @property {FieldGroup[]} [field_groups] Set of field groups for the index file, each shown as a
+ * tab in the editor, to be used in place of the `fields` option.
  * @property {EditorOptions} [editor] Editor view options.
  * @see https://github.com/decaporg/decap-cms/issues/7381
  */
@@ -2249,11 +2592,20 @@
  * the collection must store a field value with the `value_field` option, and the `preview_path`
  * and `thumbnail` options can’t contain the `{{slug}}` tag. Either this or the `folder` option is
  * required.
- * @property {Field[]} fields Set of fields to be included in entries.
+ * @property {FieldListItem[]} fields Set of fields to be included in entries. Either this or the
+ * `field_groups` option is required.
+ * @property {FieldGroup[]} [field_groups] Set of field groups, each shown as a tab in the editor,
+ * to be used in place of the `fields` option.
  * @property {string} [path] File path relative to `folder`, without a file extension. It can
  * contain slashes to create subfolders. Default: `{{slug}}`. To use Hugo’s page bundle, set this to
  * `{{slug}}/index`.
  * @property {CollectionFilter} [filter] Entry filter.
+ * @property {(FieldKeyPath | string)[]} [search_fields] Fields to be searched with the content
+ * search, e.g. `[title, author.name, tags]`. Only these are searched, rather than every field and
+ * the entry summary. A field name can contain `*` wildcards for List field items, like
+ * `authors.*.name`, and an Object or List field covers everything inside it. `_summary` for the
+ * entry summary and `slug` can also be listed. Stored values are searched, so a Relation or Select
+ * field is matched by its value rather than its label. Default: all fields.
  * @property {boolean} [create] Whether to allow users to create entries in the collection. Default:
  * `true`. Note that the default value is `false` in Netlify/Decap CMS, whereas Sveltia CMS sets it
  * to `true` to provide a better out-of-the-box experience.
@@ -2339,6 +2691,7 @@
  * @see https://www.11ty.dev/docs/permalinks/
  * @see https://decapcms.org/docs/collection-folder/
  * @see https://sveltiacms.app/docs/collections/entries
+ * @see https://sveltiacms.app/docs/ui/content-library#content-search
  */
 
 /**
@@ -2478,6 +2831,13 @@
  * `false` also lets users trigger a deployment manually and toggle the prefix for each save.
  * Default: `undefined`. See the
  * [documentation](https://sveltiacms.app/docs/deployments#disabling-automatic-deployments) for
+ * details.
+ * @property {boolean} [rebuild_on_future_dates] Whether to rebuild the site when the date of an
+ * entry dated in the future comes, for a site builder that leaves such entries out until then, e.g.
+ * Hugo or Jekyll. It only works with `auth_type: additions`: [Sveltia CMS
+ * Additions](https://github.com/sveltia/sveltia-cms-additions) calls the deploy hook set in its
+ * shared credentials at each date. Default: `false`. See the
+ * [documentation](https://sveltiacms.app/docs/additions/scheduling#rebuilding-on-future-dates) for
  * details.
  * @property {boolean | 'prefix' | 'suffix'} [prompt_commit_messages] Whether to ask the user for a
  * commit message every time changes are committed. If `true`, the user can replace the message
@@ -2730,6 +3090,53 @@
  */
 
 /**
+ * Colors for the light and dark themes.
+ * @typedef {object} ThemeColorPair
+ * @property {string} light Color for the light theme, in any CSS format.
+ * @property {string} dark Color for the dark theme, in any CSS format.
+ */
+
+/**
+ * Opaque color in any CSS format, e.g. `#7c3aed` or `rgb(124 58 237)`, or an object with the
+ * `light` and `dark` options to use a different color in each theme.
+ * @typedef {string | ThemeColorPair} ThemeColor
+ */
+
+/**
+ * Theme color options. The other colors in the UI are derived from these, with enough contrast kept
+ * for text, controls and focus indicators.
+ * @typedef {object} ThemeColorOptions
+ * @property {ThemeColor} [accent] Accent color used for buttons, links, selected items and so on.
+ * Default: blue.
+ * @property {ThemeColor} [neutral] Color to tint the grays with, which are used for text,
+ * backgrounds and borders. Only its hue and saturation matter, and the saturation is limited to
+ * 15%. Default: slightly bluish.
+ * @property {ThemeColor} [background] Background color of the app, seen behind the header, the
+ * sidebar and the sign-in page. It’s also used for the title bar of the browser or the installed
+ * app where it can be colored. The text and buttons on it are black or white, whichever is easier
+ * to read. The page content has its own background. Default: none, so it’s a shade of gray.
+ */
+
+/**
+ * Theme font options. Each is a CSS font family list, e.g. `Inter, sans-serif`. The fonts have to
+ * be installed on the user’s device or loaded on the admin page, e.g. with a `<link>` to a style
+ * sheet.
+ * @typedef {object} ThemeFontOptions
+ * @property {string} [body] Fonts used throughout the UI. Default: `Source Sans 3`.
+ * @property {string} [heading] Fonts used for headings. Default: `body` option value.
+ * @property {string} [monospace] Fonts used for code. Default: `Noto Sans Mono`.
+ */
+
+/**
+ * Theme options, which change the appearance of the CMS.
+ * @typedef {object} ThemeOptions
+ * @property {ThemeColorOptions} [colors] Color options.
+ * @property {ThemeFontOptions} [fonts] Font options.
+ * @property {number} [border_radius] Radius of the rounded corners of buttons, fields, menus,
+ * dialogs and so on, in pixels. Use `0` for square corners. Default: `4`, or `5` on touch devices.
+ */
+
+/**
  * Entry slug options.
  * @typedef {object} SlugOptions
  * @property {'unicode' | 'ascii'} [encoding] Encoding option. Default: `unicode`.
@@ -2882,7 +3289,8 @@
  * authentication header, such as `Authorization` or `api-key`, replaces the default one, which is
  * `x-api-key` for the Messages API and `Authorization: Bearer` for the others.
  * @property {boolean} [toolCalling] Ignored.
- * @property {boolean} [vision] Ignored.
+ * @property {boolean} [vision] Whether the model accepts images, so it can be picked to describe an
+ * image or to find its focal point. Default: `false`.
  * @property {number} [maxInputTokens] Ignored.
  * @property {number} [contextWindow] Ignored.
  * @property {string[]} [editTools] Ignored.
@@ -2913,7 +3321,8 @@
  * are not discovered from it, so they have to be listed in `models`. Ignored for a built-in
  * provider.
  * @property {AiModelConfig[]} [models] Models of the provider. For a custom endpoint, the first
- * one is used for translation unless the user picks another. A model added to a built-in
+ * one is used for translation unless the user picks another, and the first one with the `vision`
+ * option for images. A model added to a built-in
  * provider uses the provider’s endpoint: its `url`, `apiType`, `reasoningEffortFormat` and
  * `requestHeaders` options are ignored, so a user’s API key is never sent anywhere else.
  * @see https://code.visualstudio.com/docs/agent-customization/model-providers
@@ -2955,8 +3364,17 @@
  * DEPRECATED: This option is superseded by the new `logo.src` option. See the documentation
  * https://sveltiacms.app/docs/customization#custom-logo for details.
  * @property {LogoOptions} [logo] Site logo options.
+ * @property {ThemeOptions} [theme] Theme options to customize the colors, fonts and corners of the
+ * UI. If the configuration is split with the `backend.private_config` option, put it in the public
+ * file to have the theme on the sign-in page as well.
  * @property {string} [logout_redirect_url] URL to redirect users to after logging out. Default:
  * none, so users stay on the CMS sign-in page.
+ * @property {string} [service_worker] Path to a service worker script on the site, relative to the
+ * admin page, e.g. `sw.js`, which lets the CMS start without an internet connection from the files
+ * and content it has loaded before. The script has to load the service worker of the CMS with
+ * `importScripts()`. Removing the option removes the service worker. Default: none, so the CMS
+ * can’t be started offline. See the [documentation](https://sveltiacms.app/docs/ui#working-offline)
+ * for details.
  * @property {boolean} [show_preview_links] Whether to show links to entries on the live site and
  * on deploy previews. Default: `true`.
  * @property {SlugOptions} [slug] Slug options, which apply to entry slugs and to the names of entry
@@ -2975,9 +3393,13 @@
  * @property {AssetLibraryOptions} [asset_library] Asset Library options.
  * @property {OutputOptions} [output] Data output options. See the
  * [documentation](https://sveltiacms.app/docs/data-output#controlling-data-output) for details.
+ * @property {Fieldsets} [fieldsets] Reusable sets of fields, keyed by name. The fields can be
+ * included wherever fields are defined with `include: <name>`. A set can include other sets. See
+ * the [documentation](https://sveltiacms.app/docs/fieldsets) for details.
  * @property {FieldDefaults} [field_defaults] Default options for fields.
  * @property {AiProviderConfig[]} [ai_providers] Additional AI providers and models, which can be
- * used for translation, in the format of VS Code’s `chatLanguageModels.json`. See the
+ * used for translation, and to describe images with the `vision` model option, in the format of VS
+ * Code’s `chatLanguageModels.json`. See the
  * [documentation](https://sveltiacms.app/docs/integrations/translations#custom-ai-providers) for details.
  * @property {boolean} [readonly] Whether to make the whole CMS read-only, e.g. while the site is
  * under maintenance. Default: `false`. All the collections, files and asset folders can be viewed
@@ -3014,6 +3436,135 @@
  * @typedef {(value: any, context: FileFormatterContext) => string | Promise<string>} FileFormatter
  * @see https://decapcms.org/docs/custom-formatters/
  * @see https://sveltiacms.app/docs/api/file-formats
+ */
+
+/**
+ * Piece of a syntax in Markdown, read by the `readToken` function of an {@link EditorSyntax}.
+ * @typedef {object} EditorSyntaxToken
+ * @property {'statement' | 'expression' | 'comment' | 'tag'} type Type: a block of statements, like
+ * the `import` and `export` statements of MDX, an expression like `{a * b}`, a comment like
+ * `<!-- Note -->`, or a tag like `<Callout type="info">`.
+ * @property {number} start Start index.
+ * @property {number} end End index, which is exclusive.
+ * @property {string} [name] Name of a tag, which is empty for a fragment.
+ * @property {'open' | 'close' | 'self-closing'} [kind] Kind of a tag. An `open` tag without a
+ * `close` one is reported as a problem.
+ * @property {string} [variant] Form of a tag, if the syntax has more than one for the same tag,
+ * like `<` and `%` of `{{< a >}}` and `{{% a %}}` in Hugo. It’s given to `formatTag`.
+ * @see https://sveltiacms.app/docs/api/editor-syntaxes
+ */
+
+/**
+ * Value of an attribute of a tag: what a literal of the syntax stands for, like `"a"`, `{1}`,
+ * `{true}`, `{["a"]}` or `{{ a: 1 }}` in MDX. An array or an object holds values of the same kinds,
+ * typed `unknown`, as the type alias of a `@typedef` can’t refer to itself.
+ * @typedef {string | number | boolean | null | unknown[] | { [key: string]: unknown }}
+ * EditorSyntaxValue
+ * @see https://sveltiacms.app/docs/api/editor-syntaxes
+ */
+
+/**
+ * Tag read from its source by the `tags.read` function of an {@link EditorSyntax}.
+ * @typedef {object} EditorSyntaxTag
+ * @property {string} name Name of the tag, which is empty for a fragment.
+ * @property {'open' | 'self-closing'} kind Kind: `self-closing` for a tag without content, like
+ * `<A />`, or `open` for a tag with a closing tag.
+ * @property {Record<string, EditorSyntaxValue>} attributes Values of the attributes, in the order
+ * they are written. An attribute without a name is named by its position, starting with `0`. An
+ * attribute without a value, like `b` in `<A b>`, is `true`.
+ * @property {string} [variant] Form of the tag, if the syntax has more than one for the same tag.
+ * @property {string} [content] Source between the opening tag and the closing tag, as written.
+ * Only for an `open` tag.
+ * @see https://sveltiacms.app/docs/api/editor-syntaxes
+ */
+
+/**
+ * Tag to be written as source by the `tags.write` function of an {@link EditorSyntax}.
+ * @typedef {object} EditorSyntaxTagParts
+ * @property {string} name Name of the tag.
+ * @property {Record<string, EditorSyntaxValue | undefined>} attributes Values of the attributes,
+ * written in this order. One that is `undefined` is left out. A numeric name, like `0`, is a
+ * position.
+ * @property {string} [children] Source to put between the opening and the closing tag. A tag
+ * without any is self-closing.
+ * @property {boolean} [inline] Whether the tag is within a paragraph, so the children are on the
+ * same line. Otherwise, the tags are on lines of their own.
+ * @property {string} [variant] Form of the tag. Default: the first form of the syntax.
+ * @see https://sveltiacms.app/docs/api/editor-syntaxes
+ */
+
+/**
+ * How a syntax reads and writes the tags that editor components can be written as.
+ * @typedef {object} EditorSyntaxTags
+ * @property {(source: string) => EditorSyntaxTag | undefined} read Function to read the source of
+ * an element: a self-closing tag, or an opening tag and its closing tag with the content between
+ * them. It returns `undefined` if the source is anything else, or has an attribute that can’t be
+ * read as a value, like a reference to a variable.
+ * @property {(parts: EditorSyntaxTagParts) => string} write Function to write an element.
+ * @property {(text: string, options: { inline: boolean }) => string} [escapeContent] Function to
+ * escape plain text to be put between the tags, so it isn’t read as syntax.
+ * @property {(text: string) => string} [unescapeContent] Function to restore the text escaped with
+ * `escapeContent`.
+ * @see https://sveltiacms.app/docs/api/editor-syntaxes
+ */
+
+/**
+ * Syntax of a template language, like MDX, that the rich text editor keeps intact, registered with
+ * `CMS.registerEditorSyntax()` and used with the `format` option of a RichText field. The syntax is
+ * shown as source in the rich text mode, where it can be removed but not edited, and is saved as
+ * written. Any other text that would be read as the syntax is escaped.
+ * @typedef {object} EditorSyntax
+ * @property {string} [name] Name of the syntax. It is always the name given to
+ * `CMS.registerEditorSyntax()`, so it can be omitted.
+ * @property {string} [label] Name to show in messages, like `MDX`. Default: the name.
+ * @property {string} startCharacters Characters a token can start with, like `<{`. Statements are
+ * also read at the start of each block, whatever its first character.
+ * @property {(text: string, index: number, context: { isBlockStart: boolean }) =>
+ * EditorSyntaxToken | null | undefined} readToken Function to read the token at the given index of
+ * the text: `null` for none, or `undefined` for syntax that can’t be read, like an expression that
+ * isn’t closed, in which case the rich text mode is unavailable. `isBlockStart` is `true` at the
+ * start of a block at the top level, where a statement can be read.
+ * @property {string} [escapeCharacters] Characters that start syntax, which are escaped with a
+ * backslash where they are text, like `{`.
+ * @property {(markdown: string) => string} [escape] Function to escape what `escapeCharacters`
+ * can’t, for example with a character reference, after the characters have been escaped. It’s
+ * given the Markdown of text that has any of `escapeCharacters` or `startCharacters`.
+ * @property {boolean} [hasHtml] Whether the Markdown has HTML blocks besides the syntax, so a `<`
+ * may start one. Default: `true`.
+ * @property {(name: string, kind: 'open' | 'close', variant?: string) => string} [formatTag]
+ * Function to format a tag as shown in a warning, given the `variant` of its token if it has one,
+ * e.g. `%` for `{{% note %}}`. Default: `<name>` and `</name>`.
+ * @property {boolean} [allowSplitTags] Whether an opening tag and its closing tag can be in
+ * different paragraphs, which JSX tags can’t. Default: `false`.
+ * @property {boolean} [readsLinkDestinations] Whether a link or an image can have syntax as its
+ * destination, like `{{< ref "a.md" >}}` in `[a]({{< ref "a.md" >}})`, though it has whitespace
+ * that a destination can’t. The link text stays editable, and the destination is saved as written.
+ * By default, the destination of a link is skipped, so syntax in it isn’t read. Default: `false`.
+ * @property {string[]} [extensions] File extensions, without a dot, like `['svx']`, whose body gets
+ * the syntax when the RichText field has no `format` option, as the body of an `.mdx`
+ * file gets MDX. Such a file is also a Markdown file with front matter, so the `frontmatter`
+ * format is detected from its content, and an `index_file` with the extension is recognized. A
+ * syntax registered after the configuration is parsed counts as soon as it’s registered. The
+ * extension of a data file can’t be used, and `mdx` stays MDX’s. If more than one syntax has an
+ * extension, the first registered one gets it.
+ * @property {EditorSyntaxTags} [tags] How to read and write a tag, for editor components that are
+ * written as tags of the syntax.
+ * @property {(args: {
+ * component: EditorComponentDefinition & { tag?: TagComponentOptions, jsx?: JsxComponentOptions },
+ * statements: string[],
+ * }) => string[] | undefined} [onInsertComponent] Function called when an editor component is
+ * inserted from the toolbar into a multi-line field, to add what the component needs to the
+ * statements of the field, like the `import` statement of an MDX component, or a `<script>` block.
+ * `component` is the definition of the component, with its `tag` if it’s written as a tag (its
+ * `id` has the `x-` prefix if it’s a custom one), and
+ * `statements` the source of each top-level block the syntax reads as a `statement`, wherever it is
+ * in the field, which may be none. It returns the source of every block there should be. They’re
+ * matched by position, so keep the existing ones in order and add new ones at the end: a block
+ * whose source has changed is replaced, extra ones are added after the last block, or at the top of
+ * the field if there is none, and missing ones are removed. Return `undefined` to leave the
+ * statements as they are. The change is made along with the insertion, so undoing one undoes the
+ * other. It isn’t called for a field whose value is a single line.
+ * @see https://sveltiacms.app/docs/api/editor-syntaxes
  */
 
 /**
@@ -3143,6 +3694,65 @@
  */
 
 /**
+ * Options for an editor component written as a JSX element.
+ * @typedef {object} JsxComponentOptions
+ * @property {string} name Name of the element, e.g. `Callout` or `Tabs.Item`.
+ * @property {string} [import] `import` statement the element needs, e.g. `import Callout from
+ * '../components/Callout.astro'`. When the component is inserted from the toolbar in the rich text
+ * mode of a field holding MDX, the statement is added to the top of the field, unless the name is
+ * already imported there.
+ * @property {boolean} [inline] Whether the element is within a line of text, e.g. an icon or a
+ * badge, rather than a block on lines of its own. Default: `false`.
+ */
+
+/**
+ * Options for an editor component written as a tag of a syntax.
+ * @typedef {object} TagComponentOptions
+ * @property {string} syntax Name of the syntax the tag is written in, like `mdx`, or one registered
+ * with `CMS.registerEditorSyntax()`, which must have `tags`. The component is only available in the
+ * fields with this syntax. The syntax can be registered after the component.
+ * @property {string} name Name of the tag, e.g. `note` for `{{< note >}}`.
+ * @property {string[]} [positional] Names of the fields that are written as parameters without a
+ * name, in their order, for a syntax that has them, like `['id']` for `{{< youtube "ID" >}}`. Any
+ * other field is an attribute with the name of the field. Default: none.
+ * @property {boolean} [inline] Whether the tag is within a line of text, e.g. an icon or a badge,
+ * rather than a block on lines of its own. Default: `false`.
+ * @property {string} [variant] Form of the tag, if the syntax has more than one, e.g. `%` for
+ * `{{% note %}}` in Hugo. A tag already in the field is written back in the form it was read in,
+ * and one inserted from the toolbar takes this one, or the first form of the syntax. Without it,
+ * only a tag with no form is available, so give it for a syntax that writes every tag in a form,
+ * like Hugo. Default: none.
+ * @see https://sveltiacms.app/docs/api/editor-components
+ */
+
+/**
+ * Custom rich text editor component written as a tag of a syntax, like `{{< note >}}` of Hugo or
+ * `<Callout type="info">` of MDX. It has the same options as an {@link EditorComponentDefinition},
+ * but the `tag` option takes the place of `pattern`, `fromBlock` and `toBlock`: each field is an
+ * attribute with the same name, unless it’s listed in `tag.positional`, while a field named
+ * `children` is the content between the tags. A tag can contain itself. One with anything that
+ * can’t be edited with the fields, e.g. an attribute without a field, is left as it is. It’s only
+ * available in the RichText fields with the syntax of the tag.
+ * @typedef {Omit<EditorComponentDefinition, 'pattern' | 'fromBlock' | 'toBlock'> &
+ * { tag: TagComponentOptions }} TagEditorComponentDefinition
+ * @see https://sveltiacms.app/docs/api/editor-components
+ */
+
+/**
+ * Custom rich text editor component written as a JSX element, like `<Callout type="info">`. It has
+ * the same options as an {@link EditorComponentDefinition}, but the `jsx` option takes the place of
+ * `pattern`, `fromBlock` and `toBlock`: each field is an attribute with the same name, while a
+ * field named `children` is the content between the tags. An element can contain itself. An element
+ * with anything that can’t be edited with the fields, e.g. `{...props}`, an expression other than a
+ * literal, or an attribute without a field, is left as it is. It’s the same as the `tag` option
+ * with the `mdx` syntax, but only `jsx` takes an `import` statement. Not to be used
+ * with `tag`.
+ * @typedef {Omit<EditorComponentDefinition, 'pattern' | 'fromBlock' | 'toBlock'> &
+ * { jsx: JsxComponentOptions }} JsxEditorComponentDefinition
+ * @see https://sveltiacms.app/docs/api/editor-components
+ */
+
+/**
  * Context passed to the `onInsert` function of an editor component.
  * @typedef {object} EditorComponentInsertContext
  * @property {string} selectedText Text selected in the rich text editor when the component is
@@ -3221,9 +3831,10 @@
 
 /**
  * Custom rich text editor component options passed to `CMS.registerEditorComponent()`: either a
- * field-based component, or a pattern-based inline component with the `type` option set to
- * `inline`.
- * @typedef {EditorComponentDefinition | InlineEditorComponentDefinition}
+ * field-based component, one written as a tag with the `tag` option, or as a JSX element with the
+ * `jsx` option, or a pattern-based inline component with the `type` option set to `inline`.
+ * @typedef {EditorComponentDefinition | TagEditorComponentDefinition |
+ * JsxEditorComponentDefinition | InlineEditorComponentDefinition}
  * CustomEditorComponentDefinition
  */
 
@@ -3233,7 +3844,8 @@
  * @property {Partial<RichTextFieldOptions>} [fieldConfig] RichText field options other than
  * `widget` to be applied to the preview, such as `editor_components` and `sanitize_preview`.
  * Options not given here fall back to the `field_defaults.richtext` option, except for
- * `sanitize_preview`: the output is sanitized unless it’s explicitly set to `false` here.
+ * `sanitize_preview`: the output is sanitized unless it’s explicitly set to `false` here. It’s
+ * always sanitized for an entry opened with values given in the URL.
  * @see https://sveltiacms.app/docs/api/editor-components
  */
 
@@ -3579,6 +4191,18 @@
  */
 
 /**
+ * Default value of a custom field type, used for a field that has no `default` option in the CMS
+ * configuration, e.g. in a new entry or list item. It can be any value the control can store, or a
+ * function that receives the field configuration as an Immutable Map and returns such a value. The
+ * function can be called several times for one field, such as once for each locale, so it should
+ * return the same value for the same configuration, and it can’t be async. If it throws, the error
+ * is logged and the field is left empty. A field with `default: null` is left empty as well.
+ * @typedef {any | ((field: MapOf<CustomField>) => any)} CustomFieldDefault
+ * @see https://decapcms.org/docs/custom-widgets/#default-value
+ * @see https://sveltiacms.app/docs/api/field-types
+ */
+
+/**
  * Field type definition returned by the `CMS.getFieldType()` API. A custom field type can reuse
  * these components to build a new field type on top of an existing one, such as a Select field with
  * dynamically generated options.
@@ -3616,6 +4240,9 @@
  * summary is the text made from the List field’s `summary` option.
  * @property {CustomFieldSchema} [schema] JSON schema to validate the field type’s options in the
  * CMS configuration.
+ * @property {CustomFieldDefault} [default] Default value of a field that has no `default` option in
+ * the CMS configuration. If omitted, and the control is reused from another custom field type, the
+ * default value of that type is used.
  * @see https://decapcms.org/docs/custom-widgets/
  * @see https://sveltiacms.app/docs/api/field-types
  */

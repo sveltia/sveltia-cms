@@ -3,10 +3,11 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+  decodeHTMLEntities,
   isInsideTag,
   parseHTMLFragment,
   parseStartTag,
-  serializeStartTag,
+  updateStartTag,
 } from '$lib/services/utils/html';
 
 describe('isInsideTag()', () => {
@@ -29,20 +30,75 @@ describe('parseHTMLFragment()', () => {
   });
 });
 
-describe('parseStartTag() and serializeStartTag()', () => {
-  test('round-trips the start tag of a void element', () => {
+describe('parseStartTag() and updateStartTag()', () => {
+  /**
+   * Change a start tag.
+   * @param {string} tag Start tag.
+   * @param {Record<string, string | null>} attributes New attributes, or `null` to remove one.
+   * @returns {string} Start tag.
+   */
+  const update = (tag, attributes) => {
+    const element = parseStartTag(tag);
+
+    Object.entries(attributes).forEach(([name, value]) => {
+      if (value === null) {
+        element.removeAttribute(name);
+      } else {
+        element.setAttribute(name, value);
+      }
+    });
+
+    return updateStartTag(tag, element);
+  };
+
+  test('parses the start tag of a void element', () => {
     const element = parseStartTag('<img src="a.png" alt=\'b\'>');
 
     expect(element.localName).toBe('img');
     expect(element.getAttribute('src')).toBe('a.png');
-    expect(serializeStartTag(element)).toBe('<img src="a.png" alt="b">');
   });
 
-  test('leaves out the end tag of an element with content', () => {
-    const element = parseStartTag('<video src="a.mp4">');
+  test('changes only the attributes in question', () => {
+    expect(update('<img src="a.png" alt=\'b\'>', {})).toBe('<img src="a.png" alt=\'b\'>');
+    expect(update("<video SRC = 'a.mp4' poster=b.jpg controls>", { src: 'c"&amp;' })).toBe(
+      '<video SRC = "c&quot;&amp;amp;" poster=b.jpg controls>',
+    );
+    expect(update('<video src="a.mp4" controls>', { src: null })).toBe('<video controls>');
+    expect(update('<img src alt="">', { src: 'a.png' })).toBe('<img src="a.png" alt="">');
+    expect(update('<img src="a.png" src="b.png">', { src: 'c.png' })).toBe(
+      '<img src="c.png" src="b.png">',
+    );
+  });
 
-    element.setAttribute('poster', 'a&b.jpg');
+  test('doesn’t take text in an attribute value for an attribute', () => {
+    expect(update('<img/alt="see src=b.png" src="a.png">', { src: 'c.png' })).toBe(
+      '<img/alt="see src=b.png" src="c.png">',
+    );
+    expect(update('<img alt="b"title=" src=\'d\' "src=a.png>', { src: 'c.png' })).toBe(
+      '<img alt="b"title=" src=\'d\' "src="c.png">',
+    );
+  });
 
-    expect(serializeStartTag(element)).toBe('<video src="a.mp4" poster="a&amp;b.jpg">');
+  test('keeps the attributes apart when one is removed', () => {
+    expect(update('<video src="a.mp4"controls>', { src: null })).toBe('<video controls>');
+    expect(update('<video src="a.mp4"/>', { src: null })).toBe('<video/>');
+  });
+
+  test('keeps JSX as it is', () => {
+    expect(
+      update('<img src="a.png" className="b" style={{ width: 10 }} />', { src: 'c.png' }),
+    ).toBe('<img src="c.png" className="b" style={{ width: 10 }} />');
+  });
+});
+
+describe('decodeHTMLEntities()', () => {
+  test('decodes each reference once', () => {
+    expect(decodeHTMLEntities('&lt;a&gt; &quot;b&quot; &apos;c&#39; &#x41; &amp;amp;')).toBe(
+      '<a> "b" \'c\' A &amp;',
+    );
+  });
+
+  test('leaves an unknown or invalid reference as is', () => {
+    expect(decodeHTMLEntities('&copy; &#x110000; & a')).toBe('&copy; &#x110000; & a');
   });
 });

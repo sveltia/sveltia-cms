@@ -1,4 +1,4 @@
-import { getIndexFile } from '$lib/services/contents/collection/entries/index-file';
+import { getEntryFields } from '$lib/services/contents/collection/entries/field-holder';
 import { getArrayItemTarget } from '$lib/services/contents/draft/save/changes';
 import { buildEntryFileChanges } from '$lib/services/contents/draft/save/file-changes';
 import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
@@ -11,7 +11,6 @@ import { resolveFileConfig } from '$lib/services/contents/file/config';
  * FileChange,
  * InternalCollection,
  * InternalCollectionFile,
- * InternalEntryCollection,
  * InternalLocaleCode,
  * LocalizedEntry,
  * } from '$lib/types/private';
@@ -40,10 +39,7 @@ export const createSyntheticDraft = ({ collection, collectionFile, isIndexFile =
   collectionFile,
   fileName: collectionFile?.name,
   // The index file can have fields of its own, which decide the order of its keys, as in the editor
-  fields:
-    (isIndexFile ? getIndexFile(collection)?.fields : undefined) ??
-    collectionFile?.fields ??
-    /** @type {InternalEntryCollection} */ (collection).fields,
+  fields: getEntryFields({ collection, collectionFile, isIndexFile }),
   isIndexFile,
 });
 

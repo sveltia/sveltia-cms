@@ -1,7 +1,15 @@
 import { createPNG } from '../fixtures/files.js';
 import { getBlobSHA } from '../fixtures/git.js';
 import { expect, GITEA_CONFIG, test } from '../fixtures/test.js';
-import { getEditor, getEntryRows, openFirstPost, uploadAssets } from '../fixtures/ui.js';
+import {
+  enableDeveloperMode,
+  getCommitURL,
+  getEditor,
+  getEntryRows,
+  openFirstPost,
+  restoreFirstRevision,
+  uploadAssets,
+} from '../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -300,6 +308,7 @@ test.describe('with `prompt_commit_messages` on', () => {
     );
     // A commit to another file isn’t listed
     gitea.commit({ 'content/posts/second-post.md': '---\ntitle: Second Post\n---\n' });
+    await enableDeveloperMode(page);
     await cms.open();
     await page.getByRole('row', { name: /First Post/ }).click();
     await page
@@ -318,17 +327,26 @@ test.describe('with `prompt_commit_messages` on', () => {
     await expect(commits.last()).toContainText(gitea.colleague.name);
 
     // A commit opens on Gitea in a new tab
-    await page
-      .context()
-      .route('https://gitea.com/sveltia/**', (route) => route.fulfill({ body: '' }));
-
-    const [popup] = await Promise.all([
-      page.waitForEvent('popup'),
-      commits.last().getByRole('link', { name: 'View Commit' }).click(),
-    ]);
-
-    expect(popup.url()).toBe(
+    expect(await getCommitURL(page, commits.last(), 'https://gitea.com/sveltia/**')).toBe(
       `https://gitea.com/sveltia/e2e-site/commit/${gitea.commits.at(-3)?.oid}`,
     );
   });
+});
+
+test('compares the revisions of an entry and restores one as unsaved changes', async ({
+  cms,
+  gitea,
+  page,
+}) => {
+  gitea.commit(
+    { [POST_PATH]: FIRST_POST.replace('world', 'Sveltia') },
+    { message: 'Reword the greeting' },
+  );
+  await cms.open();
+
+  const editor = await restoreFirstRevision(page, 'Reword the greeting');
+
+  // Saved as a new commit
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => gitea.readFile(POST_PATH)).toBe(FIRST_POST);
 });

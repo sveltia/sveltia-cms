@@ -6,6 +6,7 @@ import { duplicateDraft } from '$lib/services/contents/draft/create/duplicate';
 import { saveEntry } from '$lib/services/contents/draft/save';
 import { validateDraft } from '$lib/services/contents/draft/validate';
 import { countInvalidFields } from '$lib/services/contents/draft/validate/reveal';
+import { getChatKey, moveChat } from '$lib/services/contents/editor/assistant/storage';
 import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
 import { getEntryEditorPath, getNewEntryPath } from '$lib/services/contents/editor/route';
 import { getSaveFailure } from '$lib/services/contents/editor/toolbar';
@@ -91,6 +92,13 @@ export const saveEntryDraftFlow = async ({
     startPreparing(Object.keys(draft.files ?? {}).length);
 
     let savedEntry = await saveEntry({ draft, skipCI, overwrite, publish });
+
+    // The AI Assistant chat goes along with the entry: from the draft to a new entry, or to the new
+    // path of an existing one, e.g. when its slug has been changed
+    if (isNew || draft.originalEntry?.subPath !== savedEntry.subPath) {
+      await moveChat(getChatKey(draft), getChatKey({ ...draft, originalEntry: savedEntry }));
+    }
+
     const savedDraft = /** @type {UnpublishedEntry} */ (savedEntry);
     /** @type {string | undefined} */
     let statusError = undefined;
@@ -206,11 +214,16 @@ export const saveEntryDraftFlow = async ({
  * Duplicate the entry draft open in the editor, replacing it with the duplicate. The original’s own
  * assets are copied along with the entry, so this can take a moment.
  * @param {EntryDraftState} entryDraft Entry draft state.
- * @returns {Promise<string | undefined>} Path of the editor for the duplicate, to replace the URL
- * with, or `undefined` if the editor was closed or given another draft meanwhile.
+ * @returns {Promise<{ path: string, state: { draftId: string } } | undefined>} Path of the editor
+ * for the duplicate, to replace the URL with, and the history state that goes with it, which lets
+ * the duplicate find its backup after a reload. `undefined` if the editor was closed or given
+ * another draft meanwhile.
  */
 export const duplicateEntryDraft = async (entryDraft) => {
   const { collectionName } = /** @type {EntryDraft} */ (entryDraft.current);
+  const draft = await duplicateDraft(entryDraft);
 
-  return (await duplicateDraft(entryDraft)) ? getNewEntryPath(collectionName) : undefined;
+  return draft
+    ? { path: getNewEntryPath(collectionName), state: { draftId: draft.id } }
+    : undefined;
 };

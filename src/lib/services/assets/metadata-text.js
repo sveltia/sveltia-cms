@@ -95,15 +95,19 @@ export const createAssetMetadataText = ({
     // A file that can’t be read is written anew
   }
 
-  const sanitizedCredit = sanitize(credit.trim(), LINK_SANITIZE_OPTIONS).trim();
+  if (credit !== undefined) {
+    const sanitizedCredit = sanitize(credit.trim(), LINK_SANITIZE_OPTIONS).trim();
 
-  if (sanitizedCredit) {
-    data.credit = sanitizedCredit;
-  } else {
-    delete data.credit;
+    if (sanitizedCredit) {
+      data.credit = sanitizedCredit;
+    } else {
+      delete data.credit;
+    }
   }
 
-  setLocalizedText(data, 'alt', alt);
+  if (alt) {
+    setLocalizedText(data, 'alt', alt);
+  }
 
   if (description) {
     setLocalizedText(data, 'description', description);

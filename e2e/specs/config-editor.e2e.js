@@ -1,6 +1,7 @@
 import { parse, stringify } from 'yaml';
 
 import { BASE_CONFIG, expect, GITHUB_CONFIG, test } from '../fixtures/test.js';
+import { enableDevMode, openConfigSection } from '../fixtures/ui.js';
 
 /**
  * @import { Page } from '@playwright/test';
@@ -9,37 +10,13 @@ import { BASE_CONFIG, expect, GITHUB_CONFIG, test } from '../fixtures/test.js';
 const CONFIG_PATH = 'static/admin/config.yml';
 
 /**
- * Turn developer mode on before the CMS loads, which offers the CMS Configuration section.
- * @param {Page} page Page.
- */
-const enableDevMode = async (page) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('sveltia-cms.prefs', JSON.stringify({ devModeEnabled: true }));
-  });
-};
-
-/**
- * Open the CMS Configuration section of the Administration page.
- * @param {Page} page Page.
- */
-const openConfigSection = async (page) => {
-  // Sveltia UI animates every scroll, so the page may still be moving when Playwright clicks an
-  // element it has just scrolled into view, and a popup opened by the click then closes
-  await page.addStyleTag({ content: '* { scroll-behavior: auto !important; }' });
-  await page.evaluate(() => {
-    window.location.hash = '/admin/config';
-  });
-  await expect(page.getByRole('main', { name: 'CMS Configuration' })).toBeVisible();
-};
-
-/**
  * Add an entry collection with the Add menu.
  * @param {Page} page Page.
  * @param {{ name: string, label: string, folder: string }} collection Collection.
  */
 const addEntryCollection = async (page, { name, label, folder }) => {
   await page.getByRole('tab', { name: 'Collections' }).click();
-  await page.getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Entry Collection' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Add Entry Collection' });
@@ -50,6 +27,54 @@ const addEntryCollection = async (page, { name, label, folder }) => {
   await dialog.getByRole('button', { name: 'Add' }).click();
   await expect(dialog).toBeHidden();
 };
+
+test.describe('fieldsets', () => {
+  const configText = stringify(BASE_CONFIG);
+
+  test.use({ config: configText });
+
+  test('moves fields to a fieldset and includes it in a new collection', async ({ cms, page }) => {
+    await enableDevMode(page);
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await page.getByRole('tab', { name: 'Collections' }).click();
+    await page.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
+    await page.getByRole('treeitem', { name: 'Body text' }).click();
+    await page.getByRole('button', { name: 'Extract to Fieldset' }).click();
+
+    const extractDialog = page.getByRole('dialog', { name: 'Extract to Fieldset' });
+
+    await extractDialog.getByRole('textbox', { name: 'Name' }).fill('content');
+    await extractDialog.getByRole('button', { name: 'Extract' }).click();
+    await expect(page.getByRole('treeitem', { name: 'content Fieldset' })).toBeVisible();
+
+    await addEntryCollection(page, { name: 'news', label: 'News', folder: 'content/news' });
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
+    await page.getByRole('button', { name: 'Add Field', exact: true }).click();
+
+    const addDialog = page.getByRole('dialog', { name: 'Add Field' });
+
+    await addDialog.getByRole('radio', { name: 'Fieldset' }).click();
+    await addDialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByRole('treeitem', { name: 'content Fieldset' })).toBeVisible();
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    const { fieldsets, collections } = parse((await cms.readRepo())[CONFIG_PATH]);
+
+    expect(fieldsets).toEqual({ content: [{ name: 'body', label: 'Body', widget: 'text' }] });
+    expect(collections[0].fields).toEqual([
+      { name: 'title', label: 'Title' },
+      { include: 'content' },
+    ]);
+    expect(collections[1].fields.at(-1)).toEqual({ include: 'content' });
+  });
+});
 
 test.describe('test backend', () => {
   const configText = stringify(BASE_CONFIG);
@@ -98,7 +123,7 @@ test.describe('test backend', () => {
 
     await page.getByRole('tab', { name: 'Collections' }).click();
     await page.getByRole('option', { name: 'Posts' }).click();
-    await page.getByRole('tab', { name: 'Fields' }).click();
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
 
     const tree = page.getByRole('tree', { name: 'Fields' });
     const toolbar = page.getByRole('toolbar', { name: 'Fields' });
@@ -171,6 +196,91 @@ test.describe('test backend', () => {
     ]);
   });
 
+  test('edits the properties of an Image field', async ({ cms, page }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await page.getByRole('tab', { name: 'Collections' }).click();
+    await page.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
+    await page.getByRole('button', { name: 'Add Field' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Add Field' });
+
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('cover');
+    await dialog.getByRole('combobox', { name: 'Field Type' }).click();
+    await page.getByRole('option', { name: 'image', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect(dialog).toBeHidden();
+
+    const properties = page.getByRole('group', { name: 'fields', exact: true });
+
+    await properties.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('menuitem', { name: 'alt', exact: true }).click();
+    // The selected option has a checkmark
+    await expect(properties.getByRole('option')).toHaveText([/src/, /alt/]);
+    await properties.getByRole('combobox', { name: 'alt' }).click();
+    await page.getByRole('option', { name: 'Custom' }).click();
+    await properties.getByRole('combobox', { name: 'use_ai' }).click();
+    await page.getByRole('option', { name: 'true', exact: true }).click();
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    expect(parse((await cms.readRepo())[CONFIG_PATH]).collections[0].fields).toContainEqual({
+      name: 'cover',
+      widget: 'image',
+      fields: ['src', { name: 'alt', use_ai: true }],
+    });
+  });
+
+  test('edits the properties of an SEO field and a field along with them', async ({
+    cms,
+    page,
+  }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await page.getByRole('tab', { name: 'Collections' }).click();
+    await page.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
+    await page.getByRole('button', { name: 'Add Field' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Add Field' });
+
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('seo');
+    await dialog.getByRole('combobox', { name: 'Field Type' }).click();
+    await page.getByRole('option', { name: 'seo', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect(dialog).toBeHidden();
+
+    const properties = page.getByRole('group', { name: 'fields', exact: true });
+
+    // The default properties are kept
+    await properties.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('menuitem', { name: 'noindex', exact: true }).click();
+    await expect(properties.getByRole('option')).toHaveText([/title/, /description/, /noindex/]);
+
+    // An ordinary field goes under the SEO field in the tree
+    await page.getByRole('button', { name: 'Add Subfield' }).click();
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('creator');
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('treeitem', { name: 'creator string' })).toBeVisible();
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    expect(parse((await cms.readRepo())[CONFIG_PATH]).collections[0].fields).toContainEqual({
+      name: 'seo',
+      widget: 'seo',
+      fields: ['title', 'description', 'noindex', { name: 'creator', widget: 'string' }],
+    });
+  });
+
   test('keeps the changes when the user leaves the section and comes back', async ({
     cms,
     page,
@@ -187,6 +297,39 @@ test.describe('test backend', () => {
 
     await expect(page.getByRole('textbox', { name: 'app_title' })).toHaveValue('Acme CMS');
     await expect(page.getByText(/haven’t saved yet have been restored/)).toBeVisible();
+  });
+
+  test('sets how images are cropped on upload', async ({ cms, page }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await page.getByRole('tab', { name: 'Assets' }).click();
+    await expect(page.getByRole('textbox', { name: 'media_folder' })).toHaveValue(
+      BASE_CONFIG.media_folder,
+    );
+
+    const group = page.getByRole('group', { name: 'media_libraries.default.config' });
+
+    await group.getByRole('button', { name: 'transformations' }).click();
+
+    const options = group.getByRole('group', { name: 'raster_image' });
+
+    await options.getByRole('button', { name: 'raster_image' }).click();
+    await options.getByRole('spinbutton', { name: 'width' }).fill('1600');
+    await options.getByRole('spinbutton', { name: 'height' }).fill('900');
+    await options.getByRole('combobox', { name: 'fit' }).click();
+    await page.getByRole('option', { name: 'cover', exact: true }).click();
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    expect(parse((await cms.readRepo())[CONFIG_PATH]).media_libraries).toEqual({
+      default: {
+        config: { transformations: { raster_image: { width: 1600, height: 900, fit: 'cover' } } },
+      },
+    });
   });
 
   test('shows the backend options only once the warning is confirmed', async ({ cms, page }) => {
@@ -229,7 +372,7 @@ test.describe('test backend', () => {
 
     await page.getByRole('tab', { name: 'Collections' }).click();
     await page.getByRole('option', { name: 'Posts' }).click();
-    await page.getByRole('tab', { name: 'Fields' }).click();
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
     await page
       .getByRole('tree', { name: 'Fields' })
       .getByRole('treeitem', { name: /Body/ })
@@ -267,7 +410,7 @@ test.describe('test backend', () => {
     await expect(listbox.getByRole('option')).toHaveText([/News/, /Posts/]);
 
     await listbox.getByRole('option', { name: 'Posts' }).click();
-    await page.getByRole('tab', { name: 'Fields' }).click();
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
 
     const tree = page.getByRole('tree', { name: 'Fields' });
 

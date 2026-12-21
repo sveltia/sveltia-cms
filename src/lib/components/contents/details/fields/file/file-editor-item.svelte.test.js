@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { globalAssetFolder } from '$lib/services/assets/folders';
+import { getSourceFile } from '$lib/services/utils/media/image/source-file';
 import { createMockAsset, createMockImageFile, initTestConfig, setAssets } from '$lib/test/config';
 import { expectFileNameSelected } from '$lib/test/dialog';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
@@ -141,6 +142,8 @@ describe('FileEditorItem', () => {
       .element(page.getByRole('textbox'))
       .toHaveTextContent('/static/uploads/Renamed Photo.png');
     expect(draft.files[blobURL].file.name).toBe('Renamed Photo.png');
+    // The original is still known, for its Exif data
+    expect(getSourceFile(draft.files[blobURL].file).name).toBe('new photo.png');
   });
 
   test('slugifies the new name with the `slugify_filename` option', async () => {
@@ -475,7 +478,9 @@ describe('FileEditorItem with asset metadata', () => {
     await expect.element(page.getByRole('button', { name: 'Edit Metadata' })).toBeVisible();
     // Before Replace and Remove
     expect(
-      [...container.querySelectorAll('button')].map((button) => button.textContent?.trim()),
+      [...container.querySelectorAll('button:not(.thumbnail)')].map((button) =>
+        button.textContent?.trim(),
+      ),
     ).toEqual(['Edit Metadata', 'Replace', 'Remove']);
 
     await page.getByRole('button', { name: 'Edit Metadata' }).click();
@@ -545,5 +550,80 @@ describe('FileEditorItem with asset metadata', () => {
     await renderItem('/static/uploads/photo.png', { readonly: true });
     await expect.element(page.getByRole('button', { name: 'Remove Image' })).toBeDisabled();
     expect(page.getByRole('button', { name: 'Edit Metadata' }).elements()).toHaveLength(0);
+  });
+
+  test('opens a saved file in a dialog and returns the focus on closing', async () => {
+    await renderItem('/static/uploads/photo.png', { readonly: true });
+
+    const button = page.getByRole('button', { name: 'Preview \u2068photo.png\u2069' });
+    const dialog = page.getByRole('dialog', { name: 'photo.png' });
+
+    await button.click();
+    await expect.element(dialog.getByRole('img', { name: 'photo.png' })).toBeInTheDocument();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect.element(button).toHaveFocus();
+
+    await button.click();
+    await expect.element(dialog).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await expect.element(dialog).not.toBeInTheDocument();
+
+    await button.click();
+    await expect.element(dialog).toBeInTheDocument();
+    // A click in the gap around the content closes the dialog
+    await dialog.click({ position: { x: 4, y: 4 } });
+    await expect.element(dialog).not.toBeInTheDocument();
+  });
+
+  test('opens an unsaved text file', async () => {
+    const file = new File(['Meeting notes'], 'notes.txt', { type: 'text/plain' });
+    const blobURL = URL.createObjectURL(file);
+
+    await renderItem(
+      blobURL,
+      { fieldConfig: { name: 'file', widget: 'file' } },
+      { files: { [blobURL]: { file, folder: globalAssetFolder.current } } },
+    );
+    await page.getByRole('button', { name: 'Preview \u2068notes.txt\u2069' }).click();
+
+    await expect.element(page.getByRole('figure')).toHaveTextContent('Meeting notes');
+  });
+
+  test('falls back to a plain label for a file without a name', async () => {
+    await renderItem('data:image/gif;base64,R0lGODlhAQABAAAAACw=');
+    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+
+    await expect.element(page.getByRole('dialog', { name: 'Preview' })).toBeInTheDocument();
+  });
+
+  test('opens an external PDF in a frame', async () => {
+    await renderItem('https://cdn.example.com/report.pdf', {
+      fieldConfig: { name: 'file', widget: 'file' },
+    });
+    await page.getByRole('button', { name: 'Preview \u2068report.pdf\u2069' }).click();
+
+    await expect
+      .element(page.getByTitle('report.pdf'))
+      .toHaveAttribute('src', 'https://cdn.example.com/report.pdf');
+    // Anything can be behind an external URL
+    await expect.element(page.getByTitle('report.pdf')).toHaveAttribute('sandbox');
+  });
+
+  test('offers no preview for a folder or a file that can’t be previewed', async () => {
+    await renderItem('/uploads/gallery', {
+      fieldConfig: { name: 'folder', widget: 'file', select_folder: true },
+    });
+    await expect.element(page.getByRole('textbox')).toHaveTextContent('/uploads/gallery');
+    expect(page.getByRole('button', { name: /^Preview/ }).elements()).toHaveLength(0);
+
+    document.body.replaceChildren();
+    await renderItem('https://cdn.example.com/a.docx', {
+      fieldConfig: { name: 'file', widget: 'file' },
+    });
+    await expect
+      .element(page.getByRole('textbox'))
+      .toHaveTextContent('https://cdn.example.com/a.docx');
+    expect(page.getByRole('button', { name: /^Preview/ }).elements()).toHaveLength(0);
   });
 });

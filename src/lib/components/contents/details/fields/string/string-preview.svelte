@@ -38,7 +38,7 @@
   <p
     lang={getCanonicalLocale(locale)}
     dir={getDirection(locale)}
-    class:title={fieldName === 'title'}
+    class={[{ title: fieldName === 'title' }]}
   >
     {#if previewType === 'youtube'}
       <YouTubeEmbed url={value} />
@@ -54,7 +54,7 @@
 
 <style>
   .title {
-    font-size: var(--sui-font-size-xxx-large);
+    font-size: var(--sui-font-size-3xl);
     font-weight: var(--sui-font-weight-bold);
   }
 </style>

@@ -1,5 +1,12 @@
+import { createPNG } from '../fixtures/files.js';
 import { expect, GITHUB_CONFIG, test } from '../fixtures/test.js';
-import { getEntryRows, openFirstPost } from '../fixtures/ui.js';
+import {
+  getEditor,
+  getEntryRows,
+  openFirstPost,
+  openRevisionsDialog,
+  restoreFirstRevision,
+} from '../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -266,7 +273,7 @@ test('fetches a colleague’s change again after failing to fetch it', async ({
     }
   });
   await page.reload();
-  await expect(page.getByText('There was an error while loading site data.')).toBeVisible();
+  await expect(page.getByText('Couldn’t connect to the server.')).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole('row', { name: 'Revised Post' })).toBeVisible();
@@ -360,4 +367,227 @@ test('saves again after the branch moved during the commit', async ({ cms, githu
   // The other change is kept
   expect(github.readFile('content/posts/second-post.md')).toBe('---\ntitle: Second Post\n---\n');
   expect(github.received).toHaveLength(2);
+});
+
+test('compares the revisions of an entry and restores one as unsaved changes', async ({
+  cms,
+  github,
+  page,
+}) => {
+  github.commit(
+    { 'content/posts/first-post.md': '---\ntitle: First Post\n---\n\nHello, Sveltia!\n' },
+    { message: 'Reword the greeting' },
+  );
+  await cms.open();
+
+  const editor = await restoreFirstRevision(page, 'Reword the greeting');
+
+  // Saved as a new commit
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => github.readFile('content/posts/first-post.md')).toBe(FIRST_POST);
+});
+
+test('compares the unsaved changes with the saved revisions', async ({ cms, github, page }) => {
+  github.commit(
+    { 'content/posts/first-post.md': '---\ntitle: First Post\n---\n\nHello, Sveltia!\n' },
+    { message: 'Reword the greeting' },
+  );
+  await cms.open();
+
+  const editor = getEditor(page);
+
+  await page.getByRole('row', { name: /First Post/ }).click();
+  await editor.getByRole('textbox', { name: 'Body' }).fill('Hello, everyone!');
+
+  const dialog = await openRevisionsDialog(page);
+  const body = dialog.getByRole('region', { name: 'Body' });
+
+  // The newest saved revision is followed by the unsaved changes
+  await expect(dialog).toContainText('Current revision');
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  await expect(dialog).toContainText('Unsaved changes');
+  await expect(dialog.getByRole('button', { name: 'Next' })).toBeDisabled();
+  await expect(body.locator('del')).toHaveText('Sveltia');
+  await expect(body.locator('ins')).toHaveText('everyone');
+  // Nothing else has changed, including the values the editor fills in
+  await expect(dialog.getByRole('region')).toHaveCount(1);
+  // The unsaved changes are already in the editor
+  await expect(dialog.getByRole('button', { name: 'Restore This Revision' })).toBeDisabled();
+
+  // Compared with the first revision too
+  await dialog.getByRole('switch', { name: 'Compare any two revisions' }).click();
+  await dialog.getByRole('slider', { name: 'From' }).press('Home');
+  await expect(body.locator('del')).toHaveText('world');
+  await expect(body.locator('ins')).toHaveText('everyone');
+});
+
+test.describe('with an Image field', () => {
+  const [collection] = GITHUB_CONFIG.collections;
+
+  test.use({
+    config: {
+      ...GITHUB_CONFIG,
+      collections: [
+        {
+          ...collection,
+          fields: [...collection.fields, { name: 'image', label: 'Image', widget: 'image' }],
+        },
+      ],
+    },
+  });
+
+  test('shows the images an entry referred to in each revision', async ({ cms, github, page }) => {
+    github.commit({
+      'static/images/red.png': createPNG({ color: [255, 0, 0] }),
+      'static/images/blue.png': createPNG({ color: [0, 0, 255] }),
+      'content/posts/first-post.md': '---\ntitle: First Post\nimage: /images/red.png\n---\n',
+    });
+    github.commit(
+      { 'content/posts/first-post.md': '---\ntitle: First Post\nimage: /images/blue.png\n---\n' },
+      { message: 'Change the image' },
+    );
+    await cms.open();
+    await page.getByRole('row', { name: /First Post/ }).click();
+
+    const image = (await openRevisionsDialog(page)).getByRole('region', { name: 'Image' });
+
+    // A thumbnail of each side, along with the paths
+    await expect(image.locator('img')).toHaveCount(2);
+    await expect(image.locator('del')).toHaveText('red');
+    await expect(image.locator('ins')).toHaveText('blue');
+  });
+});
+
+test.describe('with a single-file collection', () => {
+  const PATH = 'data/members.json';
+
+  test.use({
+    config: {
+      ...GITHUB_CONFIG,
+      collections: [
+        {
+          name: 'members',
+          label: 'Members',
+          label_singular: 'Member',
+          file: PATH,
+          identifier_field: 'name',
+          create: true,
+          fields: [
+            { name: 'name', label: 'Name' },
+            { name: 'role', label: 'Role' },
+          ],
+        },
+      ],
+    },
+  });
+
+  test('restores the entry being edited and leaves the others alone', async ({
+    cms,
+    github,
+    page,
+  }) => {
+    /**
+     * Format the file.
+     * @param {object[]} members Members.
+     * @returns {string} File content.
+     */
+    const format = (members) => `${JSON.stringify(members, null, 2)}\n`;
+
+    github.commit({
+      [PATH]: format([
+        { name: 'Alice', role: 'Writer' },
+        { name: 'Bob', role: 'Intern' },
+      ]),
+    });
+    // Alice has left, so Bob has moved to her position, and Carol has joined
+    github.commit({
+      [PATH]: format([
+        { name: 'Bob', role: 'Editor' },
+        { name: 'Carol', role: 'Designer' },
+      ]),
+    });
+    await cms.open();
+    await page.getByRole('row', { name: /Bob/ }).click();
+
+    const dialog = await openRevisionsDialog(page, { commitCount: 2 });
+    const role = dialog.getByRole('region', { name: 'Role' });
+
+    await expect(role.locator('del')).toHaveText('Intern');
+    await expect(role.locator('ins')).toHaveText('Editor');
+    await dialog.getByRole('button', { name: 'Previous' }).click();
+    await dialog.getByRole('button', { name: 'Restore This Revision' }).click();
+    await expect(dialog).toBeHidden();
+
+    const editor = getEditor(page);
+
+    await expect(editor.getByRole('textbox', { name: 'Name' })).toHaveValue('Bob');
+    await expect(editor.getByRole('textbox', { name: 'Role' })).toHaveValue('Intern');
+    await editor.getByRole('button', { name: 'Save' }).click();
+    await expect
+      .poll(() => JSON.parse(github.readFile(PATH) ?? ''))
+      .toEqual([
+        { name: 'Bob', role: 'Intern' },
+        { name: 'Carol', role: 'Designer' },
+      ]);
+  });
+});
+
+test.describe('with field groups', () => {
+  const [{ fields, ...collection }] = GITHUB_CONFIG.collections;
+
+  test.use({
+    config: {
+      ...GITHUB_CONFIG,
+      collections: [
+        {
+          ...collection,
+          field_groups: [
+            { name: 'content', label: 'Content', fields },
+            { name: 'meta', label: 'Meta', fields: [{ name: 'author', label: 'Author' }] },
+            {
+              name: 'internal',
+              label: 'Internal',
+              hidden: true,
+              fields: [{ name: 'status', label: 'Status' }],
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+  test('compares and restores the fields of every group in one list, hidden ones included', async ({
+    cms,
+    github,
+    page,
+  }) => {
+    const path = 'content/posts/first-post.md';
+    const old = '---\ntitle: First Post\nauthor: Alice\nstatus: new\n---\n\nHello, world!\n';
+
+    github.commit({ [path]: old });
+    github.commit({
+      [path]: old
+        .replace('world', 'Sveltia')
+        .replace('author: Alice', 'author: Bob')
+        .replace('status: new', 'status: reviewed'),
+    });
+    await cms.open();
+    await page.getByRole('row', { name: /First Post/ }).click();
+
+    const dialog = await openRevisionsDialog(page);
+    const regions = dialog.getByRole('region');
+
+    // In the order of the groups, without the groups themselves
+    await expect(regions.getByRole('heading')).toHaveText(['Body', 'Author', 'Status']);
+    await expect(dialog.getByRole('region', { name: 'Status' }).locator('ins')).toHaveText(
+      'reviewed',
+    );
+    await expect(dialog.getByRole('tab')).toHaveCount(0);
+
+    await dialog.getByRole('button', { name: 'Previous' }).click();
+    await dialog.getByRole('button', { name: 'Restore This Revision' }).click();
+    await expect(dialog).toBeHidden();
+    await getEditor(page).getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => github.readFile(path)).toBe(old);
+  });
 });

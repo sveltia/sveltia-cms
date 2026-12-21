@@ -9,7 +9,7 @@
   .required {
     margin-block: 2px 0;
     margin-inline: 2px 0;
-    color: var(--sui-error-foreground-color);
-    font-size: var(--sui-font-size-large);
+    color: var(--sui-color-error-text);
+    font-size: var(--sui-font-size-lg);
   }
 </style>

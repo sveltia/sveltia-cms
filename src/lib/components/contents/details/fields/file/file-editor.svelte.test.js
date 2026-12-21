@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
 
+import ConflictResolutionDialog from '$lib/components/assets/shared/conflict-resolution-dialog.svelte';
 import { globalAssetFolder } from '$lib/services/assets/folders';
 import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { allAssets } from '$lib/services/assets/state';
+import { updateListField } from '$lib/services/contents/draft/update/list';
 import {
   awaitPendingFieldUpdates,
   fieldUpdatePending,
@@ -933,6 +936,31 @@ describe('FileEditor', () => {
     expect(props.currentValue).toBe('');
   });
 
+  test('takes no other file while one is processed', async () => {
+    const { props, container } = await renderEditor({}, '');
+    const finish = holdProcessing();
+
+    /**
+     * Drop a file.
+     * @param {string} name File name.
+     */
+    const drop = async (name) => {
+      /** @type {HTMLElement} */ (container.querySelector('.drop-target')).dispatchEvent(
+        createFileDropEvent([await createMockImageFile({ name })]),
+      );
+    };
+
+    await drop('new.png');
+    await vi.waitFor(() => expect(processResources).toHaveBeenCalledOnce());
+    await expect.element(page.getByText(/^Processing/)).toBeVisible();
+    await drop('other.png');
+    finish([{ value: 'blob:new' }]);
+    await expect.poll(() => props.currentValue).toBe('blob:new');
+    await awaitPendingFieldUpdates();
+    expect(processResources).toHaveBeenCalledOnce();
+    expect(props.currentValue).toBe('blob:new');
+  });
+
   test('registers the processing of a file as a pending field update', async () => {
     const { props, container } = await renderEditor({}, '/static/uploads/photo.png');
     const finish = holdProcessing();
@@ -990,6 +1018,60 @@ describe('FileEditor', () => {
     expect(props.currentValue).toBe('');
   });
 
+  test('writes a file processed after the list has been edited to the item it was picked in', async () => {
+    const list = {
+      name: 'gallery',
+      widget: 'list',
+      fields: [
+        { name: 'image', widget: 'image' },
+        { name: 'alt', required: false },
+      ],
+    };
+
+    const { draft, props, container } = await renderEditor(
+      {},
+      '',
+      { 'gallery.0.image': '', 'gallery.0.alt': 'A', 'gallery.1.image': 'b', 'gallery.1.alt': 'B' },
+      { keyPath: 'gallery.0.image', typedKeyPath: 'gallery.*.image' },
+      undefined,
+      [list],
+    );
+
+    const { _default: values } = draft.currentValues;
+
+    /**
+     * Pick a file, and edit the list while it’s being processed.
+     * @param {Parameters<typeof updateListField>[0]['manipulate']} manipulate Change to the list.
+     */
+    const pickFile = async (manipulate) => {
+      const finish = holdProcessing();
+
+      vi.mocked(processResources).mockClear();
+
+      /** @type {HTMLElement} */ (container.querySelector('.drop-target')).dispatchEvent(
+        createFileDropEvent([await createMockImageFile({ name: 'new.png' })]),
+      );
+      await vi.waitFor(() => expect(processResources).toHaveBeenCalled());
+      updateListField({ draft, locale: '_default', keyPath: 'gallery', manipulate });
+      finish([{ value: 'blob:new' }]);
+      await awaitPendingFieldUpdates();
+    };
+
+    await pickFile(({ valueList }) => valueList.reverse());
+    expect({ ...values }).toEqual({
+      'gallery.0.image': 'b',
+      'gallery.0.alt': 'B',
+      'gallery.1.image': 'blob:new',
+      'gallery.1.alt': 'A',
+    });
+    expect(props.currentValue).toBe('');
+
+    // The item is gone
+    await pickFile(({ valueList }) => valueList.shift());
+    expect({ ...values }).toEqual({ 'gallery.0.image': 'blob:new', 'gallery.0.alt': 'A' });
+    expect(props.currentValue).toBe('');
+  });
+
   test('adds files processed after the locale has changed to the locale they were picked in', async () => {
     const { draft, props, container } = await renderEditor(
       { name: 'images', multiple: true },
@@ -1015,6 +1097,9 @@ describe('FileEditor', () => {
 
   test('asks what to do with a file that has the name of an existing asset', async () => {
     const { props, container } = await renderEditor({}, '');
+
+    // The dialog is rendered at the app level
+    await render(ConflictResolutionDialog, {});
 
     /** @type {HTMLElement} */ (container.querySelector('.drop-target')).dispatchEvent(
       createFileDropEvent([await createMockImageFile({ name: 'photo.png' })]),

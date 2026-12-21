@@ -20,8 +20,13 @@ import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { planCascadeDelete } from '$lib/services/contents/entry/relations/cascade/delete';
 import { collectRenameTargets } from '$lib/services/contents/entry/relations/cascade/update';
 import { getDeletionSelection, getEditedCompanionPaths } from '$lib/services/workflow';
-import { getEntryAssetVersion, getUsedAssetPaths } from '$lib/services/workflow/assets';
+import { getEntryAssetVersion } from '$lib/services/workflow/assets';
 import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
+import {
+  getDisplayedAssetPaths,
+  getPublishableAssetPaths,
+  isSVG,
+} from '$lib/services/workflow/publishable-assets';
 
 /**
  * @import {
@@ -39,10 +44,12 @@ import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
 /**
  * Why publishing an entry was refused.
  * @typedef {object} PublishRefusal
- * @property {'entry_changed' | 'other_changes'} reason `entry_changed` when the branch has moved on
- * since the entry was loaded or saved, so what would be merged isn’t what was reviewed;
- * `other_changes` when the pull request changes something the CMS doesn’t show for the entry, goes
- * somewhere other than the configured branch, or has too many files to tell.
+ * @property {'entry_changed' | 'other_changes' | 'svg_images'} reason `entry_changed` when the
+ * branch has moved on since the entry was loaded or saved, so what would be merged isn’t what was
+ * reviewed; `svg_images` when all the pull request has besides is SVG images it adds or changes,
+ * which the entry displays in fields that don’t allow them, along with their metadata files;
+ * `other_changes` when the pull request changes something else the CMS doesn’t show for the entry,
+ * goes somewhere other than the configured branch, or has too many files to tell.
  * @property {string[]} paths Paths of the files the CMS doesn’t account for, if any.
  */
 
@@ -52,6 +59,18 @@ import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
  * repository — isn’t something the CMS ever commits, and can’t be shown as an entry or an asset.
  */
 const REGULAR_FILE_MODES = ['100644', '100755'];
+
+/**
+ * Check whether the given change leaves a file the CMS could have committed as an entry’s asset: a
+ * regular file added or changed outside the folder the CMS itself is served from.
+ * @param {PathChange} pathChange Path change.
+ * @returns {boolean} Result.
+ */
+const isAssetUpload = ({ path, change, mode }) =>
+  change !== 'removed' &&
+  REGULAR_FILE_MODES.includes(/** @type {string} */ (mode)) &&
+  !isInCmsFolder(path);
+
 /**
  * How a pull request touches a single path: a rename touches two, removing one and adding the
  * other.
@@ -272,7 +291,8 @@ const getMovedAssets = ({ entry, collection, updatedEntry }) => {
  * code, workflows, configuration, another entry, a file in a media folder — would otherwise go
  * live without having been seen. What the CMS itself commits along with an entry is allowed: the
  * entry’s own files, and those of its published version, which a rename removes; the assets the
- * entry uses, which the editor shows, except for any file in an `admin` or `cms` folder, where the
+ * entry uses, which the editor shows, as long as their type suits the field using them (see
+ * {@link getPublishableAssetPaths}), except for any file in an `admin` or `cms` folder, where the
  * CMS itself is served from; in a collection storing assets with the entries, those of the
  * published entry, which are removed when it’s deleted, or moved as they are when it’s moved; the
  * files of the other entries the CMS rewrites along with it, exactly as it writes them (see
@@ -340,7 +360,7 @@ export const findUnexpectedChanges = async (entry, files) => {
   // A removal adds nothing, so it has no asset of its own to bring in
   const usedAssetPaths = deletion
     ? new Set()
-    : getUsedAssetPaths(
+    : await getPublishableAssetPaths(
         entry,
         companions,
         pathChanges
@@ -404,12 +424,12 @@ export const findUnexpectedChanges = async (entry, files) => {
 
     // Nothing in the folder the CMS is served from is an asset of an entry, whatever the change
     if (kind.type === 'asset') {
-      if (isInCmsFolder(path)) {
-        return false;
+      if (change === 'removed') {
+        return !isInCmsFolder(path) && (deletedAssetPaths.has(path) || movedAssetPaths.has(path));
       }
 
-      if (change === 'removed') {
-        return deletedAssetPaths.has(path) || movedAssetPaths.has(path);
+      if (!isAssetUpload({ path, change, mode })) {
+        return false;
       }
 
       const sha = movedAssetSHAs.get(path);
@@ -439,6 +459,51 @@ export const findUnexpectedChanges = async (entry, files) => {
  * @returns {Error} Error.
  */
 const createRefusal = (refusal) => new Error(PUBLISH_REFUSED, { cause: refusal });
+
+/**
+ * Get the reason to give for refusing to publish the given entry because of the given files. If
+ * they are all SVG images the pull request adds or changes, which the entry displays, along with
+ * their metadata files, allowing SVG images in the fields using them would let the entry through.
+ * That’s likely an image an editor has uploaded, who can do something about it, while anything else
+ * needs a developer.
+ * @param {UnpublishedEntry} entry Unpublished entry being published.
+ * @param {WorkflowChangedFile[]} files Files the pull request changes.
+ * @param {string[]} paths Paths of the files that aren’t accounted for.
+ * @returns {Promise<PublishRefusal['reason']>} Reason.
+ */
+const getRefusalReason = async (entry, files, paths) => {
+  const pathChanges = new Map(
+    getPathChanges(files).map((pathChange) => [pathChange.path, pathChange]),
+  );
+
+  const refusedPaths = new Set(paths);
+
+  const onlySVGImages = paths.every((path) => {
+    // Every refused path comes from the changes
+    const pathChange = /** @type {PathChange} */ (pathChanges.get(path));
+
+    // A metadata file follows its asset, as long as it’s a file the CMS could have written
+    if (isAssetMetadataPath(path)) {
+      return (
+        refusedPaths.has(getAssetPathFromMetadataPath(path)) &&
+        (pathChange.change === 'removed' ||
+          REGULAR_FILE_MODES.includes(/** @type {string} */ (pathChange.mode)))
+      );
+    }
+
+    return isSVG(path) && classifyPath(path)?.type === 'asset' && isAssetUpload(pathChange);
+  });
+
+  if (!onlySVGImages) {
+    return 'other_changes';
+  }
+
+  const assetPaths = paths.filter((path) => !isAssetMetadataPath(path));
+  const companions = entry.workflow.companions ?? [];
+  const displayedPaths = await getDisplayedAssetPaths(entry, companions, assetPaths);
+
+  return displayedPaths.size === assetPaths.length ? 'svg_images' : 'other_changes';
+};
 
 /**
  * Check that the given pull request can be merged as the entry the CMS has shown. It has to go to
@@ -475,7 +540,7 @@ export const verifyMergeState = async (entry, state, fetchUnchangedPaths) => {
   const paths = unexpected.filter((path) => !unchanged.has(path));
 
   if (paths.length) {
-    throw createRefusal({ reason: 'other_changes', paths });
+    throw createRefusal({ reason: await getRefusalReason(entry, state.files, paths), paths });
   }
 };
 

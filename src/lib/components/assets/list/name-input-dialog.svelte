@@ -128,13 +128,13 @@
 
   .note {
     margin: 4px 0 0;
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
   }
 
   .error {
     margin: 0;
-    color: var(--sui-error-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-error-text);
+    font-size: var(--sui-font-size-sm);
   }
 </style>

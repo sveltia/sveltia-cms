@@ -1,3 +1,10 @@
+import {
+  createEditor,
+  $createParagraphNode as createParagraphNode,
+  $createTextNode as createTextNode,
+  $getRoot as getRoot,
+  $getSelection as getSelection,
+} from 'lexical';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createCustomNodeClass } from '$lib/components/contents/details/fields/rich-text/custom-node';
@@ -7,6 +14,7 @@ import {
   featureCacheMap,
 } from '$lib/components/contents/details/fields/rich-text/custom-node-features';
 import { createTransformer } from '$lib/services/contents/fields/rich-text/components/transformers';
+import { mdxEditorSyntax as mdx } from '$lib/services/contents/fields/rich-text/syntaxes/mdx';
 
 // Mock the dependencies
 vi.mock('$lib/components/contents/details/fields/rich-text/custom-node', () => ({
@@ -119,6 +127,87 @@ describe('EditorComponent', () => {
       expect(component1.node).toBe(component2.node);
       expect(component1.createNode).toBe(component2.createNode);
       expect(component1.transformer).toBe(component2.transformer);
+    });
+
+    it('should export an image as MDX without changing the shared features', () => {
+      const exportNode = vi.fn();
+
+      vi.mocked(createTransformer).mockReturnValueOnce(
+        /** @type {any} */ ({ type: 'text-match', export: exportNode }),
+      );
+
+      const imageDef = { ...mockComponentDef, id: 'image' };
+      const mdxImage = /** @type {any} */ (new EditorComponent(imageDef, { syntax: mdx }));
+      const image = /** @type {any} */ (new EditorComponent(imageDef));
+
+      exportNode.mockReturnValue('![{a}](/b.png)');
+      expect(mdxImage.transformer.type).toBe('text-match');
+      expect(mdxImage.transformer.export({})).toBe('![\\{a\\}](/b.png)');
+      expect(image.transformer.export({})).toBe('![{a}](/b.png)');
+      // Another node
+      exportNode.mockReturnValue(null);
+      expect(mdxImage.transformer.export({})).toBeNull();
+    });
+
+    it('should write a new More Tag as an MDX comment in MDX only', () => {
+      const dividerDef = { ...mockComponentDef, id: 'more', divider: true };
+      const mdxMore = /** @type {any} */ (new EditorComponent(dividerDef, { syntax: mdx }));
+      const markdownMore = /** @type {any} */ (new EditorComponent(dividerDef));
+
+      expect(mdxMore.createNode).not.toBe(markdownMore.createNode);
+      // One read from the content keeps its values
+      expect(mdxMore.createNode({ source: '<!--more-->' })).toBeDefined();
+      expect(mdxMore.createNode()).toBeDefined();
+    });
+
+    it('should let the syntax add to the field when a More Tag is inserted', () => {
+      const dividerDef = { ...mockComponentDef, id: 'hooked-more', divider: true };
+      const onInsert = vi.fn();
+      const syntax = { ...mdx, onInsertComponent: vi.fn() };
+
+      [syntax, { ...syntax, moreTag: undefined }].forEach((fieldSyntax) => {
+        const component = /** @type {any} */ (
+          new EditorComponent(dividerDef, { syntax: fieldSyntax, onInsert })
+        );
+
+        createEditor().update(
+          () => {
+            component.createNode(undefined, {});
+          },
+          { discrete: true },
+        );
+      });
+
+      expect(onInsert).toHaveBeenCalledTimes(2);
+    });
+
+    it('should collapse the selection for a divider being inserted', () => {
+      const dividerDef = { ...mockComponentDef, id: 'inserted-more', divider: true };
+      const component = /** @type {any} */ (new EditorComponent(dividerDef));
+      const editor = createEditor();
+      let collapsed = false;
+
+      editor.update(
+        () => {
+          const text = createTextNode('Hello');
+
+          getRoot().append(createParagraphNode().append(text));
+          text.select(0, 3);
+          component.createNode(undefined, {});
+          collapsed = /** @type {any} */ (getSelection()).isCollapsed();
+        },
+        { discrete: true },
+      );
+
+      expect(collapsed).toBe(true);
+    });
+
+    it('should leave any other component as is in MDX', () => {
+      const component = /** @type {any} */ (new EditorComponent(mockComponentDef, { syntax: mdx }));
+
+      expect(component.transformer).toBe(
+        /** @type {any} */ (new EditorComponent(mockComponentDef)).transformer,
+      );
     });
 
     it('should create new features for different component IDs', () => {
@@ -483,5 +572,51 @@ describe('featureCacheMap', () => {
     expect(component1.createNode).toBe(component2.createNode);
     expect(component1.transformer).toBe(component2.transformer);
     expect(featureCacheMap.get('reuse-test')).toBe(cachedFeatures);
+  });
+
+  it('should let the syntax add to the field when a component is inserted', () => {
+    const onInsert = vi.fn();
+    const onInsertComponent = vi.fn();
+
+    const componentDef = /** @type {any} */ ({
+      id: 'jsx-test',
+      fields: [],
+      pattern: /a/,
+      /**
+       * To block.
+       * @returns {string} Block.
+       */
+      toBlock: () => '<Foo />',
+      jsx: { name: 'Foo' },
+    });
+
+    /**
+     * Create a node.
+     * @param {any} options Options.
+     * @param {any[]} args Arguments.
+     */
+    const create = (options, ...args) => {
+      /** @type {any} */ (new EditorComponent(componentDef, options)).createNode(...args);
+    };
+
+    const context = {
+      /**
+       * Get the selected Markdown.
+       * @returns {string} Markdown.
+       */
+      getSelectedMarkdown: () => '',
+    };
+
+    const plain = { name: 'plain', startCharacters: '{', readToken: mdx.readToken };
+    const syntax = { ...plain, onInsertComponent };
+
+    // Not about to be inserted, or without a syntax with a function to call
+    create({ syntax, onInsert }, {});
+    create({ onInsert }, {}, context);
+    create({ syntax }, {}, context);
+    create({ syntax: plain, onInsert }, {}, context);
+    expect(onInsert).not.toHaveBeenCalled();
+    create({ syntax, onInsert }, {}, context);
+    expect(onInsert).toHaveBeenCalledExactlyOnceWith(componentDef);
   });
 });

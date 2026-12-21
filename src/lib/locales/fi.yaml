@@ -124,6 +124,16 @@ loading_cms_config: Ladataan CMS-asetuksia…
 loading_site_data: Ladataan sivuston tietoja…
 loading_site_data_error: Sivuston tietojen lataamisessa tapahtui virhe.
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: Olet offline-tilassa. Tarkista internetyhteytesi.
+  # The browser is online, but the server didn’t answer
+  unreachable: Palvelimeen ei saatu yhteyttä. Tarkista internetyhteytesi.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: Muut kirjautumistavat
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -249,20 +259,46 @@ additions:
   change_password: Vaihda salasana
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: 'Kirjautuneena: {$name} ({$role})'
+  # {$service} is the Git host, e.g. Gitea
+  link_account: Linkitä {$service}-tili
+  link_account_error: '{$service}-tilin linkittäminen epäonnistui'
   current_password: Nykyinen salasana
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Käyttäjätunnus ja salasana täytettiin linkistä. Kirjaudu sisään vain, jos ”{$username}” on käyttäjätunnuksesi.
   change_password_description: Pysyt kirjautuneena tässä, mutta sinut kirjataan ulos muilla laitteillasi.
   password_changed: Salasanasi on vaihdettu.
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: Lähetä kirjautumislinkki sähköpostiini
+    title: Kirjaudu sisään linkillä
+    description: Anna käyttäjätunnuksesi tai sähköpostiosoitteesi, niin kirjautumislinkki lähetetään sähköpostiisi.
+    login: Käyttäjätunnus tai sähköposti
+    send: Lähetä linkki
+    # {$login} is the username or email address the user entered
+    sent: Jos tunnuksella ”{$login}” on tili, jossa on sähköpostiosoite, siihen on lähetetty kirjautumislinkki. Avaa linkki tässä selaimessa tai anna sähköpostissa oleva koodi tähän 15 minuutin kuluessa.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: Sähköpostissa oleva koodi
+    send_again: Lähetä uudelleen
+    back: Takaisin kirjautumiseen
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: Kirjaudu sisään salasanalla
+    email: Sähköposti
+    email_description: Anna sähköpostiosoitteesi, niin kirjautumislinkki lähetetään siihen.
+    other_browser: Tämä kirjautumislinkki ei toimi täällä. Avaa se selaimessa, jossa pyysit sitä, tai anna sähköpostissa oleva koodi siellä. Voit myös pyytää uuden linkin.
+    code_expired: Tämä koodi ei enää toimi, koska se on vanhentunut, jo käytetty tai syötetty väärin liian monta kertaa. Pyydä uusi linkki.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: Profiili
     profile_description: Nimesi näkyy muille käyttäjille CMS:ssä, esimerkiksi merkintöjen lukoissa ja kommenteissa, sekä commiteissasi.
     username_description: Käyttäjätunnustasi ei voi vaihtaa.
     email: Sähköposti
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Sitä käytetään tekemissäsi commiteissa, jotta {$service} voi yhdistää ne tiliisi. Jos sitä ei ole, käytetään paikkamerkkiosoitetta. Vain ylläpitäjä voi muuttaa sen.
     change_name: Vaihda nimi
     name_changed: Nimesi on vaihdettu.
     password: Salasana
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: Tilillesi kirjaudutaan vain palvelulla {$service}, joten sillä ei ole vaihdettavaa salasanaa. Ylläpitäjä voi antaa sellaisen nollaamalla salasanasi.
   setup:
     use_admin_secret: Käytä ylläpitäjän salaista avainta
     title: Ota Sveltia CMS Additions käyttöön
@@ -282,6 +318,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: Yhdistetty repositorioon ”{$repo}” GitHub Appilla ”{$app}”.
     connect_github: Yhdistä GitHubiin
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: Yhdistä tämä sivusto palvelun {$service} repositorioon ”{$repo}” kahdella bottitilillä, joilla on yhteistyökumppaneina pääsy vain tähän repositorioon. Toisella on kirjoitusoikeus muokkaajia ja ylläpitäjiä varten ja toisella lukuoikeus katselijoita varten. Kumpikaan ei voi käyttää kaksivaiheista tunnistautumista.
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: Yhdistetty osoitteessa {$url} olevaan repositorioon ”{$repo}” bottitileillä ”{$editor}” ja ”{$viewer}”.
+    instance_url: Instanssin URL-osoite
+    repository: Repositorio
+    editor_bot: Muokkaajabotti
+    viewer_bot: Katselijabotti
+    bot_username: Käyttäjätunnus
+    bot_password: Salasana
+    oauth_title: OAuth-sovellus (valinnainen)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: Jotta henkilöt, joilla on tili palvelussa {$service}, voivat kirjautua sillä sisään, luo siellä OAuth-sovellus, jonka uudelleenohjaus-URI on {$url}, ja anna sen client ID ja client secret.
+    oauth_client_id: Client ID
+    oauth_client_secret: Client secret
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: Yhdistä palveluun {$service}
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: Yhdistä tämä sivusto GitLab-projektiin ”{$repo}” kahdella access tokenilla, joista kumpikin on joko projektin access token tai palvelutilin henkilökohtainen access token. Muokkaajien token on muokkaajille ja ylläpitäjille, ja se tarvitsee Developer-roolin ja käyttöalueen `api`. Katselijoiden token tarvitsee Reporter-roolin ja käyttöalueet `read_api` ja `self_rotate`. Palvelu uusii molemmat tokenit itse.
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: Yhdistetty osoitteessa {$url} olevaan projektiin ”{$repo}”.
+    project: Projekti
+    editor_token: Muokkaajien token
+    viewer_token: Katselijoiden token
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: Jotta henkilöt, joilla on GitLab-tili, voivat kirjautua sillä sisään, luo siellä OAuth-sovellus, jolla on käyttöalueet `api` ja `read_user` ja uudelleenohjaus-URI {$url}, ja anna sen application ID ja salaisuus.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: Vaihe {$step}/{$total}
     admin_exists: Ylläpitäjän tili on olemassa.
@@ -341,12 +403,20 @@ additions:
     name: Nimi
     username_description: Käyttäjätunnusta ei voi muuttaa, kun käyttäjä on lisätty.
     email_optional: Sähköposti (valinnainen)
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Sitä käytetään tämän henkilön tekemissä commiteissa, jotta {$service} voi yhdistää ne hänen tiliinsä. Jos sitä ei ole, käytetään paikkamerkkiosoitetta.
     role: Rooli
     status: Tila
     last_sign_in: Viimeisin kirjautuminen
     sign_in_column: Kirjautuminen
     methods:
       password: Salasana
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: Sähköpostilinkki
+      # Shown for a user who has no way to sign in
+      none: Ei mitään
     actions: Toiminnot
     you: (sinä)
     never: Ei koskaan
@@ -407,14 +477,73 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Sveltia CMS Additions {$latest} on saatavilla. Käytössäsi on {$current}.
     release_notes: Julkaisutiedot
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: '{$service}-käyttäjätunnus (valinnainen)'
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: Jos {$service}-käyttäjätunnus on annettu, käyttäjä kirjautuu sisään kyseisellä {$service}-tilillä salasanan sijaan.
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: '{$name} voi kirjautua sisään vain palvelulla {$service}, joten hänen {$service}-käyttäjätunnustaan ei voi poistaa. Nollaa ensin hänen salasanansa, jotta hän saa salasanan kirjautumista varten.'
+    email_only: Kirjautuminen sähköpostitse lähetettävällä linkillä
+    email_only_description: Käyttäjä antaa sähköpostiosoitteensa kirjautumissivulla ja saa linkin ilman väliaikaista salasanaa. Voit antaa sellaisen myöhemmin valitsemalla Nollaa salasana.
     adopt: Ota tili hallintaan
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: Salli kirjautuminen palvelulla {$service}
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: Käyttäjät kirjautuvat sisään {$service}-tilillään ja saavat oman {$service}-tokenin, joten heidän muutoksensa commitoidaan heidän nimissään. Ylläpitäjä lisää heidät ensin {$service}-käyttäjätunnuksella, ellei jokin rekisteröitymissääntö kata heitä.
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ Yksi käyttäjä voi kirjautua sisään vain palvelulla {$service} eikä voi enää kirjautua, kun se poistetaan käytöstä, ennen kuin nollaat hänen salasanansa. }}
+          *   {{ {$count} käyttäjää voi kirjautua sisään vain palvelulla {$service} eikä heistä kukaan voi enää kirjautua, kun se poistetaan käytöstä, ennen kuin nollaat heidän salasanansa. }}
+      email: Salli kirjautuminen sähköpostitse lähetettävällä linkillä
+      email_description: Käyttäjät antavat käyttäjätunnuksensa tai sähköpostiosoitteensa ja saavat linkin, jolla he voivat kirjautua sisään 15 minuutin kuluessa samassa selaimessa. Se lähetetään vain käyttäjille, joilla on sähköpostiosoite, eikä niille, joilla on väliaikainen salasana.
+      email_unavailable: Sveltia CMS Additions ei voi vielä lähettää sähköpostia. Ota Cloudflaressa verkkotunnus käyttöön Email Service -palvelussa ja lisää Workeriin `send_email`-sidonta nimellä `EMAIL`.
+      email_page_unsaved: Kirjautumislinkit johtavat vain sellaiselle CMS-sivulle, jolta kirjautumisasetukset on tallennettu, yksi verkkotunnusta kohti. Tallenna ne täällä, jotta linkit voivat johtaa tälle sivulle.
+      email_only_page: Näytä kirjautumissivulla vain sähköpostilinkki
+      email_only_page_description: Sivustolle, jolle kaikki kirjautuvat sähköpostitse. Kirjautumissivu pyytää vain sähköpostiosoitetta, ja sen alla on ylläpitäjille linkki salasanalomakkeeseen.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ Yksi käyttäjä voi kirjautua sisään vain sähköpostitse lähetettävällä linkillä eikä voi enää kirjautua, kun se poistetaan käytöstä, ennen kuin nollaat hänen salasanansa. }}
+          *   {{ {$count} käyttäjää voi kirjautua sisään vain sähköpostitse lähetettävällä linkillä eikä heistä kukaan voi enää kirjautua, kun se poistetaan käytöstä, ennen kuin nollaat heidän salasanansa. }}
+      email_sender: Lähettäjän osoite
+      email_sender_description: Sähköpostit lähetetään tästä osoitteesta, jonka on oltava sähköpostin lähetykseen määritetyssä verkkotunnuksessa.
+      email_sender_name: Lähettäjän nimi (valinnainen)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: Sähköpostin lähetyspalvelu
+      email_api_key: API-avain
+      email_api_key_description: Resendin API-avain, jolla on lähetysoikeus, tai Postmarkin palvelintoken. Se salataan, eikä sitä näytetä enää uudelleen.
+      email_api_key_saved: API-avain on tallennettu. Anna uusi vain, jos haluat korvata sen.
+      email_unavailable_providers: Sveltia CMS Additions ei voi vielä lähettää sähköpostia Cloudflare Email Service -palvelulla. Ota verkkotunnus käyttöön Email Service -palvelussa ja lisää Workeriin `send_email`-sidonta nimellä `EMAIL`, tai valitse Resend tai Postmark ja anna sen API-avain.
+      send_test_email: Lähetä testisähköposti
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: Testisähköposti on lähetetty osoitteeseen {$email}.
+      test_email_unsaved: Tallenna kirjautumisasetukset ennen testisähköpostin lähettämistä.
       rules: Rekisteröitymissäännöt
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: Antamasi {$service}-organisaation jäsenet voivat kirjautua sisään, vaikka heitä ei ole lisätty ensin. Heidän tilinsä saa valitsemasi roolin, ja se poistetaan käytöstä, jos he poistuvat organisaatiosta, ellet ota tiliä hallintaan.
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: '{$service}-organisaatio'
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: Antamasi {$service}-ryhmän jäsenet voivat kirjautua sisään, vaikka heitä ei ole lisätty ensin. Heidän tilinsä saa valitsemasi roolin, ja se poistetaan käytöstä, jos he poistuvat ryhmästä, ellet ota tiliä hallintaan.
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: '{$service}-ryhmä'
       add_rule: Lisää sääntö
       # {$org} is the name of an organization on the Git host
       remove_rule: Poista organisaation {$org} sääntö
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Poista sääntö
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: Tällä säännöllä voivat rekisteröityä vain jäsenet, joiden jäsenyys tässä organisaatiossa on julkinen, koska muokkaajabotti ei ole sen jäsen. Lisää botti organisaatioon, jotta kaikki jäsenet pääsevät sisään.
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: Kukaan ei voi rekisteröityä tällä säännöllä, koska Sveltia CMS Additions ei näe, keitä siihen kuuluu palvelussa {$service}.
       save: Tallenna kirjautumisasetukset
       saved: Kirjautumisasetukset on tallennettu.
     domains_tab: Verkkotunnukset
@@ -437,6 +566,9 @@ additions:
       branch_bypassed: Säännöstöt suojaavat haaraa ”{$branch}”, mutta sovellus voi ohittaa ne, joten muokkaajat voisivat silti pakottaa pushin siihen tai poistaa sen. Poista sovellus näiden säännöstöjen ohitusluetteloista.
       branch_unprotected: Mikään säännöstö ei suojaa haaraa ”{$branch}” pakotetuilta pusheilta ja poistamiselta, joten muokkaajat voisivat kirjoittaa sen historian uudelleen tai poistaa sen. Lisää repositorion asetuksiin säännöstö, joka estää molemmat, ilman sovellusta sen ohitusluettelossa.
       repository_rules: Avaa repositorion säännöt
+      permissions_missing: Sovellus ei voi lukea tarkistusajoja ja julkaisuja, joissa isännöintipalvelut, kuten Cloudflare Pages ja Vercel, ilmoittavat julkaisun esikatselut, joten CMS ei voi linkittää niihin. Anna sovellukselle GitHubissa sovelluksen asetusten kohdassa Repository permissions vain luku -oikeus kohteisiin Checks ja Deployments ja hyväksy sitten uudet oikeudet asennuksen asetuksissa.
+      app_permissions: Avaa sovelluksen käyttöoikeudet
+      installation_settings: Avaa asennuksen asetukset
       private_key: Yksityinen avain
       private_key_description: Korvataksesi yksityisen avaimen luo uusi avain sovelluksen asetuksissa GitHubissa ja lähetä sitten ladattava .pem-tiedosto. Poista vanha avain sen jälkeen siellä.
       app_settings: Avaa sovelluksen asetukset
@@ -449,6 +581,42 @@ additions:
       commit_author_user: Muutoksen tehnyt henkilö
       commit_author_bot: GitHub App, henkilö toisena tekijänä
       commit_author_saved: Commitin tekijä on tallennettu.
+    connection_tab: Git-palvelu
+    connection:
+      instance: Instanssi
+      repository: Repositorio
+      bots: Bottitilit
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: ”{$editor}” muokkaajille, ”{$viewer}” katselijoille
+      oauth: OAuth-kirjautuminen
+      oauth_on: Määritetty
+      oauth_off: Ei määritetty
+      repository_tokens: Palvelun jakamat tokenit on rajattu tähän repositorioon.
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: '{$service} ei voi rajata tokenia yhteen repositorioon, joten anna bottitileille pääsy vain tähän repositorioon.'
+      statuses:
+        ok: Yhteys toimii.
+        not_connected: Palvelua ei ole vielä yhdistetty. Suorita käyttöönottotoiminto kirjautumissivulta ylläpitäjän salaisella avaimella.
+        credentials_missing: Bottitilien salasanat katosivat, kun ylläpitäjän salainen avain vaihdettiin. Anna ne uudelleen alla.
+        credentials_rejected: Git-palvelu ei hyväksy bottitiliä, esimerkiksi koska sen salasana tai pääsy repositorioon on muuttunut tai se on ottanut käyttöön kaksivaiheisen tunnistautumisen, jota bottitili ei voi käyttää. Korjaa tili ja valitse Tarkista uudelleen, tai anna bottitilit uudelleen alla.
+        unreachable: Git-palveluun ei saatu yhteyttä. Yritä myöhemmin uudelleen.
+      check_again: Tarkista uudelleen
+      replace_title: Korvaa yhteys
+      replace_description: Anna bottitilit uudelleen, esimerkiksi salasanan vaihtamisen jälkeen. Jätä OAuth-kentät tyhjiksi säilyttääksesi nykyisen sovelluksen, ellet vaihda instanssin URL-osoitetta.
+      project: Projekti
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: ”{$username}”, vanhenee {$date}
+      # {$username} is the user the token belongs to
+      token_no_expiry: ”{$username}”, ei vanhenemispäivää
+      # {$branch} is the default branch
+      branch_not_writable: Muokkaajien token ei voi pushata haaraan ”{$branch}”. Salli GitLabissa Developer-roolin pushaaminen siihen projektin kohdassa Settings → Repository → Protected branches.
+      replace_tokens_description: Anna tokenit uudelleen, esimerkiksi jonkin peruuttamisen jälkeen. Jätä OAuth-kentät tyhjiksi säilyttääksesi nykyisen sovelluksen, ellet vaihda instanssin URL-osoitetta.
+      token_statuses:
+        credentials_missing: Tokenit katosivat, kun ylläpitäjän salainen avain vaihdettiin. Anna ne uudelleen alla.
+        credentials_rejected: GitLab ei hyväksy tokenia, esimerkiksi koska se on peruutettu, vanhentunut tai menettänyt roolinsa. Anna tokenit uudelleen alla.
+      remove_oauth: Poista OAuth-sovellus
+      replace: Korvaa yhteys
+      replaced: Yhteys on korvattu.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: Tunnistetiedot
@@ -457,6 +625,15 @@ additions:
     saved: Tunnistetiedot on tallennettu.
     # {$service} is the service name, e.g. DeepL
     invalid_key: Palvelun {$service} API-avain ei näytä oikealta.
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: Tapahtumaloki
+    date: Päivämäärä
+    user: Käyttäjä
+    action: Toiminto
+    target: Kohde
+    details: Tiedot
+    empty: Mitään ei ole vielä kirjattu.
   error:
     unauthenticated: Istuntosi on vanhentunut. Kirjaudu uudelleen sisään.
     wrong_admin_secret: Ylläpitäjän salainen avain on väärä.
@@ -476,6 +653,8 @@ additions:
     current_origin_removed: Sallittuihin verkkotunnuksiin on sisällyttävä sivusto, jota käytät nyt.
     forbidden: Vain ylläpitäjät voivat tehdä tämän.
     invalid_credentials: Käyttäjätunnus tai salasana on väärä.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'Tunnistetietoja ei voitu tallentaa: {$detail}'
     user_disabled: Tämä tili on poistettu käytöstä. Pyydä apua ylläpitäjältäsi.
     too_many_attempts: Liian monta yritystä. Yritä myöhemmin uudelleen.
     wrong_password: Nykyinen salasana on väärä.
@@ -483,7 +662,7 @@ additions:
     invalid_github_login: Tämä ei ole kelvollinen GitHub-käyttäjätunnus.
     github_user_not_found: Tämännimistä GitHub-käyttäjää ei ole.
     github_account_taken: Toinen käyttäjä kirjautuu sisään tällä GitHub-tilillä.
-    invalid_rules: Rekisteröitymissääntö tarvitsee GitHub-organisaation nimen.
+    invalid_rules: Rekisteröitymissääntö tarvitsee kelvollisen organisaation tai ryhmän nimen.
     invalid_rule_role: Rekisteröitymissääntö voi antaa vain muokkaajan tai katselijan roolin.
     rule_org_not_installed: GitHub App on asennettava rekisteröitymissäännön organisaatioon.
     not_invited: Sinulla ei ole tiliä täällä. Pyydä ylläpitäjääsi lisäämään sinut.
@@ -497,9 +676,52 @@ additions:
     invalid_private_key: Tiedosto ei ole kelvollinen yksityinen avain.
     private_key_mismatch: GitHub ei hyväksy tätä yksityistä avainta sovellukselle. Varmista, että loit sen sovelluksen asetuksissa.
     github_error: GitHub vastasi virheellä. Yritä myöhemmin uudelleen.
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: '{$provider} vastasi virheellä. Yritä myöhemmin uudelleen.'
+    invalid_provider_login: Tämä ei ole kelvollinen {$provider}-käyttäjätunnus.
+    provider_user_not_found: Tämännimistä {$provider}-käyttäjää ei ole.
+    provider_account_taken: Toinen käyttäjä kirjautuu sisään tällä {$provider}-tilillä.
+    rule_group_not_connected: Sveltia CMS Additions ei näe, keitä rekisteröitymissäännön ryhmään kuuluu palvelussa {$provider}.
+    provider_not_set_up: Sveltia CMS Additionsia ei ole vielä yhdistetty palveluun {$provider}. Pyydä ylläpitäjääsi viimeistelemään käyttöönotto.
+    provider_sign_in_unavailable: Kirjautuminen palvelulla {$provider} edellyttää OAuth-sovellusta. Lisää sellainen ensin yhteyteen Git-palvelu-osiossa.
+    invalid_url: Tässä URL-osoitteessa ei ole Gitea- tai Forgejo-instanssia. Varmista, että se alkaa `https://`.
+    invalid_repository: Repositorion on oltava muodossa `owner/name`.
+    invalid_bot_credentials: Git-palvelu ei hyväksy bottitilin käyttäjätunnusta ja salasanaa. Bottitili ei voi käyttää kaksivaiheista tunnistautumista.
+    repository_not_found: Bottitili ei näe repositoriota. Lisää se repositorioon yhteistyökumppaniksi.
+    bot_is_admin: Bottitili ei saa olla repositorion ylläpitäjä. Anna muokkaajabotille kirjoitusoikeus ja katselijabotille vain lukuoikeus.
+    bot_cannot_write: Muokkaajabotti tarvitsee kirjoitusoikeuden repositorioon.
+    bot_can_write: Katselijabotti tarvitsee vain lukuoikeuden repositorioon.
+    same_bot: Muokkaajalla ja katselijalla on oltava kummallakin oma bottitilinsä.
+    provider_connection_exists: Sveltia CMS Additions on jo yhdistetty tähän Git-palveluun.
+    tokens_pending: Nykyisten bottitilien kaikkia tokeneita ei ole vielä peruutettu. Yritä myöhemmin uudelleen.
+    invalid_token: GitLab ei hyväksy jotakin tokeneista, tai se on vanhentunut tai peruutettu.
+    token_scope_missing: Muokkaajien token tarvitsee käyttöalueen `api` ja katselijoiden token käyttöalueet `read_api` ja `self_rotate`.
+    token_cannot_write: Muokkaajien token tarvitsee projektissa Developer-roolin.
+    token_can_write: Katselijoiden token tarvitsee projektissa Reporter-roolin.
+    token_is_maintainer: Tokenilla ei saa olla Maintainer- tai Owner-roolia. Anna muokkaajien tokenille Developer-rooli ja katselijoiden tokenille Reporter-rooli.
+    project_not_found: Token ei näe projektia. Tarkista projektin polku ja tokenin rooli siinä.
+    same_token: Muokkaajalla ja katselijalla on oltava kummallakin oma, eri käyttäjälle kuuluva tokeninsa.
     data_key_locked: Sveltia CMS Additionsia ei voi käyttää, ennen kuin ylläpitäjä on saanut sen salaisen ylläpitäjäavaimen vaihdon valmiiksi.
     not_configured: Sveltia CMS Additionsia ei ole määritetty oikein. Pyydä apua ylläpitäjältäsi.
     origin_not_allowed: Tämä sivusto ei saa käyttää Sveltia CMS Additionsia. Pyydä ylläpitäjääsi lisäämään se sallittuihin verkkotunnuksiin.
+    provider_mismatch: Sveltia CMS Additions on yhdistetty eri Git-palveluun kuin mitä tämä sivusto käyttää. Pyydä ylläpitäjääsi tarkistamaan asetukset.
+    invalid_grant: Tämä kirjautumislinkki ei enää toimi, koska se on vanhentunut tai jo käytetty. Pyydä uusi.
+    invalid_email_code: Koodi on väärä. Tarkista sähköpostissa oleva koodi ja yritä uudelleen.
+    invalid_redirect_uri: Tälle sivustolle ei voi saada kirjautumislinkkejä sähköpostitse. Pyydä ylläpitäjääsi lisäämään sen verkkotunnus sallittuihin verkkotunnuksiin ilman jokerimerkkiä.
+    unknown_cms_page: Kirjautumislinkit eivät voi vielä johtaa tälle sivulle. Pyydä ylläpitäjääsi tallentamaan kirjautumisasetukset kerran tältä sivulta.
+    email_sign_in_unavailable: Kirjautuminen sähköpostitse lähetettävällä linkillä edellyttää lähettäjän osoitetta, ja Sveltia CMS Additionsin on voitava lähettää sähköpostia.
+    invalid_email_sender: Lähettäjän osoite ei ole kelvollinen, tai lähettäjän nimi on yli 100 merkkiä pitkä tai siinä on useampi kuin yksi rivi.
+    email_unavailable: Sähköpostia ei voi vielä lähettää. Tallenna ensin lähettäjän osoite ja varmista, että Sveltia CMS Additions voi lähettää sähköpostia.
+    no_email: Tililläsi ei ole sähköpostiosoitetta, johon testisähköpostin voisi lähettää.
+    email_sender_not_verified: Lähettäjän osoitteen verkkotunnusta ei ole määritetty sähköpostin lähetykseen. Ota se käyttöön Cloudflare Email Service -palvelussa tai vahvista se sähköpostipalvelussa.
+    email_recipient_not_allowed: Tähän osoitteeseen ei voi lähettää sähköpostia. Cloudflare Workers Free -tilauksessa sähköpostia saavat vain vahvistetut kohdeosoitteet.
+    email_recipient_suppressed: Tähän osoitteeseen ei lähetetä sähköpostia, koska siihen aiemmin lähetetyt viestit palautuivat tai merkittiin roskapostiksi.
+    email_rate_limited: Sähköposteja on lähetetty liian monta. Yritä myöhemmin uudelleen.
+    email_send_failed: Sähköpostia ei voitu lähettää. Yritä myöhemmin uudelleen.
+    email_api_key_rejected: Sähköpostipalvelu ei hyväksy API-avainta. Varmista, että se on oikea ja että sillä voi lähettää sähköpostia.
+    email_api_key_required: Anna sähköpostipalvelun API-avain.
+    invalid_email_api_key: API-avain ei ole kelvollinen. Liitä se uudelleen ilman rivinvaihtoja.
+    invalid_email_provider: Tätä sähköpostipalvelua ei tueta.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Salasanasi on nollattu. Kirjaudu sisään käyttäjätunnuksellasi ja ylläpitäjältäsi saamallasi väliaikaisella salasanalla ja valitse sitten uusi salasana.
     # {$url} is the URL of the service
@@ -530,6 +752,45 @@ additions:
     save: Tallenna
     delete_confirmation: Poistetaanko tämä kommentti? Tätä ei voi kumota.
     send_failed: Kommenttia ei voitu lähettää.
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: Ajasta
+    reschedule: Ajasta uudelleen
+    dialog_title: Ajasta julkaisu
+    dialog_description: Merkintä julkaistaan valitsemanasi ajankohtana, vaikka kenelläkään ei olisi CMS:ää auki. Jos se tallennetaan uudelleen ennen sitä, uusi versio tulee sen tilalle.
+    deletion_dialog_title: Ajasta poisto
+    deletion_dialog_description: Merkintä poistetaan valitsemanasi ajankohtana, vaikka kenelläkään ei olisi CMS:ää auki.
+    deletion_no_hooks: Julkaisun perumisen tapahtumakoukkuja ei suoriteta, kun poisto tehdään ajastetusti.
+    publish_at: Julkaisuaika
+    time_in_past: Valitse tuleva ajankohta.
+    # {$field} is the label of the entry’s date field
+    set_date: Aseta julkaisuaika kenttään {$field}
+    date_not_saved: Merkintä on ajastettu, mutta sen päivämäärää ei voitu tallentaa. Korjaa muokkaimen ilmoittamat ongelmat ja tallenna se uudelleen.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: Peru ajastus ja siirrä
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: Tämä merkintä on ajastettu julkaistavaksi. Sen siirtäminen tilaan ”{$status}” peruu ajastuksen.
+    move_and_unschedule: Siirrä ja peru ajastus
+    unschedule: Peru ajastus
+    no_hooks: Julkaisun tapahtumakoukkuja ei suoriteta, kun merkintä julkaistaan ajastetusti.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: 'Ajastettu: {$date}'
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: 'Ajastaja: {$name}'
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: Ajastettu
+      outdated: Ajastus vanhentunut
+      failed: Ajastus epäonnistui
+      held: Ajastus pidossa
+      deletion_scheduled: Poisto ajastettu
+    outdated_description: Merkintä on muuttunut ajastamisen jälkeen. Ajasta se uudelleen julkaistaksesi tämän version.
+    failed_description: Merkintää ei voitu julkaista ajastetusti. Ajasta se uudelleen tai julkaise se nyt.
+    held_description: Merkintää ei julkaistu, koska sen ajastanut henkilö ei voi enää julkaista merkintöjä. Ajasta se uudelleen tai julkaise se nyt.
+    deletion_outdated_description: Poisto on muuttunut ajastamisen jälkeen. Ajasta se uudelleen toteuttaaksesi tämän version.
+    deletion_failed_description: Poistoa ei voitu toteuttaa ajastetusti. Ajasta se uudelleen tai poista merkintä nyt.
+    deletion_held_description: Poistoa ei toteutettu, koska sen ajastanut henkilö ei voi enää poistaa merkintöjä. Ajasta se uudelleen tai poista merkintä nyt.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -677,6 +938,19 @@ bluesky: Seuraa meitä Blueskyssä
 update_available: Uusin Sveltia CMS -versio on saatavilla.
 update_now: Päivitä nyt
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: Olet offline-tilassa. Voit jatkaa muokkaamista, mutta muutoksiasi ei voi tallentaa ennen kuin olet taas verkossa.
+  # With the local backend, which saves the changes to the user’s device
+  local: Olet offline-tilassa. Internetyhteyttä vaativat ominaisuudet eivät ole käytettävissä.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: Olet offline-tilassa. Sisältö on viime käyntisi ajalta, eikä muutoksiasi voi tallentaa ennen kuin olet taas verkossa.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: Muodostetaan uudelleen yhteyttä palveluun {$service}…
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: Palveluun {$service} ei saatu yhteyttä. Sisältö on viime käyntisi ajalta, eikä muutoksiasi voi vielä tallentaa.
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -698,6 +972,8 @@ asset_library: Assettikirjasto
 collections: Kokoelmat
 entries: Merkinnät
 files: Tiedostot
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: Sivupalkki
 
 # Asset location selector: option group labels
 asset_location:
@@ -705,6 +981,8 @@ asset_location:
   repository: Sivustosi
   external: Ulkoiset sijainnit
   stock_photos: Kuvapankit
+  # Ways to create an image, such as a QR code
+  new_image: Uusi kuva
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -837,6 +1115,8 @@ video: Video
 audio: Ääni
 document: Asiakirja
 other: Muu
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: Ei käytössä merkinnöissä
 
 # Toolbar toggles: show/hide panels
 show_assets: Näytä assetit
@@ -892,7 +1172,10 @@ readonly_cms: CMS on vain luku -tilassa. Voit katsella sisältöä ja assetteja,
 readonly_collection: Tämä kokoelma on vain luku -tilassa. Voit katsella sen sisältöä, mutta et voi tehdä muutoksia.
 readonly_entry: Tämä merkintä on vain luku -tilassa. Voit katsella sitä, mutta et voi tehdä muutoksia.
 readonly_asset_folder: Tämä kansio on vain luku -tilassa. Voit katsella sen assetteja, mutta et voi tehdä muutoksia.
+readonly_asset_library: Assettikirjasto on vain luku -tilassa. Voit katsella assetteja, mutta et voi tehdä muutoksia. Voit silti lähettää tiedostoja merkintää muokatessasi.
 readonly_branch: Sinulla ei ole oikeutta pushata haaraan ”{$branch}”. Voit katsella tätä sisältöä, mutta et voi tehdä muutoksia.
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: Tätä kokoelmaa ei voi muokata ennen kuin olet taas verkossa, koska sen luonnokset eivät ole saatavilla offline-tilassa.
 readonly_role: Sinulla on vain katseluoikeus. Voit katsella sisältöä ja assetteja, mutta et voi tehdä muutoksia.
 readonly_reference: Merkintä on vain luku -tilassa, joten viittausta ei voi poistaa.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -966,6 +1249,84 @@ no_entries_found: Merkintöjä ei löytynyt.
 # Upload dialog: title and button label
 upload_assets: Lähetä uusia assetteja
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: Luo kuva
+  # Label of the New button in the Asset Library for screen readers
+  button: Uusi kuva
+  # Label of the list of the ways to create an image
+  methods_label: Luontitavat
+  # Ways to create an image
+  methods:
+    qr_code: QR-koodi
+    camera: Kamera
+    screenshot: Näyttökuva
+    ai: Tekoäly
+  # Label of the list of the file formats on each panel
+  format: Muoto
+  # QR Code panel
+  qr_code:
+    text: 'Anna QR-koodiin lisättävä teksti tai URL-osoite:'
+    generate: Luo
+    preview: QR-koodin esikatselu
+    generated: QR-koodi on valmis.
+    error:
+      too_long: Teksti on liian pitkä QR-koodiin. Lyhennä sitä ja yritä uudelleen.
+      failed: QR-koodia ei voitu luoda. Yritä myöhemmin uudelleen.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: Ota uudelleen
+    edit: Muokkaa kuvaa
+    preview: Kuvan esikatselu
+  # Camera panel
+  camera:
+    requesting: Salli CMS:n käyttää kameraasi, jos selaimesi pyytää sitä.
+    live: Kameran live-kuva
+    take: Ota valokuva
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: Vaihda etukameraan
+    switch_to_back: Vaihda takakameraan
+    # Button to switch to another camera connected to a computer
+    switch: Vaihda kameraa
+    error:
+      denied: CMS ei saa käyttää kameraasi. Salli käyttö selaimen tai laitteen asetuksissa ja yritä uudelleen.
+      not_found: Kameraa ei löytynyt. Liitä kamera ja yritä uudelleen.
+      in_use: Kameraa ei voitu käynnistää. Jokin toinen sovellus saattaa käyttää sitä.
+      failed: Valokuvaa ei voitu ottaa. Yritä uudelleen.
+  # Screenshot panel
+  screen:
+    instruction: Valitse näyttö, ikkuna tai välilehti ja ota siitä näyttökuva.
+    requesting: Valitse selaimen valintaikkunassa, mitä haluat jakaa.
+    live: Näytön live-kuva
+    take: Ota näyttökuva
+    error:
+      denied: Selaimesi ei saa kaapata näyttöäsi. Salli se laitteen asetuksissa ja yritä uudelleen.
+      not_found: Kaapattavaa ei löytynyt.
+      in_use: Valittua näyttöä, ikkunaa tai välilehteä ei voitu kaapata. Valitse toinen.
+      failed: Näyttökuvaa ei voitu ottaa. Yritä uudelleen.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: Malli
+    # Placeholder of the text box
+    prompt: Kuvaile haluamasi kuva
+    generate: Luo
+    generate_again: Luo uudelleen
+    generating: Kuvaa luodaan… Tämä voi kestää muutaman minuutin.
+    generated: Kuva on valmis.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: Rekisteröidy palveluun <a {$homeHref}>{$service}</a> ja anna <a {$apiKeyHref}>API-avaimesi</a> tähän, jotta voit luoda kuvia. Palvelu veloittaa jokaisesta kuvasta.
+    # {$service} is the service name
+    error:
+      blocked: Kuvaa ei voitu luoda, koska palvelu {$service} pitää pyyntöä vaarallisena tai kiellettynä. Muuta kuvausta ja yritä uudelleen.
+      invalid_key: Palvelu {$service} ei hyväksy API-avaintasi. Anna toinen avain.
+      quota: Tilisi palvelussa {$service} on saavuttanut rajan tai krediitit ovat loppuneet. Tarkista tilisi tai yritä myöhemmin uudelleen.
+      no_image: Malli ei palauttanut kuvaa. Kuvaile, miltä kuvan pitäisi näyttää, ja yritä uudelleen.
+      failed: Kuvaa ei voitu luoda. Yritä myöhemmin uudelleen.
+
 # New Folder button and dialog in the Asset Library
 new_folder: Uusi kansio
 new_folder_name: Kansion nimi
@@ -1013,6 +1374,10 @@ deleting_folder_failed: Kansion poistaminen epäonnistui.
 # are listed at once
 external_assets_truncated: Palvelussa on liian monta tiedostoa kaikkien listaamiseen, joten osa niistä jätetään pois.
 
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: Ei voitu tarkistaa, mitä tiedostoja merkinnöissä käytetään, joten yhtäkään ei näytetä käyttämättömänä.
+
 # Edit options menu: button and item labels
 edit_options: Muokkausasetukset
 show_edit_options: Näytä muokkausasetukset
@@ -1022,6 +1387,34 @@ copy_options: Kopiointiasetukset
 edit_asset: Muokkaa assettia
 # {$name} is the selected asset name
 edit_x: 'Muokkaa: {$name}'
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: Tätä kuvaa ei voi muokata. Se voi olla animoitu, vioittunut tai tukemattomassa muodossa.
+  save_failed: Muokattua kuvaa ei voitu luoda.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: Rajausalue
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'Vaakasuunta: {$x}, pystysuunta: {$y}'
+  rotation: Kierto
+  # Accessible label of the floating toolbar
+  tools: Kuvanmuokkaustyökalut
+  aspect_ratio: Kuvasuhde
+  # Aspect ratio option that allows any ratio
+  freeform: Vapaa
+  width: Leveys
+  height: Korkeus
+  swap: Vaihda leveys ja korkeus keskenään
+  lock_ratio: Lukitse kuvasuhde
+  # Button that undoes all the changes made in the dialog
+  reset: Nollaa
+  # Button that removes the part of the image outside the crop area
+  crop: Rajaa
+  zoom: Zoomaus
+  fit_to_screen: Sovita näyttöön
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: Siirrä
@@ -1414,8 +1807,10 @@ uploading_files_failed: Lähetys epäonnistui.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: Poistaminen epäonnistui.
 renaming_asset_failed: Uudelleennimeäminen epäonnistui.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: Tallentaminen epäonnistui.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: Tiedostoa ei voitu ladata.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1557,11 +1952,31 @@ content_editor: Sisällön muokkain
 restore_backup_title: Palauta luonnos
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: Tästä merkinnästä on varmuuskopio ajalta {$datetime}. Haluatko palauttaa muokatun luonnoksen?
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: CMS-asetukset ovat muuttuneet tämän luonnoksen tekemisen jälkeen, joten osa sen sisällöstä voi puuttua tai ei enää sovi kenttiin. Tarkista merkintä ennen sen tallentamista.
 
 # Draft backup notifications
 draft_backup_saved: Luonnoksen varmuuskopio tallennettu.
 draft_backup_restored: Luonnoksen varmuuskopio palautettu.
 draft_backup_deleted: Luonnoksen varmuuskopio poistettu.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: Tallentamattomat luonnokset
+  saved_entries: Tallennetut merkinnät
+  # Title of a draft without one
+  untitled: Nimetön
+  # Badge
+  not_saved: Ei tallennettu
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'Viimeksi muokattu: {$datetime}. Tätä luonnosta säilytetään vain tässä selaimessa.'
+  # Button and dialog title
+  discard: Hylkää luonnos
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: Hylkää luonnos ”{$name}”
+  # {$name} is the draft’s title
+  confirm_discarding: Haluatko varmasti hylätä luonnoksen ”{$name}”? Se poistetaan tästä selaimesta, eikä sitä voi palauttaa.
 
 # Editor toolbar actions
 cancel_editing: Peruuta muokkaus
@@ -1605,6 +2020,11 @@ switch_locale: Vaihda kieltä
 locale_content_disabled_short: (pois käytöstä)
 locale_content_error_short: (virhe)
 
+# Field group tabs in the editor
+field_groups: Kenttäryhmät
+# Short status indicator appended to field group names
+field_group_error_short: (virhe)
+
 # Pane labels
 edit: Muokkaa
 preview: Esikatselu
@@ -1641,6 +2061,14 @@ field_options: Kentän asetukset
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Kentän tyyppiä ei tueta: {$name}'
+
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: Rivin {$line} {$tag}-tagia ei ole suljettu. Tämä voi rikkoa sivustosi.
+  unopened_tag: Rivin {$line} {$tag}-tagilta puuttuu aloitustagi. Tämä voi rikkoa sivustosi.
+  split_tag: Rivin {$line} {$tag}-tagi ja sen lopetustagi eivät ole samassa kappaleessa, luettelokohdassa tai lainauksessa. Sijoita kumpikin omalle rivilleen samaan paikkaan. Tämä voi rikkoa sivustosi.
+  unreadable: Rivin {$line} syntaksia ei voi lukea. Tämä voi rikkoa sivustosi.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -1879,10 +2307,116 @@ entry_sidebar:
     fetch_failed: Historian lataaminen epäonnistui.
     no_history: Historiaa ei löytynyt.
 
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: Merkinnän ”{$title}” versiot
+    title_untitled: Versiot
+    # Label of the slider that selects a revision
+    slider_label: Versio
+    from: Mistä
+    to: Mihin
+    previous: Edellinen
+    next: Seuraava
+    compare_two: Vertaa mitä tahansa kahta versiota
+    current: Nykyinen versio
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: Tallentamattomat muutokset
+    unsaved_description: Muokkauksesi, joita ei ole vielä tallennettu
+    restore: Palauta tämä versio
+    restore_from: Palauta ”Mistä”-versio
+    show_unchanged: Näytä muuttumattomat kentät
+    loading: Ladataan versiota…
+    fetch_failed: Version lataaminen epäonnistui.
+    first_revision: Tämä on merkinnän ensimmäinen versio.
+    no_changes: Kentissä ei ole muutoksia.
+    deleted: Merkintää ei ole tässä versiossa.
+    unparsable: Tämän version tiedostoja ei voi lukea nykyisillä asetuksilla, joten niiden tekstiä verrataan sen sijaan.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: Ei enää asetuksissa
+    kept_notice: 'Nämä kentät lisättiin tämän version jälkeen, joten sen palauttaminen säilyttää niiden nykyisen arvon: {$fields}'
+    unconverted_notice: 'Näiden kenttien tyyppi on muuttunut tämän version jälkeen, joten sen palauttaminen säilyttää niiden nykyisen arvon: {$fields}'
+    dropped_notice: 'Näitä arvoja ei enää säilytetä missään kentässä, joten version palauttaminen jättää ne pois: {$fields}'
+    confirm_title: Palauta versio
+    confirm_message: Tämän version palauttaminen korvaa merkintään tekemäsi tallentamattomat muutokset.
+    restored: Versio on palautettu. Säilytä se tallentamalla merkintä.
+
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: Backlinkit
     no_entries: Yksikään merkintä ei viittaa tähän merkintään.
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: Tekoälyavustaja
+    # aria-label of the list of messages
+    messages: Viestit
+    empty: Kysy tekoälymallilta tästä merkinnästä tai pyydä sitä tarkistamaan ja luonnostelemaan sisältöä puolestasi.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: Tiivistä tämä merkintä.
+      proofread: Oikolue tämä merkintä.
+      title: Ehdota tälle merkinnälle parempaa otsikkoa.
+      description: Kirjoita tästä merkinnästä lyhyt kuvaus hakukoneita varten.
+    message_label: Viesti
+    placeholder: Kysy tästä merkinnästä
+    send: Lähetä
+    stop: Pysäytä
+    thinking: Mietitään…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: Tämä merkintä
+    entry_context_with_locale: Tämä merkintä ({$locale})
+    include_entry: Jaa tämä merkintä tekoälymallille
+    select_model: Valitse malli
+    error: Tekoälymalli ei voinut vastata.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: Liitetiedostot
+      attach: Liitä kuvia tai tekstitiedostoja
+      # {$name} is the file name
+      remove: Poista {$name}
+      reading: Luetaan tiedostoja…
+      vision_needed: Valittu tekoälymalli ei näe kuvia. Valitse toinen malli tai poista kuvat.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: Tiedostoa {$name} ei voi liittää, koska se ei ole kuva eikä UTF-8-muotoinen tekstitiedosto.
+        too_large: Tiedosto {$name} on liian suuri liitettäväksi.
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            one {{ Tiedostoa {$name} ei voi liittää, koska viestissä voi olla vain {$count} tiedosto. }}
+            * {{ Tiedostoa {$name} ei voi liittää, koska viestissä voi olla vain {$count} tiedostoa. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: Ehdotetut muutokset
+      # Shown while the AI model is writing the changes
+      preparing: Kirjoitetaan muutoksia…
+      apply_all: Käytä kaikki
+      apply: Käytä
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: Käytä silti
+      undo: Kumoa
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: Kumoa silti
+      applied: Otettu käyttöön
+      discarded: Hylätty
+      # Captions of the current and new values of a field
+      before: Ennen
+      after: Jälkeen
+      empty: (Tyhjä)
+      changed: Tämä kenttä on muuttunut sen jälkeen.
+      unreadable: Joitakin ehdotettuja muutoksia ei voitu lukea. Pyydä tekoälymallia ehdottamaan niitä uudelleen.
+      problems:
+        not_editable: Tätä kenttää ei voi muuttaa täällä.
+        invalid_value: Ehdotettu arvo ei sovi tähän kenttään.
+        list_changed: Luettelokohde, jossa tämä kenttä oli, on siirretty tai poistettu.
+        partial: Tämä arvo on niin pitkä, ettei tekoälymalli ole nähnyt sitä kokonaan, joten muutoksen käyttäminen hävittäisi loput.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: Rekisteröidy palveluun <a {$homeHref}>{$service}</a> ja anna <a {$apiKeyHref}>API-avaimesi</a> tähän, jotta voit keskustella tekoälymallin kanssa merkinnöistäsi.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: Anna palvelun {$service} API-avain tähän, jotta voit keskustella tekoälymallin kanssa merkinnöistäsi.
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -1895,12 +2429,18 @@ entry_sidebar:
 save_progress:
   preparing: 'Valmistellaan tiedostoja: {$done}/{$total}'
   committing: 'Tallennetaan palveluun {$service}: {$done}/noin {$total} commitia'
+  retrying: Palvelin on kiireinen. Odotetaan ennen uutta yritystä…
 
 # Entry save error dialog
 saving_entry:
   error:
     title: Virhe
     description: Merkinnän tallentamisessa tapahtui virhe. Yritä myöhemmin uudelleen.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: Olet offline-tilassa. Muutoksesi ovat yhä muokkaimessa, joten voit tallentaa ne, kun olet taas verkossa.
+    unreachable: Palvelimeen ei saatu yhteyttä. Muutoksesi ovat yhä muokkaimessa. Tarkista internetyhteytesi ja tallenna ne uudelleen.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -1998,6 +2538,59 @@ location: Sijainti
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: Kartta, joka näyttää leveysasteen {$latitude}, pituusasteen {$longitude}
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: Luo tekoälyllä
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: 'Luo tekoälyllä: {$property}'
+  # Button filling in every property that’s still empty
+  generate_all: Luo kaikki tekoälyllä
+  failed: Kuvaa ei voitu analysoida.
+  image_unavailable: Kuvaa ei voitu ladata.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: Tekstiä ei voitu luoda.
+
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: Tekijätiedot
+  source: Lähde
+  alt: Vaihtoehtoinen teksti
+  edit: Muokkaa metatietoja
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: Vain teksti ja linkit säilytetään.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: Vaihtoehtoinen teksti ({$locale})
+  description: Kuvaus
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: Kuvaus ({$locale})
+  license: Lisenssi
+  license_name: Lisenssin nimi
+  license_url: Lisenssin URL-osoite
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: Kohdistuspiste
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: Napsauta kuvaa määrittääksesi kohdan, joka pidetään näkyvissä, kun kuva rajataan.
+  focal_point_reset: Palauta keskelle
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: '{$x} % vasemmalta, {$y} % ylhäältä'
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: Tagit
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: Uusi tagi
+  add_tag: Lisää tagi
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: Tyhjennä tekijätiedot, tagit ja muut metatiedot
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2139,6 +2732,9 @@ assets_dialog:
       one {{ {$count} kansio valittu }}
       *   {{ {$count} kansiota valittu }}
   no_subfolders: Tässä kansiossa ei ole alikansioita.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: Tänne lähetetyt tiedostot tallennetaan sijaintiin {$path}.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: Täytä kentät, joista tämä sijainti riippuu, selataksesi ja lähettääksesi sen tiedostoja.
 
@@ -2164,6 +2760,16 @@ assets_dialog:
   enter_url: Anna URL-osoite
   enter_file_url: 'Anna tiedoston URL-osoite:'
   enter_image_url: 'Anna kuvan URL-osoite:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: Nouda, jos mahdollista
+  retrieving_url: Noudetaan…
+  retrieve_url_error:
+    network: Tiedostoa ei voitu noutaa, luultavasti koska sen palvelin ei salli sitä. Voit silti lisätä URL-osoitteen sellaisenaan tai ladata tiedoston ja lähettää sen.
+    http: Palvelin palautti virheen. Tarkista URL-osoite ja yritä uudelleen tai lisää URL-osoite sellaisenaan.
+    image_type: URL-osoite ei osoita kuvaan.
+    file_type: URL-osoite osoittaa verkkosivuun, ei tiedostoon.
+    size: Tiedosto ylittää enimmäiskoon.
+    timeout: Palvelimen vastaus kesti liian kauan. Yritä myöhemmin uudelleen tai lisää URL-osoite sellaisenaan.
 
   # Large file warning dialog
   large_file:
@@ -2228,6 +2834,57 @@ editor_components:
   link: Linkki
   caption: Kuvateksti
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: Lähde
+  alt: Vaihtoehtoinen teksti
+  title: Otsikko
+  caption: Kuvateksti
+  description: Kuvaus
+  credit: Tekijätiedot
+  width: Leveys
+  height: Korkeus
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: Kohdistuspiste
+  # When the photo was taken
+  created_date: Luontipäivä
+  # GPS coordinates of where the photo was taken
+  latitude: Leveysaste
+  longitude: Pituusaste
+  link: Linkki
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: CSS-luokka
+
+# SEO field: labels of the properties
+seo_properties:
+  title: Otsikko
+  description: Kuvaus
+  # Image shown when the page is shared on social media
+  image: Kuva
+  canonical: Kanoninen URL-osoite
+  # Whether to add the `noindex` directive to the page
+  noindex: Piilota hakukoneilta
+  keywords: Avainsanat
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} merkkiä, suositus {$min}–{$max}'
+  status:
+    empty: Ei annettu
+    too_short: Liian lyhyt
+    slightly_short: Hieman liian lyhyt
+    good: Sopiva pituus
+    slightly_long: Hieman liian pitkä
+    too_long: Liian pitkä
+
+# SEO field: preview of a search result
+seo_preview:
+  label: Hakutuloksen esikatselu
+  noindex: Tämä sivu on piilotettu hakukoneilta.
+  no_title: Ei otsikkoa
+  no_description: Ei kuvausta
+
 # Key-Value field: column headers and validation
 key_value:
   key: Avain
@@ -2287,6 +2944,10 @@ cloud_storage:
       description: Kirjauduttuasi sisään, napsauta Kirjaudu sisään -painiketta uudelleen jatkaaksesi.
     auth_key_label: API-salaisuus
     open_library: Avaa Cloudinary
+
+  imagekit:
+    iframe_title: ImageKit-mediakirjasto
+    open_library: Avaa ImageKit
 
   uploadcare:
     auth_key_label: Salainen API-avain
@@ -2351,12 +3012,19 @@ config:
     unsupported_deprecated_backend: Vanhentunutta taustajärjestelmää {$name} ei <a>tueta</a> Sveltia CMS:ssä.
     unsupported_custom_backend: Mukautettuja taustajärjestelmiä ei <a>tueta</a> Sveltia CMS:ssä.
     unsupported_backend_suggestion: Käytä jotakin <a>tuetuista taustajärjestelmistä</a>.
+    git_gateway_alternative: Jos tarvitset käyttäjähallintaa, käytä <a>Sveltia CMS Additionsia</a>.
     missing_repository: Repositoriota ei ole määritetty.
     invalid_repository: Määritetty repositorio on virheellinen. Sen on oltava muodossa ”omistaja/repositorio”.
     # Don’t localize `api_root`
     missing_api_root: Asetusta `api_root` ei ole määritetty. Se on pakollinen Forgejo-taustajärjestelmälle.
     invalid_root_dir: Juurihakemisto on virheellinen. Sen on oltava repositorion sisäinen polku ilman osaa ”..”.
     invalid_root_dir_branch: Juurihakemistoa ei voi käyttää julkaisutilojen `editorial_workflow` ja `preview` haarojen nimissä. Mikään sen polun osa ei voi alkaa pisteellä, päättyä merkkijonoon ”.lock” tai sisältää välilyöntiä tai erikoismerkkiä, kuten kaksoispistettä tai tähteä.
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: Asetus `private_config` on virheellinen. Sen on oltava repositoriossa olevan YAML-, TOML- tai JSON-tiedoston polku, kuten `.sveltia/config.yml`.
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: Yksityistä asetustiedostoa ”{$path}” ei löytynyt. Tarkista asetus `private_config` ja että sinulla on pääsy repositorioon.
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: Yksityistä asetustiedostoa ”{$path}” ei voitu jäsentää.
     path_outside_root_dir: Polku ”{$path}” johtaa juurihakemiston ulkopuolelle, jossa CMS ei voi listata tiedostoja.
     oauth_implicit_flow: Määritettyä todennustapaa (implicit flow) ei tueta Sveltia CMS:ssä. Käytä toista <a>todennustapaa</a>.
     github_pkce_unsupported: PKCE-valtuutusta ei vielä tueta GitHubin rajoitusten vuoksi. Käytä toista <a>todennustapaa</a>.
@@ -2381,6 +3049,14 @@ config:
     invalid_url_option: Asetuksen `{$option}` arvo on `{$url}`, mutta sen on oltava absoluuttinen URL-osoite, joka alkaa `https://` tai `http://`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: Asetuksen `publish_mode` asetuksen `stages` on alettava vaiheella `draft` ja lueteltava vaiheet järjestyksessä `draft`, `pending_review`, `pending_publish` toistamatta yhtään.
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: Asetuksen `ai_providers` palveluntarjoajalla ”{$provider}” on URL-osoite `{$url}`, mutta sen on oltava absoluuttinen URL-osoite, joka alkaa `https://` tai `http://`.
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: Asetuksen `ai_providers` palveluntarjoajan ”{$provider}” mallilla ”{$model}” ei ole päätepistettä. Lisää asetus `url` malliin tai palveluntarjoajaan.
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: Asetuksen `ai_providers` `customendpoint`-palveluntarjoajalla on oltava asetus `name`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: Useamman kuin yhden asetuksen `ai_providers` palveluntarjoajan nimi on ”{$provider}”. Jokaisella palveluntarjoajalla on oltava yksilöllinen nimi.
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: Asetuksessa `i18n.locales` on lueteltava vähintään yksi kieli.
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2429,6 +3105,12 @@ config:
     invalid_filter_no_condition: Asetuksella `filter` on oltava joko asetus `value` tai `pattern`, johon merkintöjä verrataan.
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: Asetus `{$option}` viittaa kohteeseen `{$name}`, mutta sellaista kenttää ei ole määritetty.
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: Kenttäjoukko ”{$name}” on sisällytetty, mutta sitä ei ole määritetty asetuksessa `fieldsets`.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'Kenttäjoukko ei voi sisältää itseään suoraan eikä toisen kenttäjoukon kautta: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: Kenttäjoukkoa ”{$fieldset}” ei voi sisällyttää asetukseen `types`, koska sen kenttä `{$name}` ei ole Object-kenttä, jolla on asetus `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: Asetus `thumbnail` viittaa kenttään `{$name}`, mutta sen on oltava Image- tai File-kenttä, ei `{$widget}`-kenttä.
     # Don’t localize `inline` or `multiple`
@@ -2477,10 +3159,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: Kokoelmatiedoston nimi `{$name}` on virheellinen. Se ei saa sisältää erikoismerkkejä.
     duplicate_collection_file_name: Kokoelmatiedostojen nimien on oltava yksilöllisiä, mutta `{$name}` on käytössä useammin kuin kerran.
-    # Don’t localize `fields`
-    collection_no_fields: Kokoelmalla on oltava asetus `fields` määritettynä vähintään yhdellä kentällä.
-    # Don’t localize `fields`
-    collection_file_no_fields: Kokoelmatiedostolla on oltava asetus `fields` määritettynä vähintään yhdellä kentällä.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: Kokoelmalla on oltava asetus `fields` tai `field_groups` määritettynä vähintään yhdellä kentällä.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: Kokoelmatiedostolla on oltava asetus `fields` tai `field_groups` määritettynä vähintään yhdellä kentällä.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: Asetuksia `fields` ja `field_groups` ei voi käyttää yhdessä. Asetus `field_groups` jätetään huomiotta.
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: Kenttäryhmällä {$count} on oltava asetus `name` määritettynä ei-tyhjänä merkkijonona.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: Kenttäryhmän nimi `{$name}` on virheellinen. Se ei saa sisältää erikoismerkkejä.
+    duplicate_field_group_name: Kenttäryhmien nimien on oltava yksilöllisiä, mutta `{$name}` on käytössä useammin kuin kerran.
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: Kokoelmalla on oltava asetus `i18n` määritettynä, jos `folder`-polussa käytetään `locale`-paikkamerkkiä.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2511,6 +3200,14 @@ config:
     invalid_timezone: 'Virheellinen aikavyöhyke: {$timeZone}. Sen on oltava kelvollinen IANA-aikavyöhyketunniste, kuten `America/New_York` tai `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: Vanhentunutta asetusta `{$prop}` ei tueta Sveltia CMS:ssä. Käytä asetusta `{$newProp}`.
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: 'Taustajärjestelmän asetus `automatic_deployments` poistettiin Sveltia CMS 5.0:ssa. Käytä sen sijaan asetusta `skip_ci`. `automatic_deployments: false` vastaa asetusta `skip_ci: true`, ja `automatic_deployments: true` vastaa asetusta `skip_ci: false`.'
+    removed_save_all_locales: 'i18n-asetus `save_all_locales` poistettiin Sveltia CMS 5.0:ssa. Käytä sen sijaan asetusta `initial_locales`. `save_all_locales: false` vastaa asetusta `initial_locales: all`.'
+    removed_omit_default_locale_from_filename: i18n-asetus `omit_default_locale_from_filename` poistettiin Sveltia CMS 5.0:ssa. Käytä sen sijaan asetusta `omit_default_locale_from_file_path`.
+    removed_multiple_folders_i18n_root: i18n-rakenne `multiple_folders_i18n_root` poistettiin Sveltia CMS 5.0:ssa. Käytä sen sijaan rakennetta `multiple_root_folders`, jonka tiedostorakenne on sama.
+    removed_slug_editor_tag: "Slug-templaattitagit `\\{\\{fields._slug\\}\\}` ja `\\{\\{fields._slug | localize\\}\\}` poistettiin Sveltia CMS 5.0:ssa. Käytä sen sijaan slug-asetuksia `editable` ja `i18n`. `slug: '\\{\\{fields._slug\\}\\}'` vastaa asetusta `slug: \\{ editable: true \\}`, ja `slug: '\\{\\{fields._slug | localize\\}\\}'` vastaa asetusta `slug: \\{ editable: true, i18n: true \\}`."
+    removed_slug_length: Kokoelman asetus `slug_length` poistettiin Sveltia CMS 5.0:ssa. Käytä sen sijaan yleisten `slug`-asetusten asetusta `maxlength`.
+    removed_yaml_quote: 'Kokoelman asetus `yaml_quote` poistettiin Sveltia CMS 5.0:ssa. Käytä sen sijaan yleisten `output.yaml`-asetusten asetusta `quote`. `yaml_quote: true` vastaa asetusta `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Asetusta `allow_multiple` ei tueta Sveltia CMS:ssä. Käytä sen sijaan asetusta `multiple`, jonka oletusarvo on `false`.
     # Don’t localize `field`, `fields`, and `types`
@@ -2581,6 +3278,20 @@ config:
     number_field_default_not_number: Number-kentän asetuksen `default` arvo on `{$value}`, mutta sen on oltava luku, koska asetus `value_type` on `{$valueType}`.
     # Don’t localize `fields` and `types`
     object_field_no_subfields: Object-kentän asetuksessa `fields` tai `types` on oltava vähintään yksi kohde.
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: Asetuksessa `{$option}` on kohde nimeltä `{$name}`, joka ei ole kuvan ominaisuus. Lisää kohteeseen asetus `property`, joka kertoo, mitä ominaisuutta se sisältää.
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: Asetuksessa `{$option}` ei saa olla ominaisuutta `{$name}` useammin kuin kerran.
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: Asetuksen `{$option}` on sisällettävä ominaisuus `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: Asetuksessa `fields` on kohde nimeltä `{$name}`, joka ei ole SEO-ominaisuus. Lisää kohteeseen asetus `property`, joka kertoo, mitä ominaisuutta se sisältää, tai asetus `widget`, jolloin siitä tulee tavallinen kenttä.
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: Asetuksessa `fields` ei saa olla ominaisuutta `{$name}` useammin kuin kerran.
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: Ominaisuuden `{$name}` asetuksen `length` on oltava luettelo, jossa on merkkien vähimmäis- ja enimmäismäärä, kuten `[50, 60]`.
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: Asetus `use_ai` ei ole käytettävissä ominaisuudelle `{$name}`. Käytä sitä ominaisuuden `title` tai `description` kanssa.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Viitattu kokoelma `{$collection}` on virheellinen tai sitä ei ole määritetty.
     relation_field_invalid_collection_file: Viitattu tiedosto `{$file}` on virheellinen tai sitä ei ole määritetty.
@@ -2632,14 +3343,30 @@ config:
     oauth_no_app_id: OAuth-sovelluksen tunnusta ei ole määritetty. Käyttäjien on annettava pääsytunnus kirjautuakseen sisään.
     # Don’t localize `prefix`
     site_library_prefix_template: Mediakirjaston asetus `prefix` sisältää templaattitageja, joita tuetaan vain kenttätasolla, koska ylimmällä tasolla ei ole merkintää, jonka tiedoilla ne täytettäisiin.
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: Oletusmediakirjaston asetus `folders` on tyhjä luettelo, joten yhtään repositorion kansiota ei tarjota. Jos haluat poistaa repositoriotallennuksen käytöstä, aseta sen sijaan asetukseksi `default` arvo `false`.
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: Oletusmediakirjaston asetus `folders` sisältää tuntemattoman kansion `{$key}`. Sen on oltava `field`, `entry`, `file`, `collection`, `global` tai `assets:`, jota seuraa assettikokoelman nimi.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Asetusta `{$prop}` ei tueta Sveltia CMS:ssä. Se jätetään huomiotta.
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: Asetuksen `{$option}` arvo on `{$value}`, jota ei voi käyttää, joten sen sijaan käytetään oletusarvoa.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Asetuksen `publish_mode` asetus `stages` koskee vain julkaisutilaa `editorial_workflow`, joten se jätetään huomiotta tilassa `{$type}`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: Asetuksen `ai_providers` palveluntarjoajan ”{$provider}” asetus `apiKey` sisältää avaimen, jonka kuka tahansa asetuksia lukemaan pystyvä näkee. Se jätetään huomiotta. Kirjoita se syötemuuttujana, kuten `$\{input:apiKey\}`, ja anna avain sen sijaan tekoälyasetuksissa.
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: Asetuksen `ai_providers` palveluntarjoajalla ”{$provider}” ei ole asetusta `models`, joten se jätetään huomiotta.
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: Asetuksen `ai_providers` sisäänrakennetun palveluntarjoajan `{$vendor}` ja sen mallien asetukset `url`, `apiType`, `reasoningEffortFormat` ja `requestHeaders` jätetään huomiotta, joten sen pyynnöt lähetetään palveluntarjoajan omaan rajapintaan. Käytä toista päätepistettä, kuten välityspalvelinta, varten `customendpoint`-palveluntarjoajaa.
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: Tämän rivinsisäisen komponentin asetuksella `pattern` on lippu `m` tai `s` tai se vastaa rivinvaihtoja, mutta rivinsisäistä komponenttia etsitään vain kappaleen sisältä.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Asetuksen `{$option}` kohde `{$name}` jätetään huomiotta, koska kenttä, jolla on `multiline: false`, voi sisältää vain rivinsisäistä sisältöä.'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: Asetus `use_ai` ei ole käytettävissä ominaisuudelle `{$name}`. Käytä sitä ominaisuuden `alt`, `description` tai `focus` kanssa.
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: Asetukset `linked_images` ja `captioned_images` jätetään huomiotta, koska asetus `image_fields` on määritetty. Lisää sen sijaan siihen `link` ja `caption`.
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: Sekä `picker_utc` että uudemmat aikavyöhykeasetukset (`input_timezone` tai `output_utc`) on asetettu. Uudet asetukset ovat ensisijaisia. Harkitse asetuksen `picker_utc` poistamista määrityksistäsi.
     # Don’t localize `localize_format` and `format`
@@ -2683,9 +3410,156 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 'Katso yhteensopivuustiedot: {$link}'
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 'Katso lisätietoja siirtymisoppaasta: {$link}'
 
   # Console tip shown after config load
   schema_tip: 'Saadaksesi paremman kehittäjäkokemuksen voit tarkistaa asetustiedostosi Sveltia CMS:n JSON-skeemaa vasten. Katso lisätietoja: {$link}'
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: Asetuksia ei voi muokata täällä, koska osa niistä annetaan `CMS.init()`-metodilla.
+    multiple_files: Asetuksia ei voi muokata täällä, koska ne ladataan useammasta kuin yhdestä tiedostosta.
+    private_config: Asetuksia ei voi muokata täällä, koska osa niistä on yksityisessä asetustiedostossa.
+    no_file_access: Asetuksia ei voi muokata tällä taustajärjestelmällä.
+    read_only: Et voi muokata asetuksia, koska et voi tehdä muutoksia repositorioon.
+  # Finding the configuration file in the repository
+  locating: Etsitään asetustiedostoa repositoriosta…
+  # {$url} is the URL the configuration file is served at
+  not_found: Osoitteessa {$url} tarjottua asetustiedostoa ei löytynyt repositoriosta. Anna sen polku muokataksesi sitä.
+  # {$path} is the path entered by the user
+  path_not_found: Polussa {$path} ei ole tiedostoa.
+  file_path: Tiedostopolku
+  open_file: Avaa
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: ”{$path}” käyttää YAML-aliaksia, joita ei voi säilyttää, kun tiedosto tallennetaan täällä. Muokkaa tiedostoa sen sijaan tekstieditorilla.
+  invalid: Tiedostoa ”{$path}” ei voi lukea asetustiedostona. Korjaa tiedosto ensin tekstieditorilla.
+  load_failed: Tiedostoa ”{$path}” ei voitu avata. Tarkista yhteytesi ja yritä uudelleen.
+  mismatch_git: ”{$path}” eroaa sivuston tarjoamista asetuksista, ehkä siksi, ettei jotakin muutosta ole vielä julkaistu sivustolle. Täällä tekemäsi muutokset tallennetaan repositorion version päälle.
+  mismatch_local: ”{$path}” eroaa sivuston tarjoamista asetuksista. Varmista, että se on oikea tiedosto, ennen kuin muokkaat sitä.
+  editing_file: Muokataan tiedostoa ”{$path}”
+  # Tabs of the editor
+  global_settings: Yleiset asetukset
+  collections: Kokoelmat
+  singletons: Singletonit
+  # Backend tab
+  backend: Taustajärjestelmä
+  backend_warning: Nämä asetukset kertovat CMS:lle, mitä repositoriota käytetään ja miten kirjaudutaan sisään. Virhe voi estää kaikkia kirjautumasta tai ohjata heidän kirjautumisensa toiselle sivustolle, joten muuta niitä vain, jos tiedät, mitä ne tekevät. Git-taustajärjestelmää käytettäessä asetustiedostoa, jonka taustajärjestelmäasetuksia on muutettu, käytetään vasta, kun sivusto tarjoaa sen, yhdessä kaikkien muiden sen mukana tallennettujen muutosten kanssa.
+  edit_backend: Muokkaa taustajärjestelmän asetuksia
+  edit_backend_confirm: Taustajärjestelmän asetusten muuttaminen voi estää kaikkia, myös sinua, kirjautumasta CMS:ään. Muokataanko niitä silti?
+  # Kinds of items in the collection lists
+  entry_collection: Merkintäkokoelma
+  file_collection: Tiedostokokoelma
+  singleton: Singleton
+  divider: Erotin
+  # Label of a collection list item without a name
+  unnamed: Nimetön
+  add_item: Lisää
+  # Choice that leaves an option out, so its default applies
+  default: Oletus
+  one_per_line: Yksi arvo riviä kohden
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: Mukautettu
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: Teksti
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: Luettelo
+  no_options: Täällä ei ole muokattavaa.
+  no_schema: Asetuksia ei voi muokata, koska tämä CMS:n koontiversio ei sisällä asetusskeemaa.
+  # Tabs of a collection or singleton
+  settings: Asetukset
+  fields: Kentät
+  files: Tiedostot
+  add_file: Lisää tiedosto
+  # Field tree
+  add_field: Lisää kenttä
+  add_subfield: Lisää alikenttä
+  # A variable type of a List or Object field
+  add_type: Lisää muuttujatyyppi
+  field_type: Kentän tyyppi
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: Kenttätyypin ”{$type}” dokumentaatio
+  no_fields: Kenttiä ei ole.
+  # Field groups, shown as tabs in the entry editor
+  field_group: Kenttäryhmä
+  add_field_group: Lisää kenttäryhmä
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: Ryhmittele kentät
+  # Button submitting the dialog of the action above
+  group: Ryhmittele
+  ungroup_fields: Pura kenttien ryhmittely
+  ungroup_fields_confirm: Otetaanko kentät pois ryhmistään? Ryhmät ja niiden asetukset poistetaan.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: Poistetaanko ”{$name}” ja sen kentät? Niihin syötetyt arvot säilytetään sisältötiedostoissa.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: Kenttäjoukko
+  fieldset_description: Tämän kenttäjoukon kentät määritetään Kenttäjoukot-välilehdellä. Niiden muuttaminen vaikuttaa kaikkialla, mihin kenttäjoukko on sisällytetty.
+  fieldset_missing: Tätä kenttäjoukkoa ei ole määritetty.
+  edit_fieldset: Muokkaa kenttäjoukkoa
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: Muokkaa tätä kohdetta valitsemalla se kenttäluettelosta.
+  # Fieldsets tab
+  fieldsets: Kenttäjoukot
+  fieldsets_description: Kenttäjoukko on joukko kenttiä, jonka voi sisällyttää mihin tahansa kokoelmaan tai tiedostoon tai List-, Object- tai SEO-kenttään.
+  no_fieldsets: Kenttäjoukkoja ei ole.
+  add_fieldset: Lisää kenttäjoukko
+  rename_fieldset: Nimeä kenttäjoukko uudelleen
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: Poistetaanko ”{$name}”?
+  delete_used_fieldset_confirm: Poistetaanko ”{$name}”? Sen kentät kopioidaan paikkoihin, joihin se on sisällytetty.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: Lisättävä kohde
+  new_field: Uusi kenttä
+  new_type: Uusi muuttujatyyppi
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: Erota kenttäjoukoksi
+  extract: Erota
+  fields_to_extract: Erotettavat kentät
+  fields_to_extract_error: Valitse vähintään yksi kenttä.
+  # {$name} is the collection or singleton name
+  delete_confirm: Poistetaanko ”{$name}”? Sen sisältötiedostot säilytetään repositoriossa.
+  delete_divider_confirm: Poistetaanko tämä erotin?
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: Poistetaanko ”{$name}”? Siihen syötetyt arvot säilytetään sisältötiedostoissa.
+  # {$name} is the file label or name
+  delete_file_confirm: Poistetaanko ”{$name}”? Sen sisältötiedosto säilytetään repositoriossa.
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: Lisää merkintäkokoelma
+    file: Lisää tiedostokokoelma
+    singleton: Lisää singleton
+    collection_file: Lisää tiedosto
+  name: Nimi
+  label: Näyttönimi
+  folder: Kansio
+  file: Tiedosto
+  name_error:
+    empty: Anna nimi.
+    invalid: Käytä vain kirjaimia, numeroita, yhdysmerkkejä ja alaviivoja.
+    invalid_field: Älä käytä välilyöntejä, pisteitä, tähtiä, kaksoispisteitä tai kulmasulkeita.
+    taken: Tämä nimi on jo käytössä.
+  path_error: Anna polku suhteessa projektin juurikansioon.
+  # Saving
+  errors: Asetuksia ei voi tallentaa, koska niissä on virheitä.
+  comments_warning: Tiedostossa ”{$path}” on kommentteja, jotka menetetään, kun se tallennetaan. Tallennetaanko silti?
+  saving: Tallennetaan asetuksia…
+  conflict: Asetustiedosto on muuttunut repositoriossa sen jälkeen, kun avasit sen. Lataa CMS uudelleen muokataksesi uusinta versiota.
+  save_failed: Asetuksia ei voitu tallentaa.
+  discard_confirm: Hylätäänkö asetuksiin tehdyt muutokset?
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: Aiemmin tekemäsi tallentamattomat muutokset on palautettu.
+  # Infobars shown after saving to a Git repository
+  pending: CMS-asetuksiin tekemiäsi muutoksia käytetään tässä selaimessa, kunnes ne on julkaistu sivustolle.
+  discarded: CMS-asetuksia muutettiin muualla ennen kuin muutoksesi julkaistiin sivustolle, joten muutoksiasi ei enää käytetä.
+  failed: CMS-asetuksiin tekemissäsi muutoksissa on virheitä, joten niitä ei enää käytetä. Korjaa asetustiedosto repositoriossa.
+  waiting: CMS-asetuksiin tekemäsi muutokset sisältävät taustajärjestelmän asetuksia, joten niitä käytetään, kun ne on julkaistu sivustolle.
 
 # ==============================================================================
 # Local Workflow
@@ -2983,6 +3857,16 @@ prefs:
         switch_label: Sulje muokkain luonnoksen tallentamisen jälkeen
       close_with_escape:
         switch_label: Sulje muokkain Esc-näppäimellä
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: SEO:n oletusmalli
+      hint: Tekoälymalli, joka kirjoittaa SEO-kentän otsikon ja kuvauksen merkinnän otsikon ja rungon perusteella, kun napsautat Luo-painiketta.
+      select_model: Valitse malli
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Rekisteröidy palveluun <a {$homeHref}>{$service}</a> ja anna <a {$apiKeyHref}>API-avaimesi</a> tähän, jotta voit luoda SEO-kentän otsikon ja kuvauksen.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Anna palvelun {$service} API-avain tähän, jotta voit luoda SEO-kentän otsikon ja kuvauksen.
 
   # Internationalization panel
   i18n:
@@ -3000,10 +3884,24 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Rekisteröidy palveluun <a {$homeHref}>{$service}</a> ja anna <a {$apiKeyHref}>API-avaimesi</a> tähän, jotta voit kääntää tekstikenttiä nopeasti.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Anna palvelun {$service} API-avain tähän, jotta voit kääntää tekstikenttiä nopeasti.
+      # {$service} is the AI service name
+      no_api_key: '{$service} ei vaadi API-avainta.'
 
-  # Media panel
-  media:
-    title: Media
+  # Assets panel
+  assets:
+    title: Assetit
+    # Picker of the AI model used for images
+    vision:
+      title: Kuvien oletusmalli
+      hint: Tekoälymalli, joka kirjoittaa vaihtoehtoiset tekstit ja kuvaukset, ehdottaa tageja ja etsii kuvan kohdistuspisteen, kun napsautat Luo-painiketta.
+      select_model: Valitse malli
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Rekisteröidy palveluun <a {$homeHref}>{$service}</a> ja anna <a {$apiKeyHref}>API-avaimesi</a> tähän, jotta voit luoda tekstiä, tageja ja kohdistuspisteitä kuvistasi.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Anna palvelun {$service} API-avain tähän, jotta voit luoda tekstiä, tageja ja kohdistuspisteitä kuvistasi.
     stock_photos:
       api_keys:
         title: Kuvapankkien API-avaimet

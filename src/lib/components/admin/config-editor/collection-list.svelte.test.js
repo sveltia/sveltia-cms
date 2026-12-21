@@ -43,7 +43,7 @@ const renderList = async (
   /** @type {Record<string, any>} */
   const config = $state(initialConfig);
 
-  await render(CollectionList, { config });
+  await render(CollectionList, { config, onOpenFieldset: vi.fn() });
 
   return { config };
 };

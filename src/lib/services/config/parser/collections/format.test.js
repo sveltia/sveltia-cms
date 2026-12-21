@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { customFileFormatRegistry } from '$lib/services/api/registries';
+import { customEditorSyntaxRegistry, customFileFormatRegistry } from '$lib/services/api/registries';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 
 import { checkBodyField, isFormatMismatch } from './format';
@@ -125,6 +125,23 @@ describe('isFormatMismatch', () => {
 
     it('should return false when md extension with json-frontmatter', () => {
       expect(isFormatMismatch('md', 'json-frontmatter')).toBe(false);
+    });
+  });
+
+  describe('extensions of a registered syntax', () => {
+    it('only works with the front matter formats, like any Markdown extension', () => {
+      customEditorSyntaxRegistry.set('mdsvex', {
+        name: 'mdsvex',
+        startCharacters: '{',
+        readToken: vi.fn(),
+        extensions: ['svx'],
+      });
+
+      expect(isFormatMismatch('svx', 'yaml')).toBe(true);
+      expect(isFormatMismatch('svx', 'frontmatter')).toBe(false);
+      expect(isFormatMismatch('svx', 'yaml-frontmatter')).toBe(false);
+
+      customEditorSyntaxRegistry.clear();
     });
   });
 

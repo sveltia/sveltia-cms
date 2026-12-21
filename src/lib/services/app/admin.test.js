@@ -89,6 +89,21 @@ describe('getAdminSections()', () => {
     vi.mocked(getAdditionsProvider).mockReturnValue('github');
   });
 
+  test('leaves out a section the service isn’t ready for', () => {
+    let available = false;
+    const isAvailable = vi.fn(() => available);
+    const audit = { key: 'audit', labelKey: 'a', icon: 'history', isAvailable };
+
+    vi.mocked(getAdditions).mockReturnValue(
+      /** @type {any} */ ({ adminSections: [...ADDITIONS_SECTIONS, audit] }),
+    );
+    user.account = /** @type {any} */ ({ role: 'admin' });
+    expect(getAdminSections()).toEqual(ADDITIONS_SECTIONS);
+
+    available = true;
+    expect(getAdminSections()).toEqual([...ADDITIONS_SECTIONS, audit]);
+  });
+
   test('lists the CMS configuration in developer mode', () => {
     prefs.devModeEnabled = true;
     expect(getAdminSections()).toEqual([

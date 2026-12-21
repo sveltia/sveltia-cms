@@ -3,10 +3,13 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { AssetMetadataForm } from '$lib/services/assets/data/metadata-form.svelte';
+import { getAssetTagChoices } from '$lib/services/assets/tags';
+import { analyzeImage } from '$lib/services/integrations/ai/image-analysis';
 import { createMockImageFile } from '$lib/test/config';
 
 import EditMetadataDialog from './edit-metadata-dialog.svelte';
 
+vi.mock('$lib/services/integrations/ai/image-analysis', () => ({ analyzeImage: vi.fn() }));
 vi.mock('$lib/services/assets/tags', async (importOriginal) => ({
   ...(await importOriginal()),
   getAssetTagChoices: vi.fn(() => ({ options: [], restricted: true })),
@@ -51,6 +54,90 @@ describe('EditMetadataDialog', () => {
     await expect.element(dialog).not.toBeInTheDocument();
   });
 
+  test('generates the text, tags and focal point of an image', async () => {
+    vi.mocked(getAssetTagChoices).mockReturnValue({
+      options: [{ label: 'Farm', value: 'farm', searchValue: 'farm' }],
+      restricted: false,
+    });
+
+    const form = createForm();
+    const file = await createMockImageFile();
+
+    await render(EditMetadataDialog, { open: true, form, onSave: vi.fn() });
+
+    const dialog = page.getByRole('dialog', { name: 'Edit Metadata' });
+
+    /**
+     * Get the Generate button of a property.
+     * @param {string} label Label.
+     * @returns {import('vitest/browser').Locator} Button.
+     */
+    const getButton = (label) =>
+      dialog.getByRole('button', { name: `Generate \u2068${label}\u2069 with AI` });
+
+    await expect.element(dialog.getByRole('textbox', { name: 'Credit' })).toBeVisible();
+    // Not an image, or not retrieved yet
+    expect(getButton('Tags').elements()).toHaveLength(0);
+    form.imageSrc = URL.createObjectURL(file);
+
+    vi.mocked(analyzeImage).mockResolvedValueOnce({ en: 'A red barn', ja: '赤い納屋' });
+    await getButton('Alternative Text').click();
+    await expect.poll(() => form.alt).toEqual({ en: 'A red barn', ja: '赤い納屋' });
+
+    const [getImage, request] = vi.mocked(analyzeImage).mock.calls[0];
+
+    expect(request).toEqual({ property: 'alt', locales: ['en', 'ja'] });
+    expect((await getImage()).size).toBe(file.size);
+
+    vi.mocked(analyzeImage).mockResolvedValueOnce({ ja: '説明' });
+    await getButton('Description').click();
+    await expect.poll(() => form.description).toEqual({ en: '', ja: '説明' });
+
+    form.tags = ['farm'];
+    vi.mocked(analyzeImage).mockResolvedValueOnce(['farm', 'barn']);
+    await getButton('Tags').click();
+    await expect.poll(() => form.tags).toEqual(['farm', 'barn']);
+    expect(vi.mocked(analyzeImage).mock.calls[2][1]).toEqual({
+      property: 'tags',
+      choices: [{ label: 'Farm', value: 'farm' }],
+      restricted: false,
+    });
+
+    vi.mocked(analyzeImage).mockResolvedValueOnce({ x: 20, y: 30 });
+    await getButton('Focal Point').click();
+    await expect.poll(() => form.focus).toEqual({ x: 20, y: 30 });
+  });
+
+  test('generates everything missing at once', async () => {
+    vi.mocked(getAssetTagChoices).mockReturnValue({ options: [], restricted: true });
+
+    const form = createForm();
+
+    form.imageSrc = URL.createObjectURL(await createMockImageFile());
+    await render(EditMetadataDialog, { open: true, form, onSave: vi.fn() });
+
+    const button = page.getByRole('button', { name: 'Generate All with AI' });
+
+    vi.mocked(analyzeImage).mockResolvedValueOnce({
+      alt: { ja: '納屋' },
+      description: { en: 'A red barn', ja: '赤い納屋' },
+      focus: { x: 20, y: 30 },
+    });
+    await button.click();
+    await expect.poll(() => form.focus).toEqual({ x: 20, y: 30 });
+    expect(form.alt).toEqual({ en: 'A barn', ja: '納屋' });
+    expect(analyzeImage).toHaveBeenCalledExactlyOnceWith(form.getImage, {
+      property: 'all',
+      requests: [
+        { property: 'alt', locales: ['ja'] },
+        { property: 'description', locales: ['en', 'ja'] },
+        { property: 'focus' },
+      ],
+    });
+    // Nothing is missing any more
+    await expect.element(button).toBeDisabled();
+  });
+
   test('sets the focal point of an image, after the tags', async () => {
     const onSave = vi.fn(() => true);
     const form = createForm();
@@ -64,7 +151,8 @@ describe('EditMetadataDialog', () => {
     await expect.element(slider).toBeVisible();
 
     const labels = [...container.ownerDocument.querySelectorAll('.field > .label')].map((label) =>
-      label.textContent?.trim(),
+      // Without the icon of the Generate button
+      label.textContent?.replace('auto_awesome', '').trim(),
     );
 
     // After the tags, before the credit

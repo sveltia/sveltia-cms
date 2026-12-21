@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { goBack, goto, parseLocation } from '$lib/services/app/navigation';
-import { searchMode, searchTerms } from '$lib/services/search';
+import { searchMode, searchScope, searchTerms } from '$lib/services/search';
+import { getDefaultSearchScope } from '$lib/services/search/scope';
 
-import { resetSearchAfterLeaving, updateSearchTerms } from './input';
+import { resetSearchAfterLeaving, selectSearchScope, updateSearchTerms } from './input';
+
+vi.mock('$lib/services/search/scope', () => ({
+  getDefaultSearchScope: vi.fn(() => ({})),
+}));
 
 vi.mock('$lib/services/app/navigation', () => ({
   goBack: vi.fn(),
@@ -42,10 +47,33 @@ describe('updateSearchTerms', () => {
   test('opens the search results, then replaces them as the terms change', () => {
     type('/collections/posts', 'hello world');
     expect(searchTerms.current).toBe('hello world');
-    expect(goto).toHaveBeenCalledWith('/search/hello%20world', { replaceState: false });
+    expect(goto).toHaveBeenCalledWith('/search/hello%20world', {
+      replaceState: false,
+      state: {},
+    });
 
     type('/search/hello world', 'hello?');
-    expect(goto).toHaveBeenLastCalledWith('/search/hello%3F', { replaceState: true });
+    expect(goto).toHaveBeenLastCalledWith('/search/hello%3F', {
+      replaceState: true,
+      state: {},
+    });
+  });
+
+  test('limits a new search to where it starts, and keeps that as the terms change', () => {
+    vi.mocked(getDefaultSearchScope).mockReturnValue({ collectionName: 'posts' });
+    type('/collections/posts', 'hello');
+    expect(searchScope.current).toEqual({ collectionName: 'posts' });
+    expect(goto).toHaveBeenLastCalledWith('/search/hello?collection=posts', {
+      replaceState: false,
+      state: {},
+    });
+
+    vi.mocked(getDefaultSearchScope).mockReturnValue({});
+    type('/search/hello', 'hello there');
+    expect(goto).toHaveBeenLastCalledWith('/search/hello%20there?collection=posts', {
+      replaceState: true,
+      state: {},
+    });
   });
 
   test('goes back to the page the search has started from when cleared', () => {
@@ -64,7 +92,7 @@ describe('updateSearchTerms', () => {
 
   test('goes back to the empty search page the search has started from on a small screen', () => {
     type('/search', 'hello');
-    expect(goto).toHaveBeenCalledWith('/search/hello', { replaceState: false });
+    expect(goto).toHaveBeenCalledWith('/search/hello', { replaceState: false, state: {} });
     type('/search/hello', '');
     expect(goBack).toHaveBeenCalledWith('/search');
   });
@@ -82,6 +110,24 @@ describe('updateSearchTerms', () => {
     expect(searchTerms.current).toBe('');
     expect(goBack).not.toHaveBeenCalled();
     expect(goto).not.toHaveBeenCalled();
+  });
+});
+
+describe('selectSearchScope', () => {
+  test('replaces the URL without adding to the history', () => {
+    const folder = /** @type {any} */ ({ internalPath: 'static/images' });
+    const scope = { folderPath: 'static/images', folder };
+
+    searchMode.current = 'assets';
+    searchTerms.current = 'photo';
+    selectSearchScope(scope);
+
+    expect(searchScope.current).toBe(scope);
+    expect(goto).toHaveBeenLastCalledWith('/search/photo?folder=static/images', {
+      replaceState: true,
+      notifyChange: false,
+      state: { searchFolder: folder },
+    });
   });
 });
 

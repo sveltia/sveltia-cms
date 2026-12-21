@@ -351,14 +351,7 @@
   });
 </script>
 
-<div
-  role="none"
-  class="preview {variant}"
-  class:cover
-  class:checkerboard
-  class:dissolve
-  class:loaded
->
+<div role="none" class={['preview', variant, { cover, checkerboard, dissolve, loaded }]}>
   {#if hasError}
     <Icon name="draft" />
   {:else if isImage}
@@ -388,7 +381,13 @@
           {_('loading')}
         {/if}
       </div>
-      <img role="none" loading="lazy" src={blurImageURL} alt="" class:loaded={!!blurImageURL} />
+      <img
+        role="none"
+        loading="lazy"
+        src={blurImageURL}
+        alt=""
+        class={[{ loaded: !!blurImageURL }]}
+      />
     </div>
   {/if}
 </div>
@@ -414,7 +413,7 @@
     }
 
     &.icon {
-      border-radius: var(--sui-control-medium-border-radius);
+      border-radius: var(--sui-control-md-border-radius);
       width: var(--icon-size, 32px);
       height: var(--icon-size, 32px);
     }
@@ -502,7 +501,8 @@
     background-color: #e5e5e5;
   }
 
-  :is(:global(img, video)) {
+  /* `:where()` keeps the specificity low, so a component can override these for its previews */
+  :where(.preview) :is(:global(img, video)) {
     object-fit: contain;
 
     &:not([src]) {

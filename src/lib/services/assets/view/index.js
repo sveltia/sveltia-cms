@@ -56,6 +56,11 @@ export const showUploadAssetsDialog = createRawState(false);
 export const showNewSubfolderDialog = createRawState(false);
 
 /**
+ * Whether to show the Create Image dialog.
+ */
+export const showCreateImageDialog = createRawState(false);
+
+/**
  * Whether to show the Upload Assets confirmation dialog.
  */
 export const showUploadAssetsConfirmDialog = createDerivedState(

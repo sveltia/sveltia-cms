@@ -6,21 +6,18 @@
   import SearchMainArea from '$lib/components/search/search-main-area.svelte';
   import { parseLocation } from '$lib/services/app/navigation';
   import { searchMode, searchTerms } from '$lib/services/search';
-
-  const ROUTE_REGEX = /^\/search\/(?<terms>.+)$/;
+  import { isSearchRoute } from '$lib/services/search/navigation';
 
   /**
    * Navigate to the search page given the URL hash.
    */
   const navigate = () => {
-    const { path } = parseLocation();
-    const { terms } = path.match(ROUTE_REGEX)?.groups ?? {};
+    const { path, params } = parseLocation();
 
-    if (terms && terms !== searchTerms.current) {
-      searchTerms.current = terms;
+    // Without any terms, as on a small screen before they’re typed, only the mode is needed
+    if (!isSearchRoute(path, params)) {
+      searchMode.current ??= 'contents';
     }
-
-    searchMode.current ??= 'contents';
   };
 
   onMount(() => {

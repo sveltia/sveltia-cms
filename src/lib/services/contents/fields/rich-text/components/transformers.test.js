@@ -710,6 +710,53 @@ describe('createTransformer', () => {
     });
   });
 
+  describe('divider', () => {
+    /**
+     * Import the line at the given index with the transformer of a divider.
+     * @param {string[]} lines Lines.
+     * @param {number} startLineIndex Index of the line.
+     * @returns {any} Result and the function appending the node.
+     */
+    const importLine = (lines, startLineIndex) => {
+      vi.mocked(isInlineComponentDef).mockReturnValue(false);
+
+      const transformer = createTransformer({
+        componentDef: {
+          ...mockComponentDef,
+          divider: true,
+          pattern: /^<!--more-->$/m,
+          // eslint-disable-next-line jsdoc/require-jsdoc
+          fromBlock: () => ({}),
+        },
+        CustomNode: mockCustomNode,
+      });
+
+      const rootNode = { append: vi.fn() };
+
+      const result = transformer.handleImportAfterStartMatch({
+        lines,
+        rootNode,
+        startLineIndex,
+      });
+
+      return { result, append: rootNode.append };
+    };
+
+    it('should import a tag on a line of its own', () => {
+      const { result, append } = importLine(['a', '', '<!--more-->'], 2);
+
+      expect(result).toEqual([true, 2]);
+      expect(append).toHaveBeenCalled();
+    });
+
+    it('should leave a tag within a literal block', () => {
+      const { result, append } = importLine(['```', '<!--more-->', '```'], 1);
+
+      expect(result).toBeNull();
+      expect(append).not.toHaveBeenCalled();
+    });
+  });
+
   describe('pattern-based inline components', () => {
     /**
      * Inline node for the conversion tests.
@@ -952,6 +999,59 @@ describe('createTransformer', () => {
       const [[replacementNode]] = mockTextNode.replace.mock.calls;
 
       expect(replacementNode.__props).toEqual({});
+    });
+  });
+
+  describe('source of a tag component', () => {
+    const tagDef = {
+      id: 'test-component',
+      fields: [],
+      // Captures the whole element, as a tag component does
+      pattern: /(<A[^]*?\/>)/,
+      /**
+       * Get the values.
+       * @returns {Record<string, any>} Values.
+       */
+      fromBlock: () => ({}),
+      /**
+       * Write a new element.
+       * @returns {string} Source.
+       */
+      toBlock: () => '<A />',
+      /**
+       * Write an element that has been read.
+       * @param {Record<string, any>} _props Values.
+       * @param {string} source Source.
+       * @returns {string} Source.
+       */
+      writeWithSource: (_props, source) => `kept: ${source}`,
+    };
+
+    /**
+     * Import a match and export the node.
+     * @param {object} def Component definition.
+     * @returns {string} Output.
+     */
+    const roundTrip = (def) => {
+      vi.mocked(isInlineComponentDef).mockReturnValue(true);
+
+      const transformer = createTransformer({ componentDef: def, CustomNode: mockCustomNode });
+      const textNode = { replace: vi.fn() };
+      const source = "<A id='1' />";
+
+      transformer.replace(textNode, Object.assign([source, source], { groups: undefined }));
+
+      const [[node]] = textNode.replace.mock.calls;
+
+      return transformer.export(node);
+    };
+
+    it('is given to the component to write the element with', () => {
+      expect(roundTrip(tagDef)).toBe("kept: <A id='1' />");
+    });
+
+    it('isn’t kept for any other component', () => {
+      expect(roundTrip({ ...tagDef, writeWithSource: undefined })).toBe('<A />');
     });
   });
 });

@@ -77,3 +77,24 @@ export const getRegex = (input) => {
 
   return undefined;
 };
+
+/**
+ * Create a regular expression that finds a match with the given function instead of its pattern,
+ * for a library that only takes a regular expression. Lexical matches a text with
+ * `String.prototype.match()`, which calls the `Symbol.match` method, or with the `exec()` method,
+ * so both are replaced.
+ * @param {RegExp} pattern Regular expression to copy the source and flags from.
+ * @param {(text: string) => RegExpExecArray | undefined} findFirst Function to find the first match
+ * in a text.
+ * @returns {RegExp} Regular expression.
+ */
+export const createMatcher = (pattern, findFirst) => {
+  /**
+   * Find the first match in the given text.
+   * @param {string} text Text.
+   * @returns {RegExpExecArray | null} Match.
+   */
+  const match = (text) => findFirst(text) ?? null;
+
+  return Object.assign(new RegExp(pattern), { exec: match, [Symbol.match]: match });
+};

@@ -14,6 +14,7 @@ import {
   getMediaKind,
   getMediaKindFromPath,
   getMediaKindFromType,
+  isEditableImage,
   isMediaKind,
   isPDF,
   MEDIA_KINDS,
@@ -408,6 +409,21 @@ describe('assets/kinds', () => {
     });
   });
 
+  describe('isEditableImage', () => {
+    it.each([
+      ['image/jpeg', true],
+      ['image/png', true],
+      ['image/webp', true],
+      ['image/avif', false],
+      ['image/svg+xml', false],
+      [null, false],
+    ])('should return the result for %s', (type, expected) => {
+      vi.mocked(mime.getType).mockReturnValue(type);
+
+      expect(isEditableImage('file')).toBe(expected);
+    });
+  });
+
   describe('canEditAsset', () => {
     let isTextFileTypeMock;
 
@@ -455,10 +471,18 @@ describe('assets/kinds', () => {
       expect(canEditAsset(asset)).toBe(true);
     });
 
-    it('should return false for image files', () => {
+    it('should return true for images that can be encoded', () => {
       const asset = createMockAsset('image.jpg', 'image');
 
       vi.mocked(mime.getType).mockReturnValue('image/jpeg');
+
+      expect(canEditAsset(asset)).toBe(true);
+    });
+
+    it('should return false for other images', () => {
+      const asset = createMockAsset('image.gif', 'image');
+
+      vi.mocked(mime.getType).mockReturnValue('image/gif');
 
       expect(canEditAsset(asset)).toBe(false);
     });

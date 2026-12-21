@@ -889,7 +889,8 @@ test('deletes several unpublished entries at once', async ({ cms, github, page }
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
 
   await expect.poll(() => pullRequests.map(({ state }) => state)).toEqual(['closed', 'closed']);
-  expect(github.getWorkflowBranches()).toEqual([]);
+  // The branches are deleted once the pull requests are closed
+  await expect.poll(() => github.getWorkflowBranches()).toEqual([]);
   await expect(getEntryRows(page)).toHaveText([/First Post/]);
 });
 

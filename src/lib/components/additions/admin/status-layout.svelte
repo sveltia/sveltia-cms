@@ -42,7 +42,7 @@
 
       h3 {
         margin-top: 12px;
-        font-size: var(--sui-font-size-large);
+        font-size: var(--sui-font-size-lg);
       }
 
       dl {
@@ -52,7 +52,7 @@
       }
 
       dt {
-        color: var(--sui-secondary-foreground-color);
+        color: var(--sui-color-text-secondary);
       }
 
       dd {
@@ -61,11 +61,11 @@
       }
 
       .loading {
-        color: var(--sui-secondary-foreground-color);
+        color: var(--sui-color-text-secondary);
       }
 
       .warning {
-        color: var(--sui-warning-foreground-color);
+        color: var(--sui-color-warning-text);
       }
     }
   }

@@ -1,5 +1,6 @@
 import { validateEntry } from '$lib/services/contents/draft/validate';
 import { awaitCustomFieldValidations } from '$lib/services/contents/draft/validate/custom-fields';
+import { revealInvalidFieldGroup } from '$lib/services/contents/editor/field-groups.svelte';
 import { expandInvalidFields } from '$lib/services/contents/editor/fields';
 import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
 
@@ -13,7 +14,8 @@ import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending'
 
 /**
  * Validate the given draft, update the validity for all the fields in it, and expand the invalid
- * fields so the errors are visible.
+ * fields so the errors are visible. If the fields are grouped, and the selected group has no error,
+ * the first group with one is selected.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Draft to validate.
  * @param {boolean} [args.enforceRequired] Whether an empty required field makes the entry invalid.
@@ -26,6 +28,7 @@ export const revealInvalidFields = ({ draft, enforceRequired = true }) => {
   }
 
   expandInvalidFields({ draft });
+  revealInvalidFieldGroup(draft);
 
   return false;
 };

@@ -57,7 +57,7 @@
 
 <style>
   h2 {
-    font-size: var(--sui-font-size-x-large);
+    font-size: var(--sui-font-size-xl);
   }
 
   .content {

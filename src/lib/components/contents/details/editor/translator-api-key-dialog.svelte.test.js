@@ -1,12 +1,15 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { getAdditions } from '$lib/services/app/additions';
 import { cmsConfig } from '$lib/services/config/state';
 import { showContentOverlay, translatorApiKeyDialogState } from '$lib/services/contents/editor';
 import { prefs } from '$lib/services/user/prefs.svelte';
 
 import TranslatorApiKeyDialog from './translator-api-key-dialog.svelte';
+
+vi.mock('$lib/services/app/additions', { spy: true });
 
 /**
  * Paste text into an input, firing an `input` event as the browser does on a paste.
@@ -196,6 +199,37 @@ describe('TranslatorApiKeyDialog', () => {
     expect(resolve).toHaveBeenCalledOnce();
     expect(prefs.apiKeys).toEqual({});
     expect(translatorApiKeyDialogState.current.show).toBe(false);
+  });
+
+  test('takes the API key an admin has shared', async () => {
+    const resolve = vi.fn();
+
+    vi.mocked(getAdditions).mockReturnValue(
+      /** @type {any} */ ({ sharedCredentials: { apiKeys: { mistral: 'shared-key' } } }),
+    );
+    onTestFinished(() => {
+      vi.mocked(getAdditions).mockReset();
+    });
+    await render(TranslatorApiKeyDialog);
+
+    translatorApiKeyDialogState.current = { show: true, multiple: false, resolve };
+
+    const dialog = page.getByRole('alertdialog', { name: 'Translate Field' });
+    const okButton = dialog.getByRole('button', { name: 'OK' });
+
+    // The key of the default service isn’t shared
+    await expect.element(okButton).toBeDisabled();
+    await dialog.getByRole('combobox', { name: 'Select Service' }).click();
+    await page.getByRole('option', { name: 'Mistral Small 4' }).click();
+    await expect.element(okButton).toBeEnabled();
+
+    // The user can still enter their own
+    await dialog.getByRole('textbox', { name: 'API Key' }).fill('invalid');
+    await expect.element(okButton).toBeDisabled();
+    await dialog.getByRole('textbox', { name: 'API Key' }).fill('');
+    await okButton.click();
+    await vi.waitFor(() => expect(resolve).toHaveBeenCalledExactlyOnceWith('shared-key'));
+    expect(prefs.apiKeys).toEqual({});
   });
 
   test('asks for the API key of a custom endpoint without links', async () => {

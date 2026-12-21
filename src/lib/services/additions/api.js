@@ -1,7 +1,7 @@
 import { _ } from '@sveltia/i18n';
 
 import { getAdditionsProviderLabel, getAdditionsURL } from '$lib/services/app/additions';
-import { isSecureURL, sendRequest } from '$lib/services/utils/networking';
+import { isSecureURL, NetworkError, sendRequest } from '$lib/services/utils/networking';
 
 /**
  * Client ID sent with a PKCE sign-in, through a provider or with a link sent by email. The service
@@ -198,8 +198,9 @@ export const fetchAdditions = async (path, { method = 'GET', body, token } = {})
     // `sendRequest()` refuses to send the token over plain HTTP, which is a configuration problem
     // rather than a network one
     const insecure = !!token && !isSecureURL(url);
+    const ErrorClass = insecure ? Error : NetworkError;
 
-    throw new Error('Sveltia CMS Additions could not be reached', {
+    throw new ErrorClass('Sveltia CMS Additions could not be reached', {
       cause: {
         message: _(`additions.error.${insecure ? 'insecure_connection' : 'unreachable'}`),
         unreachable: true,

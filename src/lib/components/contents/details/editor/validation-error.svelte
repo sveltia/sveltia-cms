@@ -25,8 +25,8 @@
 
 <style>
   .validation {
-    color: var(--sui-error-foreground-color) !important;
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-error-text) !important;
+    font-size: var(--sui-font-size-sm);
 
     div {
       display: flex;

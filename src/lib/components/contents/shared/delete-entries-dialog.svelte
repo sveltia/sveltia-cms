@@ -131,10 +131,11 @@
     await deleteSelectedEntries();
   }}
 >
-  {@const all =
+  {const all = $derived(
     selectedEntries.current.length > 1 &&
-    selectedEntries.current.length ===
-      listedEntries.current.length + listedUnpublishedEntries.current.length}
+      selectedEntries.current.length ===
+        listedEntries.current.length + listedUnpublishedEntries.current.length,
+  )}
   <!-- There’s nothing to confirm when the deletion is refused; the note explains why -->
   {#if !cascadePlan.blockers.length}
     {_(

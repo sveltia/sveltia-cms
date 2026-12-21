@@ -364,7 +364,7 @@
   .toolbar {
     display: flex;
     align-items: center;
-    margin-bottom: var(--sui-spacing-2x);
+    margin-bottom: 8px;
 
     :global(.combobox) {
       flex: auto;
@@ -373,7 +373,7 @@
 
   .search-result {
     padding: 12px;
-    color: var(--sui-secondary-foreground-color);
+    color: var(--sui-color-text-secondary);
   }
 
   .map-wrapper {
@@ -385,7 +385,7 @@
         height: 400px;
 
         &.invalid {
-          border-color: var(--sui-error-border-color);
+          border-color: var(--sui-color-error-border);
         }
       }
     }

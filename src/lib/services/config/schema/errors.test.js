@@ -114,6 +114,38 @@ describe('config/schema/errors', () => {
       expect(option).toEqual(['widget']);
     });
 
+    test('locates an item without a name by its position', () => {
+      const nameless = /** @type {any} */ ({
+        collections: [
+          {
+            name: 'posts',
+            fields: [
+              { include: 'seo', label: 'SEO' },
+              { name: 'cta', widget: 'object', fields: [{ include: 'link', label: 'Link' }] },
+              { name: 'blocks', widget: 'list', types: [{ include: 'blocks', label: 'Blocks' }] },
+              { name: 'rows', widget: 'list', field: { include: 'link' } },
+            ],
+          },
+        ],
+      });
+
+      /**
+       * Locate an error.
+       * @param {string} path JSON pointer, relative to the fields.
+       * @returns {[string | undefined, string[]]} Key path and option.
+       */
+      const locate = (path) => {
+        const { context, option } = locateError(nameless, `/collections/0/fields/${path}`);
+
+        return [context.typedKeyPath, option];
+      };
+
+      expect(locate('0/label')).toEqual([undefined, ['fields', '0', 'label']]);
+      expect(locate('1/fields/0/label')).toEqual(['cta', ['fields', '0', 'label']]);
+      expect(locate('2/types/0/label')).toEqual(['blocks', ['types', '0', 'label']]);
+      expect(locate('3/field/include')).toEqual(['rows', ['field', 'include']]);
+    });
+
     test('locates a sub-field of an Object field', () => {
       expect(locateError(config, '/collections/0/fields/1/fields/0/widget').context.typedKeyPath) //
         .toBe('meta.desc');
@@ -252,6 +284,28 @@ describe('config/schema/errors', () => {
         'config.error_locator.collection collection=Blog: ' +
           'config.error.schema_invalid_type option=create ' +
           'type=config.error.schema_value_type.boolean',
+      ]);
+    });
+
+    test('names the fieldset an error is in, even if its name is a number', () => {
+      expect(
+        report([
+          {
+            instancePath: '/fieldsets/seo/0/label',
+            keyword: 'type',
+            params: { type: 'string' },
+          },
+          {
+            instancePath: '/fieldsets/2024/0/label',
+            keyword: 'type',
+            params: { type: 'string' },
+          },
+        ]),
+      ).toEqual([
+        'config.error.schema_invalid_type option=fieldsets.seo[0].label ' +
+          'type=config.error.schema_value_type.string',
+        'config.error.schema_invalid_type option=fieldsets.2024[0].label ' +
+          'type=config.error.schema_value_type.string',
       ]);
     });
 

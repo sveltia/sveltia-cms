@@ -1,6 +1,7 @@
 import { marked } from 'marked';
 import { createElement } from 'react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { tick } from 'svelte';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 
 import { renderRichText } from '$lib/services/api/methods/render-rich-text';
 import { loadReactDom, reactDomLoaded } from '$lib/services/api/react-dom';
@@ -8,6 +9,7 @@ import { customComponentRegistry } from '$lib/services/api/registries';
 import { allAssetFolders } from '$lib/services/assets/folders';
 import { allAssets } from '$lib/services/assets/state';
 import { cmsConfig } from '$lib/services/config';
+import { latestDraft } from '$lib/services/contents/draft/state.svelte';
 import { sanitizeRichTextHTML } from '$lib/services/contents/fields/rich-text/sanitize';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 import { renderFieldPreview } from '$lib/test/field.svelte';
@@ -40,14 +42,18 @@ vi.mock('$lib/services/contents/fields/rich-text/sanitize', { spy: true });
  * Render the preview, keeping the props to change the value later.
  * @param {string | undefined} currentValue Markdown.
  * @param {Partial<RichTextField>} [config] Field options.
- * @returns {Promise<{ preview: HTMLElement, props: any, unmount: () => void }>} The preview
- * container, props and unmount function.
+ * @returns {Promise<{
+ * preview: HTMLElement,
+ * props: any,
+ * entryDraft: any,
+ * unmount: () => void,
+ * }>} The preview container, props, draft state and unmount function.
  */
 const renderPreviewWithProps = async (currentValue, config = {}) => {
   /** @type {RichTextField} */
   const fieldConfig = { name: 'body', widget: 'richtext', ...config };
 
-  const { container, props, unmount } = await renderFieldPreview(RichTextPreview, {
+  const { container, props, entryDraft, unmount } = await renderFieldPreview(RichTextPreview, {
     fieldConfig,
     locale: '_default',
     currentValue,
@@ -57,6 +63,7 @@ const renderPreviewWithProps = async (currentValue, config = {}) => {
   return {
     preview: /** @type {HTMLElement} */ (container.querySelector('[data-rich-text-preview]')),
     props,
+    entryDraft,
     unmount,
   };
 };
@@ -111,6 +118,27 @@ describe('RichTextPreview', () => {
     expect([...preview.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['a', 'b']);
   });
 
+  test('renders the equations of a field with the `math` option', async () => {
+    const preview = await renderPreview('Let $a_1 * b_2$ be\n\n$$\n\\sum_{i=1} i\n$$', {
+      math: true,
+    });
+
+    await expect.poll(() => preview.querySelectorAll('math').length).toBe(2);
+    expect(preview.querySelector('math.tml-display')).not.toBeNull();
+    expect(preview.querySelector('em')).toBeNull();
+    // The font comes with the styles, as a site doesn’t have it
+    await expect
+      .poll(() => preview.querySelector('style')?.textContent)
+      .toContain('url(data:font/woff2;base64,');
+  });
+
+  test('leaves dollar signs as is without the `math` option', async () => {
+    const preview = await renderPreview('Let $x$ be');
+
+    await expect.poll(() => preview.querySelector('p')?.textContent).toBe('Let $x$ be');
+    expect(preview.querySelector('math')).toBeNull();
+  });
+
   test('sanitizes the HTML unless configured otherwise', async () => {
     const markdown = '<p onclick="alert(1)">Hi</p>\n\n<script>alert(1)</script>';
     const sanitized = await renderPreview(markdown);
@@ -123,6 +151,83 @@ describe('RichTextPreview', () => {
 
     await expect.poll(() => raw.querySelector('p')).not.toBeNull();
     expect(raw.querySelector('p')).toHaveAttribute('onclick');
+  });
+
+  test('always sanitizes the HTML of an entry opened with values given in the URL', async () => {
+    const html = '<p onclick="alert(1)">Hi</p>';
+    const { preview, entryDraft } = await renderPreviewWithProps(html, { sanitize_preview: false });
+
+    await expect.poll(() => preview.querySelector('p')).toHaveAttribute('onclick');
+    entryDraft.current.prefilled = true;
+    await expect.poll(() => preview.querySelector('p')).not.toHaveAttribute('onclick');
+    expect(preview.textContent).toContain('Hi');
+  });
+
+  test('sanitizes a preview without the draft by the one opened last', async () => {
+    const target = document.createElement('div');
+
+    onTestFinished(() => {
+      latestDraft.current = undefined;
+    });
+
+    latestDraft.current = /** @type {any} */ ({ prefilled: true });
+
+    const destroy = renderRichText(target, '<p onclick="alert(1)">Hi</p>', {
+      fieldConfig: { sanitize_preview: false },
+    });
+
+    await expect.poll(() => target.querySelector('p')?.textContent).toBe('Hi');
+    expect(target.querySelector('p')).not.toHaveAttribute('onclick');
+    destroy();
+  });
+
+  test('still sanitizes a nested preview that outlives the entry opened from a URL', async () => {
+    /** @type {HTMLElement[]} */
+    const targets = [];
+
+    defineGreeting(({ name }) => {
+      const target = document.createElement('div');
+
+      // Without the cleanup the developer is supposed to do once the preview is removed
+      renderRichText(target, `<p onclick="alert(1)">${name}</p>`, {
+        fieldConfig: { sanitize_preview: false },
+      });
+      targets.push(target);
+
+      return target;
+    });
+
+    const { entryDraft } = await renderPreviewWithProps(':::greeting A', {
+      sanitize_preview: false,
+    });
+
+    const draft = entryDraft.current;
+
+    /**
+     * Check that no preview has the event handler.
+     */
+    const expectSanitized = async () => {
+      // Let the previews be rendered again, if they are
+      await tick();
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+      expect(targets.length).toBeGreaterThan(0);
+      targets.forEach((target) => {
+        expect(target.querySelector('p')?.textContent).toBe('A');
+        expect(target.querySelector('p')).not.toHaveAttribute('onclick');
+      });
+    };
+
+    await expect.poll(() => targets.at(-1)?.querySelector('p')?.textContent).toBe('A');
+    draft.prefilled = true;
+    await expectSanitized();
+
+    // Another entry is opened, then closed
+    entryDraft.current = createMockDraft({ fields: [] });
+    await expectSanitized();
+    entryDraft.current = null;
+    await expectSanitized();
   });
 
   test('only parses the blocks that have changed', async () => {
@@ -828,5 +933,43 @@ describe('RichTextPreview', () => {
     stray.dataset.componentKey = '';
     preview.append(stray);
     await expect.poll(() => stray.isConnected).toBe(false);
+  });
+
+  test('shows the content of MDX without the syntax', async () => {
+    const { preview } = await renderPreviewWithProps(
+      'import A from "a"\n\n<A b={c}>\n  Some **bold** text\n</A>\n\n{d * e}',
+      { format: 'mdx' },
+    );
+
+    await expect.poll(() => preview.querySelector('strong')?.textContent).toBe('bold');
+    expect(preview.querySelector('code')?.textContent).toBe('{d * e}');
+    expect(preview.textContent?.replace(/\s+/g, ' ').trim()).toBe('Some bold text {d * e}');
+  });
+
+  test('leaves the MDX syntax of a component to its own preview', async () => {
+    customComponentRegistry.set('callout', {
+      id: 'callout',
+      label: 'Callout',
+      fields: [{ name: 'text', widget: 'string' }],
+      pattern: /^<Callout>(?<text>.*?)<\/Callout>$/m,
+      /**
+       * Create the Markdown.
+       * @param {Record<string, any>} props Field values.
+       * @returns {string} Markdown.
+       */
+      toBlock: ({ text }) => `<Callout>${text}</Callout>`,
+      /**
+       * Create the preview.
+       * @param {Record<string, any>} props Field values.
+       * @returns {string} HTML.
+       */
+      toPreview: ({ text }) => `<aside>${text}</aside>`,
+    });
+
+    const { preview } = await renderPreviewWithProps('{a}\n\n<Callout>Hello</Callout>', {
+      format: 'mdx',
+    });
+
+    await expect.poll(() => preview.querySelector('aside')?.textContent).toBe('Hello');
   });
 });

@@ -40,6 +40,7 @@ describe('SidebarPanel', () => {
     ['backlinks', 'Backlinks'],
     ['validation', 'Validation'],
     ['conversation', 'Conversation'],
+    ['assistant', 'AI Assistant'],
   ])('renders the %s panel', async (key, title) => {
     await renderWithDraft(SidebarPanel, {
       draft: createMockDraft({

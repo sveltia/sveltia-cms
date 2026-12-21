@@ -1,0 +1,66 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+import { allAssets } from '$lib/services/assets/state';
+import { getAttachedFiles } from '$lib/services/workflow/attached-files';
+
+vi.mock('$lib/services/backends/process', () => ({
+  /**
+   * List the files in the `static` folder as assets.
+   * @param {{ path: string }[]} files Files.
+   * @returns {any} File list.
+   */
+  createFileList: (files) => ({
+    assetFiles: files.filter(({ path }) => path.startsWith('static/')),
+  }),
+}));
+
+/**
+ * Create an unpublished entry.
+ * @param {object[]} files Files in its pull request.
+ * @returns {any} Entry.
+ */
+const createEntry = (files) => ({ workflow: { pullRequest: { files } } });
+
+describe('getAttachedFiles', () => {
+  beforeEach(() => {
+    allAssets.current = [];
+  });
+
+  test('returns nothing for a pull request without assets', () => {
+    expect(
+      getAttachedFiles(
+        createEntry([
+          { path: 'content/posts/hello.md', deleted: false },
+          { path: 'static/gone.png', deleted: true },
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  test('tells the files replacing a published one from the new ones', () => {
+    const branch = 'cms/posts/hello';
+
+    allAssets.current = /** @type {any[]} */ ([
+      { path: 'static/logo.png', workflow: { branch, replacedAsset: { path: 'static/logo.png' } } },
+      { path: 'static/new.png', workflow: { branch } },
+      // Not merged into the list yet
+      { path: 'static/photo.png' },
+    ]);
+
+    expect(
+      getAttachedFiles(
+        createEntry([
+          { path: 'static/photo.png', deleted: false },
+          { path: 'static/new.png', deleted: false },
+          { path: 'static/logo.png', deleted: false },
+          { path: 'static/unknown.png', deleted: false },
+        ]),
+      ),
+    ).toEqual([
+      { path: 'static/logo.png', replaced: true },
+      { path: 'static/new.png', replaced: false },
+      { path: 'static/photo.png', replaced: true },
+      { path: 'static/unknown.png', replaced: false },
+    ]);
+  });
+});

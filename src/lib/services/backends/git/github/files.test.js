@@ -9,6 +9,7 @@ import {
   fetchFileList,
   fetchFileMetadata,
   fetchFiles,
+  fetchFilesAtCommit,
   fetchFileText,
   getFileContentsFragment,
   getFileMetadataFragment,
@@ -987,6 +988,103 @@ describe('GitHub files service', () => {
       vi.mocked(fetchAPI).mockRejectedValue(new Error('Forbidden', { cause: { status: 403 } }));
 
       await expect(fetchFileText('cms.yml')).rejects.toThrow('Forbidden');
+    });
+  });
+
+  describe('fetchFilesAtCommit', () => {
+    test('reads the files as they were at the commit, in the given order', async () => {
+      vi.mocked(fetchGraphQL).mockResolvedValue({
+        repository: {
+          file_0: { oid: 'b0', isBinary: false, isTruncated: false, text: 'title: B' },
+          // Missing at the commit
+          file_1: null,
+          file_2: { oid: 'b2', isBinary: false, isTruncated: false, text: 'title: A' },
+        },
+      });
+
+      await expect(
+        fetchFilesAtCommit('abc123', ['content/b.md', 'content/gone.md', 'content/a.md']),
+      ).resolves.toEqual(['title: B', undefined, 'title: A']);
+      expect(fetchGraphQL).toHaveBeenCalledOnce();
+
+      const [query] = vi.mocked(fetchGraphQL).mock.calls[0];
+
+      expect(query).toMatch(/file_0:\s+object\(expression: "abc123:content\/b\.md"\)/);
+      expect(query).toMatch(/file_2:\s+object\(expression: "abc123:content\/a\.md"\)/);
+      expect(query).toContain('... on Blob');
+      expect(fetchAPI).not.toHaveBeenCalled();
+    });
+
+    test('escapes a path in the expression', async () => {
+      vi.mocked(fetchGraphQL).mockResolvedValue({ repository: {} });
+
+      await expect(fetchFilesAtCommit('abc123', ['content/"quoted".md'])).resolves.toEqual([
+        undefined,
+      ]);
+      expect(vi.mocked(fetchGraphQL).mock.calls[0][0]).toContain(
+        'object(expression: "abc123:content/\\"quoted\\".md")',
+      );
+    });
+
+    test('gives nothing for a binary file, or an object that isn’t a blob', async () => {
+      vi.mocked(fetchGraphQL).mockResolvedValue({
+        repository: {
+          file_0: { oid: 'b0', isBinary: true, isTruncated: false, text: null },
+          // A directory, which the `Blob` fragment doesn’t match
+          file_1: {},
+        },
+      });
+
+      await expect(fetchFilesAtCommit('abc123', ['static/image.png', 'content'])).resolves.toEqual([
+        undefined,
+        undefined,
+      ]);
+      expect(fetchAPI).not.toHaveBeenCalled();
+    });
+
+    test('reads a truncated file again in full with the REST API', async () => {
+      vi.mocked(fetchGraphQL).mockResolvedValue({
+        repository: {
+          file_0: { oid: 'big', isBinary: false, isTruncated: true, text: 'cut sh' },
+          file_1: { oid: 'small', isBinary: false, isTruncated: false, text: 'small' },
+        },
+      });
+      vi.mocked(fetchAPI).mockResolvedValue('cut short no more');
+
+      await expect(
+        fetchFilesAtCommit('abc123', ['content/big.md', 'content/small.md']),
+      ).resolves.toEqual(['cut short no more', 'small']);
+      expect(fetchAPI).toHaveBeenCalledOnce();
+      expect(fetchAPI).toHaveBeenCalledWith('/repos/test-owner/test-repo/git/blobs/big', {
+        headers: { Accept: 'application/vnd.github.raw' },
+        responseType: 'text',
+      });
+    });
+
+    test('splits a long path list into several queries', async () => {
+      const paths = Array.from({ length: 150 }, (_, i) => `content/${i}.md`);
+
+      vi.mocked(fetchGraphQL).mockImplementation(async (query) => ({
+        repository: Object.fromEntries(
+          [.../** @type {string} */ (query).matchAll(/file_(\d+):/g)].map(([, i]) => [
+            `file_${i}`,
+            { oid: `b${i}`, isBinary: false, isTruncated: false, text: `text ${i}` },
+          ]),
+        ),
+      }));
+
+      const result = await fetchFilesAtCommit('abc123', paths);
+
+      // 150 paths / 100 per query = 2 requests
+      expect(fetchGraphQL).toHaveBeenCalledTimes(2);
+      expect(result).toHaveLength(150);
+      expect(result[0]).toBe('text 0');
+      expect(result[149]).toBe('text 149');
+    });
+
+    test('makes no request for an empty path list', async () => {
+      await expect(fetchFilesAtCommit('abc123', [])).resolves.toEqual([]);
+      expect(fetchGraphQL).not.toHaveBeenCalled();
     });
   });
 });

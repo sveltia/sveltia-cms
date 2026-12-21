@@ -124,6 +124,16 @@ loading_cms_config: Laddar CMS-konfiguration…
 loading_site_data: Laddar siddata…
 loading_site_data_error: Det uppstod ett fel när siddata lästes in.
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: Du är offline. Kontrollera din internetanslutning.
+  # The browser is online, but the server didn’t answer
+  unreachable: Det gick inte att ansluta till servern. Kontrollera din internetanslutning.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: Andra inloggningsalternativ
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -249,20 +259,46 @@ additions:
   change_password: Byt lösenord
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Inloggad som {$name} ({$role})
+  # {$service} is the Git host, e.g. Gitea
+  link_account: Länka {$service}-konto
+  link_account_error: Det gick inte att länka {$service}-kontot
   current_password: Nuvarande lösenord
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: Användarnamnet och lösenordet har fyllts i från en länk. Logga bara in om “{$username}” är ditt användarnamn.
   change_password_description: Du förblir inloggad här och loggas ut på dina andra enheter.
   password_changed: Ditt lösenord har ändrats.
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: Skicka mig en inloggningslänk
+    title: Logga in med en länk
+    description: Ange ditt användarnamn eller din e-postadress, så skickas en inloggningslänk till din e-post.
+    login: Användarnamn eller e-post
+    send: Skicka länk
+    # {$login} is the username or email address the user entered
+    sent: Om “{$login}” har ett konto med en e-postadress har en inloggningslänk skickats dit. Öppna länken i den här webbläsaren eller ange koden från e-postmeddelandet här inom 15 minuter.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: Koden från e-postmeddelandet
+    send_again: Skicka igen
+    back: Tillbaka till inloggning
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: Logga in med ett lösenord
+    email: E-post
+    email_description: Ange din e-postadress, så skickas en inloggningslänk dit.
+    other_browser: Den här inloggningslänken fungerar inte här. Öppna den i webbläsaren där du begärde den, eller ange i stället koden från e-postmeddelandet där. Du kan också begära en ny länk.
+    code_expired: Den här koden fungerar inte längre, eftersom den har gått ut, redan har använts eller har angetts fel för många gånger. Begär en ny länk.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: Profil
     profile_description: Ditt namn visas för andra användare i CMS:et, till exempel vid postlås och kommentarer, samt i dina commits.
     username_description: Ditt användarnamn kan inte ändras.
     email: E-post
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Den används i dina commits, så att {$service} kan koppla dem till ditt konto. Om ingen adress anges används en platshållaradress. Endast en administratör kan ändra den.
     change_name: Ändra namn
     name_changed: Ditt namn har ändrats.
     password: Lösenord
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: Du loggar bara in på ditt konto med {$service}, så det har inget lösenord att byta. En administratör kan ge dig ett genom att återställa ditt lösenord.
   setup:
     use_admin_secret: Använd administratörshemlighet
     title: Konfigurera Sveltia CMS Additions
@@ -282,6 +318,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: Ansluten till Git-repot “{$repo}” med GitHub-appen “{$app}”.
     connect_github: Anslut till GitHub
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: Anslut den här webbplatsen till Git-repot “{$repo}” på {$service} med två botkonton som har åtkomst till endast detta repo, som medarbetare. Det ena har skrivåtkomst, för redaktörer och administratörer, och det andra läsåtkomst, för läsare. Inget av dem kan använda tvåfaktorsautentisering.
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: Ansluten till Git-repot “{$repo}” på {$url} med botkontona “{$editor}” och “{$viewer}”.
+    instance_url: Instansens URL
+    repository: Repo
+    editor_bot: Redaktörsbot
+    viewer_bot: Läsarbot
+    bot_username: Användarnamn
+    bot_password: Lösenord
+    oauth_title: OAuth-applikation (valfritt)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: Om personer med ett konto på {$service} ska kunna logga in med det, skapar du en OAuth-applikation där med omdirigerings-URI:n {$url} och anger dess klient-ID och hemlighet.
+    oauth_client_id: Klient-ID
+    oauth_client_secret: Klienthemlighet
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: Anslut till {$service}
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: Anslut den här webbplatsen till projektet “{$repo}” på GitLab med två tokens, som var och en är antingen en åtkomsttoken för projektet eller en personlig åtkomsttoken för ett tjänstkonto. Redaktörstokenen, för redaktörer och administratörer, kräver rollen Developer och omfånget `api`. Läsartokenen, för läsare, kräver rollen Reporter och omfången `read_api` och `self_rotate`. Tjänsten roterar båda själv.
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: Ansluten till projektet “{$repo}” på {$url}.
+    project: Projekt
+    editor_token: Redaktörstoken
+    viewer_token: Läsartoken
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: Om personer med ett GitLab-konto ska kunna logga in med det, skapar du en OAuth-applikation där med omfången `api` och `read_user` och omdirigerings-URI:n {$url} och anger dess applikations-ID och hemlighet.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: Steg {$step} av {$total}
     admin_exists: Det finns ett administratörskonto.
@@ -341,12 +403,20 @@ additions:
     name: Namn
     username_description: Ett användarnamn kan inte ändras när användaren har lagts till.
     email_optional: E-post (valfritt)
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Den används i den här personens commits, så att {$service} kan koppla dem till personens konto. Om ingen adress anges används en platshållaradress.
     role: Roll
     status: Status
     last_sign_in: Senaste inloggning
     sign_in_column: Inloggning
     methods:
       password: Lösenord
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: E-postlänk
+      # Shown for a user who has no way to sign in
+      none: Ingen
     actions: Åtgärder
     you: (du)
     never: Aldrig
@@ -407,14 +477,73 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Sveltia CMS Additions {$latest} är tillgänglig. Du använder {$current}.
     release_notes: Versionsinformation
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: Användarnamn på {$service} (valfritt)
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: Med ett användarnamn på {$service} loggar användaren in med det {$service}-kontot i stället för med ett lösenord.
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: '{$name} kan bara logga in med {$service}, så personens användarnamn på {$service} kan inte tas bort. Återställ först lösenordet för att ge personen ett lösenord att logga in med.'
+    email_only: Logga in med en länk som skickas via e-post
+    email_only_description: Användaren anger sin e-postadress på inloggningssidan och får en länk, utan något tillfälligt lösenord. Du kan fortfarande ge användaren ett senare med Återställ lösenord.
     adopt: Ta över konto
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: Tillåt inloggning med {$service}
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: Användare loggar in med sitt {$service}-konto och får en egen {$service}-token, så att deras ändringar committas i deras namn. En administratör lägger först till dem med deras användarnamn på {$service}, såvida inte en registreringsregel omfattar dem.
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ En användare kan bara logga in med {$service} och kommer inte att kunna logga in när det stängs av, förrän du återställer användarens lösenord. }}
+          *   {{ {$count} användare kan bara logga in med {$service} och kommer inte att kunna logga in när det stängs av, förrän du återställer deras lösenord. }}
+      email: Tillåt inloggning med en länk som skickas via e-post
+      email_description: Användare anger sitt användarnamn eller sin e-postadress och får en länk som loggar in dem inom 15 minuter, i samma webbläsare. Den skickas bara till användare med en e-postadress, och inte till dem med ett tillfälligt lösenord.
+      email_unavailable: Sveltia CMS Additions kan inte skicka e-post ännu. Anslut en domän till Email Service på Cloudflare och lägg till en `send_email`-bindning med namnet `EMAIL` i Workern.
+      email_page_unsaved: Inloggningslänkar leder bara till en CMS-sida som inloggningsinställningarna har sparats från, en per domän. Spara dem här så att länkar kan leda till den här sidan.
+      email_only_page: Visa endast e-postlänken på inloggningssidan
+      email_only_page_description: För en webbplats där alla loggar in via e-post. Inloggningssidan frågar bara efter en e-postadress, med en länk till lösenordsformuläret under för administratörer.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ En användare kan bara logga in med en länk som skickas via e-post och kommer inte att kunna logga in när det stängs av, förrän du återställer användarens lösenord. }}
+          *   {{ {$count} användare kan bara logga in med en länk som skickas via e-post och kommer inte att kunna logga in när det stängs av, förrän du återställer deras lösenord. }}
+      email_sender: Avsändaradress
+      email_sender_description: E-postmeddelanden skickas från den här adressen, som måste finnas på en domän som är konfigurerad för att skicka e-post.
+      email_sender_name: Avsändarnamn (valfritt)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: Skicka e-post via
+      email_api_key: API-nyckel
+      email_api_key_description: En API-nyckel för Resend med behörighet att skicka, eller en servertoken för Postmark. Den krypteras och visas aldrig igen.
+      email_api_key_saved: En API-nyckel är sparad. Ange en ny endast om du vill ersätta den.
+      email_unavailable_providers: Sveltia CMS Additions kan inte skicka e-post via Cloudflare Email Service ännu. Anslut en domän till Email Service och lägg till en `send_email`-bindning med namnet `EMAIL` i Workern, eller välj Resend eller Postmark och ange dess API-nyckel.
+      send_test_email: Skicka testmeddelande
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: Ett testmeddelande har skickats till {$email}.
+      test_email_unsaved: Spara inloggningsinställningarna innan du skickar ett testmeddelande.
       rules: Registreringsregler
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: Medlemmar i den {$service}-organisation som du anger kan logga in utan att först läggas till. Deras konto får den roll du väljer och inaktiveras om de lämnar organisationen, såvida du inte tar över det.
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: '{$service}-organisation'
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: Medlemmar i den {$service}-grupp som du anger kan logga in utan att först läggas till. Deras konto får den roll du väljer och inaktiveras om de lämnar gruppen, såvida du inte tar över det.
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: '{$service}-grupp'
       add_rule: Lägg till regel
       # {$org} is the name of an organization on the Git host
       remove_rule: Ta bort regel för {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Ta bort regel
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: Endast medlemmar vars medlemskap i den här organisationen är offentligt kan registrera sig med den här regeln, eftersom redaktörsboten inte är medlem i organisationen. Lägg till boten i organisationen för att släppa in alla medlemmar.
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: Ingen kan registrera sig med den här regeln, eftersom Sveltia CMS Additions inte kan se vilka som tillhör den på {$service}.
       save: Spara inloggningsinställningar
       saved: Inloggningsinställningarna har sparats.
     domains_tab: Domäner
@@ -437,6 +566,9 @@ additions:
       branch_bypassed: Regeluppsättningar skyddar branchen “{$branch}”, men appen kan kringgå dem, så redaktörer kan fortfarande göra force push till den eller radera den. Ta bort appen från undantagslistorna i dessa regeluppsättningar.
       branch_unprotected: Ingen regeluppsättning skyddar branchen “{$branch}” mot force push och radering, så redaktörer kan skriva om dess historik eller radera den. Lägg till en regeluppsättning i repots inställningar som blockerar båda, utan appen på undantagslistan.
       repository_rules: Öppna repots regler
+      permissions_missing: Appen kan inte läsa de kontrollkörningar och distributioner som värdtjänster som Cloudflare Pages och Vercel rapporterar förhandsgranskningar i, så CMS:et kan inte länka till dem. Ge appen läsbehörighet till Checks och Deployments under Repository permissions i appinställningarna på GitHub och godkänn sedan de nya behörigheterna i installationsinställningarna.
+      app_permissions: Öppna appbehörigheter
+      installation_settings: Öppna installationsinställningar
       private_key: Privat nyckel
       private_key_description: För att byta ut den privata nyckeln genererar du en ny i appinställningarna på GitHub och laddar sedan upp .pem-filen som laddas ner. Radera därefter den gamla nyckeln där.
       app_settings: Öppna appinställningar
@@ -449,6 +581,42 @@ additions:
       commit_author_user: Personen som gjorde ändringen
       commit_author_bot: GitHub-appen, med personen som medförfattare
       commit_author_saved: Commit-författaren har sparats.
+    connection_tab: Git-värd
+    connection:
+      instance: Instans
+      repository: Repo
+      bots: Botkonton
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: “{$editor}” för redaktörer, “{$viewer}” för läsare
+      oauth: OAuth-inloggning
+      oauth_on: Konfigurerad
+      oauth_off: Inte konfigurerad
+      repository_tokens: De tokens som tjänsten delar ut är begränsade till repot.
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: '{$service} kan inte begränsa en token till ett enda repo, så ge botkontona åtkomst till endast detta repo.'
+      statuses:
+        ok: Anslutningen fungerar.
+        not_connected: Tjänsten är inte ansluten ännu. Kör konfigurationsguiden från inloggningssidan med administratörshemligheten.
+        credentials_missing: Botkontonas lösenord gick förlorade när administratörshemligheten byttes ut. Ange dem igen nedan.
+        credentials_rejected: Git-värden godtar inte ett botkonto, till exempel för att dess lösenord eller åtkomst till repot har ändrats, eller för att tvåfaktorsautentisering har aktiverats, vilket ett botkonto inte kan använda. Åtgärda kontot och välj Kontrollera igen, eller ange botkontona på nytt nedan.
+        unreachable: Det gick inte att nå Git-värden. Försök igen senare.
+      check_again: Kontrollera igen
+      replace_title: Byt ut anslutning
+      replace_description: Ange botkontona igen, till exempel efter att ha bytt ett lösenord. Lämna OAuth-fälten tomma för att behålla den nuvarande applikationen, såvida du inte ändrar instansens URL.
+      project: Projekt
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: “{$username}”, går ut {$date}
+      # {$username} is the user the token belongs to
+      token_no_expiry: “{$username}”, inget utgångsdatum
+      # {$branch} is the default branch
+      branch_not_writable: Redaktörstokenen kan inte pusha till branchen “{$branch}”. Tillåt på GitLab att Developers pushar till den under Settings → Repository → Protected branches i projektet.
+      replace_tokens_description: Ange dina tokens igen, till exempel efter att ha återkallat en. Lämna OAuth-fälten tomma för att behålla den nuvarande applikationen, såvida du inte ändrar instansens URL.
+      token_statuses:
+        credentials_missing: Dina tokens gick förlorade när administratörshemligheten byttes ut. Ange dem igen nedan.
+        credentials_rejected: GitLab godtar inte en token, till exempel för att den har återkallats, har gått ut eller har förlorat sin roll. Ange dina tokens igen nedan.
+      remove_oauth: Ta bort OAuth-applikationen
+      replace: Byt ut anslutning
+      replaced: Anslutningen har bytts ut.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: Autentiseringsuppgifter
@@ -457,6 +625,15 @@ additions:
     saved: Autentiseringsuppgifterna har sparats.
     # {$service} is the service name, e.g. DeepL
     invalid_key: API-nyckeln för {$service} ser inte korrekt ut.
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: Granskningslogg
+    date: Datum
+    user: Användare
+    action: Åtgärd
+    target: Mål
+    details: Detaljer
+    empty: Inget har registrerats ännu.
   error:
     unauthenticated: Din session har gått ut. Logga in igen.
     wrong_admin_secret: Administratörshemligheten är felaktig.
@@ -476,6 +653,8 @@ additions:
     current_origin_removed: De tillåtna domänerna måste innehålla den webbplats du använder nu.
     forbidden: Endast administratörer kan göra detta.
     invalid_credentials: Användarnamnet eller lösenordet är felaktigt.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'Det gick inte att spara autentiseringsuppgifterna: {$detail}'
     user_disabled: Det här kontot är inaktiverat. Be din administratör om hjälp.
     too_many_attempts: För många försök. Försök igen senare.
     wrong_password: Det nuvarande lösenordet är felaktigt.
@@ -483,7 +662,7 @@ additions:
     invalid_github_login: Detta är inte ett giltigt GitHub-användarnamn.
     github_user_not_found: Det finns ingen GitHub-användare med det här namnet.
     github_account_taken: En annan användare loggar in med det här GitHub-kontot.
-    invalid_rules: En registreringsregel kräver ett namn på en GitHub-organisation.
+    invalid_rules: En registreringsregel kräver ett giltigt namn på en organisation eller grupp.
     invalid_rule_role: En registreringsregel kan bara ge rollen redaktör eller läsare.
     rule_org_not_installed: GitHub-appen måste vara installerad i organisationen för en registreringsregel.
     not_invited: Du har inget konto här. Be din administratör att lägga till dig.
@@ -497,9 +676,52 @@ additions:
     invalid_private_key: Filen är inte en giltig privat nyckel.
     private_key_mismatch: GitHub godtar inte den här privata nyckeln för appen. Kontrollera att du genererade den i appens inställningar.
     github_error: GitHub svarade med ett fel. Försök igen senare.
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: '{$provider} svarade med ett fel. Försök igen senare.'
+    invalid_provider_login: Detta är inte ett giltigt användarnamn på {$provider}.
+    provider_user_not_found: Det finns ingen användare på {$provider} med det här namnet.
+    provider_account_taken: En annan användare loggar in med det här {$provider}-kontot.
+    rule_group_not_connected: Sveltia CMS Additions kan inte se vilka som tillhör gruppen i en registreringsregel på {$provider}.
+    provider_not_set_up: Sveltia CMS Additions är inte anslutet till {$provider} ännu. Be din administratör att slutföra konfigurationen.
+    provider_sign_in_unavailable: Inloggning med {$provider} kräver en OAuth-applikation. Lägg först till en i anslutningen i avsnittet Git-värd.
+    invalid_url: Det finns ingen Gitea- eller Forgejo-instans på den här URL:en. Kontrollera att den börjar med `https://`.
+    invalid_repository: Repot måste anges i formatet `owner/name`.
+    invalid_bot_credentials: Git-värden godtar inte användarnamnet och lösenordet för ett botkonto. Ett botkonto kan inte använda tvåfaktorsautentisering.
+    repository_not_found: Ett botkonto kan inte se repot. Lägg till det i repot som medarbetare.
+    bot_is_admin: Ett botkonto får inte vara administratör för repot. Ge endast redaktörsboten skrivåtkomst och läsarboten läsåtkomst.
+    bot_cannot_write: Redaktörsboten behöver skrivåtkomst till repot.
+    bot_can_write: Läsarboten får endast ha läsåtkomst till repot.
+    same_bot: Redaktören och läsaren behöver varsitt botkonto.
+    provider_connection_exists: Sveltia CMS Additions är redan anslutet till den här Git-värden.
+    tokens_pending: Alla tokens för de nuvarande botkontona har inte återkallats ännu. Försök igen senare.
+    invalid_token: GitLab godtar inte en av dina tokens, eller så har den gått ut eller återkallats.
+    token_scope_missing: Redaktörstokenen behöver omfånget `api`, och läsartokenen omfången `read_api` och `self_rotate`.
+    token_cannot_write: Redaktörstokenen behöver rollen Developer i projektet.
+    token_can_write: Läsartokenen behöver rollen Reporter i projektet.
+    token_is_maintainer: En token får inte ha rollen Maintainer eller Owner. Ge redaktörstokenen rollen Developer och läsartokenen rollen Reporter.
+    project_not_found: En token kan inte se projektet. Kontrollera sökvägen och vilken roll tokenen har i projektet.
+    same_token: Redaktören och läsaren behöver varsin token, från olika användare.
     data_key_locked: Sveltia CMS Additions kan inte användas förrän en administratör har slutfört bytet av administratörshemligheten.
     not_configured: Sveltia CMS Additions är inte korrekt konfigurerat. Be din administratör om hjälp.
     origin_not_allowed: Den här webbplatsen får inte använda Sveltia CMS Additions. Be din administratör att lägga till den bland de tillåtna domänerna.
+    provider_mismatch: Sveltia CMS Additions är anslutet till en annan Git-värd än den som den här webbplatsen använder. Be din administratör att kontrollera konfigurationen.
+    invalid_grant: Den här inloggningslänken fungerar inte längre, eftersom den har gått ut eller redan har använts. Begär en ny.
+    invalid_email_code: Koden är felaktig. Kontrollera koden i e-postmeddelandet och försök igen.
+    invalid_redirect_uri: Den här webbplatsen kan inte få inloggningslänkar via e-post. Be din administratör att lägga till dess domän bland de tillåtna domänerna utan jokertecken.
+    unknown_cms_page: Inloggningslänkar kan inte leda till den här sidan ännu. Be din administratör att spara inloggningsinställningarna en gång från den här sidan.
+    email_sign_in_unavailable: Inloggning med en länk som skickas via e-post kräver en avsändaradress, och Sveltia CMS Additions måste kunna skicka e-post.
+    invalid_email_sender: Avsändaradressen är ogiltig, eller så är avsändarnamnet längre än 100 tecken eller har mer än en rad.
+    email_unavailable: E-post kan inte skickas ännu. Spara först en avsändaradress och kontrollera att Sveltia CMS Additions kan skicka e-post.
+    no_email: Ditt konto har ingen e-postadress att skicka testmeddelandet till.
+    email_sender_not_verified: Avsändaradressens domän är inte konfigurerad för att skicka e-post. Anslut den till Cloudflare Email Service eller verifiera den hos e-postleverantören.
+    email_recipient_not_allowed: Det går inte att skicka e-post till den här adressen. Med Cloudflare Workers gratisplan får endast verifierade mottagaradresser e-post.
+    email_recipient_suppressed: Ingen e-post skickas till den här adressen, eftersom tidigare e-postmeddelanden till den har studsat eller markerats som skräppost.
+    email_rate_limited: För många e-postmeddelanden har skickats. Försök igen senare.
+    email_send_failed: Det gick inte att skicka e-postmeddelandet. Försök igen senare.
+    email_api_key_rejected: E-postleverantören godtar inte API-nyckeln. Kontrollera att den är korrekt och får skicka e-post.
+    email_api_key_required: Ange e-postleverantörens API-nyckel.
+    invalid_email_api_key: API-nyckeln är ogiltig. Klistra in den igen, utan radbrytningar.
+    invalid_email_provider: Den här e-postleverantören stöds inte.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Ditt lösenord har återställts. Logga in med ditt användarnamn och det tillfälliga lösenord som din administratör gav dig, och välj sedan ett nytt.
     # {$url} is the URL of the service
@@ -530,6 +752,45 @@ additions:
     save: Spara
     delete_confirmation: Vill du radera den här kommentaren? Detta kan inte ångras.
     send_failed: Det gick inte att skicka kommentaren.
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: Schemalägg
+    reschedule: Schemalägg om
+    dialog_title: Schemalägg publicering
+    dialog_description: Posten publiceras vid den tidpunkt du väljer, även om ingen har CMS:et öppet. Om den sparas igen innan dess gäller den nya versionen.
+    deletion_dialog_title: Schemalägg radering
+    deletion_dialog_description: Posten raderas vid den tidpunkt du väljer, även om ingen har CMS:et öppet.
+    deletion_no_hooks: Händelsehookar för avpublicering körs inte när en radering utförs enligt schema.
+    publish_at: Publicera den
+    time_in_past: Välj en tidpunkt i framtiden.
+    # {$field} is the label of the entry’s date field
+    set_date: Ställ in {$field} på publiceringstiden
+    date_not_saved: Posten är schemalagd, men datumet kunde inte sparas. Rätta det som redigeraren rapporterar och spara sedan posten igen.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: Avbryt schemaläggning och flytta
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: Den här posten är schemalagd för publicering. Om du flyttar den till {$status} avbryts schemaläggningen.
+    move_and_unschedule: Flytta och avbryt schemaläggning
+    unschedule: Avbryt schemaläggning
+    no_hooks: Händelsehookar för publicering körs inte när en post publiceras enligt schema.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: Schemalagd till {$date}
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: Schemalagd av {$name}
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: Schemalagd
+      outdated: Schemat är inaktuellt
+      failed: Schemaläggningen misslyckades
+      held: Schemaläggningen är pausad
+      deletion_scheduled: Radering schemalagd
+    outdated_description: Posten har ändrats sedan den schemalades. Schemalägg den igen för att publicera den här versionen.
+    failed_description: Posten kunde inte publiceras enligt schemat. Schemalägg den igen eller publicera den nu.
+    held_description: Posten publicerades inte, eftersom personen som schemalade den inte längre kan publicera poster. Schemalägg den igen eller publicera den nu.
+    deletion_outdated_description: Raderingen har ändrats sedan den schemalades. Schemalägg den igen för att utföra den här versionen.
+    deletion_failed_description: Raderingen kunde inte utföras enligt schemat. Schemalägg den igen eller radera posten nu.
+    deletion_held_description: Raderingen utfördes inte, eftersom personen som schemalade den inte längre kan radera poster. Schemalägg den igen eller radera posten nu.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -677,6 +938,19 @@ bluesky: Följ oss på Bluesky
 update_available: Den senaste versionen av Sveltia CMS är tillgänglig.
 update_now: Uppdatera nu
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: Du är offline. Du kan fortsätta att redigera, men dina ändringar kan inte sparas förrän du är online igen.
+  # With the local backend, which saves the changes to the user’s device
+  local: Du är offline. Funktioner som kräver en internetanslutning är inte tillgängliga.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: Du är offline. Innehållet är från ditt senaste besök, och dina ändringar kan inte sparas förrän du är online igen.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: Återansluter till {$service}…
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: Det gick inte att ansluta till {$service}. Innehållet är från ditt senaste besök, och dina ändringar kan inte sparas ännu.
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -698,6 +972,8 @@ asset_library: Resursbibliotek
 collections: Samlingar
 entries: Poster
 files: Filer
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: Sidofält
 
 # Asset location selector: option group labels
 asset_location:
@@ -705,6 +981,8 @@ asset_location:
   repository: Din webbplats
   external: Externa platser
   stock_photos: Stockfoton
+  # Ways to create an image, such as a QR code
+  new_image: Ny bild
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -837,6 +1115,8 @@ video: Video
 audio: Ljud
 document: Dokument
 other: Annat
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: Används inte i poster
 
 # Toolbar toggles: show/hide panels
 show_assets: Visa resurser
@@ -892,7 +1172,10 @@ readonly_cms: CMS:et är i skrivskyddat läge. Du kan visa innehåll och resurse
 readonly_collection: Denna samling är skrivskyddad. Du kan visa dess innehåll men inte göra några ändringar.
 readonly_entry: Denna post är skrivskyddad. Du kan visa den men inte göra några ändringar.
 readonly_asset_folder: Denna mapp är skrivskyddad. Du kan visa dess resurser men inte göra några ändringar.
+readonly_asset_library: Resursbiblioteket är skrivskyddat. Du kan visa resurser men inte göra några ändringar. Du kan fortfarande ladda upp filer när du redigerar en post.
 readonly_branch: Du har inte behörighet att pusha till branchen “{$branch}”. Du kan visa detta innehåll men inte göra några ändringar.
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: Den här samlingen kan inte redigeras förrän du är online igen, eftersom dess utkast inte är tillgängliga offline.
 readonly_role: Du har endast läsbehörighet. Du kan visa innehåll och resurser men inte göra några ändringar.
 readonly_reference: Posten är skrivskyddad, så referensen kan inte tas bort.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -966,6 +1249,84 @@ no_entries_found: Inga poster hittades.
 # Upload dialog: title and button label
 upload_assets: Ladda upp resurser
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: Skapa bild
+  # Label of the New button in the Asset Library for screen readers
+  button: Ny bild
+  # Label of the list of the ways to create an image
+  methods_label: Sätt att skapa bilder
+  # Ways to create an image
+  methods:
+    qr_code: QR-kod
+    camera: Kamera
+    screenshot: Skärmbild
+    ai: AI
+  # Label of the list of the file formats on each panel
+  format: Format
+  # QR Code panel
+  qr_code:
+    text: 'Ange text eller URL för QR-koden:'
+    generate: Generera
+    preview: Förhandsgranskning av QR-kod
+    generated: QR-koden är klar.
+    error:
+      too_long: Texten är för lång för en QR-kod. Korta den och försök igen.
+      failed: Det gick inte att generera QR-koden. Försök igen senare.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: Ta om
+    edit: Redigera bild
+    preview: Förhandsgranskning av bild
+  # Camera panel
+  camera:
+    requesting: Tillåt att CMS:et använder kameran om webbläsaren frågar.
+    live: Kamera i realtid
+    take: Ta foto
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: Byt till främre kameran
+    switch_to_back: Byt till bakre kameran
+    # Button to switch to another camera connected to a computer
+    switch: Byt kamera
+    error:
+      denied: CMS:et har inte tillåtelse att använda kameran. Tillåt det i webbläsarens eller enhetens inställningar och försök igen.
+      not_found: Ingen kamera hittades. Anslut en och försök igen.
+      in_use: Det gick inte att starta kameran. En annan app kanske använder den.
+      failed: Det gick inte att ta fotot. Försök igen.
+  # Screenshot panel
+  screen:
+    instruction: Välj en skärm, ett fönster eller en flik och ta sedan en skärmbild av den.
+    requesting: Välj vad som ska delas i webbläsarens dialogruta.
+    live: Skärm i realtid
+    take: Ta skärmbild
+    error:
+      denied: Webbläsaren har inte tillåtelse att fånga skärmen. Tillåt det i enhetens inställningar och försök igen.
+      not_found: Det hittades inget att fånga.
+      in_use: Det gick inte att fånga den valda skärmen, det valda fönstret eller den valda fliken. Välj något annat.
+      failed: Det gick inte att ta skärmbilden. Försök igen.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: Modell
+    # Placeholder of the text box
+    prompt: Beskriv bilden du vill ha
+    generate: Generera
+    generate_again: Generera igen
+    generating: Genererar bilden… Det kan ta några minuter.
+    generated: Bilden är klar.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: Registrera dig för <a {$homeHref}>{$service}</a> och ange <a {$apiKeyHref}>din API-nyckel</a> här för att generera bilder. Tjänsten tar betalt för varje bild.
+    # {$service} is the service name
+    error:
+      blocked: Det gick inte att generera bilden, eftersom {$service} anser att begäran är osäker eller inte tillåten. Ändra beskrivningen och försök igen.
+      invalid_key: '{$service} godtar inte din API-nyckel. Ange en annan.'
+      quota: Ditt konto hos {$service} har nått en gräns eller saknar krediter. Kontrollera kontot eller försök igen senare.
+      no_image: Modellen returnerade ingen bild. Beskriv hur bilden ska se ut och försök igen.
+      failed: Det gick inte att generera bilden. Försök igen senare.
+
 # New Folder button and dialog in the Asset Library
 new_folder: Ny mapp
 new_folder_name: Mappnamn
@@ -1013,6 +1374,10 @@ deleting_folder_failed: Det gick inte att radera mappen.
 # are listed at once
 external_assets_truncated: Det finns för många filer på tjänsten för att lista alla, så vissa av dem utelämnas.
 
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: Det gick inte att kontrollera vilka filer som används i poster, så ingen visas som oanvänd.
+
 # Edit options menu: button and item labels
 edit_options: Redigera alternativ
 show_edit_options: Visa redigeringsalternativ
@@ -1022,6 +1387,34 @@ copy_options: Kopieringsalternativ
 edit_asset: Redigera resurs
 # {$name} is the selected asset name
 edit_x: Redigera {$name}
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: Den här bilden kan inte redigeras. Den kan vara animerad, skadad eller ha ett format som inte stöds.
+  save_failed: Det gick inte att skapa den redigerade bilden.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: Beskärningsområde
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'Horisontellt: {$x}, vertikalt: {$y}'
+  rotation: Rotation
+  # Accessible label of the floating toolbar
+  tools: Bildredigeringsverktyg
+  aspect_ratio: Bildförhållande
+  # Aspect ratio option that allows any ratio
+  freeform: Fritt
+  width: Bredd
+  height: Höjd
+  swap: Byt plats på bredd och höjd
+  lock_ratio: Lås bildförhållandet
+  # Button that undoes all the changes made in the dialog
+  reset: Återställ
+  # Button that removes the part of the image outside the crop area
+  crop: Beskär
+  zoom: Zoom
+  fit_to_screen: Anpassa till skärmen
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: Flytta
@@ -1414,8 +1807,10 @@ uploading_files_failed: Uppladdning misslyckades.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: Det gick inte att radera.
 renaming_asset_failed: Det gick inte att byta namn.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: Det gick inte att spara.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: Det gick inte att ladda ner filen.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1557,11 +1952,31 @@ content_editor: Innehållsredigerare
 restore_backup_title: Återställ utkast
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: Denna post har en säkerhetskopia från {$datetime}. Vill du återställa det redigerade utkastet?
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: CMS-konfigurationen har ändrats sedan det här utkastet skapades, så en del av innehållet kan saknas eller inte längre passa i fälten. Granska posten innan du sparar den.
 
 # Draft backup notifications
 draft_backup_saved: Utkast säkerhetskopierat.
 draft_backup_restored: Utkast återställt.
 draft_backup_deleted: Utkast raderat.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: Osparade utkast
+  saved_entries: Sparade poster
+  # Title of a draft without one
+  untitled: Namnlös
+  # Badge
+  not_saved: Inte sparad
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'Senast redigerad: {$datetime}. Det här utkastet finns bara i den här webbläsaren.'
+  # Button and dialog title
+  discard: Kassera utkast
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: Kassera utkastet “{$name}”
+  # {$name} is the draft’s title
+  confirm_discarding: Är du säker på att du vill kassera utkastet “{$name}”? Det raderas från den här webbläsaren och kan inte återställas.
 
 # Editor toolbar actions
 cancel_editing: Avbryt redigering
@@ -1605,6 +2020,11 @@ switch_locale: Byt språk
 locale_content_disabled_short: (inaktiverad)
 locale_content_error_short: (fel)
 
+# Field group tabs in the editor
+field_groups: Fältgrupper
+# Short status indicator appended to field group names
+field_group_error_short: (fel)
+
 # Pane labels
 edit: Redigera
 preview: Förhandsgranska
@@ -1641,6 +2061,14 @@ field_options: Fältalternativ
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Ej stöd för fälttyp: {$name}'
+
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: Taggen {$tag} på rad {$line} är inte stängd. Det kan göra att webbplatsen slutar fungera.
+  unopened_tag: Taggen {$tag} på rad {$line} saknar en starttagg. Det kan göra att webbplatsen slutar fungera.
+  split_tag: Taggen {$tag} på rad {$line} och dess sluttagg finns inte i samma stycke, listobjekt eller citat. Placera var och en på en egen rad, på samma ställe. Det kan göra att webbplatsen slutar fungera.
+  unreadable: Det går inte att tolka syntaxen på rad {$line}. Det kan göra att webbplatsen slutar fungera.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -1879,10 +2307,116 @@ entry_sidebar:
     fetch_failed: Kunde inte ladda historik.
     no_history: Ingen historik hittades.
 
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: Versioner av “{$title}”
+    title_untitled: Versioner
+    # Label of the slider that selects a revision
+    slider_label: Version
+    from: Från
+    to: Till
+    previous: Föregående
+    next: Nästa
+    compare_two: Jämför två valfria versioner
+    current: Nuvarande version
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: Osparade ändringar
+    unsaved_description: Dina redigeringar som inte har sparats ännu
+    restore: Återställ den här versionen
+    restore_from: Återställ “Från”-versionen
+    show_unchanged: Visa oförändrade fält
+    loading: Laddar version…
+    fetch_failed: Det gick inte att ladda versionen.
+    first_revision: Det här är postens första version.
+    no_changes: Inget har ändrats i fälten.
+    deleted: Posten finns inte i den här versionen.
+    unparsable: Filerna i den här versionen kan inte läsas med den nuvarande konfigurationen, så deras text jämförs i stället.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: Finns inte längre i konfigurationen
+    kept_notice: 'De här fälten lades till efter den här versionen, så de behåller sina nuvarande värden när den återställs: {$fields}'
+    unconverted_notice: 'De här fälten har bytt typ sedan den här versionen, så de behåller sina nuvarande värden när den återställs: {$fields}'
+    dropped_notice: 'De här värdena finns inte i något fält nu, så de utelämnas när versionen återställs: {$fields}'
+    confirm_title: Återställ version
+    confirm_message: Om du återställer den här versionen ersätts de osparade ändringar som du har gjort i posten.
+    restored: Versionen har återställts. Spara posten för att behålla den.
+
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: Bakåtlänkar
     no_entries: Inga andra poster refererar till denna post.
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: AI-assistent
+    # aria-label of the list of messages
+    messages: Meddelanden
+    empty: Fråga AI-modellen om den här posten, eller låt den granska och skriva utkast till innehåll åt dig.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: Sammanfatta den här posten.
+      proofread: Korrekturläs den här posten.
+      title: Föreslå en bättre titel för den här posten.
+      description: Skriv en kort beskrivning av den här posten för sökmotorer.
+    message_label: Meddelande
+    placeholder: Ställ en fråga om den här posten
+    send: Skicka
+    stop: Stoppa
+    thinking: Tänker…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: Den här posten
+    entry_context_with_locale: Den här posten ({$locale})
+    include_entry: Dela den här posten med AI-modellen
+    select_model: Välj modell
+    error: AI-modellen kunde inte svara.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: Bifogade filer
+      attach: Bifoga bilder eller textfiler
+      # {$name} is the file name
+      remove: Ta bort {$name}
+      reading: Läser filer…
+      vision_needed: Den valda AI-modellen kan inte se bilder. Välj en annan modell eller ta bort bilderna.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: '{$name} kan inte bifogas, eftersom den varken är en bild eller en textfil i UTF-8.'
+        too_large: '{$name} är för stor för att bifogas.'
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            one {{ {$name} kan inte bifogas, eftersom ett meddelande bara kan ha {$count} fil. }}
+            * {{ {$name} kan inte bifogas, eftersom ett meddelande bara kan ha {$count} filer. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: Föreslagna ändringar
+      # Shown while the AI model is writing the changes
+      preparing: Skriver ändringarna…
+      apply_all: Tillämpa alla
+      apply: Tillämpa
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: Tillämpa ändå
+      undo: Ångra
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: Ångra ändå
+      applied: Tillämpad
+      discarded: Förkastad
+      # Captions of the current and new values of a field
+      before: Före
+      after: Efter
+      empty: (Tomt)
+      changed: Det här fältet har ändrats sedan dess.
+      unreadable: Vissa föreslagna ändringar kunde inte läsas. Be AI-modellen att föreslå dem igen.
+      problems:
+        not_editable: Det här fältet kan inte ändras här.
+        invalid_value: Det föreslagna värdet passar inte i det här fältet.
+        list_changed: Listobjektet som det här fältet fanns i har flyttats eller tagits bort.
+        partial: Det här värdet är så långt att AI-modellen inte har sett hela, så resten skulle gå förlorat om ändringen tillämpades.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: Registrera dig för <a {$homeHref}>{$service}</a> och ange <a {$apiKeyHref}>din API-nyckel</a> här för att chatta med AI-modellen om dina poster.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: Ange din API-nyckel för {$service} här för att chatta med AI-modellen om dina poster.
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -1895,12 +2429,18 @@ entry_sidebar:
 save_progress:
   preparing: 'Förbereder filer: {$done} av {$total}'
   committing: 'Sparar till {$service}: {$done} av cirka {$total} commits'
+  retrying: Servern är upptagen. Väntar på att försöka igen…
 
 # Entry save error dialog
 saving_entry:
   error:
     title: Fel
     description: Ett fel uppstod vid sparande av posten. Försök igen senare.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: Du är offline. Dina ändringar finns kvar i redigeraren, så du kan spara dem när du är online igen.
+    unreachable: Det gick inte att ansluta till servern. Dina ändringar finns kvar i redigeraren. Kontrollera din internetanslutning och spara dem igen.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -1998,6 +2538,59 @@ location: Plats
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: Karta som visar latitud {$latitude}, longitud {$longitude}
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: Generera med AI
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: Generera {$property} med AI
+  # Button filling in every property that’s still empty
+  generate_all: Generera alla med AI
+  failed: Det gick inte att analysera bilden.
+  image_unavailable: Det gick inte att ladda bilden.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: Det gick inte att generera texten.
+
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: Upphovsuppgift
+  source: Källa
+  alt: Alternativ text
+  edit: Redigera metadata
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: Endast text och länkar behålls.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: Alternativ text ({$locale})
+  description: Beskrivning
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: Beskrivning ({$locale})
+  license: Licens
+  license_name: Licensnamn
+  license_url: Licens-URL
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: Fokuspunkt
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: Klicka på bilden för att ange vilken del som ska förbli synlig när den beskärs.
+  focal_point_reset: Återställ till mitten
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: '{$x} % från vänster, {$y} % uppifrån'
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: Taggar
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: Ny tagg
+  add_tag: Lägg till tagg
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: Rensa upphovsuppgift, taggar och andra metadata
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2139,6 +2732,9 @@ assets_dialog:
       one {{ {$count} mapp vald }}
       *   {{ {$count} mappar valda }}
   no_subfolders: Den här mappen har inga undermappar.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: Filer som laddas upp här sparas i {$path}.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: Fyll i fälten som den här platsen är beroende av för att bläddra bland och ladda upp dess filer.
 
@@ -2164,6 +2760,16 @@ assets_dialog:
   enter_url: Ange URL
   enter_file_url: 'Ange URL för filen:'
   enter_image_url: 'Ange URL för bilden:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: Hämta om möjligt
+  retrieving_url: Hämtar…
+  retrieve_url_error:
+    network: Det gick inte att hämta filen, troligen för att dess server inte tillåter det. Du kan fortfarande infoga URL:en som den är, eller ladda ner filen och ladda upp den.
+    http: Servern returnerade ett fel. Kontrollera URL:en och försök igen, eller infoga URL:en som den är.
+    image_type: URL:en leder inte till en bild.
+    file_type: URL:en leder till en webbsida, inte en fil.
+    size: Filen överskrider storleksgränsen.
+    timeout: Servern tog för lång tid på sig att svara. Försök igen senare, eller infoga URL:en som den är.
 
   # Large file warning dialog
   large_file:
@@ -2228,6 +2834,57 @@ editor_components:
   link: Länk
   caption: Bildtext
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: Källa
+  alt: Alt-text
+  title: Titel
+  caption: Bildtext
+  description: Beskrivning
+  credit: Upphovsuppgift
+  width: Bredd
+  height: Höjd
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: Fokuspunkt
+  # When the photo was taken
+  created_date: Skapad den
+  # GPS coordinates of where the photo was taken
+  latitude: Latitud
+  longitude: Longitud
+  link: Länk
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: CSS-klass
+
+# SEO field: labels of the properties
+seo_properties:
+  title: Titel
+  description: Beskrivning
+  # Image shown when the page is shared on social media
+  image: Bild
+  canonical: Kanonisk URL
+  # Whether to add the `noindex` directive to the page
+  noindex: Dölj för sökmotorer
+  keywords: Nyckelord
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} av {$min}–{$max} tecken'
+  status:
+    empty: Inte angiven
+    too_short: För kort
+    slightly_short: Lite för kort
+    good: Bra längd
+    slightly_long: Lite för lång
+    too_long: För lång
+
+# SEO field: preview of a search result
+seo_preview:
+  label: Förhandsgranskning av sökresultat
+  noindex: Den här sidan är dold för sökmotorer.
+  no_title: Ingen titel
+  no_description: Ingen beskrivning
+
 # Key-Value field: column headers and validation
 key_value:
   key: Nyckel
@@ -2287,6 +2944,10 @@ cloud_storage:
       description: Efter inloggning, klicka på knappen "Logga in" igen för att fortsätta.
     auth_key_label: Hemlig åtkomstnyckel
     open_library: Öppna Cloudinary
+
+  imagekit:
+    iframe_title: ImageKit mediebibliotek
+    open_library: Öppna ImageKit
 
   uploadcare:
     auth_key_label: Hemlig åtkomstnyckel
@@ -2351,12 +3012,19 @@ config:
     unsupported_deprecated_backend: Backenden {$name} är föråldrad och stöds <a>inte</a> i Sveltia CMS.
     unsupported_custom_backend: Egna backends stöds <a>inte</a> i Sveltia CMS.
     unsupported_backend_suggestion: Använd istället en av de <a>backends som stöds</a>.
+    git_gateway_alternative: Om du behöver användarhantering kan du använda <a>Sveltia CMS Additions</a>.
     missing_repository: Git-repot är inte definierat.
     invalid_repository: Det konfigurerade Git-repot är ogiltigt. Det måste vara i formatet “ägare/repo”.
     # Don’t localize `api_root`
     missing_api_root: '`api_root`-alternativet är inte definierat. Det krävs för Forgejo-backenden.'
     invalid_root_dir: Rotkatalogen är ogiltig. Den måste vara en sökväg inom repot, utan “..”.
     invalid_root_dir_branch: Rotkatalogen kan inte användas i branchnamnen för publiceringslägena `editorial_workflow` och `preview`. Ingen del av dess sökväg får börja med en punkt, sluta med “.lock” eller innehålla ett mellanslag eller ett specialtecken som kolon eller asterisk.
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: '`private_config`-alternativet är ogiltigt. Det måste vara sökvägen till en YAML-, TOML- eller JSON-fil i repot, till exempel `.sveltia/config.yml`.'
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: Den privata konfigurationsfilen “{$path}” hittades inte. Kontrollera `private_config`-alternativet och att du har åtkomst till repot.
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: Den privata konfigurationsfilen “{$path}” kunde inte tolkas.
     path_outside_root_dir: Sökvägen “{$path}” leder utanför rotkatalogen, där CMS:et inte kan lista filer.
     oauth_implicit_flow: Den konfigurerade autentiseringsmetoden (implicit flow) stöds inte i Sveltia CMS. Använd en annan <a>autentiseringsmetod</a> istället.
     github_pkce_unsupported: PKCE-auktorisering stöds ännu inte på grund av GitHubs begränsningar. Använd en annan <a>autentiseringsmetod</a> istället.
@@ -2381,6 +3049,14 @@ config:
     invalid_url_option: '`{$option}`-alternativet är inställt på `{$url}`, men det måste vara en absolut URL som börjar med `https://` eller `http://`.'
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: '`stages`-alternativet för `publish_mode` måste börja med `draft` och lista stegen i ordningen `draft`, `pending_review`, `pending_publish`, utan upprepningar.'
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: '`ai_providers`-alternativet för leverantören “{$provider}” har URL:en `{$url}`, men det måste vara en absolut URL som börjar med `https://` eller `http://`.'
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: Modellen “{$model}” hos leverantören “{$provider}” i `ai_providers`-alternativet saknar slutpunkt. Lägg till `url`-alternativet för modellen eller leverantören.
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: En `customendpoint`-leverantör i `ai_providers`-alternativet måste ha `name`-alternativet.
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: Fler än en leverantör i `ai_providers`-alternativet heter “{$provider}”. Varje leverantör måste ha ett unikt namn.
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: '`i18n.locales`-alternativet måste innehålla minst ett språk.'
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2429,6 +3105,12 @@ config:
     invalid_filter_no_condition: '`filter`-alternativet måste ha antingen `value`- eller `pattern`-alternativet att matcha poster mot.'
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: '`{$option}`-alternativet hänvisar till `{$name}`, men inget sådant fält är definierat.'
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: Fältuppsättningen “{$name}” inkluderas, men den är inte definierad i `fieldsets`-alternativet.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'En fältuppsättning kan inte inkludera sig själv, varken direkt eller via en annan: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: Fältuppsättningen “{$fieldset}” kan inte inkluderas i `types`-alternativet, eftersom dess fält `{$name}` inte är ett Object-fält med `fields`-alternativet.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: '`thumbnail`-alternativet hänvisar till `{$name}`, men det måste vara ett Image- eller File-fält, inte ett `{$widget}`-fält.'
     # Don’t localize `inline` or `multiple`
@@ -2477,10 +3159,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: Filnamnet `{$name}` i samlingen är ogiltigt. Det får inte innehålla specialtecken.
     duplicate_collection_file_name: Filnamn i samlingen måste vara unika, men `{$name}` används mer än en gång.
-    # Don’t localize `fields`
-    collection_no_fields: Samlingen måste ha `fields`-alternativet definierat med minst ett fält.
-    # Don’t localize `fields`
-    collection_file_no_fields: Fil i samlingen måste ha `fields`-alternativet definierat med minst ett fält.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: Samlingen måste ha `fields`- eller `field_groups`-alternativet definierat med minst ett fält.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: Samlingsfilen måste ha `fields`- eller `field_groups`-alternativet definierat med minst ett fält.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: '`fields`- och `field_groups`-alternativen kan inte användas tillsammans. `field_groups`-alternativet ignoreras.'
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: Fältgruppen {$count} måste ha `name`-alternativet definierat som en icke-tom sträng.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: Fältgruppsnamnet `{$name}` är ogiltigt. Det får inte innehålla specialtecken.
+    duplicate_field_group_name: Fältgruppsnamn måste vara unika, men `{$name}` används mer än en gång.
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: Samlingen måste ha `i18n`-alternativet definierat om `locale`-platshållaren används i `folder`-sökvägen.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2511,6 +3200,14 @@ config:
     invalid_timezone: 'Ogiltig tidszon: {$timeZone}. Det måste vara en giltig IANA-tidszonsidentifierare som `America/New_York` eller `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: Det föråldrade `{$prop}`-alternativet stöds inte i Sveltia CMS. Använd `{$newProp}`-alternativet istället.
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: 'Backend-alternativet `automatic_deployments` togs bort i Sveltia CMS 5.0. Använd `skip_ci`-alternativet i stället. `automatic_deployments: false` motsvarar `skip_ci: true`, och `automatic_deployments: true` motsvarar `skip_ci: false`.'
+    removed_save_all_locales: 'i18n-alternativet `save_all_locales` togs bort i Sveltia CMS 5.0. Använd `initial_locales`-alternativet i stället. `save_all_locales: false` motsvarar `initial_locales: all`.'
+    removed_omit_default_locale_from_filename: i18n-alternativet `omit_default_locale_from_filename` togs bort i Sveltia CMS 5.0. Använd `omit_default_locale_from_file_path`-alternativet i stället.
+    removed_multiple_folders_i18n_root: i18n-strukturen `multiple_folders_i18n_root` togs bort i Sveltia CMS 5.0. Använd strukturen `multiple_root_folders` i stället, som har samma filstruktur.
+    removed_slug_editor_tag: "Slugg-malltaggarna `\\{\\{fields._slug\\}\\}` och `\\{\\{fields._slug | localize\\}\\}` togs bort i Sveltia CMS 5.0. Använd slugg-alternativen `editable` och `i18n` i stället. `slug: '\\{\\{fields._slug\\}\\}'` motsvarar `slug: \\{ editable: true \\}`, och `slug: '\\{\\{fields._slug | localize\\}\\}'` motsvarar `slug: \\{ editable: true, i18n: true \\}`."
+    removed_slug_length: Samlingsalternativet `slug_length` togs bort i Sveltia CMS 5.0. Använd `maxlength`-alternativet i de globala `slug`-alternativen i stället.
+    removed_yaml_quote: 'Samlingsalternativet `yaml_quote` togs bort i Sveltia CMS 5.0. Använd `quote`-alternativet i de globala `output.yaml`-alternativen i stället. `yaml_quote: true` motsvarar `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: '`allow_multiple`-alternativet stöds inte i Sveltia CMS. Använd `multiple`-alternativet istället, som har standard-värdet `false`.'
     # Don’t localize `field`, `fields`, and `types`
@@ -2581,6 +3278,20 @@ config:
     number_field_default_not_number: Number-fältets `default`-alternativ är inställt på `{$value}`, men det måste vara ett tal eftersom `value_type`-alternativet är `{$valueType}`.
     # Don’t localize `fields` and `types`
     object_field_no_subfields: Objekt-fältets `fields`- eller `types`-alternativ måste ha minst ett objekt.
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: '`{$option}`-alternativet har ett objekt med namnet `{$name}`, som inte är en bildegenskap. Lägg till `property`-alternativet för objektet för att ange vilken egenskap det innehåller.'
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: '`{$option}`-alternativet får inte ha egenskapen `{$name}` mer än en gång.'
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: '`{$option}`-alternativet måste innehålla egenskapen `src`.'
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: '`fields`-alternativet har ett objekt med namnet `{$name}`, som inte är en SEO-egenskap. Lägg till `property`-alternativet för objektet för att ange vilken egenskap det innehåller, eller `widget`-alternativet för att göra det till ett vanligt fält.'
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: '`fields`-alternativet får inte ha egenskapen `{$name}` mer än en gång.'
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: '`length`-alternativet för egenskapen `{$name}` måste vara en lista med det minsta och största antalet tecken, till exempel `[50, 60]`.'
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: '`use_ai`-alternativet är inte tillgängligt för egenskapen `{$name}`. Använd det med `title` eller `description`.'
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Den refererade `{$collection}`-samlingen är ogiltig eller inte definierad.
     relation_field_invalid_collection_file: Den refererade `{$file}`-filen är ogiltig eller inte definierad.
@@ -2632,14 +3343,30 @@ config:
     oauth_no_app_id: OAuth-applikations-ID är inte definierad. Användare måste tillhandahålla en åtkomsttoken för att logga in.
     # Don’t localize `prefix`
     site_library_prefix_template: '`prefix`-alternativet för ett mediebibliotek innehåller malltaggar, som bara stöds på fältnivå, eftersom det inte finns någon post att fylla i dem med på toppnivå.'
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: '`folders`-alternativet för standardmediebiblioteket är en tom lista, så ingen mapp i repot erbjuds. Ställ i stället in `default` på `false` för att stänga av lagringen i repot.'
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: '`folders`-alternativet för standardmediebiblioteket innehåller en okänd mapp `{$key}`. Den måste vara `field`, `entry`, `file`, `collection`, `global` eller `assets:` följt av namnet på en resurssamling.'
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: '`{$prop}`-alternativet stöds inte i Sveltia CMS. Det kommer att ignoreras.'
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: '`{$option}`-alternativet är inställt på `{$value}`, som inte kan användas, så standardvärdet används i stället.'
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: '`stages`-alternativet för `publish_mode` gäller bara publiceringsläget `editorial_workflow`, så det ignoreras med `{$type}`.'
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: '`apiKey`-alternativet för leverantören “{$provider}” i `ai_providers`-alternativet innehåller en nyckel, som alla som kan läsa konfigurationen kan se. Den ignoreras. Skriv den som en indatavariabel som `$\{input:apiKey\}` och ange nyckeln i AI-inställningarna i stället.'
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: Leverantören “{$provider}” i `ai_providers`-alternativet har inga `models`, så den ignoreras.
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: Alternativen `url`, `apiType`, `reasoningEffortFormat` och `requestHeaders` för den inbyggda leverantören `{$vendor}` och dess modeller i `ai_providers`-alternativet ignoreras, så dess begäranden går till leverantörens eget API. Använd en `customendpoint`-leverantör för en annan slutpunkt, till exempel en proxy.
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: Den här inline-komponentens `pattern` har flaggan `m` eller `s` eller matchar radbrytningar, men en inline-komponent matchas bara inom ett stycke.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Objektet `{$name}` i `{$option}`-alternativet ignoreras, eftersom ett fält med `multiline: false` bara kan innehålla inline-innehåll.'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: '`use_ai`-alternativet är inte tillgängligt för egenskapen `{$name}`. Använd det med `alt`, `description` eller `focus`.'
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: Alternativen `linked_images` och `captioned_images` ignoreras, eftersom `image_fields`-alternativet är angivet. Lägg till `link` och `caption` i det i stället.
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: Både `picker_utc` och nyare tidszonsalternativ (`input_timezone` eller `output_utc`) är inställda. De nya alternativen har företräde. Överväg att ta bort `picker_utc` från din konfiguration.
     # Don’t localize `localize_format` and `format`
@@ -2683,9 +3410,156 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 'Se kompatibilitetsanteckningarna för detaljer: {$link}'
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 'Se migreringsguiden för mer information: {$link}'
 
   # Console tip shown after config load
   schema_tip: För en bättre utvecklarupplevelse kan du validera din konfigurationsfil mot JSON-schemat för Sveltia CMS. Se {$link} för detaljer.
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: Konfigurationen kan inte redigeras här, eftersom en del av den anges med metoden `CMS.init()`.
+    multiple_files: Konfigurationen kan inte redigeras här, eftersom den läses in från mer än en fil.
+    private_config: Konfigurationen kan inte redigeras här, eftersom en del av den finns i en privat konfigurationsfil.
+    no_file_access: Konfigurationen kan inte redigeras med den här backenden.
+    read_only: Du kan inte redigera konfigurationen, eftersom du inte kan göra ändringar i repot.
+  # Finding the configuration file in the repository
+  locating: Letar efter konfigurationsfilen i repot…
+  # {$url} is the URL the configuration file is served at
+  not_found: Konfigurationsfilen som levereras på {$url} hittades inte i repot. Ange dess sökväg för att redigera den.
+  # {$path} is the path entered by the user
+  path_not_found: Det finns ingen fil på {$path}.
+  file_path: Filsökväg
+  open_file: Öppna
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: “{$path}” använder YAML-alias, som inte kan behållas när filen sparas här. Redigera filen i en textredigerare i stället.
+  invalid: “{$path}” kan inte läsas som en konfigurationsfil. Rätta först filen i en textredigerare.
+  load_failed: Det gick inte att öppna “{$path}”. Kontrollera din anslutning och försök igen.
+  mismatch_git: “{$path}” skiljer sig från konfigurationen som webbplatsen levererar, kanske för att en ändring inte har distribuerats ännu. Ändringarna du gör här sparas ovanpå versionen i repot.
+  mismatch_local: “{$path}” skiljer sig från konfigurationen som webbplatsen levererar. Kontrollera att det är rätt fil innan du redigerar den.
+  editing_file: Redigerar “{$path}”
+  # Tabs of the editor
+  global_settings: Globala inställningar
+  collections: Samlingar
+  singletons: Singlar
+  # Backend tab
+  backend: Backend
+  backend_warning: De här alternativen talar om för CMS:et vilket repo som ska användas och hur man loggar in. Ett misstag kan hindra alla från att logga in eller skicka deras inloggning till en annan webbplats, så ändra dem bara om du vet vad de gör. Med en Git-backend används en konfiguration med ändrade backend-alternativ först när webbplatsen levererar den, tillsammans med alla andra ändringar som sparats med den.
+  edit_backend: Redigera backend-alternativ
+  edit_backend_confirm: Om du ändrar backend-alternativen kan alla, inklusive du själv, hindras från att logga in i CMS:et. Vill du redigera dem ändå?
+  # Kinds of items in the collection lists
+  entry_collection: Postsamling
+  file_collection: Filsamling
+  singleton: Singel
+  divider: Avdelare
+  # Label of a collection list item without a name
+  unnamed: Namnlös
+  add_item: Lägg till
+  # Choice that leaves an option out, so its default applies
+  default: Standard
+  one_per_line: Ett värde per rad
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: Anpassad
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: Text
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: Lista
+  no_options: Det finns inget att redigera här.
+  no_schema: Alternativen kan inte redigeras, eftersom den här versionen av CMS:et inte innehåller konfigurationsschemat.
+  # Tabs of a collection or singleton
+  settings: Inställningar
+  fields: Fält
+  files: Filer
+  add_file: Lägg till fil
+  # Field tree
+  add_field: Lägg till fält
+  add_subfield: Lägg till underfält
+  # A variable type of a List or Object field
+  add_type: Lägg till variabeltyp
+  field_type: Fälttyp
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: Dokumentation för fälttypen “{$type}”
+  no_fields: Det finns inga fält.
+  # Field groups, shown as tabs in the entry editor
+  field_group: Fältgrupp
+  add_field_group: Lägg till fältgrupp
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: Gruppera fält
+  # Button submitting the dialog of the action above
+  group: Gruppera
+  ungroup_fields: Lös upp fältgrupper
+  ungroup_fields_confirm: Vill du flytta ut fälten ur sina grupper? Grupperna och deras alternativ tas bort.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: Vill du radera “{$name}” och dess fält? Värden som angetts i dem behålls i innehållsfilerna.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: Fältuppsättning
+  fieldset_description: Fälten i den här fältuppsättningen definieras på fliken Fältuppsättningar. Ändringar i dem gäller överallt där fältuppsättningen inkluderas.
+  fieldset_missing: Den här fältuppsättningen är inte definierad.
+  edit_fieldset: Redigera fältuppsättning
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: Välj det här objektet i fältlistan för att redigera det.
+  # Fieldsets tab
+  fieldsets: Fältuppsättningar
+  fieldsets_description: En fältuppsättning är en uppsättning fält som kan inkluderas i valfri samling eller fil, eller i ett List-, Object- eller SEO-fält.
+  no_fieldsets: Det finns inga fältuppsättningar.
+  add_fieldset: Lägg till fältuppsättning
+  rename_fieldset: Byt namn på fältuppsättning
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: Vill du radera “{$name}”?
+  delete_used_fieldset_confirm: Vill du radera “{$name}”? Dess fält kopieras till de ställen där den inkluderas.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: Vad ska läggas till
+  new_field: Nytt fält
+  new_type: Ny variabeltyp
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: Extrahera till fältuppsättning
+  extract: Extrahera
+  fields_to_extract: Fält att extrahera
+  fields_to_extract_error: Välj minst ett fält.
+  # {$name} is the collection or singleton name
+  delete_confirm: Vill du radera “{$name}”? Dess innehållsfiler behålls i repot.
+  delete_divider_confirm: Vill du radera den här avdelaren?
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: Vill du radera “{$name}”? Värden som angetts i fältet behålls i innehållsfilerna.
+  # {$name} is the file label or name
+  delete_file_confirm: Vill du radera “{$name}”? Dess innehållsfil behålls i repot.
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: Lägg till postsamling
+    file: Lägg till filsamling
+    singleton: Lägg till singel
+    collection_file: Lägg till fil
+  name: Namn
+  label: Etikett
+  folder: Mapp
+  file: Fil
+  name_error:
+    empty: Ange ett namn.
+    invalid: Använd endast bokstäver, siffror, bindestreck och understreck.
+    invalid_field: Använd inte mellanslag, punkter, asterisker, kolon eller vinkelparenteser.
+    taken: Det här namnet används redan.
+  path_error: Ange en sökväg relativt projektets rotkatalog.
+  # Saving
+  errors: Konfigurationen kan inte sparas eftersom den innehåller fel.
+  comments_warning: “{$path}” har kommentarer, som går förlorade när filen sparas. Vill du spara ändå?
+  saving: Sparar konfigurationen…
+  conflict: Konfigurationsfilen har ändrats i repot sedan du öppnade den. Ladda om CMS:et för att redigera den senaste versionen.
+  save_failed: Det gick inte att spara konfigurationen.
+  discard_confirm: Vill du förkasta ändringarna i konfigurationen?
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: Ändringarna som du gjorde tidigare men inte har sparat har återställts.
+  # Infobars shown after saving to a Git repository
+  pending: Ändringarna du gjorde i CMS-konfigurationen används i den här webbläsaren tills de har distribuerats till webbplatsen.
+  discarded: CMS-konfigurationen ändrades på annat håll innan dina ändringar distribuerades, så dina ändringar används inte längre.
+  failed: Ändringarna du gjorde i CMS-konfigurationen innehåller fel, så de används inte längre. Rätta konfigurationsfilen i repot.
+  waiting: Ändringarna du gjorde i CMS-konfigurationen omfattar backend-alternativen, så de används först när de har distribuerats till webbplatsen.
 
 # ==============================================================================
 # Local Workflow
@@ -2983,6 +3857,16 @@ prefs:
         switch_label: Stäng redigeraren efter att ha sparat ett utkast
       close_with_escape:
         switch_label: Stäng redigeraren med Escape-tangenten
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: Standardmodell för SEO
+      hint: AI-modellen som skriver titel och beskrivning för ett SEO-fält utifrån postens titel och brödtext när du klickar på en Generera-knapp.
+      select_model: Välj modell
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Registrera dig för <a {$homeHref}>{$service}</a> och ange <a {$apiKeyHref}>din API-nyckel</a> här för att generera titel och beskrivning för ett SEO-fält.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Ange din API-nyckel för {$service} här för att generera titel och beskrivning för ett SEO-fält.
 
   # Internationalization panel
   i18n:
@@ -3000,10 +3884,24 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Registrera dig för <a {$homeHref}>{$service}</a> och ange <a {$apiKeyHref}>din API-nyckel</a> här för att möjliggöra snabb översättning av textinmatningsfält.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Ange din API-nyckel för {$service} här för att möjliggöra snabb översättning av textinmatningsfält.
+      # {$service} is the AI service name
+      no_api_key: '{$service} kräver ingen API-nyckel.'
 
-  # Media panel
-  media:
-    title: Media
+  # Assets panel
+  assets:
+    title: Resurser
+    # Picker of the AI model used for images
+    vision:
+      title: Standardmodell för bilder
+      hint: AI-modellen som skriver alternativ text och beskrivningar, föreslår taggar och hittar fokuspunkten i en bild när du klickar på en Generera-knapp.
+      select_model: Välj modell
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Registrera dig för <a {$homeHref}>{$service}</a> och ange <a {$apiKeyHref}>din API-nyckel</a> här för att generera text, taggar och fokuspunkter från dina bilder.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Ange din API-nyckel för {$service} här för att generera text, taggar och fokuspunkter från dina bilder.
     stock_photos:
       api_keys:
         title: API-nycklar för stockfototjänster

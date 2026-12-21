@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { revealFieldGroup } from '$lib/services/contents/editor/field-groups.svelte';
 import { getField } from '$lib/services/contents/entry/fields';
 
 import {
@@ -82,6 +83,9 @@ const flush = async () => {
 
 vi.mock('$lib/services/contents/entry/fields', () => ({
   getField: vi.fn(),
+}));
+vi.mock('$lib/services/contents/editor/field-groups.svelte', () => ({
+  revealFieldGroup: vi.fn(),
 }));
 
 describe('highlightEditorField', () => {
@@ -259,6 +263,28 @@ describe('findEditorField', () => {
     expect(spy.mock.contexts[0]).toBe(description);
   });
 
+  it('scrolls to the last field of the field group shown, not of a hidden one', async () => {
+    const panel = document.createElement('div');
+    const author = document.createElement('div');
+    const title = addField('title');
+
+    panel.setAttribute('role', 'tabpanel');
+    panel.hidden = true;
+    author.className = 'field';
+    author.dataset.keyPath = 'author';
+    panel.append(author);
+    pane.append(panel);
+
+    const spy = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {
+      addField('body');
+    });
+
+    await expect(
+      findEditorField({ locale: 'en', keyPath: 'body', interval: 0 }),
+    ).resolves.not.toBeNull();
+    expect(spy.mock.contexts[0]).toBe(title);
+  });
+
   it('returns `null` if no parent is rendered', async () => {
     const spy = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
 
@@ -343,6 +369,8 @@ describe('revealEditorField', () => {
 
     await revealEditorField({ draft, locale: 'en', keyPath: 'items.0.title' });
 
+    // The field group is selected first, so the field is rendered
+    expect(revealFieldGroup).toHaveBeenCalledWith(draft, 'items.0.title');
     expect(getField).toHaveBeenCalledWith(
       expect.objectContaining({ collectionName: 'posts', valueMap: draft.currentValues.en }),
     );

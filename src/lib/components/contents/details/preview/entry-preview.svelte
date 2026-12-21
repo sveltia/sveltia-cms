@@ -7,6 +7,7 @@
   import { immutableLoaded, loadImmutable } from '$lib/services/api/immutable';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { getValueMapSnapshots } from '$lib/services/contents/draft/value-map.svelte';
+  import { getSelectedGroupFields } from '$lib/services/contents/editor/field-groups.svelte';
   import { getPreviewTemplate } from '$lib/services/contents/editor/preview-frame';
   import { getPreviewStyleURLs } from '$lib/services/contents/editor/preview-styles';
   import { preparePreviewTemplateProps } from '$lib/services/contents/editor/preview-templates';
@@ -27,11 +28,11 @@
   /** @type {Props} */
   let { locale, onFrameLoad } = $props();
 
-  const {
-    collectionName,
-    fileName,
-    fields = [],
-  } = $derived(/** @type {EntryDraft} */ (entryDraft.current ?? {}));
+  const { collectionName, fileName } = $derived(
+    /** @type {EntryDraft} */ (entryDraft.current ?? {}),
+  );
+  // The preview follows the field group selected in the editor
+  const shownFields = $derived(getSelectedGroupFields(entryDraft.current));
   const styleURLs = $derived(getPreviewStyleURLs({ collectionName, fileName }));
   const reactComponent = $derived(getPreviewTemplate({ collectionName, fileName }));
   // The template receives Immutable Maps, so the props can only be built once the library is loaded
@@ -63,7 +64,7 @@
 </script>
 
 {#snippet children()}
-  {#each fields as fieldConfig (fieldConfig.name)}
+  {#each shownFields as fieldConfig (fieldConfig.name)}
     <!-- Mark the field outside its observer, so that focusing it in the Edit Pane can scroll the
       preview to it even before it’s rendered -->
     <div role="none" data-lazy-key-path={fieldConfig.name}>

@@ -314,7 +314,7 @@ describe('resolveAssetsRoute()', () => {
     vi.mocked(isSearchRoute).mockReturnValue(true);
 
     expect(resolveAssetsRoute()).toEqual({ ...initial, isSearchPage: true });
-    expect(isSearchRoute).toHaveBeenCalledWith('/search/a');
+    expect(isSearchRoute).toHaveBeenCalledWith('/search/a', {});
   });
 
   describe('external locations', () => {

@@ -17,6 +17,7 @@ import {
   fetchBlob,
   fetchDirSHA,
   fetchFiles,
+  fetchFilesAtCommit,
   fetchFileText,
 } from '$lib/services/backends/git/gitea/files';
 import {
@@ -126,6 +127,7 @@ const gitea = {
   fetchDirSHA,
   commitChanges,
   fetchFileCommits,
+  fetchFilesAtCommit,
   fetchBranchHeadSHA,
   fetchDeployments,
   workflow,

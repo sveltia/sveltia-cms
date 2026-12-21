@@ -4,6 +4,7 @@ import { escapeRegExp } from '@sveltia/utils/string';
 
 import { version } from '$lib/services/app';
 import { cmsConfigVersion } from '$lib/services/config';
+import { getEntryFields } from '$lib/services/contents/collection/entries/field-holder';
 import {
   getIndexFile,
   isCollectionIndexFilePath,
@@ -11,6 +12,7 @@ import {
 import { resolveCollectionAndFile } from '$lib/services/contents/collection/files';
 import { getNestedIndexFileName } from '$lib/services/contents/collection/nested';
 import { hasRootField } from '$lib/services/contents/entry/fields';
+import { convertImageValues } from '$lib/services/contents/fields/image/convert';
 import { convertMapLists, getMapKeyField } from '$lib/services/contents/fields/list/map';
 import { mayHaveUnsafeInteger } from '$lib/services/contents/file/integers';
 import { hasCustomParser, parseEntryFile } from '$lib/services/contents/file/parse';
@@ -160,9 +162,11 @@ const cacheParsedContent = ({ parsedFileMap, path, key, content }) => {
  * @param {Error[]} errors List of parse errors.
  * @param {ParsedFileMap} [parsedFileMap] Map to add the content parsed from the file to, so it can
  * be cached. A file whose content comes from the cache isn’t added.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.detached] See {@link parseEntryFile}.
  * @returns {Promise<RawEntryContent | undefined>} Parsed content or undefined if parsing failed.
  */
-export const parseFileContent = async (file, errors, parsedFileMap) => {
+export const parseFileContent = async (file, errors, parsedFileMap, { detached = false } = {}) => {
   const { path, parsed } = file;
   const key = getParsedContentKey();
   const customParser = hasCustomParser(file);
@@ -184,7 +188,7 @@ export const parseFileContent = async (file, errors, parsedFileMap) => {
       throw new Error(`${path} could not be read.`);
     }
 
-    const content = await parseEntryFile(file);
+    const content = await parseEntryFile(file, { detached });
 
     if (hasCircularReference(content)) {
       throw new Error(`${path} could not be parsed, as it contains a circular reference.`);
@@ -305,7 +309,8 @@ const transformRootContent = (rawContent, fields, i18nSingleFile) => {
 
 /**
  * Transform raw content to handle special cases like root List and root KeyValue fields, as well
- * as List fields stored as a map, which become list items like those of any other List field.
+ * as List fields stored as a map, which become list items like those of any other List field, and
+ * images stored as a string for a field that now holds an object.
  * @param {RawEntryContent} rawContent Raw content from the file.
  * @param {Field[]} fields Collection fields.
  * @param {boolean} i18nSingleFile Whether i18n single file structure is used.
@@ -318,14 +323,22 @@ export const transformRawContent = (rawContent, fields, i18nSingleFile) => {
     return undefined;
   }
 
+  /**
+   * Convert the values of a locale.
+   * @param {RawEntryContent} localizedContent Content.
+   * @returns {RawEntryContent} Converted content.
+   */
+  const convert = (localizedContent) =>
+    convertImageValues(convertMapLists(localizedContent, fields, true), fields);
+
   if (!i18nSingleFile) {
-    return convertMapLists(content, fields, true);
+    return convert(content);
   }
 
   return Object.fromEntries(
     Object.entries(content).map(([locale, localizedContent]) => [
       locale,
-      convertMapLists(localizedContent, fields, true),
+      convert(localizedContent),
     ]),
   );
 };
@@ -610,18 +623,27 @@ export const createArrayItemEntry = ({ collection, item, index, path, meta = {} 
  * @param {any} args.rawContent Parsed file content.
  * @param {Entry[]} args.entries List of prepared entries.
  * @param {Error[]} args.errors List of parse errors.
+ * @param {boolean} [args.detached] See {@link prepareEntries}.
  */
-export const prepareArrayFileEntries = ({ collection, file, rawContent, entries, errors }) => {
+export const prepareArrayFileEntries = ({
+  collection,
+  file,
+  rawContent,
+  entries,
+  errors,
+  detached = false,
+}) => {
   const { path, meta = {} } = file;
 
+  if (!detached) {
+    arrayFileItems.set(path, Array.isArray(rawContent) ? rawContent : null);
+  }
+
   if (!Array.isArray(rawContent)) {
-    arrayFileItems.set(path, null);
     errors.push(new Error(`${path} could not be parsed, as it doesn’t contain an array.`));
 
     return;
   }
-
-  arrayFileItems.set(path, rawContent);
 
   rawContent.forEach((item, index) => {
     const entry = createArrayItemEntry({ collection, item, index, path, meta });
@@ -642,9 +664,17 @@ export const prepareArrayFileEntries = ({ collection, file, rawContent, entries,
  * @param {Error[]} args.errors List of parse errors.
  * @param {ParsedFileMap} [args.parsedFileMap] Map to add the content parsed from the file to. See
  * {@link parseFileContent}.
+ * @param {boolean} [args.detached] See {@link prepareEntries}.
  */
-export const prepareEntry = async ({ file, entries, entryMap, errors, parsedFileMap }) => {
-  const rawContent = await parseFileContent(file, errors, parsedFileMap);
+export const prepareEntry = async ({
+  file,
+  entries,
+  entryMap,
+  errors,
+  parsedFileMap,
+  detached = false,
+}) => {
+  const rawContent = await parseFileContent(file, errors, parsedFileMap, { detached });
 
   const {
     path,
@@ -660,7 +690,7 @@ export const prepareEntry = async ({ file, entries, entryMap, errors, parsedFile
 
   if (!rawContent) {
     // Make sure the array file is not overwritten
-    if (isArrayFile) {
+    if (isArrayFile && !detached) {
       arrayFileItems.set(path, null);
     }
 
@@ -672,13 +702,12 @@ export const prepareEntry = async ({ file, entries, entryMap, errors, parsedFile
   }
 
   if (isArrayFile) {
-    prepareArrayFileEntries({ collection, file, rawContent, entries, errors });
+    prepareArrayFileEntries({ collection, file, rawContent, entries, errors, detached });
 
     return;
   }
 
   const {
-    fields: regularFields = [],
     _file: { fullPathRegEx, subPath: subPathTemplate, extension },
     _i18n: {
       i18nEnabled,
@@ -691,11 +720,11 @@ export const prepareEntry = async ({ file, entries, entryMap, errors, parsedFile
 
   // The special index file has fields of its own, which its draft is created and saved with, so its
   // content has to be read with them too, e.g. to convert a List field stored as a map
-  const fields =
-    (!collectionFile &&
-      isCollectionIndexFilePath(collection, path) &&
-      getIndexFile(collection)?.fields) ||
-    regularFields;
+  const fields = getEntryFields({
+    collection,
+    collectionFile,
+    isIndexFile: !collectionFile && isCollectionIndexFilePath(collection, path),
+  });
 
   // Normalize `single_file_default_root` content into the standard locale-keyed format so that the
   // rest of the processing pipeline can treat it identically to `single_file`.
@@ -784,9 +813,12 @@ export const prepareEntry = async ({ file, entries, entryMap, errors, parsedFile
  * @param {object} [options] Options.
  * @param {ParsedFileMap} [options.parsedFileMap] Map to add the content parsed from each file to,
  * so it can be cached. See {@link parseFileContent}.
+ * @param {boolean} [options.detached] Whether the files aren’t the ones in the repository now, e.g.
+ * an earlier revision of them. What a save takes from the files as they were last parsed, such as
+ * {@link arrayFileItems} and the file states, is then left alone.
  * @returns {Promise<{ entries: Entry[], errors: Error[] }>} Entry list and error list.
  */
-export const prepareEntries = async (entryFiles, { parsedFileMap } = {}) => {
+export const prepareEntries = async (entryFiles, { parsedFileMap, detached = false } = {}) => {
   /** @type {Entry[]} */
   const entries = [];
   /** @type {Map<string, Entry>} */
@@ -800,7 +832,7 @@ export const prepareEntries = async (entryFiles, { parsedFileMap } = {}) => {
     // A file that can’t be processed is reported like a parse error, rather than stopping the whole
     // list from loading
     try {
-      await prepareEntry({ file, entries, entryMap, errors, parsedFileMap });
+      await prepareEntry({ file, entries, entryMap, errors, parsedFileMap, detached });
     } catch (/** @type {any} */ ex) {
       // eslint-disable-next-line no-console
       console.error(ex);

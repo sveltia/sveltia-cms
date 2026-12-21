@@ -16,15 +16,18 @@ export const assetUpdatesToast = createDeepState({ ...UPDATE_TOAST_DEFAULT_STATE
 /**
  * State of the toasts reporting an asset commit under way and one that has failed, set by
  * `runAssetCommit()`. `pending` counts the commits under way; while any are, the `progress`
- * message of the latest one still running is shown. `failed` shows the `failure` message. The
- * messages are kept once the toasts are hidden, so they don’t go blank while fading out.
- * @type {{ current: { pending: number, progress: string, failed: boolean, failure: string } }}
+ * message of the latest one still running is shown. `failed` shows the `failure` message, followed
+ * by the `reason` if the server couldn’t be reached. The messages are kept once the toasts are
+ * hidden, so they don’t go blank while fading out.
+ * @type {{ current: { pending: number, progress: string, failed: boolean, failure: string,
+ * reason: string | undefined } }}
  */
 export const assetCommitToast = createDeepState({
   pending: 0,
   progress: '',
   failed: false,
   failure: '',
+  reason: undefined,
 });
 
 /**

@@ -8,6 +8,7 @@ import {
   customPreviewTemplateRegistry,
 } from '$lib/services/api/registries';
 import { getCollection } from '$lib/services/contents/collection';
+import { selectFieldGroup } from '$lib/services/contents/editor/field-groups.svelte';
 import { entryEditorSettings } from '$lib/services/contents/editor/settings';
 import { createRawState } from '$lib/services/utils/state.svelte';
 import { createMockEntry, initTestConfig } from '$lib/test/config';
@@ -48,16 +49,20 @@ const i18n = {
  * Render the pane.
  * @param {any} pane Pane state.
  * @param {Record<string, any>} [draftProps] Draft properties to override.
+ * @param {(draft: any) => void} [prepare] Function to change the draft before it’s rendered, e.g.
+ * its collection, which isn’t reactive.
  * @returns {Promise<{ draft: any, container: HTMLElement, props: any, thisPane: any }>} Draft,
  * container, props and pane state.
  */
-const renderPane = async (pane, draftProps = {}) => {
+const renderPane = async (pane, draftProps = {}, prepare = undefined) => {
   const draft = createMockDraft({
     fields,
     i18n,
     values: { en: { title: 'Hello' }, fr: { title: 'Bonjour' } },
     draft: draftProps,
   });
+
+  prepare?.(draft);
 
   const thisPane = createRawState(pane);
 
@@ -230,6 +235,52 @@ describe('PaneBody', () => {
     );
 
     expect(container.querySelector('#pane-1-body')?.children).toHaveLength(0);
+  });
+
+  test('shows another field group from its top', async () => {
+    const { draft, props } = await renderPane(
+      { mode: 'edit', locale: 'en' },
+      {
+        fields: [
+          { name: 'title', label: 'Title', widget: 'string', _fieldGroup: 'content' },
+          { name: 'summary', label: 'Summary', widget: 'string', _fieldGroup: 'meta' },
+        ],
+      },
+      (entryDraft) => {
+        entryDraft.collection._fieldGroups = [
+          { name: 'content', label: 'Content', hidden: false, readonly: false },
+          { name: 'meta', label: 'Metadata', hidden: false, readonly: false },
+        ];
+      },
+    );
+
+    await expect.element(page.getByRole('tab', { name: 'Content' })).toBeVisible();
+
+    const area = /** @type {HTMLElement} */ (props.thisPaneContentArea);
+
+    area.style.height = '100px';
+    area.insertAdjacentHTML('beforeend', '<div style="height: 1000px"></div>');
+    area.scrollTop = 300;
+    // Only a change of the group scrolls the pane
+    await tick();
+    expect(area.scrollTop).toBe(300);
+
+    selectFieldGroup(draft, 'meta');
+    await tick();
+    expect(area.scrollTop).toBe(0);
+
+    // A preview with custom styles scrolls in its own frame, which the sync tracks instead
+    const frameRoot = createThatPane();
+
+    try {
+      frameRoot.scrollTop = 300;
+      props.thisPaneContentArea = frameRoot;
+      selectFieldGroup(draft, 'content');
+      await tick();
+      expect(frameRoot.scrollTop).toBe(0);
+    } finally {
+      frameRoot.remove();
+    }
   });
 
   test('syncs the scroll position with the other pane', async () => {

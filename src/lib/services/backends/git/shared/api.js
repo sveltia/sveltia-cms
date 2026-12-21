@@ -1,9 +1,15 @@
 import { _ } from '@sveltia/i18n';
 import { LocalStorage } from '@sveltia/utils/storage';
 
+import { TokenRefreshRefusedError } from '$lib/services/backends/git/shared/token-refresh-error';
 import { user } from '$lib/services/user/account.svelte';
 import { USER_STORAGE_KEY } from '$lib/services/user/constants';
-import { isSecureURL, sendRequest } from '$lib/services/utils/networking';
+import {
+  fetchWithNetworkError,
+  isSecureURL,
+  NetworkError,
+  sendRequest,
+} from '$lib/services/utils/networking';
 import { isNonEmptyString } from '$lib/services/utils/string';
 
 /**
@@ -43,27 +49,24 @@ export const graphqlVars = {};
  * @param {Record<string, string>} body Request parameters, including the `grant_type`.
  * @param {object} [options] Options.
  * @param {boolean} [options.includeCredentials] Whether to send cookies with the request.
- * @returns {Promise<Response | undefined>} Response, or `undefined` if the URL isn’t secure or the
- * request couldn’t be sent at all.
+ * @returns {Promise<Response | undefined>} Response, or `undefined` if the URL isn’t secure, in
+ * which case nothing is sent.
+ * @throws {NetworkError} When the request got no answer.
  */
 export const requestAccessToken = async (tokenURL, body, { includeCredentials = false } = {}) => {
   if (!isSecureURL(tokenURL)) {
     return undefined;
   }
 
-  try {
-    return await fetch(tokenURL, {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-      ...(includeCredentials && { credentials: 'include' }),
-    });
-  } catch {
-    return undefined;
-  }
+  return fetchWithNetworkError(tokenURL, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+    ...(includeCredentials && { credentials: 'include' }),
+  });
 };
 
 /**
@@ -87,10 +90,17 @@ const requestTokenRefresh = async ({ clientId, tokenURL, refreshToken }) => {
     tokenURL,
     { grant_type: 'refresh_token', client_id: clientId, refresh_token: refreshToken },
     { includeCredentials: apiConfig.includeCredentials },
-  );
+  ).catch((cause) => {
+    // No answer says nothing about the refresh token, so it’s told apart from a refusal
+    throw new NetworkError(_('sign_in_error.TOKEN_REFRESH_FAILED'), { cause });
+  });
 
   if (!response?.ok) {
-    throw new Error(_('sign_in_error.TOKEN_REFRESH_FAILED'));
+    const { status = 0 } = response ?? {};
+
+    throw status >= 400 && status < 500 && status !== 429
+      ? new TokenRefreshRefusedError()
+      : new Error(_('sign_in_error.TOKEN_REFRESH_FAILED'));
   }
 
   /** @type {Record<string, any> | undefined} */
@@ -105,7 +115,9 @@ const requestTokenRefresh = async ({ clientId, tokenURL, refreshToken }) => {
   // Some services, e.g. GitHub, report a failed refresh with `200 OK` and an `error` property, so
   // the session mustn’t be overwritten unless a new access token came back
   if (!isNonEmptyString(result?.access_token)) {
-    throw new Error(_('sign_in_error.TOKEN_REFRESH_FAILED'));
+    throw result?.error
+      ? new TokenRefreshRefusedError()
+      : new Error(_('sign_in_error.TOKEN_REFRESH_FAILED'));
   }
 
   const token = /** @type {string} */ (result?.access_token);

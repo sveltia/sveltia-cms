@@ -7,8 +7,10 @@
 <script>
   import { TextArea, TextInput } from '@sveltia/ui';
 
+  import LengthMeter from '$lib/components/contents/details/fields/seo/length-meter.svelte';
   import CharacterCounter from '$lib/components/contents/details/fields/string/character-counter.svelte';
   import { setExtraHint } from '$lib/services/contents/editor/extra-hint.svelte';
+  import { getSeoProperty } from '$lib/services/contents/fields/seo/properties';
   import {
     getStringFieldValue,
     getStringInputValue,
@@ -75,7 +77,8 @@
         : getStringFieldValue({ inputValue: input, fieldConfig: stringFieldConfig }),
   );
 
-  setExtraHint(CharacterCounter);
+  // svelte-ignore state_referenced_locally
+  setExtraHint(getSeoProperty(fieldConfig) ? LengthMeter : CharacterCounter);
 </script>
 
 <!-- The props are written out rather than spread from one object: a spread object recreated when

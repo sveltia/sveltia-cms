@@ -8,7 +8,6 @@
   import { onDestroy } from 'svelte';
 
   import SelectAssetsDialog from '$lib/components/assets/browser/select-assets-dialog.svelte';
-  import ConflictResolutionDialog from '$lib/components/assets/shared/conflict-resolution-dialog.svelte';
   import RejectedFilesAlertDialog from '$lib/components/assets/shared/rejected-files-alert-dialog.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import {
@@ -194,8 +193,6 @@
     {onSelect}
     {onClose}
   />
-
-  <ConflictResolutionDialog />
 
   <RejectedFilesAlertDialog bind:this={rejectedFilesAlert} {maxSize} {accept} />
 {/if}

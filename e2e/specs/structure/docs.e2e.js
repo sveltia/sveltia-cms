@@ -150,7 +150,10 @@ test('moves an entry to another folder', async ({ cms, page }) => {
   await page.getByRole('row', { name: /FAQ/ }).click();
 
   const editor = getEditor(page);
-  const tree = page.locator('dialog:not([inert])').getByRole('tree', { name: 'Parent Folder' });
+
+  const tree = page
+    .locator('dialog.modal:not([inert])')
+    .getByRole('tree', { name: 'Parent Folder' });
 
   await editor.getByRole('button', { name: 'Parent Folder' }).click();
   await expect(tree).toBeVisible();

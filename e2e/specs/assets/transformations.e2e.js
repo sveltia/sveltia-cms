@@ -217,6 +217,36 @@ test('converts an image added to a field to WebP and scales it down', async ({ c
   expect(await cms.readRepoFile('static/uploads/landscape.png')).toBeUndefined();
 });
 
+test.describe('with the `fit` option', () => {
+  test.use({
+    config: {
+      ...MEDIA_CONFIG,
+      media_libraries: {
+        all: { transformations: { raster_image: { width: 320, height: 180, fit: 'cover' } } },
+      },
+    },
+  });
+
+  test('crops every image to the same size', async ({ cms, page }) => {
+    const dialog = await chooseAssets(page, [LANDSCAPE, PORTRAIT, ICON]);
+
+    await dialog.getByRole('button', { name: 'Upload' }).click();
+    await expect(dialog).toBeHidden();
+    await expect
+      .poll(async () => Object.keys(await cms.readRepo()).filter((path) => path.endsWith('.webp')))
+      .toHaveLength(3);
+
+    await Promise.all(
+      ['landscape', 'portrait', 'icon'].map(async (name) => {
+        const saved = await cms.readRepoFile(`static/uploads/${name}.webp`);
+
+        expectWebP(saved);
+        expect(await getImageSize(page, saved)).toEqual({ width: 320, height: 180 });
+      }),
+    );
+  });
+});
+
 test('converts images uploaded to the asset library, without enlarging a small one', async ({
   cms,
   page,

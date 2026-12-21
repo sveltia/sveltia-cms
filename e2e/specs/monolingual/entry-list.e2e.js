@@ -1,6 +1,6 @@
 import { MONOLINGUAL_CONFIG, MONOLINGUAL_FILES } from '../../fixtures/configs/monolingual.js';
 import { expect, test } from '../../fixtures/test.js';
-import { getEntryGroups, getEntryRows } from '../../fixtures/ui.js';
+import { getEntryGroups, getEntryRows, selectSearchTarget } from '../../fixtures/ui.js';
 
 test.use({ config: MONOLINGUAL_CONFIG });
 
@@ -74,6 +74,8 @@ test('groups the entries with a view group', async ({ cms, page }) => {
 test('finds entries across collections with the search box', async ({ page }) => {
   await page.getByRole('searchbox').fill('jane');
   await page.keyboard.press('Enter');
+  // The search starts in the collection being viewed
+  await selectSearchTarget(page, 'All Contents');
 
   const results = page.getByRole('main').getByRole('grid', { name: 'Entries' }).getByRole('row');
 

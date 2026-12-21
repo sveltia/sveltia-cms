@@ -124,6 +124,16 @@ loading_cms_config: Bezig met laden van de CMS-configuratie…
 loading_site_data: Bezig met laden van de sitegegevens…
 loading_site_data_error: Er is een fout opgetreden bij het laden van de sitegegevens.
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: Je bent offline. Controleer je internetverbinding.
+  # The browser is online, but the server didn’t answer
+  unreachable: Er kon geen verbinding worden gemaakt met de server. Controleer je internetverbinding.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: Andere inlogopties
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -249,20 +259,46 @@ additions:
   change_password: Wachtwoord wijzigen
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: Ingelogd als {$name} ({$role})
+  # {$service} is the Git host, e.g. Gitea
+  link_account: '{$service}-account koppelen'
+  link_account_error: Koppelen van {$service}-account mislukt
   current_password: Huidig wachtwoord
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: De gebruikersnaam en het wachtwoord zijn ingevuld via een link. Log alleen in als “{$username}” jouw gebruikersnaam is.
   change_password_description: Je blijft hier ingelogd en wordt op je andere apparaten uitgelogd.
   password_changed: Je wachtwoord is gewijzigd.
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: E-mail me een inloglink
+    title: Inloggen met een link
+    description: Voer je gebruikersnaam of e-mailadres in, dan wordt er een inloglink naar je e-mailadres gestuurd.
+    login: Gebruikersnaam of e-mailadres
+    send: Link versturen
+    # {$login} is the username or email address the user entered
+    sent: Als “{$login}” een account met een e-mailadres heeft, is daar een inloglink naartoe gestuurd. Open de link in deze browser of voer hier binnen 15 minuten de code uit de e-mail in.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: Code uit de e-mail
+    send_again: Opnieuw versturen
+    back: Terug naar inloggen
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: Inloggen met een wachtwoord
+    email: E-mailadres
+    email_description: Voer je e-mailadres in, dan wordt er een inloglink naartoe gestuurd.
+    other_browser: Deze inloglink werkt hier niet. Open de link in de browser waarin je erom hebt gevraagd, of voer daar de code uit de e-mail in. Je kunt ook een nieuwe link aanvragen.
+    code_expired: Deze code werkt niet meer, omdat deze is verlopen, al is gebruikt of te vaak verkeerd is ingevoerd. Vraag een nieuwe link aan.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: Profiel
     profile_description: Je naam is zichtbaar voor andere gebruikers in het CMS, bijvoorbeeld bij itemvergrendelingen en opmerkingen, en in je commits.
     username_description: Je gebruikersnaam kan niet worden gewijzigd.
     email: E-mailadres
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Dit wordt gebruikt in de commits die je maakt, zodat {$service} ze aan je account kan koppelen. Zonder e-mailadres wordt een plaatsvervangend adres gebruikt. Alleen een beheerder kan dit wijzigen.
     change_name: Naam wijzigen
     name_changed: Je naam is gewijzigd.
     password: Wachtwoord
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: Je account logt alleen in met {$service}, dus er is geen wachtwoord om te wijzigen. Een beheerder kan je er een geven door je wachtwoord opnieuw in te stellen.
   setup:
     use_admin_secret: Beheerdersgeheim gebruiken
     title: Sveltia CMS Additions instellen
@@ -282,6 +318,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: Verbonden met de repository “{$repo}” via de GitHub App “{$app}”.
     connect_github: Verbinden met GitHub
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: Verbind deze site met de repository “{$repo}” op {$service} met twee botaccounts die als medewerker alleen toegang hebben tot deze repository. Het ene heeft schrijftoegang, voor redacteuren en beheerders, en het andere leestoegang, voor lezers. Geen van beide kan tweefactorauthenticatie gebruiken.
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: Verbonden met de repository “{$repo}” op {$url} met de botaccounts “{$editor}” en “{$viewer}”.
+    instance_url: Instantie-URL
+    repository: Repository
+    editor_bot: Redacteursbot
+    viewer_bot: Lezersbot
+    bot_username: Gebruikersnaam
+    bot_password: Wachtwoord
+    oauth_title: OAuth-applicatie (optioneel)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: Om mensen met een account op {$service} daarmee te laten inloggen, maak je daar een OAuth-applicatie aan met de redirect-URI {$url} en voer je de client-ID en het secret ervan in.
+    oauth_client_id: Client-ID
+    oauth_client_secret: Client secret
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: Verbinden met {$service}
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: Verbind deze site met het project “{$repo}” op GitLab met twee tokens, elk een projecttoegangstoken of een persoonlijk toegangstoken van een serviceaccount. Het redacteurstoken, voor redacteuren en beheerders, heeft de rol Developer en de scope `api` nodig. Het lezerstoken, voor lezers, heeft de rol Reporter en de scopes `read_api` en `self_rotate` nodig. De service roteert beide tokens zelf.
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: Verbonden met het project “{$repo}” op {$url}.
+    project: Project
+    editor_token: Redacteurstoken
+    viewer_token: Lezerstoken
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: Om mensen met een GitLab-account daarmee te laten inloggen, maak je daar een OAuth-applicatie aan met de scopes `api` en `read_user` en de redirect-URI {$url}, en voer je de applicatie-ID en het secret ervan in.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: Stap {$step} van {$total}
     admin_exists: Er bestaat een beheerdersaccount.
@@ -341,12 +403,20 @@ additions:
     name: Naam
     username_description: Een gebruikersnaam kan niet meer worden gewijzigd nadat de gebruiker is toegevoegd.
     email_optional: E-mailadres (optioneel)
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: Dit wordt gebruikt in de commits die deze persoon maakt, zodat {$service} ze aan diens account kan koppelen. Zonder e-mailadres wordt een plaatsvervangend adres gebruikt.
     role: Rol
     status: Status
     last_sign_in: Laatst ingelogd
     sign_in_column: Inloggen
     methods:
       password: Wachtwoord
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: E-maillink
+      # Shown for a user who has no way to sign in
+      none: Geen
     actions: Acties
     you: (jij)
     never: Nooit
@@ -407,14 +477,73 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Sveltia CMS Additions {$latest} is beschikbaar. Je gebruikt {$current}.
     release_notes: Release notes
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: '{$service}-gebruikersnaam (optioneel)'
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: Met een {$service}-gebruikersnaam logt de gebruiker in met dat {$service}-account in plaats van met een wachtwoord.
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: '{$name} kan alleen met {$service} inloggen, dus de {$service}-gebruikersnaam kan niet worden verwijderd. Stel eerst het wachtwoord opnieuw in, zodat er een wachtwoord is om mee in te loggen.'
+    email_only: Inloggen met een via e-mail verzonden link
+    email_only_description: De gebruiker voert het e-mailadres in op de inlogpagina en ontvangt een link, zonder tijdelijk wachtwoord. Je kunt later nog steeds een wachtwoord geven met Wachtwoord opnieuw instellen.
     adopt: Account overnemen
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: Inloggen met {$service} toestaan
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: Gebruikers loggen in met hun {$service}-account en krijgen een eigen {$service}-token, zodat hun wijzigingen op hun naam worden gecommit. Een beheerder voegt hen eerst toe, met hun {$service}-gebruikersnaam, tenzij een aanmeldregel op hen van toepassing is.
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ Eén gebruiker kan alleen met {$service} inloggen en kan niet meer inloggen zodra dit wordt uitgeschakeld, totdat je het wachtwoord opnieuw instelt. }}
+          *   {{ {$count} gebruikers kunnen alleen met {$service} inloggen en kunnen niet meer inloggen zodra dit wordt uitgeschakeld, totdat je hun wachtwoorden opnieuw instelt. }}
+      email: Inloggen met een via e-mail verzonden link toestaan
+      email_description: Gebruikers voeren hun gebruikersnaam of e-mailadres in en ontvangen een link waarmee ze binnen 15 minuten in dezelfde browser inloggen. De link wordt alleen verzonden naar gebruikers met een e-mailadres, en niet naar gebruikers met een tijdelijk wachtwoord.
+      email_unavailable: Sveltia CMS Additions kan nog geen e-mail verzenden. Voeg op Cloudflare een domein toe aan Email Service en voeg een `send_email`-binding met de naam `EMAIL` toe aan de Worker.
+      email_page_unsaved: Inloglinks leiden alleen naar een CMS-pagina van waaruit de inloginstellingen zijn opgeslagen, één per domein. Sla ze hier op, zodat links naar deze pagina kunnen leiden.
+      email_only_page: Alleen de e-maillink op de inlogpagina tonen
+      email_only_page_description: Voor een site waarop iedereen via e-mail inlogt. De inlogpagina vraagt alleen om een e-mailadres, met daaronder voor beheerders een link naar het wachtwoordformulier.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ Eén gebruiker kan alleen met een via e-mail verzonden link inloggen en kan niet meer inloggen zodra dit wordt uitgeschakeld, totdat je het wachtwoord opnieuw instelt. }}
+          *   {{ {$count} gebruikers kunnen alleen met een via e-mail verzonden link inloggen en kunnen niet meer inloggen zodra dit wordt uitgeschakeld, totdat je hun wachtwoorden opnieuw instelt. }}
+      email_sender: Afzenderadres
+      email_sender_description: E-mails worden vanaf dit adres verzonden. Het moet op een domein staan dat is ingesteld om e-mail te verzenden.
+      email_sender_name: Naam van afzender (optioneel)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: E-mail verzenden via
+      email_api_key: API key
+      email_api_key_description: Een Resend-API key met verzendtoegang, of een Postmark-servertoken. Deze wordt versleuteld en nooit meer getoond.
+      email_api_key_saved: Er is een API key opgeslagen. Voer alleen een nieuwe in om deze te vervangen.
+      email_unavailable_providers: Sveltia CMS Additions kan nog geen e-mail verzenden via Cloudflare Email Service. Voeg een domein toe aan Email Service en voeg een `send_email`-binding met de naam `EMAIL` toe aan de Worker, of kies Resend of Postmark en voer de API key ervan in.
+      send_test_email: Test-e-mail verzenden
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: Er is een test-e-mail verzonden naar {$email}.
+      test_email_unsaved: Sla de inloginstellingen op voordat je een test-e-mail verzendt.
       rules: Aanmeldregels
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: Leden van de {$service}-organisatie die je invoert, kunnen inloggen zonder eerst te worden toegevoegd. Hun account krijgt de rol die je kiest en wordt uitgeschakeld als ze de organisatie verlaten, tenzij je het overneemt.
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: '{$service}-organisatie'
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: Leden van de {$service}-groep die je invoert, kunnen inloggen zonder eerst te worden toegevoegd. Hun account krijgt de rol die je kiest en wordt uitgeschakeld als ze de groep verlaten, tenzij je het overneemt.
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: '{$service}-groep'
       add_rule: Regel toevoegen
       # {$org} is the name of an organization on the Git host
       remove_rule: Regel voor {$org} verwijderen
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: Regel verwijderen
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: Alleen leden van wie het lidmaatschap van deze organisatie openbaar is, kunnen zich met deze regel aanmelden, omdat de redacteursbot er geen lid van is. Voeg de bot toe aan de organisatie om alle leden toe te laten.
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: Niemand kan zich met deze regel aanmelden, omdat Sveltia CMS Additions niet kan zien wie er op {$service} lid van is.
       save: Inloginstellingen opslaan
       saved: De inloginstellingen zijn opgeslagen.
     domains_tab: Domeinen
@@ -437,6 +566,9 @@ additions:
       branch_bypassed: Rulesets beschermen de branch “{$branch}”, maar de app kan ze omzeilen, dus redacteuren kunnen nog steeds een force push naar de branch uitvoeren of deze verwijderen. Verwijder de app uit de bypasslijsten van die rulesets.
       branch_unprotected: Geen enkele ruleset beschermt de branch “{$branch}” tegen force pushes en verwijdering, dus redacteuren kunnen de geschiedenis ervan herschrijven of de branch verwijderen. Voeg in de repository-instellingen een ruleset toe die beide blokkeert, zonder de app op de bypasslijst.
       repository_rules: Repositoryregels openen
+      permissions_missing: De app kan de check runs en deployments niet lezen waarin hostingdiensten zoals Cloudflare Pages en Vercel deploy previews melden, dus het CMS kan er niet naar linken. Geef de app in de app-instellingen op GitHub onder Repository permissions alleen-lezentoegang tot Checks en Deployments en accepteer daarna de nieuwe rechten in de installatie-instellingen.
+      app_permissions: App-rechten openen
+      installation_settings: Installatie-instellingen openen
       private_key: Privésleutel
       private_key_description: Om de privésleutel te vervangen, genereer je een nieuwe in de app-instellingen op GitHub en upload je vervolgens het .pem-bestand dat wordt gedownload. Verwijder daarna de oude sleutel daar.
       app_settings: App-instellingen openen
@@ -449,6 +581,42 @@ additions:
       commit_author_user: De persoon die de wijziging heeft aangebracht
       commit_author_bot: De GitHub App, met de persoon als co-auteur
       commit_author_saved: De auteur van commits is opgeslagen.
+    connection_tab: Git-host
+    connection:
+      instance: Instantie
+      repository: Repository
+      bots: Botaccounts
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: “{$editor}” voor redacteuren, “{$viewer}” voor lezers
+      oauth: Inloggen met OAuth
+      oauth_on: Ingesteld
+      oauth_off: Niet ingesteld
+      repository_tokens: De tokens die de service uitgeeft, zijn beperkt tot de repository.
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: '{$service} kan een token niet beperken tot één repository, dus geef de botaccounts alleen toegang tot deze repository.'
+      statuses:
+        ok: De verbinding werkt.
+        not_connected: De service is nog niet verbonden. Start de installatiewizard vanaf de inlogpagina met het beheerdersgeheim.
+        credentials_missing: De wachtwoorden van de botaccounts zijn verloren gegaan toen het beheerdersgeheim werd vervangen. Voer ze hieronder opnieuw in.
+        credentials_rejected: De Git-host accepteert een botaccount niet, bijvoorbeeld omdat het wachtwoord of de toegang tot de repository is gewijzigd, of omdat tweefactorauthenticatie is ingeschakeld, wat een botaccount niet kan gebruiken. Herstel het account en selecteer Opnieuw controleren, of voer de botaccounts hieronder opnieuw in.
+        unreachable: De Git-host kon niet worden bereikt. Probeer het later opnieuw.
+      check_again: Opnieuw controleren
+      replace_title: Verbinding vervangen
+      replace_description: Voer de botaccounts opnieuw in, bijvoorbeeld na het wijzigen van een wachtwoord. Laat de OAuth-velden leeg om de huidige applicatie te behouden, tenzij je de instantie-URL wijzigt.
+      project: Project
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: “{$username}”, verloopt op {$date}
+      # {$username} is the user the token belongs to
+      token_no_expiry: “{$username}”, geen vervaldatum
+      # {$branch} is the default branch
+      branch_not_writable: Het redacteurstoken kan niet naar de branch “{$branch}” pushen. Sta in GitLab toe dat Developers ernaar pushen onder Settings → Repository → Protected branches in het project.
+      replace_tokens_description: Voer de tokens opnieuw in, bijvoorbeeld nadat je er een hebt ingetrokken. Laat de OAuth-velden leeg om de huidige applicatie te behouden, tenzij je de instantie-URL wijzigt.
+      token_statuses:
+        credentials_missing: De tokens zijn verloren gegaan toen het beheerdersgeheim werd vervangen. Voer ze hieronder opnieuw in.
+        credentials_rejected: GitLab accepteert een token niet, bijvoorbeeld omdat het is ingetrokken, verlopen of de rol ervan kwijt is. Voer de tokens hieronder opnieuw in.
+      remove_oauth: De OAuth-applicatie verwijderen
+      replace: Verbinding vervangen
+      replaced: De verbinding is vervangen.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: Toegangsgegevens
@@ -457,6 +625,15 @@ additions:
     saved: De toegangsgegevens zijn opgeslagen.
     # {$service} is the service name, e.g. DeepL
     invalid_key: De API key voor {$service} lijkt niet te kloppen.
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: Auditlog
+    date: Datum
+    user: Gebruiker
+    action: Actie
+    target: Doel
+    details: Details
+    empty: Er is nog niets vastgelegd.
   error:
     unauthenticated: Je sessie is verlopen. Log opnieuw in.
     wrong_admin_secret: Het beheerdersgeheim is onjuist.
@@ -476,6 +653,8 @@ additions:
     current_origin_removed: De toegestane domeinen moeten de site bevatten die je nu gebruikt.
     forbidden: Alleen beheerders kunnen dit doen.
     invalid_credentials: De gebruikersnaam of het wachtwoord is onjuist.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'De toegangsgegevens konden niet worden opgeslagen: {$detail}'
     user_disabled: Dit account is uitgeschakeld. Vraag je beheerder om hulp.
     too_many_attempts: Te veel pogingen. Probeer het later opnieuw.
     wrong_password: Het huidige wachtwoord is onjuist.
@@ -483,7 +662,7 @@ additions:
     invalid_github_login: Dit is geen geldige GitHub-gebruikersnaam.
     github_user_not_found: Er bestaat geen GitHub-gebruiker met deze naam.
     github_account_taken: Een andere gebruiker logt al in met dit GitHub-account.
-    invalid_rules: Een aanmeldregel heeft de naam van een GitHub-organisatie nodig.
+    invalid_rules: Een aanmeldregel heeft een geldige naam van een organisatie of groep nodig.
     invalid_rule_role: Een aanmeldregel kan alleen de rol Redacteur of Lezer toekennen.
     rule_org_not_installed: De GitHub App moet zijn geïnstalleerd op de organisatie van een aanmeldregel.
     not_invited: Je hebt hier geen account. Vraag je beheerder om je toe te voegen.
@@ -497,9 +676,52 @@ additions:
     invalid_private_key: Het bestand is geen geldige privésleutel.
     private_key_mismatch: GitHub accepteert deze privésleutel niet voor de app. Controleer of je de sleutel hebt gegenereerd in de instellingen van de app.
     github_error: GitHub heeft een fout teruggegeven. Probeer het later opnieuw.
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: '{$provider} heeft een fout teruggegeven. Probeer het later opnieuw.'
+    invalid_provider_login: Dit is geen geldige {$provider}-gebruikersnaam.
+    provider_user_not_found: Er bestaat geen {$provider}-gebruiker met deze naam.
+    provider_account_taken: Een andere gebruiker logt al in met dit {$provider}-account.
+    rule_group_not_connected: Sveltia CMS Additions kan niet zien wie er op {$provider} tot de groep van een aanmeldregel behoort.
+    provider_not_set_up: Sveltia CMS Additions is nog niet verbonden met {$provider}. Vraag je beheerder om de installatie te voltooien.
+    provider_sign_in_unavailable: Voor inloggen met {$provider} is een OAuth-applicatie nodig. Voeg er eerst een toe aan de verbinding in de sectie Git-host.
+    invalid_url: Er is geen Gitea- of Forgejo-instantie op deze URL. Zorg dat deze begint met `https://`.
+    invalid_repository: De repository moet de indeling `owner/name` hebben.
+    invalid_bot_credentials: De Git-host accepteert de gebruikersnaam en het wachtwoord van een botaccount niet. Een botaccount kan geen tweefactorauthenticatie gebruiken.
+    repository_not_found: Een botaccount kan de repository niet zien. Voeg het als medewerker toe aan de repository.
+    bot_is_admin: Een botaccount mag geen beheerder van de repository zijn. Geef de redacteursbot schrijftoegang en de lezersbot alleen leestoegang.
+    bot_cannot_write: De redacteursbot heeft schrijftoegang tot de repository nodig.
+    bot_can_write: De lezersbot mag alleen leestoegang tot de repository hebben.
+    same_bot: De redacteur en de lezer hebben elk een eigen botaccount nodig.
+    provider_connection_exists: Sveltia CMS Additions is al verbonden met deze Git-host.
+    tokens_pending: De tokens van de huidige botaccounts zijn nog niet allemaal ingetrokken. Probeer het later opnieuw.
+    invalid_token: GitLab accepteert een van de tokens niet, of het is verlopen of ingetrokken.
+    token_scope_missing: Het redacteurstoken heeft de scope `api` nodig en het lezerstoken de scopes `read_api` en `self_rotate`.
+    token_cannot_write: Het redacteurstoken heeft de rol Developer in het project nodig.
+    token_can_write: Het lezerstoken heeft de rol Reporter in het project nodig.
+    token_is_maintainer: Een token mag niet de rol Maintainer of Owner hebben. Geef het redacteurstoken de rol Developer en het lezerstoken de rol Reporter.
+    project_not_found: Een token kan het project niet zien. Controleer het pad ervan en de rol van het token in het project.
+    same_token: De redacteur en de lezer hebben elk een eigen token nodig, van verschillende gebruikers.
     data_key_locked: Sveltia CMS Additions kan niet worden gebruikt totdat een beheerder klaar is met het wijzigen van het beheerdersgeheim.
     not_configured: Sveltia CMS Additions is niet correct geconfigureerd. Vraag je beheerder om hulp.
     origin_not_allowed: Deze site mag Sveltia CMS Additions niet gebruiken. Vraag je beheerder om de site toe te voegen aan de toegestane domeinen.
+    provider_mismatch: Sveltia CMS Additions is verbonden met een andere Git-host dan deze site gebruikt. Vraag je beheerder om de configuratie te controleren.
+    invalid_grant: Deze inloglink werkt niet meer, omdat deze is verlopen of al is gebruikt. Vraag een nieuwe aan.
+    invalid_email_code: De code is onjuist. Controleer de code in de e-mail en probeer het opnieuw.
+    invalid_redirect_uri: Deze site kan geen inloglinks per e-mail ontvangen. Vraag je beheerder om het domein ervan zonder wildcard toe te voegen aan de toegestane domeinen.
+    unknown_cms_page: Inloglinks kunnen nog niet naar deze pagina leiden. Vraag je beheerder om de inloginstellingen één keer vanaf deze pagina op te slaan.
+    email_sign_in_unavailable: Voor inloggen met een via e-mail verzonden link is een afzenderadres nodig, en Sveltia CMS Additions moet e-mail kunnen verzenden.
+    invalid_email_sender: Het afzenderadres is ongeldig, of de naam van de afzender is langer dan 100 tekens of bevat meer dan één regel.
+    email_unavailable: Er kan nog geen e-mail worden verzonden. Sla eerst een afzenderadres op en zorg dat Sveltia CMS Additions e-mail kan verzenden.
+    no_email: Je account heeft geen e-mailadres om de test-e-mail naartoe te verzenden.
+    email_sender_not_verified: Het domein van het afzenderadres is niet ingesteld om e-mail te verzenden. Voeg het toe aan Cloudflare Email Service of verifieer het bij de e-mailprovider.
+    email_recipient_not_allowed: Er kan geen e-mail naar dit adres worden verzonden. Bij het gratis abonnement van Cloudflare Workers ontvangen alleen geverifieerde bestemmingsadressen e-mail.
+    email_recipient_suppressed: Er wordt geen e-mail naar dit adres verzonden, omdat eerdere e-mails ernaar zijn teruggekomen of als spam zijn gemarkeerd.
+    email_rate_limited: Er zijn te veel e-mails verzonden. Probeer het later opnieuw.
+    email_send_failed: De e-mail kon niet worden verzonden. Probeer het later opnieuw.
+    email_api_key_rejected: De e-mailprovider accepteert de API key niet. Controleer of deze juist is en e-mail mag verzenden.
+    email_api_key_required: Voer de API key van de e-mailprovider in.
+    invalid_email_api_key: De API key is ongeldig. Plak deze opnieuw, zonder regeleinden.
+    invalid_email_provider: Deze e-mailprovider wordt niet ondersteund.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Je wachtwoord is opnieuw ingesteld. Log in met je gebruikersnaam en het tijdelijke wachtwoord dat je beheerder je heeft gegeven en kies daarna een nieuw wachtwoord.
     # {$url} is the URL of the service
@@ -530,6 +752,45 @@ additions:
     save: Opslaan
     delete_confirmation: Deze opmerking verwijderen? Dit kan niet ongedaan worden gemaakt.
     send_failed: De opmerking kon niet worden verzonden.
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: Inplannen
+    reschedule: Opnieuw inplannen
+    dialog_title: Publicatie inplannen
+    dialog_description: Het item wordt op het gekozen tijdstip gepubliceerd, ook als niemand het CMS open heeft. Als het vóór die tijd opnieuw wordt opgeslagen, komt de nieuwe versie ervoor in de plaats.
+    deletion_dialog_title: Verwijdering inplannen
+    deletion_dialog_description: Het item wordt op het gekozen tijdstip verwijderd, ook als niemand het CMS open heeft.
+    deletion_no_hooks: Event hooks voor het intrekken van publicatie worden niet uitgevoerd wanneer een verwijdering volgens planning plaatsvindt.
+    publish_at: Publiceren op
+    time_in_past: Kies een tijdstip in de toekomst.
+    # {$field} is the label of the entry’s date field
+    set_date: '{$field} instellen op het publicatietijdstip'
+    date_not_saved: Het item is ingepland, maar de datum ervan kon niet worden opgeslagen. Los op wat de editor meldt en sla het daarna opnieuw op.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: Planning annuleren en verplaatsen
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: Dit item is ingepland voor publicatie. Als je het naar “{$status}” verplaatst, wordt de planning geannuleerd.
+    move_and_unschedule: Verplaatsen en planning annuleren
+    unschedule: Planning annuleren
+    no_hooks: Event hooks voor publiceren worden niet uitgevoerd wanneer een item volgens planning wordt gepubliceerd.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: Ingepland voor {$date}
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: Ingepland door {$name}
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: Ingepland
+      outdated: Planning verouderd
+      failed: Planning mislukt
+      held: Planning in de wacht
+      deletion_scheduled: Verwijdering ingepland
+    outdated_description: Het item is gewijzigd sinds het is ingepland. Plan het opnieuw in om deze versie te publiceren.
+    failed_description: Het item kon niet volgens planning worden gepubliceerd. Plan het opnieuw in of publiceer het nu.
+    held_description: Het item is niet gepubliceerd, omdat de persoon die het heeft ingepland geen items meer kan publiceren. Plan het opnieuw in of publiceer het nu.
+    deletion_outdated_description: De verwijdering is gewijzigd sinds deze is ingepland. Plan deze opnieuw in om deze versie uit te voeren.
+    deletion_failed_description: De verwijdering kon niet volgens planning worden uitgevoerd. Plan deze opnieuw in of verwijder het item nu.
+    deletion_held_description: De verwijdering is niet uitgevoerd, omdat de persoon die deze heeft ingepland geen items meer kan verwijderen. Plan deze opnieuw in of verwijder het item nu.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -677,6 +938,19 @@ bluesky: Volg ons op Bluesky
 update_available: De nieuwste versie van Sveltia CMS is beschikbaar.
 update_now: Nu bijwerken
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: Je bent offline. Je kunt blijven bewerken, maar je wijzigingen kunnen pas worden opgeslagen als je weer online bent.
+  # With the local backend, which saves the changes to the user’s device
+  local: Je bent offline. Functies waarvoor een internetverbinding nodig is, zijn niet beschikbaar.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: Je bent offline. De inhoud is van je laatste bezoek en je wijzigingen kunnen pas worden opgeslagen als je weer online bent.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: Bezig met opnieuw verbinden met {$service}…
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: Er kon geen verbinding worden gemaakt met {$service}. De inhoud is van je laatste bezoek en je wijzigingen kunnen nog niet worden opgeslagen.
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -698,6 +972,8 @@ asset_library: Mediabibliotheek
 collections: Collecties
 entries: Items
 files: Bestanden
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: Zijbalk
 
 # Asset location selector: option group labels
 asset_location:
@@ -705,6 +981,8 @@ asset_location:
   repository: Jouw site
   external: Externe locaties
   stock_photos: Stockfoto’s
+  # Ways to create an image, such as a QR code
+  new_image: Nieuwe afbeelding
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -837,6 +1115,8 @@ video: Video
 audio: Audio
 document: Document
 other: Overig
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: Niet gebruikt in items
 
 # Toolbar toggles: show/hide panels
 show_assets: Media tonen
@@ -892,7 +1172,10 @@ readonly_cms: Het CMS is in alleen-lezenmodus. Je kunt inhoud en media bekijken,
 readonly_collection: Deze collectie is alleen-lezen. Je kunt de inhoud bekijken, maar geen wijzigingen aanbrengen.
 readonly_entry: Dit item is alleen-lezen. Je kunt het bekijken, maar geen wijzigingen aanbrengen.
 readonly_asset_folder: Deze map is alleen-lezen. Je kunt de media bekijken, maar geen wijzigingen aanbrengen.
+readonly_asset_library: De mediabibliotheek is alleen-lezen. Je kunt media bekijken, maar geen wijzigingen aanbrengen. Je kunt nog wel bestanden uploaden tijdens het bewerken van een item.
 readonly_branch: Je hebt geen toestemming om naar de branch “{$branch}” te pushen. Je kunt deze inhoud bekijken, maar geen wijzigingen aanbrengen.
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: Deze collectie kan niet worden bewerkt totdat je weer online bent, omdat de concepten ervan niet offline beschikbaar zijn.
 readonly_role: Je hebt alleen leestoegang. Je kunt inhoud en media bekijken, maar geen wijzigingen aanbrengen.
 readonly_reference: Het item is alleen-lezen, dus de verwijzing kan niet worden verwijderd.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -966,6 +1249,84 @@ no_entries_found: Geen items gevonden.
 # Upload dialog: title and button label
 upload_assets: Nieuwe mediabestanden uploaden
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: Afbeelding maken
+  # Label of the New button in the Asset Library for screen readers
+  button: Nieuwe afbeelding
+  # Label of the list of the ways to create an image
+  methods_label: Manieren om te maken
+  # Ways to create an image
+  methods:
+    qr_code: QR-code
+    camera: Camera
+    screenshot: Screenshot
+    ai: AI
+  # Label of the list of the file formats on each panel
+  format: Formaat
+  # QR Code panel
+  qr_code:
+    text: 'Voer tekst of een URL in voor de QR-code:'
+    generate: Genereren
+    preview: Voorbeeld van de QR-code
+    generated: De QR-code is klaar.
+    error:
+      too_long: De tekst is te lang voor een QR-code. Kort de tekst in en probeer het opnieuw.
+      failed: De QR-code kon niet worden gegenereerd. Probeer het later opnieuw.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: Opnieuw maken
+    edit: Afbeelding bewerken
+    preview: Voorbeeld van de afbeelding
+  # Camera panel
+  camera:
+    requesting: Geef het CMS toestemming om je camera te gebruiken als je browser daarom vraagt.
+    live: Livebeeld van de camera
+    take: Foto maken
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: Overschakelen naar de camera aan de voorkant
+    switch_to_back: Overschakelen naar de camera aan de achterkant
+    # Button to switch to another camera connected to a computer
+    switch: Van camera wisselen
+    error:
+      denied: Het CMS mag je camera niet gebruiken. Sta dit toe in de instellingen van je browser of apparaat en probeer het opnieuw.
+      not_found: Er is geen camera gevonden. Sluit er een aan en probeer het opnieuw.
+      in_use: De camera kon niet worden gestart. Mogelijk wordt deze door een andere app gebruikt.
+      failed: De foto kon niet worden gemaakt. Probeer het opnieuw.
+  # Screenshot panel
+  screen:
+    instruction: Selecteer een scherm, venster of tabblad en maak er dan een screenshot van.
+    requesting: Selecteer in het dialoogvenster van je browser wat je wilt delen.
+    live: Livebeeld van het scherm
+    take: Screenshot maken
+    error:
+      denied: Je browser mag je scherm niet vastleggen. Sta dit toe in de instellingen van je apparaat en probeer het opnieuw.
+      not_found: Er is niets gevonden om vast te leggen.
+      in_use: Het geselecteerde scherm, venster of tabblad kon niet worden vastgelegd. Selecteer een ander.
+      failed: De screenshot kon niet worden gemaakt. Probeer het opnieuw.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: Model
+    # Placeholder of the text box
+    prompt: Beschrijf de gewenste afbeelding
+    generate: Genereren
+    generate_again: Opnieuw genereren
+    generating: Bezig met genereren van de afbeelding… Dit kan enkele minuten duren.
+    generated: De afbeelding is klaar.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: Meld je aan bij <a {$homeHref}>{$service}</a> en voer hier <a {$apiKeyHref}>je API key</a> in om afbeeldingen te genereren. De dienst brengt kosten in rekening voor elke afbeelding.
+    # {$service} is the service name
+    error:
+      blocked: De afbeelding kon niet worden gegenereerd, omdat {$service} het verzoek als onveilig of niet toegestaan beschouwt. Pas de beschrijving aan en probeer het opnieuw.
+      invalid_key: '{$service} accepteert je API key niet. Voer een andere in.'
+      quota: Je {$service}-account heeft een limiet bereikt of heeft geen tegoed meer. Controleer je account of probeer het later opnieuw.
+      no_image: Het model heeft geen afbeelding teruggestuurd. Beschrijf hoe de afbeelding eruit moet zien en probeer het opnieuw.
+      failed: De afbeelding kon niet worden gegenereerd. Probeer het later opnieuw.
+
 # New Folder button and dialog in the Asset Library
 new_folder: Nieuwe map
 new_folder_name: Mapnaam
@@ -1013,6 +1374,10 @@ deleting_folder_failed: De map kon niet worden verwijderd.
 # are listed at once
 external_assets_truncated: Er staan te veel bestanden op de dienst om ze allemaal weer te geven, dus sommige worden weggelaten.
 
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: Er kon niet worden gecontroleerd welke bestanden in items worden gebruikt, dus er wordt geen enkel bestand als ongebruikt weergegeven.
+
 # Edit options menu: button and item labels
 edit_options: Bewerkopties
 show_edit_options: Bewerkopties tonen
@@ -1022,6 +1387,34 @@ copy_options: Kopieeropties
 edit_asset: Mediabestand bewerken
 # {$name} is the selected asset name
 edit_x: '{$name} bewerken'
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: Deze afbeelding kan niet worden bewerkt. Mogelijk is deze geanimeerd, beschadigd of heeft deze een niet-ondersteund formaat.
+  save_failed: De bewerkte afbeelding kon niet worden gemaakt.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: Uitsnijgebied
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'Horizontaal: {$x}, verticaal: {$y}'
+  rotation: Rotatie
+  # Accessible label of the floating toolbar
+  tools: Hulpmiddelen voor beeldbewerking
+  aspect_ratio: Beeldverhouding
+  # Aspect ratio option that allows any ratio
+  freeform: Vrij
+  width: Breedte
+  height: Hoogte
+  swap: Breedte en hoogte omwisselen
+  lock_ratio: Beeldverhouding vergrendelen
+  # Button that undoes all the changes made in the dialog
+  reset: Resetten
+  # Button that removes the part of the image outside the crop area
+  crop: Bijsnijden
+  zoom: Zoomen
+  fit_to_screen: Passend op scherm
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: Verplaatsen
@@ -1414,8 +1807,10 @@ uploading_files_failed: Uploaden mislukt.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: Verwijderen mislukt.
 renaming_asset_failed: Hernoemen mislukt.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: Opslaan mislukt.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: Het bestand kon niet worden gedownload.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1557,11 +1952,31 @@ content_editor: Content-editor
 restore_backup_title: Concept herstellen
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: Van dit item is een back-up van {$datetime} beschikbaar. Wil je het bewerkte concept herstellen?
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: De CMS-configuratie is gewijzigd sinds dit concept is gemaakt, dus een deel van de inhoud ontbreekt mogelijk of past niet meer in de velden. Controleer het item voordat je het opslaat.
 
 # Draft backup notifications
 draft_backup_saved: Back-up van het concept opgeslagen.
 draft_backup_restored: Back-up van het concept hersteld.
 draft_backup_deleted: Back-up van het concept verwijderd.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: Niet-opgeslagen concepten
+  saved_entries: Opgeslagen items
+  # Title of a draft without one
+  untitled: Naamloos
+  # Badge
+  not_saved: Niet opgeslagen
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'Laatst bewerkt: {$datetime}. Dit concept wordt alleen in deze browser bewaard.'
+  # Button and dialog title
+  discard: Concept verwerpen
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: Concept “{$name}” verwerpen
+  # {$name} is the draft’s title
+  confirm_discarding: Weet je zeker dat je het concept “{$name}” wilt verwerpen? Het wordt uit deze browser verwijderd en kan niet worden hersteld.
 
 # Editor toolbar actions
 cancel_editing: Bewerken annuleren
@@ -1605,6 +2020,11 @@ switch_locale: Taal wisselen
 locale_content_disabled_short: (uitgeschakeld)
 locale_content_error_short: (fout)
 
+# Field group tabs in the editor
+field_groups: Veldgroepen
+# Short status indicator appended to field group names
+field_group_error_short: (fout)
+
 # Pane labels
 edit: Bewerken
 preview: Voorbeeld
@@ -1641,6 +2061,14 @@ field_options: Veldopties
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Niet-ondersteund veldtype: {$name}'
+
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: De tag {$tag} op regel {$line} is niet gesloten. Hierdoor kan je site kapotgaan.
+  unopened_tag: De tag {$tag} op regel {$line} heeft geen openingstag. Hierdoor kan je site kapotgaan.
+  split_tag: De tag {$tag} op regel {$line} en de bijbehorende sluittag staan niet in dezelfde alinea, hetzelfde lijstitem of hetzelfde citaat. Zet ze elk op een eigen regel, op dezelfde plek. Anders kan je site kapotgaan.
+  unreadable: De syntaxis op regel {$line} kan niet worden gelezen. Hierdoor kan je site kapotgaan.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -1879,10 +2307,116 @@ entry_sidebar:
     fetch_failed: De geschiedenis kon niet worden geladen.
     no_history: Geen geschiedenis gevonden.
 
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: Revisies van “{$title}”
+    title_untitled: Revisies
+    # Label of the slider that selects a revision
+    slider_label: Revisie
+    from: Van
+    to: Naar
+    previous: Vorige
+    next: Volgende
+    compare_two: Twee willekeurige revisies vergelijken
+    current: Huidige revisie
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: Niet-opgeslagen wijzigingen
+    unsaved_description: Je bewerkingen die nog niet zijn opgeslagen
+    restore: Deze revisie herstellen
+    restore_from: Revisie “Van” herstellen
+    show_unchanged: Ongewijzigde velden tonen
+    loading: Bezig met laden van de revisie…
+    fetch_failed: De revisie kon niet worden geladen.
+    first_revision: Dit is de eerste revisie van het item.
+    no_changes: Er is niets gewijzigd in de velden.
+    deleted: Het item bestaat niet in deze revisie.
+    unparsable: De bestanden van deze revisie kunnen niet met de huidige configuratie worden gelezen, dus wordt in plaats daarvan de tekst ervan vergeleken.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: Niet meer in de configuratie
+    kept_notice: 'Deze velden zijn na deze revisie toegevoegd, dus bij het herstellen ervan behouden ze hun huidige waarde: {$fields}'
+    unconverted_notice: 'Het type van deze velden is sinds deze revisie gewijzigd, dus bij het herstellen ervan behouden ze hun huidige waarde: {$fields}'
+    dropped_notice: 'Deze waarden horen nu bij geen enkel veld, dus bij het herstellen van de revisie worden ze weggelaten: {$fields}'
+    confirm_title: Revisie herstellen
+    confirm_message: Als je deze revisie herstelt, worden je niet-opgeslagen wijzigingen aan het item vervangen.
+    restored: De revisie is hersteld. Sla het item op om deze te behouden.
+
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: Backlinks
     no_entries: Er zijn geen items die naar dit item verwijzen.
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: AI-assistent
+    # aria-label of the list of messages
+    messages: Berichten
+    empty: Stel het AI-model vragen over dit item, of laat het de inhoud controleren en opstellen.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: Vat dit item samen.
+      proofread: Controleer dit item op taal- en spelfouten.
+      title: Stel een betere titel voor dit item voor.
+      description: Schrijf een korte beschrijving van dit item voor zoekmachines.
+    message_label: Bericht
+    placeholder: Stel een vraag over dit item
+    send: Versturen
+    stop: Stoppen
+    thinking: Aan het nadenken…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: Dit item
+    entry_context_with_locale: Dit item ({$locale})
+    include_entry: Dit item delen met het AI-model
+    select_model: Model selecteren
+    error: Het AI-model kon niet antwoorden.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: Bijgevoegde bestanden
+      attach: Afbeeldingen of tekstbestanden bijvoegen
+      # {$name} is the file name
+      remove: '{$name} verwijderen'
+      reading: Bezig met lezen van bestanden…
+      vision_needed: Het geselecteerde AI-model kan geen afbeeldingen zien. Selecteer een ander model of verwijder de afbeeldingen.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: '{$name} kan niet worden bijgevoegd, omdat het geen afbeelding of tekstbestand in UTF-8 is.'
+        too_large: '{$name} is te groot om te worden bijgevoegd.'
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            one {{ {$name} kan niet worden bijgevoegd, omdat een bericht maar {$count} bestand mag bevatten. }}
+            *   {{ {$name} kan niet worden bijgevoegd, omdat een bericht maar {$count} bestanden mag bevatten. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: Voorgestelde wijzigingen
+      # Shown while the AI model is writing the changes
+      preparing: Bezig met schrijven van de wijzigingen…
+      apply_all: Alles toepassen
+      apply: Toepassen
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: Toch toepassen
+      undo: Ongedaan maken
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: Toch ongedaan maken
+      applied: Toegepast
+      discarded: Verworpen
+      # Captions of the current and new values of a field
+      before: Voor
+      after: Na
+      empty: (Leeg)
+      changed: Dit veld is sindsdien gewijzigd.
+      unreadable: Sommige voorgestelde wijzigingen konden niet worden gelezen. Vraag het AI-model om ze opnieuw voor te stellen.
+      problems:
+        not_editable: Dit veld kan hier niet worden gewijzigd.
+        invalid_value: De voorgestelde waarde is niet geschikt voor dit veld.
+        list_changed: Het lijstitem waarin dit veld stond, is verplaatst of verwijderd.
+        partial: Deze waarde is te lang om volledig door het AI-model te zijn gezien, dus bij het toepassen van de wijziging zou de rest verloren gaan.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: Meld je aan bij <a {$homeHref}>{$service}</a> en voer hier <a {$apiKeyHref}>je API key</a> in om met het AI-model over je items te chatten.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: Voer hier je API key voor {$service} in om met het AI-model over je items te chatten.
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -1895,12 +2429,18 @@ entry_sidebar:
 save_progress:
   preparing: 'Bestanden voorbereiden: {$done} van {$total}'
   committing: 'Opslaan naar {$service}: {$done} van ongeveer {$total} commits'
+  retrying: De server is bezet. Wachten om het opnieuw te proberen…
 
 # Entry save error dialog
 saving_entry:
   error:
     title: Fout
     description: Er is een fout opgetreden bij het opslaan van het item. Probeer het later opnieuw.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: Je bent offline. Je wijzigingen staan nog in de editor, dus je kunt ze opslaan zodra je weer online bent.
+    unreachable: Er kon geen verbinding worden gemaakt met de server. Je wijzigingen staan nog in de editor. Controleer je internetverbinding en sla ze opnieuw op.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -1998,6 +2538,59 @@ location: Locatie
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: Kaart met breedtegraad {$latitude}, lengtegraad {$longitude}
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: Genereren met AI
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: '{$property} genereren met AI'
+  # Button filling in every property that’s still empty
+  generate_all: Alles genereren met AI
+  failed: De afbeelding kon niet worden geanalyseerd.
+  image_unavailable: De afbeelding kon niet worden geladen.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: De tekst kon niet worden gegenereerd.
+
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: Creditvermelding
+  source: Bron
+  alt: Alternatieve tekst
+  edit: Metadata bewerken
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: Alleen tekst en links worden bewaard.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: Alternatieve tekst ({$locale})
+  description: Beschrijving
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: Beschrijving ({$locale})
+  license: Licentie
+  license_name: Naam van licentie
+  license_url: URL van licentie
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: Focuspunt
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: Klik op de afbeelding om in te stellen welk deel in beeld blijft bij het bijsnijden.
+  focal_point_reset: Terugzetten naar midden
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: '{$x}% vanaf links, {$y}% vanaf boven'
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: Tags
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: Nieuwe tag
+  add_tag: Tag toevoegen
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: De creditvermelding, tags en andere metadata wissen
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2139,6 +2732,9 @@ assets_dialog:
       one {{ {$count} map geselecteerd }}
       *   {{ {$count} mappen geselecteerd }}
   no_subfolders: Deze map heeft geen submappen.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: Bestanden die hier worden geüpload, worden opgeslagen in {$path}.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: Vul de velden in waarvan deze locatie afhangt om de bestanden ervan te bekijken en te uploaden.
 
@@ -2164,6 +2760,16 @@ assets_dialog:
   enter_url: URL invoeren
   enter_file_url: 'Voer de URL van het bestand in:'
   enter_image_url: 'Voer de URL van de afbeelding in:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: Indien mogelijk ophalen
+  retrieving_url: Bezig met ophalen…
+  retrieve_url_error:
+    network: Het bestand kon niet worden opgehaald, waarschijnlijk omdat de server ervan dat niet toestaat. Je kunt de URL nog steeds ongewijzigd invoegen, of het bestand downloaden en uploaden.
+    http: De server heeft een fout teruggegeven. Controleer de URL en probeer het opnieuw, of voeg de URL ongewijzigd in.
+    image_type: De URL verwijst niet naar een afbeelding.
+    file_type: De URL verwijst naar een webpagina, niet naar een bestand.
+    size: Het bestand overschrijdt de maximale grootte.
+    timeout: De server deed er te lang over om te reageren. Probeer het later opnieuw of voeg de URL ongewijzigd in.
 
   # Large file warning dialog
   large_file:
@@ -2228,6 +2834,57 @@ editor_components:
   link: Link
   caption: Bijschrift
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: Bron
+  alt: Alt-tekst
+  title: Titel
+  caption: Bijschrift
+  description: Beschrijving
+  credit: Creditvermelding
+  width: Breedte
+  height: Hoogte
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: Focuspunt
+  # When the photo was taken
+  created_date: Aanmaakdatum
+  # GPS coordinates of where the photo was taken
+  latitude: Breedtegraad
+  longitude: Lengtegraad
+  link: Link
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: CSS-klasse
+
+# SEO field: labels of the properties
+seo_properties:
+  title: Titel
+  description: Beschrijving
+  # Image shown when the page is shared on social media
+  image: Afbeelding
+  canonical: Canonieke URL
+  # Whether to add the `noindex` directive to the page
+  noindex: Verbergen voor zoekmachines
+  keywords: Trefwoorden
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} van {$min}–{$max} tekens'
+  status:
+    empty: Niet ingevuld
+    too_short: Te kort
+    slightly_short: Iets te kort
+    good: Goede lengte
+    slightly_long: Iets te lang
+    too_long: Te lang
+
+# SEO field: preview of a search result
+seo_preview:
+  label: Voorbeeld van zoekresultaat
+  noindex: Deze pagina is verborgen voor zoekmachines.
+  no_title: Geen titel
+  no_description: Geen beschrijving
+
 # Key-Value field: column headers and validation
 key_value:
   key: Sleutel
@@ -2287,6 +2944,10 @@ cloud_storage:
       description: Klik na het inloggen nogmaals op de knop Inloggen om verder te gaan.
     auth_key_label: API secret
     open_library: Cloudinary openen
+
+  imagekit:
+    iframe_title: ImageKit-mediabibliotheek
+    open_library: ImageKit openen
 
   uploadcare:
     auth_key_label: API secret key
@@ -2351,12 +3012,19 @@ config:
     unsupported_deprecated_backend: De verouderde {$name}-backend wordt <a>niet ondersteund</a> in Sveltia CMS.
     unsupported_custom_backend: Eigen backends worden <a>niet ondersteund</a> in Sveltia CMS.
     unsupported_backend_suggestion: Gebruik in plaats daarvan een van de <a>ondersteunde backends</a>.
+    git_gateway_alternative: Als je gebruikersbeheer nodig hebt, gebruik dan <a>Sveltia CMS Additions</a>.
     missing_repository: De repository is niet gedefinieerd.
     invalid_repository: De geconfigureerde repository is ongeldig. Deze moet de indeling “owner/repo” hebben.
     # Don’t localize `api_root`
     missing_api_root: De optie `api_root` is niet gedefinieerd. Deze is vereist voor de Forgejo-backend.
     invalid_root_dir: De hoofdmap is ongeldig. Het moet een pad binnen de repository zijn, zonder “..”.
     invalid_root_dir_branch: De hoofdmap kan niet worden gebruikt in de branchnamen van de publicatiemodi `editorial_workflow` en `preview`. Geen enkel deel van het pad mag met een punt beginnen, op “.lock” eindigen of een spatie of een speciaal teken zoals een dubbele punt of een asterisk bevatten.
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: De optie `private_config` is ongeldig. Dit moet het pad naar een YAML-, TOML- of JSON-bestand binnen de repository zijn, zoals `.sveltia/config.yml`.
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: Het privéconfiguratiebestand “{$path}” is niet gevonden. Controleer de optie `private_config` en of je toegang hebt tot de repository.
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: Het privéconfiguratiebestand “{$path}” kon niet worden verwerkt.
     path_outside_root_dir: Het pad “{$path}” leidt buiten de hoofdmap, waar het CMS geen bestanden kan weergeven.
     oauth_implicit_flow: De geconfigureerde authenticatiemethode (implicit flow) wordt niet ondersteund in Sveltia CMS. Gebruik in plaats daarvan een andere <a>authenticatiemethode</a>.
     github_pkce_unsupported: PKCE-autorisatie wordt nog niet ondersteund vanwege beperkingen van GitHub. Gebruik in plaats daarvan een andere <a>authenticatiemethode</a>.
@@ -2381,6 +3049,14 @@ config:
     invalid_url_option: De optie `{$option}` is ingesteld op `{$url}`, maar moet een absolute URL zijn die begint met `https://` of `http://`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: De optie `stages` van `publish_mode` moet beginnen met `draft` en de fasen vermelden in de volgorde `draft`, `pending_review`, `pending_publish`, zonder herhalingen.
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: De optie `ai_providers` van de provider “{$provider}” heeft de URL `{$url}`, maar dit moet een absolute URL zijn die begint met `https://` of `http://`.
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: Het model “{$model}” van de provider “{$provider}” in de optie `ai_providers` heeft geen endpoint. Voeg de optie `url` toe aan het model of de provider.
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: Een `customendpoint`-provider in de optie `ai_providers` moet de optie `name` hebben.
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: Meer dan één provider in de optie `ai_providers` heet “{$provider}”. Elke provider moet een unieke naam hebben.
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: De optie `i18n.locales` moet minstens één taal bevatten.
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2429,6 +3105,12 @@ config:
     invalid_filter_no_condition: De optie `filter` moet de optie `value` of `pattern` hebben om items mee te vergelijken.
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: De optie `{$option}` verwijst naar `{$name}`, maar er is geen veld met die naam gedefinieerd.
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: De veldenset “{$name}” is opgenomen, maar niet gedefinieerd in de optie `fieldsets`.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'Een veldenset kan zichzelf niet opnemen, direct of via een andere: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: De veldenset “{$fieldset}” kan niet worden opgenomen in de optie `types`, omdat het veld `{$name}` ervan geen Object-veld met de optie `fields` is.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: De optie `thumbnail` verwijst naar `{$name}`, maar dit moet een Image- of File-veld zijn, geen `{$widget}`-veld.
     # Don’t localize `inline` or `multiple`
@@ -2477,10 +3159,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: De naam `{$name}` van het collectiebestand is ongeldig. Deze mag geen speciale tekens bevatten.
     duplicate_collection_file_name: Namen van collectiebestanden moeten uniek zijn, maar `{$name}` wordt meer dan eens gebruikt.
-    # Don’t localize `fields`
-    collection_no_fields: Voor de collectie moet de optie `fields` met minstens één veld zijn gedefinieerd.
-    # Don’t localize `fields`
-    collection_file_no_fields: Voor het collectiebestand moet de optie `fields` met minstens één veld zijn gedefinieerd.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: Voor de collectie moet de optie `fields` of `field_groups` met minstens één veld zijn gedefinieerd.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: Voor het collectiebestand moet de optie `fields` of `field_groups` met minstens één veld zijn gedefinieerd.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: De opties `fields` en `field_groups` kunnen niet samen worden gebruikt. De optie `field_groups` wordt genegeerd.
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: Voor veldgroep {$count} moet de optie `name` als niet-lege string zijn gedefinieerd.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: De veldgroepnaam `{$name}` is ongeldig. Deze mag geen speciale tekens bevatten.
+    duplicate_field_group_name: Veldgroepnamen moeten uniek zijn, maar `{$name}` wordt meer dan eens gebruikt.
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: Voor de collectie moet de optie `i18n` zijn gedefinieerd als de placeholder `locale` in het pad `folder` wordt gebruikt.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2511,6 +3200,14 @@ config:
     invalid_timezone: 'Ongeldige tijdzone: {$timeZone}. Dit moet een geldige IANA-tijdzone-identifier zijn, zoals `Europe/Amsterdam` of `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: De verouderde optie `{$prop}` wordt niet ondersteund in Sveltia CMS. Gebruik in plaats daarvan de optie `{$newProp}`.
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: 'De backendoptie `automatic_deployments` is verwijderd in Sveltia CMS 5.0. Gebruik in plaats daarvan de optie `skip_ci`. `automatic_deployments: false` komt overeen met `skip_ci: true`, en `automatic_deployments: true` komt overeen met `skip_ci: false`.'
+    removed_save_all_locales: 'De i18n-optie `save_all_locales` is verwijderd in Sveltia CMS 5.0. Gebruik in plaats daarvan de optie `initial_locales`. `save_all_locales: false` komt overeen met `initial_locales: all`.'
+    removed_omit_default_locale_from_filename: De i18n-optie `omit_default_locale_from_filename` is verwijderd in Sveltia CMS 5.0. Gebruik in plaats daarvan de optie `omit_default_locale_from_file_path`.
+    removed_multiple_folders_i18n_root: De i18n-structuur `multiple_folders_i18n_root` is verwijderd in Sveltia CMS 5.0. Gebruik in plaats daarvan de structuur `multiple_root_folders`, die dezelfde bestandsstructuur heeft.
+    removed_slug_editor_tag: "De slugsjabloontags `\\{\\{fields._slug\\}\\}` en `\\{\\{fields._slug | localize\\}\\}` zijn verwijderd in Sveltia CMS 5.0. Gebruik in plaats daarvan de slugopties `editable` en `i18n`. `slug: '\\{\\{fields._slug\\}\\}'` komt overeen met `slug: \\{ editable: true \\}`, en `slug: '\\{\\{fields._slug | localize\\}\\}'` komt overeen met `slug: \\{ editable: true, i18n: true \\}`."
+    removed_slug_length: De collectieoptie `slug_length` is verwijderd in Sveltia CMS 5.0. Gebruik in plaats daarvan de optie `maxlength` in de globale `slug`-opties.
+    removed_yaml_quote: 'De collectieoptie `yaml_quote` is verwijderd in Sveltia CMS 5.0. Gebruik in plaats daarvan de optie `quote` in de globale `output.yaml`-opties. `yaml_quote: true` komt overeen met `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: De optie `allow_multiple` wordt niet ondersteund in Sveltia CMS. Gebruik in plaats daarvan de optie `multiple`, die standaard `false` is.
     # Don’t localize `field`, `fields`, and `types`
@@ -2581,6 +3278,20 @@ config:
     number_field_default_not_number: De optie `default` van het Number-veld is ingesteld op `{$value}`, maar dit moet een getal zijn, omdat de optie `value_type` `{$valueType}` is.
     # Don’t localize `fields` and `types`
     object_field_no_subfields: De optie `fields` of `types` van het Object-veld moet minstens één item hebben.
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: De optie `{$option}` bevat een item met de naam `{$name}`, wat geen afbeeldingseigenschap is. Voeg de optie `property` toe aan het item om aan te geven welke eigenschap het bevat.
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: De optie `{$option}` mag de eigenschap `{$name}` niet meer dan één keer bevatten.
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: De optie `{$option}` moet de eigenschap `src` bevatten.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: De optie `fields` bevat een item met de naam `{$name}`, wat geen SEO-eigenschap is. Voeg de optie `property` toe aan het item om aan te geven welke eigenschap het bevat, of de optie `widget` om er een gewoon veld van te maken.
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: De optie `fields` mag de eigenschap `{$name}` niet meer dan één keer bevatten.
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: De optie `length` van de eigenschap `{$name}` moet een lijst zijn met het minimale en maximale aantal tekens, zoals `[50, 60]`.
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: De optie `use_ai` is niet beschikbaar voor de eigenschap `{$name}`. Gebruik deze met `title` of `description`.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: De collectie `{$collection}` waarnaar wordt verwezen is ongeldig of niet gedefinieerd.
     relation_field_invalid_collection_file: Het bestand `{$file}` waarnaar wordt verwezen is ongeldig of niet gedefinieerd.
@@ -2632,14 +3343,30 @@ config:
     oauth_no_app_id: De OAuth-applicatie-ID is niet gedefinieerd. Gebruikers moeten een toegangstoken opgeven om in te loggen.
     # Don’t localize `prefix`
     site_library_prefix_template: De optie `prefix` van een mediabibliotheek bevat sjabloontags. Die worden alleen op veldniveau ondersteund, omdat er op het hoogste niveau geen item is om ze mee in te vullen.
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: De optie `folders` van de standaardmediabibliotheek is een lege lijst, dus er wordt geen repositorymap aangeboden. Stel in plaats daarvan `default` in op `false` om de repositoryopslag uit te schakelen.
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: De optie `folders` van de standaardmediabibliotheek bevat een onbekende map `{$key}`. Dit moet `field`, `entry`, `file`, `collection`, `global` of `assets:` gevolgd door de naam van een mediacollectie zijn.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: De optie `{$prop}` wordt niet ondersteund in Sveltia CMS. Deze wordt genegeerd.
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: De optie `{$option}` is ingesteld op `{$value}`, wat niet kan worden gebruikt, dus wordt in plaats daarvan de standaardwaarde gebruikt.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: De optie `stages` van `publish_mode` geldt alleen voor de publicatiemodus `editorial_workflow` en wordt daarom genegeerd bij `{$type}`.
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: De optie `apiKey` van de provider “{$provider}” in de optie `ai_providers` bevat een key, die iedereen die de configuratie kan lezen kan zien. Deze wordt genegeerd. Schrijf hem als een invoervariabele zoals `$\{input:apiKey\}` en voer de key in plaats daarvan in de AI-instellingen in.
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: De provider “{$provider}” in de optie `ai_providers` heeft geen `models` en wordt daarom genegeerd.
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: De opties `url`, `apiType`, `reasoningEffortFormat` en `requestHeaders` van de ingebouwde provider `{$vendor}` en de modellen ervan in de optie `ai_providers` worden genegeerd, dus de verzoeken gaan naar de eigen API van de provider. Gebruik een `customendpoint`-provider voor een ander endpoint, zoals een proxy.
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: Het `pattern` van deze inline component heeft de vlag `m` of `s` of komt overeen met regeleinden, maar een inline component wordt alleen binnen een alinea herkend.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Het item `{$name}` van de optie `{$option}` wordt genegeerd, omdat een veld met `multiline: false` alleen inline inhoud kan bevatten.'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: De optie `use_ai` is niet beschikbaar voor de eigenschap `{$name}`. Gebruik deze met `alt`, `description` of `focus`.
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: De opties `linked_images` en `captioned_images` worden genegeerd, omdat de optie `image_fields` is ingesteld. Voeg in plaats daarvan `link` en `caption` eraan toe.
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: Zowel `picker_utc` als de nieuwere tijdzone-opties (`input_timezone` of `output_utc`) zijn ingesteld. De nieuwe opties hebben voorrang. Overweeg om `picker_utc` uit je configuratie te verwijderen.
     # Don’t localize `localize_format` and `format`
@@ -2683,9 +3410,156 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 'Zie de compatibiliteitsnotities voor details: {$link}'
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 'Zie de migratiehandleiding voor details: {$link}'
 
   # Console tip shown after config load
   schema_tip: Voor een betere ontwikkelaarservaring kun je je configuratiebestand valideren tegen het JSON-schema van Sveltia CMS. Zie {$link} voor details.
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: De configuratie kan hier niet worden bewerkt, omdat een deel ervan via de methode `CMS.init()` wordt opgegeven.
+    multiple_files: De configuratie kan hier niet worden bewerkt, omdat deze uit meer dan één bestand wordt geladen.
+    private_config: De configuratie kan hier niet worden bewerkt, omdat een deel ervan in een privéconfiguratiebestand staat.
+    no_file_access: De configuratie kan niet worden bewerkt met deze backend.
+    read_only: Je kunt de configuratie niet bewerken, omdat je geen wijzigingen in de repository kunt aanbrengen.
+  # Finding the configuration file in the repository
+  locating: Bezig met zoeken naar het configuratiebestand in de repository…
+  # {$url} is the URL the configuration file is served at
+  not_found: Het configuratiebestand op {$url} is niet gevonden in de repository. Voer het pad ervan in om het te bewerken.
+  # {$path} is the path entered by the user
+  path_not_found: Er is geen bestand op {$path}.
+  file_path: Bestandspad
+  open_file: Openen
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: “{$path}” gebruikt YAML-aliassen, die niet behouden kunnen blijven wanneer het hier wordt opgeslagen. Bewerk het bestand in plaats daarvan in een teksteditor.
+  invalid: “{$path}” kan niet als configuratiebestand worden gelezen. Herstel het bestand eerst in een teksteditor.
+  load_failed: “{$path}” kon niet worden geopend. Controleer je verbinding en probeer het opnieuw.
+  mismatch_git: “{$path}” verschilt van de configuratie die de site aanbiedt, mogelijk omdat een wijziging nog niet is gedeployed. De wijzigingen die je hier aanbrengt, worden boven op de versie in de repository opgeslagen.
+  mismatch_local: “{$path}” verschilt van de configuratie die de site aanbiedt. Controleer of dit het juiste bestand is voordat je het bewerkt.
+  editing_file: “{$path}” wordt bewerkt
+  # Tabs of the editor
+  global_settings: Algemene instellingen
+  collections: Collecties
+  singletons: Singletons
+  # Backend tab
+  backend: Backend
+  backend_warning: Deze opties vertellen het CMS welke repository moet worden gebruikt en hoe er moet worden ingelogd. Door een fout kan niemand meer inloggen of worden logins naar een andere site gestuurd, dus wijzig ze alleen als je weet wat ze doen. Bij een Git-backend wordt een configuratie met gewijzigde backendopties, samen met alle andere wijzigingen die ermee zijn opgeslagen, pas gebruikt zodra de site deze aanbiedt.
+  edit_backend: Backendopties bewerken
+  edit_backend_confirm: Als je de backendopties wijzigt, kan het gebeuren dat niemand, ook jij niet, nog bij het CMS kan inloggen. Toch bewerken?
+  # Kinds of items in the collection lists
+  entry_collection: Itemcollectie
+  file_collection: Bestandscollectie
+  singleton: Singleton
+  divider: Scheidingslijn
+  # Label of a collection list item without a name
+  unnamed: Naamloos
+  add_item: Toevoegen
+  # Choice that leaves an option out, so its default applies
+  default: Standaard
+  one_per_line: Eén waarde per regel
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: Aangepast
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: Tekst
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: Lijst
+  no_options: Hier valt niets te bewerken.
+  no_schema: De opties kunnen niet worden bewerkt, omdat deze build van het CMS het configuratieschema niet bevat.
+  # Tabs of a collection or singleton
+  settings: Instellingen
+  fields: Velden
+  files: Bestanden
+  add_file: Bestand toevoegen
+  # Field tree
+  add_field: Veld toevoegen
+  add_subfield: Subveld toevoegen
+  # A variable type of a List or Object field
+  add_type: Variabel type toevoegen
+  field_type: Veldtype
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: Documentatie over het veldtype “{$type}”
+  no_fields: Er zijn geen velden.
+  # Field groups, shown as tabs in the entry editor
+  field_group: Veldgroep
+  add_field_group: Veldgroep toevoegen
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: Velden groeperen
+  # Button submitting the dialog of the action above
+  group: Groeperen
+  ungroup_fields: Groepering van velden opheffen
+  ungroup_fields_confirm: De velden uit hun groepen halen? De groepen en hun opties worden verwijderd.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: “{$name}” en de velden ervan verwijderen? De ingevoerde waarden blijven in de inhoudsbestanden bewaard.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: Veldenset
+  fieldset_description: De velden van deze veldenset zijn gedefinieerd op het tabblad Veldensets. Wijzigingen eraan gelden overal waar de veldenset is opgenomen.
+  fieldset_missing: Deze veldenset is niet gedefinieerd.
+  edit_fieldset: Veldenset bewerken
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: Selecteer dit item in de lijst met velden om het te bewerken.
+  # Fieldsets tab
+  fieldsets: Veldensets
+  fieldsets_description: Een veldenset is een reeks velden die in elke collectie of elk bestand, of in een List-, Object- of SEO-veld, kan worden opgenomen.
+  no_fieldsets: Er zijn geen veldensets.
+  add_fieldset: Veldenset toevoegen
+  rename_fieldset: Veldenset hernoemen
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: “{$name}” verwijderen?
+  delete_used_fieldset_confirm: “{$name}” verwijderen? De velden ervan worden gekopieerd naar de plekken waar de veldenset is opgenomen.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: Wat toevoegen
+  new_field: Nieuw veld
+  new_type: Nieuw variabel type
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: Extraheren naar veldenset
+  extract: Extraheren
+  fields_to_extract: Te extraheren velden
+  fields_to_extract_error: Selecteer minstens één veld.
+  # {$name} is the collection or singleton name
+  delete_confirm: “{$name}” verwijderen? De inhoudsbestanden ervan blijven in de repository bewaard.
+  delete_divider_confirm: Deze scheidingslijn verwijderen?
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: “{$name}” verwijderen? De ingevoerde waarden blijven in de inhoudsbestanden bewaard.
+  # {$name} is the file label or name
+  delete_file_confirm: “{$name}” verwijderen? Het inhoudsbestand ervan blijft in de repository bewaard.
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: Itemcollectie toevoegen
+    file: Bestandscollectie toevoegen
+    singleton: Singleton toevoegen
+    collection_file: Bestand toevoegen
+  name: Naam
+  label: Label
+  folder: Map
+  file: Bestand
+  name_error:
+    empty: Voer een naam in.
+    invalid: Gebruik alleen letters, cijfers, koppeltekens en underscores.
+    invalid_field: Gebruik geen spaties, punten, asterisken, dubbele punten of punthaken.
+    taken: Deze naam is al in gebruik.
+  path_error: Voer een pad in dat relatief is ten opzichte van de hoofdmap van het project.
+  # Saving
+  errors: De configuratie kan niet worden opgeslagen, omdat deze fouten bevat.
+  comments_warning: “{$path}” bevat opmerkingen, die verloren gaan bij het opslaan. Toch opslaan?
+  saving: Bezig met opslaan van de configuratie…
+  conflict: Het configuratiebestand is in de repository gewijzigd sinds je het hebt geopend. Laad het CMS opnieuw om de nieuwste versie te bewerken.
+  save_failed: De configuratie kon niet worden opgeslagen.
+  discard_confirm: De wijzigingen aan de configuratie verwerpen?
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: De wijzigingen die je eerder hebt aangebracht en nog niet hebt opgeslagen, zijn hersteld.
+  # Infobars shown after saving to a Git repository
+  pending: De wijzigingen die je aan de CMS-configuratie hebt aangebracht, worden in deze browser gebruikt totdat ze op de site zijn gedeployed.
+  discarded: De CMS-configuratie is elders gewijzigd voordat je wijzigingen waren gedeployed, dus je wijzigingen worden niet meer gebruikt.
+  failed: De wijzigingen die je aan de CMS-configuratie hebt aangebracht, bevatten fouten en worden daarom niet meer gebruikt. Herstel het configuratiebestand in de repository.
+  waiting: De wijzigingen die je aan de CMS-configuratie hebt aangebracht, omvatten de backendopties, dus ze worden gebruikt zodra ze op de site zijn gedeployed.
 
 # ==============================================================================
 # Local Workflow
@@ -2983,6 +3857,16 @@ prefs:
         switch_label: De editor sluiten na het opslaan van een concept
       close_with_escape:
         switch_label: De editor sluiten met de Escape-toets
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: Standaardmodel voor SEO
+      hint: Het AI-model dat de titel en beschrijving van een SEO-veld schrijft op basis van de titel en body van het item wanneer je op een knop Genereren klikt.
+      select_model: Model selecteren
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Meld je aan bij <a {$homeHref}>{$service}</a> en voer hier <a {$apiKeyHref}>je API key</a> in om de titel en beschrijving van een SEO-veld te genereren.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Voer hier je API key voor {$service} in om de titel en beschrijving van een SEO-veld te genereren.
 
   # Internationalization panel
   i18n:
@@ -3000,10 +3884,24 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Meld je aan bij <a {$homeHref}>{$service}</a> en voer hier <a {$apiKeyHref}>je API key</a> in om tekstvelden snel te kunnen vertalen.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Voer hier je API key voor {$service} in om tekstvelden snel te kunnen vertalen.
+      # {$service} is the AI service name
+      no_api_key: Voor {$service} is geen API key nodig.
 
-  # Media panel
-  media:
+  # Assets panel
+  assets:
     title: Media
+    # Picker of the AI model used for images
+    vision:
+      title: Standaardmodel voor afbeeldingen
+      hint: Het AI-model dat alternatieve tekst en beschrijvingen schrijft, tags voorstelt en het focuspunt van een afbeelding bepaalt wanneer je op een knop Genereren klikt.
+      select_model: Model selecteren
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Meld je aan bij <a {$homeHref}>{$service}</a> en voer hier <a {$apiKeyHref}>je API key</a> in om tekst, tags en focuspunten te genereren op basis van je afbeeldingen.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: Voer hier je API key voor {$service} in om tekst, tags en focuspunten te genereren op basis van je afbeeldingen.
     stock_photos:
       api_keys:
         title: API keys voor stockfotodiensten

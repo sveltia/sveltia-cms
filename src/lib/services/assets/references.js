@@ -11,6 +11,7 @@ import { getField, getTypedKeyPath } from '$lib/services/contents/entry/fields';
 import { MEDIA_FIELD_TYPES, RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getValueFormat } from '$lib/services/contents/fields/rich-text';
 import { getEditorComponentNames } from '$lib/services/contents/fields/rich-text/options';
+import { getDisplayedMediaURLs } from '$lib/services/contents/fields/rich-text/previews/displayed-media';
 import {
   getRichTextMediaSources,
   MARKDOWN_MEDIA_REGEX,
@@ -396,6 +397,8 @@ const mayReferToTargets = (matcher, content, keyPath, value) => {
  * index file used specifically in Hugo.
  * @param {InternalCollectionFile} [args.collectionFile] Collection file. File collection only.
  * @param {InternalLocaleCode} args.locale Locale the value is found in.
+ * @param {boolean} [args.displayedOnly] Whether to leave out a media URL in a Markdown or HTML body
+ * that isn’t displayed, because it’s in a comment or code.
  * @returns {{ indexes: Set<number>, field?: Field }} Indexes of the targets found, and the field
  * config, unless the field isn’t configured.
  */
@@ -409,6 +412,7 @@ const matchField = ({
   isIndexFile,
   collectionFile,
   locale,
+  displayedOnly = false,
 }) => {
   /** @type {Set<number>} */
   const indexes = new Set();
@@ -448,30 +452,32 @@ const matchField = ({
 
   // Search media in a Markdown or HTML body
   if (RICH_TEXT_FIELD_TYPES.includes(fieldType)) {
+    const format = getValueFormat(/** @type {MarkdownField | RichTextField} */ (field));
+    const displayedURLs = displayedOnly ? getDisplayedMediaURLs(value, format) : undefined;
     let replacing = false;
 
     // Swap the URL within each matched image or tag only, rather than its first occurrence in the
     // text, which can be a link to the same file, the alt text, or the new URL written by a
     // previous replacement. The new value is built from the original one, so doing this again,
     // once for each collection the entry belongs to, gives the same result
-    const replaced = updateRichTextMediaURLs(
-      value,
-      getValueFormat(/** @type {MarkdownField | RichTextField} */ (field)),
-      (_url, source) => {
-        const matched = getMatchingTargets(matcher, source, resolve);
+    const replaced = updateRichTextMediaURLs(value, format, (url, source) => {
+      if (displayedURLs && !displayedURLs.has(url)) {
+        return undefined;
+      }
 
-        if (!matched.length) {
-          return undefined;
-        }
+      const matched = getMatchingTargets(matcher, source, resolve);
 
-        const newURL = getNewURL(matcher, matched, source);
+      if (!matched.length) {
+        return undefined;
+      }
 
-        matched.forEach((index) => indexes.add(index));
-        replacing ||= !!newURL;
+      const newURL = getNewURL(matcher, matched, source);
 
-        return newURL || undefined;
-      },
-    );
+      matched.forEach((index) => indexes.add(index));
+      replacing ||= !!newURL;
+
+      return newURL || undefined;
+    });
 
     if (replacing) {
       content[keyPath] = replaced;
@@ -491,11 +497,16 @@ const matchField = ({
  * @param {boolean} [options.every] Whether to report every field holding a target. Otherwise the
  * search of an entry stops once every target has been found in it, unless the references are
  * being replaced.
+ * @param {boolean} [options.displayedOnly] Whether to leave out the media URLs in a body that
+ * aren’t displayed, because they’re in a comment or code.
  * @param {(reference: AssetReference) => void} [options.onMatch] Called for each field found.
  * @returns {Entry[][]} Entries holding each target, in the order of the targets, each list in the
  * order given.
  */
-const findAssetReferences = (targets, { entries, every = false, onMatch }) => {
+const findAssetReferences = (
+  targets,
+  { entries, every = false, displayedOnly = false, onMatch },
+) => {
   const matcher = createMatcher(
     targets.map((target) =>
       target.url === undefined ? target : { ...target, url: getComparableAssetURL(target.url) },
@@ -551,6 +562,7 @@ const findAssetReferences = (targets, { entries, every = false, onMatch }) => {
             content,
             keyPath,
             locale,
+            displayedOnly,
           };
 
           const matches = files.map((collectionFile) =>
@@ -565,6 +577,8 @@ const findAssetReferences = (targets, { entries, every = false, onMatch }) => {
                 entry,
                 collection,
                 collectionFile: files[index],
+                isIndexFile,
+                targetIndexes: [...indexes],
                 locale,
                 keyPath,
                 // The field is known to be configured, as nothing matches otherwise
@@ -640,11 +654,16 @@ export const getEntriesUsingTargets = async (targets) =>
  * @param {AssetReferenceTarget[]} targets Targets.
  * @param {object} [options] Options.
  * @param {Entry[]} [options.entries] Entries to be searched.
+ * @param {boolean} [options.displayedOnly] Whether to leave out the media URLs in a body that
+ * aren’t displayed, because they’re in a comment or code.
  * @returns {Promise<AssetReference[]>} References, in the order found. An entry that belongs to
  * more than one collection is reported once per collection the field resolves in, and a field
- * holding several of the targets is reported once.
+ * holding several of the targets is reported once, with the indexes of them all.
  */
-export const getAssetReferences = async (targets, { entries = allEntries.current } = {}) => {
+export const getAssetReferences = async (
+  targets,
+  { entries = allEntries.current, displayedOnly = false } = {},
+) => {
   /** @type {AssetReference[]} */
   const references = [];
 
@@ -656,7 +675,7 @@ export const getAssetReferences = async (targets, { entries = allEntries.current
     references.push(reference);
   };
 
-  findAssetReferences(targets, { entries, every: true, onMatch });
+  findAssetReferences(targets, { entries, every: true, displayedOnly, onMatch });
 
   return references;
 };

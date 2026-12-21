@@ -20,7 +20,9 @@ test.beforeEach(async ({ cms }) => {
  * @param {string} label Folder label.
  */
 const chooseParentFolder = async (page, label) => {
-  const tree = page.locator('dialog:not([inert])').getByRole('tree', { name: 'Parent Folder' });
+  const tree = page
+    .locator('dialog.modal:not([inert])')
+    .getByRole('tree', { name: 'Parent Folder' });
 
   await page.getByRole('button', { name: 'Parent Folder' }).click();
   await expect(tree).toBeVisible();
@@ -138,7 +140,9 @@ test('moves an entry along with the pages below it', async ({ cms, page }) => {
 test('offers no folder that would put an entry deeper than the collection’s depth', async ({
   page,
 }) => {
-  const tree = page.locator('dialog:not([inert])').getByRole('tree', { name: 'Parent Folder' });
+  const tree = page
+    .locator('dialog.modal:not([inert])')
+    .getByRole('tree', { name: 'Parent Folder' });
 
   await page.getByRole('button', { name: 'Create New Entry' }).click();
   await chooseParentFolder(page, 'About Us');

@@ -60,7 +60,7 @@
     (!folders[index].isAssetCollection && !!folders[index + 1]?.isAssetCollection);
 </script>
 
-<nav class="primary-sidebar" aria-label={_('assets')}>
+<nav class="primary-sidebar app-frame" aria-label={_('assets')}>
   {#if env.isSmallScreen}
     <header>
       <h2>{_('assets')}</h2>
@@ -80,8 +80,8 @@
       <OptionGroup label={_('asset_location.repository')}>
         {#each folders as folder, index (getAssetFolderKey(folder))}
           {#await sleep() then}
-            {@const { internalPath } = folder}
-            {@const selected = equal(selectedAssetFolder.current, folder)}
+            {const { internalPath } = $derived(folder)}
+            {const selected = $derived(equal(selectedAssetFolder.current, folder))}
             <Option
               selected={env.isSmallScreen || isSearchPage ? false : selected}
               label={getFolderLabel(folder)}
@@ -113,10 +113,11 @@
               {#snippet endIcon()}
                 {#key allAssets.current}
                   {#await sleep() then}
-                    {@const count =
+                    {const count = $derived(
                       internalPath !== undefined
                         ? countAssetsInFolder(folder)
-                        : allAssets.current.length}
+                        : allAssets.current.length,
+                    )}
                     <span class="count" aria-label="({_('x_assets', { values: { count } })})">
                       {appNumberFormatter.current.format(count)}
                     </span>
@@ -135,9 +136,9 @@
     {#if enabledCloudServices.current.length || linkedAssets.current.length}
       <OptionGroup label={_('asset_location.external')}>
         {#each enabledCloudServices.current as service (service.serviceId)}
-          {@const { serviceId, serviceLabel } = service}
+          {const { serviceId, serviceLabel } = $derived(service)}
           <!-- The count is known once the service has been listed; Cloudinary is never listed -->
-          {@const count = externalAssetCounts.current[serviceId]}
+          {const count = $derived(externalAssetCounts.current[serviceId])}
           <Option
             selected={env.isSmallScreen || isSearchPage
               ? false
@@ -161,7 +162,7 @@
           </Option>
         {/each}
         <!-- Files linked from entries by URL, which can be browsed but not managed -->
-        {@const linkedCount = linkedAssets.current.length}
+        {const linkedCount = $derived(linkedAssets.current.length)}
         <Option
           selected={env.isSmallScreen || isSearchPage
             ? false

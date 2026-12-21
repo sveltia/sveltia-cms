@@ -56,6 +56,7 @@ const { revokeDraftFileURLs } = await import('$lib/services/contents/draft');
 const { cancelRestoreCheck, restoreBackupIfNeeded } =
   await import('$lib/services/contents/draft/backup');
 
+const { latestDraft } = await import('$lib/services/contents/draft/state.svelte');
 const { createProxy } = await import('$lib/services/contents/draft/create/proxy.svelte');
 const { createValueMap } = await import('$lib/services/contents/draft/create/versioned-map.svelte');
 const { getDefaultValues } = await import('$lib/services/contents/draft/defaults');
@@ -63,7 +64,10 @@ const { fillUuidValues } = await import('$lib/services/contents/draft/create/uni
 const { getField } = await import('$lib/services/contents/entry/fields');
 const { cmsConfig } = await import('$lib/services/config');
 const { nestedFilterPath } = await import('$lib/services/contents/collection/nested');
-const { createDraft, getInitialSlugs, getOriginalPath, getSlugEditorProp } = await import('.');
+
+const { createDraft, getInitialSlugs, getOriginalPath, getSlugEditorProp, recreateDraft } =
+  await import('.');
+
 /**
  * Fake entry draft state.
  * @type {{ current: any }}
@@ -402,6 +406,7 @@ describe('contents/draft/create/index', () => {
           id: expect.any(String),
           canPreview: true,
           canShowSecondPane: true,
+          canUseAssistant: true,
           fields: collection.fields,
           originalEntry: undefined,
           defaultLocale: 'en',
@@ -664,6 +669,7 @@ describe('contents/draft/create/index', () => {
         expect.objectContaining({
           canPreview: false,
           canShowSecondPane: true,
+          canUseAssistant: true,
         }),
       );
     });
@@ -703,11 +709,15 @@ describe('contents/draft/create/index', () => {
         expect.objectContaining({
           canPreview: false,
           canShowSecondPane: true,
+          canUseAssistant: true,
         }),
       );
     });
 
-    it('should set canShowSecondPane from the most specific editor config', () => {
+    it.each([
+      ['second_pane', 'canShowSecondPane'],
+      ['assistant', 'canUseAssistant'],
+    ])('should set %s from the most specific editor config', (option, property) => {
       const i18n = {
         i18nEnabled: false,
         structureMap: {},
@@ -720,27 +730,27 @@ describe('contents/draft/create/index', () => {
       const entryCollection = { name: 'posts', _type: 'entry', fields: [], _i18n: i18n };
 
       /**
-       * Create a draft and read whether it can show the second pane.
+       * Create a draft and read the property the option sets.
        * @param {any} args Arguments for `createDraft()`.
        * @returns {boolean | undefined} Value.
        */
       const resolve = (args) => {
         createDraft({ entryDraft, ...args });
 
-        return entryDraft.current?.canShowSecondPane;
+        return /** @type {any} */ (entryDraft.current)?.[property];
       };
 
       // Global
-      cmsConfig.current = /** @type {any} */ ({ editor: { second_pane: false } });
+      cmsConfig.current = /** @type {any} */ ({ editor: { [option]: false } });
       expect(resolve({ collection: entryCollection })).toBe(false);
 
       // Collection over global
-      expect(resolve({ collection: { ...entryCollection, editor: { second_pane: true } } })).toBe(
+      expect(resolve({ collection: { ...entryCollection, editor: { [option]: true } } })).toBe(
         true,
       );
 
       cmsConfig.current = /** @type {any} */ ({});
-      expect(resolve({ collection: { ...entryCollection, editor: { second_pane: false } } })).toBe(
+      expect(resolve({ collection: { ...entryCollection, editor: { [option]: false } } })).toBe(
         false,
       );
 
@@ -751,21 +761,60 @@ describe('contents/draft/create/index', () => {
             name: 'pages',
             _type: 'file',
             files: [],
-            editor: { second_pane: true },
+            editor: { [option]: true },
             _i18n: i18n,
           },
           collectionFile: {
             name: 'about',
             fields: [],
-            editor: { second_pane: false },
+            editor: { [option]: false },
             _i18n: i18n,
           },
         }),
       ).toBe(false);
 
       // Index file over collection
-      getIndexFile.mockReturnValue({ fields: [], editor: { second_pane: false } });
+      getIndexFile.mockReturnValue({ fields: [], editor: { [option]: false } });
       expect(resolve({ collection: entryCollection, isIndexFile: true })).toBe(false);
+    });
+
+    it('should collect the instructions for the AI Assistant from each level', () => {
+      const i18n = {
+        i18nEnabled: false,
+        structureMap: {},
+        allLocales: ['_default'],
+        initialLocales: ['_default'],
+        defaultLocale: '_default',
+        canonicalSlug: { key: 'translationKey' },
+      };
+
+      /**
+       * Create an editor configuration with instructions.
+       * @param {any} instructions Instructions.
+       * @returns {any} Configuration.
+       */
+      const config = (instructions) => ({ editor: { assistant: { instructions } } });
+
+      cmsConfig.current = config('Site');
+
+      const collection = { name: 'pages', _type: 'file', files: [], _i18n: i18n };
+      const collectionFile = { name: 'about', fields: [], _i18n: i18n, ...config('File') };
+
+      createDraft({ entryDraft, collection: { ...collection, ...config(' ') }, collectionFile });
+      expect(entryDraft.current).toMatchObject({
+        canUseAssistant: true,
+        assistantInstructions: ['Site', 'File'],
+      });
+
+      createDraft({
+        entryDraft,
+        collection: { ...collection, editor: { assistant: false } },
+        collectionFile: { ...collectionFile, editor: undefined },
+      });
+      expect(entryDraft.current).toMatchObject({
+        canUseAssistant: false,
+        assistantInstructions: ['Site'],
+      });
     });
 
     it('should use true fallback when no editor.preview is set anywhere (line 120)', () => {
@@ -795,6 +844,7 @@ describe('contents/draft/create/index', () => {
         expect.objectContaining({
           canPreview: true, // falls through to the literal `true` at line 120
           canShowSecondPane: true,
+          canUseAssistant: true,
         }),
       );
     });
@@ -876,6 +926,100 @@ describe('contents/draft/create/index', () => {
         defaultLocale: 'en',
         dynamicValues,
       });
+    });
+
+    it('should tell a draft opened with values given in the URL', () => {
+      const collection = {
+        name: 'posts',
+        _type: 'entry',
+        fields: [{ name: 'title', widget: 'string' }],
+        _i18n: {
+          i18nEnabled: true,
+          structureMap: {},
+          allLocales: ['en'],
+          initialLocales: ['en'],
+          defaultLocale: 'en',
+          canonicalSlug: { key: 'translationKey' },
+        },
+      };
+
+      const originalEntry = { id: 'a', slug: 'a', locales: { en: { slug: 'a', content: {} } } };
+      /**
+       * Create a draft, and get the property.
+       * @param {any} [args] Other arguments.
+       * @returns {boolean | undefined} Property.
+       */
+      const isPrefilled = (args) => createDraft({ entryDraft, collection, ...args }).prefilled;
+
+      expect(isPrefilled()).toBe(false);
+      expect(isPrefilled({ dynamicValues: {} })).toBe(false);
+      expect(isPrefilled({ dynamicValues: { title: 'a' } })).toBe(true);
+      expect(latestDraft.current).toBe(entryDraft.current);
+      expect(isPrefilled({ originalEntry })).toBe(false);
+      // Carried over once the entry is saved
+      expect(isPrefilled({ originalEntry, prefilled: true })).toBe(true);
+    });
+
+    it('should keep the state of the editor when the draft is made again', () => {
+      const collection = {
+        name: 'pages',
+        _type: 'file',
+        fields: [],
+        _i18n: {
+          i18nEnabled: true,
+          structureMap: {},
+          allLocales: ['en'],
+          initialLocales: ['en'],
+          defaultLocale: 'en',
+          canonicalSlug: { key: 'translationKey' },
+        },
+      };
+
+      const collectionFile = { ...collection, name: 'home' };
+
+      /**
+       * Create an entry with the given title.
+       * @param {string} title Title.
+       * @returns {object} Entry.
+       */
+      const createEntry = (title) => ({
+        id: 'a',
+        slug: 'a',
+        locales: { en: { slug: 'a', content: { title } } },
+      });
+
+      const draft = createDraft({
+        entryDraft,
+        collection,
+        collectionFile,
+        originalEntry: createEntry('Old'),
+        expanderStates: { _: { 'title#': true } },
+        prefilled: true,
+      });
+
+      const newDraft = recreateDraft({
+        entryDraft,
+        draft,
+        originalEntry: createEntry('New'),
+        extraValues: { en: { 'body:c1:name': 'a' } },
+      });
+
+      expect(entryDraft.current).toBe(newDraft);
+      expect(newDraft).not.toBe(draft);
+      expect(newDraft.originalValues.en.title).toBe('New');
+      expect(newDraft.extraValues.en).toEqual({ 'body:c1:name': 'a' });
+      expect(newDraft).toMatchObject({
+        collectionName: 'pages',
+        fileName: 'home',
+        expanderStates: { _: { 'title#': true } },
+        prefilled: true,
+      });
+
+      // The values in the components are only kept if asked to
+      expect(
+        recreateDraft({ entryDraft, draft: newDraft, originalEntry: createEntry('New') })
+          .extraValues.en,
+      ).toEqual({});
     });
 
     it('should set slugEditor for entry collection with an editable slug', () => {
@@ -1108,6 +1252,7 @@ describe('contents/draft/create/index', () => {
           defaultLocale: 'en',
           canPreview: false,
           canShowSecondPane: true,
+          canUseAssistant: true,
         }),
       );
     });
@@ -1137,7 +1282,36 @@ describe('contents/draft/create/index', () => {
 
       createDraft({ entryDraft, collection, originalEntry });
 
-      expect(restoreBackupIfNeeded).toHaveBeenCalledWith({ draft: entryDraft.current });
+      expect(restoreBackupIfNeeded).toHaveBeenCalledWith({
+        draft: entryDraft.current,
+        confirmed: undefined,
+      });
+    });
+
+    it('should take the ID of a draft started earlier, and restore it without asking', () => {
+      createDraft({
+        entryDraft,
+        collection: {
+          name: 'posts',
+          _type: 'entry',
+          fields: [],
+          _i18n: {
+            structureMap: {},
+            allLocales: ['en'],
+            initialLocales: ['en'],
+            defaultLocale: 'en',
+            canonicalSlug: { key: 'translationKey' },
+          },
+        },
+        newDraftId: 'abc',
+        restoreConfirmed: true,
+      });
+
+      expect(entryDraft.current.id).toBe('abc');
+      expect(restoreBackupIfNeeded).toHaveBeenCalledWith({
+        draft: entryDraft.current,
+        confirmed: true,
+      });
     });
 
     it('should replace the outgoing draft, releasing its file URLs', () => {

@@ -82,6 +82,8 @@ const ALLOWED_STYLE_PROPERTIES = [
   'height',
   'max-width',
   'max-height',
+  // The focal point of an image
+  'object-position',
 ];
 
 /**

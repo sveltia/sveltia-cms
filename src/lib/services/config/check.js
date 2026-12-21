@@ -1,6 +1,10 @@
 import { removeEmptyValues } from '$lib/services/config/empty-values';
+import { flattenConfigFieldGroups } from '$lib/services/config/field-groups';
+import { expandConfigFieldsets } from '$lib/services/config/fieldsets';
+import { expandConfigImageFields } from '$lib/services/config/image-fields';
 import { parseCmsConfig } from '$lib/services/config/parser';
 import { getConfigSchemas, validateConfigSchema } from '$lib/services/config/schema';
+import { expandConfigSeoFields } from '$lib/services/config/seo-fields';
 import { normalizeConfigTemplates } from '$lib/services/config/templates';
 
 /**
@@ -11,9 +15,14 @@ import { normalizeConfigTemplates } from '$lib/services/config/templates';
 /**
  * Check a raw configuration, collecting the errors and warnings, and prepare it for the app. A copy
  * is checked against the JSON schema as the user wrote it, then cleared of the empty values the
- * schema has reported, see {@link removeEmptyValues}, given template tags in their canonical form,
- * e.g. `{{ slug }}` as `{{slug}}`, and parsed. The configuration editor checks a configuration
- * before saving it the same way, so it finds what the CMS would.
+ * schema has reported, see {@link removeEmptyValues}. Its fieldsets are put where they’re included,
+ * see {@link expandConfigFieldsets}, its SEO fields, and its Image fields with the `fields` option,
+ * are expanded, see {@link expandConfigSeoFields} and {@link expandConfigImageFields}, the fields
+ * of its field groups are moved to the `fields` option, see {@link flattenConfigFieldGroups}, and
+ * its template tags put in their canonical form, e.g. `{{ slug }}` as `{{slug}}`, before it’s
+ * parsed.
+ * The configuration editor checks a configuration before saving it the same way, so it finds what
+ * the CMS would.
  * @param {CmsConfig} rawConfig Raw configuration, left as it is.
  * @param {ConfigParserCollectors} collectors Collectors.
  * @param {object} [options] Options.
@@ -27,6 +36,11 @@ export const checkConfig = (rawConfig, collectors, { partial = false } = {}) => 
 
   validateConfigSchema({ config, schemas: getConfigSchemas(), collectors, partial });
   removeEmptyValues(config);
+  // The fieldsets may be in the private configuration file, which hasn’t been read yet
+  expandConfigFieldsets(config, partial ? undefined : collectors);
+  expandConfigSeoFields(config);
+  expandConfigImageFields(config);
+  flattenConfigFieldGroups(config, collectors);
   normalizeConfigTemplates(config);
   parseCmsConfig(config, collectors, { partial });
 

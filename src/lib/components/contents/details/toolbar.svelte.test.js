@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 
 import { getConversationCount } from '$lib/services/additions/conversation.svelte';
 import { entryLocks, getLockKey } from '$lib/services/additions/locks.svelte';
+import { additionsSchedules } from '$lib/services/additions/schedules.svelte';
 import { loadAdditions } from '$lib/services/app/additions';
 import { allAssetFolders } from '$lib/services/assets/folders';
 import { backendName } from '$lib/services/backends';
@@ -24,10 +25,11 @@ import { entryEditorSettings } from '$lib/services/contents/editor/settings';
 import { sidebarSheetPanel } from '$lib/services/contents/editor/sidebar';
 import { deployPollTimedOut } from '$lib/services/deployments';
 import { recheckDeployments } from '$lib/services/deployments/poll';
+import { user } from '$lib/services/user/account.svelte';
 import { env } from '$lib/services/user/env.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { formatDate } from '$lib/services/utils/date';
-import { allUnpublishedEntries } from '$lib/services/workflow';
+import { allUnpublishedEntries, publishingBranches } from '$lib/services/workflow';
 import {
   deleteWorkflowEntries,
   discardWorkflowEntries,
@@ -44,6 +46,7 @@ import {
   setEntries,
 } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
+import { storeSchedule } from '$lib/test/schedules';
 import { getShownToastText, waitForToastsToHide } from '$lib/test/toast';
 
 import Toolbar from './toolbar.svelte';
@@ -1363,7 +1366,7 @@ describe('Toolbar', () => {
       workflow: {
         status: 'draft',
         collectionName: 'posts',
-        pullRequest: { number: 1, branch: 'cms/posts/hello' },
+        pullRequest: { number: 1, branch: 'cms/posts/hello', files: [] },
       },
     };
 
@@ -1438,6 +1441,21 @@ describe('Toolbar', () => {
       // Nothing is left to hand over for review
       expect(page.getByRole('alertdialog').elements()).toHaveLength(0);
       await expect.poll(() => window.location.hash).toBe('#/collections/posts');
+    });
+
+    test('saves a draft with the button when direct publishing is in the menu', async () => {
+      await initTestConfig({
+        backend: { name: 'github', repo: 'me/site' },
+        publish_mode: { type: 'editorial_workflow', direct_publish: true },
+        collections: [postsCollection],
+      });
+
+      await renderToolbar();
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+      await vi.waitFor(() =>
+        expect(saveEntry).toHaveBeenCalledWith(expect.objectContaining({ publish: false })),
+      );
     });
 
     test('doesn’t offer to publish an entry whose contributor’s pull request has gone', async () => {
@@ -1515,7 +1533,7 @@ describe('Toolbar', () => {
       });
 
       await renderToolbar();
-      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await page.getByRole('button', { name: 'Save Draft', exact: true }).click();
 
       await vi.waitFor(() =>
         expect(saveEntry).toHaveBeenCalledWith(expect.objectContaining({ publish: false })),
@@ -1523,6 +1541,120 @@ describe('Toolbar', () => {
       expect(publishWorkflowEntry).not.toHaveBeenCalled();
       // Preview Workflow has no stage to hand the draft over to
       expect(page.getByRole('alertdialog').elements()).toHaveLength(0);
+    });
+
+    test('saves and publishes from a button of its own with Preview Workflow', async () => {
+      await initTestConfig({
+        backend: { name: 'github', repo: 'me/site' },
+        publish_mode: { type: 'preview', direct_publish: true },
+        collections: [postsCollection],
+      });
+
+      await renderToolbar();
+      await page.getByRole('button', { name: 'Publish Entry' }).click();
+
+      // Asked first, as the button is next to the one to save a draft
+      const dialog = page.getByRole('alertdialog', { name: 'Publish Entry' });
+
+      await expect.element(dialog).toBeInTheDocument();
+      expect(saveEntry).not.toHaveBeenCalled();
+      await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+
+      await vi.waitFor(() =>
+        expect(saveEntry).toHaveBeenCalledWith(
+          expect.objectContaining({ publish: true, skipCI: false }),
+        ),
+      );
+      await vi.waitFor(() => expect(publishWorkflowEntry).toHaveBeenCalledWith(unpublishedEntry));
+    });
+
+    test('publishes a saved draft from the same place with nothing to save', async () => {
+      await initTestConfig({
+        backend: { name: 'github', repo: 'me/site' },
+        publish_mode: { type: 'preview', direct_publish: true },
+        collections: [postsCollection],
+      });
+
+      await renderExisting();
+
+      await expect
+        .element(page.getByRole('button', { name: 'Save Draft', exact: true }))
+        .toBeDisabled();
+      await expect.element(page.getByRole('button', { name: 'Publish Entry' })).toBeEnabled();
+      // Saving isn’t offered again in a menu
+      expect(page.getByRole('button', { name: 'More Options' }).elements()).toHaveLength(0);
+    });
+
+    test('disables both buttons for an unchanged published entry', async () => {
+      await initTestConfig({
+        backend: { name: 'github', repo: 'me/site' },
+        publish_mode: { type: 'preview', direct_publish: true },
+        collections: [postsCollection],
+      });
+
+      allUnpublishedEntries.current = [];
+      await renderExisting();
+
+      await expect
+        .element(page.getByRole('button', { name: 'Save Draft', exact: true }))
+        .toBeDisabled();
+      await expect.element(page.getByRole('button', { name: 'Publish Entry' })).toBeDisabled();
+    });
+
+    test('can’t save a draft while the pull request is being merged', async () => {
+      await initTestConfig({
+        backend: { name: 'github', repo: 'me/site' },
+        publish_mode: { type: 'preview', direct_publish: true },
+        collections: [postsCollection],
+      });
+      publishingBranches.current = ['cms/posts/hello'];
+
+      await renderExisting({ modified: true });
+
+      await expect
+        .element(page.getByRole('button', { name: 'Save Draft', exact: true }))
+        .toBeDisabled();
+      await expect.element(page.getByRole('button', { name: 'Publish Entry' })).toBeDisabled();
+      publishingBranches.current = [];
+    });
+
+    test('keeps a dialog open when the draft changes behind it', async () => {
+      await initTestConfig({
+        backend: { name: 'github', repo: 'me/site' },
+        publish_mode: { type: 'preview', direct_publish: true },
+        collections: [postsCollection],
+      });
+
+      const { entryDraft } = await renderExisting();
+
+      await page.getByRole('button', { name: 'Publish Entry' }).click();
+
+      const dialog = page.getByRole('alertdialog', { name: 'Publish Entry' });
+
+      await expect.element(dialog).toBeInTheDocument();
+      entryDraft.current.currentValues._default.title = 'Hello again';
+      // The button next to Save Draft is now the one that saves first
+      await expect
+        .element(page.getByRole('button', { name: 'Save Draft', exact: true }))
+        .toBeEnabled();
+      await expect.element(dialog).toBeInTheDocument();
+    });
+
+    test('keeps Publish in a menu on a small screen', async () => {
+      await initTestConfig({
+        backend: { name: 'github', repo: 'me/site' },
+        publish_mode: { type: 'preview', direct_publish: true },
+        collections: [postsCollection],
+      });
+      env.isSmallScreen = true;
+
+      await renderToolbar();
+
+      expect(page.getByRole('button', { name: 'Publish Entry' }).elements()).toHaveLength(0);
+      await page.getByRole('button', { name: 'More Options' }).first().click();
+      await expect
+        .element(page.getByRole('menuitem', { name: 'Save and Publish' }))
+        .toBeInTheDocument();
     });
 
     test('leaves another entry opened while sending for review alone', async () => {
@@ -1623,6 +1755,73 @@ describe('Toolbar', () => {
         .element(toolbar.getByRole('button', { name: 'Status: \u2068Ready\u2069' }))
         .toBeInTheDocument();
       await expect.element(toolbar.getByRole('button', { name: 'Publish Entry' })).toBeEnabled();
+      // Saving is part of the same control
+      expect(toolbar.getByRole('button', { name: 'Save' }).elements()).toHaveLength(0);
+    });
+
+    test('saves a ready entry with the button that publishes it otherwise', async () => {
+      const readyEntry = {
+        ...unpublishedEntry,
+        workflow: { ...unpublishedEntry.workflow, status: 'pending_publish' },
+      };
+
+      allUnpublishedEntries.current = [readyEntry];
+
+      const { entryDraft } = await renderExisting({ originalEntry: readyEntry });
+      const toolbar = page.getByRole('toolbar', { name: 'Primary' });
+
+      await expect.element(toolbar.getByRole('button', { name: 'Publish Entry' })).toBeEnabled();
+      entryDraft.current.currentValues._default.title = 'Changed';
+
+      const saveButton = toolbar.getByRole('button', { name: 'Save', exact: true });
+
+      await expect.element(saveButton).toBeEnabled();
+      expect(saveButton.elements()).toHaveLength(1);
+      await saveButton.click();
+      await vi.waitFor(() => expect(saveEntry).toHaveBeenCalledOnce());
+    });
+
+    test('offers to schedule a ready entry, and shows its schedule, with Sveltia CMS Additions', async () => {
+      const readyEntry = {
+        ...unpublishedEntry,
+        workflow: {
+          ...unpublishedEntry.workflow,
+          status: 'pending_publish',
+          pullRequest: { ...unpublishedEntry.workflow.pullRequest, number: 7, headSHA: 'abc' },
+        },
+      };
+
+      allUnpublishedEntries.current = [readyEntry];
+      cmsConfig.current = /** @type {any} */ ({
+        ...cmsConfig.current,
+        backend: { name: 'github', repo: 'me/site', auth_type: 'additions' },
+      });
+
+      const { account } = user;
+
+      user.account = /** @type {any} */ ({ role: 'editor' });
+      additionsSchedules.supported = true;
+      storeSchedule({ head_sha: 'abc' });
+
+      try {
+        await loadAdditions();
+        await renderExisting({ originalEntry: readyEntry });
+
+        const toolbar = page.getByRole('toolbar', { name: 'Primary' });
+
+        await expect.element(toolbar.getByText('Scheduled', { exact: true })).toBeVisible();
+        await toolbar
+          .getByRole('group', { name: /Publish/ })
+          .getByRole('button', { name: 'More Options' })
+          .click();
+        await page.getByRole('menuitem', { name: 'Reschedule' }).click();
+        await expect
+          .element(page.getByRole('dialog', { name: 'Schedule Publishing' }))
+          .toBeVisible();
+      } finally {
+        user.account = account;
+        Object.assign(additionsSchedules, { supported: false, items: {} });
+      }
     });
 
     test('keeps the status after the slug has been edited', async () => {
@@ -1898,6 +2097,7 @@ describe('Toolbar', () => {
         'History',
         'Slug',
         'Backlinks',
+        'AI Assistant',
         'Duplicate',
         'Discard',
         'Delete',

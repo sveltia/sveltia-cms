@@ -4,8 +4,9 @@ import { render } from 'vitest-browser-svelte';
 
 import { entryLocks, getLockKey } from '$lib/services/additions/locks.svelte';
 import { loadAdditions } from '$lib/services/app/additions';
-import { cmsConfig } from '$lib/services/config';
+import { cmsConfig, cmsConfigVersion } from '$lib/services/config';
 import { getCollection, selectedCollection } from '$lib/services/contents/collection';
+import { getBackups } from '$lib/services/contents/draft/backup/storage';
 import { retainDeployPolling } from '$lib/services/deployments/poll';
 import { allUnpublishedEntries } from '$lib/services/workflow';
 import { createMockEntry, initTestConfig, setEntries } from '$lib/test/config';
@@ -16,6 +17,10 @@ const { mockReleaseDeployPolling } = vi.hoisted(() => ({ mockReleaseDeployPollin
 
 vi.mock('$lib/services/deployments/poll', () => ({
   retainDeployPolling: vi.fn(() => mockReleaseDeployPolling),
+}));
+vi.mock('$lib/services/contents/draft/backup/storage', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getBackups: vi.fn(async () => []),
 }));
 
 describe('FileList', () => {
@@ -191,6 +196,25 @@ describe('FileList', () => {
       createMockEntry({ slug: 'about', folder: 'content', content: { _default: { title: 'Us' } } }),
     ]);
     await expect.element(row).toHaveTextContent('Us!');
+  });
+
+  test('marks a file with edits that are only kept in this browser', async () => {
+    vi.mocked(getBackups).mockResolvedValue([
+      /** @type {any} */ ({
+        collectionName: 'settings',
+        slug: 'general',
+        timestamp: new Date(),
+        cmsConfigVersion: cmsConfigVersion.current,
+      }),
+    ]);
+    selectedCollection.current = getCollection('settings');
+
+    await render(FileList, {});
+
+    const grid = page.getByRole('grid', { name: 'Files' });
+
+    await expect.element(grid.getByRole('row').nth(0)).toMatchTextContent(/General\s+Not Saved/);
+    await expect.element(grid.getByRole('row').nth(1)).toHaveTextContent('social');
   });
 
   test('reports an empty collection', async () => {

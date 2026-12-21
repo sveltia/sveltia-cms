@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { normalizeContent, normalizeContentMap } from './normalize';
 
@@ -635,6 +635,42 @@ describe('contents/draft/create/normalize', () => {
 
         expect(normalize(fields, { chart: 42 })).toEqual({ chart: 42 });
       });
+    });
+
+    describe('with `onUnconvertible`', () => {
+      const fields = [
+        { name: 'title', widget: 'string' },
+        { name: 'draft', widget: 'boolean' },
+        { name: 'count', widget: 'number' },
+        { name: 'note', widget: 'number', value_type: 'string' },
+        {
+          name: 'author',
+          widget: 'object',
+          fields: [{ name: 'age', widget: 'number' }],
+        },
+        { name: 'missing', widget: 'boolean' },
+      ];
+
+      const content = { title: 42, draft: 'maybe', count: 'many', note: 'a', 'author.age': 'old' };
+
+      it.each([true, false])(
+        'should report the values that can’t be converted with `fillDefaults: %s`',
+        (fillDefaults) => {
+          const onUnconvertible = vi.fn();
+
+          normalizeContent({
+            fields,
+            content: { ...content },
+            locale: '_default',
+            defaultLocale: '_default',
+            fillDefaults,
+            onUnconvertible,
+          });
+
+          // Neither a value that has been converted nor a missing one is reported
+          expect(onUnconvertible.mock.calls).toEqual([['draft'], ['count'], ['author.age']]);
+        },
+      );
     });
 
     describe('with `fillDefaults: false`', () => {

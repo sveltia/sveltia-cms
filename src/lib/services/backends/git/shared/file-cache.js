@@ -6,6 +6,7 @@ import { applyFileMetadata } from '$lib/services/backends/git/shared/parse-files
 import { toFileListItem } from '$lib/services/backends/git/shared/tree';
 import { createFileList, describeFileList } from '$lib/services/backends/process';
 import { cmsConfigVersion } from '$lib/services/config';
+import { user } from '$lib/services/user/account.svelte';
 
 /**
  * @import {
@@ -86,6 +87,18 @@ export const getFileList = async ({
 };
 
 /**
+ * Get the key identifying the signed-in user, who the Git service has let read the files being
+ * cached. Anyone else using the browser mustn’t be shown them offline, when no one can tell whether
+ * they may see them. A Sveltia CMS Additions user has no ID, but a username.
+ * @returns {string} Key.
+ */
+export const getCacheOwner = () => {
+  const { backendName, id, login } = user.account ?? {};
+
+  return JSON.stringify([backendName, id, login]);
+};
+
+/**
  * Record the commit and CMS configuration the file cache reflects, so that the next fetch for the
  * same ones can restore the file list from the cache. This is only done once the cache has been
  * updated with the files of that commit.
@@ -94,12 +107,23 @@ export const getFileList = async ({
  * @param {string | undefined} args.lastConfigHash The CMS configuration hash the files were
  * fetched for.
  * @param {string} args.lastCommitHash The commit hash the files were fetched at.
+ * @param {string | undefined} args.branch Branch the files were fetched from, which is needed to
+ * restore them offline if the configuration leaves it to the repository.
+ * @param {string} args.cacheOwner User the files were fetched by, from {@link getCacheOwner}.
  */
-export const saveFileListMeta = async ({ metaDB, lastConfigHash, lastCommitHash }) => {
+export const saveFileListMeta = async ({
+  metaDB,
+  lastConfigHash,
+  lastCommitHash,
+  branch,
+  cacheOwner,
+}) => {
   await metaDB.saveEntries(
     Object.entries({
       last_config_hash: lastConfigHash,
       last_commit_hash: lastCommitHash,
+      branch,
+      owner: cacheOwner,
       git_config_fetched: true,
       asset_metadata_fetched: true,
     }),
@@ -322,13 +346,22 @@ export const completeMetadata = async ({
  * @param {string | undefined} args.lastConfigHash The CMS configuration hash the files were
  * fetched for.
  * @param {string} args.lastCommitHash The commit hash the files were fetched at.
+ * @param {string | undefined} args.branch Branch the files were fetched from.
+ * @param {string} args.cacheOwner User the files were fetched by, from {@link getCacheOwner}.
  * @param {Promise<void>} args.cacheUpdate Update of the file cache in progress.
  */
-export const cacheFiles = async ({ metaDB, lastConfigHash, lastCommitHash, cacheUpdate }) => {
+export const cacheFiles = async ({
+  metaDB,
+  lastConfigHash,
+  lastCommitHash,
+  branch,
+  cacheOwner,
+  cacheUpdate,
+}) => {
   try {
     await cacheUpdate;
     // Only now that the cache holds the files of this commit can the file list be restored from it
-    await saveFileListMeta({ metaDB, lastConfigHash, lastCommitHash });
+    await saveFileListMeta({ metaDB, lastConfigHash, lastCommitHash, branch, cacheOwner });
   } catch (/** @type {any} */ ex) {
     // eslint-disable-next-line no-console
     console.error('Failed to update the file cache.', ex);

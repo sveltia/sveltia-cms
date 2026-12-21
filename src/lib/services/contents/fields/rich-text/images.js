@@ -84,7 +84,7 @@ const findImageInHTML = (html) =>
  * @param {string} html HTML string.
  * @returns {boolean} Result.
  */
-const isImageOnlyHTML = (html) => {
+export const isImageOnlyHTML = (html) => {
   const { body } = new DOMParser().parseFromString(html, 'text/html');
 
   return !!body.querySelector('img') && !body.textContent?.trim();

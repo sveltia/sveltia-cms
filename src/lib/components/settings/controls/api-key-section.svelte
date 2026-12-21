@@ -45,7 +45,7 @@
     {/if}
   </p>
   {#each entries as [serviceId, service] (serviceId)}
-    {@const label = service.serviceLabel}
+    {const label = $derived(service.serviceLabel)}
     <section>
       <h4>{label}</h4>
       <div role="none">

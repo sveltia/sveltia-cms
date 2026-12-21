@@ -62,7 +62,7 @@ test('opens and closes the Settings dialog', async ({ cms, page }) => {
     /Appearance/,
     /Language/,
     /Contents/,
-    /Media/,
+    /Assets/,
     /AI/,
     /Accessibility/,
     /Data Management/,

@@ -3,11 +3,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   assertResponseOK,
   fetchOK,
+  fetchWithNetworkError,
   getErrorMessage,
   getRetryDelay,
   isLocalHostname,
+  isNetworkError,
   isSecureURL,
   MAX_RETRY_DELAY,
+  NetworkError,
   resolveRetryDelay,
   sendRequest,
 } from './networking';
@@ -272,12 +275,23 @@ describe('sendRequest', () => {
     expect(result).toBe(mockErrorResponse);
   });
 
-  test('should throw error when fetch fails', async () => {
-    mockFetch.mockRejectedValueOnce(new Error('Network error'));
+  test('should throw a network error when fetch fails', async () => {
+    const cause = new TypeError('Failed to fetch');
 
-    await expect(sendRequest('https://api.example.com/data')).rejects.toThrow(
-      'Failed to send the request',
-    );
+    mockFetch.mockRejectedValueOnce(cause);
+
+    const error = await sendRequest('https://api.example.com/data').catch((ex) => ex);
+
+    expect(error).toBeInstanceOf(NetworkError);
+    expect(error).toMatchObject({ message: 'Failed to send the request', cause });
+  });
+
+  test('should leave an aborted request as it is', async () => {
+    const error = new DOMException('Aborted', 'AbortError');
+
+    mockFetch.mockRejectedValueOnce(error);
+
+    await expect(fetchWithNetworkError('https://api.example.com/data')).rejects.toBe(error);
   });
 
   test('should throw error when JSON parsing fails', async () => {
@@ -1019,5 +1033,18 @@ describe('fetchOK', () => {
   test('should throw when the response status is not OK', async () => {
     mockFetch.mockResolvedValueOnce(new Response('Not Found', { status: 404 }));
     await expect(fetchOK('https://example.com/a.jpg')).rejects.toThrow(new Error('HTTP 404'));
+  });
+});
+
+describe('isNetworkError', () => {
+  test('finds a network error behind the errors wrapping it', () => {
+    const error = new NetworkError('No answer', { cause: new TypeError('Failed to fetch') });
+
+    expect(isNetworkError(error)).toBe(true);
+    expect(isNetworkError(new Error('a', { cause: new Error('b', { cause: error }) }))).toBe(true);
+    expect(isNetworkError(new Error('a', { cause: { status: 500 } }))).toBe(false);
+    expect(isNetworkError(new Error('a', { cause: 'b' }))).toBe(false);
+    expect(isNetworkError(new TypeError('Failed to fetch'))).toBe(false);
+    expect(isNetworkError(undefined)).toBe(false);
   });
 });

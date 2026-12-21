@@ -21,6 +21,11 @@ vi.mock('$lib/services/assets/kinds', () => ({
   getAssetKind: vi.fn(),
 }));
 
+vi.mock('$lib/services/assets/data/image-properties', async (importOriginal) => ({
+  .../** @type {Record<string, any>} */ (await importOriginal()),
+  collectImagePropertyChanges: vi.fn(async () => ({ changes: [], savingEntries: [] })),
+}));
+
 vi.mock('$lib/services/backends/save', () => ({
   saveChanges: vi.fn(),
 }));
@@ -985,6 +990,26 @@ describe('assets/data/create', () => {
         { action: 'delete', path: '.sveltia/media/images/a.jpg.json', previousSha: 'meta' },
       ]);
 
+      // Or changed along with the file
+      const metadataChange = /** @type {any} */ ({
+        action: 'update',
+        path: '.sveltia/media/images/a.jpg.json',
+      });
+
+      await saveAssets(
+        {
+          files: [mockFile],
+          folder,
+          originalAssets: [original],
+          metadataChanges: [metadataChange],
+        },
+        { commitType: 'uploadMedia' },
+      );
+      expect(vi.mocked(saveChanges).mock.lastCall?.[0].changes).toEqual([
+        { action: 'update', path: 'images/a.jpg', previousSha: 'a', data: mockFile },
+        metadataChange,
+      ]);
+
       // A new file has no metadata to delete, nor an asset without any
       assetMetadataFiles.current = [];
       await saveAssets(
@@ -997,6 +1022,52 @@ describe('assets/data/create', () => {
         { commitType: 'uploadMedia' },
       );
       expect(vi.mocked(saveChanges).mock.lastCall?.[0].changes).toHaveLength(1);
+    });
+
+    it('should save the entries using a replaced image along with it', async () => {
+      const { saveChanges } = await import('$lib/services/backends/save');
+      const { getAssetKind } = await import('$lib/services/assets/kinds');
+
+      const { collectImagePropertyChanges } =
+        await import('$lib/services/assets/data/image-properties');
+
+      const folder = createMockAssetFolder({ internalPath: 'images', publicPath: '/images' });
+      const newImage = new File(['a'], 'new.jpg', { type: 'image/jpeg' });
+      const image = new File(['b'], 'b.jpg', { type: 'image/jpeg' });
+      const text = new File(['c'], 'c.txt', { type: 'text/plain' });
+      const entry = /** @type {any} */ ({ id: '1' });
+      const entryChange = /** @type {any} */ ({ action: 'update', path: 'posts/a.md', data: '' });
+      const imageEdit = /** @type {any} */ ({ size: {}, region: {} });
+
+      const originalAssets = /** @type {any[]} */ ([
+        undefined,
+        { name: 'a.jpg', path: 'images/a.jpg', sha: 'a', folder },
+        { name: 'c.txt', path: 'images/c.txt', sha: 'c', folder },
+      ]);
+
+      vi.mocked(getAssetKind).mockImplementation((name) =>
+        name.endsWith('.jpg') ? 'image' : 'other',
+      );
+      vi.mocked(collectImagePropertyChanges).mockResolvedValueOnce({
+        changes: [entryChange],
+        savingEntries: [entry],
+      });
+
+      await saveAssets(
+        { files: [newImage, image, text], folder, originalAssets, imageEdit },
+        { commitType: 'uploadMedia' },
+      );
+
+      expect(collectImagePropertyChanges).toHaveBeenCalledExactlyOnceWith(
+        [{ asset: expect.objectContaining({ path: 'images/a.jpg' }), file: image }],
+        { edit: imageEdit, clearMetadata: undefined },
+      );
+
+      const { changes, savingEntries } = vi.mocked(saveChanges).mock.lastCall?.[0] ?? {};
+
+      expect(changes).toHaveLength(4);
+      expect(changes?.at(-1)).toBe(entryChange);
+      expect(savingEntries).toEqual([entry]);
     });
 
     it('should handle empty file list', async () => {

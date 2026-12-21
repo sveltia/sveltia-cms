@@ -18,7 +18,7 @@ describe('removeEmptyValues()', () => {
         null,
         { name: 'pages', files: [undefined, { name: 'about', fields: [] }] },
       ],
-      singletons: [null],
+      singletons: [null, { name: 'home', field_groups: [null, { name: 'hero', fields: [null] }] }],
     };
 
     removeEmptyValues(config);
@@ -31,7 +31,25 @@ describe('removeEmptyValues()', () => {
         },
         { name: 'pages', files: [{ name: 'about', fields: [] }] },
       ],
-      singletons: [],
+      singletons: [{ name: 'home', field_groups: [{ name: 'hero', fields: [] }] }],
+    });
+  });
+
+  test('removes the empty items of the fieldsets', () => {
+    /** @type {Record<string, any>} */
+    const config = {
+      fieldsets: {
+        link: [null, { name: 'cta', widget: 'object', fields: [undefined, { name: 'url' }] }],
+        invalid: 'url',
+      },
+    };
+
+    removeEmptyValues(config);
+    expect(config).toEqual({
+      fieldsets: {
+        link: [{ name: 'cta', widget: 'object', fields: [{ name: 'url' }] }],
+        invalid: 'url',
+      },
     });
   });
 

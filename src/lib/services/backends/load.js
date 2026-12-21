@@ -2,6 +2,7 @@ import { createStaleCheck, repositoryHead } from '$lib/services/backends/git/sha
 import { startRemoteChangePolling } from '$lib/services/backends/poll';
 import { checkLocalConfigFile } from '$lib/services/config/editor-availability';
 import { loadPrivateConfig } from '$lib/services/config/private';
+import { prepareCustomFieldDefaults } from '$lib/services/contents/fields/custom/defaults';
 import { initDeployments } from '$lib/services/deployments/resolve';
 import { loadUnpublishedEntries } from '$lib/services/workflow/operations';
 import { startLoadingPullRequests } from '$lib/services/workflow/ready';
@@ -26,6 +27,8 @@ export const loadRepositoryData = async (backend) => {
   const [configLoaded] = await Promise.all([
     loadPrivateConfig(backend, { isStale }),
     checkLocalConfigFile(backend, { isStale }),
+    // An entry can be opened as soon as the content is there
+    prepareCustomFieldDefaults(),
   ]);
 
   if (!configLoaded || isStale()) {

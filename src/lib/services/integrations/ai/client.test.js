@@ -6,6 +6,7 @@ import {
   getApiType,
   getReasoningParams,
   getRequestHeaders,
+  parseJsonAnswer,
   resolveEndpoint,
   resolveReasoningEffort,
 } from './client.js';
@@ -286,6 +287,25 @@ describe('getRequestHeaders', () => {
     });
   });
 
+  it('should keep special replacement patterns in the API key as they are', () => {
+    const apiKey = "a$$b$&c$`d$'e";
+
+    expect(
+      getRequestHeaders({
+        service: createService({
+          // eslint-disable-next-line no-template-curly-in-string
+          requestHeaders: { Authorization: 'Bearer ${apiKey}' },
+        }),
+        model: createModel(),
+        apiType: 'chat-completions',
+        apiKey,
+      }),
+    ).toEqual({
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    });
+  });
+
   it('should let the model headers override the provider headers', () => {
     expect(
       getRequestHeaders({
@@ -456,6 +476,143 @@ describe('complete', () => {
       reasoning_effort: 'low',
       temperature: 0.2,
     });
+  });
+
+  it('should send an image in the format of each API', async () => {
+    const image = { type: 'image/webp', data: 'AAAA' };
+    const url = 'data:image/webp;base64,AAAA';
+
+    /**
+     * Get the body of a request with an image.
+     * @param {AiService} service Service.
+     * @returns {Promise<Record<string, any>>} Body.
+     */
+    const getBody = async (service) => {
+      vi.mocked(fetch).mockClear();
+      // The answer is of no interest here
+      vi.mocked(fetch).mockResolvedValueOnce(
+        /** @type {any} */ ({ ok: true, json: vi.fn(async () => ({})) }),
+      );
+      await expect(
+        complete({ service, model: service.models[0], apiKey: 'key', ...prompts, image }),
+      ).rejects.toThrow('Invalid response format');
+
+      return getRequest().body;
+    };
+
+    const text = prompts.userMessage;
+
+    expect((await getBody(anthropic)).messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/webp', data: 'AAAA' } },
+          { type: 'text', text },
+        ],
+      },
+    ]);
+    expect((await getBody(openai)).input).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'input_image', image_url: url },
+          { type: 'input_text', text },
+        ],
+      },
+    ]);
+    expect((await getBody(mistral)).messages[1]).toEqual({
+      role: 'user',
+      content: [
+        { type: 'image_url', image_url: { url } },
+        { type: 'text', text },
+      ],
+    });
+    expect((await getBody(google)).contents).toEqual([
+      { role: 'user', parts: [{ inlineData: { mimeType: 'image/webp', data: 'AAAA' } }, { text }] },
+    ]);
+  });
+
+  it('should send a whole conversation in the format of each API, with the signal', async () => {
+    const { signal } = new AbortController();
+    const image = { type: 'image/webp', data: 'AAAA' };
+    const url = 'data:image/webp;base64,AAAA';
+
+    /** @type {import('$lib/types/private').AiMessage[]} */
+    const conversation = [
+      { role: 'user', text: 'Hi', images: [image] },
+      { role: 'assistant', text: 'Hello' },
+      { role: 'user', text: 'Shorten it' },
+    ];
+
+    /**
+     * Send the conversation to the first model of a service and get the request.
+     * @param {any} service Service.
+     * @returns {Promise<any>} Request.
+     */
+    const send = async (service) => {
+      vi.mocked(fetch).mockClear();
+      vi.mocked(fetch).mockResolvedValueOnce(
+        /** @type {any} */ ({ ok: true, json: vi.fn(async () => ({})) }),
+      );
+      await expect(
+        complete({
+          service,
+          model: service.models[0],
+          apiKey: 'key',
+          systemPrompt: 'System',
+          userMessage: 'Ignored',
+          messages: conversation,
+          signal,
+        }),
+      ).rejects.toThrow('Invalid response format');
+
+      expect(vi.mocked(fetch).mock.calls[0][1]?.signal).toBe(signal);
+
+      return getRequest().body;
+    };
+
+    expect((await send(anthropic)).messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/webp', data: 'AAAA' } },
+          { type: 'text', text: 'Hi' },
+        ],
+      },
+      { role: 'assistant', content: 'Hello' },
+      { role: 'user', content: 'Shorten it' },
+    ]);
+    expect((await send(openai)).input).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'input_image', image_url: url },
+          { type: 'input_text', text: 'Hi' },
+        ],
+      },
+      { role: 'assistant', content: 'Hello' },
+      { role: 'user', content: 'Shorten it' },
+    ]);
+    expect((await send(mistral)).messages).toEqual([
+      { role: 'system', content: 'System' },
+      {
+        role: 'user',
+        content: [
+          { type: 'image_url', image_url: { url } },
+          { type: 'text', text: 'Hi' },
+        ],
+      },
+      { role: 'assistant', content: 'Hello' },
+      { role: 'user', content: 'Shorten it' },
+    ]);
+    expect((await send(google)).contents).toEqual([
+      {
+        role: 'user',
+        parts: [{ inlineData: { mimeType: 'image/webp', data: 'AAAA' } }, { text: 'Hi' }],
+      },
+      { role: 'model', parts: [{ text: 'Hello' }] },
+      { role: 'user', parts: [{ text: 'Shorten it' }] },
+    ]);
   });
 
   it('should send a Responses request with the model URL and API type', async () => {
@@ -669,5 +826,17 @@ describe('complete', () => {
       temperature: 0.3,
       maxOutputTokens: 2048,
     });
+  });
+});
+
+describe('parseJsonAnswer', () => {
+  it('should parse JSON, with or without a code fence', () => {
+    expect(parseJsonAnswer('{"a": 1}')).toEqual({ a: 1 });
+    expect(parseJsonAnswer('```json\n{"a": 1}\n```')).toEqual({ a: 1 });
+    expect(parseJsonAnswer('```\n[1]\n```')).toEqual([1]);
+  });
+
+  it('should return nothing for anything else', () => {
+    expect(parseJsonAnswer('Sure! {"a": 1}')).toBeUndefined();
   });
 });

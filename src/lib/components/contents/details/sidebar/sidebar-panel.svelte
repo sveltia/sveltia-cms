@@ -1,4 +1,5 @@
 <script>
+  import AssistantPanel from '$lib/components/contents/details/sidebar/panels/assistant-panel.svelte';
   import BacklinksPanel from '$lib/components/contents/details/sidebar/panels/backlinks-panel.svelte';
   import HistoryPanel from '$lib/components/contents/details/sidebar/panels/history-panel.svelte';
   import SlugPanel from '$lib/components/contents/details/sidebar/panels/slug-panel.svelte';
@@ -30,6 +31,8 @@
   <HistoryPanel />
 {:else if key === 'backlinks'}
   <BacklinksPanel />
+{:else if key === 'assistant'}
+  <AssistantPanel />
 {:else if key === 'conversation'}
   <additions.ConversationPanel />
 {:else}

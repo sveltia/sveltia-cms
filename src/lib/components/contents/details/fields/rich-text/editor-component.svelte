@@ -19,7 +19,10 @@
   import { getValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
   import { setFieldEditorContext } from '$lib/services/contents/editor/field-context';
   import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
-  import { handleComponentBlockKeyDown } from '$lib/services/contents/fields/rich-text/components/keyboard';
+  import {
+    handleComponentBlockKeyDown,
+    handleComponentPlaceholderKeyDown,
+  } from '$lib/services/contents/fields/rich-text/components/keyboard';
   import {
     getComponentDisplayText,
     getComponentDisplayValues,
@@ -256,6 +259,12 @@
    */
   let valuesFromNode = false;
   /**
+   * Whether `values` has just been replaced with those this component has reported to the node. The
+   * draft may have newer ones by then, e.g. when a component is inserted in a field of a component
+   * that’s new itself, so the values must not be written back to it.
+   */
+  let valuesReported = false;
+  /**
    * Whether the component has been unmounted, after which a deferred write must not put its values
    * back into the draft. A plain variable, as it’s read outside of any reactive context.
    */
@@ -308,10 +317,14 @@
    * Replace the component values with the data of the node, which changes without the component
    * knowing when the change is undone or redone.
    * @param {Record<string, any>} newValues New values.
+   * @param {object} [options] Options.
+   * @param {boolean} [options.reported] Whether the values are those the component has reported to
+   * the node itself.
    */
-  export const setValues = (newValues) => {
+  export const setValues = (newValues, { reported = false } = {}) => {
     if (!equal(newValues, values)) {
-      valuesFromNode = true;
+      valuesFromNode = !reported;
+      valuesReported = reported;
       values = newValues;
     }
   };
@@ -328,6 +341,24 @@
     /* v8 ignore next -- the values are set up before the dialog can be opened */
     valuesSnapshot = currentValues ? { ...currentValues } : undefined;
     dialogOpen = true;
+  };
+
+  /**
+   * Handle a key pressed on the placeholder (dialog mode only). The listener is added with `on()`
+   * rather than as an `onkeydown` attribute, which Svelte delegates to the root, so the rich text
+   * editor would act on the key first.
+   * @param {KeyboardEvent} event `keydown` event.
+   */
+  const handlePlaceholderKeyDown = (event) => {
+    handleComponentPlaceholderKeyDown(event, {
+      readonly,
+      onOpen: openDialog,
+      /**
+       * Remove the component.
+       * @returns {void}
+       */
+      onRemove: () => onChange(new CustomEvent('remove')),
+    });
   };
 
   /**
@@ -518,8 +549,14 @@
     () => {
       if (entryDraft?.current && locale && keyPath) {
         const fromNode = valuesFromNode;
+        const reported = valuesReported;
 
         valuesFromNode = false;
+        valuesReported = false;
+
+        if (reported) {
+          return;
+        }
 
         const reconciledValues = reconcileComponentValues({
           values,
@@ -632,9 +669,12 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <span
     role={hasFields ? 'button' : 'img'}
-    class="component {inline ? 'inline' : 'block'} placeholder"
-    class:static={!hasFields}
-    class:thumbnail-only={!!thumbnailSource && !displayText}
+    class={[
+      'component',
+      inline ? 'inline' : 'block',
+      'placeholder',
+      { static: !hasFields, 'thumbnail-only': !!thumbnailSource && !displayText },
+    ]}
     bind:this={wrapper}
     contenteditable="false"
     tabindex="0"
@@ -645,22 +685,7 @@
     onclick={() => {
       openDialog();
     }}
-    onkeydown={(event) => {
-      // Activate the button with the Enter or Space key, like a native one. The Space key would
-      // otherwise reach the rich text editor
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        openDialog();
-      }
-
-      if (event.key === 'Backspace') {
-        event.preventDefault();
-
-        if (!readonly) {
-          onChange(new CustomEvent('remove'));
-        }
-      }
-    }}
+    {@attach (element) => on(element, 'keydown', handlePlaceholderKeyDown)}
   >
     {#if thumbnailSource}
       <Image
@@ -760,8 +785,12 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div
     role="group"
-    class="component {inline ? 'inline' : 'block'} wrapper"
-    class:expanded={hasFields && expanded}
+    class={[
+      'component',
+      inline ? 'inline' : 'block',
+      'wrapper',
+      { expanded: hasFields && expanded },
+    ]}
     bind:this={wrapper}
     contenteditable="false"
     tabindex="0"
@@ -818,11 +847,11 @@
 
   .wrapper {
     border-inline-width: 2px;
-    border-color: var(--sui-secondary-border-color);
-    border-radius: var(--sui-control-medium-border-radius);
+    border-color: var(--sui-color-border-secondary);
+    border-radius: var(--sui-control-md-border-radius);
     width: 100%;
-    color: var(--sui-secondary-foreground-color); /* Reset color within a link */
-    background-color: var(--sui-primary-background-color);
+    color: var(--sui-color-text-secondary); /* Reset color within a link */
+    background-color: var(--sui-color-background);
     white-space: normal;
     -webkit-user-select: none;
     user-select: none;
@@ -832,7 +861,7 @@
     }
 
     &:focus {
-      outline-color: var(--sui-primary-accent-color-translucent);
+      outline-color: var(--sui-focus-ring-color);
     }
 
     /* Make the input fields compact within the built-in image component */
@@ -875,20 +904,21 @@
   .inline-field {
     /* Make the controls as compact as the text around them allows */
     --sui-textbox-singleline-min-width: 8em;
+    --sui-number-input-min-width: 8em;
     --sui-combobox-min-width: 6em;
     display: inline-flex;
     align-items: center;
     vertical-align: middle;
     margin-inline: 2px;
-    border-radius: var(--sui-control-medium-border-radius);
+    border-radius: var(--sui-control-md-border-radius);
     padding: 2px;
-    background-color: var(--sui-secondary-background-color);
+    background-color: var(--sui-color-background-secondary);
     white-space: normal;
     -webkit-user-select: none;
     user-select: none;
 
     &:focus {
-      outline: 2px solid var(--sui-primary-accent-color-translucent);
+      outline: 2px solid var(--sui-focus-ring-color);
       outline-offset: 1px;
     }
 
@@ -923,7 +953,7 @@
     }
 
     &:focus {
-      outline: 2px solid var(--sui-primary-accent-color-translucent);
+      outline: 2px solid var(--sui-focus-ring-color);
       outline-offset: 1px;
     }
 

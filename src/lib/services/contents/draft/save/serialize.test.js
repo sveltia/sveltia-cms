@@ -68,6 +68,38 @@ beforeAll(async () => {
   await tomlLibrary.load();
 });
 
+describe('Test copyProperty() with a property of an SEO field', () => {
+  /**
+   * Copy an empty value with the `omit_empty_optional_fields` option disabled.
+   * @param {Record<string, any>} options Field options.
+   * @returns {FlattenedEntryContent} Copied content.
+   */
+  const copy = (options) => {
+    isFieldRequired.mockImplementation(({ fieldConfig }) => fieldConfig.required === true);
+
+    /** @type {FlattenedEntryContent} */
+    const sortedMap = {};
+
+    copyProperty({
+      key: 'seo.title',
+      field: /** @type {any} */ ({ name: 'title', widget: 'string', ...options }),
+      locale: 'en',
+      unsortedMap: { 'seo.title': '' },
+      sortedMap,
+      isTomlOutput: false,
+      omitEmptyOptionalFields: false,
+    });
+
+    return sortedMap;
+  };
+
+  test('omits an empty optional value whatever the output option is', () => {
+    expect(copy({ required: false, _omitEmpty: true })).toEqual({});
+    expect(copy({ required: true, _omitEmpty: true })).toEqual({ 'seo.title': '' });
+    expect(copy({ required: false })).toEqual({ 'seo.title': '' });
+  });
+});
+
 describe('Test copyProperty()', () => {
   /** @type {Field[]} */
   const fields = [

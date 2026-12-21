@@ -3,43 +3,120 @@ import { getListedCollections } from '$lib/services/contents/collection/entries'
 import { getCollectionFilesByEntry } from '$lib/services/contents/collection/files';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { searchTerms } from '$lib/services/search';
+import { getSearchFields } from '$lib/services/search/fields';
+import { selectedSearchScopeOption } from '$lib/services/search/scope';
 import { getNormalizedValueCache, hasMatch, normalize } from '$lib/services/search/util';
 import { createDerivedState } from '$lib/services/utils/state.svelte';
 import { mergeUnpublishedEntries, unpublishedEntries } from '$lib/services/workflow';
 
 /**
- * @import { Entry, EntrySearchResult, InternalLocaleCode } from '$lib/types/private';
+ * @import {
+ * Entry,
+ * EntrySearchResult,
+ * InternalCollection,
+ * InternalLocaleCode,
+ * } from '$lib/types/private';
  * @import { FieldKeyPath } from '$lib/types/public';
+ * @import { SearchFields } from '$lib/services/search/fields';
  * @import { NormalizedValueCache } from '$lib/services/search/util';
  */
 
 /**
- * Scan an entry for matches against the search terms.
+ * Match the values of an entry’s content against the search terms.
  * @param {object} args Arguments.
- * @param {Entry} args.entry Entry to scan.
+ * @param {Entry} args.entry Entry.
  * @param {string} args.terms Search terms.
- * @param {NormalizedValueCache} [args.normalizedValueCache] Normalized value cache shared within
- * one search, for values that many entries have in common, such as collection labels.
- * @returns {EntrySearchResult} Single search result.
+ * @param {NormalizedValueCache} args.valueCache Cache for the entry’s values.
+ * @param {(keyPath: FieldKeyPath) => boolean} [args.isSearched] Whether the value at a key path is
+ * searched. Every value is searched if omitted.
+ * @returns {{ count: number, locale?: InternalLocaleCode, keyPath?: FieldKeyPath }} Number of
+ * matching values, and where the first one is.
  */
-export const scanEntry = ({ entry, terms, normalizedValueCache = undefined }) => {
-  // Count the number of matches, weighting the collection name and title
-  let points = 0;
+const scanContent = ({ entry, terms, valueCache, isSearched = undefined }) => {
+  let count = 0;
   /** @type {InternalLocaleCode | undefined} */
   let locale = undefined;
   /** @type {FieldKeyPath | undefined} */
   let keyPath = undefined;
-  const collections = getListedCollections(entry);
 
-  // An entry that every associated collection filters out can’t be opened — the content editor
-  // would show “Entry not found” — so it must not be listed as a result at all
-  if (!collections.length) {
-    return { id: entry.id, entry, points: 0, locale, keyPath };
-  }
+  Object.entries(entry.locales).forEach(([_locale, { content }]) => {
+    Object.entries(content).forEach(([_keyPath, value]) => {
+      if (
+        (isSearched && !isSearched(_keyPath)) ||
+        !((typeof value === 'string' && !!value) || typeof value === 'number') ||
+        !hasMatch({ value: String(value), terms, normalizedValueCache: valueCache })
+      ) {
+        return;
+      }
+
+      count += 1;
+
+      // Store the locale and key path of the first match
+      if (!locale) {
+        locale = _locale;
+        keyPath = _keyPath;
+      }
+    });
+  });
+
+  return { count, locale, keyPath };
+};
+
+/**
+ * Where an entry matches the search terms in a collection, and how well.
+ * @typedef {object} ScanResult
+ * @property {number} points Points scored. 0 if nothing matches.
+ * @property {InternalLocaleCode} [locale] First matching locale, if a field value matches.
+ * @property {FieldKeyPath} [keyPath] First matching key path, if a field value matches.
+ */
+
+/**
+ * Check if an entry’s summary matches the search terms. Match the plain-text summary, as a user
+ * sees it, rather than the HTML rendered from Markdown, which would match tag names like `strong`
+ * and character references like `&lt;`.
+ * @param {object} args Arguments.
+ * @param {InternalCollection} args.collection Collection.
+ * @param {Entry} args.entry Entry.
+ * @param {string} args.terms Search terms.
+ * @param {NormalizedValueCache} args.valueCache Cache for the entry’s values.
+ * @returns {boolean} Result.
+ */
+const matchesSummary = ({ collection, entry, terms, valueCache }) =>
+  hasMatch({
+    value: getEntrySummary(collection, entry, { useTemplate: true }),
+    terms,
+    normalizedValueCache: valueCache,
+  });
+
+/**
+ * Search through a whole entry, for the collections without the `search_fields` option.
+ * @param {object} args Arguments.
+ * @param {InternalCollection[]} args.collections Those collections. At least one.
+ * @param {Entry} args.entry Entry.
+ * @param {string} args.terms Search terms.
+ * @param {NormalizedValueCache} args.valueCache Cache for the entry’s values.
+ * @param {NormalizedValueCache} [args.normalizedValueCache] Cache shared within one search.
+ * @param {boolean} args.matchLabels Whether to match the collection labels too.
+ * @returns {ScanResult} Result.
+ */
+const scanWholeEntry = ({
+  collections,
+  entry,
+  terms,
+  valueCache,
+  normalizedValueCache = undefined,
+  matchLabels,
+}) => {
+  const { count, locale, keyPath } = scanContent({ entry, terms, valueCache });
+  // Count the number of matches, weighting the collection name and title
+  let points = count;
 
   collections.forEach((collection) => {
     // Check if the collection label or name matches
-    if (hasMatch({ value: collection.label || collection.name, terms, normalizedValueCache })) {
+    if (
+      matchLabels &&
+      hasMatch({ value: collection.label || collection.name, terms, normalizedValueCache })
+    ) {
       points += 10;
     }
 
@@ -49,39 +126,108 @@ export const scanEntry = ({ entry, terms, normalizedValueCache = undefined }) =>
     ).length;
   });
 
-  // Match the plain-text summary, as a user sees it, rather than the HTML rendered from Markdown,
-  // which would match tag names like `strong` and character references like `&lt;`
-  const summary = getEntrySummary(collections[0], entry, { useTemplate: true });
-  // The entry’s own values are normalized once and kept for later searches, as long as the entry
-  // object is around
-  const entryValueCache = getNormalizedValueCache(entry);
-
-  // Check if the entry summary matches
-  if (hasMatch({ value: summary, terms, normalizedValueCache: entryValueCache })) {
+  if (matchesSummary({ collection: collections[0], entry, terms, valueCache })) {
     points += 10;
   }
 
-  // Check if the entry content matches
-  Object.entries(entry.locales).forEach(([_locale, { content }]) => {
-    points += Object.entries(content).filter(([_keyPath, value]) => {
-      const matched =
-        (typeof value === 'string' &&
-          !!value &&
-          hasMatch({ value, terms, normalizedValueCache: entryValueCache })) ||
-        (typeof value === 'number' &&
-          hasMatch({ value: String(value), terms, normalizedValueCache: entryValueCache }));
+  return { points, locale, keyPath };
+};
 
-      // If this is the first match, store the locale and key path
-      if (matched && !locale && !keyPath) {
-        locale = _locale;
-        keyPath = _keyPath;
-      }
-
-      return matched;
-    }).length;
+/**
+ * Search only what a collection’s `search_fields` option lists.
+ * @param {object} args Arguments.
+ * @param {InternalCollection} args.collection Collection.
+ * @param {SearchFields} args.searchFields What to search.
+ * @param {Entry} args.entry Entry.
+ * @param {string} args.terms Search terms.
+ * @param {NormalizedValueCache} args.valueCache Cache for the entry’s values.
+ * @returns {ScanResult} Result.
+ */
+const scanListedFields = ({ collection, searchFields, entry, terms, valueCache }) => {
+  const { count, locale, keyPath } = scanContent({
+    entry,
+    terms,
+    valueCache,
+    isSearched: searchFields.matchesKeyPath,
   });
 
-  return { id: entry.id, entry, points, locale, keyPath };
+  let points = count;
+
+  if (searchFields.summary && matchesSummary({ collection, entry, terms, valueCache })) {
+    points += 10;
+  }
+
+  if (
+    searchFields.slug &&
+    [entry, ...Object.values(entry.locales)].some(({ slug }) =>
+      hasMatch({ value: slug, terms, normalizedValueCache: valueCache }),
+    )
+  ) {
+    points += 1;
+  }
+
+  return { points, locale, keyPath };
+};
+
+/**
+ * Scan an entry for matches against the search terms. Collections with the `search_fields` option
+ * are matched one by one against the fields they list, while the others share the result of a
+ * search through the whole entry.
+ * @param {object} args Arguments.
+ * @param {Entry} args.entry Entry to scan.
+ * @param {string} args.terms Search terms.
+ * @param {NormalizedValueCache} [args.normalizedValueCache] Normalized value cache shared within
+ * one search, for values that many entries have in common, such as collection labels.
+ * @param {string} [args.collectionName] Only collection to search, if any.
+ * @returns {EntrySearchResult} Single search result.
+ */
+export const scanEntry = ({
+  entry,
+  terms,
+  normalizedValueCache = undefined,
+  collectionName = undefined,
+}) => {
+  // An entry that every associated collection filters out can’t be opened — the content editor
+  // would show “Entry not found” — so it must not be listed as a result at all
+  const collections = getListedCollections(entry)
+    .filter(({ name }) => !collectionName || name === collectionName)
+    .map((collection) => ({ collection, searchFields: getSearchFields(collection, entry) }));
+
+  // The entry’s own values are normalized once and kept for later searches, as long as the entry
+  // object is around
+  const valueCache = getNormalizedValueCache(entry);
+  const unlimited = collections.filter(({ searchFields }) => !searchFields);
+
+  const wholeResult = unlimited.length
+    ? scanWholeEntry({
+        collections: unlimited.map(({ collection }) => collection),
+        entry,
+        terms,
+        valueCache,
+        normalizedValueCache,
+        // Not when searching a collection alone, where its label would list every entry
+        matchLabels: !collectionName,
+      })
+    : undefined;
+
+  const found = collections
+    .map(({ collection, searchFields }) => ({
+      collection,
+      .../** @type {ScanResult} */ (
+        searchFields
+          ? scanListedFields({ collection, searchFields, entry, terms, valueCache })
+          : wholeResult
+      ),
+    }))
+    .filter(({ points }) => points > 0);
+
+  return {
+    id: entry.id,
+    entry,
+    // The entry is listed once, so it ranks by its best match
+    points: Math.max(0, ...found.map(({ points }) => points)),
+    matches: found.map(({ collection, locale, keyPath }) => ({ collection, locale, keyPath })),
+  };
 };
 
 /**
@@ -89,9 +235,10 @@ export const scanEntry = ({ entry, terms, normalizedValueCache = undefined }) =>
  * @param {object} args Arguments.
  * @param {Entry[]} args.entries All entries to search in.
  * @param {string} args.terms Search terms.
+ * @param {string} [args.collectionName] Only collection to search, if any.
  * @returns {EntrySearchResult[]} Search results sorted by relevance.
  */
-export const searchEntries = ({ entries, terms }) => {
+export const searchEntries = ({ entries, terms, collectionName = undefined }) => {
   terms = normalize(terms);
 
   if (!entries.length || !terms) {
@@ -102,7 +249,7 @@ export const searchEntries = ({ entries, terms }) => {
   const normalizedValueCache = new Map();
 
   return entries
-    .map((entry) => scanEntry({ entry, terms, normalizedValueCache }))
+    .map((entry) => scanEntry({ entry, terms, normalizedValueCache, collectionName }))
     .filter(({ points }) => points > 0)
     .sort((a, b) => b.points - a.points);
 };
@@ -118,5 +265,6 @@ export const entrySearchResults = createDerivedState(() =>
   searchEntries({
     entries: mergeUnpublishedEntries(allEntries.current, unpublishedEntries.current),
     terms: searchTerms.current,
+    collectionName: selectedSearchScopeOption.current?.scope.collectionName,
   }),
 );

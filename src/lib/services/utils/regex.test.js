@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { getRegex } from './regex';
+import { createMatcher, getRegex } from './regex';
 
 describe('Test getRegex()', () => {
   test('returns RegExp object as is when input is already a RegExp', () => {
@@ -187,5 +187,17 @@ describe('Test getRegex()', () => {
     expect(result?.test('TEST')).toBe(true);
     expect(result?.test('test')).toBe(true);
     expect(result?.test('Test')).toBe(true);
+  });
+});
+
+describe('createMatcher()', () => {
+  test('finds a match with the function instead of the pattern', () => {
+    const matcher = createMatcher(/b/m, (text) => /a/.exec(text) ?? undefined);
+
+    expect('cab'.match(matcher)?.index).toBe(1);
+    expect(matcher.exec('cab')?.[0]).toBe('a');
+    expect('b'.match(matcher)).toBeNull();
+    expect(matcher.source).toBe('b');
+    expect(matcher.multiline).toBe(true);
   });
 });

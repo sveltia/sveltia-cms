@@ -251,7 +251,14 @@ const scopeWorkflow = (workflow) => {
  * @returns {BackendService} Wrapped service.
  */
 export const scopeBackendService = (service) => {
-  const { fetchBlob, fetchFileText, commitChanges, fetchFileCommits, workflow } = service;
+  const {
+    fetchBlob,
+    fetchFileText,
+    commitChanges,
+    fetchFileCommits,
+    fetchFilesAtCommit,
+    workflow,
+  } = service;
 
   return {
     ...service,
@@ -271,6 +278,14 @@ export const scopeBackendService = (service) => {
       fetchFileCommits &&
       whenScoped(fetchFileCommits, (rootDir, paths) =>
         fetchFileCommits(paths.map((path) => toRepoPath(path, rootDir))),
+      ),
+    fetchFilesAtCommit:
+      fetchFilesAtCommit &&
+      whenScoped(fetchFilesAtCommit, (rootDir, sha, paths) =>
+        fetchFilesAtCommit(
+          sha,
+          paths.map((path) => toRepoPath(path, rootDir)),
+        ),
       ),
     workflow: workflow && scopeWorkflow(workflow),
   };

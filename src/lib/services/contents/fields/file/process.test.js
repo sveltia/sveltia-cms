@@ -9,6 +9,7 @@ import {
   getResolvedFolderPaths,
 } from '$lib/services/contents/fields/file/helpers';
 import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
+import { getSourceFile } from '$lib/services/utils/media/image/source-file';
 
 import { processResource } from './process';
 
@@ -449,6 +450,66 @@ describe('Test processResource()', () => {
     );
 
     expect(otherDraft.files['blob:mock-url']).not.toHaveProperty('metadata');
+  });
+
+  test('should keep the metadata of the original for an edited image', async () => {
+    const mockFile = new File(['content'], 'photo.jpg', { type: 'image/jpeg' });
+    const metadata = { credit: 'Photo by Jane', alt: { en: 'Kite' }, focus: { x: 10, y: 20 } };
+
+    getGitHashMock.mockResolvedValue('git-hash');
+    vi.mocked(getAssetMetadataOptions).mockReturnValueOnce({ enabled: true });
+
+    /** @type {any} */
+    const draft = { files: {} };
+
+    const result = await processResource(
+      /** @type {any} */ ({
+        draft,
+        resource: { file: mockFile, folder: { name: 'uploads' }, metadata },
+        libraryConfig: {},
+      }),
+    );
+
+    expect(draft.files['blob:mock-url'].metadata).toEqual(metadata);
+    // Offered to be inserted again, like with the original
+    expect(result).toMatchObject({ credit: 'Photo by Jane', alt: { en: 'Kite' } });
+  });
+
+  test('should move the focal point of an image cropped by a transformation', async () => {
+    const { transformFile } = await import('$lib/services/integrations/media-libraries/default');
+    const file = new File(['content'], 'photo.jpg', { type: 'image/jpeg' });
+    const metadata = { credit: 'Photo by Jane', focus: { x: 60, y: 20 } };
+
+    getGitHashMock.mockResolvedValue('git-hash');
+    vi.mocked(getAssetMetadataOptions).mockReturnValueOnce({ enabled: true });
+    vi.mocked(transformFile).mockImplementationOnce(async (_file, _transformations, onCrop) => {
+      onCrop?.({
+        size: { width: 400, height: 200 },
+        region: { x: 0, y: 0, width: 200, height: 200, angle: 0 },
+      });
+
+      return new File(['cropped'], 'photo.webp', { type: 'image/webp' });
+    });
+
+    /** @type {any} */
+    const draft = { files: {} };
+
+    await processResource(
+      /** @type {any} */ ({
+        draft,
+        resource: { file, folder: { name: 'uploads' }, metadata },
+        libraryConfig: { transformations: { raster_image: { fit: 'cover' } } },
+      }),
+    );
+
+    expect(draft.files['blob:mock-url'].metadata).toEqual({
+      credit: 'Photo by Jane',
+      focus: { x: 70, y: 20 },
+    });
+    // The metadata of the original is left as it is
+    expect(metadata.focus).toEqual({ x: 60, y: 20 });
+    // The Exif data can still be read from the original
+    expect(getSourceFile(draft.files['blob:mock-url'].file)).toBe(file);
   });
 
   test('should not attach the file name template to a replacing file', async () => {
@@ -907,7 +968,11 @@ describe('Test processResource()', () => {
     // @ts-ignore - Test with simplified types
     const result = await processResource({ draft, resource, libraryConfig });
 
-    expect(transformFileMock).toHaveBeenCalledWith(mockFile, libraryConfig.transformations);
+    expect(transformFileMock).toHaveBeenCalledWith(
+      mockFile,
+      libraryConfig.transformations,
+      expect.any(Function),
+    );
     expect(result.value).toBe('blob:mock-url');
     // @ts-ignore - Mock files object
     expect(draft.files['blob:mock-url']).toEqual({
@@ -2146,6 +2211,23 @@ describe('Test convertFileItemToAsset()', () => {
 });
 
 describe('Test getUnsavedAssets()', () => {
+  test('should give the metadata held in the draft', async () => {
+    const { getUnsavedAssets } = await import('./process');
+    const metadata = { credit: 'Photo by Jane' };
+    const file = new File(['content'], 'photo.jpg', { type: 'image/jpeg' });
+    const folder = { internalPath: 'uploads' };
+
+    const result = await getUnsavedAssets({
+      draft: /** @type {any} */ ({
+        files: { 'blob:a': { file, folder, metadata }, 'blob:b': { file, folder } },
+      }),
+      targetFolderPath: 'uploads',
+    });
+
+    expect(result[0].unsavedMetadata).toEqual(metadata);
+    expect(result[1]).not.toHaveProperty('unsavedMetadata');
+  });
+
   /** @type {import('vitest').MockedFunction<any>} */
   let getGitHashMock;
   /** @type {import('vitest').MockedFunction<any>} */

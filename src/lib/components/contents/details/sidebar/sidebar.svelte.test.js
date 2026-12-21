@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import { getConversationCount } from '$lib/services/additions/conversation.svelte';
 import { loadAdditions } from '$lib/services/app/additions';
@@ -88,7 +88,7 @@ describe('Sidebar', () => {
         .getByRole('radio')
         .elements()
         .map((el) => el.getAttribute('aria-label')),
-    ).toEqual(['Validation', 'History', 'Slug', 'Backlinks']);
+    ).toEqual(['Validation', 'History', 'Slug', 'Backlinks', 'AI Assistant']);
     // No panel is open by default
     expect(page.getByRole('group', { name: 'Validation' }).elements()).toHaveLength(0);
 
@@ -104,6 +104,75 @@ describe('Sidebar', () => {
     await tabs.getByRole('radio', { name: 'Backlinks' }).click();
     await expect.poll(() => page.getByRole('group').elements().length).toBe(0);
     expect(entryEditorSettings.current?.sidebarPanel).toBeNull();
+  });
+
+  test('offers the AI Assistant panel unless the option turns it off', async () => {
+    const { entryDraft } = await renderWithDraft(Sidebar, { draft: createMockDraft() });
+
+    await page.getByRole('radio', { name: 'AI Assistant' }).click();
+    await expect.element(page.getByRole('group', { name: 'AI Assistant' })).toBeInTheDocument();
+
+    entryDraft.current = createMockDraft({ draft: { canUseAssistant: false } });
+    await expect.element(page.getByRole('radio', { name: 'AI Assistant' })).not.toBeInTheDocument();
+  });
+
+  test('can be resized with the pointer and the keyboard', async () => {
+    await page.viewport(1280, 720);
+    entryEditorSettings.current = { sidebarPanel: 'validation' };
+    await renderWithDraft(Sidebar, { draft: createMockDraft() });
+
+    const handle = page.getByRole('separator', { name: 'Validation' });
+    const element = /** @type {HTMLElement} */ (handle.element());
+    const content = /** @type {HTMLElement} */ (document.getElementById('entry-sidebar-content'));
+
+    expect(content.getBoundingClientRect().width).toBe(320);
+    await expect.element(handle).toHaveAttribute('aria-valuenow', '320');
+
+    /**
+     * Dispatch a pointer event.
+     * @param {string} type Event type.
+     * @param {number} clientX Position.
+     * @param {number} [button] Button.
+     */
+    const point = (type, clientX, button = 0) => {
+      element.dispatchEvent(new PointerEvent(type, { clientX, button, bubbles: true }));
+    };
+
+    vi.spyOn(element, 'setPointerCapture').mockImplementation(() => {});
+
+    // Not with the secondary button, nor without one
+    point('pointerdown', 500, 2);
+    point('pointermove', 400);
+    point('pointerup', 400);
+    expect(entryEditorSettings.current).not.toHaveProperty('sidebarWidth');
+
+    // Nor without moving
+    point('pointerdown', 500);
+    point('pointerup', 500);
+    expect(entryEditorSettings.current).not.toHaveProperty('sidebarWidth');
+
+    point('pointerdown', 500);
+    expect(element.setPointerCapture).toHaveBeenCalledTimes(2);
+    point('pointermove', 540);
+    await expect.element(handle).toHaveAttribute('aria-valuenow', '280');
+    expect(content.getBoundingClientRect().width).toBe(280);
+    // It’s only saved at the end
+    expect(entryEditorSettings.current).not.toHaveProperty('sidebarWidth');
+    point('pointerup', 540);
+    expect(entryEditorSettings.current).toEqual({ sidebarPanel: 'validation', sidebarWidth: 280 });
+
+    element.focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(entryEditorSettings.current?.sidebarWidth).toBe(290);
+    await userEvent.keyboard('{End}');
+    expect(entryEditorSettings.current?.sidebarWidth).toBe(640);
+    await userEvent.keyboard('{Home}{Enter}');
+    expect(entryEditorSettings.current?.sidebarWidth).toBe(240);
+
+    // It has to fit in a smaller window
+    await userEvent.keyboard('{End}');
+    await page.viewport(800, 720);
+    await expect.element(handle).toHaveAttribute('aria-valuenow', '400');
   });
 
   test('opens the Slug panel for a new entry whose slug has to be typed in', async () => {

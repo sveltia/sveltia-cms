@@ -144,6 +144,21 @@ test('moves between the assets with a swipe', async ({ page }) => {
   await expect(page).toHaveURL(/#\/assets\/static\/uploads$/);
 });
 
+test('closes the Create Image dialog when going back to the folder list', async ({ page }) => {
+  const folderList = page.getByRole('listbox', { name: 'Asset Folder List' });
+
+  await folderList.getByRole('option', { name: /Projects/ }).click();
+  await page.getByRole('button', { name: 'New Image' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Create Image' });
+
+  // Otherwise, the image would go to the global folder
+  await expect(dialog).toBeVisible();
+  await page.goBack();
+  await expect(dialog).toBeHidden();
+  await expect(folderList).toBeVisible();
+});
+
 test('deletes an asset from the edit options menu', async ({ cms, page }) => {
   await page.getByRole('option', { name: /Global Assets/ }).click();
   await page.getByRole('row', { name: 'forest.png' }).tap();
@@ -157,7 +172,7 @@ test('deletes an asset from the edit options menu', async ({ cms, page }) => {
     - menuitem "Copy"
     - menuitem "Download"
     - menuitem "Delete Asset"
-    - menuitem "Edit Asset" [disabled]
+    - menuitem "Edit Asset"
     - menuitem "Rename Asset"
     - menuitem "Replace Asset"
     - separator

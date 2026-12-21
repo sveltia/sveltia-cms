@@ -178,6 +178,7 @@ describe('scopeBackendService()', () => {
   const fetchFileText = vi.fn();
   const commitChanges = vi.fn();
   const fetchFileCommits = vi.fn();
+  const fetchFilesAtCommit = vi.fn();
   const fetchBranchHead = vi.fn();
 
   /** @type {Record<string, import('vitest').Mock>} */
@@ -204,6 +205,7 @@ describe('scopeBackendService()', () => {
     fetchFileText,
     commitChanges,
     fetchFileCommits,
+    fetchFilesAtCommit,
     workflow: /** @type {WorkflowBackendService} */ (
       /** @type {unknown} */ ({ ...workflowMocks, fetchBranchHead })
     ),
@@ -224,12 +226,14 @@ describe('scopeBackendService()', () => {
       fetchBlob: undefined,
       fetchFileText: undefined,
       fetchFileCommits: undefined,
+      fetchFilesAtCommit: undefined,
       workflow: undefined,
     });
 
     expect(minimal.fetchBlob).toBe(undefined);
     expect(minimal.fetchFileText).toBe(undefined);
     expect(minimal.fetchFileCommits).toBe(undefined);
+    expect(minimal.fetchFilesAtCommit).toBe(undefined);
     expect(minimal.workflow).toBe(undefined);
   });
 
@@ -284,6 +288,18 @@ describe('scopeBackendService()', () => {
 
       await expect(scoped.fetchFileCommits?.(['content/a.md'])).resolves.toBe(commits);
       expect(fetchFileCommits).toHaveBeenCalledWith(['apps/site/content/a.md']);
+    });
+
+    it('should read the files at a commit with paths relative to the repository root', async () => {
+      fetchFilesAtCommit.mockResolvedValue(['A', undefined]);
+
+      await expect(
+        scoped.fetchFilesAtCommit?.('abc', ['content/a.md', 'content/b.md']),
+      ).resolves.toEqual(['A', undefined]);
+      expect(fetchFilesAtCommit).toHaveBeenCalledWith('abc', [
+        'apps/site/content/a.md',
+        'apps/site/content/b.md',
+      ]);
     });
 
     it('should list the pull requests with paths relative to the root directory', async () => {
@@ -473,6 +489,8 @@ describe('scopeBackendService()', () => {
 
       await scoped.fetchBlob?.(asset);
       expect(fetchBlob).toHaveBeenCalledWith(asset);
+      await scoped.fetchFilesAtCommit?.('abc', ['content/a.md']);
+      expect(fetchFilesAtCommit).toHaveBeenCalledWith('abc', ['content/a.md']);
       await expect(scoped.commitChanges(changes, options)).resolves.toBe(commit);
       await expect(workflow.fetchPullRequests()).resolves.toEqual([pullRequest]);
       await expect(workflow.updateStatus(pullRequest, 'draft')).resolves.toBe(pullRequest);

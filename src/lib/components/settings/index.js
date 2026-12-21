@@ -1,12 +1,12 @@
 import AccessibilityPanel from '$lib/components/settings/panels/accessibility-panel.svelte';
 import AiPanel from '$lib/components/settings/panels/ai-panel.svelte';
 import AppearancePanel from '$lib/components/settings/panels/appearance-panel.svelte';
+import AssetsPanel from '$lib/components/settings/panels/assets-panel.svelte';
 import ContentsPanel from '$lib/components/settings/panels/contents-panel.svelte';
 import DataPanel from '$lib/components/settings/panels/data-panel.svelte';
 import DeveloperPanel from '$lib/components/settings/panels/developer-panel.svelte';
 import I18nPanel from '$lib/components/settings/panels/i18n-panel.svelte';
 import LanguagePanel from '$lib/components/settings/panels/language-panel.svelte';
-import MediaPanel from '$lib/components/settings/panels/media-panel.svelte';
 import { getAdditions } from '$lib/services/app/additions';
 import { backendName } from '$lib/services/backends';
 import { cmsConfig } from '$lib/services/config';
@@ -36,7 +36,7 @@ export const panels = createDerivedState(() => {
     ...((cmsConfig.current?.i18n?.locales?.length ?? 0) > 1
       ? [{ key: 'i18n', icon: 'translate', component: I18nPanel }]
       : []),
-    { key: 'media', icon: 'photo_library', component: MediaPanel },
+    { key: 'assets', icon: 'photo_library', component: AssetsPanel },
     { key: 'ai', icon: 'auto_awesome', component: AiPanel },
     { key: 'accessibility', icon: 'accessibility_new', component: AccessibilityPanel },
     { key: 'data', icon: 'database', component: DataPanel },

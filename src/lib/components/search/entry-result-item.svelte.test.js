@@ -2,9 +2,24 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { getCollection } from '$lib/services/contents/collection';
 import { createMockEntry, initTestConfig, TEST_IMAGE_URL } from '$lib/test/config';
 
 import EntryResultItem from './entry-result-item.svelte';
+
+/**
+ * Make a search result found in the given collections.
+ * @param {any} entry Entry.
+ * @param {string[]} collectionNames Collection names.
+ * @param {{ locale?: string, keyPath?: string }} [location] Where the match is.
+ * @returns {any} Search result.
+ */
+const createResult = (entry, collectionNames, location = {}) => ({
+  id: entry.id,
+  entry,
+  points: 1,
+  matches: collectionNames.map((name) => ({ collection: getCollection(name), ...location })),
+});
 
 describe('EntryResultItem', () => {
   beforeAll(async () => {
@@ -51,7 +66,7 @@ describe('EntryResultItem', () => {
     });
 
     const { container } = await render(EntryResultItem, {
-      result: { id: entry.id, entry, points: 1, locale: '_default', keyPath: 'title' },
+      result: createResult(entry, ['posts'], { locale: '_default', keyPath: 'title' }),
     });
 
     await expect.element(page.getByRole('row')).toHaveTextContent('Posts Hello, world!');
@@ -62,6 +77,16 @@ describe('EntryResultItem', () => {
     expect(window.history.state?.highlight).toEqual({ locale: '_default', keyPath: 'title' });
   });
 
+  test('shows a row for each collection the entry is found in', async () => {
+    const entry = createMockEntry({ slug: 'hello', content: { _default: { title: 'Hello' } } });
+    const { rerender } = await render(EntryResultItem, { result: createResult(entry, ['posts']) });
+
+    await expect.element(page.getByRole('row')).toHaveTextContent('Posts Hello');
+
+    await rerender({ result: createResult(entry, []) });
+    await expect.poll(() => page.getByRole('row').elements().length).toBe(0);
+  });
+
   test('shows the thumbnail of an entry', async () => {
     const entry = createMockEntry({
       slug: 'sunset',
@@ -70,7 +95,7 @@ describe('EntryResultItem', () => {
     });
 
     const { container } = await render(EntryResultItem, {
-      result: { id: entry.id, entry, points: 1, locale: '_default', keyPath: 'title' },
+      result: createResult(entry, ['photos']),
     });
 
     await expect
@@ -86,7 +111,7 @@ describe('EntryResultItem', () => {
       content: { _default: { title: 'My Site' } },
     });
 
-    await render(EntryResultItem, { result: { id: entry.id, entry, points: 1 } });
+    await render(EntryResultItem, { result: createResult(entry, ['settings']) });
 
     await expect.element(page.getByRole('row')).toHaveTextContent('Settings General');
   });

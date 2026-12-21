@@ -10,6 +10,7 @@ import { cmsConfigVersion } from '$lib/services/config';
 import { allEntries, dataLoaded, entryParseErrors } from '$lib/services/contents';
 import { prepareEntries } from '$lib/services/contents/file/process';
 import { setLastCommitPublishHint } from '$lib/services/deployments';
+import { user } from '$lib/services/user/account.svelte';
 import { createDebugLogger } from '$lib/services/utils/logging';
 
 import { fetchAndParseFiles } from './fetch';
@@ -1286,10 +1287,34 @@ describe('git/shared/fetch', () => {
         Object.entries({
           last_config_hash: lastConfigHash,
           last_commit_hash: 'abc123',
+          branch: mockRepository.branch,
+          owner: expect.any(String),
           git_config_fetched: true,
           asset_metadata_fetched: true,
         }),
       );
+    });
+
+    it('should record the user who has fetched the files, not one signing in since', async () => {
+      user.account = /** @type {any} */ ({ backendName: 'github', id: 1, login: 'alice' });
+      mockFetchLastCommit.mockImplementation(async () => {
+        user.account = /** @type {any} */ ({ backendName: 'github', id: 2, login: 'mallory' });
+
+        return { hash: 'abc123', message: '' };
+      });
+
+      await fetchAndParseFiles({
+        repository: mockRepository,
+        fetchDefaultBranchName: mockFetchDefaultBranchName,
+        fetchLastCommit: mockFetchLastCommit,
+        fetchFileList: mockFetchFileList,
+        fetchFileContents: mockFetchFileContents,
+      });
+
+      expect(mockMetaDB.saveEntries).toHaveBeenCalledWith(
+        expect.arrayContaining([['owner', JSON.stringify(['github', 1, 'alice'])]]),
+      );
+      user.account = undefined;
     });
 
     it('should cache meta database hash after fetching files', async () => {

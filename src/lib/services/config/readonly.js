@@ -2,6 +2,7 @@ import { _ } from '@sveltia/i18n';
 
 import { getAdditions } from '$lib/services/app/additions';
 import { lockedBranch } from '$lib/services/backends/branch-access';
+import { offlineSessionStatus } from '$lib/services/backends/offline-session';
 import { cmsConfig } from '$lib/services/config/state';
 import { user } from '$lib/services/user/account.svelte';
 import { getPublishMode, isWorkflowMode } from '$lib/services/workflow/config';
@@ -56,19 +57,34 @@ export const isLockedByBranch = (collection) =>
   !isWorkflowMode(getPublishMode({ cmsConfig: cmsConfig.current, collection }));
 
 /**
+ * Check whether a collection is read-only because the session has been started offline. An entry
+ * in a collection with Editorial Workflow or Preview Workflow may have been changed in a pull
+ * request, which isn’t cached, so an edit could be made to the wrong version of it.
+ * @param {Collection} [collection] Collection.
+ * @returns {boolean} Result.
+ */
+export const isLockedOffline = (collection) =>
+  offlineSessionStatus.current !== 'none' &&
+  !!collection &&
+  isWorkflowMode(getPublishMode({ cmsConfig: cmsConfig.current, collection }));
+
+/**
  * Check whether a collection, a collection file or the whole CMS is read-only, either with the
  * `readonly` option (see {@link isConfigReadonly}), because the signed-in user can’t push to the
- * configured branch (see {@link isLockedByBranch}), or because they’re a viewer (see
- * {@link isViewer}). The role is only known once the user has signed in, so it’s checked here
- * rather than with the `readonly` option, which asset folders read while parsing the
- * configuration.
+ * configured branch (see {@link isLockedByBranch}), because the session has been started offline
+ * (see {@link isLockedOffline}), or because they’re a viewer (see {@link isViewer}). The role is
+ * only known once the user has signed in, so it’s checked here rather than with the `readonly`
+ * option, which asset folders read while parsing the configuration.
  * @param {object} [args] Arguments.
  * @param {Collection} [args.collection] Entry or file collection.
  * @param {CollectionFile} [args.collectionFile] Collection file. File/singleton collection only.
  * @returns {boolean} Result.
  */
 export const isReadonly = ({ collection, collectionFile } = {}) =>
-  isConfigReadonly({ collection, collectionFile }) || isLockedByBranch(collection) || isViewer();
+  isConfigReadonly({ collection, collectionFile }) ||
+  isLockedByBranch(collection) ||
+  isLockedOffline(collection) ||
+  isViewer();
 
 /**
  * Check whether someone else is editing an entry draft: another user, or the same user in another
@@ -138,8 +154,14 @@ export const getReadonlyMessage = (scope, { collection, collectionFile } = {}) =
     return siteMessage;
   }
 
-  if (lockedBranch.current && !isConfigReadonly({ collection, collectionFile })) {
-    return _('readonly_branch', { values: { branch: lockedBranch.current } });
+  if (!isConfigReadonly({ collection, collectionFile })) {
+    if (isLockedOffline(collection)) {
+      return _('readonly_offline');
+    }
+
+    if (lockedBranch.current) {
+      return _('readonly_branch', { values: { branch: lockedBranch.current } });
+    }
   }
 
   return _(`readonly_${scope}`);

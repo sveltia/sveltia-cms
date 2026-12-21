@@ -96,6 +96,16 @@ describe('EditAssetDialog', () => {
     await expect.poll(() => editingAsset.current).toBeUndefined();
   });
 
+  test('leaves an image to the Edit Image dialog', async () => {
+    await render(EditAssetDialog);
+
+    editingAsset.current = createMockAsset({ name: 'photo.png', file: new File([], 'photo.png') });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+    expect(page.getByRole('dialog').elements()).toHaveLength(0);
+  });
+
   test('highlights the code in the language of the file', async () => {
     await render(EditAssetDialog);
 
@@ -139,9 +149,24 @@ describe('EditAssetDialog', () => {
     await expect.element(editor).toHaveTextContent('Hello');
     await waitForDialogToOpen();
     await editor.fill('Hello, world!');
-    await expect.element(dialog.getByRole('button', { name: 'Save' })).toBeEnabled();
+
+    const saveButton = dialog.getByRole('button', { name: 'Save' });
+
+    await expect.element(saveButton).toBeEnabled();
+
+    // Save before the editor has passed the change on, which disables the button. This is done from
+    // within the page: a key press sent after `fill()` may come too late on a slow machine
+    const observer = new MutationObserver(() => {
+      if (editor.element().textContent === 'Hello') {
+        observer.disconnect();
+        setTimeout(() => {
+          /** @type {HTMLElement} */ (saveButton.element()).click();
+        });
+      }
+    });
+
+    observer.observe(editor.element(), { childList: true, characterData: true, subtree: true });
     await editor.fill('Hello');
-    await pressSaveShortcut();
     await expect.poll(() => editingAsset.current).toBeUndefined();
     expect(saveAssets).not.toHaveBeenCalled();
   });
@@ -288,6 +313,55 @@ describe('EditAssetDialog', () => {
       error.mockRestore();
     }
   }, 15000);
+
+  test('opens another file picked while the first one is being saved', async () => {
+    const { promise, resolve } = /** @type {PromiseWithResolvers<void>} */ (
+      Promise.withResolvers()
+    );
+
+    const dialog = page.getByRole('dialog');
+
+    await render(EditAssetDialog);
+    vi.mocked(saveAssets).mockReturnValueOnce(promise);
+    editingAsset.current = asset;
+    await expect.element(dialog.getByRole('textbox')).toHaveTextContent('Hello');
+    await dialog.getByRole('textbox').fill('Hello, world!');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await vi.waitFor(() => expect(saveAssets).toHaveBeenCalledOnce());
+    await expect.poll(() => dialog.elements().length).toBe(0);
+
+    editingAsset.current = createMockAsset({
+      name: 'other.txt',
+      file: new File(['Other'], 'other.txt', { type: 'text/plain' }),
+    });
+    resolve();
+    await expect.element(dialog.getByRole('textbox')).toHaveTextContent('Other');
+  });
+
+  test('leaves an image picked while the text is being saved alone', async () => {
+    const { promise, reject } = /** @type {PromiseWithResolvers<void>} */ (Promise.withResolvers());
+    const image = createMockAsset({ name: 'photo.png', file: new File([], 'photo.png') });
+
+    await render(EditAssetDialog);
+    vi.mocked(saveAssets).mockReturnValueOnce(promise);
+    editingAsset.current = asset;
+
+    const dialog = page.getByRole('dialog');
+
+    await expect.element(dialog.getByRole('textbox')).toHaveTextContent('Hello');
+    await dialog.getByRole('textbox').fill('Hello, world!');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await vi.waitFor(() => expect(saveAssets).toHaveBeenCalledOnce());
+    await expect.poll(() => dialog.elements().length).toBe(0);
+
+    editingAsset.current = image;
+    reject(new Error('commit_cancelled'));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+    expect(dialog.elements()).toHaveLength(0);
+    expect(editingAsset.current).toBe(image);
+  });
 
   test('reopens with the edited text when saving fails in the dialog opened from the list', async () => {
     // The toasts reporting the commit are rendered by the shared component

@@ -25,13 +25,15 @@ import { createDraft } from '$lib/services/contents/draft/create';
 import { refreshOpenedDraft } from '$lib/services/contents/draft/reload';
 import { showContentOverlay } from '$lib/services/contents/editor';
 import { getCollectionPath, parseContentsPath } from '$lib/services/contents/editor/route';
+import {
+  findRouteEntry,
+  findRouteUnpublishedEntry,
+} from '$lib/services/contents/editor/route-entry';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { isSearchRoute } from '$lib/services/search/navigation';
 import { env } from '$lib/services/user/env.svelte';
 import {
-  getForkUnpublishedEntry,
   getUnpublishedEntriesByCollection,
-  getUnpublishedEntry,
   mergeUnpublishedEntries,
   workflowDataReady,
 } from '$lib/services/workflow';
@@ -42,7 +44,6 @@ import {
  * @import {
  * InternalCollection,
  * InternalCollectionFile,
- * UnpublishedEntry,
  * } from '$lib/types/private';
  */
 
@@ -100,34 +101,6 @@ const clearEditor = (state, entryDraft, messageKey) => {
   announcedPageStatus.current = _(messageKey);
 
   return state;
-};
-
-/**
- * Find the unpublished entry an editor route addresses, which the editor opens in place of the
- * published version. A route naming a pull request is for an entry a contributor has opened from
- * their fork, which is only reached from the Editorial Workflow board. Nothing stands in for that
- * entry when it can’t be found, e.g. once the pull request has been closed: the published
- * version, or the maintainers’ own pull request, isn’t what the link was for, and editing it by
- * mistake could mix the two up.
- * @param {object} args Arguments.
- * @param {string} args.collectionName Collection name.
- * @param {string} args.subPath Entry sub path, or collection file name.
- * @param {number} [args.pullRequestNumber] Pull request number given in the route.
- * @returns {{ unpublishedEntry: UnpublishedEntry | undefined, missing: boolean }} Unpublished
- * entry, if any, and whether the entry the route names is missing.
- */
-const findRouteUnpublishedEntry = ({ collectionName, subPath, pullRequestNumber }) => {
-  if (pullRequestNumber === undefined) {
-    return { unpublishedEntry: getUnpublishedEntry({ collectionName, subPath }), missing: false };
-  }
-
-  const unpublishedEntry = getForkUnpublishedEntry({
-    collectionName,
-    subPath,
-    number: pullRequestNumber,
-  });
-
-  return { unpublishedEntry, missing: !unpublishedEntry };
 };
 
 /**
@@ -224,6 +197,13 @@ const resolveListingRoute = ({
 };
 
 /**
+ * Check whether the editor has been opened from a draft in the entry list or on the workflow page,
+ * so its backup is restored without asking. See `getLocalDrafts()` and `getAllLocalDrafts()`.
+ * @returns {boolean} Result.
+ */
+const isRestoreConfirmed = () => !!window.history.state?.restoreDraft;
+
+/**
  * Resolve an editor route of a file/singleton collection, which only has
  * `/collections/{name}/entries/{file}`.
  * @param {CollectionRouteArgs & { fileMap: Record<string, InternalCollectionFile> }} args
@@ -277,7 +257,13 @@ const resolveFileRoute = ({
         ),
       };
 
-  createDraft({ entryDraft, collection, collectionFile, originalEntry });
+  createDraft({
+    entryDraft,
+    collection,
+    collectionFile,
+    originalEntry,
+    restoreConfirmed: isRestoreConfirmed(),
+  });
   // Not awaited: the draft is shown right away, and made again if the entry has changed
   refreshOpenedDraft(entryDraft);
 
@@ -321,14 +307,24 @@ const resolveEntryRoute = ({
 
     delete params._slug;
 
-    createDraft({
+    // Both are kept in the history state, so they’re still there after the page is reloaded
+    const { index, draftId } = window.history.state ?? {};
+
+    const draft = createDraft({
       entryDraft,
       collection,
       dynamicValues: params,
       initialPath,
       initialSlug,
-      isIndexFile: !!window.history.state?.index,
+      isIndexFile: !!index,
+      newDraftId: draftId,
+      restoreConfirmed: isRestoreConfirmed(),
     });
+
+    if (draft.id !== draftId) {
+      // Find the draft’s own backup again when the page is reloaded or returned to
+      window.history.replaceState({ ...window.history.state, draftId: draft.id }, '');
+    }
 
     announcedPageStatus.current = _('create_entry_announcement', {
       values: { collection: collectionLabel },
@@ -339,26 +335,19 @@ const resolveEntryRoute = ({
 
   if (view === 'entry') {
     const subPath = /** @type {string} */ (_subPath);
-
-    const { unpublishedEntry, missing } = findRouteUnpublishedEntry({
-      collectionName,
-      subPath,
-      pullRequestNumber,
-    });
-
-    const originalEntry = missing
-      ? undefined
-      : (unpublishedEntry ??
-        // Not `listedEntries`, which a collection with nested entries limits to the folder being
-        // browsed, while an entry can also be opened with a deep link
-        getEntriesByCollection(collectionName).find((entry) => entry.subPath === subPath));
+    const originalEntry = findRouteEntry({ collectionName, subPath, pullRequestNumber });
 
     if (!originalEntry) {
       return clearEditor(state, entryDraft, 'entry_not_found');
     }
 
     if (appLocale.current) {
-      createDraft({ entryDraft, collection, originalEntry });
+      createDraft({
+        entryDraft,
+        collection,
+        originalEntry,
+        restoreConfirmed: isRestoreConfirmed(),
+      });
       refreshOpenedDraft(entryDraft);
 
       announcedPageStatus.current = _('edit_entry_announcement', {
@@ -419,7 +408,7 @@ export const resolveContentsRoute = ({ entryDraft }) => {
     showContentOverlay.current = false;
 
     // Check if it’s the search page, which has a different URL pattern (`#/search/{query}`)
-    return { ...state, isSearchPage: isSearchRoute(path) }; // Different page
+    return { ...state, isSearchPage: isSearchRoute(path, params) }; // Different page
   }
 
   const { view, collectionName: routeCollectionName, routeType, subPath } = route;

@@ -6,7 +6,6 @@
   import EntryThumbnail from '$lib/components/contents/shared/entry-thumbnail.svelte';
   import { goto } from '$lib/services/app/navigation';
   import { getCollectionLabel } from '$lib/services/contents/collection';
-  import { getListedCollections } from '$lib/services/contents/collection/entries';
   import {
     getCollectionFileLabel,
     getCollectionFilesByEntry,
@@ -27,6 +26,8 @@
    * @property {InternalCollection} collection Collection.
    * @property {InternalCollectionFile} [collectionFile] Collection file. File/singleton collection
    * only.
+   * @property {string} [locale] First matching locale.
+   * @property {string} [keyPath] First matching key path.
    */
 
   /**
@@ -37,11 +38,11 @@
   /** @type {Props} */
   let { result } = $props();
 
-  const { entry, locale, keyPath } = $derived(result);
+  const { entry, matches } = $derived(result);
   const { subPath } = $derived(entry);
 </script>
 
-{#snippet resultRow(/** @type {RowArgs} */ { collection, collectionFile })}
+{#snippet resultRow(/** @type {RowArgs} */ { collection, collectionFile, locale, keyPath })}
   <GridRow
     onclick={() => {
       goto(getEntryEditorPath(collection.name, collectionFile?.name || subPath), {
@@ -81,14 +82,14 @@
   </GridRow>
 {/snippet}
 
-{#each getListedCollections(entry) as collection (collection.name)}
+{#each matches as { collection, locale, keyPath } (collection.name)}
   {#await sleep() then}
     {#each getCollectionFilesByEntry(collection, entry) as collectionFile (collectionFile.name)}
       {#await sleep() then}
-        {@render resultRow({ collection, collectionFile })}
+        {@render resultRow({ collection, collectionFile, locale, keyPath })}
       {/await}
     {:else}
-      {@render resultRow({ collection })}
+      {@render resultRow({ collection, locale, keyPath })}
     {/each}
   {/await}
 {/each}

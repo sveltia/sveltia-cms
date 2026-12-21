@@ -179,7 +179,7 @@
     </thead>
     <tbody>
       {#each additionsUsers.users as target (target.id)}
-        {@const isSelf = target.username === user.account?.login}
+        {const isSelf = $derived(target.username === user.account?.login)}
         <tr>
           <td class="username">{target.username}</td>
           <td class="name">
@@ -377,14 +377,14 @@
 
   th,
   td {
-    border-bottom: 1px solid var(--sui-secondary-border-color);
+    border-bottom: 1px solid var(--sui-color-border-secondary);
     padding: 8px;
     text-align: start;
     vertical-align: middle;
   }
 
   .self {
-    color: var(--sui-secondary-foreground-color);
+    color: var(--sui-color-text-secondary);
   }
 
   /* On a small screen, each user is an item of a list rather than a row of seven columns: the
@@ -403,7 +403,7 @@
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
-      border-bottom: 1px solid var(--sui-secondary-border-color);
+      border-bottom: 1px solid var(--sui-color-border-secondary);
       padding-block: 12px;
       padding-inline: 0 48px;
     }
@@ -425,12 +425,12 @@
 
     .username {
       width: 100%;
-      color: var(--sui-secondary-foreground-color);
+      color: var(--sui-color-text-secondary);
     }
 
     .detail {
-      color: var(--sui-secondary-foreground-color);
-      font-size: var(--sui-font-size-small);
+      color: var(--sui-color-text-secondary);
+      font-size: var(--sui-font-size-sm);
 
       &:empty {
         display: none;

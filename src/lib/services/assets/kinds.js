@@ -150,15 +150,29 @@ export const getMediaKind = async (source) => {
 };
 
 /**
- * Whether the given asset is editable.
+ * MIME types of the images that can be edited with the image editor, which are those browsers can
+ * encode.
+ */
+const EDITABLE_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+/**
+ * Whether the file with the given name can be edited with the image editor. An SVG image is edited
+ * as text instead.
+ * @param {string} fileName File name or path, e.g. `images/photo.jpg`.
+ * @returns {boolean} Result.
+ */
+export const isEditableImage = (fileName) =>
+  EDITABLE_IMAGE_TYPES.includes(mime.getType(fileName) ?? '');
+
+/**
+ * Whether the given asset is editable: an image or a plaintext file.
  * @param {Asset} asset Asset.
  * @returns {boolean} Result.
- * @todo Support image editing.
  */
 export const canEditAsset = (asset) => {
   const type = mime.getType(asset.path);
 
-  return !!type && isTextFileType(type);
+  return isEditableImage(asset.path) || (!!type && isTextFileType(type));
 };
 
 /**

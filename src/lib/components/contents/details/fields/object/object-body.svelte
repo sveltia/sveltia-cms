@@ -86,8 +86,8 @@
   {/each}
 {:else}
   <!-- The summary is only worked out while it’s shown, and only if it’s not drawn otherwise -->
-  {@const summary = summaryContent ? '' : getSummary()}
-  {@const thumbnail = getThumbnail()}
+  {const summary = $derived(summaryContent ? '' : getSummary())}
+  {const thumbnail = $derived(getThumbnail())}
   {#if summaryContent || summary || thumbnail}
     <div role="none" class="summary" id={summaryId}>
       {#if thumbnail}
@@ -118,9 +118,9 @@
   .type-hint {
     margin: 0 !important;
     padding: 12px var(--field-editor-padding) 0;
-    font-size: var(--sui-font-size-small);
-    line-height: var(--sui-line-height-compact);
-    color: var(--sui-tertiary-foreground-color);
+    font-size: var(--sui-font-size-sm);
+    line-height: var(--sui-line-height-normal);
+    color: var(--sui-color-text-tertiary);
   }
 
   .summary {

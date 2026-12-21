@@ -33,6 +33,8 @@
    * @property {string} parentExpandedKeyPath Key path of the list’s expander state.
    * @property {[string, boolean][]} itemExpanderStates Key path and expander state of each item.
    * @property {boolean} allowAdd Whether items can be added.
+   * @property {boolean} [showAddButton] Whether to show the Add button, rather than only the Paste
+   * button, as a list of images has another way to add items.
    * @property {boolean} addToTop Whether new items are added to the top of the list.
    * @property {boolean} isAddDisabled Whether the Add and Paste buttons are disabled.
    * @property {boolean} hasMaxItems Whether the list is full.
@@ -59,6 +61,7 @@
     parentExpandedKeyPath,
     itemExpanderStates,
     allowAdd,
+    showAddButton = true,
     addToTop,
     isAddDisabled,
     hasMaxItems,
@@ -86,7 +89,7 @@
 {/snippet}
 
 {#if position === 'top'}
-  <div role="none" class="toolbar top" class:single={singleItem} bind:this={element}>
+  <div role="none" class={['toolbar top', { single: singleItem }]} bind:this={element}>
     {#if !singleItem}
       <div role="none" class="label">
         <Button
@@ -111,7 +114,9 @@
     {/if}
     <div role="none" class="actions">
       {#if allowAdd && (addToTop || !items.length || !parentExpanded)}
-        <AddItemButton disabled={isAddDisabled} {fieldConfig} {locale} {items} {addItem} />
+        {#if showAddButton}
+          <AddItemButton disabled={isAddDisabled} {fieldConfig} {locale} {items} {addItem} />
+        {/if}
         {@render pasteButton()}
       {/if}
       {#if parentExpanded && items.length > 1}
@@ -147,8 +152,8 @@
     gap: 0 8px;
     position: sticky;
     z-index: 10;
-    background-color: var(--sui-primary-background-color);
-    min-height: var(--sui-secondary-toolbar-size);
+    background-color: var(--sui-color-background);
+    min-height: var(--sui-toolbar-secondary-size);
 
     &.top {
       /* Below the sticky toolbars of the rich text editors the field is in, if any */

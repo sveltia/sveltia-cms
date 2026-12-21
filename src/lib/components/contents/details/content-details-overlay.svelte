@@ -15,6 +15,7 @@
   import { sleep } from '@sveltia/utils/misc';
   import { onMount, tick, untrack } from 'svelte';
 
+  import AppFrame from '$lib/components/common/app-frame.svelte';
   import PaneInfobar from '$lib/components/common/pane-infobar.svelte';
   import PaneBody from '$lib/components/contents/details/pane-body.svelte';
   import PaneHeader from '$lib/components/contents/details/pane-header.svelte';
@@ -23,6 +24,7 @@
   import SidebarSheet from '$lib/components/contents/details/sidebar/sidebar-sheet.svelte';
   import Sidebar from '$lib/components/contents/details/sidebar/sidebar.svelte';
   import Toolbar from '$lib/components/contents/details/toolbar.svelte';
+  import OfflineIndicator from '$lib/components/global/infobars/offline-indicator.svelte';
   import { getAdditions, requireAdditions } from '$lib/services/app/additions';
   import { focusOverlay, rememberFocus } from '$lib/services/app/focus';
   import { goto } from '$lib/services/app/navigation';
@@ -479,8 +481,8 @@
   /** @type {'first' | 'second'} */ position,
   /** @type {EntryEditorPane} */ { locale, mode },
 )}
-  {@const thisPane = position === 'first' ? editorFirstPane : editorSecondPane}
-  {@const thatPane = position === 'first' ? editorSecondPane : editorFirstPane}
+  {const thisPane = $derived(position === 'first' ? editorFirstPane : editorSecondPane)}
+  {const thatPane = $derived(position === 'first' ? editorSecondPane : editorFirstPane)}
   <div class="pane-wrapper">
     <Group
       class="pane"
@@ -510,7 +512,7 @@
 
 <div
   role="group"
-  class="wrapper content-editor"
+  class="wrapper content-editor app-background"
   aria-label={_('content_editor')}
   bind:this={wrapper}
 >
@@ -529,43 +531,49 @@
     {/if}
     <Toolbar disabled={loading || (isNew && creationDisabled)} />
     {#if loading}
-      <EmptyState>
-        <div role="none">{_('loading_entries', { values: { count: 1 } })}</div>
-      </EmptyState>
+      <!-- The messages in place of the editor are directly on the background of the app -->
+      <AppFrame>
+        <EmptyState>
+          <div role="none">{_('loading_entries', { values: { count: 1 } })}</div>
+        </EmptyState>
+      </AppFrame>
     {:else if entryDraft.current === null}
       <!-- Hide the content after saving a draft -->
     {:else if notFound || (isNew && creationDisabled)}
-      <EmptyState>
-        <div role="none">
-          {#if notFound}
-            {_('entry_not_found')}
-          {:else if collectionReadonly}
-            {getReadonlyMessage('collection', { collection })}
-          {:else if !canCreate}
-            {_('creating_entries_disabled_by_admin')}
-          {:else}
-            {_('creating_entries_disabled_by_quota', { values: { quota } })}
-          {/if}
-        </div>
-        <div role="none">
-          <Button
-            variant="primary"
-            onclick={() => {
-              // The draft is gone when the entry couldn’t be found, so fall back to the collection
-              // the URL pointed at
-              const targetCollection = collectionName ?? selectedCollection.current?.name;
+      <AppFrame>
+        <EmptyState>
+          <div role="none">
+            {#if notFound}
+              {_('entry_not_found')}
+            {:else if collectionReadonly}
+              {getReadonlyMessage('collection', { collection })}
+            {:else if !canCreate}
+              {_('creating_entries_disabled_by_admin')}
+            {:else}
+              {_('creating_entries_disabled_by_quota', { values: { quota } })}
+            {/if}
+          </div>
+          <div role="none">
+            <Button
+              variant="primary"
+              onclick={() => {
+                // The draft is gone when the entry couldn’t be found, so fall back to the
+                // collection the URL pointed at
+                const targetCollection = collectionName ?? selectedCollection.current?.name;
 
-              goto(targetCollection ? getCollectionPath(targetCollection) : '/collections', {
-                replaceState: true,
-                transitionType: 'backwards',
-              });
-            }}
-          >
-            {_('back_to_collection')}
-          </Button>
-        </div>
-      </EmptyState>
+                goto(targetCollection ? getCollectionPath(targetCollection) : '/collections', {
+                  replaceState: true,
+                  transitionType: 'backwards',
+                });
+              }}
+            >
+              {_('back_to_collection')}
+            </Button>
+          </div>
+        </EmptyState>
+      </AppFrame>
     {:else}
+      <OfflineIndicator />
       <RemoteChangeInfobar />
       <PendingEditInfobar />
       <div role="none" class="body" onpointerdown={markInteracted} onkeydown={markInteracted}>
@@ -635,7 +643,7 @@
     z-index: 100;
     display: flex;
     flex-direction: column;
-    background-color: var(--sui-secondary-background-color);
+    background-color: var(--sui-color-background-secondary);
   }
 
   .pane-wrapper {
@@ -662,7 +670,7 @@
     position: relative;
     flex: auto;
     border-block-start: var(--area-border); /* below the toolbar */
-    background-color: var(--sui-primary-background-color);
+    background-color: var(--sui-color-background);
 
     &:not(:only-child) {
       border-inline-end: var(--area-border); /* sidebar is present */
@@ -672,7 +680,7 @@
     :global {
       .sui.resizable-handle {
         border-inline: var(--area-border); /* between the panes */
-        background-color: var(--sui-secondary-background-color); /* same as toolbar */
+        background-color: var(--sui-color-background-secondary); /* same as toolbar */
       }
 
       /* Centred over the gutter, whose position is the first pane’s width */

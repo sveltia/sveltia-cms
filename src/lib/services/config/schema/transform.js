@@ -193,13 +193,19 @@ const discriminateByTag = (schema, branches, rewritten) =>
     const tags = branches.map((branch) => describeTag(schema, branch, key));
     const tagged = /** @type {{ values: any[], optional: boolean }[]} */ (tags.filter(Boolean));
     const values = tagged.flatMap((tag) => tag.values);
+    const untaggedIndex = tags.findIndex((tag) => !tag);
 
     // One untagged branch can serve as the fallback, as `CustomField` does for `Field`. Any more
     // than that, or overlapping values, and the tag doesn’t identify a single branch.
     if (
       !tagged.length ||
       tags.length - tagged.length > 1 ||
-      values.length !== new Set(values).size
+      values.length !== new Set(values).size ||
+      // An object without the tag could match either branch, like a variable type, which can go
+      // without `widget`, and a fieldset include, unless the untagged branch requires the tag
+      (untaggedIndex !== -1 &&
+        tagged.some(({ optional }) => optional) &&
+        !getRequired(schema, branches[untaggedIndex])?.has(key))
     ) {
       return undefined;
     }

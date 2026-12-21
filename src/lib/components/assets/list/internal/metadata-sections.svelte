@@ -114,7 +114,7 @@
   </section>
 {/if}
 {#each customFields as field (field.name)}
-  {@const value = getFieldValue(metadata?.fields, field.name)}
+  {const value = $derived(getFieldValue(metadata?.fields, field.name))}
   {#if typeof value === 'object'}
     {@render localizedText(field.label, Object.entries(value))}
   {:else if value !== undefined}
@@ -128,11 +128,11 @@
 <style>
   .locale {
     margin-inline-end: 4px;
-    border: 1px solid var(--sui-secondary-border-color);
+    border: 1px solid var(--sui-color-border-secondary);
     border-radius: 8px;
     padding-inline: 6px;
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
     white-space: nowrap;
     vertical-align: 0;
   }

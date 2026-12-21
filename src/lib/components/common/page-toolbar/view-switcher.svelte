@@ -92,7 +92,7 @@
 
     :global {
       .select-button-group button {
-        border-radius: var(--sui-button-medium-border-radius) !important;
+        border-radius: var(--sui-button-md-border-radius) !important;
       }
     }
   }

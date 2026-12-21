@@ -199,8 +199,8 @@
 
   .timezone {
     margin: 4px 8px 0;
-    color: var(--sui-secondary-foreground-color);
-    font-size: var(--sui-font-size-small);
+    color: var(--sui-color-text-secondary);
+    font-size: var(--sui-font-size-sm);
     white-space: nowrap;
   }
 </style>

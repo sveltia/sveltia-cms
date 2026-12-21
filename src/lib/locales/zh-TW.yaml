@@ -124,6 +124,16 @@ loading_cms_config: 載入 CMS 設定……
 loading_site_data: 載入網站資料……
 loading_site_data_error: 載入網站資料時發生錯誤。
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: 您目前離線。請檢查網際網路連線。
+  # The browser is online, but the server didn’t answer
+  unreachable: 無法連線到伺服器。請檢查網際網路連線。
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: 其他登入方式
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -248,20 +258,46 @@ additions:
   change_password: 變更密碼
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: 目前以 {$name}（{$role}）身分登入
+  # {$service} is the Git host, e.g. Gitea
+  link_account: 連結 {$service} 帳號
+  link_account_error: 無法連結 {$service} 帳號
   current_password: 目前的密碼
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: 已從連結填入使用者名稱和密碼。請僅在「{$username}」是您的使用者名稱時登入。
   change_password_description: 您在此處會保持登入狀態，其他裝置則會被登出。
   password_changed: 您的密碼已變更。
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: 寄送登入連結給我
+    title: 使用連結登入
+    description: 請輸入您的使用者名稱或電子郵件地址，登入連結將寄送到您的電子郵件信箱。
+    login: 使用者名稱或電子郵件
+    send: 寄送連結
+    # {$login} is the username or email address the user entered
+    sent: 若「{$login}」的帳號設有電子郵件地址，登入連結已寄送到該地址。請在 15 分鐘內於此瀏覽器中開啟連結，或在此輸入郵件中的驗證碼。
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: 郵件中的驗證碼
+    send_again: 重新寄送
+    back: 返回登入
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: 使用密碼登入
+    email: 電子郵件
+    email_description: 請輸入您的電子郵件地址，登入連結將寄送到該地址。
+    other_browser: 此登入連結無法在這裡使用。請在當初要求連結的瀏覽器中開啟，或改在該處輸入郵件中的驗證碼。您也可以要求新的連結。
+    code_expired: 此驗證碼已過期、已使用過，或輸入錯誤次數過多，無法再使用。請要求新的連結。
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: 個人資料
     profile_description: 您的名稱會在 CMS 中向其他使用者顯示（例如項目鎖定和留言），也會出現在您的提交中。
     username_description: 使用者名稱無法變更。
     email: 電子郵件
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: 它會用於您所做的提交，讓 {$service} 能將提交連結到您的帳號。若未設定，則使用佔位地址。只有管理員可以變更。
     change_name: 變更名稱
     name_changed: 您的名稱已變更。
     password: 密碼
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: 您的帳號只能使用 {$service} 登入，因此沒有可變更的密碼。管理員可以透過重設密碼為您建立密碼。
   setup:
     use_admin_secret: 使用管理員金鑰
     title: 設定 Sveltia CMS Additions
@@ -281,6 +317,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: 已透過「{$app}」GitHub App 連線到「{$repo}」儲存庫。
     connect_github: 連線到 GitHub
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: 使用兩個僅能存取此儲存庫的機器人帳號（以協作者身分加入），將此網站連線到 {$service} 上的「{$repo}」儲存庫。一個具有寫入權限，供編輯者和管理員使用；另一個具有讀取權限，供檢視者使用。兩者都不能啟用雙重驗證。
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: 已使用機器人帳號「{$editor}」和「{$viewer}」連線到 {$url} 上的「{$repo}」儲存庫。
+    instance_url: 執行個體 URL
+    repository: 儲存庫
+    editor_bot: 編輯者機器人
+    viewer_bot: 檢視者機器人
+    bot_username: 使用者名稱
+    bot_password: 密碼
+    oauth_title: OAuth 應用程式（選填）
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: 若要讓擁有 {$service} 帳號的使用者使用該帳號登入，請在該服務建立 OAuth 應用程式，並將重新導向 URI 設為 {$url}，然後輸入其用戶端 ID 和金鑰。
+    oauth_client_id: 用戶端 ID
+    oauth_client_secret: 用戶端金鑰
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: 連線到 {$service}
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: 使用兩個權杖將此網站連線到 GitLab 上的「{$repo}」專案，每個權杖可以是專案存取權杖，或服務帳號的個人存取權杖。編輯者權杖供編輯者和管理員使用，需要 Developer 角色和 `api` 範圍。檢視者權杖供檢視者使用，需要 Reporter 角色以及 `read_api` 和 `self_rotate` 範圍。服務會自動輪替這兩個權杖。
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: 已連線到 {$url} 上的「{$repo}」專案。
+    project: 專案
+    editor_token: 編輯者權杖
+    viewer_token: 檢視者權杖
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: 若要讓擁有 GitLab 帳號的使用者使用該帳號登入，請在 GitLab 建立 OAuth 應用程式，設定 `api` 和 `read_user` 範圍，並將重新導向 URI 設為 {$url}，然後輸入其應用程式 ID 和金鑰。
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: 第 {$step} 步，共 {$total} 步
     admin_exists: 管理員帳號已存在。
@@ -340,12 +402,20 @@ additions:
     name: 名稱
     username_description: 使用者新增後，使用者名稱即無法變更。
     email_optional: 電子郵件（選填）
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: 它會用於此使用者所做的提交，讓 {$service} 能將提交連結到其帳號。若未設定，則使用佔位地址。
     role: 角色
     status: 狀態
     last_sign_in: 上次登入
     sign_in_column: 登入方式
     methods:
       password: 密碼
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service}（{$login}）'
+      # Signing in with a link sent by email
+      email: 電子郵件連結
+      # Shown for a user who has no way to sign in
+      none: 無
     actions: 操作
     you: （您）
     never: 從未
@@ -375,7 +445,7 @@ additions:
     copy_username: 複製使用者名稱
     copy_password: 複製密碼
     # {$name} is the user’s name
-    email_credentials: 以電子郵件傳送給 {$name}
+    email_credentials: 以電子郵件寄送給 {$name}
     # The emails the admin sends from their own email app, with the sign-in details: `new` to a user
     # who has just been added, `reset` to one whose password has been reset. Each line is a string of
     # its own, as line breaks aren’t kept in these files
@@ -406,14 +476,71 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Sveltia CMS Additions {$latest} 已推出。您目前使用的是 {$current}。
     release_notes: 版本資訊
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: '{$service} 使用者名稱（選填）'
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: 若設定 {$service} 使用者名稱，使用者會以該 {$service} 帳號登入，而非使用密碼。
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: '{$name} 只能使用 {$service} 登入，因此無法移除其 {$service} 使用者名稱。請先重設密碼，讓對方能用密碼登入。'
+    email_only: 使用電子郵件寄送的連結登入
+    email_only_description: 使用者在登入頁面輸入電子郵件地址即可收到連結，不需臨時密碼。您之後仍可透過「重設密碼」為其設定密碼。
     adopt: 接管帳號
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: 允許使用 {$service} 登入
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: 使用者以其 {$service} 帳號登入並取得自己的 {$service} 權杖，因此變更會以他們的名義提交。除非符合註冊規則，否則管理員必須先以其 {$service} 使用者名稱新增他們。
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |
+        .input {$count :integer}
+        .match $count
+          * {{ 有 {$count} 位使用者只能使用 {$service} 登入。停用後，在您重設其密碼之前，他們將無法登入。 }}
+      email: 允許使用電子郵件寄送的連結登入
+      email_description: 使用者輸入使用者名稱或電子郵件地址後，會收到一個可在 15 分鐘內於同一瀏覽器中登入的連結。連結只會寄給設有電子郵件地址的使用者，且不會寄給使用臨時密碼的使用者。
+      email_unavailable: Sveltia CMS Additions 目前還無法寄送電子郵件。請在 Cloudflare 上將網域加入 Email Service，並為 Worker 新增名為 `EMAIL` 的 `send_email` 繫結。
+      email_page_unsaved: 登入連結只能導向曾儲存過登入設定的 CMS 頁面，每個網域一個。請在此儲存設定，讓連結能導向此頁面。
+      email_only_page: 登入頁面只顯示電子郵件連結
+      email_only_page_description: 適用於所有人都透過電子郵件登入的網站。登入頁面只要求輸入電子郵件地址，下方附上供管理員使用的密碼表單連結。
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          * {{ 有 {$count} 位使用者只能使用電子郵件寄送的連結登入。停用後，在您重設其密碼之前，他們將無法登入。 }}
+      email_sender: 寄件者地址
+      email_sender_description: 郵件會從此地址寄出，該地址必須位於已設定可寄送電子郵件的網域。
+      email_sender_name: 寄件者名稱（選填）
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: 寄送電子郵件的服務
+      email_api_key: API 金鑰
+      email_api_key_description: 具有寄送權限的 Resend API 金鑰，或 Postmark 伺服器權杖。它會加密儲存，且不會再次顯示。
+      email_api_key_saved: 已儲存 API 金鑰。僅在要取代時才輸入新的金鑰。
+      email_unavailable_providers: Sveltia CMS Additions 目前還無法透過 Cloudflare Email Service 寄送電子郵件。請將網域加入 Email Service，並為 Worker 新增名為 `EMAIL` 的 `send_email` 繫結；或選擇 Resend 或 Postmark 並輸入其 API 金鑰。
+      send_test_email: 寄送測試郵件
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: 測試郵件已寄送到 {$email}。
+      test_email_unsaved: 寄送測試郵件前，請先儲存登入設定。
       rules: 註冊規則
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: 您輸入的 {$service} 組織成員不需事先新增即可登入。其帳號會取得您選擇的角色；若離開該組織，帳號會停用，除非您接管帳號。
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: '{$service} 組織'
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: 您輸入的 {$service} 群組成員不需事先新增即可登入。其帳號會取得您選擇的角色；若離開該群組，帳號會停用，除非您接管帳號。
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: '{$service} 群組'
       add_rule: 新增規則
       # {$org} is the name of an organization on the Git host
       remove_rule: 移除 {$org} 的規則
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: 移除規則
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: 由於編輯者機器人不是此組織的成員，只有公開其成員身分的成員才能透過此規則註冊。請將機器人加入該組織，讓所有成員都能註冊。
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: 由於 Sveltia CMS Additions 無法查看 {$service} 上的成員名單，沒有人能透過此規則註冊。
       save: 儲存登入設定
       saved: 登入設定已儲存。
     domains_tab: 網域
@@ -436,6 +563,9 @@ additions:
       branch_bypassed: 規則集保護了「{$branch}」分支，但此應用程式可以略過這些規則，因此編輯者仍可能對其強制推送或刪除它。請將此應用程式從這些規則集的略過清單中移除。
       branch_unprotected: 沒有任何規則集保護「{$branch}」分支免於強制推送和刪除，因此編輯者可能改寫其歷史記錄或刪除它。請在儲存庫設定中新增一個同時阻擋這兩項操作的規則集，且不要將此應用程式加入其略過清單。
       repository_rules: 開啟儲存庫規則
+      permissions_missing: 此應用程式無法讀取 Cloudflare Pages 和 Vercel 等代管服務用來回報部署預覽的檢查執行和部署資料，因此 CMS 無法連結到預覽。請在 GitHub 上的應用程式設定中，於儲存庫權限下授予 Checks 和 Deployments 唯讀存取權，然後在安裝設定中接受新權限。
+      app_permissions: 開啟應用程式權限
+      installation_settings: 開啟安裝設定
       private_key: 私密金鑰
       private_key_description: 若要更換私密金鑰，請在 GitHub 上的應用程式設定中產生新的金鑰，然後上傳下載的 .pem 檔案。之後再到該處刪除舊金鑰。
       app_settings: 開啟應用程式設定
@@ -448,6 +578,42 @@ additions:
       commit_author_user: 做出變更的人
       commit_author_bot: GitHub App，並將該人列為共同作者
       commit_author_saved: 提交作者已儲存。
+    connection_tab: Git 主機
+    connection:
+      instance: 執行個體
+      repository: 儲存庫
+      bots: 機器人帳號
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: 編輯者使用「{$editor}」，檢視者使用「{$viewer}」
+      oauth: OAuth 登入
+      oauth_on: 已設定
+      oauth_off: 未設定
+      repository_tokens: 服務發出的權杖僅限用於此儲存庫。
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: '{$service} 無法將權杖限制在單一儲存庫，因此請只授予機器人帳號此儲存庫的存取權。'
+      statuses:
+        ok: 連線正常。
+        not_connected: 服務尚未連線。請在登入頁面使用管理員金鑰執行設定精靈。
+        credentials_missing: 更換管理員金鑰時，機器人帳號的密碼已遺失。請在下方重新輸入。
+        credentials_rejected: Git 主機不接受某個機器人帳號，例如因為其密碼或儲存庫存取權已變更，或啟用了雙重驗證（機器人帳號無法使用）。請修正該帳號後選擇「再次檢查」，或在下方重新輸入機器人帳號。
+        unreachable: 無法連線到 Git 主機。請稍後再試。
+      check_again: 再次檢查
+      replace_title: 取代連線
+      replace_description: 請重新輸入機器人帳號，例如在變更密碼之後。除非您變更執行個體 URL，否則將 OAuth 欄位留空即可保留目前的應用程式。
+      project: 專案
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: 「{$username}」，{$date} 到期
+      # {$username} is the user the token belongs to
+      token_no_expiry: 「{$username}」，無到期日
+      # {$branch} is the default branch
+      branch_not_writable: 編輯者權杖無法推送到「{$branch}」分支。請在 GitLab 專案的「Settings → Repository → Protected branches」中允許 Developers 推送到該分支。
+      replace_tokens_description: 請重新輸入權杖，例如在撤銷某個權杖之後。除非您變更執行個體 URL，否則將 OAuth 欄位留空即可保留目前的應用程式。
+      token_statuses:
+        credentials_missing: 更換管理員金鑰時，權杖已遺失。請在下方重新輸入。
+        credentials_rejected: GitLab 不接受某個權杖，例如因為它已撤銷、已過期或失去角色。請在下方重新輸入權杖。
+      remove_oauth: 移除 OAuth 應用程式
+      replace: 取代連線
+      replaced: 連線已取代。
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: 憑證
@@ -456,6 +622,15 @@ additions:
     saved: 憑證已儲存。
     # {$service} is the service name, e.g. DeepL
     invalid_key: '{$service} 的 API 金鑰看起來不正確。'
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: 稽核記錄
+    date: 日期
+    user: 使用者
+    action: 操作
+    target: 對象
+    details: 詳細資料
+    empty: 尚無任何記錄。
   error:
     unauthenticated: 您的工作階段已過期。請重新登入。
     wrong_admin_secret: 管理員金鑰不正確。
@@ -475,6 +650,8 @@ additions:
     current_origin_removed: 允許的網域必須包含您目前使用的網站。
     forbidden: 只有管理員可以執行此操作。
     invalid_credentials: 使用者名稱或密碼不正確。
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 無法儲存憑證：{$detail}
     user_disabled: 此帳號已停用。請向管理員尋求協助。
     too_many_attempts: 嘗試次數過多。請稍後再試。
     wrong_password: 目前的密碼不正確。
@@ -482,7 +659,7 @@ additions:
     invalid_github_login: 這不是有效的 GitHub 使用者名稱。
     github_user_not_found: 找不到此名稱的 GitHub 使用者。
     github_account_taken: 其他使用者已使用此 GitHub 帳號登入。
-    invalid_rules: 註冊規則需要 GitHub 組織名稱。
+    invalid_rules: 註冊規則需要有效的組織或群組名稱。
     invalid_rule_role: 註冊規則只能指派編輯者或檢視者角色。
     rule_org_not_installed: GitHub App 必須安裝在註冊規則所指定的組織上。
     not_invited: 您在此處沒有帳號。請聯絡管理員將您新增。
@@ -496,9 +673,52 @@ additions:
     invalid_private_key: 此檔案不是有效的私密金鑰。
     private_key_mismatch: GitHub 不接受此應用程式使用這個私密金鑰。請確認金鑰是在應用程式的設定中產生的。
     github_error: GitHub 回應了錯誤。請稍後再試。
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: '{$provider} 傳回錯誤。請稍後再試。'
+    invalid_provider_login: 這不是有效的 {$provider} 使用者名稱。
+    provider_user_not_found: 沒有此名稱的 {$provider} 使用者。
+    provider_account_taken: 此 {$provider} 帳號已由另一位使用者使用。
+    rule_group_not_connected: Sveltia CMS Additions 無法查看 {$provider} 上某個註冊規則所指群組的成員。
+    provider_not_set_up: Sveltia CMS Additions 尚未連線到 {$provider}。請聯絡管理員完成設定。
+    provider_sign_in_unavailable: 使用 {$provider} 登入需要 OAuth 應用程式。請先在「Git 主機」區段的連線中新增。
+    invalid_url: 此 URL 沒有 Gitea 或 Forgejo 執行個體。請確認它以 `https://` 開頭。
+    invalid_repository: 儲存庫必須使用 `owner/name` 格式。
+    invalid_bot_credentials: Git 主機不接受某個機器人帳號的使用者名稱和密碼。機器人帳號不能啟用雙重驗證。
+    repository_not_found: 某個機器人帳號看不到該儲存庫。請將其以協作者身分加入儲存庫。
+    bot_is_admin: 機器人帳號不可以是儲存庫的管理員。請只授予編輯者機器人寫入權限、檢視者機器人讀取權限。
+    bot_cannot_write: 編輯者機器人需要儲存庫的寫入權限。
+    bot_can_write: 檢視者機器人只能有儲存庫的讀取權限。
+    same_bot: 編輯者和檢視者需要各自的機器人帳號。
+    provider_connection_exists: Sveltia CMS Additions 已連線到此 Git 主機。
+    tokens_pending: 目前機器人帳號的權杖尚未全部撤銷。請稍後再試。
+    invalid_token: GitLab 不接受其中一個權杖，或該權杖已過期或已撤銷。
+    token_scope_missing: 編輯者權杖需要 `api` 範圍，檢視者權杖需要 `read_api` 和 `self_rotate` 範圍。
+    token_cannot_write: 編輯者權杖需要專案中的 Developer 角色。
+    token_can_write: 檢視者權杖需要專案中的 Reporter 角色。
+    token_is_maintainer: 權杖不可具有 Maintainer 或 Owner 角色。請授予編輯者權杖 Developer 角色、檢視者權杖 Reporter 角色。
+    project_not_found: 某個權杖看不到該專案。請檢查專案路徑和權杖在其中的角色。
+    same_token: 編輯者和檢視者需要分屬不同使用者的權杖。
     data_key_locked: 在管理員完成變更管理員金鑰之前，無法使用 Sveltia CMS Additions。
     not_configured: Sveltia CMS Additions 設定不正確。請向管理員尋求協助。
     origin_not_allowed: 此網站不允許使用 Sveltia CMS Additions。請聯絡管理員將其加入允許的網域。
+    provider_mismatch: Sveltia CMS Additions 連線的 Git 主機與此網站使用的不同。請聯絡管理員檢查設定。
+    invalid_grant: 此登入連結已過期或已使用過，無法再使用。請要求新的連結。
+    invalid_email_code: 驗證碼錯誤。請檢查郵件中的驗證碼後再試一次。
+    invalid_redirect_uri: 此網站無法透過電子郵件取得登入連結。請聯絡管理員將其網域（不含萬用字元）加入允許的網域。
+    unknown_cms_page: 登入連結目前無法導向此頁面。請聯絡管理員在此頁面儲存一次登入設定。
+    email_sign_in_unavailable: 使用電子郵件寄送的連結登入需要寄件者地址，且 Sveltia CMS Additions 必須能夠寄送電子郵件。
+    invalid_email_sender: 寄件者地址無效，或寄件者名稱超過 100 個字元或超過一行。
+    email_unavailable: 目前還無法寄送電子郵件。請先儲存寄件者地址，並確認 Sveltia CMS Additions 能寄送電子郵件。
+    no_email: 您的帳號沒有可接收測試郵件的電子郵件地址。
+    email_sender_not_verified: 寄件者地址的網域尚未設定可寄送電子郵件。請將其加入 Cloudflare Email Service，或在電子郵件服務供應商完成驗證。
+    email_recipient_not_allowed: 無法寄送電子郵件到此地址。Cloudflare Workers 免費方案僅能寄送到已驗證的目的地地址。
+    email_recipient_suppressed: 不會寄送電子郵件到此地址，因為先前寄出的郵件遭退回或被標示為垃圾郵件。
+    email_rate_limited: 已寄送過多電子郵件。請稍後再試。
+    email_send_failed: 無法寄送電子郵件。請稍後再試。
+    email_api_key_rejected: 電子郵件服務供應商不接受此 API 金鑰。請確認金鑰正確且具有寄送郵件的權限。
+    email_api_key_required: 請輸入電子郵件服務供應商的 API 金鑰。
+    invalid_email_api_key: API 金鑰無效。請重新貼上，且不要包含換行。
+    invalid_email_provider: 不支援此電子郵件服務供應商。
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: 您的密碼已重設。請使用您的使用者名稱和管理員提供的臨時密碼登入，然後設定新密碼。
     # {$url} is the URL of the service
@@ -529,6 +749,45 @@ additions:
     save: 儲存
     delete_confirmation: 要刪除此留言嗎？此操作無法復原。
     send_failed: 無法送出留言。
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: 排程
+    reschedule: 重新排程
+    dialog_title: 排程發布
+    dialog_description: 即使沒有人開啟 CMS，項目也會在您選擇的時間發布。若在此之前再次儲存，將以新版本取代。
+    deletion_dialog_title: 排程刪除
+    deletion_dialog_description: 即使沒有人開啟 CMS，項目也會在您選擇的時間刪除。
+    deletion_no_hooks: 依排程執行刪除時，取消發布的事件掛鉤不會執行。
+    publish_at: 發布時間
+    time_in_past: 請選擇未來的時間。
+    # {$field} is the label of the entry’s date field
+    set_date: 將{$field}設為發布時間
+    date_not_saved: 項目已排程，但無法儲存其日期。請修正編輯器回報的問題後再次儲存。
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: 取消排程並移動
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: 此項目已排程發布。移至「{$status}」會取消排程。
+    move_and_unschedule: 移動並取消排程
+    unschedule: 取消排程
+    no_hooks: 依排程發布項目時，發布的事件掛鉤不會執行。
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: 排定於 {$date}
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: 由 {$name} 排程
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: 已排程
+      outdated: 排程已過時
+      failed: 排程失敗
+      held: 排程已暫緩
+      deletion_scheduled: 已排程刪除
+    outdated_description: 項目在排程後已有變更。請重新排程以發布此版本。
+    failed_description: 無法依排程發布項目。請重新排程，或立即發布。
+    held_description: 項目未發布，因為排程者已無法發布項目。請重新排程，或立即發布。
+    deletion_outdated_description: 這項刪除在排程後已有變更。請重新排程，才會執行最新的刪除。
+    deletion_failed_description: 無法依排程執行刪除。請重新排程，或立即刪除項目。
+    deletion_held_description: 刪除未執行，因為排程者已無法刪除項目。請重新排程，或立即刪除項目。
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -676,6 +935,19 @@ bluesky: 追蹤我們的 Bluesky
 update_available: Sveltia CMS 有新版本可用。
 update_now: 立即更新
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: 您目前離線。您可以繼續編輯，但要等重新連上網路後才能儲存變更。
+  # With the local backend, which saves the changes to the user’s device
+  local: 您目前離線。需要網際網路連線的功能無法使用。
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: 您目前離線。目前內容是您上次造訪時載入的，要等重新連上網路後才能儲存變更。
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: 正在重新連線到 {$service}……
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: 無法連線到 {$service}。目前內容是您上次造訪時載入的，暫時還無法儲存變更。
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -697,6 +969,8 @@ asset_library: 媒體庫
 collections: 集合
 entries: 項目
 files: 檔案
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: 側邊欄
 
 # Asset location selector: option group labels
 asset_location:
@@ -704,6 +978,8 @@ asset_location:
   repository: 您的網站
   external: 外部位置
   stock_photos: 圖庫照片
+  # Ways to create an image, such as a QR code
+  new_image: 新圖片
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -834,6 +1110,8 @@ video: 影片
 audio: 音訊
 document: 文件
 other: 其他
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: 未用於任何項目
 
 # Toolbar toggles: show/hide panels
 show_assets: 顯示媒體
@@ -884,7 +1162,10 @@ readonly_cms: CMS 處於唯讀模式。您可以檢視內容和媒體，但無�
 readonly_collection: 此集合為唯讀。您可以檢視其內容，但無法進行任何變更。
 readonly_entry: 此項目為唯讀。您可以檢視，但無法進行任何變更。
 readonly_asset_folder: 此資料夾為唯讀。您可以檢視其中的媒體檔案，但無法進行任何變更。
+readonly_asset_library: 媒體庫為唯讀。您可以檢視媒體檔案，但無法進行任何變更。編輯項目時仍可上傳檔案。
 readonly_branch: 您沒有推送到「{$branch}」分支的權限。您可以檢視此內容，但無法進行任何變更。
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: 重新連上網路之前無法編輯此集合，因為其草稿無法離線使用。
 readonly_role: 您只有檢視權限。您可以檢視內容和媒體，但無法進行任何變更。
 readonly_reference: 此項目為唯讀，因此無法移除參照。
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -954,6 +1235,84 @@ no_entries_found: 找不到項目。
 # Upload dialog: title and button label
 upload_assets: 上傳新的媒體檔案
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: 建立圖片
+  # Label of the New button in the Asset Library for screen readers
+  button: 新增圖片
+  # Label of the list of the ways to create an image
+  methods_label: 建立方式
+  # Ways to create an image
+  methods:
+    qr_code: QR 碼
+    camera: 相機
+    screenshot: 螢幕截圖
+    ai: AI
+  # Label of the list of the file formats on each panel
+  format: 格式
+  # QR Code panel
+  qr_code:
+    text: 輸入 QR 碼的文字或 URL：
+    generate: 產生
+    preview: QR 碼預覽
+    generated: QR 碼已就緒。
+    error:
+      too_long: 文字過長，無法製成 QR 碼。請縮短後再試一次。
+      failed: 無法產生 QR 碼。請稍後再試。
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: 重拍
+    edit: 編輯圖片
+    preview: 圖片預覽
+  # Camera panel
+  camera:
+    requesting: 若瀏覽器詢問，請允許 CMS 使用您的相機。
+    live: 相機即時畫面
+    take: 拍照
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: 切換至前置鏡頭
+    switch_to_back: 切換至後置鏡頭
+    # Button to switch to another camera connected to a computer
+    switch: 切換相機
+    error:
+      denied: CMS 未獲准使用您的相機。請在瀏覽器或裝置設定中允許後再試一次。
+      not_found: 找不到相機。請連接相機後再試一次。
+      in_use: 無法啟動相機。可能有其他應用程式正在使用它。
+      failed: 無法拍照。請再試一次。
+  # Screenshot panel
+  screen:
+    instruction: 選擇螢幕、視窗或分頁，然後擷取畫面。
+    requesting: 請在瀏覽器的對話框中選擇要分享的內容。
+    live: 螢幕即時畫面
+    take: 擷取螢幕畫面
+    error:
+      denied: 瀏覽器未獲准擷取您的螢幕。請在裝置設定中允許後再試一次。
+      not_found: 找不到可擷取的內容。
+      in_use: 無法擷取所選的螢幕、視窗或分頁。請選擇其他項目。
+      failed: 無法擷取螢幕畫面。請再試一次。
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: 模型
+    # Placeholder of the text box
+    prompt: 描述您想要的圖片
+    generate: 產生
+    generate_again: 重新產生
+    generating: 正在產生圖片……可能需要幾分鐘。
+    generated: 圖片已就緒。
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: 請註冊 <a {$homeHref}>{$service}</a>，並在此輸入<a {$apiKeyHref}>您的 API 金鑰</a>以產生圖片。該服務會按每張圖片向您收費。
+    # {$service} is the service name
+    error:
+      blocked: 無法產生圖片，因為 {$service} 認為此要求不安全或不被允許。請修改描述後再試一次。
+      invalid_key: '{$service} 不接受您的 API 金鑰。請輸入其他金鑰。'
+      quota: 您的 {$service} 帳號已達上限或額度用盡。請檢查帳號，或稍後再試。
+      no_image: 模型未傳回圖片。請描述圖片應有的樣子後再試一次。
+      failed: 無法產生圖片。請稍後再試。
+
 # New Folder button and dialog in the Asset Library
 new_folder: 新增資料夾
 new_folder_name: 資料夾名稱
@@ -999,6 +1358,10 @@ deleting_folder_failed: 無法刪除資料夾。
 # are listed at once
 external_assets_truncated: 服務上的檔案太多，無法全部列出，因此部分檔案未顯示。
 
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: 無法檢查哪些檔案被項目使用，因此沒有任何檔案顯示為未使用。
+
 # Edit options menu: button and item labels
 edit_options: 編輯選項
 show_edit_options: 顯示編輯選項
@@ -1008,6 +1371,34 @@ copy_options: 複製選項
 edit_asset: 編輯媒體檔案
 # {$name} is the selected asset name
 edit_x: 編輯 {$name}
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: 無法編輯此圖片。它可能是動畫圖片、已損毀，或使用不支援的格式。
+  save_failed: 無法建立編輯後的圖片。
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: 裁切區域
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 水平：{$x}，垂直：{$y}
+  rotation: 旋轉
+  # Accessible label of the floating toolbar
+  tools: 圖片編輯工具
+  aspect_ratio: 長寬比
+  # Aspect ratio option that allows any ratio
+  freeform: 自由比例
+  width: 寬度
+  height: 高度
+  swap: 交換寬度和高度
+  lock_ratio: 鎖定長寬比
+  # Button that undoes all the changes made in the dialog
+  reset: 重設
+  # Button that removes the part of the image outside the crop area
+  crop: 裁切
+  zoom: 縮放
+  fit_to_screen: 符合螢幕大小
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: 移動
@@ -1369,8 +1760,10 @@ uploading_files_failed: 上傳失敗。
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: 刪除失敗。
 renaming_asset_failed: 重新命名失敗。
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: 儲存失敗。
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: 無法下載檔案。
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1498,11 +1891,31 @@ content_editor: 內容編輯器
 restore_backup_title: 還原草稿
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: 此項目有 {$datetime} 的備份。是否還原已編輯的草稿？
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: CMS 設定在建立此草稿後已有變更，因此部分內容可能遺失或不再符合欄位。請在儲存前檢查項目。
 
 # Draft backup notifications
 draft_backup_saved: 草稿備份已儲存。
 draft_backup_restored: 草稿備份已還原。
 draft_backup_deleted: 草稿備份已刪除。
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: 未儲存的草稿
+  saved_entries: 已儲存的項目
+  # Title of a draft without one
+  untitled: 未命名
+  # Badge
+  not_saved: 未儲存
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 上次編輯：{$datetime}。此草稿僅保存在此瀏覽器中。
+  # Button and dialog title
+  discard: 捨棄草稿
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: 捨棄草稿「{$name}」
+  # {$name} is the draft’s title
+  confirm_discarding: 您確定要捨棄草稿「{$name}」嗎？它將從此瀏覽器中刪除，且無法復原。
 
 # Editor toolbar actions
 cancel_editing: 取消編輯
@@ -1546,6 +1959,11 @@ switch_locale: 切換語言
 locale_content_disabled_short: (已停用)
 locale_content_error_short: (錯誤)
 
+# Field group tabs in the editor
+field_groups: 欄位群組
+# Short status indicator appended to field group names
+field_group_error_short: （錯誤）
+
 # Pane labels
 edit: 編輯
 preview: 預覽
@@ -1582,6 +2000,14 @@ field_options: 欄位選項
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 不支援的欄位類型：{$name}
+
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: 第 {$line} 行的 {$tag} 標籤未閉合。這可能導致您的網站出錯。
+  unopened_tag: 第 {$line} 行的 {$tag} 標籤沒有對應的起始標籤。這可能導致您的網站出錯。
+  split_tag: 第 {$line} 行的 {$tag} 標籤與其結束標籤不在同一個段落、清單項目或引文中。請讓兩者各自獨立成行，並放在同一位置。這可能導致您的網站出錯。
+  unreadable: 無法讀取第 {$line} 行的語法。這可能導致您的網站出錯。
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -1811,10 +2237,115 @@ entry_sidebar:
     fetch_failed: 載入歷史紀錄失敗。
     no_history: 找不到歷史紀錄。
 
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: 「{$title}」的修訂版本
+    title_untitled: 修訂版本
+    # Label of the slider that selects a revision
+    slider_label: 修訂版本
+    from: 起始
+    to: 結束
+    previous: 上一個
+    next: 下一個
+    compare_two: 比較任意兩個修訂版本
+    current: 目前的修訂版本
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: 未儲存的變更
+    unsaved_description: 您尚未儲存的編輯內容
+    restore: 還原此修訂版本
+    restore_from: 還原「起始」修訂版本
+    show_unchanged: 顯示未變更的欄位
+    loading: 正在載入修訂版本……
+    fetch_failed: 載入修訂版本失敗。
+    first_revision: 這是此項目的第一個修訂版本。
+    no_changes: 欄位沒有任何變更。
+    deleted: 此修訂版本中沒有此項目。
+    unparsable: 目前的設定無法讀取此修訂版本的檔案，因此改為比較其文字內容。
+    # Heading of the values that no field of the current configuration holds
+    other_fields: 設定中已不存在
+    kept_notice: 下列欄位是在此修訂版本之後新增的，因此還原時會保留目前的值：{$fields}
+    unconverted_notice: 下列欄位的類型在此修訂版本之後已變更，因此還原時會保留目前的值：{$fields}
+    dropped_notice: 下列值目前沒有任何欄位可容納，因此還原此修訂版本時會略過：{$fields}
+    confirm_title: 還原修訂版本
+    confirm_message: 還原此修訂版本會取代您對項目所做的未儲存變更。
+    restored: 修訂版本已還原。請儲存項目以保留。
+
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: 反向連結
     no_entries: 沒有項目參照到這一筆。
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: AI 助理
+    # aria-label of the list of messages
+    messages: 訊息
+    empty: 向 AI 模型詢問此項目的相關問題，或請它為您審閱及草擬內容。
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: 摘要此項目。
+      proofread: 校對此項目。
+      title: 為此項目建議更好的標題。
+      description: 為此項目撰寫一段供搜尋引擎使用的簡短描述。
+    message_label: 訊息
+    placeholder: 詢問此項目的相關問題
+    send: 傳送
+    stop: 停止
+    thinking: 思考中……
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: 此項目
+    entry_context_with_locale: 此項目（{$locale}）
+    include_entry: 將此項目分享給 AI 模型
+    select_model: 選擇模型
+    error: AI 模型無法回答。
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: 附加檔案
+      attach: 附加圖片或文字檔
+      # {$name} is the file name
+      remove: 移除 {$name}
+      reading: 正在讀取檔案……
+      vision_needed: 所選的 AI 模型無法讀取圖片。請選擇其他模型或移除圖片。
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: 無法附加 {$name}，因為它既不是圖片，也不是 UTF-8 文字檔。
+        too_large: '{$name} 太大，無法附加。'
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            * {{ 無法附加 {$name}，因為每則訊息最多只能附加 {$count} 個檔案。 }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: 建議的變更
+      # Shown while the AI model is writing the changes
+      preparing: 正在撰寫變更……
+      apply_all: 全部套用
+      apply: 套用
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: 仍要套用
+      undo: 復原
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: 仍要復原
+      applied: 已套用
+      discarded: 已捨棄
+      # Captions of the current and new values of a field
+      before: 變更前
+      after: 變更後
+      empty: （空白）
+      changed: 此欄位之後已有變更。
+      unreadable: 無法讀取部分建議的變更。請要求 AI 模型重新提出。
+      problems:
+        not_editable: 此欄位無法在這裡變更。
+        invalid_value: 建議的值不適用於此欄位。
+        list_changed: 此欄位所在的清單項目已移動或移除。
+        partial: 此值過長，AI 模型並未看到全部內容，因此套用變更會遺失其餘部分。
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: 請註冊 <a {$homeHref}>{$service}</a>，並在此輸入<a {$apiKeyHref}>您的 API 金鑰</a>，即可與 AI 模型討論您的項目。
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: 在此輸入您的 {$service} API 金鑰，即可與 AI 模型討論您的項目。
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title}（{$count}）'
@@ -1827,12 +2358,18 @@ entry_sidebar:
 save_progress:
   preparing: 正在準備檔案：{$done} / {$total}
   committing: 正在儲存到 {$service}：{$done} / 約 {$total} 次提交
+  retrying: 伺服器忙碌中。正在等待重試……
 
 # Entry save error dialog
 saving_entry:
   error:
     title: 錯誤
     description: 儲存項目時發生錯誤。請稍後再試。
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: 您目前離線。您的變更仍保留在編輯器中，重新連上網路後即可儲存。
+    unreachable: 無法連線到伺服器。您的變更仍保留在編輯器中。請檢查網際網路連線後再次儲存。
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -1927,6 +2464,59 @@ location: 位置
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: 顯示緯度 {$latitude}、經度 {$longitude} 的地圖
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: 使用 AI 產生
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: 使用 AI 產生{$property}
+  # Button filling in every property that’s still empty
+  generate_all: 使用 AI 全部產生
+  failed: 無法分析圖片。
+  image_unavailable: 無法載入圖片。
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: 無法產生文字。
+
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: 版權標示
+  source: 來源
+  alt: 替代文字
+  edit: 編輯中繼資料
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: 僅保留文字和連結。
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: 替代文字（{$locale}）
+  description: 描述
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: 描述（{$locale}）
+  license: 授權
+  license_name: 授權名稱
+  license_url: 授權 URL
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: 焦點
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: 點選圖片，設定裁切時要保留在畫面中的部分。
+  focal_point_reset: 重設為中央
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: 距左側 {$x}%，距頂端 {$y}%
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label}（{$locale}）'
+  tags: 標籤
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: 新標籤
+  add_tag: 新增標籤
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: 清除版權標示、標籤和其他中繼資料
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2065,6 +2655,9 @@ assets_dialog:
     .match $count
       *   {{ 已選取 {$count} 個資料夾 }}
   no_subfolders: 此資料夾沒有子資料夾。
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: 在此上傳的檔案會儲存到 {$path}。
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: 請填寫此位置所依據的欄位，才能瀏覽和上傳其中的檔案。
 
@@ -2090,6 +2683,16 @@ assets_dialog:
   enter_url: 輸入 URL
   enter_file_url: 輸入檔案的 URL：
   enter_image_url: 輸入圖片的 URL：
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: 嘗試擷取檔案
+  retrieving_url: 擷取中……
+  retrieve_url_error:
+    network: 無法擷取檔案，可能是其伺服器不允許。您仍可直接插入該 URL，或下載檔案後上傳。
+    http: 伺服器傳回錯誤。請檢查 URL 後再試一次，或直接插入該 URL。
+    image_type: 此 URL 指向的不是圖片。
+    file_type: 此 URL 指向網頁，而非檔案。
+    size: 檔案超過大小限制。
+    timeout: 伺服器回應逾時。請稍後再試，或直接插入該 URL。
 
   # Large file warning dialog
   large_file:
@@ -2151,6 +2754,57 @@ editor_components:
   link: 連結
   caption: 說明文字
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: 來源
+  alt: 替代文字
+  title: 標題
+  caption: 圖說
+  description: 描述
+  credit: 版權標示
+  width: 寬度
+  height: 高度
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: 焦點
+  # When the photo was taken
+  created_date: 建立日期
+  # GPS coordinates of where the photo was taken
+  latitude: 緯度
+  longitude: 經度
+  link: 連結
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: CSS 類別
+
+# SEO field: labels of the properties
+seo_properties:
+  title: 標題
+  description: 描述
+  # Image shown when the page is shared on social media
+  image: 圖片
+  canonical: 標準網址（Canonical URL）
+  # Whether to add the `noindex` directive to the page
+  noindex: 對搜尋引擎隱藏
+  keywords: 關鍵字
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status}：{$count} 個字元（建議 {$min}–{$max}）'
+  status:
+    empty: 未輸入
+    too_short: 太短
+    slightly_short: 稍短
+    good: 長度適中
+    slightly_long: 稍長
+    too_long: 太長
+
+# SEO field: preview of a search result
+seo_preview:
+  label: 搜尋結果預覽
+  noindex: 此頁面已對搜尋引擎隱藏。
+  no_title: 無標題
+  no_description: 無描述
+
 # Key-Value field: column headers and validation
 key_value:
   key: 鍵
@@ -2210,6 +2864,10 @@ cloud_storage:
       description: 登入後，再次點選「登入」按鈕繼續。
     auth_key_label: API 金鑰
     open_library: 開啟 Cloudinary
+
+  imagekit:
+    iframe_title: ImageKit 媒體庫
+    open_library: 開啟 ImageKit
 
   uploadcare:
     auth_key_label: API 金鑰
@@ -2272,12 +2930,19 @@ config:
     unsupported_deprecated_backend: Sveltia CMS <a>不支援</a>已棄用的 {$name} 後端。
     unsupported_custom_backend: Sveltia CMS <a>不支援</a>自訂後端。
     unsupported_backend_suggestion: 請改用<a>支援的後端</a>。
+    git_gateway_alternative: 若需要使用者管理功能，請使用 <a>Sveltia CMS Additions</a>。
     missing_repository: 未定義儲存庫。
     invalid_repository: 設定的儲存庫無效。格式必須為「owner/repo」。
     # Don’t localize `api_root`
     missing_api_root: 未定義 `api_root` 選項。Forgejo 後端需要此選項。
     invalid_root_dir: 根目錄無效。它必須是儲存庫內的路徑，且不能包含「..」。
     invalid_root_dir_branch: 根目錄無法用於 `editorial_workflow` 和 `preview` 發布模式的分支名稱。其路徑的任何部分都不能以點開頭、以「.lock」結尾，或包含空格或特殊字元（例如冒號或星號）。
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: '`private_config` 選項無效。它必須是儲存庫內 YAML、TOML 或 JSON 檔案的路徑，例如 `.sveltia/config.yml`。'
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: 找不到私有設定檔「{$path}」。請檢查 `private_config` 選項，並確認您有儲存庫的存取權。
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: 無法解析私有設定檔「{$path}」。
     path_outside_root_dir: 路徑「{$path}」指向根目錄之外，CMS 無法在該處列出檔案。
     oauth_implicit_flow: Sveltia CMS 不支援設定的認證方法（隱式授權）。請改用其他<a>認證方法</a>。
     github_pkce_unsupported: 由於 GitHub 的限制，暫不支援 PKCE 授權。請改用其他<a>認證方法</a>。
@@ -2302,6 +2967,14 @@ config:
     invalid_url_option: '`{$option}` 選項設為 `{$url}`，但它必須是以 `https://` 或 `http://` 開頭的絕對 URL。'
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: '`publish_mode` 的 `stages` 選項必須以 `draft` 開頭，並依 `draft`、`pending_review`、`pending_publish` 的順序列出階段，且不得重複。'
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: 「{$provider}」供應商的 `ai_providers` 選項使用了 URL `{$url}`，但它必須是以 `https://` 或 `http://` 開頭的絕對 URL。
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: '`ai_providers` 選項中「{$provider}」供應商的「{$model}」模型沒有端點。請在該模型或供應商中加入 `url` 選項。'
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: '`ai_providers` 選項中的 `customendpoint` 供應商必須設定 `name` 選項。'
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: '`ai_providers` 選項中有多個供應商名為「{$provider}」。每個供應商的名稱必須唯一。'
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: '`i18n.locales` 選項必須至少列出一個語言。'
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2350,6 +3023,12 @@ config:
     invalid_filter_no_condition: '`filter` 選項必須設定 `value` 或 `pattern` 選項，用以比對項目。'
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: '`{$option}` 選項指向 `{$name}`，但未定義該欄位。'
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: 引用了「{$name}」欄位集，但 `fieldsets` 選項中未定義它。
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 欄位集不能直接或透過其他欄位集包含自己：{$path}。
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: 「{$fieldset}」欄位集無法納入 `types` 選項，因為其 `{$name}` 欄位不是設有 `fields` 選項的 Object 欄位。
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: '`thumbnail` 選項指向 `{$name}`，但它必須是 Image 或 File 欄位，而不是 `{$widget}` 欄位。'
     # Don’t localize `inline` or `multiple`
@@ -2398,10 +3077,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: 集合檔名 `{$name}` 無效。不能包含特殊字元。
     duplicate_collection_file_name: 集合檔名必須唯一，但 `{$name}` 使用了多次。
-    # Don’t localize `fields`
-    collection_no_fields: 集合必須將 `fields` 選項定義為至少包含一個欄位。
-    # Don’t localize `fields`
-    collection_file_no_fields: 集合檔案必須將 `fields` 選項定義為至少包含一個欄位。
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: 集合必須設定 `fields` 或 `field_groups` 選項，並定義至少一個欄位。
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: 集合檔案必須設定 `fields` 或 `field_groups` 選項，並定義至少一個欄位。
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: '`fields` 和 `field_groups` 選項不能同時使用。`field_groups` 選項會被忽略。'
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: 欄位群組 {$count} 必須將 `name` 選項定義為非空字串。
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: 欄位群組名稱 `{$name}` 無效。不能包含特殊字元。
+    duplicate_field_group_name: 欄位群組名稱必須唯一，但 `{$name}` 使用了多次。
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: 如果在 `folder` 路徑中使用了 `locale` 佔位符，則集合必須定義 `i18n` 選項。
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2432,6 +3118,14 @@ config:
     invalid_timezone: 無效的時區：{$timeZone}。必須是有效的 IANA 時區識別碼，如 `America/New_York` 或 `Asia/Tokyo`。
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: Sveltia CMS 不支援已棄用的 `{$prop}` 選項。請改用 `{$newProp}` 選項。
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: '後端選項 `automatic_deployments` 已在 Sveltia CMS 5.0 中移除。請改用 `skip_ci` 選項。`automatic_deployments: false` 等同於 `skip_ci: true`，`automatic_deployments: true` 等同於 `skip_ci: false`。'
+    removed_save_all_locales: 'i18n 選項 `save_all_locales` 已在 Sveltia CMS 5.0 中移除。請改用 `initial_locales` 選項。`save_all_locales: false` 等同於 `initial_locales: all`。'
+    removed_omit_default_locale_from_filename: i18n 選項 `omit_default_locale_from_filename` 已在 Sveltia CMS 5.0 中移除。請改用 `omit_default_locale_from_file_path` 選項。
+    removed_multiple_folders_i18n_root: i18n 結構 `multiple_folders_i18n_root` 已在 Sveltia CMS 5.0 中移除。請改用檔案結構相同的 `multiple_root_folders` 結構。
+    removed_slug_editor_tag: "網址代號模板標記 `\\{\\{fields._slug\\}\\}` 和 `\\{\\{fields._slug | localize\\}\\}` 已在 Sveltia CMS 5.0 中移除。請改用 `editable` 和 `i18n` 網址代號選項。`slug: '\\{\\{fields._slug\\}\\}'` 等同於 `slug: \\{ editable: true \\}`，`slug: '\\{\\{fields._slug | localize\\}\\}'` 等同於 `slug: \\{ editable: true, i18n: true \\}`。"
+    removed_slug_length: 集合選項 `slug_length` 已在 Sveltia CMS 5.0 中移除。請改用全域 `slug` 選項中的 `maxlength` 選項。
+    removed_yaml_quote: '集合選項 `yaml_quote` 已在 Sveltia CMS 5.0 中移除。請改用全域 `output.yaml` 選項中的 `quote` 選項。`yaml_quote: true` 等同於 `quote: double`。'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Sveltia CMS 不支援 `allow_multiple` 選項。請改用 `multiple` 選項，其預設值為 `false`。
     # Don’t localize `field`, `fields`, and `types`
@@ -2502,6 +3196,20 @@ config:
     number_field_default_not_number: Number 欄位的 `default` 選項設為 `{$value}`，但由於 `value_type` 選項為 `{$valueType}`，它必須是數字。
     # Don’t localize `fields` and `types`
     object_field_no_subfields: Object 欄位的 `fields` 或 `types` 選項必須至少包含一個項目。
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: '`{$option}` 選項中有名為 `{$name}` 的項目，但它不是圖片屬性。請在該項目中加入 `property` 選項，指明它存放哪個屬性。'
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: '`{$option}` 選項中的 `{$name}` 屬性不可出現超過一次。'
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: '`{$option}` 選項必須包含 `src` 屬性。'
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: '`fields` 選項中有名為 `{$name}` 的項目，但它不是 SEO 屬性。請在該項目中加入 `property` 選項指明它存放哪個屬性，或加入 `widget` 選項使其成為一般欄位。'
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: '`fields` 選項中的 `{$name}` 屬性不可出現超過一次。'
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: '`{$name}` 屬性的 `length` 選項必須是包含最小和最大字元數的清單，例如 `[50, 60]`。'
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: '`{$name}` 屬性不支援 `use_ai` 選項。請用於 `title` 或 `description`。'
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: 引用的集合 `{$collection}` 無效或未定義。
     relation_field_invalid_collection_file: 引用的檔案 `{$file}` 無效或未定義。
@@ -2553,14 +3261,30 @@ config:
     oauth_no_app_id: 未定義 OAuth 應用程式 ID。使用者需要提供存取權杖才能登入。
     # Don’t localize `prefix`
     site_library_prefix_template: 媒體庫的 `prefix` 選項包含模板標記，但模板標記僅在欄位層級受支援，因為在最上層沒有項目可供填入。
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: 預設媒體庫的 `folders` 選項是空清單，因此不會提供任何儲存庫資料夾。若要停用儲存庫儲存空間，請改將 `default` 設為 `false`。
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: 預設媒體庫的 `folders` 選項包含未知的 `{$key}` 資料夾。它必須是 `field`、`entry`、`file`、`collection`、`global`，或 `assets:` 後接媒體集合的名稱。
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Sveltia CMS 不支援 `{$prop}` 選項。該選項將會被忽略。
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: '`{$option}` 選項設為 `{$value}`，但此值無法使用，因此改用預設值。'
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: '`publish_mode` 的 `stages` 選項僅適用於 `editorial_workflow` 發布模式，因此在 `{$type}` 下會被忽略。'
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: '`ai_providers` 選項中「{$provider}」供應商的 `apiKey` 選項包含金鑰，任何能讀取設定的人都能看到。它會被忽略。請改寫成 `$\{input:apiKey\}` 之類的輸入變數，並在 AI 設定中輸入金鑰。'
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: '`ai_providers` 選項中的「{$provider}」供應商沒有 `models`，因此會被忽略。'
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: '`ai_providers` 選項中內建 `{$vendor}` 供應商及其模型的 `url`、`apiType`、`reasoningEffortFormat` 和 `requestHeaders` 選項會被忽略，因此其要求會送往該供應商自己的 API。若要使用其他端點（例如代理伺服器），請使用 `customendpoint` 供應商。'
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: 此行內元件的 `pattern` 具有 `m` 或 `s` 旗標，或會比對換行，但行內元件只會在段落內進行比對。
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: '`{$option}` 選項的 `{$name}` 項目會被忽略，因為設定了 `multiline: false` 的欄位只能容納行內內容。'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: '`{$name}` 屬性不支援 `use_ai` 選項。請用於 `alt`、`description` 或 `focus`。'
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: 由於已設定 `image_fields` 選項，`linked_images` 和 `captioned_images` 選項會被忽略。請改在其中加入 `link` 和 `caption`。
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: 同時設定了 `picker_utc` 和較新的時區選項（`input_timezone` 或 `output_utc`）。新選項將優先生效。請考慮從設定中移除 `picker_utc`。
     # Don’t localize `localize_format` and `format`
@@ -2604,9 +3328,156 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 詳見相容性說明：{$link}
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 詳情請參閱遷移指南：{$link}
 
   # Console tip shown after config load
   schema_tip: 要取得更好的開發者體驗，可使用 Sveltia CMS 的 JSON schema 驗證設定檔案。詳見 {$link}。
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: 無法在此編輯設定，因為部分設定是透過 `CMS.init()` 方法提供的。
+    multiple_files: 無法在此編輯設定，因為它是從多個檔案載入的。
+    private_config: 無法在此編輯設定，因為部分設定位於私有設定檔中。
+    no_file_access: 使用此後端時無法編輯設定。
+    read_only: 您無法編輯設定，因為您無法對儲存庫進行變更。
+  # Finding the configuration file in the repository
+  locating: 正在儲存庫中尋找設定檔……
+  # {$url} is the URL the configuration file is served at
+  not_found: 在儲存庫中找不到由 {$url} 提供的設定檔。請輸入其路徑以進行編輯。
+  # {$path} is the path entered by the user
+  path_not_found: '{$path} 沒有檔案。'
+  file_path: 檔案路徑
+  open_file: 開啟
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: 「{$path}」使用了 YAML 別名，在此儲存時無法保留。請改用文字編輯器編輯該檔案。
+  invalid: 無法將「{$path}」作為設定檔讀取。請先用文字編輯器修正該檔案。
+  load_failed: 無法開啟「{$path}」。請檢查連線後再試一次。
+  mismatch_git: 「{$path}」與網站提供的設定不同，可能是因為某項變更尚未部署。您在此所做的變更會以儲存庫中的版本為基礎儲存。
+  mismatch_local: 「{$path}」與網站提供的設定不同。編輯前請確認這是正確的檔案。
+  editing_file: 正在編輯「{$path}」
+  # Tabs of the editor
+  global_settings: 全域設定
+  collections: 集合
+  singletons: 獨立項目
+  # Backend tab
+  backend: 後端
+  backend_warning: 這些選項告訴 CMS 要使用哪個儲存庫以及如何登入。設定錯誤可能導致所有人無法登入，或將登入資訊傳送到其他網站，因此請僅在了解其作用時才變更。使用 Git 後端時，若變更了後端選項，這份設定要等網站部署後才會生效，連同一起儲存的其他變更也是。
+  edit_backend: 編輯後端選項
+  edit_backend_confirm: 變更後端選項可能導致包括您在內的所有人無法登入 CMS。仍要編輯嗎？
+  # Kinds of items in the collection lists
+  entry_collection: 項目集合
+  file_collection: 檔案集合
+  singleton: 獨立項目
+  divider: 分隔線
+  # Label of a collection list item without a name
+  unnamed: 未命名
+  add_item: 新增
+  # Choice that leaves an option out, so its default applies
+  default: 預設
+  one_per_line: 每行一個值
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: 自訂
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: 文字
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: 清單
+  no_options: 這裡沒有可編輯的內容。
+  no_schema: 無法編輯選項，因為此版本的 CMS 組建未包含設定結構描述。
+  # Tabs of a collection or singleton
+  settings: 設定
+  fields: 欄位
+  files: 檔案
+  add_file: 新增檔案
+  # Field tree
+  add_field: 新增欄位
+  add_subfield: 新增子欄位
+  # A variable type of a List or Object field
+  add_type: 新增變數類型
+  field_type: 欄位類型
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: 「{$type}」欄位類型的說明文件
+  no_fields: 沒有欄位。
+  # Field groups, shown as tabs in the entry editor
+  field_group: 欄位群組
+  add_field_group: 新增欄位群組
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: 將欄位分組
+  # Button submitting the dialog of the action above
+  group: 分組
+  ungroup_fields: 取消欄位分組
+  ungroup_fields_confirm: 要將欄位移出其群組嗎？群組及其選項將會移除。
+  # {$name} is the field group label or name
+  delete_field_group_confirm: 要刪除「{$name}」及其欄位嗎？在其中輸入的值仍會保留在內容檔案中。
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: 欄位集
+  fieldset_description: 此欄位集的欄位定義於「欄位集」分頁。變更後會套用到所有引用此欄位集的位置。
+  fieldset_missing: 此欄位集未定義。
+  edit_fieldset: 編輯欄位集
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: 若要編輯此項目，請在欄位清單中選取它。
+  # Fieldsets tab
+  fieldsets: 欄位集
+  fieldsets_description: 欄位集是一組欄位，可納入任何集合或檔案，或 List、Object、SEO 欄位中。
+  no_fieldsets: 沒有欄位集。
+  add_fieldset: 新增欄位集
+  rename_fieldset: 重新命名欄位集
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: 要刪除「{$name}」嗎？
+  delete_used_fieldset_confirm: 要刪除「{$name}」嗎？其欄位會複製到引用它的位置。
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: 要新增的項目
+  new_field: 新欄位
+  new_type: 新變數類型
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: 擷取為欄位集
+  extract: 擷取
+  fields_to_extract: 要擷取的欄位
+  fields_to_extract_error: 請至少選擇一個欄位。
+  # {$name} is the collection or singleton name
+  delete_confirm: 要刪除「{$name}」嗎？其內容檔案仍會保留在儲存庫中。
+  delete_divider_confirm: 要刪除此分隔線嗎？
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: 要刪除「{$name}」嗎？在其中輸入的值仍會保留在內容檔案中。
+  # {$name} is the file label or name
+  delete_file_confirm: 要刪除「{$name}」嗎？其內容檔案仍會保留在儲存庫中。
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: 新增項目集合
+    file: 新增檔案集合
+    singleton: 新增獨立項目
+    collection_file: 新增檔案
+  name: 名稱
+  label: 標籤
+  folder: 資料夾
+  file: 檔案
+  name_error:
+    empty: 請輸入名稱。
+    invalid: 僅可使用字母、數字、連字號和底線。
+    invalid_field: 請勿使用空格、點、星號、冒號或角括號。
+    taken: 此名稱已被使用。
+  path_error: 請輸入相對於專案根資料夾的路徑。
+  # Saving
+  errors: 設定中有錯誤，因此無法儲存。
+  comments_warning: 「{$path}」含有註解，儲存時將會遺失。仍要儲存嗎？
+  saving: 正在儲存設定……
+  conflict: 在您開啟之後，儲存庫中的設定檔已有變更。請重新載入 CMS 以編輯最新版本。
+  save_failed: 無法儲存設定。
+  discard_confirm: 要捨棄對設定所做的變更嗎？
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: 您先前所做但尚未儲存的變更已還原。
+  # Infobars shown after saving to a Git repository
+  pending: 您對 CMS 設定所做的變更在部署到網站之前，只會在此瀏覽器中使用。
+  discarded: 在您的變更部署之前，CMS 設定已在其他地方變更，因此您的變更不再使用。
+  failed: 您對 CMS 設定所做的變更有錯誤，因此不再使用。請修正儲存庫中的設定檔。
+  waiting: 您對 CMS 設定所做的變更包含後端選項，因此要部署到網站後才會生效。
 
 # ==============================================================================
 # Local Workflow
@@ -2900,6 +3771,16 @@ prefs:
         switch_label: 儲存草稿後關閉編輯器
       close_with_escape:
         switch_label: 按 Escape 鍵關閉編輯器
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: SEO 預設模型
+      hint: 當您點選「產生」按鈕時，根據項目的標題和內文撰寫 SEO 欄位標題和描述的 AI 模型。
+      select_model: 選擇模型
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: 請註冊 <a {$homeHref}>{$service}</a>，並在此輸入<a {$apiKeyHref}>您的 API 金鑰</a>，即可產生 SEO 欄位的標題和描述。
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: 在此輸入您的 {$service} API 金鑰，即可產生 SEO 欄位的標題和描述。
 
   # Internationalization panel
   i18n:
@@ -2917,10 +3798,24 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: 註冊 <a {$homeHref}>{$service}</a> 並在<a {$apiKeyHref}>此處</a>輸入您的 API 金鑰，即可快速翻譯文字欄位。
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: 在此輸入您的 {$service} API 金鑰，即可啟用文字輸入欄位的快速翻譯。
+      # {$service} is the AI service name
+      no_api_key: '{$service} 不需要 API 金鑰。'
 
-  # Media panel
-  media:
+  # Assets panel
+  assets:
     title: 媒體
+    # Picker of the AI model used for images
+    vision:
+      title: 圖片預設模型
+      hint: 當您點選「產生」按鈕時，撰寫圖片替代文字和描述、建議標籤並找出焦點的 AI 模型。
+      select_model: 選擇模型
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: 請註冊 <a {$homeHref}>{$service}</a>，並在此輸入<a {$apiKeyHref}>您的 API 金鑰</a>，即可根據圖片產生文字、標籤和焦點。
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: 在此輸入您的 {$service} API 金鑰，即可根據圖片產生文字、標籤和焦點。
     stock_photos:
       api_keys:
         title: 圖庫照片服務 API 金鑰

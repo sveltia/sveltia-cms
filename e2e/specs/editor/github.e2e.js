@@ -1,5 +1,5 @@
 import { expect, GITHUB_CONFIG, test } from '../../fixtures/test.js';
-import { getEditor, openEntry } from '../../fixtures/ui.js';
+import { enableDeveloperMode, getCommitURL, getEditor, openEntry } from '../../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -66,6 +66,7 @@ test.describe('History panel', () => {
     );
     // A commit to another file isn’t listed
     github.commit({ 'content/posts/second-post.md': '---\ntitle: Second Post\n---\n' });
+    await enableDeveloperMode(page);
     await cms.open();
     await openEntry(page, 'First Post');
     await page
@@ -84,14 +85,7 @@ test.describe('History panel', () => {
     await expect(commits.last()).not.toContainText('Add the first post');
 
     // A commit opens on GitHub in a new tab
-    await page.context().route('https://github.com/**', (route) => route.fulfill({ body: '' }));
-
-    const [popup] = await Promise.all([
-      page.waitForEvent('popup'),
-      commits.last().getByRole('link', { name: 'View Commit' }).click(),
-    ]);
-
-    expect(popup.url()).toBe(
+    expect(await getCommitURL(page, commits.last(), 'https://github.com/**')).toBe(
       `https://github.com/sveltia/e2e-site/commit/${github.commits.at(-3)?.oid}`,
     );
   });
@@ -120,7 +114,8 @@ test.describe('draft backup', () => {
     // The draft is backed up 500 ms after the last change
     await page.waitForTimeout(1000);
     await editor.getByRole('button', { name: 'Cancel Editing' }).click();
-    await expect(page.getByRole('row', { name: /First Post/ })).toBeVisible();
+    // The entry comes after its unsaved draft, if any, which goes by the same title
+    await expect(page.getByRole('row', { name: /First Post/ }).last()).toBeVisible();
   };
 
   /**
@@ -134,7 +129,10 @@ test.describe('draft backup', () => {
    */
   const answerPrompt = async (page, answer, { open = true } = {}) => {
     if (open) {
-      await page.getByRole('row', { name: /First Post/ }).click();
+      await page
+        .getByRole('row', { name: /First Post/ })
+        .last()
+        .click();
     }
 
     const dialog = page.getByRole('alertdialog', { name: 'Restore Draft' });

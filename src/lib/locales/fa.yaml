@@ -124,6 +124,16 @@ loading_cms_config: در حال بارگذاری پیکربندی CMS…
 loading_site_data: در حال بارگذاری داده‌های سایت…
 loading_site_data_error: خطایی هنگام بارگذاری داده‌های سایت رخ داد.
 
+# Shown when a request got no answer, on the sign-in page with a Try Again button, or after a message
+# saying what has failed, such as “Couldn’t delete the entry. Please try again.”
+connection_error:
+  # The browser has no network connection
+  offline: آفلاین هستید. اتصال اینترنت خود را بررسی کنید.
+  # The browser is online, but the server didn’t answer
+  unreachable: اتصال به سرور امکان‌پذیر نبود. اتصال اینترنت خود را بررسی کنید.
+# Button shown along with the Try Again button, to sign in some other way
+other_sign_in_options: گزینه‌های دیگر ورود
+
 # OAuth and token authentication
 # Primary sign-in button label for OAuth providers (GitHub, GitLab, etc.)
 # {$service} is the sign-in provider label, such as GitHub or GitLab
@@ -249,20 +259,46 @@ additions:
   change_password: تغییر رمز عبور
   # {$name} is the user’s username, {$role} their role, e.g. Editor
   signed_in_as_x_with_role: واردشده به عنوان {$name} ({$role})
+  # {$service} is the Git host, e.g. Gitea
+  link_account: اتصال حساب {$service}
+  link_account_error: اتصال حساب {$service} امکان‌پذیر نبود
   current_password: رمز عبور فعلی
   # {$username} is the username filled in from a magic link emailed to the user
   filled_from_link: نام کاربری و رمز عبور از یک لینک پر شده‌اند. فقط در صورتی وارد شوید که «{$username}» نام کاربری شما باشد.
   change_password_description: در این دستگاه متصل می‌مانید و از دستگاه‌های دیگر خارج خواهید شد.
   password_changed: رمز عبور شما تغییر کرد.
+  # Signing in with a link sent by email, instead of a password
+  email_link:
+    open: لینک ورود را برایم ایمیل کنید
+    title: ورود با لینک
+    description: نام کاربری یا آدرس ایمیل خود را وارد کنید تا لینکی برای ورود به ایمیل شما ارسال شود.
+    login: نام کاربری یا ایمیل
+    send: ارسال لینک
+    # {$login} is the username or email address the user entered
+    sent: اگر «{$login}» حسابی با آدرس ایمیل داشته باشد، لینک ورود به آن ارسال شده است. ظرف ۱۵ دقیقه لینک را در همین مرورگر باز کنید یا کد موجود در ایمیل را اینجا وارد کنید.
+    # The 8-digit code the email carries along with the link, to type here when the email is read on another device
+    code: کد داخل ایمیل
+    send_again: ارسال دوباره
+    back: بازگشت به صفحه ورود
+    # Shown on a sign-in page that only asks for the email address, to sign in with a password instead
+    use_password: ورود با رمز عبور
+    email: ایمیل
+    email_description: آدرس ایمیل خود را وارد کنید تا لینکی برای ورود به آن ارسال شود.
+    other_browser: این لینک ورود در اینجا کار نمی‌کند. آن را در مرورگری باز کنید که لینک را در آن درخواست کرده‌اید، یا کد داخل ایمیل را در آنجا وارد کنید. همچنین می‌توانید لینک جدیدی درخواست کنید.
+    code_expired: این کد دیگر کار نمی‌کند، زیرا منقضی شده، قبلاً استفاده شده یا بیش از حد اشتباه وارد شده است. کد جدیدی درخواست کنید.
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: نمایه
     profile_description: نام شما در CMS برای کاربران دیگر نمایش داده می‌شود، مثلاً روی قفل‌های ورودی و نظرات، و همچنین در کامیت‌های شما.
     username_description: نام کاربری شما قابل تغییر نیست.
     email: ایمیل
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: در کامیت‌های شما استفاده می‌شود تا {$service} بتواند آن‌ها را به حساب شما پیوند دهد. در صورت نبود آن، از یک آدرس جایگزین استفاده می‌شود. فقط مدیر می‌تواند آن را تغییر دهد.
     change_name: تغییر نام
     name_changed: نام شما تغییر کرد.
     password: رمز عبور
+    # {$service} is the Git host, e.g. GitHub
+    provider_only_no_password: حساب شما فقط با {$service} وارد می‌شود، بنابراین رمز عبوری برای تغییر ندارد. مدیر می‌تواند با بازنشانی رمز عبور، یک رمز به شما بدهد.
   setup:
     use_admin_secret: استفاده از رمز مدیر
     title: راه‌اندازی Sveltia CMS Additions
@@ -282,6 +318,32 @@ additions:
     # {$repo} is the repository, {$app} is the name of the GitHub App
     github_connected: با GitHub App «{$app}» به مخزن «{$repo}» متصل شد.
     connect_github: اتصال به GitHub
+    # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
+    gitea_description: این سایت را با دو حساب ربات که به عنوان همکار فقط به این مخزن دسترسی دارند، به مخزن «{$repo}» در {$service} متصل کنید. یکی دسترسی نوشتن دارد (برای ویرایشگران و مدیران) و دیگری دسترسی خواندن (برای بینندگان). هیچ‌کدام نمی‌توانند از احراز هویت دو مرحله‌ای استفاده کنند.
+    # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
+    gitea_connected: با حساب‌های ربات «{$editor}» و «{$viewer}» به مخزن «{$repo}» در {$url} متصل شد.
+    instance_url: آدرس URL نمونه
+    repository: مخزن
+    editor_bot: ربات ویرایشگر
+    viewer_bot: ربات بیننده
+    bot_username: نام کاربری
+    bot_password: رمز عبور
+    oauth_title: برنامه OAuth (اختیاری)
+    # {$service} is the Git host, {$url} the redirect URI to enter there
+    oauth_description: برای اینکه افرادی که در {$service} حساب دارند بتوانند با آن وارد شوند، در آنجا یک برنامه OAuth با redirect URI برابر {$url} ایجاد کنید و شناسه کلاینت و رمز کلاینت آن را وارد کنید.
+    oauth_client_id: شناسه کلاینت
+    oauth_client_secret: رمز کلاینت
+    # {$service} is the Git host, e.g. Gitea
+    connect_service: اتصال به {$service}
+    # {$repo} is the project path, e.g. acme/site
+    gitlab_description: این سایت را با دو توکن به پروژه «{$repo}» در GitLab متصل کنید؛ هر کدام یک توکن دسترسی پروژه یا توکن دسترسی شخصی یک حساب سرویس است. توکن ویرایشگر، برای ویرایشگران و مدیران، به نقش Developer و دامنه دسترسی `api` نیاز دارد. توکن بیننده، برای بینندگان، به نقش Reporter و دامنه‌های دسترسی `read_api` و `self_rotate` نیاز دارد. سرویس هر دو توکن را خودش می‌چرخاند.
+    # {$repo} is the project path, {$url} the URL of the instance
+    gitlab_connected: به پروژه «{$repo}» در {$url} متصل شد.
+    project: پروژه
+    editor_token: توکن ویرایشگر
+    viewer_token: توکن بیننده
+    # {$url} is the redirect URI to enter on GitLab
+    gitlab_oauth_description: برای اینکه افرادی که حساب GitLab دارند بتوانند با آن وارد شوند، در آنجا یک برنامه OAuth با دامنه‌های دسترسی `api` و `read_user` و redirect URI برابر {$url} ایجاد کنید و شناسه برنامه و رمز آن را وارد کنید.
     # {$step} is the number of the current step, {$total} the number of steps
     step_x_of_y: مرحله {$step} از {$total}
     admin_exists: یک حساب مدیر وجود دارد.
@@ -341,12 +403,20 @@ additions:
     name: نام
     username_description: پس از افزودن کاربر، نام کاربری قابل تغییر نیست.
     email_optional: ایمیل (اختیاری)
+    # {$service} is the Git host, e.g. GitHub
+    commit_email_description: در کامیت‌های این فرد استفاده می‌شود تا {$service} بتواند آن‌ها را به حساب او پیوند دهد. در صورت نبود آن، از یک آدرس جایگزین استفاده می‌شود.
     role: نقش
     status: وضعیت
     last_sign_in: آخرین ورود
     sign_in_column: ورود
     methods:
       password: رمز عبور
+      # {$service} is the Git host, e.g. GitHub, {$login} the username there
+      provider: '{$service} ({$login})'
+      # Signing in with a link sent by email
+      email: لینک ایمیلی
+      # Shown for a user who has no way to sign in
+      none: هیچ‌کدام
     actions: عملیات
     you: (شما)
     never: هرگز
@@ -407,14 +477,73 @@ additions:
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
     update_available: Sveltia CMS Additions نسخه {$latest} در دسترس است. شما از نسخه {$current} استفاده می‌کنید.
     release_notes: یادداشت‌های انتشار
+    # {$service} is the Git host, e.g. GitHub
+    account_username_optional: نام کاربری {$service} (اختیاری)
+    # {$service} is the Git host, e.g. GitHub
+    account_username_description: با داشتن نام کاربری {$service}، کاربر به جای رمز عبور با همان حساب {$service} وارد می‌شود.
+    # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
+    account_required: '{$name} فقط می‌تواند با {$service} وارد شود، بنابراین نام کاربری {$service} او قابل حذف نیست. ابتدا رمز عبور او را بازنشانی کنید تا رمزی برای ورود داشته باشد.'
+    email_only: ورود با لینک ارسالی به ایمیل
+    email_only_description: کاربر آدرس ایمیل خود را در صفحه ورود وارد می‌کند و بدون رمز عبور موقت، یک لینک دریافت می‌کند. بعداً همچنان می‌توانید با «بازنشانی رمز عبور» یک رمز به او بدهید.
     adopt: پذیرش حساب
     sign_in:
+      # {$service} is the Git host, e.g. GitHub
+      provider: اجازه ورود با {$service}
+      # {$service} is the Git host, e.g. GitHub
+      provider_description: کاربران با حساب {$service} خود وارد می‌شوند و توکن {$service} مخصوص خود را دریافت می‌کنند، بنابراین تغییراتشان به نام خودشان کامیت می‌شود. مدیر ابتدا آن‌ها را با نام کاربری {$service} اضافه می‌کند، مگر اینکه یک قانون ثبت‌نام شامل حالشان شود.
+      # Shown when signing in with the Git host is being turned off while {$count} users can only sign
+      # in with it. {$service} is the Git host, e.g. GitHub
+      provider_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ یک کاربر فقط می‌تواند با {$service} وارد شود و پس از خاموش کردن آن، تا زمانی که رمز عبور او را بازنشانی نکنید، نمی‌تواند وارد شود. }}
+          *   {{ {$count} کاربر فقط می‌توانند با {$service} وارد شوند و پس از خاموش کردن آن، تا زمانی که رمز عبور آن‌ها را بازنشانی نکنید، نمی‌توانند وارد شوند. }}
+      email: اجازه ورود با لینک ارسالی به ایمیل
+      email_description: کاربران نام کاربری یا آدرس ایمیل خود را وارد می‌کنند و لینکی دریافت می‌کنند که ظرف ۱۵ دقیقه، در همان مرورگر، آن‌ها را وارد می‌کند. این لینک فقط به کاربرانی که آدرس ایمیل دارند ارسال می‌شود، نه به کاربرانی با رمز عبور موقت.
+      email_unavailable: Sveltia CMS Additions هنوز نمی‌تواند ایمیل ارسال کند. در Cloudflare، یک دامنه را به Email Service اضافه کنید و یک اتصال (binding) از نوع `send_email` با نام `EMAIL` به Worker اضافه کنید.
+      email_page_unsaved: لینک‌های ورود فقط به صفحه‌ای از CMS هدایت می‌شوند که تنظیمات ورود از آن ذخیره شده باشد، یک صفحه برای هر دامنه. برای اینکه لینک‌ها به این صفحه هدایت شوند، تنظیمات را اینجا ذخیره کنید.
+      email_only_page: فقط لینک ایمیلی در صفحه ورود نمایش داده شود
+      email_only_page_description: برای سایتی که همه با ایمیل وارد می‌شوند. صفحه ورود فقط آدرس ایمیل را می‌پرسد و در زیر آن لینکی به فرم رمز عبور برای مدیران دارد.
+      # Shown when signing in with a link sent by email is being turned off while {$count} users
+      # can only sign in with it
+      email_only_warning: |
+        .input {$count :integer}
+        .match $count
+          one {{ یک کاربر فقط می‌تواند با لینک ارسالی به ایمیل وارد شود و پس از خاموش کردن آن، تا زمانی که رمز عبور او را بازنشانی نکنید، نمی‌تواند وارد شود. }}
+          *   {{ {$count} کاربر فقط می‌توانند با لینک ارسالی به ایمیل وارد شوند و پس از خاموش کردن آن، تا زمانی که رمز عبور آن‌ها را بازنشانی نکنید، نمی‌توانند وارد شوند. }}
+      email_sender: آدرس فرستنده
+      email_sender_description: ایمیل‌ها از این آدرس ارسال می‌شوند که باید روی دامنه‌ای باشد که برای ارسال ایمیل تنظیم شده است.
+      email_sender_name: نام فرستنده (اختیاری)
+      # Label of the menu that chooses what sends email, e.g. Cloudflare Email Service or Resend
+      email_provider: ارسال ایمیل از طریق
+      email_api_key: کلید API
+      email_api_key_description: یک کلید API از Resend با دسترسی ارسال، یا توکن سرور Postmark. این کلید رمزگذاری می‌شود و دیگر نمایش داده نمی‌شود.
+      email_api_key_saved: یک کلید API ذخیره شده است. فقط در صورتی کلید جدید وارد کنید که می‌خواهید آن را جایگزین کنید.
+      email_unavailable_providers: Sveltia CMS Additions هنوز نمی‌تواند از طریق Cloudflare Email Service ایمیل ارسال کند. یک دامنه را به Email Service اضافه کنید و یک اتصال (binding) از نوع `send_email` با نام `EMAIL` به Worker اضافه کنید، یا Resend یا Postmark را انتخاب کرده و کلید API آن را وارد کنید.
+      send_test_email: ارسال ایمیل آزمایشی
+      # {$email} is the address of the admin the test email was sent to
+      test_email_sent: یک ایمیل آزمایشی به {$email} ارسال شد.
+      test_email_unsaved: پیش از ارسال ایمیل آزمایشی، تنظیمات ورود را ذخیره کنید.
       rules: قوانین ثبت‌نام
+      # {$service} is the Git host, e.g. GitHub
+      provider_rules_description: اعضای سازمان {$service} که وارد می‌کنید می‌توانند بدون اینکه قبلاً اضافه شده باشند وارد شوند. حساب آن‌ها نقشی را که انتخاب می‌کنید می‌گیرد و اگر سازمان را ترک کنند غیرفعال می‌شود، مگر اینکه آن حساب را بپذیرید.
+      # {$service} is the Git host, e.g. GitHub
+      provider_org: سازمان {$service}
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group_rules_description: اعضای گروه {$service} که وارد می‌کنید می‌توانند بدون اینکه قبلاً اضافه شده باشند وارد شوند. حساب آن‌ها نقشی را که انتخاب می‌کنید می‌گیرد و اگر گروه را ترک کنند غیرفعال می‌شود، مگر اینکه آن حساب را بپذیرید.
+      # {$service} is the Git host that calls its organizations groups, i.e. GitLab
+      provider_group: گروه {$service}
       add_rule: افزودن قانون
       # {$org} is the name of an organization on the Git host
       remove_rule: حذف قانون {$org}
       # For a rule whose organization hasn’t been entered yet
       remove_empty_rule: حذف قانون
+      # Shown under a sign-up rule for an organization whose members the service sees only some of, as
+      # its bot isn’t a member of it
+      rule_public_members_only: فقط اعضایی که عضویتشان در این سازمان عمومی است می‌توانند با این قانون ثبت‌نام کنند، زیرا ربات ویرایشگر عضو آن نیست. برای اینکه همه اعضا بتوانند وارد شوند، ربات را به سازمان اضافه کنید.
+      # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
+      # Git host, e.g. GitLab
+      rule_members_hidden: هیچ‌کس نمی‌تواند با این قانون ثبت‌نام کند، زیرا Sveltia CMS Additions نمی‌تواند ببیند چه کسانی در {$service} عضو آن هستند.
       save: ذخیره تنظیمات ورود
       saved: تنظیمات ورود ذخیره شدند.
     domains_tab: دامنه‌ها
@@ -437,6 +566,9 @@ additions:
       branch_bypassed: مجموعه قوانین از شاخه «{$branch}» محافظت می‌کنند، اما برنامه می‌تواند آن‌ها را دور بزند، بنابراین ویرایشگران همچنان می‌توانند روی آن force push کنند یا آن را حذف کنند. برنامه را از فهرست‌های استثنای آن مجموعه قوانین حذف کنید.
       branch_unprotected: هیچ مجموعه قوانینی از شاخه «{$branch}» در برابر force push و حذف محافظت نمی‌کند، بنابراین ویرایشگران می‌توانند تاریخچه آن را بازنویسی یا آن را حذف کنند. در تنظیمات مخزن یک مجموعه قوانین اضافه کنید که هر دو را مسدود کند، بدون اینکه برنامه در فهرست استثنای آن باشد.
       repository_rules: باز کردن قوانین مخزن
+      permissions_missing: برنامه نمی‌تواند check runها و استقرارهایی را بخواند که سرویس‌های میزبانی مانند Cloudflare Pages و Vercel پیش‌نمایش استقرار را در آن‌ها گزارش می‌دهند، بنابراین CMS نمی‌تواند به آن‌ها لینک دهد. در تنظیمات برنامه در GitHub، در بخش Repository permissions دسترسی فقط‌خواندنی به Checks و Deployments بدهید، سپس مجوزهای جدید را در تنظیمات نصب بپذیرید.
+      app_permissions: باز کردن مجوزهای برنامه
+      installation_settings: باز کردن تنظیمات نصب
       private_key: کلید خصوصی
       private_key_description: برای جایگزینی کلید خصوصی، یک کلید جدید در تنظیمات برنامه در GitHub بسازید، سپس فایل .pem دانلودشده را بارگذاری کنید. پس از آن، کلید قدیمی را در آنجا حذف کنید.
       app_settings: باز کردن تنظیمات برنامه
@@ -449,6 +581,42 @@ additions:
       commit_author_user: فردی که تغییر را ایجاد کرده است
       commit_author_bot: GitHub App، با آن فرد به عنوان هم‌نویسنده
       commit_author_saved: نویسنده کامیت ذخیره شد.
+    connection_tab: میزبان Git
+    connection:
+      instance: نمونه
+      repository: مخزن
+      bots: حساب‌های ربات
+      # {$editor} and {$viewer} are the usernames of the bot accounts
+      bots_value: «{$editor}» برای ویرایشگران، «{$viewer}» برای بینندگان
+      oauth: ورود با OAuth
+      oauth_on: تنظیم شده
+      oauth_off: تنظیم نشده
+      repository_tokens: توکن‌هایی که سرویس صادر می‌کند محدود به همین مخزن هستند.
+      # {$service} is the Git host, e.g. Gitea
+      all_repositories: '{$service} نمی‌تواند توکن را به یک مخزن محدود کند، بنابراین به حساب‌های ربات فقط دسترسی به همین مخزن بدهید.'
+      statuses:
+        ok: اتصال کار می‌کند.
+        not_connected: سرویس هنوز متصل نشده است. جادوگر راه‌اندازی را از صفحه ورود با رمز مدیر اجرا کنید.
+        credentials_missing: رمزهای عبور حساب‌های ربات هنگام جایگزینی رمز مدیر از دست رفت. آن‌ها را دوباره در زیر وارد کنید.
+        credentials_rejected: میزبان Git یکی از حساب‌های ربات را نمی‌پذیرد، مثلاً به این دلیل که رمز عبور یا دسترسی آن به مخزن تغییر کرده، یا احراز هویت دو مرحله‌ای را فعال کرده است که حساب ربات نمی‌تواند از آن استفاده کند. حساب را اصلاح کرده و «بررسی مجدد» را انتخاب کنید، یا حساب‌های ربات را دوباره در زیر وارد کنید.
+        unreachable: دسترسی به میزبان Git امکان‌پذیر نبود. لطفاً بعداً دوباره تلاش کنید.
+      check_again: بررسی مجدد
+      replace_title: جایگزینی اتصال
+      replace_description: حساب‌های ربات را دوباره وارد کنید، مثلاً پس از تغییر رمز عبور. برای حفظ برنامه فعلی، فیلدهای OAuth را خالی بگذارید، مگر اینکه آدرس URL نمونه را تغییر دهید.
+      project: پروژه
+      # {$username} is the user the token belongs to, {$date} the date the token expires
+      token_expires: '«{$username}»، تاریخ انقضا: {$date}'
+      # {$username} is the user the token belongs to
+      token_no_expiry: «{$username}»، بدون تاریخ انقضا
+      # {$branch} is the default branch
+      branch_not_writable: توکن ویرایشگر نمی‌تواند روی شاخه «{$branch}» push کند. در GitLab، در پروژه از مسیر Settings → Repository → Protected branches به نقش Developer اجازه push به آن بدهید.
+      replace_tokens_description: توکن‌ها را دوباره وارد کنید، مثلاً پس از ابطال یکی از آن‌ها. برای حفظ برنامه فعلی، فیلدهای OAuth را خالی بگذارید، مگر اینکه آدرس URL نمونه را تغییر دهید.
+      token_statuses:
+        credentials_missing: توکن‌ها هنگام جایگزینی رمز مدیر از دست رفتند. آن‌ها را دوباره در زیر وارد کنید.
+        credentials_rejected: GitLab یکی از توکن‌ها را نمی‌پذیرد، مثلاً به این دلیل که باطل یا منقضی شده یا نقش خود را از دست داده است. توکن‌ها را دوباره در زیر وارد کنید.
+      remove_oauth: حذف برنامه OAuth
+      replace: جایگزینی اتصال
+      replaced: اتصال جایگزین شد.
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: اعتبارنامه‌ها
@@ -457,6 +625,15 @@ additions:
     saved: اعتبارنامه‌ها ذخیره شدند.
     # {$service} is the service name, e.g. DeepL
     invalid_key: کلید API برای {$service} درست به نظر نمی‌رسد.
+  # Administration section for the audit log of Sveltia CMS Additions
+  audit:
+    title: گزارش ممیزی
+    date: تاریخ
+    user: کاربر
+    action: عملیات
+    target: هدف
+    details: جزئیات
+    empty: هنوز چیزی ثبت نشده است.
   error:
     unauthenticated: نشست شما منقضی شده است. لطفاً دوباره وارد شوید.
     wrong_admin_secret: رمز مدیر اشتباه است.
@@ -476,6 +653,8 @@ additions:
     current_origin_removed: دامنه‌های مجاز باید شامل سایتی باشند که اکنون از آن استفاده می‌کنید.
     forbidden: فقط مدیران می‌توانند این کار را انجام دهند.
     invalid_credentials: نام کاربری یا رمز عبور اشتباه است.
+    # {$detail} is the reason Sveltia CMS Additions gives, in English
+    invalid_credentials_input: 'ذخیره اعتبارنامه‌ها امکان‌پذیر نبود: {$detail}'
     user_disabled: این حساب غیرفعال است. از مدیر خود کمک بخواهید.
     too_many_attempts: تعداد تلاش‌ها بیش از حد مجاز است. لطفاً بعداً دوباره تلاش کنید.
     wrong_password: رمز عبور فعلی اشتباه است.
@@ -483,7 +662,7 @@ additions:
     invalid_github_login: این یک نام کاربری معتبر GitHub نیست.
     github_user_not_found: هیچ کاربر GitHub با این نام وجود ندارد.
     github_account_taken: کاربر دیگری با این حساب GitHub وارد می‌شود.
-    invalid_rules: قانون ثبت‌نام به نام یک سازمان GitHub نیاز دارد.
+    invalid_rules: قانون ثبت‌نام به نام معتبر یک سازمان یا گروه نیاز دارد.
     invalid_rule_role: قانون ثبت‌نام فقط می‌تواند نقش ویرایشگر یا بیننده را بدهد.
     rule_org_not_installed: GitHub App باید روی سازمانِ قانون ثبت‌نام نصب شده باشد.
     not_invited: شما در اینجا حسابی ندارید. از مدیر خود بخواهید شما را اضافه کند.
@@ -497,9 +676,52 @@ additions:
     invalid_private_key: این فایل یک کلید خصوصی معتبر نیست.
     private_key_mismatch: GitHub این کلید خصوصی را برای برنامه نمی‌پذیرد. مطمئن شوید که آن را در تنظیمات همین برنامه ساخته‌اید.
     github_error: GitHub با خطا پاسخ داد. لطفاً بعداً دوباره تلاش کنید.
+    # {$provider} is the name of the Git host, e.g. GitLab
+    provider_error: '{$provider} با خطا پاسخ داد. لطفاً بعداً دوباره تلاش کنید.'
+    invalid_provider_login: این یک نام کاربری معتبر {$provider} نیست.
+    provider_user_not_found: هیچ کاربر {$provider} با این نام وجود ندارد.
+    provider_account_taken: کاربر دیگری با این حساب {$provider} وارد می‌شود.
+    rule_group_not_connected: Sveltia CMS Additions نمی‌تواند ببیند چه کسانی در {$provider} عضو گروه قانون ثبت‌نام هستند.
+    provider_not_set_up: Sveltia CMS Additions هنوز به {$provider} متصل نشده است. از مدیر خود بخواهید راه‌اندازی را کامل کند.
+    provider_sign_in_unavailable: ورود با {$provider} به یک برنامه OAuth نیاز دارد. ابتدا در بخش «میزبان Git» یک برنامه به اتصال اضافه کنید.
+    invalid_url: در این آدرس URL هیچ نمونه Gitea یا Forgejo وجود ندارد. مطمئن شوید که با `https://` شروع می‌شود.
+    invalid_repository: مخزن باید به شکل `owner/name` باشد.
+    invalid_bot_credentials: میزبان Git نام کاربری و رمز عبور یک حساب ربات را نمی‌پذیرد. حساب ربات نمی‌تواند از احراز هویت دو مرحله‌ای استفاده کند.
+    repository_not_found: یک حساب ربات نمی‌تواند مخزن را ببیند. آن را به عنوان همکار به مخزن اضافه کنید.
+    bot_is_admin: حساب ربات نباید مدیر مخزن باشد. فقط به ربات ویرایشگر دسترسی نوشتن و به ربات بیننده دسترسی خواندن بدهید.
+    bot_cannot_write: ربات ویرایشگر به دسترسی نوشتن در مخزن نیاز دارد.
+    bot_can_write: ربات بیننده فقط به دسترسی خواندن در مخزن نیاز دارد.
+    same_bot: ویرایشگر و بیننده هر کدام به یک حساب ربات جداگانه نیاز دارند.
+    provider_connection_exists: Sveltia CMS Additions از قبل به این میزبان Git متصل است.
+    tokens_pending: توکن‌های حساب‌های ربات فعلی هنوز همگی باطل نشده‌اند. لطفاً بعداً دوباره تلاش کنید.
+    invalid_token: GitLab یکی از توکن‌ها را نمی‌پذیرد، یا آن توکن منقضی یا باطل شده است.
+    token_scope_missing: توکن ویرایشگر به دامنه دسترسی `api` و توکن بیننده به دامنه‌های `read_api` و `self_rotate` نیاز دارد.
+    token_cannot_write: توکن ویرایشگر به نقش Developer در پروژه نیاز دارد.
+    token_can_write: توکن بیننده به نقش Reporter در پروژه نیاز دارد.
+    token_is_maintainer: توکن نباید نقش Maintainer یا Owner داشته باشد. به توکن ویرایشگر نقش Developer و به توکن بیننده نقش Reporter بدهید.
+    project_not_found: یک توکن نمی‌تواند پروژه را ببیند. مسیر پروژه و نقش توکن در آن را بررسی کنید.
+    same_token: ویرایشگر و بیننده هر کدام به توکنی جداگانه از کاربران متفاوت نیاز دارند.
     data_key_locked: تا زمانی که یک مدیر تغییر رمز مدیر را کامل نکند، نمی‌توان از Sveltia CMS Additions استفاده کرد.
     not_configured: Sveltia CMS Additions به درستی پیکربندی نشده است. از مدیر خود کمک بخواهید.
     origin_not_allowed: این سایت مجاز به استفاده از Sveltia CMS Additions نیست. از مدیر خود بخواهید آن را به دامنه‌های مجاز اضافه کند.
+    provider_mismatch: Sveltia CMS Additions به میزبان Git متفاوتی نسبت به آنچه این سایت استفاده می‌کند متصل است. از مدیر خود بخواهید پیکربندی را بررسی کند.
+    invalid_grant: این لینک ورود دیگر کار نمی‌کند، زیرا منقضی شده یا قبلاً استفاده شده است. لینک جدیدی درخواست کنید.
+    invalid_email_code: کد اشتباه است. کد داخل ایمیل را بررسی کرده و دوباره تلاش کنید.
+    invalid_redirect_uri: این سایت نمی‌تواند لینک ورود را با ایمیل دریافت کند. از مدیر خود بخواهید دامنه آن را بدون نویسه عام به دامنه‌های مجاز اضافه کند.
+    unknown_cms_page: لینک‌های ورود هنوز نمی‌توانند به این صفحه هدایت شوند. از مدیر خود بخواهید یک بار تنظیمات ورود را از این صفحه ذخیره کند.
+    email_sign_in_unavailable: ورود با لینک ارسالی به ایمیل به یک آدرس فرستنده نیاز دارد و Sveltia CMS Additions باید بتواند ایمیل ارسال کند.
+    invalid_email_sender: آدرس فرستنده معتبر نیست، یا نام فرستنده بیش از ۱۰۰ کاراکتر یا بیش از یک خط است.
+    email_unavailable: هنوز نمی‌توان ایمیل ارسال کرد. ابتدا یک آدرس فرستنده ذخیره کنید و مطمئن شوید که Sveltia CMS Additions می‌تواند ایمیل ارسال کند.
+    no_email: حساب شما آدرس ایمیلی برای دریافت ایمیل آزمایشی ندارد.
+    email_sender_not_verified: دامنه آدرس فرستنده برای ارسال ایمیل تنظیم نشده است. آن را به Cloudflare Email Service اضافه کنید یا نزد ارائه‌دهنده ایمیل تأیید کنید.
+    email_recipient_not_allowed: امکان ارسال ایمیل به این آدرس وجود ندارد. در طرح رایگان Cloudflare Workers، فقط آدرس‌های مقصد تأییدشده ایمیل دریافت می‌کنند.
+    email_recipient_suppressed: به این آدرس ایمیل ارسال نمی‌شود، زیرا ایمیل‌های قبلی برگشت خورده‌اند یا به عنوان هرزنامه علامت‌گذاری شده‌اند.
+    email_rate_limited: ایمیل‌های بیش از حد زیادی ارسال شده است. لطفاً بعداً دوباره تلاش کنید.
+    email_send_failed: ارسال ایمیل امکان‌پذیر نبود. لطفاً بعداً دوباره تلاش کنید.
+    email_api_key_rejected: ارائه‌دهنده ایمیل کلید API را نمی‌پذیرد. مطمئن شوید که کلید درست است و می‌تواند ایمیل ارسال کند.
+    email_api_key_required: کلید API ارائه‌دهنده ایمیل را وارد کنید.
+    invalid_email_api_key: کلید API معتبر نیست. آن را دوباره بدون شکستگی خط جای‌گذاری کنید.
+    invalid_email_provider: این ارائه‌دهنده ایمیل پشتیبانی نمی‌شود.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: رمز عبور شما بازنشانی شده است. با نام کاربری خود و رمز عبور موقتی که مدیرتان به شما داده است وارد شوید، سپس یک رمز عبور جدید انتخاب کنید.
     # {$url} is the URL of the service
@@ -530,6 +752,45 @@ additions:
     save: ذخیره
     delete_confirmation: این نظر حذف شود؟ این کار قابل بازگشت نیست.
     send_failed: ارسال نظر امکان‌پذیر نبود.
+
+  # Scheduled publishing: Sveltia CMS Additions publishes an unpublished entry at a set time
+  schedules:
+    schedule: زمان‌بندی
+    reschedule: زمان‌بندی دوباره
+    dialog_title: زمان‌بندی انتشار
+    dialog_description: ورودی در زمانی که انتخاب می‌کنید منتشر می‌شود، حتی اگر هیچ‌کس CMS را باز نکرده باشد. اگر پیش از آن دوباره ذخیره شود، نسخه جدید جای آن را می‌گیرد.
+    deletion_dialog_title: زمان‌بندی حذف
+    deletion_dialog_description: ورودی در زمانی که انتخاب می‌کنید حذف می‌شود، حتی اگر هیچ‌کس CMS را باز نکرده باشد.
+    deletion_no_hooks: هنگام حذف زمان‌بندی‌شده، هوک‌های رویداد مربوط به لغو انتشار اجرا نمی‌شوند.
+    publish_at: زمان انتشار
+    time_in_past: زمانی در آینده انتخاب کنید.
+    # {$field} is the label of the entry’s date field
+    set_date: تنظیم {$field} روی زمان انتشار
+    date_not_saved: ورودی زمان‌بندی شد، اما تاریخ آن ذخیره نشد. موردی را که ویرایشگر گزارش می‌دهد اصلاح کرده و دوباره ذخیره کنید.
+    # Asked before an entry scheduled to be published is moved back for more work
+    move_dialog_title: لغو زمان‌بندی و انتقال
+    # {$status} is the name of the stage, e.g. Draft
+    move_dialog_message: این ورودی برای انتشار زمان‌بندی شده است. انتقال آن به {$status} زمان‌بندی را لغو می‌کند.
+    move_and_unschedule: انتقال و لغو زمان‌بندی
+    unschedule: لغو زمان‌بندی
+    no_hooks: هنگام انتشار زمان‌بندی‌شده ورودی، هوک‌های رویداد مربوط به انتشار اجرا نمی‌شوند.
+    # {$date} is the date and time the entry is to be published
+    scheduled_for: زمان‌بندی‌شده برای {$date}
+    # {$name} is the name of the user who scheduled it
+    scheduled_by: زمان‌بندی‌شده توسط {$name}
+    # Badges and notes on an entry with a schedule
+    state:
+      scheduled: زمان‌بندی‌شده
+      outdated: زمان‌بندی قدیمی است
+      failed: زمان‌بندی ناموفق بود
+      held: زمان‌بندی متوقف است
+      deletion_scheduled: حذف زمان‌بندی‌شده
+    outdated_description: ورودی پس از زمان‌بندی تغییر کرده است. برای انتشار این نسخه، دوباره آن را زمان‌بندی کنید.
+    failed_description: ورودی در زمان تعیین‌شده منتشر نشد. دوباره آن را زمان‌بندی کنید یا اکنون منتشر کنید.
+    held_description: ورودی منتشر نشد، زیرا فردی که آن را زمان‌بندی کرده دیگر نمی‌تواند ورودی منتشر کند. دوباره آن را زمان‌بندی کنید یا اکنون منتشر کنید.
+    deletion_outdated_description: حذف پس از زمان‌بندی تغییر کرده است. برای اجرای این نسخه، دوباره آن را زمان‌بندی کنید.
+    deletion_failed_description: حذف در زمان تعیین‌شده انجام نشد. دوباره آن را زمان‌بندی کنید یا ورودی را اکنون حذف کنید.
+    deletion_held_description: حذف انجام نشد، زیرا فردی که آن را زمان‌بندی کرده دیگر نمی‌تواند ورودی حذف کند. دوباره آن را زمان‌بندی کنید یا ورودی را اکنون حذف کنید.
 
   # Placeholder of an API key or deploy hook field the user has left empty, while an admin of
   # Sveltia CMS Additions has entered one for everyone
@@ -677,6 +938,19 @@ bluesky: دنبال کردن ما در بلواسکای
 update_available: آخرین نسخه Sveltia CMS در دسترس است.
 update_now: اکنون به‌روزرسانی کنید
 
+# Infobar shown while the browser is offline
+offline_notice:
+  # With a Git backend such as GitHub, which the changes are sent to
+  remote: آفلاین هستید. می‌توانید به ویرایش ادامه دهید، اما تا زمانی که دوباره آنلاین نشوید تغییرات شما ذخیره نمی‌شوند.
+  # With the local backend, which saves the changes to the user’s device
+  local: آفلاین هستید. قابلیت‌هایی که به اتصال اینترنت نیاز دارند در دسترس نیستند.
+  # When the CMS has been started offline, with the content loaded on the last visit
+  cached: آفلاین هستید. محتوا مربوط به آخرین بازدید شماست و تا زمانی که دوباره آنلاین نشوید تغییرات شما ذخیره نمی‌شوند.
+  # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
+  resuming: در حال اتصال مجدد به {$service}…
+  # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
+  failed: اتصال به {$service} امکان‌پذیر نبود. محتوا مربوط به آخرین بازدید شماست و فعلاً تغییرات شما ذخیره نمی‌شوند.
+
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
 # {$service} is the backend service label shown in the toolbar notice, e.g., GitHub or GitLab
@@ -698,6 +972,8 @@ asset_library: کتابخانه دارایی‌ها
 collections: مجموعه‌ها
 entries: ورودی‌ها
 files: فایل‌ها
+# Handle aria-label for resizing the primary sidebar
+primary_sidebar: نوار کناری
 
 # Asset location selector: option group labels
 asset_location:
@@ -705,6 +981,8 @@ asset_location:
   repository: سایت شما
   external: مکان‌های خارجی
   stock_photos: تصاویر استوک
+  # Ways to create an image, such as a QR code
+  new_image: تصویر جدید
 
 # Sidebar and list labels
 # Collection assets panel aria-label
@@ -837,6 +1115,8 @@ video: ویدیو
 audio: صوتی
 document: سند
 other: سایر
+# Filter option showing only the assets that no entry uses
+not_used_in_entries: استفاده‌نشده در ورودی‌ها
 
 # Toolbar toggles: show/hide panels
 show_assets: نمایش دارایی‌ها
@@ -892,7 +1172,10 @@ readonly_cms: CMS در حالت فقط‌خواندنی است. می‌توان�
 readonly_collection: این مجموعه فقط‌خواندنی است. می‌توانید محتوای آن را مشاهده کنید اما نمی‌توانید هیچ تغییری ایجاد کنید.
 readonly_entry: این ورودی فقط‌خواندنی است. می‌توانید آن را مشاهده کنید اما نمی‌توانید هیچ تغییری ایجاد کنید.
 readonly_asset_folder: این پوشه فقط‌خواندنی است. می‌توانید دارایی‌های آن را مشاهده کنید اما نمی‌توانید هیچ تغییری ایجاد کنید.
+readonly_asset_library: کتابخانه دارایی‌ها فقط‌خواندنی است. می‌توانید دارایی‌ها را مشاهده کنید اما نمی‌توانید هیچ تغییری ایجاد کنید. همچنان می‌توانید هنگام ویرایش یک ورودی فایل بارگذاری کنید.
 readonly_branch: شما اجازه push به شاخه «{$branch}» را ندارید. می‌توانید این محتوا را مشاهده کنید اما نمی‌توانید هیچ تغییری ایجاد کنید.
+# Shown for a collection that uses Editorial Workflow when the CMS has been started offline
+readonly_offline: تا زمانی که دوباره آنلاین نشوید نمی‌توان این مجموعه را ویرایش کرد، زیرا پیش‌نویس‌های آن در حالت آفلاین در دسترس نیستند.
 readonly_role: شما فقط دسترسی مشاهده دارید. می‌توانید محتوا و دارایی‌ها را مشاهده کنید اما نمی‌توانید هیچ تغییری ایجاد کنید.
 readonly_reference: ورودی فقط‌خواندنی است، بنابراین ارجاع قابل حذف نیست.
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
@@ -966,6 +1249,84 @@ no_entries_found: هیچ ورودی یافت نشد.
 # Upload dialog: title and button label
 upload_assets: بارگذاری دارایی‌های جدید
 
+# Creating an image in the CMS, instead of uploading one, in the Select Image dialog and the Create
+# Image dialog of the Asset Library
+image_creation:
+  # Create Image dialog title
+  title: ایجاد تصویر
+  # Label of the New button in the Asset Library for screen readers
+  button: تصویر جدید
+  # Label of the list of the ways to create an image
+  methods_label: روش‌های ایجاد
+  # Ways to create an image
+  methods:
+    qr_code: کد QR
+    camera: دوربین
+    screenshot: عکس صفحه
+    ai: هوش مصنوعی
+  # Label of the list of the file formats on each panel
+  format: فرمت
+  # QR Code panel
+  qr_code:
+    text: 'متن یا آدرس URL را برای کد QR وارد کنید:'
+    generate: تولید
+    preview: پیش‌نمایش کد QR
+    generated: کد QR آماده است.
+    error:
+      too_long: متن برای کد QR بیش از حد طولانی است. لطفاً آن را کوتاه کرده و دوباره تلاش کنید.
+      failed: تولید کد QR امکان‌پذیر نبود. لطفاً بعداً دوباره تلاش کنید.
+  # Camera and Screenshot panels. The Edit button and the preview are on the AI panel as well
+  capture:
+    retake: عکس‌برداری دوباره
+    edit: ویرایش تصویر
+    preview: پیش‌نمایش تصویر
+  # Camera panel
+  camera:
+    requesting: اگر مرورگرتان درخواست کرد، به CMS اجازه استفاده از دوربین خود را بدهید.
+    live: دوربین زنده
+    take: گرفتن عکس
+    # Buttons to switch to the camera on the other side of a phone
+    switch_to_front: تغییر به دوربین جلو
+    switch_to_back: تغییر به دوربین پشت
+    # Button to switch to another camera connected to a computer
+    switch: تعویض دوربین
+    error:
+      denied: CMS اجازه استفاده از دوربین شما را ندارد. در تنظیمات مرورگر یا دستگاه اجازه دهید و دوباره تلاش کنید.
+      not_found: هیچ دوربینی یافت نشد. یک دوربین وصل کرده و دوباره تلاش کنید.
+      in_use: دوربین راه‌اندازی نشد. ممکن است برنامه دیگری از آن استفاده می‌کند.
+      failed: گرفتن عکس امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+  # Screenshot panel
+  screen:
+    instruction: یک صفحه‌نمایش، پنجره یا زبانه را انتخاب کرده و سپس از آن عکس صفحه بگیرید.
+    requesting: در پنجره مرورگر، موردی را که می‌خواهید به اشتراک بگذارید انتخاب کنید.
+    live: صفحه‌نمایش زنده
+    take: گرفتن عکس صفحه
+    error:
+      denied: مرورگر شما اجازه ضبط صفحه‌نمایش را ندارد. در تنظیمات دستگاه اجازه دهید و دوباره تلاش کنید.
+      not_found: چیزی برای ضبط یافت نشد.
+      in_use: ضبط صفحه‌نمایش، پنجره یا زبانه انتخاب‌شده امکان‌پذیر نبود. لطفاً مورد دیگری را انتخاب کنید.
+      failed: گرفتن عکس صفحه امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+  # AI panel
+  ai:
+    # Label of the list of the AI models
+    model: مدل
+    # Placeholder of the text box
+    prompt: تصویر دلخواه خود را توصیف کنید
+    generate: تولید
+    generate_again: تولید دوباره
+    generating: در حال تولید تصویر… ممکن است چند دقیقه طول بکشد.
+    generated: تصویر آماده است.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    api_key_description: در <a {$homeHref}>{$service}</a> ثبت‌نام کرده و <a {$apiKeyHref}>کلید API خود</a> را در اینجا وارد کنید تا تصویر تولید شود. این سرویس برای هر تصویر از شما هزینه دریافت می‌کند.
+    # {$service} is the service name
+    error:
+      blocked: تولید تصویر امکان‌پذیر نبود، زیرا {$service} درخواست را ناامن یا غیرمجاز تشخیص داده است. لطفاً توضیحات را تغییر داده و دوباره تلاش کنید.
+      invalid_key: '{$service} کلید API شما را نمی‌پذیرد. لطفاً کلید دیگری وارد کنید.'
+      quota: حساب {$service} شما به محدودیت رسیده یا اعتبار آن تمام شده است. حساب خود را بررسی کنید یا بعداً دوباره تلاش کنید.
+      no_image: مدل تصویری برنگرداند. لطفاً توضیح دهید تصویر چگونه باید باشد و دوباره تلاش کنید.
+      failed: تولید تصویر امکان‌پذیر نبود. لطفاً بعداً دوباره تلاش کنید.
+
 # New Folder button and dialog in the Asset Library
 new_folder: پوشه جدید
 new_folder_name: نام پوشه
@@ -1013,6 +1374,10 @@ deleting_folder_failed: حذف پوشه امکان‌پذیر نبود.
 # are listed at once
 external_assets_truncated: تعداد فایل‌های موجود در سرویس برای فهرست کردن همه آن‌ها بیش از حد زیاد است، بنابراین برخی از آن‌ها نمایش داده نمی‌شوند.
 
+# Asset Library: error shown when the Not Used in Entries filter is on, but the entries using the
+# assets couldn’t be looked up
+checking_asset_usage_failed: بررسی اینکه کدام فایل‌ها در ورودی‌ها استفاده می‌شوند امکان‌پذیر نبود، بنابراین هیچ فایلی به عنوان استفاده‌نشده نمایش داده نمی‌شود.
+
 # Edit options menu: button and item labels
 edit_options: گزینه‌های ویرایش
 show_edit_options: نمایش گزینه‌های ویرایش
@@ -1022,6 +1387,34 @@ copy_options: گزینه‌های کپی
 edit_asset: ویرایش دارایی
 # {$name} is the selected asset name
 edit_x: ویرایش {$name}
+
+# Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
+# the Select Image dialog. The dialog title is the “edit_x” string above
+image_editor:
+  # Alert shown in place of the image
+  load_failed: این تصویر قابل ویرایش نیست. ممکن است متحرک، آسیب‌دیده یا دارای فرمت پشتیبانی‌نشده باشد.
+  save_failed: ایجاد تصویر ویرایش‌شده امکان‌پذیر نبود.
+  # Accessible labels of the crop area and the area around the image, which are moved and rotated by
+  # dragging or with the arrow keys
+  crop_area: ناحیه برش
+  # {$x} and {$y} are the distances in pixels from the center of the image
+  crop_area_position: 'افقی: {$x}، عمودی: {$y}'
+  rotation: چرخش
+  # Accessible label of the floating toolbar
+  tools: ابزارهای ویرایش تصویر
+  aspect_ratio: نسبت ابعاد
+  # Aspect ratio option that allows any ratio
+  freeform: آزاد
+  width: عرض
+  height: ارتفاع
+  swap: جابه‌جایی عرض و ارتفاع
+  lock_ratio: قفل نسبت ابعاد
+  # Button that undoes all the changes made in the dialog
+  reset: بازنشانی
+  # Button that removes the part of the image outside the crop area
+  crop: برش
+  zoom: بزرگ‌نمایی
+  fit_to_screen: متناسب با صفحه
 
 # Move assets: dialog for moving assets to another folder in the repository
 move: انتقال
@@ -1414,8 +1807,10 @@ uploading_files_failed: بارگذاری ناموفق بود.
 # Errors shown when a file on a cloud storage service could not be deleted or renamed
 deleting_assets_failed: حذف انجام نشد.
 renaming_asset_failed: تغییر نام انجام نشد.
-# Error shown when an edited text file in the Asset Library could not be saved
+# Error shown when an edited file in the Asset Library could not be saved
 saving_asset_failed: ذخیره ناموفق بود.
+# Error shown when a file to be edited in the Asset Library could not be fetched
+downloading_asset_failed: دانلود فایل امکان‌پذیر نبود.
 
 # File metadata display
 # Appended when a file was auto-converted (e.g., HEIF to JPEG)
@@ -1557,11 +1952,31 @@ content_editor: ویرایشگر محتوا
 restore_backup_title: بازیابی پیش‌نویس
 # {$datetime} is the localized timestamp of the saved draft backup
 restore_backup_description: این ورودی دارای یک پشتیبان از {$datetime} است. آیا می‌خواهید پیش‌نویس ویرایش‌شده را بازیابی کنید؟
+# Warning shown in the dialog when the backup may not fit the fields anymore
+restore_backup_outdated: پیکربندی CMS از زمان ایجاد این پیش‌نویس تغییر کرده است، بنابراین ممکن است بخشی از محتوای آن از دست رفته یا دیگر با فیلدها سازگار نباشد. لطفاً پیش از ذخیره، ورودی را بررسی کنید.
 
 # Draft backup notifications
 draft_backup_saved: پشتیبان پیش‌نویس ذخیره شد.
 draft_backup_restored: پشتیبان پیش‌نویس بازیابی شد.
 draft_backup_deleted: پشتیبان پیش‌نویس حذف شد.
+
+# Drafts that only exist in this browser, listed above the entries that are in the repository
+local_draft:
+  # Group headings in the entry list
+  unsaved_drafts: پیش‌نویس‌های ذخیره‌نشده
+  saved_entries: ورودی‌های ذخیره‌شده
+  # Title of a draft without one
+  untitled: بدون عنوان
+  # Badge
+  not_saved: ذخیره نشده
+  # Tooltip of the badge. {$datetime} is a localized date and time
+  last_edited: 'آخرین ویرایش: {$datetime}. این پیش‌نویس فقط در همین مرورگر نگهداری می‌شود.'
+  # Button and dialog title
+  discard: از بین بردن پیش‌نویس
+  # aria-label of the button. {$name} is the draft’s title
+  discard_x: از بین بردن پیش‌نویس «{$name}»
+  # {$name} is the draft’s title
+  confirm_discarding: آیا مطمئن هستید که می‌خواهید پیش‌نویس «{$name}» را از بین ببرید؟ از این مرورگر حذف می‌شود و قابل بازیابی نیست.
 
 # Editor toolbar actions
 cancel_editing: لغو ویرایش
@@ -1605,6 +2020,11 @@ switch_locale: تعویض زبان
 locale_content_disabled_short: (غیرفعال)
 locale_content_error_short: (خطا)
 
+# Field group tabs in the editor
+field_groups: گروه‌های فیلد
+# Short status indicator appended to field group names
+field_group_error_short: (خطا)
+
 # Pane labels
 edit: ویرایش
 preview: پیش‌نمایش
@@ -1641,6 +2061,14 @@ field_options: گزینه‌های فیلد
 # Unsupported field type error
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'نوع فیلد پشتیبانی‌نشده: {$name}'
+
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
+# {$line} is the line number, and {$tag} is a tag like `<Callout>`
+mdx_issue:
+  unclosed_tag: برچسب {$tag} در خط {$line} بسته نشده است. ممکن است سایت شما را خراب کند.
+  unopened_tag: برچسب {$tag} در خط {$line} برچسب آغازین ندارد. ممکن است سایت شما را خراب کند.
+  split_tag: برچسب {$tag} در خط {$line} و برچسب پایانی آن در یک پاراگراف، آیتم فهرست یا نقل‌قول نیستند. هر کدام را در خطی جداگانه و در همان مکان قرار دهید. ممکن است سایت شما را خراب کند.
+  unreadable: نحو در خط {$line} قابل خواندن نیست. ممکن است سایت شما را خراب کند.
 
 # Locale management actions
 # {$locale} is the localized language name being enabled or disabled, e.g., English
@@ -1879,10 +2307,116 @@ entry_sidebar:
     fetch_failed: بارگذاری تاریخچه ناموفق بود.
     no_history: هیچ تاریخچه‌ای یافت نشد.
 
+  # Revisions dialog: compares the revisions of an entry and restores one
+  revisions:
+    title: نسخه‌های «{$title}»
+    title_untitled: نسخه‌ها
+    # Label of the slider that selects a revision
+    slider_label: نسخه
+    from: از
+    to: تا
+    previous: قبلی
+    next: بعدی
+    compare_two: مقایسه دو نسخه دلخواه
+    current: نسخه فعلی
+    # Summary of the unsaved changes, shown as the newest revision
+    unsaved: تغییرات ذخیره‌نشده
+    unsaved_description: ویرایش‌های شما که هنوز ذخیره نشده‌اند
+    restore: بازیابی این نسخه
+    restore_from: بازیابی نسخه «از»
+    show_unchanged: نمایش فیلدهای بدون تغییر
+    loading: در حال بارگذاری نسخه…
+    fetch_failed: بارگذاری نسخه ناموفق بود.
+    first_revision: این اولین نسخه ورودی است.
+    no_changes: هیچ تغییری در فیلدها وجود ندارد.
+    deleted: ورودی در این نسخه وجود ندارد.
+    unparsable: فایل‌های این نسخه با پیکربندی فعلی قابل خواندن نیستند، بنابراین متن آن‌ها مقایسه می‌شود.
+    # Heading of the values that no field of the current configuration holds
+    other_fields: دیگر در پیکربندی وجود ندارد
+    kept_notice: 'این فیلدها پس از این نسخه اضافه شده‌اند، بنابراین بازیابی آن مقدار فعلی آن‌ها را حفظ می‌کند: {$fields}'
+    unconverted_notice: 'نوع این فیلدها پس از این نسخه تغییر کرده است، بنابراین بازیابی آن مقدار فعلی آن‌ها را حفظ می‌کند: {$fields}'
+    dropped_notice: 'این مقادیر اکنون در هیچ فیلدی نگهداری نمی‌شوند، بنابراین بازیابی نسخه آن‌ها را کنار می‌گذارد: {$fields}'
+    confirm_title: بازیابی نسخه
+    confirm_message: بازیابی این نسخه، تغییرات ذخیره‌نشده‌ای را که در ورودی ایجاد کرده‌اید جایگزین می‌کند.
+    restored: نسخه بازیابی شد. برای حفظ آن، ورودی را ذخیره کنید.
+
   # Backlinks panel: shows entries referencing this entry
   backlinks:
     title: بک‌لینک‌ها
     no_entries: هیچ ورودی‌ای به این ورودی ارجاع نمی‌دهد.
+
+  # AI Assistant panel: a chat with an AI model about the entry, using the user’s own API key
+  assistant:
+    title: دستیار هوش مصنوعی
+    # aria-label of the list of messages
+    messages: پیام‌ها
+    empty: درباره این ورودی از مدل هوش مصنوعی بپرسید، یا بخواهید محتوا را بررسی و پیش‌نویس کند.
+    # Suggested messages shown in an empty chat, sent as they are when clicked
+    suggestions:
+      summarize: این ورودی را خلاصه کن.
+      proofread: این ورودی را ویرایش و غلط‌گیری کن.
+      title: عنوان بهتری برای این ورودی پیشنهاد بده.
+      description: توضیح کوتاهی درباره این ورودی برای موتورهای جستجو بنویس.
+    message_label: پیام
+    placeholder: درباره این ورودی بپرسید
+    send: ارسال
+    stop: توقف
+    thinking: در حال فکر کردن…
+    # Toggle button that shares the entry with the AI model or not. {$locale} is the locale being
+    # edited, e.g. “English”
+    entry_context: این ورودی
+    entry_context_with_locale: این ورودی ({$locale})
+    include_entry: اشتراک‌گذاری این ورودی با مدل هوش مصنوعی
+    select_model: انتخاب مدل
+    error: مدل هوش مصنوعی نتوانست پاسخ دهد.
+    # Files attached to a message, which are sent to the AI model along with it
+    attachments:
+      # aria-label of the list of files
+      title: فایل‌های پیوست‌شده
+      attach: پیوست تصویر یا فایل متنی
+      # {$name} is the file name
+      remove: حذف {$name}
+      reading: در حال خواندن فایل‌ها…
+      vision_needed: مدل هوش مصنوعی انتخاب‌شده نمی‌تواند تصاویر را ببیند. مدل دیگری انتخاب کنید یا تصاویر را حذف کنید.
+      # Reasons a file couldn’t be attached. {$name} is the file name, and {$count} is the maximum number of files
+      problems:
+        unsupported: '{$name} قابل پیوست نیست، زیرا نه تصویر است و نه فایل متنی با کدگذاری UTF-8.'
+        too_large: '{$name} برای پیوست شدن بیش از حد بزرگ است.'
+        too_many: |
+          .input {$count :integer}
+          .match $count
+            one {{ {$name} قابل پیوست نیست، زیرا هر پیام فقط می‌تواند {$count} فایل داشته باشد. }}
+            * {{ {$name} قابل پیوست نیست، زیرا هر پیام فقط می‌تواند {$count} فایل داشته باشد. }}
+    # Changes to the fields proposed by the AI model in an answer, which the user reviews
+    edits:
+      title: تغییرات پیشنهادی
+      # Shown while the AI model is writing the changes
+      preparing: در حال نوشتن تغییرات…
+      apply_all: اعمال همه
+      apply: اعمال
+      # Shown instead of “Apply” if the field has changed since the change was proposed
+      apply_anyway: در هر صورت اعمال شود
+      undo: واگرد
+      # Shown instead of “Undo” if the field has changed since the change was applied
+      undo_anyway: در هر صورت واگرد شود
+      applied: اعمال شد
+      discarded: کنار گذاشته شد
+      # Captions of the current and new values of a field
+      before: قبل
+      after: بعد
+      empty: (خالی)
+      changed: این فیلد از آن زمان تغییر کرده است.
+      unreadable: برخی از تغییرات پیشنهادی قابل خواندن نبودند. از مدل هوش مصنوعی بخواهید دوباره آن‌ها را پیشنهاد دهد.
+      problems:
+        not_editable: این فیلد را نمی‌توان در اینجا تغییر داد.
+        invalid_value: مقدار پیشنهادی با این فیلد سازگار نیست.
+        list_changed: آیتم لیستی که این فیلد در آن بود جابه‌جا یا حذف شده است.
+        partial: این مقدار طولانی‌تر از آن است که مدل هوش مصنوعی همه آن را دیده باشد، بنابراین اعمال تغییر باعث از دست رفتن بقیه آن می‌شود.
+    # Description with embedded links
+    # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+    description: در <a {$homeHref}>{$service}</a> ثبت‌نام کرده و <a {$apiKeyHref}>کلید API خود</a> را در اینجا وارد کنید تا درباره ورودی‌هایتان با مدل هوش مصنوعی گفتگو کنید.
+    # {$service} is the AI service name, which is configured by the site administrator
+    description_custom: کلید API {$service} خود را در اینجا وارد کنید تا درباره ورودی‌هایتان با مدل هوش مصنوعی گفتگو کنید.
 
   # Tab label of a panel with a count, e.g. of comments. {$title} is the panel title
   title_with_count: '{$title} ({$count})'
@@ -1895,12 +2429,18 @@ entry_sidebar:
 save_progress:
   preparing: 'آماده‌سازی فایل‌ها: {$done} از {$total}'
   committing: 'ذخیره در {$service}: {$done} از حدود {$total} کامیت'
+  retrying: سرور مشغول است. در انتظار تلاش دوباره…
 
 # Entry save error dialog
 saving_entry:
   error:
     title: خطا
     description: خطایی هنگام ذخیره ورودی رخ داد. لطفاً بعداً دوباره تلاش کنید.
+  # Shown below the description when the server couldn’t be reached. See the top-level
+  # `connection_error` strings
+  connection_error:
+    offline: آفلاین هستید. تغییرات شما هنوز در ویرایشگر هستند، بنابراین پس از آنلاین شدن می‌توانید آن‌ها را ذخیره کنید.
+    unreachable: اتصال به سرور امکان‌پذیر نبود. تغییرات شما هنوز در ویرایشگر هستند. اتصال اینترنت خود را بررسی کرده و دوباره ذخیره کنید.
 
 # Dialog shown when saving the entry would overwrite a change someone else has made in the
 # repository since the entry was opened in the editor
@@ -1998,6 +2538,59 @@ location: مکان
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: نقشه نشان‌دهنده عرض جغرافیایی {$latitude}، طول جغرافیایی {$longitude}
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: تولید با هوش مصنوعی
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: تولید {$property} با هوش مصنوعی
+  # Button filling in every property that’s still empty
+  generate_all: تولید همه با هوش مصنوعی
+  failed: تحلیل تصویر امکان‌پذیر نبود.
+  image_unavailable: بارگذاری تصویر امکان‌پذیر نبود.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: تولید متن امکان‌پذیر نبود.
+
+# Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
+# a stock photo, shown and edited in the asset information panel
+asset_metadata:
+  credit: اعتبار
+  source: منبع
+  alt: متن جایگزین
+  edit: ویرایش فراداده
+  # Help text below the Credit field of the Edit Metadata dialog
+  credit_hint: فقط متن و لینک‌ها حفظ می‌شوند.
+  # Label of the Alternative Text field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  alt_in_locale: متن جایگزین ({$locale})
+  description: توضیحات
+  # Label of the Description field for one of the site’s locales
+  # {$locale} is the language name, e.g. `English`
+  description_in_locale: توضیحات ({$locale})
+  license: مجوز
+  license_name: نام مجوز
+  license_url: آدرس URL مجوز
+  # Focal point of an image: the part kept in view when the image is cropped
+  focal_point: نقطه کانونی
+  # Shown below the image in the Edit Metadata dialog
+  focal_point_hint: روی تصویر کلیک کنید تا بخشی را که هنگام برش باید در دید بماند تعیین کنید.
+  focal_point_reset: بازنشانی به مرکز
+  # Position of the focal point, read out by screen readers and shown in the asset info panel
+  # {$x} and {$y} are percentages from the left and the top of the image
+  focal_point_value: '{$x}٪ از چپ، {$y}٪ از بالا'
+  # Label of a localized custom property for one of the site’s locales
+  # {$label} is the property’s label, and {$locale} the language name, e.g. `English`
+  field_in_locale: '{$label} ({$locale})'
+  tags: برچسب‌ها
+  # Text box in the Edit Metadata dialog to give the asset a tag of the user’s own
+  new_tag: برچسب جدید
+  add_tag: افزودن برچسب
+  # Checkbox in the dialog replacing an asset that has metadata
+  clear_on_replace: پاک کردن اعتبار، برچسب‌ها و سایر فراداده‌ها
 
 # ==============================================================================
 # List and Object Field Controls
@@ -2139,6 +2732,9 @@ assets_dialog:
       one {{ {$count} پوشه انتخاب شده }}
       *   {{ {$count} پوشه انتخاب شده }}
   no_subfolders: این پوشه هیچ زیرپوشه‌ای ندارد.
+  # Shown at the root of Global Assets when the files uploaded there go to the field’s folder with
+  # template tags, like `{{media_folder}}/{{year}}/{{month}}`. {$path} is its public path
+  upload_destination: فایل‌هایی که اینجا بارگذاری می‌شوند در {$path} ذخیره می‌شوند.
   # Shown for a cloud storage service whose `prefix` option depends on fields of the entry
   prefix_unresolved: برای مرور و بارگذاری فایل‌های این مکان، فیلدهایی را که این مکان به آن‌ها وابسته است پر کنید.
 
@@ -2164,6 +2760,16 @@ assets_dialog:
   enter_url: ورود آدرس URL
   enter_file_url: 'آدرس URL فایل را وارد کنید:'
   enter_image_url: 'آدرس URL تصویر را وارد کنید:'
+  # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
+  retrieve_url: در صورت امکان دریافت شود
+  retrieving_url: در حال دریافت…
+  retrieve_url_error:
+    network: دریافت فایل امکان‌پذیر نبود، احتمالاً چون سرور آن اجازه نمی‌دهد. همچنان می‌توانید آدرس URL را به همان صورت درج کنید، یا فایل را دانلود کرده و بارگذاری کنید.
+    http: سرور خطا برگرداند. آدرس URL را بررسی کرده و دوباره تلاش کنید، یا آدرس URL را به همان صورت درج کنید.
+    image_type: آدرس URL به یک تصویر اشاره نمی‌کند.
+    file_type: آدرس URL به یک صفحه وب اشاره می‌کند، نه یک فایل.
+    size: حجم فایل از حد مجاز بیشتر است.
+    timeout: پاسخ سرور بیش از حد طول کشید. لطفاً بعداً دوباره تلاش کنید، یا آدرس URL را به همان صورت درج کنید.
 
   # Large file warning dialog
   large_file:
@@ -2228,6 +2834,57 @@ editor_components:
   link: لینک
   caption: زیرنویس
 
+# Image field: labels of the properties saved along with the image
+image_properties:
+  src: منبع
+  alt: متن جایگزین
+  title: عنوان
+  caption: زیرنویس
+  description: توضیحات
+  credit: اعتبار
+  width: عرض
+  height: ارتفاع
+  # Focal point of an image: the part kept in view when the image is cropped
+  focus: نقطه کانونی
+  # When the photo was taken
+  created_date: تاریخ ایجاد
+  # GPS coordinates of where the photo was taken
+  latitude: عرض جغرافیایی
+  longitude: طول جغرافیایی
+  link: لینک
+  # Class names added to the HTML of an image in the rich text editor, e.g. to align it
+  class: کلاس CSS
+
+# SEO field: labels of the properties
+seo_properties:
+  title: عنوان
+  description: توضیحات
+  # Image shown when the page is shared on social media
+  image: تصویر
+  canonical: آدرس URL مرجع (canonical)
+  # Whether to add the `noindex` directive to the page
+  noindex: پنهان کردن از موتورهای جستجو
+  keywords: کلمات کلیدی
+
+# SEO field: length of the title or description compared with the recommended range
+seo_length:
+  # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
+  count: '{$status} – {$count} کاراکتر (محدوده: {$min} تا {$max})'
+  status:
+    empty: وارد نشده
+    too_short: خیلی کوتاه
+    slightly_short: کمی کوتاه
+    good: طول مناسب
+    slightly_long: کمی طولانی
+    too_long: خیلی طولانی
+
+# SEO field: preview of a search result
+seo_preview:
+  label: پیش‌نمایش نتیجه جستجو
+  noindex: این صفحه از موتورهای جستجو پنهان است.
+  no_title: بدون عنوان
+  no_description: بدون توضیحات
+
 # Key-Value field: column headers and validation
 key_value:
   key: کلید
@@ -2287,6 +2944,10 @@ cloud_storage:
       description: پس از ورود، دوباره روی دکمه ورود کلیک کنید تا ادامه دهید.
     auth_key_label: عبارت سرّی API
     open_library: باز کردن Cloudinary
+
+  imagekit:
+    iframe_title: کتابخانه رسانه ImageKit
+    open_library: باز کردن ImageKit
 
   uploadcare:
     auth_key_label: کلید سرّی API
@@ -2351,12 +3012,19 @@ config:
     unsupported_deprecated_backend: بک‌اند منسوخ‌شده {$name} در Sveltia CMS <a>پشتیبانی نمی‌شود</a>.
     unsupported_custom_backend: بک‌اند‌های سفارشی در Sveltia CMS <a>پشتیبانی نمی‌شوند</a>.
     unsupported_backend_suggestion: از یکی از <a>بک‌اندهای پشتیبانی‌شده</a> استفاده کنید.
+    git_gateway_alternative: اگر به مدیریت کاربران نیاز دارید، از <a>Sveltia CMS Additions</a> استفاده کنید.
     missing_repository: مخزن تعریف نشده است.
     invalid_repository: مخزن پیکربندی‌شده نامعتبر است. باید به فرمت «owner/repo» باشد.
     # Don’t localize `api_root`
     missing_api_root: گزینه `api_root` تعریف نشده است. این گزینه برای بک‌اند Forgejo الزامی است.
     invalid_root_dir: پوشه ریشه نامعتبر است. باید مسیری درون مخزن و بدون «..» باشد.
     invalid_root_dir_branch: پوشه ریشه را نمی‌توان در نام شاخه‌های حالت‌های انتشار `editorial_workflow` و `preview` استفاده کرد. هیچ بخشی از مسیر آن نمی‌تواند با نقطه شروع شود، به «.lock» ختم شود یا شامل فاصله یا کاراکتر خاصی مانند دونقطه یا ستاره باشد.
+    # Don’t localize `private_config` and `.sveltia/config.yml`
+    invalid_private_config: گزینه `private_config` نامعتبر است. باید مسیر یک فایل YAML، TOML یا JSON درون مخزن باشد، مانند `.sveltia/config.yml`.
+    # {$path} is the path to the private configuration file; Don’t localize `private_config`
+    private_config_not_found: فایل پیکربندی خصوصی «{$path}» یافت نشد. گزینه `private_config` و دسترسی خود به مخزن را بررسی کنید.
+    # {$path} is the path to the private configuration file
+    private_config_parse_failed: تجزیه فایل پیکربندی خصوصی «{$path}» امکان‌پذیر نبود.
     path_outside_root_dir: مسیر «{$path}» به خارج از پوشه ریشه می‌رود، جایی که CMS نمی‌تواند فایل‌ها را فهرست کند.
     oauth_implicit_flow: روش احراز هویت پیکربندی‌شده (implicit flow) در Sveltia CMS پشتیبانی نمی‌شود. از یک <a>روش احراز هویت</a> دیگر استفاده کنید.
     github_pkce_unsupported: احراز هویت PKCE به دلیل محدودیت‌های GitHub هنوز پشتیبانی نمی‌شود. از یک <a>روش احراز هویت</a> دیگر استفاده کنید.
@@ -2381,6 +3049,14 @@ config:
     invalid_url_option: گزینه `{$option}` روی `{$url}` تنظیم شده است، اما باید یک آدرس URL مطلق باشد که با `https://` یا `http://` شروع شود.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: گزینه `stages` در `publish_mode` باید با `draft` شروع شود و مراحل را به ترتیب `draft`، `pending_review`، `pending_publish` و بدون تکرار فهرست کند.
+    # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
+    invalid_ai_provider_url: گزینه `ai_providers` برای ارائه‌دهنده «{$provider}» دارای آدرس URL `{$url}` است، اما باید یک آدرس URL مطلق باشد که با `https://` یا `http://` شروع شود.
+    # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
+    ai_model_missing_url: مدل «{$model}» از ارائه‌دهنده «{$provider}» در گزینه `ai_providers` نقطه پایانی ندارد. گزینه `url` را به مدل یا ارائه‌دهنده اضافه کنید.
+    # Don’t localize `ai_providers`, `customendpoint` and `name`
+    ai_provider_missing_name: ارائه‌دهنده `customendpoint` در گزینه `ai_providers` باید گزینه `name` را داشته باشد.
+    # {$provider} is the provider name; Don’t localize `ai_providers`
+    duplicate_ai_provider_name: بیش از یک ارائه‌دهنده در گزینه `ai_providers` نام «{$provider}» را دارد. هر ارائه‌دهنده باید نامی یکتا داشته باشد.
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: گزینه `i18n.locales` باید حداقل یک زبان را فهرست کند.
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -2429,6 +3105,12 @@ config:
     invalid_filter_no_condition: گزینه `filter` باید یکی از گزینه‌های `value` یا `pattern` را برای تطبیق ورودی‌ها داشته باشد.
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: گزینه `{$option}` به `{$name}` ارجاع می‌دهد، اما چنین فیلدی تعریف نشده است.
+    # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
+    fieldset_not_found: فیلدست «{$name}» درج شده است، اما در گزینه `fieldsets` تعریف نشده است.
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
+    circular_fieldset: 'یک فیلدست نمی‌تواند خودش را، به طور مستقیم یا از طریق فیلدست دیگر، شامل شود: {$path}.'
+    # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
+    fieldset_invalid_type: فیلدست «{$fieldset}» را نمی‌توان در گزینه `types` درج کرد، زیرا فیلد `{$name}` آن یک فیلد Object با گزینه `fields` نیست.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: گزینه `thumbnail` به `{$name}` ارجاع می‌دهد، اما این فیلد باید از نوع Image یا File باشد، نه فیلد `{$widget}`.
     # Don’t localize `inline` or `multiple`
@@ -2477,10 +3159,17 @@ config:
     # {$name} is the invalid or duplicate collection file name
     invalid_collection_file_name: نام فایل مجموعه `{$name}` نامعتبر است. نباید شامل کاراکترهای خاص باشد.
     duplicate_collection_file_name: نام‌های فایل مجموعه باید یکتا باشند، اما `{$name}` بیش از یک‌بار استفاده شده است.
-    # Don’t localize `fields`
-    collection_no_fields: مجموعه باید گزینه `fields` را با حداقل یک فیلد تعریف کرده باشد.
-    # Don’t localize `fields`
-    collection_file_no_fields: فایل مجموعه باید گزینه `fields` را با حداقل یک فیلد تعریف کرده باشد.
+    # Don’t localize `fields` and `field_groups`
+    collection_no_fields: مجموعه باید گزینه `fields` یا `field_groups` را با حداقل یک فیلد تعریف کرده باشد.
+    # Don’t localize `fields` and `field_groups`
+    collection_file_no_fields: فایل مجموعه باید گزینه `fields` یا `field_groups` را با حداقل یک فیلد تعریف کرده باشد.
+    # Don’t localize `fields` and `field_groups`
+    field_groups_with_fields: گزینه‌های `fields` و `field_groups` را نمی‌توان هم‌زمان استفاده کرد. گزینه `field_groups` نادیده گرفته می‌شود.
+    # {$count} is the 1-based field group index; Don’t localize `name`
+    missing_field_group_name: گروه فیلد {$count} باید دارای گزینه `name` تعریف‌شده به عنوان رشته غیرخالی باشد.
+    # {$name} is the invalid or duplicate field group name
+    invalid_field_group_name: نام گروه فیلد `{$name}` نامعتبر است. نباید شامل کاراکترهای خاص باشد.
+    duplicate_field_group_name: نام‌های گروه فیلد باید یکتا باشند، اما `{$name}` بیش از یک‌بار استفاده شده است.
     # Don’t localize `i18n`, `locale` and `folder`
     collection_folder_i18n_required: در صورت استفاده از جانگهدار `locale` در مسیر `folder`، مجموعه باید دارای گزینه `i18n` تعریف‌شده باشد.
     # {$folder} is the invalid folder path; Don’t localize `locale`, `folder` and the example path. The
@@ -2511,6 +3200,14 @@ config:
     invalid_timezone: 'منطقه زمانی نامعتبر: {$timeZone}. باید یک شناسه منطقه زمانی معتبر IANA مانند `America/New_York` یا `Asia/Tokyo` باشد.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
     unsupported_deprecated_option: گزینه منسوخ‌شده `{$prop}` در Sveltia CMS پشتیبانی نمی‌شود. به جای آن از گزینه `{$newProp}` استفاده کنید.
+    # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
+    removed_automatic_deployments: 'گزینه `automatic_deployments` بک‌اند در Sveltia CMS 5.0 حذف شده است. به جای آن از گزینه `skip_ci` استفاده کنید. `automatic_deployments: false` معادل `skip_ci: true` و `automatic_deployments: true` معادل `skip_ci: false` است.'
+    removed_save_all_locales: 'گزینه `save_all_locales` در i18n در Sveltia CMS 5.0 حذف شده است. به جای آن از گزینه `initial_locales` استفاده کنید. `save_all_locales: false` معادل `initial_locales: all` است.'
+    removed_omit_default_locale_from_filename: گزینه `omit_default_locale_from_filename` در i18n در Sveltia CMS 5.0 حذف شده است. به جای آن از گزینه `omit_default_locale_from_file_path` استفاده کنید.
+    removed_multiple_folders_i18n_root: ساختار i18n `multiple_folders_i18n_root` در Sveltia CMS 5.0 حذف شده است. به جای آن از ساختار `multiple_root_folders` استفاده کنید که ساختار فایل یکسانی دارد.
+    removed_slug_editor_tag: "برچسب‌های قالب اسلاگ `\\{\\{fields._slug\\}\\}` و `\\{\\{fields._slug | localize\\}\\}` در Sveltia CMS 5.0 حذف شده‌اند. به جای آن‌ها از گزینه‌های `editable` و `i18n` اسلاگ استفاده کنید. `slug: '\\{\\{fields._slug\\}\\}'` معادل `slug: \\{ editable: true \\}` و `slug: '\\{\\{fields._slug | localize\\}\\}'` معادل `slug: \\{ editable: true, i18n: true \\}` است."
+    removed_slug_length: گزینه `slug_length` مجموعه در Sveltia CMS 5.0 حذف شده است. به جای آن از گزینه `maxlength` در گزینه‌های سراسری `slug` استفاده کنید.
+    removed_yaml_quote: 'گزینه `yaml_quote` مجموعه در Sveltia CMS 5.0 حذف شده است. به جای آن از گزینه `quote` در گزینه‌های سراسری `output.yaml` استفاده کنید. `yaml_quote: true` معادل `quote: double` است.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: گزینه `allow_multiple` در Sveltia CMS پشتیبانی نمی‌شود. به جای آن از گزینه `multiple` استفاده کنید که مقدار پیش‌فرض آن `false` است.
     # Don’t localize `field`, `fields`, and `types`
@@ -2581,6 +3278,20 @@ config:
     number_field_default_not_number: گزینه `default` فیلد Number روی `{$value}` تنظیم شده است، اما باید یک عدد باشد زیرا گزینه `value_type` برابر `{$valueType}` است.
     # Don’t localize `fields` and `types`
     object_field_no_subfields: گزینه `fields` یا `types` فیلد Object باید حداقل یک آیتم داشته باشد.
+    # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    image_unknown_property: گزینه `{$option}` آیتمی به نام `{$name}` دارد که یک ویژگی تصویر نیست. گزینه `property` را به آیتم اضافه کنید تا مشخص شود کدام ویژگی را نگه می‌دارد.
+    # {$option} is `fields` or `image_fields`; {$name} is the property name
+    image_duplicate_property: گزینه `{$option}` نباید ویژگی `{$name}` را بیش از یک بار داشته باشد.
+    # {$option} is `fields` or `image_fields`; Don’t localize `src`
+    image_missing_src: گزینه `{$option}` باید ویژگی `src` را شامل شود.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
+    seo_unknown_property: گزینه `fields` آیتمی به نام `{$name}` دارد که یک ویژگی SEO نیست. گزینه `property` را به آیتم اضافه کنید تا مشخص شود کدام ویژگی را نگه می‌دارد، یا گزینه `widget` را اضافه کنید تا یک فیلد معمولی شود.
+    # {$name} is the property name; Don’t localize `fields`
+    seo_duplicate_property: گزینه `fields` نباید ویژگی `{$name}` را بیش از یک بار داشته باشد.
+    # {$name} is the property name; Don’t localize `length`
+    seo_invalid_length: گزینه `length` ویژگی `{$name}` باید فهرستی از حداقل و حداکثر تعداد کاراکترها باشد، مانند `[50, 60]`.
+    # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
+    seo_ai_unsupported_property: گزینه `use_ai` برای ویژگی `{$name}` در دسترس نیست. از آن با `title` یا `description` استفاده کنید.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: مجموعه ارجاع‌شده `{$collection}` نامعتبر است یا تعریف نشده است.
     relation_field_invalid_collection_file: فایل ارجاع‌شده `{$file}` نامعتبر است یا تعریف نشده است.
@@ -2632,14 +3343,30 @@ config:
     oauth_no_app_id: شناسه برنامه OAuth تعریف نشده است. کاربران برای ورود باید یک توکن دسترسی ارائه دهند.
     # Don’t localize `prefix`
     site_library_prefix_template: گزینه `prefix` یک کتابخانه رسانه شامل برچسب‌های قالب است که فقط در سطح فیلد پشتیبانی می‌شوند، زیرا در سطح بالا ورودی‌ای برای پر کردن آن‌ها وجود ندارد.
+    # Don’t localize `folders`, `default` and `false`
+    empty_library_folders: گزینه `folders` کتابخانه رسانه پیش‌فرض یک فهرست خالی است، بنابراین هیچ پوشه مخزنی ارائه نمی‌شود. برای خاموش کردن ذخیره‌سازی مخزن، به جای آن `default` را روی `false` تنظیم کنید.
+    # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
+    invalid_library_folder: گزینه `folders` کتابخانه رسانه پیش‌فرض شامل پوشه ناشناخته `{$key}` است. باید `field`، `entry`، `file`، `collection`، `global` یا `assets:` به همراه نام یک مجموعه دارایی باشد.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: گزینه `{$prop}` در Sveltia CMS پشتیبانی نمی‌شود. این گزینه نادیده گرفته خواهد شد.
+    # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
+    invalid_theme_option: گزینه `{$option}` روی `{$value}` تنظیم شده است که قابل استفاده نیست، بنابراین به جای آن مقدار پیش‌فرض استفاده می‌شود.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: گزینه `stages` در `publish_mode` فقط برای حالت انتشار `editorial_workflow` اعمال می‌شود، بنابراین با `{$type}` نادیده گرفته می‌شود.
+    # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
+    ai_provider_api_key_exposed: گزینه `apiKey` ارائه‌دهنده «{$provider}» در گزینه `ai_providers` حاوی کلیدی است که هر کسی که بتواند پیکربندی را بخواند آن را می‌بیند. این کلید نادیده گرفته می‌شود. آن را به صورت متغیر ورودی مانند `$\{input:apiKey\}` بنویسید و کلید را در تنظیمات هوش مصنوعی وارد کنید.
+    # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
+    ai_provider_no_models: ارائه‌دهنده «{$provider}» در گزینه `ai_providers` هیچ `models` ندارد، بنابراین نادیده گرفته می‌شود.
+    # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
+    ai_provider_endpoint_ignored: گزینه‌های `url`، `apiType`، `reasoningEffortFormat` و `requestHeaders` برای ارائه‌دهنده داخلی `{$vendor}` و مدل‌های آن در گزینه `ai_providers` نادیده گرفته می‌شوند، بنابراین درخواست‌های آن به API خود ارائه‌دهنده ارسال می‌شوند. برای نقطه پایانی دیگری مانند یک پراکسی از ارائه‌دهنده `customendpoint` استفاده کنید.
     # Don’t localize `pattern`, `m` and `s`
     inline_component_multiline_pattern: '`pattern` این کامپوننت درون‌خطی دارای پرچم `m` یا `s` است یا با شکستگی خط مطابقت دارد، اما کامپوننت درون‌خطی فقط درون یک پاراگراف تطبیق داده می‌شود.'
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'آیتم `{$name}` از گزینه `{$option}` نادیده گرفته می‌شود، زیرا فیلدی با `multiline: false` فقط می‌تواند محتوای درون‌خطی نگه دارد.'
+    # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
+    image_ai_unsupported_property: گزینه `use_ai` برای ویژگی `{$name}` در دسترس نیست. از آن با `alt`، `description` یا `focus` استفاده کنید.
+    # RichText field: `image_fields` option given along with the options it replaces
+    image_fields_precedence: گزینه‌های `linked_images` و `captioned_images` نادیده گرفته می‌شوند، زیرا گزینه `image_fields` تنظیم شده است. به جای آن `link` و `caption` را به آن اضافه کنید.
     # Don’t localize `picker_utc`, `input_timezone`, and `output_utc`
     conflicting_timezone_options: هر دو گزینه `picker_utc` و گزینه‌های جدیدتر منطقه زمانی (`input_timezone` یا `output_utc`) تنظیم شده‌اند. گزینه‌های جدید اولویت دارند. حذف `picker_utc` را از پیکربندی خود مد نظر قرار دهید.
     # Don’t localize `localize_format` and `format`
@@ -2683,9 +3410,156 @@ config:
 
   # Compatibility link appended to unsupported feature messages
   compatibility_link: 'برای جزئیات یادداشت‌های سازگاری را ببینید: {$link}'
+  # Migration guide link appended to the messages about options removed in Sveltia CMS 5.0
+  migration_link: 'برای جزئیات راهنمای مهاجرت را ببینید: {$link}'
 
   # Console tip shown after config load
   schema_tip: برای تجربه بهتر توسعه‌دهندگان، می‌توانید فایل پیکربندی خود را در برابر طرحواره JSON مربوط به Sveltia CMS اعتبارسنجی کنید. برای جزئیات {$link} را ببینید.
+
+# ==============================================================================
+# Configuration Editor
+# ==============================================================================
+# Strings for editing the CMS configuration file in the CMS Configuration
+# section of the Administration page.
+
+config_editor:
+  # Reasons the configuration can’t be edited
+  blocked:
+    manual_config: پیکربندی را نمی‌توان اینجا ویرایش کرد، زیرا بخشی از آن با متد `CMS.init()` داده شده است.
+    multiple_files: پیکربندی را نمی‌توان اینجا ویرایش کرد، زیرا از بیش از یک فایل بارگذاری می‌شود.
+    private_config: پیکربندی را نمی‌توان اینجا ویرایش کرد، زیرا بخشی از آن در یک فایل پیکربندی خصوصی است.
+    no_file_access: با این بک‌اند نمی‌توان پیکربندی را ویرایش کرد.
+    read_only: نمی‌توانید پیکربندی را ویرایش کنید، زیرا امکان ایجاد تغییر در مخزن را ندارید.
+  # Finding the configuration file in the repository
+  locating: در حال جستجوی فایل پیکربندی در مخزن…
+  # {$url} is the URL the configuration file is served at
+  not_found: فایل پیکربندی ارائه‌شده در {$url} در مخزن یافت نشد. برای ویرایش، مسیر آن را وارد کنید.
+  # {$path} is the path entered by the user
+  path_not_found: هیچ فایلی در {$path} وجود ندارد.
+  file_path: مسیر فایل
+  open_file: باز کردن
+  # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
+  aliases: «{$path}» از aliasهای YAML استفاده می‌کند که هنگام ذخیره در اینجا حفظ نمی‌شوند. به جای آن فایل را در یک ویرایشگر متن ویرایش کنید.
+  invalid: «{$path}» به عنوان فایل پیکربندی قابل خواندن نیست. ابتدا فایل را در یک ویرایشگر متن اصلاح کنید.
+  load_failed: باز کردن «{$path}» امکان‌پذیر نبود. اتصال خود را بررسی کرده و دوباره تلاش کنید.
+  mismatch_git: «{$path}» با پیکربندی‌ای که سایت ارائه می‌دهد متفاوت است، شاید به این دلیل که تغییری هنوز مستقر نشده است. تغییراتی که اینجا ایجاد می‌کنید روی نسخه مخزن ذخیره می‌شوند.
+  mismatch_local: «{$path}» با پیکربندی‌ای که سایت ارائه می‌دهد متفاوت است. پیش از ویرایش مطمئن شوید که فایل درستی است.
+  editing_file: در حال ویرایش «{$path}»
+  # Tabs of the editor
+  global_settings: تنظیمات عمومی
+  collections: مجموعه‌ها
+  singletons: تک نسخه‌ها
+  # Backend tab
+  backend: بک‌اند
+  backend_warning: این گزینه‌ها به CMS می‌گویند از کدام مخزن استفاده کند و ورود چگونه انجام شود. یک اشتباه می‌تواند مانع ورود همه شود یا ورود آن‌ها را به سایت دیگری بفرستد، بنابراین فقط در صورتی آن‌ها را تغییر دهید که می‌دانید چه کار می‌کنند. در بک‌اند Git، پیکربندی با گزینه‌های بک‌اند تغییریافته تنها زمانی استفاده می‌شود که سایت آن را ارائه دهد، همراه با همه تغییرات دیگری که با آن ذخیره شده‌اند.
+  edit_backend: ویرایش گزینه‌های بک‌اند
+  edit_backend_confirm: تغییر گزینه‌های بک‌اند می‌تواند مانع ورود همه، از جمله شما، به CMS شود. با این حال ویرایش می‌کنید؟
+  # Kinds of items in the collection lists
+  entry_collection: مجموعه ورودی‌ها
+  file_collection: مجموعه فایل‌ها
+  singleton: تک نسخه
+  divider: جداکننده
+  # Label of a collection list item without a name
+  unnamed: بدون نام
+  add_item: افزودن
+  # Choice that leaves an option out, so its default applies
+  default: پیش‌فرض
+  one_per_line: هر خط یک مقدار
+  # Choice of an option that holds options of its own, like a collection’s `i18n`
+  custom: سفارشی
+  # Choice of an option that takes any text, like a collection’s `slug` template
+  text: متن
+  # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
+  list: فهرست
+  no_options: چیزی برای ویرایش در اینجا وجود ندارد.
+  no_schema: گزینه‌ها قابل ویرایش نیستند، زیرا این نسخه ساخته‌شده از CMS طرحواره پیکربندی را شامل نمی‌شود.
+  # Tabs of a collection or singleton
+  settings: تنظیمات
+  fields: فیلدها
+  files: فایل‌ها
+  add_file: افزودن فایل
+  # Field tree
+  add_field: افزودن فیلد
+  add_subfield: افزودن زیرفیلد
+  # A variable type of a List or Object field
+  add_type: افزودن نوع متغیر
+  field_type: نوع فیلد
+  # {$type} is the field type, e.g. `string`
+  field_type_docs: مستندات نوع فیلد «{$type}»
+  no_fields: هیچ فیلدی وجود ندارد.
+  # Field groups, shown as tabs in the entry editor
+  field_group: گروه فیلد
+  add_field_group: افزودن گروه فیلد
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: گروه‌بندی فیلدها
+  # Button submitting the dialog of the action above
+  group: گروه‌بندی
+  ungroup_fields: لغو گروه‌بندی فیلدها
+  ungroup_fields_confirm: فیلدها از گروه‌هایشان خارج شوند؟ گروه‌ها و گزینه‌های آن‌ها حذف می‌شوند.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: «{$name}» و فیلدهای آن حذف شوند؟ مقادیر واردشده در آن‌ها در فایل‌های محتوا حفظ می‌شوند.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: فیلدست
+  fieldset_description: فیلدهای این فیلدست در زبانه «فیلدست‌ها» تعریف شده‌اند. تغییر آن‌ها در هر جایی که فیلدست درج شده باشد اعمال می‌شود.
+  fieldset_missing: این فیلدست تعریف نشده است.
+  edit_fieldset: ویرایش فیلدست
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: برای ویرایش این آیتم، آن را در فهرست فیلدها انتخاب کنید.
+  # Fieldsets tab
+  fieldsets: فیلدست‌ها
+  fieldsets_description: فیلدست مجموعه‌ای از فیلدهاست که می‌توان آن را در هر مجموعه یا فایلی، یا در یک فیلد List، Object یا SEO درج کرد.
+  no_fieldsets: هیچ فیلدستی وجود ندارد.
+  add_fieldset: افزودن فیلدست
+  rename_fieldset: تغییر نام فیلدست
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: «{$name}» حذف شود؟
+  delete_used_fieldset_confirm: «{$name}» حذف شود؟ فیلدهای آن در جاهایی که درج شده است کپی می‌شوند.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: چه چیزی اضافه شود
+  new_field: فیلد جدید
+  new_type: نوع متغیر جدید
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: استخراج به فیلدست
+  extract: استخراج
+  fields_to_extract: فیلدهای مورد استخراج
+  fields_to_extract_error: حداقل یک فیلد را انتخاب کنید.
+  # {$name} is the collection or singleton name
+  delete_confirm: «{$name}» حذف شود؟ فایل‌های محتوای آن در مخزن حفظ می‌شوند.
+  delete_divider_confirm: این جداکننده حذف شود؟
+  # {$name} is the field or variable type label or name
+  delete_field_confirm: «{$name}» حذف شود؟ مقادیر واردشده در آن در فایل‌های محتوا حفظ می‌شوند.
+  # {$name} is the file label or name
+  delete_file_confirm: «{$name}» حذف شود؟ فایل محتوای آن در مخزن حفظ می‌شود.
+  # Dialog to add a collection, a file of a file collection, or a singleton
+  add_dialog_title:
+    entry: افزودن مجموعه ورودی‌ها
+    file: افزودن مجموعه فایل‌ها
+    singleton: افزودن تک نسخه
+    collection_file: افزودن فایل
+  name: نام
+  label: برچسب
+  folder: پوشه
+  file: فایل
+  name_error:
+    empty: یک نام وارد کنید.
+    invalid: فقط از حروف، اعداد، خط تیره و زیرخط استفاده کنید.
+    invalid_field: از فاصله، نقطه، ستاره، دونقطه یا قلاب زاویه‌دار استفاده نکنید.
+    taken: این نام قبلاً استفاده شده است.
+  path_error: مسیری نسبت به پوشه ریشه پروژه وارد کنید.
+  # Saving
+  errors: پیکربندی قابل ذخیره نیست، زیرا خطا دارد.
+  comments_warning: «{$path}» دارای توضیحاتی (comment) است که هنگام ذخیره از بین می‌روند. با این حال ذخیره شود؟
+  saving: در حال ذخیره پیکربندی…
+  conflict: فایل پیکربندی پس از باز کردن آن توسط شما در مخزن تغییر کرده است. برای ویرایش آخرین نسخه، CMS را دوباره بارگذاری کنید.
+  save_failed: ذخیره پیکربندی امکان‌پذیر نبود.
+  discard_confirm: تغییرات اعمال‌شده روی پیکربندی از بین برود؟
+  # Shown when the user comes back to the editor with changes not saved yet
+  restored: تغییراتی که قبلاً ایجاد کرده و هنوز ذخیره نکرده‌اید بازیابی شدند.
+  # Infobars shown after saving to a Git repository
+  pending: تغییراتی که در پیکربندی CMS ایجاد کرده‌اید تا زمان استقرار در سایت، در این مرورگر استفاده می‌شوند.
+  discarded: پیکربندی CMS پیش از استقرار تغییرات شما در جای دیگری تغییر کرده است، بنابراین تغییرات شما دیگر استفاده نمی‌شوند.
+  failed: تغییراتی که در پیکربندی CMS ایجاد کرده‌اید خطا دارند، بنابراین دیگر استفاده نمی‌شوند. فایل پیکربندی را در مخزن اصلاح کنید.
+  waiting: تغییراتی که در پیکربندی CMS ایجاد کرده‌اید شامل گزینه‌های بک‌اند هستند، بنابراین پس از استقرار در سایت استفاده خواهند شد.
 
 # ==============================================================================
 # Local Workflow
@@ -2983,6 +3857,16 @@ prefs:
         switch_label: بستن ویرایشگر پس از ذخیره پیش‌نویس
       close_with_escape:
         switch_label: بستن ویرایشگر با کلید Escape
+    # Picker of the AI model used for the SEO field
+    seo:
+      title: مدل پیش‌فرض برای SEO
+      hint: مدل هوش مصنوعی‌ای که وقتی روی دکمه «تولید» کلیک می‌کنید، عنوان و توضیحات فیلد SEO را از روی عنوان و متن ورودی می‌نویسد.
+      select_model: انتخاب مدل
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: در <a {$homeHref}>{$service}</a> ثبت‌نام کرده و <a {$apiKeyHref}>کلید API خود</a> را در اینجا وارد کنید تا عنوان و توضیحات فیلد SEO تولید شود.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: کلید API {$service} خود را در اینجا وارد کنید تا عنوان و توضیحات فیلد SEO تولید شود.
 
   # Internationalization panel
   i18n:
@@ -3000,10 +3884,24 @@ prefs:
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: در <a {$homeHref}>{$service}</a> ثبت‌نام کرده و <a {$apiKeyHref}>کلید API خود</a> را در اینجا وارد کنید تا ترجمه سریع فیلدهای متنی فعال شود.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: کلید API {$service} خود را در اینجا وارد کنید تا ترجمه سریع فیلدهای متنی فعال شود.
+      # {$service} is the AI service name
+      no_api_key: '{$service} به کلید API نیاز ندارد.'
 
-  # Media panel
-  media:
-    title: رسانه
+  # Assets panel
+  assets:
+    title: دارایی‌ها
+    # Picker of the AI model used for images
+    vision:
+      title: مدل پیش‌فرض برای تصاویر
+      hint: مدل هوش مصنوعی‌ای که وقتی روی دکمه «تولید» کلیک می‌کنید، متن جایگزین و توضیحات می‌نویسد، برچسب پیشنهاد می‌دهد و نقطه کانونی تصویر را پیدا می‌کند.
+      select_model: انتخاب مدل
+      # Description with embedded links
+      # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: در <a {$homeHref}>{$service}</a> ثبت‌نام کرده و <a {$apiKeyHref}>کلید API خود</a> را در اینجا وارد کنید تا از تصاویرتان متن، برچسب و نقطه کانونی تولید شود.
+      # {$service} is the AI service name, which is configured by the site administrator
+      description_custom: کلید API {$service} خود را در اینجا وارد کنید تا از تصاویرتان متن، برچسب و نقطه کانونی تولید شود.
     stock_photos:
       api_keys:
         title: کلیدهای API سرویس تصویر استوک

@@ -14,7 +14,13 @@ import {
 // eslint-disable-next-line import-x/no-useless-path-segments
 import { BUILTIN_FIELD_TYPES } from '../../src/lib/services/contents/fields/index.js';
 
-import { fixDeclarationImports, parseEmittedFiles, stripEmittedFiles } from './declarations.js';
+import {
+  allowFieldGroups,
+  allowFieldsetIncludes,
+  fixDeclarationImports,
+  parseEmittedFiles,
+  stripEmittedFiles,
+} from './declarations.js';
 import { virtualModule } from './utils.js';
 
 /**
@@ -72,7 +78,9 @@ export const generateTypes = async () => {
   // Make the relative imports resolvable under the `node16` and `nodenext` module resolution
   await fixDeclarationImports(emittedFiles);
 
-  const publicType = await readFile(PUBLIC_TYPE_PATH, 'utf-8');
+  const publicType = allowFieldGroups(
+    allowFieldsetIncludes(await readFile(PUBLIC_TYPE_PATH, 'utf-8')),
+  );
 
   // Replace `DEPRECATED:` with proper `@deprecated` tag. This is needed because JSDoc comments
   // cannot have the `@deprecated` tag for each property in a typedef.
@@ -156,15 +164,28 @@ export const generateSchema = async () => {
     markdownDescription: true,
   };
 
-  const schema = {
-    ...createGenerator(config).createSchema(config.type),
-    title: 'Sveltia CMS Configuration',
-    description: 'Sveltia CMS configuration file',
-  };
+  // The generator keeps the compiler program alive until it’s disposed of
+  const generator = createGenerator(config);
+  /** @type {any} */
+  let schema;
+
+  try {
+    schema = {
+      ...generator.createSchema(config.type),
+      title: 'Sveltia CMS Configuration',
+      description: 'Sveltia CMS configuration file',
+    };
+  } finally {
+    generator.dispose();
+  }
 
   // Allow having the `$schema` property at the top of the config file
   // https://json-schema.org/understanding-json-schema/keywords
   schema.definitions.CmsConfig.properties.$schema = { type: 'string', format: 'uri' };
+
+  // Allow any top-level property starting with `x-`, like in OpenAPI and Compose files, or `_`. The
+  // CMS doesn’t use them, so they can hold YAML anchors and the like
+  schema.definitions.CmsConfig.patternProperties = { '^(?:x-|_)': {} };
 
   // Require at least one of `collections` or `singletons`
   schema.definitions.CmsConfig.anyOf = [
@@ -172,9 +193,18 @@ export const generateSchema = async () => {
     { required: ['singletons'] },
   ];
 
+  // Require either `fields` or `field_groups` where the groups can replace the fields, which the
+  // types can only make optional. Having both is reported by the configuration parser. The rule is
+  // wrapped in `allOf`, as an `anyOf` would make the object a union, whose branches are told apart
+  // by what they require, e.g. a file collection by `files`
+  ['EntryCollection', 'CollectionFile'].forEach((name) => {
+    schema.definitions[name].allOf = [
+      { anyOf: [{ required: ['fields'] }, { required: ['field_groups'] }] },
+    ];
+  });
+
   // Disallow built-in field type names for custom fields. TypeScript can’t express this constraint:
-  // `Exclude<string, …>` is still `string`, and the generator doesn’t support `Exclude` anyway.
-  // @see https://github.com/vega/ts-json-schema-generator/issues/993
+  // `Exclude<string, …>` is still `string`.
   Object.assign(schema.definitions.CustomField.properties.widget, {
     minLength: 1,
     not: { enum: BUILTIN_FIELD_TYPES },

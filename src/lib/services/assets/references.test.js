@@ -647,12 +647,73 @@ describe('getAssetReferences()', () => {
         entry,
         collection: { name: 'posts', _type: 'entry' },
         collectionFile: undefined,
+        isIndexFile: false,
+        targetIndexes: [0],
         locale: 'en',
         keyPath: 'cover',
         fieldConfig: { name: 'cover', widget: 'image' },
       },
       expect.objectContaining({ locale: 'en', keyPath: 'gallery.1' }),
       expect.objectContaining({ locale: 'fr', keyPath: 'cover' }),
+    ]);
+  });
+
+  test('tells which of the assets each field holds', async () => {
+    await setup();
+
+    const entry = {
+      id: '1',
+      slug: 'test',
+      subPath: 'test',
+      locales: { en: { content: { cover: 'b.jpg', logo: 'a.jpg', other: 'c.jpg' } } },
+    };
+
+    const references = await getAssetReferences([{ url: 'a.jpg' }, { url: 'b.jpg' }], {
+      entries: [entry],
+    });
+
+    expect(references.map(({ keyPath, targetIndexes }) => [keyPath, targetIndexes])).toEqual([
+      ['cover', [1]],
+      ['logo', [0]],
+    ]);
+  });
+
+  test('leaves out the media that aren’t displayed if asked', async () => {
+    const { getField } = await setup();
+
+    vi.mocked(getField).mockImplementation(({ keyPath }) => ({
+      name: keyPath,
+      widget: keyPath === 'body' ? 'markdown' : 'image',
+    }));
+
+    const entry = {
+      id: '1',
+      slug: 'test',
+      subPath: 'test',
+      locales: {
+        en: { content: { cover: 'a.jpg', body: '![](b.jpg)\n\n<!-- ![](a.jpg) ![](c.jpg) -->' } },
+      },
+    };
+
+    const targets = [{ url: 'a.jpg' }, { url: 'b.jpg' }, { url: 'c.jpg' }];
+
+    /**
+     * Get the indexes of the targets found in each field.
+     * @param {object} [options] Options.
+     * @returns {Promise<[string, number[]][]>} Key paths and indexes.
+     */
+    const getIndexes = async (options) =>
+      (await getAssetReferences(targets, { entries: [entry], ...options })).map(
+        ({ keyPath, targetIndexes }) => [keyPath, targetIndexes],
+      );
+
+    expect(await getIndexes()).toEqual([
+      ['cover', [0]],
+      ['body', [1, 0, 2]],
+    ]);
+    expect(await getIndexes({ displayedOnly: true })).toEqual([
+      ['cover', [0]],
+      ['body', [1]],
     ]);
   });
 

@@ -8,16 +8,19 @@ import { copyFromLocaleToast, translatorApiKeyDialogState } from '$lib/services/
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
 import {
   getListItemKeyPaths,
-  hasChildKeyPaths,
+  getTopLevelKey,
+  hasKeyPath,
   isKeyPathWithin,
 } from '$lib/services/contents/entry/key-paths';
 import { RICH_TEXT_FIELD_TYPES, TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
+import { isInHiddenFieldGroup } from '$lib/services/contents/fields/field-groups';
 import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
 import { getValueFormat } from '$lib/services/contents/fields/rich-text';
 import { isDuplicateIfEmptyField } from '$lib/services/contents/i18n/duplicate-if-empty';
 import { isFieldTranslatable } from '$lib/services/contents/i18n/fields';
 import { translator } from '$lib/services/integrations/translators';
 import { getApiKey } from '$lib/services/user/api-keys';
+import { decodeHTMLEntities } from '$lib/services/utils/html';
 import { escapeHTML } from '$lib/services/utils/string';
 
 /**
@@ -121,31 +124,6 @@ const turndownLoader = createLazyModule({
 export const getTurndownService = turndownLoader.load;
 
 /**
- * Named HTML character references a translator may return, besides numeric ones.
- * @type {Record<string, string>}
- */
-const HTML_ENTITY_MAP = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-
-/**
- * Decode the HTML character references in text returned by a translator taking HTML, which
- * escapes special characters such as `&` and `"` in its output. Each reference is decoded once,
- * so text escaped with {@link escapeHTML} comes back as it was. An unknown named reference is left
- * as is.
- * @param {string} text Text with character references.
- * @returns {string} Decoded text.
- */
-const decodeHTMLEntities = (text) =>
-  text.replace(/&(?:#(\d+)|#x([\da-f]+)|(amp|lt|gt|quot|apos));/gi, (ref, dec, hex, name) => {
-    if (name) {
-      return HTML_ENTITY_MAP[name.toLowerCase()];
-    }
-
-    const codePoint = dec ? Number(dec) : Number.parseInt(hex, 16);
-
-    return codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : ref;
-  });
-
-/**
  * @typedef {object} ListItemState
  * @property {boolean} exists Whether the item exists.
  * @property {string | undefined} id ID given to the item once it’s added, moved or removed: its
@@ -163,7 +141,7 @@ const decodeHTMLEntities = (text) =>
  */
 export const getListItemStates = (content, keyPath) =>
   getListItemKeyPaths(keyPath).map(({ itemKeyPath }) => ({
-    exists: keyPath in content || itemKeyPath in content || hasChildKeyPaths(content, itemKeyPath),
+    exists: keyPath in content || hasKeyPath(content, itemKeyPath),
     id: content[`${itemKeyPath}.__sc_item_id`],
     originalKeyPath: content[`${itemKeyPath}.__sc_item_original_key_path`],
   }));
@@ -285,6 +263,8 @@ export const getCopyingFieldMap = ({ draft, options }) => {
           // isn’t written in a locale where the editor hides it, even if the List or Object field
           // it belongs to is translatable
           !isFieldTranslatable(owner?.field.i18n) ||
+          // The user can’t see a field in a hidden field group, so wouldn’t know it has changed
+          isInHiddenFieldGroup(getField({ ...getFieldArgs, keyPath: getTopLevelKey(_keyPath) })) ||
           typeof value !== 'string' ||
           !value ||
           ![...TEXT_FIELD_TYPES, 'list'].includes(fieldType) ||

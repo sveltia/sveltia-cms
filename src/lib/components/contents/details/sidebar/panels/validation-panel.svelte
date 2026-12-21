@@ -101,8 +101,8 @@
   {/snippet}
   {#if hasResults}
     {#each Object.keys(validationMessages) as locale (locale)}
-      {@const label = getLocaleLabel(locale)}
-      {@const { slugValidity, pathMessages, invalidFields } = listErrors(locale)}
+      {const label = $derived(getLocaleLabel(locale))}
+      {const { slugValidity, pathMessages, invalidFields } = $derived(listErrors(locale))}
       <section class="locale" role="group">
         {#if label}
           <h4>{label}</h4>
@@ -170,7 +170,7 @@
     padding: 4px;
 
     &:not(:first-child) {
-      border-top: 2px solid var(--sui-secondary-background-color);
+      border-top: 2px solid var(--sui-color-background-secondary);
     }
 
     h4,
@@ -181,8 +181,8 @@
 
     .summary {
       display: block;
-      color: var(--sui-secondary-foreground-color);
-      font-size: var(--sui-font-size-small);
+      color: var(--sui-color-text-secondary);
+      font-size: var(--sui-font-size-sm);
       font-weight: var(--sui-heading-font-weight);
     }
 

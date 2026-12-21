@@ -43,6 +43,39 @@ export const isSecureURL = (
 };
 
 /**
+ * Error thrown when a request got no answer: the user is offline, or the server couldn’t be
+ * reached. The browser also reports a response without CORS headers this way, e.g. a gateway’s
+ * error page, so it doesn’t mean the request hasn’t taken effect.
+ */
+export class NetworkError extends Error {}
+
+/**
+ * Check if an error was caused by a {@link NetworkError}, directly or through the errors wrapping
+ * it.
+ * @param {any} ex Error.
+ * @returns {boolean} Result.
+ */
+export const isNetworkError = (ex) =>
+  ex instanceof NetworkError || (isObject(ex?.cause) && isNetworkError(ex.cause));
+
+/**
+ * Send a request with `fetch()`, taking the same arguments, and throw a {@link NetworkError} if it
+ * gets no answer. A request the app has aborted is left as it is.
+ * @param {Parameters<typeof fetch>} args Resource and request options.
+ * @returns {Promise<Response>} Response.
+ * @throws {Error} When the request fails.
+ */
+export const fetchWithNetworkError = async (...args) => {
+  try {
+    return await fetch(...args);
+  } catch (/** @type {any} */ ex) {
+    throw ex?.name === 'AbortError'
+      ? ex
+      : new NetworkError('Failed to send the request', { cause: ex });
+  }
+};
+
+/**
  * Check if a request can be sent again after a transient error without side effects: a `GET` or
  * `HEAD` request, or a GraphQL query, which is sent with `POST` but only reads data. Any other
  * request, including a GraphQL mutation, may have taken effect behind a gateway that still answered
@@ -223,7 +256,8 @@ export const getErrorMessage = (result) => {
  * repeat of a request that has already taken effect, like a commit guarded by the expected head.
  * @returns {Promise<object | string | Blob | Response>} Response data or `Response` itself,
  * depending on the `responseType` option.
- * @throws {Error} When there was an error in the request or response.
+ * @throws {Error} When there was an error in the request or response. It’s a {@link NetworkError}
+ * if the request got no answer.
  */
 export const sendRequest = async (
   url,
@@ -235,8 +269,6 @@ export const sendRequest = async (
     retryable = isRetryableRequest(init),
   } = {},
 ) => {
-  /** @type {Response} */
-  let response;
   const headers = new Headers(init.headers);
 
   init.cache = 'no-cache';
@@ -256,12 +288,7 @@ export const sendRequest = async (
     init.body = JSON.stringify(init.body);
   }
 
-  try {
-    response = await fetch(url, init);
-  } catch (ex) {
-    throw new Error('Failed to send the request', { cause: ex });
-  }
-
+  const response = await fetchWithNetworkError(url, init);
   const { ok, status } = response;
 
   /**

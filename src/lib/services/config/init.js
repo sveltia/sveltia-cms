@@ -4,11 +4,13 @@ import { getHash } from '@sveltia/utils/crypto';
 import { isObject } from '@sveltia/utils/object';
 import { isURL } from '@sveltia/utils/string';
 
+import { offline } from '$lib/services/app/connectivity';
 import { allAssetFolders } from '$lib/services/assets/folders';
 import { loadTransliterator } from '$lib/services/common/slug/transliterate';
 import {
   cmsConfig,
   cmsConfigErrors,
+  cmsConfigUnreachable,
   cmsConfigVersion,
   collectors,
   rawCmsConfig,
@@ -28,6 +30,7 @@ import { loadDayjsLocales } from '$lib/services/contents/fields/date-time/locale
 import { optionCacheMap } from '$lib/services/contents/fields/relation/helpers';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { stripLeadingDotSlash } from '$lib/services/utils/file';
+import { isNetworkError } from '$lib/services/utils/networking';
 
 /**
  * @import { InternalCmsConfig } from '$lib/types/private';
@@ -262,6 +265,13 @@ const applyPublicRawConfig = (rawConfig) =>
   applyRawConfig(rawConfig, { partial: typeof rawConfig?.backend?.private_config === 'string' });
 
 /**
+ * Configuration specified with manual initialization, if any, kept to load the configuration again
+ * with {@link retryCmsConfig}.
+ * @type {CmsConfig | undefined}
+ */
+let manualCmsConfig = undefined;
+
+/**
  * Initialize the CMS configuration state by loading the YAML file and optionally merge the object
  * with one specified with `CMS.init()`. If the configuration points to a private configuration
  * file, only the options needed to sign in are checked: the file is read and merged once the user
@@ -271,6 +281,8 @@ const applyPublicRawConfig = (rawConfig) =>
 export const initCmsConfig = async (manualConfig) => {
   cmsConfig.current = undefined;
   cmsConfigErrors.current = [];
+  cmsConfigUnreachable.current = false;
+  manualCmsConfig = manualConfig;
   publicRawConfig = undefined;
   resetCollectors();
   resetConfigSource({ manual: !!manualConfig });
@@ -325,6 +337,20 @@ export const initCmsConfig = async (manualConfig) => {
       await applyPublicRawConfig(/** @type {Record<string, any>} */ (servedConfig));
     }
   } catch (/** @type {any} */ ex) {
-    cmsConfigErrors.current = getConfigErrors(ex);
+    // While the user is online, a file that can’t be requested is more likely a mistake in the
+    // setup, e.g. a file on another origin served without CORS headers, so it’s an error as usual
+    if (offline.current && isNetworkError(ex)) {
+      // eslint-disable-next-line no-console
+      console.error(ex, ex.cause);
+      cmsConfigUnreachable.current = true;
+    } else {
+      cmsConfigErrors.current = getConfigErrors(ex);
+    }
   }
 };
+
+/**
+ * Load the CMS configuration again, after it couldn’t be loaded because the user was offline.
+ * @returns {Promise<void>}
+ */
+export const retryCmsConfig = () => initCmsConfig(manualCmsConfig);

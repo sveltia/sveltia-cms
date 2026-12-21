@@ -12,7 +12,6 @@
   import { flip } from 'svelte/animate';
 
   import SelectAssetsDialog from '$lib/components/assets/browser/select-assets-dialog.svelte';
-  import ConflictResolutionDialog from '$lib/components/assets/shared/conflict-resolution-dialog.svelte';
   import DropZone from '$lib/components/assets/shared/drop-zone.svelte';
   import FileEditorItem from '$lib/components/contents/details/fields/file/file-editor-item.svelte';
   import SelectionFeedbackDialogs from '$lib/components/contents/details/fields/file/selection-feedback-dialogs.svelte';
@@ -28,7 +27,6 @@
     isInEditorComponent,
   } from '$lib/services/contents/editor/field-context';
   import { trackPendingWhile } from '$lib/services/contents/editor/pending.svelte';
-  import { fillAltText, getAltTextField } from '$lib/services/contents/fields/file/alt';
   import { checkDuplicates } from '$lib/services/contents/fields/file/duplicates.svelte';
   import { createFolderAssetListing } from '$lib/services/contents/fields/file/listing.svelte';
   import {
@@ -37,6 +35,8 @@
     processResources,
     resolveSelectionResult,
   } from '$lib/services/contents/fields/file/resources';
+  import { applySelection, prepareSelection } from '$lib/services/contents/fields/file/selection';
+  import { markListItem } from '$lib/services/contents/fields/list/marker';
   import { getAcceptedFileTypes } from '$lib/services/integrations/media-libraries/default';
   import { isMultiple } from '$lib/services/integrations/media-libraries/multiple';
   import { getPreferredLibraryNames } from '$lib/services/integrations/media-libraries/options';
@@ -45,7 +45,11 @@
 
   /**
    * @import { FieldEditorProps, SelectedResource } from '$lib/types/private';
-   * @import { FileField, MediaField } from '$lib/types/public';
+   * @import { FileField, ImageField, MediaField } from '$lib/types/public';
+   * @import { Snippet } from 'svelte';
+   * @import { ProcessResourceResult } from '$lib/services/contents/fields/file/process';
+   * @import { ImageTarget } from '$lib/services/contents/fields/image/target';
+   * @import { ListItemMarker } from '$lib/services/contents/fields/list/marker';
    * @import { FolderAssetListingOptions } from '$lib/services/contents/fields/file/listing.svelte';
    */
 
@@ -53,6 +57,22 @@
    * @typedef {object} Props
    * @property {MediaField} fieldConfig Field configuration.
    * @property {string | string[] | undefined} currentValue Field value.
+   * @property {() => void} [onRemove] Function called when a single file is removed, in place of
+   * clearing the value, e.g. to remove the other properties of an image along with it.
+   * @property {Snippet} [items] Items to show in place of the files of a multiple-file field, whose
+   * owner renders them along with their other properties. Along with {@link onFilesAdd}.
+   * @property {(args: {
+   * target: ImageTarget,
+   * locate: ListItemMarker['locate'],
+   * selectedResources: SelectedResource[],
+   * resources: ProcessResourceResult[],
+   * }) => Promise<string | undefined>} [onFilesAdd] Function to add the selected files once they’ve
+   * been processed, in place of adding them to the value. It returns the photo credits still to be
+   * shown, or `undefined` if the files couldn’t be added as the field is gone.
+   * @property {boolean} [itemsCollapsed] Whether the {@link items} are collapsed, which hides the
+   * upload button as well.
+   * @property {boolean} [dropDisabled] Whether to take no dropped files for now, e.g. while one of
+   * the {@link items} is being dragged.
    */
 
   const entryDraft = getEntryDraftContext();
@@ -76,6 +96,11 @@
     required = true,
     readonly = false,
     invalid = false,
+    onRemove = undefined,
+    items = undefined,
+    onFilesAdd = undefined,
+    itemsCollapsed = false,
+    dropDisabled = false,
   } = $props();
 
   let showSelectAssetsDialog = $state(false);
@@ -83,7 +108,9 @@
   let replaceIndex = $state(-1);
   /** @type {DropZone | undefined} */
   let dropZone = $state();
-  let processing = $state(false);
+  /** Number of selections being processed, as files can be dropped while others are processed. */
+  let processingCount = $state(0);
+  const processing = $derived(processingCount > 0);
   /** @type {ReturnType<typeof SelectionFeedbackDialogs> | undefined} */
   let selectionFeedback = $state();
   /** @type {File[]} */
@@ -211,7 +238,12 @@
    * focused Remove button is gone along with the file.
    */
   const removeSingleFile = async () => {
-    resetSelection();
+    if (onRemove) {
+      onRemove();
+    } else {
+      resetSelection();
+    }
+
     await tick();
     uploadButton?.focus();
   };
@@ -231,13 +263,24 @@
 
     // The editor is reused when the pane switches to another locale, so the value has to be written
     // to the locale the files were picked in, not the one shown once they have been processed
-    const _locale = locale;
-    const _keyPath = keyPath;
+    const originalTarget = {
+      draft,
+      locale,
+      valueStoreKey,
+      keyPath,
+      typedKeyPath,
+      componentName,
+      fieldConfig: /** @type {ImageField} */ (fieldConfig),
+    };
+
     // Save the current value so it can be restored if all resources fail validation
     const previousValue = multiple ? undefined : currentValue;
 
     resetSelection();
-    processing = true;
+    processingCount += 1;
+
+    // The list the field is in, if any, can be edited while the files are processed
+    const marker = markListItem(() => draft[valueStoreKey][originalTarget.locale], keyPath);
 
     // The field must not stay in the processing state if something goes wrong along the way
     try {
@@ -247,60 +290,75 @@
         folder: targetFolder,
         libraryConfig,
         accept: acceptedTypes,
-        locale: _locale,
+        locale: originalTarget.locale,
       });
 
-      // Another entry may have been opened while the files were being processed, e.g. a large
-      // HEIC photo being converted. The value would then be written to that entry’s draft, as
-      // `<FieldEditor>` writes a single value to the current draft
-      if (entryDraft.current !== draft) {
-        return;
-      }
-
-      const { values, value, credit, alt, rejected } = resolveSelectionResult({
+      const result = resolveSelectionResult({
         resources,
         multiple,
         previousValue,
         inEditorComponent,
       });
 
-      if (multiple) {
-        addMultiValueItems({
-          draft,
-          locale: _locale,
-          valueStoreKey,
-          keyPath: _keyPath,
-          newValues: values,
-          replaceIndex: replaceMode ? replaceIndex : undefined,
-          max,
+      if (onFilesAdd) {
+        const credit = await onFilesAdd({
+          target: originalTarget,
+          locate: marker.locate,
+          selectedResources,
+          resources,
         });
-      } else if (locale === _locale) {
-        currentValue = value;
-      } else {
-        // `<FieldEditor>` would write the bound value to the locale now shown, so write it to the
-        // draft directly
-        draft[valueStoreKey][_locale][_keyPath] = value;
+
+        if (credit !== undefined) {
+          selectionFeedback?.report({ rejected: result.rejected, credit });
+        }
+
+        return;
       }
 
-      // An existing asset may come with its alternative text, which goes to an empty Alt field next
-      // to this one
-      const altField = alt
-        ? getAltTextField({
+      const selection = await prepareSelection({
+        target: originalTarget,
+        locate: marker.locate,
+        selectedResources,
+        resources,
+        result,
+        previousValue,
+      });
+
+      // Another entry may have been opened while the files were being processed, e.g. a large
+      // HEIC photo being converted, or the image loaded for its properties. The value would then
+      // be written to that entry’s draft, as `<FieldEditor>` writes a single value to the current
+      // draft. The list item the field was in may also be gone
+      if (entryDraft.current !== draft || !selection) {
+        return;
+      }
+
+      const { target } = selection;
+
+      const credit = applySelection(selection, () => {
+        if (multiple) {
+          addMultiValueItems({
             draft,
-            locale: _locale,
+            locale: target.locale,
             valueStoreKey,
-            componentName,
-            keyPath: _keyPath,
-          })
-        : undefined;
+            keyPath: target.keyPath,
+            newValues: result.values,
+            replaceIndex: replaceMode ? replaceIndex : undefined,
+            max,
+          });
+        } else if (locale === target.locale && keyPath === target.keyPath) {
+          currentValue = result.value;
+        } else {
+          // `<FieldEditor>` would write the bound value to the locale now shown, or where the list
+          // item was when this editor was replaced along with the item being moved, so write it to
+          // the draft directly
+          draft[valueStoreKey][target.locale][target.keyPath] = result.value;
+        }
+      });
 
-      if (alt && altField) {
-        fillAltText({ draft, locale: _locale, target: altField, alt });
-      }
-
-      selectionFeedback?.report({ rejected, credit });
+      selectionFeedback?.report({ rejected: result.rejected, credit });
     } finally {
-      processing = false;
+      marker.remove();
+      processingCount -= 1;
     }
   };
 
@@ -448,7 +506,14 @@
 {/snippet}
 
 {#snippet content()}
-  {#if !!currentValue?.length && !processing}
+  {#if items}
+    {@render items()}
+    {#if !isFull && !itemsCollapsed}
+      <div role="none" class="add-area">
+        {@render uploadButtonSnippet()}
+      </div>
+    {/if}
+  {:else if !!currentValue?.length && !processing}
     {#if multiple}
       {#if Array.isArray(currentValue)}
         <div role="none" class="item-list" bind:this={itemList} {...sorter.listProps}>
@@ -508,11 +573,19 @@
     Dropped files are not filtered by `accept` here, just like the files chosen in the file picker:
     `processResources()` checks the format once the files have been processed, which is the only
     point a transformation could have changed it. The attribute still narrows the file picker.
+    A single-file field takes no other file while one is processed, like the upload button: its
+    value is cleared meanwhile, so there would be nothing to go back to if the other file can’t be
+    used.
   -->
   <DropZone
     bind:this={dropZone}
     {multiple}
-    disabled={readonly || sorter.dragIndex !== undefined || isFull}
+    disabled={readonly ||
+      sorter.dragIndex !== undefined ||
+      dropDisabled ||
+      itemsCollapsed ||
+      isFull ||
+      (processing && !multiple)}
     accept={acceptedTypes}
     filterDroppedFiles={false}
     {onDrop}
@@ -539,8 +612,6 @@
   onSelect={onResourcesSelect}
 />
 
-<ConflictResolutionDialog />
-
 <SelectionFeedbackDialogs
   bind:this={selectionFeedback}
   {maxSize}
@@ -552,6 +623,10 @@
 />
 
 <style>
+  .add-area {
+    margin-block-start: 16px;
+  }
+
   .item-list {
     display: flex;
     flex-direction: column;

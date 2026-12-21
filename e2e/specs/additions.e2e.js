@@ -20,11 +20,14 @@ test.use({ signedIn: false, config: ADDITIONS_CONFIG });
 
 /**
  * Requests made once signed in, at about the same time, so in no set order: the shared
- * credentials, the socket ticket and, once the socket is open, the comment counts.
+ * credentials, the schedules, the socket ticket and, once the socket is open, the comment counts
+ * and the schedules again, for what has changed meanwhile.
  */
 const SIGNED_IN_REQUESTS = [
   'GET /v1/comments/counts',
   'GET /v1/credentials',
+  'GET /v1/schedules',
+  'GET /v1/schedules',
   'POST /v1/socket/ticket',
 ];
 
@@ -62,9 +65,9 @@ test('signs in with a username and password instead of GitHub', async ({ cms, pa
 
   // The repository was read with the token the service handed out, without asking GitHub who the
   // user is or whether they can write: an installation token can’t tell. Then the shared
-  // credentials are loaded and the entry locks shared, and once their socket is open, the comment
-  // counts loaded
-  await expect.poll(() => additions.requests).toHaveLength(6);
+  // credentials and the schedules are loaded and the entry locks shared, and once their socket is
+  // open, the comment counts and the schedules loaded
+  await expect.poll(() => additions.requests).toHaveLength(3 + SIGNED_IN_REQUESTS.length);
   // The sign-in page asks which sign-in methods there are, which also gives the site ID the
   // password is derived with, so signing in doesn’t ask again
   expect(additions.requests.slice(0, 3)).toEqual([
@@ -397,15 +400,14 @@ test('signs in again on its own with the stored session', async ({ cms, page }) 
   await cms.open();
   await signIn(page, 'editor', 'editor password');
   await expect(page.getByRole('row', { name: /First Post/ })).toBeVisible();
-  // Wait for the comment counts, loaded once the socket is open, so they aren’t counted after the
-  // reload
-  await expect.poll(() => additions.requests).toContain('GET /v1/comments/counts');
+  // Wait for what’s loaded once the socket is open, so it isn’t counted after the reload
+  await expect.poll(() => additions.requests).toHaveLength(3 + SIGNED_IN_REQUESTS.length);
 
   additions.requests = [];
   await page.reload();
 
   await expect(page.getByRole('row', { name: /First Post/ })).toBeVisible();
-  await expect.poll(() => additions.requests).toHaveLength(5);
+  await expect.poll(() => additions.requests).toHaveLength(2 + SIGNED_IN_REQUESTS.length);
   expect(additions.requests.slice(0, 2)).toEqual(['GET /version', 'GET /v1/auth/session']);
   expect(additions.requests.slice(2).toSorted()).toEqual(SIGNED_IN_REQUESTS);
 });
@@ -676,7 +678,7 @@ test.describe('shared credentials', () => {
 
     const settings = page.getByRole('dialog', { name: 'Settings' });
 
-    await settings.getByRole('tab', { name: 'Media' }).click();
+    await settings.getByRole('tab', { name: 'Assets' }).click();
     await expect(settings.getByRole('textbox', { name: /Amazon S3. API Key/ })).toHaveAttribute(
       'placeholder',
       'Provided by your administrator',

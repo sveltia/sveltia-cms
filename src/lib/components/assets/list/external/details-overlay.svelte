@@ -7,13 +7,13 @@
   import { _ } from '@sveltia/i18n';
   import { EmptyState } from '@sveltia/ui';
 
-  import AssetPreviewContent from '$lib/components/assets/list/asset-preview-content.svelte';
   import DeleteAssetsButton from '$lib/components/assets/list/delete-assets-button.svelte';
   import DetailsOverlay from '$lib/components/assets/list/details-overlay.svelte';
   import DownloadAssetsButton from '$lib/components/assets/list/download-assets-button.svelte';
   import CopyAssetsButton from '$lib/components/assets/list/external/copy-assets-button.svelte';
   import EditOptionsButton from '$lib/components/assets/list/external/edit-options-button.svelte';
   import InfoPanel from '$lib/components/assets/list/external/info-panel.svelte';
+  import AssetPreviewContent from '$lib/components/assets/shared/asset-preview-content.svelte';
   import NotFound from '$lib/components/global/not-found.svelte';
   import { goBack, goto } from '$lib/services/app/navigation';
   import {

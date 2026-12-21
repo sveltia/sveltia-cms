@@ -59,7 +59,7 @@
   {/if}
   <p role="alert">
     {#if isStockAssets}
-      {@html getServiceDescription('prefs.media.stock_photos.description', {
+      {@html getServiceDescription('prefs.assets.stock_photos.description', {
         service: serviceLabel,
         developerURL,
         apiKeyURL,
@@ -86,7 +86,7 @@
         flex
         monospace
         spellcheck="false"
-        ariaLabel={_('prefs.media.stock_photos.field_label', {
+        ariaLabel={_('prefs.assets.stock_photos.field_label', {
           values: { service: serviceLabel },
         })}
         oninput={(event) => {
@@ -146,7 +146,7 @@
     margin: 0 0 8px;
 
     &.error {
-      color: var(--sui-error-foreground-color);
+      color: var(--sui-color-error-text);
     }
   }
 

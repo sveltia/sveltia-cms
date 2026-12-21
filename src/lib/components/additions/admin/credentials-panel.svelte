@@ -156,7 +156,7 @@
   }
 
   h3 {
-    font-size: var(--sui-font-size-large);
+    font-size: var(--sui-font-size-lg);
   }
 
   .services {

@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser';
 
 import { editors } from '$lib/components/contents/details/fields';
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
+import { expandSeoField } from '$lib/services/config/seo-fields';
 import { initTestConfig } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 
@@ -687,6 +688,45 @@ describe('FieldEditor', () => {
     await input.fill('Konnichiwa');
     await expect.poll(() => draft.currentValues.ja.title).toBe('Konnichiwa');
     await expect.element(input).not.toHaveAttribute('placeholder');
+  });
+
+  test('shows and measures what the site falls back to in an empty SEO property', async () => {
+    const [fieldConfig] = expandSeoField({ name: 'seo', widget: 'seo' }).fields;
+
+    const { container, draft } = await renderEditor({
+      // The field is rendered on its own, so the entry’s title has to have another name
+      fieldConfig: /** @type {any} */ ({ ...fieldConfig, fallback: 'heading' }),
+      values: { heading: 'a'.repeat(55) },
+    });
+
+    const input = page.getByRole('textbox');
+
+    await expect.element(input).toHaveAttribute('placeholder', 'a'.repeat(55));
+    expect(container).toMatchTextContent(/Good length/);
+
+    await input.fill('Hello');
+    await expect.poll(() => draft.currentValues.en.title).toBe('Hello');
+    await expect.element(input).not.toHaveAttribute('placeholder');
+    await expect.element(container).toMatchTextContent(/Too short/);
+  });
+
+  test('shows a button to generate an SEO property with the `use_ai` option', async () => {
+    const [titleField, descriptionField] = expandSeoField({
+      name: 'seo',
+      widget: 'seo',
+      fields: [{ name: 'title', use_ai: true }, 'description'],
+    }).fields;
+
+    await renderEditor({ fieldConfig: titleField });
+    await expect
+      .element(page.getByRole('button', { name: 'Generate \u2068Title\u2069 with AI' }))
+      .toBeDisabled();
+
+    await renderEditor({ fieldConfig: descriptionField });
+    expect(page.getByRole('button', { name: /Generate/ }).elements()).toHaveLength(1);
+
+    await renderEditor({ fieldConfig: { ...titleField, readonly: true } });
+    expect(page.getByRole('button', { name: /Generate/ }).elements()).toHaveLength(1);
   });
 
   test('shows the default locale’s value in an empty Text or Number field', async () => {

@@ -79,10 +79,12 @@
     <!-- Need an inner to style elements inside the <dialog> -->
     <div role="none" class="inner">
       {#each listedLocales as locale (locale)}
-        {@const label = hasMultipleLocales ? (getLocaleLabel(locale) ?? locale) : _('edit')}
-        {@const disabled = !entryDraft.current?.currentLocales[locale]}
+        {const label = $derived(
+          hasMultipleLocales ? (getLocaleLabel(locale) ?? locale) : _('edit'),
+        )}
+        {const disabled = $derived(!entryDraft.current?.currentLocales[locale])}
         <!-- A locale without content, e.g. a disabled one, is left out of the validation -->
-        {@const hasError = hasInvalidFields(validities[locale])}
+        {const hasError = $derived(hasInvalidFields(validities[locale]))}
         <OptionComponent
           {variant}
           {size}
@@ -152,11 +154,11 @@
         @media (width < 1024px) {
           min-width: 128px;
           --sui-textbox-height: 32px;
-          --sui-button-medium-height: 32px;
+          --sui-button-md-height: 32px;
         }
 
         &.error [role='combobox'] {
-          border-color: var(--sui-error-border-color);
+          border-color: var(--sui-color-error-border);
         }
       }
     }
@@ -167,7 +169,7 @@
 
     :global {
       :is(.error, .error button[data-mode='edit']) {
-        color: var(--sui-error-foreground-color) !important;
+        color: var(--sui-color-error-text) !important;
       }
     }
   }

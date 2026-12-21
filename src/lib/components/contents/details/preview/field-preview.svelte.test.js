@@ -143,7 +143,7 @@ describe('FieldPreview', () => {
     });
 
     container.classList.add('entry-preview');
-    container.style.setProperty('--sui-hover-background-color', 'black');
+    container.style.setProperty('--sui-color-background-hover', 'black');
     container.style.setProperty('--entry-preview-padding-inline', '16px');
 
     const outer = page.elementLocator(

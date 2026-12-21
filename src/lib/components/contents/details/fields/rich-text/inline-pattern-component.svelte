@@ -1,10 +1,12 @@
 <script>
   import { onMount } from 'svelte';
+  import { on } from 'svelte/events';
 
   import {
     getInlinePreview,
     renderInlinePreview,
   } from '$lib/services/contents/fields/rich-text/components/inline-preview';
+  import { handleComponentPlaceholderKeyDown } from '$lib/services/contents/fields/rich-text/components/keyboard';
   import { followReadonly } from '$lib/services/contents/fields/rich-text/components/utils';
 
   /**
@@ -101,6 +103,25 @@
     }
   };
 
+  /**
+   * Handle a key pressed on the component. The listener is added with `on()` rather than as an
+   * `onkeydown` attribute, which Svelte delegates to the root, so the rich text editor would act on
+   * the key first.
+   * @param {KeyboardEvent} event `keydown` event.
+   */
+  const handleKeyDown = (event) => {
+    handleComponentPlaceholderKeyDown(event, {
+      readonly,
+      onOpen: edit,
+      /**
+       * Remove the component.
+       * @returns {void}
+       */
+      onRemove: () => onChange(new CustomEvent('remove')),
+      removeKeys: ['Backspace', 'Delete'],
+    });
+  };
+
   onMount(() =>
     followReadonly(wrapper, (value) => {
       readonly = value;
@@ -116,8 +137,7 @@ takes its name from it and the label as its description, while a group keeps it 
 <span
   bind:this={wrapper}
   role={onEdit ? 'button' : 'group'}
-  class="component inline-pattern"
-  class:editable={!!onEdit && !readonly}
+  class={['component inline-pattern', { editable: !!onEdit && !readonly }]}
   contenteditable="false"
   tabindex="0"
   aria-label={onEdit ? undefined : label}
@@ -128,22 +148,7 @@ takes its name from it and the label as its description, while a group keeps it 
     event.preventDefault();
     edit();
   }}
-  onkeydown={(event) => {
-    // Activate the button with the Enter or Space key, like a native one. The Space key would
-    // otherwise reach the rich text editor
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      edit();
-    }
-
-    if (event.key === 'Backspace' || event.key === 'Delete') {
-      event.preventDefault();
-
-      if (!readonly) {
-        onChange(new CustomEvent('remove'));
-      }
-    }
-  }}
+  {@attach (element) => on(element, 'keydown', handleKeyDown)}
 >
   <span role="none" class="preview" {@attach (element) => renderInlinePreview(element, preview)}
   ></span>
@@ -154,7 +159,7 @@ takes its name from it and the label as its description, while a group keeps it 
     display: inline-flex;
     align-items: baseline;
     vertical-align: baseline;
-    border-radius: var(--sui-control-medium-border-radius);
+    border-radius: var(--sui-control-md-border-radius);
     padding-inline: 2px;
     cursor: default;
     -webkit-user-select: none;
@@ -164,12 +169,12 @@ takes its name from it and the label as its description, while a group keeps it 
       cursor: pointer;
 
       &:hover {
-        background-color: var(--sui-hover-background-color);
+        background-color: var(--sui-color-background-hover);
       }
     }
 
     &:focus {
-      outline: 2px solid var(--sui-primary-accent-color-translucent);
+      outline: 2px solid var(--sui-focus-ring-color);
       outline-offset: 1px;
     }
   }
