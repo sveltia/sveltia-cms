@@ -23,9 +23,13 @@ reorder: Anordnen
 # Dialog and form actions: confirmation and cancellation
 cancel: Abbrechen
 done: Fertig
+close: Schließen
 save: Speichern
 # Progress indicator shown on the save button while a save operation is in progress
 saving: Wird gespeichert…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: Entwurf speichern
 
 # Publishing actions: used when committing changes to the repository
 publish: Veröffentlichen
@@ -52,6 +56,17 @@ collapse_all: Alle zuklappen
 insert: Einfügen
 restore: Wiederherstellen
 discard: Verwerfen
+
+# Rich text editor equation dialog
+insert_equation: Formel einfügen
+edit_equation: Formel bearbeiten
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: Darstellung
+equation_inline: Im Text
+equation_block: Als Block
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: 'Dies kann nicht zwischen Dollarzeichen geschrieben werden. Prüfen Sie, ob darin ein `$` vorkommt, das als `\\$` geschrieben werden muss.'
 
 # ==============================================================================
 # Common UI Elements
@@ -1199,6 +1214,16 @@ back_to_parent_folder: Zurück zum übergeordneten Ordner
 
 # Search page: headings and aria-labels
 search_results: Suchergebnisse
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: Suchen in
+# Dropdown option to search every collection
+all_contents: Alle Inhalte
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: Alle Inhalte durchsuchen
+search_all_assets: Alle Medien durchsuchen
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: Gesucht wird in {$target}.
 # {$terms} is the current search query text
 search_results_for_x: Suchergebnisse für „{$terms}“
 
@@ -2010,6 +2035,7 @@ editor_options: Editor-Optionen
 # Preview controls
 show_second_pane: Zweiten Bereich anzeigen
 show_preview: Vorschau anzeigen
+preview_file: Vorschau von {$name}
 
 # Editor settings
 sync_scrolling: Synchron scrollen
@@ -2306,8 +2332,6 @@ entry_sidebar:
     title: Verlauf
     fetch_failed: Der Verlauf konnte nicht geladen werden.
     no_history: Kein Verlauf vorhanden.
-    # Button next to a commit that opens it on the Git hosting service
-    view_commit: Commit anzeigen
 
   # Revisions dialog: compares the revisions of an entry and restores one
   revisions:
@@ -2413,7 +2437,7 @@ entry_sidebar:
         not_editable: Dieses Feld kann hier nicht geändert werden.
         invalid_value: Der vorgeschlagene Wert passt nicht zu diesem Feld.
         list_changed: Das Listenelement, in dem sich dieses Feld befand, wurde verschoben oder entfernt.
-        partial: Dieser Wert ist zu lang, als dass das KI-Modell ihn vollständig gesehen hätte. Beim Anwenden der Änderung ginge der Rest verloren.
+        partial: Dieser Wert ist so lang, dass das KI-Modell ihn nicht vollständig gesehen hat. Beim Anwenden der Änderung ginge der Rest verloren.
     # Description with embedded links
     # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
     description: Registrieren Sie sich bei <a {$homeHref}>{$service}</a> und geben Sie hier <a {$apiKeyHref}>Ihren API-Schlüssel</a> ein, um mit dem KI-Modell über Ihre Einträge zu chatten.
@@ -2540,6 +2564,22 @@ location: Ort
 # Map aria-label showing GPS coordinates
 # {$latitude} and {$longitude} are the formatted coordinate values displayed on the map
 map_lat_lng: Karte mit Breitengrad {$latitude}, Längengrad {$longitude}
+
+# Text, tags and focal points an AI model generates from an image
+image_analysis:
+  # Title of the dialog asking for an API key and of the one reporting a problem
+  title: Mit KI erzeugen
+  # Button next to the label of a property
+  # {$property} is the label of the property, e.g. `Alternative Text`
+  generate: '{$property} mit KI erzeugen'
+  # Button filling in every property that’s still empty
+  generate_all: Alles mit KI erzeugen
+  failed: Das Bild konnte nicht analysiert werden.
+  image_unavailable: Das Bild konnte nicht geladen werden.
+
+# Text an AI model writes for the SEO field from the title and body of an entry
+seo_generation:
+  failed: Der Text konnte nicht erzeugt werden.
 
 # Metadata of an asset kept in a file of its own in the `.sveltia/media` folder, e.g. the credit of
 # a stock photo, shown and edited in the asset information panel
@@ -2819,6 +2859,8 @@ editor_components:
   title: Titel
   link: Link
   caption: Bildunterschrift
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: More-Tag
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -3349,6 +3391,14 @@ config:
     inline_component_multiline_pattern: Die Option `pattern` dieser Inline-Komponente hat das Flag `m` oder `s` oder erfasst Zeilenumbrüche, eine Inline-Komponente wird aber nur innerhalb eines Absatzes erkannt.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Das Element `{$name}` der Option `{$option}` wird ignoriert, da ein Feld mit `multiline: false` nur Inline-Inhalte aufnehmen kann.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: 'Das Element `{$name}` der Option `toolbar_menus` wird ignoriert, weil es nicht in einem Menü der Symbolleiste stehen kann.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: 'Das Element `{$name}` ist in der Option `toolbar_menus` mehrfach aufgeführt, daher wird nur das erste verwendet.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: 'Das Element `{$name}` der Option `toolbar_menus` wird nicht angezeigt, weil es nicht mit der Option `buttons` oder `editor_components` aktiviert ist.'
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: 'Das Element `math` der Option `toolbar_menus` wird nicht angezeigt, weil die Option `math` nicht aktiviert ist.'
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: Die Option `use_ai` ist für die Eigenschaft `{$name}` nicht verfügbar. Verwenden Sie sie mit `alt`, `description` oder `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3473,6 +3523,42 @@ config_editor:
   # {$type} is the field type, e.g. `string`
   field_type_docs: Dokumentation zum Feldtyp „{$type}“
   no_fields: Es gibt keine Felder.
+  # Field groups, shown as tabs in the entry editor
+  field_group: Feldgruppe
+  add_field_group: Feldgruppe hinzufügen
+  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  group_fields: Felder gruppieren
+  # Button submitting the dialog of the action above
+  group: Gruppieren
+  ungroup_fields: Gruppierung aufheben
+  ungroup_fields_confirm: Die Felder aus ihren Gruppen nehmen? Die Gruppen und ihre Optionen werden entfernt.
+  # {$name} is the field group label or name
+  delete_field_group_confirm: „{$name}“ mit den zugehörigen Feldern löschen? Darin eingegebene Werte bleiben in den Inhaltsdateien erhalten.
+  # Kind of an item standing for the fields defined together in the `fieldsets` option
+  fieldset: Fieldset
+  fieldset_description: Die Felder dieses Fieldsets werden im Tab „Fieldsets“ definiert. Änderungen daran gelten überall, wo das Fieldset eingebunden ist.
+  fieldset_missing: Dieses Fieldset ist nicht definiert.
+  edit_fieldset: Fieldset bearbeiten
+  # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
+  edit_in_field_list: Um dieses Element zu bearbeiten, wählen Sie es in der Liste der Felder aus.
+  # Fieldsets tab
+  fieldsets: Fieldsets
+  fieldsets_description: Ein Fieldset ist eine Zusammenstellung von Feldern, die in jede Sammlung oder Datei oder in ein Listen-, Objekt- oder SEO-Feld eingebunden werden kann.
+  no_fieldsets: Es gibt keine Fieldsets.
+  add_fieldset: Fieldset hinzufügen
+  rename_fieldset: Fieldset umbenennen
+  # {$name} is the fieldset name
+  delete_fieldset_confirm: „{$name}“ löschen?
+  delete_used_fieldset_confirm: „{$name}“ löschen? Seine Felder werden an die Stellen kopiert, an denen es eingebunden ist.
+  # Choice between a new field or variable type, and including a fieldset
+  add_kind: Was hinzugefügt werden soll
+  new_field: Neues Feld
+  new_type: Neuer variabler Typ
+  # Action to move existing fields to a new fieldset, which is included in their place
+  extract_fieldset: In Fieldset auslagern
+  extract: Auslagern
+  fields_to_extract: Auszulagernde Felder
+  fields_to_extract_error: Wählen Sie mindestens ein Feld aus.
   # {$name} is the collection or singleton name
   delete_confirm: „{$name}“ löschen? Die zugehörigen Inhaltsdateien bleiben im Repository erhalten.
   delete_divider_confirm: Diese Trennlinie löschen?
@@ -3654,6 +3740,11 @@ workflow:
       *   {{ {$count} davon wurden noch nicht veröffentlicht, daher werden die unveröffentlichten Änderungen verworfen. Bereits veröffentlichte Versionen bleiben veröffentlicht. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Soll dieser Eintrag wirklich veröffentlicht werden? Die Änderungen werden wirksam, sobald die Website neu erstellt wurde.
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'Diese Dateien werden zusammen mit dem Eintrag veröffentlicht:'
+  file_new: Neu
+  file_replaced: Ersetzt die veröffentlichte Datei
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: Eintrag wird veröffentlicht…
@@ -3672,6 +3763,10 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: Der Eintrag wurde geändert, seit Sie ihn geöffnet haben. Laden Sie die Seite neu, um vor dem Veröffentlichen die aktuelle Fassung zu prüfen.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: Dieser Eintrag kann hier nicht veröffentlicht werden, weil er ein SVG-Bild verwendet, das ein Skript enthalten kann. Verwenden Sie ein anderes Bildformat oder bitten Sie die Entwicklung, das Bild zu prüfen und SVG-Bilder im Feld zu erlauben.
   review_on_x: Auf {$service} prüfen
   from_fork: Aus einem Fork
   fork_entry_editable: Dieser Eintrag stammt aus einem Pull Request, den eine beitragende Person aus „{$fork}“ geöffnet hat. Ihre Änderungen werden in deren Branch gespeichert. Prüfen und mergen Sie den Pull Request beim Git-Dienst.
