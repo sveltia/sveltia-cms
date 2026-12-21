@@ -927,6 +927,9 @@ no_branches: ブランチが見つかりません。
 branch_not_available: ブランチ「{$branch}」は利用できないため、既定のブランチを使用します。
 # Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
 back_to_default_branch: 既定のブランチに戻る
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: 「{$branch}」ブランチで作業しています。
 
 # Help menu: button aria-labels and section headings
 show_help_menu: ヘルプメニューを表示
