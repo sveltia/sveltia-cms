@@ -1,7 +1,7 @@
 import { getPathInfo } from '@sveltia/utils/file';
 
 import { checkBodyField, isFormatMismatch } from '$lib/services/config/parser/collections/format';
-import { checkPreviewPath } from '$lib/services/config/parser/collections/preview';
+import { checkPathOptions } from '$lib/services/config/parser/collections/preview';
 import { checkSummaryTemplate } from '$lib/services/config/parser/collections/templates';
 import { parseFields } from '$lib/services/config/parser/fields';
 import { checkI18nOverrides } from '$lib/services/config/parser/i18n';
@@ -33,8 +33,11 @@ export const parseCollectionFile = (context, collectors) => {
   // @ts-ignore singleton files don’t have `format` property on their files
   const { file, format = collection.format, fields, i18n, summary } = collectionFile;
 
-  const { preview_path: previewPath, preview_path_date_field: previewPathDateField } =
-    collectionFile;
+  const {
+    preview_path: previewPath,
+    link_path: linkPath,
+    preview_path_date_field: previewPathDateField,
+  } = collectionFile;
 
   // A `file` left empty or missing has been reported against the JSON schema, so its path isn’t
   // checked
@@ -98,8 +101,9 @@ export const parseCollectionFile = (context, collectors) => {
 
   // A collection file’s own `preview_path` is used instead of the collection’s, not merged with
   // it, so the fields available to fill it in are the file’s own
-  checkPreviewPath({
-    pathTemplate: previewPath,
+  checkPathOptions({
+    previewPath,
+    linkPath,
     dateFieldName: previewPathDateField,
     fields: fields ?? [],
     context,

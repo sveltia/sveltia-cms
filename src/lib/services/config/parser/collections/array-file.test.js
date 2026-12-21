@@ -130,6 +130,7 @@ describe('checkArrayFileOptions', () => {
   test.each([
     ['preview_path', { preview_path: '/members/{{slug}}' }],
     ['preview_path', { preview_path: '/members/{{slug | upper}}' }],
+    ['link_path', { link_path: '/members/{{slug}}' }],
     ['thumbnail', { thumbnail: '/images/{{slug}}.webp' }],
     ['thumbnail', { thumbnail: ['photo', '/images/{{slug}}.webp'] }],
   ])('rejects the slug tag in the `%s` option', (prop, options) => {

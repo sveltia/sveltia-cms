@@ -129,7 +129,7 @@ const normalizeCollectionFileTemplates = (file) => {
     return;
   }
 
-  normalizeOptions(file, ['file', 'summary', 'preview_path', ...FOLDER_OPTIONS]);
+  normalizeOptions(file, ['file', 'summary', 'preview_path', 'link_path', ...FOLDER_OPTIONS]);
   normalizeI18nTemplates(file);
   normalizeFieldTemplates(file.fields);
 };
@@ -167,6 +167,7 @@ const normalizeCollectionTemplates = (collection) => {
     'path',
     'summary',
     'preview_path',
+    'link_path',
     'table_columns',
     'summary_fields',
     // A file path among key paths, e.g. `/images/{{slug}}.webp`

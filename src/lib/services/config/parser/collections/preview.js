@@ -15,10 +15,18 @@ import { addMessage } from '$lib/services/config/parser/utils/validator';
  * @param {string} args.pathTemplate The `preview_path` option value.
  * @param {string} [args.dateFieldName] The `preview_path_date_field` option value.
  * @param {Field[]} args.fields Fields the template can read a date from.
+ * @param {'preview_path' | 'link_path'} args.option Option the template is from.
  * @param {ConfigParserContext} args.context Context.
  * @param {ConfigParserCollectors} args.collectors Collectors.
  */
-const checkDateTimeTags = ({ pathTemplate, dateFieldName, fields, context, collectors }) => {
+const checkDateTimeTags = ({
+  pathTemplate,
+  dateFieldName,
+  fields,
+  option,
+  context,
+  collectors,
+}) => {
   if (!DATE_TIME_TEMPLATE_REGEX.test(pathTemplate)) {
     return;
   }
@@ -35,7 +43,7 @@ const checkDateTimeTags = ({ pathTemplate, dateFieldName, fields, context, colle
 
   addMessage({
     type: 'warning',
-    strKey: dateFieldName ? 'preview_path_date_field_not_found' : 'preview_path_no_date_field',
+    strKey: dateFieldName ? `${option}_date_field_not_found` : `${option}_no_date_field`,
     values: { name: dateFieldName },
     context,
     collectors,
@@ -51,28 +59,51 @@ const checkDateTimeTags = ({ pathTemplate, dateFieldName, fields, context, colle
  * @param {string} [args.pathTemplate] The `preview_path` option value.
  * @param {string} [args.dateFieldName] The `preview_path_date_field` option value.
  * @param {Field[]} args.fields Fields the template can read a value from.
+ * @param {'preview_path' | 'link_path'} [args.option] Option the template is from.
  * @param {ConfigParserContext} args.context Context.
  * @param {ConfigParserCollectors} args.collectors Collectors.
  */
-export const checkPreviewPath = ({ pathTemplate, dateFieldName, fields, context, collectors }) => {
+export const checkPreviewPath = ({
+  pathTemplate,
+  dateFieldName,
+  fields,
+  option = 'preview_path',
+  context,
+  collectors,
+}) => {
   if (!pathTemplate) {
     return;
   }
 
-  checkDateTimeTags({ pathTemplate, dateFieldName, fields, context, collectors });
+  checkDateTimeTags({ pathTemplate, dateFieldName, fields, option, context, collectors });
   // A tag that names no field can’t be filled in, and the preview link is dropped rather than
   // pointing at a URL built from a missing value, so the collection silently loses its link. Only
   // tags carrying the explicit `fields.` prefix are checked: a bare tag such as `{{title}}` may be
   // either a field or one of the special tags the replacer handles first, and telling the two apart
   // here would report the special ones as missing fields
   checkFieldReferences({
-    option: 'preview_path',
+    option,
     template: pathTemplate,
     prefixedOnly: true,
     type: 'warning',
-    strKey: 'preview_path_field_not_found',
+    strKey: `${option}_field_not_found`,
     fields,
     context,
     collectors,
   });
+};
+
+/**
+ * Validate the `preview_path` and `link_path` options, which are filled in the same way.
+ * @param {object} args Arguments.
+ * @param {string} [args.previewPath] The `preview_path` option value.
+ * @param {string} [args.linkPath] The `link_path` option value.
+ * @param {string} [args.dateFieldName] The `preview_path_date_field` option value.
+ * @param {Field[]} args.fields Fields the templates can read a value from.
+ * @param {ConfigParserContext} args.context Context.
+ * @param {ConfigParserCollectors} args.collectors Collectors.
+ */
+export const checkPathOptions = ({ previewPath, linkPath, ...args }) => {
+  checkPreviewPath({ ...args, pathTemplate: previewPath });
+  checkPreviewPath({ ...args, pathTemplate: linkPath, option: 'link_path' });
 };

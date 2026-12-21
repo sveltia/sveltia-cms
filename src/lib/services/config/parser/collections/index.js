@@ -9,7 +9,7 @@ import { checkBulkEditFields } from '$lib/services/config/parser/collections/bul
 import { checkCollectionFilter } from '$lib/services/config/parser/collections/filter';
 import { checkBodyField, isFormatMismatch } from '$lib/services/config/parser/collections/format';
 import { checkIdentifierField } from '$lib/services/config/parser/collections/identifier';
-import { checkPreviewPath } from '$lib/services/config/parser/collections/preview';
+import { checkPathOptions } from '$lib/services/config/parser/collections/preview';
 import { checkSlugOptions } from '$lib/services/config/parser/collections/slug';
 import {
   checkCollectionTemplates,
@@ -74,6 +74,7 @@ export const parseEntryCollection = (context, collectors) => {
     format,
     index_file,
     preview_path,
+    link_path,
     preview_path_date_field,
     reorder,
     bulk_edit: bulkEdit,
@@ -220,11 +221,13 @@ export const parseEntryCollection = (context, collectors) => {
   // edited in bulk, would silently be left out of the bulk editor
   checkBulkEditFields({ bulkEdit, fields, context, collectors });
 
-  // Validate the `preview_path` option against the fields that can fill in its date and time tags.
+  // Validate the `preview_path` and `link_path` options against the fields that can fill in their
+  // date and time tags.
   // An index file can define its own fields, and the preview path reads from those for that entry,
   // so a date field defined only there still counts
-  checkPreviewPath({
-    pathTemplate: preview_path,
+  checkPathOptions({
+    previewPath: preview_path,
+    linkPath: link_path,
     dateFieldName: preview_path_date_field,
     fields: [...(fields ?? []), ...(isObject(index_file) ? (index_file.fields ?? []) : [])],
     context,

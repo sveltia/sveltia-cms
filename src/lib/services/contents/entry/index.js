@@ -157,8 +157,10 @@ export const fillEntryPathTemplate = ({
  * taken from there unless the locale’s content has one.
  * @param {boolean} [args.isIndexFile] Whether the corresponding entry is the collection’s special
  * index file used specifically in Hugo.
+ * @param {'preview_path' | 'link_path'} [args.option] Option to read the template from. The
+ * `link_path` option is the one used to suggest links in a rich text editor.
  * @returns {string | undefined} Path on the live site, or `undefined` if it cannot be determined,
- * typically because the `preview_path` option is not defined.
+ * typically because the option is not defined.
  */
 export const getPreviewPath = ({
   collection,
@@ -169,12 +171,16 @@ export const getPreviewPath = ({
   content,
   defaultContent,
   isIndexFile = false,
+  option = 'preview_path',
 }) => {
+  const config = collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
+
   const {
-    preview_path: pathTemplate,
     preview_path_date_field: dateFieldName,
     _i18n: { defaultLocale, omitDefaultLocaleFromPreviewPath },
-  } = collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
+  } = config;
+
+  const pathTemplate = config[option];
 
   if (!entryFilePath || !content || !pathTemplate) {
     return undefined;

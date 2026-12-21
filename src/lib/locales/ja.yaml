@@ -3279,6 +3279,12 @@ config:
     preview_path_date_field_not_found: '`preview_path_date_field` オプションで `{$name}` という名前のフィールドが指定されていますが、その名前の DateTime フィールドが定義されていないため、プレビューリンクは表示されません。'
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: '`preview_path` オプションで `{$name}` が参照されていますが、そのフィールドはコレクションに定義されていないため、プレビューリンクは表示されません。'
+    # Don’t localize `link_path`
+    link_path_no_date_field: '`link_path` オプションで日時タグが使用されていますが、コレクションに参照可能な DateTime フィールドがないため、エントリーはリンク候補に表示されません。'
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: '`preview_path_date_field` オプションで `{$name}` という名前のフィールドが指定されていますが、その名前の DateTime フィールドは定義されていないため、エントリーはリンク候補に表示されません。'
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: '`link_path` オプションで `{$name}` が参照されていますが、そのフィールドはコレクションに定義されていないため、エントリーはリンク候補に表示されません。'
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: コレクションに新しいエントリーの名前となる `{$name}` フィールドがないため、新しいエントリーにはランダムなスラッグが付けられます。`{$name}` フィールドを追加するか、`identifier_field` または `slug` オプションを設定してください。
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`

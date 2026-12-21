@@ -1544,14 +1544,14 @@
  * create headings. Note that standard keyboard shortcuts like `Ctrl+B` for bold and `Ctrl+I` for
  * italic are always enabled regardless of this option.
  * @property {RichTextLinkFormat} [link_format] What a link suggestion fills in the URL field with.
- * With `url`, it’s the path of the page on the site, filled from the `preview_path` option, like
- * `/about/team`. With `file`, it’s the path of the entry’s source file relative to the file being
- * edited, like `./team.md` or `../pages/team.md`, which works in a Git repository viewer or a code
- * editor, and which the static site generator is expected to turn into the URL of the page, e.g.
- * with Eleventy’s `InputPathToUrlTransformPlugin`. The path of the page is still used for an entry
- * whose file isn’t a Markdown or HTML one, such as a YAML file. Either way, only entries with a
- * `preview_path` are suggested, and the path of the page is used as well when the file being edited
- * isn’t a Markdown or HTML one. Default: `url`.
+ * With `url`, it’s the path of the page on the site, filled from the `link_path` or `preview_path`
+ * option, like `/about/team`. With `file`, it’s the path of the entry’s source file relative to the
+ * file being edited, like `./team.md` or `../pages/team.md`, which works in a Git repository viewer
+ * or a code editor, and which the static site generator is expected to turn into the URL of the
+ * page, e.g. with Eleventy’s `InputPathToUrlTransformPlugin`. The path of the
+ * page is still used for an entry whose file isn’t a Markdown or HTML one, such as a YAML file.
+ * Either way, only entries with a `link_path` or `preview_path` are suggested, and the path of the
+ * page is used as well when the file being edited isn’t a Markdown or HTML one. Default: `url`.
  * @see https://decapcms.org/docs/widgets/#Markdown
  * @see https://sveltiacms.app/docs/fields/richtext
  */
@@ -2180,6 +2180,10 @@
  * unpublished Editorial Workflow entry links to the root of its deploy preview. The entry’s path is
  * also suggested when a link is added in a rich text editor. See the
  * [documentation](https://sveltiacms.app/docs/workflows/deploy-previews) for details.
+ * @property {string} [link_path] Path template to suggest the entry as a link in a rich text
+ * editor, filled like `preview_path` and used as it is, e.g. `/blog/{{slug}}` for Hugo without the
+ * locale or `@/blog/{{slug}}.md` for a Zola internal link. Default: the `preview_path` option. See
+ * the [documentation](https://sveltiacms.app/docs/fields/richtext#link-suggestions) for details.
  * @property {string} [preview_path_date_field] Name of a top-level DateTime field used to fill the
  * date and time tags in `preview_path`. Default: the first DateTime field.
  * @property {EditorOptions} [editor] Editor view options.
@@ -2559,6 +2563,11 @@
  * entries are also suggested when a link is added in a rich text editor. For a file collection,
  * define it on each file instead. See the
  * [documentation](https://sveltiacms.app/docs/workflows/deploy-previews) for details.
+ * @property {string} [link_path] Path template to suggest the entries as links in a rich text
+ * editor, filled like `preview_path` and used as it is, e.g. `/blog/{{slug}}` for Hugo without the
+ * locale or `@/blog/{{slug}}.md` for a Zola internal link. Default: the `preview_path` option. For
+ * a file collection, define it on each file instead. See the
+ * [documentation](https://sveltiacms.app/docs/fields/richtext#link-suggestions) for details.
  * @property {string} [preview_path_date_field] Name of a top-level DateTime field used to fill the
  * date and time tags in `preview_path`. Default: the first DateTime field. For a file collection,
  * define it on each file instead.

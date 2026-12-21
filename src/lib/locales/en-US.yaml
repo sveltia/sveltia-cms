@@ -3423,6 +3423,12 @@ config:
     preview_path_date_field_not_found: The `preview_path_date_field` option refers to a field named `{$name}`, but no DateTime field with that name is defined, so the preview link won’t be shown.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: The `preview_path` option refers to `{$name}`, but no such field is defined in the collection, so the preview link won’t be shown.
+    # Don’t localize `link_path`
+    link_path_no_date_field: The `link_path` option uses date and time tags, but the collection has no DateTime field to read them from, so the entry won’t be suggested as a link.
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: The `preview_path_date_field` option refers to a field named `{$name}`, but no DateTime field with that name is defined, so the entry won’t be suggested as a link.
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: The `link_path` option refers to `{$name}`, but no such field is defined in the collection, so the entry won’t be suggested as a link.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: The collection has no `{$name}` field to name new entries with, so each new entry gets a random slug. Add a `{$name}` field, or set the `identifier_field` or `slug` option.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`

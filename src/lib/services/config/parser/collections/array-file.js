@@ -46,7 +46,7 @@ export const hasSlugTag = (template) =>
  */
 export const checkArrayFileOptions = (context, collectors) => {
   const { cmsConfig, collection } = context;
-  const { file, format, preview_path: previewPath, thumbnail } = collection;
+  const { file, format, preview_path: previewPath, link_path: linkPath, thumbnail } = collection;
 
   // The type of the `file` option is checked against the JSON schema
   if (typeof file !== 'string') {
@@ -78,10 +78,12 @@ export const checkArrayFileOptions = (context, collectors) => {
     }
   });
 
-  // A preview URL or a thumbnail file path made from the position would point to another entry once
-  // the entries have been reordered. A value of the wrong type is reported against the JSON schema
+  // A preview URL, a link path or a thumbnail file path made from the position would point to
+  // another entry once the entries have been reordered. A value of the wrong type is
+  // reported against the JSON schema
   /** @type {[string, unknown][]} */ ([
     ['preview_path', previewPath],
+    ['link_path', linkPath],
     // A thumbnail path starts with a slash, while a field key path can’t contain the tag
     ...(Array.isArray(thumbnail) ? thumbnail : [thumbnail]).map((path) => ['thumbnail', path]),
   ]).forEach(([prop, template]) => {
