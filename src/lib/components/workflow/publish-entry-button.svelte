@@ -19,6 +19,7 @@
   import { matchesShortcuts } from '@sveltia/utils/events';
 
   import AttachedFiles from '$lib/components/workflow/attached-files.svelte';
+  import CompareWithPublishedButton from '$lib/components/workflow/compare-with-published-button.svelte';
   import ExistingDraftNote from '$lib/components/workflow/existing-draft-note.svelte';
   import ExternalReviewButton from '$lib/components/workflow/external-review-button.svelte';
   import SaveAndPublishMenuItem from '$lib/components/workflow/save-and-publish-menu-item.svelte';
@@ -26,7 +27,11 @@
   import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
   import { getCollection } from '$lib/services/contents/collection';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
-  import { getPublishAction, publishingBranches } from '$lib/services/workflow';
+  import {
+    checkPublishedVersion,
+    getPublishAction,
+    publishingBranches,
+  } from '$lib/services/workflow';
   import { getPublishDialogStrings } from '$lib/services/workflow/dialogs';
   import { runWorkflowEditorAction } from '$lib/services/workflow/editor';
   import { publishReviewedEntry } from '$lib/services/workflow/operations';
@@ -81,6 +86,9 @@
 
   // Publishing a removal is what deletes the entry, so the control is presented as Delete
   const deletion = $derived(entry.workflow.status === 'pending_deletion');
+  // Reviewing the changes field by field needs a published version to compare with, and there are
+  // no changes to review in a removal
+  const canCompare = $derived(!deletion && checkPublishedVersion(entry));
   const dialogStrings = $derived(getPublishDialogStrings({ deletion }));
   // The service records the merge in flight, rather than this component: a merge can take minutes
   // and outlive the editor, and the control stays disabled when the entry is reopened meanwhile
@@ -218,6 +226,9 @@
 >
   {dialogStrings.message}
   <ExistingDraftNote {entry} />
+  {#if canCompare}
+    <CompareWithPublishedButton variant="tertiary" />
+  {/if}
   <AttachedFiles {entry} />
 </ConfirmationDialog>
 

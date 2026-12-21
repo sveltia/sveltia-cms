@@ -7,6 +7,7 @@ import { loadAdditions } from '$lib/services/app/additions';
 import { mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { cmsConfig } from '$lib/services/config';
+import { fetchEntryHistory } from '$lib/services/contents/entry/history';
 import { user } from '$lib/services/user/account.svelte';
 import { openNewTab } from '$lib/services/utils/window';
 import { publishingBranches } from '$lib/services/workflow';
@@ -14,9 +15,11 @@ import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { publishReviewedEntry } from '$lib/services/workflow/operations';
 import { canPublish } from '$lib/services/workflow/validate';
 import {
+  createMockEntry,
   createMockForkPullRequest,
   createMockWorkflowEntry,
   initTestConfig,
+  setEntries,
 } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 import { storeSchedule } from '$lib/test/schedules';
@@ -29,6 +32,18 @@ vi.mock('$lib/services/workflow/operations', async (importOriginal) => ({
   publishReviewedEntry: vi.fn(),
 }));
 vi.mock('$lib/services/workflow/validate', () => ({ canPublish: vi.fn(() => true) }));
+vi.mock('$lib/services/contents/entry/history', () => ({
+  fetchEntryHistory: vi.fn(),
+  clearEntryHistoryCache: vi.fn(),
+}));
+vi.mock('$lib/services/contents/entry/revisions/fetch', () => ({
+  fetchRevision: vi.fn(async () => ({
+    entry: createMockEntry({ slug: 'hello', content: { _default: { title: 'Old' } } }),
+    files: {},
+    deleted: false,
+    unparsable: false,
+  })),
+}));
 vi.mock('$lib/services/utils/window', () => ({ openNewTab: vi.fn() }));
 
 /**
@@ -110,6 +125,67 @@ describe('PublishEntryButton', () => {
     await vi.waitFor(() => expect(publishReviewedEntry).toHaveBeenCalledWith(entry, entry));
     await expect.poll(() => entryDraft.current).toBe(null);
     await expect.poll(() => window.location.hash).toBe('#/collections/posts');
+  });
+
+  describe('comparing with the published version', () => {
+    afterEach(() => {
+      setEntries([]);
+    });
+
+    test('offers to compare the changes with the published entry, keeping the confirmation', async () => {
+      setEntries([createMockEntry({ slug: 'hello', content: { _default: { title: 'Old' } } })]);
+      vi.mocked(fetchEntryHistory).mockResolvedValue({
+        commits: [{ sha: 'c1', message: 'Create', authorName: 'Ada', date: new Date() }],
+        loading: false,
+        error: false,
+      });
+
+      const entry = createEntry('pending_publish');
+
+      await renderWithDraft(PublishEntryButton, {
+        draft: createEntryDraft(entry),
+        props: { entry },
+      });
+      await page.getByRole('button', { name: 'Publish Entry' }).click();
+
+      const confirmation = page.getByRole('alertdialog', { name: 'Publish Entry' });
+
+      await confirmation.getByRole('button', { name: 'Compare with Published' }).click();
+
+      const revisions = page.getByRole('dialog', { name: /^Revisions/ });
+
+      await expect.element(revisions.getByText('Unpublished changes')).toBeVisible();
+      await revisions.getByRole('button', { name: 'Close' }).click();
+      await expect.element(revisions).not.toBeInTheDocument();
+      await expect.element(confirmation).toBeVisible();
+      expect(publishReviewedEntry).not.toHaveBeenCalled();
+    });
+
+    test('has nothing to compare a new entry with', async () => {
+      const entry = createEntry('pending_publish');
+
+      await renderWithDraft(PublishEntryButton, {
+        draft: createEntryDraft(entry),
+        props: { entry },
+      });
+      await page.getByRole('button', { name: 'Publish Entry' }).click();
+      await expect.element(page.getByRole('alertdialog')).toBeVisible();
+      expect(page.getByRole('button', { name: 'Compare with Published' }).query()).toBeNull();
+    });
+
+    test('has nothing to compare a removal with', async () => {
+      setEntries([createMockEntry({ slug: 'hello' })]);
+
+      const entry = createEntry('pending_deletion');
+
+      await renderWithDraft(PublishEntryButton, {
+        draft: createEntryDraft(entry),
+        props: { entry },
+      });
+      await page.getByRole('button', { name: 'Delete Entry' }).click();
+      await expect.element(page.getByRole('alertdialog')).toBeVisible();
+      expect(page.getByRole('button', { name: 'Compare with Published' }).query()).toBeNull();
+    });
   });
 
   test('publishes the version the editor shows, not one a reload has brought in', async () => {

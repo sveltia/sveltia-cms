@@ -98,6 +98,8 @@ export const createMockWorkflowEntry = ({
           pullRequest: {
             number: 1,
             branch: `cms/${collectionName}/${slug}`,
+            status,
+            updatedDate: new Date('2024-01-16T10:00:00Z'),
             files: [],
             ...pullRequest,
           },
