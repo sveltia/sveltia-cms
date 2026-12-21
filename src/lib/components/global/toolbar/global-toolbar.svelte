@@ -23,9 +23,9 @@
     </div>
     <QuickSearchBar />
     <div role="none" class="buttons">
-      <BranchMenu />
-      <PublishButton />
       <CreateButton />
+      <PublishButton />
+      <BranchMenu />
       <NotificationsButton />
       {#if prefs.devModeEnabled}
         <HelpButton />

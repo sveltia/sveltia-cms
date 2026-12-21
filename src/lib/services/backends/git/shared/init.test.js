@@ -121,7 +121,9 @@ describe('initGitBackend', () => {
 
     beforeEach(() => {
       vi.stubGlobal('location', { search: '?branch=staging' });
-      cmsConfig.current = /** @type {any} */ ({ backend: { name: 'github', branches: true } });
+      cmsConfig.current = /** @type {any} */ ({
+        backend: { name: 'github', other_branches: true },
+      });
     });
 
     afterEach(() => {

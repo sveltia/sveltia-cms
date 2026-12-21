@@ -1,14 +1,15 @@
 <!--
   @component
   A toolbar menu that shows the branch the CMS works on and lets the user switch to another one,
-  when the `branches` backend option is on.
+  when the `other_branches` backend option is on.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Icon, Menu, MenuButton, MenuItem, MenuItemRadio } from '@sveltia/ui';
+  import { Icon, Menu, MenuButton } from '@sveltia/ui';
 
+  import BranchMenuItems from '$lib/components/global/toolbar/items/branch-menu-items.svelte';
   import { backend } from '$lib/services/backends';
-  import { listSelectableBranches, switchBranch } from '$lib/services/backends/branch-list';
+  import { listSelectableBranches } from '$lib/services/backends/branch-list';
   import {
     branchSelection,
     isBranchSwitchingEnabled,
@@ -69,26 +70,7 @@ small screen while that’s the case -->
       {/snippet}
       {#snippet popup()}
         <Menu ariaLabel={_('branch_menu')}>
-          {#if branches?.length}
-            {#each branches as name (name)}
-              <MenuItemRadio
-                label={name}
-                checked={name === currentBranch}
-                onSelect={() => {
-                  // The current branch, also the default one when none is configured, needs no
-                  // reload
-                  if (name !== currentBranch) {
-                    switchBranch(name);
-                  }
-                }}
-              />
-            {/each}
-          {:else}
-            <MenuItem
-              disabled
-              label={loading || (!branches && !failed) ? _('loading_branches') : _('no_branches')}
-            />
-          {/if}
+          <BranchMenuItems {branches} {failed} {currentBranch} />
         </Menu>
       {/snippet}
     </MenuButton>

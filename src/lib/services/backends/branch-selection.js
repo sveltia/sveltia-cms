@@ -12,8 +12,8 @@ export const BRANCH_PARAM = 'branch';
  * branch of the repository, which is detected after signing in.
  * @property {boolean} overridden Whether it’s a branch other than the configured `branch`, chosen
  * with the URL parameter.
- * @property {string} [rejected] Branch the URL asked for when the `branches` option doesn’t allow
- * it, so the configured branch was used instead.
+ * @property {string} [rejected] Branch the URL asked for when the `other_branches` option doesn’t
+ * allow it, so the configured branch was used instead.
  */
 
 /**
@@ -56,14 +56,14 @@ const matchesPattern = (pattern, name) => {
 };
 
 /**
- * Get the value of the `branches` backend option, or `false` if branch switching is unavailable:
- * the option is off, or Open Authoring is on, because a fork’s branches follow the upstream base
- * branch.
+ * Get the value of the `other_branches` backend option, or `false` if branch switching is
+ * unavailable: the option is off, or Open Authoring is on, because a fork’s branches follow the
+ * upstream base branch.
  * @returns {boolean | string[]} Option value.
  */
 export const getAllowedBranches = () => {
   const backend = /** @type {Record<string, any> | undefined} */ (cmsConfig.current?.backend);
-  const branches = backend?.branches;
+  const branches = backend?.other_branches;
 
   if (backend?.open_authoring || (branches !== true && !Array.isArray(branches))) {
     return false;
@@ -173,7 +173,7 @@ export const runWithoutBranchSelection = (fn) => {
 
 /**
  * Decide which branch the CMS works on: the one the `branch` URL parameter asks for if the
- * `branches` option allows it, or else the configured `branch`. The result is recorded in
+ * `other_branches` option allows it, or else the configured `branch`. The result is recorded in
  * {@link branchSelection}.
  * @param {string | undefined} configured Value of the `branch` backend option.
  * @returns {string | undefined} Branch name, or `undefined` for the default branch.

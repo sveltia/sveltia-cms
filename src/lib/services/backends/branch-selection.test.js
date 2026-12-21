@@ -55,21 +55,21 @@ describe('backends/branch-selection', () => {
     });
 
     it('should return the option', () => {
-      setBackend({ branches: true });
+      setBackend({ other_branches: true });
       expect(getAllowedBranches()).toBe(true);
-      setBackend({ branches: ['staging'] });
+      setBackend({ other_branches: ['staging'] });
       expect(getAllowedBranches()).toEqual(['staging']);
       expect(isBranchSwitchingEnabled()).toBe(true);
     });
 
     it('should ignore other values', () => {
-      setBackend({ branches: 'staging' });
+      setBackend({ other_branches: 'staging' });
 
       expect(getAllowedBranches()).toBe(false);
     });
 
     it('should be off with Open Authoring', () => {
-      setBackend({ branches: true, open_authoring: true });
+      setBackend({ other_branches: true, open_authoring: true });
 
       expect(getAllowedBranches()).toBe(false);
     });
@@ -87,13 +87,13 @@ describe('backends/branch-selection', () => {
     });
 
     it('should allow any branch with `true`', () => {
-      setBackend({ branches: true });
+      setBackend({ other_branches: true });
 
       expect(isBranchAllowed('anything/at-all')).toBe(true);
     });
 
     it('should match names and wildcard patterns as a whole', () => {
-      setBackend({ branches: ['staging', 'release/*', 'v1.0'] });
+      setBackend({ other_branches: ['staging', 'release/*', 'v1.0'] });
 
       expect(isBranchAllowed('staging')).toBe(true);
       expect(isBranchAllowed('staging-2')).toBe(false);
@@ -106,7 +106,7 @@ describe('backends/branch-selection', () => {
     });
 
     it('should skip a pattern that is not a string', () => {
-      setBackend({ branches: [1, 'staging'] });
+      setBackend({ other_branches: [1, 'staging'] });
 
       expect(isBranchAllowed('staging')).toBe(true);
       expect(isBranchAllowed('1')).toBe(false);
@@ -124,7 +124,7 @@ describe('backends/branch-selection', () => {
 
   describe('wildcard patterns', () => {
     it('should match a name against several wildcards without backtracking', () => {
-      setBackend({ branches: ['a/*/*/*/*-*', '*end', 'start*', 'x*y*z'] });
+      setBackend({ other_branches: ['a/*/*/*/*-*', '*end', 'start*', 'x*y*z'] });
 
       expect(isBranchAllowed('a/b/c/d/e-f')).toBe(true);
       expect(isBranchAllowed('a/b/c/d')).toBe(false);
@@ -183,7 +183,7 @@ describe('backends/branch-selection', () => {
     });
 
     it('should keep a name that isn’t valid from being allowed', () => {
-      setBackend({ branches: true });
+      setBackend({ other_branches: true });
 
       expect(isBranchAllowed('cms/posts/hello')).toBe(false);
       expect(isBranchAllowed('a..b')).toBe(false);
@@ -213,7 +213,7 @@ describe('backends/branch-selection', () => {
 
   describe('selectBranch()', () => {
     it('should use the configured branch without a URL parameter', () => {
-      setBackend({ branches: true });
+      setBackend({ other_branches: true });
 
       expect(selectBranch('main')).toBe('main');
       expect(branchSelection.current).toEqual({ branch: 'main', overridden: false });
@@ -226,7 +226,7 @@ describe('backends/branch-selection', () => {
     });
 
     it('should use an allowed branch the URL asks for', () => {
-      setBackend({ branches: ['staging'] });
+      setBackend({ other_branches: ['staging'] });
       setSearch('?branch=staging');
 
       expect(selectBranch('main')).toBe('staging');
@@ -235,7 +235,7 @@ describe('backends/branch-selection', () => {
     });
 
     it('should not count the configured branch as another one', () => {
-      setBackend({ branches: true });
+      setBackend({ other_branches: true });
       setSearch('?branch=main');
 
       expect(selectBranch('main')).toBe('main');
@@ -243,7 +243,7 @@ describe('backends/branch-selection', () => {
     });
 
     it('should refuse a branch the option doesn’t allow, and say so', () => {
-      setBackend({ branches: ['staging'] });
+      setBackend({ other_branches: ['staging'] });
       setSearch('?branch=secret');
 
       expect(selectBranch('main')).toBe('main');
@@ -255,7 +255,7 @@ describe('backends/branch-selection', () => {
     });
 
     it('should refuse an invalid branch name, and say so', () => {
-      setBackend({ branches: true });
+      setBackend({ other_branches: true });
       setSearch('?branch=release/x%20[link](https://example.com)');
 
       expect(selectBranch('main')).toBe('main');
@@ -264,7 +264,7 @@ describe('backends/branch-selection', () => {
     });
 
     it('should keep only the start of a long rejected name', () => {
-      setBackend({ branches: ['staging'] });
+      setBackend({ other_branches: ['staging'] });
       setSearch(`?branch=${'x'.repeat(200)}`);
 
       selectBranch('main');
@@ -283,7 +283,7 @@ describe('backends/branch-selection', () => {
 
   describe('runWithoutBranchSelection()', () => {
     it('should ignore the URL parameter while the function runs', () => {
-      setBackend({ branches: true });
+      setBackend({ other_branches: true });
       setSearch('?branch=staging');
 
       expect(runWithoutBranchSelection(() => selectBranch('main'))).toBe('main');
@@ -292,7 +292,7 @@ describe('backends/branch-selection', () => {
     });
 
     it('should restore the parameter even if the function throws', () => {
-      setBackend({ branches: true });
+      setBackend({ other_branches: true });
       setSearch('?branch=staging');
 
       expect(() =>

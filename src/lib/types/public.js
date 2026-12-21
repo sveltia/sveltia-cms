@@ -2812,13 +2812,13 @@
  * @typedef {object} GitBackendProps
  * @property {string} [branch] Git branch name. If omitted, the default branch, usually `main` or
  * `master`, will be automatically detected and used.
- * @property {boolean | string[]} [branches] Whether users can work on a branch other than `branch`,
- * which is chosen with the `branch` URL parameter, e.g. `/admin/?branch=staging`, or with the
- * branch menu. `true` allows any branch, while a list allows only the branches it names, which may
- * contain `*` as a wildcard, e.g. `['staging', 'release/*']`. The `branch` itself is always
+ * @property {boolean | string[]} [other_branches] Whether users can work on a branch other than
+ * `branch`, which is chosen with the `branch` URL parameter, e.g. `/admin/?branch=staging`, or with
+ * the branch menu. `true` allows any branch, while a list allows only the branches it names, which
+ * may contain `*` as a wildcard, e.g. `['staging', 'release/*']`. The `branch` itself is always
  * allowed. The public configuration is still the one served by the site, and Open Authoring doesn’t
  * support it. Default: `false`. See the
- * [documentation](https://sveltiacms.app/docs/backends#branch-selection) for details.
+ * [documentation](https://sveltiacms.app/docs/backends#multiple-branches) for details.
  * @property {string} [root_dir] Directory in the repository that the CMS treats as the root, such
  * as the directory of a site in a monorepo, e.g. `apps/blog`. Every path in the configuration,
  * like a collection’s `folder` or the `media_folder`, is then relative to this directory, and files

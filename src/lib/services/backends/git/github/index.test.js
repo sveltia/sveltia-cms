@@ -205,7 +205,12 @@ describe('GitHub backend service', () => {
     test('works on the branch the URL asks for when allowed', () => {
       vi.stubGlobal('location', { search: '?branch=staging' });
       cmsConfig.current = /** @type {any} */ ({
-        backend: { name: BACKEND_NAME, repo: 'owner/repo', branch: 'main', branches: ['staging'] },
+        backend: {
+          name: BACKEND_NAME,
+          repo: 'owner/repo',
+          branch: 'main',
+          other_branches: ['staging'],
+        },
       });
 
       init();

@@ -7,8 +7,8 @@ import {
 import { readNumberedPages } from '$lib/services/utils/paging';
 
 /**
- * Narrow the branches of the repository down to the ones a user can switch to: those the `branches`
- * option allows, and the configured branch, without the Editorial Workflow ones.
+ * Narrow the branches of the repository down to the ones a user can switch to: those the
+ * `other_branches` option allows, and the configured branch, without the Editorial Workflow ones.
  * @param {string[]} names Branch names returned by the Git host.
  * @param {string | undefined} configured Value of the `branch` backend option.
  * @returns {string[]} Unique branch names, with the configured branch first and the rest sorted.

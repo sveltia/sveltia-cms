@@ -6,6 +6,7 @@
   import PageContainer from '$lib/components/common/page-container.svelte';
   import AccountMenu from '$lib/components/global/toolbar/items/account-menu.svelte';
   import HelpMenu from '$lib/components/global/toolbar/items/help-menu.svelte';
+  import BranchSection from '$lib/components/menu/branch-section.svelte';
   import { getAdminSectionPath, getAdminSections } from '$lib/services/app/admin';
   import { customPages, openCustomPage } from '$lib/services/app/custom-pages';
   import { goto } from '$lib/services/app/navigation';
@@ -64,6 +65,7 @@
               </Menu>
             </section>
           {/if}
+          <BranchSection />
           <section>
             <h3>{_('account')}</h3>
             <AccountMenu />

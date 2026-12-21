@@ -29,7 +29,7 @@ describe('BranchMenu', () => {
     backendName.current = 'github';
     env.isSmallScreen = false;
     cmsConfig.current = /** @type {any} */ ({
-      backend: { name: 'github', repo: 'a/b', branch: 'main', branches: true },
+      backend: { name: 'github', repo: 'a/b', branch: 'main', other_branches: true },
     });
     branchSelection.current = { branch: 'main', overridden: false };
     fetchBranches.mockResolvedValue(['dev', 'main']);
@@ -53,6 +53,14 @@ describe('BranchMenu', () => {
       .toHaveAttribute('aria-checked', 'true');
     await page.getByRole('menuitemradio', { name: 'dev' }).click();
     expect(switchBranch).toHaveBeenCalledWith('dev');
+  });
+
+  test('does not reload for the current branch', async () => {
+    await render(BranchMenu, {});
+    await page.getByRole('button', { name: 'Switch Branch' }).click();
+    await page.getByRole('menuitemradio', { name: 'main' }).click();
+
+    expect(switchBranch).not.toHaveBeenCalled();
   });
 
   test('does not reload for the current branch', async () => {
@@ -135,7 +143,7 @@ describe('BranchMenu', () => {
     fetchBranches.mockResolvedValue([]);
     branchSelection.current = { branch: undefined, overridden: false };
     cmsConfig.current = /** @type {any} */ ({
-      backend: { name: 'github', repo: 'a/b', branches: true },
+      backend: { name: 'github', repo: 'a/b', other_branches: true },
     });
     await render(BranchMenu, {});
     await page.getByRole('button', { name: 'Switch Branch' }).click();

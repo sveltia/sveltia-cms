@@ -7,7 +7,7 @@ import { getEditor, getEntryRows } from '../fixtures/ui.js';
  */
 const BRANCHES_CONFIG = {
   ...GITHUB_CONFIG,
-  backend: { ...GITHUB_CONFIG.backend, branches: ['staging', 'release/*'] },
+  backend: { ...GITHUB_CONFIG.backend, other_branches: ['staging', 'release/*'] },
 };
 
 /**
@@ -62,7 +62,7 @@ test.describe('branch selection', () => {
   });
 });
 
-test.describe('without the `branches` option', () => {
+test.describe('without the `other_branches` option', () => {
   test.use({ config: GITHUB_CONFIG });
 
   test('ignores the branch in the URL', async ({ cms, github, page }) => {

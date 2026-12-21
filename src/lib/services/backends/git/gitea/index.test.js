@@ -103,7 +103,7 @@ describe('Gitea Index Service', () => {
     test('works on the branch the URL asks for when allowed', () => {
       vi.stubGlobal('location', { search: '?branch=staging' });
       cmsConfig.current = /** @type {any} */ ({
-        backend: { name: 'gitea', repo: 'owner/repo-name', branch: 'main', branches: true },
+        backend: { name: 'gitea', repo: 'owner/repo-name', branch: 'main', other_branches: true },
       });
 
       const result = init();

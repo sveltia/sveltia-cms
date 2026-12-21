@@ -31,7 +31,7 @@ describe('backends/branch-list', () => {
 
   describe('filterSelectableBranches()', () => {
     it('should put the configured branch first and drop the workflow branches', () => {
-      setBackend({ branches: true });
+      setBackend({ other_branches: true });
 
       expect(
         filterSelectableBranches(['zeta', 'main', 'cms/posts/a', 'alpha', 'alpha'], 'main'),
@@ -39,7 +39,7 @@ describe('backends/branch-list', () => {
     });
 
     it('should keep the configured branch the option doesn’t list', () => {
-      setBackend({ branches: ['staging'] });
+      setBackend({ other_branches: ['staging'] });
 
       expect(filterSelectableBranches(['dev', 'staging', 'main'], 'main')).toEqual([
         'main',
@@ -48,7 +48,7 @@ describe('backends/branch-list', () => {
     });
 
     it('should list nothing but the allowed branches without a configured one', () => {
-      setBackend({ branches: ['staging'] });
+      setBackend({ other_branches: ['staging'] });
 
       expect(filterSelectableBranches(['dev', 'staging'], undefined)).toEqual(['staging']);
     });
@@ -66,7 +66,7 @@ describe('backends/branch-list', () => {
 
   describe('listSelectableBranches()', () => {
     it('should filter the branches and keep the current one on the list', async () => {
-      setBackend({ branch: 'main', branches: ['staging'] });
+      setBackend({ branch: 'main', other_branches: ['staging'] });
       branchSelection.current = { branch: 'release', overridden: true };
 
       const fetchBranches = vi.fn(async () => ['main', 'staging', 'dev', 'cms/posts/a']);
@@ -75,14 +75,14 @@ describe('backends/branch-list', () => {
     });
 
     it('should not list the current branch twice', async () => {
-      setBackend({ branch: 'main', branches: true });
+      setBackend({ branch: 'main', other_branches: true });
       branchSelection.current = { branch: 'dev', overridden: true };
 
       expect(await listSelectableBranches(async () => ['main', 'dev'])).toEqual(['main', 'dev']);
     });
 
     it('should work without a current branch', async () => {
-      setBackend({ branches: true });
+      setBackend({ other_branches: true });
 
       expect(await listSelectableBranches(async () => ['b', 'a'])).toEqual(['a', 'b']);
     });
