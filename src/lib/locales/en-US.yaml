@@ -4144,6 +4144,25 @@ prefs:
         field_label: Authorization header (e.g., Bearer <token>) (optional)
         saved: Authorization header saved.
         removed: Authorization header removed.
+    resave:
+      title: Re-save Content
+      description: After changing the configuration, such as the order of fields, save all your entries again so they’re written in the new format, in a single commit. The content itself isn’t changed, and Markdown body text is left as it is. Comments in the files are removed, except those at the top and the ones set with the “comment” field option.
+      button_label: Re-save All Content
+      checking: Checking the files…
+      nothing: All files are already in the current format.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} file will be updated. }}
+          *   {{ {$count} files will be updated. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} file can’t be re-saved and will be left as it is. See the browser console for details. }}
+          *   {{ {$count} files can’t be re-saved and will be left as they are. See the browser console for details. }}
+      check_failed: The files couldn’t be checked. Please try again.
+      save_failed: The content couldn’t be re-saved. Please try again.
+      confirm_button: Re-save
 
 # ==============================================================================
 # Keyboard Shortcuts

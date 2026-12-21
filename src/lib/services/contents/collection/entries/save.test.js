@@ -54,6 +54,17 @@ describe('saveEntryUpdates()', () => {
     expect(contentUpdatesToast.current).toMatchObject({ saved: true, published: true });
   });
 
+  test('commits with the given options', async () => {
+    const changes = /** @type {any[]} */ ([{ action: 'update', path: 'a.md' }]);
+    const savingEntries = /** @type {any[]} */ ([{ id: 'a' }]);
+    const options = /** @type {const} */ ({ commitType: 'resave' });
+
+    await saveEntryUpdates({ changes, savingEntries, options });
+
+    expect(saveChanges).toHaveBeenCalledWith({ changes, savingEntries, options });
+    expect(isPublishingCommit).toHaveBeenCalledWith(options);
+  });
+
   test('does nothing without changes', async () => {
     expect(await saveEntryUpdates({ collection, changes: [], savingEntries: [] })).toBe(0);
     expect(saveChanges).not.toHaveBeenCalled();

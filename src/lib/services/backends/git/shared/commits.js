@@ -24,6 +24,7 @@ const DEFAULT_COMMIT_MESSAGES = {
   uploadMedia: 'Upload “{{path}}”',
   updateMedia: 'Update “{{path}}”',
   deleteMedia: 'Delete “{{path}}”',
+  resave: 'Re-save content with the current configuration',
   openAuthoring: '{{message}}',
   // Not one of the `commit_messages` options: the configuration editor is for developers
   updateConfig: 'Update CMS configuration',
@@ -131,6 +132,10 @@ export const createBaseCommitMessage = (
       path: firstPath,
       ...authorValues,
     });
+  }
+
+  if (commitType === 'resave') {
+    message = fillTemplate(message, { ...authorValues });
   }
 
   if (['uploadMedia', 'updateMedia', 'deleteMedia'].includes(commitType)) {

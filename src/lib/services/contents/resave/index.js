@@ -1,0 +1,355 @@
+/**
+ * Re-save every entry with the current configuration, so the formatting changes a configuration
+ * update brings, like a new field order, are committed at once rather than one entry at a time.
+ *
+ * The content itself isn’t touched: the entries are serialized from what’s been parsed, without
+ * going through the entry editor, so the `auto_now` dates stay as they are and the `preSave` event
+ * hooks aren’t called. Markdown bodies are written as they are, and paths and slugs are kept. A
+ * file that would lose data is left alone.
+ * @see https://github.com/sveltia/sveltia-cms/issues/1156
+ */
+
+import { backend } from '$lib/services/backends';
+import { lockedBranch } from '$lib/services/backends/branch-access';
+import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
+import { ensureVerifiedSession } from '$lib/services/backends/offline-session';
+import { checkForRemoteChanges } from '$lib/services/backends/refresh';
+import { isConfigReadonly, isReadonly, isViewer } from '$lib/services/config/readonly';
+import {
+  getCollection,
+  getCollectionLabel,
+  getSingletonCollection,
+  getValidCollections,
+} from '$lib/services/contents/collection';
+import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
+import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
+import { saveEntryUpdates } from '$lib/services/contents/collection/entries/save';
+import { getCollectionFileEntry } from '$lib/services/contents/collection/files';
+import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
+import {
+  buildEntryUpdateChanges,
+  createSyntheticDraft,
+} from '$lib/services/contents/entry/changes';
+import { getEntryPaths } from '$lib/services/contents/entry/paths';
+import { isEntryReadonly } from '$lib/services/contents/entry/readonly';
+import { combineArrayFileChanges, getArrayFileCollection } from '$lib/services/contents/file/array';
+import { findLostKeys } from '$lib/services/contents/resave/lost-data';
+import { getOrCreate } from '$lib/services/utils/cache';
+import { runInChunks } from '$lib/services/utils/scheduling';
+import { openAuthoring } from '$lib/services/workflow/open-authoring';
+
+/**
+ * @import { IndexedDB } from '@sveltia/utils/storage';
+ * @import {
+ * Entry,
+ * FileChange,
+ * InternalCollection,
+ * InternalCollectionFile,
+ * InternalFileCollection,
+ * RepositoryFileInfo,
+ * } from '$lib/types/private';
+ */
+
+/**
+ * @typedef {object} ResaveTarget
+ * @property {InternalCollection} collection Collection the entry is re-saved as part of.
+ * @property {InternalCollectionFile} [collectionFile] Collection file, for a file/singleton
+ * collection.
+ * @property {Entry} entry Entry.
+ */
+
+/**
+ * @typedef {object} ResavePlan
+ * @property {FileChange[]} changes Changes to commit, only for the files that would change.
+ * @property {Entry[]} savingEntries Entries stored in those files.
+ * @property {{ name: string, label: string, count: number }[]} collections Number of files that
+ * would change in each collection.
+ * @property {number} fileCount Total number of files that would change.
+ * @property {string[]} failedPaths Files that can’t be re-saved, e.g. ones in a custom format
+ * without a formatter.
+ */
+
+/**
+ * Check whether the user can re-save the content. It writes straight to the branch, so it’s not
+ * offered to someone who can’t do that.
+ * @returns {boolean} Result.
+ */
+export const canResaveContent = () =>
+  !isConfigReadonly() && !isViewer() && !openAuthoring.current && !lockedBranch.current;
+
+/**
+ * List the entries to be re-saved. An entry claimed by more than one collection, e.g. a file of a
+ * file collection stored in the folder of an entry collection, is only listed once, as part of the
+ * file collection, which is the more specific.
+ * @returns {ResaveTarget[]} Targets.
+ */
+export const getResaveTargets = () => {
+  const collections = /** @type {InternalCollection[]} */ (
+    [
+      // The more specific collections come first
+      getSingletonCollection(),
+      ...[...getValidCollections({ type: 'file' }), ...getValidCollections({ type: 'entry' })].map(
+        ({ name }) => getCollection(/** @type {string} */ (name)),
+      ),
+    ].filter(Boolean)
+  );
+
+  /** @type {Set<string>} */
+  const seenKeys = new Set();
+  /** @type {ResaveTarget[]} */
+  const targets = [];
+
+  collections.forEach((collection) => {
+    /** @type {{ entry?: Entry, collectionFile?: InternalCollectionFile }[]} */
+    const items =
+      collection._type === 'entry'
+        ? getEntriesByCollection(collection.name).map((entry) => ({ entry }))
+        : Object.values(/** @type {InternalFileCollection} */ (collection)._fileMap).map(
+            (collectionFile) => ({
+              collectionFile,
+              entry: getCollectionFileEntry(collection.name, collectionFile.name),
+            }),
+          );
+
+    items.forEach(({ entry, collectionFile }) => {
+      if (
+        !entry ||
+        !Object.values(entry.locales).some(({ content }) => !!content) ||
+        isReadonly({ collection, collectionFile }) ||
+        isEntryReadonly(entry)
+      ) {
+        return;
+      }
+
+      // Entries stored in one file together share its path, so the position tells them apart
+      const keys = getEntryPaths(entry).map((path) => `${path}:${entry.arrayIndex ?? ''}`);
+
+      if (keys.some((key) => seenKeys.has(key))) {
+        return;
+      }
+
+      keys.forEach((key) => seenKeys.add(key));
+      targets.push({ collection, collectionFile, entry });
+    });
+  });
+
+  return targets;
+};
+
+/**
+ * Compare the data of a file with the text it has now. A difference in line endings alone isn’t a
+ * change, as a file checked out with CRLF line endings is committed with LF either way.
+ * @param {string} original Current text.
+ * @param {string} data New data.
+ * @returns {boolean} Result.
+ */
+const isSameText = (original, data) =>
+  original.replaceAll('\r\n', '\n') === data.replaceAll('\r\n', '\n');
+
+/**
+ * Check whether a file is to be written, comparing what it would hold with what it holds now.
+ * @param {object} args Arguments.
+ * @param {string} args.path File path.
+ * @param {ResaveTarget} args.target One of the entries stored in the file.
+ * @param {FileChange[]} args.changes Changes to the file.
+ * @param {IndexedDB} [args.cacheDB] File cache database, when available.
+ * @returns {Promise<boolean>} Result. `false` if the file is already in the current format.
+ * @throws {Error} If the file can’t be re-saved.
+ */
+const isFileOutdated = async ({ path, target, changes, cacheDB }) => {
+  const { fetchFileText, isGit } = backend.current ?? {};
+
+  // A file storing all the entries of a collection is formatted as a whole
+  const { changes: combined } = getArrayFileCollection(path)
+    ? await combineArrayFileChanges(changes)
+    : { changes };
+
+  // The local backend shares the cache with the remote repository, whose files aren’t necessarily
+  // the ones on the disk, so they are read from there
+  const cached = isGit
+    ? /** @type {RepositoryFileInfo | undefined} */ (await cacheDB?.get(path))
+    : undefined;
+
+  const original = cached?.text ?? (await fetchFileText?.(path));
+
+  // Without the current text, there’s no telling what a write would do to the file
+  if (original === undefined) {
+    throw new Error(`${path} could not be read.`);
+  }
+
+  const [{ data: newData }] = combined;
+  const data = /** @type {string} */ (newData);
+
+  if (isSameText(original, data)) {
+    return false;
+  }
+
+  const lostKeys = await findLostKeys({
+    path,
+    original,
+    data,
+    folder: {
+      collectionName: target.collection.name,
+      fileName: target.collectionFile?.name,
+    },
+  });
+
+  if (lostKeys.length) {
+    throw new Error(`Re-saving ${path} would delete: ${lostKeys.join(', ')}`);
+  }
+
+  return true;
+};
+
+/**
+ * Work out what re-saving all the entries would change.
+ * @returns {Promise<ResavePlan>} Plan.
+ */
+export const planResave = async () => {
+  const cacheDB = resolveCacheDB();
+  /** @type {Map<string, any>} */
+  const drafts = new Map();
+  /** @type {Map<string, { target: ResaveTarget, changes: FileChange[] }>} */
+  const files = new Map();
+  /** @type {Set<string>} */
+  const failedPaths = new Set();
+  const targets = getResaveTargets();
+
+  await runInChunks(targets, async (target) => {
+    const { collection, collectionFile, entry } = target;
+    const isIndexFile = collection._type === 'entry' && isCollectionIndexFile(collection, entry);
+
+    const draft = getOrCreate(
+      drafts,
+      `${collection.name}/${collectionFile?.name}/${isIndexFile}`,
+      () => createSyntheticDraft({ collection, collectionFile, isIndexFile }),
+    );
+
+    try {
+      const changes = await buildEntryUpdateChanges({
+        collection,
+        collectionFile,
+        entry,
+        draft,
+        cacheDB,
+      });
+
+      changes.forEach((change) => {
+        getOrCreate(files, change.path, () => ({ target, changes: [] })).changes.push(change);
+      });
+    } catch (ex) {
+      // eslint-disable-next-line no-console
+      console.error(ex);
+      getEntryPaths(entry).forEach((path) => failedPaths.add(path));
+    }
+  });
+
+  /** @type {FileChange[]} */
+  const changes = [];
+  /** @type {Set<string>} */
+  const changedPaths = new Set();
+  /** @type {Map<string, { name: string, label: string, count: number }>} */
+  const collections = new Map();
+
+  await runInChunks([...files], async ([path, { target, changes: fileChanges }]) => {
+    // A file that couldn’t be formatted for one of its entries isn’t written for the others either
+    if (failedPaths.has(path)) {
+      return;
+    }
+
+    try {
+      if (!(await isFileOutdated({ path, target, changes: fileChanges, cacheDB }))) {
+        return;
+      }
+    } catch (ex) {
+      // eslint-disable-next-line no-console
+      console.error(ex);
+      failedPaths.add(path);
+
+      return;
+    }
+
+    const { name } = target.collection;
+
+    getOrCreate(collections, name, () => ({
+      name,
+      label: getCollectionLabel(target.collection),
+      count: 0,
+    })).count += 1;
+
+    changedPaths.add(path);
+    changes.push(...fileChanges);
+  });
+
+  return {
+    changes,
+    savingEntries: targets
+      .map(({ entry }) => entry)
+      .filter((entry) => getEntryPaths(entry).some((path) => changedPaths.has(path))),
+    collections: [...collections.values()],
+    fileCount: changedPaths.size,
+    failedPaths: [...failedPaths],
+  };
+};
+
+/**
+ * Check the repository for changes, so the plan is made from the content as it is now and someone
+ * else’s changes aren’t overwritten. It’s a nicety: if it fails, the backend still has the last
+ * word on the commit.
+ */
+const refreshContent = async () => {
+  try {
+    await checkForRemoteChanges();
+  } catch (ex) {
+    // eslint-disable-next-line no-console
+    console.error('Failed to check the repository for changes.', ex);
+  }
+};
+
+/**
+ * Work out what re-saving all the entries would change, after bringing them up to date.
+ * @returns {Promise<ResavePlan>} Plan.
+ */
+export const previewResave = async () => {
+  await refreshContent();
+
+  return planResave();
+};
+
+/**
+ * Re-save all the entries in a single commit.
+ * @returns {Promise<number>} Number of files changed. `0` if there’s nothing to commit.
+ */
+export const resaveContent = async () => {
+  if (!canResaveContent()) {
+    return 0;
+  }
+
+  // A session started offline is resumed first, which reloads the data, so the files aren’t made
+  // from what was cached
+  await ensureVerifiedSession();
+
+  let plan = await previewResave();
+
+  if (!plan.changes.length) {
+    return 0;
+  }
+
+  // Ask for a commit message now if configured, rather than leaving it to `saveChanges()`, as the
+  // content can change while the user is answering
+  const options = await promptCommitMessage(plan.changes, { commitType: 'resave' });
+
+  if (options.userMessage !== undefined) {
+    plan = await previewResave();
+
+    if (!plan.changes.length) {
+      return 0;
+    }
+  }
+
+  const { changes, savingEntries, fileCount } = plan;
+
+  await saveEntryUpdates({ changes, savingEntries, options });
+
+  return fileCount;
+};

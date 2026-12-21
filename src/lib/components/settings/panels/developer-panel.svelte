@@ -1,11 +1,13 @@
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Alert, TextInput } from '@sveltia/ui';
+  import { Alert, Button, TextInput } from '@sveltia/ui';
 
   import PrefSwitch from '$lib/components/settings/controls/pref-switch.svelte';
+  import ResaveContentDialog from '$lib/components/settings/controls/resave-content-dialog.svelte';
   import { backendName, checkLocalGitStatus } from '$lib/services/backends';
   import { getLocalGitStatusLabel } from '$lib/services/backends/fs/git/messages';
   import { skipCIConfigured } from '$lib/services/backends/git/shared/integration';
+  import { canResaveContent } from '$lib/services/contents/resave';
   import { getDeployHook, isSharedDeployHook } from '$lib/services/user/api-keys';
   import { prefs } from '$lib/services/user/prefs.svelte';
 
@@ -20,6 +22,8 @@
 
   /** @type {Props} */
   let { onChange = undefined } = $props();
+
+  let showResaveDialog = $state(false);
 
   /**
    * Check whether the saved changes can be committed to the local Git repository. The Settings are
@@ -121,4 +125,24 @@
       deployHookAuthShared,
     )}
   </section>
+{/if}
+{#if prefs.devModeEnabled && canResaveContent()}
+  <section>
+    <h3>
+      {_('prefs.developer.resave.title')}
+    </h3>
+    <p>
+      {_('prefs.developer.resave.description')}
+    </p>
+    <div role="none">
+      <Button
+        variant="tertiary"
+        label={_('prefs.developer.resave.button_label')}
+        onclick={() => {
+          showResaveDialog = true;
+        }}
+      />
+    </div>
+  </section>
+  <ResaveContentDialog bind:open={showResaveDialog} />
 {/if}

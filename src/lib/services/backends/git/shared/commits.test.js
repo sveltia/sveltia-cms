@@ -114,6 +114,20 @@ describe('git/shared/commits', () => {
       );
     });
 
+    it('should create a message for re-saving all the content', () => {
+      const changes = [{ path: 'content/a.md' }, { path: 'content/b.md' }];
+
+      expect(createCommitMessage(changes, { commitType: 'resave' })).toBe(
+        'Re-save content with the current configuration +1',
+      );
+
+      mockCmsConfig.backend.commit_messages = { resave: 'Re-save by {{author-login}}' };
+
+      expect(createCommitMessage([changes[0]], { commitType: 'resave' })).toBe(
+        'Re-save by test-user',
+      );
+    });
+
     it('should not expand a placeholder found in an inserted value', () => {
       mockCmsConfig.backend.commit_messages = { create: 'Create {{slug}} by {{author-login}}' };
 

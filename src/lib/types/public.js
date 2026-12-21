@@ -2797,6 +2797,8 @@
  * @property {string} [updateMedia] Message to be used when the metadata of existing files, such as
  * the credit or alternative text, is updated. Default: `Update “{{path}}”`.
  * @property {string} [deleteMedia] Message to be used when existing files are deleted.
+ * @property {string} [resave] Message to be used when all the content is saved again with the
+ * current configuration. Default: `Re-save content with the current configuration`.
  * @property {string} [openAuthoring] Message to be used when committed via a forked repository.
  * @see https://decapcms.org/docs/configuration-options/#commit-message-templates
  * @see https://sveltiacms.app/docs/backends#commit-messages

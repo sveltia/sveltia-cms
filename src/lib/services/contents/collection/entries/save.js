@@ -15,21 +15,24 @@ import {
  */
 
 /**
- * Commit changes made to existing entries of a collection from the entry list, like a bulk edit or
- * a new order, in a single commit, and tell the user how many entries were saved.
+ * Commit changes made to existing entries outside the entry editor, like a bulk edit or a new
+ * order, in a single commit, and tell the user how many entries were saved.
  * @param {object} args Arguments.
- * @param {InternalEntryCollection} args.collection Entry collection.
+ * @param {InternalEntryCollection} [args.collection] Entry collection, if they’re all in one.
  * @param {FileChange[]} args.changes File changes to commit.
  * @param {Entry[]} args.savingEntries Entries being saved.
+ * @param {CommitOptions} [args.options] Commit options. Default: an update of the collection.
  * @returns {Promise<number>} Number of entries saved. `0` if there’s nothing to commit.
  */
-export const saveEntryUpdates = async ({ collection, changes, savingEntries }) => {
+export const saveEntryUpdates = async ({
+  collection,
+  changes,
+  savingEntries,
+  options = { commitType: 'update', collection },
+}) => {
   if (!changes.length) {
     return 0;
   }
-
-  /** @type {CommitOptions} */
-  const options = { commitType: 'update', collection };
 
   await saveChanges({ changes, savingEntries, options });
 
