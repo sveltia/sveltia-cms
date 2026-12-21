@@ -1,14 +1,14 @@
 <script>
   import { _, locale as appLocale } from '@sveltia/i18n';
-  import { Alert, Button, Toast } from '@sveltia/ui';
+  import { Button } from '@sveltia/ui';
   import { untrack } from 'svelte';
 
   import Avatar from '$lib/components/common/avatar.svelte';
+  import RevisionsLauncher from '$lib/components/contents/details/revisions/revisions-launcher.svelte';
   import PanelContainer from '$lib/components/contents/details/sidebar/panels/panel-container.svelte';
   import { getCommitMessagePromptMode } from '$lib/services/backends/commit-prompt';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { fetchEntryHistory } from '$lib/services/contents/entry/history';
-  import { revisionsChunk } from '$lib/services/contents/entry/revisions-loader';
   import { formatRecentDateTime } from '$lib/services/utils/date';
 
   /**
@@ -22,30 +22,8 @@
   let loading = $state(false);
   let error = $state(false);
 
-  let showRevisionsDialog = $state(false);
-  let showRestoredToast = $state(false);
-  /** @type {string | undefined} */
-  let selectedSha = $state();
-
-  const RevisionsDialog = $derived(
-    revisionsChunk.loaded.current ? revisionsChunk.get().RevisionsDialog : undefined,
-  );
-
-  /**
-   * Open the Revisions dialog on the given commit, loading the dialog first.
-   * @param {string} sha Commit SHA.
-   */
-  const openRevisionsDialog = async (sha) => {
-    selectedSha = sha;
-
-    try {
-      await revisionsChunk.load();
-      showRevisionsDialog = true;
-    } catch (ex) {
-      // eslint-disable-next-line no-console
-      console.error(ex);
-    }
-  };
+  /** @type {RevisionsLauncher | undefined} */
+  let revisionsLauncher = $state();
 
   /**
    * Whether to show the commit messages. Without the commit message prompt, the CMS’s own commit
@@ -105,7 +83,10 @@
             variant="ghost"
             aria-haspopup="dialog"
             onclick={() => {
-              openRevisionsDialog(commit.sha);
+              /** @type {RevisionsLauncher} */ (revisionsLauncher).open({
+                commits,
+                sha: commit.sha,
+              });
             }}
           >
             <!-- Initials for someone GitHub doesn’t know, e.g. whom an app committed for -->
@@ -134,20 +115,7 @@
   {/if}
 </PanelContainer>
 
-{#if RevisionsDialog}
-  <RevisionsDialog
-    bind:open={showRevisionsDialog}
-    {commits}
-    sha={selectedSha}
-    onRestored={() => {
-      showRestoredToast = true;
-    }}
-  />
-{/if}
-
-<Toast bind:show={showRestoredToast}>
-  <Alert status="success">{_('entry_sidebar.revisions.restored')}</Alert>
-</Toast>
+<RevisionsLauncher bind:this={revisionsLauncher} />
 
 <style>
   .commits {

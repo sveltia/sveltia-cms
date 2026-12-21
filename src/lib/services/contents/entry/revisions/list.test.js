@@ -34,6 +34,16 @@ const createRevision = (title) => ({
   unparsable: false,
 });
 
+const unpublishedEntry = {
+  ...savedEntry,
+  workflow: {
+    pullRequest: {
+      author: { name: 'Ada', login: 'ada', email: 'ada@example.com' },
+      updatedDate: new Date('2026-12-20T10:00:00Z'),
+    },
+  },
+};
+
 const draft = {
   originalEntry: savedEntry,
   collection: { name: 'posts' },
@@ -45,15 +55,16 @@ const draft = {
 /**
  * Create a list of the given commits.
  * @param {any[]} [list] Commits, newest first.
+ * @param {any} [currentDraft] Draft.
  * @returns {RevisionList} List.
  */
-const createList = (list = commits) =>
+const createList = (list = commits, currentDraft = draft) =>
   new RevisionList({
     /**
      * Get the draft.
      * @returns {any} Draft.
      */
-    getDraft: () => draft,
+    getDraft: () => currentDraft,
     /**
      * Get the commits.
      * @returns {any[]} Commits.
@@ -93,6 +104,53 @@ describe('RevisionList', () => {
     expect(list.getRevision(3)?.entry.locales.en.content).toEqual({ title: 'Edited' });
     // The unsaved changes aren’t the saved entry
     expect(list.isCurrent(3)).toBe(false);
+  });
+
+  test('adds the saved draft of an unpublished entry after the saved revisions', () => {
+    const list = createList(commits, { ...draft, originalEntry: unpublishedEntry });
+
+    expect(list.unsaved).toBe(false);
+    expect(list.savedDraft).toBe(true);
+    expect(list.draftIndex).toBe(3);
+    expect(list.lastIndex).toBe(3);
+    expect(list.getState(3)).toEqual({
+      status: 'loaded',
+      revision: { entry: unpublishedEntry, files: {}, deleted: false, unparsable: false },
+    });
+    expect(list.getCommit(3)).toBeUndefined();
+    expect(list.getSummaryCommit(3)).toMatchObject({
+      authorName: 'Ada',
+      authorLogin: 'ada',
+      authorEmail: 'ada@example.com',
+      date: unpublishedEntry.workflow.pullRequest.updatedDate,
+    });
+    expect(list.getSummaryCommit(1)?.sha).toBe('c2');
+  });
+
+  test('shows the unsaved changes instead of the saved draft, and none without a history', () => {
+    vi.mocked(isDraftModified).mockReturnValue(true);
+
+    const edited = createList(commits, { ...draft, originalEntry: unpublishedEntry });
+
+    expect(edited.savedDraft).toBe(false);
+    expect(edited.draftIndex).toBe(3);
+    expect(edited.getSummaryCommit(3)).toBeUndefined();
+
+    vi.mocked(isDraftModified).mockReturnValue(false);
+
+    expect(createList([], { ...draft, originalEntry: unpublishedEntry }).savedDraft).toBe(false);
+    expect(createList().savedDraft).toBe(false);
+  });
+
+  test('makes up a summary for a pull request without an author', () => {
+    const entry = {
+      ...unpublishedEntry,
+      workflow: { pullRequest: { updatedDate: new Date() } },
+    };
+
+    const list = createList(commits, { ...draft, originalEntry: entry });
+
+    expect(list.getSummaryCommit(3)).toMatchObject({ authorName: '' });
   });
 
   test('finds the index of a commit', () => {

@@ -9,6 +9,7 @@
   import { Button, ConfirmationDialog } from '@sveltia/ui';
 
   import AttachedFiles from '$lib/components/workflow/attached-files.svelte';
+  import ExistingDraftNote from '$lib/components/workflow/existing-draft-note.svelte';
   import { getPublishDialogStrings } from '$lib/services/workflow/dialogs';
 
   /**
@@ -53,6 +54,7 @@
 >
   {dialogStrings.message}
   {#if entry}
+    <ExistingDraftNote {entry} />
     <AttachedFiles {entry} />
   {/if}
 </ConfirmationDialog>

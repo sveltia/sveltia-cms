@@ -2348,6 +2348,8 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Unsaved changes
     unsaved_description: Your edits that haven’t been saved yet
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: Unpublished changes
     restore: Restore This Revision
     restore_from: Restore “From” Revision
     show_unchanged: Show unchanged fields
@@ -3751,6 +3753,14 @@ workflow:
   files_published_along: 'These files will be published along with the entry:'
   file_new: New
   file_replaced: Replaces the published file
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} has unpublished changes to this entry, last saved {$time}. Whatever you save is added to them.'
+  compare_with_published: Compare with Published
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: This will also publish the changes {$name} saved to this entry.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: Publishing Entry…

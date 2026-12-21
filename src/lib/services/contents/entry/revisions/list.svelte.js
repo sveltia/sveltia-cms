@@ -1,9 +1,12 @@
+import { _ } from '@sveltia/i18n';
+
 import { isDraftModified } from '$lib/services/contents/draft';
 import { fetchRevision } from '$lib/services/contents/entry/revisions/fetch';
 import { createDraftRevision, isSameContent } from '$lib/services/contents/entry/revisions/view';
+import { isUnpublishedEntry } from '$lib/services/workflow/predicates';
 
 /**
- * @import { Entry, EntryDraft, FileCommit } from '$lib/types/private';
+ * @import { Entry, EntryDraft, FileCommit, UnpublishedEntry } from '$lib/types/private';
  * @import { Revision } from '$lib/services/contents/entry/revisions/fetch';
  */
 
@@ -15,9 +18,9 @@ import { createDraftRevision, isSameContent } from '$lib/services/contents/entry
 
 /**
  * The revisions of an entry shown in the Revisions dialog, oldest first, as on its slider: the
- * saved ones from the entry’s history, followed by the unsaved changes if there are any, so they
- * can be compared with any of them. A saved revision is fetched on request and kept, and one that
- * failed to load can be tried again.
+ * saved ones from the entry’s history, followed by the unsaved changes if there are any, or the
+ * saved draft of an unpublished entry, so they can be compared with any of them. A saved revision
+ * is fetched on request and kept, and one that failed to load can be tried again.
  */
 export class RevisionList {
   /** @type {() => EntryDraft} */
@@ -53,17 +56,38 @@ export class RevisionList {
   /** Whether the draft has unsaved changes, shown as the newest revision. */
   unsaved = $derived.by(() => isDraftModified(this.draft));
 
-  /** Index of the unsaved changes, or `undefined` if there are none. */
-  draftIndex = $derived.by(() => (this.unsaved ? this.commits.length : undefined));
+  /**
+   * Whether the entry being edited is an unpublished Editorial Workflow entry that has a history,
+   * which is then the published versions of it, and no unsaved changes have taken the place of the
+   * saved draft in the list. The draft is shown as the newest revision, so what the pull request
+   * changes can be compared with the published versions.
+   */
+  savedDraft = $derived.by(
+    () => !this.unsaved && this.commits.length > 0 && isUnpublishedEntry(this.draft.originalEntry),
+  );
+
+  /** Index of the unsaved changes or the saved draft, or `undefined` if there are none. */
+  draftIndex = $derived.by(() =>
+    this.unsaved || this.savedDraft ? this.commits.length : undefined,
+  );
 
   /** Index of the newest revision. */
-  lastIndex = $derived.by(() => this.commits.length - (this.unsaved ? 0 : 1));
+  lastIndex = $derived.by(() => this.commits.length - (this.draftIndex === undefined ? 1 : 0));
 
   /**
-   * The unsaved changes as a revision, only read while there are some. The dialog is modal, so
-   * they don’t change while it’s open.
+   * The unsaved changes, or the saved draft, as a revision, only read while there are some. The
+   * dialog is modal, so they don’t change while it’s open.
    */
-  #draftRevision = $derived.by(() => createDraftRevision(this.draft));
+  #draftRevision = $derived.by(() =>
+    this.unsaved
+      ? createDraftRevision(this.draft)
+      : {
+          entry: /** @type {Entry} */ (this.draft.originalEntry),
+          files: {},
+          deleted: false,
+          unparsable: false,
+        },
+  );
 
   /**
    * Update the state of a saved revision.
@@ -82,6 +106,31 @@ export class RevisionList {
    */
   getCommit(index) {
     return this.commits[index];
+  }
+
+  /**
+   * Get the commit to show in the summary of the revision at the given index: the saved revision’s
+   * own, or one made up from the pull request for the saved draft, which has no commit of its own.
+   * @param {number} index Index.
+   * @returns {FileCommit | undefined} Commit, or `undefined` for the unsaved changes or an index
+   * out of range.
+   */
+  getSummaryCommit(index) {
+    if (!this.savedDraft || index !== this.draftIndex) {
+      return this.getCommit(index);
+    }
+
+    const { author, updatedDate } = /** @type {UnpublishedEntry} */ (this.draft.originalEntry)
+      .workflow.pullRequest;
+
+    return {
+      sha: '',
+      message: _('entry_sidebar.revisions.unpublished_changes'),
+      authorName: author?.name ?? '',
+      authorLogin: author?.login,
+      authorEmail: author?.email,
+      date: updatedDate,
+    };
   }
 
   /**

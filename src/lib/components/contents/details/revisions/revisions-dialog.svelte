@@ -35,11 +35,19 @@
    * @property {boolean} [open] Whether the dialog is open.
    * @property {FileCommit[]} commits Commits of the entry’s history, newest first.
    * @property {string} [sha] SHA of the commit to show first.
+   * @property {boolean} [showDraft] Whether to show the saved draft of an unpublished entry first,
+   * next to the published version it changes, rather than the commit of `sha`.
    * @property {() => void} [onRestored] Function called once a revision has been restored.
    */
 
   /** @type {Props} */
-  let { open = $bindable(false), commits, sha = undefined, onRestored = undefined } = $props();
+  let {
+    open = $bindable(false),
+    commits,
+    sha = undefined,
+    showDraft = false,
+    onRestored = undefined,
+  } = $props();
 
   const entryDraft = getEntryDraftContext();
 
@@ -73,7 +81,7 @@
 
   $effect(() => {
     if (open) {
-      const initialIndex = revisions.indexOf(sha);
+      const initialIndex = (showDraft ? revisions.draftIndex : undefined) ?? revisions.indexOf(sha);
 
       index = initialIndex;
       values = [Math.max(0, initialIndex - 1), initialIndex];
@@ -166,17 +174,17 @@
       {#if compareTwo}
         <RevisionSummary
           label={_('entry_sidebar.revisions.from')}
-          commit={revisions.getCommit(fromIndex)}
+          commit={revisions.getSummaryCommit(fromIndex)}
           current={revisions.isCurrent(fromIndex)}
         />
         <RevisionSummary
           label={_('entry_sidebar.revisions.to')}
-          commit={revisions.getCommit(toIndex)}
+          commit={revisions.getSummaryCommit(toIndex)}
           current={revisions.isCurrent(toIndex)}
         />
       {:else if toIndex === revisions.draftIndex || revisions.getCommit(toIndex)}
         <RevisionSummary
-          commit={revisions.getCommit(toIndex)}
+          commit={revisions.getSummaryCommit(toIndex)}
           current={revisions.isCurrent(toIndex)}
         />
       {/if}

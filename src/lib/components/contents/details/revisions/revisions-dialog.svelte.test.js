@@ -96,16 +96,19 @@ const getDefaultRevisions = () =>
  * Render the dialog, open, for an entry whose saved content is that of the newest commit.
  * @param {object} [options] Options.
  * @param {string} [options.sha] SHA of the commit to show first.
+ * @param {boolean} [options.showDraft] Whether to show the saved draft first.
  * @param {FileCommit[]} [options.commitList] Commits.
  * @param {Field[]} [options.fieldList] Fields.
  * @param {Record<string, FlattenedEntryContent>} [options.values] Saved content of each locale.
  * @param {Partial<EntryDraft>} [options.draft] Any other draft property.
  * @param {Partial<import('$lib/types/private').InternalI18nOptions>} [options.i18n] I18n options.
- * @returns {Promise<{ props: { open: boolean, commits: FileCommit[], sha?: string, onRestored:
- * () => void }, draft: EntryDraft, entry: Entry }>} Props, draft and entry.
+ * @returns {Promise<{ props: { open: boolean, commits: FileCommit[], sha?: string,
+ * showDraft: boolean, onRestored: () => void }, draft: EntryDraft, entry: Entry }>} Props, draft
+ * and entry.
  */
 const renderDialog = async ({
   sha = undefined,
+  showDraft = false,
   commitList = commits,
   fieldList = fields,
   values = { _default: contents.c3 },
@@ -121,7 +124,7 @@ const renderDialog = async ({
     draft: { isNew: false, originalEntry: entry, ...draftProps },
   });
 
-  const props = $state({ open: true, commits: commitList, sha, onRestored: vi.fn() });
+  const props = $state({ open: true, commits: commitList, sha, showDraft, onRestored: vi.fn() });
 
   await renderWithDraft(RevisionsDialog, { draft, props });
 
@@ -644,6 +647,43 @@ describe('RevisionsDialog', () => {
     // Compared with any saved revision, as the newer side
     await dialog.getByRole('switch', { name: 'Compare any two revisions' }).click();
     await expect.element(dialog).toMatchTextContent(/To.*Unsaved changes/);
+  });
+
+  test('compares the saved draft of an unpublished entry with the published version', async () => {
+    const originalEntry = /** @type {any} */ (
+      createMockEntry({ slug: 'hello', content: { _default: { title: 'Drafted', body: 'Two' } } })
+    );
+
+    originalEntry.workflow = {
+      pullRequest: {
+        author: { name: 'Dana', email: 'dana@example.com' },
+        updatedDate: new Date('2024-01-04T10:00:00Z'),
+      },
+    };
+
+    await renderDialog({
+      showDraft: true,
+      values: { _default: { title: 'Drafted', body: 'Two' } },
+      draft: { originalEntry },
+    });
+
+    const dialog = page.getByRole('dialog', { name: 'Revisions of “\u2068Drafted\u2069”' });
+
+    await expect.element(dialog.getByText('Dana')).toBeVisible();
+    await expect.element(dialog.getByText('Unpublished changes')).toBeVisible();
+    await expect
+      .element(dialog.getByRole('slider', { name: 'Revision' }))
+      .toHaveAttribute('aria-valuenow', '3');
+    await expect
+      .element(dialog.getByRole('region', { name: 'Title' }).getByRole('deletion'))
+      .toHaveTextContent('Third');
+    await expect
+      .element(dialog.getByRole('region', { name: 'Title' }).getByRole('insertion'))
+      .toHaveTextContent('Drafted');
+    // It’s already in the editor
+    await expect
+      .element(dialog.getByRole('button', { name: 'Restore This Revision' }))
+      .toBeDisabled();
   });
 
   test('links to the commit on the Git hosting service in developer mode only', async () => {

@@ -17,6 +17,7 @@
 
   import AppFrame from '$lib/components/common/app-frame.svelte';
   import PaneInfobar from '$lib/components/common/pane-infobar.svelte';
+  import ExistingDraftInfobar from '$lib/components/contents/details/existing-draft-infobar.svelte';
   import PaneBody from '$lib/components/contents/details/pane-body.svelte';
   import PaneHeader from '$lib/components/contents/details/pane-header.svelte';
   import PendingEditInfobar from '$lib/components/contents/details/pending-edit-infobar.svelte';
@@ -576,6 +577,7 @@
       <OfflineIndicator />
       <RemoteChangeInfobar />
       <PendingEditInfobar />
+      <ExistingDraftInfobar />
       <div role="none" class="body" onpointerdown={markInteracted} onkeydown={markInteracted}>
         {#key `${collectionName}|${fileName}|${isIndexFile}`}
           <div role="none" class="content-area">

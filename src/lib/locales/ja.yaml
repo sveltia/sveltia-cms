@@ -2231,6 +2231,8 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: 未保存の変更
     unsaved_description: まだ保存されていない編集内容
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: 未公開の変更
     restore: このリビジョンを復元
     restore_from: 比較元のリビジョンを復元
     show_unchanged: 変更のないフィールドを表示
@@ -3603,6 +3605,14 @@ workflow:
   files_published_along: '以下のファイルもエントリーと一緒に公開されます:'
   file_new: 新規
   file_replaced: 公開中のファイルを置き換え
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name}さんがこのエントリーに未公開の変更を保存しています（最終保存: {$time}）。保存した内容はその変更に追加されます。'
+  compare_with_published: 公開中のものと比較
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: '{$name}さんがこのエントリーに保存した変更も一緒に公開されます。'
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: エントリーを公開しています…
