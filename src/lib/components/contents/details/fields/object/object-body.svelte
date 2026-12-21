@@ -5,12 +5,11 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Alert, TruncatedText, VisibilityObserver } from '@sveltia/ui';
+  import { Alert, VisibilityObserver } from '@sveltia/ui';
 
-  import Image from '$lib/components/assets/shared/image.svelte';
   import FieldEditor from '$lib/components/contents/details/editor/field-editor.svelte';
+  import ObjectSummary from '$lib/components/contents/details/fields/object/object-summary.svelte';
   import { getLocalizedOption } from '$lib/services/contents/i18n/options';
-  import { env } from '$lib/services/user/env.svelte';
   import { sanitizeHelpText } from '$lib/services/utils/string';
 
   /**
@@ -89,18 +88,7 @@
   {const summary = $derived(summaryContent ? '' : getSummary())}
   {const thumbnail = $derived(getThumbnail())}
   {#if summaryContent || summary || thumbnail}
-    <div role="none" class="summary" id={summaryId}>
-      {#if thumbnail}
-        <Image asset={thumbnail.asset} src={thumbnail.url} variant="icon" cover />
-      {/if}
-      {#if summaryContent}
-        {@render summaryContent()}
-      {:else}
-        <TruncatedText lines={env.isSmallScreen ? 2 : 1}>
-          {summary}
-        </TruncatedText>
-      {/if}
-    </div>
+    <ObjectSummary {summary} {thumbnail} {summaryContent} id={summaryId} />
   {/if}
 {/if}
 
@@ -121,12 +109,5 @@
     font-size: var(--sui-font-size-sm);
     line-height: var(--sui-line-height-normal);
     color: var(--sui-color-text-tertiary);
-  }
-
-  .summary {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px;
   }
 </style>

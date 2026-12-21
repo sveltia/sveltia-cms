@@ -464,6 +464,61 @@ describe('EditorComponent', () => {
       expect(component.getElement()).toBe(wrapper.querySelector('.component'));
     });
 
+    describe('summary in block mode', () => {
+      /**
+       * Get the summary element of the block.
+       * @returns {HTMLElement | null} Element.
+       */
+      const getSummary = () => document.body.querySelector('.component .summary');
+
+      test('shows the summary while collapsed and describes the block with it', async () => {
+        await renderComponent({ collapsed: true, values: { title: 'Hello', url: '' } });
+
+        const group = page.getByRole('group', { name: 'Card' });
+
+        await expect.poll(() => getSummary()?.textContent?.trim()).toBe('Hello');
+        await expect
+          .element(group)
+          .toHaveAttribute('aria-describedby', /** @type {string} */ (getSummary()?.id));
+      });
+
+      test('falls back to the first string field without a template', async () => {
+        await renderComponent({
+          collapsed: true,
+          summary: undefined,
+          values: { title: 'First', url: 'https://example.com' },
+        });
+
+        await expect.poll(() => getSummary()?.textContent?.trim()).toBe('First');
+      });
+
+      test('is not shown while expanded or when empty', async () => {
+        const { wrapper } = await renderComponent({ values: { title: 'Hello', url: '' } });
+
+        await expect.element(page.getByRole('button', { name: 'Collapse' })).toBeVisible();
+        expect(wrapper.querySelector('.summary')).toBeNull();
+
+        await page.getByRole('button', { name: 'Collapse' }).click();
+        await expect.poll(() => getSummary()?.textContent?.trim()).toBe('Hello');
+
+        await page.getByRole('button', { name: 'Expand' }).click();
+        await expect.poll(() => getSummary()).toBeNull();
+        await expect
+          .element(page.getByRole('group', { name: 'Card' }))
+          .not.toHaveAttribute('aria-describedby');
+      });
+
+      test('shows nothing when the collapsed block has no summary', async () => {
+        const { wrapper } = await renderComponent({
+          collapsed: true,
+          values: { title: '', url: '' },
+        });
+
+        await expect.element(page.getByRole('button', { name: 'Expand' })).toBeVisible();
+        expect(wrapper.querySelector('.summary')).toBeNull();
+      });
+    });
+
     test('reconciles the values with the field definitions', async () => {
       // A list where a single value is expected: the first item is kept
       const { draft } = await renderComponent({ values: { title: ['Hello', 'World'], url: 1 } });
@@ -1235,21 +1290,34 @@ describe('EditorComponent', () => {
         await expect.poll(() => placeholder.element().querySelector('.preview')).toBeNull();
       });
 
-      test('is not shown in block mode', async () => {
+      test('is shown in the collapsed block in block mode', async () => {
         await renderComponent({
           ...iconProps,
           mode: 'block',
-          // Collapsed, so the Image field editor and its own preview aren’t rendered either
           collapsed: true,
-          values: { icon: '/static/uploads/photo.png', title: '' },
+          values: { icon: '/static/uploads/photo.png', title: 'Star' },
         });
 
         const group = page.getByRole('group', { name: 'Icon' });
 
-        await expect.element(group).toBeVisible();
-        // Wait for the draft, which the thumbnail is looked up with, to be resolved
+        await expect
+          .poll(() => group.element().querySelector('.summary img')?.src)
+          .toMatch(/^blob:/);
+        await expect.element(group.element().querySelector('.summary')).toHaveTextContent('Star');
+      });
+
+      test('is replaced with nothing in the collapsed block if it fails to load', async () => {
+        await renderComponent({
+          ...iconProps,
+          mode: 'block',
+          collapsed: true,
+          values: { icon: 'data:image/png;base64,AAAA', title: '' },
+        });
+
+        const group = page.getByRole('group', { name: 'Icon' });
+
         await expect.poll(() => group.element().dataset.keyPathPrefix).toMatch(/^body:/);
-        expect(group.element().querySelector('.preview')).toBeNull();
+        await expect.poll(() => group.element().querySelector('.summary')).toBeNull();
       });
     });
   });

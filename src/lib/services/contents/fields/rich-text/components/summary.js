@@ -85,9 +85,9 @@ export const formatComponentSummary = ({ template, values, fields, locale }) => 
 };
 
 /**
- * Get the values to display in the placeholder of a rich text editor component in `dialog` mode:
- * the values stored in the entry draft, or the values parsed from the document while the draft has
- * no field values yet, e.g. on the initial render.
+ * Get the values to display in the placeholder (`dialog` mode) or collapsed block (`block` mode) of
+ * a rich text editor component: the values stored in the entry draft, or the values parsed from
+ * the document while the draft has no field values yet, e.g. on the initial render.
  * @param {object} args Arguments.
  * @param {RawEntryContent} [args.currentValues] Values stored in the entry draft.
  * @param {RawEntryContent} [args.values] Values parsed from the document.
@@ -98,10 +98,10 @@ export const getComponentDisplayValues = ({ currentValues, values, fields }) =>
   fields.some((f) => currentValues?.[f.name] !== undefined) ? currentValues : values;
 
 /**
- * Get the text shown in the placeholder of a rich text editor component in `dialog` mode: the
- * formatted summary template if it produces anything, the value of the first string or text field
- * otherwise, or the component label as a last resort. The label is omitted if a thumbnail is shown
- * instead, as the image identifies the component well enough.
+ * Get the summary of a rich text editor component: the formatted summary template if it produces
+ * anything, or the value of the first string or text field otherwise. Unlike the placeholder text
+ * in `dialog` mode, there is no label fallback, because the header of a collapsed `block` mode
+ * component shows the label already.
  * @param {object} args Arguments.
  * @param {string} [args.template] Summary template, e.g. `{{title}}`.
  * @param {RawEntryContent} [args.currentValues] Values stored in the entry draft.
@@ -109,19 +109,9 @@ export const getComponentDisplayValues = ({ currentValues, values, fields }) =>
  * draft has no field values yet, e.g. on the initial render.
  * @param {Field[]} args.fields Field definitions of the component.
  * @param {string} [args.locale] Locale code passed to the transformations.
- * @param {string} args.label Component label.
- * @param {boolean} [args.hasThumbnail] Whether the placeholder shows a thumbnail.
- * @returns {string} Text, which can be empty if {@link args.hasThumbnail} is `true`.
+ * @returns {string} Summary, which can be empty.
  */
-export const getComponentDisplayText = ({
-  template,
-  currentValues,
-  values,
-  fields,
-  locale,
-  label,
-  hasThumbnail = false,
-}) => {
+export const getComponentSummary = ({ template, currentValues, values, fields, locale }) => {
   const _values = getComponentDisplayValues({ currentValues, values, fields });
   const formatted = formatComponentSummary({ template, values: _values, fields, locale });
 
@@ -141,5 +131,5 @@ export const getComponentDisplayText = ({
     }
   }
 
-  return hasThumbnail ? '' : label;
+  return '';
 };

@@ -3625,15 +3625,18 @@
  * to have a single Boolean, Color, DateTime, Number, Relation, Select or String field, and a
  * Relation or Select field can’t have the `multiple` option enabled. Use a `pattern` matching a
  * single line, so the component is inline in Markdown as well.
- * @property {string} [summary] Template for the placeholder text when `mode` is `dialog`, e.g.
+ * @property {string} [summary] Template for the placeholder text when `mode` is `dialog`, or for
+ * the summary shown while the component is collapsed when `mode` is `block`, e.g.
  * `{{title}} - {{videoId}}`. Like the Object field’s `summary` option, it supports nested field
  * names and transformations. Text without placeholders is shown as is. If the summary is empty,
- * it falls back to the first String/Text field value, then to the label.
+ * it falls back to the first String/Text field value, then to the label in `dialog` mode only,
+ * as the header of a collapsed block shows the label already.
  * @property {string} [thumbnail] Name of an Image or File field whose image is displayed as a 20×20
- * thumbnail in the placeholder when `mode` is `dialog`, e.g. `icon`. A nested field can be named
- * with a key path like `mobile.src`. The placeholder shows the thumbnail along with the summary, or
- * only the thumbnail if the summary and String/Text field values are empty. The label is shown
- * instead if the image fails to load. Default: none.
+ * thumbnail in the placeholder when `mode` is `dialog`, or before the summary of a collapsed
+ * component when `mode` is `block`, e.g. `icon`. A nested field can be named with a key path like
+ * `mobile.src`. The placeholder shows the thumbnail along with the summary, or only the thumbnail
+ * if the summary and String/Text field values are empty. The label is shown instead if the image
+ * fails to load. Default: none.
  * @property {Field[]} fields Set of fields to be displayed in the component.
  * @property {RegExp} pattern Regular expression to search a block from Markdown document. The
  * component is treated as a block if the pattern has the `m` or `s` flag, or contains `[\s\S]`;

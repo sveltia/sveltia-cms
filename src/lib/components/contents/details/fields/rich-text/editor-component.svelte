@@ -9,6 +9,7 @@
   import RemoveButton from '$lib/components/common/remove-button.svelte';
   import FieldEditor from '$lib/components/contents/details/editor/field-editor.svelte';
   import ObjectHeader from '$lib/components/contents/details/fields/object/object-header.svelte';
+  import ObjectSummary from '$lib/components/contents/details/fields/object/object-summary.svelte';
   import { isInlineComponentFieldList } from '$lib/services/config/parser/editor-components';
   import {
     getEntryDraftByElement,
@@ -24,8 +25,8 @@
     handleComponentPlaceholderKeyDown,
   } from '$lib/services/contents/fields/rich-text/components/keyboard';
   import {
-    getComponentDisplayText,
     getComponentDisplayValues,
+    getComponentSummary,
   } from '$lib/services/contents/fields/rich-text/components/summary';
   import { getComponentThumbnail } from '$lib/services/contents/fields/rich-text/components/thumbnail';
   import {
@@ -135,10 +136,11 @@
    * @property {boolean} [inline] Whether the component is inline. Default: `false`.
    * @property {boolean} [collapsed] Whether to collapse the object by default (`block` mode only).
    * Default: `false`.
-   * @property {string} [summary] Summary template for the placeholder text (`dialog` mode only),
-   * e.g. `{{title}}`.
+   * @property {string} [summary] Summary template for the placeholder text (`dialog` mode) or the
+   * collapsed block (`block` mode), e.g. `{{title}}`.
    * @property {string} [thumbnail] Name of an Image or File field whose image is displayed as a
-   * thumbnail in the placeholder (`dialog` mode only), e.g. `icon`.
+   * thumbnail in the placeholder (`dialog` mode) or the collapsed block (`block` mode), e.g.
+   * `icon`.
    * @property {Field[]} fields Subfield definitions.
    * @property {Record<string, any> | undefined} values Value map.
    * @property {Record<string, any>} [initialValues] Values a freshly inserted component starts with
@@ -431,9 +433,10 @@
   let brokenThumbnail = $state.raw();
 
   /**
-   * The image to display as a thumbnail in the placeholder (dialog mode only), taken from the field
+   * The image to display as a thumbnail in the placeholder or collapsed block, taken from the field
    * named with the `thumbnail` option. The draft is required to look up the field’s collection.
-   * Only the dialog mode placeholder reads this, so it’s never worked out in block mode.
+   * Only the dialog mode placeholder and the collapsed block read this, so it’s never worked out
+   * while a block is expanded.
    * @type {MediaFieldSource | undefined}
    */
   const thumbnailSource = $derived.by(() => {
@@ -459,24 +462,32 @@
   });
 
   /**
-   * The text to display in the placeholder (dialog mode only). Priority:
-   * 1. Formatted summary template (if provided and produces non-empty result)
-   * 2. First string field’s value
-   * 3. Component label, which is omitted when a thumbnail is shown.
+   * Replace a thumbnail that couldn’t be shown with the text.
    */
-  const displayText = $derived(
-    // Fall back to the `values` prop when `currentValues` has no field data yet, e.g. on initial
-    // render or before the store has been notified with the values
-    getComponentDisplayText({
-      template: summary,
-      currentValues,
-      values,
-      fields,
-      locale,
-      label,
-      hasThumbnail: !!thumbnailSource,
-    }),
+  const handleThumbnailError = () => {
+    const { asset, url } = /** @type {MediaFieldSource} */ (thumbnailSource);
+
+    brokenThumbnail = asset ?? url;
+  };
+
+  /**
+   * The summary of the component: the formatted summary template if it produces anything, or the
+   * first string field’s value otherwise. It falls back to the `values` prop when `currentValues`
+   * has no field data yet, e.g. on initial render or before the store has been notified with the
+   * values.
+   */
+  const componentSummary = $derived(
+    getComponentSummary({ template: summary, currentValues, values, fields, locale }),
   );
+  /**
+   * The text to display in the placeholder (dialog mode only): the summary, or the component label
+   * as a last resort, which is omitted when a thumbnail is shown. The collapsed block (block mode)
+   * shows the summary only, as its header shows the label.
+   */
+  const displayText = $derived(componentSummary || (thumbnailSource ? '' : label));
+  const summaryId = `object-${fieldId}-summary`;
+  // Whether the collapsed block has anything to show, which also describes the block
+  const showSummary = $derived(hasFields && !expanded && !!(componentSummary || thumbnailSource));
 
   onMount(() => {
     // Requested before the frame below, so the state is known by the time the field editors render
@@ -693,12 +704,7 @@
         src={thumbnailSource.url}
         variant="icon"
         cover
-        onError={() => {
-          // Show the text instead of a generic file icon
-          const { asset, url } = /** @type {MediaFieldSource} */ (thumbnailSource);
-
-          brokenThumbnail = asset ?? url;
-        }}
+        onError={handleThumbnailError}
       />
     {/if}
     {#if displayText}
@@ -795,6 +801,7 @@
     contenteditable="false"
     tabindex="0"
     aria-label={label}
+    aria-describedby={showSummary ? summaryId : undefined}
     data-key-path-prefix={keyPathPrefix}
     data-component-name={componentName}
     data-component-path={componentPath}
@@ -820,6 +827,13 @@
       <div role="none" class="item-list" id="object-{fieldId}-item-list">
         {#if locale && keyPath && expanded}
           {@render fieldEditors({ typedPrefix: typedKeyPathPrefix, observe: true })}
+        {:else if showSummary}
+          <ObjectSummary
+            summary={componentSummary}
+            thumbnail={thumbnailSource}
+            id={summaryId}
+            onThumbnailError={handleThumbnailError}
+          />
         {/if}
       </div>
     {/if}
@@ -856,7 +870,8 @@
     -webkit-user-select: none;
     user-select: none;
 
-    &.expanded {
+    &.expanded,
+    &:has(:global(.summary)) {
       border-bottom-width: 2px;
     }
 
