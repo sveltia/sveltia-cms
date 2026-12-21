@@ -319,7 +319,7 @@ additions:
     github_connected: Đã kết nối với kho mã nguồn “{$repo}” bằng GitHub App “{$app}”.
     connect_github: Kết nối với GitHub
     # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
-    gitea_description: Kết nối trang web này với kho mã nguồn “{$repo}” trên {$service} bằng hai tài khoản bot chỉ có quyền truy cập kho mã nguồn này, với tư cách cộng tác viên. Một tài khoản có quyền ghi, dành cho biên tập viên và quản trị viên, tài khoản còn lại có quyền đọc, dành cho người xem. Cả hai đều không được dùng xác thực hai yếu tố.
+    gitea_description: Kết nối trang web này với kho mã nguồn “{$repo}” trên {$service} bằng hai tài khoản bot chỉ có quyền truy cập kho mã nguồn này, với tư cách cộng tác viên. Tài khoản dành cho biên tập viên và quản trị viên cần có quyền ghi; tài khoản dành cho người xem chỉ cần quyền đọc. Cả hai đều không được dùng xác thực hai yếu tố.
     # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
     gitea_connected: Đã kết nối với kho mã nguồn “{$repo}” trên {$url} bằng các tài khoản bot “{$editor}” và “{$viewer}”.
     instance_url: URL máy chủ
@@ -1275,7 +1275,7 @@ image_creation:
   # Camera panel
   camera:
     requesting: Nếu trình duyệt hỏi, hãy cho phép CMS sử dụng máy ảnh của bạn.
-    live: Máy ảnh trực tiếp
+    live: Hình ảnh từ máy ảnh
     take: Chụp ảnh
     # Buttons to switch to the camera on the other side of a phone
     switch_to_front: Chuyển sang camera trước
@@ -1291,7 +1291,7 @@ image_creation:
   screen:
     instruction: Chọn một màn hình, cửa sổ hoặc thẻ, rồi chụp ảnh màn hình.
     requesting: Chọn nội dung cần chia sẻ trong hộp thoại của trình duyệt.
-    live: Màn hình trực tiếp
+    live: Đang chia sẻ màn hình
     take: Chụp màn hình
     error:
       denied: Trình duyệt của bạn không được phép ghi lại màn hình. Hãy cho phép trong cài đặt thiết bị rồi thử lại.
@@ -3417,7 +3417,7 @@ config_editor:
   singletons: Các trang đơn
   # Backend tab
   backend: Backend
-  backend_warning: Các tùy chọn này cho CMS biết dùng kho mã nguồn nào và cách đăng nhập. Một sai sót có thể khiến không ai đăng nhập được, hoặc chuyển thông tin đăng nhập của họ đến một trang khác, vì vậy chỉ thay đổi nếu bạn hiểu rõ tác dụng của chúng. Với dịch vụ Git, cấu hình có các tùy chọn backend đã thay đổi chỉ được dùng khi trang web đã phục vụ nó, cùng với mọi thay đổi khác được lưu kèm.
+  backend_warning: Các tùy chọn này cho CMS biết dùng kho mã nguồn nào và cách đăng nhập. Nếu cấu hình sai, mọi người có thể không đăng nhập được hoặc bị chuyển đến một trang khác khi đăng nhập, vì vậy chỉ thay đổi nếu bạn hiểu rõ tác dụng của chúng. Với backend Git, cấu hình có thay đổi về tùy chọn backend chỉ có hiệu lực sau khi được triển khai lên trang web, cùng với mọi thay đổi khác đã lưu trong cấu hình đó.
   edit_backend: Chỉnh sửa tùy chọn backend
   edit_backend_confirm: Thay đổi các tùy chọn backend có thể khiến mọi người, kể cả bạn, không đăng nhập được vào CMS. Vẫn chỉnh sửa?
   # Kinds of items in the collection lists
