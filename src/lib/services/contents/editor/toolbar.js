@@ -114,7 +114,8 @@ export const getSaveFailure = (ex) => {
  * was never published. See `isDiscardableDraft()`.
  * @param {boolean} args.pendingDeletion Whether the entry is awaiting deletion.
  * @param {boolean} args.readonly Whether the entry is read-only.
- * @param {boolean} args.openAuthoring Whether the user is an Open Authoring contributor.
+ * @param {boolean} args.contributorRestricted Whether the user is an Open Authoring contributor
+ * without a change set open. See `isContributorRestricted()`.
  * @param {ForkHead} [args.fork] Fork the entry’s pull request comes from, if a contributor opened
  * it from their fork.
  * @param {boolean} args.creationDisabled Whether creating new entries is currently disabled.
@@ -135,7 +136,7 @@ export const getEntryToolbarState = ({
   discardsDraft,
   pendingDeletion,
   readonly,
-  openAuthoring,
+  contributorRestricted,
   fork = undefined,
   creationDisabled,
 }) => {
@@ -148,7 +149,7 @@ export const getEntryToolbarState = ({
   // Taking a published entry off the site is a maintainer’s call. An Open Authoring contributor can
   // discard their own draft, but not propose the removal of something already live. Nor does a
   // maintainer propose it in a contributor’s pull request, which they can only close
-  const canDeleteEntry = canDelete && (discardsDraft || (!openAuthoring && !fork));
+  const canDeleteEntry = canDelete && (discardsDraft || (!contributorRestricted && !fork));
   // An entry awaiting deletion is read-only: there’s nothing to save or move through the stages,
   // only the deletion itself to carry out or call off. An entry in a read-only collection, or a
   // read-only collection file, can only be viewed: there’s nothing to save, move through the

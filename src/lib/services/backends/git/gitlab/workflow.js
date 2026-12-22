@@ -608,9 +608,18 @@ export const discard = (pullRequest) =>
 
 /**
  * Create the branch of a change set from the head of the base branch.
+ *
+ * An Open Authoring contributor’s branch isn’t created here: GitLab can’t sync a fork, and its
+ * branches API can’t start a branch from another project, so the branch would start from a stale
+ * copy of the base branch. It’s created along with the first commit instead, and the set reads the
+ * base branch until then: see `commitChanges()`.
  * @param {string} branch Branch name.
  */
 export const createBranch = async (branch) => {
+  if (openAuthoring.current) {
+    return;
+  }
+
   await fetchAPI(`/projects/${getProjectId()}/repository/branches`, {
     method: 'POST',
     body: { branch, ref: getBaseBranch(repository) },

@@ -3,6 +3,7 @@ import { fetchAllPages } from '$lib/services/backends/git/gitea/api';
 import { commitChanges } from '$lib/services/backends/git/gitea/commits';
 import {
   getBranchRepository,
+  getWorkflowRepository,
   isOpenAuthoringConfigured,
 } from '$lib/services/backends/git/gitea/fork';
 import {
@@ -534,11 +535,14 @@ export const discard = (pullRequest) =>
   });
 
 /**
- * Create the branch of a change set from the head of the base branch.
+ * Create the branch of a change set from the head of the base branch. An Open Authoring
+ * contributor’s is created in their fork, from the fork’s own copy of the base branch, which
+ * signing in has just synced, as the instance can’t start a branch from a commit of another
+ * repository.
  * @param {string} branch Branch name.
  */
 export const createBranch = async (branch) => {
-  await fetchAPI(`${getRepositoryPath(repository)}/branches`, {
+  await fetchAPI(`${getRepositoryPath(getWorkflowRepository())}/branches`, {
     method: 'POST',
     body: { new_branch_name: branch, old_ref_name: getBaseBranch(repository) },
   });

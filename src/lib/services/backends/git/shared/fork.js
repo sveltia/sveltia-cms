@@ -1,3 +1,4 @@
+import { changeSet, getKnownBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
@@ -9,12 +10,14 @@ import {
 import {
   getRepositoryPath,
   isSameRepository,
+  lookUpBaseBranch,
   toRepositoryPath,
 } from '$lib/services/backends/git/shared/repository';
+import { resolveWorkingRepository } from '$lib/services/backends/git/shared/working-repository';
 import { cmsConfig } from '$lib/services/config';
 import { user } from '$lib/services/user/account.svelte';
 import { awaitLater, runConcurrently } from '$lib/services/utils/scheduling';
-import { parseBranchName } from '$lib/services/workflow/branch';
+import { getChangeSetBranchName, parseBranchName } from '$lib/services/workflow/branch';
 import {
   getForkBranchName,
   getUpstreamBranchName,
@@ -154,6 +157,18 @@ export const toForkPullRequest = ({ owner, repo, headBranch, editable, draft, la
  */
 export const resolveBranchRepository = (repository, branch) =>
   parseForkBranchName(branch) ?? { ...resolveWorkflowRepository(repository), branch };
+
+/**
+ * Get the repository holding the given workflow branch, and the branch’s name there, or those of
+ * the branch being worked on when there’s no workflow branch.
+ * @param {RepositoryInfo} repository Configured repository.
+ * @param {string | undefined} workflowBranch Workflow branch name as the CMS knows it, if any.
+ * @returns {RepositoryPath & { branch?: string }} Repository owner and name, and the branch name.
+ */
+export const resolveSourceRepository = (repository, workflowBranch) =>
+  workflowBranch
+    ? resolveBranchRepository(repository, workflowBranch)
+    : resolveWorkingRepository(repository);
 
 /**
  * Make sure a fork can be created, which takes both the service allowing it and the user agreeing
@@ -316,6 +331,7 @@ export const runOpenAuthoringSetUp = async (setUp) => {
  */
 export const setUpForkFor = async (args) => {
   const { repository, fetchAccess, fetchFork, prepareFork, fetchForkingAllowed } = args;
+  const { fetchDefaultBranchName } = args;
   const access = await fetchAccess();
 
   // A maintainer keeps working on the configured repository, as if Open Authoring was off
@@ -327,8 +343,10 @@ export const setUpForkFor = async (args) => {
   // while the branch name is resolved. A failure to resolve the branch is still reported first
   const forkPromise = awaitLater(fetchFork());
 
-  if (!repository.branch) {
-    await args.fetchDefaultBranchName?.();
+  // With a change set open, the branch being worked on is the set’s, so it’s the base branch that
+  // the fork is prepared with
+  if (fetchDefaultBranchName && !getKnownBaseBranch(repository)) {
+    await lookUpBaseBranch(repository, fetchDefaultBranchName);
   }
 
   const existingFork = await forkPromise;
@@ -365,15 +383,31 @@ export const checkPublishAllowed = () => {
 };
 
 /**
+ * Check whether a commit to the given branch lands on a change set in the contributor’s fork. The
+ * set’s branch is only named with the fork’s path once the fork has been set up, which is when the
+ * set is worked on there.
+ * @param {string | undefined} branch Branch being committed to.
+ * @returns {boolean} Result.
+ */
+const isForkChangeSetBranch = (branch) => {
+  const { id, branch: setBranch } = changeSet.current ?? {};
+
+  return !!id && branch === setBranch && setBranch === getChangeSetBranchName(id);
+};
+
+/**
  * Make sure the signed-in user can make the given commit. An Open Authoring contributor can’t write
  * to the configured repository at all, so a change that doesn’t go through Editorial Workflow has
- * nowhere to land. This fails with an explanation rather than letting the API reject the commit
- * with a bare permission error.
+ * nowhere to land, unless a change set is open, whose branch in their fork takes it. This fails
+ * with an explanation rather than letting the API reject the commit with a bare permission error.
  * @param {CommitOptions} options Commit options.
- * @throws {Error} When the user is a contributor and the commit isn’t on a workflow branch.
+ * @param {RepositoryInfo} [repository] Configured repository, whose `branch` is committed to when
+ * the options name no workflow branch.
+ * @throws {Error} When the user is a contributor and the commit isn’t on a workflow branch or the
+ * branch of a change set.
  */
-export const checkDirectCommitAllowed = ({ branch }) => {
-  if (openAuthoring.current && !branch) {
+export const checkDirectCommitAllowed = ({ branch }, repository) => {
+  if (openAuthoring.current && !branch && !isForkChangeSetBranch(repository?.branch)) {
     throw createLocalizedError(
       'Cannot commit directly to the configured repository',
       'open_authoring.direct_commit_unsupported',
@@ -426,8 +460,9 @@ export const checkMergedBranch = async ({ branch, mergedSHA, fetchBranchHead, de
   }
 
   // Deleting a branch is best effort: `deleteBranch` logs a failure rather than raising it, and a
-  // branch that outlives this is picked up on the next load
-  if (head) {
+  // branch that outlives this is picked up on the next load. So is that of the change set being
+  // worked on, which the CMS still reads
+  if (head && branch !== changeSet.current?.branch) {
     await deleteBranch(branch);
   }
 
@@ -616,7 +651,9 @@ export const warnIfForkBranchListCapped = (count, cap) => {
  * commit the branch still points at has nothing left on it. Tidying it up keeps the fork from
  * collecting a branch per published entry, and saves comparing each one with the configured branch
  * on every load just to find out it holds nothing. A branch the contributor has committed to since
- * the merge has a different head, so it survives and shows up as a fresh draft.
+ * the merge has a different head, so it survives and shows up as a fresh draft. The branch of the
+ * change set being worked on is left out of the result but not deleted, as the CMS still reads it
+ * and may commit to it again; it’s tidied up once the set has been left.
  * @template T
  * @param {T[]} items Branches as read by the backend.
  * @param {(item: T, index: number) => { branch: string, headSHA?: string, merged?: boolean,
@@ -638,7 +675,9 @@ export const pruneForkBranches = async (items, describe, parse, deleteBranch) =>
     const { branch, headSHA, merged, mergedHeadSHA } = describe(item, index);
 
     if (merged && mergedHeadSHA === headSHA) {
-      leftover.push(branch);
+      if (branch !== changeSet.current?.branch) {
+        leftover.push(branch);
+      }
     } else {
       pending.push(parse(item, index));
     }

@@ -1,8 +1,8 @@
 import {
   branchSelection,
-  changeSet,
   dropBranchParam,
   getConfiguredBranch,
+  getKnownBaseBranch,
 } from '$lib/services/backends/branch-selection';
 import { createStaleCheck, repositoryHead } from '$lib/services/backends/git/shared/head';
 import { lookUpDefaultBranch } from '$lib/services/backends/git/shared/repository';
@@ -95,10 +95,7 @@ export const loadRepositoryData = async (backend) => {
   // the files are being fetched, and every pull request would be dropped as targeting another
   // branch. They’re then requested once the files are there. That goes for a change set too, whose
   // pull request goes to the default branch when none is configured, though the set’s own is known
-  const branchKnown =
-    !backend.repository ||
-    (!!backend.repository.branch && !(changeSet.current && !backend.repository.baseBranch));
-
+  const branchKnown = !backend.repository || !!getKnownBaseBranch(backend.repository);
   const pullRequests = branchKnown ? startLoadingPullRequests() : undefined;
 
   await backend.fetchFiles();

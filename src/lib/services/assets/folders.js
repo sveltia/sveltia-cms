@@ -14,7 +14,7 @@ import {
 import { memoizeOnSource } from '$lib/services/utils/cache';
 import { createDerivedState, createRawState } from '$lib/services/utils/state.svelte';
 import { hasPendingChange, isAwaitingReview } from '$lib/services/workflow/asset-branch';
-import { openAuthoring } from '$lib/services/workflow/open-authoring';
+import { isContributorRestricted } from '$lib/services/workflow/write-access';
 
 /**
  * @import { Asset, AssetFolderInfo, TypedFieldKeyPath } from '$lib/types/private';
@@ -290,13 +290,14 @@ export const canCreateAsset = (assetFolder) =>
 /**
  * Whether the media library can’t be changed. Uploading, replacing, renaming, moving and deleting
  * assets, and creating folders, commit straight to the configured branch rather than going through
- * review, which neither an Open Authoring contributor nor a user who can’t push to the branch can
- * do. An asset attached to an entry is committed with that entry, so it’s unaffected. That’s also
- * what the `asset_library.readonly` option leaves to every user. A viewer can’t change anything at
- * all.
+ * review, which neither an Open Authoring contributor without a change set open nor a user who
+ * can’t push to the branch can do. An asset attached to an entry is committed with that entry, so
+ * it’s unaffected. That’s also what the `asset_library.readonly` option leaves to every user. A
+ * viewer can’t change anything at all.
  */
 export const assetsLocked = createDerivedState(
-  () => openAuthoring.current || !!lockedBranch.current || isViewer() || isAssetLibraryReadonly(),
+  () =>
+    isContributorRestricted() || !!lockedBranch.current || isViewer() || isAssetLibraryReadonly(),
 );
 
 /**

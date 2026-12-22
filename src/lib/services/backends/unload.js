@@ -1,5 +1,6 @@
 import { lockedBranch, mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { dataGeneration, repositoryHead } from '$lib/services/backends/git/shared/head';
+import { unbornSetBranch } from '$lib/services/backends/git/shared/working-repository';
 import { endOfflineSession } from '$lib/services/backends/offline-session';
 import { stopRemoteChangePolling } from '$lib/services/backends/poll';
 import { dataLoaded } from '$lib/services/contents';
@@ -49,6 +50,7 @@ export const discardSiteData = () => {
   forkPermissionRequest.current?.respond(false);
   forkedRepository.current = undefined;
   openAuthoringInitialized.current = false;
+  unbornSetBranch.current = false;
   resetDeployingEntries();
   resetDeployments();
   resetPageLiveness();

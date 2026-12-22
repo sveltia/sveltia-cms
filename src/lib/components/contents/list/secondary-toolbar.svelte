@@ -22,7 +22,7 @@
   import { currentView, getEntryViewTypes } from '$lib/services/contents/collection/view/settings';
   import { sortKeys } from '$lib/services/contents/collection/view/sort-keys';
   import { env } from '$lib/services/user/env.svelte';
-  import { openAuthoring } from '$lib/services/workflow/open-authoring';
+  import { isContributorRestricted } from '$lib/services/workflow/write-access';
 
   /**
    * @import { InternalEntryCollection } from '$lib/types/private';
@@ -41,7 +41,7 @@
 
 {#if entryCollection && !reordering.current && !bulkEditing.current}
   <Toolbar variant="secondary" ariaLabel={_('entry_list')}>
-    {#if !(env.isSmallScreen || env.isMediumScreen) && !openAuthoring.current}
+    {#if !(env.isSmallScreen || env.isMediumScreen) && !isContributorRestricted()}
       <ItemSelector
         allItems={[
           ...listedUnpublishedEntries.current,

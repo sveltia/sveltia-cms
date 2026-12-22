@@ -1,4 +1,5 @@
 import { createRawState } from '$lib/services/utils/state.svelte';
+import { openAuthoring } from '$lib/services/workflow/open-authoring';
 
 /**
  * @import { WorkflowPullRequest } from '$lib/types/private';
@@ -126,14 +127,15 @@ export const saveChangeSetName = (branch, name) => {
 
 /**
  * Get the name of a change set: the title of its pull request, or else the name it was created
- * with, or the ID in its branch name.
+ * with, or the ID in its branch name. An Open Authoring contributor’s set is listed without a pull
+ * request, with the message of its last commit as the title, so that title is left out.
  * @param {string} branch Branch of the set.
  * @returns {string} Name.
  */
 export const getChangeSetName = (branch) => {
   const request = findChangeSetRequest(branch);
 
-  if (request) {
+  if (request && (request.number !== undefined || !openAuthoring.current)) {
     return request.title;
   }
 

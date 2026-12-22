@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { callEventHooks } from '$lib/services/api/events';
 import { isInCmsFolder } from '$lib/services/assets/reserved';
@@ -18,8 +18,10 @@ import {
   getChangeSetName,
   reviewedHead,
   saveChangeSetCommit,
+  saveChangeSetName,
 } from '$lib/services/workflow/change-set-state';
 import {
+  canDiscardChangeSet,
   canPublishChangeSet,
   createChangeSet,
   createChangeSetId,
@@ -35,6 +37,7 @@ import {
 } from '$lib/services/workflow/change-sets';
 import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
+import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { getWorkflowStages } from '$lib/services/workflow/stages';
 import { reviewPullRequest } from '$lib/services/workflow/status';
@@ -669,5 +672,87 @@ describe('a long name', () => {
 
     expect(new TextEncoder().encode(id).length).toBeLessThanOrEqual(157);
     expect(id).toMatch(/^𠮷+-3f2a9c$/u);
+  });
+});
+
+describe('with an Open Authoring contributor', () => {
+  const commit = /** @type {any} */ ({ sha: 'bbb', date: new Date(0) });
+
+  beforeEach(() => {
+    forkedRepository.current = { owner: 'contributor', repo: 'site' };
+  });
+
+  afterEach(() => {
+    forkedRepository.current = undefined;
+  });
+
+  test('records a set without a pull request as a draft after a commit', async () => {
+    saveChangeSetName(BRANCH, 'Spring Launch');
+    await syncChangeSetRequest(commit);
+
+    expect(workflow.openRequest).not.toHaveBeenCalled();
+    expect(changeSetRequests.current).toEqual([
+      expect.objectContaining({
+        branch: BRANCH,
+        title: 'Spring Launch',
+        status: 'draft',
+        headSHA: 'bbb',
+      }),
+    ]);
+    expect(changeSetRequests.current[0].number).toBeUndefined();
+    expect(reloadUnpublishedEntries).toHaveBeenCalled();
+  });
+
+  test('doesn’t open the pull request of a set with commits', async () => {
+    saveChangeSetCommit(BRANCH);
+    await recoverChangeSetRequest();
+
+    expect(workflow.fetchBranchHead).not.toHaveBeenCalled();
+    expect(workflow.openRequest).not.toHaveBeenCalled();
+  });
+
+  test('only has the stages open to a contributor', () => {
+    expect(getChangeSetStages(createRequest())).toEqual(['draft', 'pending_review']);
+  });
+
+  test('can’t publish, but can discard their own set', () => {
+    const request = createRequest({ canMerge: false });
+
+    expect(canPublishChangeSet(request)).toBe(false);
+    expect(canDiscardChangeSet(request)).toBe(true);
+  });
+
+  test('opens the pull request with the name of the set when handing it over', async () => {
+    saveChangeSetName(BRANCH, 'Spring Launch');
+
+    const request = createRequest({ number: undefined, title: 'Update', status: 'draft' });
+
+    changeSetRequests.current = [request];
+    workflow.updateStatus.mockResolvedValue({ number: 2 });
+    await moveChangeSet(request, 'pending_review');
+
+    expect(workflow.updateStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Spring Launch' }),
+      'pending_review',
+    );
+    expect(changeSetRequests.current[0]).toMatchObject({ number: 2, title: 'Spring Launch' });
+  });
+
+  test('keeps the title of a pull request that is open', async () => {
+    const request = createRequest({ title: 'Open', status: 'draft' });
+
+    changeSetRequests.current = [request];
+    workflow.updateStatus.mockResolvedValue({});
+    await moveChangeSet(request, 'pending_review');
+
+    expect(workflow.updateStatus).toHaveBeenCalledWith(request, 'pending_review');
+  });
+});
+
+describe('canDiscardChangeSet()', () => {
+  test('lets anyone discard a set without a pull request, and others if they can merge', () => {
+    expect(canDiscardChangeSet()).toBe(true);
+    expect(canDiscardChangeSet(createRequest())).toBe(true);
+    expect(canDiscardChangeSet(createRequest({ canMerge: false }))).toBe(false);
   });
 });

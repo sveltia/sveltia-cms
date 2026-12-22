@@ -1,4 +1,4 @@
-import { getBranchRepository, getContentRepository } from '$lib/services/backends/git/github/fork';
+import { getContentRepository } from '$lib/services/backends/git/github/fork';
 import {
   createGitDataCommit,
   isSecondaryRateLimitError,
@@ -26,16 +26,20 @@ import {
   signOffCommitMessage,
 } from '$lib/services/backends/git/shared/commits';
 import { createLastCommitError } from '$lib/services/backends/git/shared/errors';
-import { checkDirectCommitAllowed } from '$lib/services/backends/git/shared/fork';
+import {
+  checkDirectCommitAllowed,
+  resolveSourceRepository,
+} from '$lib/services/backends/git/shared/fork';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { pollUntil } from '$lib/services/backends/git/shared/poll';
+import { getChangeSetFork } from '$lib/services/backends/git/shared/working-repository';
 import { user } from '$lib/services/user/account.svelte';
 import { getBotCoAuthor } from '$lib/services/utils/commit-author';
 import { getByteSize, getGitHash } from '$lib/services/utils/file';
 import { FILE_READ_CONCURRENCY, mapConcurrently } from '$lib/services/utils/scheduling';
 
 /**
- * @import { WorkflowRef } from '$lib/types/private';
+ * @import { RepositoryPath, WorkflowRef } from '$lib/types/private';
  * @import { AdditionsCommitAuthor, CommitOptions, CommitResults } from '$lib/types/private';
  * @import { FileChange, FileCommit } from '$lib/types/private';
  * @import { FileAddition } from '$lib/services/backends/git/shared/commit-split';
@@ -74,14 +78,12 @@ const FETCH_LAST_COMMIT_QUERY = `
  * Fetch the last commit on the repository.
  * @param {string} [branchName] Branch to look at. Default: the branch configured in the site
  * configuration. An Editorial Workflow branch can be passed here, in which case the commit is
- * looked up in the repository that holds the branch: see {@link getBranchRepository}.
+ * looked up in the repository that holds the branch: see {@link resolveSourceRepository}.
  * @returns {Promise<{ hash: string, message: string }>} Commit’s SHA-1 hash and message.
  * @throws {Error} When the branch could not be found.
  */
 export const fetchLastCommit = async (branchName) => {
-  const { owner, repo, branch } = branchName
-    ? getBranchRepository(branchName)
-    : { ...repository, branch: repository.branch };
+  const { owner, repo, branch } = resolveSourceRepository(repository, branchName);
 
   const result = /** @type {LastCommitResponse} */ (
     await fetchGraphQL(FETCH_LAST_COMMIT_QUERY, { owner, repo, ...(branchName ? { branch } : {}) })
@@ -490,14 +492,14 @@ const createCommit = ({ onWorkflowBranch, author, coAuthor, sendCommit, ...args 
  * @see https://docs.github.com/en/graphql/reference/mutations#createcommitonbranch
  */
 export const commitChanges = async (changes, options) => {
-  checkDirectCommitAllowed(options);
+  checkDirectCommitAllowed(options, repository);
 
   // A workflow branch lives in the contributor’s fork with Open Authoring, or in the fork of the
   // contributor whose pull request a maintainer is editing, while the configured branch is only
   // ever committed to by someone who can write to the configured repository
-  const { owner, repo, branch } = options.branch
-    ? getBranchRepository(options.branch)
-    : { ...repository, branch: /** @type {string} */ (repository.branch) };
+  const { owner, repo, branch } = /** @type {RepositoryPath & { branch: string }} */ (
+    resolveSourceRepository(repository, options.branch)
+  );
 
   // The files are only encoded once the commit sending them is made: the commits are planned from
   // the sizes
@@ -643,7 +645,7 @@ export const fetchFileCommits = async (paths, workflowRef) => {
     alias: 'history',
     useBranch: !workflowRef,
     // Read the commit where the other draft content is read from: see `getContentRepository`
-    variables: workflowRef ? getContentRepository() : undefined,
+    variables: workflowRef ? getContentRepository() : getChangeSetFork(),
     /**
      * Build the field selection for the history of a file.
      * @param {string} path File path.

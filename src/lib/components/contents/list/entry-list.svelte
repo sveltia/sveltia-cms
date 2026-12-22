@@ -39,7 +39,7 @@
   import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
   import { retainDeployPolling } from '$lib/services/deployments/poll';
   import { env } from '$lib/services/user/env.svelte';
-  import { openAuthoring } from '$lib/services/workflow/open-authoring';
+  import { isContributorRestricted } from '$lib/services/workflow/write-access';
 
   /**
    * @import { Entry, EntryTableColumn, InternalEntryCollection } from '$lib/types/private';
@@ -159,7 +159,7 @@
         {:else}
           {#if viewType === 'table'}
             <!-- The table view is only shown on a large screen, where the rows have checkboxes -->
-            <EntryTableHead {collection} {columns} showCheckbox={!openAuthoring.current} />
+            <EntryTableHead {collection} {columns} showCheckbox={!isContributorRestricted()} />
           {/if}
           {#if localDrafts.length}
             <LocalDraftList
@@ -167,7 +167,7 @@
               drafts={localDrafts}
               {viewType}
               {columns}
-              showCheckbox={!openAuthoring.current}
+              showCheckbox={!isContributorRestricted()}
             />
           {/if}
           {#if listedUnpublishedEntries.current.length}

@@ -203,19 +203,16 @@ export const runWithoutBranchSelection = (fn) => {
 const CHANGE_SET_ID_REGEX = /^[\p{L}\p{N}][\p{L}\p{N}\p{M}-]{0,79}$/u;
 
 /**
- * Check whether change sets are enabled with the site-level `publish_mode` option. They’re not
- * available with Open Authoring, where a contributor’s changes go to pull requests from a fork.
+ * Check whether change sets are enabled with the site-level `publish_mode` option. With Open
+ * Authoring, a contributor’s change set is a branch in their fork, which is worked out once the
+ * fork is known.
  * @returns {boolean} Result.
  */
 export const isChangeSetsEnabled = () => {
   const config = /** @type {Record<string, any> | undefined} */ (cmsConfig.current);
   const mode = config?.publish_mode;
 
-  return (
-    !config?.backend?.open_authoring &&
-    ['preview', 'editorial_workflow'].includes(mode?.type) &&
-    mode?.change_sets === true
-  );
+  return ['preview', 'editorial_workflow'].includes(mode?.type) && mode?.change_sets === true;
 };
 
 /**
@@ -238,6 +235,16 @@ export const getRequestedChangeSetId = (search = globalThis.location?.search ?? 
  * @returns {string | undefined} Branch name.
  */
 export const getBaseBranch = ({ branch, baseBranch }) => baseBranch ?? branch;
+
+/**
+ * Get the branch a pull request goes to like {@link getBaseBranch}, but only if it’s known. That’s
+ * not the case before the default branch is looked up when no branch is configured, in which case
+ * the branch of an open change set mustn’t be taken for it.
+ * @param {{ branch?: string, baseBranch?: string }} repository Repository info.
+ * @returns {string | undefined} Branch name, or `undefined` if it’s yet to be looked up.
+ */
+export const getKnownBaseBranch = ({ branch, baseBranch }) =>
+  changeSet.current ? baseBranch : branch;
 
 /**
  * Decide which branch the CMS works on: the one the `branch` URL parameter asks for if the

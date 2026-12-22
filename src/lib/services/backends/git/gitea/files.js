@@ -6,7 +6,6 @@ import { isAdditionsEnabled } from '$lib/services/app/additions';
 import { getApiSettings } from '$lib/services/backends/git/gitea/api';
 import { getRawFilePath, requestRawFile } from '$lib/services/backends/git/gitea/blobs';
 import {
-  getBranchRepository,
   initOpenAuthoring,
   isOpenAuthoringConfigured,
 } from '$lib/services/backends/git/gitea/fork';
@@ -16,6 +15,7 @@ import {
   checkRepositoryAccess,
   fetchDefaultBranchName,
   fetchLastCommit,
+  getBaseURLs,
   repository,
 } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
@@ -25,8 +25,10 @@ import {
   fetchRepositoryFiles,
   fetchRepositoryFileText,
 } from '$lib/services/backends/git/shared/files';
+import { resolveSourceRepository } from '$lib/services/backends/git/shared/fork';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { toFileListItems } from '$lib/services/backends/git/shared/tree';
+import { resolveWorkingRepository } from '$lib/services/backends/git/shared/working-repository';
 import { getRootDir } from '$lib/services/backends/root-dir';
 import { dataLoadedProgress } from '$lib/services/contents';
 import { splitIntoSizedChunks } from '$lib/services/utils/array';
@@ -91,7 +93,8 @@ const lookUpDirSHA = async (ref, dirPath) => {
   // Missing when the parent directory doesn’t exist either
   const entries = /** @type {{ type: string, name: string, sha: string }[] | undefined} */ (
     await fetchAPIOrUndefined(
-      `${getRepositoryPath(repository)}/contents${parentPath}?ref=${encodeURIComponent(ref)}`,
+      `${getRepositoryPath(resolveWorkingRepository(repository))}/contents${parentPath}` +
+        `?ref=${encodeURIComponent(ref)}`,
     )
   );
 
@@ -133,7 +136,8 @@ export const fetchFileList = async (lastHash) => {
   }
 
   const treePath = encodePathSegments(treeSHA);
-  const requestPath = `${getRepositoryPath(repository)}/git/trees/${treePath}?recursive=1`;
+  const workingPath = getRepositoryPath(resolveWorkingRepository(repository));
+  const requestPath = `${workingPath}/git/trees/${treePath}?recursive=1`;
   const prefix = getDirPrefix(rootDir);
 
   /**
@@ -259,13 +263,15 @@ export const createBatches = (files, { maxItems, maxResponseSize }) =>
  * @see https://codeberg.org/forgejo/forgejo/pulls/8139
  */
 export const fetchFileContents = async (fetchingFiles, lastHash) => {
-  const { owner, repo, branch } = repository;
+  const { branch } = repository;
+  const { owner, repo } = resolveWorkingRepository(repository);
   const { isForgejo } = instance;
   const commitRef = String(lastHash ?? branch);
+  const workingPath = getRepositoryPath({ owner, repo });
 
   const requestPath = isForgejo
-    ? `${getRepositoryPath(repository)}/git/blobs`
-    : `${getRepositoryPath(repository)}/file-contents?ref=${encodeURIComponent(commitRef)}`;
+    ? `${workingPath}/git/blobs`
+    : `${workingPath}/file-contents?ref=${encodeURIComponent(commitRef)}`;
 
   // Forgejo uses `sha` as the identifier for files, while Gitea uses `path`. Each item in the
   // response carries the same field, which is how a result is matched to the file it was requested
@@ -433,6 +439,7 @@ export const fetchFiles = async ({ lastCommit } = {}) => {
   await fetchRepositoryFiles({
     ...getRepositoryArgs(),
     initOpenAuthoring: checkVersionAndInitOpenAuthoring,
+    getBaseURLs,
     checkBranchAccess,
     lastCommit,
     fetchFileList,
@@ -451,9 +458,9 @@ export const fetchBlob = async (asset) => {
   // An asset attached to an unpublished entry only exists on the workflow branch, so that’s where
   // it has to be read from — in the contributor’s fork with Open Authoring, or when a maintainer
   // reviews a contributor’s pull request
-  const target = asset.workflow ? getBranchRepository(asset.workflow.branch) : undefined;
-  const repoPath = getRepositoryPath(target ?? repository);
-  const ref = target?.branch ?? repository.branch;
+  const source = resolveSourceRepository(repository, asset.workflow?.branch);
+  const repoPath = getRepositoryPath(source);
+  const ref = source.branch;
   const refAndPath = `${encodePathSegments(String(ref))}/${encodePathSegments(path)}`;
 
   return /** @type {Promise<Blob>} */ (
@@ -507,7 +514,7 @@ export const fetchFileText = async (path) =>
  * @returns {Promise<(string | undefined)[]>} File contents, in the same order as `paths`.
  */
 export const fetchFilesAtCommit = async (sha, paths, workflowRef) => {
-  const source = workflowRef ? getBranchRepository(workflowRef.branch) : repository;
+  const source = resolveSourceRepository(repository, workflowRef?.branch);
 
   return mapConcurrently(paths, (path) => fetchRawText(path, sha, source));
 };

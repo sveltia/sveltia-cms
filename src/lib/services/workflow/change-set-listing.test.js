@@ -2,11 +2,16 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { changeSet } from '$lib/services/backends/branch-selection';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
+import { unbornSetBranch } from '$lib/services/backends/git/shared/working-repository';
 import {
   keepNewerRequests,
   takeChangeSetRequests,
 } from '$lib/services/workflow/change-set-listing';
-import { changeSetRequests, resetSeenHeads } from '$lib/services/workflow/change-set-state';
+import {
+  changeSetRequests,
+  resetSeenHeads,
+  reviewedHead,
+} from '$lib/services/workflow/change-set-state';
 
 vi.mock('$lib/services/workflow/branch', () => ({
   /**
@@ -36,6 +41,18 @@ describe('takeChangeSetRequests()', () => {
     changeSet.current = { id: 'a', branch: set.branch };
 
     expect(takeChangeSetRequests([set, other]).listed).toEqual([]);
+  });
+
+  test('takes nothing as seen until the branch of the set has been created', () => {
+    changeSet.current = { id: 'a', branch: set.branch };
+    repositoryHead.current = 'base';
+    unbornSetBranch.current = true;
+    takeChangeSetRequests([]);
+    expect(reviewedHead.current).toBeUndefined();
+
+    unbornSetBranch.current = false;
+    takeChangeSetRequests([]);
+    expect(reviewedHead.current).toBe('base');
   });
 });
 

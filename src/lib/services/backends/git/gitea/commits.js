@@ -1,4 +1,3 @@
-import { getBranchRepository } from '$lib/services/backends/git/gitea/fork';
 import {
   fetchBranchCommit,
   fetchCommit,
@@ -24,7 +23,10 @@ import {
   MAX_FILE_COMMITS,
   signOffCommitMessage,
 } from '$lib/services/backends/git/shared/commits';
-import { checkDirectCommitAllowed } from '$lib/services/backends/git/shared/fork';
+import {
+  checkDirectCommitAllowed,
+  resolveSourceRepository,
+} from '$lib/services/backends/git/shared/fork';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { user } from '$lib/services/user/account.svelte';
@@ -75,9 +77,9 @@ const getKnownSha = async ({ action, path, previousPath, previousSha }, workflow
   // A workflow branch has moved on from the configured one, so the file is looked up on the branch
   // the commit lands on, in the repository it lives in. The Editorial Workflow service resolves
   // these ahead of the commit, so this is a fallback rather than the usual path
-  const target = workflowBranch ? getBranchRepository(workflowBranch) : undefined;
-  const repoPath = getRepositoryPath(target ?? repository);
-  const ref = target?.branch ?? repositoryHead.current;
+  const source = resolveSourceRepository(repository, workflowBranch);
+  const repoPath = getRepositoryPath(source);
+  const ref = workflowBranch ? source.branch : repositoryHead.current;
   const knownPath = (action === 'move' && previousPath) || path;
 
   if (!ref) {
@@ -363,15 +365,17 @@ export const buildCommitFiles = async ({ changes, workflowBranch, landed }) => {
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoChangeFiles
  */
 export const commitChanges = async (changes, options) => {
-  checkDirectCommitAllowed(options);
+  checkDirectCommitAllowed(options, repository);
 
   // A workflow branch lives in the contributor’s fork with Open Authoring, or in the fork of the
   // contributor whose pull request a maintainer is editing, while the configured branch is only
   // ever committed to by someone who can write to the configured repository
-  const target = options.branch ? getBranchRepository(options.branch) : undefined;
-  const repoPath = getRepositoryPath(target ?? repository);
+  // Without a workflow branch, the commit lands on the branch being worked on, which is in the fork
+  // while a contributor has a change set open
+  const source = resolveSourceRepository(repository, options.branch);
+  const repoPath = getRepositoryPath(source);
   // An Editorial Workflow change lands on a workflow branch rather than the configured one
-  const branch = /** @type {string} */ (target?.branch ?? repository.branch);
+  const { branch } = /** @type {{ branch: string }} */ (source);
   const { startBranch } = options;
   const commitMessage = signOffCommitMessage(createCommitMessage(changes, options));
   // With Sveltia CMS Additions, the token belongs to a bot account, and the service says how to
@@ -402,7 +406,7 @@ export const commitChanges = async (changes, options) => {
      * Look the branch’s head up.
      * @returns {Promise<string | undefined>} Commit SHA.
      */
-    fetchBranchHead: async () => (await fetchBranchCommit(branch, target))?.id,
+    fetchBranchHead: async () => (await fetchBranchCommit(branch, source))?.id,
     fetchLastCommit,
     /**
      * Check whether a commit has been refused over a file changed since, which comes with a 409
@@ -438,7 +442,7 @@ export const commitChanges = async (changes, options) => {
       // Every file is on the branch already, as a failed save has left them behind, so there is
       // nothing to commit. A branch the commit is to create has no head yet, so it’s still created
       if (!indexes.length && previousHead) {
-        return getCommitResponse(previousHead, target ?? repository);
+        return getCommitResponse(previousHead, source);
       }
 
       const body = {
@@ -476,7 +480,7 @@ export const commitChanges = async (changes, options) => {
         (ex) =>
           findLandedCommit({
             ex,
-            repoPath: target ?? repository,
+            repoPath: source,
             branch,
             baseHead: previousHead,
             message: commitMessage,
@@ -542,7 +546,7 @@ const MAX_FILE_COMMIT_PAGES = 10;
  */
 const fetchFileHistory = async (path, workflowRef) => {
   const branch = workflowRef?.sha ?? repository.branch;
-  const source = workflowRef ? getBranchRepository(workflowRef.branch) : repository;
+  const source = resolveSourceRepository(repository, workflowRef?.branch);
   /** @type {any[]} */
   const commits = [];
 

@@ -10,6 +10,7 @@ import {
   getBranchURL,
   getChangeSetURL,
   getConfiguredBranch,
+  getKnownBaseBranch,
   getRequestedBranch,
   getRequestedChangeSetId,
   isBranchAllowed,
@@ -364,12 +365,15 @@ describe('backends/branch-selection', () => {
       expect(isChangeSetsEnabled()).toBe(true);
     });
 
-    it('should not be enabled without the option or a workflow, or with Open Authoring', () => {
+    it('should be enabled with Open Authoring', () => {
+      setPublishMode(enabled, { open_authoring: true });
+      expect(isChangeSetsEnabled()).toBe(true);
+    });
+
+    it('should not be enabled without the option or a workflow', () => {
       setPublishMode('editorial_workflow');
       expect(isChangeSetsEnabled()).toBe(false);
       setPublishMode({ type: 'simple', change_sets: true });
-      expect(isChangeSetsEnabled()).toBe(false);
-      setPublishMode(enabled, { open_authoring: true });
       expect(isChangeSetsEnabled()).toBe(false);
       cmsConfig.current = undefined;
       expect(isChangeSetsEnabled()).toBe(false);
@@ -401,6 +405,16 @@ describe('backends/branch-selection', () => {
     it('should get the base branch', () => {
       expect(getBaseBranch({ branch: 'main' })).toBe('main');
       expect(getBaseBranch({ branch: 'cms/=changes/a', baseBranch: 'main' })).toBe('main');
+    });
+
+    it('should only take a branch for the base once it’s known', () => {
+      expect(getKnownBaseBranch({ branch: 'main' })).toBe('main');
+      expect(getKnownBaseBranch({})).toBeUndefined();
+
+      changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
+
+      expect(getKnownBaseBranch({ branch: 'cms/=changes/a' })).toBeUndefined();
+      expect(getKnownBaseBranch({ branch: 'cms/=changes/a', baseBranch: 'main' })).toBe('main');
     });
 
     it('should build the URL to open and to leave a change set', () => {

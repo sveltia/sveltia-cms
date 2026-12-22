@@ -58,6 +58,7 @@ vi.mock('$lib/services/workflow/change-sets', () => ({
   getChangeSetStage: vi.fn(() => 'draft'),
   getChangeSetStages: vi.fn(() => []),
   canPublishChangeSet: vi.fn(() => false),
+  canDiscardChangeSet: vi.fn(() => true),
   discardChangeSet: vi.fn(),
   moveChangeSet: vi.fn(),
   publishChangeSet: vi.fn(),

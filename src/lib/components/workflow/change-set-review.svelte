@@ -26,13 +26,13 @@
   import { getAllLocalDrafts, watchStoredBackups } from '$lib/services/contents/draft/local-drafts';
   import { deployments, productionSHA } from '$lib/services/deployments';
   import { retainDeployPolling } from '$lib/services/deployments/poll';
-  import { canMergePullRequest } from '$lib/services/workflow';
   import {
     findChangeSetRequest,
     getChangeSetName,
     hasUnseenChanges,
   } from '$lib/services/workflow/change-set-state';
   import {
+    canDiscardChangeSet,
     canPublishChangeSet,
     discardChangeSet,
     getChangeSetContents,
@@ -44,6 +44,7 @@
   } from '$lib/services/workflow/change-sets';
   import { WORKFLOW_STATUS_LABELS } from '$lib/services/workflow/constants';
   import { getChangeSetErrorMessage } from '$lib/services/workflow/errors';
+  import { openAuthoring } from '$lib/services/workflow/open-authoring';
 
   /**
    * @import { WorkflowPullRequest, WorkflowStatus } from '$lib/types/private';
@@ -188,22 +189,25 @@
         }}
       />
     {/if}
-    <Button
-      variant="primary"
-      label={_('change_set.publish')}
-      disabled={busy ||
-        unseen ||
-        readonly ||
-        !request?.files.length ||
-        !canPublishChangeSet(request)}
-      onclick={() => {
-        showPublishDialog = true;
-      }}
-    />
+    <!-- An Open Authoring contributor hands the set over for review instead -->
+    {#if !openAuthoring.current}
+      <Button
+        variant="primary"
+        label={_('change_set.publish')}
+        disabled={busy ||
+          unseen ||
+          readonly ||
+          !request?.files.length ||
+          !canPublishChangeSet(request)}
+        onclick={() => {
+          showPublishDialog = true;
+        }}
+      />
+    {/if}
     <Button
       variant="secondary"
       label={_('discard')}
-      disabled={busy || unseen || readonly || (!!request && !canMergePullRequest(request))}
+      disabled={busy || unseen || readonly || !canDiscardChangeSet(request)}
       onclick={() => {
         showDiscardDialog = true;
       }}

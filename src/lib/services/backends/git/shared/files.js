@@ -1,10 +1,19 @@
-import { changeSet } from '$lib/services/backends/branch-selection';
+import { changeSet, getKnownBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchAndParseFiles } from '$lib/services/backends/git/shared/fetch';
-import { resolveBaseBranch } from '$lib/services/backends/git/shared/repository';
-import { forkedRepository, openAuthoringInitialized } from '$lib/services/workflow/open-authoring';
+import {
+  lookUpBaseBranch,
+  resolveBaseBranch,
+  setWorkingBranch,
+} from '$lib/services/backends/git/shared/repository';
+import { getChangeSetBranchName } from '$lib/services/workflow/branch';
+import {
+  forkedRepository,
+  getForkURL,
+  openAuthoringInitialized,
+} from '$lib/services/workflow/open-authoring';
 
 /**
- * @import { RepositoryInfo } from '$lib/types/private';
+ * @import { RepositoryBaseURLs, RepositoryInfo } from '$lib/types/private';
  */
 
 /**
@@ -27,8 +36,35 @@ import { forkedRepository, openAuthoringInitialized } from '$lib/services/workfl
  * @typedef {Parameters<typeof fetchAndParseFiles>[0] & {
  * isOpenAuthoringConfigured: () => boolean,
  * initOpenAuthoring: () => Promise<void>,
+ * getBaseURLs: (repoURL: string, branch?: string) => RepositoryBaseURLs,
  * }} FetchRepositoryFilesArgs
  */
+
+/**
+ * Point the change set being worked on at the branch it has in the contributor’s fork. The CMS
+ * names the branch at startup, before it’s known whether the user works on a fork, whose path is
+ * part of the name.
+ * @param {Pick<RepositoryArgs, 'repository' | 'fetchDefaultBranchName'> & {
+ * getBaseURLs: FetchRepositoryFilesArgs['getBaseURLs'],
+ * }} args Arguments.
+ */
+const locateChangeSet = async ({ repository, fetchDefaultBranchName, getBaseURLs }) => {
+  const { id, branch: current } = /** @type {{ id: string, branch: string }} */ (changeSet.current);
+  const branch = getChangeSetBranchName(id);
+
+  if (branch === current) {
+    return;
+  }
+
+  // The base branch is looked up while the branch on record is still the one set at startup
+  await resolveBaseBranch(repository, fetchDefaultBranchName);
+  changeSet.current = { id, branch };
+  setWorkingBranch(repository, {
+    branch,
+    repoURL: getForkURL(repository, forkedRepository.current),
+    getBaseURLs,
+  });
+};
 
 /**
  * Fetch file list from a backend service, download/parse all the entry files, then cache them in
@@ -45,6 +81,7 @@ export const fetchRepositoryFiles = async ({
   initOpenAuthoring,
   checkAccess,
   checkBranchAccess,
+  getBaseURLs,
   ...args
 }) => {
   const openAuthoring = isOpenAuthoringConfigured();
@@ -53,6 +90,11 @@ export const fetchRepositoryFiles = async ({
   // up again would reset the fork state while a workflow commit may be relying on it
   if (openAuthoring && !openAuthoringInitialized.current) {
     await initOpenAuthoring();
+  }
+
+  // Whether the user works on a fork is now known, which the branch of a change set depends on
+  if (openAuthoring && changeSet.current) {
+    await locateChangeSet({ ...args, getBaseURLs });
   }
 
   await fetchAndParseFiles({
@@ -87,17 +129,14 @@ export const fetchRepositoryFileText = async ({
   const check = isOpenAuthoringConfigured() ? undefined : checkAccess;
   // The branch of a change set hasn’t been reviewed, so a file governing the CMS, like the private
   // configuration file, is read from the branch the set goes to
-  const configuredBranch = changeSet.current ? repository.baseBranch : repository.branch;
+  const configuredBranch = getKnownBaseBranch(repository);
   const branchConfigured = !!configuredBranch;
   /** @type {string | undefined} */
   let text;
 
   try {
     text = await fetchText(
-      configuredBranch ||
-        (changeSet.current
-          ? await resolveBaseBranch(repository, fetchDefaultBranchName)
-          : await fetchDefaultBranchName()),
+      configuredBranch || (await lookUpBaseBranch(repository, fetchDefaultBranchName)),
     );
   } catch (ex) {
     await check?.();
@@ -108,8 +147,9 @@ export const fetchRepositoryFileText = async ({
   if (text === undefined) {
     await check?.();
 
-    // A default branch that has just been looked up exists
-    if (branchConfigured) {
+    // A default branch that has just been looked up exists. A contributor’s change set has no
+    // branch in the configured repository to check
+    if (branchConfigured && !(changeSet.current && isOpenAuthoringConfigured())) {
       await fetchLastCommit();
     }
   }

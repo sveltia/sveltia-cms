@@ -13,7 +13,7 @@
   import { getEntryEditorPath } from '$lib/services/contents/editor/route';
   import { getEntrySummary } from '$lib/services/contents/entry/summary';
   import { toggleListItem } from '$lib/services/utils/array';
-  import { openAuthoring } from '$lib/services/workflow/open-authoring';
+  import { isContributorRestricted } from '$lib/services/workflow/write-access';
 
   /**
    * @import {
@@ -73,13 +73,13 @@
   }}
 >
   <!-- Deleting entries is the only bulk action, and it’s not available to an Open Authoring
-  contributor, so the selection checkboxes would do nothing for them -->
+  contributor without a change set open, so the selection checkboxes would do nothing for them -->
   <EntryListItemCells
     {collection}
     {entry}
     {viewType}
     {columns}
-    showCheckbox={!openAuthoring.current}
+    showCheckbox={!isContributorRestricted()}
     showPreviewLink
     onSelect={updateSelection}
   />

@@ -16,7 +16,6 @@ import {
   STALE_HEAD_RECHECK_INTERVAL,
 } from '$lib/services/backends/git/github/commits';
 import {
-  getBranchRepository,
   getContentRepository,
   getWorkflowRepository,
 } from '$lib/services/backends/git/github/fork';
@@ -90,10 +89,6 @@ describe('GitHub commits service', () => {
     repositoryHead.current = '';
     user.account = undefined;
     vi.mocked(getWorkflowRepository).mockReturnValue({ owner: 'test-owner', repo: 'test-repo' });
-    vi.mocked(getBranchRepository).mockImplementation((branch) => ({
-      ...getWorkflowRepository(),
-      branch,
-    }));
   });
 
   describe('fetchLastCommit', () => {
@@ -2269,14 +2264,6 @@ describe('GitHub commits service', () => {
     });
   });
   describe('pull request from a fork', () => {
-    beforeEach(() => {
-      vi.mocked(getBranchRepository).mockReturnValue({
-        owner: 'contributor',
-        repo: 'website',
-        branch: 'cms/posts/hello',
-      });
-    });
-
     test('commits to the contributor’s branch in their fork', async () => {
       vi.mocked(fetchGraphQL).mockResolvedValue({
         createCommitOnBranch: { commit: { oid: 'sha', committedDate: '2026-01-01T00:00:00Z' } },
@@ -2288,7 +2275,6 @@ describe('GitHub commits service', () => {
         headOid: 'abc',
       });
 
-      expect(getBranchRepository).toHaveBeenCalledWith('contributor/website:cms/posts/hello');
       expect(fetchGraphQL).toHaveBeenCalledWith(
         expect.stringContaining('createCommitOnBranch'),
         expect.objectContaining({

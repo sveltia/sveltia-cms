@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { lockedBranch } from '$lib/services/backends/branch-access';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import {
   checkBranchAccess,
   checkRepositoryAccess,
@@ -12,10 +13,13 @@ import {
   getBranchPath,
   getProjectId,
   parseProjectPath,
+  recordUnbornSetBranch,
   repository,
 } from '$lib/services/backends/git/gitlab/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
+import { unbornSetBranch } from '$lib/services/backends/git/shared/working-repository';
 import { NetworkError } from '$lib/services/utils/networking';
+import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 // Mock dependencies
 vi.mock('$lib/services/backends/git/shared/api');
@@ -457,5 +461,65 @@ describe('GitLab repository service', () => {
         'Failed to retrieve the default branch name.',
       );
     });
+  });
+});
+
+describe('GitLab last commit of a contributor’s change set', () => {
+  const lastCommit = { sha: 'abc', message: 'Update' };
+  const project = { repository: { tree: { lastCommit } } };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    forkedRepository.current = { owner: 'contributor', repo: 'project' };
+    changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
+    Object.assign(repository, { branch: 'cms/=changes/a', baseBranch: 'main' });
+  });
+
+  afterEach(() => {
+    changeSet.current = undefined;
+    forkedRepository.current = undefined;
+    unbornSetBranch.current = false;
+    Object.assign(repository, { baseBranch: undefined, repoURL: '' });
+  });
+
+  test('is read from the fork', async () => {
+    vi.mocked(fetchGraphQL).mockResolvedValue({ project });
+
+    await expect(fetchLastCommit()).resolves.toEqual({ hash: 'abc', message: 'Update' });
+    expect(fetchGraphQL).toHaveBeenCalledOnce();
+    expect(fetchGraphQL).toHaveBeenCalledWith(expect.any(String), {
+      fullPath: 'contributor/project',
+    });
+    expect(unbornSetBranch.current).toBe(false);
+  });
+
+  test('is read from the base branch until the branch of the set is created', async () => {
+    vi.mocked(fetchGraphQL)
+      .mockResolvedValueOnce({ project: { repository: { tree: null } } })
+      .mockResolvedValueOnce({ project });
+
+    await expect(fetchLastCommit()).resolves.toEqual({ hash: 'abc', message: 'Update' });
+    expect(fetchGraphQL).toHaveBeenLastCalledWith(expect.any(String), { branch: 'main' });
+    expect(unbornSetBranch.current).toBe(true);
+  });
+
+  test('points the links at the base branch until the branch of the set is created', () => {
+    const { owner, repo } = repository;
+
+    Object.assign(repository, { repoURL: `https://gitlab.com/${owner}/${repo}` });
+    recordUnbornSetBranch(true);
+    expect(repository.blobBaseURL).toBe(`https://gitlab.com/${owner}/${repo}/-/blob/main`);
+
+    recordUnbornSetBranch(false);
+    expect(repository.blobBaseURL).toBe(
+      'https://gitlab.com/contributor/project/-/blob/cms/%3Dchanges/a',
+    );
+  });
+
+  test('doesn’t take a missing fork for a branch to be created', async () => {
+    vi.mocked(fetchGraphQL).mockResolvedValue({ project: null });
+
+    await expect(fetchLastCommit()).rejects.toThrow('Failed to retrieve the last commit hash.');
+    expect(unbornSetBranch.current).toBe(false);
   });
 });

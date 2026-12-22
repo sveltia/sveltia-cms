@@ -1,3 +1,4 @@
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchAllPages } from '$lib/services/backends/git/gitea/api';
 import { getWorkflowRepository } from '$lib/services/backends/git/gitea/fork';
 import {
@@ -79,7 +80,7 @@ export const isForkPullRequest = (item) => {
   return (
     !!fork &&
     isSameRepository(item.head?.repo?.full_name, fork) &&
-    item.base?.ref === repository.branch &&
+    item.base?.ref === getBaseBranch(repository) &&
     userId !== undefined &&
     item.user?.id === userId
   );
@@ -181,7 +182,7 @@ export const parseForkBranch = (node, pullRequest) => {
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoCompareDiff
  */
 export const fetchForkBranchFileList = async (pullRequest) => {
-  const base = encodePathSegments(/** @type {string} */ (repository.branch));
+  const base = encodePathSegments(/** @type {string} */ (getBaseBranch(repository)));
   const head = encodePathSegments(pullRequest.headSHA ?? pullRequest.branch);
 
   const { commits = [] } = /** @type {{ commits?: Record<string, any>[] }} */ (
@@ -316,7 +317,7 @@ const fetchOpenForkPullRequest = (branch) =>
     branch,
     (item) =>
       isSameRepository(item.head?.repo?.full_name, getWorkflowRepository()) &&
-      item.base?.ref === repository.branch,
+      item.base?.ref === getBaseBranch(repository),
   );
 
 /**

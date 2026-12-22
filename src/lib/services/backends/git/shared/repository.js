@@ -1,6 +1,6 @@
 import { stripSlashes } from '@sveltia/utils/string';
 
-import { defaultBranch } from '$lib/services/backends/branch-selection';
+import { changeSet, defaultBranch } from '$lib/services/backends/branch-selection';
 import { graphqlVars } from '$lib/services/backends/git/shared/api';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { getRootDir } from '$lib/services/backends/root-dir';
@@ -224,6 +224,42 @@ export const initRepositoryInfo = (
 };
 
 /**
+ * Point the tree, blob and commit URLs of the repository info at the given branch.
+ * @param {RepositoryInfo} repository Repository info to be updated in place.
+ * @param {object} args Arguments.
+ * @param {string | undefined} args.branch Branch name.
+ * @param {string} [args.repoURL] URL of the repository holding the branch. Default: the configured
+ * one.
+ * @param {(repoURL: string, branch?: string) => RepositoryBaseURLs} args.getBaseURLs Function to
+ * generate the base URLs for accessing the repository’s resources.
+ */
+export const updateBaseURLs = (repository, { branch, repoURL, getBaseURLs }) => {
+  Object.assign(
+    repository,
+    getScopedBaseURLs(getBaseURLs, repoURL || (repository.repoURL ?? ''), branch),
+  );
+};
+
+/**
+ * Move the repository info to another branch, which may be in the contributor’s fork, so the tree,
+ * blob and commit URLs point at where the branch is.
+ * @param {RepositoryInfo} repository Repository info to be updated in place. Its owner and name
+ * stay those of the configured repository.
+ * @param {object} args Arguments.
+ * @param {string} args.branch Branch name.
+ * @param {string} [args.repoURL] URL of the repository holding the branch. Default: the configured
+ * one.
+ * @param {(repoURL: string, branch?: string) => RepositoryBaseURLs} args.getBaseURLs Function to
+ * generate the base URLs for accessing the repository’s resources.
+ */
+export const setWorkingBranch = (repository, { branch, repoURL, getBaseURLs }) => {
+  repository.branch = branch;
+  updateBaseURLs(repository, { branch, repoURL, getBaseURLs });
+  // GraphQL queries take the branch as a variable too
+  graphqlVars.branch = branch;
+};
+
+/**
  * Apply the default branch name fetched from the backend to the repository info, once the branch
  * is not specified in the CMS configuration.
  * @param {RepositoryInfo} repository Repository info to be updated in place.
@@ -301,3 +337,16 @@ export const resolveBaseBranch = async (repository, fetchDefaultBranchName) => {
 
   return baseBranch;
 };
+
+/**
+ * Look up the default branch when no branch is configured, as the one pull requests go to. It’s
+ * recorded as the base branch while a change set is open, whose own branch is the one worked on, or
+ * else as the branch being worked on.
+ * @param {RepositoryInfo} repository Repository info to be updated in place.
+ * @param {() => Promise<string>} fetchDefaultBranchName Function to fetch the default branch name.
+ * @returns {Promise<string>} Branch name.
+ */
+export const lookUpBaseBranch = async (repository, fetchDefaultBranchName) =>
+  changeSet.current
+    ? resolveBaseBranch(repository, fetchDefaultBranchName)
+    : fetchDefaultBranchName();

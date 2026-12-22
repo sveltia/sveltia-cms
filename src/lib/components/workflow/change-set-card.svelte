@@ -9,6 +9,7 @@
   import { switchChangeSet } from '$lib/services/backends/branch-selection';
   import { formatMonthDay } from '$lib/services/utils/date';
   import { getChangeSetId } from '$lib/services/workflow/branch';
+  import { getChangeSetName } from '$lib/services/workflow/change-set-state';
   import { getChangeSetStage } from '$lib/services/workflow/change-sets';
   import { WORKFLOW_STATUS_LABELS } from '$lib/services/workflow/constants';
 
@@ -23,10 +24,12 @@
 
   /** @type {Props} */
   let { request } = $props();
+
+  const name = $derived(getChangeSetName(request.branch));
 </script>
 
 <div role="listitem" data-change-set class="card">
-  <span role="none" class="title"><bdi>{request.title}</bdi></span>
+  <span role="none" class="title"><bdi>{name}</bdi></span>
   <div role="none" class="meta">
     <span role="none">{_(WORKFLOW_STATUS_LABELS[getChangeSetStage(request)])}</span>
     <span role="none">
@@ -41,7 +44,7 @@
     variant="secondary"
     size="small"
     label={_('change_set.open')}
-    aria-label={_('change_set.open_named', { values: { name: request.title } })}
+    aria-label={_('change_set.open_named', { values: { name } })}
     onclick={() => {
       switchChangeSet(/** @type {string} */ (getChangeSetId(request.branch)));
     }}

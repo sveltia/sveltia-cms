@@ -1406,3 +1406,15 @@ describe('GitLab Editorial Workflow service', () => {
     });
   });
 });
+
+describe('GitLab change set branch of a contributor', () => {
+  test('is left to the first commit', async () => {
+    vi.clearAllMocks();
+    /** @type {any} */ (openAuthoring).current = true;
+
+    await gitlabWorkflow.createBranch('cms/=changes/a');
+
+    expect(fetchAPI).not.toHaveBeenCalled();
+    /** @type {any} */ (openAuthoring).current = false;
+  });
+});

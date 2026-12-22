@@ -1420,3 +1420,19 @@ describe('Gitea Editorial Workflow service', () => {
     });
   });
 });
+
+describe('Gitea change set branch of a contributor', () => {
+  test('is created in the fork, from its copy of the base branch', async () => {
+    vi.clearAllMocks();
+    forkedRepository.current = { owner: 'contributor', repo: 'repo' };
+    vi.mocked(fetchAPI).mockResolvedValue({});
+
+    await giteaWorkflow.createBranch('cms/=changes/a');
+
+    expect(fetchAPI).toHaveBeenCalledWith('/repos/contributor/repo/branches', {
+      method: 'POST',
+      body: { new_branch_name: 'cms/=changes/a', old_ref_name: 'main' },
+    });
+    forkedRepository.current = undefined;
+  });
+});

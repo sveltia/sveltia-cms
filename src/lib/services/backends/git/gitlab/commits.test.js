@@ -1,7 +1,8 @@
 import { encodeBase64 } from '@sveltia/utils/file';
 import { sleep } from '@sveltia/utils/misc';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { saveProgress } from '$lib/services/backends/commit-progress';
 import {
   _resetAvatarURLCache,
@@ -25,8 +26,10 @@ import {
   signOffCommitMessage,
 } from '$lib/services/backends/git/shared/commits';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
+import { unbornSetBranch } from '$lib/services/backends/git/shared/working-repository';
 import { getGitHash } from '$lib/services/utils/file';
 import { FILE_READ_CONCURRENCY } from '$lib/services/utils/scheduling';
+import { getChangeSetBranchName } from '$lib/services/workflow/branch';
 import { parseForkBranchName } from '$lib/services/workflow/forks';
 import { forkedRepository, openAuthoring } from '$lib/services/workflow/open-authoring';
 import { createConcurrencyProbe } from '$lib/test/concurrency';
@@ -102,6 +105,7 @@ vi.mock('$lib/services/backends/git/gitlab/repository', async (importOriginal) =
 vi.mock('$lib/services/workflow/open-authoring', () => ({
   forkedRepository: { current: undefined },
   openAuthoring: { current: false },
+  getForkURL: vi.fn(() => ''),
 }));
 vi.mock('$lib/services/backends/git/shared/api');
 vi.mock('$lib/services/backends/git/shared/api-optional');
@@ -2083,5 +2087,97 @@ describe('GitLab commits service', () => {
 
       expect(vi.mocked(fetchAPI).mock.calls[0][0]).toContain('?ref_name=head1&');
     });
+  });
+});
+
+describe('GitLab commits to the change set of a contributor', () => {
+  const changes = /** @type {any} */ ([{ action: 'create', path: 'test.md', data: 'x' }]);
+  const options = /** @type {any} */ ({ commitType: 'create' });
+  let branch = '';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    forkedRepository.current = { owner: 'contributor', repo: 'test-repo' };
+    /** @type {any} */ (openAuthoring).current = true;
+    branch = getChangeSetBranchName('a');
+    changeSet.current = { id: 'a', branch };
+    Object.assign(repository, { branch, baseBranch: 'main' });
+    unbornSetBranch.current = true;
+    vi.mocked(createCommitMessage).mockReturnValue('Create new post');
+    vi.mocked(fetchAPI).mockResolvedValue({ id: 'c1', committed_date: '2023-01-01T12:00:00Z' });
+    vi.mocked(getGitHash).mockResolvedValue('file123');
+  });
+
+  afterEach(() => {
+    changeSet.current = undefined;
+    forkedRepository.current = undefined;
+    /** @type {any} */ (openAuthoring).current = false;
+    Object.assign(repository, { branch: 'main', baseBranch: undefined });
+    unbornSetBranch.current = false;
+  });
+
+  test('creates the branch in the fork with the first commit', async () => {
+    vi.mocked(fetchAPIOrUndefined).mockResolvedValue(undefined);
+
+    await commitChanges(changes, options);
+
+    expect(fetchAPI).toHaveBeenCalledWith(
+      '/projects/contributor%2Ftest-repo/repository/commits',
+      expect.objectContaining({
+        body: expect.objectContaining({ branch, start_branch: 'main', start_project: 42 }),
+      }),
+    );
+    expect(unbornSetBranch.current).toBe(false);
+  });
+
+  test('sends the commit creating the branch again when it’s refused temporarily', async () => {
+    vi.mocked(fetchAPIOrUndefined).mockResolvedValue(undefined);
+    repositoryHead.current = 'base1';
+    vi.mocked(fetchAPI).mockRejectedValueOnce(
+      new Error('Too many requests', { cause: { status: 429 } }),
+    );
+
+    await expect(commitChanges(changes, options)).resolves.toMatchObject({ sha: 'c1' });
+    expect(fetchAPI).toHaveBeenCalledTimes(2);
+  });
+
+  test('looks in the fork for the files a failed save has left behind', async () => {
+    const size = 30 * 1024 * 1024;
+
+    const images = /** @type {any} */ (
+      ['a.jpg', 'b.jpg'].map((path) => ({ action: 'create', path, data: { size } }))
+    );
+
+    repositoryHead.current = 'base1';
+    vi.mocked(fetchAPIOrUndefined).mockResolvedValue(undefined);
+    vi.mocked(fetchAPI)
+      .mockResolvedValueOnce({ id: 'c1', committed_date: '2026-01-01', parent_ids: ['base1'] })
+      .mockRejectedValueOnce(new Error('Server error', { cause: { status: 500 } }));
+    await expect(commitChanges(images, options)).rejects.toThrow('Server error');
+
+    vi.mocked(fetchAPIOrUndefined).mockResolvedValue({ commit: { id: 'c1' } });
+    vi.mocked(fetchGraphQL).mockResolvedValue({
+      project: { repository: { blobs: { nodes: [{ path: 'a.jpg', oid: 'file123' }] } } },
+    });
+    await commitChanges(images, options);
+
+    expect(fetchGraphQL).toHaveBeenCalledWith(expect.stringContaining('lfsOid'), {
+      fullPath: 'contributor/test-repo',
+      branch: 'c1',
+      paths: ['a.jpg'],
+    });
+  });
+
+  test('commits to the branch once it exists', async () => {
+    vi.mocked(fetchAPIOrUndefined).mockResolvedValue({ commit: { id: 'head1' } });
+
+    await commitChanges(changes, options);
+
+    expect(fetchAPI).toHaveBeenCalledWith(
+      '/projects/contributor%2Ftest-repo/repository/commits',
+      expect.objectContaining({
+        body: expect.not.objectContaining({ start_branch: expect.anything() }),
+      }),
+    );
   });
 });

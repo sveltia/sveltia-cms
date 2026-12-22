@@ -6,9 +6,9 @@ import { goto } from '$lib/services/app/navigation';
 import { changeSet, switchChangeSet } from '$lib/services/backends/branch-selection';
 import { getAllLocalDrafts } from '$lib/services/contents/draft/local-drafts';
 import { deployments, productionSHA } from '$lib/services/deployments';
-import { canMergePullRequest } from '$lib/services/workflow';
 import { changeSetRequests, reviewedHead } from '$lib/services/workflow/change-set-state';
 import {
+  canDiscardChangeSet,
   canPublishChangeSet,
   discardChangeSet,
   getChangeSetStages,
@@ -16,6 +16,7 @@ import {
   publishChangeSet,
   recoverChangeSetRequest,
 } from '$lib/services/workflow/change-sets';
+import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { createMockEntry, initTestConfig, setEntries } from '$lib/test/config';
 import { waitForToastsToHide } from '$lib/test/toast';
 
@@ -34,12 +35,9 @@ vi.mock('$lib/services/contents/draft/local-drafts', () => ({
   watchStoredBackups: vi.fn(),
 }));
 vi.mock('$lib/services/deployments/poll', () => ({ retainDeployPolling: vi.fn(() => () => {}) }));
-vi.mock('$lib/services/workflow', async (importOriginal) => ({
-  ...(await importOriginal()),
-  canMergePullRequest: vi.fn(() => true),
-}));
 vi.mock('$lib/services/workflow/change-sets', async (importOriginal) => ({
   getChangeSetContents: (await importOriginal()).getChangeSetContents,
+  canDiscardChangeSet: vi.fn(() => true),
   canPublishChangeSet: vi.fn(() => true),
   discardChangeSet: vi.fn(),
   getChangeSetStage: vi.fn(() => 'draft'),
@@ -230,7 +228,7 @@ describe('ChangeSetReview', () => {
   test('links to the preview, and offers no discard to a user who can’t merge', async () => {
     const open = vi.spyOn(globalThis, 'open').mockImplementation(() => null);
 
-    vi.mocked(canMergePullRequest).mockReturnValue(false);
+    vi.mocked(canDiscardChangeSet).mockReturnValue(false);
     vi.mocked(canPublishChangeSet).mockReturnValue(false);
     productionSHA.current = 'abc';
     deployments.current = /** @type {any} */ ({ abc: { url: 'https://preview.example.com' } });
@@ -244,5 +242,15 @@ describe('ChangeSetReview', () => {
     );
     await expect.element(page.getByRole('button', { name: /^Status:/ })).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'Discard' })).toBeDisabled();
+  });
+
+  test('has no Publish button for an Open Authoring contributor', async () => {
+    forkedRepository.current = { owner: 'contributor', repo: 'site' };
+    vi.mocked(canDiscardChangeSet).mockReturnValue(true);
+    await renderReview([{ path: 'static/a.png' }]);
+
+    await expect.element(page.getByRole('button', { name: 'Discard' })).toBeEnabled();
+    await expect.element(page.getByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+    forkedRepository.current = undefined;
   });
 });

@@ -11,6 +11,7 @@ import { isInCmsFolder } from '$lib/services/assets/reserved';
 import { backend } from '$lib/services/backends';
 import { mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { changeSet, getBaseBranch, switchChangeSet } from '$lib/services/backends/branch-selection';
+import { createDraftPullRequest } from '$lib/services/backends/git/shared/fork';
 import { cmsConfig } from '$lib/services/config';
 import { getPublicRawConfig } from '$lib/services/config/init';
 import { getPrivateConfigFile } from '$lib/services/config/private-path';
@@ -38,8 +39,9 @@ import {
   saveChangeSetName,
 } from '$lib/services/workflow/change-set-state';
 import { getPublishModeOptions, isWorkflowMode } from '$lib/services/workflow/config';
-import { WORKFLOW_STAGES } from '$lib/services/workflow/constants';
+import { OPEN_AUTHORING_STAGES, WORKFLOW_STAGES } from '$lib/services/workflow/constants';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
+import { openAuthoring } from '$lib/services/workflow/open-authoring';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { getWorkflowStages, resolveStage } from '$lib/services/workflow/stages';
 import { reviewPullRequest } from '$lib/services/workflow/status';
@@ -123,7 +125,8 @@ export const createChangeSet = async (name) => {
 
 /**
  * Bring the pull request of the change set being worked on up to date after a commit to its
- * branch, opening it after the first one.
+ * branch, opening it after the first one. An Open Authoring contributor’s set has none until it’s
+ * handed over for review, like the drafts of their entries, so it’s recorded as a draft instead.
  * @param {CommitResults} commit Commit results.
  * @param {object} [options] Options.
  * @param {string} [options.previousHead] Head the commit was made on top of, if it’s known that
@@ -148,10 +151,11 @@ export const syncChangeSetRequest = async (commit, { previousHead } = {}) => {
   try {
     await shareInFlight(pendingRequests, branch, async () => {
       if (!findChangeSetRequest(branch)) {
-        const request = await getWorkflowService().openRequest({
-          branch,
-          title: getChangeSetName(branch),
-        });
+        const title = getChangeSetName(branch);
+
+        const request = openAuthoring.current
+          ? createDraftPullRequest({ commit, branch, title })
+          : await getWorkflowService().openRequest({ branch, title });
 
         changeSetRequests.current = upsertByBranch(
           changeSetRequests.current,
@@ -211,11 +215,16 @@ const getChangedCollections = (request) => {
 
 /**
  * Get the review stages of a change set: those of the site-level publish mode, and of every
- * collection under review it changes.
+ * collection under review it changes. An Open Authoring contributor only gets the stages open to
+ * them.
  * @param {WorkflowPullRequest} [request] Pull request.
  * @returns {WorkflowStatus[]} Stages.
  */
 export const getChangeSetStages = (request) => {
+  if (openAuthoring.current) {
+    return OPEN_AUTHORING_STAGES;
+  }
+
   const stages = new Set([
     ...getWorkflowStages(undefined),
     ...(request ? getChangedCollections(request) : []).flatMap((collection) => {
@@ -238,12 +247,13 @@ export const getChangeSetStage = (request) =>
 
 /**
  * Check whether the signed-in user can publish a change set: it’s in the last stage, or the
- * `direct_publish` option lets it skip the review, and they can merge its pull request.
+ * `direct_publish` option lets it skip the review, and they can merge its pull request. An Open
+ * Authoring contributor can’t.
  * @param {WorkflowPullRequest} request Pull request.
  * @returns {boolean} Result.
  */
 export const canPublishChangeSet = (request) => {
-  if (!canMergePullRequest(request) || mergeLockedBranch.current) {
+  if (openAuthoring.current || !canMergePullRequest(request) || mergeLockedBranch.current) {
     return false;
   }
 
@@ -271,6 +281,16 @@ export const canPublishChangeSet = (request) => {
 };
 
 /**
+ * Check whether the signed-in user can discard a change set: they can merge its pull request, or
+ * it’s theirs as an Open Authoring contributor, who can close their own pull request and delete the
+ * branch in their fork.
+ * @param {WorkflowPullRequest} [request] Pull request, if there is one.
+ * @returns {boolean} Result.
+ */
+export const canDiscardChangeSet = (request) =>
+  !request || openAuthoring.current || canMergePullRequest(request);
+
+/**
  * Check that the user has seen the changes of a set before acting on them.
  * @param {WorkflowPullRequest} request Pull request.
  * @throws {Error} A `PUBLISH_REFUSED` error when the set has been committed to elsewhere.
@@ -294,8 +314,16 @@ export const moveChangeSet = async (request, status) => {
   }
 
   const previous = getChangeSetStage(request);
-  const updated = await getWorkflowService().updateStatus(request, status);
-  const next = { ...request, ...updated, status, files: request.files };
+
+  // A contributor’s set is listed by the message of its last commit until it has a pull request,
+  // which is opened with the set’s name instead
+  const current =
+    openAuthoring.current && request.number === undefined
+      ? { ...request, title: getChangeSetName(request.branch) }
+      : request;
+
+  const updated = await getWorkflowService().updateStatus(current, status);
+  const next = { ...current, ...updated, status, files: request.files };
 
   changeSetRequests.current = changeSetRequests.current.map((r) =>
     r.branch === request.branch ? next : r,
@@ -413,14 +441,20 @@ export const publishChangeSet = async (request) =>
 
 /**
  * Open the pull request of the change set being worked on if its branch holds commits without one,
- * which is left behind when opening it after a save has failed.
+ * which is left behind when opening it after a save has failed. An Open Authoring contributor’s set
+ * is left as it is, as it gets one when handed over for review.
  * @returns {Promise<void>}
  */
 export const recoverChangeSetRequest = async () => {
   const { branch } = changeSet.current ?? {};
 
   // A set without commits can differ from the base branch just by being behind it
-  if (!branch || !hasChangeSetCommit(branch) || findChangeSetRequest(branch)) {
+  if (
+    openAuthoring.current ||
+    !branch ||
+    !hasChangeSetCommit(branch) ||
+    findChangeSetRequest(branch)
+  ) {
     return;
   }
 

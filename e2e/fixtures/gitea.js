@@ -602,6 +602,51 @@ export class MockGitea extends MockGitRepository {
     const [resource, ...rest] = path.split('/');
     const name = rest.map((segment) => decodeURIComponent(segment)).join('/');
 
+    // The tree of a branch in the fork, which an Open Authoring contributor’s change set is read
+    // from
+    if (method === 'GET' && path.startsWith('git/trees/')) {
+      const ref = decodeURIComponent(path.slice('git/trees/'.length));
+      const key = this.forkBranch(ref);
+
+      return this.handleTreeRequest(this.refs.has(key) ? key : ref, searchParams);
+    }
+
+    // The same as for the repository, on a branch of the fork
+    if (method === 'POST' && resource === 'file-contents' && !this.isForgejo) {
+      const ref = searchParams.get('ref') ?? this.branch;
+      const key = this.forkBranch(ref);
+
+      return {
+        json: /** @type {string[]} */ (body?.files ?? []).map((filePath) => {
+          const sha = this.getFileSHA(this.refs.has(key) ? key : ref, filePath);
+
+          return sha ? this.toContentsItem(sha, { path: filePath }) : null;
+        }),
+      };
+    }
+
+    if (method === 'GET' && path === 'git/blobs' && this.isForgejo) {
+      return {
+        json: (searchParams.get('shas') ?? '')
+          .split(',')
+          .map((sha) => (this.blobs.has(sha) ? this.toContentsItem(sha) : null)),
+      };
+    }
+
+    // A new branch starts from the fork’s own copy of another
+    if (method === 'POST' && path === 'branches') {
+      const { new_branch_name: branch, old_ref_name: ref } = body ?? {};
+      const source = this.forkBranch(ref);
+
+      if (!this.refs.has(source)) {
+        return { status: 404, json: { message: 'Branch not found' } };
+      }
+
+      return this.createBranch(this.forkBranch(branch), this.getHead(source).oid)
+        ? { status: 201, json: { name: branch } }
+        : { status: 409, json: { message: 'The branch already exists.' } };
+    }
+
     // The fork shares the commits of the repository
     if (method === 'GET' && path.startsWith('git/commits/')) {
       return this.handleCommitRequest(path.slice('git/commits/'.length));

@@ -1,3 +1,4 @@
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { getWorkflowRepository, projectIds } from '$lib/services/backends/git/gitlab/fork';
 import {
   createPullRequest,
@@ -64,7 +65,7 @@ export const fetchForkBranchList = async () => {
  * @returns {boolean} Result.
  */
 const isFromForkToBranch = (item) =>
-  item.source_project_id === projectIds.fork && item.target_branch === repository.branch;
+  item.source_project_id === projectIds.fork && item.target_branch === getBaseBranch(repository);
 
 /**
  * Check whether the given merge request is one the CMS manages for the contributor: opened by them,
@@ -191,7 +192,8 @@ export const parseForkBranch = (branchInfo, mergeRequest) => {
  * @see https://docs.gitlab.com/api/repositories/#compare-branches-tags-or-commits
  */
 export const fetchForkBranchFileList = async (pullRequest) => {
-  const { branch: baseBranch = '' } = repository;
+  // The branch is resolved before the merge requests are listed
+  const baseBranch = /** @type {string} */ (getBaseBranch(repository));
 
   // The comparison runs on the project that holds the branch being compared — the fork — and names
   // the configured project as the one the base branch belongs to

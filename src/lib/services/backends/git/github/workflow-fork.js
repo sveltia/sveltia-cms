@@ -1,3 +1,4 @@
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { getWorkflowRepository } from '$lib/services/backends/git/github/fork';
 import { fetchAliasedBatch } from '$lib/services/backends/git/github/graphql';
 import {
@@ -90,7 +91,7 @@ const BRANCH_PULL_REQUESTS_CHUNK_SIZE = 50;
 const getForkPullRequestsFragment = (branch) => `
   pullRequests(
     headRefName: ${JSON.stringify(branch)}
-    baseRefName: ${JSON.stringify(repository.branch)}
+    baseRefName: ${JSON.stringify(getBaseBranch(repository))}
     states: [OPEN, CLOSED, MERGED]
     first: ${MAX_ITEMS.branchPullRequests}
     orderBy: { field: CREATED_AT, direction: DESC }
@@ -261,7 +262,7 @@ export const fetchForkBranches = async () => {
  * @see https://docs.github.com/en/rest/commits/commits#compare-two-commits
  */
 export const fetchForkBranchFileList = async (pullRequest) => {
-  const { branch: baseBranch } = repository;
+  const baseBranch = getBaseBranch(repository);
   // A comparison across repositories identifies the head branch by the fork’s owner
   const { owner: headOwner } = getWorkflowRepository();
   const base = encodePathSegments(/** @type {string} */ (baseBranch));
@@ -343,7 +344,7 @@ const fetchForkRequestState = async ({ nodeId }) => {
 
   return {
     merged: node.state === 'MERGED',
-    isEntryRequest: node.baseRefName === repository.branch && isForkPullRequest(node),
+    isEntryRequest: node.baseRefName === getBaseBranch(repository) && isForkPullRequest(node),
     /**
      * Read the head commit the pull request was merged at.
      * @returns {Promise<string>} Commit SHA.
@@ -379,7 +380,7 @@ const fetchOpenForkPullRequest = async (branch) => {
   const { owner } = getWorkflowRepository();
   // A cross-repository pull request identifies its head branch by the fork’s owner
   const head = encodeURIComponent(`${owner}:${branch}`);
-  const base = encodeURIComponent(/** @type {string} */ (repository.branch));
+  const base = encodeURIComponent(/** @type {string} */ (getBaseBranch(repository)));
 
   const [item] = /** @type {Record<string, any>[]} */ (
     await fetchAPI(`${getRepositoryPath(repository)}/pulls?state=open&head=${head}&base=${base}`)

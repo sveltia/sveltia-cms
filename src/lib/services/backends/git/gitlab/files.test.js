@@ -2,6 +2,7 @@ import { getPathInfo } from '@sveltia/utils/file';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { isAdditionsEnabled } from '$lib/services/app/additions';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import {
   _resetDirLookup,
   fetchBlob,
@@ -18,7 +19,6 @@ import {
   TREE_CONCURRENCY,
 } from '$lib/services/backends/git/gitlab/files';
 import {
-  getBranchRepository,
   getWorkflowRepository,
   initOpenAuthoring,
   isOpenAuthoringConfigured,
@@ -36,7 +36,6 @@ import { fetchAndParseFiles } from '$lib/services/backends/git/shared/fetch';
 import { getManagedPaths } from '$lib/services/backends/git/shared/managed-paths';
 import { startSimulatedProgress } from '$lib/services/backends/git/shared/progress';
 import { listTrees } from '$lib/services/backends/git/shared/tree-cache';
-import { parseForkBranchName } from '$lib/services/workflow/forks';
 import { forkedRepository, openAuthoringInitialized } from '$lib/services/workflow/open-authoring';
 
 // The function returned by `startSimulatedProgress()`, so the tests can verify it’s called
@@ -81,10 +80,6 @@ describe('GitLab files service', () => {
       encodeURIComponent(`${owner}/${repo}`),
     );
     vi.mocked(getWorkflowRepository).mockReturnValue({ owner: 'test-owner', repo: 'test-repo' });
-    // Resolve the project a workflow branch lives in, as the real module does
-    vi.mocked(getBranchRepository).mockImplementation(
-      (branch) => parseForkBranchName(branch) ?? { ...getWorkflowRepository(), branch },
-    );
     forkedRepository.current = undefined;
     openAuthoringInitialized.current = false;
   });
@@ -848,10 +843,7 @@ describe('GitLab files service', () => {
     });
 
     test('reads an unpublished asset from the contributor’s fork', async () => {
-      vi.mocked(getWorkflowRepository).mockReturnValue({
-        owner: 'contributor',
-        repo: 'test-repo',
-      });
+      forkedRepository.current = { owner: 'contributor', repo: 'test-repo' };
 
       const asset = /** @type {any} */ ({
         path: 'images/hero.png',
@@ -1017,9 +1009,55 @@ describe('GitLab files service', () => {
     test('reads a commit of a workflow branch from the project holding it', async () => {
       vi.mocked(fetchAPI).mockResolvedValue('text');
 
-      await fetchFilesAtCommit('abc123', ['content/a.md'], { branch: 'cms/a' });
+      await fetchFilesAtCommit('abc123', ['content/a.md'], { branch: 'acme/site:cms/a' });
 
-      expect(getBranchRepository).toHaveBeenCalledWith('cms/a');
+      expect(vi.mocked(fetchAPI).mock.calls[0][0]).toContain('/projects/acme%2Fsite/');
     });
+  });
+});
+
+describe('GitLab files of a contributor’s change set', () => {
+  const fork = { owner: 'contributor', repo: 'test-repo' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    forkedRepository.current = fork;
+    changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
+    Object.assign(repository, {
+      owner: 'test-owner',
+      repo: 'test-repo',
+      branch: 'cms/=changes/a',
+    });
+    vi.mocked(getProjectId).mockImplementation(({ owner, repo } = repository) =>
+      encodeURIComponent(`${owner}/${repo}`),
+    );
+  });
+
+  afterEach(() => {
+    changeSet.current = undefined;
+    forkedRepository.current = undefined;
+  });
+
+  test('are read from the fork', async () => {
+    vi.mocked(fetchAPI).mockResolvedValue(new Blob(['data']));
+    await fetchBlob(/** @type {any} */ ({ path: 'image.png' }));
+
+    expect(fetchAPI).toHaveBeenCalledWith(
+      '/projects/contributor%2Ftest-repo/repository/files/image.png/raw' +
+        '?lfs=true&ref=cms%2F%3Dchanges%2Fa',
+      { responseType: 'blob' },
+    );
+  });
+
+  test('are queried in the fork', async () => {
+    vi.mocked(fetchGraphQL).mockResolvedValue({
+      project: { repository: { blobs: { nodes: [] } } },
+    });
+    await fetchFileContents([/** @type {any} */ ({ path: 'a.md' })]).catch(() => {});
+
+    expect(fetchGraphQL).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ fullPath: 'contributor/test-repo', branch: 'cms/=changes/a' }),
+    );
   });
 });

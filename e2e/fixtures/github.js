@@ -668,7 +668,12 @@ export class MockGitHub extends MockGitRepository {
     const forkPath = `/repos/${this.user.login}/${this.fork?.repo ?? this.repo}`;
 
     if (pathname === forkPath || pathname.startsWith(`${forkPath}/`)) {
-      return this.handleForkRequest(method, pathname.slice(forkPath.length + 1), body);
+      return this.handleForkRequest(
+        method,
+        pathname.slice(forkPath.length + 1),
+        body,
+        searchParams,
+      );
     }
 
     // Where the CMS looks for a fork first, which isn’t there if the fork has another name
@@ -891,9 +896,10 @@ export class MockGitHub extends MockGitRepository {
    * @param {string} path URL path relative to the fork, e.g. `merge-upstream`, or an empty string
    * for the fork itself.
    * @param {Record<string, any> | null} body Request body.
+   * @param {URLSearchParams} [searchParams] URL query.
    * @returns {MockResponse | undefined} Response.
    */
-  handleForkRequest(method, path, body) {
+  handleForkRequest(method, path, body, searchParams = new URLSearchParams()) {
     if (!this.fork) {
       return { status: 404, json: { message: 'Not Found' } };
     }
@@ -942,6 +948,21 @@ export class MockGitHub extends MockGitRepository {
       return {
         json: { merge_type: 'fast-forward', message: 'Successfully fetched and fast-forwarded' },
       };
+    }
+
+    // The tree of a branch in the fork, which an Open Authoring contributor’s change set is read
+    // from. The fork shares the commits of the repository, so the head commit can be asked there
+    if (method === 'GET' && path.startsWith('git/trees/')) {
+      const ref = decodeURIComponent(path.slice('git/trees/'.length));
+      const key = this.forkBranch(ref);
+      const sha = this.refs.has(key) ? this.getHead(key).oid : ref;
+
+      return this.handleREST(
+        method,
+        `/repos/${this.owner}/${this.repo}/git/trees/${encodeURIComponent(sha)}`,
+        body,
+        searchParams,
+      );
     }
 
     if (path.startsWith('git/refs/heads/')) {

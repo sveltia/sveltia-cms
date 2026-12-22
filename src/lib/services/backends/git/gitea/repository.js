@@ -14,6 +14,7 @@ import {
   getRestBranchPath,
   REPOSITORY_INFO_PLACEHOLDER,
 } from '$lib/services/backends/git/shared/repository';
+import { resolveWorkingRepository } from '$lib/services/backends/git/shared/working-repository';
 import { user } from '$lib/services/user/account.svelte';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
 import { isNetworkError } from '$lib/services/utils/networking';
@@ -100,7 +101,7 @@ export const fetchBranch = async () => {
   const userId = user.account?.id;
 
   const result = /** @type {Record<string, any>} */ (
-    await fetchAPI(getRestBranchPath(repository, branch))
+    await fetchAPI(getRestBranchPath(resolveWorkingRepository(repository), branch))
   );
 
   lastBranchResponse = { branch, userId, result };

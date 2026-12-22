@@ -912,9 +912,11 @@ export class MockGitLab extends MockGitRepository {
     // The direct children of a directory at a branch or commit, a page at a time with keyset
     // pagination: subtrees first, then files, like GitLab. The token of the next page, the index of
     // its first entry here, comes in the `Link` header
-    if (method === 'GET' && resource === 'tree' && !onFork) {
+    if (method === 'GET' && resource === 'tree') {
       const ref = searchParams.get('ref') ?? this.branch;
-      const commit = this.refs.has(ref) ? this.getHead(ref) : this.getCommit(ref);
+      const refKey = onFork ? this.forkBranch(ref) : ref;
+      // Like GitLab, take a commit SHA as well as a branch name, which the fork shares
+      const commit = this.refs.has(refKey) ? this.getHead(refKey) : this.getCommit(ref);
       const dir = searchParams.get('path') ?? '';
       const prefix = dir ? `${dir}/` : '';
       const tree = commit?.tree ?? new Map();
@@ -1156,10 +1158,8 @@ export class MockGitLab extends MockGitRepository {
     // The subdirectories of a directory at a commit, which tell whether the root directory has
     // changed, all on one page
     if (query.includes('trees(after:')) {
-      const commit = this.refs.has(variables.ref)
-        ? this.getHead(variables.ref)
-        : this.getCommit(variables.ref);
-
+      const ref = onFork ? this.forkBranch(variables.ref) : variables.ref;
+      const commit = this.refs.has(ref) ? this.getHead(ref) : this.getCommit(variables.ref);
       const prefix = variables.path ? `${variables.path}/` : '';
 
       const names = new Set(

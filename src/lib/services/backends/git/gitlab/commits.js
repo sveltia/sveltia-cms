@@ -1,5 +1,6 @@
 import { getHash } from '@sveltia/utils/crypto';
 
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchBlobNodes } from '$lib/services/backends/git/gitlab/blobs';
 import { getBranchRepository, projectIds } from '$lib/services/backends/git/gitlab/fork';
 import {
@@ -7,6 +8,7 @@ import {
   fetchProjectBranchCommit,
   fetchProjectBranchHead,
   getProjectId,
+  recordUnbornSetBranch,
   repository,
 } from '$lib/services/backends/git/gitlab/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
@@ -29,9 +31,13 @@ import {
   MAX_FILE_COMMITS,
   signOffCommitMessage,
 } from '$lib/services/backends/git/shared/commits';
-import { checkDirectCommitAllowed } from '$lib/services/backends/git/shared/fork';
+import {
+  checkDirectCommitAllowed,
+  resolveSourceRepository,
+} from '$lib/services/backends/git/shared/fork';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { pollUntil } from '$lib/services/backends/git/shared/poll';
+import { getChangeSetFork } from '$lib/services/backends/git/shared/working-repository';
 import { user } from '$lib/services/user/account.svelte';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
 import { getGitHash } from '$lib/services/utils/file';
@@ -437,11 +443,13 @@ export const buildCommitActions = async ({ changes, landed, lastCommit }) => {
  * @param {Set<string>} args.landed Paths of the files a failed save has created already.
  * @param {string | undefined} args.head Commit the branch is expected to point at, which is the
  * last commit the failed save has made.
+ * @param {RepositoryPath} [args.repoPath] Project holding the branch. Default: the configured
+ * project.
  * @returns {Promise<Set<string>>} Paths. Empty when the files can’t be checked, so they’re saved
  * again as before.
  * @see https://github.com/sveltia/sveltia-cms/issues/1203
  */
-const getUnchangedLandedPaths = async ({ changes, landed, head }) => {
+const getUnchangedLandedPaths = async ({ changes, landed, head, repoPath }) => {
   const files = changes.filter(
     ({ action, path }) => (action === 'create' || action === 'update') && landed.has(path),
   );
@@ -451,7 +459,7 @@ const getUnchangedLandedPaths = async ({ changes, landed, head }) => {
   }
 
   try {
-    return (await fetchMatchingFiles(files, { ref: head })).matched;
+    return (await fetchMatchingFiles(files, { ref: head, repoPath })).matched;
   } catch {
     return new Set();
   }
@@ -498,13 +506,15 @@ const getHeadCommit = async (sha, repoPath) => {
  * @see https://forum.gitlab.com/t/how-to-commit-a-image-via-gitlab-commit-api/26632/4
  */
 export const commitChanges = async (changes, options) => {
-  checkDirectCommitAllowed(options);
+  checkDirectCommitAllowed(options, repository);
 
   // A workflow branch lives in the contributor’s fork with Open Authoring, or in the fork of the
   // contributor whose merge request a maintainer is editing, while the configured branch is only
   // ever committed to by someone who can write to the configured project
-  const fork = options.branch ? forkedRepository.current : undefined;
-  const target = options.branch ? getBranchRepository(options.branch) : undefined;
+  // A contributor’s change set is in their fork too, and is committed to directly
+  const setFork = options.branch ? undefined : getChangeSetFork();
+  const fork = options.branch ? forkedRepository.current : setFork;
+  const target = options.branch ? getBranchRepository(options.branch) : setFork;
   const branch = /** @type {string} */ (target?.branch ?? repository.branch);
   const { commitAuthor } = user.account ?? {};
   // The commit the branch is expected to point at: on the configured branch, the one the loaded
@@ -523,7 +533,13 @@ export const commitChanges = async (changes, options) => {
   // Files a failed save has left behind, which only the configured branch keeps track of, like the
   // head. A workflow branch is reset from scratch when no merge request comes out of it
   const landed = options.branch ? new Set() : landedPaths;
-  const unchangedPaths = await getUnchangedLandedPaths({ changes, landed, head: expectedHead });
+
+  const unchangedPaths = await getUnchangedLandedPaths({
+    changes,
+    landed,
+    head: expectedHead,
+    repoPath: target,
+  });
 
   const { queue, addedAgain, getWriteActions, lastActions } = await buildCommitActions({
     changes: changes.filter(({ path }) => !unchangedPaths.has(path)),
@@ -533,7 +549,15 @@ export const commitChanges = async (changes, options) => {
 
   const endpoint = `/projects/${getProjectId(target)}/repository/commits`;
   const commitMessage = signOffCommitMessage(createCommitMessage(changes, options));
-  const { startBranch } = options;
+
+  // The branch of a contributor’s change set is only created with its first commit, from the base
+  // branch of the configured project
+  const startBranch =
+    options.startBranch ??
+    (setFork && !(await fetchProjectBranchHead(branch, setFork))
+      ? getBaseBranch(repository)
+      : undefined);
+
   // With Open Authoring the branch is created in the contributor’s fork, but starts from the head
   // of the configured project rather than the fork’s own copy of it, so a fork that has fallen
   // behind or gained commits of its own doesn’t pass them on to the merge request. GitLab offers no
@@ -546,7 +570,8 @@ export const commitChanges = async (changes, options) => {
     // A workflow branch’s head is looked up by the Editorial Workflow service, which knows the
     // branch
     expectedHead: options.branch ? undefined : expectedHead,
-    startHead: expectedHead,
+    // The branch of a change set has no head until its first commit has created it
+    startHead: setFork && startBranch ? undefined : expectedHead,
     /**
      * Look the branch’s head up.
      * @returns {Promise<string | undefined>} Commit SHA.
@@ -697,6 +722,10 @@ export const commitChanges = async (changes, options) => {
 
   landed.clear();
 
+  if (setFork) {
+    recordUnbornSetBranch(false);
+  }
+
   const { id: sha, committed_date: committedDate } = response;
 
   // Calculate the SHA-1 hash for each file because the GitLab REST API does not return file SHAs.
@@ -762,8 +791,9 @@ const fetchAvatarURL = async (email) => {
  * @see https://docs.gitlab.com/api/commits/#list-repository-commits
  */
 export const fetchFileCommits = async (paths, workflowRef) => {
-  const branch = workflowRef?.sha ?? repository.branch;
-  const projectId = getProjectId(workflowRef && getBranchRepository(workflowRef.branch));
+  const source = resolveSourceRepository(repository, workflowRef?.branch);
+  const branch = workflowRef?.sha ?? source.branch;
+  const projectId = getProjectId(source);
 
   /** @type {FileCommit[]} */
   const commitList = await fetchPerPathCommits(

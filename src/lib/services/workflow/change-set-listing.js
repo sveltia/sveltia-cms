@@ -1,5 +1,6 @@
 import { changeSet } from '$lib/services/backends/branch-selection';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
+import { unbornSetBranch } from '$lib/services/backends/git/shared/working-repository';
 import { getChangeSetId } from '$lib/services/workflow/branch';
 import {
   changeSetRequests,
@@ -102,8 +103,9 @@ export const takeChangeSetRequests = (openRequests) => {
   sets.forEach(({ branch }) => clearChangeSetCommit(branch));
 
   // What the CMS has loaded of the set is what the user has seen. A request listed with another
-  // head has been committed to since
-  if (changeSet.current) {
+  // head has been committed to since. A set whose branch is yet to be created has nothing to see:
+  // its head is that of the base branch, which moves on without it
+  if (changeSet.current && !unbornSetBranch.current) {
     const { branch } = changeSet.current;
 
     reviewedHead.current ??=

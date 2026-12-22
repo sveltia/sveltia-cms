@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import {
+  changeSetRequests,
   clearChangeSetCommit,
   getChangeSetName,
   hasChangeSetCommit,
@@ -12,6 +13,7 @@ import {
   saveChangeSetCommit,
   saveChangeSetName,
 } from '$lib/services/workflow/change-set-state';
+import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 describe('change set names', () => {
   afterEach(() => {
@@ -40,6 +42,29 @@ describe('change set names', () => {
 
     expect(() => saveChangeSetName('cms/=changes/a', 'Name')).not.toThrow();
     expect(getChangeSetName('cms/=changes/a')).toBe('a');
+  });
+});
+
+describe('change set names of an Open Authoring contributor', () => {
+  afterEach(() => {
+    changeSetRequests.current = [];
+    forkedRepository.current = undefined;
+    localStorage.clear();
+  });
+
+  test('leave out the title of a set without a pull request', () => {
+    const branch = 'cms/contributor/site/=changes/a';
+    const request = /** @type {any} */ ({ branch, title: 'Update the post' });
+
+    forkedRepository.current = { owner: 'contributor', repo: 'site' };
+    changeSetRequests.current = [request];
+    expect(getChangeSetName(branch)).toBe('a');
+
+    saveChangeSetName(branch, 'Spring Launch');
+    expect(getChangeSetName(branch)).toBe('Spring Launch');
+
+    changeSetRequests.current = [{ ...request, number: 1 }];
+    expect(getChangeSetName(branch)).toBe('Update the post');
   });
 });
 

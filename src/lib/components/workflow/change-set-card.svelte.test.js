@@ -3,6 +3,8 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { switchChangeSet } from '$lib/services/backends/branch-selection';
+import { changeSetRequests } from '$lib/services/workflow/change-set-state';
+import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 import ChangeSetCard from './change-set-card.svelte';
 
@@ -22,10 +24,12 @@ const request = /** @type {any} */ ({
 
 describe('ChangeSetCard', () => {
   afterEach(() => {
+    changeSetRequests.current = [];
     globalThis.history.replaceState(null, '', globalThis.location.pathname);
   });
 
   test('shows the change set and opens it', async () => {
+    changeSetRequests.current = [request];
     await render(ChangeSetCard, { request });
 
     await expect.element(page.getByText('Spring', { exact: true })).toBeVisible();
@@ -34,6 +38,17 @@ describe('ChangeSetCard', () => {
     await page.getByRole('button', { name: 'Open \u2068Spring\u2069' }).click();
 
     expect(switchChangeSet).toHaveBeenCalledWith('spring-3f2a9c');
+  });
+
+  test('names a contributor’s set without a pull request as it was created', async () => {
+    const draft = { ...request, title: 'Update the post' };
+
+    forkedRepository.current = { owner: 'contributor', repo: 'site' };
+    changeSetRequests.current = [draft];
+    await render(ChangeSetCard, { request: draft });
+
+    await expect.element(page.getByText('spring-3f2a9c', { exact: true })).toBeVisible();
+    forkedRepository.current = undefined;
   });
 
   test('leaves out an unknown author', async () => {

@@ -11,7 +11,6 @@ import {
   getRawFilePath,
 } from '$lib/services/backends/git/gitlab/blobs';
 import {
-  getBranchRepository,
   initOpenAuthoring,
   isOpenAuthoringConfigured,
 } from '$lib/services/backends/git/gitlab/fork';
@@ -20,6 +19,7 @@ import {
   checkRepositoryAccess,
   fetchDefaultBranchName,
   fetchLastCommit,
+  getBaseURLs,
   getProjectId,
   repository,
 } from '$lib/services/backends/git/gitlab/repository';
@@ -30,10 +30,12 @@ import {
   fetchRepositoryFiles,
   fetchRepositoryFileText,
 } from '$lib/services/backends/git/shared/files';
+import { resolveSourceRepository } from '$lib/services/backends/git/shared/fork';
 import { getManagedPaths } from '$lib/services/backends/git/shared/managed-paths';
 import { startSimulatedProgress } from '$lib/services/backends/git/shared/progress';
 import { toFileListItems } from '$lib/services/backends/git/shared/tree';
 import { listTrees } from '$lib/services/backends/git/shared/tree-cache';
+import { resolveWorkingRepository } from '$lib/services/backends/git/shared/working-repository';
 import { getRootDir, toRepoPath } from '$lib/services/backends/root-dir';
 import { assertResponseOK } from '$lib/services/utils/networking';
 import { mapConcurrently } from '$lib/services/utils/scheduling';
@@ -86,6 +88,25 @@ const FETCH_BLOBS_QUERY = `
     }
   }
 `;
+
+/**
+ * Get the ID of the project holding the branch being worked on.
+ * @returns {string} Project ID.
+ */
+const getWorkingProjectId = () => getProjectId(resolveWorkingRepository(repository));
+
+/**
+ * Get the GraphQL variables naming the project and branch being worked on, if they aren’t the
+ * configured ones, which are otherwise added to a query as it’s sent.
+ * @returns {{ fullPath?: string, branch?: string }} Variables.
+ */
+const getWorkingQueryVars = () => {
+  const source = resolveWorkingRepository(repository);
+
+  return source === repository
+    ? {}
+    : { fullPath: `${source.owner}/${source.repo}`, branch: source.branch };
+};
 
 /**
  * Number of directories listed at the same time on GitLab.com.
@@ -152,7 +173,7 @@ export const fetchTreeListing = async (path, ref) => {
     });
 
     const response = /** @type {Response} */ (
-      await fetchAPI(`/projects/${getProjectId()}/repository/tree?${params}`, {
+      await fetchAPI(`/projects/${getWorkingProjectId()}/repository/tree?${params}`, {
         responseType: 'raw',
       })
     );
@@ -200,7 +221,12 @@ const lookUpDirSHA = async (ref, dirPath) => {
 
   for (;;) {
     const result = /** @type {any} */ (
-      await fetchGraphQL(FETCH_SUBTREES_QUERY, { ref, path: dirname, cursor })
+      await fetchGraphQL(FETCH_SUBTREES_QUERY, {
+        ref,
+        path: dirname,
+        cursor,
+        ...getWorkingQueryVars(),
+      })
     );
 
     const { nodes = [], pageInfo } = result.project?.repository?.tree?.trees ?? {};
@@ -233,7 +259,7 @@ export const { fetchDirSHA, resetDirLookups: _resetDirLookup } = createCachedDir
  * the repository root.
  */
 const fetchTreeBlobs = async (dirs, lastHash) => {
-  const ref = lastHash ?? /** @type {string} */ (repository.branch);
+  const ref = lastHash ?? /** @type {string} */ (resolveWorkingRepository(repository).branch);
 
   // The tree ID of a directory is found by listing the one holding it, while the repository root,
   // which has none to look up, is always listed. A directory that doesn’t exist is left out
@@ -293,7 +319,7 @@ export const fetchFileList = async (lastHash) => {
       fetchBlobNodes(
         files.map((path) => toRepoPath(path)),
         FETCH_BLOB_IDS_QUERY,
-        lastHash ? { branch: lastHash } : {},
+        { ...getWorkingQueryVars(), ...(lastHash ? { branch: lastHash } : {}) },
       ),
     ]);
 
@@ -359,9 +385,13 @@ export const fetchFileContents = async (fetchingFiles, lastHash) => {
 
   try {
     // The `$branch` variable takes a commit SHA as well as a branch name
-    blobs = await fetchBlobs(textPaths, FETCH_BLOBS_QUERY, lastHash ? { branch: lastHash } : {});
+    blobs = await fetchBlobs(textPaths, FETCH_BLOBS_QUERY, {
+      ...getWorkingQueryVars(),
+      ...(lastHash ? { branch: lastHash } : {}),
+    });
     await fetchTruncatedBlobs(blobs, {
-      ref: lastHash ?? /** @type {string} */ (repository.branch),
+      ref: lastHash ?? /** @type {string} */ (resolveWorkingRepository(repository).branch),
+      projectId: getWorkingProjectId(),
     });
   } finally {
     // Also on failure, so the interval doesn’t keep running behind the error message
@@ -396,6 +426,7 @@ export const fetchFiles = async ({ lastCommit } = {}) => {
   await fetchRepositoryFiles({
     ...getRepositoryArgs(),
     initOpenAuthoring,
+    getBaseURLs,
     checkBranchAccess,
     lastCommit,
     fetchFileList,
@@ -411,15 +442,14 @@ export const fetchFiles = async ({ lastCommit } = {}) => {
  * @see https://docs.gitlab.com/api/repository_files/#get-raw-file-from-repository
  */
 export const fetchBlob = async (asset) => {
-  const { branch = '' } = repository;
   const { path, workflow } = asset;
   // An asset attached to an unpublished entry is committed to a workflow branch only, so it has to
   // be read from there; on the configured branch the path is missing or holds the published
   // version. That branch lives in the contributor’s fork with Open Authoring, or when a maintainer
   // reviews a contributor’s merge request, so it’s read there
-  const target = workflow ? getBranchRepository(workflow.branch) : undefined;
-  const ref = target?.branch ?? branch;
-  const projectId = getProjectId(target);
+  const source = resolveSourceRepository(repository, workflow?.branch);
+  const { branch: ref = '' } = source;
+  const projectId = getProjectId(source);
 
   return /** @type {Promise<Blob>} */ (
     fetchAPI(getRawFilePath({ projectId, path, ref, lfs: true }), { responseType: 'blob' })
@@ -471,7 +501,7 @@ export const fetchFileText = async (path) =>
  * @returns {Promise<(string | undefined)[]>} File contents, in the same order as `paths`.
  */
 export const fetchFilesAtCommit = async (sha, paths, workflowRef) => {
-  const projectId = getProjectId(workflowRef && getBranchRepository(workflowRef.branch));
+  const projectId = getProjectId(resolveSourceRepository(repository, workflowRef?.branch));
 
   return mapConcurrently(paths, (path) => fetchRawText(path, sha, projectId));
 };

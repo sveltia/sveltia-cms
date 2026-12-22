@@ -1,9 +1,10 @@
 // @ts-nocheck
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { changeSet } from '$lib/services/backends/branch-selection';
 import { fetchAndParseFiles } from '$lib/services/backends/git/shared/fetch';
 import { resolveBaseBranch } from '$lib/services/backends/git/shared/repository';
+import { cmsConfig } from '$lib/services/config';
 import { forkedRepository, openAuthoringInitialized } from '$lib/services/workflow/open-authoring';
 
 import { fetchRepositoryFiles, fetchRepositoryFileText } from './files';
@@ -97,6 +98,109 @@ describe('fetchRepositoryFiles()', () => {
     expect(fetchAndParseFiles).toHaveBeenCalledWith(
       expect.objectContaining({ checkBranchAccess: undefined }),
     );
+  });
+});
+
+describe('fetchRepositoryFiles() with a change set', () => {
+  const lastCommit = { hash: 'abc', message: 'Update' };
+  const startBranch = 'cms/=changes/spring-3f2a9c';
+  const forkBranch = 'cms/contributor/site/=changes/spring-3f2a9c';
+
+  /**
+   * Create the arguments for a site with Open Authoring.
+   * @param {object} [options] Options.
+   * @param {boolean} [options.contributor] Whether the set-up ends on a fork.
+   * @returns {any} Arguments.
+   */
+  const createArgs = ({ contributor = true } = {}) => ({
+    isOpenAuthoringConfigured: vi.fn(() => true),
+    initOpenAuthoring: vi.fn(async () => {
+      forkedRepository.current = contributor ? { owner: 'contributor', repo: 'site' } : undefined;
+      openAuthoringInitialized.current = true;
+    }),
+    repository: {
+      owner: 'owner',
+      repo: 'repo',
+      branch: startBranch,
+      baseBranch: 'main',
+      repoURL: 'https://github.com/owner/repo',
+    },
+    getBaseURLs: vi.fn((repoURL, branch) => ({
+      treeBaseURL: `${repoURL}/tree/${branch}`,
+      blobBaseURL: `${repoURL}/blob/${branch}`,
+      commitBaseURL: `${repoURL}/commit`,
+    })),
+    fetchDefaultBranchName: vi.fn(),
+    fetchLastCommit: vi.fn(),
+    lastCommit,
+    fetchFileList: vi.fn(),
+    fetchFileContents: vi.fn(),
+  });
+
+  beforeEach(() => {
+    cmsConfig.current = /** @type {any} */ ({ backend: { name: 'github' } });
+    forkedRepository.current = undefined;
+    openAuthoringInitialized.current = false;
+    changeSet.current = { id: 'spring-3f2a9c', branch: startBranch };
+    vi.mocked(fetchAndParseFiles).mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    changeSet.current = undefined;
+    forkedRepository.current = undefined;
+  });
+
+  test('moves the set to the fork before the files are fetched', async () => {
+    const args = createArgs();
+
+    vi.mocked(fetchAndParseFiles).mockImplementation(async () => {
+      expect(args.repository.branch).toBe(forkBranch);
+    });
+    await fetchRepositoryFiles(args);
+
+    expect(changeSet.current).toEqual({ id: 'spring-3f2a9c', branch: forkBranch });
+    expect(args.repository).toMatchObject({
+      owner: 'owner',
+      repo: 'repo',
+      baseBranch: 'main',
+      treeBaseURL: `https://github.com/contributor/site/tree/${forkBranch}`,
+      blobBaseURL: `https://github.com/contributor/site/blob/${forkBranch}`,
+    });
+    expect(vi.mocked(fetchAndParseFiles).mock.calls[0][0]).not.toHaveProperty('getBaseURLs');
+
+    // Nothing is left to move on a later call
+    args.getBaseURLs.mockClear();
+    await fetchRepositoryFiles(args);
+    expect(args.getBaseURLs).not.toHaveBeenCalled();
+  });
+
+  test('leaves the set of a maintainer in the configured repository', async () => {
+    const args = createArgs({ contributor: false });
+
+    await fetchRepositoryFiles(args);
+
+    expect(changeSet.current?.branch).toBe(startBranch);
+    expect(args.getBaseURLs).not.toHaveBeenCalled();
+  });
+
+  test('moves the set back for a maintainer signing in after a contributor', async () => {
+    const args = createArgs({ contributor: false });
+
+    changeSet.current = { id: 'spring-3f2a9c', branch: forkBranch };
+    args.repository.branch = forkBranch;
+    await fetchRepositoryFiles(args);
+
+    expect(args.repository.branch).toBe(startBranch);
+    expect(args.repository.blobBaseURL).toBe(`https://github.com/owner/repo/blob/${startBranch}`);
+  });
+
+  test('doesn’t check the branch of the set when the private file is missing', async () => {
+    const args = createArgs();
+    const fetchText = vi.fn().mockResolvedValue(undefined);
+
+    await expect(fetchRepositoryFileText({ ...args, fetchText })).resolves.toBeUndefined();
+    expect(fetchText).toHaveBeenCalledWith('main');
+    expect(args.fetchLastCommit).not.toHaveBeenCalled();
   });
 });
 

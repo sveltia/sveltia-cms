@@ -76,8 +76,8 @@
   } from '$lib/services/workflow';
   import { getDiscardDialogStrings } from '$lib/services/workflow/dialogs';
   import { getForkHead } from '$lib/services/workflow/forks';
-  import { openAuthoring } from '$lib/services/workflow/open-authoring';
   import { getCollectionPublishModeOptions } from '$lib/services/workflow/stages';
+  import { isContributorRestricted } from '$lib/services/workflow/write-access';
 
   /**
    * @typedef {object} Props
@@ -185,7 +185,7 @@
         discardsDraft: isDiscardableDraft(unpublishedEntry),
         pendingDeletion,
         readonly,
-        openAuthoring: openAuthoring.current,
+        contributorRestricted: isContributorRestricted(),
         fork: getForkHead(unpublishedEntry),
         creationDisabled: collectionState.current.creationDisabled,
       }),

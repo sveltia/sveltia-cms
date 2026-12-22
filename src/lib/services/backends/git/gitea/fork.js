@@ -1,3 +1,4 @@
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { BACKEND_NAMES } from '$lib/services/backends/git/gitea/constants';
 import { instance } from '$lib/services/backends/git/gitea/instance';
 import {
@@ -210,8 +211,9 @@ const fetchForgejoSyncState = async ({ owner, repo }, branch) => {
  * @see https://codeberg.org/api/swagger#/repository/repoSyncForkBranch
  */
 export const syncFork = async (fork) => {
-  // The branch is resolved before the fork is set up
-  const { branch } = /** @type {{ branch: string }} */ (repository);
+  // The branch is resolved before the fork is set up. With a change set open, the branch being
+  // worked on is the set’s, so it’s the base branch that is synced
+  const branch = /** @type {string} */ (getBaseBranch(repository));
 
   await syncForkWith(
     fork,
@@ -250,7 +252,7 @@ export const syncFork = async (fork) => {
  */
 export const checkForkBranch = async ({ owner, repo }) => {
   // The branch is resolved before this runs
-  const { branch } = /** @type {{ branch: string }} */ (repository);
+  const branch = /** @type {string} */ (getBaseBranch(repository));
 
   const response = /** @type {Response} */ (
     await fetchAPI(getRestBranchPath({ owner, repo }, branch), {

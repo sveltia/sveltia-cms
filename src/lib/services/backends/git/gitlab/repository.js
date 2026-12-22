@@ -11,8 +11,14 @@ import {
   applyDefaultBranch,
   createBaseURLsGetter,
   REPOSITORY_INFO_PLACEHOLDER,
+  updateBaseURLs,
 } from '$lib/services/backends/git/shared/repository';
+import {
+  getChangeSetFork,
+  unbornSetBranch,
+} from '$lib/services/backends/git/shared/working-repository';
 import { isNetworkError } from '$lib/services/utils/networking';
+import { forkedRepository, getForkPath, getForkURL } from '$lib/services/workflow/open-authoring';
 
 /**
  * @import { RepositoryBaseURLs, RepositoryInfo, RepositoryPath } from '$lib/types/private';
@@ -242,6 +248,22 @@ const FETCH_LAST_COMMIT_QUERY = `
 `;
 
 /**
+ * Record whether the branch of the contributor’s change set is yet to be created, and point the
+ * links to the project at where the set is read from: the base branch of the configured project
+ * until then, or the branch in the fork.
+ * @param {boolean} unborn Whether the branch is yet to be created.
+ */
+export const recordUnbornSetBranch = (unborn) => {
+  unbornSetBranch.current = unborn;
+
+  updateBaseURLs(repository, {
+    branch: unborn ? getBaseBranch(repository) : repository.branch,
+    repoURL: unborn ? undefined : getForkURL(repository, forkedRepository.current),
+    getBaseURLs,
+  });
+};
+
+/**
  * Fetch the last commit on the repository.
  * @returns {Promise<{ hash: string, message: string }>} Commit’s SHA-1 hash and message.
  * @throws {Error} When the branch could not be found.
@@ -249,9 +271,26 @@ const FETCH_LAST_COMMIT_QUERY = `
  */
 export const fetchLastCommit = async () => {
   const { repo, branch } = repository;
+  const fork = getChangeSetFork();
+  /** @type {FetchLastCommitResponse | undefined} */
+  let result;
 
-  const result = /** @type {FetchLastCommitResponse} */ (
-    await fetchGraphQL(FETCH_LAST_COMMIT_QUERY)
+  if (fork) {
+    const forkResult = /** @type {FetchLastCommitResponse} */ (
+      await fetchGraphQL(FETCH_LAST_COMMIT_QUERY, { fullPath: getForkPath(fork) })
+    );
+
+    // The branch of a contributor’s change set is only created with the first commit, until which
+    // the set reads the base branch of the configured project
+    recordUnbornSetBranch(!!forkResult.project && !forkResult.project.repository.tree?.lastCommit);
+
+    result = unbornSetBranch.current ? undefined : forkResult;
+  }
+
+  result ??= /** @type {FetchLastCommitResponse} */ (
+    await (fork
+      ? fetchGraphQL(FETCH_LAST_COMMIT_QUERY, { branch: getBaseBranch(repository) })
+      : fetchGraphQL(FETCH_LAST_COMMIT_QUERY))
   );
 
   if (!result.project) {

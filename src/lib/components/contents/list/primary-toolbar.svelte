@@ -25,7 +25,7 @@
   } from '$lib/services/contents/collection/view';
   import { env } from '$lib/services/user/env.svelte';
   import { sanitizeInlineMarkdown } from '$lib/services/utils/string';
-  import { openAuthoring } from '$lib/services/workflow/open-authoring';
+  import { isContributorRestricted } from '$lib/services/workflow/write-access';
 
   let showDeleteDialog = $state(false);
   /** @type {HTMLButtonElement | undefined} */
@@ -134,8 +134,9 @@
       />
     {:else if isEntryCollection}
       <!-- Taking a published entry off the site is a maintainer’s call, and the entry list has no
-      other bulk action, so a contributor has nothing to select entries for -->
-      {#if !env.isSmallScreen && !openAuthoring.current}
+      other bulk action, so a contributor has nothing to select entries for, unless a change set is
+      open, where the deletion is reviewed with the set -->
+      {#if !env.isSmallScreen && !isContributorRestricted()}
         <Button
           bind:element={deleteButton}
           variant="ghost"

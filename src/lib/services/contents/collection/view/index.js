@@ -36,7 +36,7 @@ import {
   createStableDerivedState,
 } from '$lib/services/utils/state.svelte';
 import { swapUnpublishedEntries, unpublishedEntries } from '$lib/services/workflow';
-import { openAuthoring } from '$lib/services/workflow/open-authoring';
+import { isContributorRestricted } from '$lib/services/workflow/write-access';
 
 /**
  * @import {
@@ -306,10 +306,10 @@ export const collectionState = createDerivedState(() => {
     const canCreate = (_selectedCollection.create ?? true) && _selectedCollection.limit !== 0;
     const canDelete = !readonly && (_selectedCollection.delete ?? true);
     // Reordering writes the new order straight to the configured branch rather than going through
-    // review, even in a collection using Editorial Workflow, so it’s not something an Open
-    // Authoring contributor or a user who can’t push to the branch can do. An entry collection
-    // storing all the entries in one file can always be reordered
-    const canWriteToBranch = !readonly && !openAuthoring.current && !lockedBranch.current;
+    // review, even in a collection using Editorial Workflow, so it’s not something a user who can’t
+    // push to the branch or an Open Authoring contributor without a change set open can do. An
+    // entry collection storing all the entries in one file can always be reordered
+    const canWriteToBranch = !readonly && !isContributorRestricted() && !lockedBranch.current;
     const canReorder = canWriteToBranch && isManuallyOrdered(_selectedCollection);
     // Bulk editing writes straight to the configured branch as well, for the same reasons
     const canBulkEdit = canWriteToBranch && !!getBulkEditableFields(_selectedCollection).length;

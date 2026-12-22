@@ -36,7 +36,7 @@ import { combineArrayFileChanges, getArrayFileCollection } from '$lib/services/c
 import { findLostKeys } from '$lib/services/contents/resave/lost-data';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { runInChunks } from '$lib/services/utils/scheduling';
-import { openAuthoring } from '$lib/services/workflow/open-authoring';
+import { isContributorRestricted } from '$lib/services/workflow/write-access';
 
 /**
  * @import { IndexedDB } from '@sveltia/utils/storage';
@@ -71,11 +71,12 @@ import { openAuthoring } from '$lib/services/workflow/open-authoring';
 
 /**
  * Check whether the user can re-save the content. It writes straight to the branch, so it’s not
- * offered to someone who can’t do that.
+ * offered to someone who can’t do that, like an Open Authoring contributor without a change set
+ * open.
  * @returns {boolean} Result.
  */
 export const canResaveContent = () =>
-  !isConfigReadonly() && !isViewer() && !openAuthoring.current && !lockedBranch.current;
+  !isConfigReadonly() && !isViewer() && !isContributorRestricted() && !lockedBranch.current;
 
 /**
  * List the entries to be re-saved. An entry claimed by more than one collection, e.g. a file of a

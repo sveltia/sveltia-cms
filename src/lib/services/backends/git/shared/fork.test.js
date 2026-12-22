@@ -1,7 +1,8 @@
 import { _ } from '@sveltia/i18n';
 import { sleep } from '@sveltia/utils/misc';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { changeSet } from '$lib/services/backends/branch-selection';
 import {
   checkDirectCommitAllowed,
   checkMergedBranch,
@@ -15,6 +16,7 @@ import {
   pruneForkBranches,
   requestForkWithFallbackName,
   resolveBranchRepository,
+  resolveSourceRepository,
   resolveWorkflowRepository,
   runOpenAuthoringSetUp,
   setUpForkFor,
@@ -167,6 +169,23 @@ describe('shared fork service', () => {
         repo: 'website',
         branch: 'cms/posts/hello',
       });
+    });
+  });
+
+  describe('resolveSourceRepository', () => {
+    /** @type {any} */
+    const repository = { owner: 'owner', repo: 'repo', branch: 'main' };
+
+    test('is the repository holding the workflow branch', () => {
+      expect(resolveSourceRepository(repository, 'acme/website:cms/posts/hello')).toEqual({
+        owner: 'acme',
+        repo: 'website',
+        branch: 'cms/posts/hello',
+      });
+    });
+
+    test('is where the branch being worked on is without a workflow branch', () => {
+      expect(resolveSourceRepository(repository, undefined)).toBe(repository);
     });
   });
 
@@ -543,6 +562,102 @@ describe('shared fork service', () => {
     });
   });
 
+  describe('checkDirectCommitAllowed with a change set', () => {
+    const branch = 'cms/contributor/repo/=changes/spring-3f2a9c';
+    const repository = /** @type {any} */ ({ branch });
+
+    beforeEach(() => {
+      cmsConfig.current = /** @type {any} */ ({ backend: { name: 'github' } });
+      forkedRepository.current = { owner: 'contributor', repo: 'repo' };
+      changeSet.current = { id: 'spring-3f2a9c', branch };
+    });
+
+    afterEach(() => {
+      changeSet.current = undefined;
+    });
+
+    test('lets a contributor commit to the branch of the set in their fork', () => {
+      expect(() => checkDirectCommitAllowed({ commitType: 'update' }, repository)).not.toThrow();
+    });
+
+    test('stops a commit to any other branch', () => {
+      expect(() =>
+        checkDirectCommitAllowed({ commitType: 'update' }, /** @type {any} */ ({ branch: 'main' })),
+      ).toThrow('Cannot commit directly to the configured repository');
+      expect(() => checkDirectCommitAllowed({ commitType: 'update' })).toThrow(
+        'Cannot commit directly to the configured repository',
+      );
+    });
+
+    test('stops a commit before the set has been moved to the fork', () => {
+      changeSet.current = { id: 'spring-3f2a9c', branch: 'cms/=changes/spring-3f2a9c' };
+
+      expect(() =>
+        checkDirectCommitAllowed(
+          { commitType: 'update' },
+          /** @type {any} */ ({ branch: 'cms/=changes/spring-3f2a9c' }),
+        ),
+      ).toThrow('Cannot commit directly to the configured repository');
+    });
+  });
+
+  describe('setUpForkFor with a change set', () => {
+    /**
+     * Create the arguments for a contributor who has a fork already.
+     * @param {Record<string, any>} repository Repository info.
+     * @returns {any} Arguments.
+     */
+    const createArgs = (repository) => ({
+      repository,
+      fetchAccess: vi.fn().mockResolvedValue({ canWrite: false }),
+      fetchDefaultBranchName: vi.fn(async () => {
+        repository.branch = 'main';
+
+        return 'main';
+      }),
+      fetchFork: vi.fn().mockResolvedValue({ owner: 'contributor', repo: 'repo' }),
+      prepareFork: vi.fn(),
+    });
+
+    beforeEach(() => {
+      changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
+    });
+
+    afterEach(() => {
+      changeSet.current = undefined;
+    });
+
+    test('looks the base branch up without leaving the branch of the set', async () => {
+      const repository = { owner: 'owner', repo: 'repo', branch: 'cms/=changes/a' };
+      const args = createArgs(repository);
+
+      await setUpForkFor(args);
+
+      expect(repository).toEqual({
+        owner: 'owner',
+        repo: 'repo',
+        branch: 'cms/=changes/a',
+        baseBranch: 'main',
+      });
+      expect(args.prepareFork).toHaveBeenCalled();
+    });
+
+    test('takes the base branch known', async () => {
+      const args = createArgs({ branch: 'cms/=changes/a', baseBranch: 'main' });
+
+      await setUpForkFor(args);
+
+      expect(args.fetchDefaultBranchName).not.toHaveBeenCalled();
+    });
+
+    test('leaves the lookup to later when the service doesn’t need it', async () => {
+      const args = createArgs({ branch: 'cms/=changes/a' });
+
+      delete args.fetchDefaultBranchName;
+      await expect(setUpForkFor(args)).resolves.toBeUndefined();
+    });
+  });
+
   describe('checkStatusAllowed', () => {
     test('allows the stages a contributor has', () => {
       expect(() => checkStatusAllowed('draft')).not.toThrow();
@@ -569,6 +684,19 @@ describe('shared fork service', () => {
 
       expect(fetchBranchHead).toHaveBeenCalledWith(branch);
       expect(deleteBranch).toHaveBeenCalledWith(branch);
+    });
+
+    test('leaves the branch of the change set being worked on', async () => {
+      const fetchBranchHead = vi.fn().mockResolvedValue('head1');
+
+      changeSet.current = { id: 'a', branch };
+
+      await expect(
+        checkMergedBranch({ branch, mergedSHA: 'head1', fetchBranchHead, deleteBranch }),
+      ).rejects.toThrow(ENTRY_ALREADY_PUBLISHED);
+
+      expect(deleteBranch).not.toHaveBeenCalled();
+      changeSet.current = undefined;
     });
 
     test('carries the localized message for the contributor', async () => {
@@ -809,6 +937,19 @@ describe('shared fork service', () => {
       expect(parse).not.toHaveBeenCalledWith('a', expect.anything());
       expect(deleteBranch).toHaveBeenCalledTimes(2);
       expect(deleteBranch).toHaveBeenCalledWith('cms/a');
+    });
+
+    test('leaves the branch of the change set being worked on', async () => {
+      const deleteBranch = vi.fn();
+
+      changeSet.current = { id: 'a', branch: 'cms/a' };
+
+      await expect(
+        pruneForkBranches(['a'], describeBranch, () => /** @type {any} */ ({}), deleteBranch),
+      ).resolves.toEqual([]);
+
+      expect(deleteBranch).not.toHaveBeenCalled();
+      changeSet.current = undefined;
     });
 
     test('deletes nothing when no branch is left over', async () => {
