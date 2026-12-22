@@ -415,9 +415,8 @@ const resolveFieldTag = (context, fieldKeyPath, source, transformations) => {
   // Let `getFieldDisplayValue()` apply the transformations, so they get the raw value and the field
   // configuration: a boolean for `ternary` rather than `'false'`, which is truthy, and the stored
   // date for `date` rather than the localized display value. A value missing from the content, like
-  // that of a List field, which is stored under its item key paths, or an unset field, would come
-  // back empty whatever the transformations, breaking `default`, so the transformations are applied
-  // to its display value instead.
+  // that of a List field, which is stored under its item key paths, or an unset field, has no raw
+  // value to get, so the transformations are applied to its display value instead.
   const rawValue = sourceValueMap[fieldKeyPath];
   const hasRawValue = rawValue !== undefined;
 

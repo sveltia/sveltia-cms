@@ -4,14 +4,85 @@ import {
 } from '$lib/services/common/template/constants';
 import { getTemplateTags } from '$lib/services/common/template/tags';
 import { stripFieldTagPrefix } from '$lib/services/common/template/utils';
-import { findFields, hasField } from '$lib/services/config/parser/utils/fields';
+import {
+  findFields,
+  getCanonicalSlugKey,
+  hasField,
+} from '$lib/services/config/parser/utils/fields';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
+import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
 
 /**
  * @import { ConfigParserCollectors, ConfigParserContext } from '$lib/types/private';
- * @import { Field } from '$lib/types/public';
+ * @import { CmsConfig, Field, FieldKeyPath, RelationField } from '$lib/types/public';
  */
+
+/**
+ * Check whether a key path reaching into what a Relation or Select field refers to with `.@`, e.g.
+ * `author.@name` or `test.@label`, is valid: the field is defined, and so is what’s read from it.
+ * @param {Field[]} fields Fields the key path starts from.
+ * @param {FieldKeyPath} keyPath Key path.
+ * @param {CmsConfig | undefined} cmsConfig Site configuration, to find the related collection.
+ * @returns {boolean} Result.
+ */
+export const hasReference = (fields, keyPath, cmsConfig) => {
+  for (let index = keyPath.indexOf('.@'); index !== -1; index = keyPath.indexOf('.@', index + 1)) {
+    const tag = keyPath.slice(index + 2);
+
+    const isValid = findFields(fields, keyPath.slice(0, index)).some((field) => {
+      const subField = 'field' in field ? field.field : undefined;
+      const target = /** @type {Field} */ (subField ?? field);
+
+      if (target.widget === 'select') {
+        return tag === 'label' || tag === 'value';
+      }
+
+      if (target.widget !== 'relation') {
+        return false;
+      }
+
+      if (tag === 'slug' || tag === 'locale') {
+        return true;
+      }
+
+      const { collection: collectionName, file: fileName } = /** @type {RelationField} */ (target);
+
+      const collection =
+        collectionName === SINGLETONS_COLLECTION_NAME
+          ? { name: collectionName, files: cmsConfig?.singletons }
+          : cmsConfig?.collections?.find((c) => 'name' in c && c.name === collectionName);
+
+      const file = fileName
+        ? /** @type {any} */ (collection)?.files?.find(
+            (/** @type {any} */ f) => f.name === fileName,
+          )
+        : undefined;
+
+      const refFields = /** @type {any} */ (fileName ? file : collection)?.fields;
+
+      // A missing collection, file or field list is reported with the Relation field itself
+      if (!collection || !refFields?.length) {
+        return true;
+      }
+
+      const key = stripFieldTagPrefix(tag);
+
+      return (
+        hasField(refFields, key) ||
+        key ===
+          getCanonicalSlugKey({ cmsConfig, collection: /** @type {any} */ (collection), file }) ||
+        hasReference(refFields, key, cmsConfig)
+      );
+    });
+
+    if (isValid) {
+      return true;
+    }
+  }
+
+  return false;
+};
 
 /**
  * Check that the fields an option refers to are defined, and report each one that isn’t. The
@@ -28,6 +99,8 @@ import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
  * refer to fields, as in a template whose bare tags mean something else.
  * @param {'error' | 'warning'} [args.type] Type of the message reported for a missing field.
  * Defaults to an error.
+ * @param {boolean} [args.allowReferences] Whether the template can reach into what a Relation or
+ * Select field refers to with `.@`, which only a template for display can.
  * @param {string} [args.strKey] Key of the message reported for a missing field. The message can
  * use the `option` and `name` values.
  * @param {Field[]} args.fields Fields the option can refer to.
@@ -41,6 +114,7 @@ export const checkFieldReferences = ({
   specialTags = [],
   prefixedOnly = false,
   type,
+  allowReferences = false,
   strKey = 'option_field_not_found',
   fields,
   context,
@@ -70,7 +144,12 @@ export const checkFieldReferences = ({
   }
 
   references.forEach((keyPath) => {
-    if (!hasField(fields, stripFieldTagPrefix(keyPath))) {
+    const key = stripFieldTagPrefix(keyPath);
+
+    if (
+      !hasField(fields, key) &&
+      !(allowReferences && hasReference(fields, key, context.cmsConfig))
+    ) {
       addMessage({
         type,
         strKey,

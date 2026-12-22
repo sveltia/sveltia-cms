@@ -20,6 +20,8 @@
   import { getValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
   import { setFieldEditorContext } from '$lib/services/contents/editor/field-context';
   import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
+  import { getDraftFieldArgs } from '$lib/services/contents/entry/fields';
+  import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add';
   import {
     handleComponentBlockKeyDown,
     handleComponentPlaceholderKeyDown,
@@ -476,9 +478,23 @@
    * has no field data yet, e.g. on initial render or before the store has been notified with the
    * values.
    */
-  const componentSummary = $derived(
-    getComponentSummary({ template: summary, currentValues, values, fields, locale }),
-  );
+  const componentSummary = $derived.by(() => {
+    const draft = entryDraft?.current;
+
+    return getComponentSummary({
+      template: summary,
+      currentValues,
+      values,
+      fields,
+      locale,
+      fieldArgs: draft
+        ? {
+            ...getDraftFieldArgs(draft, { componentName }),
+            pendingEntries: getUnlistedEntries(draft),
+          }
+        : undefined,
+    });
+  });
   /**
    * The text to display in the placeholder (dialog mode only): the summary, or the component label
    * as a last resort, which is omitted when a thumbnail is shown. The collapsed block (block mode)

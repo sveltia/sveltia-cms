@@ -13,7 +13,7 @@ import { getCollectionFileEntry } from '$lib/services/contents/collection/files'
 import { filterRealValues } from '$lib/services/contents/draft';
 import { getField } from '$lib/services/contents/entry/fields';
 import { ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
-import { getEntryOptions } from '$lib/services/contents/fields/relation/helpers';
+import { getReferencedEntryLookup } from '$lib/services/contents/fields/relation/helpers/lookup';
 import { getOrCreate, memoizeOnSource } from '$lib/services/utils/cache';
 import { isNumeric } from '$lib/services/utils/number';
 import { unflattenMap } from '$lib/services/utils/object';
@@ -188,50 +188,6 @@ export const createGetAsset =
   };
 
 /**
- * Cache of {@link getReferencedEntryLookup} results, keyed by the entry list they index, then by
- * the Relation field config, then by locale.
- * @type {WeakMap<Entry[], WeakMap<RelationField, Map<InternalLocaleCode, Map<any, Entry>>>>}
- */
-const referencedEntryLookupCache = new WeakMap();
-
-/**
- * Get a lookup table of the given referenced entries by the value a Relation field stores. The
- * values are resolved with the field’s `value_field` template the same way as the field’s options,
- * so a template like `{{locale}}/{{slug}}` or `{{fields.name.first}}` matches the stored values.
- * The table is built once per entry list, field and locale, instead of the list being scanned for
- * every value — the metadata is rebuilt whenever the entry draft is updated.
- * @param {Entry[]} entries Referenced entries.
- * @param {InternalLocaleCode} locale Locale code.
- * @param {RelationField} fieldConfig Relation field config.
- * @returns {Map<any, Entry>} Entries by value. When several entries share a value, the first one
- * is kept.
- */
-const getReferencedEntryLookup = (entries, locale, fieldConfig) =>
-  getOrCreate(
-    getOrCreate(
-      getOrCreate(referencedEntryLookupCache, entries, () => new WeakMap()),
-      fieldConfig,
-      () => new Map(),
-    ),
-    locale,
-    () => {
-      /** @type {Map<any, Entry>} */
-      const lookup = new Map();
-
-      entries.forEach((refEntry) => {
-        // A `value_field` referencing a list field gives one value per list item
-        getEntryOptions({ locale, fieldConfig, refEntry }).forEach(({ value }) => {
-          if (!lookup.has(value)) {
-            lookup.set(value, refEntry);
-          }
-        });
-      });
-
-      return lookup;
-    },
-  );
-
-/**
  * Get the path of a field’s metadata in `fieldsMetaData`, the way Netlify/Decap CMS nests it: each
  * Object or List field passes the metadata of its subfields up under its own name, merging the
  * metadata of all the List items. A List item index is therefore dropped, along with the index of a
@@ -359,7 +315,7 @@ export const getMetaData = ({ locale, getFieldArgs }) => {
         refEntries,
         locale,
         /** @type {RelationField} */ (field),
-      ).get(String(value));
+      ).get(String(value))?.refEntry;
 
       const defaultLocale = getCollection(refCollection)?._i18n.defaultLocale;
 

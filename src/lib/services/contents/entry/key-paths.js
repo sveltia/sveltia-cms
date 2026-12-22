@@ -267,6 +267,41 @@ export const getListItemKeys = (valueMap, keyPath, { live = false } = {}) => {
 };
 
 /**
+ * Get the key paths of the items of a list, whether an item holds a value itself, like `tags.0`, or
+ * only has values below it, like `batches.0.0` of a List field whose single subfield takes multiple
+ * values.
+ * @param {FlattenedEntryContent} valueMap Flattened entry content.
+ * @param {FieldKeyPath} keyPath Key path of the list field.
+ * @returns {FieldKeyPath[]} Item key paths, e.g. `['batches.0', 'batches.1']`.
+ */
+export const getListIndexKeys = (valueMap, keyPath) => {
+  const prefix = `${keyPath}.`;
+
+  const keys = getKeysByPrefix(valueMap, prefix).flatMap((key) => {
+    const [index] = key.slice(prefix.length).split('.');
+
+    return /^\d+$/.test(index) ? [`${prefix}${index}`] : [];
+  });
+
+  return [...new Set(keys)];
+};
+
+/**
+ * Get the key paths of the values held by the items of a list: that of an item itself, like
+ * `tags.0`, or those below it, like `batches.0.0`, if it holds multiple values of its own. An item
+ * holding an empty list of them has none.
+ * @param {FlattenedEntryContent} valueMap Flattened entry content.
+ * @param {FieldKeyPath} keyPath Key path of the list field.
+ * @returns {FieldKeyPath[]} Value key paths.
+ */
+export const getListValueKeys = (valueMap, keyPath) =>
+  getListIndexKeys(valueMap, keyPath).flatMap((key) => {
+    const nestedKeys = getListItemKeys(valueMap, key);
+
+    return nestedKeys.length || Array.isArray(valueMap[key]) ? nestedKeys : [key];
+  });
+
+/**
  * Count the items of a List field whose items are objects, which are only stored under the key
  * paths of their values.
  * @param {FlattenedEntryContent} valueMap Flattened entry content, which may be live.

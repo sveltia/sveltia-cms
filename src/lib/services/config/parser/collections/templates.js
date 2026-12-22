@@ -58,6 +58,7 @@ export const checkSummaryTemplate = ({ template, fields, context, collectors }) 
     option: 'summary',
     template,
     specialTags: SUMMARY_SPECIAL_TAGS,
+    allowReferences: true,
     fields,
     context,
     collectors,

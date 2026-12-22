@@ -3,7 +3,7 @@ import { isObject } from '@sveltia/utils/object';
 import { formatSummary as formatObjectSummary } from '$lib/services/contents/fields/object/helpers';
 
 /**
- * @import { FlattenedEntryContent, InternalLocaleCode } from '$lib/types/private';
+ * @import { FlattenedEntryContent, InternalLocaleCode, UnlistedEntry } from '$lib/types/private';
  * @import { FieldKeyPath, ListField } from '$lib/types/public';
  */
 
@@ -61,6 +61,9 @@ export const isSingleItemList = ({ fieldConfig, itemCount }) =>
  * @param {boolean} args.hasSingleSubField Whether the field has a single `field` instead of
  * multiple `fields`.
  * @param {number} args.index List index.
+ * @param {UnlistedEntry[]} [args.pendingEntries] Entries not yet among the saved ones, which a
+ * Relation field value can refer to.
+ * @param {string} [args.componentName] Name of the rich text editor component the field belongs to.
  * @returns {string} Formatted summary.
  */
 export const formatSummary = ({ index, ...args }) =>

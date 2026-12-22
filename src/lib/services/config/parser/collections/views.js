@@ -219,6 +219,7 @@ export const checkViewOptions = (context, collectors) => {
           option: columnOption,
           template: key,
           specialTags: SUMMARY_SPECIAL_TAGS,
+          allowReferences: true,
           fields,
           context,
           collectors,

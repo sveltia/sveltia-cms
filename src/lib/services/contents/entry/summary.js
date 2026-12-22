@@ -25,6 +25,7 @@ import {
 import { getIdentifierFieldName } from '$lib/services/contents/collection/identifier';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getEntryDirName } from '$lib/services/contents/entry/paths';
+import { parseReference } from '$lib/services/contents/entry/reference';
 import { getFieldDisplayValue } from '$lib/services/contents/entry/values';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { getCommitAuthorName } from '$lib/services/utils/commit-author';
@@ -411,6 +412,14 @@ export const replace = (placeholder, context) => {
   const transformations = processNestedTemplates(parsedTransformations, (innerTag) =>
     replace(innerTag, context),
   );
+
+  // A reference like `author.@name` is read from another entry or an option, with the
+  // transformations applied to what is found there
+  if (keyPath.includes('.@') && parseReference(getFieldArgs)) {
+    relationLabelResolved = true;
+
+    return getFieldDisplayValue({ ...getFieldArgs, locale, transformations });
+  }
 
   if (value === undefined) {
     // If the `date` transformation is defined, e.g. `{{publish_date | date('YYYY-MM')}}`, use the

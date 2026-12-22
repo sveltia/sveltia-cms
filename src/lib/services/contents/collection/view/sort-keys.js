@@ -248,7 +248,11 @@ export const getSortKeyLabel = ({ collection, key }) => {
         const keyPath = arr.slice(0, index + 1).join('.');
         const field = getField({ collectionName: collection.name, keyPath });
 
-        return getLocalizedOption({ config: field, option: 'label' }) || _key;
+        // A segment after `.@`, which reads from a related entry or option, names no field here
+        return (
+          getLocalizedOption({ config: field, option: 'label' }) ||
+          (field ? _key : _key.replace(/^@/, ''))
+        );
       })
       .filter(Boolean)
       .join(' – ');

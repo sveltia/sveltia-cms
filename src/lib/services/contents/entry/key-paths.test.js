@@ -5,8 +5,10 @@ import {
   getAncestorKeyPaths,
   getContentByPrefix,
   getKeysByPrefix,
+  getListIndexKeys,
   getListItemKeyPaths,
   getListItemKeys,
+  getListValueKeys,
   getTopLevelKey,
   getWildcardKeyPathPattern,
   hasChildKeyPaths,
@@ -143,6 +145,32 @@ describe('getListItemKeys()', () => {
       'authors.0',
       'authors.1',
     ]);
+  });
+});
+
+describe('getListIndexKeys() and getListValueKeys()', () => {
+  const valueMap = {
+    'tags.0': 'a',
+    'batches.0.0': 'b',
+    'batches.0.1': 'c',
+    'batches.1': [],
+    'batches.2': 'd',
+    'batches.extra': 'e',
+  };
+
+  test('return the items of a list, whether they hold a value or only have some below', () => {
+    expect(getListIndexKeys(valueMap, 'batches')).toEqual(['batches.0', 'batches.1', 'batches.2']);
+    expect(getListIndexKeys(valueMap, 'tags')).toEqual(['tags.0']);
+    expect(getListIndexKeys(valueMap, 'other')).toEqual([]);
+  });
+
+  test('return the key paths of the values held by the items', () => {
+    expect(getListValueKeys(valueMap, 'batches')).toEqual([
+      'batches.0.0',
+      'batches.0.1',
+      'batches.2',
+    ]);
+    expect(getListValueKeys(valueMap, 'tags')).toEqual(['tags.0']);
   });
 });
 

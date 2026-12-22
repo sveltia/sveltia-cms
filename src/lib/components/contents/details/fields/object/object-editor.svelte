@@ -35,6 +35,7 @@
     warnUnknownType,
   } from '$lib/services/contents/fields/object/helpers';
   import { getDraftObjectThumbnail } from '$lib/services/contents/fields/object/thumbnail';
+  import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add';
   import { getFieldLabel } from '$lib/services/contents/i18n/options';
 
   /**
@@ -240,7 +241,15 @@
    * Format the summary template.
    * @returns {string} Formatted summary.
    */
-  const _formatSummary = () => formatSummary({ ...getFieldArgs, keyPath, locale, summaryTemplate });
+  const _formatSummary = () =>
+    formatSummary({
+      ...getFieldArgs,
+      componentName,
+      keyPath,
+      locale,
+      summaryTemplate,
+      pendingEntries: getUnlistedEntries(entryDraft.current),
+    });
 
   /**
    * Get the thumbnail of the collapsed object.

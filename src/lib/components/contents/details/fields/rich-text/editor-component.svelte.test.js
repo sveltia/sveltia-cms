@@ -508,6 +508,82 @@ describe('EditorComponent', () => {
           .not.toHaveAttribute('aria-describedby');
       });
 
+      test('resolves the summaries of Object and List fields within a component', async () => {
+        const color = {
+          name: 'color',
+          widget: 'select',
+          options: [{ label: 'Crimson', value: 'r' }],
+        };
+
+        const boxFields = [
+          {
+            name: 'meta',
+            widget: 'object',
+            collapsed: true,
+            summary: '{{color}}',
+            fields: [color],
+          },
+          {
+            name: 'items',
+            widget: 'list',
+            collapsed: true,
+            summary: '{{color.@value}} is {{color}}',
+            field: color,
+          },
+        ];
+
+        customComponentRegistry.set(
+          'box',
+          /** @type {any} */ ({ id: 'box', label: 'Box', fields: boxFields }),
+        );
+
+        try {
+          await renderComponent({
+            componentName: 'box',
+            label: 'Box',
+            fields: boxFields,
+            summary: undefined,
+            values: { meta: { color: 'r' }, items: ['r'] },
+          });
+
+          await expect.element(page.getByText('Crimson', { exact: true })).toBeVisible();
+          await expect.element(page.getByText('r is Crimson')).toBeVisible();
+        } finally {
+          customComponentRegistry.delete('box');
+        }
+      });
+
+      test('shows Select option labels in the summary, or the values when asked', async () => {
+        const statusFields = [
+          {
+            name: 'status',
+            label: 'Status',
+            widget: 'select',
+            options: [{ label: 'In progress', value: 'wip' }],
+          },
+        ];
+
+        customComponentRegistry.set(
+          'status',
+          /** @type {any} */ ({ id: 'status', label: 'Status', fields: statusFields }),
+        );
+
+        try {
+          await renderComponent({
+            componentName: 'status',
+            label: 'Task',
+            fields: statusFields,
+            summary: '{{status}} ({{status.@value}})',
+            collapsed: true,
+            values: { status: 'wip' },
+          });
+
+          await expect.element(page.getByText('In progress (wip)')).toBeVisible();
+        } finally {
+          customComponentRegistry.delete('status');
+        }
+      });
+
       test('shows nothing when the collapsed block has no summary', async () => {
         const { wrapper } = await renderComponent({
           collapsed: true,

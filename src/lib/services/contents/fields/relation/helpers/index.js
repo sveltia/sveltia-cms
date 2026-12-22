@@ -128,7 +128,7 @@ const mergeEntries = (entries, collectionName, pendingEntries) => {
  * collection.
  * @returns {Entry[]} Entries.
  */
-const withPendingEntries = (entries, collectionName, pendingEntries = []) => {
+export const withPendingEntries = (entries, collectionName, pendingEntries = []) => {
   if (!pendingEntries.length) {
     return entries;
   }

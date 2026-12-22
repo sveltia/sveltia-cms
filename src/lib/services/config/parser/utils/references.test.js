@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   checkFieldReferences,
   checkThumbnailField,
+  hasReference,
 } from '$lib/services/config/parser/utils/references';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 
@@ -211,5 +212,69 @@ describe('checkThumbnailField', () => {
       { strKey: 'thumbnail_field_not_media', values: { name: 'untyped', widget: 'string' } },
       { strKey: 'thumbnail_field_not_media', values: { name: 'meta', widget: 'object' } },
     ]);
+  });
+});
+
+describe('hasReference()', () => {
+  const referringFields = /** @type {any[]} */ ([
+    { name: 'kind', widget: 'select', options: ['a'] },
+    { name: 'test', widget: 'relation', collection: 'tests' },
+    {
+      name: 'tests',
+      widget: 'list',
+      field: { name: 't', widget: 'relation', collection: 'tests' },
+    },
+    { name: 'city', widget: 'relation', collection: 'data', file: 'places' },
+    { name: 'page', widget: 'relation', collection: '_singletons', file: 'about' },
+    { name: 'lost', widget: 'relation', collection: 'none' },
+    { name: 'title', widget: 'string' },
+  ]);
+
+  const cmsConfig = /** @type {any} */ ({
+    i18n: { locales: ['en'], structure: 'single_file' },
+    collections: [
+      { divider: true },
+      {
+        name: 'tests',
+        i18n: true,
+        fields: [
+          { name: 'title', widget: 'string' },
+          { name: 'slug', widget: 'string' },
+          { name: 'owner', widget: 'relation', collection: 'tests' },
+        ],
+      },
+      { name: 'data', files: [{ name: 'places', fields: [{ name: 'name', widget: 'string' }] }] },
+    ],
+    singletons: [{ name: 'about', fields: [{ name: 'heading', widget: 'string' }] }],
+  });
+
+  test.each([
+    'kind.@label',
+    'kind.@value',
+    'test.@title',
+    'test.@slug',
+    'test.@locale',
+    'test.@fields.slug',
+    'test.@translationKey',
+    'test.@owner.@title',
+    'tests.@title',
+    'tests.0.@title',
+    'city.@name',
+    'page.@heading',
+    'lost.@anything',
+  ])('accepts %s', (keyPath) => {
+    expect(hasReference(referringFields, keyPath, cmsConfig)).toBe(true);
+  });
+
+  test.each([
+    'kind.@other',
+    'test.@missing',
+    'test.@owner.@missing',
+    'city.@missing',
+    'title.@length',
+    'missing.@title',
+    'title',
+  ])('rejects %s', (keyPath) => {
+    expect(hasReference(referringFields, keyPath, cmsConfig)).toBe(false);
   });
 });

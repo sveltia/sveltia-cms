@@ -51,3 +51,25 @@ export const getObjectId = (obj) =>
 
     return id;
   });
+
+/**
+ * Key paths of the list items the options built from a List field stand for.
+ * @type {WeakMap<RelationOption, string>}
+ */
+const optionItemKeyPathMap = new WeakMap();
+
+/**
+ * Remember the list item an option stands for.
+ * @param {RelationOption} option Option.
+ * @param {string} itemKeyPath Key path of the list item, e.g. `cities.2`.
+ */
+export const setOptionItemKeyPath = (option, itemKeyPath) => {
+  optionItemKeyPathMap.set(option, itemKeyPath);
+};
+
+/**
+ * Get the list item an option stands for.
+ * @param {RelationOption} option Option.
+ * @returns {string | undefined} Key path of the list item, if the option comes from a List field.
+ */
+export const getOptionItemKeyPath = (option) => optionItemKeyPathMap.get(option);

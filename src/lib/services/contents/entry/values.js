@@ -2,7 +2,16 @@ import { applyTransformations } from '$lib/services/common/transformations';
 import { getCollection } from '$lib/services/contents/collection';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { getField, isFieldMultiple } from '$lib/services/contents/entry/fields';
-import { getKeysByPrefix, getListItemKeys } from '$lib/services/contents/entry/key-paths';
+import {
+  getKeysByPrefix,
+  getListIndexKeys,
+  getListItemKeys,
+} from '$lib/services/contents/entry/key-paths';
+import {
+  getReferenceDisplayValue,
+  parseReference,
+  transformToString,
+} from '$lib/services/contents/entry/reference';
 import { RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getDateTimeFieldDisplayValue } from '$lib/services/contents/fields/date-time/display';
 import { getNumberFormatter, storesNumber } from '$lib/services/contents/fields/number/helpers';
@@ -26,9 +35,6 @@ import { isNonEmptyString } from '$lib/services/utils/string';
  * DateTimeField,
  * Field,
  * FieldKeyPath,
- * ListFieldWithSubField,
- * ListFieldWithSubFields,
- * ListFieldWithTypes,
  * RelationField,
  * SelectField,
  * } from '$lib/types/public';
@@ -43,6 +49,30 @@ const isRichTextField = (fieldConfig) =>
   RICH_TEXT_FIELD_TYPES.includes(/** @type {string} */ (fieldConfig?.widget));
 
 /**
+ * Get the display value of a List field with a single subfield, or with strings as items.
+ * @param {object} args Arguments.
+ * @param {boolean} args.hasSubField Whether the list has a single subfield.
+ * @param {FlattenedEntryContent} args.valueMap Entry values.
+ * @param {FieldKeyPath} args.keyPath Key path of the list field.
+ * @param {InternalLocaleCode} args.locale Locale.
+ * @param {(itemKeyPath: FieldKeyPath) => string} args.getItemDisplayValue Function to get the
+ * display value of one item of a list with a single subfield.
+ * @returns {string} Display values of the items.
+ */
+const getListDisplayValue = ({ hasSubField, valueMap, keyPath, locale, getItemDisplayValue }) => {
+  // An item holding multiple values of its own has nothing at its own key path
+  const itemKeys = getListIndexKeys(valueMap, keyPath);
+
+  // An item of a single subfield list is resolved like its subfield, which can hold a number, a
+  // boolean or the value of a Select option, while that of a simple list holds a string
+  const values = hasSubField
+    ? itemKeys.map(getItemDisplayValue)
+    : itemKeys.map((key) => valueMap[key]).filter((val) => typeof val === 'string');
+
+  return getListFormatter(locale).format(values.filter((val) => !!val));
+};
+
+/**
  * Get a field’s display value that matches the given field name (key path).
  * @param {object} args Arguments.
  * @param {string} args.collectionName Collection name.
@@ -51,7 +81,8 @@ const isRichTextField = (fieldConfig) =>
  * path points to. The key path and the value map then come without the component’s key path
  * prefix.
  * @param {FlattenedEntryContent} [args.valueMap] Object holding current entry values.
- * @param {FieldKeyPath} args.keyPath Key path, e.g. `author.name`.
+ * @param {FieldKeyPath} args.keyPath Key path, e.g. `author.name`. It can reach into what a
+ * Relation or Select field refers to with `.@`, e.g. `author.@name`; see `parseReference()`.
  * @param {InternalLocaleCode} args.locale Locale.
  * @param {StringTransformation[]} [args.transformations] String transformations.
  * @param {boolean} [args.isIndexFile] Whether the corresponding entry is the collection’s special
@@ -74,6 +105,21 @@ export const getFieldDisplayValue = ({
   pendingEntries = undefined,
   plainText = false,
 }) => {
+  const reference = keyPath.includes('.@')
+    ? parseReference({ collectionName, fileName, componentName, valueMap, keyPath, isIndexFile })
+    : undefined;
+
+  if (reference) {
+    return getReferenceDisplayValue(reference, {
+      valueMap,
+      locale,
+      transformations,
+      pendingEntries,
+      plainText,
+      getDisplayValue: getFieldDisplayValue,
+    });
+  }
+
   const fieldConfig = getField({
     collectionName,
     fileName,
@@ -88,9 +134,25 @@ export const getFieldDisplayValue = ({
   let value = Object.hasOwn(valueMap, keyPath) ? valueMap[keyPath] : undefined;
 
   // If the field doesn’t exist in `valueMap` and transformations are applied, apply them to an
-  // empty string, like an entry summary does, so that `default()` can fill in the missing value
-  if (value === undefined && transformations?.length) {
-    return String(applyTransformations({ fieldConfig, value: '', transformations, locale }));
+  // empty string, like an entry summary does, so that `default()` can fill in the missing value. A
+  // field with multiple values has them under item keys instead, e.g. `tags.0`
+  if (
+    value === undefined &&
+    transformations?.length &&
+    !getListIndexKeys(valueMap, keyPath).length
+  ) {
+    return transformToString('', transformations, { fieldConfig, locale });
+  }
+
+  // `ternary` gets the stored value, so `false` and `0` are taken as false rather than as the label
+  // or formatted number shown for them. A list or object is resolved as usual, as even an empty one
+  // would be taken as true
+  if (
+    value !== undefined &&
+    (typeof value !== 'object' || value === null) &&
+    transformations?.some(({ method }) => method === 'ternary')
+  ) {
+    return transformToString(value, transformations, { fieldConfig, locale });
   }
 
   if (fieldConfig?.widget === 'datetime') {
@@ -123,38 +185,31 @@ export const getFieldDisplayValue = ({
     });
   }
 
-  if (fieldConfig?.widget === 'list') {
-    const { field } = /** @type {ListFieldWithSubField} */ (fieldConfig);
-    const { fields } = /** @type {ListFieldWithSubFields} */ (fieldConfig);
-    const { types } = /** @type {ListFieldWithTypes} */ (fieldConfig);
-
-    if (fields || types) {
-      // Ignore
-    } else {
-      const itemKeys = getListItemKeys(valueMap, keyPath);
-
-      // Concat values of single field list or simple list. An item of the former is resolved like
-      // its subfield, which can hold a number, a boolean or the value of a Select option, while the
-      // latter holds strings
-      value = getListFormatter(locale).format(
-        (field
-          ? itemKeys.map((key) =>
-              getFieldDisplayValue({
-                collectionName,
-                fileName,
-                componentName,
-                valueMap,
-                keyPath: key,
-                locale,
-                isIndexFile,
-                pendingEntries,
-                plainText,
-              }),
-            )
-          : itemKeys.map((key) => valueMap[key]).filter((val) => typeof val === 'string')
-        ).filter((val) => !!val),
-      );
-    }
+  // A list of subfields or variable types has no value of its own to show
+  if (fieldConfig?.widget === 'list' && !('fields' in fieldConfig) && !('types' in fieldConfig)) {
+    value = getListDisplayValue({
+      hasSubField: 'field' in fieldConfig,
+      valueMap,
+      keyPath,
+      locale,
+      /**
+       * Get the display value of one item.
+       * @param {FieldKeyPath} itemKeyPath Key path of the item.
+       * @returns {string} Display value.
+       */
+      getItemDisplayValue: (itemKeyPath) =>
+        getFieldDisplayValue({
+          collectionName,
+          fileName,
+          componentName,
+          valueMap,
+          keyPath: itemKeyPath,
+          locale,
+          isIndexFile,
+          pendingEntries,
+          plainText,
+        }),
+    });
   }
 
   // A number stored by a Number field or a Compute field is formatted for display. An empty field,
@@ -185,7 +240,8 @@ export const getFieldDisplayValue = ({
   }
 
   if (transformations?.length) {
-    value = applyTransformations({ fieldConfig, value, transformations, locale });
+    // An empty value stored as `null` mustn’t be shown as the text “null”, e.g. by `date`
+    value = applyTransformations({ fieldConfig, value: value ?? '', transformations, locale });
   }
 
   // Return an empty string if the value is null or undefined
