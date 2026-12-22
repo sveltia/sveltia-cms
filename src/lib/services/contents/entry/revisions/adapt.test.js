@@ -76,6 +76,20 @@ describe('adaptRevision()', () => {
     expect(result.kept).toEqual({ _default: ['count'] });
   });
 
+  // Restoring can’t tell a field the revision left unset, with the `unset_optional_fields` output
+  // option, from one added to the configuration after the revision was saved
+  test('keeps the current value of a field the revision left unset (known issue)', () => {
+    const result = adaptRevision({
+      revisionContent: { _default: { title: 'Old' } },
+      currentContent: { _default: { title: 'New', count: 5 } },
+      fields: [FIELDS[0], { name: 'count', widget: 'number', required: false }],
+      locales: ['_default'],
+      defaultLocale: '_default',
+    });
+
+    expect(result.contentMap._default).toEqual({ title: 'Old', count: 5 });
+  });
+
   test('reports nothing kept for a field neither the revision nor the current entry has', () => {
     const result = adaptRevision({
       revisionContent: { _default: { title: 'Old' } },

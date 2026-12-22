@@ -430,3 +430,15 @@ describe('FieldPreview', () => {
     }
   });
 });
+
+describe('FieldPreview with the unset_optional_fields option', () => {
+  test('shows nothing for a field left unset', async () => {
+    await initTestConfig({ output: { unset_optional_fields: true } });
+
+    const container = await renderPreview({
+      fieldConfig: { name: 'featured', widget: 'boolean', label: 'Featured', required: false },
+    });
+
+    expect(container.querySelector('section')).toBeNull();
+  });
+});

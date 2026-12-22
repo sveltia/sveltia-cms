@@ -1,3 +1,5 @@
+import { isObject } from '@sveltia/utils/object';
+
 import { validateCustomField } from '$lib/services/contents/draft/validate/custom-fields';
 import { getFieldValidationMessages } from '$lib/services/contents/draft/validate/messages';
 import {
@@ -154,6 +156,17 @@ export const validateAnyField = (args) => {
     getKeyValueField({ ...getFieldArgs });
 
   if (!fieldConfig) {
+    return undefined;
+  }
+
+  // A list item with nothing set is held as `{}` with the `unset_optional_fields` output option.
+  // Its key path leads to the List field itself, which is validated on its own
+  if (
+    fieldConfig.widget === 'list' &&
+    'fields' in fieldConfig &&
+    isObject(value) &&
+    ITEM_INDEX_SUFFIX_REGEX.test(keyPath)
+  ) {
     return undefined;
   }
 

@@ -1,6 +1,7 @@
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Alert, Menu, MenuButton, Spacer } from '@sveltia/ui';
+  import { Alert, Button, Menu, MenuButton, Spacer } from '@sveltia/ui';
+  import { tick } from 'svelte';
 
   import ErrorBoundary from '$lib/components/common/error-boundary.svelte';
   import RequiredMark from '$lib/components/common/required-mark.svelte';
@@ -41,6 +42,7 @@
   import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
   import { isAutoIncrementField } from '$lib/services/contents/fields/number/auto-increment';
   import { getSeoPlaceholder } from '$lib/services/contents/fields/seo/fallback';
+  import { isFieldUnset, isFieldUnsettable } from '$lib/services/contents/fields/unset';
   import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
   import { getFieldLabel, getLocalizedOption } from '$lib/services/contents/i18n/options';
   import { createRawState } from '$lib/services/utils/state.svelte';
@@ -245,6 +247,12 @@
     }),
   );
 
+  // With the `unset_optional_fields` output option, an optional field can be left unset
+  const unsettable = $derived(
+    !inEditorComponent && isFieldUnsettable({ fieldConfig, keyPath, locale }),
+  );
+  // An Object field has a button of its own to add it
+  const unset = $derived(unsettable && fieldType !== 'object' && isFieldUnset(valueMap, keyPath));
   // A field can be restored to its default value or cleared, unless it can’t be edited or its keys
   // follow the default locale, as with a KeyValue field using the `duplicate_keys` i18n strategy
   const canReset = $derived(!inEditorComponent && !readonly && !areKeysDuplicated);
@@ -255,10 +263,42 @@
     const args = { draft, valueMap, fieldConfig, keyPath, locale };
 
     return {
-      restore: canResetField({ ...args, restore: true }),
+      restore: canResetField({ ...args, action: 'restore' }),
       clear: canResetField(args),
+      ...(unsettable ? { unset: canResetField({ ...args, action: 'unset' }) } : {}),
     };
   });
+
+  /** @type {HTMLElement | undefined} */
+  let fieldWrapper = $state();
+
+  /**
+   * Give a field left unset a value, then move the focus to its input, as the button just pressed
+   * is gone.
+   */
+  const setUnsetValue = async () => {
+    const draft = /** @type {EntryDraft} */ (entryDraft.current);
+
+    resetField({ draft, fieldConfig, keyPath, locale, action: 'set' });
+    await tick();
+
+    // The wrapper stays while the field does, and the button just pressed was in it
+    const wrapper = /** @type {HTMLElement} */ (fieldWrapper);
+
+    // A text box comes first, as a toolbar or a language selector can precede it
+    const controls = [
+      'textarea, input:not([type="file"]), [contenteditable="true"]',
+      'button, select, [tabindex="0"]',
+    ].flatMap((selector) => [...wrapper.querySelectorAll(selector)]);
+
+    const target = /** @type {HTMLElement | undefined} */ (
+      controls.find((control) => control.checkVisibility())
+    );
+
+    /* v8 ignore next -- an editor loaded on demand may have no control yet */
+    target?.focus();
+  };
+
   const invalid = $derived(validity?.valid === false);
   const editorFieldConfig = $derived(getEditorFieldConfig({ fieldConfig, inline }));
   const editorProps = $derived({
@@ -376,7 +416,7 @@
                       fieldConfig,
                       keyPath,
                       locale,
-                      restore: action === 'restore',
+                      action,
                     });
                   }
                 }}
@@ -391,9 +431,25 @@
         {entryDraft.current?.validationMessages[locale][keyPath]?.join(' ')}
       </ValidationError>
     {/if}
-    <div role="none" class={['field-wrapper', { 'has-extra-labels': hasExtraLabels }]}>
+    <div
+      bind:this={fieldWrapper}
+      role="none"
+      class={['field-wrapper', { 'has-extra-labels': hasExtraLabels }]}
+    >
       <ErrorBoundary>
-        {#if customFieldType}
+        {#if unset}
+          <div role="none" class="unset">
+            <span>{_('not_set')}</span>
+            {#if canReset}
+              <Button
+                variant="tertiary"
+                size="small"
+                label={_('set_value')}
+                onclick={() => setUnsetValue()}
+              />
+            {/if}
+          </div>
+        {:else if customFieldType}
           {@render beforeInput()}
           <CustomEditor
             {...{ ...editorProps, fieldConfig: /** @type {CustomField} */ (fieldConfig) }}
@@ -423,7 +479,9 @@
         {#if hint}
           <p class="hint">{@html sanitizeHelpText(hint)}</p>
         {/if}
-        <ExtraHint {fieldConfig} {locale} {currentValue} placeholder={fallbackPlaceholder} />
+        {#if !unset}
+          <ExtraHint {fieldConfig} {locale} {currentValue} placeholder={fallbackPlaceholder} />
+        {/if}
       </div>
     {/if}
   </FieldEditorGroup>
@@ -499,6 +557,13 @@
         pointer-events: auto;
       }
     }
+  }
+
+  .unset {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    color: var(--sui-color-text-tertiary);
   }
 
   .before-input,

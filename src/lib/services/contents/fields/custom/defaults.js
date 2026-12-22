@@ -37,6 +37,13 @@ const getRegisteredDefault = (name, visited = new Set()) => {
 };
 
 /**
+ * Check whether a field type has been registered with a default value.
+ * @param {string} name Field type name.
+ * @returns {boolean} Result.
+ */
+export const hasTypeDefault = (name) => getRegisteredDefault(name) !== undefined;
+
+/**
  * Get the default value of a field from its custom field type.
  * @param {CustomField} fieldConfig Field configuration.
  * @returns {any} Default value, or `undefined` if there is none or it can’t be determined.

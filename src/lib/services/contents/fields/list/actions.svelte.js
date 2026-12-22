@@ -350,6 +350,7 @@ export const createListActions = ({
           defaultLocale: inEditorComponent ? targetLocale : draft.defaultLocale,
           defaultItem,
           i18n,
+          allowUnset: !inEditorComponent,
         });
 
         if (!inEditorComponent && targetLocale === draft.defaultLocale) {

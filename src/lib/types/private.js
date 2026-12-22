@@ -2603,6 +2603,8 @@
  * @property {InternalLocaleCode} locale Locale.
  * @property {InternalLocaleCode} defaultLocale Default locale of the entry draft.
  * @property {Record<string, string>} dynamicValues Dynamic default values.
+ * @property {boolean} [allowUnset] Whether an optional field without a default value can be left
+ * out, with the `unset_optional_fields` output option. Default: `true`.
  */
 
 /**

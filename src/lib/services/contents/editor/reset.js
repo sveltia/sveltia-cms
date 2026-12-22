@@ -8,9 +8,9 @@ import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants
  */
 
 /**
- * @typedef {'revert' | 'restore' | 'clear'} ResetAction
+ * @typedef {'revert' | 'restore' | 'clear' | 'unset'} ResetAction
  * Action taken on the values of the entry draft: revert the changes, restore the default values,
- * or clear the fields.
+ * clear the fields, or remove a field’s property. The last one is only offered for a single field.
  */
 
 /**
@@ -23,21 +23,26 @@ import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants
  * The actions in the order the menus list them.
  * @type {ResetAction[]}
  */
-export const RESET_ACTIONS = ['revert', 'restore', 'clear'];
+export const RESET_ACTIONS = ['revert', 'restore', 'clear', 'unset'];
 
 /**
  * I18n keys of the menu item labels, keyed by scope and action.
- * @type {Record<ResetScope, Record<ResetAction, string>>}
+ * @type {Record<ResetScope, Partial<Record<ResetAction, string>>>}
  */
 const LABEL_KEYS = {
-  field: { revert: 'revert_changes', restore: 'restore_default', clear: 'clear' },
+  field: {
+    revert: 'revert_changes',
+    restore: 'restore_default',
+    clear: 'clear',
+    unset: 'unset',
+  },
   locale: { revert: 'revert_changes', restore: 'restore_default', clear: 'clear_all' },
   entry: { revert: 'revert_all_changes', restore: 'restore_default', clear: 'clear_all' },
 };
 
 /**
  * I18n keys of the confirmation messages, keyed by action.
- * @type {Record<ResetAction, string>}
+ * @type {Partial<Record<ResetAction, string>>}
  */
 const MESSAGE_KEYS = {
   revert: 'confirm_reverting_changes',
@@ -52,7 +57,8 @@ const MESSAGE_KEYS = {
  * @param {ResetScope} scope Scope.
  * @returns {string} Localized label.
  */
-export const getResetLabel = (action, scope) => _(LABEL_KEYS[scope][action]);
+export const getResetLabel = (action, scope) =>
+  _(/** @type {string} */ (LABEL_KEYS[scope][action]));
 
 /**
  * Get the message of the dialog confirming an action on the fields in a locale or the entire entry.
@@ -66,4 +72,4 @@ export const getResetConfirmation = (action, locale) =>
     ? _(`${MESSAGE_KEYS[action]}_x_locale`, {
         values: { locale: getLocaleLabel(locale) ?? locale },
       })
-    : _(MESSAGE_KEYS[action]);
+    : _(/** @type {string} */ (MESSAGE_KEYS[action]));

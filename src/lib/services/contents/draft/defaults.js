@@ -1,6 +1,14 @@
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
-import { getDefaultValueMap as getCustomFieldDefaultValueMap } from '$lib/services/contents/fields/custom/defaults';
+import {
+  getDefaultValueMap as getCustomFieldDefaultValueMap,
+  hasTypeDefault,
+} from '$lib/services/contents/fields/custom/defaults';
 import { GET_DEFAULT_VALUE_MAP_FUNCTIONS } from '$lib/services/contents/fields/defaults';
+import {
+  isFieldUnset,
+  isFieldUnsettable,
+  needsEmptyObject,
+} from '$lib/services/contents/fields/unset';
 import { isFieldI18nDisabled } from '$lib/services/contents/i18n/fields';
 import { localizeDefaultValue } from '$lib/services/contents/i18n/options';
 
@@ -26,6 +34,7 @@ export const populateDefaultValue = ({
   locale,
   defaultLocale,
   dynamicValues,
+  allowUnset = true,
 }) => {
   const fieldConfig = localizeDefaultValue({ fieldConfig: _fieldConfig, locale, defaultLocale });
   // @ts-ignore `default` is not defined in the Compute and custom field types
@@ -51,6 +60,19 @@ export const populateDefaultValue = ({
       ? dynamicValues[keyPath].trim() || undefined
       : undefined;
 
+  // With the `unset_optional_fields` output option, an optional field without a default value is
+  // left out, unless a value for it or one of its subfields is given dynamically
+  if (
+    allowUnset &&
+    defaultValue === undefined &&
+    !hasTypeDefault(fieldType) &&
+    dynamicValue === undefined &&
+    isFieldUnsettable({ fieldConfig, keyPath, locale }) &&
+    !Object.keys(dynamicValues).some((key) => key.startsWith(`${keyPath}.`))
+  ) {
+    return;
+  }
+
   const getDefaultValue = customFieldTypeRegistry.has(fieldType)
     ? getCustomFieldDefaultValueMap
     : GET_DEFAULT_VALUE_MAP_FUNCTIONS[fieldType];
@@ -64,7 +86,7 @@ export const populateDefaultValue = ({
      * @returns {void} The `content` object is modified in place.
      */
     const populateDefault = (subfieldArgs) =>
-      populateDefaultValue({ ...subfieldArgs, dynamicValues });
+      populateDefaultValue({ ...subfieldArgs, dynamicValues, allowUnset });
 
     Object.assign(
       content,
@@ -78,6 +100,17 @@ export const populateDefaultValue = ({
         populateDefault,
       }),
     );
+
+    // An object whose subfields can all be left unset has nothing but an empty one to show for it
+    const { fields: subFields } = /** @type {{ fields?: Field[] }} */ (fieldConfig);
+
+    if (
+      fieldType === 'object' &&
+      needsEmptyObject({ subFields, locale, defaultLocale }) &&
+      isFieldUnset(content, keyPath)
+    ) {
+      content[keyPath] = {};
+    }
 
     return;
   }
@@ -95,10 +128,18 @@ export const populateDefaultValue = ({
  * @param {InternalLocaleCode} args.locale Locale.
  * @param {InternalLocaleCode} args.defaultLocale Default locale of the entry draft.
  * @param {Record<string, string>} [args.dynamicValues] Dynamic default values.
+ * @param {boolean} [args.allowUnset] Whether an optional field without a default value can be left
+ * out. See {@link isFieldUnsettable}.
  * @returns {FlattenedEntryContent} Flattened entry content for creating a new draft content or
  * adding a new list item.
  */
-export const getDefaultValues = ({ fields, locale, defaultLocale, dynamicValues = {} }) => {
+export const getDefaultValues = ({
+  fields,
+  locale,
+  defaultLocale,
+  dynamicValues = {},
+  allowUnset = true,
+}) => {
   /** @type {FlattenedEntryContent} */
   const content = {};
 
@@ -110,6 +151,7 @@ export const getDefaultValues = ({ fields, locale, defaultLocale, dynamicValues 
       locale,
       defaultLocale,
       dynamicValues,
+      allowUnset,
     });
   });
 

@@ -21,6 +21,11 @@ import { getPermalinkKey } from '$lib/services/contents/entry/permalink';
 import { isPlaceholder } from '$lib/services/contents/entry/subtree';
 import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
 import { convertMapLists, getMapKeyField } from '$lib/services/contents/fields/list/map';
+import {
+  isFieldUnsettable,
+  isInUnsetObject,
+  isUnsetOptionEnabled,
+} from '$lib/services/contents/fields/unset';
 import { resolveFileConfig } from '$lib/services/contents/file/config';
 import { TOML_FORMATS } from '$lib/services/contents/file/constants';
 import { tomlLibrary } from '$lib/services/contents/file/toml';
@@ -150,6 +155,11 @@ export const copyProperty = ({
 }) => {
   // Skip internal properties added to list items
   if (INTERNAL_PROP_REGEX.test(key)) {
+    // An item whose fields are all left unset has nothing else to keep it in the list
+    if (isUnsetOptionEnabled()) {
+      keepArrayItem(key, sortedMap);
+    }
+
     delete unsortedMap[key];
     return;
   }
@@ -281,7 +291,16 @@ const copyKeyValueField = (ctx, keyPath, field) => {
   if (!pairKeyPaths.length) {
     // A field that isn’t in the locale’s content, e.g. one that isn’t translatable in a locale
     // other than the default, doesn’t get the empty object either
-    if (Object.hasOwn(unsortedMap, keyPath) || isFieldInLocale({ ...ctx, keyPath })) {
+    if (
+      Object.hasOwn(unsortedMap, keyPath) ||
+      (isFieldInLocale({ ...ctx, keyPath }) &&
+        !isFieldUnsettable({ fieldConfig: field, keyPath, locale: ctx.locale }) &&
+        !isInUnsetObject({
+          getFieldArgs: { ...ctx.getFieldArgs, keyPath },
+          valueMap: { ...unsortedMap, ...sortedMap },
+          locale: ctx.locale,
+        }))
+    ) {
       // Any other value, such as a string where the file doesn’t hold an object, is left as is
       unsortedMap[keyPath] ??= {};
       copyProperty({ ...copyArgs, key: keyPath, field });

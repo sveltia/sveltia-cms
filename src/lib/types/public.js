@@ -3210,6 +3210,11 @@
  * @typedef {object} OutputOptions
  * @property {boolean} [omit_empty_optional_fields] Whether to prevent fields with `required: false`
  * and an empty value from being included in entry data output. Default: `false`.
+ * @property {boolean} [unset_optional_fields] Whether an optional field, with `required: false`,
+ * can be left unset, without a property in the entry. A property missing from an existing entry
+ * stays missing, a new entry only gets the fields with a `default` value, and the field menu offers
+ * an Unset option. A List field item can’t be left unset, and neither can a Compute, Hidden or UUID
+ * field. Default: `false`.
  * @property {boolean} [encode_file_path] Whether to encode the file path in File/Image fields.
  * Default: `false`. This is useful when a file path contains special characters that need to be
  * URL-encoded, such as spaces and parentheses. For example, `Hello World (1).webp` would be

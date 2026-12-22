@@ -7,6 +7,7 @@
 <script>
   import { _ } from '@sveltia/i18n';
   import { Checkbox } from '@sveltia/ui';
+  import { isObject } from '@sveltia/utils/object';
   import { onMount, tick } from 'svelte';
 
   import RemoveButton from '$lib/components/common/remove-button.svelte';
@@ -36,6 +37,7 @@
   } from '$lib/services/contents/fields/object/helpers';
   import { getDraftObjectThumbnail } from '$lib/services/contents/fields/object/thumbnail';
   import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add';
+  import { isUnsetOptionEnabled } from '$lib/services/contents/fields/unset';
   import { getFieldLabel } from '$lib/services/contents/i18n/options';
 
   /**
@@ -112,15 +114,18 @@
     getFieldValueMapSnapshot(entryDraft.current, locale, keyPath, valueStoreKey),
   );
   const getFieldArgs = $derived({ collectionName, fileName, valueMap, isIndexFile });
+  const hasVariableTypes = $derived(Array.isArray(types));
   // Ask the shared key path index rather than scanning the whole value map: the editor renders one
   // component per field, and a large entry would otherwise be walked once per Object field on
   // every keystroke
+  // With the `unset_optional_fields` output option, an object whose subfields are all left unset is
+  // an empty one
   const hasValues = $derived(
-    getKeysByPrefix(valueMap, `${keyPath}.`).some((_keyPath) => valueMap[_keyPath] !== undefined),
+    getKeysByPrefix(valueMap, `${keyPath}.`).some((_keyPath) => valueMap[_keyPath] !== undefined) ||
+      (isUnsetOptionEnabled() && !hasVariableTypes && isObject(valueMap[keyPath])),
   );
   const parentExpandedKeyPath = $derived(`${keyPath}#`);
   const parentExpanded = $derived(isExpanded(entryDraft.current, parentExpandedKeyPath));
-  const hasVariableTypes = $derived(Array.isArray(types));
   const typeKeyPath = $derived(`${keyPath}.${typeKey}`);
   // The editor isn’t created again for another locale, so the removed values are only offered in
   // the locale they were removed in

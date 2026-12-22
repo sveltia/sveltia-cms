@@ -2,10 +2,15 @@ import equal from 'fast-deep-equal';
 
 import { collectFieldValues, suspendAutoDuplication } from '$lib/services/contents/draft';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
-import { isKeyPathWithin } from '$lib/services/contents/entry/key-paths';
+import { hasKeyPath, isKeyPathWithin } from '$lib/services/contents/entry/key-paths';
 import { getValueOwnerField } from '$lib/services/contents/entry/owner-field';
 import { syncAllDuplicateKeys } from '$lib/services/contents/fields/key-value/duplicate-keys';
 import { getPairedListKeyPaths } from '$lib/services/contents/fields/list/pairing';
+import {
+  isFieldUnset,
+  isUnsetOptionEnabled,
+  keepEmptyObject,
+} from '$lib/services/contents/fields/unset';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import { isFieldTranslatable } from '$lib/services/contents/i18n/fields';
 import { isSyncedField } from '$lib/services/contents/i18n/shared-values';
@@ -89,9 +94,14 @@ export const isFieldChanged = ({ currentValueMap, originalValueMap, keyPath }) =
   const originalKeyPath =
     resolveOriginalKeyPath(currentValueMap, keyPath)?.originalKeyPath ?? keyPath;
 
-  return !equal(
-    getFieldValues(currentValueMap, keyPath),
-    getFieldValues(originalValueMap, originalKeyPath),
+  return (
+    !equal(
+      getFieldValues(currentValueMap, keyPath),
+      getFieldValues(originalValueMap, originalKeyPath),
+    ) ||
+    // With the `unset_optional_fields` output option, an empty value and no value at all differ
+    (isUnsetOptionEnabled() &&
+      isFieldUnset(currentValueMap, keyPath) !== isFieldUnset(originalValueMap, originalKeyPath))
   );
 };
 
@@ -199,6 +209,22 @@ export const revertLocale = ({ draft, keyPath, locale, revertAll = false }) => {
     currentValues,
     remapPrefix,
   });
+
+  // With the `unset_optional_fields` output option, reverting a field can leave the object or list
+  // item it belongs to without a value. Keep the nearest one that was there originally
+  const segments = keyPath.split('.');
+  const originalSegments = originalKeyPath.split('.');
+
+  for (let length = segments.length - 1; length > 0; length -= 1) {
+    // A List field is not an object, only its items are
+    if (
+      !/^\d+$/.test(segments[length]) &&
+      hasKeyPath(originalValues[locale], originalSegments.slice(0, length).join('.'))
+    ) {
+      keepEmptyObject(currentValues[locale], segments.slice(0, length).join('.'));
+      break;
+    }
+  }
 };
 
 /**

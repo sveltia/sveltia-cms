@@ -2213,6 +2213,9 @@ revert_changes: Revert Changes
 revert_all_changes: Revert All Changes
 restore_default: Restore Default
 clear_all: Clear All
+unset: Unset
+set_value: Set Value
+not_set: Not set
 confirm_reverting_changes: Are you sure you want to revert all the changes made to this entry?
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: Are you sure you want to revert all the changes made to the {$locale} content?

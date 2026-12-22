@@ -21,6 +21,7 @@ import {
   getTopLevelKey,
   hasChildKeyPaths,
   hasKeyPath,
+  hasObject,
   isKeyPathWithin,
   ITEM_INDEX_SUFFIX_REGEX,
 } from '$lib/services/contents/entry/key-paths';
@@ -137,7 +138,7 @@ const getEditableField = ({ draft, locale, keyPath, valueMap }) => {
   const ancestorKeyPaths = getAncestorKeyPaths(keyPath);
 
   // An object or list item that isn’t there has to be added by the user first
-  if (!ancestorKeyPaths.every((path) => hasChildKeyPaths(valueMap, path))) {
+  if (!ancestorKeyPaths.every((path) => hasObject(valueMap, path))) {
     return undefined;
   }
 

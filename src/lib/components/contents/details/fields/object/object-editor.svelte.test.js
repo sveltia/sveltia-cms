@@ -709,3 +709,21 @@ describe('ObjectEditor', () => {
     expect(container.querySelector('.summary img')).toBeNull();
   });
 });
+
+describe('ObjectEditor with the unset_optional_fields option', () => {
+  test('shows the subfields of an empty object, all of them unset', async () => {
+    await initTestConfig({ output: { unset_optional_fields: true } });
+
+    await renderEditor(
+      {
+        name: 'seo',
+        widget: 'object',
+        required: false,
+        fields: [{ name: 'description', widget: 'string', required: false }],
+      },
+      { seo: {} },
+    );
+
+    await expect.element(page.getByText('Not set')).toBeInTheDocument();
+  });
+});

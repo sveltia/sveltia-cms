@@ -95,6 +95,10 @@ describe('draft/index', () => {
       expect(isValueMapModified({ title: 'A' }, { title: 'B' })).toBe(true);
     });
 
+    it('should count an empty item that only has internal properties under it', () => {
+      expect(isValueMapModified({ 'a.0': {} }, { 'a.0': {}, 'a.0.__sc_item_id': 'x' })).toBe(false);
+    });
+
     it('should compare the values deeply', () => {
       expect(isValueMapModified({ list: [] }, { list: [] })).toBe(false);
       expect(isValueMapModified({ obj: { a: 1 } }, { obj: { a: 2 } })).toBe(true);

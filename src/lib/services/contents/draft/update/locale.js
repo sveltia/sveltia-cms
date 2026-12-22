@@ -1,4 +1,4 @@
-import { toRaw } from '@sveltia/utils/object';
+import { isObject, toRaw } from '@sveltia/utils/object';
 
 import { hasTemplateTags } from '$lib/services/common/template/tags';
 import { suspendAutoDuplication } from '$lib/services/contents/draft';
@@ -21,6 +21,11 @@ import { TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getDuplicateKeysFieldKeyPaths } from '$lib/services/contents/fields/key-value/duplicate-keys';
 import { getPairsFromContent, setPairs } from '$lib/services/contents/fields/key-value/pairs';
 import { getLocalizedFieldValue } from '$lib/services/contents/fields/locale';
+import {
+  isFieldLeftUnset,
+  isInUnsetObject,
+  isUnsetOptionEnabled,
+} from '$lib/services/contents/fields/unset';
 import { getInitialValue as getInitialUuidValue } from '$lib/services/contents/fields/uuid/helpers';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import {
@@ -103,7 +108,15 @@ export const forEachTargetLocale = ({ valueStore, locale, i18n, draft, keyPath }
 
   suspendAutoDuplication(() => {
     entries.forEach(([_locale, valueMap]) => {
-      if (_locale === locale || (duplicated && matchesListItems(valueMap))) {
+      if (
+        _locale === locale ||
+        (duplicated &&
+          matchesListItems(valueMap) &&
+          !(
+            getFieldArgs &&
+            isInUnsetObject({ getFieldArgs, valueMap, locale: _locale, exceptMirrored: true })
+          ))
+      ) {
         callback(valueMap, _locale);
       }
     });
@@ -311,6 +324,31 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
 
   const getFieldArgs = getDraftFieldArgs(draft, { valueMap: newContent });
 
+  /**
+   * Check whether a value belongs to a duplicated field that the source locale leaves unset, with
+   * the `unset_optional_fields` output option, so the target locale’s default value doesn’t apply.
+   * @param {FieldKeyPath} keyPath Key path of the value.
+   * @returns {boolean} Result.
+   */
+  const followsUnsetField = (keyPath) =>
+    !!sourceLocale &&
+    keyPath.split('.').some((_part, index, parts) => {
+      const fieldKeyPath = parts.slice(0, index + 1).join('.');
+      const args = { ...getFieldArgs, keyPath: fieldKeyPath };
+      const fieldConfig = getField(args);
+
+      return (
+        !!fieldConfig &&
+        isFieldLeftUnset({
+          fieldConfig,
+          keyPath: fieldKeyPath,
+          locale: targetLanguage,
+          valueMap: sourceContent,
+        }) &&
+        isDuplicatedField({ fieldConfig, getFieldArgs: args })
+      );
+    });
+
   // Process the merged content
   Object.keys(newContent).forEach((keyPath) => {
     // Remove the value of a field that isn’t localized, or belongs to a List or Object field that
@@ -319,6 +357,12 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
       getField({ ...getFieldArgs, keyPath: getTopLevelKey(keyPath) }) &&
       !isFieldInLocale({ getFieldArgs, locale: targetLanguage, defaultLocale, keyPath })
     ) {
+      delete newContent[keyPath];
+
+      return;
+    }
+
+    if (followsUnsetField(keyPath)) {
       delete newContent[keyPath];
 
       return;
@@ -389,7 +433,13 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
 
     // Remove `null` values for object fields if i18n is enabled and the field is enabled in the
     // source locale, otherwise the subfields will not be saved in the current locale
-    if (fieldType === 'object' && isFieldLocalized(i18n) && sourceContent[keyPath] !== null) {
+    // With the `unset_optional_fields` output option, `{}` is all an object with nothing set has
+    if (
+      fieldType === 'object' &&
+      isFieldLocalized(i18n) &&
+      sourceContent[keyPath] !== null &&
+      !(isUnsetOptionEnabled() && isObject(newContent[keyPath]))
+    ) {
       delete newContent[keyPath];
     }
   });

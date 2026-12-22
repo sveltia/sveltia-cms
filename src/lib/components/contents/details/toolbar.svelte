@@ -135,7 +135,7 @@
     const draft = entryDraft.current;
 
     return {
-      restore: !!draft && canResetEntry({ draft, restore: true }),
+      restore: !!draft && canResetEntry({ draft, action: 'restore' }),
       clear: !!draft && canResetEntry({ draft }),
     };
   });

@@ -9,17 +9,25 @@ import {
 import { populateDefaultValue } from '$lib/services/contents/draft/defaults';
 import { getDraftFieldArgs } from '$lib/services/contents/entry/fields';
 import { deleteSubtree } from '$lib/services/contents/entry/subtree';
+import { hasTypeDefault } from '$lib/services/contents/fields/custom/defaults';
 import { getShownFields } from '$lib/services/contents/fields/field-groups';
 import { syncAllDuplicateKeys } from '$lib/services/contents/fields/key-value/duplicate-keys';
 import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
 import { isPairedList } from '$lib/services/contents/fields/list/pairing';
 import { getFlatSubFields } from '$lib/services/contents/fields/list/subfields';
+import {
+  isFieldUnset,
+  isFieldUnsettable,
+  isInUnsetObject,
+  keepEmptyObject,
+} from '$lib/services/contents/fields/unset';
 import { isFieldMirrored, isFieldTranslatable } from '$lib/services/contents/i18n/fields';
 import { localizeDefaultValue } from '$lib/services/contents/i18n/options';
 import { getInheritedI18nOption } from '$lib/services/contents/i18n/shared-values';
 
 /**
  * @import {
+ * GetFieldArgs,
  * EntryDraft,
  * FlattenedEntryContent,
  * InternalLocaleCode,
@@ -43,8 +51,10 @@ import { getInheritedI18nOption } from '$lib/services/contents/i18n/shared-value
 const PRESERVED_FIELD_TYPES = ['compute', 'hidden', 'uuid'];
 
 /**
- * @typedef {object} ResetOptions
- * @property {boolean} [restore] Whether to restore the default values rather than clearing them.
+ * @typedef {'clear' | 'restore' | 'unset' | 'set'} FieldResetAction
+ * What to do with a field: clear its value, restore its default value, remove its property with the
+ * `unset_optional_fields` output option, or give a field left unset a value, which is its default
+ * value if it has one, or the value clearing would give it.
  */
 
 /**
@@ -63,100 +73,78 @@ const PRESERVED_FIELD_TYPES = ['compute', 'hidden', 'uuid'];
  * @property {boolean} [syncOnly] Whether only the fields using the `sync` strategy are mirrored,
  * as the locale being reset isn’t the default locale, where a `duplicate` field can’t be edited and
  * the items of a paired List field can’t be added or removed.
- * @property {boolean} [restore] Whether to restore the default values rather than clearing them.
+ * @property {FieldResetAction} [action] What to do with the field. Default: `clear`.
  */
 
 /**
- * Reset the value of the given field in the given content, recursing into the subfields of an
- * Object field, whose type is kept along with the object itself.
- *
- * Clearing leaves a List field without items and a KeyValue field without pairs, although the
- * editor of a KeyValue field or a List field without subfields still shows a blank row to type
- * into. Any other field gets the value it would have without a default, e.g. an empty string or
- * `false`. Restoring gives every field the value a new entry would have instead, taking the
- * `default` option into account.
- *
- * The subfields the user can’t edit in the locale are left alone, as are the read-only ones, those
- * listed in {@link PRESERVED_FIELD_TYPES}, and a List field whose items can’t be removed or, when
- * restoring, added.
- * @param {ResetContentArgs} args Arguments.
+ * Add an empty object for the object or list item holding the given field, if removing the field
+ * has left nothing of it, so it isn’t removed along with its last field.
+ * @param {FlattenedEntryContent} content Flattened content for the locale, modified in place.
+ * @param {FieldKeyPath} keyPath Key path of the removed field.
  */
-const resetContent = (args) => {
-  const { content, fieldConfig, keyPath, locale, defaultLocale, inheritedI18n } = args;
-  const { mirror = false, syncOnly = false, restore = false } = args;
-  const { widget: fieldType = 'string', i18n: ownI18n } = fieldConfig;
+const keepContainer = (content, keyPath) => {
+  const parentKeyPath = keyPath.slice(0, Math.max(keyPath.lastIndexOf('.'), 0));
+
+  if (parentKeyPath) {
+    keepEmptyObject(content, parentKeyPath);
+  }
+};
+
+/**
+ * Check whether the field can be reset in the locale of the content.
+ * @param {ResetContentArgs} args Arguments.
+ * @returns {boolean} Result.
+ */
+const isResettable = (args) => {
+  const { fieldConfig, locale, defaultLocale, inheritedI18n } = args;
+  const { mirror = false, syncOnly = false } = args;
+  const { i18n: ownI18n } = fieldConfig;
   const i18n = ownI18n ?? inheritedI18n;
 
-  if (PRESERVED_FIELD_TYPES.includes(fieldType) || /** @type {any} */ (fieldConfig).readonly) {
-    return;
-  }
+  // Another locale follows the locale being reset where the field holds the same value in every
+  // locale, and a paired List field holds the same items in every locale, although their values are
+  // translatable
+  if (mirror) {
+    // The keys of a `duplicate_keys` field are the same in every locale, so it’s there in all of
+    // them or none
+    const { action } = args;
 
-  // A List field with subfields keeps its items if the user can’t remove them: clearing removes
-  // every item, and restoring the default value can remove items as well as add them
-  if (
-    fieldType === 'list' &&
-    getListFieldInfo(/** @type {ListField} */ (fieldConfig)).hasSubFields
-  ) {
-    const { allow_add: allowAdd = true, allow_remove: allowRemove = true } =
-      /** @type {ComplexListField} */ (fieldConfig);
-
-    if (!allowRemove || (restore && !allowAdd)) {
-      return;
-    }
-  }
-
-  // The subfields of an Object field are checked one by one, as their `i18n` options can differ
-  if (fieldType === 'object') {
-    // A `null` value means the optional Object field is collapsed, so it has nothing to reset
-    if (content[keyPath] === null) {
-      return;
-    }
-
-    // With the `i18n` option that applies to the field, so a duplicated field takes the default
-    // locale’s localized default
-    const objectConfig = /** @type {ObjectField} */ ({ ...fieldConfig, i18n });
-
-    const { default: objectDefault } = /** @type {ObjectField} */ (
-      localizeDefaultValue({ fieldConfig: objectConfig, locale, defaultLocale })
-    );
-
-    (getFlatSubFields(fieldConfig, content, keyPath) ?? []).forEach((subField) => {
-      // The default value of the Object field as a whole takes precedence over the subfield’s own,
-      // including its localized one
-      const subFieldConfig =
-        restore && isObject(objectDefault) && Object.hasOwn(objectDefault, subField.name)
-          ? /** @type {Field} */ ({
-              ...subField,
-              default: objectDefault[subField.name],
-              default_localized: undefined,
-            })
-          : subField;
-
-      resetContent({
-        ...args,
-        fieldConfig: subFieldConfig,
-        keyPath: `${keyPath}.${subField.name}`,
-        inheritedI18n: i18n,
-      });
-    });
-
-    return;
-  }
-
-  const resettable = mirror
-    ? // Another locale follows the locale being reset where the field holds the same value in every
-      // locale, and a paired List field holds the same items in every locale, although their values
-      // are translatable
-      syncOnly
+    return syncOnly
       ? i18n === 'sync'
-      : isFieldMirrored(i18n) || isPairedList(fieldConfig)
-    : // A field that isn’t translatable follows the default locale, so it can’t be edited in
-      // another locale, unless it’s kept in sync with the other locales
-      locale === defaultLocale || isFieldTranslatable(ownI18n) || i18n === 'sync';
-
-  if (!resettable) {
-    return;
+      : isFieldMirrored(i18n) ||
+          isPairedList(fieldConfig) ||
+          (i18n === 'duplicate_keys' && (action === 'unset' || action === 'set'));
   }
+
+  // A field that isn’t translatable follows the default locale, so it can’t be edited in another
+  // locale, unless it’s kept in sync with the other locales
+  return locale === defaultLocale || isFieldTranslatable(ownI18n) || i18n === 'sync';
+};
+
+/**
+ * Remove the property of the given field, along with its subfields.
+ * @param {FlattenedEntryContent} content Flattened content for the locale, modified in place.
+ * @param {FieldKeyPath} keyPath Field key path.
+ */
+const removeValue = (content, keyPath) => {
+  if (!isFieldUnset(content, keyPath)) {
+    deleteSubtree(content, keyPath);
+    keepContainer(content, keyPath);
+  }
+};
+
+/**
+ * Replace the value of a field other than an Object field with its default value or an empty one.
+ * @param {ResetContentArgs & { restore: boolean }} args Arguments. `restore` is whether to use the
+ * default value.
+ */
+const replaceValue = (args) => {
+  const { content, fieldConfig, keyPath, locale, defaultLocale, inheritedI18n } = args;
+  const { action = 'clear', restore } = args;
+  const { widget: fieldType = 'string', i18n: ownI18n } = fieldConfig;
+  const i18n = ownI18n ?? inheritedI18n;
+  const set = action === 'set';
+  const wasSet = !isFieldUnset(content, keyPath);
 
   deleteSubtree(content, keyPath);
 
@@ -191,7 +179,143 @@ const resetContent = (args) => {
     locale,
     defaultLocale,
     dynamicValues: {},
+    // Only restoring can leave the field unset, as a new entry would
+    allowUnset: restore && !set,
   });
+
+  if (isFieldUnset(content, keyPath)) {
+    if (set) {
+      // An empty default value, like `{}` for a KeyValue field, has to be stored all the same
+      content[keyPath] = null;
+    } else if (wasSet) {
+      keepContainer(content, keyPath);
+    }
+  }
+};
+
+/**
+ * Reset the value of the given field in the given content, recursing into the subfields of an
+ * Object field, whose type is kept along with the object itself.
+ *
+ * Clearing leaves a List field without items and a KeyValue field without pairs, although the
+ * editor of a KeyValue field or a List field without subfields still shows a blank row to type
+ * into. Any other field gets the value it would have without a default, e.g. an empty string or
+ * `false`. Restoring gives every field the value a new entry would have instead, taking the
+ * `default` option into account.
+ *
+ * The subfields the user can’t edit in the locale are left alone, as are the read-only ones, those
+ * listed in {@link PRESERVED_FIELD_TYPES}, and a List field whose items can’t be removed or, when
+ * restoring, added. Clearing leaves a field that is unset as it is.
+ * @param {ResetContentArgs} args Arguments.
+ */
+const resetContent = (args) => {
+  const { content, fieldConfig, keyPath, locale, defaultLocale, inheritedI18n } = args;
+  const { action = 'clear' } = args;
+  const { widget: fieldType = 'string', i18n: ownI18n } = fieldConfig;
+  const i18n = ownI18n ?? inheritedI18n;
+
+  if (PRESERVED_FIELD_TYPES.includes(fieldType) || /** @type {any} */ (fieldConfig).readonly) {
+    return;
+  }
+
+  // A List field with subfields keeps its items if the user can’t remove them: clearing removes
+  // every item, and restoring the default value can remove items as well as add them. Setting a
+  // value to a field left unset removes nothing
+  if (
+    action !== 'set' &&
+    fieldType === 'list' &&
+    getListFieldInfo(/** @type {ListField} */ (fieldConfig)).hasSubFields
+  ) {
+    const { allow_add: allowAdd = true, allow_remove: allowRemove = true } =
+      /** @type {ComplexListField} */ (fieldConfig);
+
+    if (!allowRemove || (action === 'restore' && !allowAdd)) {
+      return;
+    }
+  }
+
+  const unsettable = isFieldUnsettable({ fieldConfig, keyPath, locale });
+
+  if (action === 'clear' && unsettable && isFieldUnset(content, keyPath)) {
+    return;
+  }
+
+  const resettable = isResettable(args);
+
+  if (action === 'unset') {
+    if (unsettable && resettable) {
+      removeValue(content, keyPath);
+    }
+
+    return;
+  }
+
+  let restore = action === 'restore';
+
+  if (action === 'set') {
+    if (!resettable || !isFieldUnset(content, keyPath)) {
+      return;
+    }
+
+    const { default: defaultValue } = /** @type {{ default?: any }} */ (
+      localizeDefaultValue({ fieldConfig, locale, defaultLocale })
+    );
+
+    restore = defaultValue !== undefined || hasTypeDefault(fieldType);
+  }
+
+  // The subfields of an Object field are checked one by one, as their `i18n` options can differ
+  if (fieldType === 'object') {
+    // A `null` value means the optional Object field is collapsed, so it has nothing to reset
+    if (content[keyPath] === null) {
+      return;
+    }
+
+    // With the `i18n` option that applies to the field, so a duplicated field takes the default
+    // locale’s localized default
+    const objectConfig = /** @type {ObjectField} */ ({ ...fieldConfig, i18n });
+
+    const { default: objectDefault } = /** @type {ObjectField} */ (
+      localizeDefaultValue({ fieldConfig: objectConfig, locale, defaultLocale })
+    );
+
+    // An object another locale has left unset isn’t added to it
+    if (args.mirror && unsettable && !isFieldMirrored(i18n) && isFieldUnset(content, keyPath)) {
+      return;
+    }
+
+    // Restoring gives what a new entry would have, which doesn’t include an optional object left
+    // unset without a default value of its own
+    if (restore && unsettable && objectDefault === undefined && isFieldUnset(content, keyPath)) {
+      return;
+    }
+
+    (getFlatSubFields(fieldConfig, content, keyPath) ?? []).forEach((subField) => {
+      // The default value of the Object field as a whole takes precedence over the subfield’s own,
+      // including its localized one
+      const subFieldConfig =
+        restore && isObject(objectDefault) && Object.hasOwn(objectDefault, subField.name)
+          ? /** @type {Field} */ ({
+              ...subField,
+              default: objectDefault[subField.name],
+              default_localized: undefined,
+            })
+          : subField;
+
+      resetContent({
+        ...args,
+        fieldConfig: subFieldConfig,
+        keyPath: `${keyPath}.${subField.name}`,
+        inheritedI18n: i18n,
+      });
+    });
+
+    return;
+  }
+
+  if (resettable) {
+    replaceValue({ ...args, restore });
+  }
 };
 
 /**
@@ -205,15 +329,29 @@ const resetContent = (args) => {
  * @param {InternalLocaleCode} args.locale Locale to reset the field in.
  * @param {InternalLocaleCode} args.defaultLocale Default locale of the entry draft.
  * @param {Field['i18n']} [args.inheritedI18n] `i18n` option that applies to the field.
- * @param {boolean} [args.restore] Whether to restore the default values rather than clearing them.
+ * @param {FieldResetAction} [args.action] What to do with the field. Default: `clear`.
+ * @param {GetFieldArgs} [args.getFieldArgs] Arguments for the `getField()` function, for a field
+ * that can be within an Object field.
  */
-const resetFieldInStore = ({ valueStore, locale, ...args }) => {
+const resetFieldInStore = ({ valueStore, locale, getFieldArgs, ...args }) => {
   const syncOnly = locale !== args.defaultLocale;
 
   resetContent({ ...args, content: valueStore[locale], locale });
 
   Object.entries(valueStore).forEach(([otherLocale, content]) => {
-    if (otherLocale !== locale) {
+    if (
+      otherLocale !== locale &&
+      // A field of an object the other locale has left unset would add the object to it
+      !(
+        getFieldArgs &&
+        isInUnsetObject({
+          getFieldArgs,
+          valueMap: content,
+          locale: otherLocale,
+          exceptMirrored: true,
+        })
+      )
+    ) {
       resetContent({ ...args, content, locale: otherLocale, mirror: true, syncOnly });
     }
   });
@@ -229,7 +367,7 @@ const resetFieldInStore = ({ valueStore, locale, ...args }) => {
  * @param {Field} args.fieldConfig Field configuration.
  * @param {FieldKeyPath} args.keyPath Field key path.
  * @param {InternalLocaleCode} args.locale Locale to reset the field in.
- * @param {boolean} [args.restore] Whether to restore the default values rather than clearing them.
+ * @param {FieldResetAction} [args.action] What to do with the field. Default: `clear`.
  * @returns {Omit<ResetContentArgs, 'content'>} Arguments.
  */
 const getResetArgs = ({ draft, valueMap, ...args }) => ({
@@ -249,7 +387,7 @@ const getResetArgs = ({ draft, valueMap, ...args }) => ({
  * @param {Field} args.fieldConfig Field configuration.
  * @param {FieldKeyPath} args.keyPath Field key path.
  * @param {InternalLocaleCode} args.locale Locale of the content.
- * @param {boolean} [args.restore] Whether to restore the default values rather than clearing them.
+ * @param {FieldResetAction} [args.action] What to do with the field. Default: `clear`.
  * @returns {boolean} Result.
  */
 export const canResetField = (args) => {
@@ -276,7 +414,7 @@ export const canResetField = (args) => {
  * @param {Field} args.fieldConfig Field configuration.
  * @param {FieldKeyPath} args.keyPath Field key path.
  * @param {InternalLocaleCode} args.locale Locale to reset the field in.
- * @param {boolean} [args.restore] Whether to restore the default values rather than clearing them.
+ * @param {FieldResetAction} [args.action] What to do with the field. Default: `clear`.
  */
 export const resetField = (args) => {
   const { draft, locale } = args;
@@ -288,6 +426,7 @@ export const resetField = (args) => {
     resetFieldInStore({
       ...getResetArgs({ ...args, valueMap: currentValues[locale] }),
       valueStore: currentValues,
+      getFieldArgs: getDraftFieldArgs(draft, { keyPath: args.keyPath }),
     });
 
     // The keys of a KeyValue field using the `duplicate_keys` i18n strategy, whether it’s the
@@ -319,9 +458,9 @@ const getTargetLocales = ({ currentValues, currentLocales }, locale) =>
  * @param {Field[]} args.fields Fields of the entry.
  * @param {InternalLocaleCode[]} args.locales Locales to reset.
  * @param {InternalLocaleCode} args.defaultLocale Default locale of the entry draft.
- * @param {boolean} args.restore Whether to restore the default values rather than clearing them.
+ * @param {'clear' | 'restore'} args.action Whether to clear the values or restore the defaults.
  */
-const resetAllFields = ({ valueStore, fields, locales, defaultLocale, restore }) => {
+const resetAllFields = ({ valueStore, fields, locales, defaultLocale, action }) => {
   locales.forEach((locale) => {
     getShownFields(fields).forEach((fieldConfig) => {
       resetFieldInStore({
@@ -330,7 +469,7 @@ const resetAllFields = ({ valueStore, fields, locales, defaultLocale, restore })
         keyPath: fieldConfig.name,
         locale,
         defaultLocale,
-        restore,
+        action,
       });
     });
   });
@@ -341,10 +480,11 @@ const resetAllFields = ({ valueStore, fields, locales, defaultLocale, restore })
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
  * @param {InternalLocaleCode} [args.locale] Locale to reset. If omitted, every enabled locale.
- * @param {boolean} [args.restore] Whether to restore the default values rather than clearing them.
+ * @param {'clear' | 'restore'} [args.action] Whether to clear the values or restore the defaults.
+ * Default: `clear`.
  * @returns {boolean} Result.
  */
-export const canResetEntry = ({ draft, locale, restore = false }) => {
+export const canResetEntry = ({ draft, locale, action = 'clear' }) => {
   const { fields, currentValues, defaultLocale } = draft;
 
   /**
@@ -367,7 +507,7 @@ export const canResetEntry = ({ draft, locale, restore = false }) => {
     fields,
     locales: getTargetLocales(draft, locale),
     defaultLocale,
-    restore,
+    action,
   });
 
   return !equal(values, resetValues);
@@ -381,14 +521,15 @@ export const canResetEntry = ({ draft, locale, restore = false }) => {
  * @param {InternalLocaleCode} [args.locale] Locale to reset. If omitted, every enabled locale.
  * Resetting the default locale resets the fields duplicated in the other locales as well, and
  * resetting any locale resets the synced fields in every locale.
- * @param {boolean} [args.restore] Whether to restore the default values rather than clearing them.
+ * @param {'clear' | 'restore'} [args.action] Whether to clear the values or restore the defaults.
+ * Default: `clear`.
  */
-export const resetEntry = ({ draft, locale, restore = false }) => {
+export const resetEntry = ({ draft, locale, action = 'clear' }) => {
   const { fields, currentValues, defaultLocale } = draft;
   const locales = getTargetLocales(draft, locale);
 
   suspendAutoDuplication(() => {
-    resetAllFields({ valueStore: currentValues, fields, locales, defaultLocale, restore });
+    resetAllFields({ valueStore: currentValues, fields, locales, defaultLocale, action });
 
     if (locales.includes(defaultLocale)) {
       syncAllDuplicateKeys({

@@ -17,6 +17,7 @@ import {
   getImageSubFields,
   isImageComponentSource,
 } from '$lib/services/contents/fields/image/target';
+import { isFieldLeftUnset, isUnsetOptionEnabled } from '$lib/services/contents/fields/unset';
 import { isFieldMirrored, isFieldTranslatable } from '$lib/services/contents/i18n/fields';
 
 /**
@@ -105,6 +106,8 @@ export const fillImageProperties = (target, info) => {
   const inEditorComponent = valueStoreKey === 'extraValues';
   const otherLocales = getAffectedLocales(target, 'fill');
   const prefix = getImageKeyPathPrefix(keyPath);
+  // With the `unset_optional_fields` output option, a locale with the image can lack a property
+  const unsetAllowed = !inEditorComponent && isUnsetOptionEnabled();
   let creditFilled = false;
 
   const subFields = getImageSubFields(target).filter(
@@ -128,7 +131,8 @@ export const fillImageProperties = (target, info) => {
         : otherLocales.filter(
             (code) =>
               Object.hasOwn(valueStore[code], propertyKeyPath) ||
-              hasChildKeyPaths(valueStore[code], propertyKeyPath),
+              hasChildKeyPaths(valueStore[code], propertyKeyPath) ||
+              (unsetAllowed && hasChildKeyPaths(valueStore[code], prefix.slice(0, -1))),
           )),
     ];
 
@@ -139,6 +143,20 @@ export const fillImageProperties = (target, info) => {
      */
     const setValue = (value, targetLocales = locales) => {
       targetLocales.forEach((code) => {
+        // An optional property isn’t added only to be left empty
+        if (
+          (value === null || value === '') &&
+          !inEditorComponent &&
+          isFieldLeftUnset({
+            fieldConfig: subField,
+            keyPath: propertyKeyPath,
+            locale: code,
+            valueMap: valueStore[code],
+          })
+        ) {
+          return;
+        }
+
         updateFieldValue({
           draft,
           valueStoreKey,

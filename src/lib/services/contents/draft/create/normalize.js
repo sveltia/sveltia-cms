@@ -17,6 +17,7 @@ import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
 import { isPairedList } from '$lib/services/contents/fields/list/pairing';
 import { getFlatSubFields } from '$lib/services/contents/fields/list/subfields';
 import { getLocalizedFieldValue } from '$lib/services/contents/fields/locale';
+import { isFieldUnsettable, isUnsetOptionEnabled } from '$lib/services/contents/fields/unset';
 import {
   isDuplicateIfEmptyField,
   isFieldEmpty,
@@ -262,7 +263,7 @@ const stringifyListItems = (content, keyPath, index) => {
  * @param {NormalizeFieldArgs} args Arguments.
  * @returns {boolean} Whether the stored value can be kept, after coercion if needed.
  */
-const reconcileObjectValue = ({ keyPath, content, index }) => {
+const reconcileObjectValue = ({ field, keyPath, content, index }) => {
   if (hasChildKeys(index, keyPath)) {
     discardConflictingValue(content, keyPath);
 
@@ -271,6 +272,12 @@ const reconcileObjectValue = ({ keyPath, content, index }) => {
 
   // A `null` value means the optional Object field is collapsed
   if (content[keyPath] === null) {
+    return true;
+  }
+
+  // With the `unset_optional_fields` output option, an object with nothing set is saved as `{}`,
+  // unless a type has to be told apart
+  if (isUnsetOptionEnabled() && !('types' in field) && isObject(content[keyPath])) {
     return true;
   }
 
@@ -527,6 +534,11 @@ const normalizeField = (args) => {
       return;
     }
 
+    // With the `unset_optional_fields` output option, a missing property stays missing
+    if (!occupied && isFieldUnsettable({ fieldConfig: field, keyPath, locale })) {
+      return;
+    }
+
     populateDefaultValue({
       content,
       keyPath,
@@ -534,6 +546,8 @@ const normalizeField = (args) => {
       locale,
       defaultLocale,
       dynamicValues: {},
+      // A value that can’t be converted is replaced rather than dropped
+      allowUnset: !occupied || !!reconciled,
     });
 
     // An object filled with the default values can have subfields using the `duplicate_if_empty`

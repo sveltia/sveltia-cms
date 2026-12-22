@@ -3,6 +3,11 @@ import { forEachTargetLocale } from '$lib/services/contents/draft/update/locale'
 import { isKeyPathWithin } from '$lib/services/contents/entry/key-paths';
 import { getSubtree } from '$lib/services/contents/entry/subtree';
 import { getLocalizedRelationValue } from '$lib/services/contents/fields/relation/helpers/locale';
+import {
+  isFieldUnset,
+  isUnsetOptionEnabled,
+  keepEmptyObject,
+} from '$lib/services/contents/fields/unset';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import { flattenKeys } from '$lib/services/utils/object';
 
@@ -15,6 +20,11 @@ import { flattenKeys } from '$lib/services/utils/object';
  * } from '$lib/types/private';
  * @import { Field, FieldKeyPath } from '$lib/types/public';
  */
+
+/**
+ * Regular expression matching the key path of a list item’s ID, capturing the item’s key path.
+ */
+const ITEM_ID_KEY_PATH_REGEX = /^(.+\.\d+)\.__sc_item_id$/;
 
 /**
  * Update a flatten object with new properties by adding, updating and deleting properties.
@@ -33,6 +43,27 @@ export const updateObject = (obj, newProps) => {
       delete obj[key];
     }
   });
+};
+
+/**
+ * Give each list item with nothing set, which only holds internal properties like `__sc_item_id`,
+ * an empty object. Those properties are left out on save, so the item would otherwise disappear.
+ * This is only needed with the `unset_optional_fields` output option.
+ * @param {Record<string, any>} flatValues Flattened list, modified in place.
+ * @returns {Record<string, any>} The same object.
+ */
+const keepEmptyItems = (flatValues) => {
+  if (isUnsetOptionEnabled()) {
+    Object.keys(flatValues).forEach((key) => {
+      const [, itemKeyPath] = key.match(ITEM_ID_KEY_PATH_REGEX) ?? [];
+
+      if (itemKeyPath) {
+        keepEmptyObject(flatValues, itemKeyPath);
+      }
+    });
+  }
+
+  return flatValues;
 };
 
 /**
@@ -124,7 +155,7 @@ export const updateListField = ({
 
   suspendAutoDuplication(() => {
     updateObject(draft[valueStoreKey][locale], {
-      ...flattenKeys(valueList, keyPath),
+      ...keepEmptyItems(flattenKeys(valueList, keyPath)),
       ...valueListRemainder,
     });
 
@@ -347,5 +378,11 @@ export const removeMultiValueItem = ({
       delete values[currentKey];
       break;
     }
+  }
+
+  // With the `unset_optional_fields` output option, a field without any key is left out of the
+  // file, so keep the list emptied here
+  if (isUnsetOptionEnabled() && isFieldUnset(values, keyPath)) {
+    values[keyPath] = [];
   }
 };

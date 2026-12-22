@@ -7,6 +7,7 @@ import { getDefaultValueMap as getBooleanDefaultValueMap } from '$lib/services/c
 import { getDefaultValueMap as getNumberDefaultValueMap } from '$lib/services/contents/fields/number/defaults';
 import { getDefaultValueMap as getRichTextDefaultValueMap } from '$lib/services/contents/fields/rich-text/defaults';
 import { getDefaultValueMap as getSelectDefaultValueMap } from '$lib/services/contents/fields/select/defaults';
+import { needsEmptyObject } from '$lib/services/contents/fields/unset';
 
 /**
  * @import { GetDefaultValueMapFuncArgs, InternalLocaleCode } from '$lib/types/private';
@@ -168,6 +169,14 @@ export const getDefaultValueMap = (args) => {
         });
       } else {
         populateMissingSubfields({ content, itemKeyPath, fields, funcArgs: args });
+      }
+
+      // An item whose subfields are all left unset is an empty one
+      if (
+        needsEmptyObject({ subFields: fields, locale, defaultLocale }) &&
+        !Object.keys(content).some((key) => key !== keyPath)
+      ) {
+        content[itemKeyPath] = {};
       }
     }
 

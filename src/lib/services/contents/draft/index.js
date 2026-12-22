@@ -4,6 +4,7 @@ import equal from 'fast-deep-equal';
 
 import { getReferencedEditedEntries } from '$lib/services/contents/draft/pending-entries';
 import { getKeysByPrefix } from '$lib/services/contents/entry/key-paths';
+import { isPlaceholder } from '$lib/services/contents/entry/subtree';
 import { INTERNAL_PROP_PREFIX } from '$lib/services/contents/fields/internal-props';
 import { isPairOrderModified } from '$lib/services/contents/fields/key-value/order';
 
@@ -183,8 +184,32 @@ export const collectFieldValues = (
 export const isValueMapModified = (originalValueMap, currentValueMap) => {
   let realKeyCount = 0;
 
+  /**
+   * Check whether a key counts. An empty object or array kept for an object, list item or list
+   * that has values again makes no difference.
+   * @param {FlattenedEntryContent} valueMap Values.
+   * @param {string} key Key.
+   * @returns {boolean} Result.
+   */
+  const counts = (valueMap, key) => {
+    if (!isRealKey(valueMap, key)) {
+      return false;
+    }
+
+    if (!isPlaceholder(valueMap[key])) {
+      return true;
+    }
+
+    const prefix = `${key}.`;
+
+    // An internal property, like the ID of a list item, is not a value
+    return !Object.keys(valueMap).some(
+      (_key) => _key.startsWith(prefix) && isRealKey(valueMap, _key),
+    );
+  };
+
   const anyValueChanged = Object.keys(currentValueMap).some((key) => {
-    if (!isRealKey(currentValueMap, key)) {
+    if (!counts(currentValueMap, key)) {
       return false;
     }
 
@@ -198,7 +223,7 @@ export const isValueMapModified = (originalValueMap, currentValueMap) => {
   // Also catch keys that only exist in the original map, which the loop above cannot see
   return (
     anyValueChanged ||
-    Object.keys(originalValueMap).filter((key) => isRealKey(originalValueMap, key)).length !==
+    Object.keys(originalValueMap).filter((key) => counts(originalValueMap, key)).length !==
       realKeyCount
   );
 };

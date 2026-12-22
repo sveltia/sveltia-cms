@@ -106,7 +106,10 @@ export const reconcileComponentValues = ({
         // The component values live in the document of the locale they’re inserted in, so they have
         // no i18n options of their own: give them the defaults in every locale, rather than only in
         // the default locale as with an entry field without the `i18n` option
-        ...unflattenKeys(getDefaultValues({ fields, locale, defaultLocale: locale })),
+        ...unflattenKeys(
+          // A component’s fields can’t be left unset
+          getDefaultValues({ fields, locale, defaultLocale: locale, allowUnset: false }),
+        ),
         ...initialValues,
       }
     ),

@@ -1,3 +1,4 @@
+import { isObject } from '@sveltia/utils/object';
 import { escapeRegExp } from '@sveltia/utils/string';
 
 import { isNumeric } from '$lib/services/utils/number';
@@ -113,6 +114,16 @@ export const hasChildKeyPaths = (valueMap, keyPath) => {
  */
 export const hasKeyPath = (valueMap, keyPath) =>
   keyPath in valueMap || hasChildKeyPaths(valueMap, keyPath);
+
+/**
+ * Check whether there’s an object or list item at a key path, even one that has nothing set and is
+ * held as an empty object. A `null` value, held by an optional object that isn’t added, is not one.
+ * @param {Record<string, any>} valueMap Flattened entry content.
+ * @param {string} keyPath Key path.
+ * @returns {boolean} Result.
+ */
+export const hasObject = (valueMap, keyPath) =>
+  isObject(valueMap[keyPath]) || hasChildKeyPaths(valueMap, keyPath);
 
 /**
  * Cache of key path indexes, keyed by the value map object. Each entry is the map’s key paths

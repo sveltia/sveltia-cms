@@ -12,6 +12,7 @@ import {
 } from '$lib/services/contents/entry/key-paths';
 import { getValueOwnerField } from '$lib/services/contents/entry/owner-field';
 import { getLocalizedFieldValue } from '$lib/services/contents/fields/locale';
+import { isInUnsetObject } from '$lib/services/contents/fields/unset';
 import {
   findDuplicateIfEmptyField,
   followsDefaultLocale,
@@ -136,6 +137,12 @@ const forEachCopyTargetLocale = (
     if (
       targetLanguage !== sourceLanguage &&
       hasParentInLocale({ getFieldArgs, content }) &&
+      !isInUnsetObject({
+        getFieldArgs,
+        valueMap: content,
+        locale: targetLanguage,
+        exceptMirrored: true,
+      }) &&
       matchesListItems(content)
     ) {
       callback(content, targetLanguage);

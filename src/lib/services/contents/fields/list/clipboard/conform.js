@@ -97,6 +97,8 @@ const conformPrimitiveValue = (value, fieldConfig) => {
  * @property {InternalLocaleCode} defaultLocale Default locale of the draft.
  * @property {{ dropped: number }} stats Number of the values left out because the fields they’re
  * pasted into don’t have them, or don’t take them.
+ * @property {boolean} [allowUnset] Whether a subfield the object doesn’t have can be left out,
+ * with the `unset_optional_fields` output option. It can’t within a rich text editor component.
  */
 
 /**
@@ -151,7 +153,7 @@ const conformValue = (value, fieldConfig, options) => {
 export const conformObject = (_obj, fields, options) => {
   // An image copied from a field without the `fields` option is a string
   const obj = convertImageValues(_obj, fields);
-  const { locale, defaultLocale, stats } = options;
+  const { locale, defaultLocale, stats, allowUnset } = options;
   /** @type {Record<string, any>} */
   const value = {};
   let matched = 0;
@@ -171,7 +173,7 @@ export const conformObject = (_obj, fields, options) => {
     }
 
     const defaults = unflattenKeys(
-      getDefaultValues({ fields: [fieldConfig], locale, defaultLocale }),
+      getDefaultValues({ fields: [fieldConfig], locale, defaultLocale, allowUnset }),
     );
 
     if (name in defaults) {

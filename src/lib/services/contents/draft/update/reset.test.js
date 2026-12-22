@@ -286,7 +286,7 @@ describe('Test resetField()', () => {
     expect(draft.currentValues.fr).toEqual({ speakers: [] });
 
     // Restoring gives every locale the default items
-    resetField({ draft, fieldConfig, keyPath: 'speakers', locale: 'en', restore: true });
+    resetField({ draft, fieldConfig, keyPath: 'speakers', locale: 'en', action: 'restore' });
     expect(draft.currentValues.en).toMatchObject({ 'speakers.0.name': 'Host' });
     expect(draft.currentValues.fr).toEqual(draft.currentValues.en);
   });
@@ -394,9 +394,9 @@ describe('Test canResetField()', () => {
     expect(canResetField(getArgs({ allow_remove: false }))).toBe(false);
     expect(canResetField(getArgs({ allow_add: false }))).toBe(true);
     // Restoring the default value can remove items as well as add them
-    expect(canResetField({ ...getArgs({ allow_remove: false }), restore: true })).toBe(false);
-    expect(canResetField({ ...getArgs({ allow_add: false }), restore: true })).toBe(false);
-    expect(canResetField({ ...getArgs({}), restore: true })).toBe(true);
+    expect(canResetField({ ...getArgs({ allow_remove: false }), action: 'restore' })).toBe(false);
+    expect(canResetField({ ...getArgs({ allow_add: false }), action: 'restore' })).toBe(false);
+    expect(canResetField({ ...getArgs({}), action: 'restore' })).toBe(true);
     // A List field without subfields doesn’t take the options
     expect(
       canResetField({
@@ -459,7 +459,13 @@ describe('Test resetField() for restoring', () => {
   test('should restore the default values, keeping the ones the user doesn’t enter', () => {
     const draft = createDraft({ en: { title: 'Hello', ...authorValues } });
 
-    resetField({ draft, fieldConfig: authorField, keyPath: 'author', locale: 'en', restore: true });
+    resetField({
+      draft,
+      fieldConfig: authorField,
+      keyPath: 'author',
+      locale: 'en',
+      action: 'restore',
+    });
 
     // A required List field limited to one item gets its item back
     expect(draft.currentValues.en).toEqual({
@@ -492,7 +498,7 @@ describe('Test resetField() for restoring', () => {
 
     const draft = createDraft({ en: { 'venue.name': 'Arena', 'venue.city': 'Ottawa' } });
 
-    resetField({ draft, fieldConfig, keyPath: 'venue', locale: 'en', restore: true });
+    resetField({ draft, fieldConfig, keyPath: 'venue', locale: 'en', action: 'restore' });
 
     expect(draft.currentValues.en).toEqual({ 'venue.name': 'Hall', 'venue.city': 'Toronto' });
   });
@@ -528,8 +534,8 @@ describe('Test resetField() for restoring', () => {
       fr: { 'venue.name': 'Arena', 'venue.city': 'Ottawa' },
     });
 
-    resetField({ draft, fieldConfig, keyPath: 'venue', locale: 'de', restore: true });
-    resetField({ draft, fieldConfig, keyPath: 'venue', locale: 'fr', restore: true });
+    resetField({ draft, fieldConfig, keyPath: 'venue', locale: 'de', action: 'restore' });
+    resetField({ draft, fieldConfig, keyPath: 'venue', locale: 'fr', action: 'restore' });
 
     // The Object field’s default value, localized or not, takes precedence over the subfield’s own
     expect(draft.currentValues.de).toEqual({ 'venue.name': 'Halle', 'venue.city': 'Köln' });
@@ -567,7 +573,7 @@ describe('Test resetField() for restoring', () => {
 
     const draft = createDraft({ en: { 'venue.name': 'Arena', 'venue.toString': 'Ottawa' } });
 
-    resetField({ draft, fieldConfig, keyPath: 'venue', locale: 'en', restore: true });
+    resetField({ draft, fieldConfig, keyPath: 'venue', locale: 'en', action: 'restore' });
 
     // `Object.prototype.toString` was taken for the default value
     expect(draft.currentValues.en).toEqual({ 'venue.name': 'Hall', 'venue.toString': 'Toronto' });
@@ -577,7 +583,7 @@ describe('Test resetField() for restoring', () => {
     /** @type {Field} */
     const fieldConfig = { name: 'tags', widget: 'list', default: ['a'] };
     const draft = createDraft({});
-    const args = { draft, fieldConfig, keyPath: 'tags', locale: 'en', restore: true };
+    const args = { draft, fieldConfig, keyPath: 'tags', locale: 'en', action: 'restore' };
 
     expect(canResetField({ ...args, valueMap: { tags: [], 'tags.0': 'b' } })).toBe(true);
     expect(canResetField({ ...args, valueMap: { tags: [], 'tags.0': 'a' } })).toBe(false);
@@ -624,7 +630,7 @@ describe('Test resetEntry() and canResetEntry()', () => {
     expect(draft.currentValues.en).toEqual({ title: 'Hello', tags: [], id: 'x' });
     // Only the hidden field differs from the defaults now, which doesn’t count
     expect(canResetEntry({ draft })).toBe(false);
-    expect(canResetEntry({ draft, restore: true })).toBe(false);
+    expect(canResetEntry({ draft, action: 'restore' })).toBe(false);
   });
 
   test('should reset every field in every enabled locale', () => {
@@ -638,7 +644,7 @@ describe('Test resetEntry() and canResetEntry()', () => {
     expect(canResetEntry({ draft })).toBe(false);
     expect(syncAllDuplicateKeys).toHaveBeenCalledOnce();
 
-    resetEntry({ draft, restore: true });
+    resetEntry({ draft, action: 'restore' });
     expect(draft.currentValues.en).toEqual({ title: 'Untitled', tags: [], id: 'x' });
     // The translated field gets its default in French too, and the duplicated one follows English
     expect(draft.currentValues.fr).toMatchObject({ title: 'Untitled', tags: [], id: 'x' });
@@ -655,8 +661,8 @@ describe('Test resetEntry() and canResetEntry()', () => {
 
     const other = createEntryDraft();
 
-    expect(canResetEntry({ draft: other, locale: 'fr', restore: true })).toBe(true);
-    resetEntry({ draft: other, locale: 'fr', restore: true });
+    expect(canResetEntry({ draft: other, locale: 'fr', action: 'restore' })).toBe(true);
+    resetEntry({ draft: other, locale: 'fr', action: 'restore' });
 
     // Only the translatable field changes in another locale
     expect(other.currentValues.fr).toMatchObject({ title: 'Untitled', 'tags.0': 'a' });

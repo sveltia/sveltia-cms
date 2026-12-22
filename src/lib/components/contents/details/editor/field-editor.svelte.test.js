@@ -1090,3 +1090,33 @@ describe('FieldEditor (fallback placeholder in a List item)', () => {
     await expect.element(page.getByRole('textbox')).not.toHaveAttribute('placeholder');
   });
 });
+
+describe('FieldEditor with the unset_optional_fields option', () => {
+  /** @type {Field} */
+  const fieldConfig = { name: 'subtitle', widget: 'string', label: 'Subtitle', required: false };
+
+  beforeAll(async () => {
+    await initTestConfig({ output: { unset_optional_fields: true } });
+  });
+
+  test('shows an unset field as such, and gives it a value or removes it', async () => {
+    const { draft } = await renderEditor({ fieldConfig });
+    const group = page.getByRole('group', { name: /“.Subtitle.” Field/ });
+
+    await expect.element(group.getByText('Not set')).toBeVisible();
+    await expect.element(group.getByRole('textbox')).not.toBeInTheDocument();
+
+    await group.getByRole('button', { name: 'Set Value' }).click();
+
+    await expect.element(group.getByRole('textbox')).toHaveValue('');
+    // The keyboard doesn’t lose its place along with the button
+    await expect.element(group.getByRole('textbox')).toHaveFocus();
+    expect(draft.currentValues.en.subtitle).toBe('');
+
+    await group.getByRole('button', { name: 'Show Field Options' }).click();
+    await page.getByRole('menuitem', { name: 'Unset' }).click();
+
+    await expect.element(group.getByText('Not set')).toBeVisible();
+    expect(draft.currentValues.en).not.toHaveProperty('subtitle');
+  });
+});

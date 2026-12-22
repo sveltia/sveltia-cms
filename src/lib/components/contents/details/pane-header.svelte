@@ -96,7 +96,7 @@
     }
 
     return {
-      restore: canResetEntry({ draft, locale, restore: true }),
+      restore: canResetEntry({ draft, locale, action: 'restore' }),
       clear: canResetEntry({ draft, locale }),
     };
   });

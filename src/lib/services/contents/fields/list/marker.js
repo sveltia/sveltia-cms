@@ -1,4 +1,4 @@
-import { getListItemKeyPaths, hasChildKeyPaths } from '$lib/services/contents/entry/key-paths';
+import { getListItemKeyPaths, hasObject } from '$lib/services/contents/entry/key-paths';
 import { INTERNAL_PROP_PREFIX } from '$lib/services/contents/fields/internal-props';
 
 /**
@@ -27,7 +27,7 @@ export const markListItem = (getValueMap, keyPath) => {
   const { itemKeyPath } = getListItemKeyPaths(keyPath).at(-1) ?? {};
 
   // Only an object can be marked, unlike a file path in a list
-  if (!itemKeyPath || !hasChildKeyPaths(getValueMap(), itemKeyPath)) {
+  if (!itemKeyPath || !hasObject(getValueMap(), itemKeyPath)) {
     return {
       // eslint-disable-next-line jsdoc/require-jsdoc
       locate: () => keyPath,

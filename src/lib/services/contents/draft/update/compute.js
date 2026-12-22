@@ -1,10 +1,12 @@
 import { getValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
 import { getListItemIndexes, indexListItems } from '$lib/services/contents/entry/content-index';
+import { hasKeyPath } from '$lib/services/contents/entry/key-paths';
 import { getComputedValue } from '$lib/services/contents/fields/compute/helpers';
 import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
 import { getFlatSubFields, someSubField } from '$lib/services/contents/fields/list/subfields';
 import { COMPONENT_NAME_PREFIX_REGEX } from '$lib/services/contents/fields/rich-text';
 import { getComponentDef } from '$lib/services/contents/fields/rich-text/components/definitions';
+import { isFieldUnsettable } from '$lib/services/contents/fields/unset';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import { isFieldLocalized } from '$lib/services/contents/i18n/fields';
 import { addSharedValues } from '$lib/services/contents/i18n/shared-values';
@@ -42,6 +44,7 @@ import { addSharedValues } from '$lib/services/contents/i18n/shared-values';
  * index is only built once a list is actually reached, so a Compute field that sits outside one
  * costs no scan at all.
  * @property {ComputeFieldInfo[]} results Collected fields, appended to in place.
+ * @property {InternalLocaleCode} [locale] Locale of the content.
  */
 
 /**
@@ -66,7 +69,7 @@ const containsComputeField = (field) =>
  * @param {CollectArgs} args Arguments.
  */
 const collectFromField = (args) => {
-  const { field, keyPath, valueMap, getIndex, results } = args;
+  const { field, keyPath, valueMap, getIndex, results, locale } = args;
 
   // Stop before descending into a subtree the configuration says holds nothing to compute. This is
   // what keeps an entry’s other content — a long list of plain fields, say — out of the walk
@@ -85,6 +88,16 @@ const collectFromField = (args) => {
   if (fieldType === 'object') {
     // A `null` value means the optional Object field is collapsed, so it holds no sub-values
     if (valueMap[keyPath] === null) {
+      return;
+    }
+
+    // With the `unset_optional_fields` output option, an object left unset isn’t added for a value
+    // to be computed in it
+    if (
+      locale &&
+      isFieldUnsettable({ fieldConfig: field, keyPath, locale }) &&
+      !hasKeyPath(valueMap, keyPath)
+    ) {
       return;
     }
 
@@ -135,9 +148,17 @@ const collectFromField = (args) => {
  * @param {() => ListItemIndex} args.getIndex Get the index of the list items in the content.
  * @param {string} [args.keyPathPrefix] Key path prefix of the containing object, including its
  * trailing separator, e.g. `body:c12:` for a rich text editor component. Empty at the top level.
+ * @param {InternalLocaleCode} [args.locale] Locale of the content, to leave out the objects left
+ * unset in it. Not for a rich text editor component, whose fields are always set.
  * @returns {ComputeFieldInfo[]} Collected fields.
  */
-export const collectComputeFields = ({ fields, valueMap, getIndex, keyPathPrefix = '' }) => {
+export const collectComputeFields = ({
+  fields,
+  valueMap,
+  getIndex,
+  keyPathPrefix = '',
+  locale,
+}) => {
   /** @type {ComputeFieldInfo[]} */
   const results = [];
 
@@ -148,6 +169,7 @@ export const collectComputeFields = ({ fields, valueMap, getIndex, keyPathPrefix
       valueMap,
       getIndex,
       results,
+      locale,
     });
   });
 
@@ -237,7 +259,7 @@ const updateLocaleComputedValues = ({ draft, valueStoreKey, locale, valueMap, ta
   const computeFields =
     valueStoreKey === 'extraValues'
       ? collectComponentComputeFields(valueMap, getIndex)
-      : collectComputeFields({ fields, valueMap, getIndex });
+      : collectComputeFields({ fields, valueMap, getIndex, locale });
 
   // Nothing to resolve, e.g. in a rich text field that holds no editor component with a Compute
   // field, so the values aren’t prepared either

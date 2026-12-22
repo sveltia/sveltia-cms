@@ -2123,6 +2123,9 @@ revert_changes: 変更を取り消す
 revert_all_changes: すべての変更を取り消す
 restore_default: デフォルトに戻す
 clear_all: すべてクリア
+unset: 未設定にする
+set_value: 値を設定
+not_set: 未設定
 confirm_reverting_changes: このエントリーに加えたすべての変更を取り消してもよろしいですか？
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: '{$locale}のコンテンツに加えたすべての変更を取り消してもよろしいですか？'

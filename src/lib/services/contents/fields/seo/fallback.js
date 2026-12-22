@@ -1,7 +1,9 @@
 import { getIdentifierFieldName } from '$lib/services/contents/collection/identifier';
 import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
-import { isFieldRequired } from '$lib/services/contents/entry/fields';
+import { getDraftFieldArgs, getField, isFieldRequired } from '$lib/services/contents/entry/fields';
 import { getSeoProperty } from '$lib/services/contents/fields/seo/properties';
+import { isUnsetOptionEnabled } from '$lib/services/contents/fields/unset';
+import { isFieldTranslatable } from '$lib/services/contents/i18n/fields';
 import { isValueEmpty } from '$lib/services/utils/object';
 import { getPlainText } from '$lib/services/utils/string';
 
@@ -50,9 +52,21 @@ export const getValueWithLocaleFallback = (draft, locale, keyPath) => {
   // Only the field itself is depended on, not the whole entry
   const valueMap = getFieldValueMapSnapshot(draft, locale, keyPath);
 
-  return keyPath in valueMap
-    ? valueMap[keyPath]
-    : getFieldValueMapSnapshot(draft, draft.defaultLocale, keyPath)[keyPath];
+  if (keyPath in valueMap) {
+    return valueMap[keyPath];
+  }
+
+  // With the `unset_optional_fields` output option, a translated field can be left unset, which
+  // leaves it without a value of its own
+  if (
+    isUnsetOptionEnabled() &&
+    locale !== draft.defaultLocale &&
+    isFieldTranslatable(getField(getDraftFieldArgs(draft, { keyPath, valueMap }))?.i18n)
+  ) {
+    return undefined;
+  }
+
+  return getFieldValueMapSnapshot(draft, draft.defaultLocale, keyPath)[keyPath];
 };
 
 /**
