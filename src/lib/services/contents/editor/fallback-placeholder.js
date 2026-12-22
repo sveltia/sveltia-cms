@@ -1,3 +1,4 @@
+import { getVisibleFieldValue } from '$lib/services/contents/draft/conditions';
 import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
 import {
   getDraftFieldArgs,
@@ -83,7 +84,8 @@ export const getFallbackPlaceholder = ({
   }
 
   const defaultValueMap = getFieldValueMapSnapshot(draft, defaultLocale, keyPath);
-  const value = defaultValueMap[keyPath];
+  // The value of a field hidden by its `condition` option isn’t saved, so the site can’t show it
+  const value = getVisibleFieldValue(draft, defaultLocale, keyPath);
 
   if (
     isValueEmpty(value) ||

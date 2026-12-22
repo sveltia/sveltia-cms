@@ -633,6 +633,20 @@ describe('Test resetEntry() and canResetEntry()', () => {
     expect(canResetEntry({ draft, action: 'restore' })).toBe(false);
   });
 
+  test('should leave the fields hidden by their condition alone', () => {
+    const draft = createEntryDraft();
+
+    draft.fields = /** @type {any[]} */ (
+      fields.map((field) =>
+        field.name === 'title' ? { ...field, condition: { field: 'tags', empty: true } } : field,
+      )
+    );
+
+    resetEntry({ draft });
+    // The title is hidden before the tags are cleared, so it’s left alone
+    expect(draft.currentValues.en).toEqual({ title: 'Hello', tags: [], id: 'x' });
+  });
+
   test('should reset every field in every enabled locale', () => {
     const draft = createEntryDraft();
 

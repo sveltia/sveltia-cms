@@ -187,6 +187,44 @@ describe('config/schema/errors', () => {
   });
 
   describe('reportSchemaErrors', () => {
+    test('leaves a mistake in a condition to the parser, which reports it better', () => {
+      const conditional = {
+        singletons: [
+          {
+            name: 'home',
+            file: 'h.md',
+            fields: [
+              { name: 'a', condition: [] },
+              { name: 'b', condition: 'x' },
+            ],
+          },
+        ],
+      };
+
+      /** @type {any} */
+      const collectors = { errors: new Set(), warnings: new Set() };
+
+      reportSchemaErrors({
+        config: /** @type {any} */ (conditional),
+        errors: /** @type {any} */ ([
+          {
+            instancePath: '/singletons/0/fields/0/condition',
+            keyword: 'type',
+            params: { type: 'object' },
+          },
+          {
+            instancePath: '/singletons/0/fields/1/condition',
+            keyword: 'type',
+            params: { type: 'object' },
+          },
+        ]),
+        collectors,
+      });
+
+      expect(collectors.errors.size).toBe(1);
+      expect([...collectors.errors][0]).toContain('b');
+    });
+
     test('warns about an option the schema doesn’t describe', () => {
       const { errors, warnings } = collect([
         {

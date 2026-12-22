@@ -3,17 +3,19 @@ import { SvelteSet } from 'svelte/reactivity';
 
 import { createLazyModule } from '$lib/services/api/lazy-module';
 import { loadModule } from '$lib/services/app/dependencies';
+import {
+  isDraftFieldHidden,
+  isDraftFieldInHiddenGroup,
+} from '$lib/services/contents/draft/conditions';
 import { getListItemMatcher } from '$lib/services/contents/draft/create/proxy.svelte';
 import { copyFromLocaleToast, translatorApiKeyDialogState } from '$lib/services/contents/editor';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
 import {
   getListItemKeyPaths,
-  getTopLevelKey,
   hasKeyPath,
   isKeyPathWithin,
 } from '$lib/services/contents/entry/key-paths';
 import { RICH_TEXT_FIELD_TYPES, TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
-import { isInHiddenFieldGroup } from '$lib/services/contents/fields/field-groups';
 import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
 import { getValueFormat } from '$lib/services/contents/fields/rich-text';
 import { isDuplicateIfEmptyField } from '$lib/services/contents/i18n/duplicate-if-empty';
@@ -239,7 +241,8 @@ export const getCopyingFieldMap = ({ draft, options }) => {
   const valueMap = currentValues[sourceLanguage];
   const getFieldArgs = getDraftFieldArgs(draft, { valueMap });
 
-  return Object.fromEntries(
+  /** @type {CopyingFieldMap} */
+  const fieldMap = Object.fromEntries(
     Object.entries(valueMap)
       .map(([_keyPath, value]) => {
         if (keyPath && !isKeyPathWithin(_keyPath, keyPath)) {
@@ -264,7 +267,7 @@ export const getCopyingFieldMap = ({ draft, options }) => {
           // it belongs to is translatable
           !isFieldTranslatable(owner?.field.i18n) ||
           // The user can’t see a field in a hidden field group, so wouldn’t know it has changed
-          isInHiddenFieldGroup(getField({ ...getFieldArgs, keyPath: getTopLevelKey(_keyPath) })) ||
+          isDraftFieldInHiddenGroup(draft, _keyPath) ||
           typeof value !== 'string' ||
           !value ||
           ![...TEXT_FIELD_TYPES, 'list'].includes(fieldType) ||
@@ -296,6 +299,25 @@ export const getCopyingFieldMap = ({ draft, options }) => {
         return [_keyPath, { value, format }];
       })
       .filter((entry) => !!entry),
+  );
+
+  // The user can’t see a field hidden by its `condition` option either. One of the copied values
+  // can be what shows another field, so the conditions are checked as if they were there already
+  const copiedValueMap = {
+    ...currentValues[targetLanguage],
+    ...Object.fromEntries(Object.entries(fieldMap).map(([key, { value }]) => [key, value])),
+  };
+
+  return Object.fromEntries(
+    Object.entries(fieldMap).filter(
+      ([_keyPath]) =>
+        !isDraftFieldHidden({
+          draft,
+          locale: targetLanguage,
+          keyPath: _keyPath,
+          valueMap: copiedValueMap,
+        }),
+    ),
   );
 };
 

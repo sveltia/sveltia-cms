@@ -1,3 +1,4 @@
+import { isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
 import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
 import { getBulkEditRowContext } from '$lib/services/contents/editor/bulk-edit-row';
 import { getFieldEditorContext } from '$lib/services/contents/editor/field-context';
@@ -5,6 +6,7 @@ import { getDraftSharedValues } from '$lib/services/contents/i18n/shared-values'
 
 /**
  * @import { FlattenedEntryContent, InternalLocaleCode } from '$lib/types/private';
+ * @import { FieldKeyPath } from '$lib/types/public';
  * @import { SharedValues } from '$lib/services/contents/i18n/shared-values';
  */
 
@@ -20,6 +22,10 @@ import { getDraftSharedValues } from '$lib/services/contents/i18n/shared-values'
  * values of the fields that aren’t localized, for reading them while another locale than the
  * default is edited. `undefined` in the bulk editor, which only edits the default locale, and in a
  * rich text editor component, whose values are localized along with the document.
+ * @property {(locale: InternalLocaleCode, keyPath: FieldKeyPath) => boolean} isFieldHidden Check
+ * whether a field of the entry is hidden by its `condition` option in the locale its value is read
+ * from, so the value isn’t going to be saved. Always `false` in the bulk editor and in a rich text
+ * editor component.
  * @property {(locale: InternalLocaleCode) => string | undefined} getSlug Get the slug of the entry
  * in the given locale.
  */
@@ -59,6 +65,25 @@ export const getEditorEntryValues = () => {
       : undefined;
 
   /**
+   * Check whether a field of the entry is hidden.
+   * @type {EditorEntryValues['isFieldHidden']}
+   */
+  const isFieldHidden = (locale, keyPath) => {
+    const draft = entryDraft?.current;
+
+    return (
+      !!draft &&
+      valueStoreKey === 'currentValues' &&
+      isDraftFieldHidden({
+        draft,
+        locale: getSharedValues(locale)?.isShared(keyPath) ? draft.defaultLocale : locale,
+        keyPath,
+        reactive: true,
+      })
+    );
+  };
+
+  /**
    * Get the slug of the entry in a locale.
    * @type {EditorEntryValues['getSlug']}
    */
@@ -68,5 +93,5 @@ export const getEditorEntryValues = () => {
     return draft ? (draft.currentSlugs[locale] ?? draft.currentSlugs._) : bulkEditRow?.slug;
   };
 
-  return { getValues, getSharedValues, getSlug };
+  return { getValues, getSharedValues, isFieldHidden, getSlug };
 };

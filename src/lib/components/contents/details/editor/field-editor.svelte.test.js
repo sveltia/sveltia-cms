@@ -1129,3 +1129,35 @@ describe('FieldEditor with the unset_optional_fields option', () => {
     expect(group.getByRole('button', { name: 'Set Value' }).elements()).toHaveLength(0);
   });
 });
+
+describe('FieldEditor with a condition', () => {
+  /** @type {Field} */
+  const fieldConfig = {
+    name: 'note',
+    widget: 'string',
+    label: 'Note',
+    condition: { field: 'show', eq: true },
+  };
+
+  test('renders the field only while the condition is met', async () => {
+    const draft = createMockDraft({
+      fields: [{ name: 'show', widget: 'boolean' }, fieldConfig],
+      i18n: { i18nEnabled: false, defaultLocale: 'en', allLocales: ['en'] },
+      values: { en: { show: false, note: 'kept' } },
+    });
+
+    const { container } = await renderWithDraft(FieldEditor, {
+      draft,
+      props: { locale: 'en', keyPath: 'note', typedKeyPath: 'note', fieldConfig },
+    });
+
+    expect(container.querySelector('h4')).toBeNull();
+
+    draft.currentValues.en.show = true;
+    await expect.element(page.getByRole('textbox')).toHaveValue('kept');
+
+    draft.currentValues.en.show = false;
+    await expect.element(page.getByRole('textbox')).not.toBeInTheDocument();
+    expect(draft.currentValues.en.note).toBe('kept');
+  });
+});

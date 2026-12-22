@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { cmsConfig } from '$lib/services/config/state';
+import { getFillSlugOptions } from '$lib/services/contents/draft/slugs';
 import { resolveLibraryOptions } from '$lib/services/integrations/media-libraries/options';
 
 import { fillLibraryPrefix } from './prefix';
@@ -69,6 +70,28 @@ describe('assets/external/prefix', () => {
   it('should reach a nested field, and fill the date tags', () => {
     expect(getPrefix('{{fields.meta.no}}/', createDraft({ 'meta.no': 'a' }))).toBe('a/');
     expect(getPrefix('{{year}}/', createDraft({}))).toBe('2026/');
+  });
+
+  it('should be unresolved if the field is hidden by its condition', () => {
+    const fields = [{ name: 'kind' }, { name: 'release', condition: { field: 'kind', eq: 'lp' } }];
+
+    /**
+     * Get the prefix with the given kind.
+     * @param {string} kind Value of the field the condition refers to.
+     * @returns {string | undefined} Prefix.
+     */
+    const getReleasePrefix = (kind) => {
+      const draft = { ...createDraft({ kind, release: 12 }), fields };
+
+      vi.mocked(getFillSlugOptions).mockReturnValueOnce(
+        /** @type {any} */ ({ collection: draft.collection, content: {}, locale: 'en' }),
+      );
+
+      return getPrefix('{{fields.release}}/', draft, 'en');
+    };
+
+    expect(getReleasePrefix('lp')).toBe('12/');
+    expect(getReleasePrefix('single')).toBeUndefined();
   });
 
   it('should fill the slug of the entry', () => {

@@ -6,6 +6,7 @@ import { getSlugTimeZone } from '$lib/services/common/slug';
 import { replaceTemplatePlaceholder } from '$lib/services/common/template/replacers';
 import { replaceTemplateTags } from '$lib/services/common/template/tags';
 import { getIdentifierFieldName } from '$lib/services/contents/collection/identifier';
+import { getVisibleValues } from '$lib/services/contents/draft/conditions';
 
 /**
  * @import { ReplaceContext } from '$lib/services/common/template/replacers';
@@ -53,12 +54,12 @@ export const createAssetNameTemplate = (template, { slugificationEnabled = false
  * @returns {AssetNameContext} Context.
  */
 export const getAssetNameContext = ({ draft, defaultLocaleSlug }) => {
-  const { collection, fileName, defaultLocale, currentValues, isIndexFile } = draft;
+  const { collection, fileName, defaultLocale, isIndexFile } = draft;
 
   return {
     collection,
     collectionFileName: fileName,
-    content: currentValues[defaultLocale],
+    content: getVisibleValues(draft, defaultLocale),
     slug: defaultLocaleSlug,
     isIndexFile,
   };

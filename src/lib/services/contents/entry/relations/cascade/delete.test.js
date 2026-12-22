@@ -364,7 +364,7 @@ describe('getBlockers()', () => {
     getBlockers(baseArgs);
 
     expect(validateAnyField).toHaveBeenCalledWith({
-      draft,
+      draft: { ...draft, currentValues: { _default: entry.locales._default.content } },
       locale: '_default',
       keyPath: 'tag',
       value: '',

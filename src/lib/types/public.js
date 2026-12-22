@@ -618,6 +618,51 @@
  * that. A line break can be given as `\n`. The comment on a subfield of an Object field is written
  * before the subfield, while the one on a subfield of a List field or a variable-type Object field
  * is ignored. TOML and JSON files don’t support comments.
+ * @property {FieldCondition} [condition] Condition to show the field, based on the values of other
+ * fields. A hidden field’s value isn’t saved. It’s ignored in a rich text editor component. See the
+ * [documentation](https://sveltiacms.app/docs/fields/conditions) for details.
+ * @see https://sveltiacms.app/docs/fields/conditions
+ */
+
+/**
+ * Properties of a condition rule that are not comparison operators.
+ * @typedef {object} FieldConditionRuleProps
+ * @property {FieldKeyPath} field Name of the field to check, which is looked up among the field’s
+ * siblings, then in each enclosing level out to the top-level fields. A dot-separated name, like
+ * `seo.title`, refers to a subfield of an Object field. A field in list items can’t be referred to,
+ * and `*` wildcards aren’t supported.
+ * @property {string | RegExp | boolean} [pattern] Regular expression matching pattern or exact
+ * value.
+ * @property {ViewComparisonValue | ViewComparisonValue[]} [value] Static CMS-compatible alias of
+ * `eq` for a single value, and of `in` for a list of values.
+ * @see https://sveltiacms.app/docs/fields/conditions
+ */
+
+/**
+ * Rule of a field condition, which needs at least one of the comparison options, `pattern` or
+ * `value`. All of the given ones have to match.
+ * @typedef {FieldConditionRuleProps & ViewComparisonOptions} FieldConditionRule
+ * @see https://sveltiacms.app/docs/fields/conditions
+ */
+
+/**
+ * Condition that is met if all of the rules are.
+ * @typedef {object} FieldConditionAll
+ * @property {FieldConditionRule[]} all Rules.
+ * @see https://sveltiacms.app/docs/fields/conditions
+ */
+
+/**
+ * Condition that is met if any of the rules is.
+ * @typedef {object} FieldConditionAny
+ * @property {FieldConditionRule[]} any Rules.
+ * @see https://sveltiacms.app/docs/fields/conditions
+ */
+
+/**
+ * Condition to show a field: a single rule, or a list of rules under `all` or `any`.
+ * @typedef {FieldConditionRule | FieldConditionAll | FieldConditionAny} FieldCondition
+ * @see https://sveltiacms.app/docs/fields/conditions
  */
 
 /**

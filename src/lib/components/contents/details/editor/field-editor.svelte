@@ -14,6 +14,7 @@
   import { CustomEditor, getEditor } from '$lib/components/contents/details/fields';
   import { customFieldTypeRegistry } from '$lib/services/api/registries';
   import { isDraftReadonly } from '$lib/services/config/readonly';
+  import { isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { deferDraftWrite } from '$lib/services/contents/draft/update/deferred';
   import { canResetField, resetField } from '$lib/services/contents/draft/update/reset';
@@ -39,6 +40,7 @@
     isFieldMultiple,
     isFieldRequired,
   } from '$lib/services/contents/entry/fields';
+  import { hasCondition } from '$lib/services/contents/fields/condition-shape';
   import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
   import { isAutoIncrementField } from '$lib/services/contents/fields/number/auto-increment';
   import { getSeoPlaceholder } from '$lib/services/contents/fields/seo/fallback';
@@ -158,6 +160,14 @@
       valueMap,
       inEditorComponent,
     }),
+  );
+  // A field hidden by its `condition` option is not rendered. The fields holding it hide their
+  // subfields themselves. A rich text editor component’s fields don’t support the option yet. Only
+  // the fields the condition reads are depended on, and only for a field that has one
+  const conditionHidden = $derived(
+    !inEditorComponent &&
+      hasCondition(fieldConfig) &&
+      isDraftFieldHidden({ draft: entryDraft.current, locale, keyPath, reactive: true }),
   );
   const canCopy = $derived(!inEditorComponent && canTranslate && otherLocales.length);
   const canRevert = $derived(!inEditorComponent && !isDuplicated);
@@ -353,7 +363,7 @@
       />
     </ErrorBoundary>
   </span>
-{:else if entryDraft.current && canEdit && fieldType !== 'hidden'}
+{:else if entryDraft.current && canEdit && !conditionHidden && fieldType !== 'hidden'}
   <FieldEditorGroup
     aria-label={_('x_field', { values: { field: fieldLabel } })}
     data-field-type={fieldType}

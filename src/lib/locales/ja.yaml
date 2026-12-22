@@ -3155,6 +3155,22 @@ config:
     removed_yaml_quote: '`yaml_quote` コレクションオプションは Sveltia CMS 5.0 で廃止されました。代わりにグローバルな `output.yaml` オプションの `quote` オプションを使用してください。`yaml_quote: true` は `quote: double` に相当します。'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Sveltia CMS では `allow_multiple` オプションはサポートされていません。代わりにデフォルトで `false` の `multiple` オプションを使用してください。
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: '`condition` オプションにはリストを指定できません。複数のルールは `all` か `any` でまとめてください。'
+    condition_all_and_any: '`condition` オプションには `all` と `any` を同時に指定できません。'
+    condition_mixed: '`condition` オプションには `all` や `any` とルールを同時に指定できません。'
+    condition_nested: '`condition` オプションの `all` や `any` のルールは入れ子にできません。'
+    condition_empty_list: '`condition` オプションの `all` や `any` のリストには少なくとも 1 つのルールが必要です。'
+    # Don’t localize `condition` and `field`
+    condition_no_field: '`condition` オプションの各ルールには `field` オプションが必要です。'
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: '`{$field}` に対する `condition` のルールには、`eq`、`in`、`empty` などの演算子が必要です。'
+    # {$name} is the field name from the configuration
+    condition_unknown_field: '`condition` オプションが `{$name}` というフィールドを参照していますが、そのようなフィールドは定義されていません。'
+    condition_wildcard: '`condition` オプションでは `{$name}` のように `*` を使うことはできません。'
+    condition_list_path: '`condition` オプションでは `{$name}` のようにリスト項目内のフィールドを参照できません。同じ階層のフィールドかリスト全体を参照してください。'
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: '条件が循環しています: {$path}。'
     # Don’t localize `field`, `fields`, and `types`
     invalid_list_field: List フィールドは `field`、`fields`、`types` オプションを同時に持つことはできません。
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
@@ -3197,6 +3213,8 @@ config:
     list_field_map_key_option_not_string: List フィールドの `map_key_field` オプションが `{$name}` を参照していますが、各キーは文字列として保存されるため、そのサブフィールドの選択肢の値は文字列である必要があります。
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: List フィールドの `map_key_field` オプションが `{$name}` を参照していますが、各項目にはキーが必要なため、そのサブフィールドを任意にすることはできません。`required` オプションを削除してください。
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: List フィールドの `map_key_field` オプションが `{$name}` を参照していますが、各項目にはキーが必要なため、そのサブフィールドを非表示にすることはできません。`condition` オプションを削除してください。
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'List フィールドの `map_key_field` オプションが `{$name}` を参照していますが、項目にはすべてのロケールでキーが必要なため、そのサブフィールドに `i18n: false` は指定できません。`i18n: duplicate` を使うか、オプションを削除してください。'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`

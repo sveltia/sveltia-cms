@@ -1,3 +1,4 @@
+import { isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
 import { updateFieldValue } from '$lib/services/contents/draft/update';
 import { getFieldLocaleAccess } from '$lib/services/contents/editor/locale';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
@@ -36,7 +37,8 @@ import { removeStockCredits } from '$lib/services/integrations/media-libraries/s
 /**
  * Find the field a photo credit can be inserted into: the first top-level Markdown or RichText
  * field that takes multiple paragraphs and can be edited in the given locale. A field nested in a
- * List or Object field is left out, as there’s no telling which item the credit would belong to.
+ * List or Object field is left out, as there’s no telling which item the credit would belong to,
+ * and so is one hidden by its `condition` option, whose value isn’t saved.
  * @param {object} args Arguments.
  * @param {EntryDraft | null | undefined} args.draft Entry draft.
  * @param {InternalLocaleCode} args.locale Locale being edited.
@@ -71,7 +73,11 @@ export const getCreditTargetField = ({ draft, locale }) => {
         valueMap,
       });
 
-      return isShown && !isDuplicated;
+      return (
+        isShown &&
+        !isDuplicated &&
+        !isDraftFieldHidden({ draft, locale, keyPath: name, reactive: true })
+      );
     })
   );
 

@@ -92,6 +92,11 @@ export const getFieldBlockers = ({
   // Only the `readonly` option counts, as explained in `isEntryReadonly()`
   const readonly = isConfigReadonly({ collection, collectionFile }) || isEntryReadonly(entry);
 
+  // The `condition` option of a field can refer to one that is only stored in the default locale
+  const currentValues = Object.fromEntries(
+    Object.entries(entry.locales).map(([code, localizedEntry]) => [code, localizedEntry.content]),
+  );
+
   return [...fields].flatMap(([keyPath, fieldConfig]) => {
     /** @type {string[]} */
     let messages;
@@ -100,7 +105,7 @@ export const getFieldBlockers = ({
       messages = [_('readonly_reference')];
     } else {
       const validity = validateAnyField({
-        draft,
+        draft: { ...draft, currentValues },
         locale,
         keyPath,
         value: content[keyPath],

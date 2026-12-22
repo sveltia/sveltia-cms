@@ -10,6 +10,7 @@ import { getSubFields } from '$lib/services/config/parser/utils/fields';
 import { checkThumbnailField } from '$lib/services/config/parser/utils/references';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { BUILTIN_FIELD_TYPES } from '$lib/services/contents/fields';
+import { hasCondition } from '$lib/services/contents/fields/condition-shape';
 
 /**
  * @import {
@@ -216,6 +217,16 @@ export const checkMapKeyField = ({ config, context, collectors }) => {
     if (required !== true) {
       addMessage({
         strKey: 'list_field_map_key_not_required',
+        values: { name },
+        context,
+        collectors,
+      });
+    }
+
+    // The value of a hidden subfield isn’t saved, which would leave the item without a key
+    if (hasCondition(subfield)) {
+      addMessage({
+        strKey: 'list_field_map_key_conditional',
         values: { name },
         context,
         collectors,

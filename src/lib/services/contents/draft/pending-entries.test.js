@@ -232,6 +232,26 @@ describe('getReferencedPendingEntries', () => {
     );
   });
 
+  it('leaves out an entry only referenced by a field hidden by its condition', () => {
+    const condition = { field: 'title', eq: 'x' };
+
+    const draft = /** @type {any} */ ({
+      ...createDraft({
+        currentValues: { en: { title: 'y', author: 'jane' } },
+        extraValues: { en: { 'body:c1:tag': 'svelte' } },
+        pendingEntries: [
+          createPendingEntry('authors', 'jane'),
+          createPendingEntry('tags', 'svelte'),
+        ],
+      }),
+      fields: [{ name: 'title' }, { name: 'author', condition }, { name: 'body', condition }],
+    });
+
+    expect(getReferencedPendingEntries(draft)).toEqual([]);
+    draft.currentValues.en.title = 'x';
+    expect(getReferencedPendingEntries(draft)).toHaveLength(2);
+  });
+
   it('returns an empty list when nothing is pending', () => {
     expect(getReferencedPendingEntries(createDraft())).toEqual([]);
   });

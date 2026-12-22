@@ -1989,6 +1989,21 @@ describe('Test serializeContent()', () => {
       });
     });
 
+    test('doesn’t add an empty object for a field that may have been hidden', async () => {
+      const { createKeyPathList } = await import('$lib/services/contents/draft/save/key-path');
+
+      const fieldMap = {
+        kv: { name: 'kv', widget: 'keyvalue', condition: { field: 'a', eq: 1 } },
+        o: { name: 'o', widget: 'object', condition: { field: 'a', eq: 1 } },
+        'o.kv': { name: 'kv', widget: 'keyvalue' },
+      };
+
+      getField.mockImplementation(({ keyPath }) => fieldMap[keyPath]);
+      vi.mocked(createKeyPathList).mockReturnValueOnce(['kv', 'o.kv']);
+
+      expect(serializeContent({ draft, locale: 'en', valueMap: {} })).toEqual({});
+    });
+
     test('adds an empty object to another locale only for a localized field', async () => {
       const { createKeyPathList } = await import('$lib/services/contents/draft/save/key-path');
 

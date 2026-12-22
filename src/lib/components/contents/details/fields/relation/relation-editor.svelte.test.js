@@ -88,6 +88,35 @@ describe('RelationEditor', () => {
     vi.mocked(hasCreationRoom).mockReturnValue(true);
   });
 
+  test('leaves the fields hidden by their condition out of the filters', async () => {
+    const fields = [
+      { name: 'title', widget: 'string' },
+      { name: 'team', widget: 'string', condition: { field: 'title', eq: 'Bye' } },
+      fieldConfig,
+    ];
+
+    await renderWithDraft(RelationEditor, {
+      draft: createMockDraft({
+        fields: /** @type {any[]} */ (fields),
+        values: { _default: { author: '', title: 'Hello', team: 'red' } },
+      }),
+      props: {
+        locale: '_default',
+        keyPath: 'author',
+        typedKeyPath: 'author',
+        fieldId: 'author',
+        fieldLabel: 'Author',
+        fieldConfig,
+        currentValue: '',
+      },
+    });
+
+    const [{ isFieldHidden }] = /** @type {any} */ (vi.mocked(getOptions).mock.lastCall);
+
+    expect(isFieldHidden('team')).toBe(true);
+    expect(isFieldHidden('title')).toBe(false);
+  });
+
   test('offers the referenced entries in the order of the options', async () => {
     const props = $state({
       locale: '_default',
@@ -116,6 +145,7 @@ describe('RelationEditor', () => {
       currentLocaleValues: { author: 'melvin-lucas', title: 'Hello' },
       currentSlug: 'hello',
       pendingEntries: [],
+      isFieldHidden: expect.any(Function),
     });
 
     const radios = page.getByRole('radio');

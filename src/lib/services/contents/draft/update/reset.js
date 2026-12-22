@@ -6,11 +6,11 @@ import {
   filterRealValues,
   suspendAutoDuplication,
 } from '$lib/services/contents/draft';
+import { isDraftFieldShown } from '$lib/services/contents/draft/conditions';
 import { populateDefaultValue } from '$lib/services/contents/draft/defaults';
 import { getDraftFieldArgs } from '$lib/services/contents/entry/fields';
 import { deleteSubtree } from '$lib/services/contents/entry/subtree';
 import { hasTypeDefault } from '$lib/services/contents/fields/custom/defaults';
-import { getShownFields } from '$lib/services/contents/fields/field-groups';
 import { syncAllDuplicateKeys } from '$lib/services/contents/fields/key-value/duplicate-keys';
 import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
 import { isPairedList } from '$lib/services/contents/fields/list/pairing';
@@ -452,17 +452,24 @@ const getTargetLocales = ({ currentValues, currentLocales }, locale) =>
 
 /**
  * Reset every field of the given value store in the given locales, except those in a hidden field
- * group: the user can’t see them, so wouldn’t know their values are gone.
+ * group and those hidden by their `condition` option: the user can’t see them, so wouldn’t know
+ * their values are gone.
  * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft.
  * @param {LocaleContentMap} args.valueStore Value store keyed by locale, modified in place.
  * @param {Field[]} args.fields Fields of the entry.
  * @param {InternalLocaleCode[]} args.locales Locales to reset.
  * @param {InternalLocaleCode} args.defaultLocale Default locale of the entry draft.
  * @param {'clear' | 'restore'} args.action Whether to clear the values or restore the defaults.
  */
-const resetAllFields = ({ valueStore, fields, locales, defaultLocale, action }) => {
-  locales.forEach((locale) => {
-    getShownFields(fields).forEach((fieldConfig) => {
+const resetAllFields = ({ draft, valueStore, fields, locales, defaultLocale, action }) => {
+  // Work out what’s shown before anything is reset, which can change it
+  const shownFields = locales.map((locale) =>
+    fields.filter(({ name }) => isDraftFieldShown({ draft, locale, keyPath: name, valueStore })),
+  );
+
+  locales.forEach((locale, index) => {
+    shownFields[index].forEach((fieldConfig) => {
       resetFieldInStore({
         valueStore,
         fieldConfig,
@@ -503,6 +510,7 @@ export const canResetEntry = ({ draft, locale, action = 'clear' }) => {
   const resetValues = copyValues();
 
   resetAllFields({
+    draft,
     valueStore: resetValues,
     fields,
     locales: getTargetLocales(draft, locale),
@@ -529,7 +537,7 @@ export const resetEntry = ({ draft, locale, action = 'clear' }) => {
   const locales = getTargetLocales(draft, locale);
 
   suspendAutoDuplication(() => {
-    resetAllFields({ valueStore: currentValues, fields, locales, defaultLocale, action });
+    resetAllFields({ draft, valueStore: currentValues, fields, locales, defaultLocale, action });
 
     if (locales.includes(defaultLocale)) {
       syncAllDuplicateKeys({

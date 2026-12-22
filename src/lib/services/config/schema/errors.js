@@ -7,6 +7,7 @@ import {
 } from '$lib/services/config/parser/removed';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { decodeSegment, resolvePointer } from '$lib/services/config/schema/pointer';
+import { getConditionShapeError } from '$lib/services/contents/fields/condition-shape';
 import { formatDisjunction } from '$lib/services/contents/i18n';
 import { isNumeric } from '$lib/services/utils/number';
 
@@ -23,6 +24,11 @@ import { isNumeric } from '$lib/services/utils/number';
  * Value types the schema uses, each with a localized name in `config.error.schema_value_type`.
  */
 const VALUE_TYPES = ['string', 'number', 'integer', 'boolean', 'array', 'object', 'null'];
+/**
+ * Regular expression matching a JSON pointer into a field’s `condition` option, capturing the
+ * pointer to the option.
+ */
+const CONDITION_PATH_REGEX = /^(.*\/condition)(?:\/|$)/;
 
 /**
  * Format a value the configuration is expected to hold. An empty string is written as a pair of
@@ -168,6 +174,20 @@ const describeError = ({ keyword, params }, option) => {
 };
 
 /**
+ * Check whether a violation is within a `condition` option whose mistake the configuration parser
+ * reports with a message of its own, which names the fix better than the branches of the union the
+ * schema describes can.
+ * @param {CmsConfig} config Raw CMS configuration.
+ * @param {string} instancePath JSON pointer of the violation.
+ * @returns {boolean} Result.
+ */
+const isReportedConditionError = (config, instancePath) => {
+  const [, path] = instancePath.match(CONDITION_PATH_REGEX) ?? [];
+
+  return !!path && !!getConditionShapeError(resolvePointer(config, path))?.strKey;
+};
+
+/**
  * Turn the validator’s output into configuration errors.
  *
  * The validator reports one error for every constraint the configuration failed, which includes the
@@ -187,7 +207,11 @@ const describeError = ({ keyword, params }, option) => {
  * @param {SchemaValidationError[]} args.errors Validation errors.
  * @param {ConfigParserCollectors} args.collectors Collectors.
  */
-export const reportSchemaErrors = ({ config, errors, collectors }) => {
+export const reportSchemaErrors = ({ config, errors: allErrors, collectors }) => {
+  const errors = allErrors.filter(
+    ({ instancePath }) => !isReportedConditionError(config, instancePath),
+  );
+
   errors
     .filter(
       ({ keyword, instancePath, params }) =>

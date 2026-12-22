@@ -2,6 +2,7 @@
   import ErrorBoundary from '$lib/components/common/error-boundary.svelte';
   import { CustomPreview, getPreview } from '$lib/components/contents/details/fields';
   import { customFieldTypeRegistry } from '$lib/services/api/registries';
+  import { isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
   import {
@@ -11,6 +12,7 @@
   } from '$lib/services/contents/editor/fields';
   import { getFieldLocaleAccess } from '$lib/services/contents/editor/locale';
   import { getCurrentValue, isFieldMultiple } from '$lib/services/contents/entry/fields';
+  import { hasCondition } from '$lib/services/contents/fields/condition-shape';
   import { isFieldLeftUnset } from '$lib/services/contents/fields/unset';
   import { getFieldLabel } from '$lib/services/contents/i18n/options';
 
@@ -43,6 +45,11 @@
   const { isShown } = $derived(
     getFieldLocaleAccess({ draft: entryDraft.current, fieldConfig, keyPath, locale, valueMap }),
   );
+  // Like in `FieldEditor`, the fields holding this one hide their subfields themselves
+  const conditionHidden = $derived(
+    hasCondition(fieldConfig) &&
+      isDraftFieldHidden({ draft: entryDraft.current, locale, keyPath, reactive: true }),
+  );
   const customFieldType = $derived(customFieldTypeRegistry.get(fieldType));
   /* v8 ignore start -- only read with a field configuration, which can be missing; see below */
   const Preview = $derived(fieldConfig ? getPreview(fieldConfig) : undefined);
@@ -59,7 +66,7 @@
 
 <!-- Render nothing for a missing field configuration, e.g. when a custom preview template asks
   for a key path that isn’t a configured field. The derived values above are read past the check -->
-{#if fieldConfig && fieldType !== 'hidden' && preview && isShown && !unset}
+{#if fieldConfig && fieldType !== 'hidden' && preview && isShown && !unset && !conditionHidden}
   <!-- A click is only a shortcut to the field in the Edit Pane, which the keyboard reaches with the
     Tab key anyway, so the field is neither a tab stop nor a group here. The label, if shown, is a
     heading that tells which field it is -->

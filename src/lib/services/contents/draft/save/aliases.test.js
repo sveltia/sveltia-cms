@@ -174,6 +174,19 @@ describe('Test addAlias()', () => {
     );
   });
 
+  test('should leave the values of hidden fields out of the default locale content', () => {
+    const draft = createDraft({
+      fields: [{ name: 'kind' }, { name: 'category', condition: { field: 'kind', eq: 'post' } }],
+      currentValues: { en: { kind: 'page', category: 'news' } },
+    });
+
+    addAlias({ ...baseArgs, draft, content: {} });
+
+    expect(getPreviewPath).toHaveBeenLastCalledWith(
+      expect.objectContaining({ slug: 'new-slug', defaultContent: { kind: 'page' } }),
+    );
+  });
+
   test('should do nothing for a collection file, whose slug is fixed', () => {
     const draft = createDraft({
       collection: { name: 'pages', _type: 'file' },

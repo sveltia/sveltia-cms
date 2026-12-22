@@ -26,6 +26,38 @@ describe('contents/fields/custom/helpers', () => {
       expect(second).toBe(first);
     });
 
+    it('reads the values of every locale for a control given the cached data too', () => {
+      const readLocales = vi.fn();
+
+      const trackedDraft = {
+        ...draft,
+        currentValues: new Proxy(
+          { en: { title: 'Hello' }, fr: { title: 'Bonjour' } },
+          {
+            /**
+             * Record the locale being read.
+             * @param {any} target Values keyed by locale.
+             * @param {string} locale Locale.
+             * @returns {any} Values.
+             */
+            get: (target, locale) => {
+              readLocales(locale);
+
+              return target[locale];
+            },
+          },
+        ),
+      };
+
+      getPreviewData({ draft: trackedDraft, locale: 'fr' });
+      readLocales.mockClear();
+      getPreviewData({ draft: trackedDraft, locale: 'fr' });
+
+      expect(buildPreviewData).toHaveBeenCalledOnce();
+      expect(readLocales).toHaveBeenCalledWith('en');
+      expect(readLocales).toHaveBeenCalledWith('fr');
+    });
+
     it('recomputes the data after the microtask, so values never go stale', async () => {
       getPreviewData({ draft, locale: 'en' });
 
@@ -47,6 +79,23 @@ describe('contents/fields/custom/helpers', () => {
       expect(passedDraft.collectionName).toBe('posts');
       expect(passedDraft.currentValues).toEqual({ en: { title: 'Hello' } });
       expect(passedDraft.currentValues.en).not.toBe(draft.currentValues.en);
+    });
+
+    it('leaves out the values of fields hidden by their condition', () => {
+      getPreviewData({
+        draft: {
+          ...draft,
+          fields: [{ name: 'title' }, { name: 'sub', condition: { field: 'title', eq: 'Bye' } }],
+          currentValues: { en: { title: 'Hello', sub: 'Hidden' } },
+        },
+        locale: 'en',
+      });
+
+      const [{ draft: passedDraft }] = /** @type {any[]} */ (
+        vi.mocked(buildPreviewData).mock.lastCall
+      );
+
+      expect(passedDraft.currentValues).toEqual({ en: { title: 'Hello' } });
     });
 
     it('does not share the data between locales', () => {

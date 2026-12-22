@@ -85,6 +85,25 @@ describe('describeFields()', () => {
 });
 
 describe('getEntryValues()', () => {
+  test('describes a condition and leaves out the values of the fields it hides', () => {
+    /** @type {any[]} */
+    const conditionFields = [
+      { name: 'title' },
+      { name: 'note', condition: { field: 'title', eq: 'x' } },
+    ];
+
+    expect(describeFields({ fields: conditionFields, locale: 'en', i18nEnabled: false })).toContain(
+      'condition: {"field":"title","eq":"x"}',
+    );
+
+    const draft = createDraft({
+      fields: conditionFields,
+      currentValues: { en: { title: 'y', note: 'secret' } },
+    });
+
+    expect(JSON.stringify(getEntryValues(draft, 'en'))).not.toContain('secret');
+  });
+
   test('leaves out the fields in a hidden field group, like the description of the fields', () => {
     /** @type {any[]} */
     const groupedFields = [

@@ -7,6 +7,7 @@ import { isObject } from '@sveltia/utils/object';
 
 import { getCollectionLabel } from '$lib/services/contents/collection';
 import { getCollectionFileLabel } from '$lib/services/contents/collection/files';
+import { getVisibleValues } from '$lib/services/contents/draft/conditions';
 import { EDITS_LANGUAGE } from '$lib/services/contents/editor/assistant/answer';
 import { replaceFileURLs } from '$lib/services/contents/editor/assistant/files';
 import { EDITABLE_FIELD_TYPES } from '$lib/services/contents/editor/assistant/values';
@@ -88,6 +89,7 @@ const describeField = ({ field, keyPath, locale, i18nEnabled, lines }) => {
     hint,
     readonly,
     i18n,
+    condition,
   } = /** @type {Field & Record<string, any>} */ (field);
 
   const notes = [
@@ -100,6 +102,7 @@ const describeField = ({ field, keyPath, locale, i18nEnabled, lines }) => {
       ? 'in HTML'
       : '',
     widget === 'hidden' ? 'not shown to the user' : '',
+    condition === undefined ? '' : `condition: ${JSON.stringify(condition)}`,
     i18nEnabled && !isFieldTranslatable(i18n) ? 'same in every locale' : '',
     widget === 'select' ? `options: ${JSON.stringify(getOptionValues(field))}` : '',
     typeof hint === 'string' && hint.trim()
@@ -142,8 +145,9 @@ export const describeFields = ({ fields, locale, i18nEnabled }) => {
 /**
  * Get the values of an entry to send to the model: a reference stands in for the URL of a file that
  * hasn’t been saved yet, and the properties the CMS adds to list items are left out, as well as the
- * fields in a hidden field group, see {@link describeFields}. A long value is cut short, and so are
- * those left once the limit for all the values is reached.
+ * fields in a hidden field group, see {@link describeFields}, and those hidden by their
+ * condition. A long value is cut short, and so are those left once the limit for all the values is
+ * reached.
  * @param {EntryDraft} draft Entry draft.
  * @param {InternalLocaleCode} locale Locale.
  * @returns {{ values: Record<FieldKeyPath, any>, truncatedKeyPaths: FieldKeyPath[] }} Values keyed
@@ -156,7 +160,8 @@ export const getEntryValues = (draft, locale) => {
   let remaining = MAX_VALUES_LENGTH;
 
   const values = Object.fromEntries(
-    Object.entries(getSnapshot(draft.currentValues[locale] ?? {}))
+    // The values of fields hidden by their `condition` option are left out as well
+    Object.entries(getVisibleValues(draft, locale, getSnapshot(draft.currentValues[locale] ?? {})))
       .filter(
         ([keyPath]) =>
           !hiddenFieldNames.includes(getTopLevelKey(keyPath)) &&
@@ -267,6 +272,7 @@ const describeEdits = (locale) =>
       'field with multiple values.',
     '- A read-only field, a list with subfields as a whole, and a value that is truncated can’t be ' +
       'changed. List items can’t be added or removed, except in a list without subfields.',
+    '- A field with a `condition` is hidden while it isn’t met, so it can’t be changed then.',
     '- An attached image can’t be added to the entry.',
     '- Keep a file reference starting with `unsaved-file:` exactly as it is.',
     ...(locale === DEFAULT_LOCALE_KEY

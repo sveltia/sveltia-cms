@@ -184,6 +184,19 @@ describe('getAssetNameContext()', () => {
     });
   });
 
+  test('leaves out the value of a field hidden by its condition', () => {
+    const { content } = getAssetNameContext({
+      draft: /** @type {any} */ ({
+        ...draft,
+        fields: [{ name: 'kind' }, { name: 'release', condition: { field: 'kind', eq: 'lp' } }],
+        currentValues: { en: { kind: 'single', release: 521 } },
+      }),
+      defaultLocaleSlug: 'hello',
+    });
+
+    expect(content).toEqual({ kind: 'single' });
+  });
+
   test('fills a template with a number field', () => {
     expect(
       fillAssetNameTemplate({

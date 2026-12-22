@@ -1,9 +1,7 @@
 import { cmsConfig } from '$lib/services/config';
+import { getVisibleValueSnapshot } from '$lib/services/contents/draft/conditions';
 import { getDraftEntryLocation } from '$lib/services/contents/draft/save/entry-path';
-import {
-  getFieldValueMapSnapshot,
-  getValueMapSnapshot,
-} from '$lib/services/contents/draft/value-map.svelte';
+import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
 import { getPreviewPath } from '$lib/services/contents/entry';
 import { getSeoFallback } from '$lib/services/contents/fields/seo/fallback';
 import { findSeoPropertyField } from '$lib/services/contents/fields/seo/properties';
@@ -34,7 +32,8 @@ import { decodeURIComponentSafely } from '$lib/services/utils/url';
 /**
  * Get the path the entry being edited will have on the site, based on the `preview_path` option.
  * The slug and the file path are the ones the entry would be saved with now, so the path follows an
- * edited slug.
+ * edited slug. The values of fields hidden by their `condition` option aren’t used, as they aren’t
+ * saved.
  * @param {EntryDraft} draft Entry draft.
  * @param {InternalLocaleCode} locale Locale.
  * @returns {string} Path, or an empty string if it can’t be determined.
@@ -59,8 +58,8 @@ export const getDraftSitePath = (draft, locale) => {
       locale,
       slug,
       path,
-      content: getValueMapSnapshot(draft, locale),
-      defaultContent: getValueMapSnapshot(draft, defaultLocale),
+      content: getVisibleValueSnapshot(draft, locale),
+      defaultContent: getVisibleValueSnapshot(draft, defaultLocale),
       isIndexFile,
     }) ?? ''
   );

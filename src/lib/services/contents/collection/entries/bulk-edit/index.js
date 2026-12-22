@@ -6,6 +6,7 @@ import { getEntriesByCollection } from '$lib/services/contents/collection/entrie
 import { findFieldByName } from '$lib/services/contents/collection/entries/bulk-edit/config';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { saveEntryUpdates } from '$lib/services/contents/collection/entries/save';
+import { getVisibleValues } from '$lib/services/contents/draft/conditions';
 import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { validateAnyField } from '$lib/services/contents/draft/validate/fields';
 import { getFieldValidationMessages } from '$lib/services/contents/draft/validate/messages';
@@ -203,7 +204,9 @@ export const applyBulkEdits = ({ collection, entry, entryEdits }) => {
     });
   });
 
-  assignAutoNowValues({ ...createSyntheticDraft({ collection }), isNew: false, currentValues });
+  const draft = { ...createSyntheticDraft({ collection }), isNew: false, currentValues };
+
+  assignAutoNowValues(draft);
 
   return {
     ...entry,
@@ -211,7 +214,8 @@ export const applyBulkEdits = ({ collection, entry, entryEdits }) => {
       Object.entries(entry.locales).map(([locale, localizedEntry]) => [
         locale,
         currentValues[locale]
-          ? { ...localizedEntry, content: currentValues[locale] }
+          ? // An edit can hide other fields, whose values aren’t saved
+            { ...localizedEntry, content: getVisibleValues(draft, locale) }
           : { ...localizedEntry },
       ]),
     ),

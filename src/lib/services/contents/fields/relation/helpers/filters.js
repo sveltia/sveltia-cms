@@ -61,6 +61,8 @@ const getFieldValue = (content, keyPath) => {
  * when not yet determined (e.g. new entry draft).
  * @param {SharedValues} [sharedValues] Values of the fields of the entry being edited that aren’t
  * localized, which are missing from `currentLocaleValues` in another locale than the default.
+ * @param {(keyPath: string) => boolean} [isHidden] Function to check whether a field of the entry
+ * being edited is hidden by its `condition` option, so it counts as having no value.
  * @returns {RelationFieldFilterOptions[]} Filters with template values resolved.
  */
 export const resolveFilterValues = (
@@ -68,6 +70,7 @@ export const resolveFilterValues = (
   currentLocaleValues,
   currentSlug = undefined,
   sharedValues = undefined,
+  isHidden = undefined,
 ) =>
   filters.map(({ field, values, exclude }) => ({
     field,
@@ -83,6 +86,8 @@ export const resolveFilterValues = (
       const match = v.match(FIELD_TEMPLATE_REGEX);
 
       if (!match) return [v];
+
+      if (isHidden?.(match[1])) return [];
 
       // Template found — resolve against current entry values
       let resolved = currentLocaleValues ? getFieldValue(currentLocaleValues, match[1]) : undefined;

@@ -1,4 +1,5 @@
 import { getIdentifierFieldName } from '$lib/services/contents/collection/identifier';
+import { getVisibleFieldValue } from '$lib/services/contents/draft/conditions';
 import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
 import { getDraftFieldArgs, getField, isFieldRequired } from '$lib/services/contents/entry/fields';
 import { getSeoProperty } from '$lib/services/contents/fields/seo/properties';
@@ -42,7 +43,8 @@ export const getFallbackKeyPaths = ({ _seoProperty: property, fallback }, { coll
 
 /**
  * Get the value of a field in a locale. A field that isn’t translated only has a value in the
- * default locale, so it’s taken from there.
+ * default locale, so it’s taken from there. One hidden by its `condition` option has no value, as
+ * it isn’t saved.
  * @param {EntryDraft} draft Entry draft.
  * @param {InternalLocaleCode} locale Locale.
  * @param {FieldKeyPath} keyPath Key path of the field.
@@ -53,7 +55,7 @@ export const getValueWithLocaleFallback = (draft, locale, keyPath) => {
   const valueMap = getFieldValueMapSnapshot(draft, locale, keyPath);
 
   if (keyPath in valueMap) {
-    return valueMap[keyPath];
+    return getVisibleFieldValue(draft, locale, keyPath);
   }
 
   // With the `unset_optional_fields` output option, a translated field can be left unset, which
@@ -66,7 +68,7 @@ export const getValueWithLocaleFallback = (draft, locale, keyPath) => {
     return undefined;
   }
 
-  return getFieldValueMapSnapshot(draft, draft.defaultLocale, keyPath)[keyPath];
+  return getVisibleFieldValue(draft, draft.defaultLocale, keyPath);
 };
 
 /**

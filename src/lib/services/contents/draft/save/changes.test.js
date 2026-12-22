@@ -819,6 +819,30 @@ describe('draft/save/changes', () => {
       expect(result.savingAssets).toEqual([]);
     });
 
+    it('should leave out the values of fields hidden by their condition', async () => {
+      const { createEntryPath } = await import('./entry-path');
+      const { isObject } = await import('@sveltia/utils/object');
+
+      vi.mocked(createEntryPath).mockReturnValue('posts/test-post.md');
+      vi.mocked(isObject).mockReturnValue(true);
+
+      const draft = {
+        collection: { _type: 'entry', _i18n: { canonicalSlug: { key: 'translationKey' } } },
+        collectionName: 'posts',
+        currentLocales: { en: true },
+        defaultLocale: 'en',
+        fields: [{ name: 'title' }, { name: 'note', condition: { field: 'title', eq: 'x' } }],
+        currentValues: { en: { title: 'y', note: 'secret' } },
+        files: {},
+      };
+
+      const slugs = { defaultLocaleSlug: 'test-post', canonicalSlug: 'test-post' };
+      const result = await createBaseSavingEntryData({ draft, slugs });
+
+      expect(result.localizedEntryMap.en.content).not.toHaveProperty('note');
+      expect(draft.currentValues.en.note).toBe('secret');
+    });
+
     it('should strip keys with undefined values during normalization', async () => {
       const { createEntryPath } = await import('./entry-path');
 

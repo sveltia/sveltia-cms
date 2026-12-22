@@ -500,6 +500,20 @@ describe('Test resolveFilterValues()', () => {
     ]);
   });
 
+  test('should drop the template of a field hidden by its condition', () => {
+    const filters = [{ field: 'team', values: ['{{fields.team}}', '{{fields.status}}'] }];
+
+    expect(
+      resolveFilterValues(
+        filters,
+        { team: 'red', status: 'on' },
+        undefined,
+        undefined,
+        (keyPath) => keyPath === 'team',
+      ),
+    ).toEqual([{ field: 'team', exclude: undefined, values: ['on'] }]);
+  });
+
   test('should drop template values that cannot be resolved', () => {
     const filters = [{ field: 'uuid', values: ['{{fields.uuid}}'] }];
     const result = resolveFilterValues(filters, undefined);

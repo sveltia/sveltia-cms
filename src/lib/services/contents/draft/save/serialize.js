@@ -19,6 +19,7 @@ import {
 } from '$lib/services/contents/entry/key-paths';
 import { getPermalinkKey } from '$lib/services/contents/entry/permalink';
 import { isPlaceholder } from '$lib/services/contents/entry/subtree';
+import { hasCondition } from '$lib/services/contents/fields/condition-shape';
 import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
 import { convertMapLists, getMapKeyField } from '$lib/services/contents/fields/list/map';
 import {
@@ -257,6 +258,17 @@ const isOpaqueField = (field) =>
  */
 
 /**
+ * Check whether the field at the given key path, or any field holding it, has a `condition` option.
+ * @param {FinalizeContext} ctx Context.
+ * @param {string} keyPath Concrete key path of the field.
+ * @returns {boolean} Result.
+ */
+const hasConditionInPath = ({ getFieldArgs }, keyPath) =>
+  [...getAncestorKeyPaths(keyPath), keyPath].some((path) =>
+    hasCondition(getField({ ...getFieldArgs, keyPath: path })),
+  );
+
+/**
  * Copy a KeyValue field’s key-value pairs to the sorted property map.
  * @param {FinalizeContext} ctx Context.
  * @param {string} keyPath Concrete key path of the field.
@@ -294,6 +306,8 @@ const copyKeyValueField = (ctx, keyPath, field) => {
     if (
       Object.hasOwn(unsortedMap, keyPath) ||
       (isFieldInLocale({ ...ctx, keyPath }) &&
+        // A field with a `condition`, or in one, may have been left out for being hidden
+        !hasConditionInPath(ctx, keyPath) &&
         !isFieldUnsettable({ fieldConfig: field, keyPath, locale: ctx.locale }) &&
         !isInUnsetObject({
           getFieldArgs: { ...ctx.getFieldArgs, keyPath },

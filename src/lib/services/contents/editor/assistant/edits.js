@@ -3,6 +3,7 @@
  * reviewed and applied them.
  */
 
+import { isDraftFieldShown } from '$lib/services/contents/draft/conditions';
 import { updateNonPrimitiveValue } from '$lib/services/contents/draft/update';
 import { getListItemStates, isSameListItems } from '$lib/services/contents/draft/update/copy';
 import { forEachTargetLocale } from '$lib/services/contents/draft/update/locale';
@@ -26,7 +27,6 @@ import {
   ITEM_INDEX_SUFFIX_REGEX,
 } from '$lib/services/contents/entry/key-paths';
 import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
-import { isInHiddenFieldGroup } from '$lib/services/contents/fields/field-groups';
 import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
 import { isAutoIncrementField } from '$lib/services/contents/fields/number/auto-increment';
 import { getSnapshot } from '$lib/services/utils/state.svelte';
@@ -128,7 +128,7 @@ const getEditableField = ({ draft, locale, keyPath, valueMap }) => {
     !Object.hasOwn(currentLocales, locale) ||
     !currentLocales[locale] ||
     isDraftLocked(draft) ||
-    isInHiddenFieldGroup(getField({ ...getFieldArgs, keyPath: getTopLevelKey(keyPath) })) ||
+    !isDraftFieldShown({ draft, locale, keyPath, reactive: true }) ||
     !EDITABLE_FIELD_TYPES.includes(field.widget ?? 'string') ||
     (field.widget === 'list' && getListFieldInfo(/** @type {ListField} */ (field)).hasSubFields)
   ) {

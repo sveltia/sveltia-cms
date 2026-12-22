@@ -1,5 +1,6 @@
 import { isObject } from '@sveltia/utils/object';
 
+import { isDraftFieldShown, pruneHiddenValidities } from '$lib/services/contents/draft/conditions';
 import { validateCustomField } from '$lib/services/contents/draft/validate/custom-fields';
 import { getFieldValidationMessages } from '$lib/services/contents/draft/validate/messages';
 import {
@@ -22,11 +23,10 @@ import {
   isFieldMultiple,
   isFieldRequired,
 } from '$lib/services/contents/entry/fields';
-import { getTopLevelKey, ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
+import { ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
 import { MIN_MAX_VALUE_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getCodeField } from '$lib/services/contents/fields/code/validate';
 import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
-import { isInHiddenFieldGroup } from '$lib/services/contents/fields/field-groups';
 import { isPropertyWithoutImage } from '$lib/services/contents/fields/image/properties';
 import {
   getKeyValueField,
@@ -183,12 +183,17 @@ export const validateAnyField = (args) => {
 
   const { i18nEnabled, defaultLocale } = getDraftI18nConfig(draft);
 
-  // The fields of a hidden field group can’t be changed, so there’s no point in validating them.
-  // Only a top-level field belongs to a group, and the field holding a rich text editor component
-  // isn’t known from the component’s own key path
+  // A field in a hidden field group can’t be changed, and the value of one hidden by its
+  // `condition` option, or by that of a field holding it, isn’t saved, so there’s no point in
+  // validating them
   if (
-    !componentName &&
-    isInHiddenFieldGroup(getField({ ...getFieldArgs, keyPath: getTopLevelKey(keyPath) }))
+    !isDraftFieldShown({
+      draft,
+      locale,
+      keyPath,
+      // An editor component’s values don’t include those of the entry
+      ...(componentName ? {} : { valueMap }),
+    })
   ) {
     return undefined;
   }
@@ -415,6 +420,8 @@ const revalidateSingleField = ({ draft, locale, keyPath, value, valueMap }) => {
  */
 export const revalidateField = ({ draft, locale, keyPath, value, valueMap, keyAdded = true }) => {
   revalidateSingleField({ draft, locale, keyPath, value, valueMap });
+  // A change can hide other fields, whose errors then no longer apply
+  pruneHiddenValidities(draft);
 
   const mapKeyInfo = getMapKeyInfo(getDraftFieldArgs(draft, { keyPath, valueMap }));
 

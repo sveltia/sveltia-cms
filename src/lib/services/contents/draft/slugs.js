@@ -15,6 +15,7 @@ import {
   hasLocalizedSlugs,
   SLUG_EDITOR_TAG,
 } from '$lib/services/contents/collection/slug';
+import { getVisibleValues } from '$lib/services/contents/draft/conditions';
 import { extractDateTime } from '$lib/services/contents/entry';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { getBaseName } from '$lib/services/utils/file';
@@ -135,7 +136,7 @@ export const ENTRY_DATE_FIELD_NAMES = ['date', 'publishDate', 'publish_date'];
  * @see https://github.com/decaporg/decap-website/pull/183
  */
 export const getEntryDateTimeParts = (draft) => {
-  const { collection, collectionFile, currentValues } = draft;
+  const { collection, collectionFile } = draft;
 
   const {
     fields = [],
@@ -153,7 +154,7 @@ export const getEntryDateTimeParts = (draft) => {
   return extractDateTime({
     dateFieldName,
     fields,
-    content: currentValues[defaultLocale] ?? {},
+    content: getVisibleValues(draft, defaultLocale) ?? {},
     locale: defaultLocale,
     inSlugTimeZone: true,
   });
@@ -174,7 +175,7 @@ const getCurrentSlug = ({ currentSlugs }, locale) => currentSlugs?.[locale] ?? c
  * @returns {FillTemplateOptions} Options.
  */
 export const getFillSlugOptions = ({ draft }) => {
-  const { collection, collectionFile, currentValues, files, isIndexFile } = draft;
+  const { collection, collectionFile, files, isIndexFile } = draft;
 
   const {
     _i18n: { defaultLocale },
@@ -183,7 +184,7 @@ export const getFillSlugOptions = ({ draft }) => {
   return {
     collection: /** @type {InternalEntryCollection} */ (collection),
     content: {
-      ...resolveBlobURLs(currentValues[defaultLocale], files),
+      ...resolveBlobURLs(getVisibleValues(draft, defaultLocale), files),
       // Slug candidate for the default locale
       _slug: getCurrentSlug(draft, defaultLocale),
     },
@@ -315,7 +316,7 @@ export const getLocalizedSlug = ({
   templateOnly = false,
   numberedSlugs = undefined,
 }) => {
-  const { isNew, originalLocales, currentValues, files } = draft;
+  const { isNew, originalLocales, files } = draft;
   const _slug = getCurrentSlug(draft, locale);
 
   // When creating a new entry or enabling a locale for an existing entry, we need to fill the slug
@@ -329,6 +330,7 @@ export const getLocalizedSlug = ({
       return getBaseName(defaultLocaleSlug);
     }
 
+    const visibleValues = getVisibleValues(draft, locale);
     // The entry’s date and random values are shared by every locale
     const options = getFillSlugOptions({ draft });
 
@@ -344,7 +346,7 @@ export const getLocalizedSlug = ({
         ...resolveBlobURLs(
           Object.fromEntries(
             localizingKeyPaths
-              .map((keyPath) => [keyPath, currentValues[locale]?.[keyPath]])
+              .map((keyPath) => [keyPath, visibleValues?.[keyPath]])
               .filter(([, value]) => value !== undefined),
           ),
           files,

@@ -86,6 +86,12 @@
       // A filter can refer to a field that isn’t localized, which only has a value in the default
       // locale
       sharedValues: editorEntry.getSharedValues(locale),
+      /**
+       * Check whether a field a filter refers to is hidden, so its value doesn’t count.
+       * @param {string} fieldKeyPath Key path of the field.
+       * @returns {boolean} Result.
+       */
+      isFieldHidden: (fieldKeyPath) => editorEntry.isFieldHidden(locale, fieldKeyPath),
       // A label can refer to another pending entry through a Relation field of the entry
       pendingEntries: getUnlistedEntries(entryDraft.current),
     }),

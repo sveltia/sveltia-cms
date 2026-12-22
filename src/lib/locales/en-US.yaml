@@ -3301,6 +3301,22 @@ config:
     removed_yaml_quote: 'The `yaml_quote` collection option was removed in Sveltia CMS 5.0. Use the `quote` option in the global `output.yaml` options instead. `yaml_quote: true` is equivalent to `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: The `allow_multiple` option is not supported in Sveltia CMS. Use the `multiple` option instead, which defaults to `false`.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: The `condition` option can’t be a list. Use `all` or `any` to combine rules.
+    condition_all_and_any: The `condition` option can’t have both `all` and `any`.
+    condition_mixed: The `condition` option can’t have `all` or `any` together with a rule.
+    condition_nested: The rules in `all` or `any` of the `condition` option can’t be nested.
+    condition_empty_list: The `all` or `any` list of the `condition` option must have at least one rule.
+    # Don’t localize `condition` and `field`
+    condition_no_field: Each rule of the `condition` option must have the `field` option.
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: The `condition` rule for `{$field}` must have an operator, such as `eq`, `in` or `empty`.
+    # {$name} is the field name from the configuration
+    condition_unknown_field: The `condition` option refers to a field named `{$name}`, but no such field is defined.
+    condition_wildcard: The `condition` option can’t use `*`, as in `{$name}`.
+    condition_list_path: The `condition` option can’t refer to a field in list items, like `{$name}`. Refer to a sibling field or the whole list.
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'Circular condition: {$path}.'
     # Don’t localize `field`, `fields`, and `types`
     invalid_list_field: The List field cannot have the `field`, `fields` and `types` options together.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
@@ -3343,6 +3359,8 @@ config:
     list_field_map_key_option_not_string: The List field’s `map_key_field` option refers to `{$name}`, but the subfield’s options must have string values, as each key is stored as a string.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: The List field’s `map_key_field` option refers to `{$name}`, but the subfield can’t be optional, as each item needs a key. Remove its `required` option.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: The List field’s `map_key_field` option refers to `{$name}`, but the subfield can’t be hidden, as each item needs a key. Remove its `condition` option.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'The List field’s `map_key_field` option refers to `{$name}`, but the subfield can’t have `i18n: false`, as the items need a key in every locale. Use `i18n: duplicate` or remove the option.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`

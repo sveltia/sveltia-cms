@@ -481,6 +481,34 @@ describe('applyBulkEdits()', () => {
   });
 });
 
+describe('applyBulkEdits() with a condition', () => {
+  test('leaves out the values an edit hides', () => {
+    const collection = makeCollection({
+      fields: [
+        { name: 'display' },
+        { name: 'columns', condition: { field: 'display', eq: 'grid' } },
+      ],
+    });
+
+    const entry = /** @type {any} */ ({
+      id: 'a',
+      slug: 'a',
+      locales: { _default: { slug: 'a', path: 'a.md', content: { display: 'grid', columns: 3 } } },
+    });
+
+    /**
+     * Apply an edit to the entry.
+     * @param {Record<string, any>} entryEdits Edits.
+     * @returns {any} Content.
+     */
+    const apply = (entryEdits) =>
+      applyBulkEdits({ collection, entry, entryEdits }).locales._default.content;
+
+    expect(apply({ display: 'stack' })).toEqual({ display: 'stack' });
+    expect(apply({ display: 'grid' })).toEqual({ display: 'grid', columns: 3 });
+  });
+});
+
 describe('validateBulkEdits()', () => {
   beforeEach(() => {
     vi.clearAllMocks();

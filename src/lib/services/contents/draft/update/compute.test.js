@@ -281,6 +281,32 @@ describe('updateComputedValues(draft)', () => {
     expect(updateComputedValues(draft)).toBe(false);
   });
 
+  test('should leave out the value of a field hidden by its condition', () => {
+    draft.fields.push({ name: 'on' }, { name: 'sub', condition: { field: 'on', eq: 'yes' } });
+    draft.fields[1].value = '{{fields.title}}-{{fields.sub}}';
+    draft.currentValues.en = { title: 'Hello', sub: 'World', on: 'no', slug: '' };
+
+    updateComputedValues(draft);
+    // The mocked lookup gives `undefined` for the value that is left out
+    expect(draft.currentValues.en.slug).toBe('Hello-undefined');
+    expect(draft.currentValues.en.sub).toBe('World');
+
+    draft.currentValues.en.on = 'yes';
+    updateComputedValues(draft);
+    expect(draft.currentValues.en.slug).toBe('Hello-World');
+  });
+
+  test('should not compute a field hidden by its condition', () => {
+    draft.fields[1].condition = { field: 'title', eq: 'Shown' };
+
+    expect(updateComputedValues(draft)).toBe(false);
+    expect(draft.currentValues.en.slug).toBe('');
+
+    draft.currentValues.en.title = 'Shown';
+    expect(updateComputedValues(draft)).toBe(true);
+    expect(draft.currentValues.en.slug).toBe('post-Shown');
+  });
+
   test('should skip a disabled locale', () => {
     draft.currentLocales = { en: true, fr: false };
     draft.currentValues.fr = { title: 'Bonjour', slug: '' };

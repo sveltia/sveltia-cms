@@ -11,6 +11,7 @@ import {
 import { getOwnFolderName, localizeDirPath } from '$lib/services/contents/collection/nested/i18n';
 import { isArrayFileCollection } from '$lib/services/contents/collection/predicates';
 import { hasLocalizedSlugs } from '$lib/services/contents/collection/slug';
+import { getVisibleValues } from '$lib/services/contents/draft/conditions';
 import {
   getChosenDirPath,
   getEntryDateTimeParts,
@@ -147,7 +148,7 @@ export const getKeptSubPath = ({ draft, slug, fullPathRegEx }) =>
  * @see https://sveltiacms.app/docs/i18n
  */
 export const createEntryPath = ({ draft, locale, slug }) => {
-  const { collection, collectionFile, originalEntry, currentValues, isIndexFile } = draft;
+  const { collection, collectionFile, originalEntry, isIndexFile } = draft;
 
   const {
     _i18n: { defaultLocale, structure, omitDefaultLocaleFromFilePath },
@@ -204,7 +205,7 @@ export const createEntryPath = ({ draft, locale, slug }) => {
           fillTemplate(subPath, {
             collection: entryCollection,
             locale: defaultLocale,
-            content: currentValues[defaultLocale],
+            content: getVisibleValues(draft, defaultLocale),
             currentSlug: slug,
             dateTimeParts: getEntryDateTimeParts(draft),
             randomValues: getRandomValues(draft),

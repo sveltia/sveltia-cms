@@ -442,3 +442,31 @@ describe('FieldPreview with the unset_optional_fields option', () => {
     expect(container.querySelector('section')).toBeNull();
   });
 });
+
+describe('FieldPreview with a condition', () => {
+  /** @type {Field} */
+  const fieldConfig = {
+    name: 'note',
+    widget: 'string',
+    label: 'Note',
+    condition: { field: 'show', eq: true },
+  };
+
+  test('renders nothing while the condition isn’t met', async () => {
+    const draft = createMockDraft({
+      fields: [{ name: 'show', widget: 'boolean' }, fieldConfig],
+      i18n: { i18nEnabled: false, defaultLocale: 'en', allLocales: ['en'] },
+      values: { en: { show: false, note: 'Hidden words' } },
+    });
+
+    await renderWithDraft(FieldPreview, {
+      draft,
+      props: { locale: 'en', keyPath: 'note', typedKeyPath: 'note', fieldConfig },
+    });
+
+    await expect.element(page.getByText('Hidden words')).not.toBeInTheDocument();
+
+    draft.currentValues.en.show = true;
+    await expect.element(page.getByText('Hidden words')).toBeInTheDocument();
+  });
+});

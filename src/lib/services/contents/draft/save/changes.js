@@ -9,6 +9,7 @@ import { getCollection } from '$lib/services/contents/collection';
 import { hasNestedEntries } from '$lib/services/contents/collection/nested';
 import { isArrayFileCollection } from '$lib/services/contents/collection/predicates';
 import { filterRealValues } from '$lib/services/contents/draft';
+import { getVisibleValues } from '$lib/services/contents/draft/conditions';
 import { addAlias } from '$lib/services/contents/draft/save/aliases';
 import { rewriteEntryAssetReferences } from '$lib/services/contents/draft/save/asset-references';
 import { replaceBlobURL } from '$lib/services/contents/draft/save/assets';
@@ -358,7 +359,9 @@ export const createBaseSavingEntryData = async ({ draft, slugs }) => {
         // @see https://github.com/sveltia/sveltia-cms/issues/1012
         // The internal properties the editor adds to list items, like `__sc_item_id`, are left out:
         // they’re not part of the content, and would otherwise reach the event hooks and the stores
-        const content = filterRealValues(valueMap);
+        // Values of fields hidden by their `condition` option aren’t saved, though the draft keeps
+        // them. They’re dropped before the files in them would be saved
+        const content = getVisibleValues(draft, locale, filterRealValues(valueMap));
         const localizedSlug = localizedSlugs?.[locale];
         const slug = localizedSlug ?? defaultLocaleSlug;
         const path = createEntryPath({ draft, locale, slug });

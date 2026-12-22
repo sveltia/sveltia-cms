@@ -280,12 +280,45 @@ describe('draft/update/copy', () => {
       );
 
       const result = getCopyingFieldMap({
-        draft: mockEntryDraft,
+        draft: { ...mockEntryDraft, fields: [{ name: 'title', _fieldGroupHidden: true }] },
         options: { sourceLanguage: 'en', targetLanguage: 'ja' },
       });
 
       expect(result).not.toHaveProperty('title');
       expect(result).toHaveProperty('body');
+    });
+
+    it('should leave out a field hidden by its condition', () => {
+      const draft = /** @type {any} */ ({
+        ...mockEntryDraft,
+        fields: [{ name: 'title', condition: { field: 'body', eq: 'x' } }, { name: 'body' }],
+      });
+
+      const result = getCopyingFieldMap({
+        draft,
+        options: { sourceLanguage: 'en', targetLanguage: 'ja' },
+      });
+
+      expect(result).not.toHaveProperty('title');
+      expect(result).toHaveProperty('body');
+    });
+
+    it('should copy a field shown by another value being copied', () => {
+      const draft = /** @type {any} */ ({
+        ...mockEntryDraft,
+        fields: [
+          { name: 'title' },
+          { name: 'body', condition: { field: 'title', eq: 'English Title' } },
+        ],
+      });
+
+      const options = { sourceLanguage: 'en', targetLanguage: 'ja' };
+
+      expect(Object.keys(getCopyingFieldMap({ draft, options }))).toEqual(
+        expect.arrayContaining(['title', 'body']),
+      );
+      // The title isn’t being copied
+      expect(getCopyingFieldMap({ draft, options: { ...options, keyPath: 'body' } })).toEqual({});
     });
 
     it('should tell the format of a RichText field', () => {

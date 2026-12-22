@@ -1,3 +1,4 @@
+import { isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
 import { updateFieldValue } from '$lib/services/contents/draft/update';
 import { getFieldLocaleAccess } from '$lib/services/contents/editor/locale';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
@@ -113,7 +114,12 @@ export const findNestedTextField = ({ draft, locale, valueStoreKey, keyPath, nam
       valueMap,
     });
 
-    if (!isShown || isDuplicated) {
+    if (
+      !isShown ||
+      isDuplicated ||
+      // The value of a field hidden by its `condition` option isn’t saved
+      isDraftFieldHidden({ draft, locale, keyPath: textKeyPath, reactive: true })
+    ) {
       return false;
     }
 

@@ -1,3 +1,4 @@
+import { getVisibleValues, isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
 import { getValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
 import { getListItemIndexes, indexListItems } from '$lib/services/contents/entry/content-index';
 import { hasKeyPath } from '$lib/services/contents/entry/key-paths';
@@ -272,16 +273,22 @@ const updateLocaleComputedValues = ({ draft, valueStoreKey, locale, valueMap, ta
   /**
    * The entry’s values in the locale. In another locale than the default, the fields that aren’t
    * localized, which only hold a value in the default locale, are added, so a Compute field
-   * referring to one gets the same value in every locale.
+   * referring to one gets the same value in every locale. The values of fields hidden by their
+   * `condition` option are left out, as they aren’t saved: the result would otherwise change once
+   * the entry is opened again.
    * @type {FlattenedEntryContent}
    */
-  const entryValues = addSharedValues({
-    getFieldArgs: { collectionName, fileName, isIndexFile },
+  const entryValues = getVisibleValues(
+    draft,
     locale,
-    defaultLocale,
-    content: valueStoreKey === 'extraValues' ? getValueMapSnapshot(draft, locale) : valueMap,
-    defaultContent: getValueMapSnapshot(draft, defaultLocale),
-  });
+    addSharedValues({
+      getFieldArgs: { collectionName, fileName, isIndexFile },
+      locale,
+      defaultLocale,
+      content: valueStoreKey === 'extraValues' ? getValueMapSnapshot(draft, locale) : valueMap,
+      defaultContent: getValueMapSnapshot(draft, defaultLocale),
+    }),
+  );
 
   /**
    * Values to compute the fields from: the snapshot, until a field changes.
@@ -290,6 +297,15 @@ const updateLocaleComputedValues = ({ draft, valueStoreKey, locale, valueMap, ta
   let values = valueStoreKey === 'extraValues' ? valueMap : entryValues;
 
   computeFields.forEach(({ keyPath, fieldConfig }) => {
+    // A field hidden by its `condition` option has no value, or it would be changed just by opening
+    // the entry, as the value isn’t saved. It’s computed once the field is shown
+    if (
+      valueStoreKey !== 'extraValues' &&
+      isDraftFieldHidden({ draft, locale, keyPath, valueMap: values })
+    ) {
+      return;
+    }
+
     // The values of a rich text editor component belong to the document text, which is edited in
     // every locale the parent field is, so the entry’s own locale rules don’t apply to them
     if (

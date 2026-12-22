@@ -251,6 +251,9 @@ export const getRefEntries = ({ collection: collectionName, file: fileName }) =>
  * @param {SharedValues} [args.sharedValues] Values of the fields of the entry being edited that
  * aren’t localized, to resolve `{{fields.fieldName}}` template strings referring to one of them in
  * another locale than the default.
+ * @param {(keyPath: string) => boolean} [args.isFieldHidden] Function to check whether a field of
+ * the entry being edited is hidden by its `condition` option. The `{{fields.fieldName}}` template
+ * strings referring to it are then ignored.
  * @returns {RelationOption[]} Options, sorted as the `sort_by` option defines, or by label unless
  * the field references a file or a collection kept in a manual order.
  */
@@ -262,6 +265,7 @@ export const getOptions = ({
   currentSlug = undefined,
   pendingEntries = undefined,
   sharedValues = undefined,
+  isFieldHidden = undefined,
 }) => {
   const { collection: collectionName, file: fileName, filters, sort_by: sortBy } = fieldConfig;
 
@@ -273,6 +277,7 @@ export const getOptions = ({
     currentLocaleValues,
     currentSlug,
     sharedValues,
+    isFieldHidden,
   );
 
   // Use object identity for `fieldConfig` and `refEntries` instead of `JSON.stringify`, which would

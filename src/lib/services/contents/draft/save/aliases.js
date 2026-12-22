@@ -1,4 +1,4 @@
-import { getValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
+import { getVisibleValueSnapshot } from '$lib/services/contents/draft/conditions';
 import {
   getAliasesKey,
   getAliasKeyPaths,
@@ -81,8 +81,8 @@ export const addAlias = ({ draft, locale, content, slug, path }) => {
     slug,
     path,
     content,
-    // A snapshot, which is replaced rather than changed as the draft is edited
-    defaultContent: getValueMapSnapshot(draft, defaultLocale),
+    // The values of fields hidden by their `condition` option aren’t saved
+    defaultContent: getVisibleValueSnapshot(draft, defaultLocale),
   });
 
   // The `preview_path` template may not contain the slug at all, in which case the path is

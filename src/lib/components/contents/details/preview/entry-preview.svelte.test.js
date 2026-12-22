@@ -269,6 +269,41 @@ describe('EntryPreview', () => {
     await expect.poll(() => getBody()?.querySelector('article')?.textContent).toContain('World');
   });
 
+  test('leaves out the values of hidden fields in a custom preview template', async () => {
+    /**
+     * A preview template writing the body as is.
+     * @param {any} props Props.
+     * @returns {any} React element.
+     */
+    const Template = ({ entry }) =>
+      createElement('article', null, `Body: ${entry.getIn(['data', 'body']) ?? 'none'}`);
+
+    customPreviewTemplateRegistry.set('posts', Template);
+
+    const draft = createMockDraft({
+      fields: [fields[0], { ...fields[1], condition: { field: 'title', eq: 'Shown' } }],
+      values: { _default: { title: 'Hello', body: 'World' } },
+    });
+
+    const { container } = await renderWithDraft(EntryPreview, {
+      draft,
+      props: { locale: '_default' },
+    });
+
+    /**
+     * Get the text of the frame.
+     * @returns {string | null | undefined} Text.
+     */
+    const getText = () =>
+      /** @type {HTMLIFrameElement | null} */ (
+        container.querySelector('iframe.preview')
+      )?.contentDocument?.body.querySelector('article')?.textContent;
+
+    await expect.poll(getText).toBe('Body: none');
+    draft.currentValues._default.title = 'Shown';
+    await expect.poll(getText).toBe('Body: World');
+  });
+
   test('renders a custom preview template calling `widgetFor()` with an unknown field', async () => {
     /**
      * A template asking for a field that isn’t configured, which gets `null` as in Netlify/Decap
