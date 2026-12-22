@@ -35,7 +35,7 @@ describe('ChangeSetInfobar', () => {
   });
 
   test('links to the review and leaves the set', async () => {
-    changeSet.current = { id: 'spring', branch: 'cms/@changes/spring' };
+    changeSet.current = { id: 'spring', branch: 'cms/=changes/spring' };
     await render(ChangeSetInfobar);
 
     await expect.element(page.getByText('change set', { exact: false })).toBeVisible();
@@ -46,7 +46,7 @@ describe('ChangeSetInfobar', () => {
   });
 
   test('is left out on the Workflow page, which shows the review', async () => {
-    changeSet.current = { id: 'spring', branch: 'cms/@changes/spring' };
+    changeSet.current = { id: 'spring', branch: 'cms/=changes/spring' };
     selectedPageName.current = 'workflow';
     await render(ChangeSetInfobar);
 

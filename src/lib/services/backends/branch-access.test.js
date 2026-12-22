@@ -52,7 +52,7 @@ describe('recordBranchAccess()', () => {
   });
 
   it('doesn’t lock the branch of a change set, which only needs merging', async () => {
-    changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+    changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
     await recordBranchAccess(
       'main',
       vi.fn().mockResolvedValue({ canPush: false, canMerge: false }),

@@ -61,7 +61,7 @@ describe('assets/state', () => {
       const published = createAsset('a.jpg');
 
       const pending = createAsset('c.jpg', {
-        workflow: /** @type {any} */ ({ branch: 'cms/@assets/aaaa1111' }),
+        workflow: /** @type {any} */ ({ branch: 'cms/=assets/aaaa1111' }),
       });
 
       allAssets.current = [
@@ -76,7 +76,7 @@ describe('assets/state', () => {
 
     it('should return the same array when every workflow asset is waiting for review', () => {
       const assets = [
-        createAsset('c.jpg', { workflow: /** @type {any} */ ({ branch: 'cms/@assets/aaaa1111' }) }),
+        createAsset('c.jpg', { workflow: /** @type {any} */ ({ branch: 'cms/=assets/aaaa1111' }) }),
       ];
 
       allAssets.current = assets;

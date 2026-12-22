@@ -1,6 +1,12 @@
 import { branchSelection } from '$lib/services/backends/branch-selection';
 import { getRootDir } from '$lib/services/backends/root-dir';
-import { ASSET_BRANCH_COLLECTION } from '$lib/services/workflow/asset-branch';
+import {
+  ASSET_BRANCH_COLLECTION,
+  ASSET_BRANCH_PATTERN,
+  LEGACY_RESERVED_MARK,
+  RESERVED_MARK,
+  RESERVED_MARKS,
+} from '$lib/services/workflow/asset-branch';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 /**
@@ -39,13 +45,16 @@ const MIN_SLUG_BYTES = 32;
 const encoder = new TextEncoder();
 /**
  * Pattern matching what follows the prefix in the branch of an asset pull request, which is named
- * with the pseudo collection `@assets`, e.g. `@assets/3f2a9c1b`.
+ * with the pseudo collection {@link ASSET_BRANCH_COLLECTION}, e.g. `=assets/3f2a9c1b`, or
+ * `@assets/3f2a9c1b` if it’s from an earlier version.
  */
-const ASSET_REST_REGEX = new RegExp(`^${ASSET_BRANCH_COLLECTION}/[^/]+$`);
+const ASSET_REST_REGEX = new RegExp(`^${ASSET_BRANCH_PATTERN}`);
 /**
- * Pseudo collection name in the branch of a change set, e.g. `cms/@changes/spring-launch-3f2a`.
+ * Pattern matching the ID of a change set created by Sveltia CMS 5.17.0, which ends with four
+ * hexadecimal digits, e.g. `spring-launch-3f2a`, while a newer one ends with six. Its branch starts
+ * with the {@link LEGACY_RESERVED_MARK}, so the ID alone, as found in a shared link, has to tell.
  */
-const CHANGE_SET_COLLECTION = '@changes';
+const LEGACY_CHANGE_SET_ID_REGEX = /-[0-9a-f]{4}$/;
 /**
  * Grapheme segmenter to cut a slug without breaking a character apart: neither a multi-byte UTF-8
  * sequence nor a sequence of code points shown as one character, like an emoji with a skin tone or
@@ -85,12 +94,13 @@ const encodeSlug = (slug, { keepPercent = false } = {}) =>
 
 /**
  * Get the segment of the branch name prefix that names the base branch.
- * @returns {string} Segment, e.g. `@staging`, or an empty string for the configured branch.
+ * @param {string} mark Reserved mark the segment starts with.
+ * @returns {string} Segment, e.g. `=staging`, or an empty string for the configured branch.
  */
-const getBaseSegment = () => {
+const getBaseSegment = (mark) => {
   const { branch, overridden } = branchSelection.current;
 
-  return overridden && branch ? `@${encodeSlug(branch)}` : '';
+  return overridden && branch ? `${mark}${encodeSlug(branch)}` : '';
 };
 
 /**
@@ -98,13 +108,14 @@ const getBaseSegment = () => {
  * @param {string} rootDir Root directory, or an empty string to leave it out.
  * @param {RepositoryPath | null} [fork] Fork whose path goes in the prefix, or `null` for none.
  * Default: the signed-in contributor’s fork with Open Authoring. When the CMS works on a branch
- * other than the configured one, a segment naming it goes last, e.g. `cms/@staging/`, so the same
+ * other than the configured one, a segment naming it goes last, e.g. `cms/=staging/`, so the same
  * entry can have a branch for each base branch. The configured branch needs none, which keeps the
  * existing branches working.
+ * @param {string} [mark] Reserved mark the base branch segment starts with.
  * @returns {string} Prefix, including the trailing slash.
  */
-const joinPrefix = (rootDir, fork = forkedRepository.current) =>
-  [WORKFLOW_BRANCH_PREFIX, fork?.owner, fork?.repo, rootDir, getBaseSegment()]
+const joinPrefix = (rootDir, fork = forkedRepository.current, mark = RESERVED_MARK) =>
+  [WORKFLOW_BRANCH_PREFIX, fork?.owner, fork?.repo, rootDir, getBaseSegment(mark)]
     .filter(Boolean)
     .map((segment) => `${segment}/`)
     .join('');
@@ -135,19 +146,22 @@ export const toUpstreamBranchName = (branch, fork) => {
  * keeps their work in progress. Likewise, with the `root_dir` backend option, the directory is
  * inserted, so the sites of a monorepo don’t share a branch for collections of the same name, nor
  * list each other’s unpublished entries.
+ * @param {string} [mark] Reserved mark the base branch segment starts with.
  * @returns {string} Branch name prefix, e.g. `cms/`, `cms/contributor/repo/` or
  * `cms/apps/blog/`.
  */
-const getBranchPrefix = () => joinPrefix(getRootDir());
+const getBranchPrefix = (mark) => joinPrefix(getRootDir(), undefined, mark);
 
 /**
  * Get the prefix shared by every Editorial Workflow branch the CMS may have to read, which leaves
  * the `root_dir` backend option out. A branch created before the option was set doesn’t have the
  * directory in its name, but it’s still an entry of the site if its files are all in the
  * directory. Used to list the branches of a fork, which are checked one by one afterwards.
+ * @param {string} [mark] Reserved mark the base branch segment starts with. It makes no difference
+ * for a fork, as another base branch can’t be selected with Open Authoring.
  * @returns {string} Branch name prefix, e.g. `cms/` or `cms/contributor/repo/`.
  */
-export const getBranchListPrefix = () => joinPrefix('');
+export const getBranchListPrefix = (mark) => joinPrefix('', undefined, mark);
 
 /**
  * Reverse {@link encodeSlug}. A character that wasn’t encoded, like a slash in a branch created by
@@ -263,13 +277,19 @@ export const getBranchName = ({ collectionName, slug }) =>
  * collection name belongs to it. With the `root_dir` backend option, a branch named without the
  * directory, as before the option was set, is parsed as well, but marked as `legacy`: whether it
  * belongs to the site depends on its files, as another site in the monorepo may have created it.
+ * The segments reserved for the CMS can start with the {@link LEGACY_RESERVED_MARK}.
  * @param {string} branch Branch name.
  * @returns {{ collectionName: string, slug: string, legacy?: boolean } | undefined} Parsed result,
  * or `undefined` if the branch name is not managed by the CMS.
  */
 export const parseBranchName = (branch) => {
-  const prefix = getBranchPrefix();
-  const listPrefix = getBranchListPrefix();
+  // The base branch comes after the root directory, so neither prefix is the start of the other
+  const mark = RESERVED_MARKS.find((m) =>
+    [getBranchPrefix(m), getBranchListPrefix(m)].some((p) => branch.startsWith(p)),
+  );
+
+  const prefix = getBranchPrefix(mark);
+  const listPrefix = getBranchListPrefix(mark);
   const legacy = !branch.startsWith(prefix);
 
   if (legacy && (prefix === listPrefix || !branch.startsWith(listPrefix))) {
@@ -278,20 +298,23 @@ export const parseBranchName = (branch) => {
 
   const rest = branch.slice(legacy ? listPrefix.length : prefix.length);
   const index = rest.indexOf('/');
+  const isAssetBranch = ASSET_REST_REGEX.test(rest);
 
   // Both parts have to be non-empty for the branch to address an entry. A branch that starts with
-  // the segment of another base branch, e.g. `cms/@staging/posts/hello` seen from the configured
+  // the segment of another base branch, e.g. `cms/=staging/posts/hello` seen from the configured
   // branch, doesn’t belong to this one, unless it’s the branch of an asset pull request
   if (
     index < 1 ||
     index === rest.length - 1 ||
-    (rest.startsWith('@') && !ASSET_REST_REGEX.test(rest))
+    (RESERVED_MARKS.includes(rest[0]) && !isAssetBranch)
   ) {
     return undefined;
   }
 
   return {
-    collectionName: decodeCollectionName(rest.slice(0, index)),
+    collectionName: isAssetBranch
+      ? ASSET_BRANCH_COLLECTION
+      : decodeCollectionName(rest.slice(0, index)),
     slug: decodeSlug(rest.slice(index + 1)),
     ...(legacy && { legacy }),
   };
@@ -316,10 +339,13 @@ export const isEntryBranch = ({ branch, collectionName, slug }) => {
 /**
  * Get the branch name of the change set with the given ID.
  * @param {string} id Change set ID.
- * @returns {string} Branch name.
+ * @returns {string} Branch name, e.g. `cms/=changes/spring-launch-3f2a9c`.
  */
-export const getChangeSetBranchName = (id) =>
-  getBranchName({ collectionName: CHANGE_SET_COLLECTION, slug: id });
+export const getChangeSetBranchName = (id) => {
+  const mark = LEGACY_CHANGE_SET_ID_REGEX.test(id) ? LEGACY_RESERVED_MARK : RESERVED_MARK;
+
+  return `${getBranchPrefix(mark)}${mark}changes/${encodeSlug(id)}`;
+};
 
 /**
  * Get the ID of the change set held in the given branch.
@@ -328,8 +354,7 @@ export const getChangeSetBranchName = (id) =>
  * site and base branch being worked on.
  */
 export const getChangeSetId = (branch) => {
-  const prefix = `${getBranchPrefix()}${CHANGE_SET_COLLECTION}/`;
-  const id = branch.startsWith(prefix) ? branch.slice(prefix.length) : '';
+  const id = branch.slice(branch.lastIndexOf('/') + 1);
 
-  return id && !id.includes('/') ? id : undefined;
+  return id && getChangeSetBranchName(id) === branch ? id : undefined;
 };

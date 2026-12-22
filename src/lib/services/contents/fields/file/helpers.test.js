@@ -2123,7 +2123,7 @@ describe('contents/fields/file/helpers', () => {
     it('should leave out the files whose deletion is waiting for review', () => {
       assetRequests.current = /** @type {any[]} */ ([
         {
-          branch: 'cms/@assets/bbbb2222',
+          branch: 'cms/=assets/bbbb2222',
           files: [{ path: 'content/posts/images/gone.jpg', deleted: true }],
         },
       ]);
@@ -2144,7 +2144,7 @@ describe('contents/fields/file/helpers', () => {
     it('should leave out the files waiting for review', () => {
       allAssets.current = [
         { ...makeAsset('own.jpg'), workflow: { branch: 'cms/posts/hello' } },
-        { ...makeAsset('pending.jpg'), workflow: { branch: 'cms/@assets/aaaa1111' } },
+        { ...makeAsset('pending.jpg'), workflow: { branch: 'cms/=assets/aaaa1111' } },
       ];
 
       const result = listAssets({

@@ -38,7 +38,7 @@ import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import { getWorkflowService, reviewPullRequest } from '$lib/services/workflow/save';
 import { getWorkflowStages } from '$lib/services/workflow/stages';
 
-const BRANCH = 'cms/@changes/spring-3f2a';
+const BRANCH = 'cms/=changes/spring-3f2a9c';
 
 const workflow = vi.hoisted(() => ({
   createBranch: vi.fn(),
@@ -52,9 +52,9 @@ const workflow = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/services/backends', () => ({
-  backend: { current: { repository: { branch: 'cms/@changes/a', baseBranch: 'main' } } },
+  backend: { current: { repository: { branch: 'cms/=changes/a', baseBranch: 'main' } } },
 }));
-vi.mock('@sveltia/utils/crypto', () => ({ generateUUID: vi.fn(() => '3f2a0000') }));
+vi.mock('@sveltia/utils/crypto', () => ({ generateUUID: vi.fn(() => '3f2a9c00') }));
 vi.mock('$lib/services/api/events', () => ({ callEventHooks: vi.fn() }));
 vi.mock('$lib/services/assets/reserved', () => ({
   isInCmsFolder: vi.fn((path) => String(path).startsWith('admin/')),
@@ -81,7 +81,7 @@ vi.mock('$lib/services/workflow', () => ({
 }));
 vi.mock('$lib/services/workflow/branch', async (importOriginal) => ({
   truncateSlugBytes: (await importOriginal()).truncateSlugBytes,
-  getChangeSetBranchName: vi.fn((id) => `cms/@changes/${id}`),
+  getChangeSetBranchName: vi.fn((id) => `cms/=changes/${id}`),
 }));
 vi.mock('$lib/services/workflow/load', () => ({ reloadUnpublishedEntries: vi.fn() }));
 vi.mock('$lib/services/workflow/save', () => ({
@@ -130,7 +130,7 @@ const assign = vi.fn();
 
 beforeEach(() => {
   vi.stubGlobal('location', { href: 'https://example.com/admin/', search: '', assign });
-  changeSet.current = { id: 'spring-3f2a', branch: BRANCH };
+  changeSet.current = { id: 'spring-3f2a9c', branch: BRANCH };
   changeSetRequests.current = [];
   reviewedHead.current = undefined;
   mergeLockedBranch.current = undefined;
@@ -140,9 +140,9 @@ beforeEach(() => {
 
 describe('createChangeSetId()', () => {
   test('makes a slug with a suffix', () => {
-    expect(createChangeSetId('  Spring Launch! ')).toBe('spring-launch-3f2a');
-    expect(createChangeSetId('春の更新')).toBe('春の更新-3f2a');
-    expect(createChangeSetId('!!!')).toBe('changes-3f2a');
+    expect(createChangeSetId('  Spring Launch! ')).toBe('spring-launch-3f2a9c');
+    expect(createChangeSetId('春の更新')).toBe('春の更新-3f2a9c');
+    expect(createChangeSetId('!!!')).toBe('changes-3f2a9c');
   });
 });
 
@@ -150,9 +150,9 @@ describe('createChangeSet()', () => {
   test('creates the branch, remembers the name and opens the set', async () => {
     await createChangeSet(' Spring Launch ');
 
-    expect(workflow.createBranch).toHaveBeenCalledWith('cms/@changes/spring-launch-3f2a');
-    expect(getChangeSetName('cms/@changes/spring-launch-3f2a')).toBe('Spring Launch');
-    expect(assign).toHaveBeenCalledWith(expect.stringContaining('changes=spring-launch-3f2a'));
+    expect(workflow.createBranch).toHaveBeenCalledWith('cms/=changes/spring-launch-3f2a9c');
+    expect(getChangeSetName('cms/=changes/spring-launch-3f2a9c')).toBe('Spring Launch');
+    expect(assign).toHaveBeenCalledWith(expect.stringContaining('changes=spring-launch-3f2a9c'));
   });
 
   test('keeps a name short enough for the title of a pull request', async () => {
@@ -166,7 +166,7 @@ describe('createChangeSet()', () => {
 
 describe('getChangeSetName()', () => {
   test('prefers the pull request title, then the saved name, then the ID', () => {
-    expect(getChangeSetName(BRANCH)).toBe('spring-3f2a');
+    expect(getChangeSetName(BRANCH)).toBe('spring-3f2a9c');
     changeSetRequests.current = [createRequest({ title: 'Title' })];
     expect(getChangeSetName(BRANCH)).toBe('Title');
   });
@@ -184,10 +184,10 @@ describe('syncChangeSetRequest()', () => {
 
   test('opens the pull request after the first commit', async () => {
     workflow.openRequest.mockResolvedValue(createRequest({ headSHA: undefined }));
-    changeSetRequests.current = [createRequest({ branch: 'cms/@changes/other' })];
+    changeSetRequests.current = [createRequest({ branch: 'cms/=changes/other' })];
     await syncChangeSetRequest(commit);
 
-    expect(workflow.openRequest).toHaveBeenCalledWith({ branch: BRANCH, title: 'spring-3f2a' });
+    expect(workflow.openRequest).toHaveBeenCalledWith({ branch: BRANCH, title: 'spring-3f2a9c' });
     expect(changeSetRequests.current).toHaveLength(2);
     expect(changeSetRequests.current[1].headSHA).toBe('bbb');
     expect(reloadUnpublishedEntries).toHaveBeenCalledWith({ fresh: true });
@@ -300,7 +300,7 @@ describe('stages', () => {
 describe('moveChangeSet()', () => {
   test('approves a set moved to ready, keeping its files', async () => {
     const request = createRequest({ status: 'draft' });
-    const other = createRequest({ branch: 'cms/@changes/other' });
+    const other = createRequest({ branch: 'cms/=changes/other' });
 
     changeSetRequests.current = [request, other];
     workflow.updateStatus.mockResolvedValue({ ...request, files: [] });
@@ -567,7 +567,7 @@ describe('createChangeSetId', () => {
 
 describe('a request that can’t be opened', () => {
   test('still reads the open ones', async () => {
-    changeSet.current = { id: 'b', branch: 'cms/@changes/b' };
+    changeSet.current = { id: 'b', branch: 'cms/=changes/b' };
     changeSetRequests.current = [];
     vi.mocked(reloadUnpublishedEntries).mockClear();
     vi.mocked(getWorkflowService).mockReturnValueOnce(
@@ -665,7 +665,7 @@ describe('a long name', () => {
   test('is cut to fit in a branch name', () => {
     const id = createChangeSetId('𠮷'.repeat(60));
 
-    expect(new TextEncoder().encode(id).length).toBeLessThanOrEqual(155);
-    expect(id).toMatch(/^𠮷+-3f2a$/u);
+    expect(new TextEncoder().encode(id).length).toBeLessThanOrEqual(157);
+    expect(id).toMatch(/^𠮷+-3f2a9c$/u);
   });
 });

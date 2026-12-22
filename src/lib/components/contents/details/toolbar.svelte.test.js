@@ -843,7 +843,7 @@ describe('Toolbar', () => {
       collections: [postsCollection],
     });
     backendName.current = 'github';
-    changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+    changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
 
     try {
       await renderToolbar();

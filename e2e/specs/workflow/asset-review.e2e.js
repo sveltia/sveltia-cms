@@ -60,7 +60,7 @@ test.describe('with a review', () => {
     const [pullRequest] = github.pullRequests;
 
     expect(pullRequest.state).toBe('open');
-    expect(pullRequest.head).toMatch(/^cms\/@assets\/[0-9a-f]{8}$/);
+    expect(pullRequest.head).toMatch(/^cms\/=assets\/[0-9a-f]{8}$/);
 
     await page.getByRole('row', { name: 'note.txt' }).click();
     await expect(page.getByRole('heading', { name: 'Awaiting Review' })).toBeVisible();

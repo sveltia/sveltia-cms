@@ -9,7 +9,7 @@ vi.mock('@sveltia/i18n', () => ({ _: vi.fn((key) => key) }));
  * @param {object[]} files Files.
  * @returns {any} Pull request.
  */
-const create = (files) => ({ branch: 'cms/@assets/aaaa1111', files });
+const create = (files) => ({ branch: 'cms/=assets/aaaa1111', files });
 
 describe('workflow/asset-dialogs', () => {
   test('words the discard dialog for what is thrown away', () => {

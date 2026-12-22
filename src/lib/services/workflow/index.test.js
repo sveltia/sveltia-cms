@@ -185,7 +185,7 @@ describe('workflow/index', () => {
     test('is false in a change set, which commits to its branch', () => {
       backendName.current = 'github';
       cmsConfig.current = /** @type {any} */ ({ publish_mode: 'editorial_workflow' });
-      changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+      changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
       expect(isWorkflowEnabled(undefined)).toBe(false);
       changeSet.current = undefined;
     });

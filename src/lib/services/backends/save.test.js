@@ -794,7 +794,7 @@ describe('save', () => {
     test('updates the pull request of the change set after a commit', async () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-      changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+      changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
       vi.mocked(syncChangeSetRequest).mockRejectedValueOnce(new Error('No pull request'));
       await saveChanges({ changes: simpleChanges, options: simpleOptions });
       await vi.waitFor(() => expect(error).toHaveBeenCalled());
@@ -1069,7 +1069,7 @@ describe('save', () => {
         repository: { databaseName: 'test-db' },
       };
       repositoryHead.current = 'head0';
-      changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+      changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
       mockCommitChanges.mockResolvedValue({
         sha: 'commit123',
         date: new Date(),

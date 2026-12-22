@@ -60,7 +60,7 @@ const createChangeSet = async (page) => {
   await expect(page).toHaveURL(/changes=spring-launch-/);
   await expect(page.getByText('No changes yet', { exact: false })).toBeVisible();
 
-  return `cms/@changes/${new URL(page.url()).searchParams.get('changes')}`;
+  return `cms/=changes/${new URL(page.url()).searchParams.get('changes')}`;
 };
 
 /**

@@ -20,7 +20,7 @@ vi.mock('$lib/services/workflow/operations', () => ({
   discardAssetRequest: vi.fn(),
 }));
 
-const BRANCH = 'cms/@assets/aaaa1111';
+const BRANCH = 'cms/=assets/aaaa1111';
 const asset = /** @type {any} */ ({ path: 'static/a.png', workflow: { branch: BRANCH } });
 
 /**

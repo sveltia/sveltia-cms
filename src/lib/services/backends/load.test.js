@@ -85,8 +85,8 @@ describe('loadRepositoryData()', () => {
   );
 
   test('waits for the default branch before requesting the pull requests of a change set', async () => {
-    changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
-    await loadRepositoryData({ ...backend, repository: { branch: 'cms/@changes/a' } });
+    changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
+    await loadRepositoryData({ ...backend, repository: { branch: 'cms/=changes/a' } });
     changeSet.current = undefined;
 
     expect(startLoadingPullRequests).not.toHaveBeenCalled();

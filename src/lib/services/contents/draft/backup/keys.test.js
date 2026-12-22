@@ -36,11 +36,11 @@ describe('draft/backup/keys', () => {
     });
 
     it('should tell the change set in the key', () => {
-      changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+      changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
 
       const key = getBackupSlug({ collection, originalEntry });
 
-      expect(key).toBe('hello?_branch=cms%2F%40changes%2Fa');
+      expect(key).toBe('hello?_branch=cms%2F%3Dchanges%2Fa');
       expect(isBackupKeyOnCurrentBranch(key)).toBe(true);
       changeSet.current = undefined;
       expect(isBackupKeyOnCurrentBranch(key)).toBe(false);

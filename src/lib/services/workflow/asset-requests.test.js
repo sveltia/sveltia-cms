@@ -25,7 +25,7 @@ import {
 import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
 import { getWorkflowService } from '$lib/services/workflow/save';
 
-const BRANCH = 'cms/@assets/aaaa1111';
+const BRANCH = 'cms/=assets/aaaa1111';
 
 const workflow = {
   savePullRequest: vi.fn(),
@@ -147,7 +147,7 @@ describe('workflow/asset-requests', () => {
 
     test('opens a pull request of its own and lists the assets as awaiting review', async () => {
       const results = await saveAssetRequest({ changes, savingAssets, options });
-      const branch = 'cms/@assets/bbbb2222';
+      const branch = 'cms/=assets/bbbb2222';
 
       expect(promptCommitMessage).toHaveBeenCalledWith(changes, options);
 
@@ -169,8 +169,8 @@ describe('workflow/asset-requests', () => {
 
     test('refuses files that wait for review in more than one pull request', async () => {
       assetRequests.current = [
-        createRequest({ branch: 'cms/@assets/aaaa1111' }),
-        createRequest({ branch: 'cms/@assets/cccc3333', files: [{ path: 'static/b.png' }] }),
+        createRequest({ branch: 'cms/=assets/aaaa1111' }),
+        createRequest({ branch: 'cms/=assets/cccc3333', files: [{ path: 'static/b.png' }] }),
       ];
 
       await expect(
@@ -246,7 +246,7 @@ describe('workflow/asset-requests', () => {
       await saveAssetRequest({ changes, savingAssets, options });
 
       expect(workflow.savePullRequest).toHaveBeenCalledWith(
-        expect.objectContaining({ branch: 'cms/@assets/bbbb2222' }),
+        expect.objectContaining({ branch: 'cms/=assets/bbbb2222' }),
       );
     });
   });
@@ -556,22 +556,22 @@ describe('workflow/asset-requests', () => {
         getOwnAssetRequests([
           own,
           createRequest({ branch: 'cms/posts/hello' }),
-          createRequest({ branch: 'cms/@assets/forked', fork: { owner: 'x', repo: 'y' } }),
+          createRequest({ branch: 'cms/=assets/forked', fork: { owner: 'x', repo: 'y' } }),
         ]),
       ).toEqual([own]);
     });
 
     test('leaves out the pull requests of another base branch', async () => {
       const { branchSelection } = await import('$lib/services/backends/branch-selection');
-      const own = createRequest({ branch: 'cms/@assets/aaaa1111' });
+      const own = createRequest({ branch: 'cms/=assets/aaaa1111' });
 
       expect(
-        getOwnAssetRequests([own, createRequest({ branch: 'cms/@staging/@assets/bbbb2222' })]),
+        getOwnAssetRequests([own, createRequest({ branch: 'cms/=staging/=assets/bbbb2222' })]),
       ).toEqual([own]);
 
       branchSelection.current = { branch: 'staging', overridden: true };
 
-      const staging = createRequest({ branch: 'cms/@staging/@assets/bbbb2222' });
+      const staging = createRequest({ branch: 'cms/=staging/=assets/bbbb2222' });
 
       expect(getOwnAssetRequests([own, staging])).toEqual([staging]);
       branchSelection.current = { branch: undefined, overridden: false };
@@ -624,26 +624,26 @@ describe('workflow/asset-requests', () => {
 
   describe('syncAssetRequests', () => {
     test('keeps the asset pull requests and drops the assets of the ones that have gone', () => {
-      assetRequests.current = [createRequest(), createRequest({ branch: 'cms/@assets/gone' })];
+      assetRequests.current = [createRequest(), createRequest({ branch: 'cms/=assets/gone' })];
 
       const open = [
         createRequest({ headSHA: 'head3' }),
         createRequest({ branch: 'cms/posts/hello' }),
-        createRequest({ branch: 'cms/@assets/forked', fork: { owner: 'x', repo: 'y' } }),
+        createRequest({ branch: 'cms/=assets/forked', fork: { owner: 'x', repo: 'y' } }),
       ];
 
       syncAssetRequests(open);
 
       expect(assetRequests.current).toEqual([open[0]]);
       expect(removeWorkflowAssets).toHaveBeenCalledTimes(1);
-      expect(removeWorkflowAssets).toHaveBeenCalledWith('cms/@assets/gone');
+      expect(removeWorkflowAssets).toHaveBeenCalledWith('cms/=assets/gone');
     });
   });
 
   describe('syncAssetRequests while a request is on its way', () => {
     test('keeps a pull request saved in this tab meanwhile, and its assets', () => {
-      const before = [createRequest({ branch: 'cms/@assets/old1' })];
-      const saved = createRequest({ branch: 'cms/@assets/new1' });
+      const before = [createRequest({ branch: 'cms/=assets/old1' })];
+      const saved = createRequest({ branch: 'cms/=assets/new1' });
 
       assetRequests.current = [...before, saved];
 
@@ -651,7 +651,7 @@ describe('workflow/asset-requests', () => {
 
       expect(assetRequests.current).toEqual([saved]);
       expect(removeWorkflowAssets).toHaveBeenCalledTimes(1);
-      expect(removeWorkflowAssets).toHaveBeenCalledWith('cms/@assets/old1');
+      expect(removeWorkflowAssets).toHaveBeenCalledWith('cms/=assets/old1');
     });
 
     test('keeps the version of a pull request saved again in this tab meanwhile', () => {
@@ -679,9 +679,9 @@ describe('workflow/asset-requests', () => {
     });
 
     test('reports only the pull requests that have changed', () => {
-      const same = createRequest({ branch: 'cms/@assets/same1111', headSHA: 'a' });
-      const changed = createRequest({ branch: 'cms/@assets/chng2222', headSHA: 'b' });
-      const added = createRequest({ branch: 'cms/@assets/addd3333', headSHA: 'c' });
+      const same = createRequest({ branch: 'cms/=assets/same1111', headSHA: 'a' });
+      const changed = createRequest({ branch: 'cms/=assets/chng2222', headSHA: 'b' });
+      const added = createRequest({ branch: 'cms/=assets/addd3333', headSHA: 'c' });
 
       assetRequests.current = [same, changed];
 
@@ -690,7 +690,7 @@ describe('workflow/asset-requests', () => {
         [same, changed],
       );
 
-      expect([...taken]).toEqual(['cms/@assets/chng2222', 'cms/@assets/addd3333']);
+      expect([...taken]).toEqual(['cms/=assets/chng2222', 'cms/=assets/addd3333']);
     });
   });
 

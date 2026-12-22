@@ -24,17 +24,44 @@ import { createRawState } from '$lib/services/utils/state.svelte';
 export const assetRequests = createRawState([]);
 
 /**
- * Pseudo collection name in the branch name of a pull request that holds only assets uploaded from
- * the Asset Library, e.g. `cms/@assets/3f2a9c1b`. A collection can’t be named like this in a branch
- * of its own, as the `@` is reserved for the CMS’s own branches.
+ * Character that starts a segment of a branch name reserved for the CMS, e.g. `cms/=assets/…`,
+ * which tells it from a collection name. Besides Git, the deployment services have to accept it:
+ * Cloudflare Workers Builds only allows letters, digits and `-_/.+=` in the name of a preview. Of
+ * these, `+` is a special character in the branch filters of GitHub Actions, and the others are
+ * common in collection names.
+ * @see https://github.com/sveltia/sveltia-cms/issues/1270
  */
-export const ASSET_BRANCH_COLLECTION = '@assets';
+export const RESERVED_MARK = '=';
+
+/**
+ * Character used in place of {@link RESERVED_MARK} up to Sveltia CMS 5.17.0. No branch is created
+ * with it anymore, but an open pull request keeps its branch, so it’s still recognized.
+ */
+export const LEGACY_RESERVED_MARK = '@';
+
+/**
+ * Every character a reserved segment can start with, the current one first.
+ */
+export const RESERVED_MARKS = [RESERVED_MARK, LEGACY_RESERVED_MARK];
+
+/**
+ * Pseudo collection name in the branch name of a pull request that holds only assets uploaded from
+ * the Asset Library, e.g. `cms/=assets/3f2a9c1b`. A collection can’t be named like this in a branch
+ * of its own, as the {@link RESERVED_MARK} is reserved for the CMS’s own branches.
+ */
+export const ASSET_BRANCH_COLLECTION = `${RESERVED_MARK}assets`;
+
+/**
+ * Source of the pattern matching the end of the branch name of an asset-only pull request, from the
+ * pseudo collection name on, with any of the {@link RESERVED_MARKS}.
+ */
+export const ASSET_BRANCH_PATTERN = `[${RESERVED_MARKS.join('')}]assets/[^/]+$`;
 
 /**
  * Pattern matching the branch of an asset-only pull request, whatever precedes the pseudo
  * collection name: the prefix, the fork of an Open Authoring contributor or the `root_dir` option.
  */
-const ASSET_BRANCH_REGEX = new RegExp(`(?:^|/)${ASSET_BRANCH_COLLECTION}/[^/]+$`);
+const ASSET_BRANCH_REGEX = new RegExp(`(?:^|/)${ASSET_BRANCH_PATTERN}`);
 
 /**
  * Check whether the given workflow branch is one of an asset-only pull request, which the Asset

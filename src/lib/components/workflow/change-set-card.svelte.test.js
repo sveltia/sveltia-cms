@@ -12,7 +12,7 @@ vi.mock('$lib/services/backends/branch-selection', async (importOriginal) => ({
 }));
 
 const request = /** @type {any} */ ({
-  branch: 'cms/@changes/spring-3f2a',
+  branch: 'cms/=changes/spring-3f2a9c',
   title: 'Spring',
   status: 'draft',
   files: [{ path: 'a.md' }, { path: 'b.md' }],
@@ -33,7 +33,7 @@ describe('ChangeSetCard', () => {
     await expect.element(page.getByText('Alex')).toBeVisible();
     await page.getByRole('button', { name: 'Open \u2068Spring\u2069' }).click();
 
-    expect(switchChangeSet).toHaveBeenCalledWith('spring-3f2a');
+    expect(switchChangeSet).toHaveBeenCalledWith('spring-3f2a9c');
   });
 
   test('leaves out an unknown author', async () => {

@@ -1951,7 +1951,7 @@ describe('assets/folders', () => {
       const pending = {
         path: 'static/new.png',
         folder: { internalPath: 'static' },
-        workflow: { branch: 'cms/@assets/aaaa1111' },
+        workflow: { branch: 'cms/=assets/aaaa1111' },
       };
 
       const attached = { ...pending, workflow: { branch: 'cms/posts/hello' } };

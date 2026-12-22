@@ -38,15 +38,15 @@ describe('change set names', () => {
       },
     });
 
-    expect(() => saveChangeSetName('cms/@changes/a', 'Name')).not.toThrow();
-    expect(getChangeSetName('cms/@changes/a')).toBe('a');
+    expect(() => saveChangeSetName('cms/=changes/a', 'Name')).not.toThrow();
+    expect(getChangeSetName('cms/=changes/a')).toBe('a');
   });
 });
 
 describe('commits made here', () => {
   test('are on record only when storage works', () => {
-    saveChangeSetCommit('cms/@changes/a');
-    expect(hasChangeSetCommit('cms/@changes/a')).toBe(true);
+    saveChangeSetCommit('cms/=changes/a');
+    expect(hasChangeSetCommit('cms/=changes/a')).toBe(true);
 
     vi.stubGlobal('localStorage', {
       /**
@@ -64,8 +64,8 @@ describe('commits made here', () => {
         throw new Error('Blocked');
       },
     });
-    expect(() => saveChangeSetCommit('cms/@changes/a')).not.toThrow();
-    expect(hasChangeSetCommit('cms/@changes/a')).toBe(false);
+    expect(() => saveChangeSetCommit('cms/=changes/a')).not.toThrow();
+    expect(hasChangeSetCommit('cms/=changes/a')).toBe(false);
     vi.unstubAllGlobals();
   });
 });
@@ -90,9 +90,9 @@ describe('the commit marker', () => {
   });
 
   test('is forgotten once the request is known', () => {
-    saveChangeSetCommit('cms/@changes/b');
-    clearChangeSetCommit('cms/@changes/b');
-    expect(hasChangeSetCommit('cms/@changes/b')).toBe(false);
+    saveChangeSetCommit('cms/=changes/b');
+    clearChangeSetCommit('cms/=changes/b');
+    expect(hasChangeSetCommit('cms/=changes/b')).toBe(false);
   });
 
   test('can be cleared when storage is blocked', () => {
@@ -106,6 +106,6 @@ describe('the commit marker', () => {
       },
     });
 
-    expect(() => clearChangeSetCommit('cms/@changes/b')).not.toThrow();
+    expect(() => clearChangeSetCommit('cms/=changes/b')).not.toThrow();
   });
 });

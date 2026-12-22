@@ -1257,7 +1257,7 @@ describe('getCommitBody()', () => {
 
 describe('isDeployingCommit() in a change set', () => {
   it('should deploy every commit, for the preview', () => {
-    changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+    changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
     expect(isDeployingCommit({ commitType: 'update', skipCI: true })).toBe(true);
     changeSet.current = undefined;
   });

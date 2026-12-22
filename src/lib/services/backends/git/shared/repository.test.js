@@ -532,22 +532,22 @@ describe('resolveBaseBranch', () => {
     });
 
   it('records the base branch, leaving the working branch as it is', async () => {
-    const info = /** @type {any} */ ({ branch: 'cms/@changes/a' });
+    const info = /** @type {any} */ ({ branch: 'cms/=changes/a' });
 
-    graphqlVars.branch = 'cms/@changes/a';
+    graphqlVars.branch = 'cms/=changes/a';
 
     expect(await resolve(info, 'main')).toBe('main');
-    expect(info).toEqual({ branch: 'cms/@changes/a', baseBranch: 'main' });
-    expect(graphqlVars.branch).toBe('cms/@changes/a');
+    expect(info).toEqual({ branch: 'cms/=changes/a', baseBranch: 'main' });
+    expect(graphqlVars.branch).toBe('cms/=changes/a');
 
     // It’s only looked up once
     expect(await resolve(info, 'other')).toBe('main');
   });
 
   it('doesn’t record the working branch as its own base', async () => {
-    const info = /** @type {any} */ ({ branch: 'cms/@changes/a' });
+    const info = /** @type {any} */ ({ branch: 'cms/=changes/a' });
 
-    expect(await resolve(info, 'cms/@changes/a')).toBe('cms/@changes/a');
+    expect(await resolve(info, 'cms/=changes/a')).toBe('cms/=changes/a');
     expect(info.baseBranch).toBeUndefined();
     expect(await resolve(info, 'main')).toBe('main');
     expect(info.baseBranch).toBe('main');

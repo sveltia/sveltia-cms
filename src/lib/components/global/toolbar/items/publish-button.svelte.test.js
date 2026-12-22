@@ -38,7 +38,7 @@ describe('PublishButton', () => {
   });
 
   test('shows nothing in a change set', async () => {
-    changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+    changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
 
     try {
       expect((await render(PublishButton, {})).container.querySelector('button')).toBeNull();

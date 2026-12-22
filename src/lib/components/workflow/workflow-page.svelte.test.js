@@ -924,7 +924,7 @@ describe('WorkflowPage', () => {
     const openRequest = (status) => {
       assetRequests.current = /** @type {any} */ ([
         {
-          branch: 'cms/@assets/aaaa1111',
+          branch: 'cms/=assets/aaaa1111',
           status,
           headSHA: 'head1',
           files: [{ path: 'static/a.png' }],
@@ -932,7 +932,7 @@ describe('WorkflowPage', () => {
         },
       ]);
       allAssets.current = /** @type {any} */ ([
-        { name: 'a.png', workflow: { branch: 'cms/@assets/aaaa1111' } },
+        { name: 'a.png', workflow: { branch: 'cms/=assets/aaaa1111' } },
       ]);
     };
 
@@ -958,7 +958,7 @@ describe('WorkflowPage', () => {
 
       await vi.waitFor(() =>
         expect(moveAssetRequest).toHaveBeenCalledWith(
-          expect.objectContaining({ branch: 'cms/@assets/aaaa1111' }),
+          expect.objectContaining({ branch: 'cms/=assets/aaaa1111' }),
           'pending_review',
         ),
       );
@@ -1049,7 +1049,7 @@ describe('WorkflowPage', () => {
     test('lists the open change sets', async () => {
       changeSetRequests.current = [
         /** @type {any} */ ({
-          branch: 'cms/@changes/spring',
+          branch: 'cms/=changes/spring',
           title: 'Spring',
           status: 'draft',
           files: [],
@@ -1064,7 +1064,7 @@ describe('WorkflowPage', () => {
     });
 
     test('shows the review of the change set being worked on', async () => {
-      changeSet.current = { id: 'spring', branch: 'cms/@changes/spring' };
+      changeSet.current = { id: 'spring', branch: 'cms/=changes/spring' };
       await renderWithChangeSets();
 
       await expect.element(page.getByText('No changes yet', { exact: false })).toBeVisible();

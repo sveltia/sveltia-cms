@@ -394,13 +394,13 @@ describe('backends/branch-selection', () => {
 
     it('should count a change set as an overridden branch', () => {
       branchSelection.current = { branch: 'main', overridden: false };
-      changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+      changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
       expect(isBranchOverridden()).toBe(true);
     });
 
     it('should get the base branch', () => {
       expect(getBaseBranch({ branch: 'main' })).toBe('main');
-      expect(getBaseBranch({ branch: 'cms/@changes/a', baseBranch: 'main' })).toBe('main');
+      expect(getBaseBranch({ branch: 'cms/=changes/a', baseBranch: 'main' })).toBe('main');
     });
 
     it('should build the URL to open and to leave a change set', () => {

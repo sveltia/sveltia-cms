@@ -1586,7 +1586,7 @@ describe('GitHub Editorial Workflow service', () => {
     test('opens a pull request for the branch', async () => {
       vi.mocked(fetchAPI).mockResolvedValue({ number: 1, iid: 1, labels: [], head: {} });
 
-      await githubWorkflow.openRequest({ branch: 'cms/@changes/a', title: 'A' }).catch(() => {});
+      await githubWorkflow.openRequest({ branch: 'cms/=changes/a', title: 'A' }).catch(() => {});
 
       expect(fetchAPI).toHaveBeenCalledWith(
         expect.stringMatching(/pulls$|merge_requests$/),

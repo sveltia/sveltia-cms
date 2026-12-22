@@ -7,7 +7,7 @@ import { initTestConfig } from '$lib/test/config';
 
 import AssetRequestCard from './asset-request-card.svelte';
 
-const BRANCH = 'cms/@assets/aaaa1111';
+const BRANCH = 'cms/=assets/aaaa1111';
 
 /**
  * Create a pull request.
@@ -30,7 +30,7 @@ describe('AssetRequestCard', () => {
     allAssets.current = /** @type {any[]} */ ([
       { name: 'a.png', workflow: { branch: BRANCH } },
       { name: 'b.png', workflow: { branch: BRANCH } },
-      { name: 'c.png', workflow: { branch: 'cms/@assets/other' } },
+      { name: 'c.png', workflow: { branch: 'cms/=assets/other' } },
     ]);
   });
 

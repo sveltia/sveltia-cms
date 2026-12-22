@@ -200,7 +200,7 @@ describe('saveAssetMetadata() under review', () => {
     vi.mocked(isAssetReviewRequired).mockReturnValue(true);
     setFile('');
     assetRequests.current = /** @type {any[]} */ ([
-      { branch: 'cms/@assets/aaaa1111', files: [{ path: 'static/a.jpg', deleted: true }] },
+      { branch: 'cms/=assets/aaaa1111', files: [{ path: 'static/a.jpg', deleted: true }] },
     ]);
 
     await expect(

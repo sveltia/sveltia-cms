@@ -17,7 +17,7 @@ export const BRANCH_PARAM = 'branch';
  */
 
 /**
- * Name of the URL parameter that opens a change set, e.g. `/admin/?changes=spring-launch-3f2a`.
+ * Name of the URL parameter that opens a change set, e.g. `/admin/?changes=spring-launch-3f2a9c`.
  */
 export const CHANGES_PARAM = 'changes';
 

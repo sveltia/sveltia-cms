@@ -128,9 +128,9 @@ describe('fetchRepositoryFileText()', () => {
   });
 
   test('reads the file from the base branch while working on a change set', async () => {
-    const args = createArgs({ branch: 'cms/@changes/a' });
+    const args = createArgs({ branch: 'cms/=changes/a' });
 
-    changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+    changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
     args.repository.baseBranch = 'main';
     await fetchRepositoryFileText(args);
     expect(args.fetchText).toHaveBeenLastCalledWith('main');
@@ -148,7 +148,7 @@ describe('fetchRepositoryFileText()', () => {
     });
     await fetchRepositoryFileText(args);
     expect(args.fetchText).toHaveBeenLastCalledWith('develop');
-    expect(args.repository.branch).toBe('cms/@changes/a');
+    expect(args.repository.branch).toBe('cms/=changes/a');
     changeSet.current = undefined;
   });
 

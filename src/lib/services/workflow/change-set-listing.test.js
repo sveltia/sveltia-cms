@@ -12,10 +12,10 @@ vi.mock('$lib/services/workflow/branch', () => ({
   /**
    * @param branch
    */
-  getChangeSetId: vi.fn((/** @type {string} */ name) => name.split('cms/@changes/')[1]),
+  getChangeSetId: vi.fn((/** @type {string} */ name) => name.split('cms/=changes/')[1]),
 }));
 
-const set = /** @type {any} */ ({ branch: 'cms/@changes/a', headSHA: '1', files: [] });
+const set = /** @type {any} */ ({ branch: 'cms/=changes/a', headSHA: '1', files: [] });
 const other = /** @type {any} */ ({ branch: 'cms/posts/hello' });
 
 afterEach(() => {

@@ -71,7 +71,7 @@ vi.mock('$lib/services/workflow/stages', async () => ({
 }));
 
 const request = /** @type {any} */ ({
-  branch: 'cms/@assets/aaaa1111',
+  branch: 'cms/=assets/aaaa1111',
   status: 'draft',
   files: [],
 });

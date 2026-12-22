@@ -940,7 +940,7 @@ describe('assets/data/create', () => {
         const { saveAssetRequest } = await import('$lib/services/workflow/operations');
 
         assetRequests.current = /** @type {any[]} */ ([
-          { branch: 'cms/@assets/bbbb2222', files: [{ path: 'images/new.jpg', deleted: true }] },
+          { branch: 'cms/=assets/bbbb2222', files: [{ path: 'images/new.jpg', deleted: true }] },
         ]);
 
         await expect(

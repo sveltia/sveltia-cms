@@ -107,11 +107,11 @@ describe('InfoPanel', () => {
   test('shows that an asset is waiting for review', async () => {
     const asset = createMockAsset({
       name: 'logo.png',
-      asset: { workflow: { branch: 'cms/@assets/aaaa1111' } },
+      asset: { workflow: { branch: 'cms/=assets/aaaa1111' } },
     });
 
     assetRequests.current = /** @type {any} */ ([
-      { branch: 'cms/@assets/aaaa1111', status: 'draft', files: [] },
+      { branch: 'cms/=assets/aaaa1111', status: 'draft', files: [] },
     ]);
 
     await render(InfoPanel, { asset });

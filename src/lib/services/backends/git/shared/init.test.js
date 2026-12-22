@@ -148,8 +148,12 @@ describe('initGitBackend', () => {
     });
   });
 
-  it('should work on the branch of a change set, whose pull request goes to the branch', () => {
-    vi.stubGlobal('location', { search: '?changes=spring-3f2a' });
+  it.each([
+    ['spring-3f2a9c', 'cms/=changes/spring-3f2a9c'],
+    // Created by Sveltia CMS 5.17.0
+    ['spring-3f2a', 'cms/@changes/spring-3f2a'],
+  ])('should work on the branch of the change set “%s”', (id, branch) => {
+    vi.stubGlobal('location', { search: `?changes=${id}` });
     // @ts-ignore Partial configuration
     cmsConfig.current = { publish_mode: { type: 'editorial_workflow', change_sets: true } };
 
@@ -172,10 +176,11 @@ describe('initGitBackend', () => {
       queryVars: { owner: 'owner', repo: 'repo', branch: 'main' },
     });
 
-    expect(repository.branch).toBe('cms/@changes/spring-3f2a');
+    expect(repository.branch).toBe(branch);
+    // The pull request goes to the configured branch
     expect(repository.baseBranch).toBe('main');
-    expect(graphqlVars.branch).toBe('cms/@changes/spring-3f2a');
-    expect(changeSet.current).toEqual({ id: 'spring-3f2a', branch: 'cms/@changes/spring-3f2a' });
+    expect(graphqlVars.branch).toBe(branch);
+    expect(changeSet.current).toEqual({ id, branch });
 
     vi.unstubAllGlobals();
     cmsConfig.current = undefined;

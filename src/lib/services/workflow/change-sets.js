@@ -79,7 +79,8 @@ const MAX_NAME_LENGTH = 200;
 
 /**
  * Get the ID of a new change set with the given name: its letters and digits, followed by a random
- * suffix to tell sets of the same name apart.
+ * suffix to tell sets of the same name apart. The suffix has six digits, as one of four stands for
+ * a set created by an earlier version, see `getChangeSetBranchName()`.
  * @param {string} name Name.
  * @returns {string} ID.
  */
@@ -96,7 +97,7 @@ export const createChangeSetId = (name) => {
     '',
   );
 
-  return `${trimmed || 'changes'}-${generateUUID().slice(0, 4)}`;
+  return `${trimmed || 'changes'}-${generateUUID().slice(0, 6)}`;
 };
 
 /**

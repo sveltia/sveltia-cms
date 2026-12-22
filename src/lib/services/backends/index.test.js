@@ -201,7 +201,7 @@ describe('Backend Services Index', () => {
 
     test('should forget the branch of the previous backend', async () => {
       branchSelection.current = { branch: 'staging', overridden: true };
-      changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+      changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
       await selectBackend('test-repo');
 
       expect(changeSet.current).toBeUndefined();

@@ -49,7 +49,7 @@ vi.mock('$lib/services/workflow/change-sets', async (importOriginal) => ({
   recoverChangeSetRequest: vi.fn(async () => {}),
 }));
 
-const BRANCH = 'cms/@changes/spring';
+const BRANCH = 'cms/=changes/spring';
 
 /**
  * Render the review of a change set holding the given files.

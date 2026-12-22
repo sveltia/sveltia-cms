@@ -1387,7 +1387,7 @@ describe('GitLab Editorial Workflow service', () => {
     test('opens a pull request for the branch', async () => {
       vi.mocked(fetchAPI).mockResolvedValue({ number: 1, iid: 1, labels: [], head: {} });
 
-      await gitlabWorkflow.openRequest({ branch: 'cms/@changes/a', title: 'A' }).catch(() => {});
+      await gitlabWorkflow.openRequest({ branch: 'cms/=changes/a', title: 'A' }).catch(() => {});
 
       expect(fetchAPI).toHaveBeenCalledWith(
         expect.stringMatching(/pulls$|merge_requests$/),
@@ -1397,7 +1397,7 @@ describe('GitLab Editorial Workflow service', () => {
 
     test('creates the branch from the base branch', async () => {
       vi.mocked(fetchAPI).mockResolvedValue({});
-      await gitlabWorkflow.createBranch('cms/@changes/a');
+      await gitlabWorkflow.createBranch('cms/=changes/a');
 
       expect(fetchAPI).toHaveBeenCalledWith(
         expect.stringMatching(/branches$/),

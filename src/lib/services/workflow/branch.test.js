@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { branchSelection } from '$lib/services/backends/branch-selection';
 import { cmsConfig } from '$lib/services/config';
+import { ASSET_BRANCH_COLLECTION } from '$lib/services/workflow/asset-branch';
 import {
   getBranchListPrefix,
   getBranchName,
@@ -132,7 +133,7 @@ describe('workflow/branch', () => {
 
     test('names the base branch in the branch name', () => {
       expect(getBranchName({ collectionName: 'posts', slug: 'hello-world' })).toBe(
-        'cms/@staging/posts/hello-world',
+        'cms/=staging/posts/hello-world',
       );
     });
 
@@ -140,7 +141,7 @@ describe('workflow/branch', () => {
       setRootDir('apps/site');
 
       expect(getBranchName({ collectionName: 'posts', slug: 'hello-world' })).toBe(
-        'cms/apps/site/@staging/posts/hello-world',
+        'cms/apps/site/=staging/posts/hello-world',
       );
     });
 
@@ -148,13 +149,13 @@ describe('workflow/branch', () => {
       branchSelection.current = { branch: 'release/2.0', overridden: true };
 
       expect(getBranchName({ collectionName: 'posts', slug: 'a' })).toBe(
-        'cms/@release%2F2.0/posts/a',
+        'cms/=release%2F2.0/posts/a',
       );
-      expect(getBranchListPrefix()).toBe('cms/@release%2F2.0/');
+      expect(getBranchListPrefix()).toBe('cms/=release%2F2.0/');
     });
 
     test('parses the branch name', () => {
-      expect(parseBranchName('cms/@staging/posts/hello-world')).toEqual({
+      expect(parseBranchName('cms/=staging/posts/hello-world')).toEqual({
         collectionName: 'posts',
         slug: 'hello-world',
       });
@@ -165,26 +166,26 @@ describe('workflow/branch', () => {
     });
 
     test('parses the branch of an asset pull request of this base branch only', () => {
-      expect(parseBranchName('cms/@staging/@assets/3f2a9c1b')).toEqual({
-        collectionName: '@assets',
+      expect(parseBranchName('cms/=staging/=assets/3f2a9c1b')).toEqual({
+        collectionName: '=assets',
         slug: '3f2a9c1b',
       });
-      expect(parseBranchName('cms/@assets/3f2a9c1b')).toBeUndefined();
+      expect(parseBranchName('cms/=assets/3f2a9c1b')).toBeUndefined();
     });
   });
 
   describe('with the configured branch', () => {
     test('parses the branch of an asset pull request, not that of another base branch', () => {
-      expect(parseBranchName('cms/@assets/3f2a9c1b')).toEqual({
-        collectionName: '@assets',
+      expect(parseBranchName('cms/=assets/3f2a9c1b')).toEqual({
+        collectionName: '=assets',
         slug: '3f2a9c1b',
       });
-      expect(parseBranchName('cms/@staging/@assets/3f2a9c1b')).toBeUndefined();
-      expect(parseBranchName('cms/@assets/posts/hello')).toBeUndefined();
+      expect(parseBranchName('cms/=staging/=assets/3f2a9c1b')).toBeUndefined();
+      expect(parseBranchName('cms/=assets/posts/hello')).toBeUndefined();
     });
 
     test('ignores a branch named for another base branch', () => {
-      expect(parseBranchName('cms/@staging/posts/hello-world')).toBeUndefined();
+      expect(parseBranchName('cms/=staging/posts/hello-world')).toBeUndefined();
     });
 
     test('doesn’t change the branch name', () => {
@@ -494,13 +495,87 @@ describe('workflow/branch', () => {
   });
 
   test('names the branch of a change set and reads its ID back', () => {
-    expect(getChangeSetBranchName('spring-3f2a')).toBe('cms/@changes/spring-3f2a');
-    expect(getChangeSetId('cms/@changes/spring-3f2a')).toBe('spring-3f2a');
+    expect(getChangeSetBranchName('spring-3f2a9c')).toBe('cms/=changes/spring-3f2a9c');
+    expect(getChangeSetId('cms/=changes/spring-3f2a9c')).toBe('spring-3f2a9c');
   });
 
   test('does not take other branches for a change set', () => {
     expect(getChangeSetId('cms/posts/hello')).toBeUndefined();
-    expect(getChangeSetId('cms/@changes/')).toBeUndefined();
-    expect(getChangeSetId('cms/@changes/a/b')).toBeUndefined();
+    expect(getChangeSetId('cms/=changes/')).toBeUndefined();
+    expect(getChangeSetId('cms/=changes/a/b')).toBeUndefined();
+  });
+
+  // Cloudflare Workers Builds refuses to create a preview for a branch with any other character
+  // https://github.com/sveltia/sveltia-cms/issues/1270
+  test('only uses characters deployment services accept', () => {
+    branchSelection.current = { branch: 'staging', overridden: true };
+
+    [
+      getBranchName({ collectionName: ASSET_BRANCH_COLLECTION, slug: '3f2a9c1b' }),
+      getBranchName({ collectionName: 'posts', slug: 'hello-world' }),
+      getChangeSetBranchName('spring-3f2a9c'),
+    ].forEach((branch) => {
+      expect(branch).toMatch(/^[a-z0-9][a-z0-9\-_/.+=]*[a-z0-9]$/i);
+    });
+  });
+
+  describe('with a branch created by an earlier version', () => {
+    test('parses the branch of an asset pull request', () => {
+      expect(parseBranchName('cms/@assets/3f2a9c1b')).toEqual({
+        collectionName: ASSET_BRANCH_COLLECTION,
+        slug: '3f2a9c1b',
+      });
+      expect(parseBranchName('cms/@assets/posts/hello')).toBeUndefined();
+    });
+
+    test('ignores a branch named for another base branch', () => {
+      expect(parseBranchName('cms/@staging/posts/hello-world')).toBeUndefined();
+      expect(parseBranchName('cms/@staging/@assets/3f2a9c1b')).toBeUndefined();
+    });
+
+    test('parses a branch named for the selected base branch', () => {
+      branchSelection.current = { branch: 'staging', overridden: true };
+
+      expect(parseBranchName('cms/@staging/posts/hello-world')).toEqual({
+        collectionName: 'posts',
+        slug: 'hello-world',
+      });
+      expect(parseBranchName('cms/@staging/@assets/3f2a9c1b')).toEqual({
+        collectionName: ASSET_BRANCH_COLLECTION,
+        slug: '3f2a9c1b',
+      });
+      expect(parseBranchName('cms/@production/posts/hello-world')).toBeUndefined();
+    });
+
+    test('parses a branch named for the selected base branch and the root directory', () => {
+      branchSelection.current = { branch: 'staging', overridden: true };
+      setRootDir('apps/site');
+
+      expect(parseBranchName('cms/apps/site/@staging/posts/hello')).toEqual({
+        collectionName: 'posts',
+        slug: 'hello',
+      });
+    });
+
+    test.each(['cms/@changes/spring-3f2a', 'cms/@staging/@changes/spring-3f2a'])(
+      'keeps the change set in “%s” on its branch',
+      (branch) => {
+        branchSelection.current = { branch: 'staging', overridden: branch.includes('@staging') };
+
+        const id = /** @type {string} */ (getChangeSetId(branch));
+
+        expect(id).toBe('spring-3f2a');
+        expect(getChangeSetBranchName(id)).toBe(branch);
+      },
+    );
+
+    test('does not take other branches for a change set', () => {
+      expect(getChangeSetId('cms/@changes/')).toBeUndefined();
+      expect(getChangeSetId('cms/@changes/a/b-3f2a')).toBeUndefined();
+      expect(getChangeSetId('cms/@staging/@changes/a-3f2a')).toBeUndefined();
+      // The ID wouldn’t lead back to these branches
+      expect(getChangeSetId('cms/=changes/a-3f2a')).toBeUndefined();
+      expect(getChangeSetId('cms/@changes/a-3f2a9c')).toBeUndefined();
+    });
   });
 });

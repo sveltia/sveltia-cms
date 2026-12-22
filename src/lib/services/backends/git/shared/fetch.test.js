@@ -569,11 +569,11 @@ describe('git/shared/fetch', () => {
     });
 
     it('looks up the default branch a change set goes to', async () => {
-      changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+      changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
 
-      const repository = /** @type {any} */ ({ ...mockRepository, branch: 'cms/@changes/a' });
+      const repository = /** @type {any} */ ({ ...mockRepository, branch: 'cms/=changes/a' });
 
-      graphqlVars.branch = 'cms/@changes/a';
+      graphqlVars.branch = 'cms/=changes/a';
       // Like the real one, record the branch found as the one being worked on
       mockFetchDefaultBranchName.mockImplementationOnce(async () => {
         repository.branch = 'main';
@@ -592,8 +592,8 @@ describe('git/shared/fetch', () => {
       changeSet.current = undefined;
 
       expect(repository.baseBranch).toBe('main');
-      expect(repository.branch).toBe('cms/@changes/a');
-      expect(graphqlVars.branch).toBe('cms/@changes/a');
+      expect(repository.branch).toBe('cms/=changes/a');
+      expect(graphqlVars.branch).toBe('cms/=changes/a');
     });
 
     describe('incremental parse on a later fetch', () => {

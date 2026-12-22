@@ -3263,7 +3263,7 @@
  * the `editorial_workflow` and `preview` publish modes.
  * @property {boolean} [direct_asset_changes] Whether to let the Asset Library commit uploads
  * straight to the configured branch, bypassing the review. Otherwise a batch of uploaded files is
- * saved to a pull request of its own, `cms/@assets/*`, which is published or discarded from the
+ * saved to a pull request of its own, `cms/=assets/*`, which is published or discarded from the
  * asset details. The site-level option applies to the global media
  * folder, and a collection-level one to the media folder of the collection. Default: `false`. It
  * only applies to the `editorial_workflow` and `preview` publish modes.

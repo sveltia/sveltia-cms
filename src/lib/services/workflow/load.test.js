@@ -127,8 +127,8 @@ describe('workflow/load', () => {
   });
 
   test('leaves out the assets of an asset pull request opened from a fork', async () => {
-    const own = { branch: 'cms/@assets/aaaa1111' };
-    const forked = { branch: 'cms/owner/repo/@assets/bbbb2222', fork: { owner: 'o', repo: 'r' } };
+    const own = { branch: 'cms/=assets/aaaa1111' };
+    const forked = { branch: 'cms/owner/repo/=assets/bbbb2222', fork: { owner: 'o', repo: 'r' } };
     const ownAsset = { path: 'a.png', workflow: { branch: own.branch } };
     const forkedAsset = { path: 'b.png', workflow: { branch: forked.branch } };
     const plainAsset = { path: 'c.png' };
@@ -166,7 +166,7 @@ describe('workflow/load', () => {
   });
 
   test('keeps the pull requests of the assets uploaded from the Asset Library', async () => {
-    const request = { branch: 'cms/@assets/aaaa1111', files: [] };
+    const request = { branch: 'cms/=assets/aaaa1111', files: [] };
 
     fetchPullRequests.mockResolvedValue([request]);
     vi.mocked(convertPullRequests).mockResolvedValue(
@@ -468,7 +468,7 @@ describe('workflow/load', () => {
     });
 
     test('takes the asset pull requests as they come', async () => {
-      const request = { branch: 'cms/@assets/aaaa1111', files: [] };
+      const request = { branch: 'cms/=assets/aaaa1111', files: [] };
       const asset = { path: 'a.png', workflow: { branch: request.branch } };
 
       assetRequests.current = [];
@@ -482,7 +482,7 @@ describe('workflow/load', () => {
     });
 
     test('fetches the published asset before dropping an asset pull request that has gone', async () => {
-      assetRequests.current = /** @type {any} */ ([{ branch: 'cms/@assets/aaaa1111', files: [] }]);
+      assetRequests.current = /** @type {any} */ ([{ branch: 'cms/=assets/aaaa1111', files: [] }]);
       fetchPullRequests.mockResolvedValue([]);
       vi.mocked(convertPullRequests).mockResolvedValue({ entries: [], assets: [] });
 
@@ -490,7 +490,7 @@ describe('workflow/load', () => {
 
       expect(checkForRemoteChanges).toHaveBeenCalled();
       expect(assetRequests.current).toEqual([]);
-      expect(removeWorkflowAssets).toHaveBeenCalledWith('cms/@assets/aaaa1111');
+      expect(removeWorkflowAssets).toHaveBeenCalledWith('cms/=assets/aaaa1111');
     });
 
     test('fetches the published version before dropping a pull request that has gone', async () => {
@@ -882,7 +882,7 @@ describe('workflow/load', () => {
   });
 
   describe('change sets', () => {
-    const set = { branch: 'cms/@changes/a', headSHA: '1', status: 'draft', title: 'A', files: [] };
+    const set = { branch: 'cms/=changes/a', headSHA: '1', status: 'draft', title: 'A', files: [] };
     const other = { branch: 'cms/posts/hello' };
 
     beforeEach(() => {

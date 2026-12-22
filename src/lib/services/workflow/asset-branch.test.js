@@ -19,6 +19,8 @@ describe('workflow/asset-branch', () => {
     `cms/${ASSET_BRANCH_COLLECTION}/3f2a9c1b`,
     `cms/apps/blog/${ASSET_BRANCH_COLLECTION}/3f2a9c1b`,
     `cms/mona/site/${ASSET_BRANCH_COLLECTION}/3f2a9c1b`,
+    // Created by an earlier version
+    'cms/@assets/3f2a9c1b',
   ])('recognizes “%s” as the branch of an asset pull request', (branch) => {
     expect(isAssetRequestBranch(branch)).toBe(true);
   });
@@ -27,15 +29,16 @@ describe('workflow/asset-branch', () => {
     undefined,
     '',
     'cms/posts/hello',
-    'cms/posts/@assets/nested/x',
+    'cms/posts/=assets/nested/x',
+    'cms/posts/not=assets/x',
     'cms/posts/not@assets/x',
-    'cms/@assets/',
+    'cms/=assets/',
   ])('does not take “%s” for one', (branch) => {
     expect(isAssetRequestBranch(branch)).toBe(false);
   });
 
   test('tells whether an asset is waiting for review', () => {
-    expect(isAwaitingReview({ workflow: { branch: 'cms/@assets/aaaa1111' } })).toBe(true);
+    expect(isAwaitingReview({ workflow: { branch: 'cms/=assets/aaaa1111' } })).toBe(true);
     expect(isAwaitingReview({ workflow: { branch: 'cms/posts/hello' } })).toBe(false);
     expect(isAwaitingReview({})).toBe(false);
     expect(isAwaitingReview(undefined)).toBe(false);
@@ -43,17 +46,17 @@ describe('workflow/asset-branch', () => {
 
   describe('pending changes', () => {
     const upload = /** @type {any} */ ({
-      branch: 'cms/@assets/aaaa1111',
+      branch: 'cms/=assets/aaaa1111',
       files: [{ path: 'static/new.png' }, { path: '.sveltia/media/static/new.png.json' }],
     });
 
     const deletion = /** @type {any} */ ({
-      branch: 'cms/@assets/bbbb2222',
+      branch: 'cms/=assets/bbbb2222',
       files: [{ path: 'static/old.png', deleted: true }],
     });
 
     const edit = /** @type {any} */ ({
-      branch: 'cms/@assets/cccc3333',
+      branch: 'cms/=assets/cccc3333',
       files: [{ path: '.sveltia/media/static/kept.png.json' }],
     });
 
@@ -78,7 +81,7 @@ describe('workflow/asset-branch', () => {
       expect(getAssetReview({ path: 'static/other.png' })).toBeUndefined();
       // An upload whose pull request isn’t known
       expect(
-        getAssetReview({ path: 'a.png', workflow: { branch: 'cms/@assets/zzzz' } }),
+        getAssetReview({ path: 'a.png', workflow: { branch: 'cms/=assets/zzzz' } }),
       ).toBeUndefined();
       expect(hasPendingChange({ path: 'static/old.png' })).toBe(true);
       expect(hasPendingChange({ path: 'static/other.png' })).toBe(false);
@@ -103,14 +106,14 @@ describe('workflow/asset-branch', () => {
 
     test('tells whether a deletion or a metadata edit is waiting', () => {
       assetRequests.current = /** @type {any[]} */ ([
-        { branch: 'cms/@assets/aaaa1111', files: [{ path: 'static/a.png', deleted: true }] },
-        { branch: 'cms/@assets/bbbb2222', files: [{ path: '.sveltia/media/static/b.png.json' }] },
+        { branch: 'cms/=assets/aaaa1111', files: [{ path: 'static/a.png', deleted: true }] },
+        { branch: 'cms/=assets/bbbb2222', files: [{ path: '.sveltia/media/static/b.png.json' }] },
       ]);
 
       expect(hasPendingEdit({ path: 'static/a.png' })).toBe(true);
       expect(hasPendingEdit({ path: 'static/b.png' })).toBe(true);
       expect(hasPendingEdit({ path: 'static/c.png' })).toBe(false);
-      expect(hasPendingEdit({ path: 'x', workflow: { branch: 'cms/@assets/aaaa1111' } })).toBe(
+      expect(hasPendingEdit({ path: 'x', workflow: { branch: 'cms/=assets/aaaa1111' } })).toBe(
         false,
       );
       assetRequests.current = [];
