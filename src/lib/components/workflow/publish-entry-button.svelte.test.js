@@ -161,6 +161,22 @@ describe('PublishEntryButton', () => {
       expect(publishReviewedEntry).not.toHaveBeenCalled();
     });
 
+    test('can’t publish over unsaved changes, such as a restored revision', async () => {
+      const entry = createEntry('pending_publish');
+      const props = $state({ entry, modified: false });
+
+      await renderWithDraft(PublishEntryButton, { draft: createEntryDraft(entry), props });
+      await page.getByRole('button', { name: 'Publish Entry' }).click();
+
+      const publish = page
+        .getByRole('alertdialog', { name: 'Publish Entry' })
+        .getByRole('button', { name: 'Publish', exact: true });
+
+      await expect.element(publish).toBeEnabled();
+      props.modified = true;
+      await expect.element(publish).toBeDisabled();
+    });
+
     test('has nothing to compare a new entry with', async () => {
       const entry = createEntry('pending_publish');
 

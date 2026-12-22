@@ -43,6 +43,7 @@ import {
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 /**
+ * @import { WorkflowRef } from '$lib/types/private';
  * @import { CommitOptions, CommitResults, FileChange, FileCommit } from '$lib/types/private';
  * @import { RepositoryPath } from '$lib/types/private';
  * @import { EncodedFileAddition } from '$lib/services/backends/git/shared/commit-split';
@@ -755,12 +756,14 @@ const fetchAvatarURL = async (email) => {
 /**
  * Fetch commit history for the given file paths.
  * @param {string[]} paths File paths to fetch commit history for.
+ * @param {WorkflowRef} [workflowRef] Commit of a workflow branch to start from, rather than the
+ * configured branch.
  * @returns {Promise<FileCommit[]>} Deduplicated and sorted list of commits.
  * @see https://docs.gitlab.com/api/commits/#list-repository-commits
  */
-export const fetchFileCommits = async (paths) => {
-  const { branch } = repository;
-  const projectId = getProjectId();
+export const fetchFileCommits = async (paths, workflowRef) => {
+  const branch = workflowRef?.sha ?? repository.branch;
+  const projectId = getProjectId(workflowRef && getBranchRepository(workflowRef.branch));
 
   /** @type {FileCommit[]} */
   const commitList = await fetchPerPathCommits(

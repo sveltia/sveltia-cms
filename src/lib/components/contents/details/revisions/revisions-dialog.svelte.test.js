@@ -137,6 +137,27 @@ const renderDialog = async ({
  */
 const getDialog = () => page.getByRole('dialog', { name: 'Revisions of “\u2068Third\u2069”' });
 
+/**
+ * Render the dialog, opened to compare a draft saved twice with the published version.
+ * @returns {ReturnType<typeof renderDialog>} Result of {@link renderDialog}.
+ */
+const renderSavedTwice = () => {
+  const draftCommits = ['d2', 'd1'].map((sha) => ({
+    ...commits[0],
+    sha,
+    unpublished: true,
+    branch: 'cms/posts/hello',
+  }));
+
+  mockRevisions({
+    ...getDefaultRevisions(),
+    d1: getDefaultRevisions().c1,
+    d2: getDefaultRevisions().c2,
+  });
+
+  return renderDialog({ showDraft: true, commitList: [...draftCommits, ...commits] });
+};
+
 describe('RevisionsDialog', () => {
   beforeAll(async () => {
     await initTestConfig({
@@ -647,6 +668,57 @@ describe('RevisionsDialog', () => {
     // Compared with any saved revision, as the newer side
     await dialog.getByRole('switch', { name: 'Compare any two revisions' }).click();
     await expect.element(dialog).toMatchTextContent(/To.*Unsaved changes/);
+  });
+
+  test('compares the latest save of a draft with the published version', async () => {
+    await renderSavedTwice();
+
+    const dialog = getDialog();
+
+    await expect
+      .element(dialog.getByRole('switch', { name: 'Compare any two revisions' }))
+      .toBeChecked();
+    await expect.element(dialog).toMatchTextContent(/From.*To.*Unpublished/);
+  });
+
+  test('keeps comparing any two revisions once chosen, on the next opening', async () => {
+    const { props } = await renderSavedTwice();
+    const compareTwo = getDialog().getByRole('switch', { name: 'Compare any two revisions' });
+
+    await expect.element(compareTwo).toBeChecked();
+    // Turned off and on again by the user
+    await compareTwo.click();
+    await compareTwo.click();
+    props.open = false;
+    await expect.element(getDialog()).not.toBeInTheDocument();
+    props.showDraft = false;
+    props.open = true;
+    await expect.element(compareTwo).toBeChecked();
+  });
+
+  test('keeps the user’s choice after an opening that needed comparing two', async () => {
+    const { props } = await renderSavedTwice();
+    const compareTwo = getDialog().getByRole('switch', { name: 'Compare any two revisions' });
+
+    /**
+     * Open the dialog again.
+     * @param {boolean} showDraft Whether to show the saved draft first.
+     */
+    const reopen = async (showDraft) => {
+      props.open = false;
+      await expect.element(getDialog()).not.toBeInTheDocument();
+      props.showDraft = showDraft;
+      props.open = true;
+    };
+
+    // Chosen on an opening that doesn’t need it
+    await reopen(false);
+    await expect.element(compareTwo).not.toBeChecked();
+    await compareTwo.click();
+    await reopen(true);
+    await expect.element(compareTwo).toBeChecked();
+    await reopen(false);
+    await expect.element(compareTwo).toBeChecked();
   });
 
   test('compares the saved draft of an unpublished entry with the published version', async () => {

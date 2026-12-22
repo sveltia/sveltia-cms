@@ -1733,10 +1733,29 @@ export class MockGitHub extends MockGitRepository {
         repository[alias] = this.refs.has(branch)
           ? {
               target: {
-                history: { nodes: this.getHistory(branch, JSON.parse(path), Number(first)) },
+                history: {
+                  nodes: this.getHistory(this.getHead(branch).oid, JSON.parse(path), Number(first)),
+                },
               },
             }
           : null;
+      });
+
+    // The same from a given commit back, as for the commits of a workflow branch
+    query
+      .matchAll(
+        new RegExp(
+          `(\\w+_\\d+):\\s*object\\(oid:\\s*${STRING}\\)[^]*?` +
+            `history\\(first:\\s*(\\d+),\\s*path:\\s*${STRING}\\)`,
+          'g',
+        ),
+      )
+      .forEach(([, alias, oid, first, path]) => {
+        repository[alias] = {
+          history: {
+            nodes: this.getHistory(JSON.parse(oid), JSON.parse(path), Number(first)),
+          },
+        };
       });
 
     if (Object.keys(repository).length) {
@@ -1855,19 +1874,19 @@ export class MockGitHub extends MockGitRepository {
   }
 
   /**
-   * Get the commits on a branch that changed a file, the latest first, as the `history` of a
-   * GraphQL `Commit`.
-   * @param {string} branch Branch name.
+   * Get the commits that changed a file, from the given one back, the latest first, as the
+   * `history` of a GraphQL `Commit`.
+   * @param {string} head Commit SHA to start from.
    * @param {string} path File path.
    * @param {number} first Maximum number of commits.
    * @returns {Record<string, any>[]} Commit nodes.
    */
-  getHistory(branch, path, first) {
+  getHistory(head, path, first) {
     if (this.pathsWithoutHistory.has(path)) {
       return [];
     }
 
-    return this.getAncestors(this.getHead(branch).oid)
+    return this.getAncestors(head)
       .filter(({ paths, parents }) => paths.has(path) && parents.length < 2)
       .slice(0, first)
       .map(({ oid, message, author, date }) => ({

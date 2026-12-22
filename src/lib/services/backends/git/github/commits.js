@@ -1,4 +1,4 @@
-import { getBranchRepository } from '$lib/services/backends/git/github/fork';
+import { getBranchRepository, getContentRepository } from '$lib/services/backends/git/github/fork';
 import {
   createGitDataCommit,
   isSecondaryRateLimitError,
@@ -35,6 +35,7 @@ import { getByteSize, getGitHash } from '$lib/services/utils/file';
 import { FILE_READ_CONCURRENCY, mapConcurrently } from '$lib/services/utils/scheduling';
 
 /**
+ * @import { WorkflowRef } from '$lib/types/private';
  * @import { AdditionsCommitAuthor, CommitOptions, CommitResults } from '$lib/types/private';
  * @import { FileChange, FileCommit } from '$lib/types/private';
  * @import { FileAddition } from '$lib/services/backends/git/shared/commit-split';
@@ -631,23 +632,25 @@ const MAX_COMMIT_AUTHORS = 3;
 /**
  * Fetch commit history for the given file paths.
  * @param {string[]} paths File paths to fetch commit history for.
+ * @param {WorkflowRef} [workflowRef] Commit of a workflow branch to start from, rather than the
+ * configured branch.
  * @returns {Promise<FileCommit[]>} Deduplicated and sorted list of commits.
  * @see https://docs.github.com/en/graphql/reference/objects#commit
  */
-export const fetchFileCommits = async (paths) => {
+export const fetchFileCommits = async (paths, workflowRef) => {
   const results = await fetchAliasedBatch({
     items: paths,
     alias: 'history',
-    useBranch: true,
+    useBranch: !workflowRef,
+    // Read the commit where the other draft content is read from: see `getContentRepository`
+    variables: workflowRef ? getContentRepository() : undefined,
     /**
      * Build the field selection for the history of a file.
      * @param {string} path File path.
      * @returns {string} Field selection.
      */
-    getFragment: (path) => `
-      ref(qualifiedName: $branch) {
-        target {
-          ... on Commit {
+    getFragment: (path) => {
+      const history = `
             history(first: ${MAX_FILE_COMMITS}, path: ${JSON.stringify(path)}) {
               nodes {
                 oid
@@ -669,16 +672,32 @@ export const fetchFileCommits = async (paths) => {
                 committedDate
               }
             }
+      `;
+
+      return workflowRef
+        ? `
+          object(oid: ${JSON.stringify(workflowRef.sha)}) {
+            ... on Commit {
+              ${history}
+            }
           }
-        }
-      }
-    `,
+        `
+        : `
+          ref(qualifiedName: $branch) {
+            target {
+              ... on Commit {
+                ${history}
+              }
+            }
+          }
+        `;
+    },
     chunkSize: FILE_COMMITS_CHUNK_SIZE,
   });
 
   return dedupeFileCommits(
     results.flatMap((result) =>
-      (result?.target?.history?.nodes ?? []).map((/** @type {any} */ node) => {
+      ((result?.target ?? result)?.history?.nodes ?? []).map((/** @type {any} */ node) => {
         // A commit made by an app for someone, e.g. with Sveltia CMS Additions, is theirs. GitHub
         // lists the co-authors along with the author, with the avatar it shows for each. Only a
         // GitHub user’s avatar is taken: anyone else gets GitHub’s default one, which tells nothing

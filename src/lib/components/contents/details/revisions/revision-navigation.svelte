@@ -10,7 +10,9 @@
   /**
    * @typedef {object} Props
    * @property {number} lastIndex Index of the newest revision.
-   * @property {number} index Index of the revision shown, compared with the one before it.
+   * @property {number} index Index of the revision shown, compared with the previous one.
+   * @property {number} previousIndex Index of the one it’s compared with, which isn’t always the
+   * one before it, or `-1` if there is none.
    * @property {[number, number]} values Indexes of the revisions shown when comparing any two.
    * @property {boolean} compareTwo Whether to compare any two revisions.
    * @property {boolean} showUnchanged Whether to show the fields that haven’t changed.
@@ -20,6 +22,7 @@
   let {
     lastIndex,
     index = $bindable(),
+    previousIndex,
     values = $bindable(),
     compareTwo = $bindable(),
     showUnchanged = $bindable(),
@@ -32,7 +35,7 @@
    */
   const setCompareTwo = (checked) => {
     if (checked) {
-      values = [Math.max(0, index - 1), Math.max(index, Math.min(1, lastIndex))];
+      values = [Math.max(0, previousIndex), Math.max(index, Math.min(1, lastIndex))];
     } else {
       [, index] = values;
     }

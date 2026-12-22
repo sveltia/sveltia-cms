@@ -67,24 +67,31 @@
   });
   const lastIndex = $derived(revisions.lastIndex);
 
-  let compareTwo = $state(false);
+  /** Whether the user has chosen to compare any two revisions. */
+  let chosenCompareTwo = $state(false);
+  /**
+   * Whether comparing two is needed to show a draft next to the published version, until the switch
+   * is used.
+   */
+  let neededCompareTwo = $state(false);
+  const compareTwo = $derived(neededCompareTwo || chosenCompareTwo);
   let index = $state(0);
   /** @type {[number, number]} */
   let values = $state([0, 0]);
   let showUnchanged = $state(false);
   let showConfirmDialog = $state(false);
 
-  const fromIndex = $derived(compareTwo ? values[0] : index - 1);
+  const fromIndex = $derived(compareTwo ? values[0] : revisions.getPreviousIndex(index));
   const toIndex = $derived(compareTwo ? values[1] : index);
   /** The revision restored with the button: the older one when comparing any two. */
   const targetIndex = $derived(compareTwo ? fromIndex : toIndex);
 
   $effect(() => {
     if (open) {
-      const initialIndex = (showDraft ? revisions.draftIndex : undefined) ?? revisions.indexOf(sha);
+      const selection = revisions.getInitialSelection({ sha, showDraft });
 
-      index = initialIndex;
-      values = [Math.max(0, initialIndex - 1), initialIndex];
+      neededCompareTwo = selection.skipsSaves;
+      ({ index, values } = selection);
       // Try again to load what failed last time
       untrack(() => revisions.forgetFailures());
     }
@@ -153,6 +160,15 @@
   });
 
   /**
+   * Keep the user’s choice of whether to compare any two revisions.
+   * @param {boolean} checked Whether to compare any two.
+   */
+  const chooseCompareTwo = (checked) => {
+    chosenCompareTwo = checked;
+    neededCompareTwo = false;
+  };
+
+  /**
    * Restore the target revision to the draft and close the dialog.
    */
   const restore = () => {
@@ -168,7 +184,14 @@
 </script>
 
 <Dialog {title} size="x-large" bind:open showOk={false} showCancel={false} showClose={true}>
-  <RevisionNavigation {lastIndex} bind:index bind:values bind:compareTwo bind:showUnchanged />
+  <RevisionNavigation
+    {lastIndex}
+    bind:index
+    previousIndex={revisions.getPreviousIndex(index)}
+    bind:values
+    bind:compareTwo={() => compareTwo, chooseCompareTwo}
+    bind:showUnchanged
+  />
   <div role="none" class="summaries">
     <div role="none" class="commits">
       {#if compareTwo}

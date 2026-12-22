@@ -2031,5 +2031,13 @@ describe('Gitea Commits Service', () => {
 
       repository.branch = 'main';
     });
+
+    test('reads the history of a workflow branch from the given commit', async () => {
+      fetchAPIMock.mockResolvedValueOnce(toResponse([]));
+
+      await fetchFileCommits(['content/post.md'], { sha: 'head1', branch: 'cms/a' });
+
+      expect(fetchAPIMock.mock.calls[0][0]).toContain('/commits?sha=head1&');
+    });
   });
 });

@@ -5,6 +5,8 @@ import {
   getEntryDisplayLocale,
   getEntryLocaleFile,
   getEntryPaths,
+  getOwnPreviousPaths,
+  getPublishedPaths,
 } from '$lib/services/contents/entry/paths';
 import { getEntryPathRegEx } from '$lib/services/contents/file/config';
 
@@ -253,5 +255,92 @@ describe('getEntryDisplayLocale()', () => {
 
   it('should return `undefined` without locales', () => {
     expect(getEntryDisplayLocale({}, 'en')).toBeUndefined();
+  });
+});
+
+describe('getOwnPreviousPaths()', () => {
+  /**
+   * Create an unpublished entry.
+   * @param {object} [workflow] Workflow properties.
+   * @returns {any} Entry.
+   */
+  const createEntry = (workflow) => ({
+    locales: { _default: { path: 'content/docs/new/index.md' } },
+    workflow: {
+      previousPaths: ['content/docs/old/index.md', 'content/docs/old/child.md'],
+      pullRequest: {
+        files: [
+          { path: 'content/docs/new/index.md', previousPath: 'content/docs/old/index.md' },
+          { path: 'content/docs/new/child.md', previousPath: 'content/docs/old/child.md' },
+          { path: 'content/docs/other.md' },
+        ],
+      },
+      ...workflow,
+    },
+  });
+
+  it('leaves out the paths moved to another entry’s file', () => {
+    expect(getOwnPreviousPaths(createEntry())).toEqual(['content/docs/old/index.md']);
+  });
+
+  it('has none for a published entry or one being deleted where it was published', () => {
+    expect(getOwnPreviousPaths(/** @type {any} */ ({ locales: {} }))).toEqual([]);
+    expect(
+      getOwnPreviousPaths(
+        createEntry({
+          status: 'pending_deletion',
+          previousPaths: ['content/docs/new/index.md', 'content/docs/new/child.md'],
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('keeps the published paths of an entry renamed before being deleted', () => {
+    expect(getOwnPreviousPaths(createEntry({ status: 'pending_deletion' }))).toEqual([
+      'content/docs/old/index.md',
+    ]);
+  });
+
+  it('keeps them all without the files of the pull request', () => {
+    expect(getOwnPreviousPaths(createEntry({ pullRequest: undefined }))).toHaveLength(2);
+    expect(getOwnPreviousPaths(createEntry({ previousPaths: undefined }))).toEqual([]);
+  });
+});
+
+describe('getPublishedPaths()', () => {
+  /**
+   * Create an unpublished entry whose pull request has renamed its English file.
+   * @param {string[]} previousPaths Previous paths.
+   * @returns {any} Entry.
+   */
+  const createEntry = (previousPaths) => ({
+    locales: { en: { path: 'posts/new.en.md' }, fr: { path: 'posts/hello.fr.md' } },
+    workflow: {
+      previousPaths,
+      pullRequest: {
+        files: [
+          { path: 'posts/new.en.md', previousPath: 'posts/hello.en.md' },
+          { path: 'posts/hello.fr.md' },
+        ],
+      },
+    },
+  });
+
+  it('adds the current files that weren’t renamed to the previous paths', () => {
+    expect(getPublishedPaths(createEntry(['posts/hello.en.md']))).toEqual([
+      'posts/hello.en.md',
+      'posts/hello.fr.md',
+    ]);
+  });
+
+  it('takes the current files without those of the pull request', () => {
+    const entry = createEntry(['posts/hello.en.md']);
+
+    entry.workflow.pullRequest = undefined;
+    expect(getPublishedPaths(entry)).toHaveLength(3);
+  });
+
+  it('has none without previous paths', () => {
+    expect(getPublishedPaths(createEntry([]))).toEqual([]);
   });
 });

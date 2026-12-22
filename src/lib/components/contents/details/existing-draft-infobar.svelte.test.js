@@ -125,6 +125,13 @@ describe('ExistingDraftInfobar', () => {
   test.each([
     { commits: [], error: true },
     { commits: [], error: false },
+    // Only the saves of the draft, with no published version to compare with
+    {
+      commits: [
+        { sha: 'd1', message: 'Edit', authorName: 'Ada', date: new Date(), unpublished: true },
+      ],
+      error: false,
+    },
   ])('reports a history that can’t be fetched or is empty: %o', async (result) => {
     vi.mocked(fetchEntryHistory).mockResolvedValue({ ...result, loading: false });
     await renderInfobar(addDraft());

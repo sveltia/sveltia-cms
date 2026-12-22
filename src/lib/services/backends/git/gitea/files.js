@@ -467,16 +467,15 @@ export const fetchBlob = async (asset) => {
  * Read the text of a file at the given ref.
  * @param {string} path File path, relative to the repository root.
  * @param {string} ref Branch name or commit SHA.
+ * @param {{ owner?: string, repo?: string }} [source] Repository to read from, if not the
+ * configured one.
  * @returns {Promise<string | undefined>} File content, or `undefined` if the file doesn’t exist
  * there.
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetRawFile
  */
-const fetchRawText = (path, ref) =>
+const fetchRawText = (path, ref, { owner, repo } = repository) =>
   /** @type {Promise<string | undefined>} */ (
-    fetchAPIOrUndefined(
-      getRawFilePath({ owner: repository.owner, repo: repository.repo, path, ref }),
-      { responseType: 'text' },
-    )
+    fetchAPIOrUndefined(getRawFilePath({ owner, repo, path, ref }), { responseType: 'text' })
   );
 
 /**
@@ -503,7 +502,12 @@ export const fetchFileText = async (path) =>
  * revision of an entry. A file that didn’t exist then gives `undefined`.
  * @param {string} sha Commit SHA.
  * @param {string[]} paths File paths, relative to the repository root.
+ * @param {Pick<WorkflowRef, 'branch'>} [workflowRef] Given for a commit on a workflow branch, which
+ * may be in a contributor’s fork.
  * @returns {Promise<(string | undefined)[]>} File contents, in the same order as `paths`.
  */
-export const fetchFilesAtCommit = async (sha, paths) =>
-  mapConcurrently(paths, (path) => fetchRawText(path, sha));
+export const fetchFilesAtCommit = async (sha, paths, workflowRef) => {
+  const source = workflowRef ? getBranchRepository(workflowRef.branch) : repository;
+
+  return mapConcurrently(paths, (path) => fetchRawText(path, sha, source));
+};

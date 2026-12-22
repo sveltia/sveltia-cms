@@ -49,7 +49,7 @@
 
       // Without a history, e.g. with a backend that can’t list commits, there’s no published
       // version to compare with, and the dialog would have nothing to show
-      if (result.error || !result.commits.length) {
+      if (result.error || !result.commits.some((commit) => !commit.unpublished)) {
         throw new Error('Failed to fetch the history');
       }
 

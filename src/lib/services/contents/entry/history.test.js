@@ -153,6 +153,101 @@ describe('history', () => {
       expect(result2).toBe(result1);
       expect(fetchFileCommits).toHaveBeenCalledTimes(1);
     });
+
+    /**
+     * Create an unpublished entry.
+     * @param {string} headSHA Head commit of its branch.
+     */
+    const unpublishedEntry = (headSHA) => ({
+      id: 'entry-7',
+      locales: { en: { path: 'content/posts/new.md' } },
+      workflow: {
+        previousPaths: ['content/posts/old.md'],
+        pullRequest: { branch: 'cms/posts/old', headSHA },
+      },
+    });
+
+    test('lists the commits of the workflow branch of an unpublished entry first', async () => {
+      const fetchFileCommits = vi
+        .fn()
+        .mockImplementation(async (paths, ref) =>
+          ref ? [{ sha: ref.sha }, { sha: 'published' }] : [{ sha: 'published' }],
+        );
+
+      (await import('$lib/services/backends')).backend.current = { fetchFileCommits };
+
+      const { fetchEntryHistory } = await importModule();
+      const entry = unpublishedEntry('head1');
+      const { commits } = await fetchEntryHistory(entry);
+
+      expect(commits).toEqual([
+        { sha: 'head1', unpublished: true, branch: 'cms/posts/old' },
+        { sha: 'published', onBranch: true },
+      ]);
+      expect(fetchFileCommits).toHaveBeenCalledWith([
+        'content/posts/new.md',
+        'content/posts/old.md',
+      ]);
+
+      // Cached until the draft is saved again
+      await fetchEntryHistory(entry);
+      expect(fetchFileCommits).toHaveBeenCalledTimes(2);
+
+      const saved = await fetchEntryHistory(unpublishedEntry('head2'));
+
+      expect(saved.commits[0].sha).toBe('head2');
+    });
+
+    test('leaves out branch commits older than a published history that is cut short', async () => {
+      const published = [
+        ...Array.from({ length: 100 }, (_, i) => ({
+          sha: `p${i}`,
+          date: new Date(2026, 0, 200 - i),
+        })),
+        // From another file of the entry, whose history is shorter
+        { sha: 'other', date: new Date(2024, 0, 1) },
+      ];
+
+      const fetchFileCommits = vi.fn().mockImplementation(async (paths, ref) =>
+        ref
+          ? [
+              { sha: 'draft', date: new Date(2026, 11, 1) },
+              { sha: 'old', date: new Date(2025, 0, 1) },
+            ]
+          : published,
+      );
+
+      (await import('$lib/services/backends')).backend.current = { fetchFileCommits };
+
+      const { fetchEntryHistory } = await importModule();
+      const { commits } = await fetchEntryHistory(unpublishedEntry('head1'));
+
+      expect(commits.filter(({ unpublished }) => unpublished).map(({ sha }) => sha)).toEqual([
+        'draft',
+      ]);
+    });
+
+    test('keeps the published history if the workflow branch can’t be read', async () => {
+      const fetchFileCommits = vi.fn().mockImplementation(async (paths, ref) => {
+        if (ref) {
+          throw new Error('Not Found');
+        }
+
+        return [{ sha: 'published' }];
+      });
+
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      (await import('$lib/services/backends')).backend.current = { fetchFileCommits };
+
+      const { fetchEntryHistory } = await importModule();
+      const result = await fetchEntryHistory(unpublishedEntry('head1'));
+
+      expect(result).toMatchObject({ commits: [{ sha: 'published' }], error: false });
+
+      // A partial result isn’t cached, so the branch is tried again
+      await fetchEntryHistory(unpublishedEntry('head1'));
+      expect(fetchFileCommits).toHaveBeenCalledTimes(4);
+    });
   });
 
   describe('clearEntryHistoryCache()', () => {

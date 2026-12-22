@@ -1013,5 +1013,13 @@ describe('GitLab files service', () => {
       await expect(fetchFilesAtCommit('abc123', [])).resolves.toEqual([]);
       expect(fetchAPI).not.toHaveBeenCalled();
     });
+
+    test('reads a commit of a workflow branch from the project holding it', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue('text');
+
+      await fetchFilesAtCommit('abc123', ['content/a.md'], { branch: 'cms/a' });
+
+      expect(getBranchRepository).toHaveBeenCalledWith('cms/a');
+    });
   });
 });

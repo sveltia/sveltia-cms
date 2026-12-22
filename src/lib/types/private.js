@@ -496,12 +496,15 @@
  * @property {(targets: DeployTarget[]) => Promise<Record<string, DeployStatus>>} [fetchDeployments]
  * Function to resolve the deployment status and URL for the given commits, keyed by commit SHA. Git
  * backends only, and only when the service exposes deployment or commit status information.
- * @property {(paths: string[]) => Promise<FileCommit[]>} [fetchFileCommits] Function to fetch
- * commit history for given file paths. Git backends only.
- * @property {(sha: string, paths: string[]) => Promise<(string | undefined)[]>}
- * [fetchFilesAtCommit] Function to read the text of the given files as they were at the given
- * commit, in the same order as the paths. A file that didn’t exist then gives `undefined`. Git
- * backends only.
+ * @property {(paths: string[], workflowRef?: WorkflowRef) => Promise<FileCommit[]>}
+ * [fetchFileCommits] Function to fetch commit history for given file paths, on the configured
+ * branch or, with `workflowRef`, on a workflow branch from the given commit back. Git backends
+ * only.
+ * @property {(sha: string, paths: string[], workflowRef?: Pick<WorkflowRef, 'branch'>) =>
+ * Promise<(string | undefined)[]>} [fetchFilesAtCommit] Function to read the text of the given
+ * files as they were at the given commit, in the same order as the paths. A file that didn’t exist
+ * then gives `undefined`. `workflowRef` is given for a commit on a workflow branch. Git backends
+ * only.
  * @property {WorkflowBackendService} [workflow] Editorial Workflow implementation. Git backends
  * only, and only when the backend supports the feature.
  */
@@ -581,6 +584,13 @@
  * @property {string} repo Name of the fork.
  * @property {boolean} editable Whether the contributor lets maintainers push to the pull request’s
  * branch. Without that, the entry can only be viewed in the CMS.
+ */
+
+/**
+ * A commit on an Editorial Workflow branch, which may be in a contributor’s fork.
+ * @typedef {object} WorkflowRef
+ * @property {string} sha Commit SHA.
+ * @property {string} branch Branch name as the CMS knows it.
  */
 
 /**
@@ -761,6 +771,11 @@
  * @property {string} [authorAvatarURL] Author’s avatar URL.
  * @property {string} [authorLogin] Author’s username on the backend service.
  * @property {Date} date Commit date.
+ * @property {boolean} [unpublished] Whether the commit is only on the workflow branch of an
+ * unpublished entry.
+ * @property {string} [branch] Workflow branch an unpublished commit is on.
+ * @property {boolean} [onBranch] Whether a published commit is also on the workflow branch of the
+ * unpublished entry, rather than made or merged since.
  */
 
 /**

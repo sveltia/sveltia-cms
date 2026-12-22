@@ -2397,6 +2397,8 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Unsaved changes
     unsaved_description: Your edits that haven’t been saved yet
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: Unpublished
     restore: Restore This Revision
     restore_from: Restore “From” Revision
     show_unchanged: Show unchanged fields

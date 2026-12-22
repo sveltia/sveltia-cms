@@ -15,7 +15,11 @@ import {
   MIN_COMMIT_PAYLOAD_SIZE,
   STALE_HEAD_RECHECK_INTERVAL,
 } from '$lib/services/backends/git/github/commits';
-import { getBranchRepository, getWorkflowRepository } from '$lib/services/backends/git/github/fork';
+import {
+  getBranchRepository,
+  getContentRepository,
+  getWorkflowRepository,
+} from '$lib/services/backends/git/github/fork';
 import { createGitDataCommit } from '$lib/services/backends/git/github/git-data';
 import { repository } from '$lib/services/backends/git/github/repository';
 import { fetchGraphQL } from '$lib/services/backends/git/shared/api';
@@ -2239,6 +2243,29 @@ describe('GitHub commits service', () => {
         {},
       );
       expect(result).toHaveLength(60);
+    });
+
+    test('reads the history of a workflow branch from the given commit', async () => {
+      vi.mocked(getContentRepository).mockReturnValue({ owner: 'contributor', repo: 'website' });
+      vi.mocked(fetchGraphQL).mockResolvedValue({
+        repository: {
+          history_0: {
+            history: {
+              nodes: [{ oid: 'abc123', committedDate: '2024-06-01T12:00:00Z' }],
+            },
+          },
+        },
+      });
+
+      const result = await fetchFileCommits(['content/post.md'], { sha: 'head1', branch: 'cms/a' });
+
+      expect(result.map(({ sha }) => sha)).toEqual(['abc123']);
+
+      const [query, variables] = vi.mocked(fetchGraphQL).mock.calls[0];
+
+      expect(query).toContain('object(oid: "head1")');
+      expect(query).not.toContain('$branch');
+      expect(variables).toEqual({ owner: 'contributor', repo: 'website' });
     });
   });
   describe('pull request from a fork', () => {

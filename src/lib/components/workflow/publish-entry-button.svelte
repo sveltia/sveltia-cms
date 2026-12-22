@@ -220,6 +220,7 @@
   bind:open={showPublishDialog}
   title={dialogStrings.title}
   okLabel={dialogStrings.label}
+  okDisabled={saveFirst}
   onOk={() => {
     publish();
   }}

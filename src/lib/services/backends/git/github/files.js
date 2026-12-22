@@ -423,10 +423,13 @@ const FILES_AT_COMMIT_CHUNK_SIZE = 100;
  * revision of an entry. A file that didn’t exist then, or a binary file, gives `undefined`.
  * @param {string} sha Commit SHA.
  * @param {string[]} paths File paths, relative to the repository root.
+ * @param {Pick<WorkflowRef, 'branch'>} [workflowRef] Given for a commit on a workflow branch.
  * @returns {Promise<(string | undefined)[]>} File contents, in the same order as `paths`.
  * @see https://docs.github.com/en/graphql/reference/objects#repository
  */
-export const fetchFilesAtCommit = async (sha, paths) => {
+export const fetchFilesAtCommit = async (sha, paths, workflowRef) => {
+  const { owner, repo } = workflowRef ? getContentRepository() : repository;
+
   const blobs = await fetchAliasedBatch({
     items: paths,
     alias: 'file',
@@ -446,6 +449,7 @@ export const fetchFilesAtCommit = async (sha, paths) => {
       }
     `,
     chunkSize: FILES_AT_COMMIT_CHUNK_SIZE,
+    variables: { owner, repo },
   });
 
   return mapConcurrently(blobs, async (blob) => {
@@ -456,7 +460,7 @@ export const fetchFilesAtCommit = async (sha, paths) => {
     // The GraphQL API cuts `Blob.text` off at 512 KB, so read an oversized blob again with the REST
     // API, which returns it in full
     if (blob.isTruncated) {
-      return fetchBlobText({ owner: repository.owner, repo: repository.repo, sha: blob.oid });
+      return fetchBlobText({ owner, repo, sha: blob.oid });
     }
 
     return blob.text ?? undefined;

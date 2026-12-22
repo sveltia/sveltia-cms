@@ -37,6 +37,7 @@ import {
 import { encodePathSegments } from '$lib/services/utils/url';
 
 /**
+ * @import { WorkflowRef } from '$lib/types/private';
  * @import { CommitOptions, CommitResults, FileChange, FileCommit, User } from '$lib/types/private';
  * @import { RepositoryPath } from '$lib/types/private';
  * @import { FileAddition } from '$lib/services/backends/git/shared/commit-split';
@@ -533,13 +534,15 @@ const MAX_FILE_COMMIT_PAGES = 10;
  * default, so the further pages are read while the `X-HasMore` header says there are any. The
  * header is exposed to cross-origin requests; without it, only the first page is read.
  * @param {string} path File path.
+ * @param {WorkflowRef} [workflowRef] Commit of a workflow branch to start from.
  * @returns {Promise<any[]>} Raw commit list.
  * @throws {Error} When the instance responded with an error.
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetAllCommits
  * @see https://docs.gitea.com/administration/config-cheat-sheet#git-git
  */
-const fetchFileHistory = async (path) => {
-  const { branch } = repository;
+const fetchFileHistory = async (path, workflowRef) => {
+  const branch = workflowRef?.sha ?? repository.branch;
+  const source = workflowRef ? getBranchRepository(workflowRef.branch) : repository;
   /** @type {any[]} */
   const commits = [];
 
@@ -548,7 +551,7 @@ const fetchFileHistory = async (path) => {
     const response = /** @type {Response} */ (
       // eslint-disable-next-line no-await-in-loop
       await fetchAPI(
-        `${getRepositoryPath(repository)}/commits` +
+        `${getRepositoryPath(source)}/commits` +
           `?sha=${encodeURIComponent(branch ?? '')}` +
           `&path=${encodeURIComponent(path)}&limit=${MAX_FILE_COMMITS}&page=${page}`,
         { responseType: 'raw' },
@@ -573,20 +576,26 @@ const fetchFileHistory = async (path) => {
 /**
  * Fetch commit history for the given file paths.
  * @param {string[]} paths File paths to fetch commit history for.
+ * @param {WorkflowRef} [workflowRef] Commit of a workflow branch to start from, rather than the
+ * configured branch.
  * @returns {Promise<FileCommit[]>} Deduplicated and sorted list of commits.
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetAllCommits
  */
-export const fetchFileCommits = async (paths) =>
-  fetchPerPathCommits(paths, fetchFileHistory, (commit) => ({
-    sha: commit.sha,
-    // A message written on Windows can have CRLF line breaks
-    message: (commit.commit?.message ?? '').split(/\r?\n/)[0],
-    body: getCommitBody(commit.commit?.message),
-    authorName: commit.commit?.author?.name ?? '',
-    authorEmail: commit.commit?.author?.email,
-    authorAvatarURL: commit.author?.avatar_url,
-    authorLogin: commit.author?.login,
-    // Date it by when it was committed, like GitHub and GitLab do, rather than authored, as a
-    // rebased or cherry-picked commit keeps its author date
-    date: new Date(commit.commit?.committer?.date ?? commit.created),
-  }));
+export const fetchFileCommits = async (paths, workflowRef) =>
+  fetchPerPathCommits(
+    paths,
+    (path) => fetchFileHistory(path, workflowRef),
+    (commit) => ({
+      sha: commit.sha,
+      // A message written on Windows can have CRLF line breaks
+      message: (commit.commit?.message ?? '').split(/\r?\n/)[0],
+      body: getCommitBody(commit.commit?.message),
+      authorName: commit.commit?.author?.name ?? '',
+      authorEmail: commit.commit?.author?.email,
+      authorAvatarURL: commit.author?.avatar_url,
+      authorLogin: commit.author?.login,
+      // Date it by when it was committed, like GitHub and GitLab do, rather than authored, as a
+      // rebased or cherry-picked commit keeps its author date
+      date: new Date(commit.commit?.committer?.date ?? commit.created),
+    }),
+  );

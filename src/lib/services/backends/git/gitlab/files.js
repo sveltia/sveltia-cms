@@ -430,13 +430,14 @@ export const fetchBlob = async (asset) => {
  * Read the text of a file at the given ref.
  * @param {string} path File path, relative to the repository root.
  * @param {string} ref Branch name or commit SHA.
+ * @param {string} [projectId] Project to read from, if not the configured one.
  * @returns {Promise<string | undefined>} File content, or `undefined` if the file doesn’t exist
  * there.
  * @see https://docs.gitlab.com/api/repository_files/#get-raw-file-from-repository
  */
-const fetchRawText = (path, ref) =>
+const fetchRawText = (path, ref, projectId = getProjectId()) =>
   /** @type {Promise<string | undefined>} */ (
-    fetchAPIOrUndefined(getRawFilePath({ projectId: getProjectId(), path, ref }), {
+    fetchAPIOrUndefined(getRawFilePath({ projectId, path, ref }), {
       responseType: 'text',
     })
   );
@@ -465,7 +466,12 @@ export const fetchFileText = async (path) =>
  * revision of an entry. A file that didn’t exist then gives `undefined`.
  * @param {string} sha Commit SHA.
  * @param {string[]} paths File paths, relative to the repository root.
+ * @param {Pick<WorkflowRef, 'branch'>} [workflowRef] Given for a commit on a workflow branch, which
+ * may be in a contributor’s fork.
  * @returns {Promise<(string | undefined)[]>} File contents, in the same order as `paths`.
  */
-export const fetchFilesAtCommit = async (sha, paths) =>
-  mapConcurrently(paths, (path) => fetchRawText(path, sha));
+export const fetchFilesAtCommit = async (sha, paths, workflowRef) => {
+  const projectId = getProjectId(workflowRef && getBranchRepository(workflowRef.branch));
+
+  return mapConcurrently(paths, (path) => fetchRawText(path, sha, projectId));
+};

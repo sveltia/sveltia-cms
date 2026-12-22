@@ -2075,5 +2075,13 @@ describe('GitLab commits service', () => {
 
       repository.branch = 'main';
     });
+
+    test('reads the history of a workflow branch from the given commit', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue([]);
+
+      await fetchFileCommits(['content/post.md'], { sha: 'head1', branch: 'cms/a' });
+
+      expect(vi.mocked(fetchAPI).mock.calls[0][0]).toContain('?ref_name=head1&');
+    });
   });
 });

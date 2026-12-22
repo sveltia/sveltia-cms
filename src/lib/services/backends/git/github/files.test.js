@@ -1086,5 +1086,17 @@ describe('GitHub files service', () => {
       await expect(fetchFilesAtCommit('abc123', [])).resolves.toEqual([]);
       expect(fetchGraphQL).not.toHaveBeenCalled();
     });
+
+    test('reads a commit of a workflow branch from the content repository', async () => {
+      vi.mocked(getContentRepository).mockReturnValue({ owner: 'contributor', repo: 'website' });
+      vi.mocked(fetchGraphQL).mockResolvedValue({ repository: {} });
+
+      await fetchFilesAtCommit('abc123', ['content/a.md'], { branch: 'cms/a' });
+
+      expect(vi.mocked(fetchGraphQL).mock.calls[0][1]).toEqual({
+        owner: 'contributor',
+        repo: 'website',
+      });
+    });
   });
 });

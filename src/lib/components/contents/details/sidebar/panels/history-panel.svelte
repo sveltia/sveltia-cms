@@ -104,6 +104,9 @@
                 <span class="date">
                   {formatRecentDateTime({ timestamp: commit.date, locale: appLocale.current })}
                 </span>
+                {#if commit.unpublished}
+                  <span class="date">{_('entry_sidebar.revisions.unpublished')}</span>
+                {/if}
               </span>
             </span>
           </Button>

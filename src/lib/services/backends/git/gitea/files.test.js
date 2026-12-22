@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { isAdditionsEnabled } from '$lib/services/app/additions';
 import { _resetApiSettings, getApiSettings } from '$lib/services/backends/git/gitea/api';
 import {
+  getBranchRepository,
   getWorkflowRepository,
   initOpenAuthoring,
   isOpenAuthoringConfigured,
@@ -1414,6 +1415,14 @@ describe('Gitea Files Service', () => {
     test('makes no request for an empty path list', async () => {
       await expect(fetchFilesAtCommit('abc123', [])).resolves.toEqual([]);
       expect(fetchAPI).not.toHaveBeenCalled();
+    });
+
+    test('reads a commit of a workflow branch from the repository holding it', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue('text');
+
+      await fetchFilesAtCommit('abc123', ['content/a.md'], { branch: 'cms/a' });
+
+      expect(getBranchRepository).toHaveBeenCalledWith('cms/a');
     });
   });
 });

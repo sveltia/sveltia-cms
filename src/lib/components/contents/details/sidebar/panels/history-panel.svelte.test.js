@@ -42,6 +42,27 @@ describe('HistoryPanel', () => {
     vi.mocked(getCommitMessagePromptMode).mockReturnValue('prefix');
   });
 
+  test('marks the commits of an unpublished draft', async () => {
+    vi.mocked(fetchEntryHistory).mockResolvedValue(
+      /** @type {any} */ ({
+        commits: [
+          {
+            sha: 'abc',
+            message: '',
+            authorName: 'Melvin',
+            date: new Date('2024-01-15T10:00:00Z'),
+            unpublished: true,
+          },
+        ],
+        error: false,
+      }),
+    );
+
+    await renderPanel();
+
+    await expect.element(page.getByText('Unpublished')).toBeVisible();
+  });
+
   test('lists the commits', async () => {
     const { promise, resolve } = Promise.withResolvers();
 

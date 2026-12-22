@@ -219,4 +219,117 @@ describe('RevisionList', () => {
     await list.load(0);
     expect(list.getRevision(0)?.entry.locales.en.content.title).toBe('First');
   });
+
+  test('takes the commits of the workflow branch for the saved draft', async () => {
+    const branchCommits = [
+      { sha: 'd2', unpublished: true, branch: 'cms/posts/hello' },
+      { sha: 'd1', unpublished: true, branch: 'cms/posts/hello' },
+      ...commits,
+    ];
+
+    const list = createList(branchCommits, { ...draft, originalEntry: unpublishedEntry });
+
+    expect(list.savedDraft).toBe(false);
+    expect(list.draftIndex).toBeUndefined();
+    expect(list.lastIndex).toBe(4);
+    expect(list.publishedIndex).toBe(2);
+
+    await list.load(3);
+
+    expect(fetchRevision).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sha: 'd1', branch: 'cms/posts/hello' }),
+    );
+  });
+
+  test('selects what the dialog shows when it opens', () => {
+    const published = { sha: 'p1', date: new Date(2026, 0, 1), onBranch: true };
+    /**
+     * Create a save of a draft.
+     * @param {string} sha Commit SHA.
+     * @param {number} day Day of the month.
+     * @returns {any} Commit.
+     */
+    const save = (sha, day) => ({ sha, date: new Date(2026, 0, day), unpublished: true });
+    const list = createList([save('d2', 3), save('d1', 2), published]);
+
+    expect(list.getInitialSelection({ sha: 'd1' })).toEqual({
+      index: 1,
+      values: [0, 1],
+      skipsSaves: false,
+    });
+    expect(list.getInitialSelection({ showDraft: true })).toEqual({
+      index: 2,
+      values: [0, 2],
+      skipsSaves: true,
+    });
+    // Saved once, the draft is next to the published version already
+    expect(createList([save('d1', 2), published]).getInitialSelection({ showDraft: true })).toEqual(
+      {
+        index: 1,
+        values: [0, 1],
+        skipsSaves: false,
+      },
+    );
+    expect(list.getInitialSelection({ sha: 'p1' }).values).toEqual([0, 0]);
+  });
+
+  test('compares the first save of a draft with the published revision that predates it', () => {
+    /**
+     * Create a commit.
+     * @param {string} sha SHA.
+     * @param {number} day Day of the month.
+     * @param {boolean} [unpublished] Whether it’s on the workflow branch.
+     * @returns {any} Commit.
+     */
+    const commit = (sha, day, unpublished) => ({
+      sha,
+      date: new Date(2026, 0, day),
+      ...(unpublished ? { unpublished } : { onBranch: true }),
+    });
+
+    // Newest first: two saves of a draft, then the published ones, one made after the first save
+    const list = createList([
+      commit('d2', 4, true),
+      commit('d1', 2, true),
+      commit('p2', 3),
+      commit('p1', 1),
+    ]);
+
+    expect(list.getPreviousIndex(2)).toBe(0);
+    expect(list.getPreviousIndex(3)).toBe(2);
+    expect(list.getPreviousIndex(1)).toBe(0);
+
+    // A commit merged since isn’t on the branch, though it’s dated before the draft
+    const merged = { sha: 'm1', date: new Date(2026, 0, 1) };
+
+    expect(createList([commit('d1', 2, true), merged, commit('p1', 1)]).getPreviousIndex(2)).toBe(
+      0,
+    );
+
+    // No published revision predates it
+    expect(createList([commit('d1', 1, true), commit('p1', 2)]).getPreviousIndex(1)).toBe(-1);
+  });
+
+  test('has no published revision when there are only workflow branch commits', () => {
+    expect(createList([{ sha: 'd1', unpublished: true }]).publishedIndex).toBe(-1);
+  });
+
+  test('reads the newest save at the head of the branch', async () => {
+    vi.mocked(fetchRevision).mockResolvedValue(createRevision('Merged'));
+
+    const originalEntry = { ...savedEntry, workflow: { pullRequest: { headSHA: 'merge' } } };
+
+    const list = createList(
+      [
+        { sha: 'd2', unpublished: true, branch: 'cms/posts/hello' },
+        { sha: 'd1', unpublished: true, branch: 'cms/posts/hello' },
+      ],
+      { ...draft, originalEntry },
+    );
+
+    await list.load(0);
+    await list.load(1);
+
+    expect(vi.mocked(fetchRevision).mock.calls.map(([{ sha }]) => sha)).toEqual(['d1', 'merge']);
+  });
 });
