@@ -44,8 +44,9 @@
     getFieldLocaleAccess({ draft: entryDraft.current, fieldConfig, keyPath, locale, valueMap }),
   );
   const customFieldType = $derived(customFieldTypeRegistry.get(fieldType));
-  // The field configuration can be missing; see below
+  /* v8 ignore start -- only read with a field configuration, which can be missing; see below */
   const Preview = $derived(fieldConfig ? getPreview(fieldConfig) : undefined);
+  /* v8 ignore stop */
   const currentValue = $derived(
     getCurrentValue({ valueMap, keyPath, isList, isCustomFieldType: !!customFieldType }),
   );

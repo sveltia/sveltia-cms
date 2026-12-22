@@ -55,7 +55,8 @@
    * @param {Element} element Item.
    * @returns {string} Name.
    */
-  const getName = (element) => element.querySelector('bdi')?.textContent ?? '';
+  const getName = (element) =>
+    /** @type {HTMLElement} */ (element.querySelector('bdi')).textContent;
 
   /**
    * Give each name the least room it gets, then fold or unfold the trail depending on the room for

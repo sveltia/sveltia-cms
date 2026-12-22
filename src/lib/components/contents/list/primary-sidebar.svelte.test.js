@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
-import { selectedCollection } from '$lib/services/contents/collection';
+import { getCollection, selectedCollection } from '$lib/services/contents/collection';
 import { searchMode } from '$lib/services/search';
 import { env } from '$lib/services/user/env.svelte';
 import { createMockEntry, initTestConfig, setEntries } from '$lib/test/config';
@@ -129,6 +129,12 @@ describe('PrimarySidebar', () => {
 
       await item.click();
       await expect.poll(() => window.location.hash).toBe('#/collections/_singletons');
+
+      // The selection follows the collection the page shows
+      selectedCollection.current = getCollection('_singletons');
+      await expect.element(item).toHaveAttribute('aria-selected', 'true');
+      selectedCollection.current = undefined;
+      await expect.element(item).toHaveAttribute('aria-selected', 'false');
     } finally {
       await initTestConfig(config);
     }

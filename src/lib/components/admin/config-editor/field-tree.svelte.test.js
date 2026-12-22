@@ -754,6 +754,16 @@ describe('FieldTree', () => {
       await expect.element(addSubfield).toBeDisabled();
     });
 
+    test('has nothing to extract from a group without fields', async () => {
+      await renderTree({ name: 'posts', field_groups: [{ name: 'meta' }] });
+
+      await selectItem('meta Field Group');
+      await expect.element(page.getByRole('heading', { name: 'meta' })).toBeVisible();
+      await expect
+        .element(page.getByRole('button', { name: 'Extract to Fieldset' }))
+        .toBeDisabled();
+    });
+
     test('adds a field to the selected group, with a name unique across the groups', async () => {
       const { holder } = await renderTree(createGrouped());
 

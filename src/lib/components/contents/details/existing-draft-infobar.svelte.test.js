@@ -3,10 +3,12 @@ import { page } from 'vitest/browser';
 
 import { getCollection } from '$lib/services/contents/collection';
 import { fetchEntryHistory } from '$lib/services/contents/entry/history';
+import { revisionsChunk } from '$lib/services/contents/entry/revisions-loader';
 import { user } from '$lib/services/user/account.svelte';
 import { allUnpublishedEntries } from '$lib/services/workflow';
 import { createMockEntry, initTestConfig, setEntries } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
+import { waitForToastsToHide } from '$lib/test/toast';
 
 import ExistingDraftInfobar from './existing-draft-infobar.svelte';
 
@@ -139,5 +141,22 @@ describe('ExistingDraftInfobar', () => {
 
     await expect.element(page.getByRole('alert').filter({ hasText: /Failed/ })).toBeVisible();
     expect(page.getByRole('dialog').query()).toBeNull();
+    await waitForToastsToHide();
+  });
+
+  test('reports a dialog that can’t be loaded', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(revisionsChunk, 'load').mockRejectedValueOnce(new Error('Offline'));
+    vi.mocked(fetchEntryHistory).mockResolvedValue({
+      commits: [{ sha: 'c1', message: 'Create', authorName: 'Ada', date: new Date() }],
+      loading: false,
+      error: false,
+    });
+    await renderInfobar(addDraft());
+    await page.getByRole('button', { name: 'Compare with Published' }).click();
+
+    await expect.element(page.getByRole('alert').filter({ hasText: /Failed/ })).toBeVisible();
+    expect(page.getByRole('dialog').query()).toBeNull();
+    await waitForToastsToHide();
   });
 });

@@ -449,6 +449,7 @@
     <!-- The display index is the position on screen, which follows a drag preview as well -->
     {#each sorter.displayOrder as index, displayIndex (itemKeys.current[index])}
       {const item = $derived(items[index])}
+      {const reorderControlProps = $derived(sorter.reorderControlProps(index))}
       <!--
       The wrapper is what the `flip` animation moves: `animate:` only works on an element at the top
       level of a keyed `each` block, and the item itself sits inside `VisibilityObserver`.
@@ -463,7 +464,6 @@
             resolveType(type),
           )}
           {const expanded = $derived(isExpanded(entryDraft.current, itemKeyPath))}
-          {const reorderControlProps = $derived(sorter.reorderControlProps(index))}
           <div
             role="group"
             aria-label={singleItem

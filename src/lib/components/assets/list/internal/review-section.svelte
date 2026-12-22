@@ -40,12 +40,17 @@
 
   const review = $derived(getAssetReview(asset));
   const request = $derived(review?.request);
+  /* v8 ignore start -- only read while there’s a pull request, when nothing falls back */
+  const kind = $derived(review?.kind ?? 'upload');
   const changes = $derived(request ? getRequestChanges(request) : []);
   const metadata = $derived(request ? getRequestMetadata(request) : []);
+  /* v8 ignore stop */
   const allowed = $derived(!!request && canManageAssetRequest(request));
   // An asset pull request moves through the stages on the Editorial Workflow page, and can only be
   // published from the last one
+  /* v8 ignore start -- only read while there’s a pull request */
   const nextStage = $derived(request ? getNextAssetRequestStage(request) : undefined);
+  /* v8 ignore stop */
   const publishable = $derived(!!request && canPublishAssetRequest(request));
   let showDiscardDialog = $state(false);
   let showPublishDialog = $state(false);
@@ -87,13 +92,13 @@
           upload: 'asset_awaiting_review_note',
           delete: 'asset_awaiting_review_delete_note',
           metadata: 'asset_awaiting_review_metadata_note',
-        }[review?.kind ?? 'upload'],
+        }[kind],
       )}
     </p>
     <ul class="changes">
-      {#each changes as { path, kind } (path)}
+      {#each changes as { path, kind: changeKind } (path)}
         <li>
-          <bdi>{getAssetChangeLabel(kind, path)}</bdi>
+          <bdi>{getAssetChangeLabel(changeKind, path)}</bdi>
         </li>
       {/each}
     </ul>

@@ -120,4 +120,13 @@ describe('AssetRequestCard', () => {
     expect(onDragEnd).toHaveBeenCalledTimes(1);
     expect(event.dataTransfer?.getData('text/plain')).toBe(BRANCH);
   });
+
+  test('reports a drag that carries no data', async () => {
+    const onDragStart = vi.fn();
+
+    await render(AssetRequestCard, { request: createRequest(), onDragStart });
+    page.getByRole('listitem').element().dispatchEvent(new DragEvent('dragstart'));
+
+    expect(onDragStart).toHaveBeenCalledTimes(1);
+  });
 });

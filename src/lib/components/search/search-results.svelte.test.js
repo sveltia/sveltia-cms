@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, onTestFinished, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
@@ -141,5 +141,18 @@ describe('SearchResults', () => {
 
     await render(SearchResults, {});
     await expect.element(page.getByRole('combobox', { name: 'Search In' })).toBeVisible();
+  });
+
+  test('hides the dropdown when there’s nothing to choose from', async () => {
+    await initTestConfig({ collections: undefined });
+    onTestFinished(async () => {
+      await initTestConfig();
+    });
+    searchMode.current = 'contents';
+    searchTerms.current = 'hello';
+
+    await render(SearchResults, {});
+    await expect.element(page.getByRole('toolbar')).toMatchTextContent('Search Results');
+    expect(page.getByRole('combobox', { name: 'Search In' }).elements()).toHaveLength(0);
   });
 });

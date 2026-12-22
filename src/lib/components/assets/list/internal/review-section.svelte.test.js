@@ -103,7 +103,9 @@ describe('ReviewSection', () => {
 
     await vi.waitFor(() => expect(publishAssetRequest).toHaveBeenCalled());
     expect(publishAssetRequest).toHaveBeenCalledWith(assetRequests.current[0]);
-    expect(refreshFocusedAssets).toHaveBeenCalled();
+    // The asset is found again by its path
+    expect(refreshFocusedAssets).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+    expect(vi.mocked(refreshFocusedAssets).mock.calls[0][0](asset)).toBe('static/a.png');
   });
 
   test('discards the pull request', async () => {

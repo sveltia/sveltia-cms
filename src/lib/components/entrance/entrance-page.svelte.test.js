@@ -138,6 +138,16 @@ describe('EntrancePage', () => {
     await expect.element(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42');
   });
 
+  test('shows no progress until it’s known', async () => {
+    user.account = /** @type {any} */ ({ backendName: 'github', login: 'octocat' });
+    auth.unauthenticated = false;
+
+    await render(EntrancePage, {});
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Loading Site Data…');
+    expect(page.getByRole('progressbar').elements()).toHaveLength(0);
+  });
+
   test('reports a data loading error along with the sign-in options', async () => {
     auth.signInError = { message: 'Repository not found', context: 'dataFetch' };
 

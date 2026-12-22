@@ -112,6 +112,17 @@ describe('PaneHeader', () => {
     entryEditorSettings.current = undefined;
   });
 
+  test('falls back to the locale code for a language without a name', async () => {
+    await renderHeader({
+      i18nConfig: { ...i18n, allLocales: ['en', 'l10n'], initialLocales: ['en', 'l10n'] },
+      thisPane: createRawState(/** @type {any} */ ({ mode: 'edit', locale: 'l10n' })),
+    });
+
+    const menu = await openMenu('l10n');
+
+    await expect.element(menu.getByRole('menuitem', { name: /Disable .*l10n/ })).toBeVisible();
+  });
+
   test('offers the locale switcher and content options', async () => {
     const { draft } = await renderHeader();
     const toolbar = page.getByRole('toolbar', { name: 'Secondary' });

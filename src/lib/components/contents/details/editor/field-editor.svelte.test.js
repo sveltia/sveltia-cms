@@ -1119,4 +1119,13 @@ describe('FieldEditor with the unset_optional_fields option', () => {
     await expect.element(group.getByText('Not set')).toBeVisible();
     expect(draft.currentValues.en).not.toHaveProperty('subtitle');
   });
+
+  test('doesn’t offer to give a read-only field a value', async () => {
+    await renderEditor({ fieldConfig: { ...fieldConfig, readonly: true } });
+
+    const group = page.getByRole('group', { name: /“.Subtitle.” Field/ });
+
+    await expect.element(group.getByText('Not set')).toBeVisible();
+    expect(group.getByRole('button', { name: 'Set Value' }).elements()).toHaveLength(0);
+  });
 });

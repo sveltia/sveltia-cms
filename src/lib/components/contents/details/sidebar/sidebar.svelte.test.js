@@ -1,4 +1,14 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { addMessages, locale as appLocale } from '@sveltia/i18n';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { getConversationCount } from '$lib/services/additions/conversation.svelte';
@@ -173,6 +183,28 @@ describe('Sidebar', () => {
     await userEvent.keyboard('{End}');
     await page.viewport(800, 720);
     await expect.element(handle).toHaveAttribute('aria-valuenow', '400');
+  });
+
+  test('is resized the other way around in a right-to-left layout', async () => {
+    await page.viewport(1280, 720);
+    // The strings fall back to English
+    addMessages('ar', {});
+    await appLocale.set('ar');
+    onTestFinished(async () => {
+      await appLocale.set('en-US');
+    });
+    entryEditorSettings.current = { sidebarPanel: 'validation' };
+    await renderWithDraft(Sidebar, { draft: createMockDraft() });
+
+    const handle = page.getByRole('separator', { name: 'Validation' });
+    const element = /** @type {HTMLElement} */ (handle.element());
+
+    vi.spyOn(element, 'setPointerCapture').mockImplementation(() => {});
+    element.dispatchEvent(new PointerEvent('pointerdown', { clientX: 500, bubbles: true }));
+    element.dispatchEvent(new PointerEvent('pointermove', { clientX: 540, bubbles: true }));
+    await expect.element(handle).toHaveAttribute('aria-valuenow', '360');
+    element.dispatchEvent(new PointerEvent('pointerup', { clientX: 540, bubbles: true }));
+    expect(entryEditorSettings.current?.sidebarWidth).toBe(360);
   });
 
   test('opens the Slug panel for a new entry whose slug has to be typed in', async () => {

@@ -49,7 +49,7 @@
   // What the pull request changes: the files uploaded and deleted, and the metadata edited
   const names = $derived(
     getRequestChanges(request).map(({ path, kind }) =>
-      getAssetChangeLabel(kind, path.split('/').pop() ?? path),
+      getAssetChangeLabel(kind, /** @type {string} */ (path.split('/').pop())),
     ),
   );
   // Full paths, as two files of the same name can be in different folders

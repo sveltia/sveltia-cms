@@ -54,6 +54,33 @@ describe('EditMetadataDialog', () => {
     await expect.element(dialog).not.toBeInTheDocument();
   });
 
+  test('falls back to the locale code for a language without a name', async () => {
+    const form = new AssetMetadataForm({
+      metadata: { alt: { l10n: 'A barn' } },
+      fields: [],
+      locales: ['en', 'l10n'],
+    });
+
+    await render(EditMetadataDialog, { open: true, form, onSave: vi.fn() });
+
+    await expect
+      .element(page.getByRole('textbox', { name: 'Alternative Text (\u2068l10n\u2069)' }))
+      .toHaveValue('A barn');
+  });
+
+  test('adds a new tag with the Enter key', async () => {
+    vi.mocked(getAssetTagChoices).mockReturnValue({ options: [], restricted: false });
+
+    const form = createForm();
+
+    await render(EditMetadataDialog, { open: true, form, onSave: vi.fn() });
+    await page.getByRole('textbox', { name: 'New Tag' }).click();
+    await userEvent.keyboard('sea');
+    expect(form.tags).toEqual([]);
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => form.tags).toEqual(['sea']);
+  });
+
   test('generates the text, tags and focal point of an image', async () => {
     vi.mocked(getAssetTagChoices).mockReturnValue({
       options: [{ label: 'Farm', value: 'farm', searchValue: 'farm' }],
