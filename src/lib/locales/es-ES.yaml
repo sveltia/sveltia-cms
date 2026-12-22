@@ -128,7 +128,7 @@ loading_site_data_error: Se ha producido un error al cargar los datos del sitio.
 # saying what has failed, such as “Couldn’t delete the entry. Please try again.”
 connection_error:
   # The browser has no network connection
-  offline: El navegador no tiene acceso a internet. Comprueba tu conexión a Internet.
+  offline: El navegador no tiene acceso a Internet. Comprueba tu conexión.
   # The browser is online, but the server didn’t answer
   unreachable: No se ha podido conectar con el servidor. Comprueba tu conexión a Internet.
 # Button shown along with the Try Again button, to sign in some other way
@@ -336,7 +336,7 @@ additions:
     # {$service} is the Git host, e.g. Gitea
     connect_service: Conectar con {$service}
     # {$repo} is the project path, e.g. acme/site
-    gitlab_description: Conecta este sitio al proyecto “{$repo}” en GitLab con dos tokens, cada uno de los tokens debe ser un token de acceso de proyecto o un token de acceso personal de una cuenta de servicio. El token de editor, para editores y administradores, necesita el rol Developer y el ámbito `api`. El token de lector, para lectores, necesita el rol Reporter y los ámbitos `read_api` y `self_rotate`. El propio servicio rota ambos tokens.
+    gitlab_description: Conecta este sitio al proyecto “{$repo}” en GitLab con dos tokens, cada uno de ellos un token de acceso de proyecto o un token de acceso personal de una cuenta de servicio. El token de editor, para editores y administradores, necesita el rol Developer y el ámbito `api`. El token de lector, para lectores, necesita el rol Reporter y los ámbitos `read_api` y `self_rotate`. El propio servicio rota ambos tokens.
     # {$repo} is the project path, {$url} the URL of the instance
     gitlab_connected: Conectado al proyecto “{$repo}” en {$url}.
     project: Proyecto
@@ -404,7 +404,7 @@ additions:
     username_description: El nombre de usuario no se podrá cambiar una vez añadido el usuario.
     email_optional: Email (opcional)
     # {$service} is the Git host, e.g. GitHub
-    commit_email_description: Se usa en los commits que hace esta persona, para que {$service} pueda vincularlos a su cuenta. Si no tiene ninguna, se usara una dirección de relleno.
+    commit_email_description: Se usa en los commits que hace esta persona, para que {$service} pueda vincularlos a su cuenta. Si no tiene ninguna, se usa una dirección de relleno.
     role: Rol
     status: Estado
     last_sign_in: Último inicio de sesión
