@@ -1,4 +1,5 @@
 import { recordBranchAccess } from '$lib/services/backends/branch-access';
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import {
@@ -222,7 +223,7 @@ export const checkRepositoryAccess = async () => {
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetBranch
  */
 export const checkBranchAccess = async () => {
-  const { branch } = repository;
+  const branch = getBaseBranch(repository);
   // Read the response the last commit was just fetched with, if it’s for this branch and user. It’s
   // only used once, so a later check doesn’t go by permissions fetched long ago
   const cached = lastBranchResponse;

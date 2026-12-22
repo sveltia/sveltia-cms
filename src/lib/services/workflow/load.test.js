@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { backend } from '$lib/services/backends';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { dataGeneration, repositoryHead } from '$lib/services/backends/git/shared/head';
 import { checkForRemoteChanges } from '$lib/services/backends/refresh';
 import { cmsConfig } from '$lib/services/config';
@@ -13,6 +14,7 @@ import {
 } from '$lib/services/workflow';
 import { assetRequests } from '$lib/services/workflow/asset-branch';
 import { mergeWorkflowAssets, removeWorkflowAssets } from '$lib/services/workflow/assets';
+import { changeSetRequests, reviewedHead } from '$lib/services/workflow/change-set-state';
 import { WORKFLOW_CHECK_INTERVAL } from '$lib/services/workflow/constants';
 import { convertPullRequests } from '$lib/services/workflow/entries';
 import {
@@ -79,6 +81,7 @@ vi.mock('$lib/services/workflow/entries');
 
 describe('workflow/load', () => {
   const fetchPullRequests = vi.fn();
+  const setBranchHead = vi.fn();
   /** The loading state as of each pull request fetch. */
   const loadingStates = /** @type {boolean[]} */ ([]);
 
@@ -92,7 +95,9 @@ describe('workflow/load', () => {
     });
 
     /** @type {any} */ (workflowEnabled).current = true;
-    /** @type {any} */ (backend).current = { workflow: { fetchPullRequests } };
+    /** @type {any} */ (backend).current = {
+      workflow: { fetchPullRequests, fetchBranchHead: setBranchHead },
+    };
     /** @type {any} */ (cmsConfig).current = { backend: { name: 'github' } };
     /** @type {any} */ (openAuthoringInitialized).current = false;
     allUnpublishedEntries.current = [];
@@ -873,6 +878,119 @@ describe('workflow/load', () => {
       expect(unpublishedEntriesLoading.current).toBe(false);
 
       consoleError.mockRestore();
+    });
+  });
+
+  describe('change sets', () => {
+    const set = { branch: 'cms/@changes/a', headSHA: '1', status: 'draft', title: 'A', files: [] };
+    const other = { branch: 'cms/posts/hello' };
+
+    beforeEach(() => {
+      vi.mocked(convertPullRequests).mockResolvedValue({ entries: [], assets: [] });
+      vi.mocked(checkForRemoteChanges).mockResolvedValue(undefined);
+      fetchPullRequests.mockResolvedValue([set, other]);
+    });
+
+    afterEach(() => {
+      changeSetRequests.current = [];
+      changeSet.current = undefined;
+      reviewedHead.current = undefined;
+    });
+
+    test('keeps what is on record while the listing is behind', async () => {
+      changeSet.current = { id: 'a', branch: set.branch };
+      fetchPullRequests.mockResolvedValue([{ ...set, headSHA: '2' }]);
+      await loadUnpublishedEntries();
+      // What’s seen is what has been loaded, whatever is listed
+      expect(reviewedHead.current).toBe('head-1');
+
+      // The listed head is older, and the branch still points at the recorded one
+      fetchPullRequests.mockResolvedValue([set]);
+      setBranchHead.mockResolvedValue('2');
+      await reloadUnpublishedEntries();
+      expect(changeSetRequests.current[0].headSHA).toBe('2');
+
+      // A request opened just now may not be listed yet
+      changeSetRequests.current = [{ ...changeSetRequests.current[0], createdDate: new Date() }];
+      fetchPullRequests.mockResolvedValue([]);
+      await reloadUnpublishedEntries();
+      expect(changeSetRequests.current).toHaveLength(1);
+    });
+
+    test('takes the listed head as seen without a loaded one', async () => {
+      changeSet.current = { id: 'a', branch: set.branch };
+      repositoryHead.current = '';
+      await loadUnpublishedEntries();
+
+      expect(reviewedHead.current).toBe('1');
+    });
+
+    test('forgets the commits to a set whose request is listed', async () => {
+      const removeItem = vi.fn();
+
+      vi.stubGlobal('localStorage', { removeItem });
+      await loadUnpublishedEntries();
+      vi.unstubAllGlobals();
+
+      expect(removeItem.mock.calls).toEqual([[`sveltia-cms.change-set-commit:${set.branch}`]]);
+    });
+
+    test('keeps a change made while the list was being read', async () => {
+      await loadUnpublishedEntries();
+      fetchPullRequests.mockImplementation(async () => {
+        changeSetRequests.current = [{ ...set, status: 'pending_review' }];
+
+        return [set];
+      });
+      await reloadUnpublishedEntries();
+
+      expect(changeSetRequests.current[0].status).toBe('pending_review');
+      expect(setBranchHead).not.toHaveBeenCalled();
+    });
+
+    test('discards the change sets when signed out while loading', async () => {
+      fetchPullRequests.mockImplementation(async () => {
+        // Sign out once the request is on its way
+        await Promise.resolve();
+        dataGeneration.current = 1;
+
+        return [set];
+      });
+      await loadUnpublishedEntries();
+
+      expect(changeSetRequests.current).toEqual([]);
+    });
+
+    test('records the pull requests of the change sets', async () => {
+      await loadUnpublishedEntries();
+
+      expect(changeSetRequests.current).toEqual([set]);
+      expect(convertPullRequests).toHaveBeenCalledWith([set, other]);
+    });
+
+    test('lists no entries of other pull requests while working on one', async () => {
+      changeSet.current = { id: 'a', branch: set.branch };
+      await loadUnpublishedEntries();
+
+      expect(convertPullRequests).toHaveBeenCalledWith([]);
+    });
+
+    test('reports a change set that has changed on reload', async () => {
+      await loadUnpublishedEntries();
+      expect(await reloadUnpublishedEntries()).toBe(false);
+
+      fetchPullRequests.mockResolvedValue([{ ...set, headSHA: '2' }, other]);
+      setBranchHead.mockResolvedValue('2');
+      expect(await reloadUnpublishedEntries()).toBe(true);
+    });
+
+    test('checks the repository when a change set has gone', async () => {
+      await loadUnpublishedEntries();
+      fetchPullRequests.mockResolvedValue([other]);
+
+      expect(await reloadUnpublishedEntries()).toBe(true);
+      expect(changeSetRequests.current).toEqual([]);
+      expect(checkForRemoteChanges).toHaveBeenCalled();
     });
   });
 });

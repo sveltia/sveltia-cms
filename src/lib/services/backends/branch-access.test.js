@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { changeSet } from '$lib/services/backends/branch-selection';
+
 import { lockedBranch, mergeLockedBranch, recordBranchAccess } from './branch-access';
 
 describe('recordBranchAccess()', () => {
@@ -47,5 +49,17 @@ describe('recordBranchAccess()', () => {
     expect(fetchAccess).not.toHaveBeenCalled();
     expect(lockedBranch.current).toBeUndefined();
     expect(mergeLockedBranch.current).toBeUndefined();
+  });
+
+  it('doesn’t lock the branch of a change set, which only needs merging', async () => {
+    changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+    await recordBranchAccess(
+      'main',
+      vi.fn().mockResolvedValue({ canPush: false, canMerge: false }),
+    );
+    changeSet.current = undefined;
+
+    expect(lockedBranch.current).toBeUndefined();
+    expect(mergeLockedBranch.current).toBe('main');
   });
 });

@@ -1,3 +1,4 @@
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchAllPages } from '$lib/services/backends/git/gitea/api';
 import { commitChanges } from '$lib/services/backends/git/gitea/commits';
 import {
@@ -35,6 +36,7 @@ import {
   approvePullRequest,
   assertBranchAtHead,
   commitToNewWorkflowBranch,
+  createRequestOpener,
   discardPullRequest,
   getParentDirs,
   isPullRequestMerged,
@@ -81,7 +83,7 @@ const fetchForkPullRequestItems = async () => {
 
   const items = await fetchAllPages(
     `${getRepositoryPath(repository)}/pulls?state=open&sort=recentupdate` +
-      `&base_branch=${encodeURIComponent(/** @type {string} */ (repository.branch))}`,
+      `&base_branch=${encodeURIComponent(/** @type {string} */ (getBaseBranch(repository)))}`,
   );
 
   return items.filter((item) => parseForkPullRequest(item));
@@ -188,7 +190,7 @@ const commitToNewBranch = async (changes, options) => {
   const { branch = '' } = options;
   // The configured branch is resolved by the time anything is saved, so it’s always there. With
   // Open Authoring it names the fork’s copy of the branch, which is where the new branch starts
-  const startBranch = /** @type {string} */ (repository.branch);
+  const startBranch = /** @type {string} */ (getBaseBranch(repository));
   // A branch created from the start branch starts with the same files, so their SHAs are the ones
   // to commit against
   const freshChanges = await resolveChangeSHAs(changes, startBranch);
@@ -405,7 +407,7 @@ export const fetchMergeState = async (pullRequest) => {
   // definition. Its name isn’t compared: the instance redirects a renamed repository, whose new
   // name the pull request would carry
   const onConfiguredBranches =
-    item.base?.ref === repository.branch && isSameRepositoryPullRequest(item);
+    item.base?.ref === getBaseBranch(repository) && isSameRepositoryPullRequest(item);
 
   return resolveMergeState({
     pullRequest,
@@ -532,6 +534,22 @@ export const discard = (pullRequest) =>
   });
 
 /**
+ * Create the branch of a change set from the head of the base branch.
+ * @param {string} branch Branch name.
+ */
+export const createBranch = async (branch) => {
+  await fetchAPI(`${getRepositoryPath(repository)}/branches`, {
+    method: 'POST',
+    body: { new_branch_name: branch, old_ref_name: getBaseBranch(repository) },
+  });
+};
+
+/**
+ * Open the pull request of a change set.
+ */
+export const openRequest = createRequestOpener(createPullRequest);
+
+/**
  * Gitea/Forgejo’s Editorial Workflow implementation.
  * @type {import('$lib/types/private').WorkflowBackendService}
  */
@@ -546,4 +564,7 @@ export default {
   fetchUnchangedPaths,
   publish,
   discard,
+  createBranch,
+  openRequest,
+  deleteBranch,
 };

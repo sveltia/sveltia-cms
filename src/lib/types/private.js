@@ -170,6 +170,9 @@
  * @property {string} owner Owner name, which could be either an organization or individual user.
  * @property {string} repo Repository name.
  * @property {string} [branch] Branch name, e.g. `master` or `main`.
+ * @property {string} [baseBranch] Branch a change set goes to, while `branch` is the set’s own.
+ * Read it with `getBaseBranch()`. `undefined` outside a change set, or when the default branch
+ * isn’t known yet.
  * @property {string} [repoURL] The repository’s web-accessible URL that can be linked from the CMS
  * UI to the backend service. Git backends only.
  * @property {string} [tokenPageURL] URL of the page where the user can create a personal access
@@ -737,6 +740,11 @@
  * published.
  * @property {(pullRequest: WorkflowPullRequest) => Promise<void>} discard Function to close the
  * pull request and delete the workflow branch.
+ * @property {(branch: string) => Promise<unknown>} createBranch Function to create the branch of a
+ * change set from the head of the base branch.
+ * @property {(args: { branch: string, title: string }) => Promise<WorkflowPullRequest>} openRequest
+ * Function to open the pull request of a change set, once its branch holds a commit.
+ * @property {(branch: string) => Promise<void>} deleteBranch Function to delete a branch.
  */
 
 /**

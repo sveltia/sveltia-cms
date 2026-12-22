@@ -15,6 +15,7 @@ import {
   commitToNewWorkflowBranch,
   deleteRemoteBranch,
   discardPullRequest,
+  fetchAllListPages,
   findOwnApprovals,
   getMovedHeadMergeState,
   getParentDirs,
@@ -1097,5 +1098,26 @@ describe('waitForMerge()', () => {
     expect(read).not.toHaveBeenCalled();
     expect(sleep).not.toHaveBeenCalled();
     now.mockRestore();
+  });
+});
+
+describe('fetchAllListPages()', () => {
+  beforeEach(() => {
+    vi.mocked(fetchAPI).mockReset();
+  });
+
+  test('gets the pages until one isn’t full', async () => {
+    vi.mocked(fetchAPI).mockResolvedValueOnce([1, 2]).mockResolvedValueOnce([3]);
+
+    await expect(fetchAllListPages('/files?per_page=2', 2)).resolves.toEqual([1, 2, 3]);
+    expect(fetchAPI).toHaveBeenNthCalledWith(1, '/files?per_page=2');
+    expect(fetchAPI).toHaveBeenNthCalledWith(2, '/files?per_page=2&page=2');
+  });
+
+  test('stops at the page limit', async () => {
+    vi.mocked(fetchAPI).mockResolvedValue([1]);
+
+    await expect(fetchAllListPages('/files?per_page=1', 1)).resolves.toHaveLength(30);
+    vi.mocked(fetchAPI).mockReset();
   });
 });

@@ -1,7 +1,9 @@
 // @ts-nocheck
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { fetchAndParseFiles } from '$lib/services/backends/git/shared/fetch';
+import { resolveBaseBranch } from '$lib/services/backends/git/shared/repository';
 import { forkedRepository, openAuthoringInitialized } from '$lib/services/workflow/open-authoring';
 
 import { fetchRepositoryFiles, fetchRepositoryFileText } from './files';
@@ -123,6 +125,31 @@ describe('fetchRepositoryFileText()', () => {
     expect(args.fetchText).toHaveBeenCalledWith('main');
     expect(args.fetchDefaultBranchName).not.toHaveBeenCalled();
     expect(args.checkAccess).not.toHaveBeenCalled();
+  });
+
+  test('reads the file from the base branch while working on a change set', async () => {
+    const args = createArgs({ branch: 'cms/@changes/a' });
+
+    changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+    args.repository.baseBranch = 'main';
+    await fetchRepositoryFileText(args);
+    expect(args.fetchText).toHaveBeenLastCalledWith('main');
+    await expect(resolveBaseBranch(args.repository, args.fetchDefaultBranchName)).resolves.toBe(
+      'main',
+    );
+    expect(args.fetchDefaultBranchName).not.toHaveBeenCalled();
+
+    // With no branch configured, the default one is looked up, and the set stays the one worked on
+    args.repository.baseBranch = undefined;
+    args.fetchDefaultBranchName.mockImplementation(async () => {
+      args.repository.branch = 'develop';
+
+      return 'develop';
+    });
+    await fetchRepositoryFileText(args);
+    expect(args.fetchText).toHaveBeenLastCalledWith('develop');
+    expect(args.repository.branch).toBe('cms/@changes/a');
+    changeSet.current = undefined;
   });
 
   test('looks up the default branch when none is configured', async () => {

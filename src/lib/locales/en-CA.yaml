@@ -1958,6 +1958,8 @@ asset_awaiting_review_metadata_note: The changes to this file’s metadata are s
 asset_request_file_deleted: '{$path} (deleted)'
 asset_request_file_metadata: Metadata of {$path}
 asset_request_metadata_unavailable: The contents aren’t available. Review the pull request on the Git service.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'These files aren’t ordinary media or documents, and may run scripts on your site or change how it’s built. Publish only if you trust them:'
 assets_deletion_needs_direct_changes: Deleting this asset also changes entries, which can’t be reviewed from the Asset Library yet. Set `direct_asset_changes` to delete the asset.
 assets_deletion_now_used: Entries now use the files to be deleted, so the deletion can’t be published. Update the entries, or discard the deletion.
 asset_urls_copied: |
@@ -3688,6 +3690,55 @@ viewing_editorial_workflow_without_review: 'You’re now viewing the Editorial W
 # Same as above, when all the content uses Preview Workflow, which has no review stages, so the
 # page only lists the drafts
 viewing_preview_workflow: 'You’re now viewing the Drafts page. Drafts: {$draft}. Pending Deletion: {$deletion}.'
+
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: New Change Set
+  # Label of the name field in that dialog
+  name: Change set name
+  create: Create
+  creating: Creating the change set…
+  created: The change set is ready.
+  create_failed: Couldn’t create the change set. Please try again.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: Change Sets
+  open: Open
+  # Accessible name of the Open button on a change set card
+  open_named: Open {$name}
+  files: |
+    .input {$count :integer}
+    .match $count
+      one {{ {$count} file }}
+      *   {{ {$count} files }}
+  working_notice: You’re working on the “{$name}” change set. Your changes are reviewed and published together.
+  review: Review
+  leave: Leave
+  preview: Open Preview
+  publish: Publish
+  publish_title: Publish Change Set
+  publish_message: All the changes in this change set will be published together.
+  publish_failed: Couldn’t publish the change set. Please try again.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: Your unsaved drafts in this change set won’t be published.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: Couldn’t open a review request for this change set. Your changes are saved. Reload the page to try again.
+  discard_title: Discard Change Set
+  discard_message: All the changes in this change set will be lost. This can’t be undone.
+  discard_failed: Couldn’t discard the change set. Please try again.
+  status_failed: Couldn’t change the status. Please try again.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: Change Status of Change Set
+  empty: No changes yet. Edit an entry or an asset and save it to add it to this change set.
+  other_files: Other Files
+  deleted: (deleted)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: This change set has been changed since you opened it. Reload the page to review the latest version before publishing it.
+  publish_refused_other: This change set can’t be published here, because it comes with changes the CMS can’t show you. Ask a developer to review it.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: This change set has been changed elsewhere. Reload to review the latest version before going on.
+  reload: Reload
 
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.

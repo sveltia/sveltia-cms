@@ -7,6 +7,7 @@ import { additionsSchedules } from '$lib/services/additions/schedules.svelte';
 import { loadAdditions } from '$lib/services/app/additions';
 import { allAssetFolders } from '$lib/services/assets/folders';
 import { backendName } from '$lib/services/backends';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { reportCommits } from '$lib/services/backends/commit-progress';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { cmsConfig } from '$lib/services/config';
@@ -834,6 +835,24 @@ describe('Toolbar', () => {
         publish: false,
       }),
     );
+  });
+
+  test('only offers to save in a change set, even when CI can be skipped', async () => {
+    await initTestConfig({
+      backend: { name: 'github', repo: 'me/site', skip_ci: false },
+      collections: [postsCollection],
+    });
+    backendName.current = 'github';
+    changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+
+    try {
+      await renderToolbar();
+
+      await expect.element(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+      await expect.element(page.getByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+    } finally {
+      changeSet.current = undefined;
+    }
   });
 
   test('goes back from a singleton to the page it was opened from, or the collection list', async () => {

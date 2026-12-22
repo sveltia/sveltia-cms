@@ -1,6 +1,7 @@
 import { unique } from '@sveltia/utils/array';
 import { isTextFileType } from '@sveltia/utils/file';
 
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchAllPages, fetchPages } from '$lib/services/backends/git/gitea/api';
 import { fetchRawFile } from '$lib/services/backends/git/gitea/blobs';
 import { getBranchRepository, getWorkflowRepository } from '$lib/services/backends/git/gitea/fork';
@@ -124,7 +125,7 @@ export const parsePullRequest = (item) => {
   // it carries: one whose base branch was changed on the instance after the CMS opened it, or one
   // labelled by hand. Listing it would put a card on the board that moves the label on someone
   // else’s request, and publishes the entry by merging it into that other branch
-  if (item.base?.ref !== repository.branch) {
+  if (item.base?.ref !== getBaseBranch(repository)) {
     return undefined;
   }
 
@@ -156,7 +157,7 @@ export const parseForkPullRequest = (item) => {
     !owner ||
     !repo ||
     isSameRepositoryPullRequest(item) ||
-    item.base?.ref !== repository.branch
+    item.base?.ref !== getBaseBranch(repository)
   ) {
     return undefined;
   }
@@ -539,7 +540,7 @@ export const findOpenPullRequest = async (branch, matches) => {
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoCreatePullRequest
  */
 export const createPullRequest = async ({ branch, title, status, description }) => {
-  const { branch: baseBranch } = repository;
+  const baseBranch = getBaseBranch(repository);
   const fork = forkedRepository.current;
   const isDraft = status === 'draft';
 

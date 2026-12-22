@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 
 import { backend, backendName, loadBackendService } from '$lib/services/backends';
 import { lockedBranch, mergeLockedBranch } from '$lib/services/backends/branch-access';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
@@ -180,6 +181,14 @@ describe('workflow/index', () => {
     const optedOut = { name: 'settings', files: [], publish_mode: 'simple' };
     /** @type {any} */
     const optedIn = { name: 'reviewed', folder: 'reviewed', publish_mode: 'editorial_workflow' };
+
+    test('is false in a change set, which commits to its branch', () => {
+      backendName.current = 'github';
+      cmsConfig.current = /** @type {any} */ ({ publish_mode: 'editorial_workflow' });
+      changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+      expect(isWorkflowEnabled(undefined)).toBe(false);
+      changeSet.current = undefined;
+    });
 
     test('follows the site-level publish mode for a collection without its own', () => {
       backendName.current = 'github';

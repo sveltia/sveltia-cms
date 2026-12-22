@@ -43,6 +43,10 @@ const encoder = new TextEncoder();
  */
 const ASSET_REST_REGEX = new RegExp(`^${ASSET_BRANCH_COLLECTION}/[^/]+$`);
 /**
+ * Pseudo collection name in the branch of a change set, e.g. `cms/@changes/spring-launch-3f2a`.
+ */
+const CHANGE_SET_COLLECTION = '@changes';
+/**
  * Grapheme segmenter to cut a slug without breaking a character apart: neither a multi-byte UTF-8
  * sequence nor a sequence of code points shown as one character, like an emoji with a skin tone or
  * a letter with a combining accent.
@@ -307,4 +311,25 @@ export const isEntryBranch = ({ branch, collectionName, slug }) => {
   const parsed = parseBranchName(branch);
 
   return parsed?.collectionName === collectionName && parsed.slug === slug;
+};
+
+/**
+ * Get the branch name of the change set with the given ID.
+ * @param {string} id Change set ID.
+ * @returns {string} Branch name.
+ */
+export const getChangeSetBranchName = (id) =>
+  getBranchName({ collectionName: CHANGE_SET_COLLECTION, slug: id });
+
+/**
+ * Get the ID of the change set held in the given branch.
+ * @param {string} branch Branch name.
+ * @returns {string | undefined} ID, or `undefined` if it isn’t the branch of a change set for the
+ * site and base branch being worked on.
+ */
+export const getChangeSetId = (branch) => {
+  const prefix = `${getBranchPrefix()}${CHANGE_SET_COLLECTION}/`;
+  const id = branch.startsWith(prefix) ? branch.slice(prefix.length) : '';
+
+  return id && !id.includes('/') ? id : undefined;
 };

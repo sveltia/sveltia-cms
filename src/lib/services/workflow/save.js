@@ -648,7 +648,7 @@ export const saveWorkflowChanges = async ({
  * @param {WorkflowPullRequest} pullRequest Pull request.
  * @param {boolean} approved Whether to approve the pull request rather than withdraw the approval.
  */
-const reviewPullRequest = async (pullRequest, approved) => {
+export const reviewPullRequest = async (pullRequest, approved) => {
   const { number, author } = pullRequest;
 
   if (

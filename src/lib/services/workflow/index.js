@@ -2,6 +2,7 @@ import { unique } from '@sveltia/utils/array';
 
 import { backend } from '$lib/services/backends';
 import { lockedBranch, mergeLockedBranch } from '$lib/services/backends/branch-access';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { getDeletionGroup } from '$lib/services/backends/git/shared/pull-requests';
 import { cmsConfig } from '$lib/services/config';
 import { isDraftReadonly } from '$lib/services/config/readonly';
@@ -61,6 +62,8 @@ export const workflowEnabled = createDerivedState(
  */
 export const isWorkflowEnabled = (collection) =>
   !!backend.current?.workflow &&
+  // A change set is reviewed as a whole, so its changes are committed to its branch directly
+  !changeSet.current &&
   (openAuthoring.current ||
     isWorkflowMode(getPublishMode({ cmsConfig: cmsConfig.current, collection })));
 

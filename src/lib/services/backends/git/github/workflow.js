@@ -1,3 +1,4 @@
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { mergeRefusedPullRequest } from '$lib/services/backends/git/github/auto-merge';
 import { commitChanges } from '$lib/services/backends/git/github/commits';
 import {
@@ -34,6 +35,7 @@ import {
 import {
   approvePullRequest,
   createBranchGoneError,
+  createRequestOpener,
   discardPullRequest,
   getParentDirs,
   handleExistingWorkflowBranch,
@@ -114,7 +116,7 @@ const getPullRequestFields = () => `
 const getForkPullRequestsSelection = () => `
   forkPullRequests: pullRequests(
     states: OPEN
-    baseRefName: ${JSON.stringify(repository.branch)}
+    baseRefName: ${JSON.stringify(getBaseBranch(repository))}
     first: ${MAX_ITEMS.pullRequests}
     orderBy: { field: UPDATED_AT, direction: DESC }
   ) {
@@ -208,7 +210,7 @@ export const parsePullRequest = (node) => {
   // label it carries: one whose base branch was changed on GitHub after the CMS opened it, or one
   // labelled by hand. Listing it would put a card on the board that moves the label on someone
   // else’s request, and publishes the entry by merging it into that other branch
-  if (node.baseRefName !== repository.branch) {
+  if (node.baseRefName !== getBaseBranch(repository)) {
     return undefined;
   }
 
@@ -232,7 +234,12 @@ export const parseForkPullRequest = (node) => {
   const { owner, name: repo } = node.headRepository ?? {};
 
   // A pull request whose fork has been deleted has no branch left to read or push to
-  if (!node.isCrossRepository || node.baseRefName !== repository.branch || !owner?.login || !repo) {
+  if (
+    !node.isCrossRepository ||
+    node.baseRefName !== getBaseBranch(repository) ||
+    !owner?.login ||
+    !repo
+  ) {
     return undefined;
   }
 
@@ -270,9 +277,11 @@ const fetchLabelledPullRequests = async () => {
   );
 
   // Only a pull request with a renamed file needs the heavier REST request, which is the sole
-  // source of the path the file had before
+  // source of the path the file had before, or one with more files than GraphQL has listed
   await runConcurrently(
-    pullRequests.filter(({ files }) => files.some(({ renamed }) => renamed)),
+    pullRequests.filter(
+      ({ files }) => files.length >= MAX_ITEMS.files || files.some(({ renamed }) => renamed),
+    ),
     fetchPullRequestFileList,
   );
 
@@ -420,7 +429,7 @@ const tryCreateRef = async (repositoryId, branch, oid) => {
  * @see https://docs.github.com/en/rest/commits/commits#compare-two-commits
  */
 const fetchForkMergeBase = async (forkOwner, forkBranch) => {
-  const { branch } = repository;
+  const branch = getBaseBranch(repository);
   const base = encodePathSegments(/** @type {string} */ (branch));
   // A comparison across repositories identifies the head branch by the fork’s owner
   const head = `${encodeURIComponent(forkOwner)}:${encodePathSegments(forkBranch)}`;
@@ -474,7 +483,7 @@ export const createBranch = async (branch) => {
   if (!base.ref) {
     throw createLocalizedError('Failed to create the branch.', 'branch_not_found', {
       repo,
-      branch: repository.branch,
+      branch: getBaseBranch(repository),
     });
   }
 
@@ -766,7 +775,7 @@ const fetchFileModes = async ({ headSHA, paths }) => {
  * @see https://docs.github.com/en/rest/commits/commits#compare-two-commits
  */
 export const fetchMergeState = async (pullRequest) => {
-  const { branch } = repository;
+  const branch = getBaseBranch(repository);
 
   const { head, base } = /** @type {Record<string, any>} */ (
     await fetchAPI(getPullRequestPath(repository, pullRequest.number))
@@ -818,7 +827,7 @@ export const fetchMergeState = async (pullRequest) => {
  * @see https://docs.github.com/en/graphql/reference/objects#repository
  */
 export const fetchUnchangedPaths = async ({ headSHA, paths }) => {
-  const refs = [/** @type {string} */ (repository.branch), headSHA];
+  const refs = [/** @type {string} */ (getBaseBranch(repository)), headSHA];
 
   const blobs = await fetchAliasedBatch({
     items: paths.flatMap((path) => refs.map((ref) => `${ref}:${path}`)),
@@ -896,6 +905,11 @@ export const discard = (pullRequest) =>
   discardPullRequest(repository, pullRequest, { deleteBranch });
 
 /**
+ * Open the pull request of a change set.
+ */
+export const openRequest = createRequestOpener(createPullRequest);
+
+/**
  * GitHub’s Editorial Workflow implementation.
  * @type {import('$lib/types/private').WorkflowBackendService}
  */
@@ -910,4 +924,7 @@ export default {
   fetchUnchangedPaths,
   publish,
   discard,
+  createBranch,
+  openRequest,
+  deleteBranch,
 };

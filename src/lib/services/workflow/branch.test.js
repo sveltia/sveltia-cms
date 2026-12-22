@@ -5,6 +5,8 @@ import { cmsConfig } from '$lib/services/config';
 import {
   getBranchListPrefix,
   getBranchName,
+  getChangeSetBranchName,
+  getChangeSetId,
   getMaxSlugBytes,
   getSlugByteLength,
   isEntryBranch,
@@ -489,5 +491,16 @@ describe('workflow/branch', () => {
       expect(truncateSlugBytes('a/b', 3)).toBe('a');
       expect(truncateSlugBytes('a/b', 4)).toBe('a/');
     });
+  });
+
+  test('names the branch of a change set and reads its ID back', () => {
+    expect(getChangeSetBranchName('spring-3f2a')).toBe('cms/@changes/spring-3f2a');
+    expect(getChangeSetId('cms/@changes/spring-3f2a')).toBe('spring-3f2a');
+  });
+
+  test('does not take other branches for a change set', () => {
+    expect(getChangeSetId('cms/posts/hello')).toBeUndefined();
+    expect(getChangeSetId('cms/@changes/')).toBeUndefined();
+    expect(getChangeSetId('cms/@changes/a/b')).toBeUndefined();
   });
 });

@@ -1,4 +1,5 @@
 import { getAssetPathFromMetadataPath, isInAssetMetadataDir } from '$lib/services/assets/metadata';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { fromRepoPath, toRepoPath } from '$lib/services/backends/root-dir';
 import { cmsConfig } from '$lib/services/config';
@@ -192,6 +193,8 @@ export const isDeployingCommit = ({ commitType, skipCI }) => {
   const { skip_ci: skipCIEnabled } = getBackendOptions();
 
   return (
+    // Every commit of a change set is built, for its preview
+    !!changeSet.current ||
     commitType === 'delete' ||
     commitType === 'deleteMedia' ||
     commitType === 'updateConfig' ||

@@ -442,6 +442,14 @@ export class MockGitea extends MockGitRepository {
       };
     }
 
+    if (method === 'POST' && resource === 'branches') {
+      const { new_branch_name: branch, old_ref_name: ref } = body ?? {};
+
+      return this.createBranch(branch, this.getHead(ref).oid)
+        ? { status: 201, json: { name: branch } }
+        : { status: 409, json: { message: 'The branch already exists.' } };
+    }
+
     if (method === 'GET' && path.startsWith('git/trees/')) {
       return this.handleTreeRequest(filePath.replace(/^trees\//, ''), searchParams);
     }

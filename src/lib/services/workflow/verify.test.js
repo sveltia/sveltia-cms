@@ -20,6 +20,7 @@ import {
 import {
   checkReviewedHead,
   findUnexpectedChanges,
+  getActiveFilePaths,
   verifyMergeState,
 } from '$lib/services/workflow/verify';
 
@@ -60,6 +61,13 @@ vi.mock('$lib/services/assets/folders', () => ({ getAssetFolder: vi.fn() }));
 vi.mock('$lib/services/workflow/publishable-assets', () => ({
   getDisplayedAssetPaths: vi.fn(),
   getPublishableAssetPaths: vi.fn(),
+  /**
+   * Check whether the given file suits a File field.
+   * @param {any} _field Field config.
+   * @param {string} path File path.
+   * @returns {boolean} Result.
+   */
+  isSuitableAsset: (_field, path) => path.endsWith('.png'),
   /**
    * Check whether the given file is an SVG image.
    * @param {string} path File path.
@@ -1362,6 +1370,21 @@ describe('workflow/verify', () => {
           ],
         }),
       ).toBeUndefined();
+    });
+  });
+
+  describe('getActiveFilePaths', () => {
+    test('lists the assets added or changed that aren’t ordinary files', () => {
+      const files = [
+        'static/logo.svg',
+        'static/photo.png',
+        'content/posts/hello.md',
+        'scripts/build.js',
+      ].map((path) => ({ path }));
+
+      expect(getActiveFilePaths([...files, { path: 'static/old.html', deleted: true }])).toEqual([
+        'static/logo.svg',
+      ]);
     });
   });
 

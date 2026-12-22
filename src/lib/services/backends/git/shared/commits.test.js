@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { MAX_CONCURRENT_REQUESTS } from '$lib/services/utils/scheduling';
 import { createConcurrencyProbe } from '$lib/test/concurrency';
 
@@ -1251,5 +1252,13 @@ describe('getCommitBody()', () => {
       ),
     ).toBe('Fix the typos.\nAnd more.');
     expect(getCommitBody('Update\r\rFix the typos.')).toBe('Fix the typos.');
+  });
+});
+
+describe('isDeployingCommit() in a change set', () => {
+  it('should deploy every commit, for the preview', () => {
+    changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+    expect(isDeployingCommit({ commitType: 'update', skipCI: true })).toBe(true);
+    changeSet.current = undefined;
   });
 });

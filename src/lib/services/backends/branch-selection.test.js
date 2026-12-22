@@ -4,16 +4,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   branchSelection,
+  changeSet,
   getAllowedBranches,
+  getBaseBranch,
   getBranchURL,
+  getChangeSetURL,
   getConfiguredBranch,
   getRequestedBranch,
+  getRequestedChangeSetId,
   isBranchAllowed,
   isBranchOverridden,
   isBranchSwitchingEnabled,
+  isChangeSetsEnabled,
   isValidBranchName,
   runWithoutBranchSelection,
   selectBranch,
+  switchChangeSet,
 } from '$lib/services/backends/branch-selection';
 import { cmsConfig } from '$lib/services/config';
 
@@ -332,5 +338,98 @@ describe('backends/branch-selection', () => {
       cmsConfig.current = undefined;
       expect(getConfiguredBranch()).toBeUndefined();
     });
+  });
+
+  describe('change sets', () => {
+    /**
+     * Configure the publish mode.
+     * @param {any} publishMode Option value.
+     * @param {Record<string, any>} [backend] Backend options.
+     */
+    const setPublishMode = (publishMode, backend = {}) => {
+      // @ts-ignore Partial configuration
+      cmsConfig.current = { backend, publish_mode: publishMode };
+    };
+
+    const enabled = { type: 'editorial_workflow', change_sets: true };
+
+    afterEach(() => {
+      changeSet.current = undefined;
+    });
+
+    it('should be enabled by the site-level option with a workflow', () => {
+      setPublishMode(enabled);
+      expect(isChangeSetsEnabled()).toBe(true);
+      setPublishMode({ type: 'preview', change_sets: true });
+      expect(isChangeSetsEnabled()).toBe(true);
+    });
+
+    it('should not be enabled without the option or a workflow, or with Open Authoring', () => {
+      setPublishMode('editorial_workflow');
+      expect(isChangeSetsEnabled()).toBe(false);
+      setPublishMode({ type: 'simple', change_sets: true });
+      expect(isChangeSetsEnabled()).toBe(false);
+      setPublishMode(enabled, { open_authoring: true });
+      expect(isChangeSetsEnabled()).toBe(false);
+      cmsConfig.current = undefined;
+      expect(isChangeSetsEnabled()).toBe(false);
+    });
+
+    it('should read a valid ID from the URL', () => {
+      setPublishMode(enabled);
+      expect(getRequestedChangeSetId('?changes=spring-launch-3f2a')).toBe('spring-launch-3f2a');
+      expect(getRequestedChangeSetId('?changes=春-3f2a')).toBe('春-3f2a');
+      expect(getRequestedChangeSetId('?changes=a/b')).toBeUndefined();
+      expect(getRequestedChangeSetId('?changes=-a')).toBeUndefined();
+      expect(getRequestedChangeSetId('')).toBeUndefined();
+      window.history.replaceState(null, '', '/admin/?changes=a1');
+      expect(getRequestedChangeSetId()).toBe('a1');
+      runWithoutBranchSelection(() => expect(getRequestedChangeSetId()).toBeUndefined());
+    });
+
+    it('should not read the ID when change sets are off', () => {
+      setPublishMode('editorial_workflow');
+      expect(getRequestedChangeSetId('?changes=a1')).toBeUndefined();
+    });
+
+    it('should count a change set as an overridden branch', () => {
+      branchSelection.current = { branch: 'main', overridden: false };
+      changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+      expect(isBranchOverridden()).toBe(true);
+    });
+
+    it('should get the base branch', () => {
+      expect(getBaseBranch({ branch: 'main' })).toBe('main');
+      expect(getBaseBranch({ branch: 'cms/@changes/a', baseBranch: 'main' })).toBe('main');
+    });
+
+    it('should build the URL to open and to leave a change set', () => {
+      window.history.replaceState(null, '', '/admin/?branch=staging#/collections/posts');
+
+      const open = new URL(getChangeSetURL('a1'));
+
+      expect(open.searchParams.get('changes')).toBe('a1');
+      expect(open.searchParams.get('branch')).toBe('staging');
+      expect(open.hash).toBe('#/workflow');
+
+      window.history.replaceState(null, '', '/admin/?changes=a1');
+      expect(new URL(getChangeSetURL()).search).toBe('');
+    });
+
+    it('should leave the change set when switching branches', () => {
+      window.history.replaceState(null, '', '/admin/?changes=a1');
+      expect(new URL(getBranchURL('main', 'main')).search).toBe('');
+    });
+  });
+});
+
+describe('switchChangeSet()', () => {
+  it('loads the page of the change set', () => {
+    const assign = vi.fn();
+
+    vi.stubGlobal('location', { href: 'https://example.com/admin/', assign });
+    switchChangeSet('a1');
+    expect(assign).toHaveBeenCalledWith('https://example.com/admin/?changes=a1#/workflow');
+    vi.unstubAllGlobals();
   });
 });

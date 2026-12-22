@@ -1,0 +1,248 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+
+import { goto } from '$lib/services/app/navigation';
+import { changeSet, switchChangeSet } from '$lib/services/backends/branch-selection';
+import { getAllLocalDrafts } from '$lib/services/contents/draft/local-drafts';
+import { deployments, productionSHA } from '$lib/services/deployments';
+import { canMergePullRequest } from '$lib/services/workflow';
+import { changeSetRequests, reviewedHead } from '$lib/services/workflow/change-set-state';
+import {
+  canPublishChangeSet,
+  discardChangeSet,
+  getChangeSetStages,
+  moveChangeSet,
+  publishChangeSet,
+  recoverChangeSetRequest,
+} from '$lib/services/workflow/change-sets';
+import { createMockEntry, initTestConfig, setEntries } from '$lib/test/config';
+import { waitForToastsToHide } from '$lib/test/toast';
+
+import ChangeSetReview from './change-set-review.svelte';
+
+vi.mock('$lib/services/app/navigation', async (importOriginal) => ({
+  ...(await importOriginal()),
+  goto: vi.fn(),
+}));
+vi.mock('$lib/services/backends/branch-selection', async (importOriginal) => ({
+  ...(await importOriginal()),
+  switchChangeSet: vi.fn(),
+}));
+vi.mock('$lib/services/contents/draft/local-drafts', () => ({
+  getAllLocalDrafts: vi.fn(() => []),
+  watchStoredBackups: vi.fn(),
+}));
+vi.mock('$lib/services/deployments/poll', () => ({ retainDeployPolling: vi.fn(() => () => {}) }));
+vi.mock('$lib/services/workflow', async (importOriginal) => ({
+  ...(await importOriginal()),
+  canMergePullRequest: vi.fn(() => true),
+}));
+vi.mock('$lib/services/workflow/change-sets', async (importOriginal) => ({
+  getChangeSetContents: (await importOriginal()).getChangeSetContents,
+  canPublishChangeSet: vi.fn(() => true),
+  discardChangeSet: vi.fn(),
+  getChangeSetStage: vi.fn(() => 'draft'),
+  getChangeSetStages: vi.fn(() => ['draft', 'pending_review', 'pending_publish']),
+  moveChangeSet: vi.fn(),
+  publishChangeSet: vi.fn(),
+  recoverChangeSetRequest: vi.fn(async () => {}),
+}));
+
+const BRANCH = 'cms/@changes/spring';
+
+/**
+ * Render the review of a change set holding the given files.
+ * @param {any[]} [files] Files of the pull request. Without them, there’s no pull request.
+ */
+const renderReview = async (files) => {
+  changeSetRequests.current = files
+    ? [/** @type {any} */ ({ branch: BRANCH, title: 'Spring', files })]
+    : [];
+  await render(ChangeSetReview);
+};
+
+describe('ChangeSetReview', () => {
+  beforeEach(async () => {
+    await initTestConfig({
+      collections: [
+        {
+          name: 'posts',
+          label: 'Posts',
+          folder: 'content/posts',
+          fields: [{ name: 'title', widget: 'string' }],
+        },
+      ],
+      media_folder: 'static',
+    });
+    setEntries([createMockEntry({ slug: 'hello', content: { _default: { title: 'Hello' } } })]);
+    changeSet.current = { id: 'spring', branch: BRANCH };
+  });
+
+  afterEach(async () => {
+    await waitForToastsToHide();
+    changeSet.current = undefined;
+    changeSetRequests.current = [];
+    deployments.current = {};
+    productionSHA.current = undefined;
+    globalThis.history.replaceState(null, '', globalThis.location.pathname);
+  });
+
+  test('says when there are no changes, and discards the set', async () => {
+    productionSHA.current = 'abc';
+    deployments.current = /** @type {any} */ ({ abc: { url: 'https://example.com' } });
+    await renderReview();
+
+    await expect.element(page.getByText('No changes yet', { exact: false })).toBeVisible();
+    await expect
+      .element(page.getByRole('button', { name: 'Open Preview' }))
+      .not.toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Discard' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
+    await vi.waitFor(() => expect(discardChangeSet).toHaveBeenCalled());
+    await page.getByRole('button', { name: 'Leave' }).click();
+    expect(switchChangeSet).toHaveBeenCalled();
+  });
+
+  test('looks for a pull request left unopened, and logs a failure', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    vi.mocked(recoverChangeSetRequest).mockRejectedValueOnce(new Error('Failed'));
+    await renderReview();
+
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+    await expect
+      .element(page.getByText('Couldn’t open a review request', { exact: false }))
+      .toBeVisible();
+    await waitForToastsToHide();
+  });
+
+  test('says nothing when the request turns out to be open already', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    vi.mocked(recoverChangeSetRequest).mockRejectedValueOnce(new Error('Already open'));
+    await renderReview([{ path: 'static/a.png' }]);
+
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+    await expect
+      .element(page.getByText('Couldn’t open a review request', { exact: false }))
+      .not.toBeInTheDocument();
+  });
+
+  test('warns that publishing leaves unsaved drafts behind', async () => {
+    vi.mocked(getAllLocalDrafts).mockReturnValue(/** @type {any} */ ([{}]));
+    await renderReview([{ path: 'static/a.png' }]);
+    await page.getByRole('button', { name: 'Publish' }).click();
+
+    await expect.element(page.getByText('unsaved drafts', { exact: false })).toBeVisible();
+    vi.mocked(getAllLocalDrafts).mockReturnValue([]);
+  });
+
+  test('warns about files that can run scripts before publishing', async () => {
+    await renderReview([{ path: 'static/logo.svg' }, { path: 'static/a.png' }]);
+    await page.getByRole('button', { name: 'Publish' }).click();
+
+    const dialog = page.getByRole('alertdialog');
+
+    await expect.element(dialog.getByText('may run scripts', { exact: false })).toBeVisible();
+    await expect.element(dialog.getByRole('listitem')).toHaveTextContent('static/logo.svg');
+  });
+
+  test('lists the changed entries and files', async () => {
+    await renderReview([
+      { path: 'content/posts/hello.md' },
+      { path: 'static/old.png', deleted: true },
+      { path: 'static/after.png', previousPath: 'static/before.png' },
+    ]);
+
+    await page.getByRole('button', { name: 'Hello' }).click();
+    expect(goto).toHaveBeenCalledWith('/collections/posts/entries/hello', expect.anything());
+    await expect.element(page.getByText('static/old.png')).toBeVisible();
+    await expect.element(page.getByText('static/before.png')).toBeVisible();
+    await expect.element(page.getByText('(deleted)')).toBeVisible();
+  });
+
+  test('leaves out the other files when there are only entries', async () => {
+    await renderReview([{ path: 'content/posts/hello.md' }]);
+
+    await expect.element(page.getByRole('button', { name: 'Hello' })).toBeVisible();
+    await expect.element(page.getByText('Other Files')).not.toBeInTheDocument();
+  });
+
+  test('moves and publishes the set', async () => {
+    await renderReview([{ path: 'static/a.png' }]);
+    await page.getByRole('button', { name: /^Status:/ }).click();
+    await page.getByRole('menuitemradio', { name: 'In Review' }).click();
+    await vi.waitFor(() =>
+      expect(moveChangeSet).toHaveBeenCalledWith(expect.anything(), 'pending_review'),
+    );
+    await page.getByRole('button', { name: 'Publish' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Publish' }).click();
+    await vi.waitFor(() => expect(publishChangeSet).toHaveBeenCalled());
+  });
+
+  test('shows the only stage without a menu', async () => {
+    vi.mocked(getChangeSetStages).mockReturnValueOnce(['draft']);
+    await renderReview([{ path: 'static/a.png' }]);
+
+    await expect.element(page.getByText('Draft', { exact: true })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: /^Status:/ })).not.toBeInTheDocument();
+  });
+
+  test('reports a failure', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(moveChangeSet).mockRejectedValueOnce(new Error('Failed'));
+    await renderReview([{ path: 'static/a.png' }]);
+    await page.getByRole('button', { name: /^Status:/ }).click();
+    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+
+    await expect
+      .element(page.getByText('Couldn’t change the status', { exact: false }))
+      .toBeVisible();
+
+    // The stage the set is in is left alone, and the failed one can be picked again
+    await page.getByRole('button', { name: /^Status:/ }).click();
+    await page.getByRole('menuitemradio', { name: 'Draft' }).click();
+    await page.getByRole('button', { name: /^Status:/ }).click();
+    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    await vi.waitFor(() => expect(moveChangeSet).toHaveBeenCalledTimes(2));
+  });
+
+  test('offers no changes to a read-only CMS', async () => {
+    await initTestConfig({ readonly: true });
+    await renderReview([{ path: 'static/a.png' }]);
+
+    await expect.element(page.getByRole('button', { name: 'Discard' })).toBeDisabled();
+    await expect.element(page.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    await expect.element(page.getByRole('button', { name: /^Status:/ })).not.toBeInTheDocument();
+  });
+
+  test('asks for a reload once the set has been changed elsewhere', async () => {
+    reviewedHead.current = 'old';
+    await renderReview([{ path: 'static/a.png' }]);
+
+    await expect.element(page.getByRole('button', { name: 'Reload' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    reviewedHead.current = undefined;
+  });
+
+  test('links to the preview, and offers no discard to a user who can’t merge', async () => {
+    const open = vi.spyOn(globalThis, 'open').mockImplementation(() => null);
+
+    vi.mocked(canMergePullRequest).mockReturnValue(false);
+    vi.mocked(canPublishChangeSet).mockReturnValue(false);
+    productionSHA.current = 'abc';
+    deployments.current = /** @type {any} */ ({ abc: { url: 'https://preview.example.com' } });
+    await renderReview([{ path: 'static/a.png' }]);
+    await page.getByRole('button', { name: 'Open Preview' }).click();
+
+    expect(open).toHaveBeenCalledWith(
+      'https://preview.example.com',
+      '_blank',
+      'noopener,noreferrer',
+    );
+    await expect.element(page.getByRole('button', { name: /^Status:/ })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Discard' })).toBeDisabled();
+  });
+});

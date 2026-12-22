@@ -1873,6 +1873,8 @@ asset_awaiting_review_metadata_note: このファイルのメタデータの変�
 asset_request_file_deleted: '{$path}（削除）'
 asset_request_file_metadata: '{$path} のメタデータ'
 asset_request_metadata_unavailable: 内容を表示できません。Git サービスでプルリクエストを確認してください。
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 次のファイルは一般的なメディアや文書ではないため、サイト上でスクリプトを実行したり、ビルドの内容を変えたりする可能性があります。信頼できる場合にのみ公開してください。
 assets_deletion_needs_direct_changes: このアセットの削除はエントリーも変更しますが、エントリーの変更はまだアセットライブラリーからレビューできません。アセットを削除するには `direct_asset_changes` を設定してください。
 assets_deletion_now_used: 削除対象のファイルがエントリーで使われているため、削除を公開できません。エントリーを更新するか、削除を破棄してください。
 asset_urls_copied: |
@@ -3549,6 +3551,54 @@ viewing_editorial_workflow_without_review: 'エディトリアルワークフロ
 # Same as above, when all the content uses Preview Workflow, which has no review stages, so the
 # page only lists the drafts
 viewing_preview_workflow: '下書きページを表示しています。下書き: {$draft} 件。削除待ち: {$deletion} 件。'
+
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: 新しい変更セット
+  # Label of the name field in that dialog
+  name: 変更セット名
+  create: 作成
+  creating: 変更セットを作成しています…
+  created: 変更セットの準備ができました。
+  create_failed: 変更セットを作成できませんでした。もう一度お試しください。
+  # Heading of the list of change sets on the Workflow page
+  change_sets: 変更セット
+  open: 開く
+  # Accessible name of the Open button on a change set card
+  open_named: “{$name}” を開く
+  files: |
+    .input {$count :integer}
+    .match $count
+      *   {{ {$count} 件のファイル }}
+  working_notice: 変更セット “{$name}” で作業しています。変更はまとめてレビュー・公開されます。
+  review: レビュー
+  leave: 終了
+  preview: プレビューを開く
+  publish: 公開
+  publish_title: 変更セットを公開
+  publish_message: この変更セットのすべての変更がまとめて公開されます。
+  publish_failed: 変更セットを公開できませんでした。もう一度お試しください。
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: この変更セットの未保存の下書きは公開されません。
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: この変更セットのレビューリクエストを作成できませんでした。変更は保存されています。ページを再読み込みして、もう一度お試しください。
+  discard_title: 変更セットを破棄
+  discard_message: この変更セットのすべての変更が失われます。この操作は元に戻せません。
+  discard_failed: 変更セットを破棄できませんでした。もう一度お試しください。
+  status_failed: ステータスを変更できませんでした。もう一度お試しください。
+  # Accessible name of the menu to move a change set to another stage
+  change_status: 変更セットのステータスを変更
+  empty: まだ変更はありません。エントリーやアセットを編集して保存すると、この変更セットに追加されます。
+  other_files: その他のファイル
+  deleted: （削除）
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: 変更セットは開いた後に変更されています。公開する前に、ページを再読み込みして最新版を確認してください。
+  publish_refused_other: この変更セットには CMS で表示できない変更が含まれているため、ここでは公開できません。開発者に確認を依頼してください。
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: この変更セットは別の場所で変更されています。続ける前に、再読み込みして最新版を確認してください。
+  reload: 再読み込み
 
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.

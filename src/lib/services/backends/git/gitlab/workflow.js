@@ -1,3 +1,4 @@
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { FETCH_BLOB_IDS_QUERY, fetchBlobNodes } from '$lib/services/backends/git/gitlab/blobs';
 import { commitChanges } from '$lib/services/backends/git/gitlab/commits';
 import { getBranchRepository } from '$lib/services/backends/git/gitlab/fork';
@@ -25,6 +26,7 @@ import { pollUntil, SETTLE_POLL } from '$lib/services/backends/git/shared/poll';
 import {
   assertBranchAtHead,
   commitToNewWorkflowBranch,
+  createRequestOpener,
   discardPullRequest,
   getMovedHeadMergeState,
   isSquashMergeEnabled,
@@ -93,7 +95,7 @@ export const fetchPullRequests = async () =>
  */
 const commitToNewBranch = async (changes, options) => {
   const { branch = '' } = options;
-  const startBranch = repository.branch;
+  const startBranch = getBaseBranch(repository);
 
   return commitToNewWorkflowBranch({
     branch,
@@ -390,7 +392,7 @@ const fetchRefreshedMergeRequest = (pullRequest) =>
         target_project_id: targetId,
       } = item;
 
-      if (!sha || targetBranch !== repository.branch || sourceId !== targetId) {
+      if (!sha || targetBranch !== getBaseBranch(repository) || sourceId !== targetId) {
         return { item, branchHead: undefined };
       }
 
@@ -430,7 +432,7 @@ export const fetchMergeState = async (pullRequest) => {
   const { diffs = [] } = /** @type {{ diffs?: Record<string, any>[] }} */ (
     await fetchAPI(
       `/projects/${getProjectId()}/repository/compare` +
-        `?from=${encodeURIComponent(/** @type {string} */ (repository.branch))}` +
+        `?from=${encodeURIComponent(/** @type {string} */ (getBaseBranch(repository)))}` +
         `&to=${encodeURIComponent(headSHA)}&straight=false`,
     )
   );
@@ -471,7 +473,7 @@ export const fetchMergeState = async (pullRequest) => {
  */
 export const fetchUnchangedPaths = async ({ headSHA, paths }) => {
   const [base, head] = await Promise.all(
-    [/** @type {string} */ (repository.branch), headSHA].map(async (branch) => {
+    [/** @type {string} */ (getBaseBranch(repository)), headSHA].map(async (branch) => {
       const nodes = await fetchBlobNodes(paths, FETCH_BLOB_IDS_QUERY, { branch });
 
       return new Map(nodes.map((/** @type {any} */ { path, oid }) => [path, oid]));
@@ -605,6 +607,22 @@ export const discard = (pullRequest) =>
   });
 
 /**
+ * Create the branch of a change set from the head of the base branch.
+ * @param {string} branch Branch name.
+ */
+export const createBranch = async (branch) => {
+  await fetchAPI(`/projects/${getProjectId()}/repository/branches`, {
+    method: 'POST',
+    body: { branch, ref: getBaseBranch(repository) },
+  });
+};
+
+/**
+ * Open the pull request of a change set.
+ */
+export const openRequest = createRequestOpener(createPullRequest);
+
+/**
  * GitLab’s Editorial Workflow implementation.
  * @type {import('$lib/types/private').WorkflowBackendService}
  */
@@ -619,4 +637,7 @@ export default {
   fetchUnchangedPaths,
   publish,
   discard,
+  createBranch,
+  openRequest,
+  deleteBranch,
 };

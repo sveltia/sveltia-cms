@@ -19,6 +19,7 @@ export {
   publishAssetRequest,
   saveAssetRequest,
 } from '$lib/services/workflow/asset-requests';
+export { syncChangeSetRequest } from '$lib/services/workflow/change-sets';
 export { prepareScheduledPublish } from '$lib/services/workflow/prepare-schedule';
 export {
   deleteWorkflowEntries,

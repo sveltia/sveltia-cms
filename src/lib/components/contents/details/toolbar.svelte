@@ -32,7 +32,7 @@
   import { goto, overlayTitle } from '$lib/services/app/navigation';
   import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
   import { saveProgress } from '$lib/services/backends/commit-progress';
-  import { skipCIConfigured, skipCIEnabled } from '$lib/services/backends/git/shared/integration';
+  import { skipCIEnabled, skipCIOffered } from '$lib/services/backends/git/shared/integration';
   import { isDraftReadonly } from '$lib/services/config/readonly';
   import { getCollectionLabel } from '$lib/services/contents/collection';
   import { getCollectionFileLabel } from '$lib/services/contents/collection/files';
@@ -469,7 +469,7 @@
   {:else if locked || publishable}
     <!-- Nothing to save: the entry is read-only, or shown for reference until the deletion is
     carried out. Otherwise, the button to publish the entry comes with the one to save it -->
-  {:else if skipCIConfigured.current && !useWorkflow}
+  {:else if skipCIOffered.current && !useWorkflow}
     <SplitButton
       variant="primary"
       label={_(

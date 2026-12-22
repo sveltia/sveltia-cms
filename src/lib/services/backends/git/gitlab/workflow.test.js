@@ -155,6 +155,9 @@ describe('GitLab Editorial Workflow service', () => {
       fetchUnchangedPaths: expect.any(Function),
       publish: expect.any(Function),
       discard: expect.any(Function),
+      createBranch: expect.any(Function),
+      openRequest: expect.any(Function),
+      deleteBranch: expect.any(Function),
     });
   });
 
@@ -1376,6 +1379,29 @@ describe('GitLab Editorial Workflow service', () => {
           `${FORK_PREFIX}posts/hello`,
         )}`,
         expect.objectContaining({ method: 'DELETE' }),
+      );
+    });
+  });
+
+  describe('change sets', () => {
+    test('opens a pull request for the branch', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue({ number: 1, iid: 1, labels: [], head: {} });
+
+      await gitlabWorkflow.openRequest({ branch: 'cms/@changes/a', title: 'A' }).catch(() => {});
+
+      expect(fetchAPI).toHaveBeenCalledWith(
+        expect.stringMatching(/pulls$|merge_requests$/),
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+
+    test('creates the branch from the base branch', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue({});
+      await gitlabWorkflow.createBranch('cms/@changes/a');
+
+      expect(fetchAPI).toHaveBeenCalledWith(
+        expect.stringMatching(/branches$/),
+        expect.objectContaining({ method: 'POST' }),
       );
     });
   });

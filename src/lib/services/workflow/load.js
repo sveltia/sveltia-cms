@@ -17,6 +17,11 @@ import {
   syncAssetRequests,
 } from '$lib/services/workflow/asset-requests';
 import { mergeWorkflowAssets, removeWorkflowAssets } from '$lib/services/workflow/assets';
+import {
+  keepNewerChangeSets,
+  takeChangeSetRequests,
+} from '$lib/services/workflow/change-set-listing';
+import { changeSetRequests } from '$lib/services/workflow/change-set-state';
 import { WORKFLOW_CHECK_INTERVAL } from '$lib/services/workflow/constants';
 import { convertPullRequests } from '$lib/services/workflow/entries';
 import { getReadyWorkflow, startLoadingPullRequests } from '$lib/services/workflow/ready';
@@ -95,7 +100,12 @@ export const loadUnpublishedEntries = async (pullRequests = startLoadingPullRequ
 
   try {
     const requestsBefore = assetRequests.current;
-    const openRequests = await pullRequests;
+    const allRequests = await pullRequests;
+
+    const { listed: openRequests } = isStale()
+      ? { listed: allRequests }
+      : takeChangeSetRequests(allRequests);
+
     const { entries, assets } = await convertPullRequests(openRequests);
 
     if (!isStale()) {
@@ -259,12 +269,21 @@ const reload = async (workflow) => {
   // — a save, a status change, a publish — from the ones the request reports
   const before = groupByBranch(allUnpublishedEntries.current);
   const requestsBefore = assetRequests.current;
-  const pullRequests = await workflow.fetchPullRequests();
+  const setsBefore = changeSetRequests.current;
+  const listedRequests = await workflow.fetchPullRequests();
+
+  const allRequests = await keepNewerChangeSets({
+    openRequests: listedRequests,
+    before: setsBefore,
+    workflow,
+  });
 
   if (isStale()) {
     return false;
   }
 
+  const setBranches = changeSetRequests.current.map(({ branch }) => branch);
+  const { listed: pullRequests, changed: setsChanged } = takeChangeSetRequests(allRequests);
   const openBranches = new Set(pullRequests.map(({ branch }) => branch));
 
   // A pull request that has gone has most likely been merged on the Git service. The published
@@ -273,6 +292,7 @@ const reload = async (workflow) => {
   // small request
   if (
     [...before.keys()].some((branch) => !openBranches.has(branch)) ||
+    setBranches.some((branch) => !allRequests.some((r) => r.branch === branch)) ||
     hasGoneAssetRequest(pullRequests, requestsBefore)
   ) {
     try {
@@ -354,7 +374,7 @@ const reload = async (workflow) => {
   recordLoad(head);
 
   if (!changedBranches.size) {
-    return false;
+    return setsChanged;
   }
 
   allUnpublishedEntries.current = resolved;

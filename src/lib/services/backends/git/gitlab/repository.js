@@ -1,4 +1,5 @@
 import { recordBranchAccess } from '$lib/services/backends/branch-access';
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import {
@@ -178,7 +179,7 @@ export const checkRepositoryAccess = async () => {
  * @see https://docs.gitlab.com/user/project/repository/branches/protected/
  */
 export const checkBranchAccess = async () => {
-  await recordBranchAccess(repository.branch, async (branch) => {
+  await recordBranchAccess(getBaseBranch(repository), async (branch) => {
     const result = /** @type {{ can_push?: boolean }} */ (await fetchAPI(getBranchPath(branch)));
 
     return { canPush: result.can_push };

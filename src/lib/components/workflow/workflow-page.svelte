@@ -7,6 +7,7 @@
     EmptyState,
     Group,
     Icon,
+    PromptDialog,
     Spacer,
     Toast,
     Toolbar,
@@ -18,11 +19,15 @@
   import DiscardDraftDialog from '$lib/components/contents/shared/discard-draft-dialog.svelte';
   import AssetRequestCard from '$lib/components/workflow/asset-request-card.svelte';
   import AttachedFiles from '$lib/components/workflow/attached-files.svelte';
+  import ChangeSetCard from '$lib/components/workflow/change-set-card.svelte';
+  import ChangeSetReview from '$lib/components/workflow/change-set-review.svelte';
   import LocalDraftCard from '$lib/components/workflow/local-draft-card.svelte';
   import UnscheduleDialog from '$lib/components/workflow/unschedule-dialog.svelte';
   import WorkflowEntryCard from '$lib/components/workflow/workflow-entry-card.svelte';
   import { announcedPageStatus } from '$lib/services/app/navigation';
   import { allAssets } from '$lib/services/assets/state';
+  import { changeSet, isChangeSetsEnabled } from '$lib/services/backends/branch-selection';
+  import { isReadonly } from '$lib/services/config/readonly';
   import { backupToastState } from '$lib/services/contents/draft/backup';
   import { getAllLocalDrafts, watchStoredBackups } from '$lib/services/contents/draft/local-drafts';
   import { retainDeployPolling } from '$lib/services/deployments/poll';
@@ -51,6 +56,8 @@
     REFRESH_MESSAGES,
     STATUS_UPDATE_MESSAGES,
   } from '$lib/services/workflow/board';
+  import { changeSetRequests } from '$lib/services/workflow/change-set-state';
+  import { createChangeSet } from '$lib/services/workflow/change-sets';
   import { deployingEntries } from '$lib/services/workflow/deploy';
   import { getDiscardDialogStrings, getPublishDialogStrings } from '$lib/services/workflow/dialogs';
   import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
@@ -71,6 +78,15 @@
    * @import { LocalDraft } from '$lib/services/contents/draft/local-drafts';
    * @import { ToastMessages } from '$lib/services/workflow/board';
    */
+
+  /**
+   * Messages shown while a change set is being created, which reloads the page once done.
+   */
+  const CHANGE_SET_MESSAGES = {
+    info: 'change_set.creating',
+    success: 'change_set.created',
+    error: 'change_set.create_failed',
+  };
 
   // `$state.raw` rather than `$state`, because the latter deeply proxies the entry, and the proxy
   // would end up back in the store when the status is saved. `structuredClone()` throws on a proxy,
@@ -121,6 +137,8 @@
    * @type {string[]}
    */
   let busyBranches = $state.raw([]);
+  let showNewChangeSetDialog = $state(false);
+  let changeSetName = $state('');
   /** Whether the pull requests are being read again at the user’s request. */
   let refreshing = $state(false);
 
@@ -408,6 +426,16 @@
         <Toolbar variant="primary">
           <h2 role="none">{_(workflowPageLabelKey.current)}</h2>
           <Spacer flex />
+          {#if isChangeSetsEnabled() && !changeSet.current && !isReadonly()}
+            <Button
+              variant="secondary"
+              label={_('change_set.new')}
+              onclick={() => {
+                changeSetName = '';
+                showNewChangeSetDialog = true;
+              }}
+            />
+          {/if}
           <Button
             variant="ghost"
             iconic
@@ -426,6 +454,8 @@
           <EmptyState>
             <span role="none">{_('loading_entries', { values: { count: 2 } })}</span>
           </EmptyState>
+        {:else if changeSet.current}
+          <ChangeSetReview />
         {:else}
           <!-- The board and the trays below it share a wrapper carrying the column count, which
           varies: an Open Authoring contributor can’t publish, so the board leaves out the stage
@@ -439,6 +469,24 @@
             other trays, so the columns stay at the top -->
             {#if singleColumn}
               {@render localDraftTray()}
+            {/if}
+            {#if isChangeSetsEnabled() && changeSetRequests.current.length}
+              <div role="none" class="tray top">
+                <Group class="group" aria-labelledby="change-sets-title">
+                  <header role="none">
+                    <h3 role="none" id="change-sets-title">{_('change_set.change_sets')}</h3>
+                  </header>
+                  <div
+                    role="list"
+                    class="entries change-sets"
+                    aria-label={_('change_set.change_sets')}
+                  >
+                    {#each changeSetRequests.current as request (request.branch)}
+                      <ChangeSetCard {request} />
+                    {/each}
+                  </div>
+                </Group>
+              </div>
             {/if}
             <div role="none" class="columns">
               {#each columns as { status, entries } (status)}
@@ -644,6 +692,23 @@
   <AttachedFiles entry={publishedEntry} />
 </ConfirmationDialog>
 
+<PromptDialog
+  bind:open={showNewChangeSetDialog}
+  bind:value={changeSetName}
+  title={_('change_set.new')}
+  textboxAttrs={{ 'aria-label': _('change_set.name') }}
+  okLabel={_('change_set.create')}
+  okDisabled={!changeSetName.trim()}
+  onOk={async () => {
+    await reportRequest(
+      createChangeSet(changeSetName),
+      CHANGE_SET_MESSAGES,
+      () => {},
+      (ex) => getWorkflowErrorMessage(ex, 'change_set.create_failed'),
+    );
+  }}
+/>
+
 <AssetRequestDialogs
   request={targetRequest}
   bind:showPublish={showPublishRequestDialog}
@@ -763,6 +828,11 @@
         grid-template-columns: 1fr;
       }
     }
+  }
+
+  /* A change set takes a whole row, as its card holds more than a column has room for */
+  .tray .entries.change-sets {
+    grid-template-columns: 1fr;
   }
 
   .columns {

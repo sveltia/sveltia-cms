@@ -5,6 +5,7 @@ import {
 } from '$lib/services/assets/metadata-changes';
 import { allAssets } from '$lib/services/assets/state';
 import { backend } from '$lib/services/backends';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { isDeployingCommit } from '$lib/services/backends/git/shared/commits';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
@@ -18,6 +19,7 @@ import { user } from '$lib/services/user/account.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { getRepositoryDatabase } from '$lib/services/utils/database';
 import { getByteSize } from '$lib/services/utils/file';
+import { syncChangeSetRequest } from '$lib/services/workflow/operations';
 
 /**
  * @import {
@@ -214,10 +216,14 @@ export const saveChanges = async ({ changes, savingEntries = [], savingAssets = 
 
   /** Whether the commit has landed on top of someone else’s commit the stores don’t reflect. */
   let missedRemoteChanges = false;
+  /** @type {string | undefined} Head the commit was expected to be made on top of. */
+  let expectedHead;
 
   const results = await suspendChecksWhile(async () => {
     // The head the stores reflect, which the commit is expected to be made on top of
     const headBefore = repositoryHead.current;
+
+    expectedHead = headBefore;
 
     // A check for remote changes made from here on would replace the items the changes are applied
     // to, and the entries the saved ones are matched up with. The metadata files of the assets are
@@ -327,6 +333,16 @@ export const saveChanges = async ({ changes, savingEntries = [], savingAssets = 
 
     return { commit, savedEntries, savedAssets };
   });
+
+  if (changeSet.current) {
+    // The pull request of the change set is opened after its first commit. The save doesn’t wait
+    const previousHead = missedRemoteChanges ? undefined : expectedHead;
+
+    syncChangeSetRequest(results.commit, { previousHead }).catch((ex) => {
+      // eslint-disable-next-line no-console
+      console.error('Failed to update the pull request of the change set.', ex);
+    });
+  }
 
   if (missedRemoteChanges) {
     // Fetch the commits made in the meantime now rather than on the next scheduled check. It’s not

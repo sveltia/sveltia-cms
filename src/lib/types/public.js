@@ -3267,6 +3267,10 @@
  * asset details. The site-level option applies to the global media
  * folder, and a collection-level one to the media folder of the collection. Default: `false`. It
  * only applies to the `editorial_workflow` and `preview` publish modes.
+ * @property {boolean} [change_sets] Whether users can group changes to several entries and assets
+ * in a change set, a branch of its own that is reviewed and published as a whole with one pull
+ * request. Default: `false`. It only applies to the site-level option, with the
+ * `editorial_workflow` or `preview` publish mode, and not with Open Authoring.
  * @property {boolean} [allow_incomplete_drafts] Whether an entry in the `draft` stage can be saved
  * with its required fields left empty. The fields have to be filled in before the entry moves on
  * or is published. Default: `true`. It only applies to the `editorial_workflow` and `preview`

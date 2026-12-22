@@ -1,3 +1,4 @@
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { createStaleCheck, repositoryHead } from '$lib/services/backends/git/shared/head';
 import { startRemoteChangePolling } from '$lib/services/backends/poll';
 import { checkLocalConfigFile } from '$lib/services/config/editor-availability';
@@ -38,8 +39,12 @@ export const loadRepositoryData = async (backend) => {
   // The pull requests don’t depend on the files, so they’re requested at the same time. That needs
   // the branch they target, though: without one configured, the default branch is only known once
   // the files are being fetched, and every pull request would be dropped as targeting another
-  // branch. They’re then requested once the files are there
-  const branchKnown = !backend.repository || !!backend.repository.branch;
+  // branch. They’re then requested once the files are there. That goes for a change set too, whose
+  // pull request goes to the default branch when none is configured, though the set’s own is known
+  const branchKnown =
+    !backend.repository ||
+    (!!backend.repository.branch && !(changeSet.current && !backend.repository.baseBranch));
+
   const pullRequests = branchKnown ? startLoadingPullRequests() : undefined;
 
   await backend.fetchFiles();

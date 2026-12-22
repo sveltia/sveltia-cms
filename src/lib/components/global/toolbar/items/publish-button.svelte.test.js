@@ -3,6 +3,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { backendName } from '$lib/services/backends';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { cmsConfig } from '$lib/services/config';
 import { canTriggerDeployment, triggerDeployment } from '$lib/services/deployments/publish';
 import { env } from '$lib/services/user/env.svelte';
@@ -34,6 +35,16 @@ describe('PublishButton', () => {
     cmsConfig.current = /** @type {any} */ ({ backend: { name: 'github' } });
 
     expect((await render(PublishButton, {})).container.children).toHaveLength(0);
+  });
+
+  test('shows nothing in a change set', async () => {
+    changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+
+    try {
+      expect((await render(PublishButton, {})).container.querySelector('button')).toBeNull();
+    } finally {
+      changeSet.current = undefined;
+    }
   });
 
   test('publishes the changes and reports the progress', async () => {

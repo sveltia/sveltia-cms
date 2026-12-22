@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { assetMetadataFiles, getAssetMetadata } from '$lib/services/assets/metadata';
 import { allAssets } from '$lib/services/assets/state';
 import { backend } from '$lib/services/backends';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { checkForRemoteChanges, suspendChecksWhile } from '$lib/services/backends/refresh';
@@ -10,6 +11,7 @@ import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
 import { combineArrayFileChanges, createArrayFileEntries } from '$lib/services/contents/file/array';
 import { lastCommitPublishHint, productionSHA } from '$lib/services/deployments';
+import { syncChangeSetRequest } from '$lib/services/workflow/operations';
 import { createMockAssetFolder } from '$lib/test/factories';
 
 import { getCommitAuthor, saveChanges, updateCache, updateStores } from './save.js';
@@ -28,6 +30,10 @@ import { getCommitAuthor, saveChanges, updateCache, updateStores } from './save.
  */
 
 // Mock external dependencies
+vi.mock('$lib/services/workflow/operations', () => ({
+  syncChangeSetRequest: vi.fn(async () => {}),
+}));
+
 vi.mock('@sveltia/utils/storage', () => ({
   IndexedDB: vi.fn(() => ({
     delete: vi.fn(),
@@ -94,6 +100,10 @@ vi.mock('$lib/services/user/prefs.svelte', () => ({
 
 vi.mock('$lib/services/utils/file', () => ({
   getByteSize: vi.fn(() => 1024),
+}));
+
+vi.mock('$lib/services/workflow/operations', () => ({
+  syncChangeSetRequest: vi.fn(async () => {}),
 }));
 
 vi.mock('@sveltia/utils/storage');
@@ -781,6 +791,22 @@ describe('save', () => {
     /** @type {CommitOptions} */
     const simpleOptions = { commitType: /** @type {CommitType} */ ('create') };
 
+    test('updates the pull request of the change set after a commit', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+      vi.mocked(syncChangeSetRequest).mockRejectedValueOnce(new Error('No pull request'));
+      await saveChanges({ changes: simpleChanges, options: simpleOptions });
+      await vi.waitFor(() => expect(error).toHaveBeenCalled());
+
+      expect(syncChangeSetRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ sha: 'commit123' }),
+        { previousHead: expect.any(String) },
+      );
+      changeSet.current = undefined;
+      error.mockRestore();
+    });
+
     test('records whether the commit is expected to start a deployment', async () => {
       cmsConfig.current = /** @type {any} */ ({ backend: { name: 'github', skip_ci: true } });
       lastCommitPublishHint.current = { published: true, time: 0 };
@@ -1034,6 +1060,29 @@ describe('save', () => {
       expect(repositoryHead.current).toBe('head0');
       // Once before committing, once after to fetch the colleague’s commit
       expect(checkForRemoteChanges).toHaveBeenCalledTimes(2);
+    });
+
+    test('tells a change set that a commit landed on someone else’s', async () => {
+      /** @type {any} */ (backend).current = {
+        commitChanges: mockCommitChanges,
+        fetchLastCommit: vi.fn(),
+        repository: { databaseName: 'test-db' },
+      };
+      repositoryHead.current = 'head0';
+      changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+      mockCommitChanges.mockResolvedValue({
+        sha: 'commit123',
+        date: new Date(),
+        parentSha: 'colleague1',
+        files: {},
+      });
+
+      await saveChanges({ changes: simpleChanges, options: simpleOptions });
+
+      expect(syncChangeSetRequest).toHaveBeenCalledWith(expect.anything(), {
+        previousHead: undefined,
+      });
+      changeSet.current = undefined;
     });
 
     test('should report a failed check after a commit landing on someone else’s', async () => {

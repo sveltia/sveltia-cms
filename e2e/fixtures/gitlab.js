@@ -962,6 +962,14 @@ export class MockGitLab extends MockGitRepository {
      */
     const toRef = (branch) => (onFork ? this.forkBranch(branch) : branch);
 
+    if (method === 'POST' && resource === 'branches') {
+      const { branch, ref } = body ?? {};
+
+      return this.createBranch(toRef(branch), this.getHead(toRef(ref)).oid)
+        ? { status: 201, json: { name: branch, commit: { id: this.getHead(toRef(branch)).oid } } }
+        : { status: 400, json: { message: 'Branch already exists' } };
+    }
+
     if (method === 'DELETE' && resource === 'branches') {
       return this.deleteBranch(toRef(rest.join('/')))
         ? { status: 204 }

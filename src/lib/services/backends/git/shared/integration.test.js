@@ -195,6 +195,13 @@ describe('git/shared/integration', () => {
 
       vi.mocked(isDeployingCommit).mockReturnValueOnce(false);
       expect(isPublishingCommit(options)).toBe(false);
+
+      // Nothing is published from inside a change set
+      const { changeSet } = await import('$lib/services/backends/branch-selection');
+
+      changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+      expect(isPublishingCommit(options)).toBe(false);
+      changeSet.current = undefined;
     });
   });
 });

@@ -11,6 +11,7 @@ import {
   publishingBranches,
   unpublishedEntriesLoaded,
 } from '$lib/services/workflow';
+import { changeSetRequests, resetSeenHeads } from '$lib/services/workflow/change-set-state';
 import { resetDeployingEntries } from '$lib/services/workflow/deploy';
 import {
   forkedRepository,
@@ -40,6 +41,8 @@ export const discardSiteData = () => {
   lockedBranch.current = undefined;
   mergeLockedBranch.current = undefined;
   allUnpublishedEntries.current = [];
+  changeSetRequests.current = [];
+  resetSeenHeads();
   unpublishedEntriesLoaded.current = false;
   publishingBranches.current = [];
   // The fork belongs to the signed-out user, so the next user needs Open Authoring set up again

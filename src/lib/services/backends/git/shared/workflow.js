@@ -29,6 +29,46 @@ import { openAuthoring } from '$lib/services/workflow/open-authoring';
  */
 
 /**
+ * Most pages of a list to get. GitHub lists up to 3,000 files of a pull request, which is 30 pages.
+ */
+const MAX_LIST_PAGES = 30;
+
+/**
+ * Get every page of a list the REST API returns in pages, e.g. the files of a pull request with
+ * more of them than fit in one.
+ * @param {string} path Request path of the first page, which has a query string.
+ * @param {number} pageSize Number of items in a full page.
+ * @param {number} [page] Page to start with.
+ * @returns {Promise<Record<string, any>[]>} Items.
+ */
+export const fetchAllListPages = async (path, pageSize, page = 1) => {
+  const items = /** @type {Record<string, any>[]} */ (
+    await fetchAPI(page === 1 ? path : `${path}&page=${page}`)
+  );
+
+  return items.length >= pageSize && page < MAX_LIST_PAGES
+    ? [...items, ...(await fetchAllListPages(path, pageSize, page + 1))]
+    : items;
+};
+
+/**
+ * Create the function that opens the pull request of a change set, whose branch already holds a
+ * commit. It starts as a draft.
+ * @param {(args: { branch: string, title: string, status: WorkflowStatus, description: string })
+ * => Promise<WorkflowPullRequest>} createPullRequest Function of the service opening a request.
+ * @returns {(args: { branch: string, title: string }) => Promise<WorkflowPullRequest>} Function.
+ */
+export const createRequestOpener =
+  (createPullRequest) =>
+  ({ branch, title }) =>
+    createPullRequest({
+      branch,
+      title,
+      status: 'draft',
+      description: getPullRequestDescription(),
+    });
+
+/**
  * Function to open a pull request with the given description on the service.
  * @typedef {(args: { branch: string, title: string, status: WorkflowStatus, description: string })
  * => Promise<WorkflowPullRequest>} CreatePullRequest

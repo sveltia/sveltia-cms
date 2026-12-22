@@ -14,6 +14,7 @@
   import EntryParseErrorsToast from '$lib/components/contents/shared/entry-parse-errors-toast.svelte';
   import CustomPage from '$lib/components/custom-pages/custom-page.svelte';
   import DemoWelcomeDialog from '$lib/components/global/demo-welcome-dialog.svelte';
+  import ChangeSetInfobar from '$lib/components/global/infobars/change-set-infobar.svelte';
   import LiveReloadInfobar from '$lib/components/global/infobars/live-reload-infobar.svelte';
   import MobilePromoInfobar from '$lib/components/global/infobars/mobile-promo-infobar.svelte';
   import NewLanguageInfobar from '$lib/components/global/infobars/new-language-infobar.svelte';
@@ -138,6 +139,7 @@
 <NewLanguageInfobar />
 <PendingConfigInfobar />
 <OtherBranchInfobar />
+<ChangeSetInfobar />
 
 {#if canShowMobileSignInDialog.current}
   <MobilePromoInfobar />

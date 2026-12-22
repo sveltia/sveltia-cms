@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-svelte';
 import { announcedPageStatus } from '$lib/services/app/navigation';
 import { allAssets } from '$lib/services/assets/state';
 import { backendName } from '$lib/services/backends';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { backupToastState } from '$lib/services/contents/draft/backup';
 import { deleteBackup, getBackups } from '$lib/services/contents/draft/backup/storage';
@@ -20,6 +21,8 @@ import {
   moveAssetRequest,
   publishAssetRequest,
 } from '$lib/services/workflow/asset-requests';
+import { changeSetRequests } from '$lib/services/workflow/change-set-state';
+import { createChangeSet } from '$lib/services/workflow/change-sets';
 import { resetDeployingEntries, trackDeployingEntry } from '$lib/services/workflow/deploy';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
@@ -48,6 +51,16 @@ vi.mock('$lib/services/deployments/poll', () => ({
 }));
 vi.mock('$lib/services/deployments/resolve', () => ({
   canResolveDeployments: vi.fn(() => true),
+}));
+vi.mock('$lib/services/workflow/change-sets', () => ({
+  createChangeSet: vi.fn(),
+  getChangeSetStage: vi.fn(() => 'draft'),
+  getChangeSetStages: vi.fn(() => []),
+  canPublishChangeSet: vi.fn(() => false),
+  discardChangeSet: vi.fn(),
+  moveChangeSet: vi.fn(),
+  publishChangeSet: vi.fn(),
+  recoverChangeSetRequest: vi.fn(async () => {}),
 }));
 vi.mock('$lib/services/workflow/load', () => ({ reloadUnpublishedEntries: vi.fn() }));
 vi.mock('$lib/services/workflow/save', () => ({
@@ -989,6 +1002,75 @@ describe('WorkflowPage', () => {
         .click();
 
       await vi.waitFor(() => expect(publishAssetRequest).toHaveBeenCalled());
+    });
+  });
+
+  describe('change sets', () => {
+    afterEach(() => {
+      changeSet.current = undefined;
+      changeSetRequests.current = [];
+    });
+
+    /**
+     * Enable change sets and show the page.
+     */
+    const renderWithChangeSets = async () => {
+      await initTestConfig({
+        backend: { name: 'github', repo: 'owner/repo' },
+        publish_mode: { type: 'editorial_workflow', change_sets: true },
+      });
+      unpublishedEntriesLoaded.current = true;
+      await render(WorkflowPage);
+    };
+
+    test('creates a change set from the dialog', async () => {
+      await renderWithChangeSets();
+      await page.getByRole('button', { name: 'New Change Set' }).click();
+      await page.getByRole('textbox', { name: 'Change set name' }).fill('Spring');
+      await page.getByRole('button', { name: 'Create' }).click();
+
+      await vi.waitFor(() => expect(createChangeSet).toHaveBeenCalledWith('Spring'));
+    });
+
+    test('reports a failure to create a change set', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(createChangeSet).mockRejectedValueOnce(new Error('Failed'));
+      await renderWithChangeSets();
+      await page.getByRole('button', { name: 'New Change Set' }).click();
+      await page.getByRole('textbox', { name: 'Change set name' }).fill('Spring');
+      await page.getByRole('button', { name: 'Create' }).click();
+
+      await expect
+        .element(page.getByText('Couldn’t create the change set', { exact: false }))
+        .toBeVisible();
+      await waitForToastsToHide();
+    });
+
+    test('lists the open change sets', async () => {
+      changeSetRequests.current = [
+        /** @type {any} */ ({
+          branch: 'cms/@changes/spring',
+          title: 'Spring',
+          status: 'draft',
+          files: [],
+          updatedDate: new Date(),
+        }),
+      ];
+      await renderWithChangeSets();
+
+      await expect
+        .element(page.getByRole('list', { name: 'Change Sets' }))
+        .toMatchTextContent('Spring');
+    });
+
+    test('shows the review of the change set being worked on', async () => {
+      changeSet.current = { id: 'spring', branch: 'cms/@changes/spring' };
+      await renderWithChangeSets();
+
+      await expect.element(page.getByText('No changes yet', { exact: false })).toBeVisible();
+      await expect
+        .element(page.getByRole('button', { name: 'New Change Set' }))
+        .not.toBeInTheDocument();
     });
   });
 });

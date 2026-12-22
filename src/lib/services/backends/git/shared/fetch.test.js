@@ -3,6 +3,8 @@ import { IndexedDB } from '@sveltia/utils/storage';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { allAssets } from '$lib/services/assets/state';
+import { changeSet } from '$lib/services/backends/branch-selection';
+import { graphqlVars } from '$lib/services/backends/git/shared/api';
 import { gitConfigFiles } from '$lib/services/backends/git/shared/config';
 import { dataGeneration, repositoryHead } from '$lib/services/backends/git/shared/head';
 import { createFileList, describeFileList } from '$lib/services/backends/process';
@@ -564,6 +566,34 @@ describe('git/shared/fetch', () => {
       expect(allEntries.current[0]).toBe(oldEntry);
       expect(allEntries.current[1]).toEqual({ ...newChangedEntry, id: 'b' });
       expect(allAssets.current[0]).toBe(oldAsset);
+    });
+
+    it('looks up the default branch a change set goes to', async () => {
+      changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+
+      const repository = /** @type {any} */ ({ ...mockRepository, branch: 'cms/@changes/a' });
+
+      graphqlVars.branch = 'cms/@changes/a';
+      // Like the real one, record the branch found as the one being worked on
+      mockFetchDefaultBranchName.mockImplementationOnce(async () => {
+        repository.branch = 'main';
+        graphqlVars.branch = 'main';
+
+        return 'main';
+      });
+
+      await fetchAndParseFiles({
+        repository,
+        fetchDefaultBranchName: mockFetchDefaultBranchName,
+        fetchLastCommit: mockFetchLastCommit,
+        fetchFileList: mockFetchFileList,
+        fetchFileContents: mockFetchFileContents,
+      });
+      changeSet.current = undefined;
+
+      expect(repository.baseBranch).toBe('main');
+      expect(repository.branch).toBe('cms/@changes/a');
+      expect(graphqlVars.branch).toBe('cms/@changes/a');
     });
 
     describe('incremental parse on a later fetch', () => {

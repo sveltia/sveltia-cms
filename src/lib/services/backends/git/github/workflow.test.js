@@ -97,6 +97,9 @@ describe('GitHub Editorial Workflow service', () => {
       fetchUnchangedPaths: expect.any(Function),
       publish: expect.any(Function),
       discard: expect.any(Function),
+      createBranch: expect.any(Function),
+      openRequest: expect.any(Function),
+      deleteBranch: expect.any(Function),
     });
   });
 
@@ -1577,5 +1580,18 @@ describe('GitHub Editorial Workflow service', () => {
 
   test('the repository info is used as the base branch', () => {
     expect(repository.branch).toBe('main');
+  });
+
+  describe('change sets', () => {
+    test('opens a pull request for the branch', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue({ number: 1, iid: 1, labels: [], head: {} });
+
+      await githubWorkflow.openRequest({ branch: 'cms/@changes/a', title: 'A' }).catch(() => {});
+
+      expect(fetchAPI).toHaveBeenCalledWith(
+        expect.stringMatching(/pulls$|merge_requests$/),
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
   });
 });

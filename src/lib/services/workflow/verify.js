@@ -25,6 +25,7 @@ import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
 import {
   getDisplayedAssetPaths,
   getPublishableAssetPaths,
+  isSuitableAsset,
   isSVG,
 } from '$lib/services/workflow/publishable-assets';
 
@@ -37,6 +38,7 @@ import {
  * UnpublishedEntry,
  * WorkflowBackendService,
  * WorkflowChangedFile,
+ * WorkflowFile,
  * WorkflowMergeState,
  * } from '$lib/types/private';
  */
@@ -119,6 +121,25 @@ export const classifyPath = (path) => {
 
   return undefined;
 };
+
+/**
+ * Get those of the asset files a pull request adds or changes that aren’t plain media, documents or
+ * archives, such as an SVG image or an HTML page, which can run a script on the site or be read by
+ * its build. Whoever publishes a change set or an asset pull request is warned about them, as their
+ * names alone don’t tell that.
+ * @param {WorkflowFile[]} files Files of the pull request.
+ * @returns {string[]} Paths.
+ */
+export const getActiveFilePaths = (files) =>
+  files
+    .filter(
+      ({ path, deleted }) =>
+        !deleted &&
+        classifyPath(path)?.type === 'asset' &&
+        // A File field takes every ordinary download unless its `accept` option says otherwise
+        !isSuitableAsset({ name: 'file', widget: 'file' }, path),
+    )
+    .map(({ path }) => path);
 
 /**
  * Get the published entry the given unpublished entry updates. Unlike `getPublishedVersion()`, an

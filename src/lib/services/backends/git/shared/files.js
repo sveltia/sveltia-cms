@@ -1,4 +1,6 @@
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { fetchAndParseFiles } from '$lib/services/backends/git/shared/fetch';
+import { resolveBaseBranch } from '$lib/services/backends/git/shared/repository';
 import { forkedRepository, openAuthoringInitialized } from '$lib/services/workflow/open-authoring';
 
 /**
@@ -83,12 +85,20 @@ export const fetchRepositoryFileText = async ({
   fetchText,
 }) => {
   const check = isOpenAuthoringConfigured() ? undefined : checkAccess;
-  const branchConfigured = !!repository.branch;
+  // The branch of a change set hasn’t been reviewed, so a file governing the CMS, like the private
+  // configuration file, is read from the branch the set goes to
+  const configuredBranch = changeSet.current ? repository.baseBranch : repository.branch;
+  const branchConfigured = !!configuredBranch;
   /** @type {string | undefined} */
   let text;
 
   try {
-    text = await fetchText(repository.branch || (await fetchDefaultBranchName()));
+    text = await fetchText(
+      configuredBranch ||
+        (changeSet.current
+          ? await resolveBaseBranch(repository, fetchDefaultBranchName)
+          : await fetchDefaultBranchName()),
+    );
   } catch (ex) {
     await check?.();
 

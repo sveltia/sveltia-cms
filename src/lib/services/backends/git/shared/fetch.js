@@ -1,5 +1,6 @@
 import { IndexedDB } from '@sveltia/utils/storage';
 
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { hasSkipCIMarker } from '$lib/services/backends/git/shared/commits';
 import { deferRejection } from '$lib/services/backends/git/shared/defer';
 import {
@@ -14,6 +15,7 @@ import {
 } from '$lib/services/backends/git/shared/file-cache';
 import { createStaleCheck, repositoryHead } from '$lib/services/backends/git/shared/head';
 import { parseFiles, updateStores } from '$lib/services/backends/git/shared/parse-files';
+import { resolveBaseBranch } from '$lib/services/backends/git/shared/repository';
 import { scopeFileFetchers } from '$lib/services/backends/git/shared/scope';
 import { offlineSessionStatus } from '$lib/services/backends/offline-session';
 import { cmsConfigVersion } from '$lib/services/config';
@@ -331,6 +333,11 @@ export const fetchAndParseFiles = async ({
     lastCommit,
     log,
   });
+
+  // The pull request of a change set goes to the default branch when no branch is configured
+  if (changeSet.current) {
+    await resolveBaseBranch(repository, fetchDefaultBranchName);
+  }
 
   const branchAccessPromise = checkBranchAccess && initialLoad ? checkBranchAccess() : undefined;
   const { metaEntries, cachedFileEntries } = await databaseEntriesPromise;

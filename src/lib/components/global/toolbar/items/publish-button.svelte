@@ -2,7 +2,7 @@
   import { _ } from '@sveltia/i18n';
   import { Alert, Button, Toast } from '@sveltia/ui';
 
-  import { skipCIConfigured } from '$lib/services/backends/git/shared/integration';
+  import { skipCIOffered } from '$lib/services/backends/git/shared/integration';
   import { canTriggerDeployment, triggerDeployment } from '$lib/services/deployments/publish';
   import { env } from '$lib/services/user/env.svelte';
 
@@ -29,7 +29,7 @@
   };
 </script>
 
-{#if skipCIConfigured.current}
+{#if skipCIOffered.current}
   <Button
     variant="secondary"
     size={env.isSmallScreen ? 'small' : 'medium'}

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { branchSelection } from '$lib/services/backends/branch-selection';
+import { branchSelection, changeSet } from '$lib/services/backends/branch-selection';
 import {
   getBackupSlug,
   getNewDraftKey,
@@ -33,6 +33,17 @@ describe('draft/backup/keys', () => {
       expect(isBackupKeyOnCurrentBranch(key)).toBe(true);
       expect(isBackupKeyOnCurrentBranch('hello')).toBe(false);
       expect(isBackupKeyOnCurrentBranch('hello?_branch=staging')).toBe(false);
+    });
+
+    it('should tell the change set in the key', () => {
+      changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+
+      const key = getBackupSlug({ collection, originalEntry });
+
+      expect(key).toBe('hello?_branch=cms%2F%40changes%2Fa');
+      expect(isBackupKeyOnCurrentBranch(key)).toBe(true);
+      changeSet.current = undefined;
+      expect(isBackupKeyOnCurrentBranch(key)).toBe(false);
     });
 
     it('should parse the key with the branch left out', () => {

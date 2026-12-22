@@ -14,6 +14,7 @@ import {
   initRepositoryInfo,
   isSameRepository,
   REPOSITORY_INFO_PLACEHOLDER,
+  resolveBaseBranch,
 } from './repository';
 
 const mockPrefs = vi.hoisted(() => ({ devModeEnabled: false }));
@@ -508,5 +509,47 @@ describe('git/shared/repository', () => {
 
       expect(getBaseURLs).toHaveBeenCalledWith('', 'main');
     });
+  });
+});
+
+describe('resolveBaseBranch', () => {
+  afterEach(() => {
+    delete graphqlVars.branch;
+  });
+
+  /**
+   * Look up the default branch, which records it as the branch being worked on.
+   * @param {any} info Repository info.
+   * @param {string} name Name found.
+   * @returns {Promise<string>} Branch name.
+   */
+  const resolve = (info, name) =>
+    resolveBaseBranch(info, async () => {
+      info.branch = name;
+      graphqlVars.branch = name;
+
+      return name;
+    });
+
+  it('records the base branch, leaving the working branch as it is', async () => {
+    const info = /** @type {any} */ ({ branch: 'cms/@changes/a' });
+
+    graphqlVars.branch = 'cms/@changes/a';
+
+    expect(await resolve(info, 'main')).toBe('main');
+    expect(info).toEqual({ branch: 'cms/@changes/a', baseBranch: 'main' });
+    expect(graphqlVars.branch).toBe('cms/@changes/a');
+
+    // It’s only looked up once
+    expect(await resolve(info, 'other')).toBe('main');
+  });
+
+  it('doesn’t record the working branch as its own base', async () => {
+    const info = /** @type {any} */ ({ branch: 'cms/@changes/a' });
+
+    expect(await resolve(info, 'cms/@changes/a')).toBe('cms/@changes/a');
+    expect(info.baseBranch).toBeUndefined();
+    expect(await resolve(info, 'main')).toBe('main');
+    expect(info.baseBranch).toBe('main');
   });
 });

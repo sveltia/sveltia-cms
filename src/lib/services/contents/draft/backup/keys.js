@@ -1,4 +1,4 @@
-import { branchSelection } from '$lib/services/backends/branch-selection';
+import { branchSelection, changeSet } from '$lib/services/backends/branch-selection';
 import { getIndexFileName } from '$lib/services/contents/collection/entries/index-file';
 import { isForkEntry } from '$lib/services/workflow/forks';
 
@@ -29,9 +29,10 @@ const BRANCH_KEY_REGEX = /\?_branch=([^?]*)$/;
  * @returns {string} Key suffix, e.g. `?_branch=staging`, or an empty string.
  */
 const getBranchKeySuffix = () => {
-  const { branch, overridden } = branchSelection.current;
+  const { branch: selected, overridden } = branchSelection.current;
+  const branch = changeSet.current?.branch ?? (overridden ? selected : undefined);
 
-  return overridden && branch ? `?_branch=${encodeURIComponent(branch)}` : '';
+  return branch ? `?_branch=${encodeURIComponent(branch)}` : '';
 };
 
 /**

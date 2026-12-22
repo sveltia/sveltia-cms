@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { dataGeneration, repositoryHead } from '$lib/services/backends/git/shared/head';
 import { startRemoteChangePolling } from '$lib/services/backends/poll';
 import { checkLocalConfigFile } from '$lib/services/config/editor-availability';
@@ -82,6 +83,14 @@ describe('loadRepositoryData()', () => {
       }
     },
   );
+
+  test('waits for the default branch before requesting the pull requests of a change set', async () => {
+    changeSet.current = { id: 'a', branch: 'cms/@changes/a' };
+    await loadRepositoryData({ ...backend, repository: { branch: 'cms/@changes/a' } });
+    changeSet.current = undefined;
+
+    expect(startLoadingPullRequests).not.toHaveBeenCalled();
+  });
 
   test('looks for the config file before loading the content', async () => {
     /** @type {string[]} */

@@ -1,0 +1,499 @@
+/*
+ * The operations on change sets: a group of changes committed to a branch of its own, which is
+ * reviewed and published as a whole with one pull request.
+ */
+
+import { unique } from '@sveltia/utils/array';
+import { generateUUID } from '@sveltia/utils/crypto';
+
+import { callEventHooks } from '$lib/services/api/events';
+import { isInCmsFolder } from '$lib/services/assets/reserved';
+import { backend } from '$lib/services/backends';
+import { mergeLockedBranch } from '$lib/services/backends/branch-access';
+import { changeSet, getBaseBranch, switchChangeSet } from '$lib/services/backends/branch-selection';
+import { cmsConfig } from '$lib/services/config';
+import { getPublicRawConfig } from '$lib/services/config/init';
+import { getPrivateConfigFile } from '$lib/services/config/private-path';
+import { allEntries } from '$lib/services/contents';
+import { getCollection } from '$lib/services/contents/collection';
+import { matchesCollectionFilter } from '$lib/services/contents/collection/entries';
+import { getCollectionFile } from '$lib/services/contents/collection/files';
+import { getEntryEditorPath } from '$lib/services/contents/editor/route';
+import { getEntryPaths } from '$lib/services/contents/entry/paths';
+import { getEntrySummary } from '$lib/services/contents/entry/summary';
+import { getEntryFoldersByPath } from '$lib/services/contents/folders';
+import { shareInFlight } from '$lib/services/utils/cache';
+import { canMergePullRequest } from '$lib/services/workflow';
+import { getChangeSetBranchName, truncateSlugBytes } from '$lib/services/workflow/branch';
+import {
+  changeSetRequests,
+  findChangeSetRequest,
+  getChangeSetName,
+  hasChangeSetCommit,
+  hasUnseenChanges,
+  markHeadSeen,
+  reviewedHead,
+  saveChangeSetCommit,
+  saveChangeSetName,
+} from '$lib/services/workflow/change-set-state';
+import { getPublishModeOptions, isWorkflowMode } from '$lib/services/workflow/config';
+import { WORKFLOW_STAGES } from '$lib/services/workflow/constants';
+import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
+import { getWorkflowService, reviewPullRequest } from '$lib/services/workflow/save';
+import { getWorkflowStages, resolveStage } from '$lib/services/workflow/stages';
+import { classifyPath, createRefusal, isAssetUpload } from '$lib/services/workflow/verify';
+
+/**
+ * @import {
+ * CommitResults,
+ * Entry,
+ * EntryFolderInfo,
+ * InternalCollection,
+ * WorkflowFile,
+ * WorkflowMergeState,
+ * WorkflowPullRequest,
+ * WorkflowStatus,
+ * } from '$lib/types/private';
+ */
+
+/**
+ * Requests to open the pull request of a change set in flight, keyed by branch.
+ * @type {Map<string, Promise<void>>}
+ */
+const pendingRequests = new Map();
+/**
+ * Publishes of change sets in flight, keyed by branch.
+ * @type {Map<string, Promise<void>>}
+ */
+const pendingPublishes = new Map();
+/**
+ * Most bytes of the name in a change set ID, which leaves room in the branch name for the root
+ * directory and the base branch.
+ */
+const MAX_ID_SLUG_BYTES = 150;
+/**
+ * Most characters of the name kept as the title of the pull request, which hosts limit to about
+ * 255.
+ */
+const MAX_NAME_LENGTH = 200;
+
+/**
+ * Get the ID of a new change set with the given name: its letters and digits, followed by a random
+ * suffix to tell sets of the same name apart.
+ * @param {string} name Name.
+ * @returns {string} ID.
+ */
+export const createChangeSetId = (name) => {
+  const slug = name
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, '-');
+
+  // Cut by code point, as a letter can take two code units, and then by bytes, which is what the
+  // length of a branch name is limited by
+  const trimmed = truncateSlugBytes([...slug].slice(0, 60).join(''), MAX_ID_SLUG_BYTES).replace(
+    /^[-\p{M}]+|-+$/gu,
+    '',
+  );
+
+  return `${trimmed || 'changes'}-${generateUUID().slice(0, 4)}`;
+};
+
+/**
+ * Create a change set and open it.
+ * @param {string} name Name, which becomes the title of its pull request.
+ * @returns {Promise<void>}
+ */
+export const createChangeSet = async (name) => {
+  const id = createChangeSetId(name);
+  const branch = getChangeSetBranchName(id);
+
+  await getWorkflowService().createBranch(branch);
+  saveChangeSetName(branch, [...name.trim()].slice(0, MAX_NAME_LENGTH).join(''));
+  switchChangeSet(id);
+};
+
+/**
+ * Bring the pull request of the change set being worked on up to date after a commit to its
+ * branch, opening it after the first one.
+ * @param {CommitResults} commit Commit results.
+ * @param {object} [options] Options.
+ * @param {string} [options.previousHead] Head the commit was made on top of, if it’s known that
+ * nothing came in between.
+ * @returns {Promise<void>}
+ */
+export const syncChangeSetRequest = async (commit, { previousHead } = {}) => {
+  const { branch } = changeSet.current ?? {};
+
+  if (!branch) {
+    return;
+  }
+
+  saveChangeSetCommit(branch);
+
+  // The commit is only taken as seen when made on top of what has been seen, as it would otherwise
+  // take along the commits made elsewhere under it
+  if (previousHead && (reviewedHead.current ?? previousHead) === previousHead) {
+    markHeadSeen(commit.sha);
+  }
+
+  try {
+    await shareInFlight(pendingRequests, branch, async () => {
+      if (!findChangeSetRequest(branch)) {
+        const request = await getWorkflowService().openRequest({
+          branch,
+          title: getChangeSetName(branch),
+        });
+
+        changeSetRequests.current = [
+          ...changeSetRequests.current.filter((r) => r.branch !== branch),
+          { ...request, headSHA: commit.sha },
+        ];
+      }
+    });
+  } finally {
+    // Reading the list also finds a request opened elsewhere, which fails opening another one
+    await reloadUnpublishedEntries({ fresh: true });
+  }
+};
+
+/**
+ * Get the collection of a file in a change set. Collections sharing a folder are told apart by
+ * their filters, which takes the entry.
+ * @param {string} path File path.
+ * @param {Entry} [entry] Entry of the file, if loaded.
+ * @returns {{ folder: EntryFolderInfo, collection: InternalCollection }[]} The collection the entry
+ * belongs to, or every collection it may belong to when that can’t be told, e.g. for a deleted
+ * file.
+ */
+const getFileCollections = (path, entry) => {
+  const candidates = getEntryFoldersByPath(path).flatMap((folder) => {
+    const collection = getCollection(folder.collectionName);
+
+    return collection ? [{ folder, collection }] : [];
+  });
+
+  const matched = entry
+    ? candidates.find(({ collection }) => matchesCollectionFilter(collection, entry))
+    : undefined;
+
+  return matched ? [matched] : candidates;
+};
+
+/**
+ * Get the collections a change set changes, including those a file is renamed from.
+ * @param {WorkflowPullRequest} request Pull request.
+ * @returns {InternalCollection[]} Collections.
+ */
+const getChangedCollections = (request) => {
+  // Index the entries first, as a set can change many files of a site with many entries
+  const entries = new Map(
+    allEntries.current.flatMap((entry) => getEntryPaths(entry).map((path) => [path, entry])),
+  );
+
+  return unique(
+    request.files
+      .flatMap(({ path, previousPath }) => (previousPath ? [path, previousPath] : [path]))
+      .flatMap((path) =>
+        getFileCollections(path, entries.get(path)).map(({ collection }) => collection),
+      ),
+  );
+};
+
+/**
+ * Get the review stages of a change set: those of the site-level publish mode, and of every
+ * collection under review it changes.
+ * @param {WorkflowPullRequest} [request] Pull request.
+ * @returns {WorkflowStatus[]} Stages.
+ */
+export const getChangeSetStages = (request) => {
+  const stages = new Set([
+    ...getWorkflowStages(undefined),
+    ...(request ? getChangedCollections(request) : []).flatMap((collection) => {
+      const options = getPublishModeOptions({ cmsConfig: cmsConfig.current, collection });
+
+      return isWorkflowMode(options.type) ? options.stages : [];
+    }),
+  ]);
+
+  return WORKFLOW_STAGES.filter((stage) => stages.has(stage));
+};
+
+/**
+ * Get the stage a change set is in.
+ * @param {WorkflowPullRequest} request Pull request.
+ * @returns {WorkflowStatus} Stage.
+ */
+export const getChangeSetStage = (request) =>
+  resolveStage(request.status, getChangeSetStages(request));
+
+/**
+ * Check whether the signed-in user can publish a change set: it’s in the last stage, or the
+ * `direct_publish` option lets it skip the review, and they can merge its pull request.
+ * @param {WorkflowPullRequest} request Pull request.
+ * @returns {boolean} Result.
+ */
+export const canPublishChangeSet = (request) => {
+  if (!canMergePullRequest(request) || mergeLockedBranch.current) {
+    return false;
+  }
+
+  const collections = getChangedCollections(request);
+
+  /**
+   * Check whether the review can be skipped for the given collection, or for the site itself. A
+   * collection that isn’t reviewed has nothing to skip.
+   * @param {InternalCollection} [collection] Collection.
+   * @returns {boolean} Result.
+   */
+  const canSkipReview = (collection) => {
+    const options = getPublishModeOptions({ cmsConfig: cmsConfig.current, collection });
+
+    return options.directPublish || (!!collection && !isWorkflowMode(options.type));
+  };
+
+  // A collection can leave publishing to someone else, and skipping the review takes the consent of
+  // every collection changed
+  return (
+    collections.every((collection) => collection.publish !== false) &&
+    (getChangeSetStage(request) === getChangeSetStages(request).at(-1) ||
+      [undefined, ...collections].every(canSkipReview))
+  );
+};
+
+/**
+ * Check that the user has seen the changes of a set before acting on them.
+ * @param {WorkflowPullRequest} request Pull request.
+ * @throws {Error} A `PUBLISH_REFUSED` error when the set has been committed to elsewhere.
+ */
+const assertSeen = (request) => {
+  if (hasUnseenChanges(request)) {
+    throw createRefusal({ reason: 'entry_changed', paths: [] });
+  }
+};
+
+/**
+ * Move a change set to another stage.
+ * @param {WorkflowPullRequest} request Pull request.
+ * @param {WorkflowStatus} status New stage.
+ * @returns {Promise<WorkflowPullRequest>} Updated pull request.
+ */
+export const moveChangeSet = async (request, status) => {
+  // Marking the set ready approves it
+  if (status === 'pending_publish') {
+    assertSeen(request);
+  }
+
+  const previous = getChangeSetStage(request);
+  const updated = await getWorkflowService().updateStatus(request, status);
+  const next = { ...request, ...updated, status, files: request.files };
+
+  changeSetRequests.current = changeSetRequests.current.map((r) =>
+    r.branch === request.branch ? next : r,
+  );
+
+  if (status === 'pending_publish') {
+    await reviewPullRequest(next, true);
+  } else if (previous === 'pending_publish') {
+    await reviewPullRequest(next, false);
+  }
+
+  return next;
+};
+
+/**
+ * Check that the pull request of a change set can be merged as the CMS has shown it: it goes to
+ * the base branch from a branch of the configured repository, its branch points at the commit the
+ * CMS has seen, and every file it changes is one the CMS has listed, a regular entry or asset file
+ * outside the folder the CMS is served from.
+ * @param {WorkflowPullRequest} request Pull request.
+ * @param {WorkflowMergeState} state Pull request state read right before the merge.
+ * @throws {Error} A `PUBLISH_REFUSED` error when the pull request can’t be merged.
+ */
+export const verifyChangeSet = (request, state) => {
+  if (!state.onConfiguredBranches || !state.complete) {
+    throw createRefusal({ reason: 'other_changes', paths: [] });
+  }
+
+  if (!request.headSHA || state.headSHA !== request.headSHA) {
+    throw createRefusal({ reason: 'entry_changed', paths: [] });
+  }
+
+  const shown = new Set(request.files.map(({ path }) => path));
+  // The private config file decides what counts as content once it’s on the base branch, so a set
+  // can’t change it
+  const privatePath = getPrivateConfigFile(getPublicRawConfig())?.path;
+
+  /**
+   * Check whether a set may not touch the file at the given path, whether it’s the file’s own or
+   * the one it’s renamed from.
+   * @param {string} path File path.
+   * @returns {boolean} Result.
+   */
+  const isOffLimits = (path) =>
+    !classifyPath(path.replace(/(^|\/)\.gitkeep$/, '$1placeholder.png')) ||
+    isInCmsFolder(path) ||
+    path === privatePath;
+
+  const paths = state.files
+    .filter(
+      ({ path, status, previousPath, mode }) =>
+        !shown.has(path) ||
+        isOffLimits(path) ||
+        (previousPath !== undefined && isOffLimits(previousPath)) ||
+        (status !== 'removed' && !isAssetUpload({ path, change: status, mode })),
+    )
+    .map(({ path }) => path);
+
+  if (paths.length) {
+    throw createRefusal({ reason: 'other_changes', paths });
+  }
+};
+
+/**
+ * Get the event hook arguments for the entries a change set adds or changes, which the CMS has
+ * loaded from its branch.
+ * @param {WorkflowPullRequest} request Pull request.
+ * @returns {Parameters<typeof callEventHooks>[0][]} Arguments, without the hook type.
+ */
+const getHookArgs = (request) => {
+  const paths = new Set(request.files.filter((f) => !f.deleted).map(({ path }) => path));
+
+  return allEntries.current.flatMap((entry) => {
+    const path = getEntryPaths(entry).find((p) => paths.has(p));
+    const match = path ? getFileCollections(path, entry)[0] : undefined;
+
+    if (!match) {
+      return [];
+    }
+
+    const { folder, collection } = match;
+
+    return [
+      /** @type {Parameters<typeof callEventHooks>[0]} */ ({
+        entry,
+        collection,
+        collectionFile: folder.fileName
+          ? getCollectionFile(collection, folder.fileName)
+          : undefined,
+      }),
+    ];
+  });
+};
+
+/**
+ * Merge the pull request of the change set being worked on, then open the CMS on the base branch.
+ * @param {WorkflowPullRequest} request Pull request.
+ * @returns {Promise<void>}
+ */
+const mergeChangeSet = async (request) => {
+  const workflow = getWorkflowService();
+  const mergeState = await workflow.fetchMergeState(request);
+
+  assertSeen(request);
+  verifyChangeSet(request, mergeState);
+
+  const hookArgs = getHookArgs(request);
+
+  await Promise.all(hookArgs.map((args) => callEventHooks({ ...args, type: 'prePublish' })));
+
+  // A draft pull request can’t be merged, which it is when published straight from the drafting
+  // stage, so it’s moved on first, which approves it as well
+  const target =
+    request.status === 'draft' ? await moveChangeSet(request, 'pending_publish') : request;
+
+  await workflow.publish(target);
+  await Promise.all(hookArgs.map((args) => callEventHooks({ ...args, type: 'postPublish' })));
+  switchChangeSet();
+};
+
+/**
+ * Publish the change set being worked on. Publishing it again while the merge is still going joins
+ * it, so the hooks don’t fire twice.
+ * @param {WorkflowPullRequest} request Pull request.
+ * @returns {Promise<void>}
+ */
+export const publishChangeSet = async (request) =>
+  shareInFlight(pendingPublishes, request.branch, () => mergeChangeSet(request));
+
+/**
+ * Open the pull request of the change set being worked on if its branch holds commits without one,
+ * which is left behind when opening it after a save has failed.
+ * @returns {Promise<void>}
+ */
+export const recoverChangeSetRequest = async () => {
+  const { branch } = changeSet.current ?? {};
+
+  // A set without commits can differ from the base branch just by being behind it
+  if (!branch || !hasChangeSetCommit(branch) || findChangeSetRequest(branch)) {
+    return;
+  }
+
+  const workflow = getWorkflowService();
+  const { repository } = /** @type {Record<string, any>} */ (backend.current);
+
+  const [head, baseHead] = await Promise.all([
+    workflow.fetchBranchHead(branch),
+    workflow.fetchBranchHead(/** @type {string} */ (getBaseBranch(repository))),
+  ]);
+
+  if (head && head !== baseHead) {
+    // The commit found may not be the one made here, so it isn’t taken as seen
+    await syncChangeSetRequest(/** @type {CommitResults} */ ({ sha: head }));
+  }
+};
+
+/**
+ * Close the pull request of the change set being worked on, if any, delete its branch, and open the
+ * CMS on the base branch.
+ * @returns {Promise<void>}
+ */
+export const discardChangeSet = async () => {
+  const workflow = getWorkflowService();
+  const { branch } = /** @type {{ branch: string }} */ (changeSet.current);
+  const request = findChangeSetRequest(branch);
+
+  await (request ? workflow.discard(request) : workflow.deleteBranch(branch));
+  switchChangeSet();
+};
+
+/**
+ * Split what the pull request of a change set changes into the entries, listed by title with a link
+ * to the editor, and the other files.
+ * @param {WorkflowFile[]} files Files of the pull request.
+ * @param {Entry[]} branchEntries Entries on the branch of the set.
+ * @returns {{ entries: { key: string, label: string, path: string }[], others: WorkflowFile[] }}
+ * Changes.
+ */
+export const getChangeSetContents = (files, branchEntries) => {
+  const paths = new Set(files.map(({ path }) => path));
+  /** @type {Set<string>} */
+  const entryPaths = new Set();
+
+  const entries = branchEntries.flatMap((entry) => {
+    const own = getEntryPaths(entry).filter((path) => paths.has(path));
+    const match = own.length ? getFileCollections(own[0], entry)[0] : undefined;
+
+    if (!match) {
+      return [];
+    }
+
+    const { folder, collection } = match;
+
+    own.forEach((path) => entryPaths.add(path));
+
+    return [
+      {
+        key: entry.id,
+        label: getEntrySummary(collection, entry),
+        path: getEntryEditorPath(folder.collectionName, folder.fileName ?? entry.subPath),
+      },
+    ];
+  });
+
+  // A renamed file is listed even as part of an entry, as its old path is taken off the site
+  return {
+    entries,
+    others: files.filter(({ path, previousPath }) => !!previousPath || !entryPaths.has(path)),
+  };
+};

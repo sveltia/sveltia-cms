@@ -13,28 +13,47 @@ import { getErrorMessage } from '$lib/services/backends/git/shared/errors';
 export const PUBLISH_REFUSED = 'publish_refused';
 
 /**
- * Get the message to show when an Editorial Workflow action has failed. A refused publish says what
- * the pull request holds, and a localized error from the backend what stands in the way, e.g.
- * another request open from the workflow branch, neither of which trying again would change. See
- * {@link getErrorMessage}.
- * @param {any} ex Error thrown by the action.
- * @param {string} fallback I18n key of the message for any other failure.
- * @returns {string} Localized message.
+ * Messages for a refused publish of an entry, by {@link PublishRefusal} reason.
  */
-export const getWorkflowErrorMessage = (ex, fallback) => {
+const ENTRY_REFUSAL_KEYS = {
+  entry_changed: 'workflow.publish_refused_entry_changed',
+  svg_images: 'workflow.publish_refused_svg_images',
+  other_changes: 'workflow.publish_refused_other_changes',
+};
+
+/**
+ * Messages for a refused publish of a change set.
+ */
+const CHANGE_SET_REFUSAL_KEYS = {
+  entry_changed: 'change_set.publish_refused_changed',
+  other_changes: 'change_set.publish_refused_other',
+};
+
+/**
+ * Create a function that gets the message to show when a workflow action has failed. A refused
+ * publish says what the pull request holds, and a localized error from the backend what stands in
+ * the way, e.g. another request open from the workflow branch, neither of which trying again would
+ * change. See {@link getErrorMessage}.
+ * @param {Record<string, string>} refusalKeys I18n keys of the refused publish messages.
+ * @returns {(ex: any, fallback: string) => string} Function taking the error thrown by the action,
+ * and the I18n key of the message for any other failure, and returning the localized message.
+ */
+const createErrorMessageGetter = (refusalKeys) => (ex, fallback) => {
   if (ex?.message !== PUBLISH_REFUSED) {
     return getErrorMessage(ex, fallback);
   }
 
   const { reason } = /** @type {PublishRefusal} */ (ex.cause);
 
-  if (reason === 'entry_changed') {
-    return _('workflow.publish_refused_entry_changed');
-  }
-
-  if (reason === 'svg_images') {
-    return _('workflow.publish_refused_svg_images');
-  }
-
-  return _('workflow.publish_refused_other_changes');
+  return _(refusalKeys[reason] ?? refusalKeys.other_changes);
 };
+
+/**
+ * Get the message to show when an action on an entry has failed.
+ */
+export const getWorkflowErrorMessage = createErrorMessageGetter(ENTRY_REFUSAL_KEYS);
+
+/**
+ * Get the message to show when an action on a change set has failed.
+ */
+export const getChangeSetErrorMessage = createErrorMessageGetter(CHANGE_SET_REFUSAL_KEYS);

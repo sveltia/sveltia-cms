@@ -1,7 +1,11 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
-import { getWorkflowErrorMessage, PUBLISH_REFUSED } from '$lib/services/workflow/errors';
+import {
+  getChangeSetErrorMessage,
+  getWorkflowErrorMessage,
+  PUBLISH_REFUSED,
+} from '$lib/services/workflow/errors';
 
 vi.mock('@sveltia/i18n', async () =>
   (await import('$lib/test/i18n')).createI18nMock({ values: true }),
@@ -65,5 +69,31 @@ describe('workflow/errors', () => {
         ),
       ).toBe('fallback');
     });
+  });
+});
+
+describe('getChangeSetErrorMessage', () => {
+  test('says why a set can’t be published', () => {
+    /**
+     * @param reason
+     */
+    /**
+     * Create the error of a refused publish.
+     * @param {string} reason Why it’s refused.
+     * @returns {Error} Error.
+     */
+    const refusal = (reason) => new Error(PUBLISH_REFUSED, { cause: { reason } });
+
+    expect(getChangeSetErrorMessage(refusal('entry_changed'), 'fallback')).toBe(
+      'change_set.publish_refused_changed',
+    );
+    expect(getChangeSetErrorMessage(refusal('other_changes'), 'fallback')).toBe(
+      'change_set.publish_refused_other',
+    );
+    // A reason with no message of its own for sets gets the general one
+    expect(getChangeSetErrorMessage(refusal('svg_images'), 'fallback')).toBe(
+      'change_set.publish_refused_other',
+    );
+    expect(getChangeSetErrorMessage(new Error('Merge failed'), 'fallback')).toBe('fallback');
   });
 });

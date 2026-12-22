@@ -17,6 +17,24 @@ export const BRANCH_PARAM = 'branch';
  */
 
 /**
+ * Name of the URL parameter that opens a change set, e.g. `/admin/?changes=spring-launch-3f2a`.
+ */
+export const CHANGES_PARAM = 'changes';
+
+/**
+ * @typedef {object} ChangeSet
+ * @property {string} id ID in the URL, which is also the last part of the branch name.
+ * @property {string} branch Branch holding the changes.
+ */
+
+/**
+ * The change set the CMS works on, if any. The branch of the set is read and committed to, and the
+ * one chosen as {@link branchSelection} is where its pull request goes.
+ * @type {{ current: ChangeSet | undefined }}
+ */
+export const changeSet = createRawState();
+
+/**
  * The branch chosen at startup. It’s updated whenever a Git backend is initialized.
  * @type {{ current: BranchSelection }}
  */
@@ -172,6 +190,49 @@ export const runWithoutBranchSelection = (fn) => {
 };
 
 /**
+ * Pattern of a change set ID: letters, digits and hyphens, so it can go in a branch name and a URL
+ * as it is.
+ */
+const CHANGE_SET_ID_REGEX = /^[\p{L}\p{N}][\p{L}\p{N}\p{M}-]{0,79}$/u;
+
+/**
+ * Check whether change sets are enabled with the site-level `publish_mode` option. They’re not
+ * available with Open Authoring, where a contributor’s changes go to pull requests from a fork.
+ * @returns {boolean} Result.
+ */
+export const isChangeSetsEnabled = () => {
+  const config = /** @type {Record<string, any> | undefined} */ (cmsConfig.current);
+  const mode = config?.publish_mode;
+
+  return (
+    !config?.backend?.open_authoring &&
+    ['preview', 'editorial_workflow'].includes(mode?.type) &&
+    mode?.change_sets === true
+  );
+};
+
+/**
+ * Get the ID of the change set the URL asks for, if change sets are enabled.
+ * @param {string} [search] Query string. Default: the one of the current page.
+ * @returns {string | undefined} ID, or `undefined` if the parameter is missing or not valid.
+ */
+export const getRequestedChangeSetId = (search = globalThis.location?.search ?? '') => {
+  const id = new URLSearchParams(search).get(CHANGES_PARAM);
+
+  return !suppressed && id && isChangeSetsEnabled() && CHANGE_SET_ID_REGEX.test(id)
+    ? id
+    : undefined;
+};
+
+/**
+ * Get the branch a pull request goes to, which is the branch being worked on unless that’s the one
+ * of a change set.
+ * @param {{ branch?: string, baseBranch?: string }} repository Repository info.
+ * @returns {string | undefined} Branch name.
+ */
+export const getBaseBranch = ({ branch, baseBranch }) => baseBranch ?? branch;
+
+/**
  * Decide which branch the CMS works on: the one the `branch` URL parameter asks for if the
  * `other_branches` option allows it, or else the configured `branch`. The result is recorded in
  * {@link branchSelection}.
@@ -204,10 +265,11 @@ export const selectBranch = (configured) => {
 };
 
 /**
- * Check whether the CMS works on a branch other than the configured one.
+ * Check whether the CMS works on a branch other than the configured one, including the branch of a
+ * change set.
  * @returns {boolean} Result.
  */
-export const isBranchOverridden = () => branchSelection.current.overridden;
+export const isBranchOverridden = () => branchSelection.current.overridden || !!changeSet.current;
 
 /**
  * Get the URL of the CMS page for another branch. The configured branch needs no parameter.
@@ -220,6 +282,7 @@ export const getBranchURL = (branch, configured) => {
   const url = new URL(globalThis.location.href);
 
   url.hash = '';
+  url.searchParams.delete(CHANGES_PARAM);
 
   if (!branch || branch === configured) {
     url.searchParams.delete(BRANCH_PARAM);
@@ -228,6 +291,34 @@ export const getBranchURL = (branch, configured) => {
   }
 
   return url.href;
+};
+
+/**
+ * Get the URL of the CMS page for the given change set, or for leaving the one being worked on. The
+ * base branch in the URL stays.
+ * @param {string} [id] Change set ID. Omit to leave the set.
+ * @returns {string} URL, on the Workflow page.
+ */
+export const getChangeSetURL = (id) => {
+  const url = new URL(globalThis.location.href);
+
+  url.hash = '#/workflow';
+
+  if (id) {
+    url.searchParams.set(CHANGES_PARAM, id);
+  } else {
+    url.searchParams.delete(CHANGES_PARAM);
+  }
+
+  return url.href;
+};
+
+/**
+ * Open the CMS on the given change set, or leave the one being worked on. The page is loaded again.
+ * @param {string} [id] Change set ID. Omit to leave the set.
+ */
+export const switchChangeSet = (id) => {
+  globalThis.location.assign(getChangeSetURL(id));
 };
 
 /**

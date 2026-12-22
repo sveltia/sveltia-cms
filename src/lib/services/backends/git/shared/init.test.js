@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { apiConfig, graphqlVars } from '$lib/services/backends/git/shared/api';
 import { initGitBackend } from '$lib/services/backends/git/shared/init';
 import { cmsConfig } from '$lib/services/config';
@@ -145,5 +146,39 @@ describe('initGitBackend', () => {
       expect(repository.branch).toBe('staging');
       expect(graphqlVars).toEqual({ owner: 'owner' });
     });
+  });
+
+  it('should work on the branch of a change set, whose pull request goes to the branch', () => {
+    vi.stubGlobal('location', { search: '?changes=spring-3f2a' });
+    // @ts-ignore Partial configuration
+    cmsConfig.current = { publish_mode: { type: 'editorial_workflow', change_sets: true } };
+
+    const repository = /** @type {any} */ ({});
+
+    initGitBackend(repository, {
+      service: 'github',
+      label: 'GitHub',
+      owner: 'owner',
+      repo: 'repo',
+      branch: 'main',
+      restApiRoot: 'https://api.github.com',
+      defaultApiRoot: 'https://api.github.com',
+      getTokenPageURL: vi.fn(),
+      getBaseURLs: vi.fn(() => ({})),
+      authRoot: 'https://api.netlify.com',
+      authPath: 'auth',
+      tokenPath: '/access_token',
+      api: { clientId: '', authScope: 'repo', restBaseURL: '', graphqlBaseURL: '' },
+      queryVars: { owner: 'owner', repo: 'repo', branch: 'main' },
+    });
+
+    expect(repository.branch).toBe('cms/@changes/spring-3f2a');
+    expect(repository.baseBranch).toBe('main');
+    expect(graphqlVars.branch).toBe('cms/@changes/spring-3f2a');
+    expect(changeSet.current).toEqual({ id: 'spring-3f2a', branch: 'cms/@changes/spring-3f2a' });
+
+    vi.unstubAllGlobals();
+    cmsConfig.current = undefined;
+    changeSet.current = undefined;
   });
 });
