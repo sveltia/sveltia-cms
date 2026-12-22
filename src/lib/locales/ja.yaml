@@ -3483,6 +3483,19 @@ config_editor:
   edit_fieldset: フィールドセットを編集
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: この項目を編集するには、フィールドの一覧で選択してください。
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: ルール {$number}
+  condition_combinator: ルールの結合方法
+  condition_field: フィールド
+  condition_operator: 演算子
+  condition_value: 値
+  choose_field: フィールドを選択
+  choose_value: 値を選択
+  add_rule: ルールを追加
+  delete_rule: ルールを削除
+  condition_unsupported: この条件はここでは編集できません。設定ファイルで編集してください。
+  delete_condition: 条件を削除
   # Fieldsets tab
   fieldsets: フィールドセット
   fieldsets_description: フィールドセットは、コレクションやファイル、List、Object、SEO フィールドで参照できるフィールドの集まりです。

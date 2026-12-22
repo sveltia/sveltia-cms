@@ -3629,6 +3629,19 @@ config_editor:
   edit_fieldset: Edit Fieldset
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: To edit this item, select it in the list of fields.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: Rule {$number}
+  condition_combinator: Combine Rules With
+  condition_field: Field
+  condition_operator: Operator
+  condition_value: Value
+  choose_field: Choose a field
+  choose_value: Choose a value
+  add_rule: Add Rule
+  delete_rule: Delete Rule
+  condition_unsupported: This condition can’t be edited here. Edit it in the configuration file.
+  delete_condition: Delete Condition
   # Fieldsets tab
   fieldsets: Fieldsets
   fieldsets_description: A fieldset is a set of fields that can be included in any collection or file, or in a List, Object or SEO field.

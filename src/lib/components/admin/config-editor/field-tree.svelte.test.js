@@ -279,6 +279,22 @@ describe('FieldTree', () => {
     await expect.element(page.getByRole('heading', { name: 'Unnamed' })).toBeVisible();
   });
 
+  test('edits the condition of a field, but not of a variable type', async () => {
+    const { holder } = await renderTree();
+    const condition = page.getByRole('group', { name: 'condition' });
+
+    await selectItem('body markdown');
+    await condition.getByRole('button', { name: 'Add Rule' }).click();
+    expect(holder.fields[1].condition).toEqual({ field: '' });
+
+    await selectItem('Hero');
+    await expect.element(condition).not.toBeInTheDocument();
+
+    // The single subfield of a List field has one
+    await selectItem('tag string');
+    await expect.element(condition).toBeVisible();
+  });
+
   test('links a built-in field type to its documentation', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
 
@@ -540,6 +556,7 @@ describe('FieldTree', () => {
     const editFieldset = page.getByRole('button', { name: 'Edit Fieldset' });
 
     await selectItem('seo Fieldset');
+    await expect.element(page.getByRole('group', { name: 'condition' })).not.toBeInTheDocument();
     await expect.element(page.getByRole('heading', { name: 'seo' })).toBeVisible();
     await expect.element(page.getByText(/^The fields of this fieldset are defined/)).toBeVisible();
     await expect.element(page.getByRole('combobox')).not.toBeInTheDocument();
@@ -961,6 +978,7 @@ describe('FieldTree', () => {
       const { config, holder } = await renderTree(createGrouped());
 
       await selectItem('meta Field Group');
+      await expect.element(page.getByRole('group', { name: 'condition' })).not.toBeInTheDocument();
       await page.getByRole('button', { name: 'Extract to Fieldset' }).click();
 
       const dialog = page.getByRole('dialog', { name: 'Extract to Fieldset' });

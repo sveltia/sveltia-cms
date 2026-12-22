@@ -13,6 +13,7 @@
 
   import AddFieldDialog from '$lib/components/admin/config-editor/add-field-dialog.svelte';
   import AddItemDialog from '$lib/components/admin/config-editor/add-item-dialog.svelte';
+  import ConditionInput from '$lib/components/admin/config-editor/condition-input.svelte';
   import ExtractFieldsetDialog from '$lib/components/admin/config-editor/extract-fieldset-dialog.svelte';
   import FieldTreeItem from '$lib/components/admin/config-editor/field-tree-item.svelte';
   import ListToolbar from '$lib/components/admin/config-editor/list-toolbar.svelte';
@@ -431,6 +432,9 @@
             </div>
           {/if}
           <SchemaForm {definitionName} target={item} exclude={getFieldTreeOptions(selected)} />
+          {#if !isType && !selected.isGroup}
+            <ConditionInput {config} {holder} field={item} />
+          {/if}
         {/if}
       {/key}
     {/if}

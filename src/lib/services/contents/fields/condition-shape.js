@@ -15,7 +15,7 @@ import { COMPARISON_OPERATORS } from '$lib/services/common/view';
  * Keys of a rule that define how the target’s value is matched. `value` is a Static CMS-compatible
  * alias of `eq` and `in`.
  */
-const OPERATOR_KEYS = [...COMPARISON_OPERATORS, 'pattern', 'value'];
+export const CONDITION_OPERATORS = [...COMPARISON_OPERATORS, 'pattern', 'value'];
 
 /**
  * Check whether a rule of a condition is well formed.
@@ -42,7 +42,7 @@ const getRuleShapeError = (rule) => {
     return 'condition_no_field';
   }
 
-  return OPERATOR_KEYS.some((key) => /** @type {any} */ (rule)[key] !== undefined)
+  return CONDITION_OPERATORS.some((key) => /** @type {any} */ (rule)[key] !== undefined)
     ? undefined
     : 'condition_no_operator';
 };
@@ -80,7 +80,9 @@ export const getConditionShapeError = (condition) => {
   }
 
   if (
-    ['field', ...OPERATOR_KEYS].some((key) => /** @type {any} */ (condition)[key] !== undefined)
+    ['field', ...CONDITION_OPERATORS].some(
+      (key) => /** @type {any} */ (condition)[key] !== undefined,
+    )
   ) {
     return { strKey: 'condition_mixed' };
   }

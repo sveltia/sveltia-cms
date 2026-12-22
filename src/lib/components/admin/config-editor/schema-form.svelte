@@ -13,10 +13,10 @@
 
   import ChoiceInput from '$lib/components/admin/config-editor/choice-input.svelte';
   import LinesInput from '$lib/components/admin/config-editor/lines-input.svelte';
+  import OptionRow from '$lib/components/admin/config-editor/option-row.svelte';
   import PropertiesInput from '$lib/components/admin/config-editor/properties-input.svelte';
   // The component renders itself for the options holding an object
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
-  import RequiredMark from '$lib/components/common/required-mark.svelte';
   import {
     getNestedObject,
     setNestedOptionValue,
@@ -157,99 +157,87 @@
           </Disclosure>
         </div>
       {:else}
-        <div role="none" class="option">
-          <div role="none" class="label">
-            <code id={labelId}>{key}</code>
-            {#if required}
-              <RequiredMark />
-            {/if}
-          </div>
-          <div role="none" class="input">
-            {#if kind === 'properties' && definition}
-              <PropertiesInput
-                label={key}
-                value={values[key]}
-                properties={choices}
-                onChange={(value) => {
-                  setValue(key, value);
-                }}
-              >
-                {#snippet options(item)}
-                  <SchemaForm
-                    definitionName={definition}
-                    target={item}
-                    exclude={getUnusedOptions(item, /** @type {string[]} */ (choices))}
-                    depth={depth + 1}
-                  />
-                {/snippet}
-              </PropertiesInput>
-            {:else if kind === 'choice'}
-              <ChoiceInput
-                {labelId}
-                value={values[key]}
-                values={choices}
-                {text}
-                {list}
-                custom={!!definition && canNest(definition)}
-                onChange={(value) => {
-                  setValue(key, value);
-                }}
-              />
-            {:else if kind === 'boolean' || kind === 'select'}
-              {const selectedValue = $derived(toSelectValue(values[key]))}
-              <Select
-                aria-labelledby={labelId}
-                {required}
-                value={selectedValue}
-                onChange={(event) => {
-                  setValue(key, fromSelectValue(kind, event.detail.value));
-                }}
-              >
-                <Option
-                  value=""
-                  label={_('config_editor.default')}
-                  selected={selectedValue === ''}
+        <OptionRow name={key} {labelId} {required}>
+          {#if kind === 'properties' && definition}
+            <PropertiesInput
+              label={key}
+              value={values[key]}
+              properties={choices}
+              onChange={(value) => {
+                setValue(key, value);
+              }}
+            >
+              {#snippet options(item)}
+                <SchemaForm
+                  definitionName={definition}
+                  target={item}
+                  exclude={getUnusedOptions(item, /** @type {string[]} */ (choices))}
+                  depth={depth + 1}
                 />
-                {#each getSelectValues({ kind, values: choices }) as value (value)}
-                  <Option {value} label={value} selected={selectedValue === value} />
-                {/each}
-              </Select>
-            {:else if kind === 'strings'}
-              <LinesInput
-                {labelId}
-                value={values[key]}
-                onChange={(value) => {
+              {/snippet}
+            </PropertiesInput>
+          {:else if kind === 'choice'}
+            <ChoiceInput
+              {labelId}
+              value={values[key]}
+              values={choices}
+              {text}
+              {list}
+              custom={!!definition && canNest(definition)}
+              onChange={(value) => {
+                setValue(key, value);
+              }}
+            />
+          {:else if kind === 'boolean' || kind === 'select'}
+            {const selectedValue = $derived(toSelectValue(values[key]))}
+            <Select
+              aria-labelledby={labelId}
+              {required}
+              value={selectedValue}
+              onChange={(event) => {
+                setValue(key, fromSelectValue(kind, event.detail.value));
+              }}
+            >
+              <Option value="" label={_('config_editor.default')} selected={selectedValue === ''} />
+              {#each getSelectValues({ kind, values: choices }) as value (value)}
+                <Option {value} label={value} selected={selectedValue === value} />
+              {/each}
+            </Select>
+          {:else if kind === 'strings'}
+            <LinesInput
+              {labelId}
+              value={values[key]}
+              onChange={(value) => {
+                setValue(key, value);
+              }}
+            />
+          {:else if kind === 'number'}
+            <NumberInput
+              aria-labelledby={labelId}
+              {required}
+              fractional={!integer}
+              bind:value={
+                () => (typeof values[key] === 'number' ? values[key] : undefined),
+                (value) => {
                   setValue(key, value);
-                }}
-              />
-            {:else if kind === 'number'}
-              <NumberInput
-                aria-labelledby={labelId}
-                {required}
-                fractional={!integer}
-                bind:value={
-                  () => (typeof values[key] === 'number' ? values[key] : undefined),
-                  (value) => {
-                    setValue(key, value);
-                  }
                 }
-              />
-            {:else}
-              <TextInput
-                flex
-                aria-labelledby={labelId}
-                {required}
-                spellcheck="false"
-                bind:value={
-                  () => (typeof values[key] === 'string' ? values[key] : ''),
-                  (value) => {
-                    setValue(key, value);
-                  }
+              }
+            />
+          {:else}
+            <TextInput
+              flex
+              aria-labelledby={labelId}
+              {required}
+              spellcheck="false"
+              bind:value={
+                () => (typeof values[key] === 'string' ? values[key] : ''),
+                (value) => {
+                  setValue(key, value);
                 }
-              />
-            {/if}
-          </div>
-        </div>
+              }
+            />
+          {/if}
+        </OptionRow>
         {#if kind === 'choice' && definition && isObject(values[key])}
           <!-- The object stays, even when emptied, until another value is chosen -->
           <div role="group" aria-labelledby={labelId}>
@@ -287,25 +275,5 @@
 
   .group {
     padding-block: 4px;
-  }
-
-  .option {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 8px 16px;
-  }
-
-  .label {
-    flex: 1 1 320px;
-    min-width: 0;
-  }
-
-  .input {
-    display: flex;
-    flex: 1 1 320px;
-    flex-wrap: wrap;
-    gap: 8px;
-    min-width: 0;
   }
 </style>

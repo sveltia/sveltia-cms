@@ -4,7 +4,7 @@ import { BASE_CONFIG, expect, GITHUB_CONFIG, test } from '../fixtures/test.js';
 import { enableDevMode, openConfigSection } from '../fixtures/ui.js';
 
 /**
- * @import { Page } from '@playwright/test';
+ * @import { Locator, Page } from '@playwright/test';
  */
 
 const CONFIG_PATH = 'static/admin/config.yml';
@@ -26,6 +26,21 @@ const addEntryCollection = async (page, { name, label, folder }) => {
   await dialog.getByRole('textbox', { name: 'Folder' }).fill(folder);
   await dialog.getByRole('button', { name: 'Add' }).click();
   await expect(dialog).toBeHidden();
+};
+
+/**
+ * Add a rule on the `title` field to the condition of the selected field.
+ * @param {Page} page Page.
+ * @param {Locator} rule Group of the rule, which doesn’t exist yet.
+ * @param {{ operator: string, value: string }} args Operator and value.
+ */
+const addTitleRule = async (page, rule, { operator, value }) => {
+  await page.getByRole('button', { name: 'Add Rule' }).click();
+  await rule.getByRole('combobox', { name: 'Field' }).click();
+  await page.getByRole('option', { name: 'title', exact: true }).click();
+  await rule.getByRole('combobox', { name: 'Operator' }).click();
+  await page.getByRole('option', { name: operator, exact: true }).click();
+  await rule.getByRole('textbox', { name: 'Value' }).fill(value);
 };
 
 test.describe('fieldsets', () => {
@@ -194,6 +209,40 @@ test.describe('test backend', () => {
       { name: 'body', label: 'Body', widget: 'markdown' },
       { name: 'category', widget: 'select', options: ['news', 'events'] },
     ]);
+  });
+
+  test('adds a condition with two rules to a field', async ({ cms, page }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await page.getByRole('tab', { name: 'Collections' }).click();
+    await page.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
+    await page
+      .getByRole('tree', { name: 'Fields' })
+      .getByRole('treeitem', { name: /Body/ })
+      .click();
+
+    const condition = page.getByRole('group', { name: 'condition', exact: true });
+    const first = condition.getByRole('group', { name: /^Rule .?1.?$/ });
+    const second = condition.getByRole('group', { name: /^Rule .?2.?$/ });
+
+    await addTitleRule(page, first, { operator: 'eq', value: 'Hello' });
+    await addTitleRule(page, second, { operator: 'ne', value: 'Bye' });
+    await condition.getByRole('combobox', { name: 'Combine Rules With' }).click();
+    await page.getByRole('option', { name: 'any', exact: true }).click();
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    expect(parse((await cms.readRepo())[CONFIG_PATH]).collections[0].fields[1].condition).toEqual({
+      any: [
+        { field: 'title', eq: 'Hello' },
+        { field: 'title', ne: 'Bye' },
+      ],
+    });
   });
 
   test('edits the properties of an Image field', async ({ cms, page }) => {
