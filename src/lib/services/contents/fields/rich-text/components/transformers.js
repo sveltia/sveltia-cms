@@ -1,10 +1,11 @@
 import { createInlineMatcher } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
 import { isWithinLiteralBlock } from '$lib/services/contents/fields/rich-text/components/literal-blocks';
-import { getPropsFromMatch } from '$lib/services/contents/fields/rich-text/components/props';
+import { matchBlockAtStart } from '$lib/services/contents/fields/rich-text/components/matches';
 import {
-  isInlineComponentDef,
-  normalizeProps,
-} from '$lib/services/contents/fields/rich-text/components/utils';
+  getPropsFromMatch,
+  writeComponent,
+} from '$lib/services/contents/fields/rich-text/components/props';
+import { isInlineComponentDef } from '$lib/services/contents/fields/rich-text/components/utils';
 import { getRegex } from '$lib/services/utils/regex';
 
 /**
@@ -37,15 +38,7 @@ import { getRegex } from '$lib/services/utils/regex';
  * @see https://github.com/facebook/lexical/blob/main/packages/lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts#L117-L224
  */
 export const createTransformer = ({ componentDef, CustomNode }) => {
-  const {
-    id: componentName,
-    pattern,
-    toBlock,
-    inlinePattern,
-    writeWithSource,
-    divider,
-  } = componentDef;
-
+  const { id: componentName, pattern, inlinePattern, writeWithSource, divider } = componentDef;
   // Neither global nor sticky, so `lastIndex` isn’t carried over from one match to the next
   const nonGlobalPattern = /** @type {RegExp} */ (getRegex(pattern));
   /**
@@ -81,10 +74,8 @@ export const createTransformer = ({ componentDef, CustomNode }) => {
   const exportNode = (node) => {
     if (isCustomNode(node)) {
       const { __props: props, __source: source } = /** @type {any} */ (node);
-      const values = normalizeProps(props ?? {});
 
-      // Only a component written as a tag has a source
-      return source && writeWithSource ? writeWithSource(values, source) : toBlock(values);
+      return writeComponent(componentDef, props, source);
     }
 
     return null;
@@ -100,43 +91,38 @@ export const createTransformer = ({ componentDef, CustomNode }) => {
       regExpStart: /^./,
       regExpEnd: { optional: true, regExp: /.$/ },
       handleImportAfterStartMatch: ({ lines, rootNode, startLineIndex }) => {
-        const fullString = lines.slice(startLineIndex).join('\n');
-        const [matchString] = fullString.match(nonGlobalPattern) ?? [];
+        // The node replaces every line the match spans, so a match followed by any text on its last
+        // line is left as text, like one preceded by text on its first line, rather than drop that
+        // text, e.g. ` trailing` in `<aside>Note</aside> trailing`. The lines then round-trip as is
+        const result = matchBlockAtStart(lines.slice(startLineIndex).join('\n'), componentDef);
 
-        if (!matchString || !fullString.startsWith(matchString)) {
+        if (!result) {
           return null;
         }
 
-        const matchArray = matchString.match(nonGlobalPattern);
+        const { matchString, match } = result;
         // A newline at the end of the match only ends its last line
         const matchLines = matchString.replace(/\n$/, '').split('\n');
         const endLineIndex = startLineIndex + matchLines.length - 1;
-
-        // The node replaces every line the match spans, so leave a match followed by any text on
-        // its last line as text, like one preceded by text on its first line, rather than drop that
-        // text, e.g. ` trailing` in `<aside>Note</aside> trailing`. The lines then round-trip as is
-        if (lines[endLineIndex].slice(/** @type {string} */ (matchLines.at(-1)).length).trim()) {
-          return null;
-        }
 
         // A divider within code or HTML is part of it, and taking it out would change the block
         if (divider && isWithinLiteralBlock(lines, startLineIndex)) {
           return null;
         }
 
-        if (!matchArray) {
+        if (!match) {
           // this should not happen
           return [false, endLineIndex];
         }
 
-        const props = getPropsFromMatch(componentDef, matchArray);
+        const props = getPropsFromMatch(componentDef, match);
 
         // `fromBlock` has thrown, so leave the lines as text
         if (!props) {
           return null;
         }
 
-        rootNode.append(createNode(props, matchArray));
+        rootNode.append(createNode(props, match));
 
         return [true, endLineIndex];
       },

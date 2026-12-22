@@ -4213,7 +4213,7 @@ prefs:
         removed: Authorization header removed.
     resave:
       title: Re-save Content
-      description: After changing the configuration, such as the order of fields, save all your entries again so they’re written in the new format, in a single commit. The content itself isn’t changed, and Markdown body text is left as it is. Comments in the files are removed, except those at the top and the ones set with the “comment” field option.
+      description: After changing the configuration, such as the order of fields, save all your entries again so they’re written in the new format, in a single commit. The content itself isn’t changed, and Markdown text is left as it is, except that editor components are written with their current output. Comments in the files are removed, except those at the top and the ones set with the “comment” field option.
       button_label: Re-save All Content
       checking: Checking the files…
       nothing: All files are already in the current format.

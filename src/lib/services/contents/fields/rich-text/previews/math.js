@@ -4,6 +4,7 @@
 
 import { lexer, walkTokens } from 'marked';
 
+import { getLine, getLineStart } from '$lib/services/contents/fields/rich-text/components/lines';
 import {
   findMathRanges,
   mathChunk,
@@ -61,14 +62,11 @@ const findHTMLCodeRanges = (markdown) => {
 const findPreviewRanges = (markdown) => {
   const htmlCodeRanges = findHTMLCodeRanges(markdown);
 
-  return findMathRanges(markdown).filter(([start]) => {
-    const lineStart = markdown.lastIndexOf('\n', start) + 1;
-
-    return (
+  return findMathRanges(markdown).filter(
+    ([start]) =>
       !isWithinRanges(start, htmlCodeRanges) &&
-      !NO_PLACEHOLDER_PREFIX_REGEX.test(markdown.slice(lineStart, start))
-    );
-  });
+      !NO_PLACEHOLDER_PREFIX_REGEX.test(markdown.slice(getLineStart(markdown, start), start)),
+  );
 };
 
 /**
@@ -88,7 +86,7 @@ const isInTable = (markdown, index) => {
   const lines = /** @type {string} */ (before.at(-1)).split('\n');
   const lineEnd = markdown.indexOf('\n', index);
   // The line after the header row is the delimiter row
-  const nextLine = lineEnd < 0 ? '' : markdown.slice(lineEnd + 1).split('\n', 1)[0];
+  const nextLine = lineEnd < 0 ? '' : getLine(markdown, lineEnd + 1);
 
   return (
     /^(?:[ \t]*>)*[ \t]*\|/.test(/** @type {string} */ (lines.at(-1))) ||
@@ -108,7 +106,7 @@ const getTex = (markdown, [start, end]) => {
   const displayMode = markdown.startsWith('$$', start);
   const delimiterLength = displayMode ? 2 : 1;
   const tex = markdown.slice(start + delimiterLength, end - delimiterLength);
-  const prefix = markdown.slice(markdown.lastIndexOf('\n', start) + 1, start);
+  const prefix = markdown.slice(getLineStart(markdown, start), start);
   // The pattern matches any line, so there is always a result
   const [markers] = /** @type {RegExpExecArray} */ (/^(?:[ \t]*>)*/.exec(prefix));
   const depth = markers.split('>').length;

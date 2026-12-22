@@ -1,15 +1,20 @@
 import { getImmutable, immutableLoaded } from '$lib/services/api/immutable';
 import { isImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';
-import { findInlineMatches } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
+import {
+  getLine,
+  getLineStart,
+  getPreviousLine,
+} from '$lib/services/contents/fields/rich-text/components/lines';
+import {
+  findMatches,
+  selectOutermostMatches,
+} from '$lib/services/contents/fields/rich-text/components/matches';
 import { isMdxMoreTag } from '$lib/services/contents/fields/rich-text/components/more';
 import {
   getPropsFromElement,
   getPropsFromMatch,
 } from '$lib/services/contents/fields/rich-text/components/props';
-import {
-  findTagMatches,
-  isTagComponent,
-} from '$lib/services/contents/fields/rich-text/components/tag-components';
+import { isTagComponent } from '$lib/services/contents/fields/rich-text/components/tag-components';
 import {
   supportsHTML,
   supportsSyntax,
@@ -29,12 +34,12 @@ import {
   startsHTMLBlock,
 } from '$lib/services/contents/fields/rich-text/previews/syntax';
 import { getOrCreate } from '$lib/services/utils/cache';
-import { getRegex } from '$lib/services/utils/regex';
 
 /**
  * @import { List, MapOf } from 'immutable';
  * @import { ReactElement } from 'react';
  * @import { TextRange } from '$lib/services/contents/fields/rich-text/previews/syntax';
+ * @import { ComponentMatch } from '$lib/services/contents/fields/rich-text/components/matches';
  * @import { CmsEditorSyntax, ResolvedEditorComponentDefinition } from '$lib/types/private';
  * @import {
  * ApiAsset,
@@ -144,13 +149,6 @@ export const encodeImageSrc = (...args) => {
  */
 const GLOBAL_IMAGE_OR_LINKED_IMAGE_REGEX = new RegExp(IMAGE_OR_LINKED_IMAGE_REGEX, 'g');
 /**
- * Cache for global-flag versions of component definition patterns. Keyed by
- * `${pattern.source}|${pattern.flags}` so the same logical pattern always resolves to the same
- * global `RegExp`, even if the pattern object is recreated across reactive evaluations.
- * @type {Map<string, RegExp>}
- */
-const globalPatternCache = new Map();
-/**
  * Maximum number of substitution passes in {@link buildMarkdownWithPreviews}. A string preview can
  * expose further component syntax (e.g. a nested component in a `richtext` field), which is picked
  * up by the next pass. The cap guards against a field value that keeps reproducing its own syntax.
@@ -183,31 +181,6 @@ const collectStringValues = (props) => {
 };
 
 /**
- * Get the global-flag version of a component pattern, so `matchAll()` can be used. The sticky flag
- * is dropped, as it would only find matches that directly follow one another from the start.
- * @param {RegExp} pattern Component pattern.
- * @returns {RegExp} Global pattern.
- */
-const getGlobalPattern = (pattern) => {
-  const cacheKey = `${pattern.source}|${pattern.flags}`;
-
-  return getOrCreate(globalPatternCache, cacheKey, () => {
-    const { source, flags } = /** @type {RegExp} */ (getRegex(pattern));
-
-    return new RegExp(source, `${flags}g`);
-  });
-};
-
-/**
- * @typedef {object} ComponentMatch
- * @property {ResolvedEditorComponentDefinition} def Matched component definition.
- * @property {RegExpExecArray} match Match result.
- * @property {number} index Start index of the match.
- * @property {number} end End index of the match (exclusive).
- * @property {number} order Index of the definition in the given list, used as a tie-breaker.
- */
-
-/**
  * Check if the given match is legitimate within the string previews substituted on the previous
  * pass. Component syntax can only come out of a preview through a field value, typically the
  * verbatim content of a nested `richtext` field, so a match is only accepted when it lies within a
@@ -227,28 +200,8 @@ const isMatchWithinPreviewValues = ({ match, index, end }, regions) =>
   );
 
 /**
- * Find the instances of a component in the given string, just like in the rich text editor. A
- * pattern-based inline component is only matched where its trigger text is found, if any.
- * @param {string} string String to search.
- * @param {ResolvedEditorComponentDefinition} def Component definition.
- * @returns {Iterable<RegExpExecArray>} Matches.
- */
-const findMatches = (string, def) => {
-  if (isTagComponent(def)) {
-    return findTagMatches(string, def);
-  }
-
-  return def.inlinePattern
-    ? findInlineMatches(string, def.pattern, def.inlinePattern)
-    : string.matchAll(getGlobalPattern(def.pattern));
-};
-
-/**
- * Find all the outermost component matches in the given string. When matches overlap, only the
- * one starting first is kept; on a tie, the longest match wins, then the earliest definition. Any
- * match inside another match is dropped, so a component always receives the raw content of a
- * nested `richtext` field, including any nested component syntax, rather than a partially
- * substituted string. This makes the result independent of the component registration order.
+ * Find all the outermost component matches in the given string. See
+ * {@link selectOutermostMatches}.
  * @param {string} string String to search.
  * @param {ResolvedEditorComponentDefinition[]} componentDefs Component definitions.
  * @param {object} [options] Options.
@@ -272,9 +225,7 @@ const findOutermostMatches = (string, componentDefs, { regions, mathRanges = [] 
       return;
     }
 
-    const matches = findMatches(string, def);
-
-    [...matches].forEach((match) => {
+    [...findMatches(string, def)].forEach((match) => {
       const candidate = {
         def,
         match,
@@ -296,19 +247,7 @@ const findOutermostMatches = (string, componentDefs, { regions, mathRanges = [] 
     });
   });
 
-  candidates.sort((a, b) => a.index - b.index || b.end - a.end || a.order - b.order);
-
-  let cursor = 0;
-
-  return candidates.filter((candidate) => {
-    if (candidate.index < cursor) {
-      return false;
-    }
-
-    cursor = candidate.end;
-
-    return true;
-  });
+  return selectOutermostMatches(candidates);
 };
 
 /**
@@ -396,13 +335,7 @@ const addComponentPreview = (context, { def, fieldProps, source }) => {
 const getLineEndBeforeText = (string, index) => {
   const lineEnd = string.indexOf('\n', index);
 
-  return lineEnd >= 0 &&
-    string
-      .slice(lineEnd + 1)
-      .split('\n', 1)[0]
-      .trim()
-    ? lineEnd
-    : undefined;
+  return lineEnd >= 0 && getLine(string, lineEnd + 1).trim() ? lineEnd : undefined;
 };
 
 /**
@@ -420,7 +353,7 @@ const getLineEndBeforeText = (string, index) => {
  * no blank line is needed.
  */
 const getHTMLBlockEnd = (string, { preview, index, end }) => {
-  const lineStart = string.lastIndexOf('\n', index - 1) + 1;
+  const lineStart = getLineStart(string, index);
   const indent = string.slice(lineStart, index);
 
   if (!/^ {0,3}$/.test(indent) || preview.includes('\n\n')) {
@@ -435,12 +368,8 @@ const getHTMLBlockEnd = (string, { preview, index, end }) => {
     firstLine +
     (firstLine === preview ? string.slice(end, lineEnd ?? string.indexOf('\n', end)) : '');
 
-  const previousLine = lineStart
-    ? string.slice(string.lastIndexOf('\n', lineStart - 2) + 1, lineStart - 1)
-    : '';
-
   return lineEnd !== undefined &&
-    startsHTMLBlock(line, { afterParagraph: !!previousLine.trim() }) &&
+    startsHTMLBlock(line, { afterParagraph: !!getPreviousLine(string, lineStart).trim() }) &&
     !isWithinHTMLBlock(string, lineStart)
     ? lineEnd
     : undefined;

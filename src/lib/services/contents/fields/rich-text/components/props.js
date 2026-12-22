@@ -1,6 +1,8 @@
 import { convertImageValues } from '$lib/services/contents/fields/image/convert';
+import { normalizeProps } from '$lib/services/contents/fields/rich-text/components/utils';
 
 /**
+ * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
  * @import { EditorComponentDefinition } from '$lib/types/public';
  */
 
@@ -57,4 +59,20 @@ export const getPropsFromElement = ({ htmlSelector, fromBlockHTML, fields }, ele
   } catch {
     return undefined;
   }
+};
+
+/**
+ * Write an editor component in Markdown with the given field values.
+ * @param {Pick<ResolvedEditorComponentDefinition, 'toBlock' | 'writeWithSource'>} componentDef
+ * Component definition.
+ * @param {Record<string, any> | undefined} props Values, which can include internal ones.
+ * @param {string} [source] Current source of the instance, if any, which a component written as a
+ * tag follows the style of.
+ * @returns {string} Markdown. `toBlock` is developer code, so it can be anything else.
+ */
+export const writeComponent = ({ toBlock, writeWithSource }, props, source) => {
+  const values = normalizeProps(props ?? {});
+
+  // Only a component written as a tag has the function
+  return source && writeWithSource ? writeWithSource(values, source) : toBlock(values);
 };

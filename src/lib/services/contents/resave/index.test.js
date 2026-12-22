@@ -24,6 +24,7 @@ import {
 } from '$lib/services/contents/entry/changes';
 import { isEntryReadonly } from '$lib/services/contents/entry/readonly';
 import { combineArrayFileChanges, getArrayFileCollection } from '$lib/services/contents/file/array';
+import { rewriteEntryComponents } from '$lib/services/contents/resave/components';
 import { findLostKeys } from '$lib/services/contents/resave/lost-data';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
 
@@ -33,6 +34,9 @@ vi.mock('$lib/services/backends', () => ({ backend: { current: undefined } }));
 vi.mock('$lib/services/backends/branch-access', () => ({ lockedBranch: { current: undefined } }));
 vi.mock('$lib/services/backends/offline-session', () => ({ ensureVerifiedSession: vi.fn() }));
 vi.mock('$lib/services/backends/commit-prompt', () => ({ promptCommitMessage: vi.fn() }));
+vi.mock('$lib/services/contents/resave/components', () => ({
+  rewriteEntryComponents: vi.fn(({ entry }) => entry),
+}));
 vi.mock('$lib/services/contents/resave/lost-data', () => ({ findLostKeys: vi.fn() }));
 vi.mock('$lib/services/backends/git/shared/integration', () => ({
   isPublishingCommit: vi.fn(() => true),
@@ -242,6 +246,74 @@ describe('planResave()', () => {
     expect(plan.collections).toEqual([{ name: 'posts', label: 'POSTS', count: 2 }]);
     expect(plan.fileCount).toBe(2);
     expect(plan.failedPaths).toEqual([]);
+  });
+
+  test('commits and saves a copy with the rewritten components', async () => {
+    const entry = createEntry('a.md');
+    const copy = createEntry('a.md', { id: 'copy' });
+
+    usePosts([entry]);
+    cache = { 'a.md': { text: 'old\n' } };
+    vi.mocked(rewriteEntryComponents).mockReturnValueOnce(copy);
+
+    const plan = await planResave();
+
+    expect(plan.savingEntries).toEqual([copy]);
+    expect(buildEntryUpdateChanges).toHaveBeenCalledWith(expect.objectContaining({ entry: copy }));
+  });
+
+  test('keeps the content of a locale whose file isn’t written', async () => {
+    const entry = createEntry('a.md', {
+      locales: {
+        en: { path: 'a.en.md', content: { body: 'old' } },
+        fr: { path: 'a.fr.md', content: { body: 'old' } },
+      },
+    });
+
+    const copy = {
+      ...entry,
+      locales: {
+        en: { path: 'a.en.md', content: { body: 'new' } },
+        fr: { path: 'a.fr.md', content: { body: 'new' } },
+      },
+    };
+
+    usePosts([entry]);
+    // The French file is in the new format already
+    cache = { 'a.en.md': { text: 'old\n' }, 'a.fr.md': { text: 'new\n' } };
+    formatted = { 'a.en.md': 'new\n', 'a.fr.md': 'new\n' };
+    vi.mocked(rewriteEntryComponents).mockReturnValueOnce(copy);
+
+    const plan = await planResave();
+
+    expect(plan.savingEntries[0].locales).toEqual({
+      en: copy.locales.en,
+      fr: entry.locales.fr,
+    });
+  });
+
+  test('logs each component left as is or losing text once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    usePosts([createEntry('a.md')]);
+    cache = { 'a.md': { text: 'new\n' } };
+    vi.mocked(rewriteEntryComponents).mockImplementationOnce(({ entry, onSkip, onDrop }) => {
+      onSkip('a.md', 'video');
+      onSkip('a.md', 'video');
+      onSkip('a.md', 'aside');
+      onDrop('a.md', 'video', ['autoplay', 'true']);
+      onDrop('a.md', 'video', ['autoplay', 'true']);
+
+      return entry;
+    });
+
+    await planResave();
+
+    expect(warn.mock.calls).toEqual([
+      [expect.stringContaining('“video” component in a.md')],
+      [expect.stringContaining('“aside” component in a.md')],
+      [expect.stringMatching(/^Re-saving a\.md would drop .+“video”.+: autoplay, true$/)],
+    ]);
   });
 
   test('reads a file from the backend if it isn’t cached', async () => {

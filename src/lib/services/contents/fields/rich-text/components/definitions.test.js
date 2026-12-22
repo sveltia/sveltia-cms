@@ -6,13 +6,27 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { customComponentRegistry } from '$lib/services/api/registries.js';
 
-import { getComponentDef, getCustomComponentName } from './definitions.js';
+import {
+  getComponentDef,
+  getCustomComponentId,
+  getCustomComponentName,
+  isCustomComponentId,
+  stripCustomComponentPrefix,
+} from './definitions.js';
 import { getImageComponentDefs } from './image';
 
 // Mock dependencies
 vi.mock('@sveltia/i18n', async () => (await import('$lib/test/i18n')).createI18nMock());
 
 describe('definitions', () => {
+  it('should add, detect and remove the prefix of a custom component ID', () => {
+    expect(getCustomComponentId('youtube')).toBe('x-youtube');
+    expect(isCustomComponentId('x-youtube')).toBe(true);
+    expect(isCustomComponentId('image')).toBe(false);
+    expect(stripCustomComponentPrefix('x-youtube')).toBe('youtube');
+    expect(stripCustomComponentPrefix('image')).toBe('image');
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     customComponentRegistry.clear();

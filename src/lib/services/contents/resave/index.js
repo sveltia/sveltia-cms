@@ -2,10 +2,10 @@
  * Re-save every entry with the current configuration, so the formatting changes a configuration
  * update brings, like a new field order, are committed at once rather than one entry at a time.
  *
- * The content itself isn’t touched: the entries are serialized from what’s been parsed, without
- * going through the entry editor, so the `auto_now` dates stay as they are and the `preSave` event
- * hooks aren’t called. Markdown bodies are written as they are, and paths and slugs are kept. A
- * file that would lose data is left alone.
+ * The entries are serialized from what’s been parsed, without going through the entry editor, so
+ * the `auto_now` dates stay as they are and the `preSave` event hooks aren’t called. Markdown text
+ * is left as is, except that the custom editor components in it are written with their current
+ * output. Paths and slugs are kept. A file that would lose data is left alone.
  * @see https://github.com/sveltia/sveltia-cms/issues/1156
  */
 
@@ -33,6 +33,7 @@ import {
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { isEntryReadonly } from '$lib/services/contents/entry/readonly';
 import { combineArrayFileChanges, getArrayFileCollection } from '$lib/services/contents/file/array';
+import { rewriteEntryComponents } from '$lib/services/contents/resave/components';
 import { findLostKeys } from '$lib/services/contents/resave/lost-data';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { runInChunks } from '$lib/services/utils/scheduling';
@@ -203,6 +204,27 @@ const isFileOutdated = async ({ path, target, changes, cacheDB }) => {
 };
 
 /**
+ * Get the entry to be saved along with the files. A locale whose file isn’t written, e.g. because
+ * it would lose data, keeps its current content, so it matches the file.
+ * @param {Entry} entry Entry.
+ * @param {Entry} savingEntry Copy of the entry with the new content, or the entry itself.
+ * @param {Set<string>} changedPaths Paths of the files to be written.
+ * @returns {Entry} Entry to be saved.
+ */
+const getSavingEntry = (entry, savingEntry, changedPaths) =>
+  savingEntry === entry
+    ? entry
+    : {
+        ...savingEntry,
+        locales: Object.fromEntries(
+          Object.entries(savingEntry.locales).map(([locale, localizedEntry]) => [
+            locale,
+            changedPaths.has(localizedEntry.path) ? localizedEntry : entry.locales[locale],
+          ]),
+        ),
+      };
+
+/**
  * Work out what re-saving all the entries would change.
  * @returns {Promise<ResavePlan>} Plan.
  */
@@ -215,6 +237,47 @@ export const planResave = async () => {
   /** @type {Set<string>} */
   const failedPaths = new Set();
   const targets = getResaveTargets();
+  /** @type {Map<ResaveTarget, Entry>} */
+  const savingEntryMap = new Map();
+  /** @type {Set<string>} */
+  const warnings = new Set();
+
+  /**
+   * Log a warning once.
+   * @param {string} message Message.
+   */
+  const warn = (message) => {
+    if (!warnings.has(message)) {
+      warnings.add(message);
+      // eslint-disable-next-line no-console
+      console.warn(message);
+    }
+  };
+
+  /**
+   * Log a component instance that’s left as it is.
+   * @param {string} path File path.
+   * @param {string} componentName Component name.
+   */
+  const onSkip = (path, componentName) => {
+    warn(
+      `A “${componentName}” component in ${path} is left as is, because it can’t be rewritten ` +
+        'safely.',
+    );
+  };
+
+  /**
+   * Log the text a component instance would lose.
+   * @param {string} path File path.
+   * @param {string} componentName Component name.
+   * @param {string[]} words Words that would be gone.
+   */
+  const onDrop = (path, componentName, words) => {
+    warn(
+      `Re-saving ${path} would drop text from a “${componentName}” component, because its ` +
+        `\`fromBlock\` function doesn’t read it: ${words.join(', ')}`,
+    );
+  };
 
   await runInChunks(targets, async (target) => {
     const { collection, collectionFile, entry } = target;
@@ -227,10 +290,15 @@ export const planResave = async () => {
     );
 
     try {
+      // A copy, so the entry in memory only changes once the file is committed
+      const savingEntry = rewriteEntryComponents({ entry, draft, onSkip, onDrop });
+
+      savingEntryMap.set(target, savingEntry);
+
       const changes = await buildEntryUpdateChanges({
         collection,
         collectionFile,
-        entry,
+        entry: savingEntry,
         draft,
         cacheDB,
       });
@@ -285,8 +353,14 @@ export const planResave = async () => {
   return {
     changes,
     savingEntries: targets
-      .map(({ entry }) => entry)
-      .filter((entry) => getEntryPaths(entry).some((path) => changedPaths.has(path))),
+      .filter(({ entry }) => getEntryPaths(entry).some((path) => changedPaths.has(path)))
+      .map((target) =>
+        getSavingEntry(
+          target.entry,
+          /** @type {Entry} */ (savingEntryMap.get(target)),
+          changedPaths,
+        ),
+      ),
     collections: [...collections.values()],
     fileCount: changedPaths.size,
     failedPaths: [...failedPaths],

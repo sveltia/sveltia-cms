@@ -62,7 +62,9 @@ const CONFIG = {
 const FILES = {
   // A body the rich text editor would rewrite is left as it is
   'content/posts/hello.en.md': '---\ndate: 2020-01-01\ntitle: Hello\n---\n\nSome *text*.\n',
-  'content/posts/hello.fr.md': '---\ntitle: Bonjour\n---\n\nDu texte.\n',
+  // Only the shortcode changes, to what the component writes now
+  'content/posts/hello.fr.md':
+    '---\ntitle: Bonjour\n---\n\nDu *texte*.\n\n{{< video b=1 a=2 >}}\n\n* fin\n',
   'data/members.json': '[\n  {\n    "role": "Editor",\n    "name": "Jane"\n  }\n]\n',
   'data/site.yml': 'title: My Site\ntagline: Hi\n',
   // The German content is no longer read with the configured locales, so the file is left alone
@@ -71,6 +73,18 @@ const FILES = {
 };
 
 test.use({ config: CONFIG });
+
+/** A shortcode whose parameters are sorted when it’s written. */
+const REGISTER_COMPONENT = `
+  CMS.registerEditorComponent({
+    id: 'video',
+    label: 'Video',
+    fields: [{ name: 'params', label: 'Parameters' }],
+    pattern: /^{{< video (.*?) >}}$/,
+    fromBlock: (match) => ({ params: match[1] }),
+    toBlock: ({ params }) => '{{< video ' + params.split(' ').sort().join(' ') + ' >}}',
+  });
+`;
 
 test('re-saves the files whose format changes, in the configured order', async ({ cms, page }) => {
   const errors = /** @type {string[]} */ ([]);
@@ -82,6 +96,7 @@ test('re-saves the files whose format changes, in the configured order', async (
   });
 
   await cms.open();
+  await page.evaluate(REGISTER_COMPONENT);
   await cms.seed(FILES);
   await cms.signIn();
 
@@ -97,7 +112,7 @@ test('re-saves the files whose format changes, in the configured order', async (
 
   const dialog = page.getByRole('dialog', { name: 'Re-save All Content' });
 
-  await expect(dialog.getByText(/^\W?2\W? files will be updated\.$/)).toBeVisible();
+  await expect(dialog.getByText(/^\W?3\W? files will be updated\.$/)).toBeVisible();
   await expect(dialog.getByRole('alert')).toContainText('can’t be re-saved');
   await dialog.getByRole('button', { name: 'Re-save', exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -111,7 +126,9 @@ test('re-saves the files whose format changes, in the configured order', async (
   expect(repo['data/members.json']).toBe(
     '[\n  {\n    "name": "Jane",\n    "role": "Editor"\n  }\n]\n',
   );
-  expect(repo['content/posts/hello.fr.md']).toBe(FILES['content/posts/hello.fr.md']);
+  expect(repo['content/posts/hello.fr.md']).toBe(
+    FILES['content/posts/hello.fr.md'].replace('b=1 a=2', 'a=2 b=1'),
+  );
   expect(repo['data/site.yml']).toBe(FILES['data/site.yml']);
   expect(repo['data/about.yml']).toBe(FILES['data/about.yml']);
   expect(errors.join('\n')).toContain('Re-saving data/about.yml would delete: de');

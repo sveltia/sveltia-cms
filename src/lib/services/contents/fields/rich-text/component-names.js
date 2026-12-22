@@ -5,7 +5,10 @@
 
 import { customComponentRegistry } from '$lib/services/api/registries';
 import { BUILTIN_COMPONENTS, TOOLBAR_MENU_ITEMS } from '$lib/services/contents/fields/rich-text';
-import { getCustomComponentName } from '$lib/services/contents/fields/rich-text/components/definitions';
+import {
+  getCustomComponentId,
+  getCustomComponentName,
+} from '$lib/services/contents/fields/rich-text/components/definitions';
 import { MORE_COMPONENT_ID } from '$lib/services/contents/fields/rich-text/components/more';
 
 /**
@@ -45,5 +48,5 @@ export const getToolbarMenuItemKey = (name) => {
     return name;
   }
 
-  return customName ? `x-${customName}` : undefined;
+  return customName ? getCustomComponentId(customName) : undefined;
 };

@@ -14,6 +14,7 @@ import {
 
 vi.mock('$lib/services/config', () => ({ cmsConfig: { current: undefined } }));
 vi.mock('$lib/services/contents/fields/rich-text/components/definitions', () => ({
+  getCustomComponentId: vi.fn((name) => `x-${name}`),
   getCustomComponentName: vi.fn((name) => (name === 'youtube' ? name : undefined)),
   getComponentDef: vi.fn((name) =>
     name === 'unknown' ? undefined : { id: name === 'youtube' ? 'x-youtube' : name, name },
