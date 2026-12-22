@@ -620,8 +620,8 @@
  * is ignored. TOML and JSON files don’t support comments.
  * @property {FieldCondition} [condition] Condition to show the field, based on the values of other
  * fields. A hidden field’s value isn’t saved. It’s ignored in a rich text editor component. See the
- * [documentation](https://sveltiacms.app/docs/fields/conditions) for details.
- * @see https://sveltiacms.app/docs/fields/conditions
+ * [documentation](https://sveltiacms.app/docs/conditional-fields) for details.
+ * @see https://sveltiacms.app/docs/conditional-fields
  */
 
 /**
@@ -635,34 +635,34 @@
  * value.
  * @property {ViewComparisonValue | ViewComparisonValue[]} [value] Static CMS-compatible alias of
  * `eq` for a single value, and of `in` for a list of values.
- * @see https://sveltiacms.app/docs/fields/conditions
+ * @see https://sveltiacms.app/docs/conditional-fields
  */
 
 /**
  * Rule of a field condition, which needs at least one of the comparison options, `pattern` or
  * `value`. All of the given ones have to match.
  * @typedef {FieldConditionRuleProps & ViewComparisonOptions} FieldConditionRule
- * @see https://sveltiacms.app/docs/fields/conditions
+ * @see https://sveltiacms.app/docs/conditional-fields
  */
 
 /**
  * Condition that is met if all of the rules are.
  * @typedef {object} FieldConditionAll
  * @property {FieldConditionRule[]} all Rules.
- * @see https://sveltiacms.app/docs/fields/conditions
+ * @see https://sveltiacms.app/docs/conditional-fields
  */
 
 /**
  * Condition that is met if any of the rules is.
  * @typedef {object} FieldConditionAny
  * @property {FieldConditionRule[]} any Rules.
- * @see https://sveltiacms.app/docs/fields/conditions
+ * @see https://sveltiacms.app/docs/conditional-fields
  */
 
 /**
  * Condition to show a field: a single rule, or a list of rules under `all` or `any`.
  * @typedef {FieldConditionRule | FieldConditionAll | FieldConditionAny} FieldCondition
- * @see https://sveltiacms.app/docs/fields/conditions
+ * @see https://sveltiacms.app/docs/conditional-fields
  */
 
 /**

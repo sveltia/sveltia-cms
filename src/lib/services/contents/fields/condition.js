@@ -7,7 +7,7 @@
  * out to the top-level fields, and the rest of the dot-separated path is resolved down from there.
  * Anything that can’t be resolved, including a circular reference, leaves the field shown, as the
  * values of hidden fields aren’t saved.
- * @see https://sveltiacms.app/docs/fields/conditions
+ * @see https://sveltiacms.app/docs/conditional-fields
  */
 
 import { cmsConfig } from '$lib/services/config';
