@@ -7,11 +7,9 @@ import { customPageRegistry } from '$lib/services/api/registries';
 import { loadAdditions } from '$lib/services/app/additions';
 import { selectedCustomPageId } from '$lib/services/app/custom-pages';
 import { selectedPageName } from '$lib/services/app/navigation';
+import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
 import { backendName } from '$lib/services/backends';
-import {
-  contentUpdatesToast,
-  UPDATE_TOAST_DEFAULT_STATE,
-} from '$lib/services/contents/collection/data';
+import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { searchMode, searchTerms } from '$lib/services/search';
 import { user } from '$lib/services/user/account.svelte';
 import { env } from '$lib/services/user/env.svelte';

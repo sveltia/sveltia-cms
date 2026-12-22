@@ -6,7 +6,7 @@ vi.mock('@sveltia/i18n', () => ({
   _: vi.fn((key, { values } = {}) => (values ? `${key}(${values.locale})` : key)),
 }));
 vi.mock('$lib/services/contents/i18n', () => ({
-  getLocaleLabel: vi.fn((locale) => (locale === 'fr' ? 'French' : undefined)),
+  getLocaleName: vi.fn((locale) => (locale === 'fr' ? 'French' : locale)),
 }));
 
 describe('getResetLabel()', () => {

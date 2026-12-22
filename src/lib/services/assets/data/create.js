@@ -1,3 +1,4 @@
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { getAssetsByDirName, getTakenNamesInDir } from '$lib/services/assets';
 import { assetUpdatesToast, refreshFocusedAssets } from '$lib/services/assets/data';
 import { collectImagePropertyChanges } from '$lib/services/assets/data/image-properties';
@@ -11,7 +12,6 @@ import { getUploadDirPath } from '$lib/services/assets/subfolders';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { isPublishingCommit } from '$lib/services/backends/git/shared/integration';
 import { saveChanges } from '$lib/services/backends/save';
-import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/contents/collection/data';
 import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
 import { createPath, foldFileName } from '$lib/services/utils/file';
 import { hasPendingEdit } from '$lib/services/workflow/asset-branch';
@@ -115,13 +115,12 @@ export const createFileList = (uploadingAssets) => {
 export const updateStores = ({ count, options, submitted = false }) => {
   refreshFocusedAssets((asset) => asset.path);
 
-  assetUpdatesToast.current = {
-    ...UPDATE_TOAST_DEFAULT_STATE,
+  assetUpdatesToast.current = createUpdateToast({
     saved: !submitted,
     submitted,
     published: !submitted && isPublishingCommit(options),
     count,
-  };
+  });
 };
 
 /**

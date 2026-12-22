@@ -184,6 +184,22 @@ describe('ValidationPanel', () => {
     expect(page.getByRole('heading', { level: 4 }).elements()).toHaveLength(0);
   });
 
+  test('heads the errors with the locale code if it has no language name', async () => {
+    const draft = createMockDraft({
+      fields,
+      i18n: { ...i18n, allLocales: ['en', 'pt_BR'], initialLocales: ['en', 'pt_BR'] },
+      values: {
+        en: { title: 'Hello', body: 'long enough, yes', note: '' },
+        pt_BR: { title: 'Bom dia', body: 'longo o bastante', note: '' },
+      },
+    });
+
+    await renderWithDraft(ValidationPanel, { draft });
+    await page.getByRole('button', { name: 'Validate' }).click();
+
+    await expect.element(page.getByRole('heading', { level: 4, name: 'pt_BR' })).toBeVisible();
+  });
+
   test('lists a slug error, which opens the Slug panel', async () => {
     env.isSmallScreen = false;
 

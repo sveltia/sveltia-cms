@@ -9,6 +9,7 @@ import {
   isAssetMetadataPath,
   isInAssetMetadataDir,
 } from '$lib/services/assets/metadata';
+import { getBaseName } from '$lib/services/utils/file';
 
 /**
  * @import {
@@ -190,7 +191,7 @@ export const getAssetMetadataChanges = (changes, { branchFiles, clearOrphans = f
  */
 const createFileListItem = (path, sha, text) => ({
   path,
-  name: /** @type {string} */ (path.split('/').pop()),
+  name: getBaseName(path),
   sha,
   size: new Blob([text]).size,
   text,

@@ -1,4 +1,4 @@
-import { _, locale as appLocale } from '@sveltia/i18n';
+import { _ } from '@sveltia/i18n';
 import { isObject } from '@sveltia/utils/object';
 
 import {
@@ -7,7 +7,7 @@ import {
 } from '$lib/services/config/parser/removed';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { decodeSegment, resolvePointer } from '$lib/services/config/schema/pointer';
-import { getListFormatter } from '$lib/services/contents/i18n';
+import { formatDisjunction } from '$lib/services/contents/i18n';
 import { isNumeric } from '$lib/services/utils/number';
 
 /**
@@ -23,14 +23,6 @@ import { isNumeric } from '$lib/services/utils/number';
  * Value types the schema uses, each with a localized name in `config.error.schema_value_type`.
  */
 const VALUE_TYPES = ['string', 'number', 'integer', 'boolean', 'array', 'object', 'null'];
-
-/**
- * Format the given items as a localized list of alternatives.
- * @param {string[]} items Items to format.
- * @returns {string} Formatted list, such as `a, b or c`.
- */
-const formatList = (items) =>
-  getListFormatter(appLocale.current, { type: 'disjunction' }).format(items);
 
 /**
  * Format a value the configuration is expected to hold. An empty string is written as a pair of
@@ -158,7 +150,7 @@ const describeError = ({ keyword, params }, option) => {
   if (keyword === 'enum') {
     return {
       strKey: 'schema_invalid_enum',
-      values: { option, values: formatList(params.allowedValues.map(formatValue)) },
+      values: { option, values: formatDisjunction(params.allowedValues.map(formatValue)) },
     };
   }
 
@@ -254,7 +246,7 @@ export const reportSchemaErrors = ({ config, errors, collectors }) => {
     if (missing.length > 1 && hasAlternatives) {
       addMessage({
         strKey: 'schema_missing_one_of',
-        values: { options: formatList([...new Set(missing)].map(formatValue)) },
+        values: { options: formatDisjunction([...new Set(missing)].map(formatValue)) },
         context,
         collectors,
       });
@@ -272,7 +264,7 @@ export const reportSchemaErrors = ({ config, errors, collectors }) => {
     if (types.length) {
       addMessage({
         strKey: 'schema_invalid_type',
-        values: { option: formatOption(option), type: formatList(types.map(formatType)) },
+        values: { option: formatOption(option), type: formatDisjunction(types.map(formatType)) },
         context,
         collectors,
       });

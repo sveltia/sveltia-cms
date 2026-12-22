@@ -9,6 +9,7 @@
   import { Button, Icon } from '@sveltia/ui';
 
   import { formatMonthDay } from '$lib/services/utils/date';
+  import { getBaseName } from '$lib/services/utils/file';
   import { getRequestChanges } from '$lib/services/workflow/asset-branch';
   import { getAssetChangeLabel } from '$lib/services/workflow/asset-dialogs';
   import {
@@ -49,7 +50,7 @@
   // What the pull request changes: the files uploaded and deleted, and the metadata edited
   const names = $derived(
     getRequestChanges(request).map(({ path, kind }) =>
-      getAssetChangeLabel(kind, /** @type {string} */ (path.split('/').pop())),
+      getAssetChangeLabel(kind, getBaseName(path)),
     ),
   );
   // Full paths, as two files of the same name can be in different folders

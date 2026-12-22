@@ -8,7 +8,7 @@
   import { Alert, Toast } from '@sveltia/ui';
 
   import { appLocaleLoadError } from '$lib/services/app/i18n';
-  import { getLocaleLabel } from '$lib/services/contents/i18n';
+  import { getLocaleName } from '$lib/services/contents/i18n';
 
   let showToast = $state(false);
 
@@ -23,7 +23,7 @@
   {const { locale } = $derived(appLocaleLoadError.current)}
   <Toast bind:show={showToast}>
     <Alert status="error">
-      {_('locale_load_failed', { values: { locale: getLocaleLabel(locale) ?? locale } })}
+      {_('locale_load_failed', { values: { locale: getLocaleName(locale) } })}
     </Alert>
   </Toast>
 {/if}

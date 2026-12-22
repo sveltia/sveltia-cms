@@ -98,7 +98,8 @@ vi.mock('$lib/services/user/prefs.svelte', () => ({
   prefs: mockPrefs,
 }));
 
-vi.mock('$lib/services/utils/file', () => ({
+vi.mock('$lib/services/utils/file', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
   getByteSize: vi.fn(() => 1024),
 }));
 

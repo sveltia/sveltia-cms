@@ -18,7 +18,7 @@
   import { assistantModelPreference } from '$lib/services/contents/editor/assistant/model';
   import { getAssistantChat } from '$lib/services/contents/editor/assistant/session.svelte';
   import { getChatKey } from '$lib/services/contents/editor/assistant/storage';
-  import { getLocaleLabel } from '$lib/services/contents/i18n';
+  import { getLocaleName } from '$lib/services/contents/i18n';
   import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants';
 
   /**
@@ -39,7 +39,7 @@
   // The locale of the first pane, which is the one being edited, or else the default one
   const locale = $derived(editorFirstPane.current?.locale ?? draft.defaultLocale);
   // An entry without i18n has no locale to name, and the chip then just says “This entry”
-  const localeLabel = $derived(locale === DEFAULT_LOCALE_KEY ? undefined : getLocaleLabel(locale));
+  const localeLabel = $derived(locale === DEFAULT_LOCALE_KEY ? undefined : getLocaleName(locale));
   const lastMessage = $derived(chat.messages.at(-1));
 
   /** @type {HTMLElement | undefined} */

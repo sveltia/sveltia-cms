@@ -6,7 +6,7 @@ import {
   sanitizeFileName,
 } from '$lib/services/utils/file';
 import mime from '$lib/services/utils/mime';
-import { decodeURIComponentSafely } from '$lib/services/utils/url';
+import { decodeURIComponentSafely, getURLFileName } from '$lib/services/utils/url';
 
 /**
  * @import { MediaLibraryAssetKind } from '$lib/types/private';
@@ -82,13 +82,7 @@ export const parseContentDisposition = (header) => {
  * @returns {string} File name. Empty if nothing usable is given.
  */
 export const getSourceFileName = ({ url, contentDisposition }) =>
-  sanitizeFileName(
-    parseContentDisposition(contentDisposition) ??
-      decodeURIComponentSafely(
-        // `split()` always yields at least one segment, so `pop()` never returns `undefined`
-        /** @type {string} */ (new URL(url).pathname.split('/').pop()),
-      ),
-  );
+  sanitizeFileName(parseContentDisposition(contentDisposition) ?? getURLFileName(url));
 
 /**
  * Get the media type of a retrieved file: the one the server sent, or, if that’s a generic one,

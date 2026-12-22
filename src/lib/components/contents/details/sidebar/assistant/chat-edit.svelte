@@ -9,7 +9,7 @@
 
   import { getEditState } from '$lib/services/contents/editor/assistant/edits';
   import { showFileNames } from '$lib/services/contents/editor/assistant/files';
-  import { getLocaleLabel } from '$lib/services/contents/i18n';
+  import { getLocaleName } from '$lib/services/contents/i18n';
   import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants';
   import { getFieldLabel } from '$lib/services/contents/i18n/options';
 
@@ -36,7 +36,7 @@
     getEditState(draft, edit),
   );
   const label = $derived(field ? getFieldLabel({ config: field, locale }) : keyPath);
-  const localeLabel = $derived(locale === DEFAULT_LOCALE_KEY ? undefined : getLocaleLabel(locale));
+  const localeLabel = $derived(locale === DEFAULT_LOCALE_KEY ? undefined : getLocaleName(locale));
   // Once the change is applied, the field holds the new value, so the one it has replaced is shown
   const before = $derived(status === 'proposed' ? current : edit.base);
   const after = $derived(status === 'applied' ? edit.applied : (value ?? edit.value));

@@ -1,6 +1,6 @@
 import { _ } from '@sveltia/i18n';
 
-import { getLocaleLabel } from '$lib/services/contents/i18n';
+import { getLocaleName } from '$lib/services/contents/i18n';
 import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants';
 
 /**
@@ -70,6 +70,6 @@ export const getResetLabel = (action, scope) =>
 export const getResetConfirmation = (action, locale) =>
   locale && locale !== DEFAULT_LOCALE_KEY
     ? _(`${MESSAGE_KEYS[action]}_x_locale`, {
-        values: { locale: getLocaleLabel(locale) ?? locale },
+        values: { locale: getLocaleName(locale) },
       })
     : _(/** @type {string} */ (MESSAGE_KEYS[action]));

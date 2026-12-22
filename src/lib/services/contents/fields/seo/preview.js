@@ -9,6 +9,7 @@ import { getSeoFallback } from '$lib/services/contents/fields/seo/fallback';
 import { findSeoPropertyField } from '$lib/services/contents/fields/seo/properties';
 import { isFieldI18nDisabled } from '$lib/services/contents/i18n/fields';
 import { getPlainText } from '$lib/services/utils/string';
+import { decodeURIComponentSafely } from '$lib/services/utils/url';
 
 /**
  * @import {
@@ -66,19 +67,6 @@ export const getDraftSitePath = (draft, locale) => {
 };
 
 /**
- * Decode a segment of a path, so a name in another script can be read.
- * @param {string} segment Segment.
- * @returns {string} Decoded segment, or the segment as is if it’s malformed.
- */
-const decodeSegment = (segment) => {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-};
-
-/**
  * Get what a search result for the entry being edited would show, going by its SEO field.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
@@ -126,7 +114,7 @@ export const getSearchResult = ({ draft, locale, keyPath, fieldConfig }) => {
 
   return {
     siteName: fieldConfig.site_name || (baseURL && new URL(baseURL).hostname),
-    breadcrumbs: [baseURL, ...path.split('/').map(decodeSegment)].filter(Boolean),
+    breadcrumbs: [baseURL, ...path.split('/').map(decodeURIComponentSafely)].filter(Boolean),
     title: getText('title'),
     description: getText('description'),
     noindex: getValue('noindex') === true,

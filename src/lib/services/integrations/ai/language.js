@@ -1,6 +1,6 @@
 import { locale as appLocale } from '@sveltia/i18n';
 
-import { getLocaleLabel } from '$lib/services/contents/i18n';
+import { getLocaleName } from '$lib/services/contents/i18n';
 import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants';
 
 /**
@@ -16,5 +16,5 @@ import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants
 export const getLanguageName = (locale) => {
   const code = locale === DEFAULT_LOCALE_KEY ? appLocale.current : locale;
 
-  return getLocaleLabel(code, { displayLocale: 'en' }) ?? code;
+  return getLocaleName(code, { displayLocale: 'en' });
 };

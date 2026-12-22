@@ -21,7 +21,7 @@
   import { createResetMenuState } from '$lib/services/contents/editor/reset-menu.svelte';
   import { entryEditorSettings } from '$lib/services/contents/editor/settings';
   import { getEntryRepoBlobURL } from '$lib/services/contents/entry';
-  import { getLocaleLabel } from '$lib/services/contents/i18n';
+  import { getLocaleName } from '$lib/services/contents/i18n';
   import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
   import { deployments, deployPollTimedOut, productionSHA } from '$lib/services/deployments';
   import { getEntryPreviewLink } from '$lib/services/deployments/link';
@@ -161,7 +161,7 @@
     <Spacer flex />
     {#if thisPane.current?.mode === 'edit'}
       {const paneLocale = $derived(thisPane.current.locale)}
-      {const localeLabel = $derived(getLocaleLabel(paneLocale) ?? paneLocale)}
+      {const localeLabel = $derived(getLocaleName(paneLocale))}
       {#if canCopy && !readonly}
         <TranslateButton locale={thisPane.current.locale} {otherLocales} />
       {/if}

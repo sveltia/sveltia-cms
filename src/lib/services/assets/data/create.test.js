@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { createMockAssetFolder } from '$lib/test/factories';
 
@@ -51,15 +52,6 @@ vi.mock('$lib/services/utils/file', async (importOriginal) => ({
 
 vi.mock('$lib/services/assets/file-name', () => ({
   formatFileName: vi.fn((fileName) => fileName),
-}));
-
-vi.mock('$lib/services/contents/collection/data', () => ({
-  UPDATE_TOAST_DEFAULT_STATE: {
-    saved: false,
-    published: false,
-    deleted: false,
-    count: 0,
-  },
 }));
 
 vi.mock('$lib/services/backends/git/shared/integration', async () => {
@@ -136,15 +128,6 @@ vi.mock('$lib/services/assets/subfolders', () => ({
       ? [folder.internalPath, subfolderPath].filter(Boolean).join('/')
       : undefined,
   ),
-}));
-
-vi.mock('$lib/services/contents/collection/data', () => ({
-  UPDATE_TOAST_DEFAULT_STATE: {
-    saved: false,
-    published: false,
-    deleted: false,
-    count: 0,
-  },
 }));
 
 describe('assets/data/create', () => {
@@ -738,13 +721,15 @@ describe('assets/data/create', () => {
 
       updateStores({ count: 3, options: { commitType: 'uploadMedia' } });
 
-      expect(assetUpdatesToast.current).toEqual({
-        saved: true,
-        submitted: false,
-        published: false,
-        deleted: false,
-        count: 3,
-      });
+      expect(assetUpdatesToast.current).toEqual(
+        createUpdateToast({
+          saved: true,
+          submitted: false,
+          published: false,
+          deleted: false,
+          count: 3,
+        }),
+      );
     });
 
     it('should set published to true when skipCIConfigured is true and skipCI is disabled', async () => {

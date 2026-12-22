@@ -3,7 +3,7 @@ import { untrack } from 'svelte';
 
 import { MIN_PANE_SIZE } from '$lib/services/contents/editor';
 import { entryEditorSettings } from '$lib/services/contents/editor/settings';
-import { getLocaleLabel } from '$lib/services/contents/i18n';
+import { getLocaleName } from '$lib/services/contents/i18n';
 import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants';
 
 /**
@@ -33,7 +33,7 @@ const LOCALE_CONTENT_KEYS = {
 export const getLocaleContentLabel = (key, locale) =>
   locale === DEFAULT_LOCALE_KEY
     ? _(LOCALE_CONTENT_KEYS[key])
-    : _(key, { values: { locale: getLocaleLabel(locale) ?? locale } });
+    : _(key, { values: { locale: getLocaleName(locale) } });
 
 /**
  * Get the accessible name of an editor pane.

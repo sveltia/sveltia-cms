@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { checkForRemoteChanges } from '$lib/services/backends/refresh';
 import { saveChanges } from '$lib/services/backends/save';
 import { isConfigReadonly } from '$lib/services/config/readonly';
@@ -46,7 +47,6 @@ vi.mock('$lib/services/config/readonly', () => ({
 
 vi.mock('$lib/services/contents/collection/data', () => ({
   contentUpdatesToast: { current: null },
-  UPDATE_TOAST_DEFAULT_STATE: { count: 0, saved: false, deleted: false },
 }));
 
 vi.mock('$lib/services/contents/collection/entries', () => ({
@@ -918,13 +918,15 @@ describe('saveBulkEdits()', () => {
       options: { commitType: 'update', collection },
     });
 
-    expect(contentUpdatesToast.current).toEqual({
-      count: 2,
-      saved: true,
-      deleted: false,
-      // Skipping CI isn’t configured, so the entries aren’t said to be published
-      published: false,
-    });
+    expect(contentUpdatesToast.current).toEqual(
+      createUpdateToast({
+        count: 2,
+        saved: true,
+        deleted: false,
+        // Skipping CI isn’t configured, so the entries aren’t said to be published
+        published: false,
+      }),
+    );
   });
 
   test('saves nothing in a read-only collection', async () => {

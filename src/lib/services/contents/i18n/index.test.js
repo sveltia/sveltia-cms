@@ -4,10 +4,12 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import {
+  formatDisjunction,
   getCanonicalLocale,
   getDirection,
   getListFormatter,
   getLocaleLabel,
+  getLocaleName,
   getLocalePath,
 } from '$lib/services/contents/i18n';
 import { DEFAULT_I18N_CONFIG } from '$lib/services/contents/i18n/config';
@@ -623,5 +625,23 @@ describe('Test getLocaleLabel() formatterOptions', () => {
 
     expect(spy).toHaveBeenCalledWith('pl', customOptions);
     spy.mockRestore();
+  });
+});
+
+describe('Test getLocaleName()', () => {
+  test('returns the locale label', () => {
+    expect(getLocaleName('fr')).toBe('French');
+    expect(getLocaleName('fr', { displayLocale: 'fr' })).toBe('Français');
+  });
+
+  test('returns the code of a locale without a label', () => {
+    expect(getLocaleName('pt_BR')).toBe('pt_BR');
+    expect(getLocaleName('_default')).toBe('_default');
+  });
+});
+
+describe('Test formatDisjunction()', () => {
+  test('lists the items as alternatives', () => {
+    expect(formatDisjunction(['a', 'b', 'c'])).toBe('a, b, or c');
   });
 });

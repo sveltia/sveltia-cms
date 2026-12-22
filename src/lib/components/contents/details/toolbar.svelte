@@ -37,7 +37,6 @@
   import { getCollectionLabel } from '$lib/services/contents/collection';
   import { getCollectionFileLabel } from '$lib/services/contents/collection/files';
   import { collectionState } from '$lib/services/contents/collection/view';
-  import { recreateDraft } from '$lib/services/contents/draft/create';
   import { getReferencedPendingEntrySet } from '$lib/services/contents/draft/pending-entries';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { canResetEntry } from '$lib/services/contents/draft/update/reset';
@@ -45,7 +44,8 @@
   import { goBackFromEntryEditor } from '$lib/services/contents/editor/back';
   import { fieldUpdatePending } from '$lib/services/contents/editor/pending';
   import { createResetMenuState } from '$lib/services/contents/editor/reset-menu.svelte';
-  import { duplicateEntryDraft, saveEntryDraftFlow } from '$lib/services/contents/editor/save';
+  import { duplicateEntryDraft } from '$lib/services/contents/editor/save';
+  import { createSaveControl } from '$lib/services/contents/editor/save-control.svelte';
   import {
     getSidebarPanelLabel,
     getSidebarPanels,
@@ -55,7 +55,7 @@
   import { getEntryToolbarState, getSaveControlState } from '$lib/services/contents/editor/toolbar';
   import { getEntryRelativeAssets } from '$lib/services/contents/entry/assets';
   import { getEntrySummary } from '$lib/services/contents/entry/summary';
-  import { getLocaleLabel } from '$lib/services/contents/i18n';
+  import { getLocaleName } from '$lib/services/contents/i18n';
   import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
   import { deployPollTimedOut } from '$lib/services/deployments';
   import { recheckDeployments, retainDeployPolling } from '$lib/services/deployments/poll';
@@ -80,11 +80,6 @@
   import { getCollectionPublishModeOptions } from '$lib/services/workflow/stages';
 
   /**
-   * @import { EntryConflict } from '$lib/services/contents/draft/save/conflict';
-   * @import { WorkflowStatus } from '$lib/types/private';
-   */
-
-  /**
    * @typedef {object} Props
    * @property {boolean} [disabled] Whether to disable controls other than the Back button.
    */
@@ -96,34 +91,6 @@
   /** @type {Props} */
   let { disabled = false } = $props();
 
-  let showValidationToast = $state(false);
-  // Number of invalid fields when the last save failed validation. A snapshot rather than a live
-  // count: the fields are revalidated as they’re corrected, and a toast counting down to “0 fields
-  // have errors” while it’s still on screen would be confusing
-  let errorCount = $state(0);
-  let showReviewDialog = $state(false);
-  /**
-   * Stage the review prompt offers to move the entry just saved to.
-   * @type {WorkflowStatus | undefined}
-   */
-  let reviewStage = $state();
-  /**
-   * Resolver for the review prompt, so the save can wait for the answer.
-   * @type {((sendForReview: boolean) => void) | undefined}
-   */
-  let resolveReviewPrompt = $state();
-  let showConflictDialog = $state(false);
-  /**
-   * Someone else’s change to the entry that the last save attempt would have overwritten, along
-   * with the options of that attempt, so the save can be repeated as asked once the user agrees.
-   * @type {{ conflict: EntryConflict, skipCI: boolean | undefined, publish: boolean } | undefined}
-   */
-  let saveConflict = $state();
-  let showErrorDialog = $state(false);
-  let errorMessage = $state('');
-  let saving = $state(false);
-  /** Whether the entry being saved is also being published, bypassing the review. */
-  let publishing = $state(false);
   let deleting = $state(false);
   /** Whether the entry is being duplicated, which takes a moment when it has assets to copy. */
   let duplicating = $state(false);
@@ -184,10 +151,6 @@
       overlayTitle.current = '';
     };
   });
-  // Saving, deleting or duplicating takes a moment and navigates away when it’s done, so the whole
-  // control group is locked meanwhile rather than just the button that started it
-  const busy = $derived(saving || deleting || duplicating);
-  const controlsDisabled = $derived(disabled || busy);
   // A change still on its way to the draft counts, so a save can be started right after it
   const modified = $derived(isNew || entryDraft.modified || fieldUpdatePending.current);
   /* v8 ignore start -- only read in the deletion dialog, which a new entry doesn’t offer */
@@ -227,6 +190,19 @@
         creationDisabled: collectionState.current.creationDisabled,
       }),
     );
+  /**
+   * Check whether the entry is saved to a pull request. Read once the entry is saved, as saving it
+   * may have opened a pull request.
+   * @returns {boolean} Result.
+   */
+  const isWorkflowUsed = () => useWorkflow;
+
+  const saveControl = createSaveControl({ entryDraft, useWorkflow: isWorkflowUsed });
+  const { save } = saveControl;
+  // Saving, deleting or duplicating takes a moment and navigates away when it’s done, so the whole
+  // control group is locked meanwhile rather than just the button that started it
+  const busy = $derived(saveControl.saving || deleting || duplicating);
+  const controlsDisabled = $derived(disabled || busy);
   // A workflow draft can also be saved and published in one go, if the publish mode allows it
   // An entry from a contributor’s pull request that has been merged or closed since has nothing
   // left to publish, nor to save, which the save refuses
@@ -270,14 +246,29 @@
       hasPullRequest: !!unpublishedEntry,
       modified,
       merging,
-      saving,
-      publishing,
+      saving: saveControl.saving,
+      publishing: saveControl.publishing,
     }),
   );
   const saveLabel = $derived(_(saveLabelKey));
+  // Props shared by the buttons that save the entry
+  const saveButtonProps = $derived({
+    disabled: controlsDisabled || !modified,
+    keyShortcuts: SAVE_SHORTCUT,
+    /**
+     * Save the entry.
+     */
+    onclick: () => {
+      save();
+    },
+  });
   // The review prompt hands the entry over for review, or marks it ready when there’s no review
   const reviewDialogLabel = $derived(
-    _(reviewStage === 'pending_publish' ? 'workflow.mark_as_ready' : 'workflow.send_for_review'),
+    _(
+      saveControl.reviewStage === 'pending_publish'
+        ? 'workflow.mark_as_ready'
+        : 'workflow.send_for_review',
+    ),
   );
   // The menu item either throws the pull request away or deletes the entry outright, depending on
   // whether it has been published
@@ -289,107 +280,6 @@
   // background turns the preview link live without the user reloading. The release function is
   // returned synchronously; awaiting anything first would lose the handle and leak the hold
   $effect(() => retainDeployPolling());
-
-  /**
-   * Ask whether the entry just saved should be moved to the given stage, e.g. handed over for
-   * review, and wait for the answer.
-   * @param {WorkflowStatus} stage Next stage.
-   * @returns {Promise<boolean>} `true` if the user wants to move it.
-   */
-  const askForReview = (stage) =>
-    new Promise((resolve) => {
-      reviewStage = stage;
-      resolveReviewPrompt = resolve;
-      showReviewDialog = true;
-    });
-
-  /**
-   * Check whether the entry is saved to a pull request. Read once the entry is saved, as saving it
-   * may have opened a pull request.
-   * @returns {boolean} Result.
-   */
-  const isWorkflowUsed = () => useWorkflow;
-
-  /**
-   * Check whether the editor is to be closed once the entry is saved.
-   * @returns {boolean} Result.
-   */
-  const isCloseOnSaveEnabled = () => prefs.closeOnSave ?? true;
-
-  /**
-   * Save the entry draft.
-   * @param {object} [options] Options.
-   * @param {boolean} [options.skipCI] Whether to disable automatic deployments for the change.
-   * @param {boolean} [options.overwrite] Whether to save over someone else’s change to the entry,
-   * once the user has been asked.
-   * @param {boolean} [options.publish] Whether to publish the entry along with the save, bypassing
-   * the review.
-   * @returns {Promise<boolean>} Whether the entry has been saved.
-   */
-  const save = async ({ skipCI = undefined, overwrite = false, publish = false } = {}) => {
-    const draft = entryDraft.current;
-
-    if (!collection || !draft) {
-      return false;
-    }
-
-    saving = true;
-    publishing = publish;
-
-    let saved = false;
-
-    try {
-      const outcome = await saveEntryDraftFlow({
-        entryDraft,
-        useWorkflow: isWorkflowUsed,
-        skipCI,
-        overwrite,
-        publish,
-        askForReview,
-        closeOnSave: isCloseOnSaveEnabled,
-      });
-
-      if (outcome.type === 'saved') {
-        saved = true;
-
-        if (outcome.statusError !== undefined) {
-          showErrorDialog = true;
-          errorMessage = outcome.statusError;
-        }
-
-        if (outcome.path) {
-          goto(outcome.path, { replaceState: true, notifyChange: false });
-        }
-
-        if (outcome.next === 'close') {
-          goBackFromEntryEditor(collectionName);
-          entryDraft.current = null;
-        } else if (outcome.next === 'reset') {
-          recreateDraft({
-            entryDraft,
-            draft,
-            originalEntry: outcome.savedEntry,
-            extraValues: draft.extraValues,
-          });
-        }
-      } else if (outcome.type === 'invalid') {
-        errorCount = outcome.errorCount;
-        showValidationToast = true;
-      } else if (outcome.type === 'conflict') {
-        // Someone else has changed the entry since it was opened; let the user decide
-        saveConflict = { conflict: outcome.conflict, skipCI, publish };
-        showConflictDialog = true;
-      } else if (outcome.type === 'error') {
-        showErrorDialog = true;
-        errorMessage = outcome.message;
-      }
-    } finally {
-      saving = false;
-      publishing = false;
-    }
-
-    return saved;
-  };
 </script>
 
 {#snippet overflowButtons()}
@@ -443,26 +333,23 @@
   {/if}
   <!-- Announced politely as the count changes, for a save that takes a while -->
   <span class="save-progress" aria-live="polite">
-    {#if saving && saveProgress.current}
+    {#if saveControl.saving && saveProgress.current}
       {const { phase, done, total, service } = $derived(saveProgress.current)}
       {_(`save_progress.${phase}`, { values: { done, total, service } })}
     {/if}
   </span>
   {#if separatePublishButton}
     <Button
+      {...saveButtonProps}
       variant="secondary"
       label={saveLabel}
-      disabled={controlsDisabled || !modified || merging}
-      keyShortcuts={SAVE_SHORTCUT}
-      onclick={() => {
-        save();
-      }}
+      disabled={saveButtonProps.disabled || merging}
     />
     {#if saveBeforePublish}
       <SaveAndPublishButton
         entry={unpublishedEntry}
         disabled={controlsDisabled || !modified}
-        {publishing}
+        publishing={saveControl.publishing}
         {save}
       />
     {/if}
@@ -471,15 +358,17 @@
     carried out. Otherwise, the button to publish the entry comes with the one to save it -->
   {:else if skipCIOffered.current && !useWorkflow}
     <SplitButton
+      {...saveButtonProps}
       variant="primary"
       label={_(
-        skipCIEnabled.current ? (saving ? 'saving' : 'save') : saving ? 'publishing' : 'publish',
+        skipCIEnabled.current
+          ? saveControl.saving
+            ? 'saving'
+            : 'save'
+          : saveControl.saving
+            ? 'publishing'
+            : 'publish',
       )}
-      disabled={controlsDisabled || !modified}
-      keyShortcuts={SAVE_SHORTCUT}
-      onclick={() => {
-        save();
-      }}
     >
       {#snippet popup()}
         <!-- Show the opposite option: if automatic deployments are enabled, allow to disable it -->
@@ -495,15 +384,7 @@
     </SplitButton>
   {:else if directPublish}
     <!-- Saving keeps the entry as a draft for review, while the popup item publishes it now -->
-    <SplitButton
-      variant="primary"
-      label={saveLabel}
-      disabled={controlsDisabled || !modified}
-      keyShortcuts={SAVE_SHORTCUT}
-      onclick={() => {
-        save();
-      }}
-    >
+    <SplitButton {...saveButtonProps} variant="primary" label={saveLabel}>
       {#snippet popup()}
         <Menu>
           <SaveAndPublishMenuItem blocked={directPublishBlocked} {save} />
@@ -511,15 +392,7 @@
       {/snippet}
     </SplitButton>
   {:else}
-    <Button
-      variant="primary"
-      label={saveLabel}
-      disabled={controlsDisabled || !modified}
-      keyShortcuts={SAVE_SHORTCUT}
-      onclick={() => {
-        save();
-      }}
-    />
+    <Button {...saveButtonProps} variant="primary" label={saveLabel} />
   {/if}
   {#if unpublishedEntry && showPublishControl}
     <!-- Kept while its button is hidden, so a dialog it has opened survives the draft changing, as
@@ -656,8 +529,8 @@
 </Toolbar>
 
 <ValidationErrorsToast
-  bind:show={showValidationToast}
-  count={errorCount}
+  bind:show={saveControl.showValidationToast}
+  count={saveControl.errorCount}
   onShowErrors={() => {
     showSidebarPanel('validation');
   }}
@@ -669,7 +542,7 @@
     {_(`editor.${message}`, {
       values: {
         count,
-        source: sourceLanguage ? (getLocaleLabel(sourceLanguage) ?? sourceLanguage) : '',
+        source: sourceLanguage ? getLocaleName(sourceLanguage) : '',
       },
     })}
   </Alert>
@@ -690,21 +563,21 @@
 />
 
 <ConfirmationDialog
-  bind:open={showReviewDialog}
+  bind:open={saveControl.showReviewDialog}
   title={reviewDialogLabel}
   okLabel={reviewDialogLabel}
   cancelLabel={_('later')}
   onOk={() => {
-    resolveReviewPrompt?.(true);
+    saveControl.settleReview(true);
   }}
   onClose={() => {
     // Covers the Later button, the Escape key and any other way out. Sending has already settled
     // the prompt, so this leaves it alone
-    resolveReviewPrompt?.(false);
+    saveControl.settleReview(false);
   }}
 >
   {_(
-    reviewStage === 'pending_publish'
+    saveControl.reviewStage === 'pending_publish'
       ? 'workflow.confirm_marking_as_ready'
       : 'workflow.confirm_sending_for_review',
   )}
@@ -730,10 +603,10 @@
 />
 
 <SaveConflictDialog
-  bind:open={showConflictDialog}
-  conflict={saveConflict?.conflict}
+  bind:open={saveControl.showConflictDialog}
+  conflict={saveControl.conflict}
   onOverwrite={async () => {
-    await save({ skipCI: saveConflict?.skipCI, overwrite: true, publish: saveConflict?.publish });
+    await saveControl.overwrite();
   }}
   onClose={() => {
     menuButton?.focus();
@@ -742,16 +615,16 @@
 
 <!-- @todo make the error message more informative -->
 <AlertDialog
-  bind:open={showErrorDialog}
+  bind:open={saveControl.showErrorDialog}
   title={_('saving_entry.error.title')}
   onClose={() => {
     menuButton?.focus();
   }}
 >
   {_('saving_entry.error.description')}
-  {#if errorMessage}
+  {#if saveControl.errorMessage}
     <div role="none" class="error">
-      {errorMessage}
+      {saveControl.errorMessage}
     </div>
   {/if}
 </AlertDialog>

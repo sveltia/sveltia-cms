@@ -5,7 +5,7 @@
   import CopyMenuItems from '$lib/components/contents/details/editor/copy-menu-items.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { copyFromLocale, isTranslationPending } from '$lib/services/contents/draft/update/copy';
-  import { getLocaleLabel } from '$lib/services/contents/i18n';
+  import { getLocaleName } from '$lib/services/contents/i18n';
   import { translator } from '$lib/services/integrations/translators';
   import { isPendingDeletion } from '$lib/services/workflow';
 
@@ -68,7 +68,7 @@
   {const [otherLocale] = $derived(otherLocales)}
   {const label = $derived(
     _('translate_from_x', {
-      values: { locale: getLocaleLabel(otherLocale) ?? otherLocale },
+      values: { locale: getLocaleName(otherLocale) },
     }),
   )}
   {const languagePair = $derived({ sourceLanguage: otherLocale, targetLanguage: locale })}

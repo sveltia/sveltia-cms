@@ -63,6 +63,17 @@ describe('AssistantChat', () => {
     expect(messages).toEqual([{ role: 'user', text: 'Summarize this entry.' }]);
   });
 
+  test('names a locale without a language name by its code', async () => {
+    await renderChat({
+      i18n: { i18nEnabled: true, allLocales: ['pt_BR'], defaultLocale: 'pt_BR' },
+      values: { pt_BR: { title: 'Olá' } },
+    });
+
+    await expect
+      .element(page.getByRole('button', { name: 'Share this entry with the AI model' }))
+      .toMatchTextContent(/\u2068pt_BR\u2069/);
+  });
+
   test('doesn’t let a suggested message replace the text the user has written', async () => {
     await renderChat();
 

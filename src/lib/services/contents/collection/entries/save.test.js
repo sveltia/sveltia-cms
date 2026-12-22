@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { isPublishingCommit } from '$lib/services/backends/git/shared/integration';
 import { saveChanges } from '$lib/services/backends/save';
 import { contentUpdatesToast } from '$lib/services/contents/collection/data';
@@ -15,7 +16,6 @@ vi.mock('$lib/services/backends/save', () => ({
 
 vi.mock('$lib/services/contents/collection/data', () => ({
   contentUpdatesToast: { current: undefined },
-  UPDATE_TOAST_DEFAULT_STATE: { count: 0, saved: false, deleted: false },
 }));
 
 describe('saveEntryUpdates()', () => {
@@ -35,12 +35,14 @@ describe('saveEntryUpdates()', () => {
       savingEntries,
       options: { commitType: 'update', collection },
     });
-    expect(contentUpdatesToast.current).toEqual({
-      count: 2,
-      saved: true,
-      deleted: false,
-      published: false,
-    });
+    expect(contentUpdatesToast.current).toEqual(
+      createUpdateToast({
+        count: 2,
+        saved: true,
+        deleted: false,
+        published: false,
+      }),
+    );
   });
 
   test('reports the entries as published when the commit is', async () => {

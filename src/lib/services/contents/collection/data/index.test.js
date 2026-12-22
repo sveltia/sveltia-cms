@@ -1,19 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import {
-  contentUpdatesToast,
-  UPDATE_TOAST_DEFAULT_STATE,
-} from '$lib/services/contents/collection/data';
-
-describe('UPDATE_TOAST_DEFAULT_STATE', () => {
-  test('has every flag off and a count of one', () => {
-    const { count, ...flags } = UPDATE_TOAST_DEFAULT_STATE;
-
-    expect(count).toBe(1);
-    expect(Object.keys(flags).length).toBeGreaterThan(0);
-    Object.values(flags).forEach((value) => expect(value).toBe(false));
-  });
-});
+import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
+import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 
 describe('contentUpdatesToast', () => {
   test('starts out with the default state', () => {

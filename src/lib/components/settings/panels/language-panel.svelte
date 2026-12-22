@@ -4,7 +4,7 @@
 
   import { appLocaleLoading } from '$lib/services/app/i18n';
   import { setState } from '$lib/services/app/onboarding';
-  import { getLocaleLabel } from '$lib/services/contents/i18n';
+  import { getLocaleName } from '$lib/services/contents/i18n';
   import { AUTO_PREF_VALUE, prefs } from '$lib/services/user/prefs.svelte';
 
   /**
@@ -13,10 +13,8 @@
   const locales = $derived(
     appLocales
       .map((code) => {
-        /* v8 ignore start -- every supported locale has a label */
-        const localizedLabel = getLocaleLabel(code, { displayLocale: appLocale.current }) ?? code;
-        const nativeLabel = getLocaleLabel(code, { displayLocale: code }) ?? code;
-        /* v8 ignore stop */
+        const localizedLabel = getLocaleName(code, { displayLocale: appLocale.current });
+        const nativeLabel = getLocaleName(code, { displayLocale: code });
 
         const label =
           localizedLabel === nativeLabel ? localizedLabel : `${localizedLabel} — ${nativeLabel}`;
@@ -41,7 +39,7 @@
    * message doesn’t disappear while the toast is fading out.
    */
   let switchingLocale = $state('');
-  const switchingLocaleLabel = $derived(getLocaleLabel(switchingLocale) ?? switchingLocale);
+  const switchingLocaleLabel = $derived(getLocaleName(switchingLocale));
 
   $effect(() => {
     if (appLocaleLoading.current) {

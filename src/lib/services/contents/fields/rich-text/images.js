@@ -4,7 +4,7 @@ import {
   SUPPORTED_IMAGE_TYPES,
   VECTOR_IMAGE_EXTENSION_REGEX,
 } from '$lib/services/utils/media/image';
-import { decodeURIComponentSafely } from '$lib/services/utils/url';
+import { getURLFileName } from '$lib/services/utils/url';
 
 /**
  * An image to be inserted into the rich text editor.
@@ -43,10 +43,7 @@ const hasImageExtension = (name) =>
  * if the URL doesn’t end with a file name that has an image extension.
  */
 const getRemoteImageFileName = (url, type) => {
-  const name = decodeURIComponentSafely(
-    // `split()` always yields at least one segment, so `pop()` never returns `undefined`
-    /** @type {string} */ (new URL(url).pathname.split('/').pop()),
-  );
+  const name = getURLFileName(url);
 
   return hasImageExtension(name) ? matchFileExtensionToType(name, type) : undefined;
 };

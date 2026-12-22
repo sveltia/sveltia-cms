@@ -93,3 +93,26 @@ export const encodePathSegments = (path, encodeSegment = encodeURIComponent) =>
  * @returns {string} Trimmed URL or path, e.g. `https://example.com/media`.
  */
 export const trimTrailingSlashes = (url) => url.replace(/\/+$/, '');
+
+/**
+ * Get the file name in the given URL, which is the last segment of its path, decoded with
+ * {@link decodeURIComponentSafely}. The query string and fragment are not part of the name.
+ * @param {string} url Absolute URL.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.ignoreTrailingSlashes] Whether to ignore the slashes the path ends
+ * with, so `/a/` gives `a` rather than an empty string.
+ * @returns {string} File name. Empty if the URL can’t be parsed or its path has no name.
+ */
+export const getURLFileName = (url, { ignoreTrailingSlashes = false } = {}) => {
+  if (!URL.canParse(url)) {
+    return '';
+  }
+
+  let { pathname } = new URL(url);
+
+  if (ignoreTrailingSlashes) {
+    pathname = trimTrailingSlashes(pathname);
+  }
+
+  return decodeURIComponentSafely(pathname.slice(pathname.lastIndexOf('/') + 1));
+};

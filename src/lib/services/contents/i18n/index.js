@@ -107,6 +107,14 @@ export const getLocaleLabel = (
 };
 
 /**
+ * Get the name of the given locale in the application UI locale, to be shown to the user.
+ * @param {InternalLocaleCode} locale Locale code like `en`.
+ * @param {Parameters<typeof getLocaleLabel>[1]} [options] Options for {@link getLocaleLabel}.
+ * @returns {string} Locale label like `English`, or the locale code itself if it has no label.
+ */
+export const getLocaleName = (locale, options) => getLocaleLabel(locale, options) ?? locale;
+
+/**
  * List formatter that, unlike {@link Intl.ListFormat}, accepts items of any type.
  * @typedef {{ format: (list: Iterable<any>) => string }} ListFormatter
  */
@@ -169,3 +177,11 @@ export const getLocalePath = ({ _i18n, locale, path }) => {
     omitLocale: omitDefaultLocaleFromFilePath && locale === defaultLocale,
   });
 };
+
+/**
+ * Format the given items as a list of alternatives in the application UI locale.
+ * @param {Iterable<any>} list List items.
+ * @returns {string} Formatted list, such as `a, b, or c`.
+ */
+export const formatDisjunction = (list) =>
+  getListFormatter(appLocale.current, { type: 'disjunction' }).format(list);

@@ -6,7 +6,7 @@
   import { hasInvalidFields } from '$lib/services/contents/draft/validate/reveal';
   import { afterPendingFieldUpdates } from '$lib/services/contents/editor/pending';
   import { entryEditorSettings } from '$lib/services/contents/editor/settings';
-  import { getLocaleLabel } from '$lib/services/contents/i18n';
+  import { getLocaleName } from '$lib/services/contents/i18n';
   import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
   import { env } from '$lib/services/user/env.svelte';
   import { createRawState } from '$lib/services/utils/state.svelte';
@@ -79,9 +79,7 @@
     <!-- Need an inner to style elements inside the <dialog> -->
     <div role="none" class="inner">
       {#each listedLocales as locale (locale)}
-        {const label = $derived(
-          hasMultipleLocales ? (getLocaleLabel(locale) ?? locale) : _('edit'),
-        )}
+        {const label = $derived(hasMultipleLocales ? getLocaleName(locale) : _('edit'))}
         {const disabled = $derived(!entryDraft.current?.currentLocales[locale])}
         <!-- A locale without content, e.g. a disabled one, is left out of the validation -->
         {const hasError = $derived(hasInvalidFields(validities[locale]))}

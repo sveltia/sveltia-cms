@@ -1,9 +1,7 @@
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { isPublishingCommit } from '$lib/services/backends/git/shared/integration';
 import { saveChanges } from '$lib/services/backends/save';
-import {
-  contentUpdatesToast,
-  UPDATE_TOAST_DEFAULT_STATE,
-} from '$lib/services/contents/collection/data';
+import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 
 /**
  * @import {
@@ -36,13 +34,12 @@ export const saveEntryUpdates = async ({
 
   await saveChanges({ changes, savingEntries, options });
 
-  contentUpdatesToast.current = {
-    ...UPDATE_TOAST_DEFAULT_STATE,
+  contentUpdatesToast.current = createUpdateToast({
     saved: true,
     // The changes go straight to the branch, like an entry saved without Editorial Workflow
     published: isPublishingCommit(options),
     count: savingEntries.length,
-  };
+  });
 
   return savingEntries.length;
 };

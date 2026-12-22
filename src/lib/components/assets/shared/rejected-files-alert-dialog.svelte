@@ -1,9 +1,9 @@
 <script>
-  import { _, locale as appLocale } from '@sveltia/i18n';
+  import { _ } from '@sveltia/i18n';
   import { AlertDialog } from '@sveltia/ui';
 
   import { formatSize } from '$lib/services/assets/file-size';
-  import { getListFormatter } from '$lib/services/contents/i18n';
+  import { formatDisjunction } from '$lib/services/contents/i18n';
   import { getAcceptedImageFormatLabels } from '$lib/services/utils/media/image';
 
   /**
@@ -66,14 +66,6 @@
   });
   // Named formats for the mismatch message, if `accept` is one of the image type lists
   const acceptedImageFormats = $derived(getAcceptedImageFormatLabels(accept));
-
-  /**
-   * Format a list of strings for display in the current locale.
-   * @param {string[]} list List of strings.
-   * @returns {string} Formatted list.
-   */
-  const formatList = (list) =>
-    getListFormatter(appLocale.current, { type: 'disjunction' }).format(list);
 </script>
 
 {#snippet fileList(/** @type {string[]} */ names)}
@@ -103,13 +95,16 @@
     <div>
       {#if acceptedImageFormats}
         {_('warning_unsupported_image_files', {
-          values: { count: mismatchedFileNames.length, types: formatList(acceptedImageFormats) },
+          values: {
+            count: mismatchedFileNames.length,
+            types: formatDisjunction(acceptedImageFormats),
+          },
         })}
       {:else}
         {_('warning_unsupported_files', {
           values: {
             count: mismatchedFileNames.length,
-            types: formatList(/** @type {string} */ (accept).split(/,\s*/)),
+            types: formatDisjunction(/** @type {string} */ (accept).split(/,\s*/)),
           },
         })}
       {/if}

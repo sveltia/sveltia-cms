@@ -2,6 +2,7 @@ import { _ } from '@sveltia/i18n';
 
 import { callEventHooks } from '$lib/services/api/events';
 import { getAdditions } from '$lib/services/app/additions';
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { collectImagePropertyChanges } from '$lib/services/assets/data/image-properties';
 import { getImageReplacements } from '$lib/services/assets/data/image-references';
 import { isCommitCancelled } from '$lib/services/backends/commit-prompt';
@@ -12,10 +13,7 @@ import { saveChanges } from '$lib/services/backends/save';
 import { getReadonlyMessage, isDraftReadonly } from '$lib/services/config/readonly';
 import { allEntries } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
-import {
-  contentUpdatesToast,
-  UPDATE_TOAST_DEFAULT_STATE,
-} from '$lib/services/contents/collection/data';
+import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { buildNestedMoveChanges } from '$lib/services/contents/collection/nested/move';
 import { getDraftAssetMetadataChanges } from '$lib/services/contents/draft/asset-metadata';
 import { cancelBackup } from '$lib/services/contents/draft/backup';
@@ -81,13 +79,12 @@ import { saveWorkflowChanges } from '$lib/services/workflow/operations';
  * references to the saved entry, or the properties of a replaced image, up to date.
  */
 const updateStores = ({ useWorkflow, skipCI, count }) => {
-  contentUpdatesToast.current = {
-    ...UPDATE_TOAST_DEFAULT_STATE,
+  contentUpdatesToast.current = createUpdateToast({
     saved: true,
     // With Editorial Workflow, changes go to a pull request, so nothing is published yet
     published: !useWorkflow && isPublishingCommit({ skipCI }),
     count,
-  };
+  });
 };
 
 /**

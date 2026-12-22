@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { callEventHooks } from '$lib/services/api/events';
+import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
 import { collectImagePropertyChanges } from '$lib/services/assets/data/image-properties';
 import { lockedBranch } from '$lib/services/backends/branch-access';
 import { skipCIConfigured } from '$lib/services/backends/git/shared/integration';
@@ -9,10 +10,7 @@ import { checkForRemoteChanges } from '$lib/services/backends/refresh';
 import { saveChanges } from '$lib/services/backends/save';
 import { allEntries } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
-import {
-  contentUpdatesToast,
-  UPDATE_TOAST_DEFAULT_STATE,
-} from '$lib/services/contents/collection/data';
+import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { getOrderFieldKey } from '$lib/services/contents/collection/entries/reorder/config';
 import { getDraftAssetMetadataChanges } from '$lib/services/contents/draft/asset-metadata';

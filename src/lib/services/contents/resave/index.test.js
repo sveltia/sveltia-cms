@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { backend } from '$lib/services/backends';
 import { lockedBranch } from '$lib/services/backends/branch-access';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
@@ -51,7 +52,6 @@ vi.mock('$lib/services/contents/collection', () => ({
 }));
 vi.mock('$lib/services/contents/collection/data', () => ({
   contentUpdatesToast: { current: undefined },
-  UPDATE_TOAST_DEFAULT_STATE: { count: 0, saved: false },
 }));
 vi.mock('$lib/services/contents/collection/entries', () => ({
   getEntriesByCollection: vi.fn(() => []),
@@ -383,7 +383,9 @@ describe('resaveContent()', () => {
       savingEntries: [expect.objectContaining({ id: 'a.md' })],
       options: { commitType: 'resave' },
     });
-    expect(contentUpdatesToast.current).toEqual({ count: 1, saved: true, published: true });
+    expect(contentUpdatesToast.current).toEqual(
+      createUpdateToast({ count: 1, saved: true, published: true }),
+    );
   });
 
   test('plans again once a commit message has been entered', async () => {

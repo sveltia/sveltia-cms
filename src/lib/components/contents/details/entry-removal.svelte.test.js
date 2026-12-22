@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import {
-  contentUpdatesToast,
-  UPDATE_TOAST_DEFAULT_STATE,
-} from '$lib/services/contents/collection/data';
+import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
+import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { deleteOrDiscardEntries } from '$lib/services/workflow/delete';
 import { discardWorkflowEntry } from '$lib/services/workflow/operations';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';

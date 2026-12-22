@@ -1,3 +1,4 @@
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { assetUpdatesToast } from '$lib/services/assets/data';
 import { saveReferenceChanges } from '$lib/services/assets/data/move';
 import {
@@ -22,7 +23,6 @@ import {
 import { getAssetNameContext } from '$lib/services/assets/name';
 import { partitionProcessedFiles, processFile } from '$lib/services/assets/process';
 import { cmsConfig } from '$lib/services/config';
-import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/contents/collection/data';
 import { getSlugs } from '$lib/services/contents/draft/slugs';
 import {
   getDefaultMediaLibraryOptions,
@@ -116,7 +116,7 @@ const reportError = (message, ex) => {
  */
 const reportSuccess = (action, count = 1) => {
   externalAssetsToast.current.show = false;
-  assetUpdatesToast.current = { ...UPDATE_TOAST_DEFAULT_STATE, [action]: true, count };
+  assetUpdatesToast.current = createUpdateToast({ [action]: true, count });
 };
 
 /**

@@ -23,7 +23,7 @@ vi.mock('@sveltia/i18n', () => ({
 }));
 vi.mock('$lib/services/contents/editor', () => ({ MIN_PANE_SIZE: 30 }));
 vi.mock('$lib/services/contents/i18n', () => ({
-  getLocaleLabel: vi.fn((locale) => (locale === 'en' ? 'English' : undefined)),
+  getLocaleName: vi.fn((locale) => (locale === 'en' ? 'English' : locale)),
 }));
 vi.mock('$lib/services/contents/editor/settings', () => ({
   entryEditorSettings: { current: undefined },

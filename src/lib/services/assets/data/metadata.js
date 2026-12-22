@@ -1,3 +1,4 @@
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { assetUpdatesToast } from '$lib/services/assets/data';
 import { assetsLocked, hasReadonlyAsset } from '$lib/services/assets/folders';
 import { getAssetMetadataFile, getAssetMetadataPath } from '$lib/services/assets/metadata';
@@ -7,7 +8,6 @@ import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { isPublishingCommit } from '$lib/services/backends/git/shared/integration';
 import { saveChanges } from '$lib/services/backends/save';
 import { cmsConfig } from '$lib/services/config';
-import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/contents/collection/data';
 import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants';
 import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
 import { getAssetReview } from '$lib/services/workflow/asset-branch';
@@ -101,17 +101,16 @@ export const saveAssetMetadata = async (asset, values) => {
     }
 
     await saveAssetRequest({ changes, savingAssets: [], options });
-    assetUpdatesToast.current = { ...UPDATE_TOAST_DEFAULT_STATE, submitted: true, count: 1 };
+    assetUpdatesToast.current = createUpdateToast({ submitted: true, count: 1 });
 
     return;
   }
 
   await saveChanges({ changes, options });
 
-  assetUpdatesToast.current = {
-    ...UPDATE_TOAST_DEFAULT_STATE,
+  assetUpdatesToast.current = createUpdateToast({
     saved: true,
     published: isPublishingCommit(options),
     count: 1,
-  };
+  });
 };

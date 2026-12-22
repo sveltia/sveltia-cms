@@ -12,7 +12,6 @@ vi.mock('$lib/services/backends/save', () => ({
 
 vi.mock('$lib/services/contents/collection/data', () => ({
   contentUpdatesToast: { current: null },
-  UPDATE_TOAST_DEFAULT_STATE: { count: 0, saved: false, deleted: false },
 }));
 
 vi.mock('$lib/services/contents/collection/entries', () => ({

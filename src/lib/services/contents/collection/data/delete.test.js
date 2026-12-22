@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { getAdditions } from '$lib/services/app/additions';
+import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
 
 import { deleteEntries, updateStores } from './delete';
 
@@ -26,12 +27,6 @@ vi.mock('$lib/services/contents/collection', () => ({
 
 vi.mock('$lib/services/contents/collection/data', () => ({
   contentUpdatesToast: { current: null },
-  UPDATE_TOAST_DEFAULT_STATE: {
-    count: 0,
-    created: false,
-    deleted: false,
-    updated: false,
-  },
 }));
 
 vi.mock('$lib/services/backends', () => ({
@@ -116,8 +111,7 @@ describe('Test updateStores()', () => {
   });
 
   test('updates contentUpdatesToast with deletion count', async () => {
-    const { contentUpdatesToast, UPDATE_TOAST_DEFAULT_STATE } =
-      await import('$lib/services/contents/collection/data');
+    const { contentUpdatesToast } = await import('$lib/services/contents/collection/data');
 
     updateStores({ ids: ['1', '2', '3'], assetPaths: [] });
 

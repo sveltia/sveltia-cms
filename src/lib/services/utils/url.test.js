@@ -6,6 +6,7 @@ import {
   encodePathSegments,
   encodeRFC3986,
   encodeURLSafely,
+  getURLFileName,
   trimTrailingSlashes,
 } from './url';
 
@@ -32,6 +33,31 @@ describe('Test decodeURIComponentSafely()', () => {
   test('leaves a malformed escape sequence as is, decoding the valid ones only', () => {
     expect(decodeURIComponentSafely('50%off.jpg')).toBe('50%off.jpg');
     expect(decodeURIComponentSafely('50%off%20sale%E9%3F.jpg')).toBe('50%off sale%E9%3F.jpg');
+  });
+});
+
+describe('Test getURLFileName()', () => {
+  test('returns the decoded last path segment', () => {
+    expect(getURLFileName('https://example.com/a/my%20photo%231.jpg?v=1#top')).toBe(
+      'my photo#1.jpg',
+    );
+    expect(getURLFileName('https://example.com/a/50%off.jpg')).toBe('50%off.jpg');
+  });
+
+  test('returns an empty string if there is no name', () => {
+    expect(getURLFileName('https://example.com')).toBe('');
+    expect(getURLFileName('https://example.com/a/')).toBe('');
+    expect(getURLFileName('https://example.com//', { ignoreTrailingSlashes: true })).toBe('');
+  });
+
+  test('ignores trailing slashes on request', () => {
+    expect(getURLFileName('https://example.com/a//?v=1', { ignoreTrailingSlashes: true })).toBe(
+      'a',
+    );
+  });
+
+  test('returns an empty string for a URL that can’t be parsed', () => {
+    expect(getURLFileName('/images/photo.jpg')).toBe('');
   });
 });
 

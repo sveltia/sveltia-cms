@@ -4,6 +4,7 @@ import equal from 'fast-deep-equal';
 import { parseConfigText } from '$lib/services/config/loader';
 import { getActivePendingConfigText } from '$lib/services/config/pending';
 import { normalizeEnteredPath } from '$lib/services/utils/file';
+import { decodeURIComponentSafely } from '$lib/services/utils/url';
 
 /**
  * @import { ConfigFileSource } from '$lib/services/config/source';
@@ -56,19 +57,6 @@ const MAX_PATH_SEGMENTS = 3;
 export const CONFIG_FILE_PATHS_STORAGE_KEY = 'sveltia-cms.config-file-paths';
 
 /**
- * Decode a URL path segment, leaving it as it is if it’s malformed.
- * @param {string} segment Segment.
- * @returns {string} Decoded segment.
- */
-const decodeSegment = (segment) => {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-};
-
-/**
  * Get the paths in the repository the configuration file served at the given URL is likely kept at,
  * the likeliest first. The site may be served from a subfolder, e.g. `/my-repo/admin/config.yml` on
  * a GitHub Pages project site, so the path is tried with fewer and fewer of its leading folders, in
@@ -80,7 +68,7 @@ export const getCandidatePaths = (url) => {
   const segments = new URL(url).pathname
     .split('/')
     .filter(Boolean)
-    .map(decodeSegment)
+    .map(decodeURIComponentSafely)
     // A segment that would lead out of the folder, or that a path can’t hold, can’t be followed
     .filter((segment) => segment !== '.' && segment !== '..' && !segment.includes('/'))
     .slice(-MAX_PATH_SEGMENTS);

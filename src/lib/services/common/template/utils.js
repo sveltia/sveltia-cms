@@ -2,6 +2,7 @@ import { escapeRegExp } from '@sveltia/utils/string';
 
 import { FIELD_TAG_PREFIX_REGEX } from '$lib/services/common/template/constants';
 import { splitTemplateTags } from '$lib/services/common/template/tags';
+import { getBaseName } from '$lib/services/utils/file';
 
 /**
  * @import { InternalCollection, InternalCollectionFile } from '$lib/types/private';
@@ -29,7 +30,7 @@ export const stripFieldTagPrefix = (tag) => tag.replace(FIELD_TAG_PREFIX_REGEX, 
  * extension without the leading dot.
  */
 export const getFileNameParts = (path, localeSuffixes = []) => {
-  const fileName = /** @type {string} */ (path.split('/').pop());
+  const fileName = getBaseName(path);
   const dotIndex = fileName.lastIndexOf('.');
   const extension = dotIndex === -1 ? '' : fileName.slice(dotIndex + 1);
   let filename = dotIndex === -1 ? fileName : fileName.slice(0, dotIndex);

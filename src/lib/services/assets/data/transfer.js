@@ -1,3 +1,4 @@
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { assetUpdatesToast } from '$lib/services/assets/data';
 import { prepareAssetChanges } from '$lib/services/assets/data/create';
 import { updateStores as updateDeletedAssetStores } from '$lib/services/assets/data/delete';
@@ -29,7 +30,6 @@ import { leaveMovedAsset, replaceShownAssetPath } from '$lib/services/assets/nav
 import { getAssetReferenceTarget } from '$lib/services/assets/reference-target';
 import { assertOutsideCmsFolders } from '$lib/services/assets/reserved';
 import { getRelativePath } from '$lib/services/assets/subfolders';
-import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/contents/collection/data';
 import { createPath, getBaseName, getDirName, readBlobAsFile } from '$lib/services/utils/file';
 import { runWithUndo } from '$lib/services/utils/undo';
 
@@ -155,7 +155,7 @@ const uploadFilesWithReferences = ({ service, files, dirPath, ...saveOptions }) 
  * @param {number} count Number of files moved.
  */
 const reportMoved = (count) => {
-  assetUpdatesToast.current = { ...UPDATE_TOAST_DEFAULT_STATE, moved: true, count };
+  assetUpdatesToast.current = createUpdateToast({ moved: true, count });
 };
 
 /**

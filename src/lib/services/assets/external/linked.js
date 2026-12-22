@@ -9,6 +9,7 @@ import { getField } from '$lib/services/contents/entry/fields';
 import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
 import { allCloudStorageServices } from '$lib/services/integrations/media-libraries/cloud';
 import { createDerivedState } from '$lib/services/utils/state.svelte';
+import { getURLFileName } from '$lib/services/utils/url';
 
 /**
  * @import {
@@ -58,16 +59,8 @@ const isLinkedURL = (value) => {
  * @returns {ExternalAsset} Asset.
  */
 export const createLinkedAsset = (url, isImage) => {
-  let fileName = url;
-
-  try {
-    fileName = decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).at(-1) ?? '');
-  } catch {
-    // Keep the URL as the name if it can’t be parsed
-  }
-
-  fileName ||= url;
-
+  // Fall back to the URL as the name if it can’t be parsed or has none
+  const fileName = getURLFileName(url, { ignoreTrailingSlashes: true }) || url;
   const kind = getAssetKind(fileName);
 
   return {

@@ -17,6 +17,7 @@ import {
 } from '$lib/services/contents/collection/slug';
 import { extractDateTime } from '$lib/services/contents/entry';
 import { getOrCreate } from '$lib/services/utils/cache';
+import { getBaseName } from '$lib/services/utils/file';
 import { isNumeric } from '$lib/services/utils/number';
 import { getPullRequestEntries } from '$lib/services/workflow';
 
@@ -287,7 +288,7 @@ export const getNextSlugNumber = ({ draft, pendingEntries = draft.pendingEntries
       ...Object.values(locales).map((content) => content.slug),
     ])
     .reduce((result, slug) => {
-      const name = /** @type {string} */ (stripIndexFileName(collection, slug).split('/').pop());
+      const name = getBaseName(stripIndexFileName(collection, slug));
 
       return isNumeric(name) ? Math.max(result, Number(name)) : result;
     }, 0);
@@ -325,7 +326,7 @@ export const getLocalizedSlug = ({
     // slug of an existing entry in a collection with nested entries is its sub path, of which the
     // number is the last segment, as a filled template would be
     if (isSlugAutoNumbered({ draft, locale, templateOnly })) {
-      return /** @type {string} */ (defaultLocaleSlug.split('/').pop());
+      return getBaseName(defaultLocaleSlug);
     }
 
     // The entry’s date and random values are shared by every locale

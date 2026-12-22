@@ -1,5 +1,6 @@
 import { getPathInfo } from '@sveltia/utils/file';
 
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { assetUpdatesToast } from '$lib/services/assets/data';
 import { deleteAssets } from '$lib/services/assets/data/delete';
 import { moveAssets } from '$lib/services/assets/data/move';
@@ -9,7 +10,6 @@ import { publishedAssets } from '$lib/services/assets/state';
 import { focusedSubfolder } from '$lib/services/assets/subfolders';
 import { gitConfigFiles } from '$lib/services/backends/git/shared/config';
 import { saveChanges } from '$lib/services/backends/save';
-import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/contents/collection/data';
 
 /**
  * @import { Asset, BaseConfigListItem, FileChange } from '$lib/types/private';
@@ -99,7 +99,7 @@ export const createSubfolder = async (dirPath) => {
   };
 
   gitConfigFiles.current = [...gitConfigFiles.current, configFile];
-  assetUpdatesToast.current = { ...UPDATE_TOAST_DEFAULT_STATE, folderCreated: true };
+  assetUpdatesToast.current = createUpdateToast({ folderCreated: true });
 };
 
 /**
@@ -146,7 +146,7 @@ export const renameSubfolder = async ({ dirPath, newDirPath }) => {
     focusedSubfolder.current = { name: getPathInfo(newDirPath).basename, path: newDirPath };
   }
 
-  assetUpdatesToast.current = { ...UPDATE_TOAST_DEFAULT_STATE, folderRenamed: true };
+  assetUpdatesToast.current = createUpdateToast({ folderRenamed: true });
 };
 
 /**
@@ -174,5 +174,5 @@ export const deleteSubfolder = async (dirPath) => {
     focusedSubfolder.current = undefined;
   }
 
-  assetUpdatesToast.current = { ...UPDATE_TOAST_DEFAULT_STATE, folderDeleted: true };
+  assetUpdatesToast.current = createUpdateToast({ folderDeleted: true });
 };

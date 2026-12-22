@@ -11,7 +11,7 @@
 
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { toggleLocale } from '$lib/services/contents/draft/update/locale';
-  import { getLocaleLabel } from '$lib/services/contents/i18n';
+  import { getLocaleName } from '$lib/services/contents/i18n';
   import { isDraftLocked } from '$lib/services/workflow';
 
   /**
@@ -31,9 +31,7 @@
   const hasContent = $derived(!!entryDraft.current?.currentValues[locale]);
   // A locked entry is shown for reference only, so its locales can’t be enabled
   const locked = $derived(isDraftLocked(entryDraft.current));
-  /* v8 ignore start -- a locale configured for the site always has a label */
-  const labelOptions = $derived({ values: { locale: getLocaleLabel(locale) ?? locale } });
-  /* v8 ignore stop */
+  const labelOptions = $derived({ values: { locale: getLocaleName(locale) } });
 </script>
 
 <EmptyState>

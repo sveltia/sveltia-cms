@@ -12,7 +12,8 @@
   import { validateAndRevealErrors } from '$lib/services/contents/draft/validate/reveal';
   import { highlightEditorField } from '$lib/services/contents/editor/fields';
   import { showSidebarPanel } from '$lib/services/contents/editor/sidebar';
-  import { getLocaleLabel } from '$lib/services/contents/i18n';
+  import { getLocaleName } from '$lib/services/contents/i18n';
+  import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants';
 
   /**
    * @import { EntryDraft, EntryValidityState, InternalLocaleCode } from '$lib/types/private';
@@ -101,7 +102,7 @@
   {/snippet}
   {#if hasResults}
     {#each Object.keys(validationMessages) as locale (locale)}
-      {const label = $derived(getLocaleLabel(locale))}
+      {const label = $derived(locale === DEFAULT_LOCALE_KEY ? undefined : getLocaleName(locale))}
       {const { slugValidity, pathMessages, invalidFields } = $derived(listErrors(locale))}
       <section class="locale" role="group">
         {#if label}

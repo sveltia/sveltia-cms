@@ -1,12 +1,10 @@
 import { getAdditions } from '$lib/services/app/additions';
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { allAssets } from '$lib/services/assets/state';
 import { saveChanges } from '$lib/services/backends/save';
 import { allEntries } from '$lib/services/contents';
 import { selectedCollection } from '$lib/services/contents/collection';
-import {
-  contentUpdatesToast,
-  UPDATE_TOAST_DEFAULT_STATE,
-} from '$lib/services/contents/collection/data';
+import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { buildRenumberChanges } from '$lib/services/contents/collection/entries/reorder';
 import { getArrayItemTarget } from '$lib/services/contents/draft/save/changes';
 import { getPreviousSha, resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
@@ -34,11 +32,10 @@ export const updateStores = ({ ids, assetPaths }) => {
 
   allEntries.current = _allEntries.filter((file) => !idSet.has(file.id));
 
-  contentUpdatesToast.current = {
-    ...UPDATE_TOAST_DEFAULT_STATE,
+  contentUpdatesToast.current = createUpdateToast({
     deleted: true,
     count: ids.length,
-  };
+  });
 
   if (assetPaths.length) {
     const assetPathSet = new Set(assetPaths);

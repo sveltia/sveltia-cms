@@ -7,6 +7,7 @@ import {
   findNestedTextField,
   setTextFieldValue,
 } from '$lib/services/contents/fields/file/adjacent';
+import { getFlatSubFields } from '$lib/services/contents/fields/list/subfields';
 import { getValueFormat } from '$lib/services/contents/fields/rich-text';
 import { isMultiple } from '$lib/services/integrations/media-libraries/multiple';
 import { removeStockCredits } from '$lib/services/integrations/media-libraries/stock/credit';
@@ -16,8 +17,6 @@ import { removeStockCredits } from '$lib/services/integrations/media-libraries/s
  * @import {
  * Field,
  * FieldKeyPath,
- * FieldWithSubFields,
- * FieldWithTypes,
  * MarkdownField,
  * MediaField,
  * RichTextField,
@@ -223,14 +222,8 @@ const canReplaceCredits = (fields, fileFieldName) => {
  */
 const getSubFields = ({ draft, keyPath, valueMap }) => {
   const parent = getField(getDraftFieldArgs(draft, { keyPath, valueMap }));
-  const { fields } = /** @type {FieldWithSubFields} */ (parent ?? {});
-  const { types, typeKey = 'type' } = /** @type {FieldWithTypes} */ (parent ?? {});
 
-  if (fields) {
-    return fields;
-  }
-
-  return types?.find(({ name }) => name === valueMap[`${keyPath}.${typeKey}`])?.fields ?? [];
+  return (parent && getFlatSubFields(parent, valueMap, keyPath)) ?? [];
 };
 
 /**

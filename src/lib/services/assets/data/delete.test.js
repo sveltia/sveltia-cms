@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { createMockAssetFolder } from '$lib/test/factories';
 
 import { deleteAssets, updateStores } from './delete.js';
@@ -15,15 +16,6 @@ vi.mock('$lib/services/assets/data', () => ({
 
 vi.mock('$lib/services/backends/save', () => ({
   saveChanges: vi.fn(),
-}));
-
-vi.mock('$lib/services/contents/collection/data', () => ({
-  UPDATE_TOAST_DEFAULT_STATE: {
-    saved: false,
-    published: false,
-    deleted: false,
-    count: 0,
-  },
 }));
 
 vi.mock('$lib/services/workflow/asset-review', () => ({
@@ -86,12 +78,14 @@ describe('assets/data/delete', () => {
       updateStores({ assets: deletedAssets });
 
       expect(focusedAsset.current).toBeUndefined();
-      expect(assetUpdatesToast.current).toEqual({
-        saved: false,
-        published: false,
-        deleted: true,
-        count: 2,
-      });
+      expect(assetUpdatesToast.current).toEqual(
+        createUpdateToast({
+          saved: false,
+          published: false,
+          deleted: true,
+          count: 2,
+        }),
+      );
     });
 
     it('should keep focused asset if it does not match deleted assets', async () => {
@@ -205,12 +199,14 @@ describe('assets/data/delete', () => {
 
       await deleteAssets(assetsToDelete);
 
-      expect(assetUpdatesToast.current).toEqual({
-        saved: false,
-        published: false,
-        deleted: true,
-        count: 1,
-      });
+      expect(assetUpdatesToast.current).toEqual(
+        createUpdateToast({
+          saved: false,
+          published: false,
+          deleted: true,
+          count: 1,
+        }),
+      );
     });
 
     it('should commit the extra changes along, and keep quiet when asked', async () => {

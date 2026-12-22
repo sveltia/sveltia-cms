@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
 import { assetCommitToast, assetUpdatesToast } from '$lib/services/assets/data';
-import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/contents/collection/data';
 import { waitForToastsToHide } from '$lib/test/toast';
 
 import AssetUpdatesToast from './asset-updates-toast.svelte';

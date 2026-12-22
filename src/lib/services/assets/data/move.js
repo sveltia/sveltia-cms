@@ -1,6 +1,7 @@
 import { _ } from '@sveltia/i18n';
 import { getPathInfo } from '@sveltia/utils/file';
 
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { assetUpdatesToast, refreshFocusedAssets } from '$lib/services/assets/data';
 import { createAssetMoveChanges } from '$lib/services/assets/data/move-change';
 import { getAssetFoldersByPath, globalAssetFolder } from '$lib/services/assets/folders';
@@ -9,7 +10,6 @@ import { getAssetReferenceTarget } from '$lib/services/assets/reference-target';
 import { getEntriesByAssets } from '$lib/services/assets/references';
 import { assertOutsideCmsFolders } from '$lib/services/assets/reserved';
 import { saveChanges } from '$lib/services/backends/save';
-import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/contents/collection/data';
 import { buildTargetChanges } from '$lib/services/contents/entry/cascade';
 import { getEntryCollectionContexts } from '$lib/services/contents/entry/contexts';
 import { getReadonlyEntryLabel, isEntryReadonly } from '$lib/services/contents/entry/readonly';
@@ -321,12 +321,11 @@ export const updateStores = ({ action, movedAssets, notify = true }) => {
   refreshFocusedAssets(({ path }) => movedAssets.find((a) => a.asset.path === path)?.path);
 
   if (notify) {
-    assetUpdatesToast.current = {
-      ...UPDATE_TOAST_DEFAULT_STATE,
+    assetUpdatesToast.current = createUpdateToast({
       moved: action === 'move',
       renamed: action === 'rename',
       count: movedAssets.length,
-    };
+    });
   }
 };
 

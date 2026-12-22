@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createUpdateToast } from '$lib/services/app/update-toast';
+
 import {
   createSubfolder,
   deleteSubfolder,
@@ -38,15 +40,6 @@ vi.mock('$lib/services/backends/git/shared/config', () => ({
 
 vi.mock('$lib/services/backends/save', () => ({
   saveChanges: vi.fn(),
-}));
-
-vi.mock('$lib/services/contents/collection/data', () => ({
-  UPDATE_TOAST_DEFAULT_STATE: {
-    saved: false,
-    published: false,
-    deleted: false,
-    count: 1,
-  },
 }));
 
 /** @type {any[]} */
@@ -373,13 +366,15 @@ describe('assets/data/subfolder', () => {
         text: '',
       },
     ]);
-    expect(assetUpdatesToast.current).toEqual({
-      saved: false,
-      published: false,
-      deleted: false,
-      count: 1,
-      folderCreated: true,
-    });
+    expect(assetUpdatesToast.current).toEqual(
+      createUpdateToast({
+        saved: false,
+        published: false,
+        deleted: false,
+        count: 1,
+        folderCreated: true,
+      }),
+    );
   });
 
   it('should cope with a commit result that lacks the file', async () => {

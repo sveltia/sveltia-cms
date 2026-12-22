@@ -547,36 +547,43 @@ export const createCustomNodeClass = (componentDef) => {
       /** @type {DOMConversionMap} */
       const conversionMap = {};
 
+      /**
+       * Create a conversion map item.
+       * @param {(element: HTMLElement) => Record<string, any> | null | undefined} getProps Function
+       * to get the component props from an element.
+       * @param {0 | 1 | 2 | 3 | 4} priority Conversion priority.
+       * @returns {(element: HTMLElement) => DOMConversion | null} Function returning the
+       * conversion, or `null` if the element is not an instance of the component.
+       */
+      const createConverter = (getProps, priority) => (element) => {
+        const props = getProps(element);
+
+        if (!props) {
+          return null;
+        }
+
+        return {
+          /**
+           * Conversion.
+           * @returns {DOMConversionOutput} Output.
+           */
+          conversion: () => ({
+            node: new CustomNode(props),
+            // The content of the element is part of the component
+            // eslint-disable-next-line jsdoc/require-jsdoc
+            after: () => [],
+          }),
+          priority,
+        };
+      };
+
       if (htmlSupported) {
         htmlTagNames.forEach((name) => {
-          /**
-           * Conversion map item.
-           * @param {HTMLElement} element Element.
-           * @returns {DOMConversion | null} Conversion, or `null` if the element is not an
-           * instance of the component.
-           */
-          conversionMap[name] = (element) => {
-            const props = getPropsFromElement(componentDef, element);
-
-            if (!props) {
-              return null;
-            }
-
-            return {
-              /**
-               * Conversion.
-               * @returns {DOMConversionOutput} Output.
-               */
-              conversion: () => ({
-                node: new CustomNode(props),
-                // The content of the element is part of the component
-                // eslint-disable-next-line jsdoc/require-jsdoc
-                after: () => [],
-              }),
-              // Take priority over Lexical’s own conversions, e.g. a link
-              priority: 4,
-            };
-          };
+          conversionMap[name] = createConverter(
+            (element) => getPropsFromElement(componentDef, element),
+            // Take priority over Lexical’s own conversions, e.g. a link
+            4,
+          );
         });
 
         return conversionMap;
@@ -585,33 +592,7 @@ export const createCustomNodeClass = (componentDef) => {
       if (pastedElementImporter) {
         const { tagName, getProps } = pastedElementImporter;
 
-        /**
-         * Conversion map item.
-         * @param {HTMLElement} element Element.
-         * @returns {DOMConversion | null} Conversion, or `null` if the element is not an
-         * instance of the component.
-         */
-        conversionMap[tagName] = (element) => {
-          const props = getProps(element);
-
-          if (!props) {
-            return null;
-          }
-
-          return {
-            /**
-             * Conversion.
-             * @returns {DOMConversionOutput} Output.
-             */
-            conversion: () => ({
-              node: new CustomNode(props),
-              // The content of the element is part of the component
-              // eslint-disable-next-line jsdoc/require-jsdoc
-              after: () => [],
-            }),
-            priority: 3,
-          };
-        };
+        conversionMap[tagName] = createConverter(getProps, 3);
       }
 
       return conversionMap;

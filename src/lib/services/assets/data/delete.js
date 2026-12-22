@@ -1,10 +1,10 @@
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { assetUpdatesToast } from '$lib/services/assets/data';
 import { planAssetDeletion } from '$lib/services/assets/data/cascade';
 import { assertOutsideCmsFolders } from '$lib/services/assets/reserved';
 import { focusedAsset } from '$lib/services/assets/state';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { saveChanges } from '$lib/services/backends/save';
-import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/contents/collection/data';
 import { buildTargetChanges } from '$lib/services/contents/entry/cascade';
 import { isAssetReviewRequired } from '$lib/services/workflow/asset-review';
 import { saveAssetRequest } from '$lib/services/workflow/operations';
@@ -23,11 +23,10 @@ import { saveAssetRequest } from '$lib/services/workflow/operations';
  */
 export const updateStores = ({ assets, notify = true, submitted = false }) => {
   if (submitted) {
-    assetUpdatesToast.current = {
-      ...UPDATE_TOAST_DEFAULT_STATE,
+    assetUpdatesToast.current = createUpdateToast({
       submitted: true,
       count: assets.length,
-    };
+    });
 
     return;
   }
@@ -38,11 +37,10 @@ export const updateStores = ({ assets, notify = true, submitted = false }) => {
   }
 
   if (notify) {
-    assetUpdatesToast.current = {
-      ...UPDATE_TOAST_DEFAULT_STATE,
+    assetUpdatesToast.current = createUpdateToast({
       deleted: true,
       count: assets.length,
-    };
+    });
   }
 };
 

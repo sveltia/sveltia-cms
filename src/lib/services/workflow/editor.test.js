@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import {
-  contentUpdatesToast,
-  UPDATE_TOAST_DEFAULT_STATE,
-} from '$lib/services/contents/collection/data';
+import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
+import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { goBackFromEntryEditor } from '$lib/services/contents/editor/back';
 import {
   closeWorkflowEntryEditor,

@@ -1,7 +1,5 @@
-import {
-  contentUpdatesToast,
-  UPDATE_TOAST_DEFAULT_STATE,
-} from '$lib/services/contents/collection/data';
+import { createUpdateToast } from '$lib/services/app/update-toast';
+import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { goBackFromEntryEditor } from '$lib/services/contents/editor/back';
 import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
 import { isEntryAlreadyPublished } from '$lib/services/workflow/open-authoring';
@@ -56,7 +54,7 @@ export const handleEntryAlreadyPublished = (ex, { entryDraft, branch, collection
     closeWorkflowEntryEditor({ entryDraft, branch, collectionName });
   }
 
-  contentUpdatesToast.current = { ...UPDATE_TOAST_DEFAULT_STATE, alreadyPublished: true };
+  contentUpdatesToast.current = createUpdateToast({ alreadyPublished: true });
 
   return true;
 };

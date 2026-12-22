@@ -5,6 +5,7 @@ import { getConversationCount } from '$lib/services/additions/conversation.svelt
 import { entryLocks, getLockKey } from '$lib/services/additions/locks.svelte';
 import { additionsSchedules } from '$lib/services/additions/schedules.svelte';
 import { loadAdditions } from '$lib/services/app/additions';
+import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
 import { allAssetFolders } from '$lib/services/assets/folders';
 import { backendName } from '$lib/services/backends';
 import { changeSet } from '$lib/services/backends/branch-selection';
@@ -12,10 +13,7 @@ import { reportCommits } from '$lib/services/backends/commit-progress';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { cmsConfig } from '$lib/services/config';
 import { getCollection } from '$lib/services/contents/collection';
-import {
-  contentUpdatesToast,
-  UPDATE_TOAST_DEFAULT_STATE,
-} from '$lib/services/contents/collection/data';
+import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { deleteEntries } from '$lib/services/contents/collection/data/delete';
 import { nestedFilterPath } from '$lib/services/contents/collection/nested';
 import { duplicateDraft } from '$lib/services/contents/draft/create/duplicate';

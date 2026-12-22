@@ -1,11 +1,10 @@
-import { getPathInfo } from '@sveltia/utils/file';
 import { isURL } from '@sveltia/utils/string';
 
 import { fetchExternalAssetBlob } from '$lib/services/assets/external/data';
 import { getAssetBlob, getAssetBlobURL } from '$lib/services/assets/info';
 import { canPreviewFile, getAssetKind, getMediaKindFromPath } from '$lib/services/assets/kinds';
 import mime from '$lib/services/utils/mime';
-import { decodeURISafely } from '$lib/services/utils/url';
+import { getURLFileName } from '$lib/services/utils/url';
 
 /**
  * @import {
@@ -27,17 +26,17 @@ import { decodeURISafely } from '$lib/services/utils/url';
  */
 
 /**
- * Get the file name in the given URL.
+ * Get the name of the file a field value links to.
  * @param {string} url URL.
  * @returns {string} Decoded file name, or an empty string for a URL that doesn’t have one, like a
  * data URL.
  */
-const getURLFileName = (url) => {
+const getLinkedFileName = (url) => {
   if (!isURL(url) || url.startsWith('data:')) {
     return '';
   }
 
-  return decodeURISafely(getPathInfo(new URL(url).pathname).basename);
+  return getURLFileName(url, { ignoreTrailingSlashes: true });
 };
 
 /**
@@ -87,7 +86,7 @@ const describeAsset = (asset) => ({
  * @returns {ViewableFile} File.
  */
 const describeURL = (url, isImageField) => {
-  const name = getURLFileName(url);
+  const name = getLinkedFileName(url);
   const type = mime.getType(name);
 
   // The extension tells the kind, but an image URL doesn’t necessarily have one. It comes first, as
