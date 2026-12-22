@@ -306,6 +306,9 @@ export const buildChunks = ({ resolve }) => ({
     await build({
       configFile: false,
       logLevel: 'warn',
+      // Load the files a chunk refers to, like the WebAssembly of the WebP encoder, from next to it
+      // rather than from the root of whatever site serves it
+      base: './',
       define: {
         // `react-dom` picks its production build by this
         'process.env.NODE_ENV': JSON.stringify('production'),

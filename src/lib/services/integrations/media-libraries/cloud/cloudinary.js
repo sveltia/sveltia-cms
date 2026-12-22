@@ -6,6 +6,7 @@ import {
   resolveLibraryOptions,
 } from '$lib/services/integrations/media-libraries/options';
 import { createRawState } from '$lib/services/utils/state.svelte';
+import { isHttpsURL } from '$lib/services/utils/url';
 
 /**
  * @import {
@@ -192,9 +193,11 @@ export const getWidgetConfig = ({ fieldConfig, kind, multiple = false } = {}) =>
 /**
  * Get the files to insert from the assets picked in the Cloudinary Media Library widget, as the
  * `output_filename_only` and `use_transformations` options say.
- * @param {CloudinaryAsset[]} assets Picked assets.
+ * @param {any} assets The `assets` of an `ML_WIDGET_INSERT_DATA` message: a list of
+ * {@link CloudinaryAsset} objects.
  * @param {MediaField} [fieldConfig] Field configuration.
- * @returns {SelectedResource[]} Files to insert.
+ * @returns {SelectedResource[]} Files to insert. Assets without a valid HTTPS URL (or, with
+ * `output_filename_only`, without a valid public ID) are left out.
  */
 export const getSelectedResources = (assets, fieldConfig) => {
   const {
@@ -202,24 +205,43 @@ export const getSelectedResources = (assets, fieldConfig) => {
     use_transformations: useTransformations = true,
   } = getMergedLibraryOptions(fieldConfig);
 
-  return assets.map((asset) => {
-    const { secure_url: url } = asset;
+  return (Array.isArray(assets) ? assets : []).filter(isObject).flatMap((asset) => {
+    const {
+      secure_url: url,
+      public_id: publicId,
+      format,
+      derived,
+    } = /** @type {CloudinaryAsset} */ (asset);
 
     if (outputFilenameOnly) {
+      if (typeof publicId !== 'string' || !publicId || typeof (format ?? '') !== 'string') {
+        return [];
+      }
+
       // Like Decap CMS, output the public ID, which includes the folder, with the format as the
       // extension. A raw file has no format, as its public ID ends with the extension already
-      const { public_id: publicId, format } = asset;
-
-      return { url: format ? `${publicId}.${format}` : publicId };
+      return [{ url: format ? `${publicId}.${format}` : publicId }];
     }
 
-    if (useTransformations) {
-      return { url: asset.derived?.[0]?.secure_url ?? url };
-    }
+    const selectedURL = useTransformations ? (derived?.[0]?.secure_url ?? url) : url;
 
-    return { url };
+    return isHttpsURL(selectedURL) ? [{ url: selectedURL }] : [];
   });
 };
+
+/**
+ * Whether a message was sent by a window expected to send it. A message that inserts files or hides
+ * the widget has to come from the widget’s iframe. The `login` message comes from the tab opened to
+ * sign in, which can’t be told apart reliably, e.g. once the CMS has been reloaded, so the origin
+ * {@link parseMessage} checks is all that’s asked of it: the message only marks the library as
+ * activated and opens the widget.
+ * @param {MessageEvent} event The message event, whose origin is checked by {@link parseMessage}.
+ * @param {string} type Message type.
+ * @param {Window | null | undefined} frameWindow Window of the widget’s iframe.
+ * @returns {boolean} Result.
+ */
+export const isExpectedSource = ({ source }, type, frameWindow) =>
+  type === 'login' || (!!frameWindow && source === frameWindow);
 
 /**
  * Parse a message from the Cloudinary Media Library console, which sends a JSON string.

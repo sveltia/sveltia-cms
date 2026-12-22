@@ -11,6 +11,7 @@ import {
   saveAllowedDomains,
   saveCommitAuthor,
   saveSignInSettings,
+  saveSignUpPaused,
   sendTestEmail,
 } from '$lib/services/additions/site-settings';
 import { additionsUsers } from '$lib/services/additions/users.svelte';
@@ -206,6 +207,40 @@ describe('GitHub users and sign-in settings', () => {
       signUpRules: /** @type {any} */ (rules),
     });
     expect(additionsUsers.limitedRuleGroups).toEqual({});
+  });
+});
+
+describe('pausing sign-ups', () => {
+  test('pauses and resumes them', async () => {
+    vi.mocked(fetchAdditions).mockResolvedValueOnce({ sign_up_paused: true });
+    await saveSignUpPaused(true);
+    expect(fetchAdditions).toHaveBeenLastCalledWith('/v1/settings', {
+      method: 'PATCH',
+      body: { sign_up_paused: true },
+      token: 'session',
+    });
+    expect(additionsUsers.signUpPaused).toBe(true);
+
+    vi.mocked(fetchAdditions).mockResolvedValueOnce({ sign_up_paused: false });
+    await saveSignUpPaused(false);
+    expect(additionsUsers.signUpPaused).toBe(false);
+  });
+
+  test('saves them along with the sign-in settings', async () => {
+    vi.mocked(fetchAdditions).mockResolvedValueOnce({
+      sign_in_methods: {},
+      sign_up_rules: [],
+      sign_up_paused: false,
+    });
+
+    await saveSignInSettings({ signInMethods: {}, signUpRules: [], signUpPaused: false });
+
+    expect(fetchAdditions).toHaveBeenLastCalledWith('/v1/settings', {
+      method: 'PATCH',
+      body: { sign_in_methods: {}, sign_up_rules: [], sign_up_paused: false },
+      token: 'session',
+    });
+    expect(additionsUsers.signUpPaused).toBe(false);
   });
 });
 

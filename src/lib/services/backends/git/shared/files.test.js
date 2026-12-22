@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { changeSet } from '$lib/services/backends/branch-selection';
+import { branchSelection, changeSet } from '$lib/services/backends/branch-selection';
 import { fetchAndParseFiles } from '$lib/services/backends/git/shared/fetch';
 import { resolveBaseBranch } from '$lib/services/backends/git/shared/repository';
 import { cmsConfig } from '$lib/services/config';
@@ -229,6 +229,74 @@ describe('fetchRepositoryFileText()', () => {
     expect(args.fetchText).toHaveBeenCalledWith('main');
     expect(args.fetchDefaultBranchName).not.toHaveBeenCalled();
     expect(args.checkAccess).not.toHaveBeenCalled();
+  });
+
+  describe('with a branch chosen in the URL', () => {
+    /**
+     * Create the arguments, with the `branch` URL parameter selecting another branch.
+     * @param {string} [configured] Configured branch.
+     * @returns {any} Arguments.
+     */
+    const createOverriddenArgs = (configured) => {
+      branchSelection.current = { branch: 'evil', overridden: true, configured };
+
+      return createArgs({ branch: 'evil' });
+    };
+
+    afterEach(() => {
+      branchSelection.current = { branch: undefined, overridden: false };
+      changeSet.current = undefined;
+    });
+
+    test('reads the file from the configured branch', async () => {
+      const args = createOverriddenArgs('main');
+
+      await fetchRepositoryFileText(args);
+
+      expect(args.fetchText).toHaveBeenCalledExactlyOnceWith('main');
+      expect(args.fetchDefaultBranchName).not.toHaveBeenCalled();
+      expect(args.repository.branch).toBe('evil');
+    });
+
+    test('reads the file from the default branch when none is configured', async () => {
+      const args = createOverriddenArgs();
+
+      args.fetchDefaultBranchName.mockImplementation(async () => {
+        args.repository.branch = 'develop';
+
+        return 'develop';
+      });
+
+      await fetchRepositoryFileText(args);
+
+      expect(args.fetchText).toHaveBeenCalledExactlyOnceWith('develop');
+      expect(args.repository.branch).toBe('evil');
+    });
+
+    test('reads a file of the site itself from the chosen branch', async () => {
+      const args = createOverriddenArgs('main');
+
+      await fetchRepositoryFileText({ ...args, working: true });
+
+      expect(args.fetchText).toHaveBeenCalledExactlyOnceWith('evil');
+      expect(args.fetchDefaultBranchName).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ['main', 'main'],
+      [undefined, 'develop'],
+    ])('ignores it as the base of a change set, configured: %s', async (configured, expected) => {
+      const args = createOverriddenArgs(configured);
+
+      changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
+      args.repository.branch = 'cms/=changes/a';
+      args.repository.baseBranch = 'evil';
+
+      await fetchRepositoryFileText(args);
+
+      expect(args.fetchText).toHaveBeenCalledExactlyOnceWith(expected);
+      expect(args.repository).toMatchObject({ branch: 'cms/=changes/a', baseBranch: 'evil' });
+    });
   });
 
   test('reads the file from the base branch while working on a change set', async () => {

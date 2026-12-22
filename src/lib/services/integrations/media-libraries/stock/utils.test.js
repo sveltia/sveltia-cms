@@ -98,6 +98,22 @@ describe('fetchJSON()', () => {
       'Failed to fetch https://example.com/api: 401',
     );
   });
+
+  test('leaves the query string and fragment out of the error message', async () => {
+    vi.mocked(fetch).mockResolvedValue({ ok: false, status: 429 });
+
+    await expect(fetchJSON('https://example.com/api/?key=secret&q=a#top')).rejects.toThrow(
+      new Error('Failed to fetch https://example.com/api/: 429'),
+    );
+  });
+
+  test('uses a generic error message for a URL that can’t be parsed', async () => {
+    vi.mocked(fetch).mockResolvedValue({ ok: false, status: 400 });
+
+    await expect(fetchJSON('/api?key=secret')).rejects.toThrow(
+      new Error('Failed to fetch the resource: 400'),
+    );
+  });
 });
 
 describe('fetchPagedResults()', () => {

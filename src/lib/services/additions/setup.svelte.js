@@ -15,6 +15,8 @@ import { cmsConfig } from '$lib/services/config';
  * What the service has been set up with, as `/v1/setup/status` reports it.
  * @typedef {object} SetupStatus
  * @property {string} site_id Site ID, which salts the password derivation.
+ * @property {'ok' | 'weak'} [admin_secret] Whether the admin secret looks random. A site set up
+ * with a weak one goes on working.
  * @property {'ok' | 'locked'} data_key Whether the stored secrets can be read with the current
  * admin secret.
  * @property {number} admins Number of active admins.
@@ -311,6 +313,27 @@ export const rewrapDataKey = async (previousSecret) => {
  */
 export const rekeyDataKey = async () => {
   await recoverDataKey({ rekey: true });
+};
+
+/**
+ * Replace the data key with a new one, re-encrypting every stored secret with it, e.g. after the
+ * admin secret may have leaked. Connections, provider accounts and passwords are kept, and everyone
+ * is signed out.
+ * @returns {Promise<void>}
+ * @throws {Error} When the service refuses the request. With the `data_key_locked` code, the status
+ * is read again, so the wizard offers to unlock the key.
+ */
+export const rotateDataKey = async () => {
+  try {
+    await fetchWithSecret('/v1/setup/secret', { method: 'POST', body: { rotate: true } });
+  } catch (/** @type {any} */ ex) {
+    if (ex?.cause?.code === 'data_key_locked') {
+      // The reason for the refusal is what matters, so a failure here isn’t reported instead
+      await refreshStatus().catch(() => {});
+    }
+
+    throw ex;
+  }
 };
 
 /**

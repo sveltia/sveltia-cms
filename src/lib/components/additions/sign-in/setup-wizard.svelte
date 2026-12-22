@@ -11,6 +11,7 @@
 
   import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import GitHostStep from '$lib/components/additions/sign-in/git-host-step.svelte';
+  import SecretGenerator from '$lib/components/additions/sign-in/secret-generator.svelte';
   import SitesSection from '$lib/components/additions/sign-in/sites-section.svelte';
   import NewPasswordFields from '$lib/components/additions/users/new-password-fields.svelte';
   import { getNewPasswordError } from '$lib/services/additions/auth.svelte';
@@ -20,6 +21,7 @@
     connectGitHub,
     rekeyDataKey,
     rewrapDataKey,
+    rotateDataKey,
     saveAdmin,
     unlockSetup,
   } from '$lib/services/additions/setup.svelte';
@@ -56,6 +58,15 @@
   let username = $state('');
   let password = $state('');
   let showRekeyDialog = $state(false);
+  let showRotateDialog = $state(false);
+  /**
+   * How the last rotation of the data key ended: done, or refused because something changed during
+   * it, which can be tried again.
+   * @type {'' | 'done' | 'changed'}
+   */
+  let rotation = $state('');
+  /** Request of the last rotation refused, whose error alone offers to try again. */
+  let refusedRun = $state(0);
   let adminSaved = $state(false);
   /** Whether the other sites can be managed from this site. */
   let sitesSupported = $state(false);
@@ -153,6 +164,27 @@
   };
 
   /**
+   * Rotate the data key, which signs everyone out.
+   * @returns {Promise<void>}
+   */
+  const rotate = () =>
+    run(async () => {
+      rotation = '';
+
+      try {
+        await rotateDataKey();
+        rotation = 'done';
+      } catch (/** @type {any} */ ex) {
+        if (ex?.cause?.code === 'data_key_changed') {
+          rotation = 'changed';
+          refusedRun = runner.runs;
+        }
+
+        throw ex;
+      }
+    });
+
+  /**
    * Unlock the stored secrets with the previous admin secret.
    * @param {SubmitEvent} event `submit` event.
    */
@@ -247,6 +279,10 @@ they say -->
       />
     </form>
   {:else}
+    {#if status.admin_secret === 'weak'}
+      <p class="warning">{_('additions.setup.admin_secret_weak_warning')}</p>
+      <SecretGenerator />
+    {/if}
     {#if step}
       <p class="step">
         {_('additions.setup.step_x_of_y', { values: { step, total: STEP_COUNT } })}
@@ -300,9 +336,40 @@ they say -->
       {#if connected}
         <p>{_('additions.setup.setup_complete')}</p>
       {/if}
+      <!-- An older release of the service, which doesn’t tell about the secret, can’t rotate the
+      key either -->
+      {#if status.admin_secret !== undefined}
+        <div role="group" aria-labelledby="additions-setup-data-key">
+          <h3 id="additions-setup-data-key">{_('additions.setup.data_key_title')}</h3>
+          <p>{_('additions.setup.data_key_description')}</p>
+          {#if rotation === 'done'}
+            <p role="status">{_('additions.setup.data_key_rotated')}</p>
+          {/if}
+          <!-- The service refuses to wrap a new key with a weak secret -->
+          <Button
+            variant="tertiary"
+            label={_('additions.setup.rotate_data_key')}
+            disabled={runner.busy || status.admin_secret === 'weak'}
+            onclick={() => {
+              showRotateDialog = true;
+            }}
+          />
+          {#if rotation === 'changed' && runner.runs === refusedRun && runner.error}
+            <Button
+              variant="secondary"
+              label={_('additions.setup.try_again')}
+              disabled={runner.busy}
+              onclick={rotate}
+            />
+          {/if}
+        </div>
+      {/if}
     {/if}
   {/if}
   <ErrorMessage message={runner.error} />
+  {#if !status}
+    <SecretGenerator />
+  {/if}
   {#if !status || view === 'steps'}
     {#if status && sitesSupported}
       <!-- Other sites don’t need this site’s stored secrets, so they can be managed either way -->
@@ -326,6 +393,15 @@ they say -->
   {_('additions.setup.rekey_confirmation')}
 </ConfirmationDialog>
 
+<ConfirmationDialog
+  bind:open={showRotateDialog}
+  title={_('additions.setup.rotate_data_key')}
+  okLabel={_('additions.setup.rotate_data_key')}
+  onOk={rotate}
+>
+  {_('additions.setup.rotate_data_key_confirmation')}
+</ConfirmationDialog>
+
 <style>
   .additions-setup {
     display: flex;
@@ -346,6 +422,10 @@ they say -->
 
     h3 {
       font-size: var(--sui-font-size-lg);
+    }
+
+    .warning {
+      color: var(--sui-color-warning-text);
     }
 
     .step {

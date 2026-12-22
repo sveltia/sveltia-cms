@@ -9,6 +9,7 @@ import {
   connectGitHub,
   rekeyDataKey,
   rewrapDataKey,
+  rotateDataKey,
   saveAdmin,
   unlockSetup,
 } from '$lib/services/additions/setup.svelte';
@@ -26,6 +27,7 @@ vi.mock('$lib/services/additions/setup.svelte', async (importOriginal) => ({
   connectGitHost: vi.fn(),
   rewrapDataKey: vi.fn(),
   rekeyDataKey: vi.fn(),
+  rotateDataKey: vi.fn(),
   closeSetup: vi.fn(),
 }));
 
@@ -42,6 +44,7 @@ vi.mock('$lib/services/additions/tenants', async (importOriginal) => ({
  */
 const createStatus = (overrides = {}) => ({
   site_id: 'site',
+  admin_secret: 'ok',
   data_key: 'ok',
   admins: 0,
   allowed_domains: [],
@@ -63,6 +66,7 @@ describe('SetupWizard', () => {
     additionsSetup.status = undefined;
     additionsSetup.secret = '';
     vi.mocked(unlockSetup).mockReset();
+    vi.mocked(rotateDataKey).mockReset();
   });
 
   test('asks for the admin secret first', async () => {
@@ -79,6 +83,14 @@ describe('SetupWizard', () => {
 
     await vi.waitFor(() => expect(unlockSetup).toHaveBeenCalledWith('the secret'));
     // The secret isn’t left in the field
+    await expect.element(page.getByLabelText('Admin secret')).toHaveValue('');
+  });
+
+  test('can generate a secret for the service, which isn’t filled in', async () => {
+    await render(SetupWizard, {});
+    await page.getByRole('button', { name: 'Generate a Secret' }).click();
+
+    await expect.element(page.getByLabelText('Generated secret')).toBeVisible();
     await expect.element(page.getByLabelText('Admin secret')).toHaveValue('');
   });
 
@@ -339,6 +351,128 @@ describe('SetupWizard', () => {
     await expect.element(dialog).toMatchTextContent(/Passwords are kept/);
     await dialog.getByRole('button', { name: 'Start Over' }).click();
     await vi.waitFor(() => expect(rekeyDataKey).toHaveBeenCalledOnce());
+  });
+
+  /**
+   * Press Rotate Data Key and confirm it in the dialog.
+   * @returns {Promise<void>}
+   */
+  const rotateAndConfirm = async () => {
+    await page.getByRole('button', { name: 'Rotate Data Key' }).click();
+
+    const dialog = page.getByRole('alertdialog', { name: 'Rotate Data Key' });
+
+    await expect.element(dialog).toMatchTextContent(/signs everyone out/);
+    await dialog.getByRole('button', { name: 'Rotate Data Key' }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+  };
+
+  test('rotates the data key once confirmed', async () => {
+    additionsSetup.status = createStatus({ admins: 1 });
+
+    await render(SetupWizard, {});
+    expect(rotateDataKey).not.toHaveBeenCalled();
+    await rotateAndConfirm();
+
+    await vi.waitFor(() => expect(rotateDataKey).toHaveBeenCalledOnce());
+    await expect
+      .element(page.getByRole('status'))
+      .toMatchTextContent(/data key has been rotated, and everyone has been signed out/);
+    expect(page.getByRole('button', { name: 'Try Again' }).elements()).toHaveLength(0);
+  });
+
+  test('offers to try again when something changed during the rotation', async () => {
+    additionsSetup.status = createStatus({ admins: 1 });
+    vi.mocked(rotateDataKey).mockRejectedValueOnce(
+      new Error('Changed', {
+        cause: { code: 'data_key_changed', message: 'Something changed. Please try again.' },
+      }),
+    );
+
+    await render(SetupWizard, {});
+    await rotateAndConfirm();
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('Something changed. Please try again.');
+    await page.getByRole('button', { name: 'Try Again' }).click();
+
+    await vi.waitFor(() => expect(rotateDataKey).toHaveBeenCalledTimes(2));
+    await expect.element(page.getByRole('status')).toMatchTextContent(/has been rotated/);
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+  });
+
+  test('stops offering to try again once another action fails', async () => {
+    additionsSetup.status = createStatus({ admins: 1 });
+    vi.mocked(rotateDataKey).mockRejectedValueOnce(
+      new Error('Changed', {
+        cause: { code: 'data_key_changed', message: 'Something changed. Please try again.' },
+      }),
+    );
+    vi.mocked(connectGitHub).mockRejectedValueOnce(
+      new Error('Refused', { cause: { message: 'GitHub refused.' } }),
+    );
+
+    await render(SetupWizard, {});
+    await rotateAndConfirm();
+    await expect.element(page.getByRole('button', { name: 'Try Again' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Connect to GitHub' }).click();
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent('GitHub refused.');
+    expect(page.getByRole('button', { name: 'Try Again' }).elements()).toHaveLength(0);
+  });
+
+  test('shows why the data key couldn’t be rotated, without offering to try again', async () => {
+    additionsSetup.status = createStatus({ admins: 1 });
+    vi.mocked(rotateDataKey).mockRejectedValueOnce(
+      new Error('Locked', { cause: { code: 'data_key_locked', message: 'The key is locked.' } }),
+    );
+
+    await render(SetupWizard, {});
+    await rotateAndConfirm();
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent('The key is locked.');
+    expect(page.getByRole('button', { name: 'Try Again' }).elements()).toHaveLength(0);
+    expect(page.getByRole('status').elements()).toHaveLength(0);
+  });
+
+  test('doesn’t offer to rotate the data key while it’s locked or on a new service', async () => {
+    additionsSetup.status = createStatus({ data_key: 'locked', admins: 1 });
+
+    await render(SetupWizard, {});
+    await expect.element(page.getByRole('button', { name: 'Start Over' })).toBeVisible();
+    expect(page.getByRole('button', { name: 'Rotate Data Key' }).elements()).toHaveLength(0);
+
+    additionsSetup.status = createStatus();
+    await expect.element(page.getByText('Step 1 of 2')).toBeVisible();
+    expect(page.getByRole('button', { name: 'Rotate Data Key' }).elements()).toHaveLength(0);
+  });
+
+  test('doesn’t offer to rotate the data key with an older release of the service', async () => {
+    additionsSetup.status = createStatus({ admins: 1, admin_secret: undefined });
+
+    await render(SetupWizard, {});
+    await expect.element(page.getByRole('button', { name: 'Reset Admin Password' })).toBeVisible();
+    expect(page.getByRole('button', { name: 'Rotate Data Key' }).elements()).toHaveLength(0);
+  });
+
+  test('warns about a weak admin secret, which can’t wrap a new data key', async () => {
+    additionsSetup.status = createStatus({ admins: 1, admin_secret: 'weak' });
+
+    await render(SetupWizard, {});
+
+    await expect.element(page.getByText(/doesn’t look random\. It still works/)).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Generate a Secret' })).toBeVisible();
+    await expect
+      .element(page.getByRole('button', { name: 'Rotate Data Key' }))
+      .toHaveAttribute('aria-disabled', 'true');
+
+    additionsSetup.status = createStatus({ admins: 1, admin_secret: 'ok' });
+    await expect.element(page.getByText(/doesn’t look random/)).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole('button', { name: 'Generate a Secret' }))
+      .not.toBeInTheDocument();
   });
 
   test('goes back to the sign-in form', async () => {

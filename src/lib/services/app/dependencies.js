@@ -4,16 +4,32 @@ import { offline } from '$lib/services/app/connectivity';
 import { NetworkError } from '$lib/services/utils/networking';
 
 /**
- * URL of the script the CMS was loaded from, captured while it’s running. `document.currentScript`
- * is only set for a classic script, which the IIFE build is; the ES module build has
- * `import.meta.url` instead, which the bundler turns into `undefined` in the IIFE build. Neither is
- * available if the IIFE is given `type="module"`, which the CMS warns against.
- * @type {string | undefined}
+ * Get the URL of the script the CMS was loaded from, which has to be called while the script is
+ * running. `document.currentScript` is only set for a classic script, which the IIFE build is; the
+ * ES module build has `import.meta.url` instead, which the bundler turns into `undefined` in the
+ * IIFE build. Neither is available if the IIFE is given `type="module"`, which the CMS warns
+ * against but still starts with, so the `<script>` element is looked up in that case.
+ * @param {string | undefined} moduleURL `import.meta.url` of the module.
+ * @returns {string | undefined} URL, if found.
  */
-const scriptURL =
-  (typeof document === 'undefined'
-    ? undefined
-    : /** @type {HTMLScriptElement | null} */ (document.currentScript)?.src) || import.meta.url;
+export const findScriptURL = (moduleURL) => {
+  if (typeof document === 'undefined') {
+    return moduleURL;
+  }
+
+  return (
+    /** @type {HTMLScriptElement | null} */ (document.currentScript)?.src ||
+    moduleURL ||
+    /** @type {HTMLScriptElement | null} */ (
+      document.querySelector('script[src$="/sveltia-cms.js"]')
+    )?.src
+  );
+};
+
+/**
+ * URL of the script the CMS was loaded from.
+ */
+const scriptURL = findScriptURL(import.meta.url);
 
 /**
  * Get the UNPKG CDN URL for the given dependency.

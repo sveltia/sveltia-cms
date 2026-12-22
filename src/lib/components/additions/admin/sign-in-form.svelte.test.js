@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
-import { saveSignInSettings, sendTestEmail } from '$lib/services/additions/site-settings';
+import {
+  saveSignInSettings,
+  saveSignUpPaused,
+  sendTestEmail,
+} from '$lib/services/additions/site-settings';
 import { TaskRunner } from '$lib/services/additions/task.svelte';
 import { additionsUsers } from '$lib/services/additions/users.svelte';
 import { cmsConfig } from '$lib/services/config';
@@ -13,6 +17,7 @@ import SignInForm from './sign-in-form.svelte';
 vi.mock('$lib/services/additions/site-settings', async (importOriginal) => ({
   ...(await importOriginal()),
   saveSignInSettings: vi.fn(),
+  saveSignUpPaused: vi.fn(),
   sendTestEmail: vi.fn(async () => 'admin@example.com'),
 }));
 
@@ -33,6 +38,7 @@ describe('SignInForm', () => {
       email: undefined,
       cmsPages: [],
       signInPage: undefined,
+      signUpPaused: undefined,
       users: [],
     });
     vi.mocked(saveSignInSettings).mockImplementation(
@@ -239,6 +245,71 @@ describe('SignInForm', () => {
       .element(page.getByRole('group', { name: 'open' }))
       .not.toMatchTextContent(/can sign up/);
     additionsUsers.limitedRuleGroups = {};
+  });
+
+  describe('pausing sign-ups', () => {
+    const toggleName = 'Allow people to sign up with these rules';
+
+    beforeEach(() => {
+      vi.mocked(saveSignUpPaused).mockImplementation(async (paused) => {
+        additionsUsers.signUpPaused = paused;
+      });
+    });
+
+    test('isn’t offered by an older release of the service', async () => {
+      await render(SignInForm, { runner: new TaskRunner() });
+
+      await expect.element(page.getByRole('button', { name: 'Add Rule' })).toBeVisible();
+      expect(page.getByRole('switch', { name: toggleName }).elements()).toHaveLength(0);
+      expect(page.getByRole('alert').elements()).toHaveLength(0);
+    });
+
+    test('explains why they’re paused, and turns them back on', async () => {
+      additionsUsers.signUpPaused = true;
+      await render(SignInForm, { runner: new TaskRunner() });
+
+      const toggle = page.getByRole('switch', { name: toggleName });
+
+      await expect
+        .element(page.getByRole('alert'))
+        .toMatchTextContent(/Start Over.+unlinked everyone’s \u2068GitHub\u2069 account/);
+      await expect.element(toggle).not.toBeChecked();
+      await page.getByRole('button', { name: 'Turn Sign-Ups Back On' }).click();
+      await vi.waitFor(() => expect(saveSignUpPaused).toHaveBeenCalledWith(false));
+      await expect
+        .element(page.getByRole('status'))
+        .toHaveTextContent('Sign-ups have been turned back on.');
+      await expect.element(toggle).toBeChecked();
+      expect(page.getByRole('alert').elements()).toHaveLength(0);
+    });
+
+    test('pauses them when the settings are saved', async () => {
+      additionsUsers.signUpPaused = false;
+      vi.mocked(saveSignInSettings).mockImplementation(async ({ signUpPaused }) => {
+        if (signUpPaused !== undefined) {
+          additionsUsers.signUpPaused = signUpPaused;
+        }
+      });
+      await render(SignInForm, { runner: new TaskRunner() });
+
+      const toggle = page.getByRole('switch', { name: toggleName });
+      const save = page.getByRole('button', { name: 'Save Sign-In Settings' });
+
+      // Left as it is unless changed
+      await save.click();
+      await vi.waitFor(() => expect(saveSignInSettings).toHaveBeenCalled());
+      expect(vi.mocked(saveSignInSettings).mock.lastCall?.[0]).not.toHaveProperty('signUpPaused');
+
+      await toggle.click();
+      await save.click();
+      await vi.waitFor(() =>
+        expect(saveSignInSettings).toHaveBeenLastCalledWith(
+          expect.objectContaining({ signUpPaused: true }),
+        ),
+      );
+      await expect.element(toggle).not.toBeChecked();
+      await expect.element(page.getByRole('alert')).toBeVisible();
+    });
   });
 
   describe('signing in with a link sent by email', () => {

@@ -1,48 +1,56 @@
-import { IndexedDB } from '@sveltia/utils/storage';
 import { untrack } from 'svelte';
 
-import { backend } from '$lib/services/backends';
-import { getBackupDatabaseName } from '$lib/services/backends/fs/test-constants';
 import {
   getKeyWithoutBranch,
   getNewDraftKey,
   isBackupKeyOnCurrentBranch,
 } from '$lib/services/contents/draft/backup/keys';
-import { createRawState, createRootEffect } from '$lib/services/utils/state.svelte';
+import { getRepositoryUserStore } from '$lib/services/user/user-store';
+import {
+  createDerivedState,
+  createRawState,
+  createRootEffect,
+} from '$lib/services/utils/state.svelte';
 
 /**
+ * @import { UserStore } from '$lib/services/user/user-store';
  * @import { EntryDraftBackup } from '$lib/types/private';
  */
 
 /**
- * @type {IndexedDB | null | undefined}
- */
-let backupDB = undefined;
-/**
- * Name of the database {@link backupDB} was opened for.
- * @type {string | undefined}
- */
-let backupDBName = undefined;
-
-/**
- * Number that goes up whenever a backup is stored or deleted, or another database is opened, so a
+ * Number that goes up whenever a backup is stored or deleted, or another store is used, so a
  * list of the backups knows when to read them again.
  * @type {{ current: number }}
  */
 export const backupRevision = createRawState(0);
 
 /**
- * Check whether backups can be stored, which takes a backend with a database.
+ * Get the store of the signed-in user’s backups. The test backend has no repository, but its drafts
+ * are worth backing up all the same, e.g. on the demo site.
+ * @returns {UserStore | undefined} Store, or `undefined` if the backend has no database or nobody
+ * is signed in.
+ */
+const getBackupStore = () =>
+  getRepositoryUserStore('draft-backups', ({ timestamp }) => timestamp.getTime());
+
+/**
+ * ID of the store the backups are read from, which changes when another user signs in or another
+ * repository is used, or `undefined` if there’s none.
+ */
+export const backupStoreId = createDerivedState(() => getBackupStore()?.id);
+
+/**
+ * Check whether backups can be stored, which takes a backend with a database and a signed-in user.
  * @returns {boolean} Result.
  */
-export const isBackupAvailable = () => !!backupDB;
+export const isBackupAvailable = () => untrack(() => !!getBackupStore());
 
 /**
  * Store a draft backup in IndexedDB, replacing the one under the same key, if any.
  * @param {EntryDraftBackup} backup Backup.
  */
 export const putBackup = async (backup) => {
-  await backupDB?.put(backup);
+  await getBackupStore()?.put(backup);
   backupRevision.current += 1;
 };
 
@@ -53,7 +61,7 @@ export const putBackup = async (backup) => {
  * @returns {Promise<void>} Result.
  */
 export const deleteBackup = async (collectionName, slug) => {
-  await backupDB?.delete([collectionName, slug]);
+  await getBackupStore()?.delete([collectionName, slug]);
   backupRevision.current += 1;
 };
 
@@ -66,8 +74,9 @@ export const deleteBackup = async (collectionName, slug) => {
  * @returns {Promise<EntryDraftBackup[]>} Backups.
  */
 export const getBackups = async () => {
+  const store = getBackupStore();
   /** @type {EntryDraftBackup[]} */
-  const backups = (await backupDB?.values()) ?? [];
+  const backups = (await store?.values()) ?? [];
 
   const results = await Promise.allSettled(
     backups.map(async (backup) => {
@@ -80,8 +89,8 @@ export const getBackups = async () => {
         slug: getNewDraftKey(backup.timestamp.getTime()),
       };
 
-      await backupDB?.put(newBackup);
-      await backupDB?.delete([backup.collectionName, '']);
+      await store?.put(newBackup);
+      await store?.delete([backup.collectionName, '']);
 
       return newBackup;
     }),
@@ -101,7 +110,7 @@ export const getBackups = async () => {
  */
 export const getBackup = async (collectionName, slug) => {
   /** @type {EntryDraftBackup | undefined} */
-  const backup = await backupDB?.get([collectionName, slug]);
+  const backup = await getBackupStore()?.get([collectionName, slug]);
 
   return backup ?? null;
 };
@@ -114,7 +123,7 @@ export const getBackup = async (collectionName, slug) => {
  */
 export const moveBackupsToDefaultBranch = async (branch) => {
   /** @type {EntryDraftBackup[]} */
-  const backups = (await backupDB?.values()) ?? [];
+  const backups = (await getBackupStore()?.values()) ?? [];
 
   await Promise.all(
     backups.map(async (backup) => {
@@ -130,29 +139,14 @@ export const moveBackupsToDefaultBranch = async (branch) => {
 };
 
 createRootEffect(() => {
-  // The test backend has no repository, but its drafts are worth backing up all the same, e.g. on
-  // the demo site
-  const databaseName = getBackupDatabaseName(backend.current);
-
-  if (!databaseName) {
-    backupDB = null;
-    backupDBName = undefined;
-    untrack(() => {
-      backupRevision.current += 1;
-    });
-
-    return;
+  // Read so this runs again when the user or repository changes
+  if (backupStoreId.current) {
+    // Data stored before it was kept apart for each user goes to the first one who signs in,
+    // whether or not they open a draft
+    untrack(() => getBackupStore()?.ready());
   }
 
-  // Reopen the database when the backend or repository has changed, e.g. when the user signs in
-  // with the local backend after the GitHub backend was selected
-  if (databaseName !== backupDBName) {
-    backupDBName = databaseName;
-    backupDB = new IndexedDB(databaseName, 'draft-backups', {
-      keyPath: ['collectionName', 'slug'], // Composite key
-    });
-    untrack(() => {
-      backupRevision.current += 1;
-    });
-  }
+  untrack(() => {
+    backupRevision.current += 1;
+  });
 });

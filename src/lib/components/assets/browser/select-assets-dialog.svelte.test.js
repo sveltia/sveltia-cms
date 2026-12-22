@@ -2197,9 +2197,17 @@ describe('SelectAssetsDialog', () => {
       await dialog.getByRole('option', { name: 'Cloudinary' }).click();
       expect(cloudinaryDialogOpen.current).toBe(true);
 
+      // Only the widget’s own iframe is listened to, which another component renders
+      const widgetFrame = document.createElement('iframe');
+
+      widgetFrame.id = 'cloudinary-iframe';
+      document.body.append(widgetFrame);
+      onTestFinished(() => widgetFrame.remove());
+
       window.dispatchEvent(
         new MessageEvent('message', {
           origin: CLOUDINARY_ORIGIN,
+          source: widgetFrame.contentWindow,
           data: {
             type: 'ML_WIDGET_INSERT_DATA',
             data: { assets: [{ secure_url: 'https://res.cloudinary.com/demo/a.png' }] },

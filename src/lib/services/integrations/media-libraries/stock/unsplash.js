@@ -4,6 +4,7 @@ import {
   fetchJSON,
   getSupportedLocale,
 } from '$lib/services/integrations/media-libraries/stock/utils';
+import { hasOrigin } from '$lib/services/utils/url';
 
 /**
  * @import {
@@ -130,7 +131,9 @@ export const { list, search } = createStockFetchers({
  * @see https://help.unsplash.com/en/articles/2511258-guideline-triggering-a-download
  */
 export const trackDownload = async ({ downloadTrackingURL }, { apiKey }) => {
-  if (!downloadTrackingURL) {
+  // The URL comes from the search response and is requested with the API key, so it’s only used if
+  // it points to the API itself
+  if (!hasOrigin(downloadTrackingURL, ENDPOINT)) {
     return;
   }
 

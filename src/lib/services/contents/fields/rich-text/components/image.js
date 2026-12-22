@@ -242,8 +242,9 @@ const createFigureElement = (content, caption) => {
   const figcaption = document.createElement('figcaption');
   const template = document.createElement('template');
 
-  // The caption is sanitized before being added to the document, where an image in it would load
-  template.innerHTML = sanitizeRichTextHTML(caption);
+  // The caption is sanitized before being added to the document, where an image in it would load.
+  // This element is saved as content with `toBlockHTML`, so its links are left as written
+  template.innerHTML = sanitizeRichTextHTML(caption, {}, { openLinksInNewTab: false });
   figcaption.append(template.content);
   figure.append(content, figcaption);
 

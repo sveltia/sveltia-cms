@@ -53,26 +53,31 @@ export const fillTemplate = (template, values) =>
   );
 
 /**
- * Make a field value safe to insert into a commit message: keep it on one line, so it can’t add a
- * trailer like `Signed-off-by:`, and keep it short.
+ * Keep a value inserted into a commit message on one line, so it can’t add a trailer like
+ * `Signed-off-by:`.
  * @param {string} value Value.
  * @returns {string} Cleaned value.
  */
-const cleanFieldValue = (value) =>
-  truncateText(value.replace(/[\s\p{Cc}]+/gu, ' ').trim(), MAX_FIELD_VALUE_LENGTH);
+const cleanValue = (value) => value.replace(/[\s\p{Cc}]+/gu, ' ').trim();
+/**
+ * Make a field value safe to insert into a commit message: keep it on one line and short.
+ * @param {string} value Value.
+ * @returns {string} Cleaned value.
+ */
+const cleanFieldValue = (value) => truncateText(cleanValue(value), MAX_FIELD_VALUE_LENGTH);
 
 /**
- * Join the literal text and the field values of a message, removing the brackets of any skip-CI
+ * Join the literal text and the inserted values of a message, removing the brackets of any skip-CI
  * marker that a value is part of, so an entry can’t stop a deployment. A marker can also be formed
  * with the text around a value, or by two values next to each other. One written in the template
  * is left as it is.
  * @param {string[]} literals Literal text, one more than the values.
- * @param {string[]} values Field values.
+ * @param {string[]} values Inserted values.
  * @returns {string} Message.
  */
 const joinFieldValues = (literals, values) => {
   let message = literals[0];
-  // `1` marks a character that comes from a field value
+  // `1` marks a character that comes from an inserted value
   let mask = '0'.repeat(message.length);
 
   values.forEach((value, index) => {
@@ -83,7 +88,7 @@ const joinFieldValues = (literals, values) => {
   const regex = new RegExp(SKIP_CI_REGEX.source, 'gi');
 
   /**
-   * Find a marker that a field value is part of.
+   * Find a marker that an inserted value is part of.
    * @returns {RegExpExecArray | undefined} Match.
    */
   const findMarker = () =>
@@ -101,6 +106,54 @@ const joinFieldValues = (literals, values) => {
   }
 
   return message;
+};
+
+/**
+ * Split a piece of template text at its `{{name}}` placeholders that have a value, cleaning each
+ * value. A value can come from a file name or a user profile, so it’s not trusted.
+ * @param {string} text Template text.
+ * @param {Record<string, string>} values Values keyed by placeholder name.
+ * @returns {{ literals: string[], inserted: string[] }} Literal text, one more than the values.
+ */
+const splitAtPlaceholders = (text, values) => {
+  const literals = [''];
+  /** @type {string[]} */
+  const inserted = [];
+
+  // The odd parts are the placeholder names captured by the pattern
+  text.split(/\{\{([\w-]+)\}\}/g).forEach((part, index) => {
+    if (index % 2 === 0) {
+      literals[literals.length - 1] += part;
+    } else if (Object.hasOwn(values, part)) {
+      // A value that isn’t a string, e.g. a missing path, is inserted as text, as `fillTemplate()`
+      // does
+      inserted.push(cleanValue(String(values[part])));
+      literals.push('');
+    } else {
+      literals[literals.length - 1] += `{{${part}}}`;
+    }
+  });
+
+  return { literals, inserted };
+};
+
+/**
+ * Like {@link fillTemplate}, for values that aren’t trusted: each one is kept on one line, and
+ * can’t form a skip-CI marker.
+ * @param {string} template Template.
+ * @param {Record<string, string>} values Values keyed by placeholder name, cleaned before being
+ * inserted.
+ * @param {Record<string, string>} [trustedValues] Values inserted as they are, e.g. a message
+ * that’s already been made from a template.
+ * @returns {string} Filled message.
+ */
+export const fillTemplateSafely = (template, values, trustedValues = {}) => {
+  const { literals, inserted } = splitAtPlaceholders(template, values);
+
+  return joinFieldValues(
+    literals.map((literal) => fillTemplate(literal, trustedValues)),
+    inserted,
+  );
 };
 
 /**
@@ -160,7 +213,7 @@ export const fillEntryTemplate = ({ template, values, collection, entry, fileNam
     return replace(placeholder, context);
   };
 
-  const literals = replaceTemplateTags(
+  const textParts = replaceTemplateTags(
     template,
     (match, placeholder) => {
       if (!FIELD_TAG_PREFIX_REGEX.test(placeholder.trim())) {
@@ -172,9 +225,26 @@ export const fillEntryTemplate = ({ template, values, collection, entry, fileNam
       return TAG_PLACEHOLDER;
     },
     { unescape: false },
-  )
-    .split(TAG_PLACEHOLDER)
-    .map((literal) => fillTemplate(literal, values));
+  ).split(TAG_PLACEHOLDER);
 
-  return joinFieldValues(literals, fieldValues);
+  // The other values, such as the slug and path, come from file names, so they’re treated like
+  // field values. Merge both kinds in the order they appear
+  const literals = [''];
+  /** @type {string[]} */
+  const inserted = [];
+
+  textParts.forEach((text, index) => {
+    const part = splitAtPlaceholders(text, values);
+
+    literals[literals.length - 1] += part.literals[0];
+    literals.push(...part.literals.slice(1));
+    inserted.push(...part.inserted);
+
+    if (index < fieldValues.length) {
+      inserted.push(fieldValues[index]);
+      literals.push('');
+    }
+  });
+
+  return joinFieldValues(literals, inserted);
 };

@@ -77,6 +77,8 @@ import { createGeneration } from '$lib/services/utils/generation';
  * @property {string} [url] URL of the instance.
  * @property {string} [repository] Repository, as `owner/name`.
  * @property {boolean} [repository_tokens] Whether the tokens are limited to the repository.
+ * @property {boolean} [repository_tokens_unverified] Whether the service couldn’t confirm that the
+ * tokens are limited to the repository, on Forgejo or a connection saved before it was checked.
  * @property {{ editor: string, viewer: string }} [bots] Usernames of the bot accounts, on Gitea
  * and Forgejo.
  * @property {{ editor: { username: string, expires_at: string | null }, viewer: { username: string,
@@ -112,6 +114,9 @@ import { createGeneration } from '$lib/services/utils/generation';
  * @property {Record<string, boolean>} signInMethods Sign-in methods besides the password, keyed by
  * provider ID, e.g. `{ github: true }`.
  * @property {SignUpRule[]} signUpRules Sign-up rules.
+ * @property {boolean | undefined} signUpPaused Whether no account is created by a sign-up rule,
+ * e.g. since Start Over unlinked every account, or `undefined` for an older release of the service,
+ * which can’t pause them.
  * @property {'default' | 'email' | undefined} signInPage Layout of the sign-in page: `default`, or
  * `email` with only the email address to send a link to, or `undefined` for an older release of
  * the service, which has no such setting.
@@ -153,6 +158,7 @@ const getInitialState = () => ({
   commitAuthor: 'user',
   signInMethods: getDefaultSignInMethods(),
   signUpRules: [],
+  signUpPaused: undefined,
   signInPage: undefined,
   email: undefined,
   cmsPages: [],
@@ -205,6 +211,7 @@ export const loadSiteSettings = async () => {
     commitAuthor: settings.commit_author ?? 'user',
     signInMethods: settings.sign_in_methods ?? getDefaultSignInMethods(),
     signUpRules: settings.sign_up_rules ?? [],
+    signUpPaused: settings.sign_up_paused,
     signInPage: settings.sign_in_page,
     email: settings.email,
     cmsPages: settings.cms_pages ?? [],

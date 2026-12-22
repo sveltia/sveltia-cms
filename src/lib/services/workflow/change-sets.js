@@ -302,43 +302,6 @@ const assertSeen = (request) => {
 };
 
 /**
- * Move a change set to another stage.
- * @param {WorkflowPullRequest} request Pull request.
- * @param {WorkflowStatus} status New stage.
- * @returns {Promise<WorkflowPullRequest>} Updated pull request.
- */
-export const moveChangeSet = async (request, status) => {
-  // Marking the set ready approves it
-  if (status === 'pending_publish') {
-    assertSeen(request);
-  }
-
-  const previous = getChangeSetStage(request);
-
-  // A contributor’s set is listed by the message of its last commit until it has a pull request,
-  // which is opened with the set’s name instead
-  const current =
-    openAuthoring.current && request.number === undefined
-      ? { ...request, title: getChangeSetName(request.branch) }
-      : request;
-
-  const updated = await getWorkflowService().updateStatus(current, status);
-  const next = { ...current, ...updated, status, files: request.files };
-
-  changeSetRequests.current = changeSetRequests.current.map((r) =>
-    r.branch === request.branch ? next : r,
-  );
-
-  if (status === 'pending_publish') {
-    await reviewPullRequest(next, true);
-  } else if (previous === 'pending_publish') {
-    await reviewPullRequest(next, false);
-  }
-
-  return next;
-};
-
-/**
  * Check that the pull request of a change set can be merged as the CMS has shown it: it goes to
  * the base branch from a branch of the configured repository, its branch points at the commit the
  * CMS has seen, and every file it changes is one the CMS has listed, a regular entry or asset file
@@ -371,6 +334,55 @@ export const verifyChangeSet = (request, state) => {
     ({ path, previousPath }) =>
       isOffLimits(path) || (previousPath !== undefined && isOffLimits(previousPath)),
   );
+};
+
+/**
+ * Move a change set to another stage.
+ * @param {WorkflowPullRequest} request Pull request.
+ * @param {WorkflowStatus} status New stage.
+ * @returns {Promise<WorkflowPullRequest>} Updated pull request.
+ * @throws {Error} When the set can’t be moved, or, with a `PUBLISH_REFUSED` message, when it has
+ * been committed to elsewhere, or it has moved to the ready stage but its pull request isn’t
+ * approved; see {@link reviewPullRequest}.
+ */
+export const moveChangeSet = async (request, status) => {
+  // Marking the set ready approves it
+  if (status === 'pending_publish') {
+    assertSeen(request);
+  }
+
+  const previous = getChangeSetStage(request);
+
+  // A contributor’s set is listed by the message of its last commit until it has a pull request,
+  // which is opened with the set’s name instead
+  const current =
+    openAuthoring.current && request.number === undefined
+      ? { ...request, title: getChangeSetName(request.branch) }
+      : request;
+
+  const workflow = getWorkflowService();
+  const updated = await workflow.updateStatus(current, status);
+  const next = { ...current, ...updated, status, files: request.files };
+
+  changeSetRequests.current = changeSetRequests.current.map((r) =>
+    r.branch === request.branch ? next : r,
+  );
+
+  if (status === 'pending_publish') {
+    // Pinned to the commit the user has seen, not whatever the backend reports now
+    const seen = { ...next, headSHA: request.headSHA };
+
+    await reviewPullRequest(seen, true, async () => {
+      const state = await workflow.fetchMergeState(seen);
+
+      assertSeen(request);
+      verifyChangeSet(seen, state);
+    });
+  } else if (previous === 'pending_publish') {
+    await reviewPullRequest(next, false);
+  }
+
+  return next;
 };
 
 /**

@@ -2,6 +2,10 @@ name: Tests
 
 on: push
 
+# The jobs only read the repository; artifacts and caches don’t go through this token
+permissions:
+  contents: read
+
 jobs:
   ci:
     name: ${{ matrix.task.name }}
@@ -33,11 +37,13 @@ jobs:
     # The steps are shared with the jobs below, which run the same way with their own tasks
     steps: &steps
       - name: Checkout the branch
-        uses: actions/checkout@v7.0.1
-      - name: Install pnpm and Node.js
-        uses: pnpm/setup@v3.2.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          version: latest
+          persist-credentials: false
+      - name: Install pnpm and Node.js
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          version: 12.21.0
           runtime: node@26
           cache: true
       # The browser is cached per Playwright version, which pins the Chromium build. The tests run
@@ -50,7 +56,7 @@ jobs:
       - name: Cache Chromium
         id: chromium-cache
         if: ${{ matrix.task.browser }}
-        uses: actions/cache@v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
@@ -62,7 +68,7 @@ jobs:
         run: pnpm exec playwright install-deps chromium-headless-shell
       - name: Download the bundle
         if: ${{ matrix.task.bundle == 'download' }}
-        uses: actions/download-artifact@v8.0.2
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: bundle
           path: package/
@@ -70,7 +76,7 @@ jobs:
         run: ${{ matrix.task.command }}
       - name: Upload the bundle
         if: ${{ matrix.task.bundle == 'upload' }}
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bundle
           # The bundle, and the locale files the tests serve in place of the CDN
@@ -85,7 +91,7 @@ jobs:
       # did. Each shard uploads its own, which lists the tests of that shard only
       - name: Upload the end-to-end test report
         if: ${{ matrix.task.report && failure() }}
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-${{ matrix.task.report }}
           path: playwright-report/

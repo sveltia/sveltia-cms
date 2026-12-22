@@ -12,6 +12,7 @@ import { getConnectionErrorKey, offline, onReconnect } from '$lib/services/app/c
 import { goto, parseLocation } from '$lib/services/app/navigation';
 import { getServiceWorkerPath } from '$lib/services/app/service-worker/registration';
 import { backend, backendName, selectBackend } from '$lib/services/backends';
+import { getAPIOrigin } from '$lib/services/backends/git/shared/api-origin';
 import { NOT_COLLABORATOR_ERROR_MESSAGE } from '$lib/services/backends/git/shared/errors';
 import { createStaleCheck } from '$lib/services/backends/git/shared/head';
 import { loadCachedFiles } from '$lib/services/backends/git/shared/offline';
@@ -30,7 +31,7 @@ import { prepareCustomFieldDefaults } from '$lib/services/contents/fields/custom
 import { MODEL_PREF_KEYS } from '$lib/services/integrations/ai/model-pref-keys';
 import { user } from '$lib/services/user/account.svelte';
 import { LEGACY_USER_STORAGE_KEYS, USER_STORAGE_KEY } from '$lib/services/user/constants';
-import { decodeMagicLinkData } from '$lib/services/user/magic-link';
+import { decodeMagicLinkData, pickMagicLinkPrefs } from '$lib/services/user/magic-link';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { isNetworkError } from '$lib/services/utils/networking';
 import { createRawState, requestAnswer } from '$lib/services/utils/state.svelte';
@@ -405,27 +406,31 @@ export const confirmMagicLink = async (token) => {
 };
 
 /**
- * Copy the user preferences passed with a magic link. The deploy hook URL and its `Authorization`
- * header are only copied together, so a link that has a URL but no header can’t leave the header
- * already on this device to be sent to the new URL. The integration credentials are then marked as
- * belonging to the account the link signs in to, which the link itself can’t override. The AI
- * preferences it has are noted as well, to tell them from the user’s own.
+ * Copy the user preferences passed with a magic link. Only those the link builder puts in a link
+ * are copied, with a value of the right type; see {@link pickMagicLinkPrefs}. The deploy hook URL
+ * and its `Authorization` header are only copied together, so a link that has a URL but no header
+ * can’t leave the header already on this device to be sent to the new URL. The integration
+ * credentials are then marked as belonging to the account the link signs in to, which the link
+ * itself can’t override. The AI preferences it has are noted as well, to tell them from the user’s
+ * own.
  * @param {Record<string, any>} copiedPrefs Preferences passed with the link.
  * @param {User} account Account the link signs in to.
  */
 export const copyMagicLinkPrefs = (copiedPrefs, account) => {
+  const allowedPrefs = pickMagicLinkPrefs(copiedPrefs);
+
   // Credentials copied with an earlier link mustn’t stay for those this one lacks
   clearMagicLinkCredentials();
 
-  if ('deployHookURL' in copiedPrefs) {
+  if ('deployHookURL' in allowedPrefs) {
     delete prefs.deployHookAuthHeader;
   }
 
-  Object.assign(prefs, copiedPrefs, {
+  Object.assign(prefs, allowedPrefs, {
     magicLinkAccount: { backendName: account.backendName, id: account.id, login: account.login },
   });
 
-  const copiedKeys = AI_PREF_KEYS.filter((key) => key in copiedPrefs);
+  const copiedKeys = AI_PREF_KEYS.filter((key) => key in allowedPrefs);
 
   if (copiedKeys.length) {
     prefs.magicLinkPrefKeys = copiedKeys;
@@ -487,11 +492,15 @@ export const signInAutomatically = async () => {
   // The same goes for a user cached before the site started or stopped using Sveltia CMS
   // Additions, whose session token, or GitHub refresh token, belongs to the other service. Only
   // Additions gives a user a role. The stub cached while a sign-in popup is open has no token yet
+  // Likewise for a user cached with another host of the same backend, e.g. another CMS install on
+  // this origin, or a site moved to GitHub Enterprise Server. A cache written before the host was
+  // recorded is accepted, and gets it on sign-in. The backend has set up the API config by now
   if (
     !verified &&
     _backend &&
     (getCachedBackendName(_user) !== backendName.current ||
-      (backendName.current !== 'local' && !!_user.token && !!_user.role !== isAdditionsEnabled()))
+      (backendName.current !== 'local' && !!_user.token && !!_user.role !== isAdditionsEnabled()) ||
+      (_backend.isGit && !!_user.apiOrigin && _user.apiOrigin !== getAPIOrigin()))
   ) {
     await clearUserCache();
 
@@ -522,6 +531,10 @@ export const signInAutomatically = async () => {
       // The token may still be valid, so don’t ask the user to sign in again
       if (isNetworkError(ex)) {
         logError(ex, 'connection');
+      } else if (ex.cause?.gitUnavailable) {
+        // Sveltia CMS Additions can’t hand out a Git token. Say why, and keep the stored session,
+        // which works again once an admin has entered new tokens
+        logError(ex);
       }
     }
   }
@@ -574,9 +587,19 @@ const resumeSession = async (_backend) => {
   const { token, refreshToken } = /** @type {User} */ (user.account);
 
   try {
-    const _user = /** @type {User} */ (await _backend.signIn({ token, refreshToken, auto: true }));
+    const _user = /** @type {User | undefined} */ (
+      await _backend.signIn({ token, refreshToken, auto: true })
+    );
 
     if (isStale()) {
+      return false;
+    }
+
+    // An admin of Sveltia CMS Additions has to replace the Git tokens first, which the sign-in page
+    // offers on the next visit. The cached content stays until then
+    if (!_user) {
+      offlineSessionStatus.current = 'failed';
+
       return false;
     }
 

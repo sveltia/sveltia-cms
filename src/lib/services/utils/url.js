@@ -116,3 +116,21 @@ export const getURLFileName = (url, { ignoreTrailingSlashes = false } = {}) => {
 
   return decodeURIComponentSafely(pathname.slice(pathname.lastIndexOf('/') + 1));
 };
+
+/**
+ * Check if the given value is a string holding an absolute HTTPS URL.
+ * @param {unknown} value Value, e.g. one taken from a message or an API response.
+ * @returns {value is string} Result.
+ */
+export const isHttpsURL = (value) =>
+  typeof value === 'string' && URL.canParse(value) && value.startsWith('https://');
+
+/**
+ * Check if the given value is an absolute URL of the given origin. Used before a credential is sent
+ * to a URL taken from an API response, so it can only go to the service it belongs to.
+ * @param {unknown} value Value. A relative URL has no origin, so it doesn’t match.
+ * @param {string} origin Origin, e.g. `https://api.example.com`.
+ * @returns {value is string} Result.
+ */
+export const hasOrigin = (value, origin) =>
+  typeof value === 'string' && URL.parse(value)?.origin === origin;

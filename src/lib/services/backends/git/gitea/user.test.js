@@ -19,6 +19,10 @@ vi.mock('$lib/services/backends/git/shared/api', () => ({
   fetchAPI: fetchAPIMock,
 }));
 
+vi.mock('$lib/services/backends/git/shared/api-origin', () => ({
+  getAPIOrigin: vi.fn(),
+}));
+
 vi.mock('$lib/services/user/account.svelte', () => ({
   user: mockUserState,
 }));

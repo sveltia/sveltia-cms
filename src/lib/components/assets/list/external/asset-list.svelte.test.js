@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
@@ -216,9 +216,18 @@ describe('AssetList', () => {
     // The widget lists the assets itself, so a selection made there is of no interest here
     cloudinaryActivated.current = true;
     cloudinaryDialogOpen.current = true;
+
+    // Only the widget’s own iframe is listened to, which another component renders
+    const widgetFrame = document.createElement('iframe');
+
+    widgetFrame.id = 'cloudinary-iframe';
+    document.body.append(widgetFrame);
+    onTestFinished(() => widgetFrame.remove());
+
     window.dispatchEvent(
       new MessageEvent('message', {
         origin: CLOUDINARY_ORIGIN,
+        source: widgetFrame.contentWindow,
         data: {
           type: 'ML_WIDGET_INSERT_DATA',
           data: { assets: [{ secure_url: 'https://res.cloudinary.com/demo/a.png' }] },

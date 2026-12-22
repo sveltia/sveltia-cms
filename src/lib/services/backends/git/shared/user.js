@@ -1,4 +1,5 @@
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
+import { getAPIOrigin } from '$lib/services/backends/git/shared/api-origin';
 import { user } from '$lib/services/user/account.svelte';
 
 /**
@@ -41,6 +42,7 @@ export const fetchUserProfile = async ({ token, refreshToken }, backendName, fie
 
   return {
     backendName,
+    apiOrigin: getAPIOrigin(),
     id: response.id,
     name: response[fieldMap.name],
     login: response[fieldMap.login],

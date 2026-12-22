@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { changeSet } from '$lib/services/backends/branch-selection';
 import { MAX_CONCURRENT_REQUESTS } from '$lib/services/utils/scheduling';
@@ -1311,5 +1311,55 @@ describe('isDeployingCommit() in a change set', () => {
     changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
     expect(isDeployingCommit({ commitType: 'update', skipCI: true })).toBe(true);
     changeSet.current = undefined;
+  });
+});
+
+describe('createCommitMessage with untrusted values', () => {
+  beforeEach(() => {
+    mockCmsConfig.backend = { skip_ci: false, commit_messages: {} };
+  });
+
+  it.each([
+    ['deleteMedia', 'Delete “images/skip ci.png”'],
+    ['uploadMedia', 'Upload “images/skip ci.png”'],
+    ['updateMedia', 'Update “images/skip ci.png”'],
+  ])('should keep a file name from skipping CI (%s)', (commitType, expected) => {
+    const message = createCommitMessage([{ path: 'images/[skip ci].png' }], {
+      commitType: /** @type {any} */ (commitType),
+    });
+
+    expect(message).toBe(expected);
+  });
+
+  it('should keep a file name from adding a line or a trailer', () => {
+    const message = createCommitMessage([{ path: 'images/a\r\n\nSigned-off-by: x\u0007.png' }], {
+      commitType: 'deleteMedia',
+    });
+
+    expect(message).toBe('Delete “images/a Signed-off-by: x .png”');
+  });
+
+  it('should clean the slug and path of an entry', () => {
+    mockCmsConfig.backend.commit_messages = { delete: 'Delete {{slug}} at {{path}}' };
+
+    const message = createCommitMessage(
+      [{ slug: '[CI\nskip]', path: 'posts/[cf-pages-skip].md' }],
+      { commitType: 'delete' },
+    );
+
+    expect(message).toBe('Delete CI skip at posts/cf-pages-skip.md');
+  });
+
+  it('should clean the author values, including in the Open Authoring wrapper', () => {
+    const { name } = mockUser;
+
+    mockUser.name = '[skip ci]\nSigned-off-by: x';
+    mockCmsConfig.backend.commit_messages = { resave: 'Re-save by {{author-name}}' };
+
+    expect(createCommitMessage([{ path: 'a.md' }], { commitType: 'resave' })).toBe(
+      'Re-save by skip ci Signed-off-by: x',
+    );
+
+    mockUser.name = name;
   });
 });

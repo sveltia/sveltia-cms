@@ -314,7 +314,7 @@ describe('moveChangeSet()', () => {
     expect(changeSetRequests.current[0].status).toBe('pending_publish');
     expect(changeSetRequests.current[0].files).toEqual(request.files);
     expect(changeSetRequests.current[1]).toBe(other);
-    expect(reviewPullRequest).toHaveBeenCalledWith(expect.anything(), true);
+    expect(reviewPullRequest).toHaveBeenCalledWith(expect.anything(), true, expect.any(Function));
   });
 
   test('withdraws the approval of a set taken back', async () => {
@@ -331,6 +331,67 @@ describe('moveChangeSet()', () => {
     workflow.updateStatus.mockResolvedValue(request);
     await moveChangeSet(request, 'pending_review');
     expect(reviewPullRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe('moveChangeSet() approval', () => {
+  const approve = vi.fn();
+
+  beforeEach(async () => {
+    const { reviewPullRequest: actual } = await vi.importActual('$lib/services/workflow/status');
+
+    vi.mocked(reviewPullRequest).mockImplementation(/** @type {any} */ (actual));
+    Object.assign(workflow, { approve });
+    workflow.updateStatus.mockResolvedValue({ headSHA: 'zzz' });
+    workflow.fetchMergeState.mockResolvedValue(createState());
+  });
+
+  afterEach(() => {
+    vi.mocked(reviewPullRequest).mockReset();
+  });
+
+  const request = createRequest({ status: 'pending_review' });
+
+  test('approves a clean set at the head the user has seen', async () => {
+    await moveChangeSet(request, 'pending_publish');
+
+    expect(approve).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ headSHA: 'aaa' }));
+  });
+
+  test('doesn’t approve a set changing a file the CMS doesn’t show', async () => {
+    workflow.fetchMergeState.mockResolvedValue(
+      createState({
+        files: [
+          { path: 'content/a.md', status: 'modified', mode: '100644' },
+          { path: '.github/workflows/x.yml', status: 'added', mode: '100644' },
+        ],
+      }),
+    );
+    changeSetRequests.current = [request];
+
+    await expect(moveChangeSet(request, 'pending_publish')).rejects.toMatchObject({
+      message: PUBLISH_REFUSED,
+      cause: { reason: 'other_changes' },
+    });
+    expect(approve).not.toHaveBeenCalled();
+    // The move stands
+    expect(changeSetRequests.current[0].status).toBe('pending_publish');
+  });
+
+  test('doesn’t approve a set whose branch has moved on', async () => {
+    workflow.fetchMergeState.mockResolvedValue(createState({ headSHA: 'bbb' }));
+
+    await expect(moveChangeSet(request, 'pending_publish')).rejects.toMatchObject({
+      cause: { reason: 'entry_changed' },
+    });
+    expect(approve).not.toHaveBeenCalled();
+  });
+
+  test('verifies nothing when withdrawing an approval', async () => {
+    Object.assign(workflow, { withdrawApproval: vi.fn() });
+    await moveChangeSet(createRequest(), 'draft');
+
+    expect(workflow.fetchMergeState).not.toHaveBeenCalled();
   });
 });
 
@@ -481,7 +542,7 @@ describe('publishChangeSet()', () => {
     await publishChangeSet(request);
 
     expect(workflow.updateStatus).toHaveBeenCalledWith(request, 'pending_publish');
-    expect(reviewPullRequest).toHaveBeenCalledWith(expect.anything(), true);
+    expect(reviewPullRequest).toHaveBeenCalledWith(expect.anything(), true, expect.any(Function));
     expect(workflow.publish).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'pending_publish', files: request.files }),
     );

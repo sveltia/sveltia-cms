@@ -82,9 +82,13 @@
  * are not available for the local backend.
  * @typedef {object} User
  * @property {BackendName | 'local'} backendName Backend name, e.g. `github`.
+ * @property {string} [apiOrigin] Origin of the server the cached session belongs to: the Git host’s
+ * REST API, or Sveltia CMS Additions. A cached user with another one is dropped, so its token isn’t
+ * sent there. Absent for the local and test backends, and in a cache written by an older version.
  * @property {string} [token] Backend OAuth access token.
  * @property {string} [refreshToken] Backend OAuth refresh token.
  * @property {number} [id] User ID.
+ * @property {string} [additionsUserId] User ID given by Sveltia CMS Additions.
  * @property {string} [name] User display name.
  * @property {string} [login] User account name.
  * @property {string} [email] User email.
@@ -486,9 +490,11 @@
  * data was loaded. Git backends only.
  * @property {(asset: Asset) => Promise<Blob>} [fetchBlob] Function to fetch an asset as a Blob. Git
  * backends only.
- * @property {(path: string) => Promise<string | undefined>} [fetchFileText] Function to read the
- * text of a single file on the configured branch, e.g. the private configuration file, or
- * `undefined` if it doesn’t exist. The path is relative to the project’s root directory.
+ * @property {(path: string, options?: { working?: boolean }) => Promise<string | undefined>
+ * } [fetchFileText] Function to read the text of a single file on the configured branch, e.g. the
+ * private configuration file, or `undefined` if it doesn’t exist. The path is relative to the
+ * project’s root directory. With the `working` option, a Git backend reads the branch chosen with
+ * the URL parameter instead, if there is one, for a file that doesn’t govern the CMS.
  * @property {(ref: string, dirPath: string) => Promise<string | undefined>} [fetchDirSHA] Function
  * to find the tree SHA of a directory at the given commit, or `undefined` if it doesn’t exist. It
  * tells whether the configured root directory has changed between two commits. Git backends only.

@@ -19,6 +19,7 @@
     FRAME_ORIGIN,
     getSelectedResources,
     getWidgetConfig,
+    isExpectedSource,
     parseMessage,
   } from '$lib/services/integrations/media-libraries/cloud/cloudinary';
   import { openNewTab } from '$lib/services/utils/window';
@@ -69,7 +70,12 @@
   const onMessage = (event) => {
     const data = parseMessage(event);
 
-    if (!data) {
+    // Looked up each time, as the iframe component may render or replace the frame later
+    const frame = /** @type {HTMLIFrameElement | null} */ (
+      document.querySelector('iframe#cloudinary-iframe')
+    );
+
+    if (!data || !isExpectedSource(event, data.type, frame?.contentWindow)) {
       return;
     }
 
@@ -82,8 +88,15 @@
     }
 
     if (data.type === 'ML_WIDGET_INSERT_DATA') {
+      const resources = getSelectedResources(data.data?.assets, fieldConfig);
+
+      // Assets without a usable URL can’t be inserted, so the widget stays open to pick others
+      if (!resources.length) {
+        return;
+      }
+
       dialogOpen.current = false;
-      onSelect(getSelectedResources(data.data.assets, fieldConfig));
+      onSelect(resources);
     }
 
     if (data.type === 'ML_WIDGET_HIDE') {

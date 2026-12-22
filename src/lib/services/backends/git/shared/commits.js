@@ -2,7 +2,7 @@ import { getAssetPathFromMetadataPath, isInAssetMetadataDir } from '$lib/service
 import { changeSet } from '$lib/services/backends/branch-selection';
 import {
   fillEntryTemplate,
-  fillTemplate,
+  fillTemplateSafely,
   SKIP_CI_REGEX,
 } from '$lib/services/backends/git/shared/commit-template';
 import { ENTRY_COMMIT_TYPES } from '$lib/services/backends/git/shared/commit-types';
@@ -166,11 +166,13 @@ export const createBaseCommitMessage = (
   }
 
   if (commitType === 'resave') {
-    message = fillTemplate(message, { ...authorValues });
+    // The author values come from the Git host profile
+    message = fillTemplateSafely(message, authorValues);
   }
 
   if (['uploadMedia', 'updateMedia', 'deleteMedia'].includes(commitType)) {
-    message = fillTemplate(message, { path: firstPath, ...authorValues });
+    // The path holds a file name, which mustn’t add a line or skip CI
+    message = fillTemplateSafely(message, { path: firstPath, ...authorValues });
   }
 
   if (remainingPaths.length) {
@@ -254,9 +256,11 @@ export const createCommitMessage = (changes, options) => {
   // With Open Authoring the commit is made by an outside contributor, so the message can be wrapped
   // to record who wrote it. The default template is the message on its own, which changes nothing
   if (openAuthoring.current) {
-    message = fillTemplate(
+    // The message has been made already, but the contributor’s profile values are untrusted
+    message = fillTemplateSafely(
       customCommitMessages.openAuthoring || DEFAULT_COMMIT_MESSAGES.openAuthoring,
-      { message, ...getAuthorValues() },
+      getAuthorValues(),
+      { message },
     );
   }
 

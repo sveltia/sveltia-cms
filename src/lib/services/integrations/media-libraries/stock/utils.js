@@ -43,7 +43,11 @@ export const fetchJSON = async (url, init) => {
   const response = init ? await fetch(url, init) : await fetch(url);
 
   if (!response.ok) {
-    throw new Error(`Failed to fetch ${url}: ${response.status}`);
+    // The error gets logged, and the query string can hold the API key, as Pixabay requires
+    const { origin, pathname } = URL.parse(url) ?? {};
+    const target = origin ? `${origin}${pathname}` : 'the resource';
+
+    throw new Error(`Failed to fetch ${target}: ${response.status}`);
   }
 
   return response.json();

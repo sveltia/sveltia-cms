@@ -5,6 +5,11 @@ import { IndexedDB } from '@sveltia/utils/storage';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@sveltia/utils/storage');
+vi.mock('$lib/services/user/account.svelte', () => ({
+  user: { account: { backendName: 'local' } },
+}));
+// Covered on its own
+vi.mock('$lib/services/user/adopt-legacy', () => ({ adoptLegacyRecords: vi.fn(async () => {}) }));
 vi.mock('$lib/services/backends', () => ({
   // Simulate the backend being initialized
   backend: { current: { repository: { databaseName: 'test-db' } } },
@@ -233,7 +238,7 @@ describe('draft/backup/storage', () => {
 
       expect(_IndexedDB).toHaveBeenCalledExactlyOnceWith(
         'test-repo:sveltia-cms-test',
-        'draft-backups',
+        'draft-backups:local',
         { keyPath: ['collectionName', 'slug'] },
       );
 
@@ -266,7 +271,7 @@ describe('draft/backup/storage', () => {
       });
 
       expect(_IndexedDB).toHaveBeenCalledTimes(1);
-      expect(_IndexedDB).toHaveBeenLastCalledWith('github:a/b', 'draft-backups', {
+      expect(_IndexedDB).toHaveBeenLastCalledWith('github:a/b', 'draft-backups:local', {
         keyPath: ['collectionName', 'slug'],
       });
 
@@ -277,7 +282,7 @@ describe('draft/backup/storage', () => {
       });
 
       expect(_IndexedDB).toHaveBeenCalledTimes(2);
-      expect(_IndexedDB).toHaveBeenLastCalledWith('local:a/b', 'draft-backups', {
+      expect(_IndexedDB).toHaveBeenLastCalledWith('local:a/b', 'draft-backups:local', {
         keyPath: ['collectionName', 'slug'],
       });
 

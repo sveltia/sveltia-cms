@@ -8,7 +8,7 @@ const { exportCanvasAsBlob, exportCanvasAsFormat } = encodeModule;
 
 // Mock dependencies
 vi.mock('$lib/services/app/dependencies', () => ({
-  loadModule: vi.fn(),
+  loadChunk: vi.fn(),
 }));
 
 vi.mock('$lib/services/utils/media/image', () => ({
@@ -107,12 +107,12 @@ describe('exportCanvasAsBlob', () => {
   });
 
   test('should use jSquash encoding when native encoding is not supported', async () => {
-    const { loadModule } = await import('$lib/services/app/dependencies');
+    const { loadChunk } = await import('$lib/services/app/dependencies');
     const mockEncodedBuffer = new Uint8Array([1, 2, 3, 4]);
     // Mock jSquash encode function
     const mockEncode = vi.fn(() => Promise.resolve(mockEncodedBuffer));
 
-    vi.mocked(loadModule).mockResolvedValue({ default: mockEncode });
+    vi.mocked(loadChunk).mockResolvedValue({ default: mockEncode });
 
     // Create a new OffscreenCanvas mock that returns wrong type
     const wrongTypeContext = {
@@ -162,7 +162,7 @@ describe('exportCanvasAsBlob', () => {
 
     const result = await exportCanvasAsBlob(mockCanvas, { format: 'avif', quality: 90 });
 
-    expect(loadModule).toHaveBeenCalledWith('@jsquash/avif', 'encode.js?module');
+    expect(loadChunk).toHaveBeenCalledWith('avif');
     expect(mockEncode).toHaveBeenCalledWith(mockImageData, { quality: 90 });
     expect(result).toBeInstanceOf(Blob);
     expect(result.type).toBe('image/avif');
@@ -213,13 +213,13 @@ describe('exportCanvasAsBlob', () => {
     };
 
     test('should encode an opaque image as JPEG, without loading an encoder', async () => {
-      const { loadModule } = await import('$lib/services/app/dependencies');
+      const { loadChunk } = await import('$lib/services/app/dependencies');
 
       setPixels([255, 255]);
       await exportCanvasAsBlob(mockCanvas, { format: 'jxl', quality: 80, nativeOnly: true });
 
       expect(mockCanvas.convertToBlob).toHaveBeenCalledWith({ type: 'image/jpeg', quality: 0.8 });
-      expect(loadModule).not.toHaveBeenCalled();
+      expect(loadChunk).not.toHaveBeenCalled();
     });
 
     test('should encode an image with transparency as PNG', async () => {
@@ -231,11 +231,11 @@ describe('exportCanvasAsBlob', () => {
   });
 
   test('should handle jSquash fallback scenario', async () => {
-    const mockLoadModule = vi.fn(() => Promise.reject(new Error('jSquash load failed')));
+    const mockLoadChunk = vi.fn(() => Promise.reject(new Error('jSquash load failed')));
     const mockBlob = new Blob(['fallback'], { type: 'image/png' });
-    const { loadModule } = await import('$lib/services/app/dependencies');
+    const { loadChunk } = await import('$lib/services/app/dependencies');
 
-    vi.mocked(loadModule).mockImplementation(mockLoadModule);
+    vi.mocked(loadChunk).mockImplementation(mockLoadChunk);
 
     // Mock canvas to return the fallback blob when jSquash fails
     mockCanvas.convertToBlob.mockResolvedValue(mockBlob);

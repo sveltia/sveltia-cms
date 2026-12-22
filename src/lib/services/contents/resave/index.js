@@ -172,7 +172,8 @@ const isFileOutdated = async ({ path, target, changes, cacheDB }) => {
     ? /** @type {RepositoryFileInfo | undefined} */ (await cacheDB?.get(path))
     : undefined;
 
-  const original = cached?.text ?? (await fetchFileText?.(path));
+  // The file is compared with the branch it’s saved to, which can be one chosen in the URL
+  const original = cached?.text ?? (await fetchFileText?.(path, { working: true }));
 
   // Without the current text, there’s no telling what a write would do to the file
   if (original === undefined) {

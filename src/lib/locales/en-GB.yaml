@@ -259,7 +259,7 @@ sign_in_with_mobile_instruction: Scan the QR code below with your phone or table
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: Sign In with Link
-sign_in_with_link_confirmation: This link signs you in as {$account} on {$service} and copies the settings from the device it was created on. Continue only if you created the link yourself.
+sign_in_with_link_confirmation: This link signs you in as {$account} on {$service} and copies the settings from the device it was created on. The API keys and settings saved on this device will be replaced by the ones in the link. Continue only if you created the link yourself.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -314,11 +314,21 @@ additions:
     password: Password
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: Your account signs in with {$service} only, so it has no password to change. An admin can give you one by resetting your password.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: New GitLab Tokens Needed
+    description: GitLab no longer accepts the token this site uses to connect to it, so the content can’t be loaded. Enter new tokens to continue. Leave the OAuth fields empty to keep the current application.
+    try_again: Try Signing In Again
   setup:
     use_admin_secret: Use Admin Secret
     title: Set Up Sveltia CMS Additions
     secret_description: Enter the admin secret set in the settings of your Sveltia CMS Additions service. It’s only kept in this tab while you set up.
     admin_secret: Admin secret
+    admin_secret_weak_warning: The admin secret set in the settings of your Sveltia CMS Additions service doesn’t look random. It still works, but replace it with the output of `openssl rand -base64 32`, unlock the stored settings here with the previous secret, then rotate the data key.
+    generate_secret: Generate a Secret
+    generated_secret: Generated secret
+    copy_secret: Copy the Secret
+    generate_secret_description: Copy it, set it as `ADMIN_SECRET` on your Sveltia CMS Additions service, e.g. as a secret in the Cloudflare dashboard, redeploy if your platform needs it, then enter it here. It isn’t saved anywhere, so keep a copy in a password manager.
     continue: Continue
     back: Back to Sign In
     admin_title: Admin Account
@@ -388,7 +398,13 @@ additions:
     previous_secret: Previous admin secret
     unlock: Unlock
     rekey: Start Over
-    rekey_confirmation: Starting over deletes the GitHub App credentials and the other stored secrets, and signs everyone out. Passwords are kept. Continue?
+    rekey_confirmation: Starting over deletes the GitHub App credentials and the other stored secrets, signs everyone out, and unlinks everyone’s account on the Git host. An admin has to link each user again. Sign-ups through the sign-up rules are paused until an admin turns them back on. Passwords are kept. Continue?
+    data_key_title: Data Key
+    data_key_description: The data key encrypts the secrets the service stores. Changing the admin secret keeps the same data key, so if the secret may have leaked, change it, then rotate the data key here.
+    rotate_data_key: Rotate Data Key
+    rotate_data_key_confirmation: This encrypts every stored secret with a new data key and signs everyone out, including you. Connections, provider accounts and passwords are kept. Continue?
+    data_key_rotated: The data key has been rotated, and everyone has been signed out. Anything that may have been read already stays exposed, so also replace the stored keys and tokens at your Git host and other services.
+    try_again: Try Again
     result:
       ok: GitHub is connected. You can now sign in.
       github_app_not_created: The GitHub App wasn’t created. Use the admin secret to try again.
@@ -559,6 +575,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Nobody can sign up with this rule, as Sveltia CMS Additions can’t see who belongs to it on {$service}.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: Sign-ups through these rules are paused. If you’ve used Start Over, it unlinked everyone’s {$service} account. Link your existing users’ accounts again first, then turn sign-ups back on. Otherwise they’d get new accounts, even if their old ones were disabled.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: Allow people to sign up with these rules
+      resume_rules: Turn Sign-Ups Back On
+      rules_resumed: Sign-ups have been turned back on.
       save: Save Sign-In Settings
       saved: The sign-in settings have been saved.
     domains_tab: Domains
@@ -607,6 +630,8 @@ additions:
       oauth_on: Set up
       oauth_off: Not set up
       repository_tokens: The tokens the service hands out are limited to the repository.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions couldn’t confirm that the tokens it hands out are limited to this repository. Replace the connection below to check again. If this message still appears, upgrade to Forgejo 15 or later, and until then give the bot accounts access to this repository only.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} can’t limit a token to one repository, so give the bot accounts access to this repository only.'
       statuses:
@@ -654,6 +679,7 @@ additions:
     wrong_admin_secret: The admin secret is wrong.
     admin_secret_missing: The admin secret isn’t set in the settings of the Sveltia CMS Additions service.
     admin_secret_too_short: The admin secret set in the settings of the Sveltia CMS Additions service is too short. Use at least 32 random characters.
+    admin_secret_weak: The admin secret set in the settings of the Sveltia CMS Additions service doesn’t look random. Replace it with the output of `openssl rand -base64 32`.
     wrong_previous_secret: The previous admin secret is wrong.
     not_an_admin: This user isn’t an admin. Choose another username.
     invalid_username: A username has 3 to 30 lower-case letters, digits, dots, hyphens or underscores.
@@ -672,6 +698,8 @@ additions:
     invalid_credentials_input: 'The credentials couldn’t be saved: {$detail}'
     user_disabled: This account is disabled. Ask your admin for help.
     too_many_attempts: Too many attempts. Please try again later.
+    too_many_comments: This entry or this site has too many comments, so no more can be added.
+    body_too_large: The request was too large.
     wrong_password: The current password is wrong.
     same_password: Choose a new password that’s different from the current one.
     invalid_github_login: This is not a valid GitHub username.
@@ -699,6 +727,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions can’t see who belongs to the group of a sign-up rule on {$provider}.
     provider_not_set_up: Sveltia CMS Additions is not connected to {$provider} yet. Ask your admin to finish the setup.
     provider_sign_in_unavailable: Signing in with {$provider} needs an OAuth application. Add one to the connection in the Git Host section first.
+    provider_access_required: Your {$provider} account doesn’t have write access to the repository, so you can’t schedule publishing.
     invalid_url: There is no Gitea or Forgejo instance at this URL. Make sure it starts with `https://`.
     invalid_repository: The repository must be in the form `owner/name`.
     invalid_bot_credentials: The Git host doesn’t accept the username and password of a bot account. A bot account can’t use two-factor authentication.
@@ -717,6 +746,7 @@ additions:
     project_not_found: A token can’t see the project. Check its path and the token’s role in it.
     same_token: The editor and the viewer need a token each, of different users.
     data_key_locked: Sveltia CMS Additions can’t be used until an admin finishes changing its admin secret.
+    data_key_changed: The data key or the stored secrets changed during this request, so it wasn’t completed. Please try again.
     not_configured: Sveltia CMS Additions is not configured properly. Ask your admin for help.
     origin_not_allowed: This site is not allowed to use Sveltia CMS Additions. Ask your admin to add it to the allowed domains.
     provider_mismatch: Sveltia CMS Additions is connected to a different Git host than this site uses. Ask your admin to check the configuration.
@@ -739,6 +769,8 @@ additions:
     invalid_email_provider: This email provider isn’t supported.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Your password has been reset. Sign in with your username and the temporary password your admin gave you, then choose a new one.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: GitLab no longer accepts the token this site uses to connect to it. Please ask an admin to sign in and enter new tokens.
     # {$url} is the URL of the service
     incompatible: This version of Sveltia CMS doesn’t work with the Sveltia CMS Additions service at {$url}.
     unreachable: Sveltia CMS Additions could not be reached. Please try again later.

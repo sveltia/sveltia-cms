@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import {
   fillEntryTemplate,
   fillTemplate,
+  fillTemplateSafely,
   truncateText,
 } from '$lib/services/backends/git/shared/commit-template';
 import { getCollection } from '$lib/services/contents/collection';
@@ -198,5 +199,44 @@ describe('fillEntryTemplate()', () => {
       'B',
     );
     expect(fill('[{{fields.title}}]', {}, { ...args, entry: entry({}) })).toBe('[]');
+  });
+});
+
+describe('fillTemplateSafely', () => {
+  test('keeps untrusted values on one line without skip-CI markers', () => {
+    expect(fillTemplateSafely('Delete {{path}}', { path: 'a/[skip\u00a0 ci]\n.png' })).toBe(
+      'Delete a/skip ci .png',
+    );
+    // Formed with the template text, or nested
+    expect(fillTemplateSafely('[skip {{x}}] [[{{y}}]]', { x: 'ci', y: 'no ci' })).toBe(
+      'skip ci no ci',
+    );
+  });
+
+  test('leaves the template, trusted values and unknown placeholders as they are', () => {
+    expect(
+      fillTemplateSafely(
+        '[skip ci] {{message}} {{other}} {{by}}',
+        { by: '{{message}}' },
+        { message: 'Line\n\n[ci skip]' },
+      ),
+    ).toBe('[skip ci] Line\n\n[ci skip] {{other}} {{message}}');
+  });
+
+  test('inserts a value that isn’t a string as text', () => {
+    expect(fillTemplateSafely('Delete {{path}}', /** @type {any} */ ({ path: undefined }))).toBe(
+      'Delete undefined',
+    );
+  });
+});
+
+describe('fillEntryTemplate with untrusted plain values', () => {
+  test('cleans them along with the field values', () => {
+    expect(
+      fillEntryTemplate({
+        template: '{{slug}} {{fields.title}} {{path}}',
+        values: { slug: '[skip ci]', path: 'a\nb' },
+      }),
+    ).toBe('skip ci  a b');
   });
 });

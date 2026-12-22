@@ -1008,6 +1008,47 @@ describe('git/shared/auth', () => {
       mockWindow.location.href = 'https://localhost:3000/admin';
     });
 
+    it('should pass on a session without an access token', async () => {
+      vi.mocked(LocalStorage.get).mockResolvedValue({
+        csrfToken: 'test-csrf',
+        codeVerifier: 'test-verifier',
+      });
+
+      global.fetch.mockResolvedValue({
+        /**
+         * Mock JSON response.
+         * @returns {Promise<object>} Token response.
+         */
+        json: async () => ({
+          access_token: null,
+          refresh_token: 'session-token',
+          git_error: 'invalid_token',
+        }),
+      });
+
+      await finishClientSideAuth({
+        backendName: 'gitlab',
+        apiConfig: { clientId: 'test-client', tokenURL: 'https://additions.example/token' },
+        code: 'test-code',
+        state: 'test-csrf',
+      });
+
+      mockWindow.opener.postMessage.mockClear();
+
+      const [, onMessage] = mockWindow.addEventListener.mock.calls.at(-1);
+
+      onMessage({
+        data: 'authorizing:gitlab',
+        origin: mockWindow.location.origin,
+        source: mockWindow.opener,
+      });
+
+      expect(mockWindow.opener.postMessage).toHaveBeenCalledWith(
+        'authorization:gitlab:success:{"provider":"gitlab","token":null,"refreshToken":"session-token"}',
+        mockWindow.location.origin,
+      );
+    });
+
     it('should finish auth successfully with valid token', async () => {
       vi.mocked(LocalStorage.get).mockResolvedValue({
         csrfToken: 'test-csrf',

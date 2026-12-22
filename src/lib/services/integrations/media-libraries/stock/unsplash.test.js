@@ -293,6 +293,19 @@ describe('integrations/media-libraries/stock/unsplash', () => {
       expect(fetch).not.toHaveBeenCalled();
     });
 
+    it.each([
+      'https://example.com/photos/1/download',
+      'http://api.unsplash.com/photos/1/download',
+      '/photos/1/download',
+    ])('should not send the API key to %s', async (downloadTrackingURL) => {
+      await trackDownload(
+        /** @type {any} */ ({ downloadTrackingURL }),
+        /** @type {any} */ ({ apiKey: mockApiKey }),
+      );
+
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
     it('should only log a failed request, without rejecting', async () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
       const asset = /** @type {any} */ ({ downloadTrackingURL: 'https://api.unsplash.com/x' });

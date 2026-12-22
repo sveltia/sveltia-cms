@@ -231,6 +231,8 @@ const getStoredTokens = (storedUser) => {
     !account ||
     !isNonEmptyString(storedUser?.token) ||
     storedUser.backendName !== account.backendName ||
+    // Another CMS install on this origin may store a session for another host
+    (!!storedUser.apiOrigin && !!account.apiOrigin && storedUser.apiOrigin !== account.apiOrigin) ||
     storedUser.id !== account.id ||
     // A Sveltia CMS Additions account has no ID here, so the username tells them apart
     storedUser.login !== account.login ||

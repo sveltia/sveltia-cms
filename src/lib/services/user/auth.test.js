@@ -131,6 +131,12 @@ vi.mock('$lib/services/backends/branch-access', () => ({
   mergeLockedBranch: mockMergeLockedBranch,
 }));
 
+const mockGetAPIOrigin = vi.hoisted(() => vi.fn(() => 'https://api.github.com'));
+
+vi.mock('$lib/services/backends/git/shared/api-origin', () => ({
+  getAPIOrigin: mockGetAPIOrigin,
+}));
+
 const mockLoadCachedFiles = vi.hoisted(() => vi.fn());
 
 vi.mock('$lib/services/backends/git/shared/offline', () => ({
@@ -902,6 +908,16 @@ describe('auth service', () => {
       expect(auth.unauthenticated).toBe(false);
     });
 
+    it('should stay as it is while an admin has to replace the Git tokens', async () => {
+      await authModule.signInAutomatically();
+      mockBackend.signIn.mockResolvedValue(undefined);
+
+      await expect(session.resumeOfflineSession()).resolves.toBe(false);
+      expect(session.offlineSessionStatus.current).toBe('failed');
+      expect(mockUser.account).toEqual(cachedUser);
+      expect(mockLoadRepositoryData).not.toHaveBeenCalled();
+    });
+
     it('should discard the cached content when the user is refused', async () => {
       await authModule.signInAutomatically();
       mockDataLoaded.current = true;
@@ -1153,6 +1169,37 @@ describe('auth service', () => {
       expect(auth.unauthenticated).toBe(true);
     });
 
+    it('should say why there’s no Git token, keeping the stored session', async () => {
+      mockLocalStorage.get.mockResolvedValue({ token: 'cached-token', backendName: 'github' });
+      mockBackend.signIn.mockRejectedValue(
+        new Error('Rejected', {
+          cause: { status: 409, gitUnavailable: true, message: 'Ask an admin' },
+        }),
+      );
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      await authModule.signInAutomatically();
+
+      expect(auth.signInError).toEqual({ message: 'Ask an admin', context: 'authentication' });
+      expect(auth.unauthenticated).toBe(true);
+      expect(mockLocalStorage.set).not.toHaveBeenCalled();
+      expect(mockLoadRepositoryData).not.toHaveBeenCalled();
+    });
+
+    it('should keep the stored session while an admin replaces the Git tokens', async () => {
+      mockLocalStorage.get.mockResolvedValue({ token: 'cached-token', backendName: 'github' });
+      mockBackend.signIn.mockResolvedValue(undefined);
+
+      await authModule.signInAutomatically();
+
+      expect(auth.unauthenticated).toBe(true);
+      expect(auth.signingIn).toBe(false);
+      expect(auth.signInError.message).toBe('');
+      expect(mockLocalStorage.set).not.toHaveBeenCalled();
+      expect(mockUser.account).not.toBeNull();
+      expect(mockLoadRepositoryData).not.toHaveBeenCalled();
+    });
+
     it('should fallback to cached user when no magic link', async () => {
       // Test that getUserCache is called when parseMagicLink returns no user
       const cachedUser = { token: 'cached-token', backendName: 'github' };
@@ -1312,6 +1359,64 @@ describe('auth service', () => {
       await authModule.signInAutomatically();
       expect(mockBackend.signIn).toHaveBeenCalledWith({ auto: true });
       vi.mocked(isAdditionsEnabled).mockReturnValue(false);
+    });
+
+    describe('API origin of the cached user', () => {
+      /**
+       * Cache the given user and sign in automatically with a Git backend.
+       * @param {Record<string, any>} cachedUser Cached user.
+       * @param {Record<string, any>} [backendProps] Extra backend properties.
+       */
+      const signInWithCache = async (cachedUser, backendProps = { isGit: true }) => {
+        mockBackendStore.current = { ...mockBackend, ...backendProps };
+        mockLocalStorage.get.mockImplementation(async (key) =>
+          key === 'sveltia-cms.user' ? cachedUser : null,
+        );
+        mockBackend.signIn.mockResolvedValue({
+          ...cachedUser,
+          apiOrigin: 'https://api.github.com',
+        });
+        mockBackend.fetchFiles.mockResolvedValue(undefined);
+
+        await authModule.signInAutomatically();
+      };
+
+      const cachedUser = { backendName: 'github', token: 'cached-token' };
+
+      it('should drop a session of another host without sending its token', async () => {
+        await signInWithCache({ ...cachedUser, apiOrigin: 'https://ghe.example.com' });
+
+        expect(mockBackend.signIn).not.toHaveBeenCalled();
+        expect(mockLocalStorage.set).toHaveBeenCalledWith('sveltia-cms.user', {});
+        expect(mockUser.account).toBeUndefined();
+        expect(auth.unauthenticated).toBe(true);
+      });
+
+      it('should sign in with a session of the same host', async () => {
+        await signInWithCache({ ...cachedUser, apiOrigin: 'https://api.github.com' });
+
+        expect(mockBackend.signIn).toHaveBeenCalledOnce();
+        expect(auth.unauthenticated).toBe(false);
+      });
+
+      it('should accept a cache without the origin, and record it', async () => {
+        await signInWithCache(cachedUser);
+
+        expect(mockBackend.signIn).toHaveBeenCalledOnce();
+        expect(mockUser.account).toEqual({ ...cachedUser, apiOrigin: 'https://api.github.com' });
+      });
+
+      it.each(['local', 'test-repo'])('should not check the %s backend', async (name) => {
+        mockCmsConfigStore.current = { backend: { name } };
+        await signInWithCache(
+          { backendName: name, apiOrigin: 'https://ghe.example.com' },
+          { isGit: false },
+        );
+
+        expect(mockBackend.signIn).toHaveBeenCalledOnce();
+        expect(mockLocalStorage.set).not.toHaveBeenCalledWith('sveltia-cms.user', {});
+        expect(mockGetAPIOrigin).not.toHaveBeenCalled();
+      });
     });
 
     it('should sign in with a link sent by email instead of the cached user', async () => {
@@ -1864,6 +1969,31 @@ describe('auth service', () => {
       expect(mockPrefs).toEqual({
         apiKeys: {},
         aiProviders: [{ vendor: 'anthropic' }],
+        magicLinkAccount: { backendName: 'github', id: 1, login: 'alice' },
+      });
+    });
+
+    it('should ignore keys a link doesn’t carry and values of the wrong type', () => {
+      Object.assign(mockPrefs, { theme: 'dark', logins: { cloud: 'user password' } });
+
+      authModule.copyMagicLinkPrefs(
+        {
+          theme: 1,
+          logins: { cloud: ['user'] },
+          apiKeys: { deepl: 'key' },
+          aiProviders: [{ vendor: 'anthropic' }],
+          closeOnSave: false,
+          unknown: 'value',
+          magicLinkPrefKeys: ['aiProviders'],
+        },
+        alice,
+      );
+
+      expect(mockPrefs).toEqual({
+        theme: 'dark',
+        logins: { cloud: 'user password' },
+        apiKeys: { deepl: 'key' },
+        closeOnSave: false,
         magicLinkAccount: { backendName: 'github', id: 1, login: 'alice' },
       });
     });

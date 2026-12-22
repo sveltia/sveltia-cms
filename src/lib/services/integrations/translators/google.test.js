@@ -157,6 +157,7 @@ describe('Google Translator Service', () => {
             target: 'fr',
             format: 'html',
           }),
+          redirect: 'error',
         },
       );
     });

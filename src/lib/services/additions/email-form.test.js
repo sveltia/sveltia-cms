@@ -221,6 +221,7 @@ describe('getSignInSettingsChanges', () => {
     emailOnlyPage: false,
     emailProvider: 'platform',
     emailApiKey: '',
+    signUpsAllowed: true,
   };
 
   /** @type {any} */
@@ -296,5 +297,29 @@ describe('getSignInSettingsChanges', () => {
       signInMethods: { github: true },
       signUpRules: [{ type: 'github_org', org: 'sveltia', role: 'editor' }],
     });
+  });
+
+  test('sends whether sign-ups are paused only once changed', () => {
+    const saveContext = { provider: 'github', cmsPage: 'https://cms.example/admin/' };
+
+    /**
+     * Get the changes with the switch and the saved state given.
+     * @param {boolean} signUpsAllowed Switch.
+     * @param {boolean | undefined} signUpPaused Saved state.
+     * @returns {boolean | undefined} What’s sent.
+     */
+    const getSent = (signUpsAllowed, signUpPaused) =>
+      getSignInSettingsChanges(
+        { ...values, signUpsAllowed },
+        { email: undefined, signInPage: undefined, signUpPaused },
+        saveContext,
+      ).signUpPaused;
+
+    expect(getSent(true, true)).toBe(false);
+    expect(getSent(false, false)).toBe(true);
+    expect(getSent(true, false)).toBeUndefined();
+    expect(getSent(false, true)).toBeUndefined();
+    // An older release of the service can’t pause them
+    expect(getSent(false, undefined)).toBeUndefined();
   });
 });

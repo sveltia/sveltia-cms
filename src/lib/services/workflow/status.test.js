@@ -40,14 +40,23 @@ vi.mock('$lib/services/backends/save');
 vi.mock('$lib/services/contents/draft/save/file-changes', () => ({ resolveCacheDB: vi.fn() }));
 vi.mock('$lib/services/deployments/resolve');
 vi.mock('$lib/services/workflow/deploy');
-vi.mock('$lib/services/workflow/verify', () => ({
-  checkReviewedHead: vi.fn(),
-  verifyMergeState: vi.fn(),
-}));
 vi.mock('$lib/services/workflow/assets', async (importOriginal) => ({
   ...(await importOriginal()),
   getUsedAssetPaths: vi.fn(() => new Set()),
 }));
+
+/**
+ * Create the state of a pull request holding nothing unexpected.
+ * @param {Record<string, any>} [props] Properties.
+ * @returns {any} Merge state.
+ */
+const createMergeState = (props) => ({
+  headSHA: 'abc',
+  onConfiguredBranches: true,
+  files: [],
+  complete: true,
+  ...props,
+});
 
 describe('workflow/status', () => {
   beforeEach(() => {
@@ -89,6 +98,7 @@ describe('workflow/status', () => {
     test('updates the store before the request completes', async () => {
       const entry = createEntry('cms/posts/hello');
 
+      Object.assign(entry.workflow.pullRequest, { headSHA: 'abc' });
       upsertUnpublishedEntry(entry);
 
       /**
@@ -376,6 +386,106 @@ describe('workflow/status', () => {
         await updateWorkflowStatus(entry, 'pending_publish');
 
         expect(workflowService.approve).not.toHaveBeenCalled();
+      });
+
+      test('doesn’t approve a pull request changing a file the CMS doesn’t show', async () => {
+        workflowService.fetchMergeState.mockResolvedValueOnce(
+          createMergeState({
+            files: [{ path: '.github/workflows/x.yml', status: 'added', mode: '100644' }],
+          }),
+        );
+
+        await expect(
+          updateWorkflowStatus(createColleagueEntry('pending_review'), 'pending_publish'),
+        ).rejects.toMatchObject({
+          message: 'publish_refused',
+          cause: { reason: 'other_changes', paths: ['.github/workflows/x.yml'] },
+        });
+        expect(workflowService.approve).not.toHaveBeenCalled();
+        // The status change stands
+        expect(getUnpublishedEntryByBranch('cms/posts/hello')?.workflow.status).toBe(
+          'pending_publish',
+        );
+      });
+
+      test('doesn’t approve a pull request whose branch has moved on', async () => {
+        workflowService.fetchMergeState.mockResolvedValueOnce(createMergeState({ headSHA: 'zzz' }));
+
+        await expect(
+          updateWorkflowStatus(createColleagueEntry('pending_review'), 'pending_publish'),
+        ).rejects.toMatchObject({ cause: { reason: 'entry_changed' } });
+        expect(workflowService.approve).not.toHaveBeenCalled();
+      });
+
+      test('doesn’t approve a version newer than the one reviewed', async () => {
+        await expect(
+          updateWorkflowStatus(createColleagueEntry('pending_review'), 'pending_publish', {
+            reviewedHeadSHA: 'old',
+          }),
+        ).rejects.toMatchObject({ cause: { reason: 'entry_changed' } });
+        expect(workflowService.fetchMergeState).not.toHaveBeenCalled();
+        expect(workflowService.approve).not.toHaveBeenCalled();
+      });
+
+      test('doesn’t approve when the user has reviewed no version', async () => {
+        await expect(
+          updateWorkflowStatus(createColleagueEntry('pending_review'), 'pending_publish', {
+            reviewedHeadSHA: undefined,
+          }),
+        ).rejects.toMatchObject({ cause: { reason: 'entry_changed' } });
+        expect(workflowService.approve).not.toHaveBeenCalled();
+      });
+
+      test('approves at the verified head, not the one the backend reports', async () => {
+        workflowService.updateStatus.mockImplementationOnce(async (pullRequest, status) => ({
+          ...pullRequest,
+          status,
+          headSHA: 'zzz',
+        }));
+
+        await updateWorkflowStatus(createColleagueEntry('pending_review'), 'pending_publish');
+
+        expect(workflowService.approve).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ headSHA: 'abc' }),
+        );
+        expect(workflowService.fetchMergeState).toHaveBeenCalledBefore(workflowService.approve);
+      });
+
+      test('doesn’t approve when the pull request can’t be read', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const error = new Error('Rate limited');
+
+        workflowService.fetchMergeState.mockRejectedValueOnce(error);
+
+        await updateWorkflowStatus(createColleagueEntry('pending_review'), 'pending_publish');
+
+        expect(workflowService.approve).not.toHaveBeenCalled();
+        expect(warn).toHaveBeenCalledWith('Failed to approve the pull request.', error);
+        warn.mockRestore();
+      });
+
+      test.each([
+        ['with Open Authoring', { openAuthoring: true }],
+        ['of a fork', { fork: { owner: 'alice', repo: 'website', editable: true } }],
+        ['of the user’s own', { author: { ...colleague, login: 'me' } }],
+        ['without a number', { number: undefined }],
+      ])('verifies nothing for a pull request %s', async (_label, { openAuthoring, ...props }) => {
+        const entry = createColleagueEntry('pending_review');
+
+        if (openAuthoring) {
+          forkedRepository.current = /** @type {any} */ ({ owner: 'me', repo: 'repo' });
+        }
+
+        Object.assign(entry.workflow.pullRequest, props);
+        await updateWorkflowStatus(entry, 'pending_publish');
+
+        expect(workflowService.fetchMergeState).not.toHaveBeenCalled();
+      });
+
+      test('verifies nothing when withdrawing an approval', async () => {
+        await updateWorkflowStatus(createColleagueEntry('pending_publish'), 'pending_review');
+
+        expect(workflowService.fetchMergeState).not.toHaveBeenCalled();
       });
 
       test('keeps the status change when the approval fails', async () => {

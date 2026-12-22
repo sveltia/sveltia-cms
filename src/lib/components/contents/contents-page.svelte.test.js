@@ -22,6 +22,7 @@ vi.mock('$lib/services/deployments/poll', () => ({
   recheckDeployments: vi.fn(),
 }));
 vi.mock('$lib/services/contents/draft/backup/storage', () => ({
+  backupStoreId: { current: 'test' },
   deleteBackup: vi.fn(),
   getBackup: vi.fn(),
   getBackups: vi.fn(async () => []),

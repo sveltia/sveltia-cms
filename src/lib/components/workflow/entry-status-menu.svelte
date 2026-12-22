@@ -93,7 +93,16 @@
       action: () => {
         updating = true;
 
-        return updateWorkflowStatus(entry, newStatus);
+        // Moving to the ready stage approves the pull request, so say which commit the user has
+        // reviewed, as `publishReviewedEntry()` does: the store’s entry may have a commit pushed
+        // since the editor was opened. Without one, the approval is refused
+        const reviewed = /** @type {UnpublishedEntry | undefined} */ (
+          entryDraft.current?.originalEntry
+        );
+
+        return updateWorkflowStatus(entry, newStatus, {
+          reviewedHeadSHA: reviewed?.workflow?.pullRequest.headSHA,
+        });
       },
       failure: 'workflow.status_change_failed',
       handleAlreadyPublished: true,

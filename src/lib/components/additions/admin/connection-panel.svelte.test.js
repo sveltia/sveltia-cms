@@ -140,6 +140,18 @@ describe('ConnectionPanel', () => {
     await expect.element(getBotField('Editor Bot', 'Password')).toHaveValue('typed');
   });
 
+  test('warns when the token limit couldn’t be confirmed', async () => {
+    respond({ repository_tokens: false, repository_tokens_unverified: true });
+
+    await render(ConnectionPanel, { title: 'Git Host' });
+
+    await expect.element(page.getByText(/couldn’t confirm that the tokens/)).toHaveClass('warning');
+    expect(page.getByText(/can’t limit a token to one repository/).elements()).toHaveLength(0);
+    expect(
+      page.getByText('The tokens the service hands out are limited to the repository.').elements(),
+    ).toHaveLength(0);
+  });
+
   test('says which bot account the instance doesn’t accept, and why', async () => {
     respond({ status: 'credentials_rejected', reason: 'bot_can_write' });
 

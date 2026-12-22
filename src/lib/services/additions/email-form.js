@@ -28,6 +28,7 @@ import {
  * @property {string} emailProvider What sends email: `platform`, or an email provider, e.g.
  * `resend`.
  * @property {string} emailApiKey New API key of the email provider, if any.
+ * @property {boolean} signUpsAllowed Whether sign-up rules create accounts.
  */
 
 /**
@@ -140,15 +141,19 @@ export const countLockedOutUsers = (
  * the other settings doesn’t log it as changed, and the settings an older release of the service
  * lacks are left out.
  * @param {SignInFormValues} values Form values.
- * @param {Pick<AdditionsUsersState, 'email' | 'signInPage'>} saved Saved settings.
+ * @param {Pick<AdditionsUsersState, 'email' | 'signInPage' | 'signUpPaused'>} saved Saved settings.
  * @param {object} options Options.
  * @param {string} options.provider Git host’s provider ID, e.g. `github`.
  * @param {string} options.cmsPage URL of this CMS page, which a link sent by email may then lead
  * to.
  * @returns {Parameters<typeof saveSignInSettings>[0]} Arguments for `saveSignInSettings()`.
  */
-export const getSignInSettingsChanges = (values, { email, signInPage }, { provider, cmsPage }) => {
-  const { enabled, rules, emailEnabled, emailOnlyPage, emailProvider } = values;
+export const getSignInSettingsChanges = (
+  values,
+  { email, signInPage, signUpPaused },
+  { provider, cmsPage },
+) => {
+  const { enabled, rules, emailEnabled, emailOnlyPage, emailProvider, signUpsAllowed } = values;
   const address = values.senderAddress.trim();
   const apiKey = values.emailApiKey.trim();
 
@@ -172,5 +177,9 @@ export const getSignInSettingsChanges = (values, { email, signInPage }, { provid
     ...(signInPage ? { signInPage: emailOnlyPage ? 'email' : 'default' } : {}),
     ...(email?.providers && providerChanged ? { emailProvider } : {}),
     ...(apiKey ? { emailApiKey: apiKey } : {}),
+    // Only sent once changed, so saving the other settings doesn’t turn sign-ups back on or off
+    ...(signUpPaused !== undefined && signUpsAllowed === signUpPaused
+      ? { signUpPaused: !signUpsAllowed }
+      : {}),
   };
 };

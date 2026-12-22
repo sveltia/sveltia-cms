@@ -255,7 +255,7 @@ sign_in_with_mobile_instruction: 以下の QR コードを携帯電話かタブ�
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: リンクでログイン
-sign_in_with_link_confirmation: このリンクを使うと {$service} に {$account} としてログインし、リンクを作成したデバイスのユーザー設定がコピーされます。ご自身で作成したリンクの場合のみ続行してください。
+sign_in_with_link_confirmation: このリンクを使うと {$service} に {$account} としてログインし、リンクを作成したデバイスのユーザー設定がコピーされます。このデバイスに保存されている API キーと設定は、リンクに含まれるものに置き換えられます。ご自身で作成したリンクの場合のみ続行してください。
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -310,11 +310,21 @@ additions:
     password: パスワード
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: このアカウントは {$service} でのみサインインするため、変更するパスワードはありません。管理者がパスワードをリセットすると、パスワードを設定できます。
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: GitLab の新しいトークンが必要です
+    description: このサイトが GitLab への接続に使うトークンが受け付けられなくなったため、コンテンツを読み込めません。続行するには新しいトークンを入力してください。現在の OAuth アプリケーションを使い続ける場合は、OAuth の欄を空のままにしてください。
+    try_again: もう一度ログインする
   setup:
     use_admin_secret: 管理用シークレットを使用
     title: Sveltia CMS Additions のセットアップ
     secret_description: Sveltia CMS Additions サービスの設定で指定した管理用シークレットを入力してください。セットアップ中はこのタブ内でのみ保持されます。
     admin_secret: 管理用シークレット
+    admin_secret_weak_warning: Sveltia CMS Additions サービスの設定で指定された管理用シークレットはランダムな文字列には見えません。このままでも動作しますが、`openssl rand -base64 32` の出力に置き換え、ここで以前のシークレットを使って保存された設定のロックを解除してから、データキーをローテーションしてください。
+    generate_secret: シークレットを生成
+    generated_secret: 生成されたシークレット
+    copy_secret: シークレットをコピー
+    generate_secret_description: コピーして、Sveltia CMS Additions サービスの `ADMIN_SECRET` に設定し (Cloudflare ダッシュボードのシークレットなど)、必要に応じて再デプロイしてから、ここに入力してください。このシークレットはどこにも保存されないため、パスワードマネージャーに控えておいてください。
     continue: 続行
     back: ログイン画面に戻る
     admin_title: 管理者アカウント
@@ -384,7 +394,13 @@ additions:
     previous_secret: 以前の管理用シークレット
     unlock: ロック解除
     rekey: やり直す
-    rekey_confirmation: やり直すと、GitHub App の認証情報やその他の保存されたシークレットが削除され、全員がログアウトされます。パスワードは保持されます。続行しますか？
+    rekey_confirmation: やり直すと、GitHub App の認証情報やその他の保存されたシークレットが削除され、全員がログアウトされ、全員の Git ホストアカウントの連携が解除されます。各ユーザーは管理者が再び連携する必要があります。また、サインアップルールによるサインアップは、管理者が再開するまで一時停止されます。パスワードは保持されます。続行しますか？
+    data_key_title: データキー
+    data_key_description: データキーは、サービスが保存するシークレットを暗号化します。管理用シークレットを変更してもデータキーは変わらないため、シークレットが漏洩した可能性がある場合は、シークレットを変更してから、ここでデータキーをローテーションしてください。
+    rotate_data_key: データキーをローテーション
+    rotate_data_key_confirmation: 保存されているすべてのシークレットを新しいデータキーで暗号化し、あなたを含む全員をログアウトさせます。接続設定、Git ホストのアカウント連携、パスワードは保持されます。続行しますか？
+    data_key_rotated: データキーをローテーションし、全員をログアウトさせました。すでに読み取られた可能性のある情報は取り消せないため、Git ホストやその他のサービスで、保存されていたキーやトークンも置き換えてください。
+    try_again: もう一度試す
     result:
       ok: GitHub に接続されました。ログインできます。
       github_app_not_created: GitHub App が作成されませんでした。管理用シークレットを使用してやり直してください。
@@ -547,6 +563,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Sveltia CMS Additions は {$service} 上のメンバーを確認できないため、このルールでは誰もサインアップできません。
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: これらのルールによるサインアップは一時停止されています。「やり直す」を実行した場合、全員の {$service} アカウントの連携が解除されています。先に既存ユーザーのアカウントを再び連携してから、サインアップを再開してください。そうしないと、無効にしたユーザーであっても新しいアカウントが作成されます。
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: これらのルールによるサインアップを許可する
+      resume_rules: サインアップを再開
+      rules_resumed: サインアップを再開しました。
       save: サインイン設定を保存
       saved: サインイン設定を保存しました。
     domains_tab: ドメイン
@@ -595,6 +618,8 @@ additions:
       oauth_on: 設定済み
       oauth_off: 未設定
       repository_tokens: サービスが発行するトークンはリポジトリに限定されています。
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: 発行されるトークンがこのリポジトリに限定されていることを、Sveltia CMS Additions は確認できませんでした。下の接続を置き換えると再確認されます。このメッセージが引き続き表示される場合は、Forgejo 15 以降にアップグレードし、それまではボットアカウントにこのリポジトリへのアクセス権のみを付与してください。
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} ではトークンを 1 つのリポジトリに限定できないため、ボットアカウントにはこのリポジトリへのアクセス権のみを付与してください。'
       statuses:
@@ -642,6 +667,7 @@ additions:
     wrong_admin_secret: 管理用シークレットが正しくありません。
     admin_secret_missing: Sveltia CMS Additions サービスの設定で管理用シークレットが指定されていません。
     admin_secret_too_short: Sveltia CMS Additions サービスの設定で指定された管理用シークレットが短すぎます。32 文字以上のランダムな文字列を使用してください。
+    admin_secret_weak: Sveltia CMS Additions サービスの設定で指定された管理用シークレットはランダムな文字列には見えません。`openssl rand -base64 32` の出力に置き換えてください。
     wrong_previous_secret: 以前の管理用シークレットが正しくありません。
     not_an_admin: このユーザーは管理者ではありません。別のユーザー名を選んでください。
     invalid_username: ユーザー名は 3〜30 文字の小文字の英字、数字、ピリオド、ハイフン、アンダースコアで指定してください。
@@ -660,6 +686,8 @@ additions:
     invalid_credentials_input: 認証情報を保存できませんでした：{$detail}
     user_disabled: このアカウントは無効になっています。管理者にお問い合わせください。
     too_many_attempts: 試行回数が多すぎます。しばらくしてから再度お試しください。
+    too_many_comments: このエントリーまたはサイトのコメントが多すぎるため、これ以上追加できません。
+    body_too_large: リクエストが大きすぎます。
     wrong_password: 現在のパスワードが正しくありません。
     same_password: 現在のパスワードとは異なるパスワードを選んでください。
     invalid_github_login: 有効な GitHub ユーザー名ではありません。
@@ -687,6 +715,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions は {$provider} 上のサインアップルールのグループのメンバーを確認できません。
     provider_not_set_up: Sveltia CMS Additions はまだ {$provider} に接続されていません。管理者にセットアップの完了を依頼してください。
     provider_sign_in_unavailable: '{$provider} でのサインインには OAuth アプリケーションが必要です。先に「Git ホスト」セクションで接続に追加してください。'
+    provider_access_required: あなたの {$provider} アカウントにはリポジトリーへの書き込み権限がないため、公開を予約できません。
     invalid_url: この URL に Gitea または Forgejo のインスタンスがありません。`https://` で始まっているか確認してください。
     invalid_repository: リポジトリは `owner/name` の形式で指定してください。
     invalid_bot_credentials: Git ホストがボットアカウントのユーザー名とパスワードを受け付けません。ボットアカウントでは 2 要素認証を使用できません。
@@ -705,6 +734,7 @@ additions:
     project_not_found: トークンからプロジェクトが見えません。プロジェクトのパスと、そのプロジェクトでのトークンのロールを確認してください。
     same_token: 編集者と閲覧者には、それぞれ別のユーザーのトークンが必要です。
     data_key_locked: 管理者が管理用シークレットの変更を完了するまで Sveltia CMS Additions は使用できません。
+    data_key_changed: リクエストの処理中にデータキーまたは保存されたシークレットが変更されたため、処理を完了できませんでした。もう一度お試しください。
     not_configured: Sveltia CMS Additions が正しく設定されていません。管理者にお問い合わせください。
     origin_not_allowed: このサイトは Sveltia CMS Additions の使用を許可されていません。許可されたドメインに追加するよう管理者に依頼してください。
     provider_mismatch: Sveltia CMS Additions は、このサイトとは別の Git ホストに接続されています。設定を確認するよう管理者に依頼してください。
@@ -727,6 +757,8 @@ additions:
     invalid_email_provider: このメールの送信サービスには対応していません。
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: パスワードがリセットされました。ユーザー名と管理者から受け取った一時パスワードでサインインし、新しいパスワードを設定してください。
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: このサイトが GitLab への接続に使うトークンが受け付けられなくなりました。管理者にログインして新しいトークンを入力するよう依頼してください。
     # {$url} is the URL of the service
     incompatible: このバージョンの Sveltia CMS は {$url} の Sveltia CMS Additions サービスでは動作しません。
     unreachable: Sveltia CMS Additions に接続できませんでした。しばらくしてから再度お試しください。

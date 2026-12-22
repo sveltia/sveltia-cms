@@ -9,6 +9,7 @@ import { getAdditionsURL } from '$lib/services/app/additions';
 import { offline } from '$lib/services/app/connectivity';
 import { compareVersions } from '$lib/services/app/update';
 import { refreshAccessToken } from '$lib/services/backends/git/shared/api';
+import { getAPIOrigin } from '$lib/services/backends/git/shared/api-origin';
 import {
   handleClientSideAuthPopup,
   initClientSideAuth,
@@ -64,6 +65,13 @@ export const additionsAuth = $state({
    * undefined}
    */
   passwordChange: undefined,
+  /**
+   * The session of an admin who signed in while GitLab rejects the stored token of their role, so
+   * no token could be handed out to them. The CMS can’t be used until new tokens are entered, which
+   * the sign-in page offers. Only kept in memory.
+   * @type {{ sessionToken: string } | undefined}
+   */
+  connectionRepair: undefined,
   /**
    * Ways to sign in that the service offers, e.g. `github`, besides the password.
    * @type {string[]}
@@ -268,16 +276,33 @@ const finishProviderSignIn = async () => {
  * @param {string} sessionToken Session token.
  * @returns {Promise<User>} User.
  * @throws {Error} When the session is invalid, or the service isn’t connected to the site’s Git
- * host.
+ * host. While GitLab rejects the stored token, the error’s cause has `gitUnavailable: true`, and
+ * `canRepair` tells whether the user can enter new tokens.
  */
 export const getSessionUser = async (sessionToken) => {
-  const { user: account, git } = await fetchAdditions('/v1/auth/session', { token: sessionToken });
+  const {
+    user: account,
+    git,
+    git_error: gitError,
+  } = await fetchAdditions('/v1/auth/session', { token: sessionToken });
 
   // An admin has reset the password: the temporary one has to be changed first, which only a
   // sign-in with it can do
   if (account.must_change_password) {
     throw new Error('The password has to be changed', {
       cause: { status: 403, message: _('additions.error.temporary_password') },
+    });
+  }
+
+  // Only GitLab’s tokens are stored by the service, which can be rotated or revoked there
+  if (!git && gitError === 'invalid_token') {
+    throw new Error('GitLab rejects the token stored by Sveltia CMS Additions', {
+      cause: {
+        status: 409,
+        gitUnavailable: true,
+        canRepair: account.role === 'admin' && getBackendName() === 'gitlab',
+        message: _('additions.error.git_token_rejected'),
+      },
     });
   }
 
@@ -297,9 +322,12 @@ export const getSessionUser = async (sessionToken) => {
     });
   }
 
-  // The ID isn’t passed on: the CMS takes `id` for a GitHub user ID, e.g. in commit metadata
+  // The ID isn’t passed on as `id`: the CMS takes that for a GitHub user ID, e.g. in commit
+  // metadata
   return {
     backendName: provider,
+    additionsUserId: account.id,
+    apiOrigin: getAPIOrigin(),
     name: account.name,
     login: account.username,
     email: account.email ?? undefined,
@@ -315,14 +343,48 @@ export const getSessionUser = async (sessionToken) => {
 };
 
 /**
+ * Finish signing in with a session. An admin who gets no Git token because GitLab rejects the
+ * stored one is offered to enter new tokens instead, through
+ * {@link additionsAuth.connectionRepair}.
+ * @param {string} sessionToken Session token.
+ * @returns {Promise<User | undefined>} User, or `undefined` if the tokens have to be replaced
+ * first.
+ * @throws {Error} When the sign-in fails.
+ */
+const signInWithSession = async (sessionToken) => {
+  try {
+    const account = await getSessionUser(sessionToken);
+
+    additionsAuth.connectionRepair = undefined;
+
+    return account;
+  } catch (/** @type {any} */ ex) {
+    if (ex.cause?.canRepair) {
+      additionsAuth.connectionRepair = { sessionToken };
+
+      return undefined;
+    }
+
+    // The service has refused the session, or the user for another reason, e.g. as they’re no
+    // longer an admin, so there’s nothing left to repair with it: the sign-in form comes back. A
+    // request that didn’t reach the service, or failed there, can be tried again
+    if (ex.cause?.status < 500) {
+      additionsAuth.connectionRepair = undefined;
+    }
+
+    throw ex;
+  }
+};
+
+/**
  * Sign in to Sveltia CMS Additions. An automatic sign-in validates the cached session; a manual one
  * signs in with a username and password, through a provider such as GitHub in a popup, or with the
  * code of a link sent by email. A user
  * with a temporary password is asked to change it first, through {@link additionsAuth}, and the
  * sign-in finishes once they have.
  * @param {SignInOptions} options Options.
- * @returns {Promise<User | undefined>} User, or `undefined` when there is nothing to sign in with
- * or the password has to be changed first.
+ * @returns {Promise<User | undefined>} User, or `undefined` when there is nothing to sign in with,
+ * or the password or the Git tokens have to be changed first.
  * @throws {Error} When signing in fails.
  */
 export const signInWithAdditions = async ({
@@ -341,17 +403,17 @@ export const signInWithAdditions = async ({
   }
 
   if (refreshToken) {
-    return getSessionUser(refreshToken);
+    return signInWithSession(refreshToken);
   }
 
   if (emailLinkCode && !auto) {
-    return getSessionUser(await redeemEmailLink(emailLinkCode));
+    return signInWithSession(await redeemEmailLink(emailLinkCode));
   }
 
   if (provider && !auto) {
     const { refreshToken: sessionToken } = await authorizeWithProvider(provider);
 
-    return getSessionUser(/** @type {string} */ (sessionToken));
+    return signInWithSession(/** @type {string} */ (sessionToken));
   }
 
   if (auto || !username || !password) {
@@ -388,7 +450,7 @@ export const signInWithAdditions = async ({
     return undefined;
   }
 
-  return getSessionUser(sessionToken);
+  return signInWithSession(sessionToken);
 };
 
 /**
@@ -569,9 +631,11 @@ export const linkProviderAccount = async () => {
  * @returns {Promise<void>}
  */
 export const signOutFromAdditions = async () => {
-  const sessionToken = user.account?.refreshToken;
+  // An admin replacing rejected Git tokens has a session, but may not be signed in to the CMS
+  const sessionToken = additionsAuth.connectionRepair?.sessionToken ?? user.account?.refreshToken;
 
   additionsAuth.passwordChange = undefined;
+  additionsAuth.connectionRepair = undefined;
 
   if (sessionToken) {
     await endSession(sessionToken);

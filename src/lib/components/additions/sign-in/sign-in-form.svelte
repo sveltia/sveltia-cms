@@ -1,8 +1,8 @@
 <!--
   @component
   The Sveltia CMS Additions part of the sign-in page: a username and password, or the Git host, e.g.
-  GitHub, or a link sent by email, if the service offers them, and a new password in place of a
-  temporary one.
+  GitHub, or a link sent by email, if the service offers them, a new password in place of a
+  temporary one, and new Git tokens for an admin while the stored ones are rejected.
 -->
 <script module>
   /**
@@ -25,6 +25,7 @@
   import { _ } from '@sveltia/i18n';
   import { Button, PasswordInput, TextInput } from '@sveltia/ui';
 
+  import ConnectionRepair from '$lib/components/additions/sign-in/connection-repair.svelte';
   import NewPasswordFields from '$lib/components/additions/users/new-password-fields.svelte';
   import {
     additionsAuth,
@@ -312,6 +313,8 @@
       }}
     />
   </form>
+{:else if additionsAuth.connectionRepair}
+  <ConnectionRepair {backendName} />
 {:else if showLinkForm}
   <form
     class="additions"

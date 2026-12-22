@@ -16,6 +16,7 @@ import {
   readSetupResult,
   rekeyDataKey,
   rewrapDataKey,
+  rotateDataKey,
   saveAdmin,
   submitManifest,
   unlockSetup,
@@ -261,6 +262,50 @@ describe('rewrapDataKey and rekeyDataKey', () => {
       body: { rekey: true },
     });
     expect(fetchAdditions).toHaveBeenLastCalledWith('/v1/setup/status', { token: 'secret' });
+  });
+});
+
+describe('rotateDataKey', () => {
+  test('asks for the rotation with the admin secret', async () => {
+    await unlockSetup('secret');
+
+    await rotateDataKey();
+
+    expect(fetchAdditions).toHaveBeenLastCalledWith('/v1/setup/secret', {
+      method: 'POST',
+      token: 'secret',
+      body: { rotate: true },
+    });
+  });
+
+  test('reads the status again when the key turns out to be locked', async () => {
+    const error = new Error('Locked', { cause: { code: 'data_key_locked' } });
+
+    await unlockSetup('secret');
+    vi.mocked(fetchAdditions)
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce({ ...STATUS, data_key: 'locked' });
+
+    await expect(rotateDataKey()).rejects.toBe(error);
+    expect(additionsSetup.status?.data_key).toBe('locked');
+  });
+
+  test('reports the refusal even if the status can’t be read', async () => {
+    const error = new Error('Locked', { cause: { code: 'data_key_locked' } });
+
+    await unlockSetup('secret');
+    vi.mocked(fetchAdditions).mockRejectedValueOnce(error).mockRejectedValueOnce(new Error('Down'));
+
+    await expect(rotateDataKey()).rejects.toBe(error);
+  });
+
+  test('passes on other refusals without reading the status', async () => {
+    await unlockSetup('secret');
+    vi.mocked(fetchAdditions).mockClear();
+    vi.mocked(fetchAdditions).mockRejectedValueOnce(new Error('Changed'));
+
+    await expect(rotateDataKey()).rejects.toThrow('Changed');
+    expect(fetchAdditions).toHaveBeenCalledOnce();
   });
 });
 

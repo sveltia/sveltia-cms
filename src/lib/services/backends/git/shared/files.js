@@ -1,7 +1,13 @@
-import { changeSet, getKnownBaseBranch } from '$lib/services/backends/branch-selection';
+import {
+  branchSelection,
+  changeSet,
+  getGoverningBranch,
+  getKnownBaseBranch,
+} from '$lib/services/backends/branch-selection';
 import { fetchAndParseFiles } from '$lib/services/backends/git/shared/fetch';
 import {
   lookUpBaseBranch,
+  lookUpDefaultBranch,
   resolveBaseBranch,
   setWorkingBranch,
 } from '$lib/services/backends/git/shared/repository';
@@ -107,15 +113,22 @@ export const fetchRepositoryFiles = async ({
 
 /**
  * Read the text of a single file on the configured branch, e.g. the private configuration file,
- * before the other files are fetched. The branch is looked up first if it isn’t configured. A
+ * before the other files are fetched. The default branch is looked up first if none is configured.
+ * A branch chosen with the URL parameter isn’t read from, see {@link getGoverningBranch}. A
  * repository the user can’t read can look like a missing file, or a missing repository, so the
  * access check {@link fetchRepositoryFiles} would run is run then, and its error, which signs a
  * user who isn’t a collaborator out, is the one reported. So does a configured branch that doesn’t
  * exist, whose last commit is then fetched to report that instead.
+ *
+ * With the `working` option, the file is one of the site’s own rather than one governing the CMS,
+ * e.g. an entry file to be saved again, so it’s read from the branch chosen with the URL parameter
+ * if there is one. The branch of a change set still isn’t read from, as it can be in a fork.
  * @param {RepositoryArgs & {
  * fetchText: (branch: string) => Promise<string | undefined>,
+ * working?: boolean,
  * }} args Arguments shared with {@link fetchRepositoryFiles}, along with the function to read the
- * file on the given branch, returning `undefined` if it doesn’t exist.
+ * file on the given branch, returning `undefined` if it doesn’t exist, and whether to read the
+ * branch being worked on.
  * @returns {Promise<string | undefined>} File content, or `undefined` if the file doesn’t exist.
  */
 export const fetchRepositoryFileText = async ({
@@ -125,19 +138,28 @@ export const fetchRepositoryFileText = async ({
   checkAccess,
   isOpenAuthoringConfigured,
   fetchText,
+  working = false,
 }) => {
   const check = isOpenAuthoringConfigured() ? undefined : checkAccess;
-  // The branch of a change set hasn’t been reviewed, so a file governing the CMS, like the private
-  // configuration file, is read from the branch the set goes to
-  const configuredBranch = getKnownBaseBranch(repository);
+
+  // Neither the branch of a change set nor one chosen with the URL parameter has been reviewed, so
+  // a file governing the CMS, like the private configuration file, is read from the configured
+  // branch, or else the default one
+  const configuredBranch = working
+    ? getKnownBaseBranch(repository)
+    : getGoverningBranch(repository);
+
+  // With another branch chosen, the default one is only looked up, as the CMS keeps working on the
+  // chosen one
+  const lookUp =
+    !working && branchSelection.current.overridden ? lookUpDefaultBranch : lookUpBaseBranch;
+
   const branchConfigured = !!configuredBranch;
   /** @type {string | undefined} */
   let text;
 
   try {
-    text = await fetchText(
-      configuredBranch || (await lookUpBaseBranch(repository, fetchDefaultBranchName)),
-    );
+    text = await fetchText(configuredBranch || (await lookUp(repository, fetchDefaultBranchName)));
   } catch (ex) {
     await check?.();
 

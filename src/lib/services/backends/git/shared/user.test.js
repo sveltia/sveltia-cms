@@ -4,6 +4,9 @@ import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { fetchUserProfile } from '$lib/services/backends/git/shared/user';
 
 vi.mock('$lib/services/backends/git/shared/api');
+vi.mock('$lib/services/backends/git/shared/api-origin', () => ({
+  getAPIOrigin: vi.fn(() => 'https://git.example.com'),
+}));
 
 const mockUserState = vi.hoisted(() => ({ account: /** @type {any} */ (undefined) }));
 
@@ -38,6 +41,7 @@ describe('fetchUserProfile', () => {
     });
     expect(result).toEqual({
       backendName: 'gitea',
+      apiOrigin: 'https://git.example.com',
       id: 7,
       name: 'Jane Doe',
       login: 'jane',
@@ -65,6 +69,7 @@ describe('fetchUserProfile', () => {
 
     expect(result).toEqual({
       backendName: 'github',
+      apiOrigin: 'https://git.example.com',
       id: undefined,
       name: undefined,
       login: undefined,

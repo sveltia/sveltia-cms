@@ -43,6 +43,7 @@ import WorkflowPage from './workflow-page.svelte';
 
 vi.mock('$lib/services/contents/draft/backup/storage', () => ({
   backupRevision: { current: 0 },
+  backupStoreId: { current: 'test' },
   deleteBackup: vi.fn(),
   getBackups: vi.fn(async () => []),
 }));

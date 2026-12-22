@@ -18,13 +18,13 @@ jobs:
       id-token: write # npm trusted publishing
     steps:
       - name: Checkout the branch
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install pnpm and Node.js
-        uses: pnpm/setup@v3.2.0
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
-          version: latest
+          version: 12.21.0
           runtime: node@26
           cache: true
       - name: Build & publish the app
@@ -37,7 +37,7 @@ jobs:
     permissions: {}
     steps:
       - name: Notify Discord of Release
-        uses: sarisia/actions-status-discord@v1.16.1
+        uses: sarisia/actions-status-discord@74e2ad0c4e57ca8b9ba6aee75d5a7841497bbb87 # v1.16.1
         with:
           webhook: ${{ secrets.DISCORD_WEBHOOK_URL }}
           title: ${{ github.event.release.name || github.event.release.tag_name }}

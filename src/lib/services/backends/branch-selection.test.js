@@ -10,6 +10,7 @@ import {
   getBranchURL,
   getChangeSetURL,
   getConfiguredBranch,
+  getGoverningBranch,
   getKnownBaseBranch,
   getRequestedBranch,
   getRequestedChangeSetId,
@@ -237,7 +238,11 @@ describe('backends/branch-selection', () => {
       setSearch('?branch=staging');
 
       expect(selectBranch('main')).toBe('staging');
-      expect(branchSelection.current).toEqual({ branch: 'staging', overridden: true });
+      expect(branchSelection.current).toEqual({
+        branch: 'staging',
+        overridden: true,
+        configured: 'main',
+      });
       expect(isBranchOverridden()).toBe(true);
     });
 
@@ -285,6 +290,41 @@ describe('backends/branch-selection', () => {
 
       expect(selectBranch('main')).toBe('main');
       expect(branchSelection.current).toEqual({ branch: 'main', overridden: false });
+    });
+  });
+
+  describe('getGoverningBranch()', () => {
+    afterEach(() => {
+      changeSet.current = undefined;
+    });
+
+    it('should use the branch worked on or the base branch of a change set', () => {
+      expect(getGoverningBranch({ branch: 'main' })).toBe('main');
+      expect(getGoverningBranch({})).toBeUndefined();
+
+      changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
+
+      expect(getGoverningBranch({ branch: 'cms/=changes/a', baseBranch: 'main' })).toBe('main');
+    });
+
+    it('should never use a branch the URL asks for', () => {
+      setBackend({ other_branches: true });
+      setSearch('?branch=evil');
+      selectBranch('main');
+
+      expect(getGoverningBranch({ branch: 'evil' })).toBe('main');
+
+      changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
+
+      expect(getGoverningBranch({ branch: 'cms/=changes/a', baseBranch: 'evil' })).toBe('main');
+    });
+
+    it('should leave the default branch to be looked up with a branch from the URL', () => {
+      setBackend({ other_branches: true });
+      setSearch('?branch=evil');
+      selectBranch(undefined);
+
+      expect(getGoverningBranch({ branch: 'evil' })).toBeUndefined();
     });
   });
 

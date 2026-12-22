@@ -1,4 +1,4 @@
-import { loadModule } from '$lib/services/app/dependencies';
+import { loadChunk } from '$lib/services/app/dependencies';
 import { RASTER_IMAGE_CONVERSION_FORMATS } from '$lib/services/utils/media/image';
 
 /**
@@ -94,7 +94,7 @@ export const exportCanvasAsBlob = async (
 
     try {
       /** @type {import('@jsquash/webp').encode} */
-      const encode = (await loadModule(`@jsquash/${format}`, 'encode.js?module')).default;
+      const encode = (await loadChunk(format)).default;
       const buffer = await encode(imageData, lossless ? LOSSLESS_OPTIONS : { quality });
 
       return new Blob([buffer], { type });

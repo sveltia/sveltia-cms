@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
@@ -15,14 +15,24 @@ import CloudinaryPanel from './cloudinary-panel.svelte';
 
 vi.mock('$lib/services/utils/window', () => ({ openNewTab: vi.fn() }));
 
+/** @type {HTMLIFrameElement} */
+let widgetFrame;
+/** @type {HTMLIFrameElement} */
+let loginFrame;
+
 /**
  * Deliver a message as if it came from the Cloudinary console.
  * @param {any} data Message data.
- * @param {string} [origin] Origin.
+ * @param {object} [options] Options.
+ * @param {string} [options.origin] Origin.
+ * @param {Window | null} [options.source] Sender. The widget’s iframe by default.
  * @returns {void}
  */
-const receiveMessage = (data, origin = FRAME_ORIGIN) => {
-  window.dispatchEvent(new MessageEvent('message', { data, origin }));
+const receiveMessage = (
+  data,
+  { origin = FRAME_ORIGIN, source = widgetFrame.contentWindow } = {},
+) => {
+  window.dispatchEvent(new MessageEvent('message', { data, origin, source }));
 };
 
 describe('CloudinaryPanel', () => {
@@ -41,9 +51,21 @@ describe('CloudinaryPanel', () => {
     consoleLoaded.current = false;
     dialogOpen.current = false;
     vi.spyOn(console, 'debug').mockImplementation(() => {});
+    widgetFrame = document.createElement('iframe');
+    widgetFrame.id = 'cloudinary-iframe';
+    loginFrame = document.createElement('iframe');
+    document.body.append(widgetFrame, loginFrame);
+  });
+
+  afterEach(() => {
+    widgetFrame.remove();
+    loginFrame.remove();
   });
 
   test('asks to sign in first, then opens the library', async () => {
+    // Stand in for the login tab
+    vi.mocked(openNewTab).mockReturnValue(loginFrame.contentWindow);
+
     await render(CloudinaryPanel, { onSelect: vi.fn() });
 
     await expect
@@ -56,7 +78,9 @@ describe('CloudinaryPanel', () => {
     );
 
     // The console reports the sign-in
-    receiveMessage(JSON.stringify({ type: 'login', consoleDomain: 'console.cloudinary.com' }));
+    receiveMessage(JSON.stringify({ type: 'login', consoleDomain: 'console.cloudinary.com' }), {
+      source: loginFrame.contentWindow,
+    });
     expect(activated.current).toBe(true);
     expect(dialogOpen.current).toBe(true);
 
@@ -101,71 +125,72 @@ describe('CloudinaryPanel', () => {
   test('ignores messages from elsewhere or in an unknown format', async () => {
     await render(CloudinaryPanel, { onSelect: vi.fn() });
 
-    receiveMessage(JSON.stringify({ type: 'login', consoleDomain: 'x' }), 'https://evil.example');
+    receiveMessage(JSON.stringify({ type: 'login', consoleDomain: 'x' }), {
+      origin: 'https://evil.example',
+    });
     receiveMessage('not json');
     receiveMessage(42);
     expect(activated.current).toBe(false);
+
+    dialogOpen.current = true;
+    receiveMessage({ type: 'ML_WIDGET_HIDE' }, { source: loginFrame.contentWindow });
+    expect(dialogOpen.current).toBe(true);
+  });
+
+  test('stays open if no asset can be inserted', async () => {
+    const onSelect = vi.fn();
+
+    await render(CloudinaryPanel, { onSelect });
+    dialogOpen.current = true;
+
+    receiveMessage({ type: 'ML_WIDGET_INSERT_DATA', data: { assets: 'a' } });
+    receiveMessage({ type: 'ML_WIDGET_INSERT_DATA' });
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(dialogOpen.current).toBe(true);
   });
 
   test('configures the widget once the console is loaded', async () => {
-    const iframe = document.createElement('iframe');
+    widgetFrame.dataset.mlId = 'ml-1';
 
-    iframe.id = 'cloudinary-iframe';
-    iframe.dataset.mlId = 'ml-1';
-    document.body.appendChild(iframe);
+    const postMessage = vi.spyOn(/** @type {Window} */ (widgetFrame.contentWindow), 'postMessage');
 
-    const postMessage = vi.spyOn(/** @type {Window} */ (iframe.contentWindow), 'postMessage');
+    // The iframe component has received the `consoleLoaded` message before the panel is shown
+    consoleLoaded.current = true;
 
-    try {
-      // The iframe component has received the `consoleLoaded` message before the panel is shown
-      consoleLoaded.current = true;
+    await render(CloudinaryPanel, {
+      onSelect: vi.fn(),
+      kind: 'image',
+      multiple: true,
+      fieldConfig: /** @type {any} */ ({ name: 'image', widget: 'image', max: 3 }),
+    });
 
-      await render(CloudinaryPanel, {
-        onSelect: vi.fn(),
-        kind: 'image',
-        multiple: true,
-        fieldConfig: /** @type {any} */ ({ name: 'image', widget: 'image', max: 3 }),
-      });
-
-      await vi.waitFor(() => expect(postMessage).toHaveBeenCalled());
-      expect(JSON.parse(postMessage.mock.calls[0][0])).toEqual({
-        type: 'ML_WIDGET_SHOW',
-        data: {
-          mlId: 'ml-1',
-          config: {
-            folder: { path: 'photos', resource_type: 'image' },
-            multiple: true,
-            max_files: 3,
-          },
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalled());
+    expect(JSON.parse(postMessage.mock.calls[0][0])).toEqual({
+      type: 'ML_WIDGET_SHOW',
+      data: {
+        mlId: 'ml-1',
+        config: {
+          folder: { path: 'photos', resource_type: 'image' },
+          multiple: true,
+          max_files: 3,
         },
-      });
-      expect(postMessage.mock.calls[0][1]).toBe(FRAME_ORIGIN);
-    } finally {
-      iframe.remove();
-    }
+      },
+    });
+    expect(postMessage.mock.calls[0][1]).toBe(FRAME_ORIGIN);
   });
 
   test('waits for the console to load before configuring the widget', async () => {
-    const iframe = document.createElement('iframe');
+    const postMessage = vi.spyOn(/** @type {Window} */ (widgetFrame.contentWindow), 'postMessage');
 
-    iframe.id = 'cloudinary-iframe';
-    document.body.appendChild(iframe);
+    await render(CloudinaryPanel, { onSelect: vi.fn() });
+    expect(postMessage).not.toHaveBeenCalled();
 
-    const postMessage = vi.spyOn(/** @type {Window} */ (iframe.contentWindow), 'postMessage');
-
-    try {
-      await render(CloudinaryPanel, { onSelect: vi.fn() });
-      expect(postMessage).not.toHaveBeenCalled();
-
-      consoleLoaded.current = true;
-      await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce());
-      // An `undefined` resource type is left out of the message
-      expect(JSON.parse(postMessage.mock.calls[0][0]).data.config.folder).toEqual({
-        path: 'photos',
-      });
-    } finally {
-      iframe.remove();
-    }
+    consoleLoaded.current = true;
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce());
+    // An `undefined` resource type is left out of the message
+    expect(JSON.parse(postMessage.mock.calls[0][0]).data.config.folder).toEqual({
+      path: 'photos',
+    });
   });
 
   test('can be hidden', async () => {

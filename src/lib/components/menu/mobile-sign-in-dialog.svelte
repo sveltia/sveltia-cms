@@ -5,7 +5,7 @@
   import { loadChunk } from '$lib/services/app/dependencies';
   import { showMobileSignInDialog } from '$lib/services/app/onboarding';
   import { user } from '$lib/services/user/account.svelte';
-  import { encodeMagicLinkData } from '$lib/services/user/magic-link';
+  import { encodeMagicLinkData, pickMagicLinkPrefs } from '$lib/services/user/magic-link';
   import { prefs } from '$lib/services/user/prefs.svelte';
   import { watchAsync } from '$lib/services/utils/state.svelte';
 
@@ -22,7 +22,12 @@
       const target = canvas;
       const { origin, pathname } = window.location;
       const snapshot = $state.snapshot(prefs);
-      const encodedData = encodeMagicLinkData({ token: user.account?.token, prefs: snapshot });
+
+      const encodedData = encodeMagicLinkData({
+        token: user.account?.token,
+        prefs: pickMagicLinkPrefs(snapshot),
+      });
+
       const url = `${origin}${pathname}#/signin/${encodedData}`;
 
       if (prefs.devModeEnabled) {

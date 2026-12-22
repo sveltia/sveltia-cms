@@ -323,7 +323,7 @@ describe('planResave()', () => {
     backend.current = /** @type {any} */ ({ isGit: true, fetchFileText });
 
     expect((await planResave()).fileCount).toBe(0);
-    expect(fetchFileText).toHaveBeenCalledWith('a.md');
+    expect(fetchFileText).toHaveBeenCalledWith('a.md', { working: true });
   });
 
   test('reads the files of a local repository rather than the cache', async () => {

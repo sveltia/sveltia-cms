@@ -21,6 +21,11 @@ vi.mock('$lib/services/contents/draft/asset-metadata', () => ({
   ),
 }));
 vi.mock('@sveltia/utils/storage');
+vi.mock('$lib/services/user/account.svelte', () => ({
+  user: { account: { backendName: 'local' } },
+}));
+// Covered on its own
+vi.mock('$lib/services/user/adopt-legacy', () => ({ adoptLegacyRecords: vi.fn(async () => {}) }));
 // Sveltia CMS Additions is loaded, with its real entry locks
 vi.mock('$lib/services/app/additions', () => ({ getAdditions: vi.fn() }));
 vi.mock('@sveltia/utils/file', () => ({

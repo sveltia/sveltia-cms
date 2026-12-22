@@ -261,13 +261,33 @@ const validateIframe = (iframe) => {
 };
 
 /**
+ * Make every link open in a new tab without access to the CMS window. The preview is rendered in
+ * the app’s own document, so a link written by another user would otherwise replace the CMS, losing
+ * unsaved work and possibly showing a look-alike sign-in page. This is done after DOMPurify, which
+ * drops any `target` in the content, so an author can’t pick another one.
+ * @param {HTMLElement} body Sanitized content.
+ */
+const openLinksSafely = (body) => {
+  // An SVG link can have an `xlink:href` attribute instead of `href`
+  body.querySelectorAll('a, area').forEach((link) => {
+    if (link.hasAttribute('href') || link.hasAttribute('xlink:href')) {
+      link.setAttribute('target', '_blank');
+      link.setAttribute('rel', 'noopener noreferrer');
+    }
+  });
+};
+
+/**
  * Sanitize HTML with DOMPurify and enforce iframe security policies. This wrapper function handles
  * post-processing of iframes to ensure they are secure.
  * @param {string} html The HTML string to sanitize.
  * @param {object} [options] Additional DOMPurify options.
+ * @param {object} [settings] Other settings.
+ * @param {boolean} [settings.openLinksInNewTab] Whether to apply {@link openLinksSafely}. Only turn
+ * it off for output that’s saved as content rather than just displayed.
  * @returns {string} The sanitized HTML string with secure iframes.
  */
-export const sanitizeRichTextHTML = (html, options = {}) => {
+export const sanitizeRichTextHTML = (html, options = {}, { openLinksInNewTab = true } = {}) => {
   // First pass: sanitize with DOMPurify, returning a DOM element
   const body = /** @type {HTMLBodyElement} */ (
     sanitize(html, { ...SANITIZE_OPTIONS, ...options, RETURN_DOM: true })
@@ -289,6 +309,11 @@ export const sanitizeRichTextHTML = (html, options = {}) => {
   body.querySelectorAll('[style]').forEach((element) => {
     filterInlineStyle(/** @type {HTMLElement} */ (element));
   });
+
+  // Fifth pass: keep links from navigating away from the CMS
+  if (openLinksInNewTab) {
+    openLinksSafely(body);
+  }
 
   // Return the body’s HTML
   return body.innerHTML;

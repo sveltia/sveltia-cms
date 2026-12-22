@@ -855,6 +855,35 @@ describe('integrations/media-libraries/cloud/uploadcare-api', () => {
       expect(results[1].id).toBe('file2');
     });
 
+    it.each(['https://example.com/files/?page=2', '/files/?page=2'])(
+      'should not send the secret key to %s, keeping the results so far',
+      async (next) => {
+        vi.mocked(fetch).mockResolvedValue(
+          /** @type {any} */ ({
+            ok: true,
+            json: vi.fn().mockResolvedValue({
+              results: [
+                {
+                  uuid: 'file1',
+                  original_filename: 'image1.jpg',
+                  original_file_url: 'https://ucarecdn.com/file1/image1.jpg',
+                  size: 100,
+                  mime_type: 'image/jpeg',
+                  datetime_uploaded: '2025-01-01T00:00:00.000Z',
+                },
+              ],
+              next,
+            }),
+          }),
+        );
+
+        const results = await list({ apiKey: mockSecretKey });
+
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(results).toHaveLength(1);
+      },
+    );
+
     it('should break loop when nextUrl is null (no more pages)', async () => {
       const mockResponse = {
         results: [

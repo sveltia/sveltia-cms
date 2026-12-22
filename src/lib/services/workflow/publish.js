@@ -11,7 +11,8 @@ import { trackDeployingEntry } from '$lib/services/workflow/deploy';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { updateWorkflowStatus } from '$lib/services/workflow/status';
 import { settlePublishedEntry } from '$lib/services/workflow/unpublished-store';
-import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/verify';
+import { checkReviewedHead } from '$lib/services/workflow/verify';
+import { verifyShownEntry } from '$lib/services/workflow/verify-entry';
 
 /**
  * @import {
@@ -84,14 +85,8 @@ const verifyWorkflowEntry = async (workflow, entry) => {
     throw new Error('A pull request from a fork cannot be published from the CMS.');
   }
 
-  // The board shows the entry, but the merge takes the whole pull request as its branch stands. So
-  // the pull request is read afresh and checked against what has been shown before anything else
-  // happens; the merge is then pinned to the commit that was checked
-  const mergeState = await workflow.fetchMergeState(pullRequest);
-
-  await verifyMergeState(entry, mergeState, workflow.fetchUnchangedPaths);
-
-  return mergeState;
+  // Before anything else happens; the merge is then pinned to the commit that was checked
+  return verifyShownEntry(workflow, entry);
 };
 
 /**

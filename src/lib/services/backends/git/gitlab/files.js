@@ -476,13 +476,17 @@ const fetchRawText = (path, ref, projectId = getProjectId()) =>
  * Read the text of a single file on the configured branch, before the other files are fetched.
  * See {@link fetchRepositoryFileText} for details.
  * @param {string} path File path, relative to the repository root.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.working] Whether to read the branch being worked on rather than the
+ * configured one, for a file that doesn’t govern the CMS.
  * @returns {Promise<string | undefined>} File content, or `undefined` if the file doesn’t exist.
  * @throws {Error} When the user can’t read the repository, or the file can’t be read.
  * @see https://docs.gitlab.com/api/repository_files/#get-raw-file-from-repository
  */
-export const fetchFileText = async (path) =>
+export const fetchFileText = async (path, { working = false } = {}) =>
   fetchRepositoryFileText({
     ...getRepositoryArgs(),
+    working,
     /**
      * Read the file on the given branch.
      * @param {string} ref Branch name.

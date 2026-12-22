@@ -6,7 +6,7 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Button, Option, PasswordInput, Select, Switch, TextInput } from '@sveltia/ui';
+  import { Alert, Button, Option, PasswordInput, Select, Switch, TextInput } from '@sveltia/ui';
 
   import DoneStatus from '$lib/components/additions/admin/done-status.svelte';
   import {
@@ -17,7 +17,11 @@
     isSenderChanged,
   } from '$lib/services/additions/email-form';
   import { EMAIL_SIGN_IN_METHOD } from '$lib/services/additions/email-link';
-  import { saveSignInSettings, sendTestEmail } from '$lib/services/additions/site-settings';
+  import {
+    saveSignInSettings,
+    saveSignUpPaused,
+    sendTestEmail,
+  } from '$lib/services/additions/site-settings';
   import { SIGN_UP_ROLES } from '$lib/services/additions/user-form';
   import { additionsUsers } from '$lib/services/additions/users.svelte';
   import {
@@ -62,6 +66,7 @@
   // Edited here, then saved together
   let enabled = $state(!!additionsUsers.signInMethods[provider]);
   let rules = $state(getRules());
+  let signUpsAllowed = $state(!additionsUsers.signUpPaused);
   let emailEnabled = $state(!!additionsUsers.signInMethods[EMAIL_SIGN_IN_METHOD]);
   let senderAddress = $state(additionsUsers.email?.sender?.address ?? '');
   let senderName = $state(additionsUsers.email?.sender?.name ?? '');
@@ -247,6 +252,32 @@
       { values: { service } },
     )}
   </p>
+  <!-- An older release of the service can’t pause sign-ups -->
+  {#if additionsUsers.signUpPaused !== undefined}
+    {#if additionsUsers.signUpPaused}
+      <Alert status="warning">
+        {_('additions.users.sign_in.rules_paused_notice', { values: { service } })}
+      </Alert>
+      <Button
+        variant="secondary"
+        label={_('additions.users.sign_in.resume_rules')}
+        disabled={runner.busy}
+        onclick={() =>
+          runner.run(
+            async () => {
+              await saveSignUpPaused(false);
+              signUpsAllowed = true;
+            },
+            { doneMessageKey: 'additions.users.sign_in.rules_resumed' },
+          )}
+      />
+    {/if}
+    <Switch
+      bind:checked={signUpsAllowed}
+      label={_('additions.users.sign_in.rules_enabled')}
+      onChange={runner.clearDone}
+    />
+  {/if}
   {#each rules as rule, index (index)}
     {const org = $derived(rule.org.trim())}
     {const limit = $derived(limitedGroups.get(org.toLowerCase()))}
@@ -322,6 +353,7 @@
                 emailOnlyPage,
                 emailProvider,
                 emailApiKey,
+                signUpsAllowed,
               },
               additionsUsers,
               { provider, cmsPage: getCmsPageURL() },
@@ -330,6 +362,7 @@
           emailApiKey = '';
           emailProvider = additionsUsers.email?.provider ?? 'platform';
           rules = getRules();
+          signUpsAllowed = !additionsUsers.signUpPaused;
           // As the service saved them, e.g. without the spaces around the name
           senderAddress = additionsUsers.email?.sender?.address ?? '';
           senderName = additionsUsers.email?.sender?.name ?? '';

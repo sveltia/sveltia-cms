@@ -108,6 +108,9 @@ const post = async ({ endpoint, headers, body, apiLabel, signal }) => {
     headers,
     body: JSON.stringify(body),
     signal,
+    // On a cross-origin redirect, the browser drops `Authorization` but not the other API key
+    // headers, such as `x-api-key`, so don’t follow redirects at all
+    redirect: 'error',
   });
 
   if (!response.ok) {

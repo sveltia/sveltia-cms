@@ -12,6 +12,8 @@ export const BRANCH_PARAM = 'branch';
  * branch of the repository, which is detected after signing in.
  * @property {boolean} overridden Whether it’s a branch other than the configured `branch`, chosen
  * with the URL parameter.
+ * @property {string} [configured] Configured `branch` while another one is chosen with the URL
+ * parameter. `undefined` if none is configured.
  * @property {string} [rejected] Branch the URL asked for when the `other_branches` option doesn’t
  * allow it, so the configured branch was used instead.
  */
@@ -247,6 +249,21 @@ export const getKnownBaseBranch = ({ branch, baseBranch }) =>
   changeSet.current ? baseBranch : branch;
 
 /**
+ * Get the branch that files governing the CMS, like the private configuration file, are read from.
+ * Their content has to be reviewed, so it’s never the branch of a change set, nor one chosen with
+ * the URL parameter: anyone who can push to such a branch could otherwise change how the CMS
+ * behaves for whoever opens a link to it.
+ * @param {{ branch?: string, baseBranch?: string }} repository Repository info.
+ * @returns {string | undefined} Configured branch, or else the default one if it has been looked up
+ * as the branch being worked on or the base branch. `undefined` if it has to be looked up.
+ */
+export const getGoverningBranch = (repository) => {
+  const { overridden, configured } = branchSelection.current;
+
+  return overridden ? configured : getKnownBaseBranch(repository);
+};
+
+/**
  * Decide which branch the CMS works on: the one the `branch` URL parameter asks for if the
  * `other_branches` option allows it, or else the configured `branch`. The result is recorded in
  * {@link branchSelection}.
@@ -263,7 +280,7 @@ export const selectBranch = (configured) => {
   }
 
   if (isBranchAllowed(requested)) {
-    branchSelection.current = { branch: requested, overridden: true };
+    branchSelection.current = { branch: requested, overridden: true, configured };
 
     return requested;
   }

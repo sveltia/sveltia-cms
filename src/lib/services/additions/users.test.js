@@ -93,6 +93,7 @@ describe('loadUsers', () => {
       commitAuthor: 'bot',
       signInMethods: { github: false },
       signUpRules: [],
+      signUpPaused: undefined,
       email: { available: true, sender: { address: 'cms@example.com', name: '' } },
       cmsPages: ['https://cms.example/admin/'],
       limitedRuleGroups: { acme: 'public' },
@@ -125,6 +126,16 @@ describe('loadSiteSettings', () => {
   });
 });
 
+describe('loadSiteSettings with sign-ups paused', () => {
+  test('keeps whether they are', async () => {
+    vi.mocked(fetchAdditions).mockResolvedValueOnce({ sign_up_paused: true });
+
+    await loadSiteSettings();
+
+    expect(additionsUsers.signUpPaused).toBe(true);
+  });
+});
+
 describe('loadUsers with an older service', () => {
   test('falls back to the defaults of the settings it lacks', async () => {
     vi.mocked(fetchAdditions).mockImplementation(async (path) =>
@@ -138,6 +149,7 @@ describe('loadUsers with an older service', () => {
       commitAuthor: 'user',
       signInMethods: { github: false },
       signUpRules: [],
+      signUpPaused: undefined,
       email: undefined,
       cmsPages: [],
       limitedRuleGroups: {},

@@ -226,6 +226,24 @@ describe('Token refresh across tabs', () => {
     expect(tab.user.account?.token).toBe('access-2');
   });
 
+  it('should not take the tokens of the same account ID on another host', async () => {
+    const account = { ...ALICE, apiOrigin: 'https://gitlab.com' };
+    const tab = await openTab(account);
+
+    // Another CMS install on this origin has signed in to another instance
+    storage.set(
+      USER_STORAGE_KEY,
+      JSON.stringify({
+        ...account,
+        apiOrigin: 'https://gitlab.example.com',
+        token: 'other',
+        refreshToken: 'other',
+      }),
+    );
+    await expect(tab.api.fetchAPI('/user')).resolves.toEqual({ ok: true });
+    expect(tab.user.account).toEqual({ ...account, token: 'access-1', refreshToken: 'refresh-1' });
+  });
+
   it('should not take the stored tokens for a request sent with the ones being signed in with', async () => {
     const tab = await openTab(ALICE);
 

@@ -63,7 +63,40 @@ describe('EntryStatusMenu', () => {
 
     await page.getByRole('menuitemradio', { name: 'In Review' }).click();
     await vi.waitFor(() =>
-      expect(updateWorkflowStatus).toHaveBeenCalledWith(entry, 'pending_review'),
+      expect(updateWorkflowStatus).toHaveBeenCalledWith(entry, 'pending_review', {
+        reviewedHeadSHA: undefined,
+      }),
+    );
+  });
+
+  test('passes the head commit of the version open in the editor as the reviewed one', async () => {
+    /**
+     * Get the entry with the given head commit on its pull request.
+     * @param {string} headSHA Head commit.
+     * @returns {any} Entry.
+     */
+    const withHead = (headSHA) => ({
+      ...entry,
+      workflow: { ...entry.workflow, pullRequest: { ...entry.workflow.pullRequest, headSHA } },
+    });
+
+    // A commit has been pushed since the editor was opened
+    const storeEntry = withHead('new');
+
+    vi.mocked(updateWorkflowStatus).mockResolvedValue(storeEntry);
+
+    await renderWithDraft(EntryStatusMenu, {
+      draft: createMockDraft({ draft: { isNew: false, originalEntry: withHead('old') } }),
+      props: { entry: storeEntry },
+    });
+
+    await page.getByRole('button').click();
+    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+
+    await vi.waitFor(() =>
+      expect(updateWorkflowStatus).toHaveBeenCalledWith(storeEntry, 'pending_publish', {
+        reviewedHeadSHA: 'old',
+      }),
     );
   });
 
@@ -122,7 +155,9 @@ describe('EntryStatusMenu', () => {
       await dialog.getByRole('button', { name: 'Move and Unschedule' }).click();
 
       await vi.waitFor(() =>
-        expect(updateWorkflowStatus).toHaveBeenCalledWith(readyEntry, 'pending_review'),
+        expect(updateWorkflowStatus).toHaveBeenCalledWith(readyEntry, 'pending_review', {
+          reviewedHeadSHA: undefined,
+        }),
       );
     } finally {
       vi.mocked(isUnscheduledByMove).mockReturnValue(false);

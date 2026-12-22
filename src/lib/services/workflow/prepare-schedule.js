@@ -5,7 +5,7 @@ import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { updateWorkflowStatus } from '$lib/services/workflow/status';
 import { canPublish } from '$lib/services/workflow/validate';
-import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/verify';
+import { verifyReviewedEntry } from '$lib/services/workflow/verify-entry';
 
 /**
  * @import { Entry, EntryDraft, UnpublishedEntry, WorkflowPullRequest } from '$lib/types/private';
@@ -46,17 +46,10 @@ export const prepareScheduledPublish = async (entry, reviewed, { draft } = {}) =
   }
 
   try {
-    checkReviewedHead(
+    await verifyReviewedEntry(
+      getWorkflowService(),
       entry,
       /** @type {UnpublishedEntry | undefined} */ (reviewed)?.workflow?.pullRequest.headSHA,
-    );
-
-    const workflow = getWorkflowService();
-
-    await verifyMergeState(
-      entry,
-      await workflow.fetchMergeState(pullRequest),
-      workflow.fetchUnchangedPaths,
     );
   } catch (/** @type {any} */ ex) {
     // Said in the terms of a refused publish, which the scheduling form shows as is

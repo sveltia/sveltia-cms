@@ -32,6 +32,9 @@ describe('CloudServiceAuth', () => {
 
     const input = page.getByRole('textbox', { name: '\u2068Unsplash\u2069 API Key' });
 
+    // The key is masked, as this prompt also takes secrets like S3 secret keys
+    expect(input.element().closest('.secret-input')).not.toBeNull();
+
     await input.fill('12345');
     expect(onAuth).not.toHaveBeenCalled();
 
