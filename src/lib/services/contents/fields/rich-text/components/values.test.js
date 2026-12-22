@@ -235,6 +235,7 @@ describe('contents/fields/rich-text/components/values', () => {
            * Never settle.
            * @returns {void}
            */
+          // oxlint-disable-next-line unicorn/no-thenable -- a thenable is what the test is about
           then: () => undefined,
         })),
       ).toBeUndefined();
