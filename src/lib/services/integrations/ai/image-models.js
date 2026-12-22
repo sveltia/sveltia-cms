@@ -1,3 +1,4 @@
+import { MODEL_PREF_KEYS } from '$lib/services/integrations/ai/model-pref-keys';
 import { createModelPreference } from '$lib/services/integrations/ai/model-preference';
 
 /**
@@ -6,6 +7,5 @@ import { createModelPreference } from '$lib/services/integrations/ai/model-prefe
 export const imageModelPreference = createModelPreference({
   // eslint-disable-next-line jsdoc/require-jsdoc
   getModels: ({ imageModels = [] }) => imageModels,
-  serviceKey: 'defaultImageService',
-  modelKey: 'defaultImageModel',
+  ...MODEL_PREF_KEYS.image,
 });

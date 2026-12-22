@@ -482,6 +482,53 @@ export const findUnexpectedChanges = async (entry, files) => {
 export const createRefusal = (refusal) => new Error(PUBLISH_REFUSED, { cause: refusal });
 
 /**
+ * Make sure the given pull request can be merged as the CMS has shown it, as far as the pull
+ * request itself goes: it goes to the configured branch from a branch of the configured repository,
+ * with all its files listed, and its branch points at the commit the CMS has seen.
+ * @param {{ headSHA?: string }} pullRequest Pull request.
+ * @param {WorkflowMergeState} state Pull request state read right before the merge.
+ * @throws {Error} A {@link PUBLISH_REFUSED} error when the pull request can’t be merged.
+ */
+export const assertMergeable = ({ headSHA }, state) => {
+  if (!state.onConfiguredBranches || !state.complete) {
+    throw createRefusal({ reason: 'other_changes', paths: [] });
+  }
+
+  if (!headSHA || state.headSHA !== headSHA) {
+    throw createRefusal({ reason: 'entry_changed', paths: [] });
+  }
+};
+
+/**
+ * Make sure every file the given pull request changes is one the CMS has listed, isn’t refused by
+ * the given rule, and, unless it’s removed, is one the CMS could have uploaded: see
+ * {@link isAssetUpload}.
+ * @param {{ files: WorkflowFile[] }} pullRequest Pull request.
+ * @param {WorkflowMergeState} state Pull request state read right before the merge.
+ * @param {(file: WorkflowChangedFile) => boolean} isRefused Whether the caller refuses the file.
+ * @throws {Error} A {@link PUBLISH_REFUSED} error listing the files refused.
+ */
+export const assertListedFiles = ({ files }, state, isRefused) => {
+  const shown = new Set(files.map(({ path }) => path));
+
+  const paths = state.files
+    .filter((file) => {
+      const { path, status, mode } = file;
+
+      return (
+        !shown.has(path) ||
+        isRefused(file) ||
+        (status !== 'removed' && !isAssetUpload({ path, change: status, mode }))
+      );
+    })
+    .map(({ path }) => path);
+
+  if (paths.length) {
+    throw createRefusal({ reason: 'other_changes', paths });
+  }
+};
+
+/**
  * Get the reason to give for refusing to publish the given entry because of the given files. If
  * they are all SVG images the pull request adds or changes, which the entry displays, along with
  * their metadata files, allowing SVG images in the fields using them would let the entry through.
@@ -543,13 +590,7 @@ const getRefusalReason = async (entry, files, paths) => {
 export const verifyMergeState = async (entry, state, fetchUnchangedPaths) => {
   const { headSHA } = entry.workflow.pullRequest;
 
-  if (!state.onConfiguredBranches || !state.complete) {
-    throw createRefusal({ reason: 'other_changes', paths: [] });
-  }
-
-  if (!headSHA || state.headSHA !== headSHA) {
-    throw createRefusal({ reason: 'entry_changed', paths: [] });
-  }
+  assertMergeable(entry.workflow.pullRequest, state);
 
   const unexpected = await findUnexpectedChanges(entry, state.files);
 

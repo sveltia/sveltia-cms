@@ -1003,6 +1003,30 @@ describe('WorkflowPage', () => {
 
       await vi.waitFor(() => expect(publishAssetRequest).toHaveBeenCalled());
     });
+
+    test('says why a publish of the files was refused, in terms of files', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(publishAssetRequest).mockRejectedValueOnce(
+        new Error('publish_refused', { cause: { reason: 'other_changes', paths: ['src/app.js'] } }),
+      );
+      openRequest('pending_publish');
+      await render(WorkflowPage);
+
+      await page
+        .getByRole('list', { name: 'Ready' })
+        .getByRole('button', { name: 'Publish' })
+        .click();
+      await page
+        .getByRole('alertdialog', { name: 'Publish Changes' })
+        .getByRole('button', { name: 'Publish' })
+        .click();
+
+      await expect
+        .element(page.getByRole('alert'))
+        .toHaveTextContent(
+          'error Error These files can’t be published here, because they come with other changes the CMS can’t show you. Ask a developer to review them.',
+        );
+    });
   });
 
   describe('change sets', () => {

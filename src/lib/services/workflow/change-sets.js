@@ -25,6 +25,7 @@ import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import { shareInFlight } from '$lib/services/utils/cache';
 import { canMergePullRequest } from '$lib/services/workflow';
 import { getChangeSetBranchName, truncateSlugBytes } from '$lib/services/workflow/branch';
+import { upsertByBranch } from '$lib/services/workflow/branch-list';
 import {
   changeSetRequests,
   findChangeSetRequest,
@@ -41,7 +42,12 @@ import { WORKFLOW_STAGES } from '$lib/services/workflow/constants';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import { getWorkflowService, reviewPullRequest } from '$lib/services/workflow/save';
 import { getWorkflowStages, resolveStage } from '$lib/services/workflow/stages';
-import { classifyPath, createRefusal, isAssetUpload } from '$lib/services/workflow/verify';
+import {
+  assertListedFiles,
+  assertMergeable,
+  classifyPath,
+  createRefusal,
+} from '$lib/services/workflow/verify';
 
 /**
  * @import {
@@ -146,10 +152,11 @@ export const syncChangeSetRequest = async (commit, { previousHead } = {}) => {
           title: getChangeSetName(branch),
         });
 
-        changeSetRequests.current = [
-          ...changeSetRequests.current.filter((r) => r.branch !== branch),
+        changeSetRequests.current = upsertByBranch(
+          changeSetRequests.current,
           { ...request, headSHA: commit.sha },
-        ];
+          (r) => r.branch,
+        );
       }
     });
   } finally {
@@ -312,15 +319,8 @@ export const moveChangeSet = async (request, status) => {
  * @throws {Error} A `PUBLISH_REFUSED` error when the pull request can’t be merged.
  */
 export const verifyChangeSet = (request, state) => {
-  if (!state.onConfiguredBranches || !state.complete) {
-    throw createRefusal({ reason: 'other_changes', paths: [] });
-  }
+  assertMergeable(request, state);
 
-  if (!request.headSHA || state.headSHA !== request.headSHA) {
-    throw createRefusal({ reason: 'entry_changed', paths: [] });
-  }
-
-  const shown = new Set(request.files.map(({ path }) => path));
   // The private config file decides what counts as content once it’s on the base branch, so a set
   // can’t change it
   const privatePath = getPrivateConfigFile(getPublicRawConfig())?.path;
@@ -336,19 +336,12 @@ export const verifyChangeSet = (request, state) => {
     isInCmsFolder(path) ||
     path === privatePath;
 
-  const paths = state.files
-    .filter(
-      ({ path, status, previousPath, mode }) =>
-        !shown.has(path) ||
-        isOffLimits(path) ||
-        (previousPath !== undefined && isOffLimits(previousPath)) ||
-        (status !== 'removed' && !isAssetUpload({ path, change: status, mode })),
-    )
-    .map(({ path }) => path);
-
-  if (paths.length) {
-    throw createRefusal({ reason: 'other_changes', paths });
-  }
+  assertListedFiles(
+    request,
+    state,
+    ({ path, previousPath }) =>
+      isOffLimits(path) || (previousPath !== undefined && isOffLimits(previousPath)),
+  );
 };
 
 /**

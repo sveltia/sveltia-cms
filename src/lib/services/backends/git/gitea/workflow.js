@@ -435,7 +435,7 @@ export const fetchMergeState = async (pullRequest) => {
 };
 
 /**
- * Find which of the given files are the same at the given commit as on the configured branch, by
+ * Find which of the given files are the same at the given commit as on the base branch, by
  * comparing the Git object IDs of their blobs. A file missing from both counts as the same.
  * @param {object} args Arguments.
  * @param {string} args.headSHA Git object ID of the commit.
@@ -444,7 +444,7 @@ export const fetchMergeState = async (pullRequest) => {
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetContents
  */
 export const fetchUnchangedPaths = async ({ headSHA, paths }) => {
-  const { branch } = /** @type {{ branch: string }} */ (repository);
+  const branch = /** @type {string} */ (getBaseBranch(repository));
   /** @type {Set<string>} */
   const unchanged = new Set();
 

@@ -10,6 +10,7 @@
 
   import { formatMonthDay } from '$lib/services/utils/date';
   import { getRequestChanges } from '$lib/services/workflow/asset-branch';
+  import { getAssetChangeLabel } from '$lib/services/workflow/asset-dialogs';
   import {
     canManageAssetRequest,
     canPublishAssetRequest,
@@ -47,17 +48,9 @@
 
   // What the pull request changes: the files uploaded and deleted, and the metadata edited
   const names = $derived(
-    getRequestChanges(request).map(({ path, kind }) => {
-      const name = path.split('/').pop() ?? path;
-
-      if (kind === 'upload') {
-        return name;
-      }
-
-      return _(kind === 'delete' ? 'asset_request_file_deleted' : 'asset_request_file_metadata', {
-        values: { path: name },
-      });
-    }),
+    getRequestChanges(request).map(({ path, kind }) =>
+      getAssetChangeLabel(kind, path.split('/').pop() ?? path),
+    ),
   );
   // Full paths, as two files of the same name can be in different folders
   const paths = $derived(getRequestChanges(request).map(({ path }) => path));

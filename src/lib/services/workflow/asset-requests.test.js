@@ -73,12 +73,14 @@ vi.mock('$lib/services/workflow/asset-stages', () => ({
   canManageAssetRequest: vi.fn(() => true),
   canPublishAssetRequest: vi.fn(() => true),
 }));
-vi.mock('$lib/services/workflow/assets', () => ({
+vi.mock('$lib/services/workflow/assets', async (importOriginal) => ({
+  removeMergedAwayAssets: (await importOriginal()).removeMergedAwayAssets,
   mergeWorkflowAssets: vi.fn(),
   publishWorkflowAssets: vi.fn(),
   removeWorkflowAssets: vi.fn(),
 }));
-vi.mock('$lib/services/workflow/verify', () => ({
+vi.mock('$lib/services/workflow/verify', async (importOriginal) => ({
+  ...(await importOriginal()),
   createRefusal: vi.fn((cause) => new Error('publish_refused', { cause })),
   isAssetUpload: vi.fn(
     ({ path, mode }) => ['100644', '100755'].includes(mode) && !path.startsWith('admin/'),
@@ -340,6 +342,7 @@ describe('workflow/asset-requests', () => {
 
     test('takes a published deletion off the selection', async () => {
       assetRequests.current = [createRequest({ files: [{ path: 'static/b.png', deleted: true }] })];
+      allAssets.current = /** @type {any[]} */ ([{ path: 'static/b.png' }]);
       selectedAssets.current = /** @type {any[]} */ ([
         { path: 'static/b.png' },
         { path: 'static/c.png' },
@@ -368,6 +371,23 @@ describe('workflow/asset-requests', () => {
       await publishAssetRequest(assetRequests.current[0]);
 
       expect(focusedAsset.current).toEqual({ path: 'static/c.png' });
+    });
+
+    test('keeps another pull request’s asset when a deletion is published', async () => {
+      const other = { branch: 'cms/posts/other', replacedAsset: { path: 'static/b.png' } };
+
+      assetRequests.current = [createRequest({ files: [{ path: 'static/b.png', deleted: true }] })];
+      allAssets.current = /** @type {any[]} */ ([{ path: 'static/b.png', workflow: other }]);
+      workflow.fetchMergeState.mockResolvedValue(
+        createMergeState({ files: [{ path: 'static/b.png', status: 'removed' }] }),
+      );
+
+      await publishAssetRequest(assetRequests.current[0]);
+
+      // The published version is gone, so there’s nothing to restore anymore
+      expect(allAssets.current).toStrictEqual([
+        { path: 'static/b.png', workflow: { branch: 'cms/posts/other' } },
+      ]);
     });
 
     test('refuses to publish a deletion of files that entries use by now', async () => {

@@ -40,6 +40,7 @@ import {
   getUsedAssetPaths,
   mergeWorkflowAssets,
   publishWorkflowAssets,
+  removeMergedAwayAssets,
   removeWorkflowAssetsAt,
 } from '$lib/services/workflow/assets';
 import { getBranchName } from '$lib/services/workflow/branch';
@@ -300,32 +301,6 @@ export const clearUnpublishedEntry = (pullRequest, settleAssets) => {
 };
 
 /**
- * Remove the assets at the given paths from the asset list, as the merge of a pull request has
- * removed the files from the configured branch: the assets stored with an entry that the pull
- * request deletes, or moves to another folder along with the entry. An asset that another pull
- * request has committed to the same path stays, but no longer has a published version to restore
- * if that pull request is discarded.
- * @param {Set<string>} paths File paths.
- */
-const removePublishedAssets = (paths) => {
-  if (!paths.size) {
-    return;
-  }
-
-  allAssets.current = allAssets.current.flatMap((asset) => {
-    if (!paths.has(asset.path)) {
-      return [asset];
-    }
-
-    if (!asset.workflow) {
-      return [];
-    }
-
-    return [{ ...asset, workflow: { branch: asset.workflow.branch } }];
-  });
-};
-
-/**
  * Move the given entry, whose pull request has been merged, from the unpublished entry list to the
  * regular entry list, along with its assets.
  * @param {UnpublishedEntry} entry Unpublished entry.
@@ -360,7 +335,7 @@ const settlePublishedEntry = (
   allEntries.current = deletion ? remaining : [...remaining, publishedEntry, ...companionEntries];
 
   clearUnpublishedEntry(workflow.pullRequest, publishWorkflowAssets);
-  removePublishedAssets(removedPaths);
+  removeMergedAwayAssets(removedPaths);
 };
 
 /**

@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 
 import { _resetApiSettings } from '$lib/services/backends/git/gitea/api';
 import { commitChanges } from '$lib/services/backends/git/gitea/commits';
+import { repository } from '$lib/services/backends/git/gitea/repository';
 import giteaWorkflow, {
   approve,
   discard,
@@ -1013,6 +1014,19 @@ describe('Gitea Editorial Workflow service', () => {
 
       expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/contents/same.md?ref=main`);
       expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/contents/same.md?ref=abc123`);
+    });
+
+    test('compares with the base branch, which differs while a change set is open', async () => {
+      Object.assign(repository, { baseBranch: 'production' });
+      onTestFinished(() => {
+        delete (/** @type {any} */ (repository).baseBranch);
+      });
+      vi.mocked(fetchAPI).mockResolvedValue({ sha: 'a' });
+
+      await fetchUnchangedPaths({ headSHA: 'abc123', paths: ['same.md'] });
+
+      expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/contents/same.md?ref=production`);
+      expect(fetchAPI).not.toHaveBeenCalledWith(`${REPO_PATH}/contents/same.md?ref=main`);
     });
   });
 

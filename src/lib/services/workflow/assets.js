@@ -1,5 +1,5 @@
 import { findEntriesByAssets } from '$lib/services/assets/references';
-import { allAssets } from '$lib/services/assets/state';
+import { allAssets, focusedAsset, selectedAssets } from '$lib/services/assets/state';
 
 /**
  * @import { Asset, CompanionEntry, Entry, UnpublishedEntry } from '$lib/types/private';
@@ -130,4 +130,68 @@ export const publishWorkflowAssets = (branch) => {
 
     return publishedAsset;
   });
+};
+
+/**
+ * Take the assets at the given paths off the asset list, as the merge of a pull request has removed
+ * the files from the configured branch: assets deleted on their own, or stored with an entry that
+ * has been deleted or moved to another folder. An asset that another pull request has committed to
+ * the same path stays, but no longer has a published version to restore if that pull request is
+ * discarded. The focus and selection are updated to match.
+ * @param {Set<string>} paths File paths.
+ */
+export const removeMergedAwayAssets = (paths) => {
+  if (!paths.size) {
+    return;
+  }
+
+  /** @type {Set<string>} */
+  const removed = new Set();
+  /** @type {Map<string, Asset>} */
+  const replaced = new Map();
+
+  const assets = allAssets.current.flatMap((asset) => {
+    if (!paths.has(asset.path)) {
+      return [asset];
+    }
+
+    if (!asset.workflow) {
+      removed.add(asset.path);
+
+      return [];
+    }
+
+    if (!asset.workflow.replacedAsset) {
+      return [asset];
+    }
+
+    const kept = { ...asset, workflow: { branch: asset.workflow.branch } };
+
+    replaced.set(asset.path, kept);
+
+    return [kept];
+  });
+
+  if (!removed.size && !replaced.size) {
+    return;
+  }
+
+  allAssets.current = assets;
+
+  /**
+   * Check whether the given asset has been removed or replaced.
+   * @param {Asset} asset Asset.
+   * @returns {boolean} Result.
+   */
+  const isStale = ({ path }) => removed.has(path) || replaced.has(path);
+
+  if (focusedAsset.current && isStale(focusedAsset.current)) {
+    focusedAsset.current = replaced.get(focusedAsset.current.path);
+  }
+
+  if (selectedAssets.current.some(isStale)) {
+    selectedAssets.current = selectedAssets.current.flatMap((asset) =>
+      removed.has(asset.path) ? [] : [replaced.get(asset.path) ?? asset],
+    );
+  }
 };

@@ -7,7 +7,7 @@ import {
   getAssetMetadataChanges,
 } from '$lib/services/assets/metadata-changes';
 import { isInCmsFolder } from '$lib/services/assets/reserved';
-import { allAssets, focusedAsset, selectedAssets } from '$lib/services/assets/state';
+import { allAssets } from '$lib/services/assets/state';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { createCommitMessage } from '$lib/services/backends/git/shared/commits';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
@@ -26,12 +26,18 @@ import { canManageAssetRequest, canPublishAssetRequest } from '$lib/services/wor
 import {
   mergeWorkflowAssets,
   publishWorkflowAssets,
+  removeMergedAwayAssets,
   removeWorkflowAssets,
 } from '$lib/services/workflow/assets';
 import { getBranchName, parseBranchName } from '$lib/services/workflow/branch';
 import { removeByBranch, upsertByBranch } from '$lib/services/workflow/branch-list';
 import { applyCommitToFiles, getWorkflowService } from '$lib/services/workflow/save';
-import { classifyPath, createRefusal, isAssetUpload } from '$lib/services/workflow/verify';
+import {
+  assertListedFiles,
+  assertMergeable,
+  classifyPath,
+  createRefusal,
+} from '$lib/services/workflow/verify';
 
 /**
  * @import {
@@ -176,52 +182,15 @@ const isListedAsAsset = (path) => {
  * @throws {Error} A `PUBLISH_REFUSED` error when the pull request can’t be merged.
  */
 const verifyAssetRequest = (pullRequest, state) => {
-  if (!state.onConfiguredBranches || !state.complete) {
-    throw createRefusal({ reason: 'other_changes', paths: [] });
-  }
-
-  if (!pullRequest.headSHA || state.headSHA !== pullRequest.headSHA) {
-    throw createRefusal({ reason: 'entry_changed', paths: [] });
-  }
-
-  const shown = new Set(pullRequest.files.map(({ path }) => path));
+  assertMergeable(pullRequest, state);
 
   // Every file is one the user has been shown, and an asset or the metadata of one, as the review
   // lists what is deleted and what has its metadata edited as well as what is uploaded
-  const paths = state.files
-    .filter(
-      ({ path, status, mode }) =>
-        status === 'renamed' ||
-        !shown.has(path) ||
-        isInCmsFolder(path) ||
-        !isListedAsAsset(path) ||
-        (status !== 'removed' && !isAssetUpload({ path, change: status, mode })),
-    )
-    .map(({ path }) => path);
-
-  if (paths.length) {
-    throw createRefusal({ reason: 'other_changes', paths });
-  }
-};
-
-/**
- * Take the assets the given files delete off the asset list, as the deletion has been merged.
- * @param {WorkflowFile[]} files Files of the pull request.
- */
-const removeDeletedAssets = (files) => {
-  const deleted = getDeletedAssetPaths(files);
-
-  if (deleted.size) {
-    allAssets.current = allAssets.current.filter(({ path }) => !deleted.has(path));
-
-    if (focusedAsset.current && deleted.has(focusedAsset.current.path)) {
-      focusedAsset.current = undefined;
-    }
-
-    if (selectedAssets.current.some(({ path }) => deleted.has(path))) {
-      selectedAssets.current = selectedAssets.current.filter(({ path }) => !deleted.has(path));
-    }
-  }
+  assertListedFiles(
+    pullRequest,
+    state,
+    ({ path, status }) => status === 'renamed' || isInCmsFolder(path) || !isListedAsAsset(path),
+  );
 };
 
 /**
@@ -288,7 +257,7 @@ export const publishAssetRequest = async (pullRequest) => {
   await workflow.publish({ ...ready, headSHA: current.headSHA });
   removeAssetRequest(current.branch);
   publishWorkflowAssets(current.branch);
-  removeDeletedAssets(current.files);
+  removeMergedAwayAssets(getDeletedAssetPaths(current.files));
   applyMergedAssetMetadata(mergeState.files, current.files);
   forgetDeployments([current.headSHA]);
   await refreshProductionSHA();

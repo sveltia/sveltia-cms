@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { MODEL_PREF_KEYS } from '$lib/services/integrations/ai/model-pref-keys';
 import { prefs } from '$lib/services/user/prefs.svelte';
 
 import {
@@ -239,6 +240,26 @@ describe('deleteUserModel', () => {
     expect(prefs.apiKeys).toEqual({});
     expect(prefs.defaultAssistantService).toBeUndefined();
   });
+});
+
+describe('model preferences', () => {
+  it.each(Object.entries(MODEL_PREF_KEYS))(
+    'should follow a renamed or deleted provider for the %s task',
+    (_task, { serviceKey }) => {
+      saveUserModel(LOCAL);
+      prefs[serviceKey] = 'customendpoint:Ollama@http://localhost:11434';
+
+      saveUserModel({
+        providerKey: 'customendpoint:Ollama',
+        provider: { ...LOCAL.provider, name: 'Mine' },
+        model: LOCAL.model,
+      });
+      expect(prefs[serviceKey]).toBe('customendpoint:Mine@http://localhost:11434');
+
+      deleteUserModel({ providerKey: 'customendpoint:Mine', modelId: 'llama3.1:8b' });
+      expect(prefs[serviceKey]).toBeUndefined();
+    },
+  );
 });
 
 describe('getProviderChoices', () => {

@@ -91,6 +91,19 @@ const updateStores = ({ useWorkflow, skipCI, count }) => {
 };
 
 /**
+ * Log an unexpected error that stops the save, and wrap it for the user to be told. The error is
+ * returned rather than thrown, so the caller’s `throw` shows that nothing follows it.
+ * @param {unknown} ex Original error.
+ * @returns {Error} A `saving_failed` error, with the original error as its `cause`.
+ */
+const logSavingFailure = (ex) => {
+  // eslint-disable-next-line no-console
+  console.error(ex);
+
+  return new Error('saving_failed', { cause: ex });
+};
+
+/**
  * Work out the file changes for saving the entry draft, including those of the entries and assets
  * the save takes along. An entry file that can’t be formatted, e.g. in a custom format registered
  * without a formatter, fails the save rather than being written empty.
@@ -187,11 +200,8 @@ const buildChanges = async ({ draft, slugs, useWorkflow, recreate, otherReplacem
       cascadeEntries,
       movedEntries,
     };
-  } catch (/** @type {any} */ ex) {
-    // eslint-disable-next-line no-console
-    console.error(ex);
-
-    throw new Error('saving_failed', { cause: ex });
+  } catch (ex) {
+    throw logSavingFailure(ex);
   }
 };
 
@@ -336,11 +346,8 @@ const preparePendingEntries = async (referencedEntries, replacements) => {
       // eslint-disable-next-line no-await-in-loop
       pendingEntries.push(await preparePendingEntryCommit(pendingEntry, { otherReplacements }));
     }
-  } catch (/** @type {any} */ ex) {
-    // eslint-disable-next-line no-console
-    console.error(ex);
-
-    throw new Error('saving_failed', { cause: ex });
+  } catch (ex) {
+    throw logSavingFailure(ex);
   }
 
   return pendingEntries;
@@ -376,11 +383,8 @@ const collectReplacedImageChanges = async ({
     return await collectImagePropertyChanges(getImageReplacements({ changes, savingAssets }), {
       savingEntries,
     });
-  } catch (/** @type {any} */ ex) {
-    // eslint-disable-next-line no-console
-    console.error(ex);
-
-    throw new Error('saving_failed', { cause: ex });
+  } catch (ex) {
+    throw logSavingFailure(ex);
   }
 };
 

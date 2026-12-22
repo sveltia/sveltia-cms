@@ -8,48 +8,15 @@
   import { Icon, Menu, MenuButton } from '@sveltia/ui';
 
   import BranchMenuItems from '$lib/components/global/toolbar/items/branch-menu-items.svelte';
-  import { backend } from '$lib/services/backends';
-  import { listSelectableBranches } from '$lib/services/backends/branch-list';
-  import {
-    branchSelection,
-    isBranchSwitchingEnabled,
-  } from '$lib/services/backends/branch-selection';
+  import { createBranchListState } from '$lib/services/backends/branch-list-state.svelte';
+  import { branchSelection } from '$lib/services/backends/branch-selection';
   import { env } from '$lib/services/user/env.svelte';
 
-  /** @type {string[] | undefined} */
-  let branches = $state();
-  let loading = $state(false);
-  let failed = $state(false);
+  const branchList = createBranchListState();
 
-  const fetchBranches = $derived(backend.current?.fetchBranches);
   const visible = $derived(
-    (!env.isSmallScreen || branchSelection.current.overridden) &&
-      !!fetchBranches &&
-      isBranchSwitchingEnabled(),
+    (!env.isSmallScreen || branchSelection.current.overridden) && branchList.available,
   );
-  const currentBranch = $derived(
-    branchSelection.current.branch ?? backend.current?.repository?.branch,
-  );
-
-  /**
-   * Fetch the branch list the first time the menu is opened.
-   */
-  const loadBranches = async () => {
-    if (!fetchBranches || branches || loading) {
-      return;
-    }
-
-    loading = true;
-    failed = false;
-
-    try {
-      branches = await listSelectableBranches(fetchBranches);
-    } catch {
-      failed = true;
-    } finally {
-      loading = false;
-    }
-  };
 </script>
 
 <!-- The button is the only sign that the CMS works on another branch than usual, so it stays on a
@@ -60,17 +27,21 @@ small screen while that’s the case -->
       variant="ghost"
       popupPosition="bottom-right"
       class={branchSelection.current.overridden ? 'overridden' : ''}
-      label={currentBranch || _('branch_menu')}
+      label={branchList.currentBranch || _('branch_menu')}
       tooltip={_('switch_branch')}
       aria-label={_('switch_branch')}
-      onclick={loadBranches}
+      onclick={branchList.load}
     >
       {#snippet startIcon()}
         <Icon name="fork_right" />
       {/snippet}
       {#snippet popup()}
         <Menu ariaLabel={_('branch_menu')}>
-          <BranchMenuItems {branches} {failed} {currentBranch} />
+          <BranchMenuItems
+            branches={branchList.branches}
+            failed={branchList.failed}
+            currentBranch={branchList.currentBranch}
+          />
         </Menu>
       {/snippet}
     </MenuButton>

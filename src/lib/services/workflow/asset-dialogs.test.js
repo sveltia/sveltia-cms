@@ -1,8 +1,10 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { getAssetRequestDialogStrings } from './asset-dialogs.js';
+import { getAssetChangeLabel, getAssetRequestDialogStrings } from './asset-dialogs.js';
 
-vi.mock('@sveltia/i18n', () => ({ _: vi.fn((key) => key) }));
+vi.mock('@sveltia/i18n', async () =>
+  (await import('$lib/test/i18n')).createI18nMock({ values: true }),
+);
 
 /**
  * Create a pull request holding the given files.
@@ -43,5 +45,21 @@ describe('workflow/asset-dialogs', () => {
       message:
         'asset_publish_confirm_upload asset_publish_confirm_delete asset_publish_confirm_metadata',
     });
+  });
+
+  test('labels an uploaded file with the text alone', () => {
+    expect(getAssetChangeLabel('upload', 'a.png')).toBe('a.png');
+  });
+
+  test('says a file is deleted', () => {
+    expect(getAssetChangeLabel('delete', 'static/a.png')).toBe(
+      'asset_request_file_deleted:{"path":"static/a.png"}',
+    );
+  });
+
+  test('says the metadata of a file is edited', () => {
+    expect(getAssetChangeLabel('metadata', 'a.png')).toBe(
+      'asset_request_file_metadata:{"path":"a.png"}',
+    );
   });
 });

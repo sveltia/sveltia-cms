@@ -5,7 +5,9 @@ import {
   getProviderServiceId,
   VENDOR_SERVICE_IDS,
 } from '$lib/services/integrations/ai';
+import { MODEL_PREF_KEYS } from '$lib/services/integrations/ai/model-pref-keys';
 import { prefs } from '$lib/services/user/prefs.svelte';
+import { getSnapshot } from '$lib/services/utils/state.svelte';
 import { isHttpURL, isNonEmptyString } from '$lib/services/utils/string';
 
 /**
@@ -23,17 +25,10 @@ import { isHttpURL, isNonEmptyString } from '$lib/services/utils/string';
  */
 // eslint-disable-next-line no-template-curly-in-string
 const API_KEY_VARIABLE = '${input:apiKey}';
-
 /**
  * Preferences holding the ID of an AI service.
  */
-const SERVICE_PREF_KEYS = /** @type {const} */ ([
-  'defaultTranslationService',
-  'defaultVisionService',
-  'defaultSeoService',
-  'defaultAssistantService',
-  'defaultImageService',
-]);
+const SERVICE_PREF_KEYS = Object.values(MODEL_PREF_KEYS).map(({ serviceKey }) => serviceKey);
 
 /**
  * Reference to a model of a provider the user has defined.
@@ -294,9 +289,7 @@ const findEntry = (entries, providerKey) =>
  * @returns {ProviderEntry[]} Copies of the providers.
  */
 const startChange = () =>
-  /** @type {AiProviderConfig[]} */ (JSON.parse(JSON.stringify(getUserProviders()))).map(
-    (provider) => ({ provider, oldId: getServiceId(provider) }),
-  );
+  getSnapshot(getUserProviders()).map((provider) => ({ provider, oldId: getServiceId(provider) }));
 
 /**
  * Drop the empty options of a model, and the ones that don’t apply.

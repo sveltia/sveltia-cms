@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { findEntriesByAssets } from '$lib/services/assets/references';
-import { allAssets } from '$lib/services/assets/state';
+import { allAssets, focusedAsset, selectedAssets } from '$lib/services/assets/state';
 import {
   getEntryAssetVersion,
   getUsedAssetPaths,
   mergeWorkflowAssets,
   publishWorkflowAssets,
+  removeMergedAwayAssets,
   removeWorkflowAssets,
 } from '$lib/services/workflow/assets';
 
@@ -193,6 +194,86 @@ describe('workflow/assets', () => {
 
       // The property is removed rather than set to `undefined`
       expect('workflow' in allAssets.current[0]).toBe(false);
+    });
+  });
+
+  describe('removeMergedAwayAssets', () => {
+    const published = createAsset('static/a.png');
+    const other = createAsset('static/c.png');
+
+    const shadowing = createAsset('static/b.png', {
+      workflow: { branch: BRANCH, replacedAsset: createAsset('static/b.png') },
+    });
+
+    const added = createAsset('static/d.png', { workflow: { branch: BRANCH } });
+
+    beforeEach(() => {
+      allAssets.current = [published, shadowing, other, added];
+      focusedAsset.current = undefined;
+      selectedAssets.current = [];
+    });
+
+    test('removes published assets and keeps those of other pull requests', () => {
+      removeMergedAwayAssets(new Set(['static/a.png', 'static/b.png', 'static/d.png']));
+
+      expect(allAssets.current).toStrictEqual([
+        { path: 'static/b.png', name: 'b.png', workflow: { branch: BRANCH } },
+        other,
+        added,
+      ]);
+      // Nothing to strip, so it’s the same object
+      expect(allAssets.current[2]).toBe(added);
+    });
+
+    test('clears the focus and selection of the removed assets only', () => {
+      focusedAsset.current = published;
+      selectedAssets.current = [published, other];
+
+      removeMergedAwayAssets(new Set(['static/a.png']));
+
+      expect(focusedAsset.current).toBeUndefined();
+      expect(selectedAssets.current).toEqual([other]);
+    });
+
+    test('points the focus and selection at the new object of a kept asset', () => {
+      focusedAsset.current = shadowing;
+      selectedAssets.current = [other, shadowing];
+
+      removeMergedAwayAssets(new Set(['static/b.png']));
+
+      const kept = allAssets.current[1];
+
+      expect(kept).not.toBe(shadowing);
+      expect(focusedAsset.current).toBe(kept);
+      expect(selectedAssets.current[0]).toBe(other);
+      expect(selectedAssets.current[1]).toBe(kept);
+    });
+
+    test('leaves the stores alone when nothing changes', () => {
+      const assets = allAssets.current;
+      const selection = [added, other];
+
+      focusedAsset.current = added;
+      selectedAssets.current = selection;
+
+      removeMergedAwayAssets(new Set());
+      removeMergedAwayAssets(new Set(['static/d.png', 'static/missing.png']));
+
+      expect(allAssets.current).toBe(assets);
+      expect(focusedAsset.current).toBe(added);
+      expect(selectedAssets.current).toBe(selection);
+    });
+
+    test('leaves the focus and selection alone when they are on other assets', () => {
+      const selection = [other];
+
+      focusedAsset.current = other;
+      selectedAssets.current = selection;
+
+      removeMergedAwayAssets(new Set(['static/a.png']));
+
+      expect(focusedAsset.current).toBe(other);
+      expect(selectedAssets.current).toBe(selection);
     });
   });
 });

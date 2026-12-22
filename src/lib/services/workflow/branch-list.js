@@ -1,6 +1,6 @@
 /**
  * Helpers for a list of items that each stand for a pull request, in the order they were added:
- * the unpublished entries and the asset pull requests.
+ * the unpublished entries, the asset pull requests and the change set pull requests.
  */
 
 /**

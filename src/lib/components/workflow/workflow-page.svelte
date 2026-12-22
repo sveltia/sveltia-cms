@@ -24,6 +24,7 @@
   import LocalDraftCard from '$lib/components/workflow/local-draft-card.svelte';
   import UnscheduleDialog from '$lib/components/workflow/unschedule-dialog.svelte';
   import WorkflowEntryCard from '$lib/components/workflow/workflow-entry-card.svelte';
+  import WorkflowTray from '$lib/components/workflow/workflow-tray.svelte';
   import { announcedPageStatus } from '$lib/services/app/navigation';
   import { allAssets } from '$lib/services/assets/state';
   import { changeSet, isChangeSetsEnabled } from '$lib/services/backends/branch-selection';
@@ -45,7 +46,11 @@
     moveAssetRequest,
     publishAssetRequest,
   } from '$lib/services/workflow/asset-requests';
-  import { getAssetRequestStage, getAssetRequestStages } from '$lib/services/workflow/asset-stages';
+  import {
+    getAssetRequestStage,
+    getAssetRequestStages,
+    getNextAssetRequestStage,
+  } from '$lib/services/workflow/asset-stages';
   import {
     ASSET_REQUEST_MESSAGES,
     COLUMN_LABELS,
@@ -56,11 +61,15 @@
     REFRESH_MESSAGES,
     STATUS_UPDATE_MESSAGES,
   } from '$lib/services/workflow/board';
+  import { createBoardActions } from '$lib/services/workflow/board-actions.svelte';
   import { changeSetRequests } from '$lib/services/workflow/change-set-state';
   import { createChangeSet } from '$lib/services/workflow/change-sets';
   import { deployingEntries } from '$lib/services/workflow/deploy';
   import { getDiscardDialogStrings, getPublishDialogStrings } from '$lib/services/workflow/dialogs';
-  import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
+  import {
+    getAssetRequestErrorMessage,
+    getWorkflowErrorMessage,
+  } from '$lib/services/workflow/errors';
   import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
   import { discardWorkflowEntry } from '$lib/services/workflow/removal';
   import { publishReviewedEntry, updateWorkflowStatus } from '$lib/services/workflow/save';
@@ -76,7 +85,6 @@
   /**
    * @import { UnpublishedEntry, WorkflowPullRequest, WorkflowStatus } from '$lib/types/private';
    * @import { LocalDraft } from '$lib/services/contents/draft/local-drafts';
-   * @import { ToastMessages } from '$lib/services/workflow/board';
    */
 
   /**
@@ -127,16 +135,8 @@
   let showDiscardDraftDialog = $state(false);
   /** @type {LocalDraft | undefined} */
   let discardingDraft = $state.raw();
-  /** @type {'info' | 'success' | 'error'} */
-  let toastStatus = $state('info');
-  let toastMessage = $state('');
-  let showToast = $state(false);
-  /**
-   * Branches of the entries with an action in flight. `$state.raw` because the list is replaced
-   * rather than mutated.
-   * @type {string[]}
-   */
-  let busyBranches = $state.raw([]);
+  // The toast notification, and the branches with an action in flight
+  const actions = createBoardActions();
   let showNewChangeSetDialog = $state(false);
   let changeSetName = $state('');
   /** Whether the pull requests are being read again at the user’s request. */
@@ -153,7 +153,7 @@
     workflow: {
       pullRequest: { branch },
     },
-  }) => busyBranches.includes(branch) || publishingBranches.current.includes(branch);
+  }) => actions.busyBranches.includes(branch) || publishingBranches.current.includes(branch);
 
   // The entry can be published from another view, so the check depends on `allEntries`
   const publishedVersionExists = $derived(checkPublishedVersion(targetEntry));
@@ -197,74 +197,6 @@
   let announced = false;
 
   /**
-   * Show the given message with a toast notification.
-   * @param {'info' | 'success' | 'error'} status Status of the message.
-   * @param {string} message Localized message.
-   */
-  const notify = (status, message) => {
-    toastStatus = status;
-    toastMessage = message;
-    showToast = true;
-  };
-
-  /**
-   * Report the progress and the result of a request with a toast notification.
-   * @param {Promise<any>} request Request being performed.
-   * @param {ToastMessages} messages I18n string keys for each state.
-   * @param {() => void} onSettled Function called once the request has settled.
-   * @param {(ex: any) => string} [getErrorMessage] Function returning the localized message for
-   * the given failure. The `error` message by default.
-   */
-  const reportRequest = async (
-    request,
-    messages,
-    onSettled,
-    getErrorMessage = () => _(messages.error),
-  ) => {
-    notify('info', _(messages.info));
-
-    // The toast is shown again with the result in case it has already been dismissed while the
-    // request was in flight
-    try {
-      await request;
-      notify('success', _(messages.success));
-    } catch (/** @type {any} */ ex) {
-      notify('error', getErrorMessage(ex));
-      // eslint-disable-next-line no-console
-      console.error(ex);
-    } finally {
-      onSettled();
-    }
-  };
-
-  /**
-   * Report the progress and the result of an Editorial Workflow action with a toast notification.
-   * The entry’s controls stay disabled until the request settles, so a second action can’t be
-   * started against the same pull request while the first one is still in flight.
-   * @param {UnpublishedEntry} entry Entry the action applies to.
-   * @param {Promise<any>} request Request being performed.
-   * @param {ToastMessages} messages I18n string keys for each state.
-   */
-  const runAction = async (entry, request, messages) => {
-    // Key the busy state on the branch rather than the entry object, which is replaced in the store
-    // once the request completes
-    const { branch } = entry.workflow.pullRequest;
-
-    busyBranches = [...busyBranches, branch];
-
-    await reportRequest(
-      request,
-      messages,
-      () => {
-        busyBranches = busyBranches.filter((_branch) => _branch !== branch);
-      },
-      // A failure that trying again wouldn’t fix says why, e.g. a publish refused over what the
-      // pull request holds, or another request open from the branch
-      (ex) => getWorkflowErrorMessage(ex, messages.error),
-    );
-  };
-
-  /**
    * Read the pull requests again, to pick up what anyone else has changed since the board was
    * loaded, without waiting for the next scheduled check, and report the result with a toast
    * notification. A reload already in flight, such as a scheduled check, may have listed the pull
@@ -274,7 +206,7 @@
   const refresh = async () => {
     refreshing = true;
 
-    await reportRequest(reloadUnpublishedEntries({ fresh: true }), REFRESH_MESSAGES, () => {
+    await actions.reportRequest(reloadUnpublishedEntries({ fresh: true }), REFRESH_MESSAGES, () => {
       refreshing = false;
     });
   };
@@ -286,7 +218,7 @@
    * @param {string} messageKey I18n string key of the message to show.
    */
   const reportValidationErrors = (messageKey) => {
-    notify('error', _(messageKey));
+    actions.notify('error', _(messageKey));
   };
 
   /**
@@ -336,49 +268,36 @@
       return;
     }
 
-    await runAction(entry, updateWorkflowStatus(entry, status), STATUS_UPDATE_MESSAGES);
-  };
-
-  /**
-   * Run an action on the given asset pull request, and report it with a toast notification.
-   * @param {WorkflowPullRequest} request Pull request.
-   * @param {Promise<any>} promise Request being performed.
-   * @param {ToastMessages} messages I18n string keys for each state.
-   */
-  const runRequestAction = async (request, promise, messages) => {
-    const { branch } = request;
-
-    busyBranches = [...busyBranches, branch];
-
-    await reportRequest(
-      promise,
-      messages,
-      () => {
-        busyBranches = busyBranches.filter((_branch) => _branch !== branch);
-      },
-      (ex) => getWorkflowErrorMessage(ex, messages.error),
+    await actions.runAction(
+      entry.workflow.pullRequest.branch,
+      updateWorkflowStatus(entry, status),
+      STATUS_UPDATE_MESSAGES,
+      getWorkflowErrorMessage,
     );
   };
 
   /**
-   * Move the dragged asset pull request to the given column.
+   * Move the given asset pull request to the given column.
+   * @param {WorkflowPullRequest} request Pull request.
    * @param {WorkflowStatus} status New status.
    */
-  const moveRequest = async (status) => {
-    const request = draggedRequest;
-
+  const moveRequest = async (request, status) => {
     draggedRequest = undefined;
     dropTarget = undefined;
 
     if (
-      !request ||
       getAssetRequestStage(request, allAssets.current) === status ||
       !getAssetRequestStages(request, allAssets.current).includes(status)
     ) {
       return;
     }
 
-    await runRequestAction(request, moveAssetRequest(request, status), STATUS_UPDATE_MESSAGES);
+    await actions.runAction(
+      request.branch,
+      moveAssetRequest(request, status),
+      STATUS_UPDATE_MESSAGES,
+      getAssetRequestErrorMessage,
+    );
   };
 
   // Announce the page once the pull requests have been fetched, so the counts are accurate. It’s a
@@ -398,24 +317,22 @@
 
 {#snippet localDraftTray()}
   {#if localDrafts.length}
-    <div role="none" class={['tray', { top: singleColumn }]}>
-      <Group class="group" aria-labelledby="unsaved-drafts-title">
-        <header role="none">
-          <h3 role="none" id="unsaved-drafts-title">{_('local_draft.unsaved_drafts')}</h3>
-        </header>
-        <div role="list" class="entries" aria-label={_('local_draft.unsaved_drafts')}>
-          {#each localDrafts as draft (`${draft.collectionName}/${draft.key}`)}
-            <LocalDraftCard
-              {draft}
-              onDiscard={() => {
-                discardingDraft = draft;
-                showDiscardDraftDialog = true;
-              }}
-            />
-          {/each}
-        </div>
-      </Group>
-    </div>
+    <WorkflowTray
+      title={_('local_draft.unsaved_drafts')}
+      id="unsaved-drafts-title"
+      top={singleColumn}
+      single={singleColumn}
+    >
+      {#each localDrafts as draft (`${draft.collectionName}/${draft.key}`)}
+        <LocalDraftCard
+          {draft}
+          onDiscard={() => {
+            discardingDraft = draft;
+            showDiscardDraftDialog = true;
+          }}
+        />
+      {/each}
+    </WorkflowTray>
   {/if}
 {/snippet}
 
@@ -471,22 +388,17 @@
               {@render localDraftTray()}
             {/if}
             {#if isChangeSetsEnabled() && changeSetRequests.current.length}
-              <div role="none" class="tray top">
-                <Group class="group" aria-labelledby="change-sets-title">
-                  <header role="none">
-                    <h3 role="none" id="change-sets-title">{_('change_set.change_sets')}</h3>
-                  </header>
-                  <div
-                    role="list"
-                    class="entries change-sets"
-                    aria-label={_('change_set.change_sets')}
-                  >
-                    {#each changeSetRequests.current as request (request.branch)}
-                      <ChangeSetCard {request} />
-                    {/each}
-                  </div>
-                </Group>
-              </div>
+              <WorkflowTray
+                title={_('change_set.change_sets')}
+                id="change-sets-title"
+                top
+                single={singleColumn}
+                changeSets
+              >
+                {#each changeSetRequests.current as request (request.branch)}
+                  <ChangeSetCard {request} />
+                {/each}
+              </WorkflowTray>
             {/if}
             <div role="none" class="columns">
               {#each columns as { status, entries } (status)}
@@ -533,7 +445,7 @@
                       event.preventDefault();
 
                       if (draggedRequest) {
-                        moveRequest(status);
+                        moveRequest(draggedRequest, status);
                       } else {
                         moveEntry(status);
                       }
@@ -558,7 +470,7 @@
                     {#each requestsByStage.get(status) ?? [] as request (request.branch)}
                       <AssetRequestCard
                         {request}
-                        busy={busyBranches.includes(request.branch)}
+                        busy={actions.busyBranches.includes(request.branch)}
                         dragging={draggedRequest?.branch === request.branch}
                         onDragStart={() => {
                           draggedRequest = request;
@@ -568,13 +480,11 @@
                           dropTarget = undefined;
                         }}
                         onMove={() => {
-                          draggedRequest = request;
+                          // The button is only there when there is a next stage
                           moveRequest(
+                            request,
                             /** @type {WorkflowStatus} */ (
-                              getAssetRequestStages(request, allAssets.current).at(
-                                getAssetRequestStages(request, allAssets.current).indexOf(status) +
-                                  1,
-                              )
+                              getNextAssetRequestStage(request, allAssets.current)
                             ),
                           );
                         }}
@@ -603,39 +513,33 @@
             <!-- Only rendered when something is pending, so the board keeps the height
             otherwise -->
             {#if pendingDeletions.length}
-              <div role="none" class="tray">
-                <Group class="group" aria-labelledby="deletions-title">
-                  <header role="none">
-                    <h3 role="none" id="deletions-title">{_('status.pending_deletion')}</h3>
-                  </header>
-                  <div role="list" class="entries" aria-label={_('status.pending_deletion')}>
-                    {#each pendingDeletions as entry (entry.id)}
-                      <WorkflowEntryCard
-                        {entry}
-                        busy={isBusy(entry)}
-                        onDelete={() => confirmDelete(entry)}
-                        onPublish={() => confirmPublish(entry)}
-                      />
-                    {/each}
-                  </div>
-                </Group>
-              </div>
+              <WorkflowTray
+                title={_('status.pending_deletion')}
+                id="deletions-title"
+                single={singleColumn}
+              >
+                {#each pendingDeletions as entry (entry.id)}
+                  <WorkflowEntryCard
+                    {entry}
+                    busy={isBusy(entry)}
+                    onDelete={() => confirmDelete(entry)}
+                    onPublish={() => confirmPublish(entry)}
+                  />
+                {/each}
+              </WorkflowTray>
             {/if}
             <!-- Merged changes the site hasn’t caught up with yet. A deletion is gone from the
             entry list once merged, so this is the only place left to say the site still has it -->
             {#if deploying.length}
-              <div role="none" class="tray">
-                <Group class="group" aria-labelledby="deploying-title">
-                  <header role="none">
-                    <h3 role="none" id="deploying-title">{_('status.deploying')}</h3>
-                  </header>
-                  <div role="list" class="entries" aria-label={_('status.deploying')}>
-                    {#each deploying as { entry } (entry.workflow.pullRequest.branch)}
-                      <WorkflowEntryCard {entry} deploying />
-                    {/each}
-                  </div>
-                </Group>
-              </div>
+              <WorkflowTray
+                title={_('status.deploying')}
+                id="deploying-title"
+                single={singleColumn}
+              >
+                {#each deploying as { entry } (entry.workflow.pullRequest.branch)}
+                  <WorkflowEntryCard {entry} deploying />
+                {/each}
+              </WorkflowTray>
             {/if}
           </div>
         {/if}
@@ -652,10 +556,11 @@
     const entry = getUnpublishedEntryById(targetEntry?.id);
 
     if (entry) {
-      await runAction(
-        entry,
+      await actions.runAction(
+        entry.workflow.pullRequest.branch,
         discardWorkflowEntry(entry),
         getDiscardMessages(isPendingDeletion(entry)),
+        getWorkflowErrorMessage,
       );
     }
   }}
@@ -680,11 +585,12 @@
       return;
     }
 
-    await runAction(
-      entry,
+    await actions.runAction(
+      entry.workflow.pullRequest.branch,
       // Pinned to the version the dialog was opened for
       publishReviewedEntry(entry, targetEntry),
       getPublishMessages(isPendingDeletion(entry)),
+      getWorkflowErrorMessage,
     );
   }}
 >
@@ -700,7 +606,7 @@
   okLabel={_('change_set.create')}
   okDisabled={!changeSetName.trim()}
   onOk={async () => {
-    await reportRequest(
+    await actions.reportRequest(
       createChangeSet(changeSetName),
       CHANGE_SET_MESSAGES,
       () => {},
@@ -715,17 +621,19 @@
   bind:showDiscard={showDiscardRequestDialog}
   onPublish={() =>
     targetRequest &&
-    runRequestAction(
-      targetRequest,
+    actions.runAction(
+      targetRequest.branch,
       publishAssetRequest(targetRequest),
       ASSET_REQUEST_MESSAGES.publish,
+      getAssetRequestErrorMessage,
     )}
   onDiscard={() =>
     targetRequest &&
-    runRequestAction(
-      targetRequest,
+    actions.runAction(
+      targetRequest.branch,
       discardAssetRequest(targetRequest),
       ASSET_REQUEST_MESSAGES.discard,
+      getAssetRequestErrorMessage,
     )}
 />
 
@@ -742,29 +650,24 @@
     const entry = getUnpublishedEntryById(targetEntry?.id);
 
     if (entry) {
-      await runAction(
-        entry,
+      await actions.runAction(
+        entry.workflow.pullRequest.branch,
         updateWorkflowStatus(entry, /** @type {WorkflowStatus} */ (unscheduleStatus)),
         STATUS_UPDATE_MESSAGES,
+        getWorkflowErrorMessage,
       );
     }
   }}
 />
 
 <!-- The `id` makes the auto-hide timer restart when the message changes -->
-{#if toastMessage}
-  <Toast id={toastMessage} bind:show={showToast}>
-    <Alert status={toastStatus}>{toastMessage}</Alert>
+{#if actions.toastMessage}
+  <Toast id={actions.toastMessage} bind:show={actions.showToast}>
+    <Alert status={actions.toastStatus}>{actions.toastMessage}</Alert>
   </Toast>
 {/if}
 
 <style>
-  /*
-   * Entries awaiting removal, and merged ones the site hasn’t caught up with, are listed in trays
-   * below the board rather than as extra columns: they have no stages to move through, and a
-   * column would take a share of the width for something rare
-   */
-
   .board {
     flex: auto;
     display: flex;
@@ -774,65 +677,14 @@
 
   /*
    * With a single column, as with Preview Workflow, the cards would be stretched across the page,
-   * so they’re laid out in a grid instead, both in the column and in the trays below it
+   * so they’re laid out in a grid instead, both in the column and in the trays below it, which do
+   * the same in `workflow-tray.svelte`
    */
 
   .board.single .entries {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
     align-content: start;
-  }
-
-  .tray {
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    max-height: 33%;
-    border-block-start: 1px solid var(--sui-color-border-secondary);
-    background-color: var(--sui-color-background);
-
-    &.top {
-      border-block-start: 0;
-      border-block-end: 1px solid var(--sui-color-border-secondary);
-    }
-
-    :global {
-      .group {
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-      }
-    }
-
-    header {
-      display: flex;
-      align-items: center;
-      padding: 0 16px;
-      height: 40px;
-      background-color: var(--sui-color-background-tertiary);
-
-      h3 {
-        font-size: var(--sui-font-size-xl);
-      }
-    }
-
-    /* Mirror the board’s track count, so a card here is the same size as one in a column */
-    .entries {
-      display: grid;
-      grid-template-columns: repeat(var(--column-count), 1fr);
-      gap: 8px;
-      padding: 8px;
-      overflow-y: auto;
-
-      @media (width < 768px) {
-        grid-template-columns: 1fr;
-      }
-    }
-  }
-
-  /* A change set takes a whole row, as its card holds more than a column has room for */
-  .tray .entries.change-sets {
-    grid-template-columns: 1fr;
   }
 
   .columns {

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { callEventHooks } from '$lib/services/api/events';
 import { getAssetBlob } from '$lib/services/assets/info';
 import { assetMetadataFiles, getAssetMetadata } from '$lib/services/assets/metadata';
-import { allAssets } from '$lib/services/assets/state';
+import { allAssets, focusedAsset, selectedAssets } from '$lib/services/assets/state';
 import { backend } from '$lib/services/backends';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { createCommitMessage } from '$lib/services/backends/git/shared/commits';
@@ -1556,6 +1556,29 @@ describe('workflow/save', () => {
       await publishWorkflowEntry(entry);
 
       expect(allAssets.current).toEqual([{ path: 'static/uploads/logo.png', sha: '3' }]);
+    });
+
+    test('takes the assets a removing pull request deleted off the focus and selection', async () => {
+      const entry = createEntry('cms/posts/hello', 'pending_deletion');
+      const cover = { path: 'content/posts/hello/cover.jpg', sha: '1' };
+      const logo = { path: 'static/uploads/logo.png', sha: '3' };
+
+      upsertUnpublishedEntry(entry);
+      allAssets.current = /** @type {any} */ ([cover, logo]);
+      focusedAsset.current = /** @type {any} */ (cover);
+      selectedAssets.current = /** @type {any} */ ([cover, logo]);
+      workflowService.fetchMergeState.mockResolvedValueOnce({
+        headSHA: 'abc',
+        onConfiguredBranches: true,
+        files: /** @type {any} */ ([{ path: cover.path, status: 'removed' }]),
+        complete: true,
+      });
+
+      await publishWorkflowEntry(entry);
+
+      expect(focusedAsset.current).toBeUndefined();
+      expect(selectedAssets.current).toEqual([logo]);
+      selectedAssets.current = [];
     });
 
     test('checks the pull request against the entry before anything else happens', async () => {

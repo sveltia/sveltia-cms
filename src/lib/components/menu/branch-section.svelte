@@ -10,41 +10,26 @@
   import { onMount } from 'svelte';
 
   import BranchMenuItems from '$lib/components/global/toolbar/items/branch-menu-items.svelte';
-  import { backend } from '$lib/services/backends';
-  import { listSelectableBranches } from '$lib/services/backends/branch-list';
-  import {
-    branchSelection,
-    isBranchSwitchingEnabled,
-  } from '$lib/services/backends/branch-selection';
+  import { createBranchListState } from '$lib/services/backends/branch-list-state.svelte';
 
-  /** @type {string[] | undefined} */
-  let branches = $state();
-  let failed = $state(false);
+  const branchList = createBranchListState();
 
-  const fetchBranches = $derived(backend.current?.fetchBranches);
-  const visible = $derived(!!fetchBranches && isBranchSwitchingEnabled());
-  const currentBranch = $derived(
-    branchSelection.current.branch ?? backend.current?.repository?.branch,
-  );
-
-  onMount(async () => {
-    if (!fetchBranches || !isBranchSwitchingEnabled()) {
-      return;
-    }
-
-    try {
-      branches = await listSelectableBranches(fetchBranches);
-    } catch {
-      failed = true;
+  onMount(() => {
+    if (branchList.available) {
+      branchList.load();
     }
   });
 </script>
 
-{#if visible}
+{#if branchList.available}
   <section>
     <h3>{_('branch_menu')}</h3>
     <Menu ariaLabel={_('branch_menu')}>
-      <BranchMenuItems {branches} {failed} {currentBranch} />
+      <BranchMenuItems
+        branches={branchList.branches}
+        failed={branchList.failed}
+        currentBranch={branchList.currentBranch}
+      />
     </Menu>
   </section>
 {/if}

@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import {
+  getAssetRequestErrorMessage,
   getChangeSetErrorMessage,
   getWorkflowErrorMessage,
   PUBLISH_REFUSED,
@@ -95,5 +96,28 @@ describe('getChangeSetErrorMessage', () => {
       'change_set.publish_refused_other',
     );
     expect(getChangeSetErrorMessage(new Error('Merge failed'), 'fallback')).toBe('fallback');
+  });
+});
+
+describe('getAssetRequestErrorMessage', () => {
+  test('says why the files can’t be published', () => {
+    /**
+     * Create the error of a refused publish.
+     * @param {string} reason Why it’s refused.
+     * @returns {Error} Error.
+     */
+    const refusal = (reason) => new Error(PUBLISH_REFUSED, { cause: { reason } });
+
+    expect(getAssetRequestErrorMessage(refusal('entry_changed'), 'fallback')).toBe(
+      'assets_publish_refused_changed',
+    );
+    expect(getAssetRequestErrorMessage(refusal('other_changes'), 'fallback')).toBe(
+      'assets_publish_refused_other',
+    );
+    // A reason with no message of its own for files gets the general one
+    expect(getAssetRequestErrorMessage(refusal('svg_images'), 'fallback')).toBe(
+      'assets_publish_refused_other',
+    );
+    expect(getAssetRequestErrorMessage(new Error('Merge failed'), 'fallback')).toBe('fallback');
   });
 });

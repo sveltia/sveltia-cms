@@ -3,6 +3,7 @@ import { _ } from '@sveltia/i18n';
 import { getRequestChanges } from '$lib/services/workflow/asset-branch';
 
 /**
+ * @import { AssetChangeKind } from '$lib/services/workflow/asset-branch';
  * @import { WorkflowPullRequest } from '$lib/types/private';
  */
 
@@ -33,4 +34,21 @@ export const getAssetRequestDialogStrings = (request, action) => {
       .map((kind) => _(`asset_publish_confirm_${kind}`))
       .join(' '),
   };
+};
+
+/**
+ * Get the label of a file changed by an asset pull request: the given text for an upload, or a note
+ * saying the file is deleted or its metadata edited.
+ * @param {AssetChangeKind} kind Kind of the change.
+ * @param {string} path File name or path to show.
+ * @returns {string} Label.
+ */
+export const getAssetChangeLabel = (kind, path) => {
+  if (kind === 'upload') {
+    return path;
+  }
+
+  return _(kind === 'delete' ? 'asset_request_file_deleted' : 'asset_request_file_metadata', {
+    values: { path },
+  });
 };

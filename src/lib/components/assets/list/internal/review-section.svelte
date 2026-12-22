@@ -16,13 +16,14 @@
     getRequestChanges,
     getRequestMetadata,
   } from '$lib/services/workflow/asset-branch';
+  import { getAssetChangeLabel } from '$lib/services/workflow/asset-dialogs';
   import {
     canManageAssetRequest,
     canPublishAssetRequest,
     getNextAssetRequestStage,
   } from '$lib/services/workflow/asset-stages';
   import { WORKFLOW_STATUS_LABELS } from '$lib/services/workflow/constants';
-  import { getWorkflowErrorMessage, PUBLISH_REFUSED } from '$lib/services/workflow/errors';
+  import { getAssetRequestErrorMessage } from '$lib/services/workflow/errors';
   import { discardAssetRequest, publishAssetRequest } from '$lib/services/workflow/operations';
 
   /**
@@ -53,25 +54,6 @@
   let failed = $state(false);
 
   /**
-   * Get the message to show when the action has failed. A refused publish says so in terms of
-   * files, not entries.
-   * @param {any} ex Error thrown by the action.
-   * @param {string} fallbackKey I18n key of the message for any other failure.
-   * @returns {string} Localized message.
-   */
-  const getFailureText = (ex, fallbackKey) => {
-    if (ex?.message !== PUBLISH_REFUSED) {
-      return getWorkflowErrorMessage(ex, fallbackKey);
-    }
-
-    return _(
-      ex.cause?.reason === 'entry_changed'
-        ? 'assets_publish_refused_changed'
-        : 'assets_publish_refused_other',
-    );
-  };
-
-  /**
    * Publish or discard the pull request, and report a failure.
    * @param {typeof publishAssetRequest} action Action.
    * @param {string} fallbackKey I18n key of the message for a failure that has no message of its
@@ -87,7 +69,7 @@
     } catch (/** @type {any} */ ex) {
       // eslint-disable-next-line no-console
       console.error(ex);
-      failure = getFailureText(ex, fallbackKey);
+      failure = getAssetRequestErrorMessage(ex, fallbackKey);
       failed = true;
     } finally {
       busy = false;
@@ -111,16 +93,7 @@
     <ul class="changes">
       {#each changes as { path, kind } (path)}
         <li>
-          <bdi>
-            {kind === 'upload'
-              ? path
-              : _(
-                  kind === 'delete' ? 'asset_request_file_deleted' : 'asset_request_file_metadata',
-                  {
-                    values: { path },
-                  },
-                )}
-          </bdi>
+          <bdi>{getAssetChangeLabel(kind, path)}</bdi>
         </li>
       {/each}
     </ul>

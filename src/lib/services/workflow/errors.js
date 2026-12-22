@@ -30,6 +30,14 @@ const CHANGE_SET_REFUSAL_KEYS = {
 };
 
 /**
+ * Messages for a refused publish of files changed in the Asset Library.
+ */
+const ASSET_REQUEST_REFUSAL_KEYS = {
+  entry_changed: 'assets_publish_refused_changed',
+  other_changes: 'assets_publish_refused_other',
+};
+
+/**
  * Create a function that gets the message to show when a workflow action has failed. A refused
  * publish says what the pull request holds, and a localized error from the backend what stands in
  * the way, e.g. another request open from the workflow branch, neither of which trying again would
@@ -57,3 +65,8 @@ export const getWorkflowErrorMessage = createErrorMessageGetter(ENTRY_REFUSAL_KE
  * Get the message to show when an action on a change set has failed.
  */
 export const getChangeSetErrorMessage = createErrorMessageGetter(CHANGE_SET_REFUSAL_KEYS);
+
+/**
+ * Get the message to show when an action on files changed in the Asset Library has failed.
+ */
+export const getAssetRequestErrorMessage = createErrorMessageGetter(ASSET_REQUEST_REFUSAL_KEYS);
