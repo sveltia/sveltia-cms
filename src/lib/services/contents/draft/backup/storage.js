@@ -4,6 +4,7 @@ import { untrack } from 'svelte';
 import { backend } from '$lib/services/backends';
 import { getBackupDatabaseName } from '$lib/services/backends/fs/test-constants';
 import {
+  getKeyWithoutBranch,
   getNewDraftKey,
   isBackupKeyOnCurrentBranch,
 } from '$lib/services/contents/draft/backup/keys';
@@ -103,6 +104,29 @@ export const getBackup = async (collectionName, slug) => {
   const backup = await backupDB?.get([collectionName, slug]);
 
   return backup ?? null;
+};
+
+/**
+ * Move the backups made on the given branch to the keys used without the `branch` URL parameter,
+ * as it’s the default branch, which was taken for another one when chosen in the branch menu. One
+ * is left alone if there’s a backup of the same draft already.
+ * @param {string} branch Default branch.
+ */
+export const moveBackupsToDefaultBranch = async (branch) => {
+  /** @type {EntryDraftBackup[]} */
+  const backups = (await backupDB?.values()) ?? [];
+
+  await Promise.all(
+    backups.map(async (backup) => {
+      const { collectionName, slug } = backup;
+      const newSlug = getKeyWithoutBranch(slug, branch);
+
+      if (newSlug && !(await getBackup(collectionName, newSlug))) {
+        await putBackup({ ...backup, slug: newSlug });
+        await deleteBackup(collectionName, slug);
+      }
+    }),
+  );
 };
 
 createRootEffect(() => {

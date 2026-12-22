@@ -38,19 +38,30 @@ export const fromSelectValue = (kind, value) => {
 };
 
 /**
+ * Check whether a value is a list of strings that can be entered one per line. A blank string, such
+ * as the “none” choice of a Select field, or one with surrounding spaces or a line break would be
+ * lost or changed by {@link fromLinesValue} as soon as the list is edited.
+ * @param {unknown} value Value of the option.
+ * @returns {value is string[]} Result.
+ */
+const isLineList = (value) =>
+  Array.isArray(value) &&
+  value.every(
+    (item) => typeof item === 'string' && !!item && item === item.trim() && !/[\r\n]/.test(item),
+  );
+
+/**
  * Get the value of an option whose input is a list of strings, as the input shows it.
  * @param {unknown} value Value of the option.
  * @returns {string | undefined} Strings, one per line, or `undefined` if the value is neither left
- * out nor a list of strings, e.g. a list of objects, which the input can’t show.
+ * out nor a list the input can show, e.g. a list of objects, or one with a blank string.
  */
 export const toLinesValue = (value) => {
   if (value === undefined) {
     return '';
   }
 
-  return Array.isArray(value) && value.every((item) => typeof item === 'string')
-    ? value.join('\n')
-    : undefined;
+  return isLineList(value) ? value.join('\n') : undefined;
 };
 
 /**
@@ -99,7 +110,7 @@ export const toChoiceValue = (value, { values = [], text = false, list = false }
     return CHOICE_OBJECT_VALUE;
   }
 
-  if (list && Array.isArray(value) && value.every((item) => typeof item === 'string')) {
+  if (list && isLineList(value)) {
     return CHOICE_LIST_VALUE;
   }
 

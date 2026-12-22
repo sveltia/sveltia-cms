@@ -104,6 +104,27 @@ describe('getInsertedResources()', () => {
   });
 });
 
+describe('getInsertedResources() with a file selected by hand', () => {
+  test('replaces the existing file if the asset is to', () => {
+    const file = new File(['x'], 'photo.jpg');
+
+    const asset = /** @type {Asset} */ ({
+      path: 'static/images/photo.jpg',
+      folder: browsableFolder,
+      file,
+      unsaved: true,
+      replace: true,
+    });
+
+    const [result] = getInsertedResources({
+      resources: [{ asset }],
+      targetFolderPath: 'static/images',
+    });
+
+    expect(result.replace).toBe(true);
+  });
+});
+
 describe('getSelectionWithResource()', () => {
   const a = { url: 'https://example.com/a.jpg' };
   const b = { url: 'https://example.com/b.jpg' };

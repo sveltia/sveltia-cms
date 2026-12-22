@@ -13,7 +13,10 @@ import {
   resolveLanguageNames,
 } from './ai-translation.js';
 
-vi.mock('$lib/services/integrations/ai/client', () => ({ complete: vi.fn() }));
+vi.mock('$lib/services/integrations/ai/client', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
+  complete: vi.fn(),
+}));
 
 // Mock the i18n functions
 vi.mock('$lib/services/contents/i18n', () => ({
@@ -276,6 +279,12 @@ describe('Translation Shared Utilities', () => {
       vi.mocked(complete).mockRejectedValueOnce(new Error('Invalid API key'));
 
       await expect(translator.translate(['test'], options)).rejects.toThrow('Invalid API key');
+    });
+
+    it('should accept an answer in a code fence', async () => {
+      vi.mocked(complete).mockResolvedValueOnce('```json\n["Bonjour"]\n```');
+
+      await expect(translator.translate(['Hello'], options)).resolves.toEqual(['Bonjour']);
     });
 
     it('should throw when the response is not valid JSON', async () => {

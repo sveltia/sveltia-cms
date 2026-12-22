@@ -23,7 +23,7 @@ import {
   removeWorkflowAssets,
 } from '$lib/services/workflow/assets';
 import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
-import { getWorkflowService } from '$lib/services/workflow/save';
+import { getWorkflowService } from '$lib/services/workflow/service';
 
 const BRANCH = 'cms/=assets/aaaa1111';
 
@@ -93,8 +93,8 @@ vi.mock('$lib/services/workflow/verify', async (importOriginal) => ({
     return path.startsWith('.github/') ? { type: 'entry' } : { type: 'asset' };
   }),
 }));
-vi.mock('$lib/services/workflow/save', () => ({
-  getWorkflowService: vi.fn(),
+vi.mock('$lib/services/workflow/service', () => ({ getWorkflowService: vi.fn() }));
+vi.mock('$lib/services/workflow/unpublished-store', () => ({
   applyCommitToFiles: vi.fn((files, changes) => [
     ...files,
     ...changes.map((/** @type {any} */ { path }) => ({ path })),

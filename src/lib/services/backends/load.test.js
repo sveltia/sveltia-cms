@@ -1,10 +1,13 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { changeSet } from '$lib/services/backends/branch-selection';
+import { branchSelection, changeSet } from '$lib/services/backends/branch-selection';
 import { dataGeneration, repositoryHead } from '$lib/services/backends/git/shared/head';
+import { offlineSessionStatus } from '$lib/services/backends/offline-session';
 import { startRemoteChangePolling } from '$lib/services/backends/poll';
+import { cmsConfig } from '$lib/services/config';
 import { checkLocalConfigFile } from '$lib/services/config/editor-availability';
 import { loadPrivateConfig } from '$lib/services/config/private';
+import { moveBackupsToDefaultBranch } from '$lib/services/contents/draft/backup/storage';
 import { prepareCustomFieldDefaults } from '$lib/services/contents/fields/custom/defaults';
 import { initDeployments } from '$lib/services/deployments/resolve';
 import { loadUnpublishedEntries } from '$lib/services/workflow/operations';
@@ -17,6 +20,9 @@ vi.mock('$lib/services/config/editor-availability', () => ({ checkLocalConfigFil
 vi.mock('$lib/services/config/private', () => ({ loadPrivateConfig: vi.fn() }));
 vi.mock('$lib/services/contents/fields/custom/defaults', () => ({
   prepareCustomFieldDefaults: vi.fn(),
+}));
+vi.mock('$lib/services/contents/draft/backup/storage', () => ({
+  moveBackupsToDefaultBranch: vi.fn(),
 }));
 vi.mock('$lib/services/deployments/resolve', () => ({ initDeployments: vi.fn() }));
 vi.mock('$lib/services/workflow/operations', () => ({ loadUnpublishedEntries: vi.fn() }));
@@ -83,6 +89,104 @@ describe('loadRepositoryData()', () => {
       }
     },
   );
+
+  describe('with a branch in the URL', () => {
+    const replace = vi.fn();
+    const fetchDefaultBranchName = vi.fn();
+    /** @type {any} */
+    let repository;
+
+    beforeEach(() => {
+      vi.stubGlobal('location', {
+        href: 'https://example.com/admin/?branch=main&changes=a#/workflow',
+        replace,
+      });
+      repository = { branch: 'main' };
+      branchSelection.current = { branch: 'main', overridden: true };
+      cmsConfig.current = /** @type {any} */ ({ backend: { name: 'github' } });
+      // Fetching the name records it as the branch being worked on
+      fetchDefaultBranchName.mockImplementation(async () => {
+        repository.branch = 'main';
+
+        return 'main';
+      });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      branchSelection.current = { branch: undefined, overridden: false };
+      cmsConfig.current = undefined;
+    });
+
+    test('opens the CMS without the parameter if it’s the default branch', async () => {
+      await loadRepositoryData({ ...backend, repository, fetchDefaultBranchName });
+
+      expect(replace).toHaveBeenCalledExactlyOnceWith(
+        'https://example.com/admin/?changes=a#/workflow',
+      );
+      expect(moveBackupsToDefaultBranch).toHaveBeenCalledExactlyOnceWith('main');
+      expect(moveBackupsToDefaultBranch).toHaveBeenCalledBefore(replace);
+      expect(fetchFiles).not.toHaveBeenCalled();
+    });
+
+    test('drops the parameter even if the backups can’t be moved', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      vi.mocked(moveBackupsToDefaultBranch).mockRejectedValueOnce(new Error('full'));
+      await loadRepositoryData({ ...backend, repository, fetchDefaultBranchName });
+
+      expect(replace).toHaveBeenCalledOnce();
+      expect(consoleError).toHaveBeenCalledOnce();
+      consoleError.mockRestore();
+    });
+
+    test('stays on the page while a session started offline is being resumed', async () => {
+      offlineSessionStatus.current = 'resuming';
+      await loadRepositoryData({ ...backend, repository, fetchDefaultBranchName });
+      offlineSessionStatus.current = 'none';
+
+      expect(replace).not.toHaveBeenCalled();
+      expect(fetchFiles).toHaveBeenCalledOnce();
+    });
+
+    test('stays on the page if the user has signed out meanwhile', async () => {
+      fetchDefaultBranchName.mockImplementation(async () => {
+        await signOut();
+
+        return 'main';
+      });
+      await loadRepositoryData({ ...backend, repository, fetchDefaultBranchName });
+
+      expect(replace).not.toHaveBeenCalled();
+      expect(fetchFiles).not.toHaveBeenCalled();
+    });
+
+    test('works on another branch, which stays the one being worked on', async () => {
+      repository.branch = 'staging';
+      branchSelection.current = { branch: 'staging', overridden: true };
+      await loadRepositoryData({ ...backend, repository, fetchDefaultBranchName });
+
+      expect(replace).not.toHaveBeenCalled();
+      expect(repository.branch).toBe('staging');
+      expect(fetchFiles).toHaveBeenCalledOnce();
+    });
+
+    test('goes on if the default branch can’t be looked up', async () => {
+      fetchDefaultBranchName.mockRejectedValue(new Error('offline'));
+      await loadRepositoryData({ ...backend, repository, fetchDefaultBranchName });
+
+      expect(replace).not.toHaveBeenCalled();
+      expect(fetchFiles).toHaveBeenCalledOnce();
+    });
+
+    test('doesn’t look it up when a branch is configured', async () => {
+      cmsConfig.current = /** @type {any} */ ({ backend: { name: 'github', branch: 'dev' } });
+      await loadRepositoryData({ ...backend, repository, fetchDefaultBranchName });
+
+      expect(fetchDefaultBranchName).not.toHaveBeenCalled();
+      expect(fetchFiles).toHaveBeenCalledOnce();
+    });
+  });
 
   test('waits for the default branch before requesting the pull requests of a change set', async () => {
     changeSet.current = { id: 'a', branch: 'cms/=changes/a' };

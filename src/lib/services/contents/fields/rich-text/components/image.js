@@ -155,12 +155,27 @@ const getImageMatchProps = ({ groups = {} }, { linked = false } = {}) => {
 };
 
 /**
+ * Check whether an image in a `<figure>` element, or the link around it, has an attribute that the
+ * image fields don’t cover, which would be lost once the element is written back.
+ * @param {Element} figure Figure element.
+ * @returns {boolean} Result.
+ */
+const hasOtherAttributes = (figure) =>
+  [...figure.querySelectorAll(':scope > img, :scope > a, :scope > a > img')].some((element) =>
+    [...element.attributes].some(
+      ({ name }) =>
+        !(element.localName === 'a' ? ['href'] : ['src', 'alt', 'title']).includes(name),
+    ),
+  );
+
+/**
  * Get the image field values from a Markdown image, or a `<figure>` element matched with
  * {@link getFigurePattern}.
  * @param {RegExpMatchArray} match Match.
  * @param {object} [options] Options.
  * @param {boolean} [options.linked] Whether the image can be wrapped in a link.
  * @returns {Record<string, any>} Values.
+ * @throws {Error} When the element has an attribute that would be lost, so it’s left as raw HTML.
  */
 const getMatchProps = (match, { linked = false } = {}) => {
   if (match.groups?.figureContent === undefined) {
@@ -169,10 +184,13 @@ const getMatchProps = (match, { linked = false } = {}) => {
 
   // The pattern makes sure the element holds an image and a caption
   const { body } = new DOMParser().parseFromString(match[0], 'text/html');
+  const figure = /** @type {Element} */ (body.firstElementChild);
 
-  const props = /** @type {Record<string, string>} */ (
-    getFigureProps(/** @type {Element} */ (body.firstElementChild), { linked })
-  );
+  if (hasOtherAttributes(figure)) {
+    throw new Error('The image has an unsupported attribute');
+  }
+
+  const props = /** @type {Record<string, string>} */ (getFigureProps(figure, { linked }));
 
   // Keep the caption as written rather than as the parser serializes it, e.g. `&` as `&amp;`, so
   // the figure is written back unchanged

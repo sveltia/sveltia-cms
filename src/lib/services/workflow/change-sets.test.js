@@ -35,8 +35,9 @@ import {
 } from '$lib/services/workflow/change-sets';
 import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
-import { getWorkflowService, reviewPullRequest } from '$lib/services/workflow/save';
+import { getWorkflowService } from '$lib/services/workflow/service';
 import { getWorkflowStages } from '$lib/services/workflow/stages';
+import { reviewPullRequest } from '$lib/services/workflow/status';
 
 const BRANCH = 'cms/=changes/spring-3f2a9c';
 
@@ -84,10 +85,10 @@ vi.mock('$lib/services/workflow/branch', async (importOriginal) => ({
   getChangeSetBranchName: vi.fn((id) => `cms/=changes/${id}`),
 }));
 vi.mock('$lib/services/workflow/load', () => ({ reloadUnpublishedEntries: vi.fn() }));
-vi.mock('$lib/services/workflow/save', () => ({
+vi.mock('$lib/services/workflow/service', () => ({
   getWorkflowService: vi.fn(() => workflow),
-  reviewPullRequest: vi.fn(),
 }));
+vi.mock('$lib/services/workflow/status', () => ({ reviewPullRequest: vi.fn() }));
 vi.mock('$lib/services/workflow/stages', () => ({
   getWorkflowStages: vi.fn(() => ['draft', 'pending_review', 'pending_publish']),
   resolveStage: vi.fn((status) => status),

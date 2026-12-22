@@ -40,6 +40,7 @@ vi.mock('$lib/services/backends/git/gitea/files', () => ({
 
 vi.mock('$lib/services/backends/git/gitea/repository', () => ({
   repository: {},
+  fetchDefaultBranchName: vi.fn(),
   fetchLastCommit: vi.fn(),
   getBaseURLs: vi.fn(() => ({ treeBaseURL: 'tree-url', blobBaseURL: 'blob-url' })),
 }));

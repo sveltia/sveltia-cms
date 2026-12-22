@@ -27,6 +27,7 @@ import { discardSiteData, stopLoadingSiteData } from '$lib/services/backends/unl
 import { cmsConfig } from '$lib/services/config';
 import { resetPrivateConfig } from '$lib/services/config/private';
 import { prepareCustomFieldDefaults } from '$lib/services/contents/fields/custom/defaults';
+import { MODEL_PREF_KEYS } from '$lib/services/integrations/ai/model-pref-keys';
 import { user } from '$lib/services/user/account.svelte';
 import { LEGACY_USER_STORAGE_KEYS, USER_STORAGE_KEY } from '$lib/services/user/constants';
 import { decodeMagicLinkData } from '$lib/services/user/magic-link';
@@ -40,6 +41,7 @@ import { finishLoadingUnpublishedEntries } from '$lib/services/workflow';
  * BackendService,
  * InternalCmsConfig,
  * MagicLinkConfirmationRequest,
+ * Preferences,
  * User,
  * } from '$lib/types/private';
  */
@@ -77,6 +79,15 @@ export const auth = $state({
 export const magicLinkConfirmation = createRawState();
 
 /**
+ * Names of the preferences that decide which AI service gets the user’s content.
+ * @type {(keyof Preferences)[]}
+ */
+const AI_PREF_KEYS = [
+  'aiProviders',
+  ...Object.values(MODEL_PREF_KEYS).flatMap(({ serviceKey, modelKey }) => [serviceKey, modelKey]),
+];
+
+/**
  * Remove the API keys and log-in credentials for integrations, such as translation services and
  * cloud storage, from the user preferences, so they don’t remain on the device once the user has
  * signed out. The deploy hook URL and its `Authorization` header go too, as either can carry a
@@ -84,13 +95,23 @@ export const magicLinkConfirmation = createRawState();
  * is done on an explicit sign-out, but not when an expired or revoked token sends the user back to
  * the sign-in form, unless the credentials came with a magic link: see
  * {@link clearMagicLinkCredentials}.
+ *
+ * The user’s own AI providers hold no secret, so they’re kept as well. Those copied with a magic
+ * link are removed along with the model choices that came with it, though: an endpoint that needs
+ * no API key would otherwise keep receiving the content the user translates or asks the assistant
+ * about.
  */
 const clearIntegrationCredentials = () => {
+  AI_PREF_KEYS.filter((key) => prefs.magicLinkPrefKeys?.includes(key)).forEach((key) => {
+    delete prefs[key];
+  });
+
   prefs.apiKeys = {};
   delete prefs.logins;
   delete prefs.deployHookURL;
   delete prefs.deployHookAuthHeader;
   delete prefs.magicLinkAccount;
+  delete prefs.magicLinkPrefKeys;
 };
 
 /**
@@ -387,7 +408,8 @@ export const confirmMagicLink = async (token) => {
  * Copy the user preferences passed with a magic link. The deploy hook URL and its `Authorization`
  * header are only copied together, so a link that has a URL but no header can’t leave the header
  * already on this device to be sent to the new URL. The integration credentials are then marked as
- * belonging to the account the link signs in to, which the link itself can’t override.
+ * belonging to the account the link signs in to, which the link itself can’t override. The AI
+ * preferences it has are noted as well, to tell them from the user’s own.
  * @param {Record<string, any>} copiedPrefs Preferences passed with the link.
  * @param {User} account Account the link signs in to.
  */
@@ -402,6 +424,14 @@ export const copyMagicLinkPrefs = (copiedPrefs, account) => {
   Object.assign(prefs, copiedPrefs, {
     magicLinkAccount: { backendName: account.backendName, id: account.id, login: account.login },
   });
+
+  const copiedKeys = AI_PREF_KEYS.filter((key) => key in copiedPrefs);
+
+  if (copiedKeys.length) {
+    prefs.magicLinkPrefKeys = copiedKeys;
+  } else {
+    delete prefs.magicLinkPrefKeys;
+  }
 };
 
 /**

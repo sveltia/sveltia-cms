@@ -19,13 +19,14 @@ import {
 } from '$lib/services/contents/entry/relations/cascade/delete';
 import { allUnpublishedEntries, publishingBranches } from '$lib/services/workflow';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
+import { publishWorkflowEntry } from '$lib/services/workflow/publish';
 import {
   deleteWorkflowEntries,
   deleteWorkflowEntry,
   discardWorkflowEntries,
   discardWorkflowEntry,
 } from '$lib/services/workflow/removal';
-import { publishWorkflowEntry, upsertUnpublishedEntry } from '$lib/services/workflow/save';
+import { upsertUnpublishedEntry } from '$lib/services/workflow/unpublished-store';
 import { createMockForkPullRequest } from '$lib/test/factories';
 import { classifyFiles, createCompanion, createEntry, workflowService } from '$lib/test/workflow';
 

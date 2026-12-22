@@ -74,3 +74,18 @@ export const splitIntoSizedChunks = (items, { maxItems, maxSize, getSize }) => {
 
   return chunks;
 };
+
+/**
+ * Replace the first matching item of a list in place, or append the item if none matches, without
+ * mutating the list.
+ * @template T
+ * @param {T[]} list Original list.
+ * @param {T} item Item to put in the list.
+ * @param {(other: T) => boolean} isMatch Function to tell whether an item is to be replaced.
+ * @returns {T[]} New list.
+ */
+export const replaceOrAppend = (list, item, isMatch) => {
+  const index = list.findIndex(isMatch);
+
+  return index === -1 ? [...list, item] : list.with(index, item);
+};

@@ -49,7 +49,7 @@
     warnUnknownType,
   } from '$lib/services/contents/fields/object/helpers';
   import { getDraftObjectThumbnail } from '$lib/services/contents/fields/object/thumbnail';
-  import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add';
+  import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add/host';
   import { isFieldTranslatable } from '$lib/services/contents/i18n/fields';
   import { getFieldLabel, getLocalizedOption } from '$lib/services/contents/i18n/options';
   import { isSyncedField } from '$lib/services/contents/i18n/shared-values';

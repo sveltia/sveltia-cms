@@ -62,6 +62,117 @@ describe('adaptRevision()', () => {
     expect(currentContent._default.title).toBe('New');
   });
 
+  describe('with the subfields of an object', () => {
+    const fields = /** @type {any[]} */ ([
+      {
+        name: 'seo',
+        widget: 'object',
+        i18n: true,
+        fields: [
+          { name: 'title', widget: 'string', i18n: true },
+          { name: 'count', widget: 'number', i18n: 'duplicate' },
+          { name: 'og', widget: 'object', i18n: true, fields: [{ name: 'type', i18n: true }] },
+        ],
+      },
+    ]);
+
+    /**
+     * Restore a revision of an entry with one locale.
+     * @param {Record<string, any>} revision Content of the revision.
+     * @param {Record<string, any>} current Current content.
+     * @returns {any} Result, for the locale.
+     */
+    const adapt = (revision, current) => {
+      const { contentMap, kept, unconverted } = adaptRevision({
+        revisionContent: { en: revision },
+        currentContent: { en: current },
+        fields,
+        locales: ['en'],
+        defaultLocale: 'en',
+      });
+
+      return { content: contentMap.en, kept: kept.en, unconverted: unconverted.en };
+    };
+
+    const current = { 'seo.title': 'New', 'seo.count': 5, 'seo.og.type': 'article' };
+
+    test('keeps the current value of one the revision doesn’t have', () => {
+      expect(adapt({ 'seo.title': 'Old' }, current)).toEqual({
+        content: { 'seo.title': 'Old', 'seo.count': 5, 'seo.og.type': 'article' },
+        kept: ['seo.count', 'seo.og'],
+        unconverted: [],
+      });
+    });
+
+    test('keeps the current value of one that can’t be converted', () => {
+      expect(adapt({ ...current, 'seo.title': 'Old', 'seo.count': 'abc' }, current)).toEqual({
+        content: { ...current, 'seo.title': 'Old' },
+        kept: [],
+        unconverted: ['seo.count'],
+      });
+    });
+
+    test('leaves nothing of an object that is another type of field now', () => {
+      expect(
+        adapt(
+          { 'seo.title': 'Old', 'seo.count.min': 1, 'seo.count.max': 2 },
+          { 'seo.title': 'New', 'seo.count': 5 },
+        ),
+      ).toEqual({
+        content: { 'seo.title': 'Old', 'seo.count': 5, 'seo.og.type': '' },
+        kept: [],
+        unconverted: ['seo.count'],
+      });
+    });
+
+    test('restores an object that wasn’t added', () => {
+      const { content, kept } = adapt({ seo: null }, current);
+
+      expect(content.seo).toBeNull();
+      expect(content).not.toHaveProperty('seo.count');
+      expect(kept).toEqual([]);
+    });
+
+    test('takes the shared values from the default locale', () => {
+      const { contentMap, kept } = adaptRevision({
+        revisionContent: {
+          en: { 'seo.title': 'Old', 'seo.count': 1 },
+          fr: { 'seo.title': 'Ancien' },
+        },
+        currentContent: { en: { ...current }, fr: { ...current } },
+        fields,
+        locales: ['en', 'fr'],
+        defaultLocale: 'en',
+      });
+
+      expect(contentMap.fr['seo.count']).toBe(1);
+      expect(kept.fr).toEqual(['seo.og']);
+    });
+
+    test('takes a missing property as empty where empty ones aren’t saved', () => {
+      const { contentMap, kept } = adaptRevision({
+        revisionContent: { en: { 'seo.title': 'Old' } },
+        currentContent: { en: { 'seo.title': 'New', 'seo.description': 'Text' } },
+        fields: /** @type {any[]} */ ([
+          {
+            name: 'seo',
+            widget: 'object',
+            _omitEmpty: true,
+            fields: [
+              { name: 'title', _omitEmpty: true },
+              { name: 'description', _omitEmpty: true },
+            ],
+          },
+        ]),
+        locales: ['en'],
+        defaultLocale: 'en',
+      });
+
+      expect(contentMap.en['seo.description']).not.toBe('Text');
+      expect(kept.en).toEqual([]);
+    });
+  });
+
   test('keeps the current value of a field the revision doesn’t have', () => {
     const result = adaptRevision({
       revisionContent: { _default: { title: 'Old' } },

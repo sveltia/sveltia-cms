@@ -23,15 +23,14 @@ import { getEditedCompanionPaths } from '$lib/services/workflow';
 import { removeWorkflowAssets } from '$lib/services/workflow/assets';
 import { isForkEntry } from '$lib/services/workflow/forks';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
+import { getFileRevertChange, resolveWorkflowBranch } from '$lib/services/workflow/save';
+import { getWorkflowService } from '$lib/services/workflow/service';
 import {
   applyCommitToFiles,
   clearUnpublishedEntry,
-  getFileRevertChange,
   getPreviousPaths,
-  getWorkflowService,
-  resolveWorkflowBranch,
   storeUnpublishedEntry,
-} from '$lib/services/workflow/save';
+} from '$lib/services/workflow/unpublished-store';
 
 /**
  * @import {

@@ -4,6 +4,7 @@ import { isFieldRequired } from '$lib/services/contents/entry/fields';
 import { isKeyPathWithin } from '$lib/services/contents/entry/key-paths';
 import { getSubtreeEntries } from '$lib/services/contents/entry/subtree';
 import { getDefaultValueMap as getBooleanDefaultValueMap } from '$lib/services/contents/fields/boolean/defaults';
+import { getValueSubFields } from '$lib/services/contents/fields/list/subfields';
 import { getDefaultValueMap as getNumberDefaultValueMap } from '$lib/services/contents/fields/number/defaults';
 import { getDefaultValueMap as getRichTextDefaultValueMap } from '$lib/services/contents/fields/rich-text/defaults';
 import { getDefaultValueMap as getSelectDefaultValueMap } from '$lib/services/contents/fields/select/defaults';
@@ -195,16 +196,12 @@ export const getDefaultValueMap = (args) => {
         return;
       }
 
-      const itemFields = fields ?? types.find(({ name }) => name === item[typeKey])?.fields;
-
-      if (itemFields) {
-        populateMissingSubfields({
-          content,
-          itemKeyPath: `${keyPath}.${index}`,
-          fields: itemFields,
-          funcArgs: args,
-        });
-      }
+      populateMissingSubfields({
+        content,
+        itemKeyPath: `${keyPath}.${index}`,
+        fields: getValueSubFields({ value: item, fields, types, typeKey }),
+        funcArgs: args,
+      });
     });
   }
 

@@ -21,7 +21,7 @@
   import { setFieldEditorContext } from '$lib/services/contents/editor/field-context';
   import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
   import { getDraftFieldArgs } from '$lib/services/contents/entry/fields';
-  import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add';
+  import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add/host';
   import {
     handleComponentBlockKeyDown,
     handleComponentPlaceholderKeyDown,

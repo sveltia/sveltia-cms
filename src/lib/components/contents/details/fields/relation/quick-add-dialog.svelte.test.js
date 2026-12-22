@@ -6,7 +6,7 @@ import { getCollection } from '$lib/services/contents/collection';
 import { restoreBackup } from '$lib/services/contents/draft/backup/restore';
 import { trackPendingFieldUpdate } from '$lib/services/contents/editor/pending';
 import { entryEditorSettings } from '$lib/services/contents/editor/settings';
-import { createPendingEntry } from '$lib/services/contents/fields/relation/quick-add';
+import { createPendingEntry } from '$lib/services/contents/fields/relation/quick-add/create';
 import { initTestConfig } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 import { waitForToastsToHide } from '$lib/test/toast';
@@ -24,7 +24,7 @@ vi.mock('$lib/services/contents/draft/backup/restore', async (importOriginal) =>
   return { ...original, restoreBackup: vi.fn(original.restoreBackup) };
 });
 
-vi.mock('$lib/services/contents/fields/relation/quick-add', async (importOriginal) => ({
+vi.mock('$lib/services/contents/fields/relation/quick-add/create', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
   createPendingEntry: vi.fn(),
 }));

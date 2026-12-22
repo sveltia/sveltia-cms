@@ -22,6 +22,7 @@ import {
   fetchFileText,
 } from '$lib/services/backends/git/gitea/files';
 import {
+  fetchDefaultBranchName,
   fetchLastCommit,
   getBaseURLs,
   repository,
@@ -131,6 +132,7 @@ const gitea = {
   fetchFilesAtCommit,
   fetchBranchHeadSHA,
   fetchBranches,
+  fetchDefaultBranchName,
   fetchDeployments,
   workflow,
 };

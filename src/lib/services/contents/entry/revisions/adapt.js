@@ -3,6 +3,9 @@ import {
   normalizeContentMap,
 } from '$lib/services/contents/draft/create/normalize';
 import { getTopLevelKey, isKeyPathWithin } from '$lib/services/contents/entry/key-paths';
+import { dropUnknownProperties } from '$lib/services/contents/entry/revisions/unknown-properties';
+import { deleteSubtree } from '$lib/services/contents/entry/subtree';
+import { isExpandedImageField } from '$lib/services/contents/fields/image/properties';
 import { isFieldMirrored, isFieldTranslatable } from '$lib/services/contents/i18n/fields';
 import { isValueEmpty } from '$lib/services/utils/object';
 
@@ -90,75 +93,6 @@ const getMirroredKeyPaths = (fields, prefix = '') =>
   });
 
 /**
- * Check if a field describes the value at a key path in an object or list. A value whose shape the
- * configuration doesn’t tell, e.g. a pair of a KeyValue field, or an item of a variable type that
- * is gone, counts as described, as there is no telling whether it’s still in use.
- * @param {object} args Arguments.
- * @param {any} args.field Top-level field the value is in.
- * @param {FieldKeyPath} args.keyPath Key path.
- * @param {FlattenedEntryContent} args.content Content, which tells the variable types.
- * @returns {boolean} Result.
- */
-const isDescribed = ({ field, keyPath, content }) => {
-  const segments = keyPath.split('.');
-  let { widget, field: itemField, fields, types, typeKey = 'type' } = field;
-
-  for (let i = 1; i < segments.length; i += 1) {
-    const isItem = widget === 'list' && /^\d+$/.test(segments[i]);
-
-    if (widget !== 'object' && !isItem) {
-      return true;
-    }
-
-    if (isItem && itemField) {
-      ({ widget, field: itemField, fields, types, typeKey = 'type' } = itemField);
-    } else {
-      if (types) {
-        const typeKeyPath = [...segments.slice(0, isItem ? i + 1 : i), typeKey].join('.');
-        const type = types.find((/** @type {any} */ { name }) => name === content[typeKeyPath]);
-
-        if (!type || keyPath === typeKeyPath) {
-          return true;
-        }
-
-        // A type can have no fields of its own
-        fields = type.fields ?? [];
-        types = undefined;
-      }
-
-      if (!fields) {
-        return true;
-      }
-
-      if (isItem) {
-        widget = 'object';
-      } else {
-        const subField = fields.find((/** @type {Field} */ { name }) => name === segments[i]);
-
-        if (!subField) {
-          return false;
-        }
-
-        ({ widget, field: itemField, fields, types, typeKey = 'type' } = subField);
-      }
-    }
-  }
-
-  return true;
-};
-
-/**
- * Get a key path without the list indexes, to tell which property of an item it’s for.
- * @param {FieldKeyPath} keyPath Key path, e.g. `authors.0.twitter`.
- * @returns {string} Property, e.g. `authors.twitter`.
- */
-const getPropertyPath = (keyPath) =>
-  keyPath
-    .split('.')
-    .filter((segment) => !/^\d+$/.test(segment))
-    .join('.');
-
-/**
  * Find the fields whose value can’t be converted to the current field type. Without the defaults
  * filled in, the normalization reports such a value or removes it, e.g. along with the list items
  * that aren’t objects now.
@@ -168,7 +102,8 @@ const getPropertyPath = (keyPath) =>
  * @param {Field[]} args.fields Field list of the entry.
  * @param {InternalLocaleCode} args.locale Locale of the content.
  * @param {InternalLocaleCode} args.defaultLocale Default locale.
- * @returns {string[]} Field names.
+ * @returns {{ unconverted: string[], unconvertible: Set<FieldKeyPath> }} Names of the top-level
+ * fields, and key paths of every value reported, which can be in an object.
  */
 const getUnconvertedFields = ({ groups, fields, locale, defaultLocale }) => {
   /** @type {FlattenedEntryContent} */
@@ -193,24 +128,205 @@ const getUnconvertedFields = ({ groups, fields, locale, defaultLocale }) => {
 
   const convertedGroups = groupByTopKey(content);
 
-  return fields
+  const unconverted = fields
     .filter(
       ({ name }) =>
         hasValue(groups.get(name)) &&
         (unconvertible.has(name) || !hasValue(convertedGroups.get(name))),
     )
     .map(({ name }) => name);
+
+  return { unconverted, unconvertible };
+};
+
+/**
+ * Check whether a property missing from an object in a revision may have been added to the
+ * configuration since. The properties of an SEO field, or of an Image field with the `fields`
+ * option, are left out of the file when they’re empty, so a missing one is taken as empty.
+ * @param {any} field Field.
+ * @returns {boolean} Result.
+ */
+const hasOwnSubfields = (field) =>
+  field.widget === 'object' &&
+  Array.isArray(field.fields) &&
+  !field._omitEmpty &&
+  !isExpandedImageField(field);
+
+/**
+ * Keep the current value of the subfields of an object that the revision doesn’t have, or whose
+ * value in the revision can’t be converted, as is done for the top-level fields. The items of a
+ * list are left alone, as there is no telling which of them is which.
+ * @param {object} args Arguments.
+ * @param {any} args.field Object field.
+ * @param {FieldKeyPath} args.keyPath Key path of the object.
+ * @param {FlattenedEntryContent} args.content Content to restore, modified in place.
+ * @param {FlattenedEntryContent} args.currentContent Current content.
+ * @param {Set<FieldKeyPath>} args.unconvertible Key paths of the values that can’t be converted.
+ * @param {(keyPath: FieldKeyPath) => boolean} args.isShared Function to check whether the value at
+ * a key path is taken from the default locale.
+ * @param {string[]} args.kept Names of the fields the revision doesn’t have, modified in place.
+ * @param {string[]} args.unconverted Names of the fields that can’t be converted, modified in
+ * place.
+ */
+const keepSubfields = ({ field, keyPath: parentKeyPath, ...args }) => {
+  const { content, currentContent, unconvertible, isShared, kept, unconverted } = args;
+
+  // An object that hasn’t been added, or has nothing set, is restored as such
+  if (!hasOwnSubfields(field) || Object.hasOwn(content, parentKeyPath)) {
+    return;
+  }
+
+  field.fields.forEach((/** @type {Field} */ subField) => {
+    const keyPath = `${parentKeyPath}.${subField.name}`;
+
+    if (unconvertible.has(keyPath)) {
+      // An object or list has a value for each key path below it
+      deleteSubtree(content, keyPath);
+      unconverted.push(keyPath);
+    } else if (Object.keys(content).some((path) => isKeyPathWithin(path, keyPath))) {
+      keepSubfields({ field: subField, keyPath, ...args });
+
+      return;
+    }
+
+    const current = Object.fromEntries(
+      Object.entries(currentContent).filter(([path]) => isKeyPathWithin(path, keyPath)),
+    );
+
+    if (hasValue(current) && !isShared(keyPath)) {
+      Object.assign(content, structuredClone(current));
+
+      if (!unconvertible.has(keyPath)) {
+        kept.push(keyPath);
+      }
+    }
+  });
+};
+
+/**
+ * Keep the current content of a locale the revision doesn’t have, leaving out the values it takes
+ * from the default locale.
+ * @param {object} args Arguments.
+ * @param {FlattenedEntryContent} args.currentContent Current content of the locale.
+ * @param {(keyPath: FieldKeyPath) => boolean} args.isShared Function to check whether the value at
+ * a key path is taken from the default locale.
+ * @returns {FlattenedEntryContent} Content, as a copy.
+ */
+const omitSharedValues = ({ currentContent, isShared }) =>
+  Object.fromEntries(
+    Object.entries(structuredClone(currentContent)).filter(([keyPath]) => !isShared(keyPath)),
+  );
+
+/**
+ * List the properties in a revision that no top-level field describes and that differ from the
+ * current ones.
+ * @param {object} args Arguments.
+ * @param {Map<string, FlattenedEntryContent>} args.revisionGroups Content of each top-level
+ * property of the revision.
+ * @param {Map<string, FlattenedEntryContent>} args.currentGroups Content of each top-level
+ * property of the current entry.
+ * @param {string[]} args.fieldNames Names of the top-level fields.
+ * @returns {string[]} Property names.
+ */
+const getDroppedTopKeys = ({ revisionGroups, currentGroups, fieldNames }) =>
+  [...revisionGroups.keys()].filter(
+    (name) =>
+      !fieldNames.includes(name) &&
+      hasValue(revisionGroups.get(name)) &&
+      JSON.stringify(revisionGroups.get(name)) !== JSON.stringify(currentGroups.get(name)),
+  );
+
+/**
+ * Fit the revision content of a locale to the current fields: take each field from the revision,
+ * or keep its current value where the revision doesn’t have it or it can’t be converted. The
+ * current entry’s properties no field describes are kept as well.
+ * @param {object} args Arguments.
+ * @param {FlattenedEntryContent} args.revisionContent Revision content of the locale.
+ * @param {FlattenedEntryContent} args.currentContent Current content of the locale.
+ * @param {Field[]} args.fields Field list of the entry.
+ * @param {InternalLocaleCode} args.locale Locale of the content.
+ * @param {InternalLocaleCode} args.defaultLocale Default locale.
+ * @param {boolean} args.takesSharedValues Whether the locale takes the values shared across
+ * locales from the default locale.
+ * @param {(keyPath: FieldKeyPath) => boolean} args.isShared Function to check whether the value at
+ * a key path is taken from the default locale.
+ * @returns {{ content: FlattenedEntryContent, kept: string[], unconverted: string[],
+ * dropped: string[] }} Content to restore, with what was done to fit it. See
+ * {@link RevisionAdaptation}.
+ */
+const adaptLocaleContent = ({
+  revisionContent,
+  currentContent,
+  fields,
+  locale,
+  defaultLocale,
+  takesSharedValues,
+  isShared,
+}) => {
+  const fieldNames = fields.map(({ name }) => name);
+  const currentGroups = groupByTopKey(currentContent);
+  const revisionGroups = groupByTopKey(revisionContent);
+
+  const { unconverted, unconvertible } = getUnconvertedFields({
+    groups: revisionGroups,
+    fields,
+    locale,
+    defaultLocale,
+  });
+
+  /** @type {FlattenedEntryContent} */
+  const content = {};
+  /** @type {string[]} */
+  const kept = [];
+
+  fields.forEach((field) => {
+    const { name, i18n } = field;
+    const revisionGroup = unconverted.includes(name) ? undefined : revisionGroups.get(name);
+    const currentGroup = currentGroups.get(name);
+
+    if (revisionGroup) {
+      const group = structuredClone(revisionGroup);
+
+      keepSubfields({
+        field,
+        keyPath: name,
+        content: group,
+        currentContent: currentGroup ?? {},
+        unconvertible,
+        isShared,
+        kept,
+        unconverted,
+      });
+      Object.assign(content, group);
+    } else if (currentGroup && !(takesSharedValues && isFieldMirrored(i18n))) {
+      Object.assign(content, structuredClone(currentGroup));
+
+      if (!revisionGroups.has(name) && hasValue(currentGroup)) {
+        kept.push(name);
+      }
+    }
+  });
+
+  currentGroups.forEach((group, name) => {
+    if (!fieldNames.includes(name)) {
+      Object.assign(content, structuredClone(group));
+    }
+  });
+
+  const dropped = getDroppedTopKeys({ revisionGroups, currentGroups, fieldNames });
+
+  return { content, kept, unconverted, dropped };
 };
 
 /**
  * Work out the content to restore from a revision, by the current field configuration rather than
  * the one the revision was saved with. A field the revision doesn’t have keeps its current value,
  * as the revision has nothing to say about it, and so does one whose value can’t be converted to
- * the field’s type now. A property no field describes now isn’t restored, because saving would
- * write it back to the file; the current entry’s own such properties, e.g. the canonical slug or
- * the URL aliases, are kept. A field holding the same value in every locale takes the one restored
- * in the default locale where the revision doesn’t have it, including in a locale added since,
- * whose content is otherwise kept.
+ * the field’s type now. The same goes for the subfields of an object. A property no field describes
+ * now isn’t restored, because saving would write it back to the file; the current entry’s own such
+ * properties, e.g. the canonical slug or the URL aliases, are kept. A field holding the same value
+ * in every locale takes the one restored in the default locale where the revision doesn’t have it,
+ * including in a locale added since, whose content is otherwise kept.
  * @param {object} args Arguments.
  * @param {Record<InternalLocaleCode, FlattenedEntryContent>} args.revisionContent Content of the
  * revision, for each locale it has.
@@ -228,7 +344,6 @@ export const adaptRevision = ({
   locales,
   defaultLocale,
 }) => {
-  const fieldNames = fields.map(({ name }) => name);
   const mirroredKeyPaths = getMirroredKeyPaths(fields);
   const sharesKeys = fields.some(({ i18n }) => i18n === 'duplicate_keys');
   /** @type {RevisionAdaptation} */
@@ -239,17 +354,21 @@ export const adaptRevision = ({
 
   locales.forEach((locale) => {
     const takesSharedValues = hasDefaultLocale && locale !== defaultLocale;
-    const currentGroups = groupByTopKey(currentContent[locale] ?? {});
+
+    /**
+     * Check whether the value at a key path is taken from the default locale.
+     * @param {FieldKeyPath} keyPath Key path.
+     * @returns {boolean} Result.
+     */
+    const isShared = (keyPath) =>
+      takesSharedValues && mirroredKeyPaths.some((path) => isKeyPathWithin(keyPath, path));
 
     if (!revisionContent[locale]) {
       if (currentContent[locale] && updatesOtherLocales) {
-        result.contentMap[locale] = Object.fromEntries(
-          Object.entries(structuredClone(currentContent[locale])).filter(
-            ([keyPath]) =>
-              !takesSharedValues ||
-              !mirroredKeyPaths.some((path) => isKeyPathWithin(keyPath, path)),
-          ),
-        );
+        result.contentMap[locale] = omitSharedValues({
+          currentContent: currentContent[locale],
+          isShared,
+        });
         result.kept[locale] = [];
         result.unconverted[locale] = [];
         result.dropped[locale] = [];
@@ -258,50 +377,20 @@ export const adaptRevision = ({
       return;
     }
 
-    const revisionGroups = groupByTopKey(revisionContent[locale]);
-
-    const unconverted = getUnconvertedFields({
-      groups: revisionGroups,
+    const { content, kept, unconverted, dropped } = adaptLocaleContent({
+      revisionContent: revisionContent[locale],
+      currentContent: currentContent[locale] ?? {},
       fields,
       locale,
       defaultLocale,
-    });
-
-    /** @type {FlattenedEntryContent} */
-    const content = {};
-    /** @type {string[]} */
-    const kept = [];
-
-    fields.forEach(({ name, i18n }) => {
-      const revisionGroup = unconverted.includes(name) ? undefined : revisionGroups.get(name);
-      const currentGroup = currentGroups.get(name);
-
-      if (revisionGroup) {
-        Object.assign(content, structuredClone(revisionGroup));
-      } else if (currentGroup && !(takesSharedValues && isFieldMirrored(i18n))) {
-        Object.assign(content, structuredClone(currentGroup));
-
-        if (!revisionGroups.has(name) && hasValue(currentGroup)) {
-          kept.push(name);
-        }
-      }
-    });
-
-    currentGroups.forEach((group, name) => {
-      if (!fieldNames.includes(name)) {
-        Object.assign(content, structuredClone(group));
-      }
+      takesSharedValues,
+      isShared,
     });
 
     result.contentMap[locale] = content;
     result.kept[locale] = kept;
     result.unconverted[locale] = unconverted;
-    result.dropped[locale] = [...revisionGroups.keys()].filter(
-      (name) =>
-        !fieldNames.includes(name) &&
-        hasValue(revisionGroups.get(name)) &&
-        JSON.stringify(revisionGroups.get(name)) !== JSON.stringify(currentGroups.get(name)),
-    );
+    result.dropped[locale] = dropped;
   });
 
   normalizeContentMap({ fields, contentMap: result.contentMap, defaultLocale });
@@ -309,34 +398,13 @@ export const adaptRevision = ({
   // Leave out the properties of an object or list item no subfield describes now either. This comes
   // last, as the normalization fills in the other subfields of an item that has nothing else
   Object.entries(result.contentMap).forEach(([locale, content]) => {
-    // A property that is still in use in the file, though not in the configuration, is restored
-    // along with the object or item it belongs to
-    const currentProperties = new Set(
-      Object.keys(currentContent[locale] ?? {}).map(getPropertyPath),
+    result.dropped[locale].push(
+      ...dropUnknownProperties({
+        content,
+        currentContent: currentContent[locale] ?? {},
+        fields,
+      }),
     );
-
-    /** @type {Set<string>} */
-    const dropped = new Set();
-
-    Object.keys(content)
-      .filter((keyPath) => {
-        const field = fields.find(({ name }) => name === getTopLevelKey(keyPath));
-
-        return (
-          field &&
-          !isDescribed({ field, keyPath, content }) &&
-          !currentProperties.has(getPropertyPath(keyPath))
-        );
-      })
-      .forEach((keyPath) => {
-        if (!isValueEmpty(content[keyPath])) {
-          dropped.add(getPropertyPath(keyPath));
-        }
-
-        delete content[keyPath];
-      });
-
-    result.dropped[locale].push(...dropped);
   });
 
   return result;

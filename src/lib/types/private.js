@@ -160,6 +160,8 @@
  * link signed in to, if the API keys, log-in credentials and deploy hook came with the link. They
  * belong to that account, so they’re removed once another account is signed in to, or the session
  * ends.
+ * @property {string[]} [magicLinkPrefKeys] Names of the AI preferences that came with the link,
+ * which are removed along with the credentials. The user’s own are kept.
  */
 
 /**
@@ -494,6 +496,8 @@
  * deployment on any connected CI/CD provider. GitHub and GitLab only.
  * @property {() => Promise<string | undefined>} [fetchBranchHeadSHA] Function to resolve the head
  * commit of the configured branch, which is the production deployment target. Git backends only.
+ * @property {() => Promise<string>} [fetchDefaultBranchName] Function to fetch the name of the
+ * default branch, which is then recorded as the branch being worked on. Git backends only.
  * @property {() => Promise<string[]>} [fetchBranches] Function to fetch the names of the branches
  * of the repository, for the branch menu. Git backends only.
  * @property {(targets: DeployTarget[]) => Promise<Record<string, DeployStatus>>} [fetchDeployments]

@@ -83,6 +83,8 @@ const getRenamedReference = (oldName, newName) => (src) => {
       [oldName, newName],
       // The form the `encode_file_path` option saves a reference in
       [encodeFilePath(oldName), encodeFilePath(newName)],
+      // The form the CMS saves a Markdown image source in, with only the spaces encoded
+      [oldName.replaceAll(' ', '%20'), newName.replaceAll(' ', '%20')],
       // A reference encoded by hand, which leaves characters like `(` and `)` as they are
       [encodeURI(oldName), encodeURI(newName)],
     ].find(([name]) => src === name || src.endsWith(`/${name}`)) ?? [];

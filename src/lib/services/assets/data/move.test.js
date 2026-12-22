@@ -522,6 +522,33 @@ describe('assets/data/move', () => {
       expect(newURL('photo%20(1).png')).toBe('photo%20(2).png');
     });
 
+    it('should rewrite a reference with only the spaces of a non-ASCII name encoded', async () => {
+      const { getAssetPublicURL } = await import('$lib/services/assets/info');
+      const { getEntriesByAssets } = await import('$lib/services/assets/references');
+
+      const asset = {
+        path: 'content/posts/hello/写真 1.png',
+        folder: { internalPath: 'content/posts', publicPath: '', entryRelative: true },
+      };
+
+      const entry = { id: 'post', locales: { _default: { content: {} } } };
+
+      vi.mocked(getAssetPublicURL).mockReturnValue(undefined);
+      vi.mocked(getEntriesByAssets).mockResolvedValue([[entry]]);
+
+      await collectEntryChangesFromAssets({
+        _globalAssetFolder: { publicPath: '/images' },
+        movingAssets: [{ asset, path: 'content/posts/hello/写真 2.png' }],
+        updatingEntryMap: new Map(),
+      });
+
+      const [[{ newURL }]] = vi.mocked(getEntriesByAssets).mock.lastCall;
+
+      // The form the CMS saves in a Markdown image
+      expect(newURL('images/写真%201.png')).toBe('images/写真%202.png');
+      expect(newURL('images/写真 1.png')).toBe('images/写真 2.png');
+    });
+
     it('should keep the form of a reference to an asset renamed in a shared entry-relative folder', async () => {
       const { getAssetPublicURL } = await import('$lib/services/assets/info');
       const { getEntriesByAssets } = await import('$lib/services/assets/references');

@@ -25,6 +25,7 @@ import {
   fetchFileText,
 } from '$lib/services/backends/git/gitlab/files';
 import {
+  fetchDefaultBranchName,
   fetchLastCommit,
   getBaseURLs,
   parseProjectPath,
@@ -130,6 +131,7 @@ export default {
   triggerDeployment,
   fetchBranchHeadSHA,
   fetchBranches,
+  fetchDefaultBranchName,
   fetchDeployments,
   workflow,
 };

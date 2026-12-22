@@ -137,6 +137,14 @@ const setAssets = (assets) => {
 };
 
 /**
+ * Check whether the given service is still the one being browsed. The user may have switched to
+ * another one while a request was on its way, and the lists then belong to that service.
+ * @param {MediaLibraryService} service Service the request was made to.
+ * @returns {boolean} Result.
+ */
+const isBrowsing = (service) => selectedCloudService.current === service;
+
+/**
  * Drop the given assets from the list, the selection and the focus, once a deletion has removed
  * them from the service.
  * @param {ExternalAsset[]} assets Assets that no longer exist.
@@ -218,10 +226,17 @@ export const fetchExternalAssetBlob = async ({ downloadURL }) => {
 };
 
 /**
- * Fetch the assets on the given cloud storage service and populate the list.
+ * Fetch the assets on the given cloud storage service and populate the list. Nothing is done if the
+ * service is not the one being browsed.
  * @param {MediaLibraryService} service Service.
  */
 export const loadExternalAssets = async (service) => {
+  // Reloading the list after a failure on a service the user has left mustn’t touch the list of the
+  // one they’re browsing now
+  if (!isBrowsing(service)) {
+    return;
+  }
+
   latestLoadId += 1;
 
   const loadId = latestLoadId;
@@ -244,14 +259,14 @@ export const loadExternalAssets = async (service) => {
 
     // Ignore the result if a different service has been selected or a newer load has been started
     // in the meantime
-    if (selectedCloudService.current === service && loadId === latestLoadId) {
+    if (isBrowsing(service) && loadId === latestLoadId) {
       setAssets(assets);
       externalFolders.current = folders;
       externalAssetsTruncated.current = truncated;
       pruneSelection(assets, folders);
     }
   } catch (ex) {
-    if (selectedCloudService.current === service && loadId === latestLoadId) {
+    if (isBrowsing(service) && loadId === latestLoadId) {
       setAssets([]);
       externalFolders.current = [];
       externalAssetsError.current = 'search_fetch_failed';
@@ -310,6 +325,8 @@ export const prepareExternalUploads = async (files, options, { replacing = false
  */
 export const uploadExternalAssets = async (files, { originalAsset } = {}) => {
   const service = selectedCloudService.current;
+  // The user may browse another folder while the files are being processed
+  const dirPath = selectedExternalDirPath.current;
 
   const { validFiles, oversizedFileNames, invalidFileNames } = await prepareExternalUploads(
     files,
@@ -328,21 +345,26 @@ export const uploadExternalAssets = async (files, { originalAsset } = {}) => {
       // A new file goes to the folder being browsed; a replacement keeps the asset’s own path
       const fetchOptions = {
         ...getFetchOptions(service),
-        dirPath: selectedExternalDirPath.current,
+        dirPath,
       };
 
       if (originalAsset) {
         if (service.replace) {
-          updateAsset(
-            originalAsset,
-            await service.replace(originalAsset, validFiles[0], fetchOptions),
-          );
+          const replacedAsset = await service.replace(originalAsset, validFiles[0], fetchOptions);
+
+          if (isBrowsing(service)) {
+            updateAsset(originalAsset, replacedAsset);
+          }
+
           reportSuccess('saved', 1);
         }
       } else if (service.upload) {
         const uploaded = await service.upload(validFiles, fetchOptions);
 
-        setAssets(mergeUploadedExternalAssets(uploaded, externalAssets.current ?? []));
+        if (isBrowsing(service)) {
+          setAssets(mergeUploadedExternalAssets(uploaded, externalAssets.current ?? []));
+        }
+
         reportSuccess('saved', uploaded.length);
       }
     } catch (ex) {
@@ -379,7 +401,10 @@ export const deleteExternalAssets = async (assets) => {
     return false;
   }
 
-  forgetDeletedAssets(assets);
+  if (isBrowsing(service)) {
+    forgetDeletedAssets(assets);
+  }
+
   reportSuccess('deleted', assets.length);
 
   return true;
@@ -421,7 +446,10 @@ export const renameExternalAsset = async (asset, newName) => {
         saveReferenceChanges({ plan, newURLs: [renamed.downloadURL], commitType: 'uploadMedia' }),
     );
 
-    updateAsset(asset, renamedAsset);
+    if (isBrowsing(service)) {
+      updateAsset(asset, renamedAsset);
+    }
+
     reportSuccess('renamed', 1);
 
     return renamedAsset;
@@ -490,7 +518,10 @@ export const createExternalFolder = async (name) => {
     return false;
   }
 
-  externalFolders.current = [...externalFolders.current, dirPath];
+  if (isBrowsing(service)) {
+    externalFolders.current = [...externalFolders.current, dirPath];
+  }
+
   reportSuccess('folderCreated');
 
   return true;
@@ -565,7 +596,7 @@ export const renameExternalFolder = async ({ path: dirPath }, newName) => {
   await loadExternalAssets(service);
 
   // Keep the Info pane on the folder under its new name
-  if (focused) {
+  if (focused && isBrowsing(service)) {
     focusedExternalSubfolder.current = { name: newName, path: newDirPath };
   }
 
@@ -614,12 +645,14 @@ export const deleteExternalFolder = async ({ path: dirPath }) => {
     return false;
   }
 
-  forgetDeletedAssets(assets);
-  externalFolders.current = externalFolders.current.filter((path) => !folders.includes(path));
+  if (isBrowsing(service)) {
+    forgetDeletedAssets(assets);
+    externalFolders.current = externalFolders.current.filter((path) => !folders.includes(path));
 
-  // The Info pane has nothing to describe once the folder is gone
-  if (focusedExternalSubfolder.current?.path === dirPath) {
-    focusedExternalSubfolder.current = undefined;
+    // The Info pane has nothing to describe once the folder is gone
+    if (focusedExternalSubfolder.current?.path === dirPath) {
+      focusedExternalSubfolder.current = undefined;
+    }
   }
 
   reportSuccess('folderDeleted');

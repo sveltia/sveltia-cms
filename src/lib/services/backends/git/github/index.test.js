@@ -47,6 +47,7 @@ vi.mock('$lib/services/backends/git/github/files', () => ({
 }));
 vi.mock('$lib/services/backends/git/github/repository', () => ({
   repository: {},
+  fetchDefaultBranchName: vi.fn(),
   getBaseURLs: vi.fn(() => ({})),
 }));
 vi.mock('$lib/services/backends/git/github/status', () => ({
@@ -93,6 +94,7 @@ describe('GitHub backend service', () => {
       triggerDeployment: expect.any(Function),
       fetchBranchHeadSHA: expect.any(Function),
       fetchBranches: expect.any(Function),
+      fetchDefaultBranchName: expect.any(Function),
       fetchDeployments: expect.any(Function),
       workflow: expect.any(Object),
     });

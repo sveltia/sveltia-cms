@@ -8,10 +8,8 @@
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { getOptions } from '$lib/services/contents/fields/relation/helpers';
   import { getPreviewLabels } from '$lib/services/contents/fields/relation/helpers/preview';
-  import {
-    getRefEntriesWithPending,
-    getUnlistedEntries,
-  } from '$lib/services/contents/fields/relation/quick-add';
+  import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add/host';
+  import { getRefEntriesWithPending } from '$lib/services/contents/fields/relation/quick-add/offer';
   import { getCanonicalLocale, getDirection, getListFormatter } from '$lib/services/contents/i18n';
 
   /**

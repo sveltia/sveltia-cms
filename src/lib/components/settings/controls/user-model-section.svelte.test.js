@@ -112,6 +112,23 @@ describe('UserModelSection', () => {
     await expect.poll(() => prefs.aiProviders?.[0].models).toEqual([{ id: 'a2' }, { id: 'b' }]);
   });
 
+  test('keeps the default URL another model of the provider relies on', async () => {
+    prefs.aiProviders = [
+      {
+        vendor: 'customendpoint',
+        name: 'Ollama',
+        url: 'http://localhost:11434',
+        models: [{ id: 'a' }, { id: 'b' }],
+      },
+    ];
+
+    await render(UserModelSection, {});
+    await page.getByRole('button', { name: 'Edit Model: a' }).click();
+    await page.getByRole('textbox', { name: 'Endpoint URL' }).fill('');
+    await expect.element(page.getByRole('alert')).toMatchTextContent(/Enter the endpoint URL/);
+    await expect.element(page.getByRole('button', { name: 'Next' })).toBeDisabled();
+  });
+
   test('deletes a model after confirming', async () => {
     prefs.aiProviders = [
       {

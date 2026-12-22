@@ -1,5 +1,6 @@
 import { stripSlashes } from '@sveltia/utils/string';
 
+import { defaultBranch } from '$lib/services/backends/branch-selection';
 import { graphqlVars } from '$lib/services/backends/git/shared/api';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { getRootDir } from '$lib/services/backends/root-dir';
@@ -255,14 +256,32 @@ export const applyDefaultBranch = (repository, { found, branch, getBaseURLs }) =
   Object.assign(repository, { branch }, getScopedBaseURLs(getBaseURLs, repoURL, branch));
   // GraphQL queries take the branch as a variable too
   graphqlVars.branch = branch;
+  defaultBranch.current = branch;
+
+  return branch;
+};
+
+/**
+ * Look up the name of the default branch without working on it. The function fetching it records
+ * what it finds as the branch being worked on, which is put back.
+ * @param {RepositoryInfo} repository Repository info.
+ * @param {() => Promise<string>} fetchDefaultBranchName Function to fetch the default branch name.
+ * @returns {Promise<string>} Branch name.
+ */
+export const lookUpDefaultBranch = async (repository, fetchDefaultBranchName) => {
+  const working = { ...repository };
+  const { branch: queryBranch } = graphqlVars;
+  const branch = await fetchDefaultBranchName();
+
+  Object.assign(repository, working);
+  graphqlVars.branch = queryBranch;
 
   return branch;
 };
 
 /**
  * Get the branch the pull request of a change set goes to, looking up the default branch when none
- * is configured. The lookup records what it finds as the branch being worked on, which has to stay
- * the set’s.
+ * is configured.
  * @param {RepositoryInfo} repository Repository info to be updated in place.
  * @param {() => Promise<string>} fetchDefaultBranchName Function to fetch the default branch name.
  * @returns {Promise<string>} Branch name.
@@ -272,14 +291,13 @@ export const resolveBaseBranch = async (repository, fetchDefaultBranchName) => {
     return repository.baseBranch;
   }
 
-  const working = { ...repository };
-  const { branch: queryBranch } = graphqlVars;
-  const baseBranch = await fetchDefaultBranchName();
+  const baseBranch = await lookUpDefaultBranch(repository, fetchDefaultBranchName);
 
   // Offline, the branch on record is that of the set itself, which isn’t a base branch. It’s left
   // to be looked up again once online
-  Object.assign(repository, working, baseBranch === working.branch ? {} : { baseBranch });
-  graphqlVars.branch = queryBranch;
+  if (baseBranch !== repository.branch) {
+    repository.baseBranch = baseBranch;
+  }
 
   return baseBranch;
 };

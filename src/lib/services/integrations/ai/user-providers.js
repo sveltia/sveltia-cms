@@ -147,9 +147,12 @@ const getBuiltInNames = () =>
  * Check the details of a custom endpoint.
  * @param {UserProviderDraft} draft Details.
  * @param {string} [originalKey] Key of the provider being edited, whose name can be kept.
- * @returns {'missing_name' | 'duplicate_name' | 'invalid_url' | undefined} Problem, if any.
+ * @param {string[]} [otherIds] IDs of the models of the provider other than the one being added or
+ * edited, which may rely on the default URL.
+ * @returns {'missing_name' | 'duplicate_name' | 'missing_url' | 'invalid_url' | undefined} Problem,
+ * if any.
  */
-export const validateProvider = ({ name, url }, originalKey = undefined) => {
+export const validateProvider = ({ name, url }, originalKey = undefined, otherIds = []) => {
   if (!isNonEmptyString(name?.trim())) {
     return 'missing_name';
   }
@@ -164,7 +167,15 @@ export const validateProvider = ({ name, url }, originalKey = undefined) => {
     return 'duplicate_name';
   }
 
-  return isNonEmptyString(url?.trim()) && !isHttpURL(url) ? 'invalid_url' : undefined;
+  if (isNonEmptyString(url?.trim())) {
+    return isHttpURL(url) ? undefined : 'invalid_url';
+  }
+
+  const models = originalKey ? (findUserProvider(originalKey)?.models ?? []) : [];
+
+  return models.some((model) => otherIds.includes(model.id) && !isNonEmptyString(model.url?.trim()))
+    ? 'missing_url'
+    : undefined;
 };
 
 /**

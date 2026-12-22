@@ -41,6 +41,7 @@ vi.mock('$lib/services/backends/git/gitlab/files', () => ({
 }));
 vi.mock('$lib/services/backends/git/gitlab/repository', () => ({
   repository: {},
+  fetchDefaultBranchName: vi.fn(),
   fetchLastCommit: vi.fn(),
   getBaseURLs: vi.fn(),
   parseProjectPath: vi.fn((path) => {
@@ -400,6 +401,7 @@ describe('GitLab backend service', () => {
         triggerDeployment: expect.any(Function),
         fetchBranchHeadSHA: expect.any(Function),
         fetchBranches: expect.any(Function),
+        fetchDefaultBranchName: expect.any(Function),
         fetchDeployments: expect.any(Function),
         workflow: expect.any(Object),
       });

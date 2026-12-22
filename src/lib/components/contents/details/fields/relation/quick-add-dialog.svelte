@@ -34,13 +34,15 @@
   import { needsSlugInput } from '$lib/services/contents/editor/slug';
   import {
     addPendingEntries,
-    buildQuickAddDraft,
     createPendingEntry,
     getNestedPendingEntries,
-    isEditUnchanged,
     isPendingEntryMoved,
     revertSaveTimeValues,
-  } from '$lib/services/contents/fields/relation/quick-add';
+  } from '$lib/services/contents/fields/relation/quick-add/create';
+  import {
+    buildQuickAddDraft,
+    isEditUnchanged,
+  } from '$lib/services/contents/fields/relation/quick-add/edit';
   import { createRawState } from '$lib/services/utils/state.svelte';
 
   /**

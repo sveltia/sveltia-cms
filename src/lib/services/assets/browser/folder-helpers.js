@@ -6,6 +6,7 @@ import {
   getDefaultAssetFolder,
   isAssetSavedElsewhere,
 } from '$lib/services/contents/fields/file/helpers';
+import { replaceOrAppend } from '$lib/services/utils/array';
 import { getGitHash } from '$lib/services/utils/file';
 import { setSourceFile } from '$lib/services/utils/media/image/source-file';
 
@@ -187,7 +188,10 @@ export const createEditedAsset = async ({ asset, file, edit, droppedAssets }) =>
  */
 export const getDroppedAssetsWithEdited = ({ droppedAssets, asset, editedAsset }) => {
   const key = getAssetKey(asset);
-  const index = droppedAssets.findIndex((droppedAsset) => getAssetKey(droppedAsset) === key);
 
-  return index === -1 ? [...droppedAssets, editedAsset] : droppedAssets.with(index, editedAsset);
+  return replaceOrAppend(
+    droppedAssets,
+    editedAsset,
+    (droppedAsset) => getAssetKey(droppedAsset) === key,
+  );
 };

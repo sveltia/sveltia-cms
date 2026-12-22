@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { branchSelection, changeSet } from '$lib/services/backends/branch-selection';
 import {
   getBackupSlug,
+  getKeyWithoutBranch,
   getNewDraftKey,
   isBackupKeyOnCurrentBranch,
   parseBackupKey,
@@ -33,6 +34,12 @@ describe('draft/backup/keys', () => {
       expect(isBackupKeyOnCurrentBranch(key)).toBe(true);
       expect(isBackupKeyOnCurrentBranch('hello')).toBe(false);
       expect(isBackupKeyOnCurrentBranch('hello?_branch=staging')).toBe(false);
+    });
+
+    it('should give the key without the given branch', () => {
+      expect(getKeyWithoutBranch('hello?_branch=release%2F2.0', 'release/2.0')).toBe('hello');
+      expect(getKeyWithoutBranch('hello?_branch=staging', 'main')).toBeUndefined();
+      expect(getKeyWithoutBranch('hello', 'main')).toBeUndefined();
     });
 
     it('should tell the change set in the key', () => {

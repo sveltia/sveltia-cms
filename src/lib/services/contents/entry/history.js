@@ -120,11 +120,8 @@ export const fetchEntryHistory = async (entry, { collection, fields } = {}) => {
 
     return result;
   } catch {
-    const result = { commits: [], loading: false, error: true, headSHA };
-
-    historyCache.set(id, result);
-
-    return result;
+    // Not cached, so the history is requested again next time, e.g. once back online
+    return { commits: [], loading: false, error: true, headSHA };
   }
 };
 

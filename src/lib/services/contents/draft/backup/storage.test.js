@@ -100,6 +100,28 @@ describe('draft/backup/storage', () => {
     });
   });
 
+  describe('moveBackupsToDefaultBranch()', () => {
+    it('moves the backups made on the default branch as another one', async () => {
+      const { moveBackupsToDefaultBranch } = await import('./storage');
+      const moving = { collectionName: 'posts', slug: 'hello?_branch=main' };
+      const taken = { collectionName: 'posts', slug: 'taken?_branch=main' };
+      const other = { collectionName: 'posts', slug: 'hello?_branch=staging' };
+
+      mockBackupDB.values.mockResolvedValue([moving, taken, other]);
+      mockBackupDB.get.mockImplementation(async ([, slug]) =>
+        slug === 'taken' ? { collectionName: 'posts', slug } : undefined,
+      );
+      await moveBackupsToDefaultBranch('main');
+
+      expect(mockBackupDB.put).toHaveBeenCalledExactlyOnceWith({ ...moving, slug: 'hello' });
+      expect(mockBackupDB.delete).toHaveBeenCalledExactlyOnceWith(['posts', moving.slug]);
+
+      mockBackupDB.values.mockResolvedValue(undefined);
+      await moveBackupsToDefaultBranch('main');
+      expect(mockBackupDB.put).toHaveBeenCalledOnce();
+    });
+  });
+
   describe('backupRevision', () => {
     it('goes up when a backup is stored or deleted', async () => {
       const { backupRevision, putBackup } = await import('./storage');

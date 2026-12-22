@@ -1,4 +1,8 @@
-import { branchSelection } from '$lib/services/backends/branch-selection';
+import {
+  branchSelection,
+  defaultBranch,
+  getConfiguredBranch,
+} from '$lib/services/backends/branch-selection';
 import { getRootDir } from '$lib/services/backends/root-dir';
 import {
   ASSET_BRANCH_COLLECTION,
@@ -272,13 +276,27 @@ export const getBranchName = ({ collectionName, slug }) =>
   `${getBranchPrefix()}${encodeCollectionName(collectionName)}/${encodeSlug(slug)}`;
 
 /**
+ * Get the segment naming the default branch if it’s the one being worked on, with no branch
+ * configured. No branch is created with it, but Sveltia CMS up to 5.17.1 did so when the default
+ * branch was chosen in the branch menu, taking it for another branch.
+ * @param {string | undefined} mark Reserved mark the segment starts with.
+ * @returns {string | undefined} Segment with a trailing slash, e.g. `=main/`, or `undefined`.
+ */
+const getDefaultBranchSegment = (mark) =>
+  mark && defaultBranch.current && !branchSelection.current.overridden && !getConfiguredBranch()
+    ? `${mark}${encodeSlug(defaultBranch.current)}/`
+    : undefined;
+
+/**
  * Parse an Editorial Workflow branch name to get the collection name and entry slug. The slug part
  * may contain slashes when the branch was created before they were encoded, so everything after the
  * collection name belongs to it. With the `root_dir` backend option, a branch named without the
  * directory, as before the option was set, is parsed as well, but marked as `rootDirMissing`:
  * whether it belongs to the site depends on its files, as another site in the monorepo may have
  * created it.
- * The segments reserved for the CMS can start with the {@link LEGACY_RESERVED_MARK}.
+ * The segments reserved for the CMS can start with the {@link LEGACY_RESERVED_MARK}. One naming the
+ * default branch is skipped while that’s the branch being worked on: see
+ * {@link getDefaultBranchSegment}.
  * @param {string} branch Branch name.
  * @returns {{ collectionName: string, slug: string, rootDirMissing?: boolean } | undefined} Parsed
  * result, or `undefined` if the branch name is not managed by the CMS.
@@ -297,7 +315,14 @@ export const parseBranchName = (branch) => {
     return undefined;
   }
 
-  const rest = branch.slice(rootDirMissing ? listPrefix.length : prefix.length);
+  const fullRest = branch.slice(rootDirMissing ? listPrefix.length : prefix.length);
+  const segment = getDefaultBranchSegment(RESERVED_MARKS.find((m) => fullRest.startsWith(m)));
+
+  const rest =
+    segment && fullRest.startsWith(segment) && !ASSET_REST_REGEX.test(fullRest)
+      ? fullRest.slice(segment.length)
+      : fullRest;
+
   const index = rest.indexOf('/');
   const isAssetBranch = ASSET_REST_REGEX.test(rest);
 

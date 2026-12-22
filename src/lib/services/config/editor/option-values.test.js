@@ -78,6 +78,10 @@ describe('lines values', () => {
     expect(toLinesValue([])).toBe('');
     expect(toLinesValue([{ label: 'A', value: 'a' }])).toBeUndefined();
     expect(toLinesValue('a')).toBeUndefined();
+    // Editing these would lose or change them
+    expect(toLinesValue(['', 'a'])).toBeUndefined();
+    expect(toLinesValue([' a'])).toBeUndefined();
+    expect(toLinesValue(['a\nb'])).toBeUndefined();
   });
 
   test('fromLinesValue() reads the lines, skipping blank ones', () => {

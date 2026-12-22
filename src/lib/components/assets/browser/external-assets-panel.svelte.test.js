@@ -552,6 +552,35 @@ describe('ExternalAssetsPanel', () => {
     expect(dialog.element().textContent).toContain('exceeds the maximum size');
   });
 
+  test('uploads to the folder that was open when the files were added', async () => {
+    const upload = vi.fn(async () => []);
+    const nested = createMockExternalAsset({ fileName: 'c.png' });
+
+    const serviceProps = createMockCloudService({
+      browse: vi.fn().mockResolvedValue({
+        assets: [{ ...nested, description: 'photos/c.png' }],
+        folders: [],
+      }),
+      upload,
+    });
+
+    const { component } = await render(ExternalAssetsPanel, { serviceProps });
+    const file = await createMockImageFile({ name: 'd.png' });
+    const folder = page.getByRole('option', { name: 'photos' });
+
+    await expect.element(folder).toBeVisible();
+    // The user opens a folder while the file is being processed
+    vi.mocked(prepareExternalUploads).mockImplementationOnce(async (files) => {
+      await folder.dblClick();
+      await expect.element(folder).not.toBeInTheDocument();
+
+      return { validFiles: files, oversizedFileNames: [], invalidFileNames: [] };
+    });
+    await component.uploadFiles([file]);
+
+    expect(upload).toHaveBeenCalledWith([file], expect.objectContaining({ dirPath: '' }));
+  });
+
   test('lists a file uploaded under an existing name only once', async () => {
     const upload = vi.fn(async (/** @type {File[]} */ files) =>
       files.map((file) => createMockExternalAsset({ fileName: file.name })),

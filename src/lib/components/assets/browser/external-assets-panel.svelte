@@ -268,6 +268,9 @@
       return false;
     }
 
+    // The files go to the folder being browsed, or the one the search started from. The user may
+    // move to another one while the files are being processed
+    const targetDirPath = dirPath;
     const prepared = await prepareExternalUploads(files, allMediaLibraryOptions, { draft });
 
     files = prepared.validFiles;
@@ -279,10 +282,9 @@
 
     const { ok } = await runAssetCommit(
       async () => {
-        // The files go to the folder being browsed, or the one the search started from
         const uploaded = await /** @type {NonNullable<typeof upload>} */ (upload)(files, {
           ...listFetchOptions,
-          dirPath,
+          dirPath: targetDirPath,
         });
 
         const resources = await Promise.all(uploaded.map((asset) => getResource(asset)));

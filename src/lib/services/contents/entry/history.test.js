@@ -136,7 +136,7 @@ describe('history', () => {
       expect(result).toEqual({ commits: [], loading: false, error: true });
     });
 
-    test('caches error result and returns it on subsequent calls', async () => {
+    test('requests the history again after a failure', async () => {
       const fetchFileCommits = vi.fn().mockRejectedValue(new Error('API error'));
       const entry = { id: 'entry-5', locales: { _default: { path: 'content/posts/hello.md' } } };
 
@@ -147,11 +147,12 @@ describe('history', () => {
 
       expect(result1.error).toBe(true);
 
-      // Second call should return cached error
+      fetchFileCommits.mockResolvedValue([]);
+
       const result2 = await fetchEntryHistory(entry);
 
-      expect(result2).toBe(result1);
-      expect(fetchFileCommits).toHaveBeenCalledTimes(1);
+      expect(result2.error).toBe(false);
+      expect(fetchFileCommits).toHaveBeenCalledTimes(2);
     });
 
     /**

@@ -790,6 +790,21 @@ describe('FieldTree', () => {
       expect(getNames(holder.field_groups[1].fields)).toEqual(['author', 'date', 'updated']);
     });
 
+    test('offers no fieldset with a field that another group has', async () => {
+      await renderTree(createGrouped(), {
+        heading: [{ name: 'title' }],
+        extra: [{ name: 'rating' }],
+      });
+
+      await selectItem('meta Field Group');
+      await addField.click();
+
+      const dialog = page.getByRole('dialog', { name: 'Add Field' });
+
+      await dialog.getByRole('radio', { name: 'Fieldset' }).click();
+      await expect.element(dialog.getByRole('combobox')).toHaveTextContent('extra');
+    });
+
     test('adds a field to the last group with nothing selected', async () => {
       const grouped = createGrouped();
 

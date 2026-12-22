@@ -18,7 +18,7 @@ import {
 } from '$lib/services/workflow/asset-requests';
 import { mergeWorkflowAssets, removeWorkflowAssets } from '$lib/services/workflow/assets';
 import {
-  keepNewerChangeSets,
+  keepNewerRequests,
   takeChangeSetRequests,
 } from '$lib/services/workflow/change-set-listing';
 import { changeSetRequests } from '$lib/services/workflow/change-set-state';
@@ -272,9 +272,10 @@ const reload = async (workflow) => {
   const setsBefore = changeSetRequests.current;
   const listedRequests = await workflow.fetchPullRequests();
 
-  const allRequests = await keepNewerChangeSets({
+  const allRequests = await keepNewerRequests({
     openRequests: listedRequests,
-    before: setsBefore,
+    current: [...changeSetRequests.current, ...assetRequests.current],
+    before: [...setsBefore, ...requestsBefore],
     workflow,
   });
 
@@ -314,7 +315,7 @@ const reload = async (workflow) => {
   }
 
   // The pull requests of the assets uploaded from the Asset Library have no entry to follow, so
-  // they’re taken as they come
+  // they’re taken as they come, except for those kept above
   const taken = syncAssetRequests(pullRequests, requestsBefore);
 
   // Only the assets of a pull request that has changed on the Git service are refreshed

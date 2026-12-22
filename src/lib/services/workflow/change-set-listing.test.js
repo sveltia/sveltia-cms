@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { changeSet } from '$lib/services/backends/branch-selection';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import {
-  keepNewerChangeSets,
+  keepNewerRequests,
   takeChangeSetRequests,
 } from '$lib/services/workflow/change-set-listing';
 import { changeSetRequests, resetSeenHeads } from '$lib/services/workflow/change-set-state';
@@ -39,26 +39,39 @@ describe('takeChangeSetRequests()', () => {
   });
 });
 
-describe('keepNewerChangeSets()', () => {
+describe('keepNewerRequests()', () => {
   const workflow = /** @type {any} */ ({ fetchBranchHead: vi.fn() });
 
   test('takes the listing when it shows the recorded head', async () => {
-    changeSetRequests.current = [set];
+    const current = [set];
 
     expect(
-      await keepNewerChangeSets({ openRequests: [set, other], before: [set], workflow }),
+      await keepNewerRequests({ openRequests: [set, other], current, before: current, workflow }),
     ).toEqual([set, other]);
     expect(workflow.fetchBranchHead).not.toHaveBeenCalled();
   });
 
   test('keeps a record the branch still points at', async () => {
     const newer = { ...set, headSHA: '2' };
+    const current = [newer];
 
-    changeSetRequests.current = [newer];
     workflow.fetchBranchHead.mockResolvedValue('2');
 
-    expect(await keepNewerChangeSets({ openRequests: [set], before: [newer], workflow })).toEqual([
-      newer,
-    ]);
+    expect(
+      await keepNewerRequests({ openRequests: [set], current, before: current, workflow }),
+    ).toEqual([newer]);
+  });
+
+  test('takes the listing when the branch can’t be read', async () => {
+    const current = [{ ...set, headSHA: '2' }];
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    workflow.fetchBranchHead.mockRejectedValue(new Error('Not found'));
+
+    expect(
+      await keepNewerRequests({ openRequests: [set], current, before: current, workflow }),
+    ).toEqual([set]);
+    expect(consoleError).toHaveBeenCalledOnce();
+    consoleError.mockRestore();
   });
 });

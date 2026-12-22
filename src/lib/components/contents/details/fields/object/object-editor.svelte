@@ -36,7 +36,7 @@
     warnUnknownType,
   } from '$lib/services/contents/fields/object/helpers';
   import { getDraftObjectThumbnail } from '$lib/services/contents/fields/object/thumbnail';
-  import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add';
+  import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add/host';
   import { isUnsetOptionEnabled } from '$lib/services/contents/fields/unset';
   import { getFieldLabel } from '$lib/services/contents/i18n/options';
 

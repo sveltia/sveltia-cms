@@ -15,15 +15,17 @@
   import { getEditorEntryValues } from '$lib/services/contents/editor/entry-values';
   import { getFieldEditorContext } from '$lib/services/contents/editor/field-context';
   import { getOptions } from '$lib/services/contents/fields/relation/helpers';
+  import { selectPendingEntry } from '$lib/services/contents/fields/relation/quick-add/create';
+  import {
+    getEditableEntries,
+    replaceEntryValues,
+  } from '$lib/services/contents/fields/relation/quick-add/edit';
+  import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add/host';
   import {
     getCreatableCollection,
-    getEditableEntries,
     getRefEntriesWithPending,
-    getUnlistedEntries,
     hasCreationRoom,
-    replaceEntryValues,
-    selectPendingEntry,
-  } from '$lib/services/contents/fields/relation/quick-add';
+  } from '$lib/services/contents/fields/relation/quick-add/offer';
 
   /**
    * @import { Entry, FieldEditorProps, InternalEntryCollection } from '$lib/types/private';

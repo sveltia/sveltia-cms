@@ -132,10 +132,17 @@
       (item) => !isPropertyItem(listLocation?.parent ?? holder, item),
     ),
   );
+  // What a new item is added next to. The names of the top-level fields must be unique across the
+  // groups
+  const addingSiblings = $derived(
+    adding && holder.field_groups?.includes(adding.parent)
+      ? getTopFields(holder)
+      : adding && getFieldListItems(adding.parent, adding.key),
+  );
   const availableFieldsets = $derived(
     adding
       ? getAvailableFieldsets(config, {
-          list: getFieldListItems(adding.parent, adding.key),
+          list: addingSiblings,
           isType: adding.key === 'types',
           currentName: fieldsetName,
         })
@@ -433,13 +440,7 @@
 <AddFieldDialog
   bind:open={showAddDialog}
   isType={adding?.key === 'types'}
-  siblings={resolveIncludes(
-    config,
-    // The names of the top-level fields must be unique across the groups
-    adding && holder.field_groups?.includes(adding.parent)
-      ? getTopFields(holder)
-      : adding && getFieldListItems(adding.parent, adding.key),
-  )}
+  siblings={resolveIncludes(config, addingSiblings)}
   fieldsets={availableFieldsets}
   onAdd={({ name, label, type }) => {
     addItem(createField({ name, label, type, isType: adding?.key === 'types' }));

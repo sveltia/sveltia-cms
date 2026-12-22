@@ -21,14 +21,11 @@ export {
 } from '$lib/services/workflow/asset-requests';
 export { syncChangeSetRequest } from '$lib/services/workflow/change-sets';
 export { prepareScheduledPublish } from '$lib/services/workflow/prepare-schedule';
+export { publishReviewedEntry, publishWorkflowEntry } from '$lib/services/workflow/publish';
 export {
   deleteWorkflowEntries,
   discardWorkflowEntries,
   discardWorkflowEntry,
 } from '$lib/services/workflow/removal';
-export {
-  publishReviewedEntry,
-  publishWorkflowEntry,
-  saveWorkflowChanges,
-  updateWorkflowStatus,
-} from '$lib/services/workflow/save';
+export { saveWorkflowChanges } from '$lib/services/workflow/save';
+export { updateWorkflowStatus } from '$lib/services/workflow/status';

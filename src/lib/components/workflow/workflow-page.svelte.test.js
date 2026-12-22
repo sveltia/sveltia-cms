@@ -26,9 +26,10 @@ import { createChangeSet } from '$lib/services/workflow/change-sets';
 import { resetDeployingEntries, trackDeployingEntry } from '$lib/services/workflow/deploy';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
+import { publishReviewedEntry } from '$lib/services/workflow/publish';
 import { discardWorkflowEntry } from '$lib/services/workflow/removal';
-import { publishReviewedEntry, updateWorkflowStatus } from '$lib/services/workflow/save';
 import { isUnscheduledByMove } from '$lib/services/workflow/schedule';
+import { updateWorkflowStatus } from '$lib/services/workflow/status';
 import { canMoveToStatus, canPublish } from '$lib/services/workflow/validate';
 import {
   createMockEntry,
@@ -63,13 +64,13 @@ vi.mock('$lib/services/workflow/change-sets', () => ({
   recoverChangeSetRequest: vi.fn(async () => {}),
 }));
 vi.mock('$lib/services/workflow/load', () => ({ reloadUnpublishedEntries: vi.fn() }));
-vi.mock('$lib/services/workflow/save', () => ({
+vi.mock('$lib/services/workflow/unpublished-store', () => ({
   upsertUnpublishedEntry: vi.fn(),
   removeUnpublishedEntry: vi.fn(),
-  saveWorkflowChanges: vi.fn(),
-  updateWorkflowStatus: vi.fn(),
-  publishReviewedEntry: vi.fn(),
 }));
+vi.mock('$lib/services/workflow/save', () => ({ saveWorkflowChanges: vi.fn() }));
+vi.mock('$lib/services/workflow/status', () => ({ updateWorkflowStatus: vi.fn() }));
+vi.mock('$lib/services/workflow/publish', () => ({ publishReviewedEntry: vi.fn() }));
 vi.mock('$lib/services/workflow/removal', () => ({
   discardWorkflowEntry: vi.fn(),
   deleteWorkflowEntry: vi.fn(),

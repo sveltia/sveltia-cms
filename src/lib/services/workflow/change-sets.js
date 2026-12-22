@@ -40,8 +40,9 @@ import {
 import { getPublishModeOptions, isWorkflowMode } from '$lib/services/workflow/config';
 import { WORKFLOW_STAGES } from '$lib/services/workflow/constants';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
-import { getWorkflowService, reviewPullRequest } from '$lib/services/workflow/save';
+import { getWorkflowService } from '$lib/services/workflow/service';
 import { getWorkflowStages, resolveStage } from '$lib/services/workflow/stages';
+import { reviewPullRequest } from '$lib/services/workflow/status';
 import {
   assertListedFiles,
   assertMergeable,

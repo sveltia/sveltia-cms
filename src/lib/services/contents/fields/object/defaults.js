@@ -2,6 +2,7 @@ import { isObject } from '@sveltia/utils/object';
 
 import { isFieldRequired } from '$lib/services/contents/entry/fields';
 import { populateMissingSubfields } from '$lib/services/contents/fields/list/defaults';
+import { getTypeSubFields } from '$lib/services/contents/fields/list/subfields';
 import { flattenKeys } from '$lib/services/utils/object';
 
 /**
@@ -40,7 +41,7 @@ export const getDefaultValueMap = (args) => {
     // The default may leave out some subfields, which then get their own default values, as they
     // do in a List item. With variable types, only the subfields of the chosen type count
     const fields = Array.isArray(types)
-      ? types.find(({ name }) => name === defaultValue[typeKey])?.fields
+      ? getTypeSubFields(types, defaultValue[typeKey])
       : subFields;
 
     if (fields) {

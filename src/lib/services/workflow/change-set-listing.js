@@ -17,18 +17,20 @@ import {
 const LISTING_DELAY = 60000;
 
 /**
- * Keep what’s on record for the change sets where the listing is behind: a request changed while
- * the list was being read, one whose branch still points at the recorded head, or one opened just
- * now that isn’t listed yet.
+ * Keep what’s on record for the pull requests of the change sets, or of the assets uploaded from
+ * the Asset Library, where the listing is behind: a request changed while the list was being read,
+ * one whose branch still points at the recorded head, or one opened just now that isn’t listed yet.
+ * A branch that can’t be read leaves the listing to be taken as it is.
  * @param {object} args Arguments.
  * @param {WorkflowPullRequest[]} args.openRequests Open pull requests as listed.
- * @param {WorkflowPullRequest[]} args.before Change sets on record when the listing was started.
+ * @param {WorkflowPullRequest[]} args.current Pull requests on record now.
+ * @param {WorkflowPullRequest[]} args.before Those on record when the listing was started.
  * @param {WorkflowBackendService} args.workflow Workflow service.
  * @returns {Promise<WorkflowPullRequest[]>} Open pull requests.
  */
-export const keepNewerChangeSets = async ({ openRequests, before, workflow }) => {
+export const keepNewerRequests = async ({ openRequests, current, before, workflow }) => {
   const kept = await Promise.all(
-    changeSetRequests.current.map(async (stored) => {
+    current.map(async (stored) => {
       if (!before.includes(stored)) {
         return stored;
       }
@@ -43,9 +45,16 @@ export const keepNewerChangeSets = async ({ openRequests, before, workflow }) =>
         return undefined;
       }
 
-      return (await workflow.fetchBranchHead(stored.branch)) === stored.headSHA
-        ? stored
-        : undefined;
+      try {
+        return (await workflow.fetchBranchHead(stored.branch)) === stored.headSHA
+          ? stored
+          : undefined;
+      } catch (ex) {
+        // eslint-disable-next-line no-console
+        console.error('Failed to check the workflow branch for changes.', ex);
+
+        return undefined;
+      }
     }),
   );
 

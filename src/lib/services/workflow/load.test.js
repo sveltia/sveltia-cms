@@ -552,6 +552,38 @@ describe('workflow/load', () => {
       expect(removeWorkflowAssets).not.toHaveBeenCalled();
     });
 
+    test('keeps an asset pull request saved in this tab over an older listing', async () => {
+      const branch = 'cms/=assets/aaaa1111';
+      const saved = /** @type {any} */ ({ branch, headSHA: 'b', files: [] });
+      const oldAsset = /** @type {any} */ ({ path: 'a.png', workflow: { branch } });
+
+      assetRequests.current = [saved];
+      fetchPullRequests.mockResolvedValue([{ ...saved, headSHA: 'a' }]);
+      vi.mocked(convertPullRequests).mockResolvedValue({ entries: [], assets: [oldAsset] });
+      fetchBranchHead.mockResolvedValue('b');
+      await reloadUnpublishedEntries();
+
+      expect(assetRequests.current).toEqual([saved]);
+      expect(mergeWorkflowAssets).not.toHaveBeenCalledWith([oldAsset]);
+
+      // One opened just now may not be listed yet
+      assetRequests.current = [{ ...saved, createdDate: new Date() }];
+      fetchPullRequests.mockResolvedValue([]);
+      await reloadUnpublishedEntries();
+
+      expect(assetRequests.current).toHaveLength(1);
+      expect(removeWorkflowAssets).not.toHaveBeenCalled();
+
+      // Someone else has committed to the branch
+      fetchPullRequests.mockResolvedValue([{ ...saved, headSHA: 'c' }]);
+      fetchBranchHead.mockResolvedValue('c');
+      await reloadUnpublishedEntries();
+
+      expect(assetRequests.current[0].headSHA).toBe('c');
+      expect(mergeWorkflowAssets).toHaveBeenCalledWith([oldAsset]);
+      assetRequests.current = [];
+    });
+
     test('keeps an entry over a snapshot that names no head', async () => {
       const store = [createEntry('saved', { title: 'Saved here', headSHA: 'b' })];
       const listed = createEntry('saved');

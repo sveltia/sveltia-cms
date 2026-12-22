@@ -607,6 +607,20 @@ describe('image', () => {
       expect(IMAGE_COMPONENT.toBlock(props)).toBe(markdown);
     });
 
+    it('should leave a figure alone if one of its attributes would be lost', () => {
+      const caption = '<figcaption>C</figcaption>';
+
+      [
+        `<figure><img src="a.png" alt="A" class="big">${caption}</figure>`,
+        `<figure><a href="/x"><img src="a.png" loading="lazy"></a>${caption}</figure>`,
+        `<figure><a href="/x" target="_blank"><img src="a.png"></a>${caption}</figure>`,
+      ].forEach((html) => {
+        expect(() =>
+          LINKED_IMAGE_COMPONENT.fromBlock(html.match(LINKED_IMAGE_COMPONENT.pattern)),
+        ).toThrow('The image has an unsupported attribute');
+      });
+    });
+
     it('should not take a figure the components don’t write for an image with a caption', () => {
       // A linked image is only matched by the linked image component
       expect(

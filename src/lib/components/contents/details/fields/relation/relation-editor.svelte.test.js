@@ -7,12 +7,12 @@ import {
   getOptions,
   getRefEntries,
 } from '$lib/services/contents/fields/relation/helpers';
+import { createPendingEntry } from '$lib/services/contents/fields/relation/quick-add/create';
+import { getEditableEntries } from '$lib/services/contents/fields/relation/quick-add/edit';
 import {
-  createPendingEntry,
   getCreatableCollection,
-  getEditableEntries,
   hasCreationRoom,
-} from '$lib/services/contents/fields/relation/quick-add';
+} from '$lib/services/contents/fields/relation/quick-add/offer';
 import { initTestConfig } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 
@@ -31,11 +31,19 @@ vi.mock('$lib/services/contents/fields/relation/helpers', () => ({
   optionCacheMap: new Map(),
 }));
 
-vi.mock('$lib/services/contents/fields/relation/quick-add', async (importOriginal) => ({
+vi.mock('$lib/services/contents/fields/relation/quick-add/create', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
   createPendingEntry: vi.fn(),
-  getCreatableCollection: vi.fn(),
+}));
+
+vi.mock('$lib/services/contents/fields/relation/quick-add/edit', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
   getEditableEntries: vi.fn(() => []),
+}));
+
+vi.mock('$lib/services/contents/fields/relation/quick-add/offer', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
+  getCreatableCollection: vi.fn(),
   hasCreationRoom: vi.fn(() => true),
 }));
 

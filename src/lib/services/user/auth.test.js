@@ -1586,6 +1586,38 @@ describe('auth service', () => {
       expect(mockPrefs).toEqual({ apiKeys: {}, theme: 'dark' });
     });
 
+    it('should drop the AI providers and model choices copied with a magic link', async () => {
+      const cachedUser = { token: 'test-token', backendName: 'github', id: 2, login: 'bob' };
+
+      mockLocalStorage.get.mockResolvedValue(cachedUser);
+      mockBackendStore.current = mockBackend;
+      mockCmsConfigStore.current = mockCmsConfig;
+      mockBackend.signIn.mockResolvedValue(cachedUser);
+      mockBackend.fetchFiles.mockResolvedValue(undefined);
+
+      Object.assign(mockPrefs, {
+        // An endpoint without an API key would be used without asking
+        aiProviders: [{ vendor: 'customendpoint', name: 'X', url: 'https://x.example' }],
+        defaultTranslationService: 'customendpoint:X@https://x.example',
+        defaultTranslationModel: 'x',
+        defaultAssistantService: 'customendpoint:X@https://x.example',
+        theme: 'dark',
+        // The user’s own choice
+        defaultSeoService: 'anthropic',
+        magicLinkAccount: { backendName: 'github', id: 1, login: 'alice' },
+        magicLinkPrefKeys: [
+          'aiProviders',
+          'defaultTranslationService',
+          'defaultTranslationModel',
+          'defaultAssistantService',
+        ],
+      });
+
+      await authModule.signInAutomatically();
+
+      expect(mockPrefs).toEqual({ apiKeys: {}, theme: 'dark', defaultSeoService: 'anthropic' });
+    });
+
     it('should drop the credentials copied with a magic link to another account', async () => {
       // Left in storage by another tab, signed in with a magic link while this one was signed in
       // to the cached account
@@ -1817,6 +1849,21 @@ describe('auth service', () => {
 
       expect(mockPrefs).toEqual({
         apiKeys: { deepl: 'key' },
+        magicLinkAccount: { backendName: 'github', id: 1, login: 'alice' },
+      });
+    });
+
+    it('should note the AI preferences that came with the link, not the user’s own', () => {
+      Object.assign(mockPrefs, { aiProviders: [{ vendor: 'anthropic' }] });
+
+      authModule.copyMagicLinkPrefs({ defaultVisionService: 'openai' }, alice);
+      expect(mockPrefs.magicLinkPrefKeys).toEqual(['defaultVisionService']);
+
+      // An earlier link’s are dropped, and the link itself can’t tell which they are
+      authModule.copyMagicLinkPrefs({ magicLinkPrefKeys: ['aiProviders'] }, alice);
+      expect(mockPrefs).toEqual({
+        apiKeys: {},
+        aiProviders: [{ vendor: 'anthropic' }],
         magicLinkAccount: { backendName: 'github', id: 1, login: 'alice' },
       });
     });

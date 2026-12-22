@@ -1,0 +1,414 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+
+import { callEventHooks } from '$lib/services/api/events';
+import { backend } from '$lib/services/backends';
+import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
+import { cmsConfig } from '$lib/services/config';
+import { allEntries } from '$lib/services/contents';
+import { user } from '$lib/services/user/account.svelte';
+import {
+  allUnpublishedEntries,
+  getUnpublishedEntryByBranch,
+  publishingBranches,
+} from '$lib/services/workflow';
+import { trackDeployingEntry } from '$lib/services/workflow/deploy';
+import { forkedRepository } from '$lib/services/workflow/open-authoring';
+import { updateWorkflowStatus } from '$lib/services/workflow/status';
+import { upsertUnpublishedEntry } from '$lib/services/workflow/unpublished-store';
+import { createEntry, workflowService } from '$lib/test/workflow';
+
+const { additions } = vi.hoisted(() => ({
+  additions: { cancelEntrySchedule: vi.fn(), renewEntrySchedule: vi.fn() },
+}));
+
+vi.mock('$lib/services/app/additions', () => ({ getAdditions: vi.fn(() => additions) }));
+vi.mock('$lib/services/api/events');
+vi.mock('$lib/services/assets/info', () => ({ getAssetBlob: vi.fn() }));
+vi.mock('$lib/services/backends', () => ({ backend: { current: undefined } }));
+vi.mock('$lib/services/backends/process', () => ({
+  createFileList: vi.fn(() => ({ entryFiles: [], assetFiles: [] })),
+}));
+vi.mock('$lib/services/contents/collection', () => ({
+  getCollection: vi.fn(() => ({ name: 'posts', _type: 'entry' })),
+}));
+vi.mock('$lib/services/contents/collection/files', () => ({ getCollectionFile: vi.fn() }));
+vi.mock('$lib/services/backends/commit-prompt', () => ({
+  promptCommitMessage: vi.fn(async (_changes, options) => options),
+}));
+vi.mock('$lib/services/backends/git/shared/commits');
+vi.mock('$lib/services/backends/save');
+vi.mock('$lib/services/contents/draft/save/file-changes', () => ({ resolveCacheDB: vi.fn() }));
+vi.mock('$lib/services/deployments/resolve');
+vi.mock('$lib/services/workflow/deploy');
+vi.mock('$lib/services/workflow/verify', () => ({
+  checkReviewedHead: vi.fn(),
+  verifyMergeState: vi.fn(),
+}));
+vi.mock('$lib/services/workflow/assets', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getUsedAssetPaths: vi.fn(() => new Set()),
+}));
+
+describe('workflow/status', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(promptCommitMessage).mockImplementation(async (_changes, options) => options);
+    allUnpublishedEntries.current = [];
+    publishingBranches.current = [];
+    allEntries.current = [];
+    forkedRepository.current = undefined;
+
+    /** @type {any} */ (backend).current = { workflow: workflowService };
+  });
+
+  afterEach(() => {
+    cmsConfig.current = undefined;
+  });
+
+  describe('updateWorkflowStatus', () => {
+    test('updates the status and the store', async () => {
+      const entry = createEntry('cms/posts/hello');
+
+      upsertUnpublishedEntry(entry);
+
+      const pullRequest = { ...entry.workflow.pullRequest, status: 'pending_review' };
+
+      workflowService.updateStatus.mockResolvedValue(pullRequest);
+
+      const updated = await updateWorkflowStatus(entry, 'pending_review');
+
+      expect(workflowService.updateStatus).toHaveBeenCalledWith(
+        entry.workflow.pullRequest,
+        'pending_review',
+      );
+
+      expect(updated.workflow.status).toBe('pending_review');
+      expect(getUnpublishedEntryByBranch('cms/posts/hello')).toBe(updated);
+    });
+
+    test('updates the store before the request completes', async () => {
+      const entry = createEntry('cms/posts/hello');
+
+      upsertUnpublishedEntry(entry);
+
+      /**
+       * Resolve the pending backend request.
+       * @type {(value: any) => void}
+       */
+      let resolveRequest = () => undefined;
+
+      workflowService.updateStatus.mockReturnValue(
+        new Promise((resolve) => {
+          resolveRequest = resolve;
+        }),
+      );
+
+      const promise = updateWorkflowStatus(entry, 'pending_publish');
+
+      // The store already reflects the new status while the request is still in flight
+      expect(getUnpublishedEntryByBranch('cms/posts/hello')?.workflow.status).toBe(
+        'pending_publish',
+      );
+
+      resolveRequest({ ...entry.workflow.pullRequest, status: 'pending_publish' });
+      await promise;
+
+      expect(getUnpublishedEntryByBranch('cms/posts/hello')?.workflow.status).toBe(
+        'pending_publish',
+      );
+    });
+
+    test('rolls the store back when the request fails', async () => {
+      const entry = createEntry('cms/posts/hello');
+
+      upsertUnpublishedEntry(entry);
+      workflowService.updateStatus.mockRejectedValue(new Error('API error'));
+
+      await expect(updateWorkflowStatus(entry, 'pending_publish')).rejects.toThrow('API error');
+      expect(getUnpublishedEntryByBranch('cms/posts/hello')).toBe(entry);
+    });
+
+    test('moves an entry published since to the published list rather than rolling it back', async () => {
+      // A maintainer merged the Open Authoring contributor’s request after the board was loaded,
+      // and nothing was committed to the branch since
+      const entry = createEntry('cms/contributor/repo/posts/hello', 'draft');
+
+      upsertUnpublishedEntry(entry);
+
+      allEntries.current = [
+        /** @type {any} */ ({
+          id: 'old',
+          slug: 'hello',
+          subPath: 'hello',
+          locales: { _default: { slug: 'hello', path: 'content/posts/hello.md', content: {} } },
+        }),
+      ];
+      workflowService.updateStatus.mockRejectedValue(new Error('entry_already_published'));
+
+      await expect(updateWorkflowStatus(entry, 'pending_review')).rejects.toThrow(
+        'entry_already_published',
+      );
+
+      expect(allUnpublishedEntries.current).toEqual([]);
+      expect(allEntries.current.map((/** @type {any} */ e) => e.id)).toEqual([entry.id]);
+      expect(/** @type {any} */ (allEntries.current[0]).workflow).toBeUndefined();
+      // Nobody published it from here, so neither the hooks fire nor is the deployment tracked
+      expect(callEventHooks).not.toHaveBeenCalled();
+      expect(trackDeployingEntry).not.toHaveBeenCalled();
+    });
+
+    describe('approval', () => {
+      /** The colleague who opened the pull request. */
+      const colleague = { name: 'Alex', email: 'alex@example.com', login: 'alex' };
+
+      /**
+       * Create an unpublished entry whose pull request a colleague opened.
+       * @param {string} status Workflow status.
+       * @returns {any} Unpublished entry.
+       */
+      const createColleagueEntry = (status) => {
+        const entry = createEntry('cms/posts/hello', status);
+
+        Object.assign(entry.workflow.pullRequest, { author: colleague, headSHA: 'abc' });
+        upsertUnpublishedEntry(entry);
+
+        return entry;
+      };
+
+      beforeEach(() => {
+        user.account = /** @type {any} */ ({ backendName: 'github', login: 'me' });
+        workflowService.updateStatus.mockImplementation(async (pullRequest, status) => ({
+          ...pullRequest,
+          status,
+        }));
+      });
+
+      afterEach(() => {
+        user.account = undefined;
+      });
+
+      test.each(['draft', 'pending_review'])(
+        'approves the pull request moved from %s to pending_publish',
+        async (status) => {
+          const entry = createColleagueEntry(status);
+
+          await updateWorkflowStatus(entry, 'pending_publish');
+
+          expect(workflowService.approve).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ number: 1, headSHA: 'abc', status: 'pending_publish' }),
+          );
+          // The pull request is out of the draft state by the time it’s approved
+          expect(workflowService.updateStatus).toHaveBeenCalledBefore(workflowService.approve);
+        },
+      );
+
+      test.each(['draft', 'pending_review'])(
+        'withdraws the approval when the pull request moves from pending_publish to %s',
+        async (status) => {
+          await updateWorkflowStatus(
+            createColleagueEntry('pending_publish'),
+            /** @type {any} */ (status),
+          );
+
+          expect(workflowService.withdrawApproval).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ number: 1, files: [], status }),
+          );
+          expect(workflowService.approve).not.toHaveBeenCalled();
+        },
+      );
+
+      test.each([
+        ['draft', 'pending_review'],
+        ['pending_review', 'draft'],
+        ['pending_deletion', 'pending_publish'],
+      ])('reviews nothing when the pull request moves from %s to %s', async (from, to) => {
+        await updateWorkflowStatus(createColleagueEntry(from), /** @type {any} */ (to));
+
+        expect(workflowService.approve).not.toHaveBeenCalled();
+        expect(workflowService.withdrawApproval).not.toHaveBeenCalled();
+      });
+
+      test.each(['draft', 'pending_review'])(
+        'unschedules the publish of an entry moved from pending_publish to %s',
+        async (status) => {
+          const entry = createColleagueEntry('pending_publish');
+
+          await updateWorkflowStatus(entry, /** @type {any} */ (status));
+
+          expect(additions.cancelEntrySchedule).toHaveBeenCalledExactlyOnceWith(entry, {
+            required: true,
+          });
+          expect(additions.cancelEntrySchedule).toHaveBeenCalledAfter(workflowService.updateStatus);
+        },
+      );
+
+      test('unschedules an entry taken back from an earlier stage too', async () => {
+        await updateWorkflowStatus(createColleagueEntry('pending_review'), 'draft');
+
+        expect(additions.cancelEntrySchedule).toHaveBeenCalledOnce();
+      });
+
+      test('keeps the schedule of an entry that couldn’t be moved back', async () => {
+        workflowService.updateStatus.mockRejectedValueOnce(new Error('Rate limited'));
+
+        await expect(
+          updateWorkflowStatus(createColleagueEntry('pending_publish'), 'pending_review'),
+        ).rejects.toThrow('Rate limited');
+        expect(additions.cancelEntrySchedule).not.toHaveBeenCalled();
+      });
+
+      test('puts an entry back whose schedule can’t be canceled', async () => {
+        const entry = createColleagueEntry('pending_publish');
+
+        additions.cancelEntrySchedule.mockRejectedValueOnce(new Error('Offline'));
+
+        await expect(updateWorkflowStatus(entry, 'pending_review')).rejects.toThrow('Offline');
+        expect(
+          workflowService.updateStatus.mock.calls.map((/** @type {any[]} */ [, status]) => status),
+        ).toEqual(['pending_review', 'pending_publish']);
+        expect(getUnpublishedEntryByBranch(entry.workflow.pullRequest.branch)?.workflow).toEqual(
+          expect.objectContaining({
+            status: 'pending_publish',
+            pullRequest: expect.objectContaining({ status: 'pending_publish' }),
+          }),
+        );
+        expect(workflowService.withdrawApproval).not.toHaveBeenCalled();
+      });
+
+      test('reports the schedule even if the entry can’t be put back', async () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { updateStatus } = workflowService;
+        const implementation = updateStatus.getMockImplementation();
+
+        additions.cancelEntrySchedule.mockRejectedValueOnce(new Error('Offline'));
+        updateStatus.mockImplementation(
+          async (/** @type {any} */ pullRequest, /** @type {any} */ status) => {
+            if (status === 'pending_publish') {
+              throw new Error('Rate limited');
+            }
+
+            return { ...pullRequest, status };
+          },
+        );
+
+        await expect(
+          updateWorkflowStatus(createColleagueEntry('pending_publish'), 'pending_review'),
+        ).rejects.toThrow('Offline');
+        expect(consoleError).toHaveBeenCalledWith(new Error('Rate limited'));
+
+        updateStatus.mockImplementation(implementation);
+        consoleError.mockRestore();
+      });
+
+      test('keeps the schedule of an entry moved to pending_publish', async () => {
+        await updateWorkflowStatus(createColleagueEntry('pending_review'), 'pending_publish');
+
+        expect(additions.cancelEntrySchedule).not.toHaveBeenCalled();
+      });
+
+      test('doesn’t withdraw an approval of the user’s own pull request', async () => {
+        const entry = createColleagueEntry('pending_publish');
+
+        entry.workflow.pullRequest.author = { ...colleague, login: 'me' };
+        await updateWorkflowStatus(entry, 'pending_review');
+
+        expect(workflowService.withdrawApproval).not.toHaveBeenCalled();
+      });
+
+      test('keeps the status change when the withdrawal fails', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const error = new Error('Must have admin rights');
+
+        workflowService.withdrawApproval.mockRejectedValueOnce(error);
+
+        const updated = await updateWorkflowStatus(
+          createColleagueEntry('pending_publish'),
+          'pending_review',
+        );
+
+        expect(updated.workflow.status).toBe('pending_review');
+        expect(warn).toHaveBeenCalledWith(
+          'Failed to withdraw the approval of the pull request.',
+          error,
+        );
+        warn.mockRestore();
+      });
+
+      test('doesn’t approve a pull request from a contributor’s fork', async () => {
+        // The CMS has only shown the entry, not whatever else the contributor’s branch holds
+        const entry = createColleagueEntry('pending_review');
+
+        entry.workflow.pullRequest.fork = { owner: 'alice', repo: 'website', editable: true };
+        await updateWorkflowStatus(entry, 'pending_publish');
+
+        expect(workflowService.approve).not.toHaveBeenCalled();
+      });
+
+      test('doesn’t approve the user’s own pull request', async () => {
+        const entry = createColleagueEntry('pending_review');
+
+        entry.workflow.pullRequest.author = { ...colleague, login: 'me' };
+        await updateWorkflowStatus(entry, 'pending_publish');
+
+        expect(workflowService.approve).not.toHaveBeenCalled();
+      });
+
+      test('approves a pull request whose author is unknown', async () => {
+        const entry = createColleagueEntry('pending_review');
+
+        delete entry.workflow.pullRequest.author;
+        await updateWorkflowStatus(entry, 'pending_publish');
+
+        expect(workflowService.approve).toHaveBeenCalledOnce();
+      });
+
+      test('doesn’t approve with Open Authoring', async () => {
+        forkedRepository.current = /** @type {any} */ ({ owner: 'me', repo: 'repo' });
+        await updateWorkflowStatus(createColleagueEntry('pending_review'), 'pending_publish');
+
+        expect(workflowService.approve).not.toHaveBeenCalled();
+      });
+
+      test('doesn’t approve a branch without a pull request', async () => {
+        const entry = createColleagueEntry('pending_review');
+
+        delete entry.workflow.pullRequest.number;
+        await updateWorkflowStatus(entry, 'pending_publish');
+
+        expect(workflowService.approve).not.toHaveBeenCalled();
+      });
+
+      test('keeps the status change when the approval fails', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const error = new Error('Can not approve');
+
+        workflowService.approve.mockRejectedValueOnce(error);
+
+        const updated = await updateWorkflowStatus(
+          createColleagueEntry('pending_review'),
+          'pending_publish',
+        );
+
+        expect(updated.workflow.status).toBe('pending_publish');
+        expect(getUnpublishedEntryByBranch('cms/posts/hello')).toBe(updated);
+        expect(warn).toHaveBeenCalledWith('Failed to approve the pull request.', error);
+        warn.mockRestore();
+      });
+    });
+
+    test('keeps the entry in place rather than moving it to the end', async () => {
+      const first = createEntry('cms/posts/a');
+      const second = createEntry('cms/posts/b');
+
+      [first, second].forEach(upsertUnpublishedEntry);
+      workflowService.updateStatus.mockResolvedValue(first.workflow.pullRequest);
+
+      await updateWorkflowStatus(first, 'pending_review');
+
+      expect(allUnpublishedEntries.current.map((/** @type {any} */ e) => e.id)).toEqual([
+        'cms/posts/a',
+        'cms/posts/b',
+      ]);
+    });
+  });
+});

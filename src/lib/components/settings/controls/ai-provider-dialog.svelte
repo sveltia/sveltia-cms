@@ -27,6 +27,8 @@
    * @property {string} providerKey Key of the selected provider, or `new`.
    * @property {Required<UserProviderDraft>} draft Details of the provider, which are changed by the
    * dialog.
+   * @property {string[]} otherIds IDs of the models of the selected provider other than the one
+   * being added or edited.
    * @property {boolean} editing Whether a model is being edited rather than added.
    * @property {() => void} onNext Function called when the user moves on to the model.
    */
@@ -36,6 +38,7 @@
     open = $bindable(),
     providerKey = $bindable(),
     draft = $bindable(),
+    otherIds,
     editing,
     onNext,
   } = $props();
@@ -46,7 +49,11 @@
   );
   const problem = $derived(
     custom
-      ? validateProvider(draft, providerKey === NEW_PROVIDER_KEY ? undefined : providerKey)
+      ? validateProvider(
+          draft,
+          providerKey === NEW_PROVIDER_KEY ? undefined : providerKey,
+          otherIds,
+        )
       : undefined,
   );
 </script>

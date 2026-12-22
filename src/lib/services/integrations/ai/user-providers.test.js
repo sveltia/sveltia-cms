@@ -76,6 +76,20 @@ describe('validateProvider', () => {
   });
 });
 
+describe('validateProvider with other models', () => {
+  it('should require the default URL while another model relies on it', () => {
+    saveUserModel(LOCAL);
+    saveUserModel({ ...LOCAL, model: { id: 'own', url: 'http://localhost:1' } });
+
+    const draft = { vendor: 'customendpoint', name: 'Ollama', url: '' };
+    const key = 'customendpoint:Ollama';
+
+    expect(validateProvider(draft, key, ['llama3.1:8b'])).toBe('missing_url');
+    expect(validateProvider(draft, key, ['own'])).toBeUndefined();
+    expect(validateProvider({ ...draft, name: 'New' }, 'customendpoint:Gone')).toBeUndefined();
+  });
+});
+
 describe('validateModel', () => {
   const base = { custom: true, otherIds: ['a'], providerUrl: undefined };
 

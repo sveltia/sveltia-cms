@@ -45,6 +45,20 @@ export const isBackupKeyOnCurrentBranch = (key) =>
   (key.match(BRANCH_KEY_REGEX)?.[0] ?? '') === getBranchKeySuffix();
 
 /**
+ * Get the key a backup made on the given branch has once that turns out to be the one used without
+ * the `branch` URL parameter.
+ * @param {string} key Slug part of the key.
+ * @param {string} branch Branch name.
+ * @returns {string | undefined} Key without the branch, or `undefined` if the backup was made on
+ * any other branch.
+ */
+export const getKeyWithoutBranch = (key, branch) => {
+  const suffix = `?_branch=${encodeURIComponent(branch)}`;
+
+  return key.endsWith(suffix) ? key.slice(0, -suffix.length) : undefined;
+};
+
+/**
  * Get the slug part of the key the backup of a new entry is stored under.
  * @param {string | number | undefined} draftId Draft ID.
  * @returns {string} Slug part of the key, e.g. `?_draft=1b2c`.

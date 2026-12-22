@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
-import { branchSelection } from '$lib/services/backends/branch-selection';
+import { branchSelection, defaultBranch } from '$lib/services/backends/branch-selection';
 import { cmsConfig } from '$lib/services/config';
 import { ASSET_BRANCH_COLLECTION } from '$lib/services/workflow/asset-branch';
 import {
@@ -520,6 +520,31 @@ describe('workflow/branch', () => {
   });
 
   describe('with a branch created by an earlier version', () => {
+    test('parses a branch named for the default branch, if that’s being worked on', () => {
+      const post = { collectionName: 'posts', slug: 'hello' };
+      const asset = { collectionName: ASSET_BRANCH_COLLECTION, slug: '3f2a9c1b' };
+
+      defaultBranch.current = 'main';
+      expect(parseBranchName('cms/=main/posts/hello')).toEqual(post);
+      expect(parseBranchName('cms/@main/posts/hello')).toEqual(post);
+      expect(parseBranchName('cms/=main/=assets/3f2a9c1b')).toEqual(asset);
+      expect(parseBranchName('cms/=staging/posts/hello')).toBeUndefined();
+
+      // The branch of an asset pull request comes first
+      defaultBranch.current = 'assets';
+      expect(parseBranchName('cms/=assets/3f2a9c1b')).toEqual(asset);
+
+      defaultBranch.current = 'main';
+      branchSelection.current = { branch: 'staging', overridden: true };
+      expect(parseBranchName('cms/=main/posts/hello')).toBeUndefined();
+
+      branchSelection.current = { branch: 'main', overridden: false };
+      // @ts-ignore Partial configuration
+      cmsConfig.current = { backend: { name: 'github', branch: 'main' } };
+      expect(parseBranchName('cms/=main/posts/hello')).toBeUndefined();
+      defaultBranch.current = undefined;
+    });
+
     test('parses the branch of an asset pull request', () => {
       expect(parseBranchName('cms/@assets/3f2a9c1b')).toEqual({
         collectionName: ASSET_BRANCH_COLLECTION,

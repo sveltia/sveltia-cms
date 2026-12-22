@@ -131,6 +131,7 @@
   bind:open={providerDialogOpen}
   bind:providerKey
   bind:draft={providerDraft}
+  {otherIds}
   editing={!!original}
   onNext={() => {
     modelDialogOpen = true;

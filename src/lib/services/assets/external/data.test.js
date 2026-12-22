@@ -849,6 +849,87 @@ describe('assets/external/data', () => {
     });
   });
 
+  describe('after switching to another service', () => {
+    const file = new File(['x'], 'c.png', { type: 'image/png' });
+    const error = new Error('fail');
+    const listed = [createAsset('other.png')];
+
+    /**
+     * Have a request finish, or fail, once the user has switched to another service.
+     * @param {any} result Result, or an error to throw.
+     * @returns {() => Promise<any>} Function standing for the request.
+     */
+    const finishLate = (result) => async () => {
+      selectedCloudService.current = /** @type {any} */ ({ serviceId: 'other' });
+      externalAssets.current = listed;
+      externalFolders.current = ['other'];
+
+      if (result instanceof Error) {
+        throw result;
+      }
+
+      return result;
+    };
+
+    beforeEach(() => {
+      service.createFolder = vi.fn();
+      service.deleteFolder = vi.fn();
+      service.move = vi.fn();
+    });
+
+    it.each([
+      ['an upload', 'upload', [c], () => uploadExternalAssets([file])],
+      ['a failed upload', 'upload', error, () => uploadExternalAssets([file])],
+      ['a replacement', 'replace', c, () => uploadExternalAssets([file], { originalAsset: a })],
+      ['a deletion', 'delete', undefined, () => deleteExternalAssets([a])],
+      ['a failed deletion', 'delete', error, () => deleteExternalAssets([a])],
+      ['a rename', 'rename', c, () => renameExternalAsset(a, 'c.png')],
+      ['a new folder', 'createFolder', undefined, () => createExternalFolder('new')],
+      [
+        'a folder deletion',
+        'delete',
+        undefined,
+        () => deleteExternalFolder({ name: 'x', path: 'x' }),
+      ],
+    ])(
+      'should leave the list of the other service alone after %s',
+      async (_name, method, result, run) => {
+        service[method].mockImplementation(finishLate(result));
+        await run();
+
+        expect(service[method]).toHaveBeenCalled();
+        expect(externalAssets.current).toBe(listed);
+        expect(externalFolders.current).toEqual(['other']);
+        expect(service.list).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should not focus a renamed folder of the previous service', async () => {
+      externalFolders.current = ['x'];
+      focusedExternalSubfolder.current = { name: 'x', path: 'x' };
+      service.deleteFolder.mockImplementation(finishLate(undefined));
+
+      await renameExternalFolder({ name: 'x', path: 'x' }, 'y');
+
+      expect(focusedExternalSubfolder.current).toEqual({ name: 'x', path: 'x' });
+      expect(externalAssets.current).toBe(listed);
+    });
+
+    it('should upload to the folder that was open when the files were added', async () => {
+      selectedExternalDirPath.current = 'photos';
+      vi.mocked(processFile).mockImplementationOnce(async (f) => {
+        selectedExternalDirPath.current = 'elsewhere';
+
+        return { file: f, originalFile: undefined, oversized: false, invalid: false };
+      });
+      service.upload.mockResolvedValue([]);
+
+      await uploadExternalAssets([file]);
+
+      expect(service.upload).toHaveBeenCalledWith([file], { ...fetchOptions, dirPath: 'photos' });
+    });
+  });
+
   describe('deleteExternalAssets', () => {
     it('should delete the assets and update the list, selection and focus', async () => {
       expect(await deleteExternalAssets([a])).toBe(true);

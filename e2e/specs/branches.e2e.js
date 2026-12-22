@@ -62,6 +62,22 @@ test.describe('branch selection', () => {
   });
 });
 
+test.describe('without the `branch` option', () => {
+  const { branch: _branch, ...backend } = BRANCHES_CONFIG.backend;
+
+  test.use({ config: { ...BRANCHES_CONFIG, backend: { ...backend, other_branches: true } } });
+
+  test('drops the default branch from the URL', async ({ cms, github, page }) => {
+    seedBranches(github);
+    await page.goto(`${cms.adminPath}?branch=staging`);
+    await expect(getEntryRows(page)).toHaveText([/First Post/, /Staging Post/]);
+
+    await page.goto(`${cms.adminPath}?branch=main`);
+    await expect(getEntryRows(page)).toHaveText([/First Post/]);
+    expect(new URL(page.url()).search).toBe('');
+  });
+});
+
 test.describe('without the `other_branches` option', () => {
   test.use({ config: GITHUB_CONFIG });
 

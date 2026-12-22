@@ -41,7 +41,7 @@ import { getEntryKey } from '$lib/services/contents/entry/entry-key';
 import { clearEntryHistoryCache } from '$lib/services/contents/entry/history';
 import { buildCascadeChanges } from '$lib/services/contents/entry/relations/cascade/update';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
-import { compareWithLatest } from '$lib/services/contents/fields/relation/quick-add';
+import { compareWithLatest } from '$lib/services/contents/fields/relation/quick-add/host';
 import { isNetworkError } from '$lib/services/utils/networking';
 import {
   getUnpublishedEntryByDraft,

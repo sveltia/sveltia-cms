@@ -31,7 +31,8 @@ import {
 } from '$lib/services/workflow/assets';
 import { getBranchName, parseBranchName } from '$lib/services/workflow/branch';
 import { removeByBranch, upsertByBranch } from '$lib/services/workflow/branch-list';
-import { applyCommitToFiles, getWorkflowService } from '$lib/services/workflow/save';
+import { getWorkflowService } from '$lib/services/workflow/service';
+import { applyCommitToFiles } from '$lib/services/workflow/unpublished-store';
 import {
   assertListedFiles,
   assertMergeable,

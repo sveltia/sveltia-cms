@@ -11,7 +11,7 @@
   import { Infobar } from '@sveltia/ui';
 
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
-  import { getEditingHostName } from '$lib/services/contents/fields/relation/quick-add';
+  import { getEditingHostName } from '$lib/services/contents/fields/relation/quick-add/edit';
 
   const entryDraft = getEntryDraftContext();
   const hostName = $derived(getEditingHostName(entryDraft.current));

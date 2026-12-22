@@ -2,7 +2,8 @@ import { _ } from '@sveltia/i18n';
 
 import { isSquashMergeEnabled } from '$lib/services/backends/git/shared/workflow';
 import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
-import { getWorkflowService, updateWorkflowStatus } from '$lib/services/workflow/save';
+import { getWorkflowService } from '$lib/services/workflow/service';
+import { updateWorkflowStatus } from '$lib/services/workflow/status';
 import { canPublish } from '$lib/services/workflow/validate';
 import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/verify';
 
@@ -20,7 +21,7 @@ import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/veri
  * event hooks can’t fire, as no browser is involved at that time.
  * @param {UnpublishedEntry} entry Entry from the store.
  * @param {Entry | undefined} reviewed Version of the entry the user has reviewed. See
- * `publishReviewedEntry()` in `save.js`.
+ * `publishReviewedEntry()` in `publish.js`.
  * @param {object} [options] Options.
  * @param {EntryDraft | null} [options.draft] Draft open in the editor, if any, to show what’s
  * missing in.

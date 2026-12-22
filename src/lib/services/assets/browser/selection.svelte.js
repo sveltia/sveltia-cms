@@ -70,7 +70,8 @@ export const getInsertedResources = ({ resources, targetFolderPath }) =>
       file: asset.file,
       folder: $state.snapshot(asset.folder),
       subfolderPath: getUnsavedAssetSubfolderPath(asset, targetFolderPath),
-      replace,
+      // A resource selected by hand doesn’t say, but the asset knows if it replaces a file
+      replace: replace ?? asset.replace,
       ...(asset.unsavedMetadata ? { metadata: $state.snapshot(asset.unsavedMetadata) } : {}),
     };
   });

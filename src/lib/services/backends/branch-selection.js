@@ -41,6 +41,13 @@ export const changeSet = createRawState();
 export const branchSelection = createRawState({ branch: undefined, overridden: false });
 
 /**
+ * Default branch of the repository, once it has been looked up, which is only done when no branch
+ * is configured.
+ * @type {{ current: string | undefined }}
+ */
+export const defaultBranch = createRawState();
+
+/**
  * Check whether a branch name matches a pattern, in which `*` stands for any characters including
  * slashes. The pieces between the wildcards are looked for one after another, so the time taken
  * grows with the length of the name however many wildcards the pattern has, unlike a regular
@@ -291,6 +298,17 @@ export const getBranchURL = (branch, configured) => {
   }
 
   return url.href;
+};
+
+/**
+ * Drop the `branch` parameter from the URL and load the page again, once the branch it asks for has
+ * turned out to be the one used without it. The route and the change set in the URL stay.
+ */
+export const dropBranchParam = () => {
+  const url = new URL(globalThis.location.href);
+
+  url.searchParams.delete(BRANCH_PARAM);
+  globalThis.location.replace(url.href);
 };
 
 /**

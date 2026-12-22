@@ -71,8 +71,8 @@
     getWorkflowErrorMessage,
   } from '$lib/services/workflow/errors';
   import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
+  import { publishReviewedEntry } from '$lib/services/workflow/publish';
   import { discardWorkflowEntry } from '$lib/services/workflow/removal';
-  import { publishReviewedEntry, updateWorkflowStatus } from '$lib/services/workflow/save';
   import { isUnscheduledByMove } from '$lib/services/workflow/schedule';
   import {
     boardStages,
@@ -80,6 +80,7 @@
     isStageAvailable,
     workflowPageLabelKey,
   } from '$lib/services/workflow/stages';
+  import { updateWorkflowStatus } from '$lib/services/workflow/status';
   import { canMoveToStatus, canPublish } from '$lib/services/workflow/validate';
 
   /**

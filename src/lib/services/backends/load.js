@@ -1,8 +1,16 @@
-import { changeSet } from '$lib/services/backends/branch-selection';
+import {
+  branchSelection,
+  changeSet,
+  dropBranchParam,
+  getConfiguredBranch,
+} from '$lib/services/backends/branch-selection';
 import { createStaleCheck, repositoryHead } from '$lib/services/backends/git/shared/head';
+import { lookUpDefaultBranch } from '$lib/services/backends/git/shared/repository';
+import { offlineSessionStatus } from '$lib/services/backends/offline-session';
 import { startRemoteChangePolling } from '$lib/services/backends/poll';
 import { checkLocalConfigFile } from '$lib/services/config/editor-availability';
 import { loadPrivateConfig } from '$lib/services/config/private';
+import { moveBackupsToDefaultBranch } from '$lib/services/contents/draft/backup/storage';
 import { prepareCustomFieldDefaults } from '$lib/services/contents/fields/custom/defaults';
 import { initDeployments } from '$lib/services/deployments/resolve';
 import { loadUnpublishedEntries } from '$lib/services/workflow/operations';
@@ -13,6 +21,37 @@ import { startLoadingPullRequests } from '$lib/services/workflow/ready';
  */
 
 /**
+ * Check whether the `branch` URL parameter asks for the default branch while no branch is
+ * configured, e.g. as it was chosen in the branch menu. The branch is then the one the CMS works on
+ * without the parameter, not another one, whose workflow branches and local drafts are kept apart.
+ * It can’t be told from the configuration, so the default branch is looked up. That’s left to the
+ * next visit while a session started offline is being resumed, as the page has to be loaded again,
+ * which would interrupt whatever the user is editing or saving.
+ * @param {BackendService} backend Backend.
+ * @returns {Promise<boolean>} Result. `false` if the default branch can’t be looked up; any problem
+ * with the repository is reported as the files are fetched.
+ */
+const isDefaultBranchRequested = async ({ repository, fetchDefaultBranchName }) => {
+  const { branch, overridden } = branchSelection.current;
+
+  if (
+    !overridden ||
+    getConfiguredBranch() ||
+    !repository ||
+    !fetchDefaultBranchName ||
+    offlineSessionStatus.current !== 'none'
+  ) {
+    return false;
+  }
+
+  try {
+    return (await lookUpDefaultBranch(repository, fetchDefaultBranchName)) === branch;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Load the files and unpublished entries from the backend the user has just signed in to, then
  * start keeping them up to date.
  * @param {BackendService} backend Backend.
@@ -21,6 +60,21 @@ import { startLoadingPullRequests } from '$lib/services/workflow/ready';
 export const loadRepositoryData = async (backend) => {
   // Signing out while the data is being loaded discards it, and stops the polling started below
   const isStale = createStaleCheck();
+
+  if (await isDefaultBranchRequested(backend)) {
+    try {
+      await moveBackupsToDefaultBranch(/** @type {string} */ (branchSelection.current.branch));
+    } catch (ex) {
+      // eslint-disable-next-line no-console
+      console.error('Failed to move the draft backups.', ex);
+    }
+
+    if (!isStale()) {
+      dropBranchParam();
+    }
+
+    return;
+  }
 
   // The collections in the private configuration file, if any, tell which files to fetch. A file
   // with errors leaves them on screen instead of the content. Whether the CMS Configuration section

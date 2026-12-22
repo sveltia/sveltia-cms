@@ -282,6 +282,11 @@ describe('expandConfigImageFields()', () => {
         },
         { name: 'b', fields: [{ ...image }], thumbnail: ['cover', 'other'] },
         { name: 'c', files: [{ name: 'd', fields: [{ ...image }] }] },
+        {
+          name: 'f',
+          field_groups: [null, { name: 'g', fields: [{ ...image }] }],
+          thumbnail: 'cover',
+        },
         { divider: true },
       ],
       singletons: [{ name: 'e', fields: [{ ...image }] }],
@@ -289,13 +294,14 @@ describe('expandConfigImageFields()', () => {
 
     expandConfigImageFields(config);
 
-    const [a, b, c] = config.collections;
+    const [a, b, c, grouped] = config.collections;
 
     expect(a.fields[0].widget).toBe('object');
     expect(a.index_file.fields[0].widget).toBe('object');
     expect(a.thumbnail).toBe('cover.src');
     expect(b.thumbnail).toEqual(['cover.src', 'other']);
     expect(c.files[0].fields[0].widget).toBe('object');
+    expect(grouped.thumbnail).toBe('cover.src');
     expect(config.singletons[0].fields[0].widget).toBe('object');
   });
 
