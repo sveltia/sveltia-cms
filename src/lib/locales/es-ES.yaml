@@ -293,7 +293,7 @@ additions:
     username_description: Tu nombre de usuario no se puede cambiar.
     email: Email
     # {$service} is the Git host, e.g. GitHub
-    commit_email_description: Se usa en los commits que haces, para que {$service} pueda vincularlos a tu cuenta. Si no tienes ninguna, se usara una dirección de relleno. Solo un administrador puede cambiarla.
+    commit_email_description: Se usa en los commits que haces, para que {$service} pueda vincularlos a tu cuenta. Si no tienes ninguna, se usa una dirección de relleno. Solo un administrador puede cambiarla.
     change_name: Cambiar nombre
     name_changed: Se ha cambiado tu nombre.
     password: Contraseña
