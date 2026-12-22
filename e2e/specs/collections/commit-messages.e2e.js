@@ -332,3 +332,171 @@ test.describe('with `prompt_commit_messages` set to `true`', () => {
     expect(github.readFile('content/faqs/are-tools-provided.md')).toBeUndefined();
   });
 });
+
+/**
+ * Members stored in one JSON file, whose slug in a commit message is a label of the item rather
+ * than its position.
+ */
+const MEMBERS_COLLECTION = {
+  name: 'members',
+  label: 'Members',
+  label_singular: 'Member',
+  file: 'data/members.json',
+  identifier_field: 'name',
+  commit_messages: {
+    update: 'member: {{slug}} is now {{fields.role}}',
+    delete: 'member: remove {{fields.name}} ({{slug}})',
+  },
+  fields: [
+    { name: 'name', label: 'Name' },
+    { name: 'role', label: 'Role', required: false },
+  ],
+};
+
+const COLLECTION_TEMPLATE_CONFIG = {
+  ...COLLECTION_OPTIONS_CONFIG,
+  backend: {
+    ...GITHUB_CONFIG.backend,
+    commit_messages: {
+      create: 'backend: add {{fields.question}}',
+      update: 'backend: edit {{fields.question | upper}}',
+    },
+  },
+  collections: [
+    ...COLLECTION_OPTIONS_CONFIG.collections.map((collection) =>
+      'name' in collection && collection.name === 'faqs'
+        ? {
+            ...collection,
+            commit_messages: {
+              create: 'faq: add “{{ fields.question }}” ({{slug}}) {{title}}',
+              delete: 'faq: remove “{{fields.question}}”',
+            },
+          }
+        : collection,
+    ),
+    MEMBERS_COLLECTION,
+  ],
+};
+
+test.describe('with templates of a collection that have field tags', () => {
+  test.use({ config: COLLECTION_TEMPLATE_CONFIG });
+
+  test('fills the field tags for a new entry, keeping the value on one line', async ({
+    github,
+    page,
+  }) => {
+    await page.getByRole('button', { name: 'Create New Entry' }).click();
+
+    const editor = getEditor(page);
+
+    await editor.getByRole('textbox', { name: 'Question' }).fill('Is there [skip ci] parking?');
+    await editor.getByRole('textbox', { name: 'Answer' }).fill('On the street.');
+    await editor.getByRole('button', { name: 'Save' }).click();
+
+    await expect
+      .poll(() => getHeadlines(github))
+      .toEqual([
+        expect.stringMatching(/^faq: add “Is there skip ci parking\?” \([\w-]+\) \{\{title\}\}$/),
+      ]);
+  });
+
+  test('takes the backend template for a key the collection lacks', async ({ github, page }) => {
+    const editor = await openFAQ(page, /Who can join\?/);
+
+    await editor.getByRole('textbox', { name: 'Answer' }).fill('Anyone in the neighborhood.');
+    await editor.getByRole('button', { name: 'Save' }).click();
+
+    await expect.poll(() => getHeadlines(github)).toEqual(['backend: edit WHO CAN JOIN?']);
+  });
+
+  test('fills the field tags with the values of a deleted entry', async ({ cms, github, page }) => {
+    await openFAQ(page, /Are tools provided\?/);
+    await cms.chooseMenuItem(
+      page.getByRole('button', { name: 'Show Editor Options' }),
+      page.getByRole('menuitem', { name: 'Delete Entry' }),
+    );
+    await page
+      .getByRole('alertdialog', { name: 'Delete Entry' })
+      .getByRole('button', { name: 'Delete' })
+      .click();
+
+    await expect.poll(() => getHeadlines(github)).toEqual(['faq: remove “Are tools provided?”']);
+  });
+
+  test('names an item of a file storing all the entries', async ({ github, page }) => {
+    github.commit(
+      { 'data/members.json': '[\n  {\n    "name": "Alice",\n    "role": "Chair"\n  }\n]\n' },
+      { message: 'Add the members' },
+    );
+    await page.reload();
+    await openCollection(page, 'Members');
+    await page.getByRole('row', { name: /Alice/ }).click();
+
+    const editor = getEditor(page);
+
+    await editor.getByRole('textbox', { name: 'Role' }).fill('President');
+    await editor.getByRole('button', { name: 'Save' }).click();
+
+    await expect.poll(() => getHeadlines(github)).toEqual(['member: Alice is now President']);
+  });
+});
+
+test.describe('with a collection template and `prompt_commit_messages`', () => {
+  test.use({
+    config: {
+      ...COLLECTION_TEMPLATE_CONFIG,
+      backend: { ...COLLECTION_TEMPLATE_CONFIG.backend, prompt_commit_messages: true },
+    },
+  });
+
+  test('offers the message with the label of an item in a file', async ({ github, page }) => {
+    github.commit(
+      { 'data/members.json': '[\n  {\n    "name": "Alice",\n    "role": "Chair"\n  }\n]\n' },
+      { message: 'Add the members' },
+    );
+    await page.reload();
+    await openCollection(page, 'Members');
+    await page.getByRole('row', { name: /Alice/ }).click();
+
+    const editor = getEditor(page);
+    const dialog = page.getByRole('alertdialog', { name: 'Commit Message' });
+
+    await editor.getByRole('textbox', { name: 'Role' }).fill('President');
+    await editor.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByRole('textbox', { name: 'Commit message' })).toHaveValue(
+      'member: Alice is now President',
+    );
+    await dialog.getByRole('button', { name: 'OK' }).click();
+
+    await expect.poll(() => getHeadlines(github)).toEqual(['member: Alice is now President']);
+  });
+});
+
+test.describe('with Editorial Workflow and a long message', () => {
+  test.use({
+    config: {
+      ...COLLECTION_TEMPLATE_CONFIG,
+      publish_mode: 'editorial_workflow',
+      backend: {
+        ...GITHUB_CONFIG.backend,
+        commit_messages: { create: `{{fields.question}} ${'x'.repeat(300)}` },
+      },
+      collections: COLLECTION_OPTIONS_CONFIG.collections,
+    },
+  });
+
+  test('cuts the pull request title but not the commit message', async ({ github, page }) => {
+    await page.getByRole('button', { name: 'Create New Entry' }).click();
+
+    const editor = getEditor(page);
+
+    await editor.getByRole('textbox', { name: 'Question' }).fill('Is there parking?');
+    await editor.getByRole('textbox', { name: 'Answer' }).fill('On the street.');
+    await editor.getByRole('button', { name: 'Save' }).click();
+
+    await expect
+      .poll(() => github.pullRequests)
+      .toMatchObject([{ title: `Is there parking? ${'x'.repeat(229)}…` }]);
+    expect(getHeadlines(github)).toEqual([`Is there parking? ${'x'.repeat(300)}`]);
+  });
+});

@@ -74,6 +74,9 @@ import { getCommitAuthorName } from '$lib/services/utils/commit-author';
  * @property {InternalLocaleCode} locale Locale of the content, which a field value is displayed
  * and transformed in: a DateTime field value may be written in it.
  * @property {string | undefined} [fallbackSummary] Fallback summary for the entry.
+ * @property {(tag: string) => string} [resolveNestedTag] Function to resolve a tag nested in a
+ * transformation argument, for a template whose tags aren’t those of a summary. Default:
+ * {@link replace} itself.
  */
 
 /**
@@ -401,6 +404,7 @@ export const replace = (placeholder, context) => {
     replaceSubContext,
     locale,
     fallbackSummary,
+    resolveNestedTag,
   } = context;
 
   const { value: tag, transformations: parsedTransformations } = parseTransformations(placeholder);
@@ -409,8 +413,9 @@ export const replace = (placeholder, context) => {
   let value = replaceSub(tag, replaceSubContext);
 
   // Process nested templates in transformation arguments
-  const transformations = processNestedTemplates(parsedTransformations, (innerTag) =>
-    replace(innerTag, context),
+  const transformations = processNestedTemplates(
+    parsedTransformations,
+    resolveNestedTag ?? ((innerTag) => replace(innerTag, context)),
   );
 
   // A reference like `author.@name` is read from another entry or an option, with the
@@ -531,6 +536,60 @@ const getOwnSummaryOptions = (collection, entry, fileName) => {
 };
 
 /**
+ * Create the context to replace the tags of a template with an entry’s values, using
+ * {@link replace}. The entry may lack the requested locale, e.g. one only written in another
+ * locale, whose content is then used instead.
+ * @param {object} args Arguments.
+ * @param {InternalCollection} args.collection Entry’s collection.
+ * @param {InternalCollectionFile} [args.collectionFile] Collection file. File collection only.
+ * @param {boolean} args.isIndexFile Whether the entry is the collection’s index file.
+ * @param {Entry} args.entry Entry.
+ * @param {InternalLocaleCode} [args.locale] Requested locale. Default: the default locale.
+ * @returns {ReplaceContext} Context, without a fallback summary.
+ */
+export const createReplaceContext = ({
+  collection,
+  collectionFile,
+  isIndexFile,
+  entry,
+  locale,
+}) => {
+  // A collection file has an i18n configuration of its own
+  const config = collectionFile ?? collection;
+
+  const { _file: { basePath, fullPathRegEx } = {} } =
+    collection._type === 'entry' ? collection : {};
+
+  const { locales, slug, commitDate, commitAuthor } = entry;
+  const localeCodes = Object.keys(locales);
+  const requestedLocale = locale ?? config._i18n.defaultLocale;
+
+  const contentLocale = Object.hasOwn(locales, requestedLocale)
+    ? requestedLocale
+    : (localeCodes[0] ?? requestedLocale);
+
+  const { content = {}, path: entryPath = '' } = locales[contentLocale] ?? {};
+
+  return {
+    content,
+    collectionName: collection.name,
+    fileName: collectionFile?.name,
+    isIndexFile,
+    replaceSubContext: {
+      slug,
+      entryPath,
+      basePath,
+      fullPathRegEx,
+      locales: localeCodes,
+      localeSuffixes: getFileNameLocaleSuffixes(config),
+      commitDate,
+      commitAuthor,
+    },
+    locale: contentLocale,
+  };
+};
+
+/**
  * Format the given entry’s summary. This is the uncached implementation of
  * {@link getEntrySummary}.
  * @param {InternalCollection} collection Entry’s collection.
@@ -561,7 +620,7 @@ const formatEntrySummary = (
     fileName,
   } = {},
 ) => {
-  const { _type, name: collectionName } = collection;
+  const { _type } = collection;
 
   const {
     collectionFile,
@@ -578,50 +637,21 @@ const formatEntrySummary = (
     return /** @type {string} */ (label);
   }
 
-  // A collection file has an i18n configuration of its own
-  const { defaultLocale } = (collectionFile ?? collection)._i18n;
-
-  const { _file: { basePath, fullPathRegEx } = {}, summary: collectionSummaryTemplate } =
-    _type === 'entry' ? collection : {};
-
+  const { summary: collectionSummaryTemplate } = _type === 'entry' ? collection : {};
   const identifierField = getIdentifierFieldName(_type === 'entry' ? collection : undefined);
   const summaryTemplate = template ?? ownTemplate ?? collectionSummaryTemplate;
-  const { locales, slug, commitDate, commitAuthor } = entry;
-  const requestedLocale = locale ?? defaultLocale;
-
-  // An entry may lack the locale, e.g. one only written in another locale
-  const contentLocale = Object.hasOwn(locales, requestedLocale)
-    ? requestedLocale
-    : (Object.keys(locales)[0] ?? requestedLocale);
-
-  const { content = {}, path: entryPath = '' } = locales[contentLocale] ?? {};
+  const context = createReplaceContext({ collection, collectionFile, isIndexFile, entry, locale });
 
   const fallbackSummary =
-    getEntrySummaryFromContent(content, { identifierField }) || label || slug.replaceAll('-', ' ');
+    getEntrySummaryFromContent(context.content, { identifierField }) ||
+    label ||
+    entry.slug.replaceAll('-', ' ');
 
   if (!useTemplate || !summaryTemplate) {
     return sanitizeEntrySummary(fallbackSummary, { allowMarkdown });
   }
 
-  /** @type {ReplaceContext} */
-  const replaceContext = {
-    content,
-    collectionName,
-    fileName: collectionFile?.name,
-    isIndexFile,
-    replaceSubContext: {
-      slug,
-      entryPath,
-      basePath,
-      fullPathRegEx,
-      locales: Object.keys(locales),
-      localeSuffixes: getFileNameLocaleSuffixes(collectionFile ?? collection),
-      commitDate,
-      commitAuthor,
-    },
-    locale: contentLocale,
-    fallbackSummary,
-  };
+  const replaceContext = { ...context, fallbackSummary };
 
   return sanitizeEntrySummary(
     replaceTemplateTags(summaryTemplate, (_match, placeholder) =>

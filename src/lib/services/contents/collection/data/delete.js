@@ -65,27 +65,29 @@ export const deleteEntries = async (entries, assets = []) => {
     : [];
 
   const cacheDB = resolveCacheDB();
-  const changes = /** @type {FileChange[]} */ ([]);
-  const action = 'delete';
+  const action = /** @type {const} */ ('delete');
 
-  const ids = await Promise.all(
+  const entryChanges = await Promise.all(
     entries.map(async (entry) => {
-      const { id, slug } = entry;
-      // A single-file i18n entry lists its file once
-      const paths = getEntryPaths(entry);
+      const { slug } = entry;
 
-      await Promise.all(
-        paths.map(async (path) => {
+      return Promise.all(
+        // A single-file i18n entry lists its file once
+        getEntryPaths(entry).map(async (path) => {
           const previousSha = await getPreviousSha({ cacheDB, previousPath: path });
 
           // An entry stored in a file with the other entries is removed from the array instead
-          changes.push({ action, slug, path, previousSha, ...getArrayItemTarget(entry) });
+          return { action, slug, path, previousSha, ...getArrayItemTarget(entry) };
         }),
       );
-
-      return id;
     }),
   );
+
+  // The changes are in the order of the entries, so the commit message, named after the first one,
+  // takes the field values of the same entry
+  /** @type {FileChange[]} */
+  const changes = entryChanges.flat();
+  const ids = entries.map(({ id }) => id);
 
   const assetPaths = assets.map(({ path, sha }) => {
     changes.push({ action, path, previousSha: sha });
@@ -121,6 +123,7 @@ export const deleteEntries = async (entries, assets = []) => {
     options: {
       commitType: 'delete',
       collection: selectedCollection.current,
+      entry: entries[0],
     },
   });
 

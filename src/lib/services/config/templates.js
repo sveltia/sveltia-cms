@@ -89,6 +89,19 @@ const normalizeI18nTemplates = (target) => {
 };
 
 /**
+ * Normalize the template tags in the `commit_messages` option of an object: the backend or a
+ * collection.
+ * @param {any} target Object holding the option. Ignored if it’s missing.
+ */
+const normalizeCommitMessageTemplates = (target) => {
+  const messages = target?.commit_messages;
+
+  if (isObject(messages)) {
+    normalizeOptions(messages, Object.keys(messages));
+  }
+};
+
+/**
  * Normalize the template tags in the options of the given fields and their subfields, in place.
  * @param {any} fields Field list. Ignored if it’s not an array.
  */
@@ -176,6 +189,7 @@ const normalizeCollectionTemplates = (collection) => {
   ]);
   normalizeOptions(slug, ['template']);
   normalizeOptions(nested, ['summary']);
+  normalizeCommitMessageTemplates(collection);
   normalizeI18nTemplates(collection);
   normalizeViewTemplates(collection.view_filters, 'filters');
   normalizeViewTemplates(collection.view_groups, 'groups');
@@ -213,9 +227,7 @@ export const normalizeConfigTemplates = (config) => {
   normalizeMediaLibraryTemplates(config);
   normalizeI18nTemplates(config);
 
-  if (isObject(backend?.commit_messages)) {
-    normalizeOptions(backend.commit_messages, Object.keys(backend.commit_messages));
-  }
+  normalizeCommitMessageTemplates(backend);
 
   if (Array.isArray(collections)) {
     collections.forEach(normalizeCollectionTemplates);

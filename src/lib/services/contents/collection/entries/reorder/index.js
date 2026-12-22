@@ -144,11 +144,22 @@ export const reorderEntries = async (collection, orderedEntries) => {
     return 0;
   }
 
-  const { changes, savingEntries } = isArrayFileCollection(collection)
+  const isArrayFile = isArrayFileCollection(collection);
+
+  const { changes, savingEntries } = isArrayFile
     ? buildArrayFileReorderChanges(collection, orderedEntries)
     : await buildReorderChanges(collection, orderedEntries);
 
-  return saveEntryUpdates({ collection, changes, savingEntries });
+  return saveEntryUpdates({
+    collection,
+    changes,
+    savingEntries,
+    // A file storing all the entries is named after the first item of the new order, which may not
+    // be one that has moved
+    ...(isArrayFile
+      ? { options: { commitType: 'update', collection, entry: orderedEntries[0] } }
+      : {}),
+  });
 };
 
 /**

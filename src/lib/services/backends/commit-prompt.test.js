@@ -15,6 +15,10 @@ vi.mock('$lib/services/backends/git/shared/commits', () => ({
   createBaseCommitMessage: vi.fn((changes) => `Update “${changes[0].path}”`),
 }));
 
+vi.mock('$lib/services/contents/file/array', () => ({
+  labelArrayFileChanges: vi.fn((c) => c.map((change) => ({ ...change, path: `l-${change.path}` }))),
+}));
+
 vi.mock('$lib/services/backends/root-dir', () => ({
   toRepoChanges: vi.fn((changes) => changes.map((c) => ({ ...c, path: `site/${c.path}` }))),
 }));
@@ -167,8 +171,8 @@ describe('backends/commit-prompt', () => {
       // The paths are named relative to the repository root, as in the commit message
       expect(request).toMatchObject({
         mode: true,
-        defaultMessage: 'Update “site/a.md”',
-        initialValue: 'Update “site/a.md”',
+        defaultMessage: 'Update “site/l-a.md”',
+        initialValue: 'Update “site/l-a.md”',
       });
 
       request.respond('  Fix the typo  ');
@@ -177,12 +181,22 @@ describe('backends/commit-prompt', () => {
       expect(service.commitMessageRequest.current).toBeUndefined();
     });
 
+    it('should not look for item labels for a re-save, whose message names none', async () => {
+      configure(true);
+
+      const { promise, request } = start({ commitType: 'resave' });
+
+      expect(request.defaultMessage).toBe('Update “site/a.md”');
+      request.respond(null);
+      await expect(promise).rejects.toThrow('commit_cancelled');
+    });
+
     it('should leave an unchanged message to be made from the template again', async () => {
       configure(true);
 
       const { promise, request } = start();
 
-      request.respond('Update “site/a.md”');
+      request.respond('Update “site/l-a.md”');
 
       await expect(promise).resolves.toEqual({ ...options, userMessage: '' });
     });

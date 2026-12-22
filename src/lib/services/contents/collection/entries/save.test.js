@@ -33,7 +33,7 @@ describe('saveEntryUpdates()', () => {
     expect(saveChanges).toHaveBeenCalledWith({
       changes,
       savingEntries,
-      options: { commitType: 'update', collection },
+      options: { commitType: 'update', collection, entry: savingEntries[0] },
     });
     expect(contentUpdatesToast.current).toEqual(
       createUpdateToast({
@@ -52,7 +52,11 @@ describe('saveEntryUpdates()', () => {
 
     await saveEntryUpdates({ collection, changes, savingEntries: /** @type {any[]} */ ([{}]) });
 
-    expect(isPublishingCommit).toHaveBeenCalledWith({ commitType: 'update', collection });
+    expect(isPublishingCommit).toHaveBeenCalledWith({
+      commitType: 'update',
+      collection,
+      entry: {},
+    });
     expect(contentUpdatesToast.current).toMatchObject({ saved: true, published: true });
   });
 

@@ -1,3 +1,6 @@
+import { isObject } from '@sveltia/utils/object';
+
+import { ENTRY_COMMIT_TYPES } from '$lib/services/backends/git/shared/commit-types';
 import { DATE_TIME_FIELDS, UUID_TYPES } from '$lib/services/common/template/constants';
 import { checkFieldReferences } from '$lib/services/config/parser/utils/references';
 import { getConfiguredSlugTemplate } from '$lib/services/contents/collection/slug';
@@ -66,14 +69,46 @@ export const checkSummaryTemplate = ({ template, fields, context, collectors }) 
 };
 
 /**
- * Check the templates of an entry collection that refer to its fields: the `slug`, `path` and
- * `summary` options, along with the `thumbnail` option, which names fields directly. A tag that
- * names no field isn’t reported at runtime — a slug or path tag falls back to a random ID, and a
- * summary tag to nothing — so a typo only shows once entries have been saved under unexpected
- * names.
+ * Check the field tags in the `commit_messages` option of an entry collection. Only the tags with
+ * the `fields.` prefix refer to fields there, and an index file can have fields of its own.
+ * @param {object} args Arguments.
+ * @param {EntryCollection} args.collection Collection config to check.
+ * @param {ConfigParserContext} args.context Context.
+ * @param {ConfigParserCollectors} args.collectors Collectors.
+ */
+const checkCommitMessageTemplates = ({ collection, context, collectors }) => {
+  const { fields = [], index_file: indexFile, commit_messages: messages } = collection;
+
+  if (!isObject(messages)) {
+    return;
+  }
+
+  const indexFields = /** @type {any} */ (indexFile)?.fields;
+  const allFields = [...fields, ...(Array.isArray(indexFields) ? indexFields : [])];
+
+  ENTRY_COMMIT_TYPES.forEach((key) => {
+    checkFieldReferences({
+      option: `commit_messages.${key}`,
+      template: messages[key],
+      prefixedOnly: true,
+      allowReferences: true,
+      fields: allFields,
+      context,
+      collectors,
+    });
+  });
+};
+
+/**
+ * Check the templates of an entry collection that refer to its fields: the `slug`, `path`,
+ * `summary` and `commit_messages` options, along with the `thumbnail` option, which names fields
+ * directly. A tag that names no field isn’t reported at runtime — a slug or path tag falls back to
+ * a random ID, and a summary or commit message tag to nothing — so a typo only shows once entries
+ * have been saved under unexpected names.
  *
- * Every tag is checked, not just the ones with the explicit `fields.` prefix, because the set of
- * special tags these templates support is known and small, unlike a `preview_path`.
+ * Except in the commit messages, every tag is checked, not just the ones with the explicit
+ * `fields.` prefix, because the set of special tags these templates support is known and small,
+ * unlike a `preview_path`.
  * @param {object} args Arguments.
  * @param {EntryCollection} args.collection Collection config to check.
  * @param {ConfigParserContext} args.context Context.
@@ -104,6 +139,7 @@ export const checkCollectionTemplates = ({ collection, context, collectors }) =>
   });
 
   checkSummaryTemplate({ ...args, template: summary });
+  checkCommitMessageTemplates({ collection, context, collectors });
 
   // The `thumbnail` option lists key paths rather than a template; a boolean turns the thumbnails
   // on or off

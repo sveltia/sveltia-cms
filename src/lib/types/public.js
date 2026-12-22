@@ -2524,6 +2524,9 @@
 /**
  * Common collection properties.
  * @typedef {object} CommonCollectionProps
+ * @property {CollectionCommitMessages} [commit_messages] Custom commit messages for the entries of
+ * the collection, which override the backend’s `commit_messages` option. See the
+ * [documentation](https://sveltiacms.app/docs/backends#commit-messages) for details.
  * @property {string} [label_singular] Singular UI label. It will be Blog Post if the `label` is
  * Blog Posts, for example. Default: `label` option value.
  * @property {string} [description] Short description of the collection to be displayed in the
@@ -2788,7 +2791,20 @@
  */
 
 /**
- * Custom commit messages.
+ * Custom commit messages of a collection, which override the backend’s `commit_messages` option key
+ * by key. The `create`, `update` and `delete` templates, here or in the backend, can have field
+ * tags like `{{fields.title}}`, with transformations, e.g. `{{fields.date | date('YYYY')}}`. They
+ * are filled from the first entry in the commit.
+ * @typedef {object} CollectionCommitMessages
+ * @property {string} [create] Message to be used when a new entry is created.
+ * @property {string} [update] Message to be used when existing entries are updated.
+ * @property {string} [delete] Message to be used when existing entries are deleted.
+ * @see https://sveltiacms.app/docs/backends#commit-messages
+ */
+
+/**
+ * Custom commit messages. The `create`, `update` and `delete` templates can have field tags like
+ * `{{fields.title}}`.
  * @typedef {object} CommitMessages
  * @property {string} [create] Message to be used when a new entry is created.
  * @property {string} [update] Message to be used when existing entries are updated.

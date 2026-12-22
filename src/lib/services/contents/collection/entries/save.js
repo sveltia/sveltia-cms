@@ -19,14 +19,15 @@ import { contentUpdatesToast } from '$lib/services/contents/collection/data';
  * @param {InternalEntryCollection} [args.collection] Entry collection, if they’re all in one.
  * @param {FileChange[]} args.changes File changes to commit.
  * @param {Entry[]} args.savingEntries Entries being saved.
- * @param {CommitOptions} [args.options] Commit options. Default: an update of the collection.
+ * @param {CommitOptions} [args.options] Commit options. Default: an update of the collection,
+ * whose message takes the field values of the first entry.
  * @returns {Promise<number>} Number of entries saved. `0` if there’s nothing to commit.
  */
 export const saveEntryUpdates = async ({
   collection,
   changes,
   savingEntries,
-  options = { commitType: 'update', collection },
+  options = { commitType: 'update', collection, entry: savingEntries[0] },
 }) => {
   if (!changes.length) {
     return 0;

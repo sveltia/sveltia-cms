@@ -227,6 +227,10 @@ describe('draft/save/index', () => {
       expect(createSavingEntryData).toHaveBeenCalled();
       expect(saveChanges).toHaveBeenCalled();
       expect(result.slug).toBe('test-post');
+      // The commit message takes the field values of the saved entry
+      expect(vi.mocked(saveChanges).mock.calls[0][0].options.entry).toEqual(
+        expect.objectContaining({ slug: 'test-post' }),
+      );
     });
 
     it('should save through Editorial Workflow when enabled', async () => {

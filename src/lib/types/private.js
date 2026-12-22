@@ -298,6 +298,9 @@
  * @typedef {object} CommitOptions
  * @property {CommitType} commitType Commit type. Used only for Git backends.
  * @property {InternalCollection} [collection] Collection of the corresponding entry or asset.
+ * @property {Entry} [entry] Entry being created, updated or deleted, the first one if there are
+ * several. It fills the field tags of the commit message template. Used only for Git backends.
+ * @property {string} [fileName] Collection file name of the `entry`. File collection only.
  * @property {boolean} [skipCI] Whether to disable automatic deployments for the commit. Used only
  * for Git backends.
  * @property {string} [branch] Branch to commit to. Default: the branch configured in the site

@@ -203,6 +203,39 @@ const getItemLabel = ({ collection, path, items, change }) => {
 };
 
 /**
+ * Get the slug to give the change rewriting a file storing all the entries of an entry collection:
+ * a label of the first item changed, or its position if it has no label.
+ * @param {object} args Arguments.
+ * @param {InternalEntryCollection} args.collection Collection.
+ * @param {string} args.path File path.
+ * @param {any[] | null | undefined} args.items Items currently in the file, if any.
+ * @param {FileChange[]} args.changes Changes to the file.
+ * @returns {string | undefined} Slug.
+ */
+const getArrayFileSlug = ({ collection, path, items, changes: [change] }) =>
+  getItemLabel({ collection, path, items: items ?? [], change }) ?? change.slug;
+
+/**
+ * Give each change to a file storing all the entries of an entry collection the slug that
+ * {@link combineArrayFileChanges} will give it, a label of the first item changed, so a commit
+ * message made before the changes are combined, e.g. the one the user is asked about, has it too.
+ * @param {FileChange[]} changes Changes to items, including the ones to other files.
+ * @returns {FileChange[]} Changes.
+ */
+export const labelArrayFileChanges = (changes) => {
+  const groups = groupArrayFileChanges(changes);
+
+  return changes.map((change) => {
+    const { path } = change;
+    const group = groups.get(path);
+
+    return group
+      ? { ...change, slug: getArrayFileSlug({ ...group, path, items: arrayFileItems.get(path) }) }
+      : change;
+  });
+};
+
+/**
  * Combine the changes made to each file storing all the entries of an entry collection into one
  * change rewriting the file. The file is rewritten from the items as they are in the repository
  * now, rather than from the entries in the store, so an item someone else has changed in the
@@ -257,9 +290,7 @@ export const combineArrayFileChanges = async (changes) => {
       /** @type {FileChange} */
       const change = {
         action: items ? 'update' : 'create',
-        slug:
-          getItemLabel({ collection, path, items: items ?? [], change: fileChanges[0] }) ??
-          fileChanges[0].slug,
+        slug: getArrayFileSlug({ collection, path, items, changes: fileChanges }),
         path,
         previousSha: cache?.sha,
         data: await formatEntryFile({

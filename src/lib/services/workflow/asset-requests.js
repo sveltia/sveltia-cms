@@ -9,7 +9,6 @@ import {
 import { isInCmsFolder } from '$lib/services/assets/reserved';
 import { allAssets } from '$lib/services/assets/state';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
-import { createCommitMessage } from '$lib/services/backends/git/shared/commits';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { toRepoChanges } from '$lib/services/backends/root-dir';
 import { getCommitAuthor } from '$lib/services/backends/save';
@@ -32,6 +31,7 @@ import {
 import { getBranchName, parseBranchName } from '$lib/services/workflow/branch';
 import { removeByBranch, upsertByBranch } from '$lib/services/workflow/branch-list';
 import { getWorkflowService } from '$lib/services/workflow/service';
+import { createPullRequestTitle } from '$lib/services/workflow/title';
 import { applyCommitToFiles } from '$lib/services/workflow/unpublished-store';
 import {
   assertListedFiles,
@@ -132,7 +132,7 @@ export const saveAssetRequest = async ({ changes, savingAssets, options }) => {
     changes: allChanges,
     options: commitOptions,
     branch,
-    title: createCommitMessage(toRepoChanges(changes), commitOptions),
+    title: createPullRequestTitle(toRepoChanges(changes), commitOptions),
     status: 'draft',
     pullRequest: existing,
   });

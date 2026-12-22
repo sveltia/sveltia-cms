@@ -8,7 +8,6 @@ import {
 import { getAssetMetadataChanges } from '$lib/services/assets/metadata-changes';
 import { allAssets } from '$lib/services/assets/state';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
-import { createCommitMessage } from '$lib/services/backends/git/shared/commits';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { toFileListItem } from '$lib/services/backends/git/shared/tree';
 import { createFileList } from '$lib/services/backends/process';
@@ -26,6 +25,7 @@ import {
 import { getBranchName } from '$lib/services/workflow/branch';
 import { parseForkBranchName } from '$lib/services/workflow/forks';
 import { getWorkflowService } from '$lib/services/workflow/service';
+import { createPullRequestTitle } from '$lib/services/workflow/title';
 import {
   applyCommitToFiles,
   getPreviousPaths,
@@ -287,7 +287,7 @@ export const saveWorkflowChanges = async ({
     branch,
     // The commit message the backend writes names the paths relative to the repository root, so
     // the title does as well
-    title: createCommitMessage(toRepoChanges(changes), commitOptions),
+    title: createPullRequestTitle(toRepoChanges(changes), commitOptions),
     status: 'draft',
     pullRequest: existingEntry?.workflow.pullRequest,
   });

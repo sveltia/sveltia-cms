@@ -614,6 +614,8 @@ export const saveEntry = async ({
     options: {
       commitType: draft.isNew || recreate ? 'create' : 'update',
       collection: draft.collection,
+      entry: savingEntry,
+      fileName: draft.fileName,
       skipCI,
     },
   });

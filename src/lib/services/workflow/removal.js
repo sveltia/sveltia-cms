@@ -5,7 +5,6 @@ import { getAdditions } from '$lib/services/app/additions';
 import { getAssetPathFromMetadataPath, isAssetMetadataPath } from '$lib/services/assets/metadata';
 import { getAssetMetadataChanges } from '$lib/services/assets/metadata-changes';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
-import { createCommitMessage } from '$lib/services/backends/git/shared/commits';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { toFileListItem } from '$lib/services/backends/git/shared/tree';
 import { createFileList } from '$lib/services/backends/process';
@@ -25,6 +24,7 @@ import { isForkEntry } from '$lib/services/workflow/forks';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
 import { getFileRevertChange, resolveWorkflowBranch } from '$lib/services/workflow/save';
 import { getWorkflowService } from '$lib/services/workflow/service';
+import { createPullRequestTitle } from '$lib/services/workflow/title';
 import {
   applyCommitToFiles,
   clearUnpublishedEntry,
@@ -252,6 +252,8 @@ export const deleteWorkflowEntry = async (
   const options = await promptCommitMessage(titleChanges, {
     commitType: 'delete',
     collection,
+    entry,
+    fileName: collectionFile?.name,
     userMessage,
   });
 
@@ -314,7 +316,7 @@ export const deleteWorkflowEntry = async (
     changes,
     options,
     branch,
-    title: createCommitMessage(toRepoChanges(titleChanges), options),
+    title: createPullRequestTitle(toRepoChanges(titleChanges), options),
     // The removal is complete as committed, so it skips the review stages entirely. Opening it at
     // this status avoids the churn of creating a draft and relabelling it a moment later
     status: 'pending_deletion',
@@ -430,11 +432,13 @@ export const deleteWorkflowEntries = async (items) => {
 
   // Ask for a commit message once for the whole selection rather than for each pull request. Each
   // pull request is titled after its own entry, so the first one stands for the rest
-  const [{ entry: firstEntry, collection: firstCollection }] = items;
+  const [{ entry: firstEntry, collection: firstCollection, collectionFile: firstFile }] = items;
 
   const { userMessage } = await promptCommitMessage(getDeletionTitleChanges(firstEntry), {
     commitType: 'delete',
     collection: firstCollection,
+    entry: firstEntry,
+    fileName: firstFile?.name,
   });
 
   await runConcurrently(items, async (item) => {

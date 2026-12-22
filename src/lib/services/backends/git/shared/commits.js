@@ -1,5 +1,11 @@
 import { getAssetPathFromMetadataPath, isInAssetMetadataDir } from '$lib/services/assets/metadata';
 import { changeSet } from '$lib/services/backends/branch-selection';
+import {
+  fillEntryTemplate,
+  fillTemplate,
+  SKIP_CI_REGEX,
+} from '$lib/services/backends/git/shared/commit-template';
+import { ENTRY_COMMIT_TYPES } from '$lib/services/backends/git/shared/commit-types';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { fromRepoPath, toRepoPath } from '$lib/services/backends/root-dir';
 import { cmsConfig } from '$lib/services/config';
@@ -9,7 +15,13 @@ import { mapConcurrently } from '$lib/services/utils/scheduling';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
 
 /**
- * @import { CommitOptions, FileChange, FileCommit, User } from '$lib/types/private';
+ * @import {
+ * CommitOptions,
+ * FileChange,
+ * FileCommit,
+ * InternalCollection,
+ * User,
+ * } from '$lib/types/private';
  * @import { GitBackend } from '$lib/types/public';
  */
 
@@ -32,19 +44,6 @@ const DEFAULT_COMMIT_MESSAGES = {
 };
 
 /**
- * Markers that tell a CI/CD provider not to build a commit. GitHub Actions and Gitea Actions honour
- * `[skip ci]`, `[ci skip]`, `[no ci]`, `[skip actions]` and `[actions skip]`, GitLab CI honours
- * `[skip ci]` and `[ci skip]`, and Cloudflare Pages accepts the same words hyphenated as well as
- * `[cf-pages-skip]`. They all match case-insensitively anywhere in the message, so this does too:
- * the marker is written as a prefix here, but a commit made elsewhere can carry it in the body.
- * @see https://docs.github.com/en/actions/managing-workflow-runs/skipping-workflow-runs
- * @see https://docs.gitlab.com/ee/ci/pipelines/#skip-a-pipeline
- * @see https://developers.cloudflare.com/pages/platform/branch-build-controls/#skip-builds
- */
-const SKIP_CI_REGEX =
-  /\[(?:skip[ -](?:ci|actions)|(?:ci|actions)[ -]skip|no[ -]ci|cf-pages-skip)\]/i;
-
-/**
  * Check if a commit message carries a marker that keeps the connected CI/CD provider from building
  * the commit. It says what the author asked for, not what the provider did: a repository with no CI
  * at all never builds an unmarked commit either.
@@ -52,20 +51,6 @@ const SKIP_CI_REGEX =
  * @returns {boolean} Result.
  */
 export const hasSkipCIMarker = (message) => SKIP_CI_REGEX.test(message);
-
-/**
- * Replace the `{{name}}` placeholders in the given commit message template with the given values,
- * in a single pass. The values are inserted as they are: `$&` and the like aren’t read as
- * replacement patterns, and a placeholder that happens to appear in a value, e.g. in a slug, isn’t
- * expanded. A placeholder without a value is left as it is.
- * @param {string} template Template.
- * @param {Record<string, string>} values Values keyed by placeholder name.
- * @returns {string} Filled message.
- */
-const fillTemplate = (template, values) =>
-  template.replace(/\{\{([\w-]+)\}\}/g, (placeholder, key) =>
-    Object.hasOwn(values, key) ? values[key] : placeholder,
-  );
 
 /**
  * Get the backend options of the current configuration.
@@ -95,11 +80,43 @@ const getDescribedPath = (path) =>
     : toRepoPath(getAssetPathFromMetadataPath(fromRepoPath(path)));
 
 /**
+ * Check if a commit of the given type changes entries.
+ * @param {string} commitType Commit type.
+ * @returns {boolean} Result.
+ */
+const isEntryCommitType = (commitType) =>
+  /** @type {string[]} */ (ENTRY_COMMIT_TYPES).includes(commitType);
+
+/**
+ * Get the template of a commit message: the collection’s own for an entry change, the backend’s or
+ * the default one.
+ * @param {object} args Arguments.
+ * @param {string} args.commitType Commit type.
+ * @param {InternalCollection} [args.collection] Collection of the entry.
+ * @param {GitBackend} args.backendOptions Backend options.
+ * @returns {string} Template.
+ */
+const getMessageTemplate = ({ commitType, collection, backendOptions }) => {
+  /** @type {(Record<string, string> | undefined)[]} */
+  const sources = [
+    isEntryCommitType(commitType) ? collection?.commit_messages : undefined,
+    backendOptions.commit_messages,
+    DEFAULT_COMMIT_MESSAGES,
+  ];
+
+  return sources.map((messages) => messages?.[commitType]).find(Boolean) ?? '';
+};
+
+/**
  * Create the part of a Git commit message that comes from the `commit_messages` template: the
  * template filled in, followed by the number of the other files changed, if any. It’s what the
  * user is shown when asked for a commit message. The asset metadata files moved or deleted along
  * with their assets aren’t counted, as they’re not what the user has changed. A change to the
  * metadata alone is named after the assets it describes.
+ *
+ * For an entry change, the collection’s `commit_messages` option takes precedence over the
+ * backend’s, key by key, and the template can have field tags like `{{fields.title}}`, filled from
+ * the `entry` commit option.
  * @param {FileChange[]} changes File changes to be saved.
  * @param {CommitOptions} options Commit options.
  * @param {GitBackend} [backendOptions] Backend options. Default: those of the current
@@ -108,10 +125,9 @@ const getDescribedPath = (path) =>
  */
 export const createBaseCommitMessage = (
   changes,
-  { commitType = 'update', collection },
+  { commitType = 'update', collection, entry, fileName },
   backendOptions = getBackendOptions(),
 ) => {
-  const { commit_messages: customCommitMessages = {} } = backendOptions;
   const [firstSlug = ''] = changes.map((item) => item.slug).filter(Boolean);
   const paths = changes.map(({ path }) => path);
 
@@ -122,16 +138,30 @@ export const createBaseCommitMessage = (
 
   const [firstPath, ...remainingPaths] = mainPaths.length ? mainPaths : paths.map(getDescribedPath);
   const collectionLabel = collection ? getCollectionLabel(collection, { useSingular: true }) : '';
-  // @ts-ignore
-  let message = customCommitMessages[commitType] || DEFAULT_COMMIT_MESSAGES[commitType] || '';
   const authorValues = getAuthorValues();
+  let message = getMessageTemplate({ commitType, collection, backendOptions });
 
-  if (['create', 'update', 'delete'].includes(commitType)) {
-    message = fillTemplate(message, {
-      slug: firstSlug,
-      collection: collectionLabel,
-      path: firstPath,
-      ...authorValues,
+  if (isEntryCommitType(commitType)) {
+    // The slug and path have to be those of the entry the field values come from. The change to an
+    // asset or another entry can precede it, e.g. when the changes to one file are combined
+    const entryPaths = Object.values(entry?.locales ?? {}).map(({ path }) => path);
+
+    const entryChange = changes.find(
+      ({ slug, path }) =>
+        !!slug && (entryPaths.includes(path) || entryPaths.includes(fromRepoPath(path))),
+    );
+
+    message = fillEntryTemplate({
+      template: message,
+      values: {
+        slug: entryChange?.slug ?? firstSlug,
+        collection: collectionLabel,
+        path: entryChange?.path ?? firstPath,
+        ...authorValues,
+      },
+      collection,
+      entry,
+      fileName,
     });
   }
 

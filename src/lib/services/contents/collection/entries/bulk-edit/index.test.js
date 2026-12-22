@@ -915,7 +915,7 @@ describe('saveBulkEdits()', () => {
         { action: 'update', slug: 'c', path: 'content/posts/c.md' },
       ],
       savingEntries: [expect.objectContaining({ id: 'a' }), expect.objectContaining({ id: 'c' })],
-      options: { commitType: 'update', collection },
+      options: { commitType: 'update', collection, entry: expect.objectContaining({ id: 'a' }) },
     });
 
     expect(contentUpdatesToast.current).toEqual(

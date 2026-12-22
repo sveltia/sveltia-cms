@@ -772,6 +772,57 @@ describe('git/shared/commits', () => {
   });
 
   describe('createBaseCommitMessage', () => {
+    const collection = {
+      name: 'blog',
+      _i18n: { defaultLocale: '_default' },
+      commit_messages: { update: 'Edit {{slug}}', uploadMedia: 'Never used' },
+    };
+
+    it('should take the collection template over the backend one, key by key', () => {
+      mockCmsConfig.backend = {
+        commit_messages: { create: 'New {{slug}}', update: 'Change {{slug}}' },
+      };
+
+      const changes = [{ slug: 'a', path: 'a.md' }];
+
+      expect(createBaseCommitMessage(changes, { commitType: 'update', collection })).toBe('Edit a');
+      expect(createBaseCommitMessage(changes, { commitType: 'create', collection })).toBe('New a');
+      expect(createBaseCommitMessage(changes, { commitType: 'delete', collection })).toBe(
+        'Delete Blog Post “a”',
+      );
+    });
+
+    it('should keep the media templates global', () => {
+      expect(
+        createBaseCommitMessage([{ path: 'a.jpg' }], { commitType: 'uploadMedia', collection }),
+      ).toBe('Upload “a.jpg”');
+    });
+
+    it('should name the entry whose field values are used, even if not changed first', () => {
+      const entry = { slug: 'main', locales: { _default: { path: 'content/main.md' } } };
+
+      const changes = [
+        { slug: 'other', path: 'content/other.md' },
+        { slug: 'main', path: 'content/main.md' },
+      ];
+
+      expect(createBaseCommitMessage(changes, { commitType: 'update', collection, entry })).toBe(
+        'Edit main +1',
+      );
+
+      // The path is that of the same entry
+      mockCmsConfig.backend = { commit_messages: { delete: 'Remove {{slug}} ({{path}})' } };
+      expect(createBaseCommitMessage(changes, { commitType: 'delete', collection, entry })).toBe(
+        'Remove main (content/main.md) +1',
+      );
+    });
+
+    it('should leave the field tags empty without an entry', () => {
+      mockCmsConfig.backend = { commit_messages: { update: '[{{fields.title}}]' } };
+
+      expect(createBaseCommitMessage([{ path: 'a.md' }], { commitType: 'update' })).toBe('[]');
+    });
+
     it('should create the message from the template without the prefixes or wrapping', () => {
       mockState.openAuthoring = true;
       mockCmsConfig.backend = {

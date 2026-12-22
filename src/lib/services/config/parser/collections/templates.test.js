@@ -164,4 +164,47 @@ describe('checkCollectionTemplates', () => {
       ]);
     });
   });
+
+  describe('commit_messages', () => {
+    test('accepts field tags, references and tags without the prefix', () => {
+      check({
+        commit_messages: {
+          create: "{{title}} {{nope}} {{fields.title}} {{fields.date | date('YYYY')}}",
+          update: "{{fields.nope | default('-')}} {{collection}}",
+        },
+      });
+      expectReported([]);
+    });
+
+    test('reports field tags that name no field, ignoring the media templates', () => {
+      check({
+        commit_messages: {
+          create: '{{fields.a}}',
+          update: '{{fields.b}}',
+          delete: '{{fields.c}}',
+          uploadMedia: '{{fields.d}}',
+        },
+      });
+      expectReported([
+        ['commit_messages.create', 'fields.a'],
+        ['commit_messages.update', 'fields.b'],
+        ['commit_messages.delete', 'fields.c'],
+      ]);
+    });
+
+    test('accepts the fields of an index file', () => {
+      check({
+        index_file: { fields: [{ name: 'intro', widget: 'string' }] },
+        commit_messages: { update: '{{fields.intro}}' },
+      });
+      check({ index_file: true, commit_messages: { update: '{{fields.title}}' } });
+      expectReported([]);
+    });
+
+    test('ignores invalid values', () => {
+      check({ commit_messages: 'x' });
+      check({ commit_messages: { update: 1 } });
+      expectReported([]);
+    });
+  });
 });

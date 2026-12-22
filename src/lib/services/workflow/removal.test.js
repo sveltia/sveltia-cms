@@ -198,7 +198,7 @@ describe('workflow/removal', () => {
 
       expect(createCommitMessage).toHaveBeenCalledWith(
         [{ action: 'delete', slug: 'hello', path: 'apps/site/content/posts/hello.md' }],
-        { commitType: 'delete', collection },
+        { commitType: 'delete', collection, entry: expect.objectContaining({ id: 'published' }) },
       );
     });
 
@@ -212,11 +212,21 @@ describe('workflow/removal', () => {
 
       expect(promptCommitMessage).toHaveBeenCalledWith(
         [{ action: 'delete', slug: 'hello', path: 'content/posts/hello.md' }],
-        { commitType: 'delete', collection, userMessage: undefined },
+        {
+          commitType: 'delete',
+          collection,
+          entry: expect.objectContaining({ id: 'published' }),
+          userMessage: undefined,
+        },
       );
       expect(workflowService.savePullRequest).toHaveBeenCalledWith(
         expect.objectContaining({
-          options: { commitType: 'delete', collection, userMessage: 'Asked' },
+          options: {
+            commitType: 'delete',
+            collection,
+            entry: expect.objectContaining({ id: 'published' }),
+            userMessage: 'Asked',
+          },
         }),
       );
 
@@ -226,7 +236,12 @@ describe('workflow/removal', () => {
 
       expect(workflowService.savePullRequest).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          options: { commitType: 'delete', collection, userMessage: 'Given' },
+          options: {
+            commitType: 'delete',
+            collection,
+            entry: expect.objectContaining({ id: 'published' }),
+            userMessage: 'Given',
+          },
         }),
       );
     });
@@ -240,7 +255,11 @@ describe('workflow/removal', () => {
           { action: 'delete', slug: 'hello', path: 'content/posts/hello.md' },
           { action: 'delete', slug: 'hello', path: 'content/posts/ja/hello.md' },
         ],
-        options: { commitType: 'delete', collection },
+        options: {
+          commitType: 'delete',
+          collection,
+          entry: expect.objectContaining({ id: 'published' }),
+        },
         branch: 'cms/posts/hello',
         title: 'Delete Post “hello”',
         status: 'pending_deletion',
@@ -1096,7 +1115,7 @@ describe('workflow/removal', () => {
       expect(promptCommitMessage).toHaveBeenNthCalledWith(
         1,
         [{ action: 'delete', slug: 'hello', path: 'content/posts/hello.md' }],
-        { commitType: 'delete', collection },
+        { commitType: 'delete', collection, entry: expect.objectContaining({ id: 'published' }) },
       );
       expect(workflowService.savePullRequest).toHaveBeenCalledTimes(2);
       workflowService.savePullRequest.mock.calls.forEach(([{ options }]) => {

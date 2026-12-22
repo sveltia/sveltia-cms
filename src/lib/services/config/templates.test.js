@@ -90,6 +90,21 @@ describe('normalizeFieldTemplates()', () => {
     expect(fields[1].field.summary).toBe('{{fields.x}}');
   });
 
+  test('normalizes the commit messages of a collection', () => {
+    /** @type {any} */
+    const config = {
+      collections: [
+        { name: 'posts', commit_messages: { update: 'Update {{ fields.title|upper }}' } },
+        { name: 'pages', commit_messages: 'x' },
+      ],
+    };
+
+    normalizeConfigTemplates(config);
+
+    expect(config.collections[0].commit_messages.update).toBe('Update {{fields.title | upper}}');
+    expect(config.collections[1].commit_messages).toBe('x');
+  });
+
   test('normalizes the filename template of the media libraries', () => {
     /** @type {any[]} */
     const fields = [
