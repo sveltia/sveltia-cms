@@ -432,14 +432,16 @@ describe('git/shared/parse-files', () => {
 
     it('should leave an entry or asset saved in the meantime alone', () => {
       const newer = new Date('2024-06-01T00:00:00Z');
+      const commitAuthor = { name: 'Newer', email: 'n@example.com' };
 
       const entry = /** @type {any} */ ({
         id: 'a',
         locales: { en: { path: 'posts/a.md' } },
+        commitAuthor,
         commitDate: newer,
       });
 
-      const asset = /** @type {any} */ ({ path: 'img/a.png', commitDate: newer });
+      const asset = /** @type {any} */ ({ path: 'img/a.png', commitAuthor, commitDate: newer });
       const entries = [entry];
       const assets = [asset];
 
@@ -455,6 +457,70 @@ describe('git/shared/parse-files', () => {
       expect(allEntries.current).toBe(entries);
       expect(allAssets.current).toBe(assets);
       expect(entry.commitDate).toBe(newer);
+    });
+
+    it('should fill in an entry or asset that has a date but no author', () => {
+      const commitDate = new Date('2023-01-01T00:00:00Z');
+      const entry = /** @type {any} */ ({ id: 'a', locales: { en: { path: 'posts/a.md' } } });
+
+      allEntries.current = [{ ...entry, commitDate }];
+      allAssets.current = [/** @type {any} */ ({ path: 'img/a.png', commitDate })];
+
+      applyFileMetadata({
+        fetchedFileMap: {},
+        metadataMap: { 'posts/a.md': meta, 'img/a.png': meta },
+      });
+
+      expect(allEntries.current).toEqual([{ ...entry, ...meta }]);
+      expect(allAssets.current).toEqual([{ path: 'img/a.png', ...meta }]);
+    });
+
+    it('should not replace an entry or asset when no author is found either', () => {
+      const commitDate = new Date('2023-01-01T00:00:00Z');
+
+      const entry = /** @type {any} */ ({
+        id: 'a',
+        locales: { en: { path: 'posts/a.md' } },
+        commitDate,
+      });
+
+      const entries = [entry];
+      const assets = [/** @type {any} */ ({ path: 'img/a.png', commitDate })];
+
+      allEntries.current = entries;
+      allAssets.current = assets;
+
+      applyFileMetadata({
+        fetchedFileMap: {},
+        metadataMap: { 'posts/a.md': { commitDate }, 'img/a.png': { commitDate } },
+      });
+
+      expect(allEntries.current).toBe(entries);
+      expect(allAssets.current).toBe(assets);
+    });
+
+    it('should complete the published asset under a draft, not the draft itself', () => {
+      const published = { path: 'img/a.png' };
+      const workflow = { branch: 'cms/posts/a', replacedAsset: published };
+
+      allAssets.current = [
+        /** @type {any} */ ({ path: 'img/a.png', workflow }),
+        // A new file, only on the workflow branch
+        /** @type {any} */ ({ path: 'img/b.png', workflow: { branch: 'cms/posts/a' } }),
+      ];
+
+      applyFileMetadata({
+        fetchedFileMap: {},
+        metadataMap: { 'img/a.png': meta, 'img/b.png': meta },
+      });
+
+      expect(allAssets.current).toEqual([
+        {
+          path: 'img/a.png',
+          workflow: { ...workflow, replacedAsset: { ...published, ...meta } },
+        },
+        { path: 'img/b.png', workflow: { branch: 'cms/posts/a' } },
+      ]);
     });
 
     it('should not touch the stores when nothing matches', () => {

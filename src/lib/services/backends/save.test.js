@@ -162,43 +162,56 @@ describe('save', () => {
       });
     });
 
-    test('should return undefined when user has no name', () => {
-      mockUserState.account = {
-        name: '',
-        email: 'john@example.com',
-        id: 'user123',
-        login: 'johndoe',
-      };
+    test.each([
+      [
+        'the login in place of a missing name',
+        { name: null, email: 'john@example.com', login: 'johndoe' },
+        { name: 'johndoe', email: 'john@example.com', login: 'johndoe' },
+      ],
+      [
+        'an empty email when there is none',
+        { name: 'John Doe', email: null, login: 'johndoe' },
+        { name: 'John Doe', email: '', login: 'johndoe' },
+      ],
+      [
+        'the login when there is neither name nor email',
+        { name: '', email: '', login: 'johndoe' },
+        { name: 'johndoe', email: '', login: 'johndoe' },
+      ],
+      [
+        'only the email',
+        { email: 'john@example.com' },
+        { name: '', email: 'john@example.com', login: undefined },
+      ],
+      [
+        'what the commit carries, over the account’s own',
+        {
+          name: 'John',
+          email: 'john@example.com',
+          login: 'johndoe',
+          commitAuthor: { mode: 'user', name: 'John Doe', email: 'john@noreply.example.com' },
+        },
+        { name: 'John Doe', email: 'john@noreply.example.com', login: 'johndoe' },
+      ],
+      [
+        'the account’s own where the commit author is empty',
+        {
+          name: 'John',
+          email: 'john@example.com',
+          commitAuthor: { mode: 'bot', name: '', email: '' },
+        },
+        { name: 'John', email: 'john@example.com', login: undefined },
+      ],
+    ])('should return %s', (_, account, expected) => {
+      mockUserState.account = account;
 
-      const result = getCommitAuthor();
-
-      expect(result).toBeUndefined();
+      expect(getCommitAuthor()).toEqual({ ...expected, id: undefined });
     });
 
-    test('should return undefined when user has no email', () => {
-      mockUserState.account = {
-        name: 'John Doe',
-        email: '',
-        id: 'user123',
-        login: 'johndoe',
-      };
+    test('should return undefined when user has no name, login or email', () => {
+      mockUserState.account = { backendName: 'local' };
 
-      const result = getCommitAuthor();
-
-      expect(result).toBeUndefined();
-    });
-
-    test('should return undefined when user has neither name nor email', () => {
-      mockUserState.account = {
-        name: '',
-        email: '',
-        id: 'user123',
-        login: 'johndoe',
-      };
-
-      const result = getCommitAuthor();
-
-      expect(result).toBeUndefined();
+      expect(getCommitAuthor()).toBeUndefined();
     });
 
     test('should return undefined when user is null', () => {
@@ -1558,13 +1571,8 @@ describe('save', () => {
     });
 
     test('should handle missing user information', async () => {
-      // Setup user with empty name/email
-      mockUserState.account = {
-        name: '', // Empty name
-        email: '', // Empty email
-        id: 'user123',
-        login: 'testuser',
-      };
+      // An account without any identity, as with the local backend
+      mockUserState.account = { backendName: 'local' };
 
       /** @type {any} */ (backend).current = {
         commitChanges: mockCommitChanges,

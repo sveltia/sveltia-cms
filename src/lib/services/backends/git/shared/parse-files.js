@@ -18,6 +18,7 @@ import { prepareEntries } from '$lib/services/contents/file/process';
  * BaseFileListItem,
  * Entry,
  * RepositoryContentsMap,
+ * RepositoryFileMetadata,
  * } from '$lib/types/private';
  * @import { RepositoryMetadataMap } from '$lib/services/backends/git/shared/fetch';
  * @import { ParsedFileMap } from '$lib/services/contents/file/process';
@@ -105,10 +106,44 @@ export const updateStores = ({
 };
 
 /**
+ * Complete an entry or asset with the looked-up commit metadata, if it adds anything. One that
+ * already has both an author and a date — e.g. one saved while the metadata was on its way, whose
+ * commit is newer than the one looked up — is left alone. So is one with a date if no author has
+ * been found either, or it would be replaced on every fetch.
+ * @template {Entry | Asset} T
+ * @param {T} item Entry or asset.
+ * @param {RepositoryFileMetadata | undefined} meta Looked-up commit metadata, if any.
+ * @returns {T} Completed copy, or the given object if there’s nothing to add.
+ */
+const completeItem = (item, meta) =>
+  meta && (!item.commitDate || (!item.commitAuthor && !!meta.commitAuthor))
+    ? { ...item, ...meta }
+    : item;
+
+/**
+ * Complete an asset with the looked-up commit metadata, which is that of the published file. An
+ * Editorial Workflow draft shadowing the file keeps its own, and the published version kept aside
+ * is completed instead.
+ * @param {Asset} asset Asset.
+ * @param {RepositoryFileMetadata | undefined} meta Looked-up commit metadata, if any.
+ * @returns {Asset} Completed copy, or the given object if there’s nothing to add.
+ */
+const completeAsset = (asset, meta) => {
+  if (!asset.workflow) {
+    return completeItem(asset, meta);
+  }
+
+  const { replacedAsset } = asset.workflow;
+  const completed = replacedAsset && completeItem(replacedAsset, meta);
+
+  return completed === replacedAsset
+    ? asset
+    : { ...asset, workflow: { ...asset.workflow, replacedAsset: completed } };
+};
+
+/**
  * Fill in the commit metadata that was left out of the first fetch, once it has arrived. The
- * stores are only replaced if something actually changed, and an entry or asset that already has
- * its metadata — one saved while the metadata was on its way — is left alone, as its commit is
- * newer than the one looked up.
+ * stores are only replaced if something actually changed.
  * @param {object} args Arguments.
  * @param {RepositoryContentsMap} args.fetchedFileMap Map of fetched file data, updated in place so
  * the metadata is cached along with the text.
@@ -121,45 +156,26 @@ export const applyFileMetadata = ({ fetchedFileMap, metadataMap }) => {
     }
   });
 
-  let entriesChanged = false;
-  let assetsChanged = false;
+  const previousEntries = allEntries.current;
+  const previousAssets = allAssets.current;
 
-  const entries = allEntries.current.map((entry) => {
-    if (entry.commitDate) {
-      return entry;
-    }
+  // An entry takes its metadata from whichever of its files is known, as when it was parsed
+  const entries = previousEntries.map((entry) =>
+    completeItem(
+      entry,
+      Object.values(entry.locales)
+        .map(({ path }) => metadataMap[path])
+        .find(Boolean),
+    ),
+  );
 
-    // An entry takes its metadata from whichever of its files is known, as when it was parsed
-    const meta = Object.values(entry.locales)
-      .map(({ path }) => metadataMap[path])
-      .find(Boolean);
+  const assets = previousAssets.map((asset) => completeAsset(asset, metadataMap[asset.path]));
 
-    if (!meta) {
-      return entry;
-    }
-
-    entriesChanged = true;
-
-    return { ...entry, ...meta };
-  });
-
-  const assets = allAssets.current.map((asset) => {
-    const meta = asset.commitDate ? undefined : metadataMap[asset.path];
-
-    if (!meta) {
-      return asset;
-    }
-
-    assetsChanged = true;
-
-    return { ...asset, ...meta };
-  });
-
-  if (entriesChanged) {
+  if (entries.some((entry, index) => entry !== previousEntries[index])) {
     allEntries.current = entries;
   }
 
-  if (assetsChanged) {
+  if (assets.some((asset, index) => asset !== previousAssets[index])) {
     allAssets.current = assets;
   }
 };

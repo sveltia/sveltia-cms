@@ -14,6 +14,7 @@ import { user } from '$lib/services/user/account.svelte';
  * BaseFileList,
  * BaseFileListItem,
  * RepositoryContentsMap,
+ * RepositoryFileInfo,
  * RepositoryInfo,
  * } from '$lib/types/private';
  * @import { DebugLogger } from '$lib/services/utils/logging';
@@ -266,6 +267,28 @@ export const readDatabaseEntries = ({ metaDB, cacheDB }) =>
   );
 
 /**
+ * Cache the files again, now completed with their commit metadata. The user can save or delete a
+ * file while its metadata is being fetched, which updates the cache as well, so a file whose cached
+ * record is gone or has another SHA by now is left alone rather than put back as it was.
+ * @param {object} args Arguments.
+ * @param {IndexedDB} args.cacheDB The cache database instance.
+ * @param {RepositoryContentsMap} args.fetchedFileMap Map of newly fetched file data, all of which
+ * has been cached before the metadata was fetched.
+ */
+const cacheCompletedFiles = async ({ cacheDB, fetchedFileMap }) => {
+  /** @type {Map<string, RepositoryFileInfo>} */
+  const cachedFiles = new Map(await cacheDB.entries());
+
+  const completedEntries = Object.entries(fetchedFileMap).filter(
+    ([path, { sha }]) => cachedFiles.get(path)?.sha === sha,
+  );
+
+  if (completedEntries.length) {
+    await cacheDB.saveEntries(completedEntries);
+  }
+};
+
+/**
  * Cache the fetched files, completing them with their commit metadata first if it’s fetched in a
  * separate pass.
  * @param {object} args Arguments.
@@ -301,6 +324,8 @@ export const completeMetadata = async ({
 
   // Whether the cache written below is complete, or missing the metadata of the fetched files
   let metadataFetched = true;
+  // Whether the files are in the cache already, only to be completed with their metadata
+  let contentsCached = false;
 
   if (fetchFileMetadata && fetchingFiles.length) {
     // Cache the text right away, so that a reload before the slower metadata pass has finished
@@ -308,6 +333,7 @@ export const completeMetadata = async ({
     // metadata from being filled in; the cache is written again below, which reports it
     try {
       await updateCache(cacheArgs);
+      contentsCached = true;
       log(`Cached the contents of ${fetchingFiles.length} files`);
     } catch (/** @type {any} */ ex) {
       // eslint-disable-next-line no-console
@@ -329,7 +355,11 @@ export const completeMetadata = async ({
   }
 
   // Cached with the metadata, which is what marks a file as fetched
-  await updateCache(cacheArgs);
+  if (contentsCached) {
+    await cacheCompletedFiles({ cacheDB, fetchedFileMap });
+  } else {
+    await updateCache(cacheArgs);
+  }
 
   log(
     metadataFetched

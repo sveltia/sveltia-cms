@@ -37,20 +37,25 @@ import { syncChangeSetRequest } from '$lib/services/workflow/operations';
  */
 
 /**
- * Get the commit author information from the user store.
+ * Get the commit author information from the user store. The name and email the commit really
+ * carries, as Sveltia CMS Additions reports them, take precedence over the account’s own, which can
+ * be missing: a GitHub user can keep their email private or have no display name.
  * @returns {CommitAuthor | undefined} Commit author information including `name`, `email`, `id`,
- * and `login`. `undefined` for the local and test-repo backends.
+ * and `login`. The login stands in for a missing name, and an empty string for a missing email.
+ * `undefined` if there is no name, login or email, as with the local and test-repo backends.
  */
 export const getCommitAuthor = () => {
-  const userData = /** @type {User} */ (user.account);
+  const userData = /** @type {User | undefined} */ (user.account);
 
   if (!userData) {
     return undefined;
   }
 
-  const { name, email, id, login } = userData;
+  const { commitAuthor, id, login } = userData;
+  const name = commitAuthor?.name || userData.name || login || '';
+  const email = commitAuthor?.email || userData.email || '';
 
-  if (!name || !email) {
+  if (!name && !email) {
     return undefined;
   }
 

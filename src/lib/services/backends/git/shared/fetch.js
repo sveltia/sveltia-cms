@@ -132,6 +132,23 @@ const resolveHead = async ({
 };
 
 /**
+ * Check whether the commit metadata of a file has yet to be fetched. With a separate metadata pass,
+ * cached metadata with a date but no author counts as missing as well, as a save used to cache it
+ * that way for a user with no name or email. It stays on the file, so the date is shown while it’s
+ * looked up, and kept if that fails. A commit that truly has no author is looked up again on every
+ * load.
+ *
+ * GitLab and Gitea/Forgejo have no such pass, but are given a stand-in for it when loading offline.
+ * The files fetched from them are cached with neither a date nor an author, so they’re left alone.
+ * One saved with a date only is looked up, which fails and keeps the date.
+ * @param {RepositoryFileMetadata | undefined} meta Cached commit metadata, if any.
+ * @param {boolean} hasMetadataPass Whether the metadata is fetched separately from the contents.
+ * @returns {boolean} Result.
+ */
+const isMetadataMissing = (meta, hasMetadataPass) =>
+  !meta || (hasMetadataPass && !!meta.commitDate && !meta.commitAuthor);
+
+/**
  * Restore the cached files, and fetch the contents of the rest.
  * @param {object} args Arguments.
  * @param {BaseFileList} args.fileList Repository’s file list.
@@ -167,7 +184,7 @@ const loadContents = async ({
   );
 
   // A file is fetched again until its metadata is cached along with its text
-  const fetchingFiles = allFiles.filter(({ meta }) => !meta);
+  const fetchingFiles = allFiles.filter(({ meta }) => isMetadataMissing(meta, !!fetchFileMetadata));
 
   // With a separate metadata pass, the text may already be in the cache from a run that was
   // interrupted before its metadata pass finished, in which case only the metadata is missing. An
@@ -179,7 +196,11 @@ const loadContents = async ({
   // What’s known about each file being fetched, to be completed below and then cached
   /** @type {RepositoryContentsMap} */
   const fetchedFileMap = Object.fromEntries(
-    fetchingFiles.map(({ path, sha, size, text }) => [path, { sha, size, text, meta: undefined }]),
+    fetchingFiles.map(({ path, sha, size, text, parsed, meta }) => [
+      path,
+      // What’s cached already is kept, to be cached again
+      { sha, size, text, meta, ...(!!parsed && { parsed }) },
+    ]),
   );
 
   log(
