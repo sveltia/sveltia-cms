@@ -319,25 +319,25 @@ describe('workflow/branch', () => {
       });
     });
 
-    test('marks a branch named without the root directory as legacy', () => {
+    test('marks a branch named without the root directory', () => {
       setRootDir('apps/site');
 
       // A branch created before the option was set, whose files tell whether it’s this site’s
       expect(parseBranchName('cms/posts/hello-world')).toEqual({
         collectionName: 'posts',
         slug: 'hello-world',
-        legacy: true,
+        rootDirMissing: true,
       });
       // So is another site’s, which its files outside the directory rule out
       expect(parseBranchName('cms/apps/other/posts/hello-world')).toEqual({
         collectionName: 'apps',
         slug: 'other/posts/hello-world',
-        legacy: true,
+        rootDirMissing: true,
       });
       expect(parseBranchName('feature/foo')).toBeUndefined();
     });
 
-    test('marks a fork branch named without the root directory as legacy', () => {
+    test('marks a fork branch named without the root directory', () => {
       setRootDir('apps/site');
       forkedRepository.current = { owner: 'contributor', repo: 'repo' };
 
@@ -348,13 +348,13 @@ describe('workflow/branch', () => {
       expect(parseBranchName('cms/contributor/repo/posts/hello-world')).toEqual({
         collectionName: 'posts',
         slug: 'hello-world',
-        legacy: true,
+        rootDirMissing: true,
       });
       expect(parseBranchName('cms/posts/hello-world')).toBeUndefined();
     });
 
-    test('doesn’t mark anything as legacy without a root directory', () => {
-      expect(parseBranchName('cms/posts/hello-world')).not.toHaveProperty('legacy');
+    test('doesn’t mark any branch without a root directory', () => {
+      expect(parseBranchName('cms/posts/hello-world')).not.toHaveProperty('rootDirMissing');
     });
   });
 

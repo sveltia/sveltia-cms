@@ -504,7 +504,7 @@ const parsePullRequestContents = async (pullRequest) => {
   // directory; otherwise it’s another site’s in the monorepo, or a change the CMS can’t show
   if (
     !parsed ||
-    (parsed.legacy &&
+    (parsed.rootDirMissing &&
       pullRequest.files.some(
         ({ path, previousPath }) =>
           !isInRootDir(path) || (previousPath !== undefined && !isInRootDir(previousPath)),

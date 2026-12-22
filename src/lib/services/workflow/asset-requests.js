@@ -347,7 +347,7 @@ export const discardAssetRequest = async (pullRequest) => {
 const isOwnAssetBranch = (branch) => {
   const parsed = isAssetRequestBranch(branch) ? parseBranchName(branch) : undefined;
 
-  return parsed?.collectionName === ASSET_BRANCH_COLLECTION && !parsed.legacy;
+  return parsed?.collectionName === ASSET_BRANCH_COLLECTION && !parsed.rootDirMissing;
 };
 
 /**

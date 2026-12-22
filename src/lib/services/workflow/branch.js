@@ -275,12 +275,13 @@ export const getBranchName = ({ collectionName, slug }) =>
  * Parse an Editorial Workflow branch name to get the collection name and entry slug. The slug part
  * may contain slashes when the branch was created before they were encoded, so everything after the
  * collection name belongs to it. With the `root_dir` backend option, a branch named without the
- * directory, as before the option was set, is parsed as well, but marked as `legacy`: whether it
- * belongs to the site depends on its files, as another site in the monorepo may have created it.
+ * directory, as before the option was set, is parsed as well, but marked as `rootDirMissing`:
+ * whether it belongs to the site depends on its files, as another site in the monorepo may have
+ * created it.
  * The segments reserved for the CMS can start with the {@link LEGACY_RESERVED_MARK}.
  * @param {string} branch Branch name.
- * @returns {{ collectionName: string, slug: string, legacy?: boolean } | undefined} Parsed result,
- * or `undefined` if the branch name is not managed by the CMS.
+ * @returns {{ collectionName: string, slug: string, rootDirMissing?: boolean } | undefined} Parsed
+ * result, or `undefined` if the branch name is not managed by the CMS.
  */
 export const parseBranchName = (branch) => {
   // The base branch comes after the root directory, so neither prefix is the start of the other
@@ -290,13 +291,13 @@ export const parseBranchName = (branch) => {
 
   const prefix = getBranchPrefix(mark);
   const listPrefix = getBranchListPrefix(mark);
-  const legacy = !branch.startsWith(prefix);
+  const rootDirMissing = !branch.startsWith(prefix);
 
-  if (legacy && (prefix === listPrefix || !branch.startsWith(listPrefix))) {
+  if (rootDirMissing && (prefix === listPrefix || !branch.startsWith(listPrefix))) {
     return undefined;
   }
 
-  const rest = branch.slice(legacy ? listPrefix.length : prefix.length);
+  const rest = branch.slice(rootDirMissing ? listPrefix.length : prefix.length);
   const index = rest.indexOf('/');
   const isAssetBranch = ASSET_REST_REGEX.test(rest);
 
@@ -316,7 +317,7 @@ export const parseBranchName = (branch) => {
       ? ASSET_BRANCH_COLLECTION
       : decodeCollectionName(rest.slice(0, index)),
     slug: decodeSlug(rest.slice(index + 1)),
-    ...(legacy && { legacy }),
+    ...(rootDirMissing && { rootDirMissing }),
   };
 };
 
