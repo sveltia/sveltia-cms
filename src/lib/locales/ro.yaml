@@ -543,7 +543,7 @@ additions:
       remove_empty_rule: Elimină regula
       # Shown under a sign-up rule for an organization whose members the service sees only some of, as
       # its bot isn’t a member of it
-      rule_public_members_only: Doar membrii a căror apartenență la această organizație este publică se pot înregistra folosind această regulă, deoarece botul editor nu este membru al organizației. Adăugați botul în organizație pentru a permite accesul tuturor membrilor.
+      rule_public_members_only: Doar membrii a căror apartenență la această organizație este publică se pot înregistra folosind această regulă, deoarece botul editor nu este membru al organizației. Adaugă botul în organizație pentru a permite accesul tuturor membrilor.
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Nimeni nu se poate înscrie folosind această regulă, deoarece Sveltia CMS Additions nu poate vedea cine sunt membrii pe {$service}.
@@ -643,7 +643,7 @@ additions:
     admin_secret_missing: Secretul de administrator nu este definit în setările serviciului Sveltia CMS Additions.
     admin_secret_too_short: Secretul de administrator definit în setările serviciului Sveltia CMS Additions este prea scurt. Folosește cel puțin 32 de caractere aleatorii.
     wrong_previous_secret: Secretul anterior de administrator este greșit.
-    not_an_admin: Acest utilizator nu este administrator.
+    not_an_admin: Acest utilizator nu este administrator. Alege alt nume de utilizator.
     invalid_username: Un nume de utilizator conține 3-30 de litere mici, cifre, puncte, cratime sau caractere de subliniere.
     last_admin: Trebuie să existe cel puțin un administrator.
     cannot_disable_self: Nu îți poți dezactiva propriul cont.
@@ -672,7 +672,7 @@ additions:
     method_disabled: Autentificarea cu GitHub este dezactivată.
     access_denied: Autentificarea a fost anulată.
     github_app_not_set_up: Sveltia CMS Additions nu este încă conectat la GitHub. Cere administratorului să finalizeze configurarea.
-    invalid_tenant_id: ID-ul site-ului trebuie să conțină între 1 și 32 de litere mici, cifre sau cratime.
+    invalid_tenant_id: ID-ul site-ului trebuie să conțină între 1 și 32 de litere mici, cifre sau cratime și nu poate fi „default”.
     invalid_tenant_name: Numele site-ului poate avea maximum 100 de caractere.
     tenant_exists: Există deja un site cu acest ID.
     github_app_missing: Nu este configurată încă nicio aplicație GitHub.
@@ -854,7 +854,7 @@ live_reload_warning: Serverul tău de dezvoltare reîncarcă această pagină la
 # Toast notification shown while the translation for the selected language is being downloaded
 # {$locale} is the localized language name, e.g., “French”
 switching_language: Se comută la {$locale}…
-locale_load_failed: Nu s-a putut încărca traducerea pentru limba {$locale}. Vă rugăm să încercați mai târziu.
+locale_load_failed: Nu s-a putut încărca traducerea pentru limba {$locale}. Încearcă din nou mai târziu.
 
 # Toast notification shown when changes saved with the local backend couldn’t be committed to Git
 # {$reason} is one of the `local_git_skip_reasons` strings below
@@ -871,7 +871,7 @@ local_git_skip_reasons:
     revert: Un revert este în curs. Finalizează-l cu git revert --continue sau anulează-l cu git revert --abort.
     am: Se aplică patch-uri cu git am. Finalizează operația cu git am --continue sau anul-o cu git am --abort.
     conflict: Există conflicte de fișiere. Rezolvă-le și adaugă rezultatele în zona de staging.
-  detached_head: Nu este bifată nicio ramură.
+  detached_head: Niciun branch nu este activ (checkout).
   staged_changes: Ai alte modificări pregătite pentru commit. Fă commit pentru ele sau elimină-le din zona de staging mai întâi.
   # {$path} is the file path
   lfs: '{$path} este urmărit prin Git LFS, în care CMS-ul nu poate face commit.'
@@ -2911,7 +2911,7 @@ editor_components:
   link: Link
   caption: Legendă
   # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
-  more: Etichetă suplimentară
+  more: Etichetă „Mai mult”
 
 # Image field: labels of the properties saved along with the image
 image_properties:
