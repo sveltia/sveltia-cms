@@ -18,7 +18,7 @@ export const warningMessages = {
   logo_url:
     'The `logo_url` option is deprecated and will be removed in a future version of Sveltia CMS. ' +
     'Use the `logo.src` option instead. ' +
-    `${DOCS_BASE_URL}/customization#custom-logo`,
+    `${DOCS_BASE_URL}/customization/branding#logo`,
   flat_metadata_keys:
     'Reading the `fieldsMetaData` of a nested field with its flat key path, like `details.author` ' +
     'or `books.0.author`, or the metadata of a List field’s single `field` under the List field’s ' +

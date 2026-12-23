@@ -543,7 +543,7 @@
  * corresponding pull request, prefixed with the `cms_label_prefix` backend option value.
  * @typedef {'draft' | 'pending_review' | 'pending_publish' | 'pending_deletion'} WorkflowStatus
  * @see https://decapcms.org/docs/editorial-workflows/
- * @see https://sveltiacms.app/docs/workflows/editorial#statuses
+ * @see https://sveltiacms.app/docs/workflows/editorial#review-stages
  */
 
 /**

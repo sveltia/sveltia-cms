@@ -189,7 +189,7 @@ export const createEntryPath = ({ draft, locale, slug }) => {
    * Support entry collection’s subpath.
    * @see https://decapcms.org/docs/collection-folder/#folder-collections-path
    * @see https://decapcms.org/docs/collection-nested/
-   * @see https://sveltiacms.app/docs/collections/entries/slugs#file-paths
+   * @see https://sveltiacms.app/docs/collections/entries/file-paths
    */
   let path = isIndexFile
     ? /** @type {string} */ (getIndexFile(entryCollection)?.name)

@@ -26,7 +26,7 @@ import { makeLink } from '$lib/services/utils/string';
  */
 
 const LOAD_CONFIG_DOC_URL = `${DOCS_BASE_URL}/api/initialization#providing-a-full-configuration`;
-const SCHEMA_TIP_URL = `${DOCS_BASE_URL}/config-basics#validation-and-autocomplete`;
+const SCHEMA_TIP_URL = `${DOCS_BASE_URL}/config-basics/validation#json-schema`;
 /**
  * Deep merge any number of config objects, concatenating arrays.
  */

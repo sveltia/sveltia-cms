@@ -90,7 +90,7 @@
 
 /**
  * Raster image transformation options. See the
- * [documentation](https://sveltiacms.app/docs/media#image-optimization) for details.
+ * [documentation](https://sveltiacms.app/docs/media/features#image-optimization) for details.
  * @typedef {object} RasterImageTransformationOptions
  * @property {RasterImageConversionFormat} [format] New format. Default: `webp`. If the browser
  * can’t encode WebP, the image may be saved as PNG instead, with the file extension changed
@@ -167,7 +167,7 @@
  * @property {FileTransformations} [transformations] File transformation option map. The key is an
  * original format like `png` or `jpeg`. It can also be `raster_image` that matches any supported
  * raster image format. See the
- * [documentation](https://sveltiacms.app/docs/media#image-optimization) for details.
+ * [documentation](https://sveltiacms.app/docs/media/features#image-optimization) for details.
  */
 
 /**
@@ -2224,7 +2224,7 @@
  * deploy preview URL to link to the entry. Without it, a published entry has no link, while an
  * unpublished Editorial Workflow entry links to the root of its deploy preview. The entry’s path is
  * also suggested when a link is added in a rich text editor. See the
- * [documentation](https://sveltiacms.app/docs/workflows/deploy-previews) for details.
+ * [documentation](https://sveltiacms.app/docs/collections/files#preview-path) for details.
  * @property {string} [link_path] Path template to suggest the entry as a link in a rich text
  * editor, filled like `preview_path` and used as it is, e.g. `/blog/{{slug}}` for Hugo without the
  * locale or `@/blog/{{slug}}.md` for a Zola internal link. Default: the `preview_path` option. See
@@ -2571,7 +2571,7 @@
  * @typedef {object} CommonCollectionProps
  * @property {CollectionCommitMessages} [commit_messages] Custom commit messages for the entries of
  * the collection, which override the backend’s `commit_messages` option. See the
- * [documentation](https://sveltiacms.app/docs/backends#commit-messages) for details.
+ * [documentation](https://sveltiacms.app/docs/backends/commit-messages) for details.
  * @property {string} [label_singular] Singular UI label. It will be Blog Post if the `label` is
  * Blog Posts, for example. Default: `label` option value.
  * @property {string} [description] Short description of the collection to be displayed in the
@@ -2582,7 +2582,7 @@
  * If this option is omitted, the global `media_folder` option value is used, except for an entry
  * collection with the `path` option, where the entry’s own folder is used.
  * See the
- * [documentation](https://sveltiacms.app/docs/media/internal#collection-level-configuration) for
+ * [documentation](https://sveltiacms.app/docs/media/internal/folders#collection-level-configuration) for
  * details.
  * @property {string} [public_folder] Public media folder path for the collection. This overrides
  * the global `public_folder` option. Default: `media_folder` option value.
@@ -2610,7 +2610,7 @@
  * unpublished Editorial Workflow entry links to the root of its deploy preview. The paths of the
  * entries are also suggested when a link is added in a rich text editor. For a file collection,
  * define it on each file instead. See the
- * [documentation](https://sveltiacms.app/docs/workflows/deploy-previews) for details.
+ * [documentation](https://sveltiacms.app/docs/collections/entries/previews) for details.
  * @property {string} [link_path] Path template to suggest the entries as links in a rich text
  * editor, filled like `preview_path` and used as it is, e.g. `/blog/{{slug}}` for Hugo without the
  * locale or `@/blog/{{slug}}.md` for a Zola internal link. Default: the `preview_path` option. For
@@ -2844,7 +2844,7 @@
  * @property {string} [create] Message to be used when a new entry is created.
  * @property {string} [update] Message to be used when existing entries are updated.
  * @property {string} [delete] Message to be used when existing entries are deleted.
- * @see https://sveltiacms.app/docs/backends#commit-messages
+ * @see https://sveltiacms.app/docs/backends/commit-messages
  */
 
 /**
@@ -2862,7 +2862,7 @@
  * current configuration. Default: `Re-save content with the current configuration`.
  * @property {string} [openAuthoring] Message to be used when committed via a forked repository.
  * @see https://decapcms.org/docs/configuration-options/#commit-message-templates
- * @see https://sveltiacms.app/docs/backends#commit-messages
+ * @see https://sveltiacms.app/docs/backends/commit-messages
  */
 
 /**
@@ -2897,7 +2897,7 @@
  * can be in YAML, TOML or JSON format, told by its extension. Its `backend` option is ignored.
  * Without the file, this configuration only needs the `backend` option. It keeps the content model
  * private only if the repository is private, and the file mustn’t be published with the site. See
- * the [documentation](https://sveltiacms.app/docs/config-basics#private-configuration) for
+ * the [documentation](https://sveltiacms.app/docs/config-basics/private) for
  * details.
  * @property {string} [site_domain] Site domain used for OAuth, which will be included in the
  * `site_id` param to be sent to the API endpoint. Default: [current
@@ -2909,7 +2909,7 @@
  * prefix will be added to commit messages, except for deletions. Setting it to either `true` or
  * `false` also lets users trigger a deployment manually and toggle the prefix for each save.
  * Default: `undefined`. See the
- * [documentation](https://sveltiacms.app/docs/deployments#disabling-automatic-deployments) for
+ * [documentation](https://sveltiacms.app/docs/deployments/manual#skipping-automatic-deployments) for
  * details.
  * @property {boolean} [rebuild_on_future_dates] Whether to rebuild the site when the date of an
  * entry dated in the future comes, for a site builder that leaves such entries out until then, e.g.
@@ -2924,7 +2924,7 @@
  * `suffix`, the text the user enters, e.g. an issue number, is added before or after that message,
  * with a space in between. The message made from the template is used as is if the text box is
  * left empty. Default: `false`. See the
- * [documentation](https://sveltiacms.app/docs/backends#commit-messages) for details.
+ * [documentation](https://sveltiacms.app/docs/backends/commit-messages) for details.
  * @property {boolean} [signoff_commits] Whether to add a `Signed-off-by: Name <email>` trailer
  * to every commit the CMS makes, with the name and email of the signed-in user, as required by
  * projects that enforce the [Developer Certificate of Origin](https://developercertificate.org/).
@@ -2975,7 +2975,7 @@
  * @property {string} [preview_context] Name of the commit status context or deployment environment
  * that carries the deploy preview URL, matched as a case-insensitive substring. Default: any
  * context or environment that looks like a deploy preview. See the
- * [documentation](https://sveltiacms.app/docs/workflows/deploy-previews) for details.
+ * [documentation](https://sveltiacms.app/docs/deployments/previews) for details.
  * @property {boolean} [open_authoring] Whether to enable Open Authoring, which lets a contributor
  * without write access to the repository propose changes from a fork. It requires the
  * `editorial_workflow` publish mode. Default: `false`. See the
@@ -2987,7 +2987,7 @@
  * Adding `workflow` lets the CMS keep a contributor’s fork in sync when your GitHub Actions
  * workflow files change, at the cost of letting the token change workflows in every repository
  * the contributor can push to. See the
- * [documentation](https://sveltiacms.app/docs/workflows/open#authentication-scope) for details.
+ * [documentation](https://sveltiacms.app/docs/workflows/open/setup#authentication-scope) for details.
  * @see https://decapcms.org/docs/github-backend/
  * @see https://decapcms.org/docs/editorial-workflows/
  * @see https://decapcms.org/docs/open-authoring/
@@ -3036,7 +3036,7 @@
  * @property {string} [preview_context] Name of the commit status context or deployment environment
  * that carries the deploy preview URL, matched as a case-insensitive substring. Default: any
  * context or environment that looks like a deploy preview. See the
- * [documentation](https://sveltiacms.app/docs/workflows/deploy-previews) for details.
+ * [documentation](https://sveltiacms.app/docs/deployments/previews) for details.
  * @property {boolean} [open_authoring] Whether to enable Open Authoring, which lets a contributor
  * without write access to the project propose changes from a fork. It requires the
  * `editorial_workflow` publish mode. Default: `false`. See the
@@ -3091,7 +3091,7 @@
  * @property {string} [preview_context] Name of the commit status context that carries the deploy
  * preview URL, matched as a case-insensitive substring. Default: any context that looks like a
  * deploy preview. See the
- * [documentation](https://sveltiacms.app/docs/workflows/deploy-previews) for details.
+ * [documentation](https://sveltiacms.app/docs/deployments/previews) for details.
  * @property {boolean} [open_authoring] Whether to enable Open Authoring, which lets a contributor
  * without write access to the repository propose changes from a fork. It requires the
  * `editorial_workflow` publish mode. Default: `false`. See the
@@ -3147,7 +3147,7 @@
  * can be in YAML, TOML or JSON format, told by its extension. Its `backend` option is ignored.
  * Without the file, this configuration only needs the `backend` option. It keeps the content model
  * private only if the repository is private, and the file mustn’t be published with the site. See
- * the [documentation](https://sveltiacms.app/docs/config-basics#private-configuration) for
+ * the [documentation](https://sveltiacms.app/docs/config-basics/private) for
  * details.
  * @see https://decapcms.org/docs/test-backend/
  * @see https://sveltiacms.app/docs/backends/test
@@ -3457,7 +3457,7 @@
  * displayed on the entrance page and the browser’s tab (favicon). A square image works best.
  * Default: Sveltia logo.
  * DEPRECATED: This option is superseded by the new `logo.src` option. See the documentation
- * https://sveltiacms.app/docs/customization#custom-logo for details.
+ * https://sveltiacms.app/docs/customization/branding#logo for details.
  * @property {LogoOptions} [logo] Site logo options.
  * @property {ThemeOptions} [theme] Theme options to customize the colors, fonts and corners of the
  * UI. If the configuration is split with the `backend.private_config` option, put it in the public
@@ -3468,7 +3468,7 @@
  * admin page, e.g. `sw.js`, which lets the CMS start without an internet connection from the files
  * and content it has loaded before. The script has to load the service worker of the CMS with
  * `importScripts()`. Removing the option removes the service worker. Default: none, so the CMS
- * can’t be started offline. See the [documentation](https://sveltiacms.app/docs/ui#working-offline)
+ * can’t be started offline. See the [documentation](https://sveltiacms.app/docs/ui/offline)
  * for details.
  * @property {boolean} [show_preview_links] Whether to show links to entries on the live site and
  * on deploy previews. Default: `true`.
@@ -3495,7 +3495,8 @@
  * @property {AiProviderConfig[]} [ai_providers] Additional AI providers and models, which can be
  * used for translation, and to describe images with the `vision` model option, in the format of VS
  * Code’s `chatLanguageModels.json`. See the
- * [documentation](https://sveltiacms.app/docs/integrations/translations#custom-ai-providers) for details.
+ * [documentation](https://sveltiacms.app/docs/integrations/ai/custom-models#adding-models-for-everyone)
+ * for details.
  * @property {boolean} [readonly] Whether to make the whole CMS read-only, e.g. while the site is
  * under maintenance. Default: `false`. All the collections, files and asset folders can be viewed
  * but not changed, as if they all had the `readonly` option set to `true`. The same goes for the
