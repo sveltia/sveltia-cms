@@ -191,6 +191,13 @@ describe('getBranchPreviewControl()', () => {
     cmsConfig.current = /** @type {any} */ ({ show_preview_links: false });
     expect(getBranchPreviewControl({ hasChanges: true })).toBeUndefined();
 
+    // A collection turning links on again doesn’t concern the whole branch
+    cmsConfig.current = /** @type {any} */ ({
+      show_preview_links: false,
+      collections: [{ name: 'posts', show_preview_links: true }],
+    });
+    expect(getBranchPreviewControl({ hasChanges: true })).toBeUndefined();
+
     // The backend can’t report deployments
     cmsConfig.current = undefined;
     vi.mocked(canResolveDeployments).mockReturnValueOnce(false);

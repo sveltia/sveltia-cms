@@ -18,6 +18,15 @@ const CONFIG = {
   collections: [{ ...WORKFLOW_CONFIG.collections[0], preview_path: 'posts/{{slug}}' }],
 };
 
+/**
+ * The finished deploy preview of a pull request, as the provider reports it to GitHub.
+ */
+const READY_DEPLOYMENT = {
+  environment: 'Preview',
+  state: 'SUCCESS',
+  environmentUrl: 'https://pr-1.preview.example.com',
+};
+
 test.use({ config: CONFIG });
 
 test.beforeEach(async ({ page }) => {
@@ -56,13 +65,7 @@ const openSecondPost = async (page) => {
 
 test('opens the entry on the deploy preview of its pull request', async ({ cms, github, page }) => {
   github.reportBuild(openSecondPostPullRequest(github), {
-    deployments: [
-      {
-        environment: 'Preview',
-        state: 'SUCCESS',
-        environmentUrl: 'https://pr-1.preview.example.com',
-      },
-    ],
+    deployments: [READY_DEPLOYMENT],
   });
 
   await cms.open();
@@ -90,13 +93,7 @@ test('waits for a deploy preview still being built', async ({ cms, github, page 
 
   // The provider finishes the build, which the CMS finds on its next check
   github.reportBuild(sha, {
-    deployments: [
-      {
-        environment: 'Preview',
-        state: 'SUCCESS',
-        environmentUrl: 'https://pr-1.preview.example.com',
-      },
-    ],
+    deployments: [READY_DEPLOYMENT],
   });
   await page.clock.fastForward('00:06');
 
@@ -151,11 +148,7 @@ test.describe('with `preview_context`', () => {
     github.reportBuild(openSecondPostPullRequest(github), {
       deployments: [
         { environment: 'staging', state: 'SUCCESS', environmentUrl: 'https://staging.example.com' },
-        {
-          environment: 'Preview',
-          state: 'SUCCESS',
-          environmentUrl: 'https://pr-1.preview.example.com',
-        },
+        READY_DEPLOYMENT,
       ],
     });
 
@@ -175,13 +168,7 @@ test('opens the deploy preview from the card on the Editorial Workflow page', as
   page,
 }) => {
   github.reportBuild(openSecondPostPullRequest(github), {
-    deployments: [
-      {
-        environment: 'Preview',
-        state: 'SUCCESS',
-        environmentUrl: 'https://pr-1.preview.example.com',
-      },
-    ],
+    deployments: [READY_DEPLOYMENT],
   });
 
   await cms.open();
@@ -206,13 +193,7 @@ test('opens the deploy preview from the card on the Editorial Workflow page', as
 const checkEntryListLinks = async ({ cms, github, page }) => {
   github.commit({ 'content/posts/first-post.md': post('First Post', 'Hello.') });
   github.reportBuild(openSecondPostPullRequest(github), {
-    deployments: [
-      {
-        environment: 'Preview',
-        state: 'SUCCESS',
-        environmentUrl: 'https://pr-1.preview.example.com',
-      },
-    ],
+    deployments: [READY_DEPLOYMENT],
   });
 
   await cms.open();
@@ -271,13 +252,7 @@ test.describe('with `show_preview_links: false`', () => {
 
   test('offers neither the deploy preview nor the live site', async ({ cms, github, page }) => {
     github.reportBuild(openSecondPostPullRequest(github), {
-      deployments: [
-        {
-          environment: 'Preview',
-          state: 'SUCCESS',
-          environmentUrl: 'https://pr-1.preview.example.com',
-        },
-      ],
+      deployments: [READY_DEPLOYMENT],
     });
 
     // A missing link alone passes before a lookup could have shown one, so check that the CMS
@@ -307,6 +282,65 @@ test.describe('with `show_preview_links: false`', () => {
       editor.getByRole('button', { name: /View Preview|View on Live Site/ }),
     ).toHaveCount(0);
     expect(lookups).toEqual([]);
+  });
+});
+
+test.describe('with `show_preview_links: false` on a collection', () => {
+  test.use({
+    config: { ...CONFIG, collections: [{ ...CONFIG.collections[0], show_preview_links: false }] },
+  });
+
+  test('offers neither the deploy preview nor the live site for its entries', async ({
+    cms,
+    github,
+    page,
+  }) => {
+    github.reportBuild(openSecondPostPullRequest(github), {
+      deployments: [READY_DEPLOYMENT],
+    });
+
+    // The collections without the override need the lookup. A missing link alone passes before it
+    // could have shown one, so wait for the answer
+    const lookup = page.waitForResponse(
+      (response) => !!response.request().postData()?.includes('deployments('),
+    );
+
+    await cms.open();
+    await lookup;
+
+    const editor = await openSecondPost(page);
+
+    await expect(
+      editor.getByRole('button', { name: /View Preview|View on Live Site/ }),
+    ).toHaveCount(0);
+  });
+});
+
+test.describe('with `show_preview_links: true` on a collection, but `false` globally', () => {
+  test.use({
+    config: {
+      ...CONFIG,
+      show_preview_links: false,
+      collections: [{ ...CONFIG.collections[0], show_preview_links: true }],
+    },
+  });
+
+  test('opens the entry on the deploy preview of its pull request', async ({
+    cms,
+    github,
+    page,
+  }) => {
+    github.reportBuild(openSecondPostPullRequest(github), {
+      deployments: [READY_DEPLOYMENT],
+    });
+
+    await cms.open();
+
+    const editor = await openSecondPost(page);
+
+    expect(await getOpenedURL(page, editor.getByRole('button', { name: 'View Preview' }))).toBe(
+      'https://pr-1.preview.example.com/posts/second-post',
+    );
   });
 });
 

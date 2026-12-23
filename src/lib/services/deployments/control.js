@@ -1,4 +1,5 @@
 import { cmsConfig } from '$lib/services/config';
+import { isShowingPreviewLinks } from '$lib/services/config/preview-links';
 import { deployments, deployPollTimedOut, productionSHA } from '$lib/services/deployments';
 import { DEPLOY_STATE_MESSAGES } from '$lib/services/deployments/constants';
 import { getEntryPreviewLink, refineState } from '$lib/services/deployments/link';
@@ -91,11 +92,13 @@ export const getPreviewLinkControl = (link, liveness) => {
 export const getBranchPreviewControl = ({ hasChanges }) => {
   const sha = productionSHA.current;
 
-  // `canResolveDeployments()` stays `true` without preview links when `skip_ci` is configured
+  // A branch preview isn’t about a particular collection, so only the global option counts here.
+  // `canResolveDeployments()` can be `true` even with it off, when `skip_ci` is configured or a
+  // collection or file turns preview links on
   if (
     !hasChanges ||
     !sha ||
-    cmsConfig.current?.show_preview_links === false ||
+    !isShowingPreviewLinks({ config: cmsConfig.current }) ||
     !canResolveDeployments()
   ) {
     return undefined;

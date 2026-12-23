@@ -23,8 +23,8 @@
   import { getEntryRepoBlobURL } from '$lib/services/contents/entry';
   import { getLocaleName } from '$lib/services/contents/i18n';
   import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
-  import { deployments, deployPollTimedOut, productionSHA } from '$lib/services/deployments';
-  import { getEntryPreviewLink } from '$lib/services/deployments/link';
+  import { deployPollTimedOut } from '$lib/services/deployments';
+  import { resolveEntryPreviewLink } from '$lib/services/deployments/control';
   import { recheckDeployments } from '$lib/services/deployments/poll';
   import { env } from '$lib/services/user/env.svelte';
   import { prefs } from '$lib/services/user/prefs.svelte';
@@ -125,15 +125,12 @@
   /* v8 ignore start -- only read for an existing entry, once the pane is set up */
   const previewLink = $derived(
     originalEntry && collection && thisPane.current
-      ? getEntryPreviewLink({
+      ? resolveEntryPreviewLink({
           entry: originalEntry,
           locale: thisPane.current.locale,
           collection,
           collectionFile,
           pullRequest,
-          deployments: deployments.current,
-          productionSHA: productionSHA.current,
-          pollTimedOut: deployPollTimedOut.current,
         })
       : undefined,
   );

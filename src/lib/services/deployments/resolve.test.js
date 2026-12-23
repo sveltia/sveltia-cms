@@ -183,6 +183,18 @@ describe('Deployment resolution', () => {
       expect(backendService.fetchDeployments).not.toHaveBeenCalled();
     });
 
+    test('looks a commit up when a collection turns preview links on again', async () => {
+      cmsConfig.current = /** @type {any} */ ({
+        show_preview_links: false,
+        collections: [{ name: 'posts', show_preview_links: true }],
+      });
+      productionSHA.current = 'prod';
+
+      await resolveDeployments();
+
+      expect(backendService.fetchDeployments).toHaveBeenCalled();
+    });
+
     test('looks a commit up with preview links off when skip CI is configured', async () => {
       // The Publish Changes button needs the answer even where no link is shown for it
       cmsConfig.current = /** @type {any} */ ({ show_preview_links: false });

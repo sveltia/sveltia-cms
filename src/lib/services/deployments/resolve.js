@@ -2,6 +2,7 @@ import { backend } from '$lib/services/backends';
 import { isBranchOverridden } from '$lib/services/backends/branch-selection';
 import { skipCIConfigured } from '$lib/services/backends/git/shared/integration';
 import { cmsConfig } from '$lib/services/config';
+import { canShowPreviewLinks } from '$lib/services/config/preview-links';
 import { deployments, productionSHA } from '$lib/services/deployments';
 import { DEPLOY_TTL } from '$lib/services/deployments/constants';
 import { prefs } from '$lib/services/user/prefs.svelte';
@@ -103,13 +104,14 @@ export const deployTargets = createDerivedState(() => getDeployTargets());
 
 /**
  * Whether it’s worth asking the backend about deployments at all. There’s nothing to look up when
- * the service can’t report one. Preview links being turned off isn’t enough on its own: with
- * `skip_ci` configured, the answer also tells the Publish Changes button whether the last commit
- * ever went out, which is worth a request even when no link is shown for it.
+ * the service can’t report one. Preview links being turned off everywhere (see
+ * {@link canShowPreviewLinks}) isn’t enough on its own: with `skip_ci` configured, the answer also
+ * tells the Publish Changes button whether the last commit ever went out, which is worth a request
+ * even when no link is shown for it.
  * @returns {boolean} Result.
  */
 export const canResolveDeployments = () => {
-  const { show_preview_links: showLinks = true } = cmsConfig.current ?? {};
+  const showLinks = canShowPreviewLinks({ config: cmsConfig.current });
 
   return (showLinks || skipCIConfigured.current) && !!backend.current?.fetchDeployments;
 };

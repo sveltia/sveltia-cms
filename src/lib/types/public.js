@@ -2244,6 +2244,9 @@
  * the [documentation](https://sveltiacms.app/docs/fields/richtext#link-suggestions) for details.
  * @property {string} [preview_path_date_field] Name of a top-level DateTime field used to fill the
  * date and time tags in `preview_path`. Default: the first DateTime field.
+ * @property {boolean} [show_preview_links] Whether to show links to the entry on the live site and
+ * on deploy previews. Default: the collection-level `show_preview_links` option value, or the
+ * global one if the collection doesn’t have it.
  * @property {EditorOptions} [editor] Editor view options.
  * @property {boolean} [readonly] Whether to make the file read-only. Default: `false`. The file can
  * be viewed but not edited, and its assets stored in a file-level media folder can’t be changed.
@@ -2638,6 +2641,9 @@
  * @property {string} [preview_path_date_field] Name of a top-level DateTime field used to fill the
  * date and time tags in `preview_path`. Default: the first DateTime field. For a file collection,
  * define it on each file instead.
+ * @property {boolean} [show_preview_links] Whether to show links to the entries on the live site
+ * and on deploy previews. Default: global `show_preview_links` option value. For a file
+ * collection, it can also be overridden on each file.
  * @property {EditorOptions} [editor] Editor view options.
  * @see https://decapcms.org/docs/configuration-options/#collections
  * @see https://sveltiacms.app/docs/collections/entries
@@ -3490,7 +3496,8 @@
  * can’t be started offline. See the [documentation](https://sveltiacms.app/docs/ui/offline)
  * for details.
  * @property {boolean} [show_preview_links] Whether to show links to entries on the live site and
- * on deploy previews. Default: `true`.
+ * on deploy previews. Default: `true`. It can be overridden for a collection, a collection file or
+ * a singleton with their own `show_preview_links` option.
  * @property {SlugOptions} [slug] Slug options, which apply to entry slugs and to the names of entry
  * folders created or renamed in a collection with nested entries. They also apply to uploaded asset
  * file names and new asset folder names if the `slugify_filename` media library option is enabled.

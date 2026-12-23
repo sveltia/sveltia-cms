@@ -9,6 +9,7 @@ import { getSlugTimeZone } from '$lib/services/common/slug';
 import { fillTemplate } from '$lib/services/common/template';
 import { DATE_TIME_TEMPLATE_REGEX } from '$lib/services/common/template/constants';
 import { cmsConfig } from '$lib/services/config';
+import { isShowingPreviewLinks } from '$lib/services/config/preview-links';
 import { getEntryFields } from '$lib/services/contents/collection/entries/field-holder';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
@@ -237,11 +238,11 @@ export const getPreviewPath = ({
  * @see https://decapcms.org/docs/deploy-preview-links/
  */
 export const getEntryPreviewURL = (entry, locale, collection, collectionFile, options = {}) => {
-  const { show_preview_links: showLinks = true, _baseURL } = cmsConfig.current ?? {};
-  const baseURL = options.baseURL || _baseURL;
+  const config = cmsConfig.current;
+  const baseURL = options.baseURL || config?._baseURL;
   const { slug, path, content } = entry.locales[locale] ?? {};
 
-  if (!showLinks || !baseURL) {
+  if (!baseURL || !isShowingPreviewLinks({ config, collection, collectionFile })) {
     return undefined;
   }
 
