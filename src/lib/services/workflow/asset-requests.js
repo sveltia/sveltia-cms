@@ -21,24 +21,24 @@ import {
   getDeletedAssetPaths,
   isAssetRequestBranch,
 } from '$lib/services/workflow/asset-branch';
-import { canManageAssetRequest, canPublishAssetRequest } from '$lib/services/workflow/asset-stages';
 import {
   mergeWorkflowAssets,
   publishWorkflowAssets,
   removeMergedAwayAssets,
   removeWorkflowAssets,
-} from '$lib/services/workflow/assets';
+} from '$lib/services/workflow/asset-list';
+import { canManageAssetRequest, canPublishAssetRequest } from '$lib/services/workflow/asset-stages';
 import { getBranchName, parseBranchName } from '$lib/services/workflow/branch';
 import { removeByBranch, upsertByBranch } from '$lib/services/workflow/branch-list';
-import { getWorkflowService } from '$lib/services/workflow/service';
-import { createPullRequestTitle } from '$lib/services/workflow/title';
-import { applyCommitToFiles } from '$lib/services/workflow/unpublished-store';
 import {
   assertListedFiles,
   assertMergeable,
-  classifyPath,
   createRefusal,
-} from '$lib/services/workflow/verify';
+} from '$lib/services/workflow/merge-checks';
+import { getWorkflowService } from '$lib/services/workflow/service';
+import { createPullRequestTitle } from '$lib/services/workflow/title';
+import { applyCommitToFiles } from '$lib/services/workflow/unpublished-store';
+import { classifyPath } from '$lib/services/workflow/verify';
 
 /**
  * @import {
@@ -177,7 +177,7 @@ const isListedAsAsset = (path) => {
  * configured branch from a branch of the configured repository, its branch points at the commit the
  * CMS has seen, and every file it changes is one the CMS has listed, a regular file listed as an
  * asset or the metadata of one, outside the folder the CMS is served from. The path and mode checks
- * are the ones made for the assets of an entry; see `verify.js`.
+ * are the ones made for the assets of an entry; see `merge-checks.js`.
  * @param {WorkflowPullRequest} pullRequest Pull request.
  * @param {WorkflowMergeState} state Pull request state read right before the merge.
  * @throws {Error} A `PUBLISH_REFUSED` error when the pull request can’t be merged.

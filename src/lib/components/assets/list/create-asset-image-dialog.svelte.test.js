@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { selectedCloudService } from '$lib/services/assets/external';
 import { uploadingExternalAssets } from '$lib/services/assets/external/data';
 import { globalAssetFolder, selectedAssetFolder } from '$lib/services/assets/folders';
+import { imageToolsChunk } from '$lib/services/assets/image-tools-loader';
 import { uploadingAssets } from '$lib/services/assets/state';
 import { selectedSubfolderPath } from '$lib/services/assets/subfolders';
 import { showCreateImageDialog } from '$lib/services/assets/view';
@@ -25,6 +26,11 @@ const createQRCode = async () => {
 };
 
 describe('CreateAssetImageDialog', () => {
+  // Load the chunk up front, so the parts in it are there as soon as they’re needed
+  beforeAll(async () => {
+    await imageToolsChunk.load();
+  }, 30000);
+
   beforeEach(async () => {
     await initTestConfig();
     selectedAssetFolder.current = globalAssetFolder.current;

@@ -34,6 +34,8 @@
   showCancel={false}
   showClose={true}
   onClose={() => {
+    // Start from the first panel the next time, as the dialog stays mounted
+    selectedPanel = undefined;
     onClose?.();
   }}
 >

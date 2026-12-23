@@ -4,11 +4,11 @@
  */
 
 import { CONTENT_START_SOURCE } from '$lib/services/contents/fields/rich-text/components/lines';
+import { mdxEditorSyntax } from '$lib/services/contents/fields/rich-text/syntaxes/mdx';
 import {
   findMultilineLinkAndTagRanges,
   findRanges,
-} from '$lib/services/contents/fields/rich-text/components/link-ranges';
-import { mdxEditorSyntax } from '$lib/services/contents/fields/rich-text/syntaxes/mdx';
+} from '$lib/services/contents/resave/link-ranges';
 
 /**
  * @import { TextEditorSyntax } from '@sveltia/ui';

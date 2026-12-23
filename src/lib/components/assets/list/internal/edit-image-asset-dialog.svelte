@@ -3,7 +3,7 @@
   Edit Image dialog for the image being edited in the Asset Library.
 -->
 <script>
-  import EditImageDialog from '$lib/components/assets/shared/edit-image-dialog.svelte';
+  import EditImageDialog from '$lib/components/assets/shared/edit-image-dialog-loader.svelte';
   import { createAssetEditSession } from '$lib/services/assets/edit-session.svelte';
   import { getFocalPointInRegion } from '$lib/services/assets/focal-point';
   import { isEditableImage } from '$lib/services/assets/kinds';

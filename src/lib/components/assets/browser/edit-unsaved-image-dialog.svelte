@@ -3,7 +3,7 @@
   Edit Image dialog for an unsaved image in the asset picker, opened with `edit()`.
 -->
 <script>
-  import EditImageDialog from '$lib/components/assets/shared/edit-image-dialog.svelte';
+  import EditImageDialog from '$lib/components/assets/shared/edit-image-dialog-loader.svelte';
 
   /**
    * @import { Asset } from '$lib/types/private';

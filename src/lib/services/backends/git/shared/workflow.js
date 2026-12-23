@@ -2,12 +2,12 @@ import { sleep } from '@sveltia/utils/misc';
 
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
-import { createDraftPullRequest } from '$lib/services/backends/git/shared/fork';
+import { createDraftPullRequest } from '$lib/services/backends/git/shared/fork-requests';
 import {
-  getDeletionGroup,
   getPullRequestDescription,
   setDeletionGroup,
-} from '$lib/services/backends/git/shared/pull-requests';
+} from '$lib/services/backends/git/shared/pull-request-helpers';
+import { getDeletionGroup } from '$lib/services/backends/git/shared/pull-requests';
 import { getPullRequestPath } from '$lib/services/backends/git/shared/repository';
 import { cmsConfig } from '$lib/services/config';
 import { user } from '$lib/services/user/account.svelte';

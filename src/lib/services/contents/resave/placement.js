@@ -3,10 +3,10 @@
  * else in the Markdown is read.
  */
 
-import { joinsAdjacentText } from '$lib/services/contents/fields/rich-text/components/surroundings';
+import { joinsAdjacentText } from '$lib/services/contents/resave/surroundings';
 
 /**
- * @import { Instance } from '$lib/services/contents/fields/rich-text/components/instances';
+ * @import { Instance } from '$lib/services/contents/resave/instances';
  */
 
 /**

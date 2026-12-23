@@ -191,24 +191,30 @@ const stripCdnFontFaces = () => {
 };
 
 /**
+ * Path of the module holding the loaders of the published locale files, see
+ * {@link publishedLocales}. The npm build always puts it in a chunk of its own, so that the locale
+ * files are at the same relative path whichever parts of the app import it.
+ */
+const PUBLISHED_LOCALES_MODULE = path.resolve('src/lib/services/app/published-locales.js');
+
+/**
  * In the npm build, generate `published-locales.js` with a loader for each locale file published
  * with the package, except the default one, which is bundled. Each file is imported with a static
  * path, left to the consumer’s bundler to emit it as a chunk: a path with a variable part wouldn’t
- * do, as Vite doesn’t analyze those in `node_modules`. The path is relative to the entry point,
- * `npm/index.js`, where the module ends up, as `i18n.js` imports it statically; the build fails if
- * it ends up anywhere else, where the paths would point to the wrong folder.
+ * do, as Vite doesn’t analyze those in `node_modules`. The path is relative to the chunk the
+ * module is in, `npm/chunks/published-locales-*.js`; the build fails if it ends up anywhere else,
+ * where the paths would point to the wrong folder.
  * @param {string[]} locales Locale codes of the app.
  * @returns {import('vite').Plugin} Vite plugin.
  */
 const publishedLocales = (locales) => {
-  const moduleId = path.resolve('src/lib/services/app/published-locales.js');
-  const localesDir = '../locales/';
+  const localesDir = '../../locales/';
 
   return {
     name: 'published-locales',
     // eslint-disable-next-line jsdoc/require-jsdoc
     load: (id) => {
-      if (id !== moduleId) {
+      if (id !== PUBLISHED_LOCALES_MODULE) {
         return null;
       }
 
@@ -220,7 +226,7 @@ const publishedLocales = (locales) => {
     },
     // eslint-disable-next-line jsdoc/require-jsdoc
     resolveId: (source, importer) =>
-      importer === moduleId && source.startsWith(localesDir)
+      importer === PUBLISHED_LOCALES_MODULE && source.startsWith(localesDir)
         ? { id: source, external: true }
         : null,
     // eslint-disable-next-line jsdoc/require-jsdoc
@@ -230,9 +236,9 @@ const publishedLocales = (locales) => {
           chunk.type === 'chunk' && chunk.dynamicImports.some((id) => id.startsWith(localesDir)),
       );
 
-      if (chunks.length !== 1 || !chunks[0].isEntry) {
+      if (chunks.length !== 1 || !/^chunks\/[^/]+$/.test(chunks[0].fileName)) {
         this.error(
-          `The locale files must be imported from the entry chunk only, but are imported from: ${
+          `The locale files must be imported from one file in \`chunks\`, but are imported from: ${
             chunks.map(({ fileName }) => fileName).join(', ') || 'nowhere'
           }`,
         );
@@ -327,6 +333,15 @@ export const buildNpm = ({ resolve, define, plugins, locales }) => ({
             entryFileNames: '[name].js',
             chunkFileNames: 'chunks/[name]-[hash].js',
             assetFileNames: 'assets/[name]-[hash][extname]',
+            codeSplitting: {
+              groups: [
+                {
+                  name: 'published-locales',
+                  // eslint-disable-next-line jsdoc/require-jsdoc
+                  test: (id) => id === PUBLISHED_LOCALES_MODULE,
+                },
+              ],
+            },
             comments: { legal: true },
           },
           preserveEntrySignatures: 'strict',

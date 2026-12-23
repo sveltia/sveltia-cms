@@ -5,7 +5,7 @@
  */
 
 import { parseEntryFile } from '$lib/services/contents/file/parse';
-import { listLostKeys } from '$lib/services/utils/lost-keys';
+import { listLostKeys } from '$lib/services/contents/resave/lost-keys';
 
 /**
  * @import { BaseEntryListItem } from '$lib/types/private';

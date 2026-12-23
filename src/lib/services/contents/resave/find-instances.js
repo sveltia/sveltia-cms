@@ -3,15 +3,6 @@
  * changed because of where they are.
  */
 
-import { findCodeLines } from '$lib/services/contents/fields/rich-text/components/code-lines';
-import {
-  findBlockInstances,
-  findInlineInstances,
-  findSyntaxRanges,
-} from '$lib/services/contents/fields/rich-text/components/instances';
-import { findLinkAndTagRanges } from '$lib/services/contents/fields/rich-text/components/link-ranges';
-import { findProtectedRanges } from '$lib/services/contents/fields/rich-text/components/protected-ranges';
-import { findRawLineRanges } from '$lib/services/contents/fields/rich-text/components/raw-lines';
 import { isInlineComponentDef } from '$lib/services/contents/fields/rich-text/components/utils';
 import {
   findMathRanges,
@@ -23,10 +14,19 @@ import {
   isWithinRanges,
 } from '$lib/services/contents/fields/rich-text/previews/syntax';
 import { mdxEditorSyntax } from '$lib/services/contents/fields/rich-text/syntaxes/mdx';
+import { findCodeLines } from '$lib/services/contents/resave/code-lines';
+import {
+  findBlockInstances,
+  findInlineInstances,
+  findSyntaxRanges,
+} from '$lib/services/contents/resave/instances';
+import { findLinkAndTagRanges } from '$lib/services/contents/resave/link-ranges';
+import { findProtectedRanges } from '$lib/services/contents/resave/protected-ranges';
+import { findRawLineRanges } from '$lib/services/contents/resave/raw-lines';
 
 /**
  * @import { TextEditorSyntax } from '@sveltia/ui';
- * @import { Instance } from '$lib/services/contents/fields/rich-text/components/instances';
+ * @import { Instance } from '$lib/services/contents/resave/instances';
  * @import { TextRange } from '$lib/services/contents/fields/rich-text/previews/syntax';
  * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
  * @import { MarkdownField, RichTextField } from '$lib/types/public';

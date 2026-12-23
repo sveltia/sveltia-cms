@@ -13,12 +13,12 @@ import {
 import {
   isOpenAuthoringConfiguredFor,
   pollForFork,
-  requestForkWithFallbackName,
   resolveBranchRepository,
   resolveWorkflowRepository,
   runOpenAuthoringSetUp,
   setUpForkFor,
 } from '$lib/services/backends/git/shared/fork';
+import { requestForkWithFallbackName } from '$lib/services/backends/git/shared/fork-requests';
 import { isSameRepository } from '$lib/services/backends/git/shared/repository';
 import { user } from '$lib/services/user/account.svelte';
 import { isNetworkError } from '$lib/services/utils/networking';

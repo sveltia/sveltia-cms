@@ -22,7 +22,7 @@ import {
   toForkBranchEntry,
   updateForkStatusWith,
   warnIfForkBranchListCapped,
-} from '$lib/services/backends/git/shared/fork';
+} from '$lib/services/backends/git/shared/fork-requests';
 import { user } from '$lib/services/user/account.svelte';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import { getBranchListPrefix } from '$lib/services/workflow/branch';

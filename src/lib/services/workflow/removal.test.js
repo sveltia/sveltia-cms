@@ -90,7 +90,7 @@ vi.mock('$lib/services/backends/save');
 vi.mock('$lib/services/contents/draft/save/file-changes', () => ({ resolveCacheDB: vi.fn() }));
 vi.mock('$lib/services/deployments/resolve');
 vi.mock('$lib/services/workflow/deploy');
-vi.mock('$lib/services/workflow/verify', () => ({
+vi.mock('$lib/services/workflow/merge-checks', () => ({
   checkReviewedHead: vi.fn(),
   verifyMergeState: vi.fn(),
 }));

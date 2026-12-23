@@ -11,7 +11,6 @@ import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import {
   fetchForkByNameFor,
   isOpenAuthoringConfiguredFor,
-  requestForkWithFallbackName,
   resolveBranchRepository,
   resolveWorkflowRepository,
   runOpenAuthoringSetUp,
@@ -19,6 +18,7 @@ import {
   syncForkWith,
   warnForkNotFastForwarded,
 } from '$lib/services/backends/git/shared/fork';
+import { requestForkWithFallbackName } from '$lib/services/backends/git/shared/fork-requests';
 import {
   getRepositoryPath,
   getRestBranchPath,

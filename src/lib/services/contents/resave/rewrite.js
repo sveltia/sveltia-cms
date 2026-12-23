@@ -8,18 +8,11 @@ import { RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { createContentConverter } from '$lib/services/contents/fields/list/converter';
 import { getValueFormat } from '$lib/services/contents/fields/rich-text';
 import { isCustomComponentId } from '$lib/services/contents/fields/rich-text/components/definitions';
-import { findInstances } from '$lib/services/contents/fields/rich-text/components/find-instances';
-import {
-  isWithinTable,
-  matchBlockInstance,
-} from '$lib/services/contents/fields/rich-text/components/instances';
 import { findMatches } from '$lib/services/contents/fields/rich-text/components/matches';
-import { applyRewrites } from '$lib/services/contents/fields/rich-text/components/placement';
 import {
   getPropsFromMatch,
   writeComponent,
 } from '$lib/services/contents/fields/rich-text/components/props';
-import { breaksInlineSyntax } from '$lib/services/contents/fields/rich-text/components/surroundings';
 import {
   isInlineComponentDef,
   normalizeProps,
@@ -31,13 +24,17 @@ import {
 } from '$lib/services/contents/fields/rich-text/options';
 import { getFieldSyntax } from '$lib/services/contents/fields/rich-text/syntax';
 import { mdxEditorSyntax } from '$lib/services/contents/fields/rich-text/syntaxes/mdx';
-import { losesValues } from '$lib/services/utils/lost-keys';
+import { findInstances } from '$lib/services/contents/resave/find-instances';
+import { isWithinTable, matchBlockInstance } from '$lib/services/contents/resave/instances';
+import { losesValues } from '$lib/services/contents/resave/lost-keys';
+import { applyRewrites } from '$lib/services/contents/resave/placement';
+import { breaksInlineSyntax } from '$lib/services/contents/resave/surroundings';
 import { flattenKeys, isPlainObject } from '$lib/services/utils/object';
 
 /**
  * @import { TextEditorSyntax } from '@sveltia/ui';
- * @import { Instance } from '$lib/services/contents/fields/rich-text/components/instances';
- * @import { Rewrite } from '$lib/services/contents/fields/rich-text/components/placement';
+ * @import { Instance } from '$lib/services/contents/resave/instances';
+ * @import { Rewrite } from '$lib/services/contents/resave/placement';
  * @import { EntryDraft, ResolvedEditorComponentDefinition } from '$lib/types/private';
  * @import { Field, FieldKeyPath, MarkdownField, RichTextField } from '$lib/types/public';
  */

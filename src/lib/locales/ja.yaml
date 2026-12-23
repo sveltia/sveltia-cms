@@ -943,6 +943,7 @@ account: アカウント
 live_site: 管理対象サイト
 git_repository: Git リポジトリ
 settings: 設定
+settings_load_failed: 設定を読み込めませんでした。しばらくしてからもう一度お試しください。
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
@@ -1415,6 +1416,9 @@ copy_options: コピーオプション
 edit_asset: アセットを編集
 # {$name} is the selected asset name
 edit_x: '{$name} を編集'
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: 画像ツールを読み込めませんでした。もう一度お試しください。
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above

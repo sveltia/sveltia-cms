@@ -11,12 +11,12 @@ import {
   unpublishedEntriesLoaded,
 } from '$lib/services/workflow';
 import { assetRequests, isAwaitingReview } from '$lib/services/workflow/asset-branch';
+import { mergeWorkflowAssets, removeWorkflowAssets } from '$lib/services/workflow/asset-list';
 import {
   getOwnAssetRequests,
   hasGoneAssetRequest,
   syncAssetRequests,
 } from '$lib/services/workflow/asset-requests';
-import { mergeWorkflowAssets, removeWorkflowAssets } from '$lib/services/workflow/assets';
 import {
   keepNewerRequests,
   takeChangeSetRequests,

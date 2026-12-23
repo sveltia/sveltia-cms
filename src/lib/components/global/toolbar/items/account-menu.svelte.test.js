@@ -131,26 +131,12 @@ describe('AccountMenu', () => {
     }
   });
 
-  test('opens the settings dialog on a large screen', async () => {
-    const menuButton = document.createElement('button');
+  test('asks to open the settings dialog on a large screen', async () => {
+    const onOpenSettings = vi.fn();
 
-    document.body.appendChild(menuButton);
-
-    try {
-      await render(AccountMenu, { menuButton: /** @type {any} */ (menuButton) });
-      await page.getByRole('menuitem', { name: 'Settings' }).click();
-
-      const dialog = page.getByRole('dialog', { name: 'Settings' });
-
-      await expect.element(dialog).toBeVisible();
-
-      // Closing the dialog returns the focus to the menu button
-      await dialog.getByRole('button', { name: 'Close' }).click();
-      await expect.poll(() => document.querySelector('[role="dialog"]')).toBeNull();
-      await expect.poll(() => document.activeElement).toBe(menuButton);
-    } finally {
-      menuButton.remove();
-    }
+    await render(AccountMenu, { onOpenSettings });
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+    expect(onOpenSettings).toHaveBeenCalledOnce();
   });
 
   test('goes to the settings page on a small screen', async () => {
@@ -182,19 +168,10 @@ describe('AccountMenu', () => {
     user.account = /** @type {any} */ ({ backendName: 'github', login: 'ada', role: 'editor' });
 
     try {
-      const { rerender } = await render(AccountMenu, {});
+      await render(AccountMenu, {});
 
+      await expect.element(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
       expect(page.getByRole('menuitem', { name: 'Change Password' }).elements()).toHaveLength(0);
-      await page.getByRole('menuitem', { name: 'Settings' }).click();
-
-      const dialog = page.getByRole('dialog', { name: 'Settings' });
-
-      await expect.element(dialog.getByRole('tab', { name: 'Account' })).toBeVisible();
-
-      // Not with a local repository, used without signing in to the service
-      backendName.current = 'local';
-      await rerender({});
-      await expect.element(dialog.getByRole('tab', { name: 'Account' })).not.toBeInTheDocument();
     } finally {
       cmsConfig.current = undefined;
     }

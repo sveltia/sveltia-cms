@@ -7,8 +7,8 @@ import {
   normalizeAngle,
   placeCrop,
   resizeCrop,
-  rotatePoint,
 } from '$lib/services/assets/image-editor/geometry';
+import { rotatePoint } from '$lib/services/assets/rotation';
 
 /**
  * @import { MediaDimensions } from '$lib/types/private';

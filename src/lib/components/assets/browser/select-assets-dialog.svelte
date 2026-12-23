@@ -20,7 +20,7 @@
   import WidgetPanel from '$lib/components/assets/browser/widget-panel.svelte';
   import CreateSubfolderDialog from '$lib/components/assets/list/create-subfolder-dialog.svelte';
   import NewFolderButton from '$lib/components/assets/list/new-folder-button.svelte';
-  import ImageCreationPanel from '$lib/components/assets/shared/image-creation/image-creation-panel.svelte';
+  import ImageCreationPanel from '$lib/components/assets/shared/image-creation-panel-loader.svelte';
   import ViewSwitcher from '$lib/components/common/page-toolbar/view-switcher.svelte';
   import { keepFocusIn } from '$lib/services/app/focus';
   import { createFolderBrowser } from '$lib/services/assets/browser/folder-browser.svelte';

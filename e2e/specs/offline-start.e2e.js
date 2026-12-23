@@ -122,6 +122,18 @@ test('starts offline, and saves an edit made offline once back online', async ({
   await expect.poll(() => github.readFile(POST_PATH)).toContain('Written on a plane');
 });
 
+test('opens the settings offline though they were never opened online', async ({ cms, page }) => {
+  // Both are kept in chunks of their own
+  await visitThenGoOffline(cms, page, {
+    files: ['/dist/chunks/settings.js', '/dist/chunks/image-tools.js'],
+  });
+  await page.reload();
+  await expect(page.getByText('The content is from your last visit')).toBeVisible();
+  await page.getByRole('button', { name: 'Show Account Menu' }).click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+});
+
 test('asks before saving over a change made while offline', async ({ cms, github, page }) => {
   const setOffline = await visitThenGoOffline(cms, page);
   const editor = getEditor(page);

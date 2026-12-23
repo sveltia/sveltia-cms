@@ -1,12 +1,18 @@
-import { describe, expect, test, vi } from 'vitest';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { imageToolsChunk } from '$lib/services/assets/image-tools-loader';
 import { createMockAsset, createMockImageFile } from '$lib/test/config';
 
 import EditUnsavedImageDialog from './edit-unsaved-image-dialog.svelte';
 
 describe('EditUnsavedImageDialog', () => {
+  // Load the chunk up front, so the parts in it are there as soon as they’re needed
+  beforeAll(async () => {
+    await imageToolsChunk.load();
+  }, 30000);
+
   test('edits one image at a time until it’s listed', async () => {
     const { promise, resolve } = /** @type {PromiseWithResolvers<void>} */ (
       Promise.withResolvers()

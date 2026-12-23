@@ -21,7 +21,7 @@ import {
   pruneForkBranches,
   toForkBranchEntry,
   updateForkStatusWith,
-} from '$lib/services/backends/git/shared/fork';
+} from '$lib/services/backends/git/shared/fork-requests';
 import {
   getPullRequestPath,
   getRepositoryPath,

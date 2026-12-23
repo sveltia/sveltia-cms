@@ -21,8 +21,8 @@ import {
   toForkBranchEntry,
   updateForkStatusWith,
   warnIfForkBranchListCapped,
-} from '$lib/services/backends/git/shared/fork';
-import { parseRestFiles } from '$lib/services/backends/git/shared/pull-requests';
+} from '$lib/services/backends/git/shared/fork-requests';
+import { parseRestFiles } from '$lib/services/backends/git/shared/pull-request-helpers';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { applyForkPullRequestStatus } from '$lib/services/backends/git/shared/workflow';
 import { user } from '$lib/services/user/account.svelte';

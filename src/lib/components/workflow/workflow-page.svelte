@@ -51,6 +51,7 @@
     getAssetRequestStages,
     getNextAssetRequestStage,
   } from '$lib/services/workflow/asset-stages';
+  import { createBoardActions } from '$lib/services/workflow/board-actions.svelte';
   import {
     ASSET_REQUEST_MESSAGES,
     COLUMN_LABELS,
@@ -60,8 +61,7 @@
     groupEntriesByStatus,
     REFRESH_MESSAGES,
     STATUS_UPDATE_MESSAGES,
-  } from '$lib/services/workflow/board';
-  import { createBoardActions } from '$lib/services/workflow/board-actions.svelte';
+  } from '$lib/services/workflow/board-page';
   import { changeSetRequests } from '$lib/services/workflow/change-set-state';
   import { createChangeSet } from '$lib/services/workflow/change-sets';
   import { deployingEntries } from '$lib/services/workflow/deploy';

@@ -11,10 +11,10 @@ import { getCollection } from '$lib/services/contents/collection';
 import { refreshProductionSHA } from '$lib/services/deployments/resolve';
 import { allUnpublishedEntries, publishingBranches } from '$lib/services/workflow';
 import { trackDeployingEntry } from '$lib/services/workflow/deploy';
+import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/merge-checks';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { publishReviewedEntry, publishWorkflowEntry } from '$lib/services/workflow/publish';
 import { upsertUnpublishedEntry } from '$lib/services/workflow/unpublished-store';
-import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/verify';
 import { createCompanion, createEntry, workflowService } from '$lib/test/workflow';
 
 const { additions } = vi.hoisted(() => ({
@@ -66,7 +66,7 @@ vi.mock('$lib/services/backends/save');
 vi.mock('$lib/services/contents/draft/save/file-changes', () => ({ resolveCacheDB: vi.fn() }));
 vi.mock('$lib/services/deployments/resolve');
 vi.mock('$lib/services/workflow/deploy');
-vi.mock('$lib/services/workflow/verify', () => ({
+vi.mock('$lib/services/workflow/merge-checks', () => ({
   checkReviewedHead: vi.fn(),
   verifyMergeState: vi.fn(),
 }));

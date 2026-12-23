@@ -8,10 +8,10 @@ import { refreshProductionSHA } from '$lib/services/deployments/resolve';
 import { shareInFlight } from '$lib/services/utils/cache';
 import { getDeletionSelection, publishingBranches } from '$lib/services/workflow';
 import { trackDeployingEntry } from '$lib/services/workflow/deploy';
+import { checkReviewedHead } from '$lib/services/workflow/merge-checks';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { updateWorkflowStatus } from '$lib/services/workflow/status';
 import { settlePublishedEntry } from '$lib/services/workflow/unpublished-store';
-import { checkReviewedHead } from '$lib/services/workflow/verify';
 import { verifyShownEntry } from '$lib/services/workflow/verify-entry';
 
 /**

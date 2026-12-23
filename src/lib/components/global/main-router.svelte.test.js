@@ -166,6 +166,15 @@ describe('MainRouter', () => {
     await expect.poll(() => selectedPageName.current).toBe('not-found');
   });
 
+  test('shows the Settings page once it’s loaded', async () => {
+    env.isSmallScreen = true;
+    window.location.hash = '#/settings';
+
+    await render(MainRouter);
+    await expect.element(page.getByRole('menu', { name: 'Settings' })).toBeVisible();
+    expect(selectedPageName.current).toBe('settings');
+  });
+
   test('shows a custom page', async () => {
     customPageRegistry.set('stats', {
       id: 'stats',

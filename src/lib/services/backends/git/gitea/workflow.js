@@ -28,7 +28,7 @@ import {
   updateForkStatus,
 } from '$lib/services/backends/git/gitea/workflow-fork';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
-import { checkPublishAllowed } from '$lib/services/backends/git/shared/fork';
+import { checkPublishAllowed } from '$lib/services/backends/git/shared/fork-requests';
 import {
   getPullRequestPath,
   getRepositoryPath,

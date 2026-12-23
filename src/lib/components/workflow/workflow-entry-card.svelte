@@ -22,7 +22,8 @@
   import { deployments, productionSHA } from '$lib/services/deployments';
   import { formatMonthDay } from '$lib/services/utils/date';
   import { checkPublishedVersion, getPublishAction } from '$lib/services/workflow';
-  import { getCompanionNotes, getUnpublishedEntryLabel } from '$lib/services/workflow/board';
+  import { getUnpublishedEntryLabel } from '$lib/services/workflow/board';
+  import { getCompanionNotes } from '$lib/services/workflow/board-page';
   import { getWorkflowStages } from '$lib/services/workflow/stages';
 
   /**

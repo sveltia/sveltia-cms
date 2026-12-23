@@ -11,7 +11,7 @@ import { isInCmsFolder } from '$lib/services/assets/reserved';
 import { backend } from '$lib/services/backends';
 import { mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { changeSet, getBaseBranch, switchChangeSet } from '$lib/services/backends/branch-selection';
-import { createDraftPullRequest } from '$lib/services/backends/git/shared/fork';
+import { createDraftPullRequest } from '$lib/services/backends/git/shared/fork-requests';
 import { cmsConfig } from '$lib/services/config';
 import { getPublicRawConfig } from '$lib/services/config/init';
 import { getPrivateConfigFile } from '$lib/services/config/private-path';
@@ -41,16 +41,16 @@ import {
 import { getPublishModeOptions, isWorkflowMode } from '$lib/services/workflow/config';
 import { OPEN_AUTHORING_STAGES, WORKFLOW_STAGES } from '$lib/services/workflow/constants';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
+import {
+  assertListedFiles,
+  assertMergeable,
+  createRefusal,
+} from '$lib/services/workflow/merge-checks';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { getWorkflowStages, resolveStage } from '$lib/services/workflow/stages';
 import { reviewPullRequest } from '$lib/services/workflow/status';
-import {
-  assertListedFiles,
-  assertMergeable,
-  classifyPath,
-  createRefusal,
-} from '$lib/services/workflow/verify';
+import { classifyPath } from '$lib/services/workflow/verify';
 
 /**
  * @import {

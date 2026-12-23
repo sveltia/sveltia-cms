@@ -1,11 +1,12 @@
 import { sleep } from '@sveltia/utils/misc';
-import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { retrieveFileFromURL } from '$lib/services/assets/browser/url-retrieval';
 import { createSubfolder } from '$lib/services/assets/data/subfolder';
 import { globalAssetFolder } from '$lib/services/assets/folders';
+import { imageToolsChunk } from '$lib/services/assets/image-tools-loader';
 import { selectAssetsView, showContentOverlay } from '$lib/services/contents/editor';
 import { duplicatesRequest } from '$lib/services/contents/fields/file/duplicates.svelte';
 import {
@@ -134,6 +135,11 @@ const waitForGrid = async (count) => {
 };
 
 describe('SelectAssetsDialog', () => {
+  // Load the chunk up front, so the parts in it are there as soon as they’re needed
+  beforeAll(async () => {
+    await imageToolsChunk.load();
+  }, 30000);
+
   beforeEach(async () => {
     await initTestConfig({ media_libraries: { stock_assets: { providers: ['picsum'] } } });
 

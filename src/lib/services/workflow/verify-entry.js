@@ -1,4 +1,4 @@
-import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/verify';
+import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/merge-checks';
 
 /**
  * @import {

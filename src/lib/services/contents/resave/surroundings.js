@@ -13,14 +13,14 @@ import {
   HEADING_UNDERLINE_REGEX,
   SINGLE_LINE_BLOCK_REGEX,
 } from '$lib/services/contents/fields/rich-text/components/lines';
-import { findRawLineRanges } from '$lib/services/contents/fields/rich-text/components/raw-lines';
 import {
   matchFenceOpen,
   startsHTMLBlock,
 } from '$lib/services/contents/fields/rich-text/previews/syntax';
+import { findRawLineRanges } from '$lib/services/contents/resave/raw-lines';
 
 /**
- * @import { Instance } from '$lib/services/contents/fields/rich-text/components/instances';
+ * @import { Instance } from '$lib/services/contents/resave/instances';
  */
 
 /**

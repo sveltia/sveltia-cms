@@ -96,11 +96,14 @@ vi.mock('$lib/services/workflow/stages', () => ({
   getWorkflowStages: vi.fn(() => ['draft', 'pending_review', 'pending_publish']),
   resolveStage: vi.fn((status) => status),
 }));
-vi.mock('$lib/services/workflow/verify', async (importOriginal) => ({
+vi.mock('$lib/services/workflow/merge-checks', async (importOriginal) => ({
   ...(await importOriginal()),
   createRefusal: vi.fn((cause) => new Error('publish_refused', { cause })),
-  classifyPath: vi.fn((path) => (path.startsWith('content/') ? { type: 'entry' } : undefined)),
   isAssetUpload: vi.fn(({ mode }) => mode === '100644'),
+}));
+vi.mock('$lib/services/workflow/verify', async (importOriginal) => ({
+  ...(await importOriginal()),
+  classifyPath: vi.fn((path) => (path.startsWith('content/') ? { type: 'entry' } : undefined)),
 }));
 
 /**

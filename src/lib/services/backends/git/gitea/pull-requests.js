@@ -8,14 +8,14 @@ import { getBranchRepository, getWorkflowRepository } from '$lib/services/backen
 import { fetchBranchCommit, repository } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
-import { toForkPullRequest } from '$lib/services/backends/git/shared/fork';
+import { toForkPullRequest } from '$lib/services/backends/git/shared/fork-requests';
 import { pollUntil, SETTLE_POLL } from '$lib/services/backends/git/shared/poll';
 import {
   createDraftTitleCodec,
   parseRestFiles,
   parseRestPullRequest,
   toCommitAuthor,
-} from '$lib/services/backends/git/shared/pull-requests';
+} from '$lib/services/backends/git/shared/pull-request-helpers';
 import {
   getPullRequestPath,
   getRepositoryPath,
@@ -140,7 +140,7 @@ export const parsePullRequest = (item) => {
 
 /**
  * Parse a pull request a contributor opened from their fork, for a maintainer to review. See
- * `toForkPullRequest` in `$lib/services/backends/git/shared/fork`.
+ * `toForkPullRequest` in `$lib/services/backends/git/shared/fork-requests`.
  * @param {Record<string, any>} item Pull request returned by the REST API.
  * @returns {WorkflowPullRequest | undefined} Parsed pull request, or `undefined` if it isn’t one a
  * contributor opened from their fork for an entry.

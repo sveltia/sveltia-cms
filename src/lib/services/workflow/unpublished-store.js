@@ -2,7 +2,7 @@ import { allEntries } from '$lib/services/contents';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { forgetDeployments } from '$lib/services/deployments';
 import { allUnpublishedEntries } from '$lib/services/workflow';
-import { publishWorkflowAssets, removeMergedAwayAssets } from '$lib/services/workflow/assets';
+import { publishWorkflowAssets, removeMergedAwayAssets } from '$lib/services/workflow/asset-list';
 import { removeByBranch, upsertByBranch } from '$lib/services/workflow/branch-list';
 import { createUnpublishedEntryProps } from '$lib/services/workflow/entries';
 

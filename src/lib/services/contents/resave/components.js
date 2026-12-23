@@ -6,7 +6,7 @@ import { customComponentRegistry } from '$lib/services/api/registries';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
 import { RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { stripCustomComponentPrefix } from '$lib/services/contents/fields/rich-text/components/definitions';
-import { rewriteComponents } from '$lib/services/contents/fields/rich-text/components/rewrite';
+import { rewriteComponents } from '$lib/services/contents/resave/rewrite';
 
 /**
  * @import { Entry, EntryDraft, FlattenedEntryContent } from '$lib/types/private';

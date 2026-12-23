@@ -8,6 +8,11 @@ import { forgetDeployments } from '$lib/services/deployments';
 import { refreshProductionSHA } from '$lib/services/deployments/resolve';
 import { assetRequests } from '$lib/services/workflow/asset-branch';
 import {
+  mergeWorkflowAssets,
+  publishWorkflowAssets,
+  removeWorkflowAssets,
+} from '$lib/services/workflow/asset-list';
+import {
   discardAssetRequest,
   getOwnAssetRequests,
   hasGoneAssetRequest,
@@ -17,11 +22,6 @@ import {
   syncAssetRequests,
 } from '$lib/services/workflow/asset-requests';
 import { canManageAssetRequest, canPublishAssetRequest } from '$lib/services/workflow/asset-stages';
-import {
-  mergeWorkflowAssets,
-  publishWorkflowAssets,
-  removeWorkflowAssets,
-} from '$lib/services/workflow/assets';
 import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
 import { getWorkflowService } from '$lib/services/workflow/service';
 
@@ -73,18 +73,21 @@ vi.mock('$lib/services/workflow/asset-stages', () => ({
   canManageAssetRequest: vi.fn(() => true),
   canPublishAssetRequest: vi.fn(() => true),
 }));
-vi.mock('$lib/services/workflow/assets', async (importOriginal) => ({
+vi.mock('$lib/services/workflow/asset-list', async (importOriginal) => ({
   removeMergedAwayAssets: (await importOriginal()).removeMergedAwayAssets,
   mergeWorkflowAssets: vi.fn(),
   publishWorkflowAssets: vi.fn(),
   removeWorkflowAssets: vi.fn(),
 }));
-vi.mock('$lib/services/workflow/verify', async (importOriginal) => ({
+vi.mock('$lib/services/workflow/merge-checks', async (importOriginal) => ({
   ...(await importOriginal()),
   createRefusal: vi.fn((cause) => new Error('publish_refused', { cause })),
   isAssetUpload: vi.fn(
     ({ path, mode }) => ['100644', '100755'].includes(mode) && !path.startsWith('admin/'),
   ),
+}));
+vi.mock('$lib/services/workflow/verify', async (importOriginal) => ({
+  ...(await importOriginal()),
   classifyPath: vi.fn((path) => {
     if (path.startsWith('.sveltia/media/')) {
       return { type: 'assetMetadata' };

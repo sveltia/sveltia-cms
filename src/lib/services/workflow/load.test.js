@@ -13,7 +13,7 @@ import {
   workflowEnabled,
 } from '$lib/services/workflow';
 import { assetRequests } from '$lib/services/workflow/asset-branch';
-import { mergeWorkflowAssets, removeWorkflowAssets } from '$lib/services/workflow/assets';
+import { mergeWorkflowAssets, removeWorkflowAssets } from '$lib/services/workflow/asset-list';
 import { changeSetRequests, reviewedHead } from '$lib/services/workflow/change-set-state';
 import { WORKFLOW_CHECK_INTERVAL } from '$lib/services/workflow/constants';
 import { convertPullRequests } from '$lib/services/workflow/entries';
@@ -50,7 +50,7 @@ vi.mock('$lib/services/workflow/open-authoring', () => ({
   openAuthoringInitialized: { current: false },
   forkedRepository: { current: undefined },
 }));
-vi.mock('$lib/services/workflow/assets');
+vi.mock('$lib/services/workflow/asset-list');
 
 const { loadingState, loadedState, finishLoading } = vi.hoisted(() => {
   const loading = { current: false };

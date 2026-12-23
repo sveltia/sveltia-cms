@@ -12,7 +12,7 @@ import {
   parseRestFiles,
   parseRestPullRequest,
   toCommitAuthor,
-} from '$lib/services/backends/git/shared/pull-requests';
+} from '$lib/services/backends/git/shared/pull-request-helpers';
 import {
   getPullRequestPath,
   getRepositoryPath,

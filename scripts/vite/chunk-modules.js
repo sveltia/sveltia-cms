@@ -60,6 +60,35 @@ const IMPORT_NODE_TYPES = new Set([
 const isSourceSpecifier = (specifier) => specifier.startsWith('$lib/') || specifier.startsWith('.');
 
 /**
+ * Whether the given specifier is one of the packages the chunks bundle themselves, or a module
+ * inside one of them.
+ * @param {string} specifier Module specifier, e.g. `diff` or `diff/lib/index.js`.
+ * @param {string[]} bundledPackages Names of the packages.
+ * @returns {boolean} Result.
+ */
+export const isBundledPackage = (specifier, bundledPackages) =>
+  bundledPackages.some((name) => specifier === name || specifier.startsWith(`${name}/`));
+
+/**
+ * Make sure a module the main bundle keeps doesn’t import a package the chunks bundle themselves,
+ * which would put a copy of the package in the main bundle as well.
+ * @param {string} file Absolute path of the module.
+ * @param {string[]} specifiers Specifiers the module imports.
+ * @param {string[]} bundledPackages Names of the packages.
+ * @throws {Error} If the module imports one of them.
+ */
+const assertNoBundledPackages = (file, specifiers, bundledPackages) => {
+  const specifier = specifiers.find((s) => isBundledPackage(s, bundledPackages));
+
+  if (specifier) {
+    throw new Error(
+      `${file} is in the main bundle but imports ${specifier}, which the chunks bundle ` +
+        'themselves. Move the import to a module the chunks own, or stop bundling the package.',
+    );
+  }
+};
+
+/**
  * Resolve a source module specifier to the absolute path of the file.
  * @param {string} specifier Module specifier, e.g. `$lib/services/config` or `./user.js`. A query,
  * e.g. `?only=additions` on a locale file, is kept on the path, as the build resolves it the same
@@ -352,15 +381,18 @@ const assertConstantExports = (file, names) => {
  * app imports as well, e.g. the constants of a backend that the configuration parser checks, and
  * the modules those import in turn: they’re in the main bundle anyway, and a second copy of a
  * module that holds state would not share it. Everything else a chunk imports, packages included,
- * comes from the main bundle.
+ * comes from the main bundle, except the packages listed to be bundled into the chunks.
  * @param {object} args Arguments.
  * @param {string[]} args.entries Paths of the chunk entries, e.g. `src/lib/chunks/gitlab.js`.
  * @param {string[]} args.ownDirs Paths of the directories whose modules the chunks own.
+ * @param {string[]} [args.bundledPackages] Names of the packages the chunks bundle themselves,
+ * which the main bundle mustn’t import.
  * @returns {ChunkModules} Modules.
- * @throws {Error} If a module can’t be resolved or analyzed, or the main bundle can’t share one of
- * the exports a chunk imports, see {@link assertConstantExports}.
+ * @throws {Error} If a module can’t be resolved or analyzed, the main bundle imports one of the
+ * bundled packages, or it can’t share one of the exports a chunk imports, see
+ * {@link assertConstantExports}.
  */
-export const getChunkModules = ({ entries, ownDirs }) => {
+export const getChunkModules = ({ entries, ownDirs, bundledPackages = [] }) => {
   const entryFiles = entries.map((entry) => path.resolve(entry));
   const dirs = ownDirs.map((dir) => `${path.resolve(dir)}${path.sep}`);
   /**
@@ -378,7 +410,11 @@ export const getChunkModules = ({ entries, ownDirs }) => {
   listSourceModules(LIB_DIR)
     .filter((file) => !isInOwnDir(file) && !entryFiles.includes(file))
     .forEach((file) => {
-      getImportSpecifiers(file).forEach((specifier) => {
+      const specifiers = getImportSpecifiers(file);
+
+      assertNoBundledPackages(file, specifiers, bundledPackages);
+
+      specifiers.forEach((specifier) => {
         const resolved = isSourceSpecifier(specifier)
           ? resolveSourceModule(specifier, file)
           : undefined;
@@ -393,6 +429,10 @@ export const getChunkModules = ({ entries, ownDirs }) => {
   // Along with the modules in the chunk directories that those import
   while (mainQueue.length) {
     const file = /** @type {string} */ (mainQueue.shift());
+
+    if (!isDataFile(file)) {
+      assertNoBundledPackages(file, getImportSpecifiers(file), bundledPackages);
+    }
 
     (isDataFile(file) ? [] : getImports(file)).forEach(({ specifier }) => {
       const resolved = isSourceSpecifier(specifier)
@@ -415,6 +455,11 @@ export const getChunkModules = ({ entries, ownDirs }) => {
     const file = /** @type {string} */ (ownQueue.shift());
 
     getImports(file).forEach(({ specifier, names }) => {
+      // Left to the chunk build to bundle
+      if (isBundledPackage(specifier, bundledPackages)) {
+        return;
+      }
+
       const id = isSourceSpecifier(specifier) ? resolveSourceModule(specifier, file) : specifier;
 
       if (!id) {

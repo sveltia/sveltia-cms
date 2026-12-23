@@ -13,10 +13,7 @@ import {
   selectOutermostMatches,
 } from '$lib/services/contents/fields/rich-text/components/matches';
 import { getPropsFromMatch } from '$lib/services/contents/fields/rich-text/components/props';
-import {
-  findTextSegments,
-  isAnchoredPattern,
-} from '$lib/services/contents/fields/rich-text/components/segments';
+import { findTextSegments, isAnchoredPattern } from '$lib/services/contents/resave/segments';
 
 /**
  * @import { TextEditorSyntax } from '@sveltia/ui';

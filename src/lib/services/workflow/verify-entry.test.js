@@ -1,9 +1,9 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/verify';
+import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/merge-checks';
 import { verifyReviewedEntry, verifyShownEntry } from '$lib/services/workflow/verify-entry';
 
-vi.mock('$lib/services/workflow/verify', () => ({
+vi.mock('$lib/services/workflow/merge-checks', () => ({
   checkReviewedHead: vi.fn(),
   verifyMergeState: vi.fn(),
 }));

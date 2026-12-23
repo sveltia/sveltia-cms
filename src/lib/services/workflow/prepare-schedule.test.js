@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { cmsConfig } from '$lib/services/config';
+import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/merge-checks';
 import { prepareScheduledPublish } from '$lib/services/workflow/prepare-schedule';
 import { updateWorkflowStatus } from '$lib/services/workflow/status';
 import { canPublish } from '$lib/services/workflow/validate';
-import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/verify';
 import { createEntry, workflowService } from '$lib/test/workflow';
 
 vi.mock('$lib/services/workflow/service', () => ({
@@ -12,7 +12,7 @@ vi.mock('$lib/services/workflow/service', () => ({
 }));
 vi.mock('$lib/services/workflow/status', () => ({ updateWorkflowStatus: vi.fn() }));
 vi.mock('$lib/services/workflow/validate', () => ({ canPublish: vi.fn(() => true) }));
-vi.mock('$lib/services/workflow/verify', () => ({
+vi.mock('$lib/services/workflow/merge-checks', () => ({
   checkReviewedHead: vi.fn(),
   verifyMergeState: vi.fn(),
 }));

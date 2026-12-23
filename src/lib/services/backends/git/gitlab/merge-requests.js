@@ -13,11 +13,11 @@ import {
   repository,
 } from '$lib/services/backends/git/gitlab/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
-import { toForkPullRequest } from '$lib/services/backends/git/shared/fork';
+import { toForkPullRequest } from '$lib/services/backends/git/shared/fork-requests';
 import {
   createDraftTitleCodec,
   toCommitAuthor,
-} from '$lib/services/backends/git/shared/pull-requests';
+} from '$lib/services/backends/git/shared/pull-request-helpers';
 import { deleteRemoteBranch, fetchAllListPages } from '$lib/services/backends/git/shared/workflow';
 import { splitIntoChunks } from '$lib/services/utils/array';
 import { runConcurrently } from '$lib/services/utils/scheduling';
@@ -341,7 +341,7 @@ export const fetchMergeRequestFileContents = async (mergeRequest) => {
 
 /**
  * Parse a merge request a contributor opened from their fork, for a maintainer to review. See
- * `toForkPullRequest` in `$lib/services/backends/git/shared/fork`.
+ * `toForkPullRequest` in `$lib/services/backends/git/shared/fork-requests`.
  * @param {Record<string, any>} item Merge request returned by the REST API.
  * @param {{ fullPath?: string, allowCollaboration?: boolean } | undefined} source Path of the fork,
  * e.g. `alice/website` or `acme/docs/website`, and whether the contributor lets the maintainers

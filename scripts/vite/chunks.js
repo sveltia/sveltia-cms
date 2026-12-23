@@ -8,7 +8,7 @@ import { build } from 'vite';
 import { SHARED_MODULES_KEY_PREFIX, SHARED_REACT_KEY } from '../../src/lib/chunks/constants.js';
 import svelteConfig from '../../svelte.config.js';
 
-import { getChunkModules } from './chunk-modules.js';
+import { getChunkModules, isBundledPackage } from './chunk-modules.js';
 import { yamlToJS } from './locales.js';
 import { minifyComponentCss } from './minify-css.js';
 import { readPackageJson, virtualModule } from './utils.js';
@@ -35,8 +35,11 @@ const CHUNKS = Object.fromEntries(
  * Chunks made of app modules rather than a package, which take the modules they share with the rest
  * of the app from the main bundle, keyed by chunk name: the AI services and the AI Assistant panel,
  * which only users with an API key use, the backends a site may not use, the Map field, which few
- * sites have, the configuration editor, which only developers use, and Sveltia CMS Additions. The
- * value is the directories whose modules the chunk owns. See {@link getChunkModules}.
+ * sites have, the configuration editor, which only developers use, the image editor and the Create
+ * Image panels, which are only needed once a user edits or creates an image, the settings and the
+ * re-saving of all content, which only those who open the settings need, and Sveltia CMS
+ * Additions. The value is the directories whose modules the chunk owns. See
+ * {@link getChunkModules}.
  */
 const APP_CHUNK_DIRS = {
   additions: ['src/lib/components/additions', 'src/lib/services/additions'],
@@ -51,11 +54,18 @@ const APP_CHUNK_DIRS = {
   fs: ['src/lib/services/backends/fs'],
   gitea: ['src/lib/services/backends/git/gitea'],
   gitlab: ['src/lib/services/backends/git/gitlab'],
+  'image-tools': [
+    'src/lib/components/assets/shared/image-creation',
+    'src/lib/components/assets/shared/image-editor',
+    'src/lib/services/assets/image-creation',
+    'src/lib/services/assets/image-editor',
+  ],
   map: ['src/lib/services/contents/fields/map'],
   revisions: [
     'src/lib/components/contents/details/revisions',
     'src/lib/services/contents/entry/revisions',
   ],
+  settings: ['src/lib/components/settings', 'src/lib/services/contents/resave'],
   workflow: [
     'src/lib/components/workflow',
     'src/lib/services/backends/git/github',
@@ -73,6 +83,13 @@ const APP_CHUNK_DIRS = {
  */
 const SEALED_CHUNK_DIRS = APP_CHUNK_DIRS.additions;
 /**
+ * Packages bundled into the app chunks that import them, rather than shared by the main bundle,
+ * which keeps them out of it: ones only chunk-owned modules use and that hold no state, so a chunk
+ * can have its own copy. The build fails if the main bundle imports one of them. Don’t list a
+ * package such as `@sveltia/ui`, `svelte` or `yaml`, whose state a second copy wouldn’t share.
+ */
+const BUNDLED_PACKAGES = ['diff'];
+/**
  * The modules the app chunks own and those they share with the main bundle, worked out on first
  * use, as it takes reading the whole source.
  * @type {import('./chunk-modules.js').ChunkModules | undefined}
@@ -88,6 +105,7 @@ const getAppChunkModules = () => {
   appChunkModules ??= getChunkModules({
     entries: Object.keys(APP_CHUNK_DIRS).map((name) => CHUNKS[name]),
     ownDirs: Object.values(APP_CHUNK_DIRS).flat(),
+    bundledPackages: BUNDLED_PACKAGES,
   });
 
   const sealedDirs = SEALED_CHUNK_DIRS.map((dir) => `${path.resolve(dir)}${path.sep}`);
@@ -192,8 +210,8 @@ const isPackageSpecifier = (specifier) => !/^(?:\.|\/|\$lib\/|\0)/.test(specifie
  * In a chunk build, resolve every module an app chunk imports from the main bundle to the copy the
  * main bundle shares on `globalThis` (see {@link collectSharedModules}), rather than bundling a
  * second one, which wouldn’t share the state of the app’s modules. Only the modules the chunk owns
- * are bundled; importing anything else fails the build, as it would be a module the analysis has
- * missed.
+ * and the {@link BUNDLED_PACKAGES} are bundled; importing anything else fails the build, as it
+ * would be a module the analysis has missed.
  * @returns {import('vite').Plugin} Vite plugin.
  */
 const shareMainModules = () => {
@@ -210,7 +228,8 @@ const shareMainModules = () => {
         return source;
       }
 
-      if (!importer || !ownFiles.has(importer)) {
+      // Vite’s own resolver takes care of a package the chunk bundles itself
+      if (!importer || !ownFiles.has(importer) || isBundledPackage(source, BUNDLED_PACKAGES)) {
         return null;
       }
 

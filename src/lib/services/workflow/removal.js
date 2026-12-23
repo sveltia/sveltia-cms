@@ -19,7 +19,7 @@ import {
 } from '$lib/services/contents/entry/relations/cascade/delete';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import { getEditedCompanionPaths } from '$lib/services/workflow';
-import { removeWorkflowAssets } from '$lib/services/workflow/assets';
+import { removeWorkflowAssets } from '$lib/services/workflow/asset-list';
 import { isForkEntry } from '$lib/services/workflow/forks';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
 import { getFileRevertChange, resolveWorkflowBranch } from '$lib/services/workflow/save';

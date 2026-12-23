@@ -1,7 +1,7 @@
 import { _ } from '@sveltia/i18n';
 
 /**
- * @import { ToastMessages } from '$lib/services/workflow/board';
+ * @import { ToastMessages } from '$lib/services/workflow/board-page';
  */
 
 /**

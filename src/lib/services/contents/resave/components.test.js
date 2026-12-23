@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { customComponentRegistry } from '$lib/services/api/registries';
 import { getField } from '$lib/services/contents/entry/fields';
-import { rewriteComponents } from '$lib/services/contents/fields/rich-text/components/rewrite';
+import { rewriteComponents } from '$lib/services/contents/resave/rewrite';
 
 import { rewriteEntryComponents } from './components';
 
@@ -10,7 +10,7 @@ vi.mock('$lib/services/contents/entry/fields', () => ({
   getDraftFieldArgs: vi.fn((_draft, args) => args),
   getField: vi.fn(),
 }));
-vi.mock('$lib/services/contents/fields/rich-text/components/rewrite', () => ({
+vi.mock('$lib/services/contents/resave/rewrite', () => ({
   rewriteComponents: vi.fn((value, { onSkip, onDrop }) => {
     if (value === 'skip') {
       onSkip({ id: 'x-video' });

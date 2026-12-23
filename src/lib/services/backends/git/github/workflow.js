@@ -26,7 +26,10 @@ import {
 } from '$lib/services/backends/git/github/workflow-fork';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
-import { checkPublishAllowed, toForkPullRequest } from '$lib/services/backends/git/shared/fork';
+import {
+  checkPublishAllowed,
+  toForkPullRequest,
+} from '$lib/services/backends/git/shared/fork-requests';
 import {
   getPullRequestPath,
   getRepositoryPath,

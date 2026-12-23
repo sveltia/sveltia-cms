@@ -17,11 +17,8 @@ import { findEntryByPaths } from '$lib/services/contents';
 import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { getUnpublishedEntryByBranch, getUnpublishedEntryBySlug } from '$lib/services/workflow';
-import {
-  getUsedAssetPaths,
-  mergeWorkflowAssets,
-  removeWorkflowAssetsAt,
-} from '$lib/services/workflow/assets';
+import { mergeWorkflowAssets, removeWorkflowAssetsAt } from '$lib/services/workflow/asset-list';
+import { getUsedAssetPaths } from '$lib/services/workflow/assets';
 import { getBranchName } from '$lib/services/workflow/branch';
 import { parseForkBranchName } from '$lib/services/workflow/forks';
 import { getWorkflowService } from '$lib/services/workflow/service';

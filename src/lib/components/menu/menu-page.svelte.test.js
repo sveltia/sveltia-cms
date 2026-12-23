@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-svelte';
 import { customPageRegistry } from '$lib/services/api/registries';
 import { backendName } from '$lib/services/backends';
 import { user } from '$lib/services/user/account.svelte';
+import { env } from '$lib/services/user/env.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 
 import MenuPage from './menu-page.svelte';
@@ -28,6 +29,25 @@ describe('MenuPage', () => {
     } finally {
       prefs.devModeEnabled = false;
     }
+  });
+
+  test('opens and closes the settings dialog from the account menu on a large screen', async () => {
+    backendName.current = 'github';
+    user.account = /** @type {any} */ ({ backendName: 'github', login: 'octocat' });
+    env.isSmallScreen = false;
+
+    await render(MenuPage, {});
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Settings' });
+
+    await expect.element(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect.poll(() => document.querySelector('[role="dialog"]')).toBeNull();
+
+    // It can be opened again
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+    await expect.element(dialog).toBeVisible();
   });
 
   test('lists the custom pages above the account menu', async () => {

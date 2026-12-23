@@ -23,12 +23,12 @@
   import LocalGitNoticeToast from '$lib/components/global/local-git-notice-toast.svelte';
   import NotFoundPage from '$lib/components/global/not-found-page.svelte';
   import RejectedBranchToast from '$lib/components/global/rejected-branch-toast.svelte';
+  import SettingsPageLoader from '$lib/components/global/settings-page-loader.svelte';
   import BottomNavigation from '$lib/components/global/toolbar/bottom-navigation.svelte';
   import GlobalToolbar from '$lib/components/global/toolbar/global-toolbar.svelte';
   import MenuPage from '$lib/components/menu/menu-page.svelte';
   import MobileSignInDialog from '$lib/components/menu/mobile-sign-in-dialog.svelte';
   import SearchPage from '$lib/components/search/search-page.svelte';
-  import SettingsPage from '$lib/components/settings/settings-page.svelte';
   import WorkflowPageLoader from '$lib/components/workflow/workflow-page-loader.svelte';
   import { getAdditions } from '$lib/services/app/additions';
   import { getAdminSections } from '$lib/services/app/admin';
@@ -64,7 +64,7 @@
     ...(getAdminSections().length ? { admin: AdminPage } : {}),
     // For small screens
     menu: MenuPage,
-    settings: SettingsPage,
+    settings: SettingsPageLoader,
   });
 
   const SelectedPage = $derived.by(() => {

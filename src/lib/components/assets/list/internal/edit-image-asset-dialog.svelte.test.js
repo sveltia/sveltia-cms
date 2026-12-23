@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import AssetUpdatesToast from '$lib/components/assets/shared/asset-updates-toast.svelte';
 import { saveAssets } from '$lib/services/assets/data/create';
+import { imageToolsChunk } from '$lib/services/assets/image-tools-loader';
 import { getAssetBlob } from '$lib/services/assets/info';
 import { assetMetadataFiles, getAssetMetadataPath } from '$lib/services/assets/metadata';
 import { editingAsset } from '$lib/services/assets/state';
@@ -48,6 +49,11 @@ const silenceErrors = () => {
 };
 
 describe('EditImageAssetDialog', () => {
+  // Load the chunk up front, so the parts in it are there as soon as they’re needed
+  beforeAll(async () => {
+    await imageToolsChunk.load();
+  }, 30000);
+
   beforeEach(async () => {
     showAssetOverlay.current = true;
     editingAsset.current = undefined;

@@ -1,18 +1,18 @@
 import { describe, expect, test } from 'vitest';
 
+import { rotatePoint } from '$lib/services/assets/rotation';
+
 import {
   alignCrop,
   clampAround,
   cropRegion,
   getBounds,
   getLargestCrop,
-  getTrigonometry,
   isSameCrop,
   limitCrop,
   normalizeAngle,
   placeCrop,
   resizeCrop,
-  rotatePoint,
   snapAngle,
 } from './geometry';
 
@@ -37,20 +37,6 @@ const expectInside = ({ x, y, width, height }, angle) => {
     });
   });
 };
-
-describe('getTrigonometry()', () => {
-  test('is exact for a right angle', () => {
-    expect(getTrigonometry(0)).toEqual({ sin: 0, cos: 1 });
-    expect(getTrigonometry(90)).toEqual({ sin: 1, cos: 0 });
-    expect(getTrigonometry(180)).toEqual({ sin: 0, cos: -1 });
-    expect(getTrigonometry(-90)).toEqual({ sin: -1, cos: 0 });
-  });
-
-  test('calculates the values for another angle', () => {
-    expect(getTrigonometry(30).sin).toBeCloseTo(0.5);
-    expect(getTrigonometry(60).cos).toBeCloseTo(0.5);
-  });
-});
 
 describe('normalizeAngle()', () => {
   test('keeps an angle in the range as it is', () => {
@@ -84,13 +70,6 @@ describe('snapAngle()', () => {
   test('rounds the angle to 15 degrees on request', () => {
     expect(snapAngle(20, true)).toBe(15);
     expect(snapAngle(200, true)).toBe(-165);
-  });
-});
-
-describe('rotatePoint()', () => {
-  test('rotates a point clockwise', () => {
-    expect(rotatePoint({ x: 10, y: 0 }, 90)).toEqual({ x: 0, y: 10 });
-    expect(rotatePoint({ x: 10, y: 5 }, 180)).toEqual({ x: -10, y: -5 });
   });
 });
 

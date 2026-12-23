@@ -21,7 +21,7 @@ import {
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { isDeadlineExceeded } from '$lib/services/backends/git/shared/commit-errors';
 import { assertBranchNotMoved } from '$lib/services/backends/git/shared/commits';
-import { checkPublishAllowed } from '$lib/services/backends/git/shared/fork';
+import { checkPublishAllowed } from '$lib/services/backends/git/shared/fork-requests';
 import { pollUntil, SETTLE_POLL } from '$lib/services/backends/git/shared/poll';
 import {
   assertBranchAtHead,
