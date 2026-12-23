@@ -2,9 +2,11 @@ import { cmsConfig } from '$lib/services/config';
 import { deployments, deployPollTimedOut, productionSHA } from '$lib/services/deployments';
 import { DEPLOY_STATE_MESSAGES } from '$lib/services/deployments/constants';
 import { getEntryPreviewLink, refineState } from '$lib/services/deployments/link';
+import { canResolveDeployments } from '$lib/services/deployments/resolve';
 
 /**
  * @import {
+ * BranchPreviewControl,
  * Entry,
  * EntryPreviewLink,
  * InternalCollection,
@@ -72,5 +74,65 @@ export const getPreviewLinkControl = (link, liveness) => {
         ? 'deploy_preview.view'
         : 'view_on_live_site',
     descriptionKey: DEPLOY_STATE_MESSAGES[state],
+  };
+};
+
+/**
+ * Work out what a control offering the preview of the branch being worked on shows, following the
+ * state of the build of its head commit, for the change set review. Called from a `$derived`, it
+ * reads the stores, and runs again whenever they change.
+ * @param {object} args Arguments.
+ * @param {boolean} args.hasChanges Whether the branch changes any file. Without changes, it’s at
+ * the head of the base branch, which is what’s live, so there’s nothing to preview.
+ * @returns {BranchPreviewControl | undefined} What the control shows, or `undefined` when it’s
+ * hidden.
+ * @see https://github.com/sveltia/sveltia-cms/issues/1274
+ */
+export const getBranchPreviewControl = ({ hasChanges }) => {
+  const sha = productionSHA.current;
+
+  // `canResolveDeployments()` stays `true` without preview links when `skip_ci` is configured
+  if (
+    !hasChanges ||
+    !sha ||
+    cmsConfig.current?.show_preview_links === false ||
+    !canResolveDeployments()
+  ) {
+    return undefined;
+  }
+
+  const deploy = deployments.current[sha];
+  // Nothing recorded yet means the lookup is still to come
+  const state = deploy?.state ?? 'checking';
+
+  if (deploy?.url && state !== 'error') {
+    return {
+      url: deploy.url,
+      action: 'open',
+      disabled: false,
+      busy: false,
+      labelKey: 'change_set.preview',
+    };
+  }
+
+  if (!deployPollTimedOut.current && (state === 'checking' || state === 'pending')) {
+    return {
+      disabled: true,
+      busy: true,
+      labelKey: state === 'pending' ? 'deploy_preview.building_label' : 'deploy_preview.awaiting',
+    };
+  }
+
+  return {
+    action: 'recheck',
+    disabled: false,
+    busy: false,
+    labelKey: 'deploy_preview.check_again',
+    messageKey:
+      state === 'pending'
+        ? 'deploy_preview.building'
+        : state === 'error'
+          ? 'deploy_preview.build_failed'
+          : 'deploy_preview.not_found',
   };
 };

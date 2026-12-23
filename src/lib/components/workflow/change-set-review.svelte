@@ -18,14 +18,16 @@
   import { onMount } from 'svelte';
 
   import ActiveFilesWarning from '$lib/components/assets/shared/active-files-warning.svelte';
+  import SpinnerIcon from '$lib/components/common/spinner-icon.svelte';
   import StatusBadge from '$lib/components/workflow/status-badge.svelte';
   import { goto } from '$lib/services/app/navigation';
   import { changeSet, switchChangeSet } from '$lib/services/backends/branch-selection';
   import { isReadonly } from '$lib/services/config/readonly';
   import { allEntries } from '$lib/services/contents';
   import { getAllLocalDrafts, watchStoredBackups } from '$lib/services/contents/draft/local-drafts';
-  import { deployments, productionSHA } from '$lib/services/deployments';
-  import { retainDeployPolling } from '$lib/services/deployments/poll';
+  import { getBranchPreviewControl } from '$lib/services/deployments/control';
+  import { recheckDeployments, retainDeployPolling } from '$lib/services/deployments/poll';
+  import { openNewTab } from '$lib/services/utils/window';
   import {
     findChangeSetRequest,
     getChangeSetName,
@@ -61,6 +63,8 @@
    * picked again.
    */
   let itemsVersion = $state(0);
+  /** Whether a manual re-check of the deployment is in flight. */
+  let rechecking = $state(false);
 
   const branch = $derived(changeSet.current?.branch ?? '');
   const request = $derived(findChangeSetRequest(branch));
@@ -74,7 +78,9 @@
   const unseen = $derived(!!request && hasUnseenChanges(request));
   // A viewer, or anyone while the CMS is read-only, can only look
   const readonly = $derived(isReadonly());
-  const previewURL = $derived(deployments.current[productionSHA.current ?? '']?.url);
+  const preview = $derived(getBranchPreviewControl({ hasChanges: !!request?.files.length }));
+  const previewMessage = $derived(preview?.messageKey ? _(preview.messageKey) : '');
+  const previewBusy = $derived(rechecking || !!preview?.busy);
   // Drafts of the set kept only in this browser, which publishing the set leaves behind
   const unsavedDrafts = $derived(getAllLocalDrafts());
 
@@ -110,6 +116,26 @@
 
   // Keep the preview link fresh while the screen is open
   $effect(() => retainDeployPolling());
+
+  /**
+   * Open the deploy preview, or look for it again.
+   */
+  const onPreviewClick = async () => {
+    if (preview?.action === 'open') {
+      openNewTab(preview.url);
+
+      return;
+    }
+
+    // The state stays as it is until the first answer arrives, so block a second click meanwhile
+    rechecking = true;
+
+    try {
+      await recheckDeployments();
+    } finally {
+      rechecking = false;
+    }
+  };
 
   /**
    * Run an action on the change set, and report a failure with a toast notification.
@@ -179,15 +205,19 @@
     {:else if request}
       <StatusBadge status={stage} />
     {/if}
-    <!-- Without changes, the branch is at the head of the base branch, which is what’s live -->
-    {#if previewURL && request?.files.length}
+    {#if preview}
       <Button
         variant="secondary"
-        label={_('change_set.preview')}
-        onclick={() => {
-          globalThis.open(previewURL, '_blank', 'noopener,noreferrer');
-        }}
-      />
+        label={_(preview.labelKey)}
+        disabled={preview.disabled || rechecking}
+        onclick={onPreviewClick}
+      >
+        {#snippet endIcon()}
+          {#if previewBusy}
+            <SpinnerIcon />
+          {/if}
+        {/snippet}
+      </Button>
     {/if}
     <!-- An Open Authoring contributor hands the set over for review instead -->
     {#if !openAuthoring.current}
@@ -219,6 +249,13 @@
         switchChangeSet();
       }}
     />
+  </div>
+
+  <!-- Kept in place, so a message is announced when it appears -->
+  <div role="status">
+    {#if previewMessage}
+      <p class="preview-message">{previewMessage}</p>
+    {/if}
   </div>
 
   {#if unseen}
@@ -320,6 +357,12 @@
     align-items: center;
     gap: 8px;
     margin-block: 12px 24px;
+  }
+
+  .preview-message {
+    /* Sits closer to the buttons than the content below them */
+    margin-block: -16px 24px;
+    color: var(--sui-color-text-secondary);
   }
 
   h4 {

@@ -2220,6 +2220,12 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: Checking for Preview
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: Building Preview…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: No preview has been found for these changes yet.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments

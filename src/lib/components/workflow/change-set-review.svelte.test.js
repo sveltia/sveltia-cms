@@ -5,7 +5,8 @@ import { render } from 'vitest-browser-svelte';
 import { goto } from '$lib/services/app/navigation';
 import { changeSet, switchChangeSet } from '$lib/services/backends/branch-selection';
 import { getAllLocalDrafts } from '$lib/services/contents/draft/local-drafts';
-import { deployments, productionSHA } from '$lib/services/deployments';
+import { deployments, deployPollTimedOut, productionSHA } from '$lib/services/deployments';
+import { recheckDeployments } from '$lib/services/deployments/poll';
 import { changeSetRequests, reviewedHead } from '$lib/services/workflow/change-set-state';
 import {
   canDiscardChangeSet,
@@ -34,7 +35,14 @@ vi.mock('$lib/services/contents/draft/local-drafts', () => ({
   getAllLocalDrafts: vi.fn(() => []),
   watchStoredBackups: vi.fn(),
 }));
-vi.mock('$lib/services/deployments/poll', () => ({ retainDeployPolling: vi.fn(() => () => {}) }));
+vi.mock('$lib/services/deployments/resolve', async (importOriginal) => ({
+  ...(await importOriginal()),
+  canResolveDeployments: vi.fn(() => true),
+}));
+vi.mock('$lib/services/deployments/poll', () => ({
+  recheckDeployments: vi.fn(async () => {}),
+  retainDeployPolling: vi.fn(() => () => {}),
+}));
 vi.mock('$lib/services/workflow/change-sets', async (importOriginal) => ({
   getChangeSetContents: (await importOriginal()).getChangeSetContents,
   canDiscardChangeSet: vi.fn(() => true),
@@ -82,13 +90,16 @@ describe('ChangeSetReview', () => {
     changeSet.current = undefined;
     changeSetRequests.current = [];
     deployments.current = {};
-    productionSHA.current = undefined;
+    deployPollTimedOut.current = false;
+    productionSHA.current = '';
     globalThis.history.replaceState(null, '', globalThis.location.pathname);
   });
 
   test('says when there are no changes, and discards the set', async () => {
     productionSHA.current = 'abc';
-    deployments.current = /** @type {any} */ ({ abc: { url: 'https://example.com' } });
+    deployments.current = /** @type {any} */ ({
+      abc: { state: 'ready', url: 'https://example.com' },
+    });
     await renderReview();
 
     await expect.element(page.getByText('No changes yet', { exact: false })).toBeVisible();
@@ -231,7 +242,9 @@ describe('ChangeSetReview', () => {
     vi.mocked(canDiscardChangeSet).mockReturnValue(false);
     vi.mocked(canPublishChangeSet).mockReturnValue(false);
     productionSHA.current = 'abc';
-    deployments.current = /** @type {any} */ ({ abc: { url: 'https://preview.example.com' } });
+    deployments.current = /** @type {any} */ ({
+      abc: { state: 'ready', url: 'https://preview.example.com' },
+    });
     await renderReview([{ path: 'static/a.png' }]);
     await page.getByRole('button', { name: 'Open Preview' }).click();
 
@@ -242,6 +255,55 @@ describe('ChangeSetReview', () => {
     );
     await expect.element(page.getByRole('button', { name: /^Status:/ })).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'Discard' })).toBeDisabled();
+  });
+
+  test('follows the build of the preview', async () => {
+    productionSHA.current = 'abc';
+    await renderReview([{ path: 'static/a.png' }]);
+
+    const status = page.getByRole('status').filter({ hasText: /preview/i });
+
+    await expect.element(page.getByRole('button', { name: 'Checking for Preview' })).toBeDisabled();
+
+    deployments.current = /** @type {any} */ ({ abc: { state: 'pending' } });
+    await expect.element(page.getByRole('button', { name: 'Building Preview…' })).toBeDisabled();
+    await expect.element(status).not.toBeInTheDocument();
+
+    deployPollTimedOut.current = true;
+    await expect.element(page.getByRole('button', { name: 'Check for Preview' })).toBeEnabled();
+    await expect.element(status).toHaveTextContent('The preview is still being built.');
+
+    deployPollTimedOut.current = false;
+    deployments.current = /** @type {any} */ ({ abc: { state: 'error' } });
+    await expect.element(status).toMatchTextContent('The preview couldn’t be built.');
+
+    deployments.current = /** @type {any} */ ({ abc: { state: 'unknown' } });
+    await expect
+      .element(status)
+      .toHaveTextContent('No preview has been found for these changes yet.');
+
+    deployments.current = /** @type {any} */ ({
+      abc: { state: 'ready', url: 'https://preview.example.com' },
+    });
+    await expect.element(page.getByRole('button', { name: 'Open Preview' })).toBeEnabled();
+    await expect.element(status).not.toBeInTheDocument();
+  });
+
+  test('looks for the preview again, once at a time', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    vi.mocked(recheckDeployments).mockReturnValueOnce(/** @type {Promise<void>} */ (promise));
+    productionSHA.current = 'abc';
+    deployments.current = /** @type {any} */ ({ abc: { state: 'unknown' } });
+    await renderReview([{ path: 'static/a.png' }]);
+
+    const button = page.getByRole('button', { name: 'Check for Preview' });
+
+    await button.click();
+    await expect.element(button).toBeDisabled();
+    expect(recheckDeployments).toHaveBeenCalledOnce();
+    resolve(undefined);
+    await expect.element(button).toBeEnabled();
   });
 
   test('has no Publish button for an Open Authoring contributor', async () => {

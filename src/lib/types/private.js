@@ -438,6 +438,19 @@
  */
 
 /**
+ * What the change set review shows for the preview of the branch being worked on.
+ * @typedef {object} BranchPreviewControl
+ * @property {string} [url] Base URL of the deploy preview, if it can be opened.
+ * @property {'open' | 'recheck'} [action] What clicking the control does: open the preview, or look
+ * the deployment up again. `undefined` while there’s nothing to do but wait.
+ * @property {boolean} disabled Whether the control is disabled.
+ * @property {boolean} busy Whether the preview is still being looked for or built.
+ * @property {string} labelKey Key of the localized label.
+ * @property {string} [messageKey] Key of the localized sentence explaining why no preview is
+ * available, if any.
+ */
+
+/**
  * Options for the `signIn` function on {@link BackendService}.
  * @typedef {object} SignInOptions
  * @property {boolean} auto Whether the sign-in process is automatic.

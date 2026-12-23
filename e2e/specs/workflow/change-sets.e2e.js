@@ -1,5 +1,5 @@
 import { expect, GITEA_CONFIG, GITHUB_CONFIG, GITLAB_CONFIG, test } from '../../fixtures/test.js';
-import { getEditor, openBoard } from '../../fixtures/ui.js';
+import { getEditor, getOpenedURL, openBoard } from '../../fixtures/ui.js';
 
 /**
  * @import { Page } from '@playwright/test';
@@ -124,6 +124,19 @@ const addSectionAndPost = async (page) => {
 };
 
 /**
+ * Skip from one check of the deploy preview to the next until the button on the review page has the
+ * given name. A single skip does nothing while a check is in flight or yet to be scheduled.
+ * @param {Page} page Page.
+ * @param {string} name Name of the button.
+ */
+const waitForPreviewButton = async (page, name) => {
+  await expect(async () => {
+    await page.clock.fastForward('00:06');
+    await expect(page.getByRole('button', { name })).toBeVisible({ timeout: 1000 });
+  }).toPass();
+};
+
+/**
  * Publish the change set from its review.
  * @param {Page} page Page.
  */
@@ -165,6 +178,46 @@ test.describe('GitHub', () => {
     await publishChangeSet(page);
     expect(github.readFile(POST_PATH)).toBe(POST);
     expect(github.readFile(SECTION_PATH)).toBe(SECTION);
+  });
+
+  test('follows the build of the preview on the review screen', async ({ cms, github, page }) => {
+    // Never reach a deploy preview
+    await page.context().route('https://*.example.com/**', (route) => route.fulfill({ body: '' }));
+    await page.clock.install();
+    await cms.open();
+
+    const branch = await createChangeSet(page);
+
+    await addSectionAndPost(page);
+    await expect.poll(() => github.readFile(POST_PATH, branch)).toBe(POST);
+    await expect.poll(() => github.pullRequests.length).toBe(1);
+
+    const { oid: sha } = github.getHead(branch);
+
+    github.reportBuild(sha, { deployments: [{ environment: 'Preview', state: 'IN_PROGRESS' }] });
+    await page.getByRole('button', { name: 'Review' }).click();
+    await waitForPreviewButton(page, 'Building Preview…');
+    await expect(page.getByRole('button', { name: 'Building Preview…' })).toBeDisabled();
+
+    github.reportBuild(sha, { deployments: [{ environment: 'Preview', state: 'FAILURE' }] });
+    await waitForPreviewButton(page, 'Check for Preview');
+    await expect(page.getByText('The preview couldn’t be built.', { exact: false })).toBeVisible();
+
+    // The build is run again, which the CMS only finds when asked to check
+    github.reportBuild(sha, {
+      deployments: [
+        {
+          environment: 'Preview',
+          state: 'SUCCESS',
+          environmentUrl: 'https://spring.preview.example.com',
+        },
+      ],
+    });
+    await page.getByRole('button', { name: 'Check for Preview' }).click();
+
+    expect(await getOpenedURL(page, page.getByRole('button', { name: 'Open Preview' }))).toBe(
+      'https://spring.preview.example.com/',
+    );
   });
 });
 

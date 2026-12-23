@@ -11,6 +11,7 @@
   import { Button, Icon, MenuItem } from '@sveltia/ui';
   import { untrack } from 'svelte';
 
+  import SpinnerIcon from '$lib/components/common/spinner-icon.svelte';
   import {
     getPreviewLinkControl,
     resolveEntryPreviewLink,
@@ -154,35 +155,12 @@
       onclick={open}
     >
       {#snippet endIcon()}
-        <div role="none" class="icon-wrapper">
-          <Icon
-            class={awaitingPreview ? 'spinning' : undefined}
-            name={awaitingPreview ? 'progress_activity' : 'open_in_new'}
-          />
-        </div>
+        {#if awaitingPreview}
+          <SpinnerIcon />
+        {:else}
+          <Icon name="open_in_new" />
+        {/if}
       {/snippet}
     </Button>
   {/if}
 {/if}
-
-<style>
-  .icon-wrapper {
-    display: contents;
-
-    & :global(.spinning) {
-      animation: spin 1.6s linear infinite;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      & :global(.spinning) {
-        animation: none;
-      }
-    }
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-</style>

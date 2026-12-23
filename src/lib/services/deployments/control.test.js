@@ -2,8 +2,13 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { cmsConfig } from '$lib/services/config';
 import { deployments, deployPollTimedOut, productionSHA } from '$lib/services/deployments';
-import { getPreviewLinkControl, resolveEntryPreviewLink } from '$lib/services/deployments/control';
+import {
+  getBranchPreviewControl,
+  getPreviewLinkControl,
+  resolveEntryPreviewLink,
+} from '$lib/services/deployments/control';
 import { getEntryPreviewLink } from '$lib/services/deployments/link';
+import { canResolveDeployments } from '$lib/services/deployments/resolve';
 
 vi.mock('$lib/services/deployments/link', async (importOriginal) => {
   /** @type {typeof import('$lib/services/deployments/link')} */
@@ -11,6 +16,10 @@ vi.mock('$lib/services/deployments/link', async (importOriginal) => {
 
   return { ...actual, getEntryPreviewLink: vi.fn() };
 });
+
+vi.mock('$lib/services/deployments/resolve', () => ({
+  canResolveDeployments: vi.fn(() => true),
+}));
 
 /**
  * @import { EntryPreviewLink } from '$lib/types/private';
@@ -139,5 +148,111 @@ describe('getPreviewLinkControl()', () => {
     ).toBe(true);
     // The live site is worth opening whatever the build did
     expect(getPreviewLinkControl(createLink({ state: 'error' })).disabled).toBe(false);
+  });
+});
+
+describe('getBranchPreviewControl()', () => {
+  const url = 'https://preview.example.com';
+
+  /**
+   * Record a deployment of the head commit, and resolve the control.
+   * @param {Record<string, any>} [status] Deployment. None is recorded without it.
+   * @returns {ReturnType<typeof getBranchPreviewControl>} Control.
+   */
+  const resolve = (status) => {
+    deployments.current = status ? /** @type {any} */ ({ abc: status }) : {};
+
+    return getBranchPreviewControl({ hasChanges: true });
+  };
+
+  const recheck = {
+    action: 'recheck',
+    disabled: false,
+    busy: false,
+    labelKey: 'deploy_preview.check_again',
+  };
+
+  beforeEach(() => {
+    cmsConfig.current = /** @type {any} */ ({});
+    productionSHA.current = 'abc';
+    deployPollTimedOut.current = false;
+  });
+
+  test('is hidden when there’s nothing to preview or look up', () => {
+    deployments.current = /** @type {any} */ ({ abc: { state: 'ready', url } });
+
+    expect(getBranchPreviewControl({ hasChanges: false })).toBeUndefined();
+
+    productionSHA.current = '';
+    expect(getBranchPreviewControl({ hasChanges: true })).toBeUndefined();
+
+    productionSHA.current = 'abc';
+    // Deployments are still looked up with `skip_ci`, but no link is to be shown
+    cmsConfig.current = /** @type {any} */ ({ show_preview_links: false });
+    expect(getBranchPreviewControl({ hasChanges: true })).toBeUndefined();
+
+    // The backend can’t report deployments
+    cmsConfig.current = undefined;
+    vi.mocked(canResolveDeployments).mockReturnValueOnce(false);
+    expect(getBranchPreviewControl({ hasChanges: true })).toBeUndefined();
+  });
+
+  test('opens the preview once there’s a URL', () => {
+    const open = {
+      url,
+      action: 'open',
+      disabled: false,
+      busy: false,
+      labelKey: 'change_set.preview',
+    };
+
+    expect(resolve({ state: 'ready', url })).toEqual(open);
+
+    deployPollTimedOut.current = true;
+    expect(resolve({ state: 'ready', url })).toEqual(open);
+  });
+
+  test('waits while the preview is looked for or built', () => {
+    const waiting = { disabled: true, busy: true };
+
+    expect(resolve()).toEqual({ ...waiting, labelKey: 'deploy_preview.awaiting' });
+    expect(resolve({ state: 'checking' })).toEqual({
+      ...waiting,
+      labelKey: 'deploy_preview.awaiting',
+    });
+    expect(resolve({ state: 'pending' })).toEqual({
+      ...waiting,
+      labelKey: 'deploy_preview.building_label',
+    });
+  });
+
+  test('offers a re-check once the automatic ones gave up', () => {
+    deployPollTimedOut.current = true;
+
+    expect(resolve({ state: 'pending' })).toEqual({
+      ...recheck,
+      messageKey: 'deploy_preview.building',
+    });
+    expect(resolve({ state: 'checking' })).toEqual({
+      ...recheck,
+      messageKey: 'deploy_preview.not_found',
+    });
+    expect(resolve()).toEqual({ ...recheck, messageKey: 'deploy_preview.not_found' });
+  });
+
+  test('offers a re-check of a failed or missing preview', () => {
+    // The URL of a failed build is never opened
+    expect(resolve({ state: 'error', url })).toEqual({
+      ...recheck,
+      messageKey: 'deploy_preview.build_failed',
+    });
+    expect(resolve({ state: 'unknown' })).toEqual({
+      ...recheck,
+      messageKey: 'deploy_preview.not_found',
+    });
+    expect(resolve({ state: 'ready' })).toEqual({
+      ...recheck,
+      messageKey: 'deploy_preview.not_found',
+    });
   });
 });
