@@ -958,6 +958,40 @@ describe('SelectAssetsDialog', () => {
     );
   });
 
+  test('has the view switcher control an element that exists even without an asset list', async () => {
+    // The radio group is only rendered on a large screen
+    env.isLargeScreen = true;
+    onTestFinished(() => {
+      env.isLargeScreen = false;
+    });
+
+    await renderDialog();
+    await waitForGrid(2);
+
+    const viewSwitcher = page.getByRole('radiogroup', { name: 'Switch View' });
+
+    /**
+     * Get the element the view switcher controls.
+     * @returns {HTMLElement | null} Element.
+     */
+    const getControlled = () =>
+      document.getElementById(viewSwitcher.element().getAttribute('aria-controls') ?? '');
+
+    expect(getControlled()).toContainElement(document.querySelector('#select-assets-grid'));
+
+    // No matching files
+    await page.getByRole('searchbox', { name: 'Search for Images' }).fill('nothing');
+    await expect.element(page.getByText('No files found.')).toBeVisible();
+    expect(document.querySelector('#select-assets-grid')).toBeNull();
+    expect(getControlled()).toContainElement(page.getByText('No files found.').element());
+
+    // No files on the cloud storage service
+    await page.getByRole('option', { name: 'Test Cloud' }).click();
+    await expect.element(page.getByRole('alert')).toHaveTextContent('No files found.');
+    expect(document.querySelector('#select-assets-grid')).toBeNull();
+    expect(getControlled()).toContainElement(page.getByRole('alert').element());
+  });
+
   test('accepts a URL', async () => {
     const { onSelect } = await renderDialog({ kind: undefined });
     const dialog = page.getByRole('dialog', { name: 'Select File' });

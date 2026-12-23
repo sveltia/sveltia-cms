@@ -405,7 +405,11 @@
 {#snippet headerItems()}
   {#if isDefaultLibrary || canBrowseCloudLibrary || (isStockLibrary && libraryName !== 'picsum')}
     {#if selectAssetsView.current}
-      <ViewSwitcher {currentView} aria-controls="select-assets-grid" />
+      <!--
+        This refers to the content pane rather than the asset list, which isn’t always there, e.g.
+        while the assets are being loaded or when the folder only has subfolders
+      -->
+      <ViewSwitcher {currentView} aria-controls="{elementIdPrefix}-content-pane" />
     {/if}
     <!-- A search lists matching files rather than folders, so it’s not offered for a folder -->
     {#if !selectFolder}
