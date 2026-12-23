@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { clearStockCache } from '$lib/services/integrations/media-libraries/stock/utils';
+
 import pixabayService, { getLocale, list, parseResults, search } from './pixabay';
 
 const mockLocale = vi.hoisted(() => ({ current: 'en-US', set: vi.fn() }));
@@ -17,6 +19,7 @@ describe('integrations/media-libraries/stock/pixabay', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    clearStockCache();
 
     // Set the default locale
     mockLocale.current = 'en-US';

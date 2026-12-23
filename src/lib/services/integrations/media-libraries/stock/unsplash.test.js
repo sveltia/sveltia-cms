@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { clearStockCache } from '$lib/services/integrations/media-libraries/stock/utils';
+
 import unsplashService, { getLocale, list, parseResults, search, trackDownload } from './unsplash';
 
 const mockLocale = vi.hoisted(() => ({ current: 'en', set: vi.fn() }));
@@ -21,6 +23,7 @@ describe('integrations/media-libraries/stock/unsplash', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    clearStockCache();
 
     // Set the default locale
     mockLocale.current = 'en';

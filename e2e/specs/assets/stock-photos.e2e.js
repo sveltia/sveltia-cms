@@ -51,7 +51,72 @@ const PEXELS_PHOTOS = [
   image: createPNG({ color: /** @type {[number, number, number]} */ (color) }),
 }));
 
+/**
+ * Photos returned by the mocked Wikimedia Commons API.
+ */
+const COMMONS_PHOTOS = [
+  { pageid: 201, name: 'Barn', color: [120, 40, 40] },
+  { pageid: 202, name: 'Meadow', color: [40, 120, 40] },
+].map(({ pageid, name, color }, i) => ({
+  pageid,
+  title: `File:${name}.png`,
+  index: i + 1,
+  imageinfo: [
+    {
+      thumburl: `https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/${name}.png/1920px-${name}.png`,
+      descriptionurl: `https://commons.wikimedia.org/wiki/File:${name}.png`,
+      extmetadata: {
+        Artist: { value: '<a href="//commons.wikimedia.org/wiki/User:Cleo">Cleo Roy</a>' },
+        LicenseShortName: { value: 'CC BY 4.0' },
+        LicenseUrl: { value: 'https://creativecommons.org/licenses/by/4.0' },
+        ImageDescription: { value: `<b>${name}</b> in summer` },
+      },
+    },
+  ],
+  image: createPNG({ color: /** @type {[number, number, number]} */ (color) }),
+}));
+
 test.use({ config: CONFIG });
+
+/**
+ * Serve the Wikimedia Commons API and thumbnails from {@link COMMONS_PHOTOS}.
+ * @param {Page} page Page.
+ * @returns {Promise<URL[]>} API requests made, filled in as they’re made.
+ */
+const mockCommons = async (page) => {
+  /** @type {URL[]} */
+  const requests = [];
+
+  await page.route('https://commons.wikimedia.org/w/api.php**', (route) => {
+    const url = new URL(route.request().url());
+    const search = url.searchParams.get('gsrsearch') ?? '';
+
+    requests.push(url);
+
+    // The featured pictures are listed unless there are terms in front of the filters
+    const [term] = search.startsWith('incategory:') ? [''] : search.split(' ');
+
+    const pages = COMMONS_PHOTOS.filter(({ title }) =>
+      title.toLowerCase().includes(term.toLowerCase()),
+    ).map(({ image: _image, ...photo }) => photo);
+
+    return route.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: { batchcomplete: true, query: { pages } },
+    });
+  });
+  await page.route('https://thumb.wikimedia.org/**', (route) => {
+    const { pathname } = new URL(route.request().url());
+
+    return route.fulfill({
+      contentType: 'image/png',
+      headers: { 'access-control-allow-origin': '*' },
+      body: COMMONS_PHOTOS.find(({ title }) => pathname.includes(title.slice(5)))?.image,
+    });
+  });
+
+  return requests;
+};
 
 test.beforeEach(async ({ cms, page }) => {
   // Never reach the real services
@@ -70,6 +135,7 @@ test.beforeEach(async ({ cms, page }) => {
     route.fulfill({ contentType: 'image/png', body: createPNG({ color: [0, 0, 255] }) }),
   );
 
+  await mockCommons(page);
   await cms.open();
   await cms.signIn();
 });
@@ -218,6 +284,42 @@ test('searches Pexels with an API key, and uploads the photo with the entry', as
   expect(await cms.readRepoFile('static/images/pexels-ben-ito-102.jpg')).toEqual(
     PEXELS_PHOTOS[1].image,
   );
+});
+
+test('searches Wikimedia Commons without an API key, crediting the license', async ({
+  cms,
+  page,
+}) => {
+  const requests = await mockCommons(page);
+  const { editor, cover, dialog } = await openSelectImageDialog(page, 'Harvest');
+
+  await selectOption(dialog.getByRole('option', { name: 'Wikimedia Commons' }));
+
+  const list = dialog.getByRole('listbox', { name: 'Available Images' });
+
+  await expect(list.getByRole('option')).toHaveCount(2);
+  await dialog.getByRole('searchbox', { name: 'Search for Images' }).fill('meadow');
+  await expect(list.getByRole('option')).toHaveCount(1);
+  expect(requests.at(-1)?.searchParams.get('gsrsearch')).toMatch(/^meadow filetype:bitmap /);
+  await selectOption(list.getByRole('option', { name: 'Meadow in summer' }));
+  await dialog.getByRole('button', { name: 'Insert' }).click();
+
+  const creditDialog = page.getByRole('alertdialog', { name: 'Photo Credit' });
+
+  await expect(creditDialog.getByRole('textbox')).toHaveValue(
+    'Photo by Cleo Roy via <a href="https://commons.wikimedia.org/wiki/File:Meadow.png">' +
+      'Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by/4.0">CC BY 4.0</a>',
+  );
+  await creditDialog.getByRole('button', { name: 'Cancel' }).click();
+
+  // Commons discourages hotlinking: the thumbnail is uploaded to the media folder on saving
+  await expect(cover.getByRole('textbox', { name: 'Cover' })).toHaveText('/images/Meadow.png');
+  await editor.getByRole('button', { name: 'Save' }).click();
+
+  await expect
+    .poll(async () => (await cms.readRepo())['content/posts/harvest.md'])
+    .toBe('---\ntitle: Harvest\ncover: /images/Meadow.png\n---\n');
+  expect(await cms.readRepoFile('static/images/Meadow.png')).toEqual(COMMONS_PHOTOS[1].image);
 });
 
 test.describe('photo credit next to the image', () => {

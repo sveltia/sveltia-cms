@@ -13,6 +13,7 @@ vi.mock('./pexels', () => ({
 vi.mock('./picsum', () => ({ default: { name: 'Lorem Picsum' } }));
 vi.mock('./pixabay', () => ({ default: { name: 'Pixabay' } }));
 vi.mock('./unsplash', () => ({ default: { name: 'Unsplash' } }));
+vi.mock('./wikimedia-commons', () => ({ default: { name: 'Wikimedia Commons' } }));
 
 describe('integrations/media-libraries/stock', () => {
   beforeEach(() => {
@@ -36,7 +37,7 @@ describe('integrations/media-libraries/stock', () => {
       const result = getStockAssetMediaLibraryOptions();
 
       expect(result).toEqual({
-        providers: ['pexels', 'picsum', 'pixabay', 'unsplash'],
+        providers: ['pexels', 'picsum', 'pixabay', 'unsplash', 'wikimedia_commons'],
       });
     });
 
@@ -98,7 +99,7 @@ describe('integrations/media-libraries/stock', () => {
       const result = getStockAssetMediaLibraryOptions({ fieldConfig });
 
       expect(result).toEqual({
-        providers: ['pexels', 'picsum', 'pixabay', 'unsplash'],
+        providers: ['pexels', 'picsum', 'pixabay', 'unsplash', 'wikimedia_commons'],
       });
     });
 
@@ -113,7 +114,7 @@ describe('integrations/media-libraries/stock', () => {
       const result = getStockAssetMediaLibraryOptions();
 
       expect(result).toEqual({
-        providers: ['pexels', 'picsum', 'pixabay', 'unsplash'],
+        providers: ['pexels', 'picsum', 'pixabay', 'unsplash', 'wikimedia_commons'],
       });
     });
 

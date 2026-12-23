@@ -62,6 +62,7 @@ words:
   - DeepL
   - deepmerge
   - DeepSeek
+  - descriptionurl
   - dialogs
   - digitaloceanspaces
   - DIRC
@@ -73,14 +74,17 @@ words:
   - esrap
   - exif
   - exifr
+  - extmetadata
   - fanout
   - fastify
   - FedRAMP
   - fieldset
   - fieldsets
   - filechooser
+  - filew
   - Flavored
   - Forgejo
+  - formatversion
   - frontmatter
   - ftyp
   - gesturechange
@@ -93,6 +97,10 @@ words:
   - gitlink
   - goldmark
   - groupable
+  - gsrlimit
+  - gsrnamespace
+  - gsrsearch
+  - haslicense
   - heim
   - heis
   - heix
@@ -106,8 +114,14 @@ words:
   - iarna
   - iccs
   - iids
+  - iiextmetadatafilter
+  - iiextmetadatalanguage
   - IIFE
+  - iiprop
+  - iiurlwidth
+  - imageinfo
   - imagekit
+  - incategory
   - indexeddb
   - infobar
   - infobars
@@ -151,6 +165,7 @@ words:
   - openjpeg
   - OPFS
   - oxlint
+  - pageid
   - parseable
   - passwordless
   - pexels
@@ -211,6 +226,7 @@ words:
   - svgz
   - temml
   - templatized
+  - thumburl
   - trackpad
   - TSFILE
   - Typecheck

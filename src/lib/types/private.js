@@ -2342,6 +2342,9 @@
  * @property {string} [downloadTrackingURL] URL to request once the asset has been used, for a
  * stock asset service that counts the downloads, like Unsplash. See
  * {@link MediaLibraryService.trackDownload}.
+ * @property {AssetMetadataLicense} [license] License of this asset, for a stock asset service
+ * whose assets are not all under the same one, like Wikimedia Commons. It takes precedence over
+ * {@link MediaLibraryService.license}.
  */
 
 /**

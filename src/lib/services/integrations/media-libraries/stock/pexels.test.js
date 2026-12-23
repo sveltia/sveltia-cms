@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { clearStockCache } from '$lib/services/integrations/media-libraries/stock/utils';
+
 import pexelsService, { getLocale, list, parseResults, search } from './pexels';
 
 const mockLocale = vi.hoisted(() => ({ current: 'en-US', set: vi.fn() }));
@@ -19,6 +21,7 @@ global.fetch = vi.fn();
 describe('integrations/media-libraries/stock/pexels', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    clearStockCache();
 
     // Set the default locale
     mockLocale.current = 'en-US';

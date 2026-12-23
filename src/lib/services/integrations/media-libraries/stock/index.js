@@ -4,6 +4,7 @@ import pexels from './pexels';
 import picsum from './picsum';
 import pixabay from './pixabay';
 import unsplash from './unsplash';
+import wikimediaCommons from './wikimedia-commons';
 
 /**
  * @import { MediaLibraryService } from '$lib/types/private';
@@ -19,6 +20,7 @@ export const allStockAssetProviders = {
   picsum,
   pixabay,
   unsplash,
+  wikimedia_commons: wikimediaCommons,
 };
 
 /**

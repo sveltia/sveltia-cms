@@ -301,6 +301,45 @@ describe('ExternalAssetsPanel', () => {
     });
   });
 
+  test('prefers the license of a stock photo to that of the service', async () => {
+    const url = URL.createObjectURL(await createMockImageFile());
+    const license = { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' };
+
+    const assetsWithLicense = [
+      createMockExternalAsset({
+        fileName: 'a.png',
+        asset: { downloadURL: url, previewURL: url, license },
+      }),
+      createMockExternalAsset({
+        fileName: 'b.png',
+        asset: { downloadURL: `${url}#b`, previewURL: url },
+      }),
+    ];
+
+    const props = $state({
+      serviceProps: createMockCloudService({
+        serviceType: 'stock_assets',
+        hotlinking: false,
+        license: { name: 'Service License' },
+        list: vi.fn().mockResolvedValue(assetsWithLicense),
+      }),
+      selectedResources: /** @type {any[]} */ ([]),
+      multiple: true,
+    });
+
+    await render(ExternalAssetsPanel, props);
+    await waitForList(2);
+    await getOption('images/a.png').click();
+    await expect.poll(() => props.selectedResources.length).toBe(1);
+    await getOption('images/b.png').click();
+
+    await expect.poll(() => props.selectedResources.length).toBe(2);
+    expect(props.selectedResources.map((resource) => resource.license)).toEqual([
+      license,
+      { name: 'Service License' },
+    ]);
+  });
+
   test('reports a download failure', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
 

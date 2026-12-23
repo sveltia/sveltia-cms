@@ -228,7 +228,7 @@
     }
 
     const source = isStockAssets ? { service: serviceId, id, url: pageURL } : undefined;
-    const license = isStockAssets ? serviceProps.license : undefined;
+    const license = isStockAssets ? (asset.license ?? serviceProps.license) : undefined;
 
     try {
       const blob = await fetchExternalAssetBlob(asset);
