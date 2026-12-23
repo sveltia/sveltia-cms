@@ -1,6 +1,9 @@
+import { realpathSync } from 'fs';
 import { mkdtemp, readFile, rm, writeFile } from 'fs/promises';
+import { findPackageJSON } from 'module';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { pathToFileURL } from 'url';
 
 import { test as base, expect } from '@playwright/test';
 import { stringify } from 'yaml';
@@ -14,10 +17,10 @@ import { MockGitLab } from './gitlab.js';
  */
 
 /**
- * URL of the installed Sveltia UI entry point, in the package manager’s store, where the Shiki
+ * URL of the installed Sveltia UI’s `package.json`, in the package manager’s store, where the Shiki
  * packages it depends on sit next to it.
  */
-const SVELTIA_UI_URL = new URL(import.meta.resolve('@sveltia/ui'));
+const SVELTIA_UI_URL = pathToFileURL(realpathSync(findPackageJSON('@sveltia/ui', import.meta.url)));
 
 /**
  * Name of the directory in the origin private file system (OPFS) where the `test-repo` backend
@@ -457,7 +460,7 @@ export const serveSite = async (context, { config, siteOrigin, baseURL }) => {
   // demand, and the emoji autocomplete its data; serve the copies installed with Sveltia UI
   // instead, so a slow CDN can’t hold up a test, and a version not published yet can be tested
   await context.route(
-    /^https:\/\/unpkg\.com\/(?:@sveltia\/ui@[^/]+\/dist\/(?:shiki-engine|components\/emoji\/generated)\.js|@shikijs\/(?:langs|themes)@)/,
+    /^https:\/\/unpkg\.com\/(?:@sveltia\/ui@[^/]+\/dist\/(?:src\/)?(?:shiki-engine|components\/emoji\/generated)\.js|@shikijs\/(?:langs|themes)@)/,
     async (route) => {
       const { pathname } = new URL(route.request().url());
 
@@ -469,7 +472,7 @@ export const serveSite = async (context, { config, siteOrigin, baseURL }) => {
       await route.fulfill({
         contentType: 'text/javascript',
         headers: { 'Access-Control-Allow-Origin': '*' },
-        body: await readFile(new URL(`../${path}`, SVELTIA_UI_URL)),
+        body: await readFile(new URL(path, SVELTIA_UI_URL)),
       });
     },
   );

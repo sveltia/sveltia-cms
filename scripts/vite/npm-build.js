@@ -6,6 +6,7 @@
 
 import { existsSync } from 'fs';
 import { copyFile, readdir, readFile } from 'fs/promises';
+import { findPackageJSON } from 'module';
 import path from 'path';
 
 import { build, normalizePath } from 'vite';
@@ -66,7 +67,7 @@ const isNpmExternal = (id) =>
  */
 export const getNpmDependencies = async (appDependencies) => {
   const { dependencies: uiDependencies } = JSON.parse(
-    await readFile(path.resolve(resolveModuleDir('@sveltia/ui'), '../package.json'), 'utf-8'),
+    await readFile(findPackageJSON('@sveltia/ui', import.meta.url), 'utf-8'),
   );
 
   return Object.fromEntries([
