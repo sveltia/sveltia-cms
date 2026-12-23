@@ -559,8 +559,9 @@ export const saveEntry = async ({
   assignSaveTimeValues(draft, getNewPendingEntriesByCollection(draft, draft.collectionName).length);
   // The values are copied for the save right away, while the Compute fields are otherwise only
   // resolved again by the editor later, so resolve them now: one can refer to a value assigned
-  // above, e.g. `INV-{{fields.number}}` with an auto-increment `number`
-  updateComputedValues(draft);
+  // above, e.g. `INV-{{fields.number}}` with an auto-increment `number`. The date and author in an
+  // existing entry are also updated only now
+  updateComputedValues(draft, { saving: true });
 
   const slugs = getSlugs({ draft });
   // Saving over a deletion writes the entry anew, as its files and the assets stored with it are

@@ -4,11 +4,11 @@ import { getPathInfo } from '@sveltia/utils/file';
 import { customStringTransformationRegistry } from '$lib/services/api/registries';
 import { slugify } from '$lib/services/common/slug';
 import { UUID_TYPES } from '$lib/services/common/template/constants';
+import { handleUuidTag } from '$lib/services/common/template/general';
 import {
   handleDateTimeTag,
   handleFilePathTag,
   handleSlugTag,
-  handleUuidTag,
 } from '$lib/services/common/template/handlers';
 import { processNestedTemplates } from '$lib/services/common/template/nested';
 import {

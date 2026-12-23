@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { getEntryPathRegEx } from '$lib/services/contents/file/config';
 
-import { handleDateTimeTag, handleFilePathTag, handleSlugTag, handleUuidTag } from './handlers';
+import { handleDateTimeTag, handleFilePathTag, handleSlugTag } from './handlers';
 
 /**
  * Creates a typed slug handler context for tests.
@@ -57,39 +57,6 @@ describe('Template handler functions', () => {
       expect(handleDateTimeTag('slug', dateTimeParts)).toBeUndefined();
       expect(handleDateTimeTag('title', dateTimeParts)).toBeUndefined();
       expect(handleDateTimeTag('unknown', dateTimeParts)).toBeUndefined();
-    });
-  });
-
-  describe('handleUuidTag()', () => {
-    test('should return UUID for uuid tag', () => {
-      const result = handleUuidTag('uuid');
-
-      expect(result).toBeDefined();
-      expect(typeof result).toBe('string');
-      expect(result?.length).toBeGreaterThan(0);
-    });
-
-    test('should return short UUID for uuid_short tag', () => {
-      const result = handleUuidTag('uuid_short');
-
-      expect(result).toBeDefined();
-      expect(typeof result).toBe('string');
-      expect(result?.length).toBeGreaterThan(0);
-    });
-
-    test('should return shorter UUID for uuid_shorter tag', () => {
-      const result = handleUuidTag('uuid_shorter');
-
-      expect(result).toBeDefined();
-      expect(typeof result).toBe('string');
-      expect(result?.length).toBeGreaterThan(0);
-    });
-
-    test('should return undefined for non-UUID tags', () => {
-      expect(handleUuidTag('slug')).toBeUndefined();
-      expect(handleUuidTag('title')).toBeUndefined();
-      expect(handleUuidTag('unknown')).toBeUndefined();
-      expect(handleUuidTag('toString')).toBeUndefined();
     });
   });
 

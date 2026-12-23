@@ -319,7 +319,7 @@ describe('createPendingEntry', () => {
     expect(assignAutoIncrementValues).toHaveBeenCalledWith(draft, 1);
     expect(assignAutoNowValues).toHaveBeenCalledWith(draft);
     // A Compute field referring to a value assigned above is resolved before the entry is saved
-    expect(updateComputedValues).toHaveBeenCalledWith(draft);
+    expect(updateComputedValues).toHaveBeenCalledWith(draft, { saving: true });
     expect(vi.mocked(updateComputedValues).mock.invocationCallOrder[0]).toBeGreaterThan(
       vi.mocked(assignAutoNowValues).mock.invocationCallOrder[0],
     );

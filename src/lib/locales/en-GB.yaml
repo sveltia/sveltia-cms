@@ -3322,6 +3322,8 @@ config:
     date_field_type: 'The deprecated Date field type is not supported in Sveltia CMS. Use the DateTime field type with the `type: date` option instead.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: The `default` option of a Hidden field uses the `\{\{locale\}\}` placeholder, but i18n isn’t enabled for the collection, so the content has no locale to fill it with.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: The `value` option of a Compute field uses the `\{\{locale\}\}` placeholder, but i18n isn’t enabled for the collection, so the content has no locale to fill it with.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Invalid timezone: {$timeZone}. Must be a valid IANA timezone identifier like `America/New_York` or `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3529,6 +3531,12 @@ config:
     compute_field_self_reference: The Compute field’s `value` option refers to the field itself as `{$name}`, so its value changes every time it’s computed and never settles.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: The Compute field’s `value` option refers to `{$name}`, another Compute field that refers back to this field, directly or through other fields, so their values never settle.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: The `{$option}` option of a {$widget} field uses `{$tag}`, which isn’t supported, so it resolves to nothing.
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: The `{$option}` option of a {$widget} field uses `{$tag}`, which isn’t supported, so it resolves to nothing. Use `{$suggestion}` instead.
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: The `{$option}` option of a Hidden field uses `{$tag}`, which isn’t supported, so it resolves to nothing. Use a Compute field to refer to another field.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: The `localize_format` option is `true`, but i18n isn’t enabled for the collection, so the value is written in English. Set the option to a locale code like `de` instead.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`

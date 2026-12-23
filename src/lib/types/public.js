@@ -997,6 +997,11 @@
  * and the `avg`, `count`, `max`, `min` and `sum` aggregate functions, in which the last `*` of a
  * tag stands for every item of the list, like `sum({{fields.lines.*.amount}})`, and empty values
  * are left out. The field is always hidden in the editor, and its value can’t be edited.
+ * `{{locale}}`, `{{datetime}}` and the `{{author-email}}`, `{{author-login}}` and
+ * `{{author-name}}` tags work like those of a Hidden field, but a field with a date or author tag
+ * is updated each time the entry is saved rather than only when it’s created. In a new entry it’s
+ * computed live, while in an existing one it’s left as is until then. In a rich text editor
+ * component of an existing entry, it’s only computed when the component is inserted.
  * @property {'string' | 'int' | 'float' | 'int/string' | 'float/string'} [value_type] Type of the
  * value. `string` makes the `value` option a template and saves the result as a string. The other
  * types make it an arithmetic expression: `int` and `float` save the result as an integer or a
@@ -1137,7 +1142,8 @@
  * @property {any} [default] Default value. Accepts any data type that can be stored with the
  * configured file format. A string can contain the `{{locale}}`, `{{datetime}}`, `{{uuid}}`,
  * `{{uuid_short}}`, `{{uuid_shorter}}`, `{{author-email}}`, `{{author-login}}` and
- * `{{author-name}}` tags, which are filled when a new entry draft is created.
+ * `{{author-name}}` tags, which are filled once when a new entry draft is created and never
+ * updated afterwards. For a value updated at each save, use a Compute field.
  * @property {Record<LocaleCode, any>} [default_localized] Default values for specific locales,
  * keyed by locale code. A value given for a locale takes precedence over `default` in that locale.
  * See the [documentation](https://sveltiacms.app/docs/i18n/options#localized-field-options) for

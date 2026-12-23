@@ -116,7 +116,7 @@ export const createPendingEntry = async ({ draft, parentDraft, fieldConfig }) =>
   // which is when the changes were made
   assignSaveTimeValues(draft, offset);
   // A Compute field may refer to one of those values
-  updateComputedValues(draft);
+  updateComputedValues(draft, { saving: true });
 
   // An existing entry keeps its slug; the slug editor isn’t offered for it in the dialog
   const slugs = isNew

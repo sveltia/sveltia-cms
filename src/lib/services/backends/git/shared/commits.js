@@ -8,6 +8,7 @@ import {
 import { ENTRY_COMMIT_TYPES } from '$lib/services/backends/git/shared/commit-types';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { fromRepoPath, toRepoPath } from '$lib/services/backends/root-dir';
+import { getAuthorTagValues } from '$lib/services/common/template/general';
 import { cmsConfig } from '$lib/services/config';
 import { getCollectionLabel } from '$lib/services/contents/collection';
 import { user } from '$lib/services/user/account.svelte';
@@ -57,16 +58,11 @@ export const hasSkipCIMarker = (message) => SKIP_CI_REGEX.test(message);
  * @returns {GitBackend} Options, which are empty if there is no configuration.
  */
 const getBackendOptions = () => /** @type {GitBackend} */ (cmsConfig.current?.backend ?? {});
-
 /**
  * Get the values of the author placeholders in a commit message template.
  * @returns {Record<string, string>} Values keyed by placeholder name.
  */
-const getAuthorValues = () => {
-  const { email = '', login = '', name = '' } = /** @type {User} */ (user.account);
-
-  return { 'author-email': email, 'author-login': login, 'author-name': name };
-};
+const getAuthorValues = () => getAuthorTagValues(/** @type {User} */ (user.account));
 
 /**
  * Get the path of the asset the given asset metadata file describes.

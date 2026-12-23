@@ -3183,6 +3183,8 @@ config:
     date_field_type: 'Sveltia CMS では非推奨の Date フィールドタイプはサポートされていません。代わりに `type: date` オプション付きの DateTime フィールドタイプを使用してください。'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Hidden フィールドの `default` オプションで `\{\{locale\}\}` プレースホルダーが使用されていますが、コレクションで i18n が有効になっていないため、置き換えるロケールがありません。
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: Compute フィールドの `value` オプションで `\{\{locale\}\}` プレースホルダーが使用されていますが、コレクションで i18n が有効になっていないため、置き換えるロケールがありません。
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: '無効なタイムゾーン: {$timeZone}。有効な IANA タイムゾーン識別子を使用してください。例: `America/New_York` または `Asia/Tokyo`。'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3390,6 +3392,12 @@ config:
     compute_field_self_reference: Compute フィールドの `value` オプションで `{$name}` としてフィールド自身が参照されているため、計算のたびに値が変わり、確定しません。
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: Compute フィールドの `value` オプションで参照されている `{$name}` は、直接または他のフィールドを介してこのフィールドを参照し返す Compute フィールドであるため、値が確定しません。
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: '{$widget} フィールドの `{$option}` オプションで使用されている `{$tag}` はサポートされていないため、空の値になります。'
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: '{$widget} フィールドの `{$option}` オプションで使用されている `{$tag}` はサポートされていないため、空の値になります。代わりに `{$suggestion}` を使用してください。'
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: 'Hidden フィールドの `{$option}` オプションで使用されている `{$tag}` はサポートされていないため、空の値になります。他のフィールドを参照するには Compute フィールドを使用してください。'
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: '`localize_format` オプションが `true` に設定されていますが、コレクションで i18n が有効になっていないため、値は英語で書き込まれます。代わりに `de` のようなロケールコードを指定してください。'
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`

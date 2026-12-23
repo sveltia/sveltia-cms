@@ -1,8 +1,14 @@
 import { generateUUID } from '@sveltia/utils/crypto';
 import { escapeRegExp } from '@sveltia/utils/string';
 
-import { FIELD_TAG_PREFIX_REGEX, UUID_TYPES } from '$lib/services/common/template/constants';
+import {
+  FIELD_TAG_PREFIX_REGEX,
+  UUID_TYPES,
+  VOLATILE_TAGS,
+} from '$lib/services/common/template/constants';
+import { getGeneralTagValue } from '$lib/services/common/template/general';
 import { processNestedTemplates } from '$lib/services/common/template/nested';
+import { getAllTagNames } from '$lib/services/common/template/tag-names';
 import { replaceTemplateTags, splitTemplateTags } from '$lib/services/common/template/tags';
 import { stripFieldTagPrefix } from '$lib/services/common/template/utils';
 import { applyTransformations, parseTransformations } from '$lib/services/common/transformations';
@@ -18,6 +24,7 @@ import {
   yieldsNumber,
 } from '$lib/services/contents/fields/number/helpers';
 import { getListFormatter } from '$lib/services/contents/i18n';
+import { user } from '$lib/services/user/account.svelte';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { isNumeric, roundFloatError, toFixed } from '$lib/services/utils/number';
 
@@ -27,6 +34,7 @@ import { isNumeric, roundFloatError, toFixed } from '$lib/services/utils/number'
  * InternalLocaleCode,
  * ListItemIndex,
  * StringTransformation,
+ * User,
  * } from '$lib/types/private';
  * @import { ComputeField, Field, FieldKeyPath, LocaleCode } from '$lib/types/public';
  * @import { ListFormatter } from '$lib/services/contents/i18n';
@@ -39,6 +47,22 @@ import { isNumeric, roundFloatError, toFixed } from '$lib/services/utils/number'
  * @type {WeakMap<FlattenedEntryContent, Map<FieldKeyPath, string[]>>}
  */
 const generatedUuidMap = new WeakMap();
+/**
+ * Whether each value template seen so far uses a volatile tag, keyed by the template.
+ * @type {Map<string, boolean>}
+ */
+const volatileTemplateCache = new Map();
+
+/**
+ * Check whether the given value template uses a volatile tag, `{{datetime}}` or an author tag, also
+ * in a transformation argument, e.g. `default('{{author-name}}')`.
+ * @param {string} [valueTemplate] Value template.
+ * @returns {boolean} Result.
+ */
+export const hasVolatileTag = (valueTemplate = '') =>
+  getOrCreate(volatileTemplateCache, valueTemplate, () =>
+    getAllTagNames(valueTemplate).some((name) => VOLATILE_TAGS.includes(name)),
+  );
 
 /**
  * Get the index of the list item the field is in, which is the last numeric segment of the given
@@ -147,9 +171,10 @@ export const hasUuidTag = (valueTemplate = '') => parseUuidTags(valueTemplate).u
  * @param {FieldKeyPath} args.keyPath Key path of the field.
  * @param {FlattenedEntryContent} args.valueMap Flattened entry content the template is resolved
  * against.
+ * @param {FlattenedEntryContent} args.cacheKey Object the generated UUIDs are kept for.
  * @returns {string[]} UUIDs in the order of the tags. Empty if the template has no UUID tag.
  */
-const getUuids = ({ valueTemplate, keyPath, valueMap }) => {
+const getUuids = ({ valueTemplate, keyPath, valueMap, cacheKey }) => {
   const { uuidTags, regex } = parseUuidTags(valueTemplate);
 
   if (!uuidTags.length) {
@@ -165,7 +190,7 @@ const getUuids = ({ valueTemplate, keyPath, valueMap }) => {
     return extractedUuids;
   }
 
-  const cache = getOrCreate(generatedUuidMap, valueMap, () => new Map());
+  const cache = getOrCreate(generatedUuidMap, cacheKey, () => new Map());
   let generatedUuids = cache.get(keyPath);
 
   if (generatedUuids?.length !== uuidTags.length) {
@@ -340,6 +365,7 @@ export const expandWildcards = ({ fieldKeyPath, ownKeyPath, allItems, valueMap }
  * text editor component.
  * @property {string | undefined} componentName Name of the component the field belongs to.
  * @property {boolean} numeric Whether the template is an arithmetic expression.
+ * @property {Date} date Current time, for the `{{datetime}}` tag.
  * @property {ListFormatter} listFormatter Formatter for a list of values.
  * @property {FlattenedEntryContent} [componentValues] Values of the component instance, without
  * the key path prefix, once {@link getFieldTagSource} has needed them.
@@ -467,6 +493,11 @@ const resolveFieldTag = (context, fieldKeyPath, source, transformations) => {
  * component has no such field, to a field of the entry.
  * @param {FlattenedEntryContent} [args.entryValueMap] Flattened entry content, for a field of a
  * rich text editor component to refer to a field of the entry.
+ * @param {FlattenedEntryContent} [args.uuidCacheKey] Object the generated UUIDs are kept for, which
+ * has to be the same one each time the field is resolved. Give the draft’s own value map if
+ * `valueMap` is a snapshot of it, which is replaced whenever a value changes. Default: `valueMap`.
+ * @param {Date} [args.date] Current time, for the `{{datetime}}` tag. Fields computed together are
+ * given the same one.
  * @returns {string | number | null} Computed value. With a numeric `value_type`, see
  * {@link getNumericValue}.
  */
@@ -480,6 +511,8 @@ export const getComputedValue = ({
   isIndexFile = false,
   keyPathPrefix = '',
   entryValueMap = {},
+  uuidCacheKey = valueMap,
+  date = new Date(),
 }) => {
   const { value: valueTemplate = '' } = fieldConfig;
   const numeric = yieldsNumber(fieldConfig);
@@ -492,7 +525,10 @@ export const getComputedValue = ({
 
   // A UUID can’t be an operand of an arithmetic expression, and the configuration parser reports
   // one used there, so none is generated
-  const uuids = numeric ? [] : getUuids({ valueTemplate, keyPath, valueMap });
+  const uuids = numeric
+    ? []
+    : getUuids({ valueTemplate, keyPath, valueMap, cacheKey: uuidCacheKey });
+
   let uuidIndex = 0;
 
   /** @type {ComputeContext} */
@@ -507,6 +543,7 @@ export const getComputedValue = ({
     entryValueMap,
     componentName: keyPathPrefix ? valueMap[`${keyPathPrefix}__sc_component_name`] : undefined,
     numeric,
+    date,
     listFormatter: getListFormatter(locale),
   };
 
@@ -559,13 +596,22 @@ export const getComputedValue = ({
       return resolveFieldTag(context, fieldKeyPaths[0] ?? fieldKeyPath, source, transformations);
     }
 
-    if (!isUuidTag(tagName)) {
-      return allItems ? [] : '';
+    let value;
+
+    if (isUuidTag(tagName)) {
+      value = uuids[uuidIndex];
+      uuidIndex += 1;
+    } else {
+      value = getGeneralTagValue(tagName, {
+        locale,
+        account: /** @type {User} */ (user.account),
+        date: context.date,
+      });
+
+      if (value === undefined) {
+        return allItems ? [] : '';
+      }
     }
-
-    let value = uuids[uuidIndex];
-
-    uuidIndex += 1;
 
     if (transformations.length) {
       value = applyTransformations({ value, transformations, locale });

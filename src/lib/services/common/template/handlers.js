@@ -1,6 +1,4 @@
-import { generateUUID } from '@sveltia/utils/crypto';
-
-import { DATE_TIME_FIELDS, UUID_TYPES } from '$lib/services/common/template/constants';
+import { DATE_TIME_FIELDS } from '$lib/services/common/template/constants';
 import { getFileNameParts } from '$lib/services/common/template/utils';
 import {
   getSharedEntryFileName,
@@ -21,14 +19,6 @@ import { getEntrySummaryFromContent } from '$lib/services/contents/entry/summary
  */
 export const handleDateTimeTag = (tag, dateTimeParts) =>
   DATE_TIME_FIELDS.includes(tag) ? dateTimeParts[tag] : undefined;
-
-/**
- * Handles UUID-related template tags.
- * @param {string} tag The template tag.
- * @returns {string | undefined} The UUID value or undefined if not a UUID tag.
- */
-export const handleUuidTag = (tag) =>
-  Object.hasOwn(UUID_TYPES, tag) ? generateUUID(UUID_TYPES[tag].length) : undefined;
 
 /**
  * Handles slug-related template tags.

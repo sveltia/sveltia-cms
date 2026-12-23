@@ -1,5 +1,5 @@
 /* eslint-disable jsdoc/require-jsdoc */
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
   collectComponentComputeFields,
@@ -9,7 +9,9 @@ import {
 import { indexListItems } from '$lib/services/contents/entry/content-index';
 import { getFieldDisplayValue } from '$lib/services/contents/entry/values';
 import { getComponentDef } from '$lib/services/contents/fields/rich-text/components/definitions';
+import { user } from '$lib/services/user/account.svelte';
 
+vi.mock('$lib/services/user/account.svelte', () => ({ user: { account: undefined } }));
 vi.mock('$lib/services/contents/entry/fields', () => ({
   // Look up a rich text editor component’s field in its definition; the entry’s fields aren’t
   // needed, as no Number field is involved
@@ -534,5 +536,184 @@ describe('updateComputedValues(draft)', () => {
     updateComputedValues(draft);
 
     expect(vi.mocked(getFieldDisplayValue)).toHaveBeenCalled();
+  });
+});
+
+describe('updateComputedValues() with volatile tags', () => {
+  /** @type {any} */
+  let draft;
+
+  beforeEach(() => {
+    vi.mocked(getComponentDef).mockReturnValue(undefined);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2023-06-15T10:30:45Z'));
+    user.account = /** @type {any} */ ({ name: 'Alice' });
+
+    draft = {
+      collectionName: 'posts',
+      collection: { _i18n: { i18nEnabled: false, defaultLocale: 'en' } },
+      fields: [
+        { name: 'title' },
+        { name: 'by', widget: 'compute', value: '{{author-name}}' },
+        { name: 'updated', widget: 'compute', value: '{{datetime}}' },
+        { name: 'slug', widget: 'compute', value: 'post-{{fields.title}}' },
+      ],
+      currentLocales: { en: true },
+      currentValues: { en: { title: '', by: 'Bob', updated: 'old', slug: '' } },
+      extraValues: { en: {} },
+    };
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    user.account = undefined;
+  });
+
+  test('should compute them live in a new entry and then settle', () => {
+    draft.isNew = true;
+
+    expect(updateComputedValues(draft)).toBe(true);
+    expect(draft.currentValues.en).toMatchObject({
+      by: 'Alice',
+      updated: '2023-06-15T10:30:00.000Z',
+    });
+    expect(updateComputedValues(draft)).toBe(false);
+  });
+
+  test('should leave them alone in an existing entry until it’s saved', () => {
+    draft.isNew = false;
+    updateComputedValues(draft);
+
+    expect(draft.currentValues.en).toEqual({
+      title: '',
+      by: 'Bob',
+      updated: 'old',
+      slug: 'post-',
+    });
+
+    expect(updateComputedValues(draft, { saving: true })).toBe(true);
+    expect(draft.currentValues.en).toMatchObject({
+      by: 'Alice',
+      updated: '2023-06-15T10:30:00.000Z',
+    });
+  });
+
+  test('should give every field computed together the same time', () => {
+    draft.isNew = true;
+    draft.fields = [
+      { name: 'a', widget: 'compute', value: '{{datetime}}' },
+      { name: 'b', widget: 'compute', value: '{{datetime}}' },
+    ];
+    draft.currentValues.en = { a: '', b: '' };
+
+    updateComputedValues(draft);
+
+    expect(draft.currentValues.en.a).toBe(draft.currentValues.en.b);
+  });
+
+  test('should repeat the passes on save so a later field is read up to date', () => {
+    draft.fields = [
+      { name: 'a', widget: 'compute', value: '{{fields.b}}!' },
+      { name: 'b', widget: 'compute', value: '{{fields.c}}?' },
+      { name: 'c', widget: 'compute', value: '{{datetime}}' },
+    ];
+    draft.currentValues.en = { a: '', b: '', c: '' };
+
+    updateComputedValues(draft, { saving: true });
+
+    expect(draft.currentValues.en.a).toBe('2023-06-15T10:30:00.000Z?!');
+  });
+
+  test('should stop repeating the passes for fields referring to each other', () => {
+    draft.fields = [
+      { name: 'a', widget: 'compute', value: '{{fields.b}}a' },
+      { name: 'b', widget: 'compute', value: '{{fields.a}}b' },
+    ];
+    draft.currentValues.en = { a: '', b: '' };
+
+    expect(updateComputedValues(draft, { saving: true })).toBe(true);
+    // Ten passes, each adding two characters to both
+    expect(draft.currentValues.en.a).toHaveLength(19);
+  });
+
+  test('should resolve the locale live in every locale', () => {
+    draft.collection._i18n = { i18nEnabled: true, defaultLocale: 'en' };
+    draft.isNew = false;
+    draft.fields = [{ name: 'lang', widget: 'compute', value: '{{locale}}', i18n: 'translate' }];
+    draft.currentLocales = { en: true, fr: true };
+    draft.currentValues = { en: { lang: '' }, fr: { lang: '' } };
+
+    updateComputedValues(draft);
+
+    expect(draft.currentValues.en.lang).toBe('en');
+    expect(draft.currentValues.fr.lang).toBe('fr');
+  });
+
+  test('should only resolve them in a component inserted in an existing entry', () => {
+    vi.mocked(getComponentDef).mockReturnValue(
+      /** @type {any} */ ({
+        fields: [
+          { name: 'label' },
+          { name: 'at', widget: 'compute', value: '{{fields.label}} {{datetime}}' },
+        ],
+      }),
+    );
+    draft.isNew = false;
+    draft.fields = [];
+    draft.extraValues.en = {
+      // A component just inserted
+      'body:c1:__sc_component_name': 'card',
+      'body:c1:label': '',
+      'body:c1:at': '',
+      // Components the document already had, one without the field
+      'body:c2:__sc_component_name': 'card',
+      'body:c2:label': 'B',
+      'body:c2:at': 'old',
+      'body:c3:__sc_component_name': 'card',
+      'body:c3:label': 'C',
+    };
+
+    updateComputedValues(draft);
+    expect(draft.extraValues.en['body:c1:at']).toBe(' 2023-06-15T10:30:00.000Z');
+
+    // The field is still resolved as the new component is edited
+    draft.extraValues.en['body:c1:label'] = 'A';
+    updateComputedValues(draft);
+    expect(draft.extraValues.en['body:c1:at']).toBe('A 2023-06-15T10:30:00.000Z');
+
+    // A save comes too late to change the document text
+    vi.setSystemTime(new Date('2023-06-15T10:40:45Z'));
+    expect(updateComputedValues(draft, { saving: true })).toBe(false);
+    expect(draft.extraValues.en['body:c2:at']).toBe('old');
+    expect(draft.extraValues.en).not.toHaveProperty('body:c3:at');
+  });
+
+  test('should update them in a component of a new entry until it’s saved', () => {
+    vi.mocked(getComponentDef).mockReturnValue(
+      /** @type {any} */ ({ fields: [{ name: 'at', widget: 'compute', value: '{{datetime}}' }] }),
+    );
+    draft.isNew = true;
+    draft.fields = [];
+    draft.extraValues.en = { 'body:c1:__sc_component_name': 'card', 'body:c1:at': 'old' };
+
+    expect(updateComputedValues(draft, { saving: true })).toBe(false);
+    expect(updateComputedValues(draft)).toBe(true);
+    expect(draft.extraValues.en['body:c1:at']).toBe('2023-06-15T10:30:00.000Z');
+  });
+
+  test('should keep a UUID between other tags as the draft is resolved again', () => {
+    draft.fields = [
+      { name: 'title' },
+      { name: 'ref', widget: 'compute', value: '{{fields.title}}-{{uuid_short}}-{{locale}}' },
+    ];
+    draft.currentValues.en = { title: 'Hello', ref: '' };
+
+    expect(updateComputedValues(draft)).toBe(true);
+
+    const { ref } = draft.currentValues.en;
+
+    expect(updateComputedValues(draft)).toBe(false);
+    expect(updateComputedValues(draft, { saving: true })).toBe(false);
+    expect(draft.currentValues.en.ref).toBe(ref);
   });
 });

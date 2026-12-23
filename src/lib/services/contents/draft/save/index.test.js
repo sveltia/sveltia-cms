@@ -533,7 +533,7 @@ describe('draft/save/index', () => {
 
       // A Compute field referring to an auto-increment number or an `auto_now` date is saved with
       // the value just assigned rather than the one from before
-      expect(updateComputedValues).toHaveBeenCalledWith(mockDraft);
+      expect(updateComputedValues).toHaveBeenCalledWith(mockDraft, { saving: true });
       expect(order).toEqual(['autoIncrement', 'autoNow', 'compute', 'changes']);
     });
 
