@@ -6,9 +6,9 @@ settings:
 
 overrides:
   css-what@>=2.0.0 <8.1.0: ^8.1.0
+  domutils@>=1.0.0 <=4.0.2: ^4.1.0
   glob@>=9.0.0 <=14.0.1: ^14.0.2
   eslint-plugin-import: '-'
-  domutils@>=1.0.0 <=4.0.2: ^4.1.0
 
 patchedDependencies:
   '@vitest/browser-playwright@5.1.2': 24199f02c8cfa68465d74945cfd8905c0b53b698b884046fa7785437bdb84193
@@ -36,11 +36,11 @@ importers:
         specifier: ^3.1.0
         version: 3.1.0
       '@sveltia/i18n':
-        specifier: ^1.6.0
-        version: 1.6.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))
+        specifier: ^1.6.1
+        version: 1.6.1(svelte@5.63.0(@typescript-eslint/types@8.77.0))
       '@sveltia/ui':
-        specifier: ^0.110.0
-        version: 0.110.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)
+        specifier: ^0.111.0
+        version: 0.111.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)
       '@sveltia/utils':
         specifier: ^0.14.0
         version: 0.14.0
@@ -1258,13 +1258,13 @@ packages:
       svelte: ^5.46.4
       vite: ^8.0.0-beta.7 || ^8.0.0
 
-  '@sveltia/i18n@1.6.0':
-    resolution: {integrity: sha512-Fc6hX9dQrH/hvQjai05h5vsHgr3fU9rlaTWUMljzmRYD97Ppuhw0rQNkMojuyrucKpX9j4gKGAtrGwpwoe4qxw==}
+  '@sveltia/i18n@1.6.1':
+    resolution: {integrity: sha512-wHFB5QwnMbvSSYxTiv3QKj7VaEN7uqrl3asXo+42CkhOzEwaupGdDfd2ekj6FYuIjsXISaiqeKvYdzoEXSriGw==}
     peerDependencies:
       svelte: ^5.0.0
 
-  '@sveltia/ui@0.110.0':
-    resolution: {integrity: sha512-olSlxPrj3P9Re5rBYoN84Rq78oXrr9CRVZkRvy8WX2aI+y/oFNooI3srVy+rALAJKzb389xkAvNdxIrEbK1Vrg==}
+  '@sveltia/ui@0.111.0':
+    resolution: {integrity: sha512-qUMx6zZZJ8QZo6rvvPSuMMf2ONQBZhxTUN1zVheTyZMQ+0sObZ+Jau2EBzDfbqbtbYZIqrvAa70MWG57b496Ag==}
     peerDependencies:
       svelte: ^5.0.0
 
@@ -3081,8 +3081,8 @@ packages:
     resolution: {integrity: sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q==}
     hasBin: true
 
-  lru-cache@11.6.4:
-    resolution: {integrity: sha512-DGhmmNO2DWLt3F78HM4TyqPfT3sFdQMOwqKvDRqdLfBPBnPeyGrXi+haxlZqTEKiyHO0RPNnlJVs5DrqvTAg+w==}
+  lru-cache@11.6.6:
+    resolution: {integrity: sha512-Heyr7jU6mBSH7OHibrSrq9YqnGbWmIoYpJgGwhht+5bKBRHK1yPNf/OFk+1MnWTewID1IoALBqctcte5zvu/Kw==}
     engines: {node: 20 || >=22}
 
   lru-cache@5.1.1:
@@ -5002,12 +5002,12 @@ snapshots:
       vite: 8.4.5(@types/node@26.6.12)(yaml@2.9.1)
       vitefu: 1.1.4(vite@8.4.5(@types/node@26.6.12)(yaml@2.9.1))
 
-  '@sveltia/i18n@1.6.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))':
+  '@sveltia/i18n@1.6.1(svelte@5.63.0(@typescript-eslint/types@8.77.0))':
     dependencies:
       messageformat: 4.1.0
       svelte: 5.63.0(@typescript-eslint/types@8.77.0)
 
-  '@sveltia/ui@0.110.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)':
+  '@sveltia/ui@0.111.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)':
     dependencies:
       '@lexical/clipboard': 0.54.0(typescript@6.0.3)
       '@lexical/code-core': 0.54.0(typescript@6.0.3)
@@ -5024,7 +5024,7 @@ snapshots:
       '@lexical/utils': 0.54.0(typescript@6.0.3)
       '@shikijs/langs': 4.7.0
       '@shikijs/themes': 4.7.0
-      '@sveltia/i18n': 1.6.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))
+      '@sveltia/i18n': 1.6.1(svelte@5.63.0(@typescript-eslint/types@8.77.0))
       '@sveltia/utils': 0.14.0
       lexical: 0.54.0(typescript@6.0.3)
       svelte: 5.63.0(@typescript-eslint/types@8.77.0)
@@ -6539,7 +6539,7 @@ snapshots:
 
   hosted-git-info@9.0.3:
     dependencies:
-      lru-cache: 11.6.4
+      lru-cache: 11.6.6
 
   htm@3.1.1: {}
 
@@ -6820,7 +6820,7 @@ snapshots:
       decimal.js: 10.6.0
       html-encoding-sniffer: 7.0.0
       is-potential-custom-element-name: 1.0.1
-      lru-cache: 11.6.4
+      lru-cache: 11.6.6
       parse5: 8.1.1
       parse5-parser-stream: 8.1.1
       saxes: 6.0.0
@@ -6951,7 +6951,7 @@ snapshots:
     dependencies:
       js-tokens: 4.0.0
 
-  lru-cache@11.6.4: {}
+  lru-cache@11.6.6: {}
 
   lru-cache@5.1.1:
     dependencies:
