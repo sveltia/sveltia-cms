@@ -4,7 +4,7 @@ import {
   SUPPORTED_IMAGE_TYPES,
   VECTOR_IMAGE_EXTENSION_REGEX,
 } from '$lib/services/utils/media/image';
-import { getURLFileName } from '$lib/services/utils/url';
+import { getURLFileName, hasHttpScheme } from '$lib/services/utils/url';
 
 /**
  * An image to be inserted into the rich text editor.
@@ -136,7 +136,7 @@ export const getPastedImages = async (event) => {
     if (img) {
       alt = img.alt;
 
-      if (/^https?:/.test(img.src)) {
+      if (hasHttpScheme(img.src)) {
         fileName = getRemoteImageFileName(img.src, file.type) ?? fileName;
       }
     }

@@ -2,6 +2,7 @@ import { sanitize } from 'isomorphic-dompurify';
 import { Marked } from 'marked';
 
 import { getOrCreateBounded } from '$lib/services/utils/cache';
+import { isHttpProtocol } from '$lib/services/utils/url';
 
 /**
  * Elements the rendered Markdown can have: what GitHub-flavoured Markdown produces, short of raw
@@ -99,7 +100,7 @@ const renderBody = (markdown) => {
       return;
     }
 
-    if (protocol === 'http:' || protocol === 'https:') {
+    if (isHttpProtocol(protocol)) {
       const link = Object.assign(image.ownerDocument.createElement('a'), {
         href: src,
         target: '_blank',

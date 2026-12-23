@@ -6,7 +6,7 @@ import {
   sanitizeFileName,
 } from '$lib/services/utils/file';
 import mime from '$lib/services/utils/mime';
-import { decodeURIComponentSafely, getURLFileName } from '$lib/services/utils/url';
+import { decodeURIComponentSafely, getURLFileName, isHttpProtocol } from '$lib/services/utils/url';
 
 /**
  * @import { MediaLibraryAssetKind } from '$lib/types/private';
@@ -44,7 +44,7 @@ const GENERIC_TYPES = ['', 'application/octet-stream', 'binary/octet-stream'];
  */
 export const isRetrievableURL = (url) => {
   try {
-    return ['http:', 'https:'].includes(new URL(url.trim()).protocol);
+    return isHttpProtocol(new URL(url.trim()).protocol);
   } catch {
     return false;
   }

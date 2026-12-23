@@ -1,4 +1,4 @@
-import { isURL } from '@sveltia/utils/string';
+import { isHttpURL as isHttpURLString } from '@sveltia/utils/string';
 import { sanitize } from 'isomorphic-dompurify';
 import { parseInline } from 'marked';
 
@@ -10,14 +10,13 @@ import { parseInline } from 'marked';
 export const isNonEmptyString = (value) => typeof value === 'string' && !!value.trim();
 
 /**
- * Check if a value is an absolute URL starting with `https://` or `http://`, ignoring surrounding
- * whitespace. `isURL()` alone accepts any scheme, so `localhost:8080/api` would pass as a URL with
- * the `localhost:` scheme.
+ * Check if a value is a string holding an absolute HTTP or HTTPS URL, ignoring surrounding
+ * whitespace. Another scheme is refused, so `localhost:8080/api`, which parses as a URL with the
+ * `localhost:` scheme, isn’t taken for one.
  * @param {any} value Value to check.
  * @returns {boolean} Result.
  */
-export const isHttpURL = (value) =>
-  typeof value === 'string' && /^https?:\/\//i.test(value.trim()) && isURL(value.trim());
+export const isHttpURL = (value) => typeof value === 'string' && isHttpURLString(value.trim());
 
 /**
  * Escape a string for safe use as an HTML attribute value inside double quotes. Bare `&` characters

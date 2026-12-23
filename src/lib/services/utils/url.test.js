@@ -7,7 +7,9 @@ import {
   encodeRFC3986,
   encodeURLSafely,
   getURLFileName,
+  hasHttpScheme,
   hasOrigin,
+  isHttpProtocol,
   isHttpsURL,
   trimTrailingSlashes,
 } from './url';
@@ -121,6 +123,26 @@ describe('Test trimTrailingSlashes()', () => {
     expect(trimTrailingSlashes('https://example.com/media//')).toBe('https://example.com/media');
     expect(trimTrailingSlashes('/media/')).toBe('/media');
     expect(trimTrailingSlashes('https://example.com')).toBe('https://example.com');
+  });
+});
+
+describe('Test isHttpProtocol()', () => {
+  test('accepts the HTTP and HTTPS schemes only', () => {
+    expect(isHttpProtocol('http:')).toBe(true);
+    expect(isHttpProtocol('https:')).toBe(true);
+    expect(isHttpProtocol('data:')).toBe(false);
+    expect(isHttpProtocol('mailto:')).toBe(false);
+    expect(isHttpProtocol(undefined)).toBe(false);
+  });
+});
+
+describe('Test hasHttpScheme()', () => {
+  test('tells a remote URL from a path', () => {
+    expect(hasHttpScheme('https://example.com/a.jpg')).toBe(true);
+    expect(hasHttpScheme('http://example.com')).toBe(true);
+    expect(hasHttpScheme('/images/a.jpg')).toBe(false);
+    expect(hasHttpScheme('images/https:/a.jpg')).toBe(false);
+    expect(hasHttpScheme('ftp://example.com')).toBe(false);
   });
 });
 

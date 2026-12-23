@@ -10,6 +10,7 @@ import {
   parseURLFromPage,
 } from '$lib/services/api/validate';
 import { isNonEmptyString } from '$lib/services/utils/string';
+import { isHttpProtocol } from '$lib/services/utils/url';
 
 /**
  * @import { CustomPageDefinition } from '../../../types/public';
@@ -70,7 +71,7 @@ const registerCustomPage = (definition) => {
     const parsedURL = isNonEmptyString(url) ? parseURLFromPage(url) : null;
 
     assertDefinition(
-      !!parsedURL && ['http:', 'https:'].includes(parsedURL.protocol),
+      !!parsedURL && isHttpProtocol(parsedURL.protocol),
       'url',
       'a valid `http` or `https` URL or file path',
     );

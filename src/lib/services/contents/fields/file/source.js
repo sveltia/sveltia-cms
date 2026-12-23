@@ -3,6 +3,7 @@ import { isPDF } from '$lib/services/assets/kinds';
 import { getMediaFieldSource } from '$lib/services/assets/media-field';
 import { getMediaFieldPreview } from '$lib/services/contents/fields/file/preview';
 import { convertFileItemToAsset } from '$lib/services/contents/fields/file/process';
+import { hasHttpScheme } from '$lib/services/utils/url';
 
 /**
  * @import {
@@ -40,8 +41,7 @@ import { convertFileItemToAsset } from '$lib/services/contents/fields/file/proce
  * @param {MediaField} [fieldConfig] Field configuration.
  * @returns {boolean} Result.
  */
-const isImageURL = (value, fieldConfig) =>
-  fieldConfig?.widget === 'image' && /^https?:/.test(value);
+const isImageURL = (value, fieldConfig) => fieldConfig?.widget === 'image' && hasHttpScheme(value);
 
 /**
  * Get the file a File/Image field value refers to: the one held in the draft if it hasn’t been

@@ -118,6 +118,21 @@ export const getURLFileName = (url, { ignoreTrailingSlashes = false } = {}) => {
 };
 
 /**
+ * Check if the given URL scheme, as the `protocol` of a parsed URL, is HTTP or HTTPS.
+ * @param {string | undefined} protocol Scheme with the colon, e.g. `https:`.
+ * @returns {boolean} Result.
+ */
+export const isHttpProtocol = (protocol) => protocol === 'http:' || protocol === 'https:';
+
+/**
+ * Check if the given string starts with the HTTP or HTTPS scheme, which tells a remote URL from a
+ * path. It’s not a validity check: use `isHttpURL()` for a URL that has to be parsed.
+ * @param {string} value String, e.g. a field value or a folder option.
+ * @returns {boolean} Result.
+ */
+export const hasHttpScheme = (value) => /^https?:/.test(value);
+
+/**
  * Check if the given value is a string holding an absolute HTTPS URL.
  * @param {unknown} value Value, e.g. one taken from a message or an API response.
  * @returns {value is string} Result.

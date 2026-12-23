@@ -7,6 +7,7 @@ import { getTemplateTags } from '$lib/services/common/template/tags';
 import { addMessage, checkName } from '$lib/services/config/parser/utils/validator';
 import { FOLDER_OPTIONS } from '$lib/services/config/templates';
 import { CLOUD_MEDIA_LIBRARY_NAMES } from '$lib/services/integrations/media-libraries/cloud';
+import { hasHttpScheme } from '$lib/services/utils/url';
 
 /**
  * @import { CmsConfig, CustomField, FileField } from '$lib/types/public';
@@ -128,7 +129,7 @@ export const parseMediaConfig = (cmsConfig, collectors) => {
       errors.add(_('config.error.public_folder_relative_path'));
     }
 
-    if (/^https?:/.test(public_folder)) {
+    if (hasHttpScheme(public_folder)) {
       errors.add(_('config.error.public_folder_absolute_url'));
     }
   }
