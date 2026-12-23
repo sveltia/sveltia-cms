@@ -140,14 +140,17 @@
   </GridBody>
 {/snippet}
 
-<ListContainer aria-label={_('entry_list')}>
+<!--
+  The toolbar controls refer to this container by ID rather than the grid, which isn’t rendered when
+  there is nothing to list, e.g. because of a filter
+-->
+<ListContainer id="entry-list" aria-label={_('entry_list')}>
   {#if collection}
     {#if bulkEditing.current}
       <EntryBulkEditList {collection} />
     {:else if hasEntries || listedUnpublishedEntries.current.length || localDrafts.length}
       <ListingGrid
         {viewType}
-        id="entry-list"
         aria-label={_('entries')}
         scrollKey={orderKey}
         aria-rowcount={listedEntries.current.length +

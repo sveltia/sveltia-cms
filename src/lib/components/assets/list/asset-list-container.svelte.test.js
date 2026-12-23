@@ -51,6 +51,8 @@ describe('AssetListContainer', () => {
     const grid = page.getByRole('grid', { name: 'Assets' });
 
     await expect.element(grid).toHaveAttribute('aria-rowcount', '2');
+    expect(document.querySelectorAll('#asset-list')).toHaveLength(1);
+    expect(document.getElementById('asset-list')).toContainElement(grid.element());
     await expect.element(grid.getByRole('row', { name: 'b.png' })).toBeInTheDocument();
     expect(page.getByRole('rowgroup').elements()).toHaveLength(1);
   });
@@ -204,6 +206,10 @@ describe('AssetListContainer', () => {
 
     expect(page.getByRole('grid').elements()).toHaveLength(0);
     await expect.element(page.getByText('No files found.')).toBeInTheDocument();
+    // The toolbar refers to the list by this ID
+    expect(document.getElementById('asset-list')).toContainElement(
+      page.getByText('No files found.').element(),
+    );
     await expect.element(page.getByRole('button', { name: 'Upload' })).toBeInTheDocument();
   });
 

@@ -60,7 +60,12 @@
   const hasAssets = $derived(Object.values(groups).some((assets) => assets.length));
 </script>
 
+<!--
+  The toolbar controls refer to this container by ID rather than the grid, which isn’t rendered when
+  there is nothing to list, e.g. because of a filter
+-->
 <ListContainer
+  id="asset-list"
   aria-label={_('asset_list')}
   onclick={(/** @type {MouseEvent} */ event) => {
     if (
@@ -78,7 +83,7 @@
     }}
   >
     {#if hasAssets || hasSubfolders}
-      <ListingGrid id="asset-list" {viewType} aria-label={_('assets')} aria-rowcount={totalCount}>
+      <ListingGrid {viewType} aria-label={_('assets')} aria-rowcount={totalCount}>
         {#if hasSubfolders}
           <GridBody class="subfolders">
             {@render subfolders?.()}

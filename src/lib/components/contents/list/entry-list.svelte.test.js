@@ -839,12 +839,27 @@ describe('EntryList', () => {
     await expect.poll(() => window.location.hash).toBe('#/collections/posts/new');
   });
 
+  test('has the ID the toolbar refers to, once, with entries listed', async () => {
+    setEntries([createMockEntry({ slug: 'a', content: { _default: { title: 'A' } } })]);
+    selectCollection();
+
+    await render(EntryList, {});
+
+    const grid = page.getByRole('grid', { name: 'Entries' });
+
+    await expect.element(grid).toBeInTheDocument();
+    expect(document.querySelectorAll('#entry-list')).toHaveLength(1);
+    expect(document.getElementById('entry-list')).toContainElement(grid.element());
+  });
+
   test('reports when the filter matches nothing', async () => {
     setEntries([createMockEntry({ slug: 'a', content: { _default: { title: 'A' } } })]);
     selectCollection({ type: 'list', filters: [{ field: 'title', pattern: 'nothing' }] });
 
     await render(EntryList, {});
     await expect.element(page.getByText('No entries found.')).toBeVisible();
+    // The toolbar, which stays there to reset the filter, refers to the list by this ID
+    expect(document.getElementById('entry-list')).toHaveTextContent('No entries found.');
   });
 
   test('reports a missing collection', async () => {
