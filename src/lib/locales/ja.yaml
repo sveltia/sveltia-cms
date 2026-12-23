@@ -2170,6 +2170,8 @@ clear_all: すべてクリア
 unset: 未設定にする
 set_value: 値を設定
 not_set: 未設定
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: フィールドを追加
 confirm_reverting_changes: このエントリーに加えたすべての変更を取り消してもよろしいですか？
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: '{$locale}のコンテンツに加えたすべての変更を取り消してもよろしいですか？'
@@ -3215,6 +3217,12 @@ config:
     condition_list_path: '`condition` オプションでは `{$name}` のようにリスト項目内のフィールドを参照できません。同じ階層のフィールドかリスト全体を参照してください。'
     # {$path} is the fields referring to each other, e.g. `columns → display → columns`
     circular_condition: '条件が循環しています: {$path}。'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: '`on_demand` オプションを使用するには、グローバルの `output` オプションで `unset_optional_fields` を `true` に設定する必要があります。'
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: '`on_demand` オプションは必須フィールドには使用できません。`required` オプションを `false` に設定してください。'
+    # Don’t localize `on_demand`
+    on_demand_unsupported: '`on_demand` オプションは、未設定にできないこのフィールドではサポートされていません。'
     # Don’t localize `field`, `fields`, and `types`
     invalid_list_field: List フィールドは `field`、`fields`、`types` オプションを同時に持つことはできません。
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`

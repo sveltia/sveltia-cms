@@ -295,6 +295,7 @@ export const parseListFieldConfig = (args) => {
       config: subfield,
       context: { ...context, typedKeyPath: `${typedKeyPath}.*` },
       collectors,
+      isSingleSubField: true,
     });
   }
 

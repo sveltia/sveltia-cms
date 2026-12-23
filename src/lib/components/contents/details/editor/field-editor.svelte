@@ -32,6 +32,10 @@
     getFieldInputLabels,
     TRANSLATABLE_FIELD_TYPES,
   } from '$lib/services/contents/editor/field-flags';
+  import {
+    focusAddFieldButton,
+    focusFieldControl,
+  } from '$lib/services/contents/editor/field-focus';
   import { getFieldLocaleAccess } from '$lib/services/contents/editor/locale';
   import { createResetMenuState } from '$lib/services/contents/editor/reset-menu.svelte';
   import {
@@ -43,6 +47,7 @@
   import { hasCondition } from '$lib/services/contents/fields/condition-shape';
   import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
   import { isAutoIncrementField } from '$lib/services/contents/fields/number/auto-increment';
+  import { isFieldCollapsed } from '$lib/services/contents/fields/on-demand';
   import { getSeoPlaceholder } from '$lib/services/contents/fields/seo/fallback';
   import { isFieldUnset, isFieldUnsettable } from '$lib/services/contents/fields/unset';
   import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
@@ -61,6 +66,7 @@
    * InternalLocaleCode,
    * TypedFieldKeyPath,
    * } from '$lib/types/private';
+   * @import { FieldResetAction } from '$lib/services/contents/draft/update/reset';
    * @import { CustomField, Field, FieldKeyPath } from '$lib/types/public';
    */
 
@@ -79,6 +85,8 @@
    * the hint or the validation message, to be placed within a line of text, as an editor component
    * in the `inline` mode does. A Select or Relation field then always shows a dropdown list, as
    * radio buttons wouldn’t fit.
+   * @property {boolean} [hasAddFieldMenu] Whether the field list this field is in ends with the Add
+   * Field button, so a field with the `on_demand` option can be hidden while it has no value.
    */
 
   const entryDraft = getEntryDraftContext();
@@ -93,6 +101,7 @@
     componentName,
     valueStoreKey = parent.valueStoreKey ?? 'currentValues',
     inline = false,
+    hasAddFieldMenu = false,
   } = $props();
 
   const fieldId = $props.id();
@@ -263,6 +272,12 @@
   );
   // An Object field has a button of its own to add it
   const unset = $derived(unsettable && fieldType !== 'object' && isFieldUnset(valueMap, keyPath));
+  // A field with the `on_demand` option is hidden while unset, and added with the Add Field button
+  const collapsed = $derived(
+    hasAddFieldMenu &&
+      !inEditorComponent &&
+      isFieldCollapsed({ draft: entryDraft.current, fieldConfig, keyPath, locale, valueMap }),
+  );
   // A field can be restored to its default value or cleared, unless it can’t be edited or its keys
   // follow the default locale, as with a KeyValue field using the `duplicate_keys` i18n strategy
   const canReset = $derived(!inEditorComponent && !readonly && !areKeysDuplicated);
@@ -291,22 +306,32 @@
 
     resetField({ draft, fieldConfig, keyPath, locale, action: 'set' });
     await tick();
-
     // The wrapper stays while the field does, and the button just pressed was in it
-    const wrapper = /** @type {HTMLElement} */ (fieldWrapper);
+    focusFieldControl(fieldWrapper);
+  };
 
-    // A text box comes first, as a toolbar or a language selector can precede it
-    const controls = [
-      'textarea, input:not([type="file"]), [contenteditable="true"]',
-      'button, select, [tabindex="0"]',
-    ].flatMap((selector) => [...wrapper.querySelectorAll(selector)]);
+  /**
+   * Take an action chosen from the field’s menu. A field with the `on_demand` option can be hidden
+   * by it, which takes away the focused menu button, so move the focus to the Add Field button
+   * then.
+   * @param {'revert' | FieldResetAction} action Action.
+   */
+  const resetFieldValue = async (action) => {
+    const draft = /** @type {EntryDraft} */ (entryDraft.current);
+    // Look up the field list before the field may be gone
+    const container = fieldWrapper?.closest('.field')?.parentElement;
 
-    const target = /** @type {HTMLElement | undefined} */ (
-      controls.find((control) => control.checkVisibility())
-    );
+    if (action === 'revert') {
+      revertChanges({ draft, locale, keyPath });
+    } else {
+      resetField({ draft, fieldConfig, keyPath, locale, action });
+    }
 
-    /* v8 ignore next -- an editor loaded on demand may have no control yet */
-    target?.focus();
+    await tick();
+
+    if (collapsed && container) {
+      await focusAddFieldButton(container);
+    }
   };
 
   const invalid = $derived(validity?.valid === false);
@@ -363,7 +388,7 @@
       />
     </ErrorBoundary>
   </span>
-{:else if entryDraft.current && canEdit && !conditionHidden && fieldType !== 'hidden'}
+{:else if entryDraft.current && canEdit && !(conditionHidden || collapsed || fieldType === 'hidden')}
   <FieldEditorGroup
     aria-label={_('x_field', { values: { field: fieldLabel } })}
     data-field-type={fieldType}
@@ -415,21 +440,7 @@
                   revert: !isRevertDisabled,
                   ...(canReset ? resetMenu.availability : {}),
                 }}
-                onSelect={(action) => {
-                  const draft = /** @type {EntryDraft} */ (entryDraft.current);
-
-                  if (action === 'revert') {
-                    revertChanges({ draft, locale, keyPath });
-                  } else {
-                    resetField({
-                      draft,
-                      fieldConfig,
-                      keyPath,
-                      locale,
-                      action,
-                    });
-                  }
-                }}
+                onSelect={resetFieldValue}
               />
             </Menu>
           {/snippet}

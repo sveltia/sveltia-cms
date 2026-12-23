@@ -2,7 +2,7 @@
   import { _ } from '@sveltia/i18n';
   import { Tab, TabList, VisibilityObserver } from '@sveltia/ui';
 
-  import FieldEditor from '$lib/components/contents/details/editor/field-editor.svelte';
+  import FieldList from '$lib/components/contents/details/editor/field-list.svelte';
   import PathEditor from '$lib/components/contents/details/editor/path-editor.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import {
@@ -108,16 +108,14 @@
       {#if hasPathEditor && (!showTabs || name === fieldGroups[0].name)}
         <PathEditor {locale} />
       {/if}
-      {#each fields as fieldConfig (fieldConfig.name)}
-        <VisibilityObserver>
-          <FieldEditor
-            keyPath={fieldConfig.name}
-            typedKeyPath={fieldConfig.name}
-            {locale}
-            {fieldConfig}
-          />
-        </VisibilityObserver>
-      {/each}
+      <FieldList
+        {locale}
+        fields={fields.map((fieldConfig) => ({
+          fieldConfig,
+          keyPath: fieldConfig.name,
+          typedKeyPath: fieldConfig.name,
+        }))}
+      />
     </div>
   {/each}
 </VisibilityObserver>

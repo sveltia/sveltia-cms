@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { cmsConfig } from '$lib/services/config';
 import { revealFieldGroup } from '$lib/services/contents/editor/field-groups.svelte';
 import { getField } from '$lib/services/contents/entry/fields';
 
@@ -83,6 +84,7 @@ const flush = async () => {
 
 vi.mock('$lib/services/contents/entry/fields', () => ({
   getField: vi.fn(),
+  isFieldRequired: vi.fn(() => false),
 }));
 vi.mock('$lib/services/contents/editor/field-groups.svelte', () => ({
   revealFieldGroup: vi.fn(),
@@ -378,6 +380,24 @@ describe('revealEditorField', () => {
     expect(scroll).toHaveBeenCalledOnce();
     expect(scroll.mock.contexts[0]).toBe(field);
     expect(document.activeElement).toBe(field.querySelector('input, button'));
+  });
+
+  it('leaves a field out of sight because of the on_demand option alone', async () => {
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {});
+
+    cmsConfig.current = /** @type {any} */ ({ output: { unset_optional_fields: true } });
+    vi.mocked(getField).mockImplementation(({ keyPath }) =>
+      keyPath === 'meta'
+        ? /** @type {any} */ ({ name: 'meta', widget: 'object', required: false, on_demand: true })
+        : undefined,
+    );
+
+    await revealEditorField({ draft, locale: 'en', keyPath: 'meta.title' });
+    // A locale without values
+    await revealEditorField({ draft, locale: 'fr', keyPath: 'meta' });
+
+    expect(scroll).not.toHaveBeenCalled();
+    cmsConfig.current = undefined;
   });
 
   it('scrolls only if needed where supported, and prefers a focusable widget', async () => {

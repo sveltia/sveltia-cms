@@ -4,6 +4,7 @@ import { getValueMapSnapshot } from '$lib/services/contents/draft/value-map.svel
 import { revealFieldGroup } from '$lib/services/contents/editor/field-groups.svelte';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getKeysByPrefix, ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
+import { isFieldCollapsed } from '$lib/services/contents/fields/on-demand';
 
 /**
  * @import {
@@ -329,6 +330,29 @@ export const findEditorField = async ({ locale, keyPath, maxAttempts = 20, inter
 };
 
 /**
+ * Check whether a field, or a field holding it, is out of sight because of the `on_demand` option.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {InternalLocaleCode} args.locale Locale.
+ * @param {FieldKeyPath} args.keyPath Key path of the field.
+ * @returns {boolean} Result.
+ */
+const isInCollapsedField = ({ draft, locale, keyPath }) => {
+  const { collectionName, fileName, isIndexFile, currentValues } = draft;
+  const valueMap = currentValues[locale] ?? {};
+  const getFieldArgs = { collectionName, fileName, isIndexFile, valueMap };
+
+  return keyPath.split('.').some((_keyPart, index, parts) => {
+    const _keyPath = parts.slice(0, index + 1).join('.');
+    const fieldConfig = getField({ ...getFieldArgs, keyPath: _keyPath });
+
+    return (
+      !!fieldConfig && isFieldCollapsed({ draft, fieldConfig, keyPath: _keyPath, locale, valueMap })
+    );
+  });
+};
+
+/**
  * Reveal the field with the given key path in the edit pane for the given locale: select its field
  * group, expand its parent List and Object fields, move it into the viewport, and focus any control
  * within it, such as a text input or button.
@@ -357,6 +381,11 @@ export const revealEditorField = async ({ draft, locale, keyPath, isOutdated = (
     draft,
     stateMap: Object.fromEntries(expanderKeys.map((key) => [key, true])),
   });
+
+  // There’s no field to show, and looking for it would scroll the pane to the end of the list
+  if (isInCollapsedField({ draft, locale, keyPath })) {
+    return;
+  }
 
   const targetField = await findEditorField({ locale, keyPath });
 

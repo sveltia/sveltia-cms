@@ -6,7 +6,7 @@ import {
   getKeysByPrefix,
   hasKeyPath,
 } from '$lib/services/contents/entry/key-paths';
-import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
+import { isAutoFilledField } from '$lib/services/contents/fields/auto-filled';
 import { getImageProperty } from '$lib/services/contents/fields/image/properties';
 import { isFieldI18nDisabled, isFieldMirrored } from '$lib/services/contents/i18n/fields';
 
@@ -16,13 +16,29 @@ import { isFieldI18nDisabled, isFieldMirrored } from '$lib/services/contents/i18
  */
 
 /**
- * Field types whose value isn’t entered by the user, so they can’t be left unset.
- */
-const ALWAYS_SET_FIELD_TYPES = ['compute', 'hidden', 'uuid'];
-/**
  * A key path ending with a list index. An item of a List field can’t be left unset, only removed.
  */
 const LIST_ITEM_KEY_PATH_REGEX = /\.\d+$/;
+
+/**
+ * Check whether a field is left out of the entry whenever it’s empty, so leaving it unset would
+ * make no difference. That’s an empty property of an SEO field, except a boolean, whose `false` is
+ * saved. The SEO field as a whole is marked the same way, but it can be left unset to be hidden
+ * with the `on_demand` option.
+ * @param {Field} fieldConfig Field configuration.
+ * @returns {boolean} Result.
+ */
+const isAlwaysOmittedWhenEmpty = (fieldConfig) => {
+  const {
+    _omitEmpty: omitEmpty,
+    _seoFields: seoFields,
+    on_demand: onDemand,
+  } = /** @type {{ _omitEmpty?: boolean, _seoFields?: unknown, on_demand?: boolean }} */ (
+    fieldConfig
+  );
+
+  return !!omitEmpty && fieldConfig.widget !== 'boolean' && !(seoFields && onDemand);
+};
 
 /**
  * Check whether the `output.unset_optional_fields` option is enabled.
@@ -42,19 +58,12 @@ export const isUnsetOptionEnabled = () => !!cmsConfig.current?.output?.unset_opt
  */
 export const isFieldUnsettable = ({ fieldConfig, keyPath, locale }) =>
   isUnsetOptionEnabled() &&
-  !ALWAYS_SET_FIELD_TYPES.includes(fieldConfig.widget ?? 'string') &&
+  !isAutoFilledField(fieldConfig) &&
   // The source of an image with other properties is left empty rather than unset, as the
   // properties are only required along with an image. The image as a whole can be unset
   getImageProperty(fieldConfig) !== 'src' &&
   !LIST_ITEM_KEY_PATH_REGEX.test(keyPath) &&
-  // An empty property of an SEO field is never saved, so leaving it unset would make no difference,
-  // unlike with a boolean, whose `false` is saved
-  !(
-    /** @type {{ _omitEmpty?: boolean }} */ (fieldConfig)._omitEmpty &&
-    fieldConfig.widget !== 'boolean'
-  ) &&
-  !isAutoNowField(fieldConfig) &&
-  !(/** @type {{ auto_increment?: unknown }} */ (fieldConfig).auto_increment) &&
+  !isAlwaysOmittedWhenEmpty(fieldConfig) &&
   !isFieldRequired({ fieldConfig, locale });
 
 /**

@@ -1,6 +1,7 @@
 import { checkCommonFieldOptions } from '$lib/services/config/parser/fields/common';
 import { parseCustomFieldConfig } from '$lib/services/config/parser/fields/custom';
 import { checkImageProperties } from '$lib/services/config/parser/fields/image';
+import { checkOnDemandOption } from '$lib/services/config/parser/fields/on-demand';
 import { checkSeoProperties } from '$lib/services/config/parser/fields/seo';
 import { forEachNamedItem } from '$lib/services/config/parser/utils/named-items';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
@@ -49,6 +50,7 @@ export const parseFieldConfig = (args) => {
   checkCommonFieldOptions(newArgs);
   checkImageProperties(newArgs);
   checkSeoProperties(newArgs);
+  checkOnDemandOption(newArgs);
   parser?.(newArgs);
 
   if (fieldType === 'date') {

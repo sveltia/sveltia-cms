@@ -750,6 +750,13 @@
  * Default: `true`. This option also affects data output if the `omit_empty_optional_fields` global
  * output option is `true`. If i18n is enabled and the field doesn’t require input in all locales,
  * required locale codes can be passed as an array like `[en, fr]` instead of a boolean.
+ * @property {boolean} [on_demand] Whether to hide the field in the editor while it has no value,
+ * and let users add it with the Add Field button at the end of its field list. A field with a
+ * value, including a `default` one, is shown as usual, and the option doesn’t affect the data
+ * output. It needs the `required` option to be `false` (or an array of locale codes) and the
+ * `unset_optional_fields` global output option to be `true`. It can’t be used on a field that can’t
+ * be left unset, like a Compute, Hidden or UUID field. Default: `false`. See the
+ * [documentation](https://sveltiacms.app/docs/data-output/empty-values) for details.
  * @property {boolean} [readonly] Whether to make the field read-only. Default: `false`, or `true`
  * for the UUID field type. This is useful when a `default` value is provided and the field should
  * not be editable by users.

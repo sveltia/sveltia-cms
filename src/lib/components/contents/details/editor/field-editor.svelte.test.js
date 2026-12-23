@@ -1120,6 +1120,43 @@ describe('FieldEditor with the unset_optional_fields option', () => {
     expect(draft.currentValues.en).not.toHaveProperty('subtitle');
   });
 
+  test('hides an unset on_demand field only where it can be added', async () => {
+    const onDemand = /** @type {Field} */ ({ ...fieldConfig, on_demand: true });
+
+    // Without the Add Field button, the field is shown like any other
+    await renderEditor({ fieldConfig: onDemand });
+    await expect.element(page.getByText('Not set')).toBeVisible();
+
+    const draft = createMockDraft({
+      fields: [onDemand],
+      i18n: { i18nEnabled: false, defaultLocale: 'en', allLocales: ['en'] },
+      values: { en: {} },
+    });
+
+    const { container } = await renderWithDraft(FieldEditor, {
+      draft,
+      props: {
+        locale: 'en',
+        keyPath: 'subtitle',
+        typedKeyPath: 'subtitle',
+        fieldConfig: onDemand,
+        hasAddFieldMenu: true,
+      },
+    });
+
+    expect(container.querySelector('.field')).toBeNull();
+
+    draft.currentValues.en.subtitle = 'Hello';
+    await expect.poll(() => container.querySelector('input')?.value).toBe('Hello');
+
+    delete draft.currentValues.en.subtitle;
+    await expect.poll(() => container.querySelector('.field')).toBeNull();
+
+    // A field with an error is never out of sight
+    draft.validities.en.subtitle = /** @type {any} */ ({ valid: false });
+    await expect.poll(() => container.querySelector('.field')).not.toBeNull();
+  });
+
   test('doesn’t offer to give a read-only field a value', async () => {
     await renderEditor({ fieldConfig: { ...fieldConfig, readonly: true } });
 

@@ -2957,6 +2957,8 @@
  * @property {Field} config Field configuration.
  * @property {ConfigParserContext} context Field parser context.
  * @property {ConfigParserCollectors} collectors Collectors to collect messages and special fields.
+ * @property {boolean} [isSingleSubField] Whether the field is the single subfield of a List field,
+ * given with the `field` option.
  */
 
 /**

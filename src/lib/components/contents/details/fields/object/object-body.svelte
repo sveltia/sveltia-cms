@@ -5,9 +5,9 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Alert, VisibilityObserver } from '@sveltia/ui';
+  import { Alert } from '@sveltia/ui';
 
-  import FieldEditor from '$lib/components/contents/details/editor/field-editor.svelte';
+  import FieldList from '$lib/components/contents/details/editor/field-list.svelte';
   import ObjectSummary from '$lib/components/contents/details/fields/object/object-summary.svelte';
   import { getLocalizedOption } from '$lib/services/contents/i18n/options';
   import { sanitizeHelpText } from '$lib/services/utils/string';
@@ -78,11 +78,10 @@
   {#if hint}
     <p class="type-hint">{@html sanitizeHelpText(hint)}</p>
   {/if}
-  {#each subFields as subField (subField.name)}
-    <VisibilityObserver>
-      <FieldEditor {...getSubFieldProps(subField)} {locale} fieldConfig={subField} />
-    </VisibilityObserver>
-  {/each}
+  <FieldList
+    {locale}
+    fields={subFields.map((subField) => ({ ...getSubFieldProps(subField), fieldConfig: subField }))}
+  />
 {:else}
   <!-- The summary is only worked out while it’s shown, and only if it’s not drawn otherwise -->
   {const summary = $derived(summaryContent ? '' : getSummary())}

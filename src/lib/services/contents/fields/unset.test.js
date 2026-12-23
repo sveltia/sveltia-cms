@@ -878,3 +878,33 @@ describe('a custom field type with a default value', () => {
     expect(draft.currentValues._default).toEqual({ rating: 3 });
   });
 });
+
+describe('an SEO field with the on_demand option', () => {
+  beforeEach(() => {
+    cmsConfig.current = { output: { unset_optional_fields: true } };
+  });
+
+  test('can be left unset as a whole, unlike one without the option or its properties', () => {
+    const seo = {
+      name: 'seo',
+      widget: 'object',
+      required: false,
+      _omitEmpty: true,
+      _seoFields: ['title'],
+    };
+
+    const property = { name: 'title', required: false, _omitEmpty: true, on_demand: true };
+
+    /**
+     * Check whether a field can be left unset.
+     * @param {object} fieldConfig Field configuration.
+     * @returns {boolean} Result.
+     */
+    const check = (fieldConfig) =>
+      isFieldUnsettable({ fieldConfig, keyPath: fieldConfig.name, locale: 'en' });
+
+    expect(check({ ...seo, on_demand: true })).toBe(true);
+    expect(check(seo)).toBe(false);
+    expect(check(property)).toBe(false);
+  });
+});

@@ -2260,6 +2260,8 @@ clear_all: Clear All
 unset: Unset
 set_value: Set Value
 not_set: Not set
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: Add Field
 confirm_reverting_changes: Are you sure you want to revert all the changes made to this entry?
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: Are you sure you want to revert all the changes made to the {$locale} content?
@@ -3354,6 +3356,12 @@ config:
     condition_list_path: The `condition` option can’t refer to a field in list items, like `{$name}`. Refer to a sibling field or the whole list.
     # {$path} is the fields referring to each other, e.g. `columns → display → columns`
     circular_condition: 'Circular condition: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: The `on_demand` option requires the `unset_optional_fields` option in the global `output` options to be `true`.
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: The `on_demand` option can’t be used on a required field. Set the `required` option to `false`.
+    # Don’t localize `on_demand`
+    on_demand_unsupported: The `on_demand` option is not supported for this field, as it can’t be left unset.
     # Don’t localize `field`, `fields`, and `types`
     invalid_list_field: The List field cannot have the `field`, `fields` and `types` options together.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
