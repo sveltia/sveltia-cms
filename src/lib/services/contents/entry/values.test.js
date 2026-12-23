@@ -1533,6 +1533,26 @@ describe('Test getPropertyValue()', () => {
     expect(result).toBe('Jane Smith');
   });
 
+  test('should return the sorted locales when key is "_locales"', () => {
+    const entry = /** @type {any} */ ({ locales: { fr: { content: {} }, en: { content: {} } } });
+    const args = { entry, locale: 'en', collectionName: 'posts', key: '_locales' };
+
+    vi.mocked(getCollection).mockReturnValueOnce(
+      /** @type {any} */ ({ _i18n: { i18nEnabled: true } }),
+    );
+    expect(getPropertyValue(args)).toEqual(['en', 'fr']);
+
+    // Without i18n
+    vi.mocked(getCollection).mockReturnValueOnce(
+      /** @type {any} */ ({ _i18n: { i18nEnabled: false } }),
+    );
+    expect(getPropertyValue(args)).toBeUndefined();
+
+    // Unknown collection
+    vi.mocked(getCollection).mockReturnValueOnce(undefined);
+    expect(getPropertyValue(args)).toBeUndefined();
+  });
+
   test('should return commit date when key is "commit_date"', () => {
     // @ts-ignore - Testing with minimal mock
     const entry = {

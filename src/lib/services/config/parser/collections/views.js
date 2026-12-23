@@ -18,6 +18,7 @@ import {
 import {
   getConfiguredTableColumns,
   isTemplateColumnKey,
+  LOCALES_KEY,
   METADATA_KEYS,
   SUMMARY_COLUMN_KEY,
 } from '$lib/services/contents/collection/view/table-keys';
@@ -245,11 +246,15 @@ export const checkViewOptions = (context, collectors) => {
     });
   }
 
+  // Only view groups and filters support the `_locales` key, which has no value without i18n. The
+  // canonical slug key is only defined when i18n is enabled for the collection
+  const namedViewSpecialKeys = canonicalSlugKey ? [...specialKeys, LOCALES_KEY] : specialKeys;
+
   checkNamedViewOptions({
     config: viewGroups,
     options: parseViewOptions(viewGroups, 'groups').options,
     fields,
-    specialKeys,
+    specialKeys: namedViewSpecialKeys,
     optionType: 'view_group',
     context,
     collectors,
@@ -259,7 +264,7 @@ export const checkViewOptions = (context, collectors) => {
     config: viewFilters,
     options: parseViewOptions(viewFilters, 'filters').options,
     fields,
-    specialKeys,
+    specialKeys: namedViewSpecialKeys,
     optionType: 'view_filter',
     context,
     collectors,

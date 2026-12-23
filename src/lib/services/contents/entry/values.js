@@ -1,6 +1,7 @@
 import { applyTransformations } from '$lib/services/common/transformations';
 import { getCollection } from '$lib/services/contents/collection';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
+import { LOCALES_KEY } from '$lib/services/contents/collection/view/table-keys';
 import { getField, isFieldMultiple } from '$lib/services/contents/entry/fields';
 import {
   getKeysByPrefix,
@@ -310,7 +311,7 @@ export const getVisibleFieldDisplayValue = ({
  * @param {InternalLocaleCode} args.locale Locale code.
  * @param {string} args.collectionName Name of a collection that the entry belongs to.
  * @param {FieldKeyPath | string} args.key Field key path or one of other entry metadata property
- * keys: `slug`, `commit_author` and `commit_date`.
+ * keys: `slug`, `commit_author`, `commit_date` and `_locales`.
  * @param {boolean} [args.resolveRef] Whether to resolve the referenced value if the target field is
  * a relation field.
  * @returns {any} Value. An array of the item values for a multi-value field — a List field, or a
@@ -331,6 +332,16 @@ export const getPropertyValue = ({ entry, locale, collectionName, key, resolveRe
 
   if (key === 'commit_date') {
     return commitDate;
+  }
+
+  // The locales the entry exists in, sorted so that a view group for a combination of locales is
+  // named the same for every entry. There are none without i18n, where the only key is the internal
+  // `_default` locale code
+  // @see https://github.com/sveltia/sveltia-cms/issues/546
+  if (key === LOCALES_KEY) {
+    return getCollection(collectionName)?._i18n.i18nEnabled
+      ? Object.keys(locales).sort()
+      : undefined;
   }
 
   const { content } = locales[locale] ?? {};

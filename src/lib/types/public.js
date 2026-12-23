@@ -2352,7 +2352,10 @@
  * @property {string} [name] Unique identifier for the filter. Required when filters are defined
  * with the `filters` option, so that the `default` option can refer to it.
  * @property {string} label Label of the filter to be displayed in the entry list UI.
- * @property {FieldKeyPath} field Field name.
+ * @property {FieldKeyPath} field Field name. In an entry collection with i18n enabled, this can
+ * also be `_locales`, which stands for the list of locale codes an entry exists in. An entry
+ * satisfies `eq`, `in` or `pattern` when any of its locales does, and `ne` or `not_in` when
+ * none does.
  * @property {string | RegExp | boolean} [pattern] Regular expression matching pattern or exact
  * value. Required unless one of the comparison options is defined.
  * @see https://decapcms.org/docs/configuration-options/#view_filters
@@ -2381,7 +2384,10 @@
  * @property {string} label Label of the group to be displayed in the entry list UI. With a
  * comparison option, the entries satisfying the condition are grouped under this label, and the
  * other entries under “Other”.
- * @property {FieldKeyPath} field Field name.
+ * @property {FieldKeyPath} field Field name. In an entry collection with i18n enabled, this can
+ * also be `_locales`, which stands for the list of locale codes an entry exists in. An entry
+ * satisfies `eq` or `in` when any of its locales does, and `ne` or `not_in` when none does.
+ * Without a `pattern` or a comparison option, entries are grouped by their combination of locales.
  * @property {string | RegExp | boolean} [pattern] Regular expression matching pattern or exact
  * value. Entries are grouped by the matched part of the field value. Without a `pattern` or a
  * comparison option, entries are grouped by the field value itself.

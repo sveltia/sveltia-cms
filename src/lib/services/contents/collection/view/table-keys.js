@@ -20,6 +20,13 @@ export const SUMMARY_COLUMN_KEY = '_summary';
 export const METADATA_KEYS = ['slug', 'commit_author', 'commit_date'];
 
 /**
+ * Key that can be used as the `field` of an entry collection’s `view_filters` and `view_groups`
+ * options, standing for the list of locales an entry exists in. It isn’t one of the
+ * {@link METADATA_KEYS}, as the other options sharing them don’t support it.
+ */
+export const LOCALES_KEY = '_locales';
+
+/**
  * Template tags for entry metadata that a template column can use, the same as in the `summary`
  * option, besides the special keys, which have localized labels of their own.
  */

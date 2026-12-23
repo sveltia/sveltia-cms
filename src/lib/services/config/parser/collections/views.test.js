@@ -571,4 +571,58 @@ describe('Test checkViewOptions()', () => {
 
     expect(mockAddMessage).not.toHaveBeenCalled();
   });
+
+  it('should accept the `_locales` key in view groups and filters when i18n is enabled', () => {
+    check(
+      {
+        fields,
+        i18n: true,
+        view_groups: [{ label: 'Languages', field: '_locales' }],
+        view_filters: [{ label: 'English', field: '_locales', eq: 'en' }],
+      },
+      { i18n: { locales: ['en', 'fr'] } },
+    );
+
+    expect(mockAddMessage).not.toHaveBeenCalled();
+  });
+
+  it('should report the `_locales` key when i18n is not enabled for the collection', () => {
+    check(
+      {
+        fields,
+        view_groups: [{ label: 'Languages', field: '_locales' }],
+        view_filters: [{ label: 'English', field: '_locales', eq: 'en' }],
+      },
+      { i18n: { locales: ['en', 'fr'] } },
+    );
+
+    expect(mockAddMessage).toHaveBeenCalledTimes(2);
+
+    ['view_group', 'view_filter'].forEach((type) => {
+      expect(mockAddMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          strKey: `invalid_${type}_field`,
+          values: { name: '_locales' },
+        }),
+      );
+    });
+  });
+
+  it('should reject the `_locales` key in sortable fields and table columns', () => {
+    check(
+      { fields, i18n: true, sortable_fields: ['_locales'], table_columns: ['_locales'] },
+      { i18n: { locales: ['en', 'fr'] } },
+    );
+
+    expect(mockAddMessage).toHaveBeenCalledTimes(2);
+    expect(mockAddMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ strKey: 'invalid_sortable_field', values: { name: '_locales' } }),
+    );
+    expect(mockAddMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        strKey: 'invalid_table_column_field',
+        values: { option: 'table_columns', name: '_locales' },
+      }),
+    );
+  });
 });
