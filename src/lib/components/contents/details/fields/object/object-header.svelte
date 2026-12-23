@@ -80,10 +80,13 @@
 
 <style>
   .header {
+    --column-gap: 8px;
+    /* The columns are 40/20/40 of the width left by the two gaps */
+    --side-column-width: calc((100% - var(--column-gap) * 2) * 0.4);
     display: flex;
     align-items: center;
-    gap: 8px;
-    height: 28px;
+    gap: var(--column-gap);
+    min-height: 28px;
     background-color: var(--sui-color-border-secondary);
 
     & > div {
@@ -92,18 +95,33 @@
     }
 
     .start {
+      /* For a long label, the end column shrinks to its content first, then the label wraps */
+      flex: 0 1 auto;
       justify-content: flex-start;
-      width: 40%;
+      min-width: var(--side-column-width);
+
+      /* Let Sveltia UI’s button shrink and grow taller to wrap the label */
+      :global(button:not(.iconic)) {
+        flex: 0 1 auto;
+        min-width: 0;
+        height: auto;
+        min-height: var(--sui-button-sm-height);
+      }
+
+      :global(.icon) {
+        flex: none;
+      }
     }
 
     .center {
+      flex: 1 0 auto;
       justify-content: center;
-      width: 20%;
     }
 
     .end {
+      flex: 0 999 var(--side-column-width);
       justify-content: flex-end;
-      width: 40%;
+      min-width: max-content;
     }
 
     /* Make the expander button full-width when there is no other content */
@@ -112,11 +130,9 @@
         width: 100%;
 
         :global(button) {
+          flex: auto;
           justify-content: flex-start;
           padding: var(--sui-button-sm-padding);
-          width: -moz-available;
-          width: -webkit-fill-available;
-          width: stretch;
           aspect-ratio: auto;
         }
       }
@@ -130,11 +146,13 @@
     .label {
       display: flex;
       align-items: center;
+      min-width: 0;
       gap: 8px;
       padding: var(--sui-button-sm-padding);
     }
 
     .position {
+      flex: none;
       min-width: 1.5em;
       font-size: var(--sui-font-size-sm);
       font-weight: var(--sui-font-weight-bold);
@@ -144,6 +162,8 @@
     }
 
     .type {
+      min-width: 0;
+      overflow-wrap: anywhere;
       font-size: var(--sui-font-size-sm);
       font-weight: var(--sui-font-weight-bold);
       color: var(--sui-color-text-secondary);
