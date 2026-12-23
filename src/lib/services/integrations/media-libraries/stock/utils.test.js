@@ -6,7 +6,6 @@ import {
   clearStockCache,
   createStockFetchers,
   fetchJSON,
-  fetchPagedResults,
   getSupportedLocale,
 } from '$lib/services/integrations/media-libraries/stock/utils';
 
@@ -38,23 +37,23 @@ describe('getSupportedLocale()', () => {
   });
 
   test('prefers a locale of the same language written in the same script', () => {
-    const unsplash = ['en', 'zh-Hans', 'zh-Hant', 'sr-Cyrl', 'sr-Latn'];
+    const scriptLocales = ['en', 'zh-Hans', 'zh-Hant', 'sr-Cyrl', 'sr-Latn'];
     const pexels = ['en-US', 'zh-CN', 'zh-TW'];
 
     ['zh-TW', 'zh-HK', 'zh-MO', 'zh-Hant', 'zh-Hant-HK'].forEach((locale) => {
       mockLocale.current = locale;
-      expect(getSupportedLocale(unsplash, 'en')).toBe('zh-Hant');
+      expect(getSupportedLocale(scriptLocales, 'en')).toBe('zh-Hant');
       expect(getSupportedLocale(pexels, 'en-US')).toBe('zh-TW');
     });
 
     ['zh', 'zh-CN', 'zh-SG', 'zh-Hans', 'zh-Hans-SG'].forEach((locale) => {
       mockLocale.current = locale;
-      expect(getSupportedLocale(unsplash, 'en')).toBe('zh-Hans');
+      expect(getSupportedLocale(scriptLocales, 'en')).toBe('zh-Hans');
       expect(getSupportedLocale(pexels, 'en-US')).toBe('zh-CN');
     });
 
     mockLocale.current = 'sr-Latn-RS';
-    expect(getSupportedLocale(unsplash, 'en')).toBe('sr-Latn');
+    expect(getSupportedLocale(scriptLocales, 'en')).toBe('sr-Latn');
   });
 
   test('falls back to the same language written in another script', () => {
@@ -119,62 +118,7 @@ describe('fetchJSON()', () => {
   });
 });
 
-describe('fetchPagedResults()', () => {
-  /**
-   * Extract the results from a page.
-   * @param {{ items: number[], more: boolean }} response Response.
-   * @returns {{ results: number[], hasMore: boolean }} Results and whether another page follows.
-   */
-  const parsePage = ({ items, more }) => ({ results: items, hasMore: more });
-
-  test('fetches pages until the API reports no more', async () => {
-    const fetchPage = vi.fn(async (page) => ({ items: [page], more: page < 2 }));
-    const results = await fetchPagedResults({ maxPages: 5, fetchPage, parsePage });
-
-    expect(results).toEqual([1, 2]);
-    expect(fetchPage).toHaveBeenCalledTimes(2);
-    expect(sleep).toHaveBeenCalledTimes(1);
-    expect(sleep).toHaveBeenCalledWith(50);
-  });
-
-  test('stops at the page limit', async () => {
-    const fetchPage = vi.fn(async (page) => ({ items: [page], more: true }));
-    const results = await fetchPagedResults({ maxPages: 3, fetchPage, parsePage });
-
-    expect(results).toEqual([1, 2, 3]);
-    expect(fetchPage).toHaveBeenCalledTimes(3);
-    expect(sleep).toHaveBeenCalledTimes(2);
-  });
-
-  test('passes the page number to the parser', async () => {
-    const fetchPage = vi.fn(async () => ({ total: 2 }));
-    /**
-     * Extract the results from a page, using the page number.
-     * @param {{ total: number }} response Response.
-     * @param {number} page Page number.
-     * @returns {{ results: number[], hasMore: boolean }} Results and whether another page follows.
-     */
-    const parseNumberedPage = ({ total }, page) => ({ results: [page], hasMore: page < total });
-
-    const results = await fetchPagedResults({
-      maxPages: 5,
-      fetchPage,
-      parsePage: parseNumberedPage,
-    });
-
-    expect(results).toEqual([1, 2]);
-  });
-
-  test('propagates a failed page', async () => {
-    const fetchPage = vi.fn(async () => {
-      throw new Error('boom');
-    });
-
-    await expect(fetchPagedResults({ maxPages: 2, fetchPage, parsePage })).rejects.toThrow('boom');
-  });
-});
-
-describe('createStockFetchers() cache', () => {
+describe('createStockFetchers()', () => {
   const HOUR = 60 * 60 * 1000;
   const options = { apiKey: 'key-1' };
   /**
@@ -224,19 +168,17 @@ describe('createStockFetchers() cache', () => {
       searchURL: 'https://example.com/api',
       getListParams,
       getSearchParams,
-      searchKey: 'hits',
-      listKey: 'hits',
+      resultsKey: 'hits',
       parseResults,
       ...overrides,
     });
 
   /**
-   * Check whether another page follows, which is true of the first page only.
-   * @param {any} _response Response.
-   * @param {number} page Page number.
+   * Check whether another page follows.
+   * @param {{ more?: boolean }} response Response.
    * @returns {boolean} Result.
    */
-  const secondPageIsLast = (_response, page) => page < 2;
+  const hasMore = ({ more }) => !!more;
   /**
    * Report that another page always follows.
    * @returns {boolean} Result.
@@ -402,19 +344,35 @@ describe('createStockFetchers() cache', () => {
     expect(await list(options)).toEqual([{ license: { name: 'a' } }]);
   });
 
-  test('parses the whole search response without `searchKey`', async () => {
+  test('parses the whole response without `resultsKey`', async () => {
     const parseWhole = vi.fn(() => []);
-    const { search } = createFetchers({ searchKey: undefined, parseResults: parseWhole });
+    const { list, search } = createFetchers({ resultsKey: undefined, parseResults: parseWhole });
 
+    await list(options);
     await search('dog', options);
-    expect(parseWhole).toHaveBeenCalledWith({ hits: ['a'] });
+    expect(parseWhole.mock.calls).toEqual([[{ hits: ['a'] }], [{ hits: ['a'] }]]);
+  });
+
+  test('stops at the page limit, waiting between the pages', async () => {
+    const { search } = createFetchers({ maxPages: 3, hasMore: alwaysHasMore });
+
+    expect(await search('dog', options)).toHaveLength(3);
+    expect(
+      vi.mocked(fetch).mock.calls.map(([url]) => new URL(url).searchParams.get('page')),
+    ).toEqual(['1', '2', '3']);
+    expect(sleep).toHaveBeenCalledTimes(2);
+    expect(sleep).toHaveBeenCalledWith(50);
   });
 
   test('caches all the pages of a search as a whole', async () => {
-    const { search } = createFetchers({ maxPages: 3, hasMore: secondPageIsLast });
+    const { search } = createFetchers({ maxPages: 3, hasMore });
 
-    expect(await search('dog', options)).toEqual([{ id: 'a' }, { id: 'a' }]);
-    expect(await search('dog', options)).toEqual([{ id: 'a' }, { id: 'a' }]);
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(ok({ hits: ['a'], more: true }))
+      .mockResolvedValueOnce(ok({ hits: ['b'] }));
+
+    expect(await search('dog', options)).toEqual([{ id: 'a' }, { id: 'b' }]);
+    expect(await search('dog', options)).toEqual([{ id: 'a' }, { id: 'b' }]);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 

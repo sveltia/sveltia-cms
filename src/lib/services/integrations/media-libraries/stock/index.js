@@ -3,7 +3,7 @@ import { getMediaLibraryOptions } from '$lib/services/integrations/media-librari
 import pexels from './pexels';
 import picsum from './picsum';
 import pixabay from './pixabay';
-import unsplash from './unsplash';
+import { RETIRED_STOCK_SERVICES } from './retired';
 import wikimediaCommons from './wikimedia-commons';
 
 /**
@@ -19,18 +19,19 @@ export const allStockAssetProviders = {
   pexels,
   picsum,
   pixabay,
-  unsplash,
   wikimedia_commons: wikimediaCommons,
 };
 
 /**
- * Get the label of the stock asset service with the given ID, e.g. `Unsplash` for `unsplash`.
+ * Get the label of the stock asset service with the given ID, e.g. `Pexels` for `pexels`.
  * @param {string} serviceId Service ID.
  * @returns {string} Label, or the ID itself for a service the CMS doesn’t know.
  */
 export const getStockServiceLabel = (serviceId) =>
   Object.values(allStockAssetProviders).find((service) => service.serviceId === serviceId)
-    ?.serviceLabel ?? serviceId;
+    ?.serviceLabel ??
+  RETIRED_STOCK_SERVICES.get(serviceId) ??
+  serviceId;
 
 /**
  * Get normalized stock photo/video media library options.

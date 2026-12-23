@@ -3972,7 +3972,7 @@ prefs:
       api_keys:
         title: מפתחות API לשירותי תמונות מלאי
         description: ניהול מפתחות API עבור <a>שירותי תמונות מלאי</a>.
-      # API key input label, e.g., “Unsplash API Key”
+      # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
       field_label: מפתח API של {$service}
       # Description with embedded links

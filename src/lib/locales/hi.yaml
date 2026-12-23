@@ -3906,7 +3906,7 @@ prefs:
       api_keys:
         title: स्टॉक फ़ोटो सेवा API कुंजियाँ
         description: <a>स्टॉक फ़ोटो सेवाओं</a> के लिए API कुंजियाँ प्रबंधित करें।
-      # API key input label, e.g., “Unsplash API Key”
+      # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
       field_label: '{$service} API कुंजी'
       # Description with embedded links

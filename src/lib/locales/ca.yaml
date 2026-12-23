@@ -3906,7 +3906,7 @@ prefs:
       api_keys:
         title: Claus API dels serveis de bancs d’imatges
         description: Gestionar les claus API per als <a>serveis de bancs d’imatges</a>.
-      # API key input label, e.g., “Unsplash API Key”
+      # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
       field_label: Clau API de {$service}
       # Description with embedded links

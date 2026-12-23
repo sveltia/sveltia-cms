@@ -347,8 +347,6 @@
       return;
     }
 
-    // A stock asset service may need to know which of its assets have been used
-    externalAssetsPanel?.trackDownloads();
     onSelect?.(
       getInsertedResources({ resources: selectedResources, targetFolderPath: folderPath }),
     );

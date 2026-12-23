@@ -3776,7 +3776,7 @@ prefs:
       api_keys:
         title: 스톡 사진 서비스 API 키
         description: <a>스톡 사진 서비스</a>의 API 키를 관리합니다.
-      # API key input label, e.g., “Unsplash API Key”
+      # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
       field_label: '{$service} API 키'
       # Description with embedded links

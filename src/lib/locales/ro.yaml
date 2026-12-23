@@ -3997,7 +3997,7 @@ prefs:
       api_keys:
         title: Chei API pentru serviciile de fotografii stock
         description: Gestionează cheile API pentru <a>serviciile de fotografii stock</a>.
-      # API key input label, e.g., “Unsplash API Key”
+      # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
       field_label: 'Cheie API {$service}'
       # Description with embedded links

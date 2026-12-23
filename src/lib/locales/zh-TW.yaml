@@ -3820,7 +3820,7 @@ prefs:
       api_keys:
         title: 圖庫照片服務 API 金鑰
         description: 管理<a>圖庫照片服務</a>的 API 金鑰。
-      # API key input label, e.g., “Unsplash API Key”
+      # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
       field_label: '{$service} API 金鑰'
       # Description with embedded links

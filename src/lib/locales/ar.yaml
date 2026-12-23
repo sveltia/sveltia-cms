@@ -4197,7 +4197,7 @@ prefs:
       api_keys:
         title: مفاتيح API لخدمات الصور الجاهزة
         description: إدارة مفاتيح API لـ <a>خدمات الصور الجاهزة</a>.
-      # API key input label, e.g., “Unsplash API Key”
+      # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
       field_label: مفتاح API لـ {$service}
       # Description with embedded links

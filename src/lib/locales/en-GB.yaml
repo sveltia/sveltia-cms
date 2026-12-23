@@ -3495,6 +3495,9 @@ config:
     invalid_library_folder: The `folders` option of the default media library contains an unknown `{$key}` folder. It must be `field`, `entry`, `file`, `collection`, `global`, or `assets:` followed by the name of an asset collection.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: The `{$prop}` option is not supported in Sveltia CMS. It will be ignored.
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: The {$name} stock photo provider is no longer supported. It will be ignored. Remove it from `{$option}`.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: The `{$option}` option is set to `{$value}`, which can’t be used, so the default is used instead.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
@@ -4141,7 +4144,7 @@ prefs:
       api_keys:
         title: Stock Photo Service API Keys
         description: Manage API keys for <a>stock photo services</a>.
-      # API key input label, e.g., “Unsplash API Key”
+      # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
       field_label: '{$service} API Key'
       # Description with embedded links

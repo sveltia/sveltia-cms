@@ -104,8 +104,7 @@ export const { list, search } = createStockFetchers({
     lang: getLocale(),
     q: query,
   }),
-  listKey: 'hits',
-  searchKey: 'hits',
+  resultsKey: 'hits',
   parseResults,
 });
 

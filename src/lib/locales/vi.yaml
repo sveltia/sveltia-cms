@@ -3872,7 +3872,7 @@ prefs:
       api_keys:
         title: Khóa API dịch vụ ảnh stock
         description: Quản lý khóa API cho các <a>dịch vụ ảnh stock</a>.
-      # API key input label, e.g., “Unsplash API Key”
+      # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
       field_label: Khóa API {$service}
       # Description with embedded links

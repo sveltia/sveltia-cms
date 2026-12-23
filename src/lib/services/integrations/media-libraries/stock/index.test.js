@@ -12,7 +12,6 @@ vi.mock('./pexels', () => ({
 }));
 vi.mock('./picsum', () => ({ default: { name: 'Lorem Picsum' } }));
 vi.mock('./pixabay', () => ({ default: { name: 'Pixabay' } }));
-vi.mock('./unsplash', () => ({ default: { name: 'Unsplash' } }));
 vi.mock('./wikimedia-commons', () => ({ default: { name: 'Wikimedia Commons' } }));
 
 describe('integrations/media-libraries/stock', () => {
@@ -23,6 +22,8 @@ describe('integrations/media-libraries/stock', () => {
   describe('getStockServiceLabel', () => {
     it('should get the label of a service, or its ID if unknown', () => {
       expect(getStockServiceLabel('pexels')).toBe('Pexels');
+      // No longer supported, but still in the metadata of existing assets
+      expect(getStockServiceLabel('unsplash')).toBe('Unsplash');
       expect(getStockServiceLabel('shutterstock')).toBe('shutterstock');
     });
   });
@@ -37,7 +38,7 @@ describe('integrations/media-libraries/stock', () => {
       const result = getStockAssetMediaLibraryOptions();
 
       expect(result).toEqual({
-        providers: ['pexels', 'picsum', 'pixabay', 'unsplash', 'wikimedia_commons'],
+        providers: ['pexels', 'picsum', 'pixabay', 'wikimedia_commons'],
       });
     });
 
@@ -46,13 +47,13 @@ describe('integrations/media-libraries/stock', () => {
       const getMock = vi.mocked(getMediaLibraryOptions);
 
       getMock.mockReturnValue({
-        providers: ['unsplash'],
+        providers: ['pexels'],
       });
 
       const fieldConfig = /** @type {any} */ ({
         media_libraries: {
           stock_assets: {
-            providers: ['unsplash'],
+            providers: ['pexels'],
           },
         },
       });
@@ -61,7 +62,7 @@ describe('integrations/media-libraries/stock', () => {
 
       expect(getMock).toHaveBeenCalledWith({ libraryName: 'stock_assets', fieldConfig });
       expect(result).toEqual({
-        providers: ['unsplash'],
+        providers: ['pexels'],
       });
     });
 
@@ -70,13 +71,13 @@ describe('integrations/media-libraries/stock', () => {
       const getMock = vi.mocked(getMediaLibraryOptions);
 
       getMock.mockReturnValue({
-        providers: ['unsplash', 'pixabay'],
+        providers: ['pexels', 'pixabay'],
       });
 
       const result = getStockAssetMediaLibraryOptions();
 
       expect(result).toEqual({
-        providers: ['unsplash', 'pixabay'],
+        providers: ['pexels', 'pixabay'],
       });
     });
 
@@ -99,7 +100,7 @@ describe('integrations/media-libraries/stock', () => {
       const result = getStockAssetMediaLibraryOptions({ fieldConfig });
 
       expect(result).toEqual({
-        providers: ['pexels', 'picsum', 'pixabay', 'unsplash', 'wikimedia_commons'],
+        providers: ['pexels', 'picsum', 'pixabay', 'wikimedia_commons'],
       });
     });
 
@@ -114,7 +115,7 @@ describe('integrations/media-libraries/stock', () => {
       const result = getStockAssetMediaLibraryOptions();
 
       expect(result).toEqual({
-        providers: ['pexels', 'picsum', 'pixabay', 'unsplash', 'wikimedia_commons'],
+        providers: ['pexels', 'picsum', 'pixabay', 'wikimedia_commons'],
       });
     });
 

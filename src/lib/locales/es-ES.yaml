@@ -3906,7 +3906,7 @@ prefs:
       api_keys:
         title: Claves de API de los servicios de fotos de stock
         description: Gestiona las claves de API de los <a>servicios de fotos de stock</a>.
-      # API key input label, e.g., “Unsplash API Key”
+      # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
       field_label: Clave de API de {$service}
       # Description with embedded links

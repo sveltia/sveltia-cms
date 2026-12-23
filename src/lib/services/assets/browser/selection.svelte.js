@@ -5,9 +5,6 @@ import { getDirName } from '$lib/services/utils/file';
 /**
  * @import {
  * Asset,
- * ExternalAsset,
- * MediaLibraryFetchOptions,
- * MediaLibraryService,
  * SelectedResource,
  * } from '$lib/types/private';
  */
@@ -104,29 +101,4 @@ export const getLocationResources = ({ libraryName, enteredURL }) => {
   const url = libraryName === 'enter-url' ? enteredURL.trim() : '';
 
   return url ? [{ url }] : [];
-};
-
-/**
- * Let a stock asset service know its assets have been inserted, if its API guidelines require it,
- * like Unsplash’s. The requests are not awaited, so they never hold up the insertion.
- * @param {object} args Arguments.
- * @param {MediaLibraryService['trackDownload']} args.trackDownload Service’s function to report a
- * used asset, if any.
- * @param {SelectedResource[]} args.resources Inserted resources.
- * @param {Map<string, ExternalAsset>} args.assets Selected assets, keyed by download URL.
- * @param {MediaLibraryFetchOptions} args.options Options, including the API key.
- */
-export const trackInsertedExternalAssets = ({ trackDownload, resources, assets, options }) => {
-  if (!trackDownload) {
-    return;
-  }
-
-  resources.forEach(({ url }) => {
-    const asset = url ? assets.get(url) : undefined;
-
-    if (asset) {
-      // The service never rejects, but an unexpected error mustn’t surface either
-      trackDownload(asset, options).catch(() => {});
-    }
-  });
 };

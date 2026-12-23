@@ -84,8 +84,7 @@ export const { list, search } = createStockFetchers({
    * @returns {Record<string, any>} Parameters.
    */
   getSearchParams: (query) => ({ ...SEARCH_PARAMS, query, locale: getLocale() }),
-  listKey: 'photos',
-  searchKey: 'photos',
+  resultsKey: 'photos',
   maxPages: 2,
   /**
    * Check whether another page of search results follows.

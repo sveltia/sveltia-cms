@@ -3967,7 +3967,7 @@ prefs:
       api_keys:
         title: Klíče API fotobank
         description: Spravujte klíče API pro <a>fotobanky</a>.
-      # API key input label, e.g., “Unsplash API Key”
+      # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
       field_label: Klíč API pro {$service}
       # Description with embedded links

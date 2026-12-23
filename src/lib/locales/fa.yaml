@@ -3906,7 +3906,7 @@ prefs:
       api_keys:
         title: کلیدهای API سرویس تصویر استوک
         description: مدیریت کلیدهای API برای <a>سرویس‌های تصویر استوک</a>.
-      # API key input label, e.g., “Unsplash API Key”
+      # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
       field_label: کلید API سرویس {$service}
       # Description with embedded links

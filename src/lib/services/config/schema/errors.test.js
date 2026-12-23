@@ -502,6 +502,53 @@ describe('config/schema/errors', () => {
       });
     });
 
+    describe('retired stock photo provider', () => {
+      /**
+       * Collect the messages the given provider produces.
+       * @param {any} provider Provider name.
+       * @returns {{ errors: string[], warnings: string[] }} Messages, by collector.
+       */
+      const reportProvider = (provider) => {
+        /** @type {any} */
+        const collectors = { errors: new Set(), warnings: new Set() };
+
+        reportSchemaErrors({
+          config: /** @type {any} */ ({
+            ...config,
+            media_libraries: { stock_assets: { providers: ['pexels', provider] } },
+          }),
+          errors: /** @type {any} */ ([
+            { instancePath: '/media_libraries/stock_assets', keyword: 'anyOf', params: {} },
+            {
+              instancePath: '/media_libraries/stock_assets/providers/1',
+              keyword: 'enum',
+              params: { allowedValues: ['pexels', 'pixabay'] },
+            },
+          ]),
+          collectors,
+        });
+
+        return { errors: [...collectors.errors], warnings: [...collectors.warnings] };
+      };
+
+      test('is a warning, so the configuration still works', () => {
+        expect(reportProvider('unsplash')).toEqual({
+          errors: [],
+          warnings: [
+            'config.warning.retired_stock_provider name=Unsplash ' +
+              'option=media_libraries.stock_assets.providers[1]',
+          ],
+        });
+      });
+
+      test('still rejects any other unknown provider', () => {
+        const { errors, warnings } = reportProvider('bogus');
+
+        expect(errors).toHaveLength(1);
+        expect(warnings).toEqual([]);
+      });
+    });
+
     test('keeps locations that share a prefix but not a path', () => {
       const messages = report([
         {

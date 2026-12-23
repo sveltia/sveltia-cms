@@ -440,7 +440,7 @@ describe('ExternalAssetsPanel', () => {
   test('ignores the search terms on a service that can’t search', async () => {
     const list = vi.fn().mockResolvedValue(assets);
 
-    // The terms are shared with another service in the dialog, like Unsplash for Lorem Picsum
+    // The terms are shared with another service in the dialog, like Pexels for Lorem Picsum
     const props = $state({
       serviceProps: createMockCloudService({ list }),
       searchTerms: 'a',
@@ -882,7 +882,7 @@ describe('ExternalAssetsPanel', () => {
       /** @type {any} */ ({
         serviceProps: createMockCloudService({
           serviceType: 'stock_assets',
-          serviceId: 'unsplash',
+          serviceId: 'pexels',
           list: vi.fn().mockResolvedValue([asset]),
         }),
       }),

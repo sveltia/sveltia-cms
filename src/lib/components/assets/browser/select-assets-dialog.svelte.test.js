@@ -1728,49 +1728,6 @@ describe('SelectAssetsDialog', () => {
     }
   });
 
-  test('lets a stock photo service know which photo has been inserted', async () => {
-    const { picsum } = allStockAssetProviders;
-
-    const photos = [
-      createMockExternalAsset({ fileName: 'a.jpg', folder: 'photos' }),
-      createMockExternalAsset({ fileName: 'b.jpg', folder: 'photos' }),
-    ];
-
-    // A failure doesn’t get in the way of the insertion
-    const trackDownload = vi.fn().mockRejectedValue(new Error('Boom'));
-
-    allStockAssetProviders.picsum = {
-      ...picsum,
-      list: vi.fn().mockResolvedValue(photos),
-      trackDownload,
-    };
-
-    try {
-      const { onSelect } = await renderDialog();
-      const dialog = page.getByRole('dialog');
-
-      await dialog.getByRole('option', { name: 'Lorem Picsum' }).click();
-      await waitForGrid(2);
-      // A photo picked and then replaced by another is not reported
-      await getOption('photos/a.jpg').click();
-      await getOption('photos/b.jpg').click();
-      await expect.element(getOption('photos/b.jpg')).toHaveAttribute('aria-selected', 'true');
-      expect(trackDownload).not.toHaveBeenCalled();
-
-      await dialog.getByRole('button', { name: 'Insert' }).click();
-
-      await vi.waitFor(() =>
-        expect(onSelect).toHaveBeenCalledWith([
-          { url: 'https://cdn.example.com/photos/b.jpg', credit: undefined },
-        ]),
-      );
-      expect(trackDownload).toHaveBeenCalledTimes(1);
-      expect(trackDownload).toHaveBeenCalledWith(photos[1], expect.anything());
-    } finally {
-      allStockAssetProviders.picsum = picsum;
-    }
-  });
-
   test('leaves out the disabled folders, the stock photos and the view switcher', async () => {
     await initTestConfig({ media_libraries: { stock_assets: { providers: [] } } });
     selectAssetsView.current = undefined;

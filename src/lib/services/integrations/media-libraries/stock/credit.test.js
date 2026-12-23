@@ -2,7 +2,6 @@ import { sanitize } from 'isomorphic-dompurify';
 import { describe, expect, test } from 'vitest';
 
 import {
-  createAttributedCredit,
   createLicensedCredit,
   createLinkedCredit,
   removeStockCredits,
@@ -18,28 +17,16 @@ const LINKED_CREDIT = createLinkedCredit({
   url: 'https://www.pexels.com/photo/a-1/?a=1&b="2"',
 });
 
-const ATTRIBUTED_CREDIT = createAttributedCredit({
-  name: NAME,
-  profileURL: 'https://unsplash.com/@studio?a=1&b=2',
-  serviceLabel: 'Unsplash',
-  serviceURL: 'https://unsplash.com/?a=1&b=2',
-});
+// Inserted while Unsplash was supported
+const ATTRIBUTED_CREDIT =
+  'Photo by <a href="https://unsplash.com/@studio?a=1&amp;b=2">&lt;Studio&gt; &amp; Co</a> on ' +
+  '<a href="https://unsplash.com/?a=1&amp;b=2">Unsplash</a>';
 
 describe('createLinkedCredit()', () => {
   test('links the whole credit to the photo page, escaping the values', () => {
     expect(LINKED_CREDIT).toBe(
       '<a href="https://www.pexels.com/photo/a-1/?a=1&amp;b=&quot;2&quot;">' +
         'Photo by Photo by &lt;Studio&gt; &amp; Co on Pexels</a>',
-    );
-  });
-});
-
-describe('createAttributedCredit()', () => {
-  test('links the photographer and the service, escaping the values', () => {
-    expect(ATTRIBUTED_CREDIT).toBe(
-      'Photo by <a href="https://unsplash.com/@studio?a=1&amp;b=2">' +
-        'Photo by &lt;Studio&gt; &amp; Co</a> on <a href="https://unsplash.com/?a=1&amp;b=2">' +
-        'Unsplash</a>',
     );
   });
 });
@@ -104,7 +91,6 @@ test('leaves no MDX expression in a name', () => {
 
   [
     createLinkedCredit({ name, serviceLabel, url }),
-    createAttributedCredit({ name, profileURL: url, serviceLabel, serviceURL: url }),
     createLicensedCredit({ name, serviceLabel, url, license: { name: 'Public domain' } }),
   ].forEach((credit) => {
     expect(credit).toContain('(process.env.TOKEN)');

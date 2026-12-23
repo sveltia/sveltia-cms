@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { createMockAssetFolder } from '$lib/test/factories';
 
@@ -8,7 +8,6 @@ import {
   getSelectionWithEditedAsset,
   getSelectionWithResource,
   getUnsavedAssetSubfolderPath,
-  trackInsertedExternalAssets,
 } from './selection.svelte';
 
 /**
@@ -180,51 +179,5 @@ describe('getLocationResources()', () => {
     expect(
       getLocationResources({ libraryName: 'default-global', enteredURL: 'https://example.com/' }),
     ).toEqual([]);
-  });
-});
-
-describe('trackInsertedExternalAssets()', () => {
-  const asset = /** @type {any} */ ({ id: '1', downloadURL: 'https://example.com/1.jpg' });
-  const assets = new Map([[asset.downloadURL, asset]]);
-  const options = /** @type {any} */ ({ apiKey: 'key' });
-
-  test('reports the inserted assets the service has listed', () => {
-    const trackDownload = vi.fn().mockResolvedValue(undefined);
-
-    trackInsertedExternalAssets({
-      trackDownload,
-      resources: [{ url: asset.downloadURL }, { url: 'https://example.com/other.jpg' }, {}],
-      assets,
-      options,
-    });
-
-    expect(trackDownload).toHaveBeenCalledTimes(1);
-    expect(trackDownload).toHaveBeenCalledWith(asset, options);
-  });
-
-  test('ignores a failure', async () => {
-    const trackDownload = vi.fn().mockRejectedValue(new Error('Boom'));
-
-    expect(() =>
-      trackInsertedExternalAssets({
-        trackDownload,
-        resources: [{ url: asset.downloadURL }],
-        assets,
-        options,
-      }),
-    ).not.toThrow();
-    await Promise.resolve();
-    expect(trackDownload).toHaveBeenCalledTimes(1);
-  });
-
-  test('does nothing for a service that doesn’t track downloads', () => {
-    expect(() =>
-      trackInsertedExternalAssets({
-        trackDownload: undefined,
-        resources: [{ url: asset.downloadURL }],
-        assets,
-        options,
-      }),
-    ).not.toThrow();
   });
 });

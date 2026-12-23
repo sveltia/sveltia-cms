@@ -3906,7 +3906,7 @@ prefs:
       api_keys:
         title: Kuvapankkien API-avaimet
         description: Hallitse <a>kuvapankkien</a> API-avaimia.
-      # API key input label, e.g., “Unsplash API Key”
+      # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
       field_label: '{$service}-API-avain'
       # Description with embedded links

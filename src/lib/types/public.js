@@ -410,8 +410,7 @@
 
 /**
  * Name of supported stock photo/video provider.
- * @typedef {'pexels' | 'picsum' | 'pixabay' | 'unsplash' | 'wikimedia_commons'}
- * StockAssetProviderName
+ * @typedef {'pexels' | 'picsum' | 'pixabay' | 'wikimedia_commons'} StockAssetProviderName
  */
 
 /**

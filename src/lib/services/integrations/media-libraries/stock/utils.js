@@ -115,28 +115,6 @@ export const fetchJSON = async (url, init) => {
 };
 
 /**
- * Fetch search results page by page, until the API reports no more pages or the given number of
- * pages is reached.
- * @template T
- * @param {object} args Arguments.
- * @param {number} args.maxPages Maximum number of pages to fetch.
- * @param {(page: number) => Promise<any>} args.fetchPage Function to fetch a page of results.
- * @param {(response: any, page: number) => { results: T[], hasMore: boolean }} args.parsePage
- * Function to extract the results from a page, along with whether another page follows.
- * @returns {Promise<T[]>} Results of all the fetched pages.
- */
-export const fetchPagedResults = async ({ maxPages, fetchPage, parsePage }) =>
-  fetchPages(
-    async (/** @type {number | undefined} */ cursor) => {
-      const page = cursor ?? 1;
-      const { results, hasMore } = parsePage(await fetchPage(page), page);
-
-      return { results, next: hasMore ? page + 1 : undefined };
-    },
-    { maxPages },
-  );
-
-/**
  * Create the `list` and `search` functions of a stock asset provider whose API lists curated
  * pictures at one endpoint and searches pictures at another.
  * @param {object} args Arguments.
@@ -148,13 +126,11 @@ export const fetchPagedResults = async ({ maxPages, fetchPage, parsePage }) =>
  * parameters to list pictures.
  * @param {(query: string, apiKey: string) => Record<string, any>} args.getSearchParams Function
  * to get the query parameters to search pictures.
- * @param {string} [args.listKey] Property of the list response holding the results. Default: the
+ * @param {string} [args.resultsKey] Property of a response holding the results. Default: the
  * response itself.
- * @param {string} [args.searchKey] Property of the search response holding the results. Required
- * with `hasMore`. Default: the response itself.
- * @param {(response: any, page: number) => boolean} [args.hasMore] Function to check whether
- * another search result page follows, for an API that pages the search results with the `page`
- * query parameter. Default: the results are fetched in a single request without the parameter.
+ * @param {(response: any) => boolean} [args.hasMore] Function to check whether another search
+ * result page follows, for an API that pages the search results with the `page` query parameter.
+ * Default: the results are fetched in a single request without the parameter.
  * @param {number} [args.maxPages] Maximum number of search result pages to fetch. Required with
  * `hasMore`.
  * @param {(results: any) => ExternalAsset[]} args.parseResults Function to convert the results, or
@@ -170,8 +146,7 @@ export const createStockFetchers = ({
   getHeaders,
   getListParams,
   getSearchParams,
-  listKey,
-  searchKey,
+  resultsKey,
   maxPages,
   hasMore,
   parseResults,
@@ -187,6 +162,13 @@ export const createStockFetchers = ({
     fetchJSON(`${url}?${params}`, getHeaders && { headers: getHeaders(apiKey) });
 
   /**
+   * Get the results from a response.
+   * @param {any} response Response.
+   * @returns {any} Results, or the whole response if it’s used as is.
+   */
+  const getResults = (response) => (resultsKey ? response[resultsKey] : response);
+
+  /**
    * Search pictures, fetching all the pages of the results if the API is paged.
    * @param {URLSearchParams} params Query parameters.
    * @param {string} apiKey API key.
@@ -194,34 +176,19 @@ export const createStockFetchers = ({
    */
   const fetchSearchResults = async (params, apiKey) => {
     if (!hasMore) {
-      const response = await request(searchURL, params, apiKey);
-
-      return parseResults(searchKey ? response[searchKey] : response);
+      return parseResults(getResults(await request(searchURL, params, apiKey)));
     }
 
-    const results = await fetchPagedResults({
-      maxPages: /** @type {number} */ (maxPages),
-      /**
-       * Fetch a page of search results.
-       * @param {number} page Page number.
-       * @returns {Promise<any>} Response.
-       */
-      fetchPage: (page) => {
+    const results = await fetchPages(
+      async (/** @type {number | undefined} */ page = 1) => {
         params.set('page', String(page));
 
-        return request(searchURL, params, apiKey);
+        const response = await request(searchURL, params, apiKey);
+
+        return { results: getResults(response), next: hasMore(response) ? page + 1 : undefined };
       },
-      /**
-       * Extract the results from a page.
-       * @param {any} response Response.
-       * @param {number} page Page number.
-       * @returns {{ results: any[], hasMore: boolean }} Results and whether another page follows.
-       */
-      parsePage: (response, page) => ({
-        results: response[/** @type {string} */ (searchKey)],
-        hasMore: hasMore(response, page),
-      }),
-    });
+      { maxPages: /** @type {number} */ (maxPages) },
+    );
 
     return parseResults(results);
   };
@@ -236,11 +203,9 @@ export const createStockFetchers = ({
       const params = new URLSearchParams(getListParams(apiKey));
       const key = JSON.stringify(['list', listURL, String(params), apiKey]);
 
-      return getCachedResults(key, async () => {
-        const response = await request(listURL, params, apiKey);
-
-        return parseResults(listKey ? response[listKey] : response);
-      });
+      return getCachedResults(key, async () =>
+        parseResults(getResults(await request(listURL, params, apiKey))),
+      );
     },
     /**
      * Search images. The results are cached.

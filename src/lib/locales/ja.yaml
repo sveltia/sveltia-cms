@@ -3356,6 +3356,9 @@ config:
     invalid_library_folder: デフォルトのメディアライブラリの `folders` オプションに不明なフォルダー `{$key}` が含まれています。`field`、`entry`、`file`、`collection`、`global`、またはアセットコレクション名の前に `assets:` を付けたものを指定してください。
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: '`{$prop}` オプションは Sveltia CMS ではサポートされていません。このオプションは無視されます。'
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: 'ストックフォトプロバイダーの {$name} はサポートを終了しました。この設定は無視されます。`{$option}` から削除してください。'
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: '`{$option}` オプションに設定されている `{$value}` は使用できないため、デフォルト値が使用されます。'
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
@@ -4010,7 +4013,7 @@ prefs:
       api_keys:
         title: 無料画像素材サービス API キー
         description: <a>無料画像素材サービス</a> の API キーを管理します。
-      # API key input label, e.g., “Unsplash API Key”
+      # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
       field_label: '{$service} API キー'
       # Description with embedded links

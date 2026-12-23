@@ -873,10 +873,6 @@
  * [search] Function to search files.
  * @property {(options: MediaLibraryFetchOptions) => Promise<ExternalAsset[]>} [list] Function to
  * list files. For stock asset services, it should return popular or curated images.
- * @property {(asset: ExternalAsset, options: MediaLibraryFetchOptions) => Promise<void>}
- * [trackDownload] Function to let the service know a file has been inserted into an entry, as the
- * API guidelines of a stock asset service like Unsplash require. It’s called without being
- * awaited, and should never reject, as a failure must not get in the way of the insertion.
  * @property {(files: File[], options: MediaLibraryFetchOptions) => Promise<ExternalAsset[]>}
  * [upload] Function to upload files to the cloud storage service.
  * @property {(assets: ExternalAsset[], options: MediaLibraryFetchOptions) => Promise<void>}
@@ -2084,7 +2080,7 @@
 /**
  * Source of an asset, such as the stock photo service it was imported from.
  * @typedef {object} AssetMetadataSource
- * @property {string} service Service ID, e.g. `unsplash`.
+ * @property {string} service Service ID, e.g. `pexels`.
  * @property {string} [id] ID of the asset on the service.
  * @property {string} [url] URL of the asset’s page on the service.
  */
@@ -2092,7 +2088,7 @@
 /**
  * License of an asset.
  * @typedef {object} AssetMetadataLicense
- * @property {string} name License name, e.g. `Unsplash License` or `CC BY 4.0`.
+ * @property {string} name License name, e.g. `Pexels License` or `CC BY 4.0`.
  * @property {string} [url] URL of the license text.
  */
 
@@ -2339,9 +2335,6 @@
  * @property {string} [credit] Attribution HTML string, including the photographer name/link and
  * service name/link.
  * @property {string} [pageURL] URL of the asset’s page on a stock asset service.
- * @property {string} [downloadTrackingURL] URL to request once the asset has been used, for a
- * stock asset service that counts the downloads, like Unsplash. See
- * {@link MediaLibraryService.trackDownload}.
  * @property {AssetMetadataLicense} [license] License of this asset, for a stock asset service
  * whose assets are not all under the same one, like Wikimedia Commons. It takes precedence over
  * {@link MediaLibraryService.license}.

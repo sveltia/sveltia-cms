@@ -32,32 +32,29 @@ describe('AssetsPanel', () => {
 
     const { container } = await render(AssetsPanel, {});
 
-    // No cloud storage service is configured; Picsum needs no key
+    // No cloud storage service is configured; Picsum and Commons need no key
     expect(container.querySelectorAll('a')).toHaveLength(2);
     expect([...container.querySelectorAll('h4')].map((h4) => h4.textContent)).toEqual([
       'Pexels',
       'Pixabay',
-      'Unsplash',
     ]);
   });
 
   test('limits the providers to the configured ones', async () => {
     await initTestConfig({
-      media_libraries: { stock_assets: { providers: ['unsplash', 'pexels'] } },
+      media_libraries: { stock_assets: { providers: ['pixabay', 'picsum'] } },
     });
 
     const { container } = await render(AssetsPanel, {});
 
-    expect([...container.querySelectorAll('h4')].map((h4) => h4.textContent)).toEqual([
-      'Pexels',
-      'Unsplash',
-    ]);
+    expect([...container.querySelectorAll('h4')].map((h4) => h4.textContent)).toEqual(['Pixabay']);
 
-    const input = page.getByRole('textbox', { name: '\u2068Unsplash\u2069 API Key' });
+    const apiKey = `1-${'a'.repeat(25)}`;
+    const input = page.getByRole('textbox', { name: '\u2068Pixabay\u2069 API Key' });
 
-    await input.fill('a'.repeat(40));
+    await input.fill(apiKey);
     await input.element().blur();
-    expect(prefs.apiKeys?.unsplash).toBe('a'.repeat(40));
+    expect(prefs.apiKeys?.pixabay).toBe(apiKey);
   });
 
   test('offers an API key input for a configured cloud storage service', async () => {
