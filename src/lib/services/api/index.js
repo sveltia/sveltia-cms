@@ -13,6 +13,7 @@ import { registerFieldType } from './methods/register-field-type';
 import { registerPreviewStyle } from './methods/register-preview-style';
 import { registerPreviewTemplate } from './methods/register-preview-template';
 import { registerStringTransformation } from './methods/register-string-transformation';
+import { registerValidator } from './methods/register-validator';
 import { renderRichText } from './methods/render-rich-text';
 // Don’t use `$lib` above, or the functions will not be declared in the generated `index.d.ts` file
 
@@ -45,6 +46,7 @@ const CMS = new Proxy(
     registerPreviewStyle,
     registerPreviewTemplate,
     registerStringTransformation,
+    registerValidator,
     registerWidget: registerFieldType, // alias for backward compatibility with Netlify/Decap CMS
     renderRichText,
   },
@@ -93,6 +95,7 @@ export {
   registerPreviewStyle,
   registerPreviewTemplate,
   registerStringTransformation,
+  registerValidator,
   registerFieldType as registerWidget, // alias for backward compatibility with Netlify/Decap CMS
   renderRichText,
 };

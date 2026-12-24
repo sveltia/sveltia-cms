@@ -3,6 +3,7 @@ import { _ } from '@sveltia/i18n';
 import { isSquashMergeEnabled } from '$lib/services/backends/git/shared/workflow';
 import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
 import { isReviewedExternally } from '$lib/services/workflow/external-review';
+import { getUnmovedEntry } from '$lib/services/workflow/recheck';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { updateWorkflowStatus } from '$lib/services/workflow/status';
 import { canPublish } from '$lib/services/workflow/validate';
@@ -42,16 +43,24 @@ export const prepareScheduledPublish = async (entry, reviewed, { draft } = {}) =
   }
 
   // A draft may have been saved with required fields left empty
-  if (!canPublish({ entry, draft })) {
+  if (!(await canPublish({ entry, draft }))) {
     throw new Error('The entry is incomplete.', {
       cause: { message: _('workflow.publish_blocked') },
+    });
+  }
+
+  const current = getUnmovedEntry(entry);
+
+  if (!current) {
+    throw new Error('The entry has changed while being checked.', {
+      cause: { message: _('workflow.publishing_entry_failed') },
     });
   }
 
   try {
     await verifyReviewedEntry(
       getWorkflowService(),
-      entry,
+      current,
       /** @type {UnpublishedEntry | undefined} */ (reviewed)?.workflow?.pullRequest.headSHA,
     );
   } catch (/** @type {any} */ ex) {
@@ -64,8 +73,8 @@ export const prepareScheduledPublish = async (entry, reviewed, { draft } = {}) =
   return {
     pullRequest:
       status === 'draft'
-        ? (await updateWorkflowStatus(entry, 'pending_publish')).workflow.pullRequest
-        : pullRequest,
+        ? (await updateWorkflowStatus(current, 'pending_publish')).workflow.pullRequest
+        : current.workflow.pullRequest,
     mergeMethod: isSquashMergeEnabled() ? 'squash' : 'merge',
     // Publishing a removal is what deletes the entry
     action: status === 'pending_deletion' ? 'delete' : 'publish',

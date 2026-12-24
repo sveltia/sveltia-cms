@@ -149,10 +149,11 @@ describe('createSaveControl', () => {
   it('should report invalid fields', async () => {
     const control = create();
 
-    resolveWith({ type: 'invalid', errorCount: 2 });
+    resolveWith({ type: 'invalid', errorCount: 2, entryErrorMessages: ['No'] });
 
     await expect(control.save()).resolves.toBe(false);
     expect(control.errorCount).toBe(2);
+    expect(control.entryErrorMessages).toEqual(['No']);
     expect(control.showValidationToast).toBe(true);
   });
 

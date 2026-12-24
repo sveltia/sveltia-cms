@@ -7,9 +7,11 @@
   import { _ } from '@sveltia/i18n';
   import { Alert, Menu, MenuButton, MenuItemRadio, Toast } from '@sveltia/ui';
 
+  import EntryErrorMessages from '$lib/components/contents/details/editor/entry-error-messages.svelte';
   import StatusBadge from '$lib/components/workflow/status-badge.svelte';
   import UnscheduleDialog from '$lib/components/workflow/unschedule-dialog.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
+  import { getEntryErrorMessages } from '$lib/services/contents/draft/validate/reveal';
   import { env } from '$lib/services/user/env.svelte';
   import { WORKFLOW_STATUS_LABELS } from '$lib/services/workflow/constants';
   import { runWorkflowEditorAction } from '$lib/services/workflow/editor';
@@ -37,6 +39,11 @@
   let showErrorToast = $state(false);
   let errorMessage = $state('');
   let showValidationToast = $state(false);
+  /**
+   * Errors about the whole entry that have blocked the action.
+   * @type {string[]}
+   */
+  let entryErrorMessages = $state.raw([]);
   /**
    * Incremented when a status change fails or is blocked, to render the menu items again: a menu
    * item checks itself once clicked, and would otherwise stay checked, so the stage couldn’t be
@@ -82,28 +89,36 @@
       return;
     }
 
-    const { blocked, errorMessage: message } = await runWorkflowEditorAction({
-      entry,
+    // Set before validating, which can take a while, so a second change can’t get in
+    updating = true;
+
+    const actedEntry = entry;
+    const draft = entryDraft.current;
+
+    // Moving to the ready stage approves the pull request, so say which commit the user has
+    // reviewed, as `publishReviewedEntry()` does: the store’s entry may have a commit pushed
+    // since the editor was opened. Without one, the approval is refused
+    const reviewedHeadSHA = /** @type {UnpublishedEntry | undefined} */ (draft?.originalEntry)
+      ?.workflow?.pullRequest.headSHA;
+
+    const {
+      blocked,
+      skipped,
+      errorMessage: message,
+    } = await runWorkflowEditorAction({
+      entry: actedEntry,
       entryDraft,
-      valid: canMoveToStatus({ entry, status: newStatus, draft: entryDraft.current }),
       /**
-       * Change the status, flagging the change as under way.
+       * Check that the entry can be moved.
+       * @returns {Promise<boolean>} Result.
+       */
+      validate: () => canMoveToStatus({ entry: actedEntry, status: newStatus, draft }),
+      /**
+       * Change the status.
+       * @param {UnpublishedEntry} currentEntry Entry as it is in the store.
        * @returns {Promise<UnpublishedEntry>} Updated entry.
        */
-      action: () => {
-        updating = true;
-
-        // Moving to the ready stage approves the pull request, so say which commit the user has
-        // reviewed, as `publishReviewedEntry()` does: the store’s entry may have a commit pushed
-        // since the editor was opened. Without one, the approval is refused
-        const reviewed = /** @type {UnpublishedEntry | undefined} */ (
-          entryDraft.current?.originalEntry
-        );
-
-        return updateWorkflowStatus(entry, newStatus, {
-          reviewedHeadSHA: reviewed?.workflow?.pullRequest.headSHA,
-        });
-      },
+      action: (currentEntry) => updateWorkflowStatus(currentEntry, newStatus, { reviewedHeadSHA }),
       failure: 'workflow.status_change_failed',
       handleAlreadyPublished: true,
     });
@@ -111,11 +126,12 @@
     updating = false;
 
     if (blocked) {
+      entryErrorMessages = getEntryErrorMessages(draft?.validities);
       showValidationToast = true;
     } else if (message) {
       errorMessage = message;
       showErrorToast = true;
-    } else {
+    } else if (!skipped) {
       return;
     }
 
@@ -176,7 +192,10 @@
 </Toast>
 
 <Toast bind:show={showValidationToast}>
-  <Alert status="error">{_('workflow.status_change_blocked')}</Alert>
+  <Alert status="error">
+    {_('workflow.status_change_blocked')}
+    <EntryErrorMessages messages={entryErrorMessages} />
+  </Alert>
 </Toast>
 
 <style>

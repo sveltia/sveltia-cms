@@ -482,3 +482,29 @@ describe('getInvalidFields', () => {
     expect(getInvalidFields({ draft: createDraft(), locale: 'fr' })).toEqual([]);
   });
 });
+
+describe('validator messages', () => {
+  it('appends them after the built-in ones', () => {
+    expect(
+      getFieldValidationMessages({
+        validity: /** @type {any} */ ({ valueMissing: true, validatorMessages: ['A', 'B'] }),
+        fieldConfig: { name: 'field', widget: 'string' },
+      }),
+    ).toEqual(['validation.value_missing', 'A', 'B']);
+  });
+
+  it('keeps a field without a stored value that a validator reported', () => {
+    vi.mocked(getField).mockReturnValue(undefined);
+
+    const draft = /** @type {any} */ ({
+      currentValues: { en: {} },
+      extraValues: { en: {} },
+      validationMessages: { en: { 'seo.title': ['No'], gone: ['Old'] } },
+      validities: { en: { 'seo.title': { validatorMessages: ['No'] }, gone: {} } },
+    });
+
+    expect(getInvalidFields({ draft, locale: 'en' })).toEqual([
+      { keyPath: 'seo.title', label: '', messages: ['No'] },
+    ]);
+  });
+});

@@ -30,6 +30,8 @@ import { prefs } from '$lib/services/user/prefs.svelte';
  * @property {boolean} showValidationToast Whether the validation error toast is shown. It can be
  * bound to.
  * @property {number} errorCount Number of invalid fields when the last save failed validation.
+ * @property {string[]} entryErrorMessages Messages of the errors about the whole entry when the
+ * last save failed validation.
  * @property {boolean} showReviewDialog Whether the review prompt is open. It can be bound to.
  * @property {WorkflowStatus | undefined} reviewStage Stage the review prompt offers to move the
  * entry just saved to.
@@ -68,6 +70,8 @@ export const createSaveControl = ({ entryDraft, useWorkflow }) => {
   // count: the fields are revalidated as they’re corrected, and a toast counting down to “0 fields
   // have errors” while it’s still on screen would be confusing
   let errorCount = $state(0);
+  /** @type {string[]} */
+  let entryErrorMessages = $state.raw([]);
   let showReviewDialog = $state(false);
   /** @type {WorkflowStatus | undefined} */
   let reviewStage = $state();
@@ -159,7 +163,7 @@ export const createSaveControl = ({ entryDraft, useWorkflow }) => {
           });
         }
       } else if (outcome.type === 'invalid') {
-        errorCount = outcome.errorCount;
+        ({ errorCount, entryErrorMessages } = outcome);
         showValidationToast = true;
       } else if (outcome.type === 'conflict') {
         // Someone else has changed the entry since it was opened; let the user decide
@@ -192,6 +196,9 @@ export const createSaveControl = ({ entryDraft, useWorkflow }) => {
     },
     get errorCount() {
       return errorCount;
+    },
+    get entryErrorMessages() {
+      return entryErrorMessages;
     },
     get showReviewDialog() {
       return showReviewDialog;

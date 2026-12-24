@@ -1,8 +1,15 @@
+/* eslint-disable jsdoc/require-jsdoc */
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+import { getUnmovedEntry } from '$lib/services/workflow/recheck';
 
 import { createBoardActions } from './board-actions.svelte';
 
 vi.mock('@sveltia/i18n', () => ({ _: vi.fn((key) => `message:${key}`) }));
+vi.mock('$lib/services/workflow/errors', () => ({
+  getWorkflowErrorMessage: vi.fn((_ex, key) => `failure:${key}`),
+}));
+vi.mock('$lib/services/workflow/recheck', () => ({ getUnmovedEntry: vi.fn() }));
 
 const messages = { info: 'info_key', success: 'success_key', error: 'error_key' };
 
@@ -106,5 +113,61 @@ describe('createBoardActions', () => {
     expect(actions.toastStatus).toBe('error');
     expect(actions.toastMessage).toBe('Refused');
     expect(actions.busyBranches).toEqual([]);
+  });
+
+  describe('checkEntry()', () => {
+    const entry = /** @type {any} */ ({ id: 'a', workflow: { pullRequest: { branch: 'a' } } });
+    const current = /** @type {any} */ ({ id: 'a', current: true });
+    const keys = { entry, blockedKey: 'blocked_key', failureKey: 'failure_key' };
+
+    beforeEach(() => {
+      vi.mocked(getUnmovedEntry).mockReturnValue(current);
+    });
+
+    test('returns the current entry if it’s valid, keeping it busy meanwhile', async () => {
+      const actions = createBoardActions();
+      const { promise, resolve } = Promise.withResolvers();
+      const check = actions.checkEntry({ ...keys, validate: () => promise });
+
+      expect(actions.busyBranches).toEqual(['a']);
+      // Another action on the entry settling in the meantime doesn’t end the busy state
+      await actions.runAction('a', Promise.resolve(), messages, () => '');
+      expect(actions.busyBranches).toEqual(['a']);
+
+      actions.showToast = false;
+      resolve(true);
+      expect(await check).toBe(current);
+      expect(getUnmovedEntry).toHaveBeenCalledWith(entry);
+      expect(actions.busyBranches).toEqual([]);
+      expect(actions.showToast).toBe(false);
+    });
+
+    test('says so if the entry is invalid', async () => {
+      const actions = createBoardActions();
+
+      expect(await actions.checkEntry({ ...keys, validate: async () => false })).toBeUndefined();
+      expect(actions.toastStatus).toBe('error');
+      expect(actions.toastMessage).toBe('message:blocked_key');
+    });
+
+    test.each([true, false])('drops an outdated action silently (valid: %s)', async (valid) => {
+      const actions = createBoardActions();
+
+      vi.mocked(getUnmovedEntry).mockReturnValue(undefined);
+      expect(await actions.checkEntry({ ...keys, validate: async () => valid })).toBeUndefined();
+      expect(actions.showToast).toBe(false);
+    });
+
+    test('reports and logs a failed validation', async () => {
+      const actions = createBoardActions();
+      const error = new Error('failed');
+
+      expect(
+        await actions.checkEntry({ ...keys, validate: () => Promise.reject(error) }),
+      ).toBeUndefined();
+      expect(logError).toHaveBeenCalledWith(error);
+      expect(actions.toastMessage).toBe('failure:failure_key');
+      expect(actions.busyBranches).toEqual([]);
+    });
   });
 });

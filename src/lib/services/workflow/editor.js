@@ -3,6 +3,7 @@ import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { goBackFromEntryEditor } from '$lib/services/contents/editor/back';
 import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
 import { isEntryAlreadyPublished } from '$lib/services/workflow/open-authoring';
+import { getUnmovedEntry } from '$lib/services/workflow/recheck';
 
 /**
  * @import { EntryDraftState } from '$lib/services/contents/draft/state.svelte';
@@ -64,13 +65,20 @@ export const handleEntryAlreadyPublished = (ex, { entryDraft, branch, collection
  * publishing, once the draft has passed the validation the action calls for: an entry can be saved
  * as a draft with its required fields left empty, so it has to be checked before it moves towards
  * being published. An error is logged and turned into a message for the caller to show.
+ *
+ * The validation can take a while, as a custom validator may go over the network, so the action is
+ * dropped if what the user acted on is no longer there: another draft has been opened, or the entry
+ * has left the board or changed stage.
  * @param {object} args Arguments.
  * @param {UnpublishedEntry} args.entry Unpublished entry being edited.
  * @param {EntryDraftState} args.entryDraft Draft state of the editor.
- * @param {boolean} args.valid Whether the draft has passed the validation. The action isn’t run
- * otherwise.
- * @param {() => Promise<unknown>} args.action Action to run. It’s called synchronously, so it can
- * flag the action as under way before anything else gets in.
+ * @param {() => Promise<boolean>} args.validate Function that validates the draft. The action isn’t
+ * run unless it resolves to `true`.
+ * @param {(entry: UnpublishedEntry) => Promise<unknown>} args.action Action to run, given the entry
+ * as it is in the store once validated. The caller has to flag the action as under way before
+ * calling this function, so nothing else gets in while the draft is being validated.
+ * @param {() => boolean} [args.isStale] Function that tells, once validated, whether something else
+ * makes the action no longer wanted.
  * @param {string} args.failure I18n key of the message for a failure that has no more specific
  * message. See {@link getWorkflowErrorMessage}.
  * @param {boolean} [args.closeOnSuccess] Whether to close the editor once the action has succeeded,
@@ -78,29 +86,39 @@ export const handleEntryAlreadyPublished = (ex, { entryDraft, branch, collection
  * @param {boolean} [args.handleAlreadyPublished] Whether to close the editor if the action fails
  * because the entry has been published since it was opened. See
  * {@link handleEntryAlreadyPublished}.
- * @returns {Promise<{ blocked: boolean, errorMessage: string | undefined }>} Outcome: whether the
- * action has been refused for the validation, and the localized message if it has failed.
+ * @returns {Promise<{ blocked: boolean, skipped?: boolean, errorMessage: string | undefined }>}
+ * Outcome: whether the action has been refused for the validation, whether it has been dropped as
+ * outdated, and the localized message if it has failed.
  */
 export const runWorkflowEditorAction = async ({
   entry,
   entryDraft,
-  valid,
+  validate,
   action,
+  isStale = () => false,
   failure,
   closeOnSuccess = false,
   handleAlreadyPublished = false,
 }) => {
-  if (!valid) {
-    return { blocked: true, errorMessage: undefined };
-  }
-
   // Read these up front: an entry that has been published leaves `unpublishedEntries`, and the
   // caller’s `entry` is typically derived from that store
   const { collectionName, pullRequest } = entry.workflow;
   const args = { entryDraft, branch: pullRequest.branch, collectionName };
+  const draft = entryDraft.current;
 
   try {
-    await action();
+    const valid = await validate();
+    const currentEntry = getUnmovedEntry(entry);
+
+    if (entryDraft.current !== draft || !currentEntry || isStale()) {
+      return { blocked: false, skipped: true, errorMessage: undefined };
+    }
+
+    if (!valid) {
+      return { blocked: true, errorMessage: undefined };
+    }
+
+    await action(currentEntry);
 
     if (closeOnSuccess) {
       closeWorkflowEntryEditor(args);

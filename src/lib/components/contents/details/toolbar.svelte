@@ -568,6 +568,7 @@
 <ValidationErrorsToast
   bind:show={saveControl.showValidationToast}
   count={saveControl.errorCount}
+  entryMessages={saveControl.entryErrorMessages}
   onShowErrors={() => {
     showSidebarPanel('validation');
   }}

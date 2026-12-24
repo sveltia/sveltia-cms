@@ -88,8 +88,8 @@ vi.mock('$lib/services/workflow/asset-requests', () => ({
 }));
 vi.mock('$lib/services/workflow/schedule', () => ({ isUnscheduledByMove: vi.fn(() => false) }));
 vi.mock('$lib/services/workflow/validate', () => ({
-  canMoveToStatus: vi.fn(() => true),
-  canPublish: vi.fn(() => true),
+  canMoveToStatus: vi.fn(async () => true),
+  canPublish: vi.fn(async () => true),
 }));
 
 /**
@@ -157,8 +157,8 @@ describe('WorkflowPage', () => {
       createEntry('ready-1', 'pending_publish'),
       createEntry('gone-1', 'pending_deletion'),
     ];
-    vi.mocked(canMoveToStatus).mockReturnValue(true);
-    vi.mocked(canPublish).mockReturnValue(true);
+    vi.mocked(canMoveToStatus).mockResolvedValue(true);
+    vi.mocked(canPublish).mockResolvedValue(true);
     vi.mocked(updateWorkflowStatus).mockResolvedValue(/** @type {any} */ ({}));
     vi.mocked(publishReviewedEntry).mockResolvedValue(undefined);
     vi.mocked(discardWorkflowEntry).mockResolvedValue(undefined);
@@ -211,6 +211,7 @@ describe('WorkflowPage', () => {
       expect(updateWorkflowStatus).toHaveBeenCalledWith(
         expect.objectContaining({ slug: 'draft-1' }),
         'pending_review',
+        { reviewedHeadSHA: undefined },
       ),
     );
     await expect
@@ -376,7 +377,7 @@ describe('WorkflowPage', () => {
   });
 
   test('refuses to move an invalid entry forward', async () => {
-    vi.mocked(canMoveToStatus).mockReturnValue(false);
+    vi.mocked(canMoveToStatus).mockResolvedValue(false);
 
     const { container } = await render(WorkflowPage);
 
@@ -391,6 +392,147 @@ describe('WorkflowPage', () => {
       .toHaveTextContent(
         'error Error The entry has errors. Please correct them before changing the status.',
       );
+    expect(updateWorkflowStatus).not.toHaveBeenCalled();
+  });
+
+  test('keeps a card busy while validating, so it isn’t moved twice', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    vi.mocked(canMoveToStatus).mockReturnValue(/** @type {any} */ (promise));
+
+    const { container } = await render(WorkflowPage);
+
+    await expect.poll(() => container.querySelectorAll('.card').length).toBe(5);
+
+    const card = /** @type {HTMLElement} */ (container.querySelector('.card'));
+
+    const column = /** @type {HTMLElement} */ (
+      page.getByRole('list', { name: 'In Review' }).element()
+    );
+
+    dragTo(card, column);
+    await expect.poll(() => card.getAttribute('draggable')).toBe('false');
+    dragTo(card, column);
+    resolve(true);
+
+    await vi.waitFor(() => expect(updateWorkflowStatus).toHaveBeenCalledOnce());
+    expect(canMoveToStatus).toHaveBeenCalledOnce();
+  });
+
+  test('approves the version that was moved, not one pushed while validating', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    /**
+     * Replace the head commit of the entry in the store.
+     * @param {string} headSHA Commit.
+     */
+    const setHead = (headSHA) => {
+      allUnpublishedEntries.current = allUnpublishedEntries.current.map((entry) => {
+        const { workflow } = entry;
+
+        return entry.slug === 'draft-1'
+          ? {
+              ...entry,
+              workflow: { ...workflow, pullRequest: { ...workflow.pullRequest, headSHA } },
+            }
+          : entry;
+      });
+    };
+
+    setHead('reviewed');
+    vi.mocked(canMoveToStatus).mockReturnValue(/** @type {any} */ (promise));
+
+    const { container } = await render(WorkflowPage);
+
+    await expect.poll(() => container.querySelectorAll('.card').length).toBe(5);
+    dragTo(
+      /** @type {HTMLElement} */ (container.querySelector('.card')),
+      /** @type {HTMLElement} */ (page.getByRole('list', { name: 'Ready' }).element()),
+    );
+    setHead('pushed');
+    resolve(true);
+
+    await vi.waitFor(() =>
+      expect(updateWorkflowStatus).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ slug: 'draft-1' }),
+        'pending_publish',
+        { reviewedHeadSHA: 'reviewed' },
+      ),
+    );
+  });
+
+  test('doesn’t move an entry that has changed stage while being validated', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    vi.mocked(canMoveToStatus).mockReturnValue(/** @type {any} */ (promise));
+
+    const { container } = await render(WorkflowPage);
+
+    await expect.poll(() => container.querySelectorAll('.card').length).toBe(5);
+    dragTo(
+      /** @type {HTMLElement} */ (container.querySelector('.card')),
+      /** @type {HTMLElement} */ (page.getByRole('list', { name: 'In Review' }).element()),
+    );
+    allUnpublishedEntries.current = allUnpublishedEntries.current.map((entry) =>
+      entry.slug === 'draft-1'
+        ? { ...entry, workflow: { ...entry.workflow, status: 'pending_publish' } }
+        : entry,
+    );
+    resolve(true);
+    await new Promise((done) => {
+      setTimeout(done, 100);
+    });
+
+    expect(updateWorkflowStatus).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['gone', () => []],
+    ['still there', () => allUnpublishedEntries.current],
+  ])('publishes once validated only if the entry is %s', async (name, getEntries) => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    vi.mocked(canPublish).mockReturnValue(/** @type {any} */ (promise));
+    await render(WorkflowPage);
+
+    const button = page
+      .getByRole('list', { name: 'Ready' })
+      .getByRole('button', { name: 'Publish Entry' });
+
+    await button.click();
+    await page
+      .getByRole('alertdialog', { name: 'Publish Entry' })
+      .getByRole('button', { name: 'Publish' })
+      .click();
+    await expect.element(button).toBeDisabled();
+    allUnpublishedEntries.current = getEntries();
+    resolve(true);
+    await new Promise((done) => {
+      setTimeout(done, 100);
+    });
+
+    expect(publishReviewedEntry).toHaveBeenCalledTimes(name === 'gone' ? 0 : 1);
+  });
+
+  test('reports a validation that fails, freeing the card', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(canMoveToStatus).mockRejectedValueOnce(new Error('Boom'));
+
+    const { container } = await render(WorkflowPage);
+
+    await expect.poll(() => container.querySelectorAll('.card').length).toBe(5);
+
+    const card = /** @type {HTMLElement} */ (container.querySelector('.card'));
+
+    dragTo(
+      card,
+      /** @type {HTMLElement} */ (page.getByRole('list', { name: 'In Review' }).element()),
+    );
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('error Error Couldn’t change the status. Please try again.');
+    await expect.poll(() => card.getAttribute('draggable')).toBe('true');
     expect(updateWorkflowStatus).not.toHaveBeenCalled();
   });
 
@@ -411,7 +553,7 @@ describe('WorkflowPage', () => {
       );
 
     // An invalid entry can’t be published
-    vi.mocked(canPublish).mockReturnValueOnce(false);
+    vi.mocked(canPublish).mockResolvedValueOnce(false);
     await dialog.getByRole('button', { name: 'Publish' }).click();
     await expect
       .element(page.getByRole('alert'))
@@ -841,6 +983,7 @@ describe('WorkflowPage', () => {
       expect(updateWorkflowStatus).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ slug: 'draft-1' }),
         'pending_publish',
+        { reviewedHeadSHA: undefined },
       ),
     );
   });

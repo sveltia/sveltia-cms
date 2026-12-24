@@ -18,6 +18,7 @@
   } from '@sveltia/ui';
   import { matchesShortcuts } from '@sveltia/utils/events';
 
+  import EntryErrorMessages from '$lib/components/contents/details/editor/entry-error-messages.svelte';
   import AttachedFiles from '$lib/components/workflow/attached-files.svelte';
   import CompareWithPublishedButton from '$lib/components/workflow/compare-with-published-button.svelte';
   import ExistingDraftNote from '$lib/components/workflow/existing-draft-note.svelte';
@@ -27,6 +28,7 @@
   import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
   import { getCollection } from '$lib/services/contents/collection';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
+  import { getEntryErrorMessages } from '$lib/services/contents/draft/validate/reveal';
   import {
     checkPublishedVersion,
     getPublishAction,
@@ -83,6 +85,16 @@
   /** Message the error toast shows, which says why publishing has failed if it can. */
   let errorMessage = $state('');
   let showValidationToast = $state(false);
+  /**
+   * Errors about the whole entry that have blocked the action.
+   * @type {string[]}
+   */
+  let entryErrorMessages = $state.raw([]);
+  /**
+   * Branch of the entry being validated or published from this control. Keyed by branch, as the
+   * editor can move on to another entry meanwhile.
+   */
+  let runningBranch = $state('');
 
   // Publishing a removal is what deletes the entry, so the control is presented as Delete
   const deletion = $derived(entry.workflow.status === 'pending_deletion');
@@ -92,9 +104,9 @@
   const dialogStrings = $derived(getPublishDialogStrings({ deletion }));
   // The service records the merge in flight, rather than this component: a merge can take minutes
   // and outlive the editor, and the control stays disabled when the entry is reopened meanwhile
-  const publishing = $derived(
-    publishingBranches.current.includes(entry.workflow.pullRequest.branch),
-  );
+  const merging = $derived(publishingBranches.current.includes(entry.workflow.pullRequest.branch));
+  // The validation before the merge can take a while too
+  const publishing = $derived(runningBranch === entry.workflow.pullRequest.branch || merging);
   // Only a user who can merge the pull request gets the control, once the entry is ready. A pull
   // request merged on the Git service instead gets a link to it
   const publishAction = $derived(
@@ -104,10 +116,10 @@
   const additions = $derived(getAdditions());
   const schedulingOffered = $derived(!!additions?.canSchedule());
   // A removal has nothing to save, and a merge in flight can’t take any more changes
-  const saveFirst = $derived(modified && !deletion && !publishing);
+  const saveFirst = $derived(modified && !deletion && !merging);
   const buttonProps = $derived({
     variant: /** @type {'primary'} */ ('primary'),
-    disabled: disabled || publishing,
+    disabled: disabled || (publishing && !saveFirst),
     ...(saveFirst
       ? {
           label: saveLabel,
@@ -151,20 +163,49 @@
    * Publish the entry by merging the pull request, then go back to the entry list.
    */
   const publish = async () => {
+    /* v8 ignore next 3 -- the dialog’s button is disabled meanwhile */
+    if (publishing) {
+      return;
+    }
+
+    const actedEntry = entry;
+    const { branch } = actedEntry.workflow.pullRequest;
+
+    // Set before validating, so a second publish can’t get in
+    runningBranch = branch;
+
+    const draft = entryDraft.current;
+    const reviewed = draft?.originalEntry;
+
     const { blocked, errorMessage: message } = await runWorkflowEditorAction({
-      entry,
+      entry: actedEntry,
       entryDraft,
-      valid: canPublish({ entry, draft: entryDraft.current }),
       /**
-       * Merge the pull request, pinned to the version the editor shows.
+       * Check that the entry can be published.
+       * @returns {Promise<boolean>} Result.
+       */
+      validate: () => canPublish({ entry: actedEntry, draft }),
+      /**
+       * Merge the pull request, pinned to the version the editor showed.
+       * @param {UnpublishedEntry} currentEntry Entry as it is in the store.
        * @returns {Promise<void>} Result.
        */
-      action: () => publishReviewedEntry(entry, entryDraft.current?.originalEntry),
+      action: (currentEntry) => publishReviewedEntry(currentEntry, reviewed),
+      /**
+       * Check whether changes have been made meanwhile, which publishing would throw away.
+       * @returns {boolean} Result.
+       */
+      isStale: () => saveFirst,
       failure: 'workflow.publishing_entry_failed',
       closeOnSuccess: true,
     });
 
+    if (runningBranch === branch) {
+      runningBranch = '';
+    }
+
     if (blocked) {
+      entryErrorMessages = getEntryErrorMessages(draft?.validities);
       showValidationToast = true;
     } else if (message) {
       errorMessage = message;
@@ -220,7 +261,7 @@
   bind:open={showPublishDialog}
   title={dialogStrings.title}
   okLabel={dialogStrings.label}
-  okDisabled={saveFirst}
+  okDisabled={saveFirst || publishing}
   onOk={() => {
     publish();
   }}
@@ -238,5 +279,8 @@
 </Toast>
 
 <Toast bind:show={showValidationToast}>
-  <Alert status="error">{_('workflow.publish_blocked')}</Alert>
+  <Alert status="error">
+    {_('workflow.publish_blocked')}
+    <EntryErrorMessages messages={entryErrorMessages} />
+  </Alert>
 </Toast>

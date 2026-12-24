@@ -34,6 +34,9 @@ vi.mock('./methods/register-preview-template', () => ({
 vi.mock('./methods/register-string-transformation', () => ({
   registerStringTransformation: vi.fn(),
 }));
+vi.mock('./methods/register-validator', () => ({
+  registerValidator: vi.fn(),
+}));
 vi.mock('./methods/render-rich-text', () => ({
   renderRichText: vi.fn(),
 }));
@@ -152,6 +155,10 @@ describe('CMS - supported methods', () => {
 
   test('registerCustomPage method is accessible', () => {
     expect(typeof CMS.registerCustomPage).toBe('function');
+  });
+
+  test('registerValidator method is accessible', () => {
+    expect(typeof CMS.registerValidator).toBe('function');
   });
 
   test('registerPreviewStyle method is accessible', () => {

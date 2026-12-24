@@ -5,6 +5,7 @@ import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { env } from '$lib/services/user/env.svelte';
+import { allUnpublishedEntries } from '$lib/services/workflow';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { updateWorkflowStatus } from '$lib/services/workflow/operations';
 import { isUnscheduledByMove } from '$lib/services/workflow/schedule';
@@ -19,7 +20,7 @@ vi.mock('$lib/services/workflow/operations', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
   updateWorkflowStatus: vi.fn(),
 }));
-vi.mock('$lib/services/workflow/validate', () => ({ canMoveToStatus: vi.fn(() => true) }));
+vi.mock('$lib/services/workflow/validate', () => ({ canMoveToStatus: vi.fn(async () => true) }));
 vi.mock('$lib/services/workflow/schedule', () => ({ isUnscheduledByMove: vi.fn(() => false) }));
 
 const entry = /** @type {any} */ ({
@@ -38,7 +39,8 @@ describe('EntryStatusMenu', () => {
   beforeEach(() => {
     env.isLargeScreen = true;
     forkedRepository.current = undefined;
-    vi.mocked(canMoveToStatus).mockReturnValue(true);
+    vi.mocked(canMoveToStatus).mockResolvedValue(true);
+    allUnpublishedEntries.current = [entry];
   });
 
   test('shows the status and offers the other stages', async () => {
@@ -84,6 +86,7 @@ describe('EntryStatusMenu', () => {
     const storeEntry = withHead('new');
 
     vi.mocked(updateWorkflowStatus).mockResolvedValue(storeEntry);
+    allUnpublishedEntries.current = [storeEntry];
 
     await renderWithDraft(EntryStatusMenu, {
       draft: createMockDraft({ draft: { isNew: false, originalEntry: withHead('old') } }),
@@ -105,6 +108,7 @@ describe('EntryStatusMenu', () => {
 
     vi.mocked(updateWorkflowStatus).mockResolvedValue(readyEntry);
     vi.mocked(isUnscheduledByMove).mockReturnValue(true);
+    allUnpublishedEntries.current = [readyEntry];
 
     try {
       await renderWithDraft(EntryStatusMenu, {
@@ -183,9 +187,16 @@ describe('EntryStatusMenu', () => {
   });
 
   test('blocks moving an invalid entry forward', async () => {
-    vi.mocked(canMoveToStatus).mockReturnValue(false);
+    vi.mocked(canMoveToStatus).mockResolvedValue(false);
 
-    await renderWithDraft(EntryStatusMenu, { draft: createMockDraft(), props: { entry } });
+    await renderWithDraft(EntryStatusMenu, {
+      draft: createMockDraft({
+        draft: /** @type {any} */ ({
+          validities: { _default: { _entry: { validatorMessages: ['No photo'] } } },
+        }),
+      }),
+      props: { entry },
+    });
     await page.getByRole('button').click();
     await page.getByRole('menuitemradio', { name: 'Ready' }).click();
 
@@ -193,7 +204,7 @@ describe('EntryStatusMenu', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent(
-        'error Error The entry has errors. Please correct them before changing the status.',
+        'error Error The entry has errors. Please correct them before changing the status. No photo',
       );
 
     // The entry is still in the drafting stage, which the menu says when it’s opened again
@@ -205,6 +216,44 @@ describe('EntryStatusMenu', () => {
       .element(page.getByRole('menuitemradio', { name: 'Ready' }))
       .toHaveAttribute('aria-checked', 'false');
     await waitForToastsToHide();
+  });
+
+  test('changes the status only once while validating', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    vi.mocked(canMoveToStatus).mockReturnValue(/** @type {any} */ (promise));
+    vi.mocked(updateWorkflowStatus).mockResolvedValue(entry);
+
+    await renderWithDraft(EntryStatusMenu, { draft: createMockDraft(), props: { entry } });
+    await page.getByRole('button').click();
+    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+
+    // The control is busy until the validation has settled
+    await expect.element(page.getByRole('button', { name: 'Changing Status…' })).toBeDisabled();
+    expect(updateWorkflowStatus).not.toHaveBeenCalled();
+    resolve(true);
+    await vi.waitFor(() => expect(updateWorkflowStatus).toHaveBeenCalledOnce());
+    expect(canMoveToStatus).toHaveBeenCalledOnce();
+  });
+
+  test.each([
+    ['gone', []],
+    ['already moved', [{ ...entry, workflow: { ...entry.workflow, status: 'pending_publish' } }]],
+  ])('leaves an entry alone that is %s once validated', async (_name, entries) => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    vi.mocked(canMoveToStatus).mockReturnValue(/** @type {any} */ (promise));
+
+    await renderWithDraft(EntryStatusMenu, { draft: createMockDraft(), props: { entry } });
+    await page.getByRole('button').click();
+    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    allUnpublishedEntries.current = entries;
+    resolve(true);
+
+    await expect
+      .element(page.getByRole('button', { name: 'Status: \u2068Draft\u2069' }))
+      .toBeEnabled();
+    expect(updateWorkflowStatus).not.toHaveBeenCalled();
   });
 
   test('reports a failure', async () => {
@@ -282,6 +331,7 @@ describe('EntryStatusMenu', () => {
       // A pull request labelled with a stage that isn’t configured is shown in the earlier one
       const reviewed = { ...entry, workflow: { ...entry.workflow, status: 'pending_review' } };
 
+      allUnpublishedEntries.current = [reviewed];
       await renderWithDraft(EntryStatusMenu, {
         draft: createMockDraft(),
         props: { entry: reviewed },

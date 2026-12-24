@@ -20,11 +20,11 @@ import { revealInvalidFields } from '$lib/services/contents/draft/validate/revea
  * @param {object} args Arguments.
  * @param {UnpublishedEntry} args.entry Entry to check.
  * @param {EntryDraft | null} [args.draft] Draft open in the editor, if any.
- * @returns {boolean} Whether the entry can move on. An entry whose collection is no longer
+ * @returns {Promise<boolean>} Whether the entry can move on. An entry whose collection is no longer
  * configured can’t be checked against anything, so it’s left alone.
  * @see https://github.com/decaporg/decap-cms/issues/464
  */
-export const validateWorkflowEntry = ({ entry, draft }) => {
+export const validateWorkflowEntry = async ({ entry, draft }) => {
   if (draft?.originalEntry?.id === entry.id) {
     return revealInvalidFields({ draft });
   }
@@ -38,8 +38,11 @@ export const validateWorkflowEntry = ({ entry, draft }) => {
 
   const { collection, collectionFile } = resolved;
 
-  return validateDraft({ draft: buildDraft({ collection, collectionFile, originalEntry: entry }) })
-    .valid;
+  const { valid } = await validateDraft({
+    draft: buildDraft({ collection, collectionFile, originalEntry: entry }),
+  });
+
+  return valid;
 };
 
 /**
@@ -49,9 +52,9 @@ export const validateWorkflowEntry = ({ entry, draft }) => {
  * @param {UnpublishedEntry} args.entry Entry to move.
  * @param {WorkflowStatus} args.status New status.
  * @param {EntryDraft | null} [args.draft] Draft open in the editor, if any.
- * @returns {boolean} Whether the entry can be moved.
+ * @returns {Promise<boolean>} Whether the entry can be moved.
  */
-export const canMoveToStatus = ({ entry, status, draft }) =>
+export const canMoveToStatus = async ({ entry, status, draft }) =>
   status === 'draft' || validateWorkflowEntry({ entry, draft });
 
 /**
@@ -61,7 +64,7 @@ export const canMoveToStatus = ({ entry, status, draft }) =>
  * @param {object} args Arguments.
  * @param {UnpublishedEntry} args.entry Entry to publish.
  * @param {EntryDraft | null} [args.draft] Draft open in the editor, if any.
- * @returns {boolean} Whether the entry can be published.
+ * @returns {Promise<boolean>} Whether the entry can be published.
  */
-export const canPublish = ({ entry, draft }) =>
+export const canPublish = async ({ entry, draft }) =>
   entry.workflow.status === 'pending_deletion' || validateWorkflowEntry({ entry, draft });

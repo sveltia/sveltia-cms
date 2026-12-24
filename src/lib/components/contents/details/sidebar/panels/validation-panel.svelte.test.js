@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
+import { validatorRegistry } from '$lib/services/api/registries';
 import { entryEditorSettings } from '$lib/services/contents/editor/settings';
 import { env } from '$lib/services/user/env.svelte';
 import { initTestConfig } from '$lib/test/config';
@@ -284,5 +285,35 @@ describe('ValidationPanel', () => {
 
     await expect.element(page.getByText('No errors found.')).toBeInTheDocument();
     expect(page.getByRole('button', { name: /Title/ }).elements()).toHaveLength(0);
+  });
+
+  test('lists errors about the whole entry first', async () => {
+    const draft = createMockDraft({
+      collectionName: 'pages',
+      fields,
+      values: { _default: { title: '', body: 'long enough text' } },
+    });
+
+    validatorRegistry.add({
+      /**
+       * Report an error about the whole entry.
+       * @returns {string} Message.
+       */
+      validate: () => 'The dates overlap',
+    });
+
+    try {
+      await renderWithDraft(ValidationPanel, { draft });
+      await page.getByRole('button', { name: 'Validate' }).click();
+
+      const section = page.getByRole('group', { name: 'Validation' }).getByRole('group');
+
+      await expect
+        .element(section.getByRole('alert').first())
+        .toMatchTextContent('The dates overlap');
+      expect(section.element().firstElementChild?.textContent).toContain('The dates overlap');
+    } finally {
+      validatorRegistry.clear();
+    }
   });
 });

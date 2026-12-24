@@ -33,7 +33,7 @@ describe('workflow/validate', () => {
     vi.clearAllMocks();
     vi.mocked(getCollection).mockReturnValue(collection);
     vi.mocked(buildDraft).mockReturnValue(/** @type {any} */ ({ collectionName: 'posts' }));
-    vi.mocked(validateDraft).mockReturnValue({
+    vi.mocked(validateDraft).mockResolvedValue({
       valid: true,
       validities: {},
       validationMessages: {},
@@ -49,26 +49,26 @@ describe('workflow/validate', () => {
       originalEntry: entry,
     };
 
-    test('validates the values being edited rather than the saved content', () => {
-      vi.mocked(validateEntry).mockReturnValue(true);
+    test('validates the values being edited rather than the saved content', async () => {
+      vi.mocked(validateEntry).mockResolvedValue(true);
 
-      expect(validateWorkflowEntry({ entry, draft: openDraft })).toBe(true);
+      await expect(validateWorkflowEntry({ entry, draft: openDraft })).resolves.toBe(true);
       expect(validateEntry).toHaveBeenCalledWith({ draft: openDraft, enforceRequired: true });
       expect(buildDraft).not.toHaveBeenCalled();
       expect(expandInvalidFields).not.toHaveBeenCalled();
     });
 
-    test('expands the invalid fields when the entry is incomplete', () => {
-      vi.mocked(validateEntry).mockReturnValue(false);
+    test('expands the invalid fields when the entry is incomplete', async () => {
+      vi.mocked(validateEntry).mockResolvedValue(false);
 
-      expect(validateWorkflowEntry({ entry, draft: openDraft })).toBe(false);
+      await expect(validateWorkflowEntry({ entry, draft: openDraft })).resolves.toBe(false);
       expect(expandInvalidFields).toHaveBeenCalledWith({ draft: openDraft });
     });
   });
 
   describe('with the entry shown on the board', () => {
-    test('validates a throwaway draft built from the saved content', () => {
-      expect(validateWorkflowEntry({ entry })).toBe(true);
+    test('validates a throwaway draft built from the saved content', async () => {
+      await expect(validateWorkflowEntry({ entry })).resolves.toBe(true);
 
       expect(buildDraft).toHaveBeenCalledWith({
         collection,
@@ -80,26 +80,26 @@ describe('workflow/validate', () => {
       expect(expandInvalidFields).not.toHaveBeenCalled();
     });
 
-    test('returns false when the entry is incomplete', () => {
-      vi.mocked(validateDraft).mockReturnValue({
+    test('returns false when the entry is incomplete', async () => {
+      vi.mocked(validateDraft).mockResolvedValue({
         valid: false,
         validities: {},
         validationMessages: {},
       });
 
-      expect(validateWorkflowEntry({ entry })).toBe(false);
+      await expect(validateWorkflowEntry({ entry })).resolves.toBe(false);
     });
 
-    test('ignores a draft open for a different entry', () => {
+    test('ignores a draft open for a different entry', async () => {
       /** @type {any} */
       const draft = { originalEntry: { id: 'entry-2' }, currentValues: {} };
 
-      expect(validateWorkflowEntry({ entry, draft })).toBe(true);
+      await expect(validateWorkflowEntry({ entry, draft })).resolves.toBe(true);
       expect(validateEntry).not.toHaveBeenCalled();
       expect(buildDraft).toHaveBeenCalled();
     });
 
-    test('looks the collection file up for a file collection entry', () => {
+    test('looks the collection file up for a file collection entry', async () => {
       /** @type {any} */
       const collectionFile = { name: 'about', file: 'content/about.md' };
       /** @type {any} */
@@ -113,7 +113,7 @@ describe('workflow/validate', () => {
 
       vi.mocked(getCollection).mockReturnValue(fileCollection);
 
-      expect(validateWorkflowEntry({ entry: fileEntry })).toBe(true);
+      await expect(validateWorkflowEntry({ entry: fileEntry })).resolves.toBe(true);
 
       expect(buildDraft).toHaveBeenCalledWith({
         collection: fileCollection,
@@ -122,14 +122,14 @@ describe('workflow/validate', () => {
       });
     });
 
-    test('leaves an entry alone when its collection is no longer configured', () => {
+    test('leaves an entry alone when its collection is no longer configured', async () => {
       vi.mocked(getCollection).mockReturnValue(undefined);
 
-      expect(validateWorkflowEntry({ entry })).toBe(true);
+      await expect(validateWorkflowEntry({ entry })).resolves.toBe(true);
       expect(buildDraft).not.toHaveBeenCalled();
     });
 
-    test('leaves an entry alone when its collection file is no longer configured', () => {
+    test('leaves an entry alone when its collection file is no longer configured', async () => {
       /** @type {any} */
       const fileEntry = { ...entry, workflow: { ...entry.workflow, fileName: 'about' } };
 
@@ -137,43 +137,43 @@ describe('workflow/validate', () => {
         /** @type {any} */ ({ name: 'pages', _type: 'file', _fileMap: {} }),
       );
 
-      expect(validateWorkflowEntry({ entry: fileEntry })).toBe(true);
+      await expect(validateWorkflowEntry({ entry: fileEntry })).resolves.toBe(true);
       expect(buildDraft).not.toHaveBeenCalled();
     });
   });
 
   describe('canMoveToStatus', () => {
-    test('always lets an entry go back to the drafting stage', () => {
-      vi.mocked(validateDraft).mockReturnValue(/** @type {any} */ ({ valid: false }));
+    test('always lets an entry go back to the drafting stage', async () => {
+      vi.mocked(validateDraft).mockResolvedValue(/** @type {any} */ ({ valid: false }));
 
-      expect(canMoveToStatus({ entry, status: 'draft' })).toBe(true);
+      await expect(canMoveToStatus({ entry, status: 'draft' })).resolves.toBe(true);
       expect(validateDraft).not.toHaveBeenCalled();
     });
 
-    test('checks the entry before it moves towards publication', () => {
-      expect(canMoveToStatus({ entry, status: 'pending_review' })).toBe(true);
+    test('checks the entry before it moves towards publication', async () => {
+      await expect(canMoveToStatus({ entry, status: 'pending_review' })).resolves.toBe(true);
 
-      vi.mocked(validateDraft).mockReturnValue(/** @type {any} */ ({ valid: false }));
+      vi.mocked(validateDraft).mockResolvedValue(/** @type {any} */ ({ valid: false }));
 
-      expect(canMoveToStatus({ entry, status: 'pending_publish' })).toBe(false);
+      await expect(canMoveToStatus({ entry, status: 'pending_publish' })).resolves.toBe(false);
     });
   });
 
   describe('canPublish', () => {
-    test('checks the entry before it’s published', () => {
-      expect(canPublish({ entry })).toBe(true);
+    test('checks the entry before it’s published', async () => {
+      await expect(canPublish({ entry })).resolves.toBe(true);
 
-      vi.mocked(validateDraft).mockReturnValue(/** @type {any} */ ({ valid: false }));
+      vi.mocked(validateDraft).mockResolvedValue(/** @type {any} */ ({ valid: false }));
 
-      expect(canPublish({ entry })).toBe(false);
+      await expect(canPublish({ entry })).resolves.toBe(false);
     });
 
-    test('doesn’t check a pending removal, which has no content', () => {
-      vi.mocked(validateDraft).mockReturnValue(/** @type {any} */ ({ valid: false }));
+    test('doesn’t check a pending removal, which has no content', async () => {
+      vi.mocked(validateDraft).mockResolvedValue(/** @type {any} */ ({ valid: false }));
 
       const removal = { ...entry, workflow: { ...entry.workflow, status: 'pending_deletion' } };
 
-      expect(canPublish({ entry: removal })).toBe(true);
+      await expect(canPublish({ entry: removal })).resolves.toBe(true);
       expect(validateDraft).not.toHaveBeenCalled();
     });
   });

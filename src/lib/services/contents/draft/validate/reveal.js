@@ -1,5 +1,6 @@
 import { validateEntry } from '$lib/services/contents/draft/validate';
 import { awaitCustomFieldValidations } from '$lib/services/contents/draft/validate/custom-fields';
+import { ENTRY_KEY } from '$lib/services/contents/draft/validate/validity';
 import { revealInvalidFieldGroup } from '$lib/services/contents/editor/field-groups.svelte';
 import { expandInvalidFields } from '$lib/services/contents/editor/fields';
 import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
@@ -20,10 +21,10 @@ import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending'
  * @param {EntryDraft} args.draft Draft to validate.
  * @param {boolean} [args.enforceRequired] Whether an empty required field makes the entry invalid.
  * See {@link validateEntry}.
- * @returns {boolean} Whether the entry draft is valid.
+ * @returns {Promise<boolean>} Whether the entry draft is valid.
  */
-export const revealInvalidFields = ({ draft, enforceRequired = true }) => {
-  if (validateEntry({ draft, enforceRequired })) {
+export const revealInvalidFields = async ({ draft, enforceRequired = true }) => {
+  if (await validateEntry({ draft, enforceRequired })) {
     return true;
   }
 
@@ -71,11 +72,27 @@ export const hasInvalidFields = (validityMap) =>
   Object.values(validityMap ?? {}).some(({ valid }) => !valid);
 
 /**
- * Count the invalid fields across all the locales in the given validity map.
+ * Get the messages of the errors about the whole entry, reported by validators registered with
+ * `CMS.registerValidator()`. They belong to no field, so they have to be shown on their own.
+ * @param {LocaleValidityMap | undefined} validities Validity of each field, keyed by locale and key
+ * path.
+ * @returns {string[]} Messages. One reported for multiple locales is only listed once.
+ */
+export const getEntryErrorMessages = (validities) => [
+  ...new Set(
+    Object.values(validities ?? {}).flatMap(
+      ({ [ENTRY_KEY]: validity }) => validity?.validatorMessages ?? [],
+    ),
+  ),
+];
+
+/**
+ * Count the invalid fields across all the locales in the given validity map, leaving out the errors
+ * about the whole entry. See {@link getEntryErrorMessages}.
  * @param {LocaleValidityMap} validities Validity of each field, keyed by locale and key path.
  * @returns {number} Number of invalid fields.
  */
 export const countInvalidFields = (validities) =>
   Object.values(validities).flatMap((validityMap) =>
-    Object.values(validityMap).filter(({ valid }) => !valid),
+    Object.entries(validityMap).filter(([keyPath, { valid }]) => !valid && keyPath !== ENTRY_KEY),
   ).length;

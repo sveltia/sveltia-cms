@@ -4,6 +4,7 @@ import { validateEntry } from '$lib/services/contents/draft/validate';
 import { awaitCustomFieldValidations } from '$lib/services/contents/draft/validate/custom-fields';
 import {
   countInvalidFields,
+  getEntryErrorMessages,
   hasInvalidFields,
   revealInvalidFields,
   validateAndRevealErrors,
@@ -22,19 +23,19 @@ const draft = /** @type {any} */ ({ collectionName: 'posts' });
 
 describe('contents/draft/validate/reveal', () => {
   describe('revealInvalidFields()', () => {
-    test('leaves the fields alone when the draft is valid', () => {
-      vi.mocked(validateEntry).mockReturnValue(true);
+    test('leaves the fields alone when the draft is valid', async () => {
+      vi.mocked(validateEntry).mockResolvedValue(true);
 
-      expect(revealInvalidFields({ draft })).toBe(true);
+      expect(await revealInvalidFields({ draft })).toBe(true);
       expect(validateEntry).toHaveBeenCalledWith({ draft, enforceRequired: true });
       expect(expandInvalidFields).not.toHaveBeenCalled();
       expect(revealInvalidFieldGroup).not.toHaveBeenCalled();
     });
 
-    test('expands the invalid fields when the draft is invalid', () => {
-      vi.mocked(validateEntry).mockReturnValue(false);
+    test('expands the invalid fields when the draft is invalid', async () => {
+      vi.mocked(validateEntry).mockResolvedValue(false);
 
-      expect(revealInvalidFields({ draft, enforceRequired: false })).toBe(false);
+      expect(await revealInvalidFields({ draft, enforceRequired: false })).toBe(false);
       expect(validateEntry).toHaveBeenCalledWith({ draft, enforceRequired: false });
       expect(expandInvalidFields).toHaveBeenCalledWith({ draft });
       // A field group with an error is selected, so the error is shown
@@ -53,7 +54,7 @@ describe('contents/draft/validate/reveal', () => {
       vi.mocked(awaitCustomFieldValidations).mockImplementation(async () => {
         calls.push('custom');
       });
-      vi.mocked(validateEntry).mockImplementation(() => {
+      vi.mocked(validateEntry).mockImplementation(async () => {
         calls.push('validate');
 
         return false;
@@ -66,7 +67,7 @@ describe('contents/draft/validate/reveal', () => {
     });
 
     test('can skip waiting for the field updates', async () => {
-      vi.mocked(validateEntry).mockReturnValue(true);
+      vi.mocked(validateEntry).mockResolvedValue(true);
 
       expect(
         await validateAndRevealErrors({ draft, enforceRequired: false, awaitFieldUpdates: false }),
@@ -101,6 +102,29 @@ describe('contents/draft/validate/reveal', () => {
           }),
         ),
       ).toBe(3);
+    });
+
+    test('leaves out the errors about the whole entry', () => {
+      expect(
+        countInvalidFields(
+          /** @type {any} */ ({ en: { title: { valid: false }, _entry: { valid: false } } }),
+        ),
+      ).toBe(1);
+    });
+  });
+
+  describe('getEntryErrorMessages()', () => {
+    test('lists each message once', () => {
+      expect(getEntryErrorMessages(undefined)).toEqual([]);
+      expect(
+        getEntryErrorMessages(
+          /** @type {any} */ ({
+            en: { _entry: { validatorMessages: ['A', 'B'] }, title: { validatorMessages: ['C'] } },
+            fr: { _entry: { validatorMessages: ['A'] } },
+            de: {},
+          }),
+        ),
+      ).toEqual(['A', 'B']);
     });
   });
 });

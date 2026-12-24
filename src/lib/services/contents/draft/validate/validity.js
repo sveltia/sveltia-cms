@@ -3,6 +3,12 @@
  */
 
 /**
+ * Key the errors about the whole entry, reported by custom validators, are kept under among the
+ * validity states of the fields.
+ */
+export const ENTRY_KEY = '_entry';
+
+/**
  * Default validity state for a field.
  * @type {EntryValidityState}
  */
@@ -56,4 +62,24 @@ export const validateItemCount = (validity, { count, required, min, max }) => {
   } else if (typeof max === 'number' && count > max) {
     validity.rangeOverflow = true;
   }
+};
+
+/**
+ * Replace the validator messages of a validity state, and update its `valid` property. See
+ * `CMS.registerValidator()`.
+ * @param {EntryValidityState} validity Validity state, which may be finalized already.
+ * @param {string[]} [messages] Messages. None removes the existing ones.
+ * @returns {EntryValidityState} New validity state.
+ */
+export const setValidatorMessages = (validity, messages) => {
+  const state = /** @type {EntryValidityState} */ ({ ...validity });
+
+  delete state.valid;
+  delete state.validatorMessages;
+
+  if (messages?.length) {
+    state.validatorMessages = messages;
+  }
+
+  return finalizeValidity(state);
 };

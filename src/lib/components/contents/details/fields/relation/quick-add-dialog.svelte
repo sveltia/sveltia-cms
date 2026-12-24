@@ -27,6 +27,7 @@
   } from '$lib/services/contents/draft/state.svelte';
   import {
     countInvalidFields,
+    getEntryErrorMessages,
     validateAndRevealErrors,
   } from '$lib/services/contents/draft/validate/reveal';
   import { setFieldEditorContext } from '$lib/services/contents/editor/field-context';
@@ -99,6 +100,8 @@
   let added = false;
   let showValidationToast = $state(false);
   let errorCount = $state(0);
+  /** @type {string[]} */
+  let entryErrorMessages = $state.raw([]);
   let showErrorToast = $state(false);
   let showMoveToast = $state(false);
   /** Whether the entry being edited has been changed by someone else since it was edited. */
@@ -213,6 +216,7 @@
         !(await validateAndRevealErrors({ draft, enforceRequired: true, awaitFieldUpdates: false }))
       ) {
         errorCount = countInvalidFields(draft.validities);
+        entryErrorMessages = getEntryErrorMessages(draft.validities);
         showValidationToast = true;
 
         return;
@@ -338,7 +342,11 @@
   {/snippet}
 </Dialog>
 
-<ValidationErrorsToast bind:show={showValidationToast} count={errorCount} />
+<ValidationErrorsToast
+  bind:show={showValidationToast}
+  count={errorCount}
+  entryMessages={entryErrorMessages}
+/>
 
 <Toast bind:show={showErrorToast}>
   <Alert status="error">

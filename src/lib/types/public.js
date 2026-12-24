@@ -4062,6 +4062,48 @@
  */
 
 /**
+ * Arguments passed to a validator registered with `CMS.registerValidator()`. The values are plain
+ * copies, which the validator can change freely.
+ * @typedef {object} CustomValidatorArgs
+ * @property {RawEntryContent} data Content of the entry in the locale, without the fields hidden by
+ * a `condition`.
+ * @property {LocaleCode} locale Locale of the content being validated, as given to custom field
+ * controls.
+ * @property {LocaleCode} defaultLocale Default locale.
+ * @property {Record<LocaleCode, { data: RawEntryContent }>} i18n Content of the other enabled
+ * locales.
+ * @property {string} slug Slug of the saved entry, or an empty string for a new one.
+ * @property {boolean} isNew Whether the entry is new.
+ * @property {string} collection Collection name.
+ * @property {string | undefined} file File name, or `undefined` for an entry collection.
+ * @property {AbortSignal} signal Aborted once the result is no longer needed, e.g. because the
+ * entry has been edited.
+ */
+
+/**
+ * Result of a validator registered with `CMS.registerValidator()`. The entry is valid if the result
+ * is `undefined`, `null`, `true` or an empty object. An object maps dotted field key paths to error
+ * messages, where the key path `''` means the whole entry. A string is an error message about the
+ * whole entry, and `false` is one with a generic message.
+ * @typedef {undefined | null | boolean | string |
+ * Record<FieldKeyPath, string | string[]>} CustomValidatorResult
+ */
+
+/**
+ * Validator registered with `CMS.registerValidator()`.
+ * @typedef {object} CustomValidator
+ * @property {string} [collection] Name of the collection whose entries are validated, or
+ * `_singletons` for the singleton collection. Default: all collections.
+ * @property {string} [file] Name of the file to be validated in the file/singleton collection given
+ * with the `collection` option. Default: all files in the collection.
+ * @property {(args: CustomValidatorArgs) => CustomValidatorResult |
+ * Promise<CustomValidatorResult>} validate Function that validates an entry, called once for each
+ * enabled locale when the entry is saved. An error thrown, or a rejected promise, is an error about
+ * the whole entry with the error message.
+ * @see https://sveltiacms.app/docs/api/validators
+ */
+
+/**
  * Asset data returned by the API.
  * @typedef {object} ApiAsset
  * @property {string} url Asset URL. It’s initially the public path unless the asset’s blob URL is

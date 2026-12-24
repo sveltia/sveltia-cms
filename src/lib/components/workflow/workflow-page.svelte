@@ -109,6 +109,13 @@
    */
   let unscheduleStatus = $state();
   let showUnscheduleDialog = $state(false);
+  /**
+   * Entry the schedule of which the move would cancel. Kept apart from {@link targetEntry}, as the
+   * question comes up once the entry has been validated, by when another dialog may be open.
+   * Raw for the same reason as {@link draggedEntry}.
+   * @type {UnpublishedEntry | undefined}
+   */
+  let unscheduledEntry = $state.raw();
 
   /**
    * Pull request of the files uploaded from the Asset Library being dragged to another column.
@@ -213,16 +220,6 @@
   };
 
   /**
-   * Report that an action couldn’t be performed because the entry has validation errors. An entry
-   * can be saved as a draft with its required fields left empty, so it has to be checked before it
-   * moves towards being published.
-   * @param {string} messageKey I18n string key of the message to show.
-   */
-  const reportValidationErrors = (messageKey) => {
-    actions.notify('error', _(messageKey));
-  };
-
-  /**
    * Ask for confirmation before deleting the given entry, or calling its pending deletion off.
    * @param {UnpublishedEntry} entry Entry.
    */
@@ -250,28 +247,49 @@
     draggedEntry = undefined;
     dropTarget = undefined;
 
-    if (!entry || getStageOfEntry(entry) === status || !isStageAvailable(entry, status)) {
+    if (
+      !entry ||
+      isBusy(entry) ||
+      getStageOfEntry(entry) === status ||
+      !isStageAvailable(entry, status)
+    ) {
       return;
     }
 
-    if (!canMoveToStatus({ entry, status })) {
-      reportValidationErrors('workflow.status_change_blocked');
+    const currentEntry = await actions.checkEntry({
+      entry,
+      /**
+       * Check that the entry can be moved.
+       * @returns {Promise<boolean>} Result.
+       */
+      validate: () => canMoveToStatus({ entry, status }),
+      blockedKey: 'workflow.status_change_blocked',
+      failureKey: 'workflow.status_change_failed',
+    });
 
+    if (!currentEntry) {
       return;
     }
 
     // Taking an entry scheduled to be published back for more work cancels the schedule
-    if (isUnscheduledByMove(entry, status)) {
-      targetEntry = entry;
-      unscheduleStatus = status;
-      showUnscheduleDialog = true;
+    if (isUnscheduledByMove(currentEntry, status)) {
+      // Another entry being asked about keeps the dialog
+      if (!showUnscheduleDialog) {
+        unscheduledEntry = currentEntry;
+        unscheduleStatus = status;
+        showUnscheduleDialog = true;
+      }
 
       return;
     }
 
     await actions.runAction(
-      entry.workflow.pullRequest.branch,
-      updateWorkflowStatus(entry, status),
+      currentEntry.workflow.pullRequest.branch,
+      // Moving to the ready stage approves the pull request. A commit may have been pushed while
+      // the entry was being validated, so pin the approval to the version that was moved
+      updateWorkflowStatus(currentEntry, status, {
+        reviewedHeadSHA: entry.workflow.pullRequest.headSHA,
+      }),
       STATUS_UPDATE_MESSAGES,
       getWorkflowErrorMessage,
     );
@@ -574,23 +592,34 @@
   title={publishDialogStrings.title}
   okLabel={publishDialogStrings.label}
   onOk={async () => {
-    const entry = getUnpublishedEntryById(targetEntry?.id);
+    // The version the dialog was opened for, which another dialog may replace while validating
+    const reviewed = targetEntry;
+    const entry = getUnpublishedEntryById(reviewed?.id);
 
-    if (!entry) {
+    if (!entry || isBusy(entry)) {
       return;
     }
 
-    if (!canPublish({ entry })) {
-      reportValidationErrors('workflow.publish_blocked');
+    const currentEntry = await actions.checkEntry({
+      entry,
+      /**
+       * Check that the entry can be published.
+       * @returns {Promise<boolean>} Result.
+       */
+      validate: () => canPublish({ entry }),
+      blockedKey: 'workflow.publish_blocked',
+      failureKey: 'workflow.publishing_entry_failed',
+    });
 
+    if (!currentEntry) {
       return;
     }
 
     await actions.runAction(
-      entry.workflow.pullRequest.branch,
+      currentEntry.workflow.pullRequest.branch,
       // Pinned to the version the dialog was opened for
-      publishReviewedEntry(entry, targetEntry),
-      getPublishMessages(isPendingDeletion(entry)),
+      publishReviewedEntry(currentEntry, reviewed),
+      getPublishMessages(isPendingDeletion(currentEntry)),
       getWorkflowErrorMessage,
     );
   }}
@@ -648,9 +677,9 @@
   bind:open={showUnscheduleDialog}
   status={unscheduleStatus}
   onOk={async () => {
-    const entry = getUnpublishedEntryById(targetEntry?.id);
+    const entry = getUnpublishedEntryById(unscheduledEntry?.id);
 
-    if (entry) {
+    if (entry && !isBusy(entry)) {
       await actions.runAction(
         entry.workflow.pullRequest.branch,
         updateWorkflowStatus(entry, /** @type {WorkflowStatus} */ (unscheduleStatus)),

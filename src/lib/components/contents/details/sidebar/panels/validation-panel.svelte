@@ -10,6 +10,7 @@
     getPathValidationMessages,
   } from '$lib/services/contents/draft/validate/messages';
   import { validateAndRevealErrors } from '$lib/services/contents/draft/validate/reveal';
+  import { ENTRY_KEY } from '$lib/services/contents/draft/validate/validity';
   import { highlightEditorField } from '$lib/services/contents/editor/fields';
   import { showSidebarPanel } from '$lib/services/contents/editor/sidebar';
   import { getLocaleName } from '$lib/services/contents/i18n';
@@ -41,22 +42,31 @@
   let validating = $state(false);
 
   /**
-   * List the validation errors in the given locale: the slug, the folder chosen with the path
-   * editor and the fields. The folder is entry-wide and chosen in the default locale’s pane, so
-   * its error is only listed for the default locale, even though every locale has its validity.
+   * List the validation errors in the given locale: those about the whole entry, the slug, the
+   * folder chosen with the path editor and the fields. The folder is entry-wide and chosen in the
+   * default locale’s pane, so its error is only listed for the default locale, even though every
+   * locale has its validity.
    * @param {InternalLocaleCode} locale Locale code.
    * @returns {{
+   * entryMessages: string[],
    * slugValidity: EntryValidityState | undefined,
    * pathMessages: string[],
    * invalidFields: ReturnType<typeof getInvalidFields>,
-   * }} Invalid slug validity, if any, path error messages and invalid fields.
+   * }} Whole-entry error messages, invalid slug validity, if any, path error messages and invalid
+   * fields.
    */
   const listErrors = (locale) => {
     // The results are only shown while the draft is there
     const draft = /** @type {EntryDraft} */ (entryDraft.current);
-    const { _slug: slugValidity, _path: pathValidity } = draft.validities[locale];
+
+    const {
+      [ENTRY_KEY]: entryValidity,
+      _slug: slugValidity,
+      _path: pathValidity,
+    } = draft.validities[locale];
 
     return {
+      entryMessages: entryValidity?.validatorMessages ?? [],
       slugValidity: slugValidity?.valid === false ? slugValidity : undefined,
       pathMessages: getPathValidationMessages(
         locale === draft.defaultLocale ? pathValidity : undefined,
@@ -103,12 +113,24 @@
   {#if hasResults}
     {#each Object.keys(validationMessages) as locale (locale)}
       {const label = $derived(locale === DEFAULT_LOCALE_KEY ? undefined : getLocaleName(locale))}
-      {const { slugValidity, pathMessages, invalidFields } = $derived(listErrors(locale))}
+      {const { entryMessages, slugValidity, pathMessages, invalidFields } = $derived(
+        listErrors(locale),
+      )}
       <section class="locale" role="group">
         {#if label}
           <h4>{label}</h4>
         {/if}
-        {#if slugValidity || pathMessages.length || invalidFields.length}
+        {#if entryMessages.length || slugValidity || pathMessages.length || invalidFields.length}
+          {#if entryMessages.length}
+            <!-- Errors about the whole entry, which have no field to go to -->
+            <div class="entry-errors">
+              {#each entryMessages as message, index (index)}
+                <ValidationError live="off">
+                  {message}
+                </ValidationError>
+              {/each}
+            </div>
+          {/if}
           {#if slugValidity}
             <!-- The slug is edited in the Slug panel rather than in the editor -->
             <Button
@@ -178,6 +200,13 @@
     .empty {
       margin: 0 !important;
       padding: 12px;
+    }
+
+    .entry-errors {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 8px 12px;
     }
 
     .summary {

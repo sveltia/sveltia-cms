@@ -190,7 +190,7 @@ describe('draft/save/index', () => {
     vi.mocked(getUnpublishedEntryByDraft).mockReturnValue(undefined);
     unpublishedEntries.current = [];
 
-    vi.mocked(validateEntry).mockReturnValue(true);
+    vi.mocked(validateEntry).mockResolvedValue(true);
     vi.mocked(getSlugs).mockReturnValue({
       defaultLocaleSlug: 'test-post',
       canonicalSlug: undefined,
@@ -551,7 +551,7 @@ describe('draft/save/index', () => {
       vi.mocked(awaitPendingFieldUpdates).mockImplementation(async () => {
         order.push('await');
       });
-      vi.mocked(validateEntry).mockImplementation(() => {
+      vi.mocked(validateEntry).mockImplementation(async () => {
         order.push('validate');
 
         return true;
@@ -563,7 +563,7 @@ describe('draft/save/index', () => {
     });
 
     it('should throw validation error when entry is invalid', async () => {
-      vi.mocked(validateEntry).mockReturnValue(false);
+      vi.mocked(validateEntry).mockResolvedValue(false);
 
       await expect(saveEntry()).rejects.toThrow('validation_failed');
       expect(expandInvalidFields).toHaveBeenCalledWith({ draft: mockDraft });

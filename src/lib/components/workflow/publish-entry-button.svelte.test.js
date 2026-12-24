@@ -10,7 +10,7 @@ import { cmsConfig } from '$lib/services/config';
 import { fetchEntryHistory } from '$lib/services/contents/entry/history';
 import { user } from '$lib/services/user/account.svelte';
 import { openNewTab } from '$lib/services/utils/window';
-import { publishingBranches } from '$lib/services/workflow';
+import { allUnpublishedEntries, publishingBranches } from '$lib/services/workflow';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { publishReviewedEntry } from '$lib/services/workflow/operations';
 import { canPublish } from '$lib/services/workflow/validate';
@@ -31,7 +31,7 @@ vi.mock('$lib/services/workflow/operations', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
   publishReviewedEntry: vi.fn(),
 }));
-vi.mock('$lib/services/workflow/validate', () => ({ canPublish: vi.fn(() => true) }));
+vi.mock('$lib/services/workflow/validate', () => ({ canPublish: vi.fn(async () => true) }));
 vi.mock('$lib/services/contents/entry/history', () => ({
   fetchEntryHistory: vi.fn(),
   clearEntryHistoryCache: vi.fn(),
@@ -53,8 +53,16 @@ vi.mock('$lib/services/utils/window', () => ({ openNewTab: vi.fn() }));
  * @param {Record<string, any>} [pullRequest] Pull request properties to override.
  * @returns {any} Entry.
  */
-const createEntry = (status, slug = 'hello', pullRequest = {}) =>
-  createMockWorkflowEntry({ status, slug, pullRequest });
+const createEntry = (status, slug = 'hello', pullRequest = {}) => {
+  const entry = createMockWorkflowEntry({ status, slug, pullRequest });
+
+  allUnpublishedEntries.current = [
+    ...allUnpublishedEntries.current.filter(({ id }) => id !== entry.id),
+    entry,
+  ];
+
+  return entry;
+};
 
 /**
  * Build a draft editing the given unpublished entry.
@@ -73,7 +81,8 @@ describe('PublishEntryButton', () => {
     forkedRepository.current = undefined;
     mergeLockedBranch.current = undefined;
     publishingBranches.current = [];
-    vi.mocked(canPublish).mockReturnValue(true);
+    allUnpublishedEntries.current = [];
+    vi.mocked(canPublish).mockResolvedValue(true);
     window.location.hash = '#/collections/posts/entries/hello';
   });
 
@@ -502,10 +511,14 @@ describe('PublishEntryButton', () => {
   });
 
   test('blocks publishing an invalid entry', async () => {
-    vi.mocked(canPublish).mockReturnValue(false);
+    vi.mocked(canPublish).mockResolvedValue(false);
 
     await renderWithDraft(PublishEntryButton, {
-      draft: createMockDraft(),
+      draft: createMockDraft({
+        draft: /** @type {any} */ ({
+          validities: { _default: { _entry: { validatorMessages: ['No photo'] } } },
+        }),
+      }),
       props: { entry: createEntry('pending_publish') },
     });
 
@@ -516,9 +529,56 @@ describe('PublishEntryButton', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent(
-        'error Error The entry has errors. Please correct them before publishing it.',
+        'error Error The entry has errors. Please correct them before publishing it. No photo',
       );
     await waitForToastsToHide();
+  });
+
+  /**
+   * Render the button and confirm publishing, with the validation left pending.
+   * @returns {Promise<any>} The entry, its draft state and the function settling the validation.
+   */
+  const publishWhileValidating = async () => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    vi.mocked(canPublish).mockReturnValue(/** @type {any} */ (promise));
+
+    const entry = createEntry('pending_publish');
+
+    const { entryDraft } = await renderWithDraft(PublishEntryButton, {
+      draft: createEntryDraft(entry),
+      props: { entry },
+    });
+
+    await page.getByRole('button', { name: 'Publish Entry' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Publish' }).click();
+
+    return { entry, entryDraft, resolve };
+  };
+
+  test('publishes only once while validating', async () => {
+    // Left pending: once published, the editor is closed with a view transition, which would still
+    // be running, with the page not rendered for a moment, during one of the next tests
+    vi.mocked(publishReviewedEntry).mockReturnValue(new Promise(() => {}));
+
+    const { resolve } = await publishWhileValidating();
+
+    // The control is busy until the validation has settled
+    await expect.element(page.getByRole('button', { name: 'Publish Entry' })).toBeDisabled();
+    expect(publishReviewedEntry).not.toHaveBeenCalled();
+    resolve(true);
+    await vi.waitFor(() => expect(publishReviewedEntry).toHaveBeenCalledOnce());
+    expect(canPublish).toHaveBeenCalledOnce();
+  });
+
+  test('doesn’t publish an entry that has gone while being validated', async () => {
+    const { resolve } = await publishWhileValidating();
+
+    allUnpublishedEntries.current = [];
+    resolve(true);
+
+    await expect.element(page.getByRole('button', { name: 'Publish Entry' })).toBeEnabled();
+    expect(publishReviewedEntry).not.toHaveBeenCalled();
   });
 
   test('is hidden for an Open Authoring contributor', async () => {

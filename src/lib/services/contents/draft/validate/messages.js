@@ -170,6 +170,9 @@ export const getFieldValidationMessages = ({ validity, fieldConfig }) => {
     messages.push(validity.customErrorMessage ?? _('validation.invalid_value'));
   }
 
+  // Messages given by validators registered with `CMS.registerValidator()`, which go last
+  messages.push(...(validity.validatorMessages ?? []));
+
   return messages;
 };
 
@@ -227,8 +230,13 @@ export const getInvalidFields = ({ draft, locale }) => {
       })
       // The messages are kept until the next validation, so skip a field removed since then, e.g. a
       // list item or a rich text editor component. A list is kept as long as it has an item, which
-      // is stored under `tags.0`, etc. while the list itself is validated as `tags`
-      .filter(({ keyPath, valueMap }) => hasKeyPath(valueMap, keyPath))
+      // is stored under `tags.0`, etc. while the list itself is validated as `tags`. A validator
+      // can report a field that has no stored value, e.g. an unset object, which is kept too
+      .filter(
+        ({ keyPath, valueMap }) =>
+          hasKeyPath(valueMap, keyPath) ||
+          !!draft.validities?.[locale]?.[keyPath]?.validatorMessages,
+      )
       .map(({ keyPath, messages, prefix, valueMap }) => {
         const field = getField(
           getDraftFieldArgs(draft, {

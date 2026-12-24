@@ -1,6 +1,10 @@
 import { _ } from '@sveltia/i18n';
 
+import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
+import { getUnmovedEntry } from '$lib/services/workflow/recheck';
+
 /**
+ * @import { UnpublishedEntry } from '$lib/types/private';
  * @import { ToastMessages } from '$lib/services/workflow/board-page';
  */
 
@@ -17,6 +21,8 @@ import { _ } from '@sveltia/i18n';
  * getErrorMessage?: (ex: any) => string) => Promise<void>,
  * runAction: (branch: string, request: Promise<any>, messages: ToastMessages,
  * getErrorMessage: (ex: any, fallback: string) => string) => Promise<void>,
+ * checkEntry: (args: { entry: UnpublishedEntry, validate: () => Promise<boolean>,
+ * blockedKey: string, failureKey: string }) => Promise<UnpublishedEntry | undefined>,
  * }} State and functions. `showToast` can be written, as the toast hides itself.
  */
 export const createBoardActions = () => {
@@ -30,6 +36,12 @@ export const createBoardActions = () => {
    * @type {string[]}
    */
   let busyBranches = $state.raw([]);
+  /**
+   * Branches of the entries being validated before an action. Kept apart from the ones above, so an
+   * action settling doesn’t end the busy state of a validation of the same entry, or vice versa.
+   * @type {string[]}
+   */
+  let validatingBranches = $state.raw([]);
 
   /**
    * Show the given message with a toast notification.
@@ -98,6 +110,46 @@ export const createBoardActions = () => {
     );
   };
 
+  /**
+   * Validate an entry before acting on it, keeping its card busy meanwhile. The entry can be saved
+   * as a draft with its required fields left empty, so it has to be checked before it moves towards
+   * being published. The action is dropped if the entry has left the board or changed stage by the
+   * time the validation is over.
+   * @param {object} args Arguments.
+   * @param {UnpublishedEntry} args.entry Entry.
+   * @param {() => Promise<boolean>} args.validate Validation function.
+   * @param {string} args.blockedKey I18n string key of the message for an invalid entry.
+   * @param {string} args.failureKey I18n string key of the message for a failed validation.
+   * @returns {Promise<UnpublishedEntry | undefined>} Entry to act on, or `undefined` if the action
+   * isn’t to be run.
+   */
+  const checkEntry = async ({ entry, validate, blockedKey, failureKey }) => {
+    const { branch } = entry.workflow.pullRequest;
+
+    validatingBranches = [...validatingBranches, branch];
+
+    try {
+      const valid = await validate();
+      const currentEntry = getUnmovedEntry(entry);
+
+      if (currentEntry && !valid) {
+        notify('error', _(blockedKey));
+
+        return undefined;
+      }
+
+      return currentEntry;
+    } catch (/** @type {any} */ ex) {
+      // eslint-disable-next-line no-console
+      console.error(ex);
+      notify('error', getWorkflowErrorMessage(ex, failureKey));
+
+      return undefined;
+    } finally {
+      validatingBranches = validatingBranches.filter((_branch) => _branch !== branch);
+    }
+  };
+
   return {
     /* eslint-disable jsdoc/require-jsdoc -- described above */
     get toastStatus() {
@@ -113,11 +165,12 @@ export const createBoardActions = () => {
       showToast = value;
     },
     get busyBranches() {
-      return busyBranches;
+      return [...busyBranches, ...validatingBranches];
     },
     /* eslint-enable jsdoc/require-jsdoc */
     notify,
     reportRequest,
     runAction,
+    checkEntry,
   };
 };

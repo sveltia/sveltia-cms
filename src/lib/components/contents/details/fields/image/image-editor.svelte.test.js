@@ -477,14 +477,14 @@ describe('ImageEditor', () => {
       values: { _default: { 'cover.src': '', 'cover.alt': '' } },
     });
 
-    expect(validateEntry({ draft })).toBe(false);
+    await expect(validateEntry({ draft })).resolves.toBe(false);
     flushSync();
     await expect.element(page.getByRole('alert')).toMatchTextContent('This field is required.');
     expect(draft.validities._default['cover.src'].valueMissing).toBe(true);
     expect(draft.validities._default).not.toHaveProperty('cover.alt');
 
     draft.currentValues._default['cover.src'] = '/static/uploads/photo.png';
-    expect(validateEntry({ draft })).toBe(false);
+    await expect(validateEntry({ draft })).resolves.toBe(false);
     expect(draft.validities._default['cover.src'].valid).toBe(true);
     expect(draft.validities._default['cover.alt'].valueMissing).toBe(true);
   });

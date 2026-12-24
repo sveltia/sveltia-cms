@@ -1531,8 +1531,11 @@
 /**
  * Validation state of a field value. The key is a validation property name, and the value is a
  * boolean. These are the same properties as the native HTML5 constraint validation, plus custom
- * widget validation support.
- * @typedef {Record<string, boolean> & { customErrorMessage?: string }} EntryValidityState
+ * widget validation support and the messages of validators registered with
+ * `CMS.registerValidator()`. The `validatorMessages` property is only set when there are any, and
+ * the ones about the whole entry are kept under the `_entry` key.
+ * @typedef {Record<string, boolean> & { customErrorMessage?: string,
+ * validatorMessages?: string[] }} EntryValidityState
  * @see https://developer.mozilla.org/en-US/docs/Web/API/ValidityState
  */
 

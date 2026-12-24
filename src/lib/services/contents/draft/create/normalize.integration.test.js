@@ -82,14 +82,14 @@ describe('contents/draft/create/normalize (integration)', () => {
     );
   });
 
-  it('should apply the new validation rules to an existing entry', () => {
+  it('should apply the new validation rules to an existing entry', async () => {
     // https://github.com/sveltia/sveltia-cms/issues/395
-    expect(validateEntry({ draft: entryDraft.current })).toBe(false);
+    await expect(validateEntry({ draft: entryDraft.current })).resolves.toBe(false);
     expect(entryDraft.current.validities._default.chargeSpeed.valueMissing).toBe(true);
 
     entryDraft.current.currentValues._default.chargeSpeed = '240kW';
 
-    expect(validateEntry({ draft: entryDraft.current })).toBe(true);
+    await expect(validateEntry({ draft: entryDraft.current })).resolves.toBe(true);
   });
 
   it('should keep a hand-written entry’s mistyped values from destroying the output', () => {
