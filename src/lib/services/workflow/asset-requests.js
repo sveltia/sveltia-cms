@@ -12,8 +12,8 @@ import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { toRepoChanges } from '$lib/services/backends/root-dir';
 import { getCommitAuthor } from '$lib/services/backends/save';
-import { forgetDeployments } from '$lib/services/deployments';
-import { refreshProductionSHA } from '$lib/services/deployments/resolve';
+import { forgetDeployments, productionSHA } from '$lib/services/deployments';
+import { followMergedCommit } from '$lib/services/deployments/resolve';
 import {
   ASSET_BRANCH_COLLECTION,
   assetRequests,
@@ -254,6 +254,7 @@ export const publishAssetRequest = async (pullRequest) => {
 
   // A pull request in the drafting stage is kept as a draft, which the Git service won’t merge
   const ready = await workflow.updateStatus(current, 'pending_publish');
+  const previousSHA = productionSHA.current;
 
   await workflow.publish({ ...ready, headSHA: current.headSHA });
   removeAssetRequest(current.branch);
@@ -261,7 +262,7 @@ export const publishAssetRequest = async (pullRequest) => {
   removeMergedAwayAssets(getDeletedAssetPaths(current.files));
   applyMergedAssetMetadata(mergeState.files, current.files);
   forgetDeployments([current.headSHA]);
-  await refreshProductionSHA();
+  await followMergedCommit(previousSHA);
 };
 
 /**

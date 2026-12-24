@@ -378,6 +378,9 @@
  * @property {'production' | 'preview'} kind Kind of deployment expected for the commit, used to
  * break ties between environments. A commit on the production branch gets `production`, while an
  * Editorial Workflow pull request gets `preview`.
+ * @property {string[]} [ignoredIds] IDs of the deployment candidates to disregard while they’re
+ * finished, because they belong to runs that had finished before the user asked for the commit to
+ * be deployed again.
  */
 
 /**
@@ -387,8 +390,30 @@
  * @property {string} [url] Base URL of the deployment, without a trailing slash. It can be
  * `undefined` while the build is still `pending`, because a URL isn’t always assigned upfront.
  * @property {string} [context] Commit status context or deployment environment the URL came from.
+ * @property {boolean} [recognized] Whether the candidate the status was taken from is named like
+ * a deployment, rather than being some other job run on the commit, such as a linter or a test.
+ * It’s omitted from an `unknown` result, which has no candidate behind it.
+ * @property {boolean} [othersPending] Whether another deployment of the same production commit is
+ * still running although this one has finished, e.g. `production` after `staging`.
+ * @property {boolean} [productionFailed] Whether the deployment named after the production
+ * environment has failed although this one, e.g. `staging`, has succeeded.
+ * @property {boolean} [productionWaiting] Whether the deployment to the production environment
+ * waits for somebody to start or approve it, whatever the state of this one.
+ * @property {number} [provisionalUntil] Time until which the finished state of a production commit
+ * isn’t taken as final, as a Unix timestamp in milliseconds. It’s set while only a job not named
+ * like a deployment has finished, because the deployment itself may be yet to start.
+ * @property {string[]} [finishedIds] IDs of the deployment candidates of a production commit that
+ * are no longer pending, including ignored ones. It’s omitted when there are none.
+ * @property {string[]} [restartedIds] IDs listed in the target’s `ignoredIds` that were found
+ * pending, so they’ve been started again. It’s omitted when there are none.
  * @property {number} checkedTime Time when the backend was last queried, as a Unix timestamp in
  * milliseconds.
+ */
+
+/**
+ * State of the production site build as the toolbar reports it: the change just saved is still
+ * being built, is live, or didn’t make it because the build failed.
+ * @typedef {'building' | 'updated' | 'failed'} SiteBuildStatus
  */
 
 /**

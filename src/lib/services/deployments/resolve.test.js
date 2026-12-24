@@ -4,10 +4,22 @@ import { backend } from '$lib/services/backends';
 import { branchSelection } from '$lib/services/backends/branch-selection';
 import { skipCIConfigured } from '$lib/services/backends/git/shared/integration';
 import { cmsConfig } from '$lib/services/config';
-import { deployments, productionSHA, resetDeployments } from '$lib/services/deployments';
+import {
+  deployments,
+  productionSHA,
+  requestedRebuild,
+  resetDeployments,
+  siteBuildTracked,
+} from '$lib/services/deployments';
+import {
+  REBUILD_LOOKUP_TIMEOUT,
+  UNKNOWN_GRACE_DURATION,
+} from '$lib/services/deployments/constants';
 import {
   cancelDeployResolution,
   deployTargets,
+  fetchFinishedDeploymentIds,
+  followMergedCommit,
   getDeployTargets,
   initDeployments,
   markLookupPending,
@@ -435,6 +447,65 @@ describe('Deployment resolution', () => {
     });
   });
 
+  describe('provisional results', () => {
+    /**
+     * Have the backend report the given state for every commit.
+     * @param {object} status Status.
+     */
+    const report = (status) => {
+      backendService.fetchDeployments.mockImplementation(async (/** @type {any[]} */ targets) =>
+        Object.fromEntries(targets.map(({ sha }) => [sha, { ...status, checkedTime: Date.now() }])),
+      );
+    };
+
+    beforeEach(() => {
+      productionSHA.current = 'prod';
+    });
+
+    test('looks again for a while after an unrelated job has finished', async () => {
+      report({ state: 'ready', recognized: false });
+      await resolveDeployments();
+
+      const until = deployments.current.prod.provisionalUntil;
+
+      expect(until).toBe(Date.now() + UNKNOWN_GRACE_DURATION);
+
+      // Later results don’t extend the wait
+      vi.advanceTimersByTime(5000);
+      await resolveDeployments({ pendingOnly: true });
+      expect(backendService.fetchDeployments).toHaveBeenCalledTimes(2);
+      expect(deployments.current.prod.provisionalUntil).toBe(until);
+
+      vi.advanceTimersByTime(UNKNOWN_GRACE_DURATION);
+      await resolveDeployments({ pendingOnly: true });
+      expect(deployments.current.prod.provisionalUntil).toBeUndefined();
+
+      // The result is final now
+      await resolveDeployments({ pendingOnly: true });
+      expect(backendService.fetchDeployments).toHaveBeenCalledTimes(3);
+    });
+
+    test.each([
+      { state: 'ready', recognized: true },
+      { state: 'pending', recognized: false },
+      { state: 'unknown' },
+    ])('takes %j as it is', async (status) => {
+      report(status);
+      await resolveDeployments();
+
+      expect(deployments.current.prod).toEqual({ ...status, checkedTime: Date.now() });
+    });
+
+    test('takes the result of a pull request as final', async () => {
+      productionSHA.current = '';
+      allUnpublishedEntries.current = [createEntry({ headSHA: 'head' })];
+      report({ state: 'ready', recognized: false });
+      await resolveDeployments();
+
+      expect(deployments.current.head.provisionalUntil).toBeUndefined();
+    });
+  });
+
   describe('dev mode reporting', () => {
     test('narrates each step, so a missing preview can be traced', async () => {
       const { prefs } = await import('$lib/services/user/prefs.svelte');
@@ -531,6 +602,210 @@ describe('Deployment resolution', () => {
     });
   });
 
+  describe('a commit being deployed again', () => {
+    beforeEach(() => {
+      productionSHA.current = 'prod';
+      requestedRebuild.current = { sha: 'prod', ignoredIds: ['check:1'], time: 1 };
+    });
+
+    test('has the finished runs ignored', () => {
+      expect(getDeployTargets()).toEqual([
+        { sha: 'prod', branch: 'main', kind: 'production', ignoredIds: ['check:1'] },
+      ]);
+    });
+
+    test('has nothing ignored once the head has moved', () => {
+      productionSHA.current = 'next';
+
+      expect(getDeployTargets()).toEqual([{ sha: 'next', branch: 'main', kind: 'production' }]);
+    });
+
+    test('has nothing ignored for the preview of another branch', () => {
+      branchSelection.current = { branch: 'staging', overridden: true };
+
+      expect(getDeployTargets()).toEqual([{ sha: 'prod', branch: 'main', kind: 'preview' }]);
+    });
+
+    test('stops ignoring a run found running again', async () => {
+      backendService.fetchDeployments.mockResolvedValue({
+        prod: { state: 'pending', checkedTime: 2, restartedIds: ['check:1'] },
+      });
+
+      await resolveDeployments({ force: true });
+
+      expect(requestedRebuild.current).toEqual({ sha: 'prod', ignoredIds: [], time: 1 });
+    });
+
+    test('leaves the list of another commit alone', async () => {
+      requestedRebuild.current = { sha: 'old', ignoredIds: ['check:1'], time: 1 };
+      backendService.fetchDeployments.mockResolvedValue({
+        prod: { state: 'pending', checkedTime: 2, restartedIds: ['check:1'] },
+      });
+
+      await resolveDeployments({ force: true });
+
+      expect(requestedRebuild.current.ignoredIds).toEqual(['check:1']);
+    });
+
+    test('doesn’t take a run found running again for a finished one', async () => {
+      deployments.current = {
+        prod: { state: 'error', checkedTime: 1, finishedIds: ['check:1', 'check:2'] },
+      };
+      backendService.fetchDeployments.mockResolvedValue({
+        prod: { state: 'pending', checkedTime: 2, restartedIds: ['check:1'] },
+      });
+
+      await expect(fetchFinishedDeploymentIds('prod')).resolves.toEqual(['check:2']);
+      expect(requestedRebuild.current?.ignoredIds).toEqual([]);
+    });
+
+    test('keeps the site address while the new run reports nothing', async () => {
+      deployments.current = {
+        prod: { state: 'checking', checkedTime: 0, url: 'https://example.com' },
+      };
+      backendService.fetchDeployments.mockResolvedValue({
+        prod: { state: 'unknown', checkedTime: 2 },
+      });
+
+      await resolveDeployments({ force: true });
+
+      expect(deployments.current.prod).toEqual({
+        state: 'unknown',
+        checkedTime: 2,
+        url: 'https://example.com',
+      });
+    });
+
+    test('takes the address the new run reports', async () => {
+      deployments.current = {
+        prod: { state: 'checking', checkedTime: 0, url: 'https://old.example.com' },
+      };
+      backendService.fetchDeployments.mockResolvedValue({
+        prod: { state: 'ready', checkedTime: 2, url: 'https://new.example.com' },
+      });
+
+      await resolveDeployments({ force: true });
+
+      expect(deployments.current.prod.url).toBe('https://new.example.com');
+    });
+
+    test('doesn’t carry an address over for an ordinary commit', async () => {
+      requestedRebuild.current = undefined;
+      deployments.current = {
+        prod: { state: 'ready', checkedTime: 0, url: 'https://example.com' },
+      };
+      backendService.fetchDeployments.mockResolvedValue({
+        prod: { state: 'unknown', checkedTime: 2 },
+      });
+
+      await resolveDeployments({ force: true });
+
+      expect(deployments.current.prod.url).toBeUndefined();
+    });
+  });
+
+  describe('fetchFinishedDeploymentIds', () => {
+    beforeEach(() => {
+      productionSHA.current = 'prod';
+      allUnpublishedEntries.current = [createEntry({ headSHA: 'a' })];
+    });
+
+    test('doesn’t wait for a slow answer', async () => {
+      deployments.current = { prod: { state: 'error', checkedTime: 1, finishedIds: ['check:1'] } };
+      backendService.fetchDeployments.mockReturnValue(new Promise(() => {}));
+
+      const promise = fetchFinishedDeploymentIds('prod');
+
+      await vi.advanceTimersByTimeAsync(REBUILD_LOOKUP_TIMEOUT);
+
+      await expect(promise).resolves.toEqual(['check:1']);
+    });
+
+    test('looks that commit up alone, without recording the result', async () => {
+      backendService.fetchDeployments.mockResolvedValue({
+        prod: { state: 'error', checkedTime: 1, finishedIds: ['check:1'] },
+      });
+
+      await expect(fetchFinishedDeploymentIds('prod')).resolves.toEqual(['check:1']);
+      expect(backendService.fetchDeployments).toHaveBeenCalledWith([
+        { sha: 'prod', branch: 'main', kind: 'production' },
+      ]);
+      expect(deployments.current).toEqual({});
+    });
+
+    test('adds the IDs already on record, as a source may be missing', async () => {
+      deployments.current = {
+        prod: { state: 'error', checkedTime: 1, finishedIds: ['status:1', 'check:1'] },
+      };
+      backendService.fetchDeployments.mockResolvedValue({
+        prod: { state: 'error', checkedTime: 1, finishedIds: ['check:1', 'check:2'] },
+      });
+
+      await expect(fetchFinishedDeploymentIds('prod')).resolves.toEqual([
+        'status:1',
+        'check:1',
+        'check:2',
+      ]);
+    });
+
+    test('falls back to the IDs on record when the lookup fails', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      deployments.current = {
+        prod: { state: 'error', checkedTime: 1, finishedIds: ['check:1'] },
+      };
+      backendService.fetchDeployments.mockRejectedValue(new Error('Nope'));
+
+      await expect(fetchFinishedDeploymentIds('prod')).resolves.toEqual(['check:1']);
+      expect(error).toHaveBeenCalled();
+      error.mockRestore();
+    });
+
+    test('returns nothing when nothing is reported', async () => {
+      await expect(fetchFinishedDeploymentIds('prod')).resolves.toEqual([]);
+
+      backendService.fetchDeployments = undefined;
+
+      await expect(fetchFinishedDeploymentIds('prod')).resolves.toEqual([]);
+    });
+  });
+
+  describe('followMergedCommit', () => {
+    beforeEach(() => {
+      siteBuildTracked.current = false;
+      productionSHA.current = 'old';
+    });
+
+    test('follows the build of the merge commit', async () => {
+      backendService.fetchBranchHeadSHA.mockResolvedValue('new');
+
+      await followMergedCommit('old');
+
+      expect(productionSHA.current).toBe('new');
+      expect(siteBuildTracked.current).toBe(true);
+    });
+
+    test('follows a merge commit the check for remote changes has already found', async () => {
+      productionSHA.current = 'new';
+      backendService.fetchBranchHeadSHA.mockResolvedValue('new');
+
+      await followMergedCommit('old');
+
+      expect(siteBuildTracked.current).toBe(true);
+    });
+
+    test('follows nothing when the head couldn’t be read', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      backendService.fetchBranchHeadSHA.mockRejectedValue(new Error('Nope'));
+
+      await followMergedCommit('old');
+
+      expect(siteBuildTracked.current).toBe(false);
+      error.mockRestore();
+    });
+  });
+
   describe('initDeployments', () => {
     test('keeps an unexpected failure from escaping as an unhandled rejection', async () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -583,6 +858,28 @@ describe('Deployment resolution', () => {
       expect(backendService.fetchBranchHeadSHA).not.toHaveBeenCalled();
       expect(productionSHA.current).toBe('def');
       expect(deployments.current.def).toEqual({ state: 'building', checkedTime: 1 });
+    });
+
+    test('follows nothing when deployments can’t be looked up', async () => {
+      siteBuildTracked.current = false;
+      backendService.fetchDeployments = undefined;
+
+      await initDeployments({ head: 'def' });
+
+      expect(siteBuildTracked.current).toBe(false);
+    });
+
+    test.each([
+      [{ state: 'pending' }, true],
+      [{ state: 'ready', othersPending: true }, true],
+      [{ state: 'ready' }, false],
+    ])('follows the build found at sign-in if it’s running: %j', async (status, tracked) => {
+      siteBuildTracked.current = false;
+      backendService.fetchDeployments.mockResolvedValue({ def: { ...status, checkedTime: 1 } });
+
+      await initDeployments({ head: 'def' });
+
+      expect(siteBuildTracked.current).toBe(tracked);
     });
   });
 });

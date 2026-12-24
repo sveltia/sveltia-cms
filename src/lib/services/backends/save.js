@@ -15,7 +15,7 @@ import { allEntries } from '$lib/services/contents';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { combineArrayFileChanges, createArrayFileEntries } from '$lib/services/contents/file/array';
 import { applyEntryTemplateChanges } from '$lib/services/contents/templates/changes';
-import { productionSHA, setLastCommitPublishHint } from '$lib/services/deployments';
+import { productionSHA, setLastCommitPublishHint, trackSiteBuild } from '$lib/services/deployments';
 import { user } from '$lib/services/user/account.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { getRepositoryDatabase } from '$lib/services/utils/database';
@@ -318,9 +318,13 @@ export const saveChanges = async ({ changes, savingEntries = [], savingAssets = 
     // user’s own change. Editorial Workflow commits don’t come through here; they land on a
     // workflow branch and are tracked by the pull request instead
     productionSHA.current = commit.sha;
+
     // Whatever the commit is, e.g. an entry deletion or an asset upload, it replaces what the
     // previous one was expected to do, until the CI/CD provider is asked about it
-    setLastCommitPublishHint(isDeployingCommit(commitOptions));
+    const deploying = isDeployingCommit(commitOptions);
+
+    setLastCommitPublishHint(deploying);
+    trackSiteBuild(deploying);
 
     if (fetchLastCommit) {
       // GitLab and Gitea/Forgejo only refuse a commit when one of the files being changed has been

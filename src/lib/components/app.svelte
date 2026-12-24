@@ -12,6 +12,7 @@
   import UpdateNotification from '$lib/components/global/infobars/update-notification.svelte';
   import LocaleLoadErrorToast from '$lib/components/global/locale-load-error-toast.svelte';
   import MainRouter from '$lib/components/global/main-router.svelte';
+  import { announcedSiteStatus } from '$lib/components/global/toolbar/items/site-status.svelte';
   import ModelApiKeyDialog from '$lib/components/settings/controls/model-api-key-dialog.svelte';
   import ForkPermissionDialog from '$lib/components/workflow/fork-permission-dialog.svelte';
   import OpenAuthoringIndicator from '$lib/components/workflow/open-authoring-indicator.svelte';
@@ -207,6 +208,11 @@
     </ErrorBoundary>
   </div>
   <div role="status">{announcedPageStatus.current}</div>
+  {#if user.account && dataLoaded.current}
+    <!-- Apart from the page status, so that neither message replaces the other after a save. It’s
+    here before there’s anything to announce, or the first message wouldn’t be read -->
+    <div role="status">{announcedSiteStatus.current}</div>
+  {/if}
 </AppShell>
 
 <style>

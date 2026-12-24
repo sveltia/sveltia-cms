@@ -2278,6 +2278,31 @@ deploy_preview:
     building: Building…
     failed: Build Failed
 
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: Site Status
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: Building…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: Site Updated
+  # Button label when the site couldn’t be updated with the saved change
+  failed: Build Failed
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: The site is being updated with the latest changes. This may take a few minutes.
+  # Explanation in the popup once the change is live
+  updated_description: The latest changes are now live on the site.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: The latest changes are saved, but they’re not live yet because the site couldn’t be updated. This isn’t necessarily caused by your changes. If the problem persists, contact your site administrator.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: Check Again
+  # Button in the popup to hide the indicator after a failure
+  dismiss: Dismiss
+
 # Content copying from other locales
 copy_from: Copy from…
 # {$locale} is the localized language name of the source content being copied, e.g., English

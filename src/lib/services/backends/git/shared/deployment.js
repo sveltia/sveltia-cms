@@ -19,6 +19,10 @@ import { cmsConfig } from '$lib/services/config';
  * spot a build that was canceled without failing.
  * @property {'deployment' | 'status' | 'check'} source Where the candidate came from, which decides
  * how much its URL can be trusted.
+ * @property {string} [id] ID unique to the run that reported the candidate, prefixed with the
+ * source, e.g. `check:…`. It’s omitted when the service gives none.
+ * @property {boolean} [waiting] Whether a `pending` candidate isn’t running, but waits for somebody
+ * to start or approve it, which may never happen.
  */
 
 /**
@@ -192,6 +196,50 @@ const getScore = (candidate, { kind, previewContext }) => {
 };
 
 /**
+ * Work out what the other deployments of a production commit say about the site, which the picked
+ * one alone can’t tell: it may be to another environment, or be done while others aren’t.
+ * @param {DeployCandidate} best Candidate picked for the commit.
+ * @param {DeployCandidate[]} candidates All the usable candidates, oldest first.
+ * @param {string} previewContext Configured context, empty when unset.
+ * @returns {Pick<DeployStatus, 'othersPending' | 'productionFailed' | 'productionWaiting'>} Flags
+ * that apply. The others are omitted.
+ */
+const getProductionFlags = (best, candidates, previewContext) => {
+  // A deployment run again on the same commit is listed next to its earlier runs, which no longer
+  // say anything about the site, so only the last one of each name counts
+  const latest = [
+    ...new Map(
+      candidates
+        .filter((candidate) => claimsDeployment(candidate, previewContext))
+        .map((candidate) => [`${candidate.source}:${candidate.name}`, candidate]),
+    ).values(),
+  ];
+
+  // A finished deployment to another environment outranks the production one for the sake of its
+  // URL, but the site itself hasn’t been updated if that one failed or is held
+  const production = PRODUCTION_NAME_REGEX.test(best.name)
+    ? []
+    : latest.filter(({ name }) => PRODUCTION_NAME_REGEX.test(name));
+
+  // The site isn’t up to date until every deployment of the commit is done, other than one that
+  // waits for somebody to start or approve it
+  const othersPending =
+    (best.state !== 'pending' || !!best.waiting) &&
+    latest.some(({ state, waiting }) => state === 'pending' && !waiting);
+
+  const productionFailed =
+    best.state === 'ready' && production.some(({ state }) => state === 'error');
+
+  const productionWaiting = !!best.waiting || production.some(({ waiting }) => waiting);
+
+  return {
+    ...(othersPending ? { othersPending } : {}),
+    ...(productionFailed ? { productionFailed } : {}),
+    ...(productionWaiting ? { productionWaiting } : {}),
+  };
+};
+
+/**
  * Pick the deployment that best represents the site build for a commit. A `pending` result may have
  * no URL, because a provider doesn’t always assign one before the build starts; the UI shows that
  * as a disabled control rather than a link.
@@ -259,6 +307,8 @@ export const pickDeployment = (candidates, { kind, selfURL }) => {
     // Every URL left has been through `normalizeURL()` above
     url: /** @type {string | undefined} */ (best.url),
     context: best.name,
+    recognized: claimsDeployment(best, previewContext),
+    ...(kind === 'production' ? getProductionFlags(best, remaining, previewContext) : {}),
     checkedTime: Date.now(),
   };
 };
@@ -266,20 +316,23 @@ export const pickDeployment = (candidates, { kind, selfURL }) => {
 /**
  * Add a deploy candidate to the list for each item whose state maps to a normalized one. A null URL
  * or description needs no coercion: {@link pickDeployment} validates the URL and only tests a
- * description that is present.
+ * description that is present. An item’s `id` is kept on the candidate, prefixed with its source.
  * @param {DeployCandidate[]} list Candidate list for the commit.
  * @param {Record<string, any>[] | null | undefined} items Statuses, deployments or check runs.
  * @param {(item: Record<string, any>) => DeployState | undefined} getState Function to get the
  * normalized state of an item, `undefined` to skip it.
- * @param {(item: Record<string, any>) => Omit<DeployCandidate, 'state'>} toCandidate Function to
- * convert an item to a candidate.
+ * @param {(item: Record<string, any>) => Omit<DeployCandidate, 'state' | 'id'>} toCandidate
+ * Function to convert an item to a candidate.
  */
 export const addCandidates = (list, items, getState, toCandidate) => {
   items?.forEach((item) => {
     const state = getState(item);
 
     if (state) {
-      list.push({ ...toCandidate(item), state });
+      const candidate = toCandidate(item);
+      const id = item.id ? `${candidate.source}:${item.id}` : undefined;
+
+      list.push({ ...candidate, state, ...(id ? { id } : {}) });
     }
   });
 };
@@ -326,10 +379,37 @@ export const resolveDeployments = async (targets, { collect, selfURL }) => {
   await collect(shas, candidateMap);
 
   return Object.fromEntries(
-    validTargets.map(({ sha, kind }) => [
-      sha,
-      pickDeployment(candidateMap[sha], { kind, selfURL }),
-    ]),
+    validTargets.map(({ sha, kind, ignoredIds = [] }) => {
+      const candidates = candidateMap[sha];
+      const ignored = new Set(ignoredIds);
+
+      // Kept for a later request to deploy the commit again, so the runs finished by then can be
+      // told apart from the new one
+      const finishedIds =
+        kind === 'production'
+          ? candidates.flatMap(({ id, state }) => (id && state !== 'pending' ? [id] : []))
+          : [];
+
+      // A provider can deploy again under the same ID, by adding a status to a deployment or
+      // restarting a check run, so only a finished candidate is ignored
+      const restartedIds = candidates.flatMap(({ id, state }) =>
+        id && state === 'pending' && ignored.has(id) ? [id] : [],
+      );
+
+      const status = pickDeployment(
+        candidates.filter(({ id, state }) => !id || state === 'pending' || !ignored.has(id)),
+        { kind, selfURL },
+      );
+
+      return [
+        sha,
+        {
+          ...status,
+          ...(finishedIds.length ? { finishedIds } : {}),
+          ...(restartedIds.length ? { restartedIds } : {}),
+        },
+      ];
+    }),
   );
 };
 

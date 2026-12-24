@@ -11,7 +11,7 @@ import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
 import { combineArrayFileChanges, createArrayFileEntries } from '$lib/services/contents/file/array';
 import { entryTemplateFiles } from '$lib/services/contents/templates';
-import { lastCommitPublishHint, productionSHA } from '$lib/services/deployments';
+import { lastCommitPublishHint, productionSHA, siteBuildTracked } from '$lib/services/deployments';
 import { syncChangeSetRequest } from '$lib/services/workflow/operations';
 import { createMockAssetFolder } from '$lib/test/factories';
 
@@ -846,10 +846,13 @@ describe('save', () => {
       await saveChanges({ changes: simpleChanges, options: { commitType: 'uploadMedia' } });
       expect(productionSHA.current).toBe('commit123');
       expect(lastCommitPublishHint.current.published).toBe(false);
+      // The toolbar follows the build only of a commit expected to start one
+      expect(siteBuildTracked.current).toBe(false);
 
       // A deletion is always deployed, so the content doesn’t stay online
       await saveChanges({ changes: simpleChanges, options: { commitType: 'delete' } });
       expect(lastCommitPublishHint.current.published).toBe(true);
+      expect(siteBuildTracked.current).toBe(true);
 
       await saveChanges({
         changes: simpleChanges,

@@ -11,6 +11,7 @@
   import PublishButton from '$lib/components/global/toolbar/items/publish-button.svelte';
   import QuickSearchBar from '$lib/components/global/toolbar/items/quick-search-bar.svelte';
   import SiteLogo from '$lib/components/global/toolbar/items/site-logo.svelte';
+  import SiteStatus from '$lib/components/global/toolbar/items/site-status.svelte';
   import { hasOverlay } from '$lib/services/app/navigation';
   import { prefs } from '$lib/services/user/prefs.svelte';
 </script>
@@ -25,6 +26,7 @@
     <div role="none" class="buttons">
       <CreateButton />
       <PublishButton />
+      <SiteStatus />
       <BranchMenu />
       <NotificationsButton />
       {#if prefs.devModeEnabled}

@@ -4,7 +4,8 @@ import { applyMergedAssetMetadata } from '$lib/services/assets/metadata-changes'
 import { getCollection } from '$lib/services/contents/collection';
 import { getCollectionFile } from '$lib/services/contents/collection/files';
 import { planCascadeDelete } from '$lib/services/contents/entry/relations/cascade/delete';
-import { refreshProductionSHA } from '$lib/services/deployments/resolve';
+import { productionSHA } from '$lib/services/deployments';
+import { followMergedCommit } from '$lib/services/deployments/resolve';
 import { shareInFlight } from '$lib/services/utils/cache';
 import { getDeletionSelection, publishingBranches } from '$lib/services/workflow';
 import { trackDeployingEntry } from '$lib/services/workflow/deploy';
@@ -201,6 +202,8 @@ const mergeWorkflowEntry = async (entry) => {
     pullRequest = await markPullRequestReady(entry);
   }
 
+  const previousSHA = productionSHA.current;
+
   await mergePullRequest(workflow, entry, pullRequest);
 
   // A removal also rewrote other entries, so the store is brought up to date with those as well, or
@@ -218,7 +221,7 @@ const mergeWorkflowEntry = async (entry) => {
   // The merge put a new commit on the configured branch, so the production build to watch is a
   // different one now. The entry is listed as on its way until that build is done, so the head has
   // to be known before it’s recorded
-  await refreshProductionSHA();
+  await followMergedCommit(previousSHA);
   trackDeployingEntry(entry);
 
   await callMergeHooks(postType, hookArgs, companionHookArgs);

@@ -10,11 +10,14 @@
   let toastStatus = $state('info');
   /** @type {boolean} */
   let showToast = $state(false);
+  /** Whether a request is being sent, during which another one would deploy the site twice. */
+  let publishing = $state(false);
 
   /**
    * Trigger a manual deployment on the CI/CD provider.
    */
   const publish = async () => {
+    publishing = true;
     toastStatus = 'info';
     showToast = true;
 
@@ -25,6 +28,8 @@
       showToast = true;
       // eslint-disable-next-line no-console
       console.error(ex);
+    } finally {
+      publishing = false;
     }
   };
 </script>
@@ -34,7 +39,7 @@
     variant="secondary"
     size={env.isSmallScreen ? 'small' : 'medium'}
     label={_('publish_changes')}
-    disabled={!canTriggerDeployment.current}
+    disabled={!canTriggerDeployment.current || publishing}
     onclick={() => publish()}
   />
   <Toast bind:show={showToast}>

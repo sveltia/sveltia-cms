@@ -159,7 +159,7 @@ const SOURCES = {
    */
   status: {
     field: 'status',
-    selection: 'status { contexts { context state targetUrl description } }',
+    selection: 'status { contexts { id context state targetUrl description } }',
     /**
      * Read the commit statuses from one commit node.
      * @param {any} commit Commit node.
@@ -194,6 +194,7 @@ const SOURCES = {
       orderBy: { field: CREATED_AT, direction: ASC }
     ) {
       nodes {
+        id
         environment
         latestStatus {
           state
@@ -218,6 +219,8 @@ const SOURCES = {
           url: latestStatus?.environmentUrl,
           description: latestStatus?.description,
           source: 'deployment',
+          // The environment has a protection rule, such as a required reviewer
+          waiting: latestStatus?.state === 'WAITING',
         }),
       );
     },
@@ -236,6 +239,7 @@ const SOURCES = {
       nodes {
         checkRuns(last: ${MAX_ITEMS.checkRuns}) {
           nodes {
+            id
             name
             status
             conclusion

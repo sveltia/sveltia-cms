@@ -7,6 +7,7 @@
   import SingletonTreeItem from '$lib/components/contents/list/singleton-tree-item.svelte';
   import PublishButton from '$lib/components/global/toolbar/items/publish-button.svelte';
   import QuickSearchBar from '$lib/components/global/toolbar/items/quick-search-bar.svelte';
+  import SiteStatus from '$lib/components/global/toolbar/items/site-status.svelte';
   import { appNumberFormatter } from '$lib/services/app/i18n';
   import { goto } from '$lib/services/app/navigation';
   import { cmsConfig } from '$lib/services/config';
@@ -46,7 +47,10 @@
   {#if env.isSmallScreen}
     <header>
       <h2>{_('contents')}</h2>
-      <PublishButton />
+      <div role="none" class="header-actions">
+        <PublishButton />
+        <SiteStatus />
+      </div>
     </header>
     <QuickSearchBar
       onclick={(event) => {
@@ -115,3 +119,11 @@
     {/if}
   </Tree>
 </nav>
+
+<style>
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+</style>

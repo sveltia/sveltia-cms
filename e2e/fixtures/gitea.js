@@ -214,17 +214,19 @@ export class MockGitea extends MockGitRepository {
   /**
    * Report the builds of a commit with commit statuses, which is all Gitea/Forgejo has for them: an
    * external CI/CD service posts one, and Gitea/Forgejo Actions posts one for every job, linked to
-   * the job log. A later report replaces the earlier ones.
+   * the job log. A later report replaces the earlier ones. Each status has an ID, which is
+   * generated if not given; see {@link getBuildId}.
    * @param {string} sha Commit SHA.
    * @param {object} builds Builds.
-   * @param {{ context: string, status: string, target_url?: string, description?: string }[]}
-   * builds.statuses Latest status of each context, with a status like `pending` or `success`.
+   * @param {{ id?: number, context: string, status: string, target_url?: string,
+   * description?: string }[]} builds.statuses Latest status of each context, with a status like
+   * `pending` or `success`.
    */
   reportBuild(sha, { statuses }) {
     this.builds.set(
       sha,
       statuses.map((status, index) => ({
-        id: index + 1,
+        id: this.getBuildId(sha, 'status', status.context),
         description: '',
         target_url: '',
         updated_at: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),

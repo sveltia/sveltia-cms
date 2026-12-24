@@ -133,6 +133,35 @@ describe('GitHub deployment service', () => {
       expect(query).toContain('status {');
       expect(query).toContain('deployments(');
       expect(query).toContain('checkSuites(');
+      // IDs tell one run of a commit from another
+      expect(query).toContain('status { contexts { id context state targetUrl description } }');
+      expect(query).toMatch(/nodes \{\s+id\s+environment\s/);
+      expect(query).toMatch(/nodes \{\s+id\s+name\s+status\s/);
+    });
+
+    test('lists the IDs of the finished runs from every source', async () => {
+      respondWith({
+        status: { contexts: [{ id: 'SC_1', context: 'netlify', state: 'FAILURE' }] },
+        deployments: {
+          nodes: [{ id: 'DE_1', environment: 'production', latestStatus: { state: 'SUCCESS' } }],
+        },
+        checkSuites: {
+          nodes: [
+            {
+              checkRuns: {
+                nodes: [
+                  { id: 'CR_1', name: 'deploy', status: 'COMPLETED', conclusion: 'SUCCESS' },
+                  { id: 'CR_2', name: 'deploy', status: 'IN_PROGRESS' },
+                ],
+              },
+            },
+          ],
+        },
+      });
+
+      const result = await fetchDeployments([createMockDeployTarget({ kind: 'production' })]);
+
+      expect(result.abc123.finishedIds).toEqual(['status:SC_1', 'deployment:DE_1', 'check:CR_1']);
     });
 
     test('reads a deploy preview URL from a commit status', async () => {
@@ -154,6 +183,7 @@ describe('GitHub deployment service', () => {
         state: 'ready',
         url: 'https://deploy-preview-1--site.netlify.app',
         context: 'netlify/site/deploy-preview',
+        recognized: true,
         checkedTime: expect.any(Number),
       });
     });
@@ -175,6 +205,18 @@ describe('GitHub deployment service', () => {
       expect(result.abc123).toEqual(
         expect.objectContaining({ state: 'ready', url: 'https://preview.vercel.app' }),
       );
+    });
+
+    test('notices a deployment waiting for approval', async () => {
+      respondWith({
+        deployments: {
+          nodes: [{ environment: 'production', latestStatus: { state: 'WAITING' } }],
+        },
+      });
+
+      const result = await fetchDeployments([createMockDeployTarget({ kind: 'production' })]);
+
+      expect(result.abc123).toMatchObject({ state: 'pending', productionWaiting: true });
     });
 
     test('ignores a superseded deployment', async () => {
@@ -213,6 +255,7 @@ describe('GitHub deployment service', () => {
         state: 'pending',
         url: undefined,
         context: '',
+        recognized: false,
         checkedTime: expect.any(Number),
       });
     });

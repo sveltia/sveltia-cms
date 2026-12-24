@@ -73,6 +73,29 @@ export class MockGitRepository {
   colleague = { id: 2, login: 'alex', name: 'Alex Kim', email: 'alex@example.com' };
 
   /**
+   * IDs generated with {@link getBuildId}, keyed by commit SHA, source and name.
+   * @type {Map<string, number>}
+   */
+  buildIds = new Map();
+
+  /**
+   * Get the ID of a build reported without one. It stays the same for the same source and name on
+   * the same commit, so an update of a build keeps its ID.
+   * @param {string} sha Commit SHA.
+   * @param {string} source Kind of the build, e.g. `deployment`.
+   * @param {string} name Name of the build, e.g. its environment.
+   * @returns {number} ID.
+   */
+  getBuildId(sha, source, name) {
+    const key = JSON.stringify([sha, source, name]);
+    const id = this.buildIds.get(key) ?? this.buildIds.size + 1;
+
+    this.buildIds.set(key, id);
+
+    return id;
+  }
+
+  /**
    * File content keyed by blob SHA, for every version of every file.
    * @type {Map<string, Buffer>}
    */

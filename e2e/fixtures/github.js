@@ -506,18 +506,37 @@ export class MockGitHub extends MockGitRepository {
   /**
    * Report the builds of a commit, as a CI/CD provider connected to the repository does: a
    * deployment with its environment, a check run, or a commit status. A later report replaces the
-   * earlier ones, like a build moving on from pending.
+   * earlier ones, like a build moving on from pending. Each build has an ID, which is generated if
+   * not given; see {@link getBuildId}. A new run of the same build takes an ID of its own.
    * @param {string} sha Commit SHA.
    * @param {object} builds Builds.
-   * @param {{ environment: string, state: string, environmentUrl?: string, description?: string
-   * }[]} [builds.deployments] Deployments, with a state like `PENDING`, `SUCCESS` or `FAILURE`.
-   * @param {{ name: string, status: string, conclusion?: string, detailsUrl?: string, summary?:
-   * string }[]} [builds.checkRuns] Check runs, with a status like `IN_PROGRESS` or `COMPLETED`.
-   * @param {{ context: string, state: string, targetUrl?: string, description?: string }[]}
-   * [builds.statuses] Commit statuses, with a state like `PENDING` or `SUCCESS`.
+   * @param {{ id?: string, environment: string, state: string, environmentUrl?: string,
+   * description?: string }[]} [builds.deployments] Deployments, with a state like `PENDING`,
+   * `SUCCESS` or `FAILURE`.
+   * @param {{ id?: string, name: string, status: string, conclusion?: string, detailsUrl?: string,
+   * summary?: string }[]} [builds.checkRuns] Check runs, with a status like `IN_PROGRESS` or
+   * `COMPLETED`.
+   * @param {{ id?: string, context: string, state: string, targetUrl?: string, description?: string
+   * }[]} [builds.statuses] Commit statuses, with a state like `PENDING` or `SUCCESS`.
    */
   reportBuild(sha, { deployments = [], checkRuns = [], statuses = [] }) {
-    this.builds.set(sha, { deployments, checkRuns, statuses });
+    /**
+     * Give a build an ID unless it has one.
+     * @param {Record<string, any>} build Build.
+     * @param {string} source Kind of the build.
+     * @param {string} name Name of the build.
+     * @returns {Record<string, any>} Build with an ID.
+     */
+    const withId = (build, source, name) => ({
+      id: `${source}_${this.getBuildId(sha, source, name)}`,
+      ...build,
+    });
+
+    this.builds.set(sha, {
+      deployments: deployments.map((item) => withId(item, 'deployment', item.environment)),
+      checkRuns: checkRuns.map((item) => withId(item, 'check', item.name)),
+      statuses: statuses.map((item) => withId(item, 'status', item.context)),
+    });
   }
 
   /**
@@ -531,7 +550,8 @@ export class MockGitHub extends MockGitRepository {
     return {
       status: statuses.length ? { contexts: statuses } : null,
       deployments: {
-        nodes: deployments.map(({ environment, state, environmentUrl, description }) => ({
+        nodes: deployments.map(({ id, environment, state, environmentUrl, description }) => ({
+          id,
           environment,
           latestStatus: { state, environmentUrl, description },
         })),

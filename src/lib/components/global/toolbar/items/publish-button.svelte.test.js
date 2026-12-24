@@ -59,6 +59,22 @@ describe('PublishButton', () => {
       .toHaveTextContent('info Information Publishing Changes…');
   });
 
+  test('can’t be clicked again until the request is sent', async () => {
+    /** @type {PromiseWithResolvers<void>} */
+    const { promise, resolve } = Promise.withResolvers();
+    const button = page.getByRole('button', { name: 'Publish Changes' });
+
+    vi.mocked(triggerDeployment).mockReturnValue(promise);
+
+    await render(PublishButton, {});
+    await button.click();
+    await expect.element(button).toHaveAttribute('aria-disabled', 'true');
+
+    resolve();
+    await expect.element(button).toHaveAttribute('aria-disabled', 'false');
+    expect(triggerDeployment).toHaveBeenCalledOnce();
+  });
+
   test('reports a failure', async () => {
     vi.mocked(triggerDeployment).mockRejectedValue(new Error('Boom'));
     vi.spyOn(console, 'error').mockImplementation(() => {});

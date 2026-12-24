@@ -5,7 +5,7 @@ import { applyMergedAssetMetadata } from '$lib/services/assets/metadata-changes'
 import { allAssets, focusedAsset, selectedAssets } from '$lib/services/assets/state';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { forgetDeployments } from '$lib/services/deployments';
-import { refreshProductionSHA } from '$lib/services/deployments/resolve';
+import { followMergedCommit } from '$lib/services/deployments/resolve';
 import { assetRequests } from '$lib/services/workflow/asset-branch';
 import {
   mergeWorkflowAssets,
@@ -64,8 +64,11 @@ vi.mock('$lib/services/backends/root-dir', () => ({
   toRepoChanges: vi.fn((changes) => changes),
 }));
 vi.mock('$lib/services/backends/save', () => ({ getCommitAuthor: vi.fn(() => ({ name: 'Me' })) }));
-vi.mock('$lib/services/deployments', () => ({ forgetDeployments: vi.fn() }));
-vi.mock('$lib/services/deployments/resolve', () => ({ refreshProductionSHA: vi.fn() }));
+vi.mock('$lib/services/deployments', () => ({
+  forgetDeployments: vi.fn(),
+  productionSHA: { current: 'before-merge' },
+}));
+vi.mock('$lib/services/deployments/resolve', () => ({ followMergedCommit: vi.fn() }));
 vi.mock('$lib/services/config', () => ({ cmsConfig: { current: undefined } }));
 vi.mock('$lib/services/contents/collection', () => ({ getCollection: vi.fn() }));
 vi.mock('$lib/services/workflow', () => ({ isWorkflowEnabled: vi.fn() }));
@@ -277,7 +280,7 @@ describe('workflow/asset-requests', () => {
         request.files,
       );
       expect(forgetDeployments).toHaveBeenCalledWith(['head1']);
-      expect(refreshProductionSHA).toHaveBeenCalled();
+      expect(followMergedCommit).toHaveBeenCalledWith('before-merge');
     });
 
     test('accepts the metadata of an asset the pull request adds, and the removal of its old one', async () => {

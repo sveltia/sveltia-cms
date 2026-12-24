@@ -6,7 +6,14 @@ import {
   lastCommitPublishHint,
   productionSHA,
   setLastCommitPublishHint,
+  trackSiteBuild,
 } from '$lib/services/deployments';
+import { recordRebuild } from '$lib/services/deployments/rebuild';
+import {
+  cancelDeployResolution,
+  canResolveDeployments,
+  fetchFinishedDeploymentIds,
+} from '$lib/services/deployments/resolve';
 import { getDeployHook } from '$lib/services/user/api-keys';
 import { isSecureURL } from '$lib/services/utils/networking';
 import { createDerivedState } from '$lib/services/utils/state.svelte';
@@ -68,8 +75,8 @@ export const canTriggerDeployment = createDerivedState(
 
 /**
  * Trigger a manual deployment on the CI/CD provider, by calling the deploy hook if there is one,
- * or the backend’s own API otherwise. Once the request has been accepted,
- * the last commit is expected to have started a deployment.
+ * or the backend’s own API otherwise. Once the request has been accepted, the last commit is
+ * expected to have started a deployment, and the toolbar follows its build.
  * @throws {Error} When the deploy hook URL is not secure, or the request has failed.
  */
 export const triggerDeployment = async () => {
@@ -78,6 +85,10 @@ export const triggerDeployment = async () => {
   if (deployHookURL && !isSecureURL(deployHookURL)) {
     throw new Error('Deploy hook URL must use HTTPS or localhost');
   }
+
+  const { current: sha } = productionSHA;
+  // Asked before the request is sent, so the run it starts can’t be among the finished ones
+  const finishedIds = sha && canResolveDeployments() ? await fetchFinishedDeploymentIds(sha) : [];
 
   const { ok, status } = deployHookURL
     ? await fetch(deployHookURL, {
@@ -92,7 +103,16 @@ export const triggerDeployment = async () => {
     throw new Error(`Webhook returned ${status} error`);
   }
 
+  // The head may have moved while the request was out, in which case the old commit no longer
+  // matters, though the build is still worth following
+  if (sha && sha === productionSHA.current) {
+    // A lookup made before the request was accepted describes the state being replaced
+    cancelDeployResolution();
+    recordRebuild(sha, finishedIds);
+  }
+
   // The provider hasn’t been asked about the new run yet, so record that one was requested.
   // Anything it reported about the commit before this point describes the state being replaced
   setLastCommitPublishHint(true);
+  trackSiteBuild(true);
 };

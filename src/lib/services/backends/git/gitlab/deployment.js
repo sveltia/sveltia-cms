@@ -115,11 +115,13 @@ const collectDeploymentCandidates = async (candidateMap) => {
       list,
       newestLast.filter((deployment) => deployment.sha === sha),
       ({ status }) => DEPLOYMENT_STATUS_MAP[status],
-      ({ environment }) => ({
+      ({ environment, status, deployable }) => ({
         name: environment?.name ?? '',
         // An older self-hosted GitLab omits `external_url` from the list response
         url: environment?.external_url,
         source: 'deployment',
+        // The environment needs an approval, or the job has to be started by hand
+        waiting: status === 'blocked' || deployable?.status === 'manual',
       }),
     );
   });
@@ -144,11 +146,12 @@ const collectStatusCandidates = async (sha, candidateMap) => {
     candidateMap[sha],
     statuses,
     ({ status }) => COMMIT_STATUS_MAP[status],
-    ({ name, target_url: url, description }) => ({
+    ({ name, status, target_url: url, description }) => ({
       name: name ?? '',
       url,
       description,
       source: 'status',
+      waiting: status === 'manual',
     }),
   );
 };

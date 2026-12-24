@@ -119,6 +119,27 @@ describe('GitLab deployment service', () => {
       expect(fetchAPI).not.toHaveBeenCalled();
     });
 
+    test.each([
+      { deployments: [{ status: 'blocked' }] },
+      { deployments: [{ status: 'created', deployable: { status: 'manual' } }] },
+      { statuses: [{ name: 'deploy_production', status: 'manual' }] },
+    ])('notices a deployment to be started or approved by hand: %j', async (response) => {
+      const { deployments, statuses } = /** @type {Record<string, any[]>} */ (response);
+
+      mockAPI({
+        deployments: deployments?.map((deployment) => ({
+          sha: 'abc123',
+          environment: { name: 'production' },
+          ...deployment,
+        })),
+        statuses,
+      });
+
+      const result = await fetchDeployments([createMockDeployTarget({ kind: 'production' })]);
+
+      expect(result.abc123).toMatchObject({ state: 'pending', productionWaiting: true });
+    });
+
     test('requests the deployments within a seven-day window', async () => {
       mockAPI({});
 
@@ -151,8 +172,23 @@ describe('GitLab deployment service', () => {
         state: 'ready',
         url: 'https://review.example.com',
         context: 'review/hello',
+        recognized: true,
         checkedTime: expect.any(Number),
       });
+    });
+
+    test('lists the IDs of the finished deployments and statuses', async () => {
+      mockAPI({
+        deployments: [
+          { id: 2, sha: 'abc123', status: 'running', environment: { name: 'production' } },
+          { id: 1, sha: 'abc123', status: 'success', environment: { name: 'production' } },
+        ],
+        statuses: [{ id: 3, name: 'pages', status: 'failed' }],
+      });
+
+      const result = await fetchDeployments([createMockDeployTarget({ kind: 'production' })]);
+
+      expect(result.abc123.finishedIds).toEqual(['deployment:1', 'status:3']);
     });
 
     test('ignores a deployment for another commit', async () => {

@@ -8,7 +8,7 @@ import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
-import { refreshProductionSHA } from '$lib/services/deployments/resolve';
+import { followMergedCommit } from '$lib/services/deployments/resolve';
 import { allUnpublishedEntries, publishingBranches } from '$lib/services/workflow';
 import { trackDeployingEntry } from '$lib/services/workflow/deploy';
 import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/merge-checks';
@@ -182,7 +182,7 @@ describe('workflow/publish', () => {
       expect(/** @type {any} */ (published.at(-1)).workflow).toBeUndefined();
 
       // The entry is listed as on its way to the site, once the branch head has been refreshed
-      expect(refreshProductionSHA).toHaveBeenCalledBefore(vi.mocked(trackDeployingEntry));
+      expect(followMergedCommit).toHaveBeenCalledBefore(vi.mocked(trackDeployingEntry));
       expect(trackDeployingEntry).toHaveBeenCalledWith(entry);
     });
 

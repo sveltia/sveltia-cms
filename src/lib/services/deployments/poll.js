@@ -1,6 +1,11 @@
 import { untrack } from 'svelte';
 
-import { deployments, deployPollTimedOut } from '$lib/services/deployments';
+import {
+  deployments,
+  deployPollTimedOut,
+  isDeploySettled,
+  requestedRebuild,
+} from '$lib/services/deployments';
 import {
   POLL_INTERVAL,
   POLL_MAX_DURATION,
@@ -30,7 +35,7 @@ let startTime = 0;
 let attempts = 0;
 /** Stops the target watcher, which runs only while something is holding the loop. */
 let unwatch = /** @type {(() => void) | undefined} */ (undefined);
-/** The tracked commits as of the last check, used to notice that a save moved one. */
+/** The tracked commits as of the last check, used to notice that they need watching again. */
 let lastKey = '';
 /**
  * Incremented whenever the current run is superseded. A check whose request was still out when that
@@ -50,12 +55,8 @@ let generation = 0;
 const isSettled = () => {
   const map = deployments.current;
 
-  return deployTargets.current.every(({ sha }) => {
-    const state = map[sha]?.state;
-
-    // Nothing recorded yet, or a build still running, is worth another look
-    return state === 'ready' || state === 'error' || state === 'unknown';
-  });
+  // Nothing recorded yet, or a build still running, is worth another look
+  return deployTargets.current.every(({ sha }) => isDeploySettled(map[sha]));
 };
 
 /**
@@ -148,10 +149,15 @@ const reopenRecentConclusions = () => {
 };
 
 /**
- * Identify the current set of tracked commits, so a change to it can be noticed.
+ * Identify the current set of tracked commits, so a change to it can be noticed. A request to
+ * deploy a commit again counts as a change, as the same commit has a new run to wait for.
  * @returns {string} Key.
  */
-const getTargetKey = () => deployTargets.current.map(({ sha }) => sha).join(',');
+const getTargetKey = () => {
+  const shas = deployTargets.current.map(({ sha }) => sha).join(',');
+
+  return `${shas}:${requestedRebuild.current?.time ?? ''}`;
+};
 
 /**
  * Drop the scheduled check and retire the current run, so a request still in flight can’t carry the

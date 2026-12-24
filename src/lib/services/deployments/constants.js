@@ -30,6 +30,12 @@ export const UNKNOWN_GRACE_DURATION = 60 * 1000;
  */
 export const DEPLOY_TTL = 30000;
 
+/**
+ * How long a manual deployment waits for the lookup made before it, in milliseconds. The lookup
+ * only helps to tell the new build from the earlier ones, so it can’t hold the deployment up.
+ */
+export const REBUILD_LOOKUP_TIMEOUT = 5000;
+
 /** How long a page liveness result is cached per URL, in milliseconds. */
 export const PING_TTL = 30000;
 

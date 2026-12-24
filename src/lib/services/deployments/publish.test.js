@@ -6,16 +6,29 @@ import {
   deployments,
   lastCommitPublishHint,
   productionSHA,
+  requestedRebuild,
   resetDeployments,
   setLastCommitPublishHint,
+  siteBuildTracked,
 } from '$lib/services/deployments';
 import {
   canTriggerDeployment,
   isLastCommitPublished,
   triggerDeployment,
 } from '$lib/services/deployments/publish';
+import {
+  cancelDeployResolution,
+  canResolveDeployments,
+  fetchFinishedDeploymentIds,
+} from '$lib/services/deployments/resolve';
 import { user } from '$lib/services/user/account.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
+
+vi.mock('$lib/services/deployments/resolve', () => ({
+  cancelDeployResolution: vi.fn(),
+  canResolveDeployments: vi.fn(() => false),
+  fetchFinishedDeploymentIds: vi.fn(async () => []),
+}));
 
 vi.mock('$lib/services/backends', async () => {
   const { createRawState } = await import('$lib/services/utils/state.svelte');
@@ -261,6 +274,135 @@ describe('Publish state', () => {
     test('rejects when there is nothing to trigger a deployment with', async () => {
       await expect(triggerDeployment()).rejects.toThrow('undefined');
       expect(lastCommitPublishHint.current.published).toBe(false);
+    });
+  });
+
+  describe('rebuilding the production commit', () => {
+    /** @type {import('vitest').Mock} */
+    let trigger;
+
+    beforeEach(() => {
+      trigger = vi.fn().mockResolvedValue({ ok: true, status: 201 });
+      /** @type {any} */ (backend).current = /** @type {any} */ ({ triggerDeployment: trigger });
+      setPrefs({});
+      vi.mocked(canResolveDeployments).mockReturnValue(true);
+      vi.mocked(fetchFinishedDeploymentIds).mockResolvedValue(['check:1']);
+      productionSHA.current = 'prod';
+      deployments.current = {
+        prod: {
+          state: 'error',
+          url: 'https://example.com',
+          context: 'deploy',
+          recognized: true,
+          finishedIds: ['check:1'],
+          checkedTime: NOW - 1000,
+        },
+      };
+      setLastCommitPublishHint(false);
+    });
+
+    test('waits for the new run, keeping the site address', async () => {
+      await triggerDeployment();
+
+      expect(fetchFinishedDeploymentIds).toHaveBeenCalledWith('prod');
+      expect(vi.mocked(fetchFinishedDeploymentIds).mock.invocationCallOrder[0]).toBeLessThan(
+        trigger.mock.invocationCallOrder[0],
+      );
+      expect(cancelDeployResolution).toHaveBeenCalled();
+      expect(requestedRebuild.current).toEqual({
+        sha: 'prod',
+        ignoredIds: ['check:1'],
+        time: NOW,
+      });
+      expect(deployments.current.prod).toEqual({
+        state: 'checking',
+        checkedTime: 0,
+        url: 'https://example.com',
+      });
+      expect(siteBuildTracked.current).toBe(true);
+    });
+
+    test('records no address when none was known', async () => {
+      deployments.current = {};
+
+      await triggerDeployment();
+
+      expect(deployments.current.prod).toEqual({ state: 'checking', checkedTime: 0 });
+    });
+
+    test('keeps ignoring the runs of an earlier rebuild', async () => {
+      await triggerDeployment();
+      vi.advanceTimersByTime(1000);
+      vi.mocked(fetchFinishedDeploymentIds).mockResolvedValue(['check:2', 'check:1']);
+      await triggerDeployment();
+
+      expect(requestedRebuild.current).toEqual({
+        sha: 'prod',
+        ignoredIds: ['check:1', 'check:2'],
+        time: NOW + 1000,
+      });
+    });
+
+    test('drops the runs ignored for another commit', async () => {
+      requestedRebuild.current = { sha: 'old', ignoredIds: ['check:0'], time: 1 };
+
+      await triggerDeployment();
+
+      expect(requestedRebuild.current?.ignoredIds).toEqual(['check:1']);
+    });
+
+    test('changes nothing when the request fails', async () => {
+      const before = deployments.current;
+
+      trigger.mockResolvedValue({ ok: false, status: 500 });
+
+      await expect(triggerDeployment()).rejects.toThrow('500');
+      expect(deployments.current).toBe(before);
+      expect(requestedRebuild.current).toBeUndefined();
+      expect(cancelDeployResolution).not.toHaveBeenCalled();
+      expect(siteBuildTracked.current).toBe(false);
+      expect(lastCommitPublishHint.current.published).toBe(false);
+    });
+
+    test('records nothing for the old commit if the head moved, but follows the build', async () => {
+      const before = deployments.current;
+
+      trigger.mockImplementation(async () => {
+        productionSHA.current = 'next';
+
+        return { ok: true, status: 201 };
+      });
+
+      await triggerDeployment();
+
+      expect(deployments.current).toBe(before);
+      expect(requestedRebuild.current).toBeUndefined();
+      expect(siteBuildTracked.current).toBe(true);
+    });
+
+    test('looks nothing up when deployments can’t be resolved', async () => {
+      vi.mocked(canResolveDeployments).mockReturnValue(false);
+
+      await triggerDeployment();
+
+      expect(fetchFinishedDeploymentIds).not.toHaveBeenCalled();
+    });
+
+    test('keeps the button disabled until the new run fails', async () => {
+      setPrefs({});
+      expect(canTriggerDeployment.current).toBe(true);
+
+      await triggerDeployment();
+      expect(canTriggerDeployment.current).toBe(false);
+
+      deployments.current = { prod: { state: 'pending', checkedTime: NOW + 1000 } };
+      expect(canTriggerDeployment.current).toBe(false);
+
+      deployments.current = { prod: { state: 'ready', checkedTime: NOW + 2000 } };
+      expect(canTriggerDeployment.current).toBe(false);
+
+      deployments.current = { prod: { state: 'error', checkedTime: NOW + 3000 } };
+      expect(canTriggerDeployment.current).toBe(true);
     });
   });
 });

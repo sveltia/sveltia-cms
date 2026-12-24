@@ -98,6 +98,17 @@ describe('Gitea deployment service', () => {
       expect(fetchAPI).toHaveBeenCalledWith('/repos/org/site/commits/abc123/status?limit=50');
     });
 
+    test('lists the IDs of the finished statuses', async () => {
+      mockStatuses([
+        createStatus({ id: 4 }),
+        createStatus({ id: 5, context: 'pages/other', status: 'pending' }),
+      ]);
+
+      const result = await fetchDeployments([createMockDeployTarget({ kind: 'production' })]);
+
+      expect(result.abc123.finishedIds).toEqual(['status:4']);
+    });
+
     test('reads a preview URL from a commit status', async () => {
       mockStatuses([createStatus()]);
 
@@ -107,6 +118,7 @@ describe('Gitea deployment service', () => {
         state: 'ready',
         url: 'https://org.pr.example.org/site@1',
         context: 'pages/preview',
+        recognized: true,
         checkedTime: expect.any(Number),
       });
     });
@@ -250,7 +262,13 @@ describe('Gitea deployment service', () => {
       ]);
 
       expect(result).toEqual({
-        abc123: { state: 'pending', url: undefined, context: '', checkedTime: expect.any(Number) },
+        abc123: {
+          state: 'pending',
+          url: undefined,
+          context: '',
+          recognized: false,
+          checkedTime: expect.any(Number),
+        },
         def456: { state: 'unknown', checkedTime: expect.any(Number) },
       });
     });

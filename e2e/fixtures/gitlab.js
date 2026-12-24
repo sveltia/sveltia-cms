@@ -134,6 +134,12 @@ export class MockGitLab extends MockGitRepository {
   builds = new Map();
 
   /**
+   * The branches the CMS has created a pipeline for to trigger a deployment.
+   * @type {string[]}
+   */
+  dispatches = [];
+
+  /**
    * Whether a pipeline is running for the merge requests. Until it succeeds, a merge request can’t
    * be merged, but it can be set to be merged then; {@link finishPipeline} lets it succeed.
    */
@@ -215,16 +221,27 @@ export class MockGitLab extends MockGitRepository {
 
   /**
    * Report the builds of a commit: a deployment to an environment, like a Review App, or a commit
-   * status posted by an external CI/CD service. A later report replaces the earlier ones.
+   * status posted by an external CI/CD service. A later report replaces the earlier ones. Each
+   * build has an ID, which is generated if not given; see {@link getBuildId}.
    * @param {string} sha Commit SHA.
    * @param {object} builds Builds.
-   * @param {{ environment: string, status: string, url?: string }[]} [builds.deployments]
+   * @param {{ id?: number, environment: string, status: string, url?: string }[]}
+   * [builds.deployments]
    * Deployments, with a status like `running`, `success` or `failed`.
-   * @param {{ name: string, status: string, target_url?: string, description?: string }[]}
-   * [builds.statuses] Commit statuses, with a status like `running` or `success`.
+   * @param {{ id?: number, name: string, status: string, target_url?: string, description?: string
+   * }[]} [builds.statuses] Commit statuses, with a status like `running` or `success`.
    */
   reportBuild(sha, { deployments = [], statuses = [] }) {
-    this.builds.set(sha, { deployments, statuses });
+    this.builds.set(sha, {
+      deployments: deployments.map((item) => ({
+        id: this.getBuildId(sha, 'deployment', item.environment),
+        ...item,
+      })),
+      statuses: statuses.map((item) => ({
+        id: this.getBuildId(sha, 'status', item.name),
+        ...item,
+      })),
+    });
   }
 
   /**
@@ -812,7 +829,8 @@ export class MockGitLab extends MockGitRepository {
       return {
         json: [...this.builds]
           .flatMap(([sha, { deployments }]) =>
-            deployments.map(({ environment, status, url }) => ({
+            deployments.map(({ id, environment, status, url }) => ({
+              id,
               sha,
               status,
               environment: { name: environment, external_url: url },
@@ -873,6 +891,13 @@ export class MockGitLab extends MockGitRepository {
 
         return { json: this.toProjectItem({ isFork: true }) };
       }
+    }
+
+    // A deployment triggered with the Publish Changes button, which creates a pipeline
+    if (method === 'POST' && pathname === `${projectPath}/pipeline`) {
+      this.dispatches.push(body?.ref);
+
+      return { status: 201, json: { id: this.dispatches.length, ref: body?.ref } };
     }
 
     if (pathname.startsWith(`${projectPath}/merge_requests`)) {
