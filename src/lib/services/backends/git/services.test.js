@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { loadChunk } from '$lib/services/app/dependencies';
 
+// Load the large module graph up front, so the first test doesn’t spend its time limit on it
+import './services';
+
 vi.mock('$lib/services/app/dependencies', () => ({
   loadChunk: vi.fn(),
 }));
