@@ -139,6 +139,24 @@ describe('contents/fields/custom/helpers', () => {
     expect(props.field.get('widget')).toBe('text');
     expect(props.field.get('name')).toBe('custom');
     expect(props.field.toJS()).toEqual({ name: 'custom', widget: 'text' });
+    expect(props.locale).toBe('en');
+  });
+
+  it('passes no locale when i18n is disabled', () => {
+    const props = buildControlProps({
+      currentValue: 'hello',
+      fieldConfig: { widget: 'custom', name: 'custom' },
+      fieldId: 'field-id',
+      fieldClassName: '',
+      draft: undefined,
+      locale: '_default',
+      onChange: vi.fn(),
+      addFile: vi.fn(),
+      pickFile: vi.fn(),
+      handleRef: vi.fn(),
+    });
+
+    expect(props.locale).toBeUndefined();
   });
 
   it('uses default widget and empty id when values are missing', () => {

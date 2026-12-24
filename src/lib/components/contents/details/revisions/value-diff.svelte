@@ -5,21 +5,26 @@
 -->
 <script>
   import MediaThumbnail from '$lib/components/contents/details/revisions/media-thumbnail.svelte';
+  import { getCanonicalLocale } from '$lib/services/contents/i18n';
 
   /**
    * @import { DiffLine, DiffRow, MediaDiff } from '$lib/services/contents/entry/revisions/diff';
+   * @import { InternalLocaleCode } from '$lib/types/private';
    */
 
   /**
    * @typedef {object} Props
    * @property {string} label Label of the value, e.g. the field label.
    * @property {DiffRow[]} rows Rows of the diff.
-   * @property {string} [lang] Language of the content.
+   * @property {InternalLocaleCode} [locale] Locale of the content. Missing for a raw file diff.
    * @property {MediaDiff} [media] Files a File or Image field refers to, shown as thumbnails.
    */
 
   /** @type {Props} */
-  let { label, rows, lang = undefined, media = undefined } = $props();
+  let { label, rows, locale = undefined, media = undefined } = $props();
+
+  /** Language of the content, unless the locale isn’t a valid language tag. */
+  const lang = $derived(locale ? getCanonicalLocale(locale) : undefined);
 
   /**
    * Check if a line has been removed or added as a whole, or rewritten with no word in common with
@@ -43,7 +48,7 @@
               {value}
               field={media.field}
               typedKeyPath={media.typedKeyPath}
-              locale={lang}
+              {locale}
             />
           {/if}
         </div>

@@ -592,6 +592,20 @@ describe('Preview Templates', () => {
       expect(result).toHaveProperty('getAsset');
       expect(result).toHaveProperty('getCollection');
       expect(result).toHaveProperty('fieldsMetaData');
+      expect(result.locale).toBe('en');
+    });
+
+    it('should pass no locale when i18n is disabled', () => {
+      const result = preparePreviewTemplateProps({
+        entryDraft: mockEntryDraft,
+        draft: /** @type {any} */ ({ collectionName: 'posts' }),
+        locale: '_default',
+      });
+
+      expect(mockBuildPreviewData).toHaveBeenCalledWith(
+        expect.objectContaining({ locale: '_default' }),
+      );
+      expect(result.locale).toBeUndefined();
     });
 
     it('should mount field previews for `widgetFor()` with the entry draft state', () => {

@@ -12,6 +12,7 @@ import { getCollection } from '$lib/services/contents/collection';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { createEntryDraftMountContext } from '$lib/services/contents/draft/state.svelte';
 import { getField } from '$lib/services/contents/entry/fields';
+import { getPublicLocale } from '$lib/services/contents/i18n/public-locale';
 import { unflattenMap } from '$lib/services/utils/object';
 
 /**
@@ -240,7 +241,8 @@ export const preparePreviewTemplateProps = ({ entryDraft, draft, locale }) => {
     getAsset,
     getCollection: getCollectionByName,
     fieldsMetaData,
+    locale: getPublicLocale(locale),
     // There are some undocumented props in Netlify/Decap CMS that Sveltia CMS doesn’t implement:
-    // boundGetAsset, collection, config, isLoadingAsset, locale, onFieldClick, fields, state
+    // boundGetAsset, collection, config, isLoadingAsset, onFieldClick, fields, state
   };
 };

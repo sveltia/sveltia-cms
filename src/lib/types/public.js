@@ -4169,6 +4169,8 @@
  * with key paths like `address.city` as keys. The metadata of a nested field is also available
  * under its flattened key path without a trailing List item index, e.g. `details.author`,
  * `books.0.author` or `tags` for the single subfield of a List field, but this is deprecated.
+ * @property {LocaleCode | undefined} locale Locale code of the content being previewed, e.g.
+ * `en`. It’s `undefined` if i18n isn’t configured.
  * @see https://decapcms.org/docs/customization/#accessing-metadata
  */
 
@@ -4276,6 +4278,8 @@
  * the asset item for a given path, e.g. a file path stored in the value, or `undefined` if not
  * found. Use its `url` property to display the file in the control. It’s the same as the `getAsset`
  * prop of a preview. It’s `undefined` if the control is rendered outside an entry draft.
+ * @property {LocaleCode | undefined} locale Locale code of the content being edited, e.g. `en`.
+ * It’s `undefined` if i18n isn’t configured.
  * @property {(value: any) => void} onChange Callback function that must be called with the new
  * value whenever the user changes the field. This updates the entry draft.
  * @property {(file: File | Blob, options?: CustomFieldAddFileOptions) => Promise<string>} addFile

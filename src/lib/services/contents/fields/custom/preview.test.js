@@ -99,6 +99,21 @@ describe('contents/fields/custom/preview-helpers', () => {
     expect(props?.entry).toMatchObject({ __mocked: true });
     expect(props?.getAsset).toBeTypeOf('function');
     expect(props?.fieldsMetaData).toBeDefined();
+    expect(props?.locale).toBe('en');
+  });
+
+  it('passes no locale when i18n is disabled', () => {
+    const props = buildPreviewProps({
+      preview: vi.fn(),
+      currentValue: 'value',
+      keyPath: 'title',
+      fieldConfig: { widget: 'custom', name: 'title' },
+      locale: '_default',
+      draft: /** @type {any} */ ({ originalEntry: { locales: {} }, collectionName: 'posts' }),
+    });
+
+    expect(props).toBeDefined();
+    expect(props?.locale).toBeUndefined();
   });
 
   it('uses fallback values when locale metadata and field details are missing', () => {

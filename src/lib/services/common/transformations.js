@@ -14,6 +14,7 @@ import {
   getParser,
   parseWithFormatFallback,
 } from '$lib/services/contents/fields/date-time/parse';
+import { getPublicLocale } from '$lib/services/contents/i18n/public-locale';
 import { getOrCreate, getOrCreateBounded } from '$lib/services/utils/cache';
 import { stripMarkdown } from '$lib/services/utils/markdown';
 import { isThenable } from '$lib/services/utils/object';
@@ -368,7 +369,7 @@ export const applyCustomTransformation = ({ method, transform, value, customArgs
   try {
     const result = transform(value, {
       args: [...(customArgs ?? [])],
-      locale: locale === '_default' ? undefined : locale,
+      locale: getPublicLocale(locale),
     });
 
     if (isThenable(result)) {

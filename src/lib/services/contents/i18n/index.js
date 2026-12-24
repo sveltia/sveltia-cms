@@ -1,5 +1,6 @@
 import { locale as appLocale, isRTL } from '@sveltia/i18n';
 
+import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants';
 import { fillLocalePlaceholder } from '$lib/services/contents/i18n/placeholder';
 import { getOrCreate } from '$lib/services/utils/cache';
 
@@ -30,7 +31,7 @@ const LANG_FORMATTER_OPTIONS = {
 export const getCanonicalLocale = (locale) => {
   let canonicalLocale = undefined;
 
-  if (locale !== '_default') {
+  if (locale !== DEFAULT_LOCALE_KEY) {
     try {
       [canonicalLocale] = Intl.getCanonicalLocales(locale);
     } catch {
@@ -48,7 +49,7 @@ export const getCanonicalLocale = (locale) => {
  * `locale` is `_default`), `rtl` if the locale is a right-to-left language, and `ltr` otherwise.
  */
 export const getDirection = (locale) =>
-  locale === '_default' ? 'auto' : isRTL(locale) ? 'rtl' : 'ltr';
+  locale === DEFAULT_LOCALE_KEY ? 'auto' : isRTL(locale) ? 'rtl' : 'ltr';
 
 /**
  * Cache of {@link Intl.DisplayNames} instances, keyed by `displayLocale`.

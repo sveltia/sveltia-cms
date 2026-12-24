@@ -4,6 +4,7 @@ import { isReactComponent } from '$lib/services/api/react';
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
 import { getFieldConfigMap } from '$lib/services/contents/fields/custom/field-config';
 import { getPreviewData } from '$lib/services/contents/fields/custom/helpers';
+import { getPublicLocale } from '$lib/services/contents/i18n/public-locale';
 
 /**
  * @import { MapOf } from 'immutable';
@@ -66,5 +67,6 @@ export const buildPreviewProps = ({
     getAsset,
     entry: entryMap,
     fieldsMetaData,
+    locale: getPublicLocale(locale),
   };
 };
