@@ -3152,8 +3152,14 @@ config:
     option_field_not_found: '`{$option}` オプションで `{$name}` が参照されていますが、そのフィールドは定義されていません。'
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: 「{$name}」フィールドセットが参照されていますが、`fieldsets` オプションで定義されていません。
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'フィールドセットは、直接的にも、ほかのフィールドセットを介しても、それ自体を参照できません: {$path}。'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'フィールドセットがそれ自体を参照しています: {$path}。一定の深さまで繰り返すには、循環の起点となる参照に `max_depth` オプションを追加してください。'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: '「{$name}」フィールドセットが、同じフィールドリスト内でそれ自体を参照しています: {$path}。繰り返しは、List または Object フィールドの中でのみ可能です。'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: 「{$name}」の参照の `max_depth` オプションは、{$min} から {$max} までの整数でなければなりません。
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: 「{$name}」フィールドセットを繰り返すと、設定内のフィールドが {$max} 個を超えます。`max_depth` オプションの値を下げるか、フィールドセットを参照する箇所を減らしてください。
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: 「{$fieldset}」フィールドセットは、`{$name}` フィールドが `fields` オプションを持つ Object フィールドではないため、`types` オプションでは参照できません。
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3606,6 +3612,8 @@ config_editor:
   fieldset_description: このフィールドセットのフィールドは、［フィールドセット］タブで定義されています。変更は、フィールドセットが参照されているすべての場所に適用されます。
   fieldset_missing: このフィールドセットは定義されていません。
   edit_fieldset: フィールドセットを編集
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'フィールドセットを入れ子にできる回数です（一番外側も数えます）。このフィールドセットを繰り返す List フィールドには `required: false` を指定してください。指定しないと、一番内側の空のリストを保存できません。'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: この項目を編集するには、フィールドの一覧で選択してください。
   # The `condition` option of a field, which shows it only when other fields have certain values.
@@ -3630,6 +3638,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: 「{$name}」を削除しますか？
   delete_used_fieldset_confirm: 「{$name}」を削除しますか？フィールドは、参照されている場所にコピーされます。
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: 「{$name}」はそれ自体を参照しているため、ほかの場所で参照されている間は削除できません。先にそれらの参照を削除してください。
   # Choice between a new field or variable type, and including a fieldset
   add_kind: 追加する項目
   new_field: 新規フィールド

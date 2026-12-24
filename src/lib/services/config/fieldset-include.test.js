@@ -1,0 +1,38 @@
+import { describe, expect, test } from 'vitest';
+
+import { fitIncludedItem, isFieldsetInclude } from './fieldset-include';
+
+describe('isFieldsetInclude()', () => {
+  test('tells an include from a field', () => {
+    expect(isFieldsetInclude({ include: 'link' })).toBe(true);
+    expect(isFieldsetInclude({ include: '' })).toBe(true);
+    expect(isFieldsetInclude({ name: 'files', widget: 'custom', include: '*.pdf' })).toBe(false);
+    expect(isFieldsetInclude({ include: ['link'] })).toBe(false);
+    expect(isFieldsetInclude({ name: 'link' })).toBe(false);
+    expect(isFieldsetInclude('link')).toBe(false);
+    expect(isFieldsetInclude(null)).toBe(false);
+    expect(isFieldsetInclude(undefined)).toBe(false);
+  });
+});
+
+describe('fitIncludedItem()', () => {
+  test('gives a type to a field going in an SEO field', () => {
+    expect(fitIncludedItem({ name: 'note' }, { widget: 'seo' })).toEqual({
+      name: 'note',
+      widget: 'string',
+    });
+  });
+
+  test('leaves anything else as it is', () => {
+    const seo = { widget: 'seo' };
+    const field = { name: 'note' };
+    const typed = { name: 'note', widget: 'text' };
+    const include = { include: 'link' };
+
+    expect(fitIncludedItem(field, { widget: 'object' })).toBe(field);
+    expect(fitIncludedItem(field, undefined)).toBe(field);
+    expect(fitIncludedItem(typed, seo)).toBe(typed);
+    expect(fitIncludedItem(include, seo)).toBe(include);
+    expect(fitIncludedItem('title', seo)).toBe('title');
+  });
+});

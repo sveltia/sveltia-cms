@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { getConditionTargets, getTargetField } from './condition-targets';
+import { getConditionTargets, getTargetField, MAX_NAMES } from './condition-targets';
 
 describe('getConditionTargets', () => {
   /**
@@ -192,5 +192,56 @@ describe('getConditionTargets', () => {
 
     expect(getNames({ fields: [self, { name: 'a' }] }, self)).toEqual(['a']);
     expect(getNames({ fields: [{ name: 'a' }] }, self)).toEqual([]);
+  });
+});
+
+describe('getConditionTargets() with fieldsets including themselves', () => {
+  test('lists the names of one level of the recursion', () => {
+    const config = {
+      fieldsets: {
+        node: [
+          { name: 'title' },
+          { name: 'child', widget: 'object', fields: [{ include: 'node', max_depth: 5 }] },
+        ],
+      },
+    };
+
+    const holder = { fields: [{ include: 'node' }, { name: 'note' }] };
+    const names = getConditionTargets(config, holder, holder.fields[1]);
+
+    expect([...names.keys()]).toEqual(['title', 'child', 'child.title', 'child.child']);
+  });
+
+  test('leaves out the deepest names of Object fields holding each other', () => {
+    const blocks = Array.from({ length: 16 }, (_, i) => ({
+      name: `c${i}`,
+      widget: 'object',
+      fields: [{ include: 'blocks', max_depth: 3 }],
+    }));
+
+    const config = { fieldsets: { blocks } };
+    const note = { name: 'note' };
+    const holder = { fields: [{ include: 'blocks' }, note] };
+    const names = [...getConditionTargets(config, holder, note).keys()];
+
+    // 16 fields and the 16 fields in each of them, but not another level
+    expect(names).toHaveLength(16 + 16 * 16);
+    expect(names.length).toBeLessThanOrEqual(MAX_NAMES);
+    expect(names).toContain('c0.c15');
+  });
+
+  test('doesn’t follow every path through many containers', () => {
+    const types = Array.from({ length: 16 }, (_, i) => ({
+      name: `t${i}`,
+      widget: 'object',
+      fields: [{ name: 'blocks', widget: 'list', types: [{ include: 'blocks', max_depth: 3 }] }],
+    }));
+
+    const config = { fieldsets: { blocks: types } };
+    const note = { name: 'note' };
+    const body = { name: 'body', widget: 'list', types: [{ include: 'blocks' }] };
+    const holder = { fields: [body, note] };
+
+    expect([...getConditionTargets(config, holder, note).keys()]).toEqual(['body']);
   });
 });

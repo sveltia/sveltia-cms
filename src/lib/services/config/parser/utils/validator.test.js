@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { setFirstKeyPath } from '$lib/services/config/repeated-key-paths';
 import { createCollectors } from '$lib/test/config-parser';
 
 const mockGet = vi.fn();
@@ -94,6 +95,21 @@ describe('messages', () => {
       });
 
       expect(Array.from(collectors.errors)).toContain('Test error message');
+    });
+
+    it('should list a problem in a repeated field once, where the field first appears', () => {
+      const collectors = createCollectors();
+      const collection = /** @type {any} */ ({ name: 'pages' });
+
+      setFirstKeyPath({ collection }, 'body.*<box>.kids.*<box>', 'body.*<box>');
+
+      ['body.*<box>.sel', 'body.*<box>.kids.*<box>.sel'].forEach((typedKeyPath) => {
+        addMessage({ strKey: 'test_error', context: { collection, typedKeyPath }, collectors });
+      });
+
+      expect([...collectors.errors]).toEqual([
+        'Collection: pages, Field: body.*<box>.sel: Test error message',
+      ]);
     });
 
     it('should include collection locator when context has collection', () => {

@@ -4,7 +4,7 @@ import { customFieldTypeRegistry } from '$lib/services/api/registries';
 import { DOCS_BASE_URL } from '$lib/services/app';
 import { isFieldItem } from '$lib/services/config/editor/properties';
 import { findMemberDefinition, getSchemaDefinitions } from '$lib/services/config/editor/schema';
-import { fitIncludedItem } from '$lib/services/config/fieldsets';
+import { fitIncludedItem } from '$lib/services/config/fieldset-include';
 import { BUILTIN_FIELD_TYPES, FIELD_HOLDER_TYPES } from '$lib/services/contents/fields';
 
 /**

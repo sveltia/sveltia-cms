@@ -2,6 +2,7 @@ import { _, locale as appLocale } from '@sveltia/i18n';
 
 import { COMPATIBILITY_URL } from '$lib/services/api/compatibility';
 import { DOCS_BASE_URL } from '$lib/services/app';
+import { getFirstKeyPath } from '$lib/services/config/repeated-key-paths';
 import { getListFormatter } from '$lib/services/contents/i18n';
 import { getRegex } from '$lib/services/utils/regex';
 import { makeLink } from '$lib/services/utils/string';
@@ -44,7 +45,9 @@ export const addMessage = ({
   context = {},
   collectors,
 }) => {
-  const { collection, collectionFile, componentName, typedKeyPath } = context;
+  const { collection, collectionFile, componentName } = context;
+  // A mistake in a repeated fieldset is located where the field first appears, so it’s listed once
+  const typedKeyPath = getFirstKeyPath(context);
   const { errors, warnings } = collectors;
   const locators = [];
 

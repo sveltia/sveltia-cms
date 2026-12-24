@@ -8,7 +8,7 @@ import {
   PROPERTY_LIST_FIELD_TYPES,
 } from '$lib/services/config/editor/field-types';
 import { checkNewName, getTakenNames } from '$lib/services/config/editor/names';
-import { isFieldsetInclude } from '$lib/services/config/fieldsets';
+import { isFieldsetInclude } from '$lib/services/config/fieldset-include';
 import { isValidName } from '$lib/services/config/parser/utils/validator';
 import { DEFAULT_SEO_PROPERTIES } from '$lib/services/config/seo-fields';
 import { FIELD_HOLDER_TYPES } from '$lib/services/contents/fields';

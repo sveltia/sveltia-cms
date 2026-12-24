@@ -50,6 +50,13 @@ const MAX_HINT_LENGTH = 300;
 const MAX_OPTIONS = 50;
 
 /**
+ * Maximum number of fields described to the model, so a deeply nested configuration, e.g. with a
+ * fieldset including itself, doesn’t bloat every request. The top-level fields are all described,
+ * even if there are more of them.
+ */
+export const MAX_FIELD_LINES = 500;
+
+/**
  * Cut a string short if it’s longer than the given length, telling the model so.
  * @param {string} str String.
  * @param {number} length Maximum length.
@@ -81,9 +88,10 @@ const getOptionValues = (field) => {
  * list item, and the name of a variable type follows it in angle brackets, e.g. `blocks.*<image>`.
  * @param {InternalLocaleCode} args.locale Locale whose labels are used.
  * @param {boolean} args.i18nEnabled Whether the entry has several locales.
+ * @param {number} args.depth Number of levels of subfields to describe.
  * @param {string[]} args.lines Lines to add to.
  */
-const describeField = ({ field, keyPath, locale, i18nEnabled, lines }) => {
+const describeField = ({ field, keyPath, locale, i18nEnabled, depth, lines }) => {
   const {
     widget = 'string',
     hint,
@@ -112,19 +120,72 @@ const describeField = ({ field, keyPath, locale, i18nEnabled, lines }) => {
 
   lines.push(`- ${keyPath}: ${notes.join(', ')}`);
 
+  if (!depth) {
+    return;
+  }
+
   forEachSubFieldConfig(
     field,
     keyPath,
     (subField, subKeyPath) => {
-      describeField({ field: subField, keyPath: subKeyPath, locale, i18nEnabled, lines });
+      describeField({
+        field: subField,
+        keyPath: subKeyPath,
+        locale,
+        i18nEnabled,
+        depth: depth - 1,
+        lines,
+      });
     },
     true,
   );
 };
 
 /**
+ * Find how many levels of subfields can be described within {@link MAX_FIELD_LINES}, keeping whole
+ * levels from the top. The fields are counted a level at a time, and no further than the limit, as
+ * a configuration can have thousands of them.
+ * @param {Field[]} fields Top-level fields.
+ * @returns {{ depth: number, omitted: boolean }} Number of levels, and whether deeper fields are
+ * left out.
+ */
+const getDescribedDepth = (fields) => {
+  let level = fields;
+  let count = fields.length;
+  let depth = 0;
+
+  for (;;) {
+    /** @type {Field[]} */
+    const subFields = [];
+    // The top level alone can exceed the limit
+    const room = Math.max(MAX_FIELD_LINES - count, 0);
+
+    // Stop looking once the level doesn’t fit
+    level.some((field) => {
+      // The key path doesn’t matter here
+      forEachSubFieldConfig(field, '', (subField) => {
+        subFields.push(subField);
+      });
+
+      return subFields.length > room;
+    });
+
+    count += subFields.length;
+
+    if (!subFields.length || count > MAX_FIELD_LINES) {
+      return { depth, omitted: !!subFields.length };
+    }
+
+    level = subFields;
+    depth += 1;
+  }
+};
+
+/**
  * Describe the fields of an entry, short of those in a hidden field group, which the user can’t see
- * and wouldn’t know are sent.
+ * and wouldn’t know are sent. Past {@link MAX_FIELD_LINES}, the deepest levels are left out, and a
+ * line at the end says so. It only limits what the model is told: the edits it proposes are checked
+ * against the configuration, so a field left out can still be changed.
  * @param {object} args Arguments.
  * @param {Field[]} args.fields Fields.
  * @param {InternalLocaleCode} args.locale Locale whose labels are used.
@@ -134,10 +195,16 @@ const describeField = ({ field, keyPath, locale, i18nEnabled, lines }) => {
 export const describeFields = ({ fields, locale, i18nEnabled }) => {
   /** @type {string[]} */
   const lines = [];
+  const shownFields = getShownFields(fields);
+  const { depth, omitted } = getDescribedDepth(shownFields);
 
-  getShownFields(fields).forEach((field) => {
-    describeField({ field, keyPath: field.name, locale, i18nEnabled, lines });
+  shownFields.forEach((field) => {
+    describeField({ field, keyPath: field.name, locale, i18nEnabled, depth, lines });
   });
+
+  if (omitted) {
+    lines.push('Fields nested deeper than these aren’t listed.');
+  }
 
   return lines.join('\n');
 };

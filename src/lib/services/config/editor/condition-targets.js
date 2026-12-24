@@ -8,8 +8,14 @@ import { isObject } from '@sveltia/utils/object';
 
 import { getTopFields } from '$lib/services/config/editor/field-tree';
 import { resolveIncludes } from '$lib/services/config/editor/fieldsets';
-import { fitIncludedItem, isFieldsetInclude } from '$lib/services/config/fieldsets';
+import { fitIncludedItem, isFieldsetInclude } from '$lib/services/config/fieldset-include';
 import { expandSeoField, isOrdinaryField } from '$lib/services/config/seo-fields';
+
+/**
+ * Most names listed for a field. The Object fields of a fieldset that includes itself can hold each
+ * other in any order, which makes far more names than anyone could choose from.
+ */
+export const MAX_NAMES = 1000;
 
 /**
  * Check whether an item is a field a name can refer to.
@@ -108,20 +114,22 @@ const getSubFieldLists = (config, field) => {
  * @param {Record<string, any>} config Configuration.
  * @param {Record<string, any>[]} fields Fields of a level.
  * @param {Record<string, any>} target Field to find.
- * @param {Record<string, any>[]} [path] Fields being looked in, which aren’t entered again, as a
- * fieldset can include itself by mistake.
+ * @param {Set<Record<string, any>>} [visited] Fields already looked in, which aren’t entered again,
+ * as a fieldset can include itself. Following every path through fieldsets including each other
+ * would take forever.
  * @returns {Level[] | undefined} Levels, or `undefined` if the field isn’t found.
  */
-const findLevels = (config, fields, target, path = []) => {
+const findLevels = (config, fields, target, visited = new Set()) => {
   /** @type {Level[] | undefined} */
   let levels;
 
   fields.some((field) => {
     if (field === target) {
       levels = [{ fields, through: field }];
-    } else if (!path.includes(field)) {
+    } else if (!visited.has(field)) {
+      visited.add(field);
       getSubFieldLists(config, field).some((list) => {
-        const found = findLevels(config, list, target, [...path, field]);
+        const found = findLevels(config, list, target, visited);
 
         if (found) {
           levels = [{ fields, through: field }, ...found];
@@ -143,14 +151,15 @@ const findLevels = (config, fields, target, path = []) => {
  * @param {Map<string, Record<string, any>[]>} names Names found so far, with their targets.
  * @param {string} name Dot-separated name.
  * @param {Record<string, any>[]} targets Fields the name refers to.
+ * @param {number} depth Number of levels of subfields to add.
  * @param {Record<string, any>[]} [path] Fields the name goes through, whose subfields aren’t added
- * again, as a fieldset can include itself by mistake.
+ * again, as a fieldset can include itself.
  */
-const addNames = (config, names, name, targets, path = []) => {
+const addNames = (config, names, name, targets, depth, path = []) => {
   names.set(name, targets);
 
   // A name can’t go through a List field
-  if (targets.some(({ widget }) => widget === 'list')) {
+  if (!depth || targets.some(({ widget }) => widget === 'list')) {
     return;
   }
 
@@ -159,7 +168,7 @@ const addNames = (config, names, name, targets, path = []) => {
     .flatMap((target) => getSubFieldLists(config, target).flat());
 
   Map.groupBy(subfields, (field) => field.name).forEach((group, segment) => {
-    addNames(config, names, `${name}.${segment}`, group, [...path, ...targets]);
+    addNames(config, names, `${name}.${segment}`, group, depth - 1, [...path, ...targets]);
   });
 };
 
@@ -167,7 +176,7 @@ const addNames = (config, names, name, targets, path = []) => {
  * Get the names a field can refer to in its condition: its siblings first, then the fields of each
  * enclosing level, out to the top-level ones. The field itself and those holding it are left out,
  * as referring to them is circular, along with the outer fields hidden by an inner one of the same
- * name.
+ * name. The deepest levels of subfields are left out if there are more than {@link MAX_NAMES}.
  * @param {Record<string, any>} config Configuration.
  * @param {Record<string, any>} holder Collection, file, singleton or fieldset holding the field.
  * @param {Record<string, any>} field Field.
@@ -175,23 +184,43 @@ const addNames = (config, names, name, targets, path = []) => {
  * which are more than one for a subfield of several variable types.
  */
 export const getConditionTargets = (config, holder, field) => {
-  /** @type {Map<string, Record<string, any>[]>} */
-  const names = new Map();
-  /** @type {Set<string>} */
-  const taken = new Set();
   const levels = findLevels(config, getFields(config, getTopFields(holder)), field) ?? [];
 
-  levels.toReversed().forEach(({ fields, through }) => {
-    Map.groupBy(fields, (item) => item.name).forEach((group, name) => {
-      if (!taken.has(name) && !group.includes(through)) {
-        addNames(config, names, name, group);
-      }
+  /**
+   * Get the names down to a level of subfields.
+   * @param {number} depth Number of levels.
+   * @returns {Map<string, Record<string, any>[]>} Names.
+   */
+  const getNames = (depth) => {
+    /** @type {Map<string, Record<string, any>[]>} */
+    const names = new Map();
+    /** @type {Set<string>} */
+    const taken = new Set();
 
-      taken.add(name);
+    levels.toReversed().forEach(({ fields, through }) => {
+      Map.groupBy(fields, (item) => item.name).forEach((group, name) => {
+        if (!taken.has(name) && !group.includes(through)) {
+          addNames(config, names, name, group, depth);
+        }
+
+        taken.add(name);
+      });
     });
-  });
 
-  return names;
+    return names;
+  };
+
+  let names = getNames(0);
+
+  for (let depth = 1; ; depth += 1) {
+    const moreNames = getNames(depth);
+
+    if (moreNames.size === names.size || moreNames.size > MAX_NAMES) {
+      return names;
+    }
+
+    names = moreNames;
+  }
 };
 
 /**

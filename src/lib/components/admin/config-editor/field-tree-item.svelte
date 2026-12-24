@@ -12,7 +12,7 @@
   import { getItemLabel } from '$lib/services/config/editor/collections';
   import { getFieldChildList, getFieldChildren } from '$lib/services/config/editor/field-tree';
   import { getFieldType, getFieldTypeIcon } from '$lib/services/config/editor/field-types';
-  import { isFieldsetInclude } from '$lib/services/config/fieldsets';
+  import { isFieldsetInclude } from '$lib/services/config/fieldset-include';
 
   /**
    * @import { createListDrag } from '$lib/services/config/editor/drag.svelte';

@@ -7,6 +7,7 @@ import {
   describeEntry,
   describeFields,
   getEntryValues,
+  MAX_FIELD_LINES,
   MAX_VALUE_LENGTH,
   MAX_VALUES_LENGTH,
 } from './context';
@@ -81,6 +82,99 @@ describe('describeFields()', () => {
     expect(describeFields({ fields: [fields[0]], locale: '_default', i18nEnabled: false })).toBe(
       '- title: string, "Title", required, hint: "Keep it short."',
     );
+  });
+});
+
+describe('describeFields() with many fields', () => {
+  /**
+   * Describe some fields.
+   * @param {any[]} list Fields.
+   * @returns {string[]} Lines.
+   */
+  const describeLines = (list) =>
+    describeFields({ fields: list, locale: '_default', i18nEnabled: false }).split('\n');
+
+  /**
+   * Create String fields.
+   * @param {number} length Number of fields.
+   * @returns {any[]} Fields.
+   */
+  const createFields = (length) => Array.from({ length }, (_, i) => ({ name: `f${i}` }));
+  const note = 'Fields nested deeper than these aren’t listed.';
+
+  test('keeps every level as long as it fits', () => {
+    const lines = describeLines([
+      { name: 'a', widget: 'object', fields: createFields(MAX_FIELD_LINES - 1) },
+    ]);
+
+    expect(lines).toHaveLength(MAX_FIELD_LINES);
+    expect(lines).not.toContain(note);
+  });
+
+  test('leaves out the deepest levels, keeping the document order', () => {
+    const lines = describeLines([
+      {
+        name: 'a',
+        widget: 'object',
+        fields: [
+          { name: 'b', widget: 'object', fields: createFields(MAX_FIELD_LINES) },
+          { name: 'c' },
+        ],
+      },
+      { name: 'd', widget: 'list', field: { name: 'e' } },
+    ]);
+
+    expect(lines.map((line) => line.split(':')[0])).toEqual([
+      '- a',
+      '- a.b',
+      '- a.c',
+      '- d',
+      '- d.*',
+      note,
+    ]);
+  });
+
+  test('keeps the top level whole even if it doesn’t fit', () => {
+    const lines = describeLines([
+      { name: 'a', widget: 'object', fields: [{ name: 'b' }] },
+      ...createFields(MAX_FIELD_LINES),
+    ]);
+
+    expect(lines).toHaveLength(MAX_FIELD_LINES + 2);
+    expect(lines.at(-1)).toBe(note);
+  });
+
+  test('tells that subfields are left out wherever they are in a long top level', () => {
+    const lines = describeLines([
+      ...createFields(MAX_FIELD_LINES),
+      { name: 'a', widget: 'object', fields: [{ name: 'b' }] },
+    ]);
+
+    expect(lines).toHaveLength(MAX_FIELD_LINES + 2);
+    expect(lines.at(-1)).toBe(note);
+  });
+
+  test('doesn’t look further than the level that doesn’t fit', () => {
+    let reads = 0;
+
+    /** @type {any} */
+    const unread = {
+      name: 'x',
+      widget: 'object',
+      // eslint-disable-next-line jsdoc/require-jsdoc
+      get fields() {
+        reads += 1;
+
+        return [];
+      },
+    };
+
+    describeLines([
+      { name: 'a', widget: 'object', fields: createFields(MAX_FIELD_LINES) },
+      { name: 'b', widget: 'object', fields: [unread] },
+    ]);
+
+    expect(reads).toBe(0);
   });
 });
 

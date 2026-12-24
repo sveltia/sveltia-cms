@@ -2,6 +2,7 @@ import { isObject } from '@sveltia/utils/object';
 
 import { forEachFieldHolder } from '$lib/services/config/field-holders';
 import { addMessage, checkRegex } from '$lib/services/config/parser/utils/validator';
+import { getFirstKeyPath } from '$lib/services/config/repeated-key-paths';
 import {
   getConditionRules,
   getConditionShapeError,
@@ -248,10 +249,10 @@ const checkCycles = (graph, getContext, collectors) => {
         const path = chain
           .flatMap((item, index) =>
             // The target a rule names, if it’s not the field that is depended on
-            index && item.via && item.via !== item.node
-              ? [item.via.path, item.node.path]
-              : [item.node.path],
+            index && item.via && item.via !== item.node ? [item.via, item.node] : [item.node],
           )
+          // The same loop is found at every depth of a repeated fieldset
+          .map((item) => getFirstKeyPath(getContext(item)))
           .join(' → ');
 
         addMessage({

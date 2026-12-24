@@ -9,7 +9,7 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Button, ConfirmationDialog, Icon, Option, Select, Tree } from '@sveltia/ui';
+  import { Button, ConfirmationDialog, Icon, NumberInput, Option, Select, Tree } from '@sveltia/ui';
 
   import AddFieldDialog from '$lib/components/admin/config-editor/add-field-dialog.svelte';
   import AddItemDialog from '$lib/components/admin/config-editor/add-item-dialog.svelte';
@@ -17,6 +17,7 @@
   import ExtractFieldsetDialog from '$lib/components/admin/config-editor/extract-fieldset-dialog.svelte';
   import FieldTreeItem from '$lib/components/admin/config-editor/field-tree-item.svelte';
   import ListToolbar from '$lib/components/admin/config-editor/list-toolbar.svelte';
+  import OptionRow from '$lib/components/admin/config-editor/option-row.svelte';
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
   import { getItemLabel } from '$lib/services/config/editor/collections';
   import { createListDrag } from '$lib/services/config/editor/drag.svelte';
@@ -50,6 +51,7 @@
     isPropertyItem,
   } from '$lib/services/config/editor/field-types';
   import {
+    closesFieldsetLoop,
     extractFieldset,
     getAvailableFieldsets,
     getExtractableItems,
@@ -57,7 +59,12 @@
     resolveIncludes,
   } from '$lib/services/config/editor/fieldsets';
   import { moveListItemBy, moveListItemTo } from '$lib/services/config/editor/list';
-  import { isFieldsetInclude } from '$lib/services/config/fieldsets';
+  import { setNestedOptionValue } from '$lib/services/config/editor/nested-options';
+  import {
+    isFieldsetInclude,
+    MAX_FIELDSET_DEPTH,
+    MIN_FIELDSET_DEPTH,
+  } from '$lib/services/config/fieldset-include';
   import { openNewTab } from '$lib/services/utils/window';
 
   /**
@@ -76,6 +83,11 @@
 
   /** @type {Props} */
   let { holder, config, fieldsetName, onOpenFieldset } = $props();
+
+  /**
+   * The `max_depth` option given to a new include that closes a loop, which has to have one.
+   */
+  const DEFAULT_FIELDSET_DEPTH = 3;
 
   /**
    * Node selected. Its item is a part of the holder, so it’s kept raw rather than proxied again.
@@ -146,6 +158,8 @@
           list: addingSiblings,
           isType: adding.key === 'types',
           currentName: fieldsetName,
+          // The `fields` of the holder are those of the fieldset itself
+          isTopLevel: adding.parent === holder && adding.key === 'fields',
         })
       : [],
   );
@@ -365,6 +379,32 @@
           {:else}
             <p>{_('config_editor.fieldset_missing')}</p>
           {/if}
+          <!-- A leftover value is shown too, so it can be removed -->
+          {#if 'max_depth' in item || closesFieldsetLoop(config, item.include, fieldsetName)}
+            {const labelId = $derived(`${formId}-max-depth-label`)}
+            {const descriptionId = $derived(`${formId}-max-depth-description`)}
+            <div role="none">
+              <OptionRow name="max_depth" {labelId}>
+                <NumberInput
+                  aria-labelledby={labelId}
+                  aria-describedby={descriptionId}
+                  min={MIN_FIELDSET_DEPTH}
+                  max={MAX_FIELDSET_DEPTH}
+                  fractional={false}
+                  bind:value={
+                    () => (typeof item.max_depth === 'number' ? item.max_depth : undefined),
+                    (value) => {
+                      // Don’t remove a value of another type just because it’s shown as empty
+                      if (value !== undefined || typeof item.max_depth === 'number') {
+                        setNestedOptionValue(item, [], 'max_depth', value);
+                      }
+                    }
+                  }
+                />
+              </OptionRow>
+              <p id={descriptionId}>{_('config_editor.fieldset_max_depth_description')}</p>
+            </div>
+          {/if}
         {:else}
           {#if !isType && !selected.isGroup}
             {const type = $derived(getFieldType(item))}
@@ -450,7 +490,12 @@
     addItem(createField({ name, label, type, isType: adding?.key === 'types' }));
   }}
   onInclude={(name) => {
-    addItem({ include: name });
+    // Every new loop goes through the new include, so a depth on it is enough for the whole loop
+    addItem(
+      closesFieldsetLoop(config, name, fieldsetName)
+        ? { include: name, max_depth: DEFAULT_FIELDSET_DEPTH }
+        : { include: name },
+    );
   }}
 />
 
@@ -525,6 +570,10 @@
     h4 {
       margin: 0;
       font-size: var(--sui-font-size-md);
+    }
+
+    p {
+      margin-block: 8px 0;
     }
   }
 

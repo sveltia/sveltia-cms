@@ -1,7 +1,7 @@
-import { parse } from 'yaml';
+import { parse, stringify } from 'yaml';
 
 import { BASE_CONFIG, expect, test } from '../fixtures/test.js';
-import { getEditor, getEntryRows, getField } from '../fixtures/ui.js';
+import { getEditor, getEntryRows, getField, saveEntry } from '../fixtures/ui.js';
 
 const FIRST_POST = `---
 title: First Post
@@ -107,6 +107,135 @@ test.describe('invalid includes', () => {
     const alert = page.getByRole('alert');
 
     await expect(alert).toContainText('fieldset is included, but it’s not defined');
-    await expect(alert).toContainText('A fieldset can’t include itself');
+    await expect(alert).toContainText('includes itself in the same list of fields');
+  });
+});
+
+// A box holds more blocks, up to three levels of them
+const RECURSIVE_CONFIG = {
+  ...BASE_CONFIG,
+  fieldsets: {
+    blocks: [
+      { name: 'text', label: 'Text', widget: 'object', fields: [{ name: 'body', label: 'Body' }] },
+      {
+        name: 'box',
+        label: 'Box',
+        widget: 'object',
+        fields: [
+          { name: 'title', label: 'Box Title' },
+          {
+            name: 'children',
+            label: 'Children',
+            widget: 'list',
+            // The innermost box doesn’t have to hold anything
+            required: false,
+            types: [{ include: 'blocks', max_depth: 3 }],
+          },
+        ],
+      },
+    ],
+  },
+  collections: [
+    {
+      ...BASE_CONFIG.collections[0],
+      fields: [
+        { name: 'title', label: 'Title' },
+        { name: 'content', label: 'Content', widget: 'list', types: [{ include: 'blocks' }] },
+      ],
+    },
+  ],
+};
+
+// Boxes nested two levels deeper than the limit
+const DEEP_CONTENT = [
+  {
+    type: 'box',
+    title: 'One',
+    children: [
+      {
+        type: 'box',
+        title: 'Two',
+        children: [
+          {
+            type: 'box',
+            title: 'Three',
+            children: [
+              {
+                type: 'box',
+                title: 'Four',
+                children: [{ type: 'text', body: 'Deep text' }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+];
+
+/**
+ * Read the front matter of the entry.
+ * @param {import('../fixtures/test.js').CMS} cms CMS fixture.
+ * @returns {Promise<any>} Front matter, or `null` if the file can’t be read while it’s being saved.
+ */
+const readEntry = async (cms) =>
+  parse((await cms.readRepo())['content/posts/first-post.md']?.split('---\n')[1] ?? '');
+
+test.describe('a fieldset that includes itself', () => {
+  // List items out of view aren’t rendered, so make room for all of them
+  test.use({ config: RECURSIVE_CONFIG, viewport: { width: 1280, height: 2000 } });
+
+  test('nests a box within a box', async ({ cms, page }) => {
+    await cms.start({ 'content/posts/first-post.md': '---\ntitle: First Post\n---\n' });
+    await getEntryRows(page).filter({ hasText: 'First Post' }).click();
+
+    const editor = getEditor(page);
+
+    await getField(editor, 'Content')
+      .getByRole('button', { name: 'Add \u2068Content\u2069' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Box' }).click();
+    await editor.getByRole('textbox', { name: 'Box Title' }).fill('Outer');
+    await getField(editor, 'Children')
+      .getByRole('button', { name: 'Add \u2068Children\u2069' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Box' }).click();
+    await editor.getByRole('textbox', { name: 'Box Title' }).nth(1).fill('Inner');
+    await saveEntry(editor);
+
+    await expect
+      .poll(async () => (await readEntry(cms))?.content)
+      .toMatchObject([
+        { type: 'box', title: 'Outer', children: [{ type: 'box', title: 'Inner' }] },
+      ]);
+
+    await getEntryRows(page).filter({ hasText: 'First Post' }).click();
+    await expect(editor.getByRole('textbox', { name: 'Box Title' }).nth(0)).toHaveValue('Outer');
+    await expect(editor.getByRole('textbox', { name: 'Box Title' }).nth(1)).toHaveValue('Inner');
+  });
+
+  test('keeps the content nested deeper than the limit', async ({ cms, page }) => {
+    await cms.start({
+      'content/posts/first-post.md': `---\n${stringify({
+        title: 'First Post',
+        content: DEEP_CONTENT,
+      })}---\n`,
+    });
+    await getEntryRows(page).filter({ hasText: 'First Post' }).click();
+
+    const editor = getEditor(page);
+    const titles = editor.getByRole('textbox', { name: 'Box Title' });
+
+    await expect(titles).toHaveCount(3);
+    await titles.nth(2).fill('Changed');
+    await saveEntry(editor);
+
+    const expected = structuredClone(DEEP_CONTENT);
+
+    expected[0].children[0].children[0].title = 'Changed';
+
+    await expect
+      .poll(async () => readEntry(cms))
+      .toEqual({ title: 'First Post', content: expected });
   });
 });

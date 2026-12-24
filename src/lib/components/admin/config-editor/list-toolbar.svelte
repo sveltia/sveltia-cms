@@ -21,6 +21,8 @@
    * @property {number} [length] Number of items in the list.
    * @property {boolean} canDelete Whether an item is selected, which can be deleted.
    * @property {string} deleteMessage Question asked before the selected item is deleted.
+   * @property {string} [deleteDescriptionId] ID of the element describing the Delete button, e.g.
+   * telling why the selected item can’t be deleted.
    * @property {(offset: -1 | 1) => void} [onMove] Function called to move the selected item up
    * (`-1`) or down (`1`). If omitted, there are no buttons moving the item.
    * @property {() => void} onDelete Function called to delete the selected item, once confirmed.
@@ -34,6 +36,7 @@
     length = 0,
     canDelete,
     deleteMessage,
+    deleteDescriptionId,
     onMove,
     onDelete,
   } = $props();
@@ -74,6 +77,7 @@
       variant="ghost"
       iconic
       aria-label={_('delete')}
+      aria-describedby={deleteDescriptionId}
       disabled={!canDelete}
       onclick={() => {
         showDeleteDialog = true;

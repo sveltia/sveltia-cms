@@ -3323,8 +3323,14 @@ config:
     option_field_not_found: The `{$option}` option refers to `{$name}`, but no such field is defined.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: The “{$name}” fieldset is included, but it’s not defined in the `fieldsets` option.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'A fieldset can’t include itself, directly or through another one: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'A fieldset includes itself: {$path}. To repeat it up to a certain depth, add the `max_depth` option to the include that closes the loop.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 'The “{$name}” fieldset includes itself in the same list of fields: {$path}. It can only be repeated within a List or Object field.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: The `max_depth` option of the “{$name}” include must be an integer between {$min} and {$max}.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: The configuration has more than {$max} fields once the “{$name}” fieldset is repeated. Lower the `max_depth` option, or include the fieldset in fewer places.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: The “{$fieldset}” fieldset can’t be included in the `types` option, as its `{$name}` field isn’t an Object field with the `fields` option.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3777,6 +3783,8 @@ config_editor:
   fieldset_description: The fields of this fieldset are defined in the Fieldsets tab. Changing them applies wherever the fieldset is included.
   fieldset_missing: This fieldset is not defined.
   edit_fieldset: Edit Fieldset
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'The number of times the fieldset can be nested, counting the outermost one. A List field repeating it should have `required: false`, or the innermost empty list can’t be saved.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: To edit this item, select it in the list of fields.
   # The `condition` option of a field, which shows it only when other fields have certain values.
@@ -3801,6 +3809,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: Delete “{$name}”?
   delete_used_fieldset_confirm: Delete “{$name}”? Its fields are copied to the places where it’s included.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: “{$name}” can’t be deleted while it’s included elsewhere, because it includes itself. Remove those includes first.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: What to Add
   new_field: New Field

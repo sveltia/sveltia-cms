@@ -2,7 +2,7 @@ import { _ } from '@sveltia/i18n';
 
 import { moveListItemBy } from '$lib/services/config/editor/list';
 import { checkNewName, getTakenNames } from '$lib/services/config/editor/names';
-import { isFieldsetInclude } from '$lib/services/config/fieldsets';
+import { isFieldsetInclude } from '$lib/services/config/fieldset-include';
 
 /**
  * Kind of an item in the `collections` or `singletons` list of the configuration.

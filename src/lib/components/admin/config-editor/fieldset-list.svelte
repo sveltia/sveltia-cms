@@ -1,7 +1,8 @@
 <!--
   @component
   The fieldsets of the configuration, which can be added, renamed and deleted, along with the fields
-  of the one selected. Deleting a fieldset keeps its fields wherever it’s included.
+  of the one selected. Deleting a fieldset keeps its fields wherever it’s included, so one that
+  includes itself can’t be deleted while it’s included elsewhere.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
@@ -15,6 +16,7 @@
     addFieldset,
     getFieldsetHolder,
     getFieldsetNames,
+    isFieldsetDeletable,
     isFieldsetUsed,
     removeFieldset,
     renameFieldset,
@@ -31,6 +33,7 @@
 
   let showAddDialog = $state(false);
   let showRenameDialog = $state(false);
+  const noteId = $props.id();
 
   const names = $derived(getFieldsetNames(config));
   // `undefined` once the fieldset has been removed, e.g. along with the other changes discarded
@@ -39,6 +42,9 @@
   );
   const holder = $derived(
     currentName === undefined ? undefined : getFieldsetHolder(config, currentName),
+  );
+  const undeletable = $derived(
+    currentName !== undefined && !isFieldsetDeletable(config, currentName),
   );
   /* v8 ignore start -- only read once a fieldset is selected */
   const deleteMessage = $derived(
@@ -59,8 +65,9 @@
   {#snippet list()}
     <ListToolbar
       ariaLabel={_('config_editor.fieldsets')}
-      canDelete={currentName !== undefined}
+      canDelete={currentName !== undefined && !undeletable}
       {deleteMessage}
+      deleteDescriptionId={undeletable ? noteId : undefined}
       onDelete={() => {
         /* v8 ignore next -- the button is disabled without a selection */
         if (currentName !== undefined) {
@@ -109,6 +116,13 @@
     {#if holder}
       {#key currentName}
         <h3>{currentName}</h3>
+        {#if undeletable}
+          <p id={noteId}>
+            {_('config_editor.recursive_fieldset_not_deletable', {
+              values: { name: currentName },
+            })}
+          </p>
+        {/if}
         <FieldTree
           {holder}
           {config}

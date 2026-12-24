@@ -1,6 +1,6 @@
 import { isObject } from '@sveltia/utils/object';
 
-import { isFieldsetInclude } from '$lib/services/config/fieldsets';
+import { isFieldsetInclude } from '$lib/services/config/fieldset-include';
 import { getItemPropertyName } from '$lib/services/config/image-fields';
 import { DEFAULT_SEO_PROPERTIES, isOrdinaryField } from '$lib/services/config/seo-fields';
 

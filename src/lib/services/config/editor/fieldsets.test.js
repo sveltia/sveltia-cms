@@ -1,13 +1,17 @@
 import { describe, expect, test, vi } from 'vitest';
 
+import { checkConfig } from '$lib/services/config/check';
+
 import {
   addFieldset,
   checkNewFieldsetName,
+  closesFieldsetLoop,
   extractFieldset,
   getAvailableFieldsets,
   getExtractableItems,
   getFieldsetHolder,
   getFieldsetNames,
+  isFieldsetDeletable,
   isFieldsetUsed,
   removeFieldset,
   renameFieldset,
@@ -272,21 +276,87 @@ describe('getAvailableFieldsets()', () => {
     ]);
   });
 
-  test('leaves out those that would include themselves', () => {
+  test('offers those that would include themselves, except in the top-level list', () => {
     const config = buildConfig();
+    const args = { list: [], isType: false };
 
-    expect(getAvailableFieldsets(config, { list: [], isType: false, currentName: 'link' })).toEqual(
-      ['unused'],
-    );
-    expect(getAvailableFieldsets(config, { list: [], isType: false, currentName: 'card' })).toEqual(
-      ['link', 'unused'],
-    );
+    // In a List or Object field, a fieldset can include itself
+    expect(getAvailableFieldsets(config, { ...args, currentName: 'link' })).toEqual([
+      'link',
+      'card',
+      'unused',
+    ]);
+    expect(
+      getAvailableFieldsets(config, { ...args, currentName: 'link', isTopLevel: true }),
+    ).toEqual(['unused']);
+    // `card` includes `link`, not the other way round
+    expect(
+      getAvailableFieldsets(config, { ...args, currentName: 'card', isTopLevel: true }),
+    ).toEqual(['link', 'unused']);
+    // Outside a fieldset, there’s nothing to include itself
+    expect(getAvailableFieldsets(config, { ...args, isTopLevel: true })).toEqual([
+      'link',
+      'card',
+      'unused',
+    ]);
 
     // Already invalid
     config.fieldsets.loop = [{ include: 'loop' }, { include: 'missing' }];
     expect(
-      getAvailableFieldsets(config, { list: [], isType: false, currentName: 'unused' }),
+      getAvailableFieldsets(config, { ...args, currentName: 'unused', isTopLevel: true }),
     ).toEqual(['link', 'card', 'loop']);
+  });
+
+  test('follows only the top-level lists for the top-level list of a fieldset', () => {
+    const config = {
+      fieldsets: {
+        blocks: [{ name: 'title' }],
+        direct: [{ include: 'blocks' }],
+        chain: [{ include: 'direct' }],
+        // Through an Object field, which is fine
+        wrapped: [{ name: 'w', widget: 'object', fields: [{ include: 'blocks' }] }],
+        outer: [{ include: 'wrapped' }],
+        broken: null,
+      },
+    };
+
+    const args = { list: [], isType: false, currentName: 'blocks' };
+
+    expect(getAvailableFieldsets(config, { ...args, isTopLevel: true })).toEqual([
+      'wrapped',
+      'outer',
+      'broken',
+    ]);
+    expect(getAvailableFieldsets(config, args)).toEqual([
+      'blocks',
+      'direct',
+      'chain',
+      'wrapped',
+      'outer',
+      'broken',
+    ]);
+  });
+
+  test('offers the fieldset itself for a list of variable types', () => {
+    const config = {
+      fieldsets: {
+        blocks: [
+          {
+            name: 'box',
+            widget: 'object',
+            fields: [{ name: 'children', widget: 'list', types: [] }],
+          },
+        ],
+      },
+    };
+
+    expect(
+      getAvailableFieldsets(config, {
+        list: config.fieldsets.blocks[0].fields[0].types,
+        isType: true,
+        currentName: 'blocks',
+      }),
+    ).toEqual(['blocks']);
   });
 
   test('only offers those holding Object fields for variable types', () => {
@@ -307,6 +377,124 @@ describe('getAvailableFieldsets()', () => {
     };
 
     expect(getAvailableFieldsets(config, { list: [], isType: true })).toEqual(['blocks', 'nested']);
+  });
+});
+
+describe('closesFieldsetLoop()', () => {
+  const config = {
+    fieldsets: {
+      a: [{ name: 'x', widget: 'object', fields: [{ include: 'b' }] }],
+      b: [{ name: 'y' }],
+      c: [{ include: 'a' }],
+      seo: [{ name: 'meta', widget: 'seo', fields: [{ include: 'b' }] }],
+      lone: [{ include: 'missing' }],
+      broken: {},
+    },
+  };
+
+  test('tells whether an include would lead back to the fieldset being edited', () => {
+    // Itself
+    expect(closesFieldsetLoop(config, 'b', 'b')).toBe(true);
+    // Directly, at any depth, or through an SEO field
+    expect(closesFieldsetLoop(config, 'a', 'b')).toBe(true);
+    expect(closesFieldsetLoop(config, 'c', 'b')).toBe(true);
+    expect(closesFieldsetLoop(config, 'seo', 'b')).toBe(true);
+
+    expect(closesFieldsetLoop(config, 'b', 'a')).toBe(false);
+    expect(closesFieldsetLoop(config, 'lone', 'b')).toBe(false);
+    expect(closesFieldsetLoop(config, 'broken', 'b')).toBe(false);
+    expect(closesFieldsetLoop(config, 'missing', 'b')).toBe(false);
+  });
+
+  test('is `false` outside a fieldset', () => {
+    expect(closesFieldsetLoop(config, 'b')).toBe(false);
+    expect(closesFieldsetLoop({}, 'b')).toBe(false);
+  });
+});
+
+/**
+ * Check a configuration whose collection includes the `b` fieldset.
+ * @param {Record<string, any>} fieldsets Fieldsets.
+ * @returns {string[]} Errors.
+ */
+const getErrors = (fieldsets) => {
+  const collectors = {
+    errors: new Set(),
+    warnings: new Set(),
+    mediaFields: new Set(),
+    relationFields: new Set(),
+    formatLocales: new Set(),
+  };
+
+  checkConfig(
+    /** @type {any} */ ({
+      backend: { name: 'github', repo: 'owner/repo' },
+      media_folder: 'uploads',
+      fieldsets,
+      collections: [{ name: 'posts', folder: 'posts', fields: [{ include: 'b' }] }],
+    }),
+    collectors,
+  );
+
+  return [...collectors.errors];
+};
+
+describe('includes added by the configuration editor', () => {
+  /**
+   * Build fieldsets where `a` includes `b` inside an Object field.
+   * @returns {Record<string, any>} Fieldsets.
+   */
+  const buildFieldsets = () => ({
+    a: [{ name: 'x', widget: 'object', fields: [{ include: 'b' }] }],
+    b: [{ name: 'children', widget: 'list', required: false, fields: [{ name: 'note' }] }],
+  });
+
+  test('are accepted with `max_depth` when they close a loop', () => {
+    ['a', 'b'].forEach((include) => {
+      const fieldsets = buildFieldsets();
+      const list = fieldsets.b[0].fields;
+
+      expect(
+        getAvailableFieldsets({ fieldsets }, { list, isType: false, currentName: 'b' }),
+      ).toContain(include);
+      expect(closesFieldsetLoop({ fieldsets }, include, 'b')).toBe(true);
+
+      const added = /** @type {Record<string, any>} */ ({ include });
+
+      list.push(added);
+      expect(getErrors(fieldsets)).toContainEqual(expect.stringContaining('circular_fieldset'));
+
+      added.max_depth = 3;
+      expect(getErrors(fieldsets)).toEqual([]);
+    });
+  });
+
+  test('are accepted in a list of variable types', () => {
+    const hero = { name: 'hero', widget: 'object', fields: [{ name: 'heading' }] };
+
+    const fieldsets = {
+      b: [
+        {
+          name: 'box',
+          widget: 'object',
+          fields: [{ name: 'children', widget: 'list', required: false, types: [hero] }],
+        },
+      ],
+    };
+
+    const list = fieldsets.b[0].fields[0].types;
+
+    expect(getAvailableFieldsets({ fieldsets }, { list, isType: true, currentName: 'b' })).toEqual([
+      'b',
+    ]);
+    list.push(/** @type {any} */ ({ include: 'b', max_depth: 3 }));
+    expect(getErrors(fieldsets)).toEqual([]);
+  });
+
+  test('would not be accepted in the top-level list', () => {
+    const fieldsets = { b: [{ name: 'title' }, { include: 'b', max_depth: 3 }] };
+
+    expect(getErrors(fieldsets)).toEqual([expect.stringContaining('fieldset_in_own_list')]);
   });
 });
 
@@ -357,5 +545,109 @@ describe('extractFieldset()', () => {
     expect(config).toEqual({
       fieldsets: { blocks: [{ ...hero, widget: 'object' }, { include: 'more' }] },
     });
+  });
+});
+
+/**
+ * Build a configuration whose `blocks` fieldset includes itself, and whose `a` and `b` fieldsets
+ * include each other.
+ * @returns {Record<string, any>} Configuration.
+ */
+const buildRecursiveConfig = () => ({
+  fieldsets: {
+    blocks: [
+      { name: 'title' },
+      { name: 'children', widget: 'list', fields: [{ include: 'blocks', max_depth: 5 }] },
+    ],
+    a: [{ name: 'x', widget: 'object', fields: [{ include: 'b', max_depth: 2 }] }],
+    b: [{ name: 'y', widget: 'object', fields: [{ include: 'a' }] }],
+    plain: [{ name: 'z', widget: 'object', fields: [{ include: 'blocks', max_depth: 3 }] }],
+  },
+  singletons: [{ name: 'home', fields: [{ include: 'plain' }] }],
+});
+
+describe('fieldsets including themselves', () => {
+  test('isFieldsetDeletable() refuses one in a loop that is included elsewhere', () => {
+    const config = buildRecursiveConfig();
+
+    // Included by another fieldset
+    expect(isFieldsetDeletable(config, 'blocks')).toBe(false);
+    expect(isFieldsetDeletable(config, 'a')).toBe(false);
+    expect(isFieldsetDeletable(config, 'b')).toBe(false);
+    // Not part of a loop, although it includes a fieldset that is
+    expect(isFieldsetDeletable(config, 'plain')).toBe(true);
+    expect(isFieldsetDeletable({}, 'blocks')).toBe(true);
+  });
+
+  test('isFieldsetDeletable() refuses one in a loop included by a collection', () => {
+    const config = buildRecursiveConfig();
+
+    delete (/** @type {any} */ (config.fieldsets).plain);
+    config.singletons[0].fields = [{ include: 'blocks' }];
+
+    expect(isFieldsetDeletable(config, 'blocks')).toBe(false);
+  });
+
+  test('lets one included only by itself be deleted, without copying its fields', () => {
+    const { blocks } = buildRecursiveConfig().fieldsets;
+    const config = { fieldsets: { blocks }, singletons: [{ name: 'home', fields: [] }] };
+
+    expect(isFieldsetUsed(config, 'blocks')).toBe(false);
+    expect(isFieldsetDeletable(config, 'blocks')).toBe(true);
+
+    removeFieldset(config, 'blocks');
+    expect(config).toEqual({ singletons: [{ name: 'home', fields: [] }] });
+  });
+
+  test('renameFieldset() renames the includes, keeping the depth limit', () => {
+    const config = buildRecursiveConfig();
+
+    renameFieldset(config, 'blocks', 'sections');
+
+    expect(/** @type {any} */ (config.fieldsets).sections[1].fields).toEqual([
+      { include: 'sections', max_depth: 5 },
+    ]);
+    expect(config.fieldsets.plain[0].fields).toEqual([{ include: 'sections', max_depth: 3 }]);
+  });
+
+  test('removeFieldset() keeps the depth limit of the includes it copies', () => {
+    const config = buildRecursiveConfig();
+
+    removeFieldset(config, 'plain');
+    expect(config.singletons[0].fields).toEqual([
+      { name: 'z', widget: 'object', fields: [{ include: 'blocks', max_depth: 3 }] },
+    ]);
+  });
+
+  test('extractFieldset() keeps the depth limit', () => {
+    const config = buildRecursiveConfig();
+    const list = config.fieldsets.blocks;
+
+    extractFieldset(config, { name: 'nested', list, items: [list[1]], isType: false });
+
+    expect(config.fieldsets.blocks).toEqual([{ name: 'title' }, { include: 'nested' }]);
+    expect(/** @type {any} */ (config.fieldsets).nested[0].fields).toEqual([
+      { include: 'blocks', max_depth: 5 },
+    ]);
+    expect(isFieldsetDeletable(config, 'nested')).toBe(false);
+  });
+
+  test('resolveIncludes() and getAvailableFieldsets() come to an end', () => {
+    const config = buildRecursiveConfig();
+
+    expect(resolveIncludes(config, [{ include: 'blocks' }]).map(({ name }) => name)).toEqual([
+      'title',
+      'children',
+    ]);
+
+    const list = config.fieldsets.blocks[1].fields;
+
+    // `blocks` is in the list already
+    expect(getAvailableFieldsets(config, { list, isType: false, currentName: 'blocks' })).toEqual([
+      'a',
+      'b',
+      'plain',
+    ]);
+    expect(getAvailableFieldsets(config, { list: [], isType: true })).toEqual(['a', 'b', 'plain']);
   });
 });

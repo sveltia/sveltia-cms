@@ -2088,6 +2088,12 @@
  * a List or Object field, and in the `types` option of a List or Object field.
  * @typedef {object} FieldsetInclude
  * @property {string} include Name of the fieldset.
+ * @property {number} [max_depth] Most times the fieldset can appear on one path, counting the
+ * outermost use, as an integer from 2 to 10. It lets a fieldset include itself, directly or through
+ * other ones, within a List or Object field: set it on the include that closes the loop, which is
+ * enough for the whole loop. An include beyond the limit gives nothing, and a field or variable
+ * type left without subfields or types by that is removed, as is a field whose `condition` names a
+ * removed one. It has no effect on an include that isn’t in its own fieldset.
  * @see https://sveltiacms.app/docs/fieldsets
  */
 
