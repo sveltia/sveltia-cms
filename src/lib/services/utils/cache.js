@@ -166,6 +166,23 @@ export const getOrCreateAsync = (cache, key, create) =>
   );
 
 /**
+ * Create a getter for a value that is only built when it’s first needed, and then kept.
+ * @template V
+ * @param {() => V} build Function building the value.
+ * @returns {() => V} Function returning the value.
+ */
+export const once = (build) => {
+  /** @type {{ value: V } | undefined} */
+  let cache;
+
+  return () => {
+    cache ??= { value: build() };
+
+    return cache.value;
+  };
+};
+
+/**
  * Create a getter for a value built from a source, such as the array in a store, that is only built
  * again once the source has been replaced. A store is replaced rather than modified when it
  * changes, so the source’s identity tells whether the value is still valid. This is how an index

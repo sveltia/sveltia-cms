@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import * as conditionModule from '$lib/services/contents/fields/condition';
 import { getDraftSharedValues } from '$lib/services/contents/i18n/shared-values';
 
 import {
@@ -189,5 +190,41 @@ describe('draft conditions', () => {
     expect(draft.validities.en).not.toHaveProperty('x');
 
     pruneHiddenValidities(/** @type {any} */ ({ ...draft, validities: undefined }));
+  });
+
+  test('only evaluates the conditions for the fields that can be hidden', () => {
+    const draft = /** @type {any} */ ({
+      ...makeDraft({ en: { on: false } }),
+      fields: [
+        ...fields,
+        { name: 'meta', widget: 'object', fields: [{ name: 'title' }] },
+        {
+          name: 'seo',
+          widget: 'object',
+          fields: [{ name: 'title', condition: { field: 'on', eq: true } }],
+        },
+      ],
+      validities: {
+        en: {
+          on: { valid: false },
+          'meta.title': { valid: false },
+          'body:c1:src': { valid: false },
+          _slug: { valid: false },
+          x: { valid: true },
+          'seo.title': { valid: true },
+          'extra:c1:src': { valid: false },
+        },
+      },
+    });
+
+    const spy = vi.spyOn(conditionModule, 'isKeyPathHidden');
+
+    pruneHiddenValidities(draft);
+
+    expect(spy.mock.calls.map(([, keyPath]) => keyPath)).toEqual(['x', 'seo.title', 'extra']);
+    // A valid state of a hidden field is forgotten too, so it isn’t validated again on a change
+    expect(Object.keys(draft.validities.en)).toEqual(['on', 'meta.title', 'body:c1:src', '_slug']);
+
+    spy.mockRestore();
   });
 });

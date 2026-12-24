@@ -18,6 +18,7 @@ import {
   getRepositoryPath,
 } from '$lib/services/backends/git/shared/repository';
 import { deleteRemoteBranch, fetchAllListPages } from '$lib/services/backends/git/shared/workflow';
+import { openReadCache } from '$lib/services/backends/git/shared/workflow-reads';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
 import { getStatusLabel, replaceStatusLabel } from '$lib/services/workflow/labels';
@@ -101,10 +102,12 @@ const FILES_CHUNK_SIZE = 100;
 export const fetchPullRequestFiles = async (pullRequests) => {
   /** @type {{ pullRequest: WorkflowPullRequest, file: WorkflowFile }[]} */
   const targets = [];
+  const cache = openReadCache();
 
   pullRequests.forEach((pullRequest) => {
     pullRequest.files.forEach((file) => {
-      if (!file.deleted) {
+      // A file read at the same commit before isn’t read again
+      if (!file.deleted && !cache.restoreFile(pullRequest, file)) {
         targets.push({ pullRequest, file });
       }
     });
@@ -166,6 +169,9 @@ export const fetchPullRequestFiles = async (pullRequests) => {
   await runConcurrently(truncatedFiles, async (file) => {
     file.text = await fetchBlobText({ ...workflowRepository, sha: file.sha });
   });
+
+  // Only once everything has been read in full
+  targets.forEach(({ pullRequest, file }) => cache.rememberFile(pullRequest, file));
 };
 
 const FETCH_BRANCH_HEAD_QUERY = `

@@ -7,6 +7,7 @@ import {
   getOrCreateBounded,
   memoizeOnSource,
   memoizeOnSources,
+  once,
   shareInFlight,
 } from './cache';
 
@@ -306,6 +307,18 @@ describe('Test getOrCreateAsync()', () => {
     ).rejects.toThrow('x');
     expect(cache.has('a')).toBe(false);
     await expect(getOrCreateAsync(cache, 'a', async () => 2)).resolves.toBe(2);
+  });
+});
+
+describe('Test once()', () => {
+  test('builds the value on the first call only, even an undefined one', () => {
+    const build = vi.fn(() => undefined);
+    const getValue = once(build);
+
+    expect(build).not.toHaveBeenCalled();
+    expect(getValue()).toBeUndefined();
+    expect(getValue()).toBeUndefined();
+    expect(build).toHaveBeenCalledOnce();
   });
 });
 

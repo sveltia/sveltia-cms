@@ -33,6 +33,7 @@ import {
   saveWorkflowBranch,
   waitForMerge,
 } from '$lib/services/backends/git/shared/workflow';
+import { fetchOpenRequests } from '$lib/services/backends/git/shared/workflow-reads';
 import { getAllStatusLabels, getStatusLabel } from '$lib/services/workflow/labels';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
 
@@ -82,7 +83,7 @@ const MERGE_REQUEST_REFRESH_POLL = SETTLE_POLL;
  * @returns {Promise<WorkflowPullRequest[]>} Merge requests.
  */
 export const fetchPullRequests = async () =>
-  openAuthoring.current ? fetchForkPullRequests() : fetchLabelledPullRequests();
+  fetchOpenRequests({ fetchLabelled: fetchLabelledPullRequests, fetchFork: fetchForkPullRequests });
 
 /**
  * Commit the given changes on a workflow branch that no merge request is known for, creating the

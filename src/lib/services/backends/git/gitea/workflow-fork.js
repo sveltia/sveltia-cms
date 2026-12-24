@@ -28,6 +28,7 @@ import {
   isSameRepository,
 } from '$lib/services/backends/git/shared/repository';
 import { applyForkPullRequestStatus } from '$lib/services/backends/git/shared/workflow';
+import { skipsFiles } from '$lib/services/backends/git/shared/workflow-reads';
 import { user } from '$lib/services/user/account.svelte';
 import { awaitLater, runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
@@ -256,7 +257,10 @@ export const fetchForkPullRequests = async () => {
       await fetchForkBranchFileList(pullRequest);
     }
 
-    await fetchPullRequestFileContents(pullRequest);
+    // The contents also tell which files have been deleted, so a set’s are read while it’s open
+    if (!skipsFiles(pullRequest)) {
+      await fetchPullRequestFileContents(pullRequest);
+    }
   });
 
   // A branch that no longer differs from the configured branch holds nothing to publish. That’s

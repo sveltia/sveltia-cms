@@ -18,6 +18,7 @@ import {
   updateDescription,
 } from '$lib/services/backends/git/gitlab/merge-requests';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
+import { dataGeneration } from '$lib/services/backends/git/shared/head';
 import { cmsConfig } from '$lib/services/config';
 import { parseForkBranchName } from '$lib/services/workflow/forks';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
@@ -100,6 +101,8 @@ const createItem = (overrides = {}) => ({
 describe('GitLab merge requests', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    // Forget what the tests before have read
+    dataGeneration.current += 1;
     cmsConfig.current = /** @type {any} */ ({ backend: { name: 'gitlab' } });
     forkedRepository.current = undefined;
     vi.mocked(fetchAPI).mockResolvedValue({});

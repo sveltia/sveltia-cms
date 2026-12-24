@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 /* eslint-disable jsdoc/require-jsdoc */
 
+import { findSyntaxTokens } from '@sveltia/ui';
 import { fromJS, isList } from 'immutable';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,6 +9,7 @@ import { getImageComponentDefs } from '$lib/services/contents/fields/rich-text/c
 import { getMoreComponentDef } from '$lib/services/contents/fields/rich-text/components/more';
 import { resolveTagComponent } from '$lib/services/contents/fields/rich-text/components/tag-components';
 import { IMAGE_OR_LINKED_IMAGE_REGEX } from '$lib/services/contents/fields/rich-text/constants';
+import { getCodeRanges } from '$lib/services/contents/fields/rich-text/previews/syntax';
 import { mdxEditorSyntax } from '$lib/services/contents/fields/rich-text/syntaxes/mdx';
 import { expectLinearTime } from '$lib/test/complexity';
 
@@ -26,6 +28,18 @@ vi.mock('$lib/services/api/immutable', () => ({
   getImmutable: () => ({ fromJS }),
   immutableLoaded,
 }));
+
+// Pass the calls through, to count them
+vi.mock('@sveltia/ui', async (importOriginal) => {
+  const original = /** @type {any} */ (await importOriginal());
+
+  return { ...original, findSyntaxTokens: vi.fn(original.findSyntaxTokens) };
+});
+vi.mock('$lib/services/contents/fields/rich-text/previews/syntax', async (importOriginal) => {
+  const original = /** @type {any} */ (await importOriginal());
+
+  return { ...original, getCodeRanges: vi.fn(original.getCodeRanges) };
+});
 
 describe('encodeImageSrc', () => {
   it('should encode spaces in image URLs without title', () => {
@@ -1453,5 +1467,60 @@ describe('buildMarkdownWithPreviews() with `math`', () => {
 
     expect(markdown).not.toContain('note');
     expect(markdown).not.toContain('<Callout>');
+  });
+});
+
+describe('buildMarkdownWithPreviews() skipping work', () => {
+  const component = {
+    id: 'box',
+    label: 'Box',
+    fields: [],
+    pattern: /^::box$/m,
+    toBlock: () => '::box',
+    toPreview: () => '<div></div>',
+  };
+
+  it('doesn’t look for code or equations without an image or a component', () => {
+    buildMarkdownWithPreviews('a `b` c', [component], { math: true });
+
+    expect(getCodeRanges).not.toHaveBeenCalled();
+    expect(findSyntaxTokens).not.toHaveBeenCalled();
+  });
+
+  it('looks for the code around an image', () => {
+    const { markdown } = buildMarkdownWithPreviews('`![a](b c.png)` ![a](b c.png)', []);
+
+    expect(markdown).toBe('`![a](b c.png)` ![a](b%20c.png)');
+    expect(getCodeRanges).toHaveBeenCalledOnce();
+    expect(findSyntaxTokens).not.toHaveBeenCalled();
+  });
+
+  it('looks for the code around a component, but not equations without a dollar sign', () => {
+    const { previewMap } = buildMarkdownWithPreviews('`a`\n\n::box', [component], { math: true });
+
+    expect(previewMap.size).toBe(1);
+    expect(getCodeRanges).toHaveBeenCalled();
+    expect(findSyntaxTokens).not.toHaveBeenCalled();
+  });
+
+  it('looks for the equations around a component', () => {
+    const value = '$$\n::box\n$$';
+    const { previewMap } = buildMarkdownWithPreviews(value, [component], { math: true });
+
+    expect([...previewMap.keys()]).toEqual([expect.stringMatching(/^math-/)]);
+    expect(findSyntaxTokens).toHaveBeenCalled();
+  });
+
+  it('looks for the equations of a value with a syntax', () => {
+    const { markdown } = buildMarkdownWithPreviews('$a <b$', [], {
+      syntax: mdxEditorSyntax,
+      math: true,
+    });
+
+    expect(markdown).toContain('data-component-key="math-');
+    expect(findSyntaxTokens).toHaveBeenCalledWith(
+      '$a <b$',
+      expect.objectContaining({ linkSyntax: mdxEditorSyntax }),
+    );
   });
 });

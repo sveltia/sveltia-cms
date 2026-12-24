@@ -209,6 +209,12 @@ export const pruneHiddenValidities = (draft) => {
     return;
   }
 
+  // Only a field with a condition of its own or somewhere inside it can have a hidden value. The
+  // other key paths, which are often most of the entry, aren’t looked into
+  const names = new Set(
+    draft.fields.filter((field) => hasAnyCondition([field])).map(({ name }) => name),
+  );
+
   Object.entries(draft.validities ?? {}).forEach(([locale, validities]) => {
     if (!draft.currentValues[locale]) {
       return;
@@ -218,7 +224,11 @@ export const pruneHiddenValidities = (draft) => {
     const context = { ...getDraftConditionContext({ draft, locale }), cache: new Map() };
 
     Object.keys(validities).forEach((keyPath) => {
-      if (isKeyPathHidden(context, getOwnerKeyPath(keyPath))) {
+      const ownerKeyPath = getOwnerKeyPath(keyPath);
+
+      // A valid field is checked as well: its state would have it validated again as it’s changed
+      // after being shown again, unlike a field that was hidden when the entry was validated
+      if (names.has(getTopLevelKey(ownerKeyPath)) && isKeyPathHidden(context, ownerKeyPath)) {
         delete validities[keyPath];
         delete draft.validationMessages?.[locale]?.[keyPath];
       }

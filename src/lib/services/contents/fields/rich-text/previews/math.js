@@ -2,7 +2,7 @@
  * Placeholders for the equations in the preview of a RichText field with the `math` option.
  */
 
-import { lexer, walkTokens } from 'marked';
+import { defaults, lexer, Tokenizer, walkTokens } from 'marked';
 
 import {
   getLine,
@@ -41,17 +41,36 @@ const NO_PLACEHOLDER_PREFIX_REGEX = new RegExp(
 );
 
 /**
+ * Regular expression to match what any text {@link findHTMLCodeRanges} finds a range in has.
+ */
+const HTML_CODE_TAG_REGEX = /<(?:pre|code|kbd|samp)/i;
+/**
+ * Regular expression to match what any Markdown that Marked reads as code by default has: a
+ * backtick, a tilde fence, or the indentation of an indented code block.
+ */
+const CODE_HINT_REGEX = /`|~~~|\t| {4}/;
+
+/**
  * Find the ranges of the HTML elements whose content is shown as is, like `<pre>`.
  * @param {string} markdown Markdown.
  * @returns {TextRange[]} Ranges.
  */
 const findHTMLCodeRanges = (markdown) => {
+  // Don’t look for the Markdown code if there is no tag to be found
+  if (!HTML_CODE_TAG_REGEX.test(markdown)) {
+    return [];
+  }
+
+  let text = '';
+  let copied = 0;
+
   // A tag within Markdown code is text
-  const text = getCodeRanges(markdown).reduce(
-    (result, [start, end]) =>
-      `${result.slice(0, start)}${' '.repeat(end - start)}${result.slice(end)}`,
-    markdown,
-  );
+  getCodeRanges(markdown).forEach(([start, end]) => {
+    text += `${markdown.slice(copied, start)}${' '.repeat(end - start)}`;
+    copied = end;
+  });
+
+  text += markdown.slice(copied);
 
   return [...text.matchAll(/<(pre|code|kbd|samp)\b[^>]*>[^]*?<\/\1\s*>/gi)].map(
     ({ 0: element, index }) => [index, index + element.length],
@@ -64,9 +83,15 @@ const findHTMLCodeRanges = (markdown) => {
  * @returns {TextRange[]} Ranges.
  */
 const findPreviewRanges = (markdown) => {
+  const mathRanges = findMathRanges(markdown);
+
+  if (!mathRanges.length) {
+    return [];
+  }
+
   const htmlCodeRanges = findHTMLCodeRanges(markdown);
 
-  return findMathRanges(markdown).filter(
+  return mathRanges.filter(
     ([start]) =>
       !isWithinRanges(start, htmlCodeRanges) &&
       !NO_PLACEHOLDER_PREFIX_REGEX.test(markdown.slice(getLineStart(markdown, start), start)),
@@ -169,6 +194,30 @@ const createMathElement = (source) => {
 };
 
 /**
+ * Check if a site has changed how Marked reads Markdown with `window.marked.use()`, in which case
+ * anything can be code. Marked adds a tokenizer of its own to the defaults once it has been used,
+ * with nothing but the properties listed here, while `use()` adds the custom methods to it.
+ * @returns {boolean} Result.
+ */
+const hasCustomTokenizer = () => {
+  const { tokenizer, extensions } = defaults;
+
+  return (
+    !!(extensions?.block || extensions?.inline) ||
+    (!!tokenizer &&
+      (Object.getPrototypeOf(tokenizer) !== Tokenizer.prototype ||
+        Object.keys(tokenizer).some((key) => !['options', 'rules', 'lexer'].includes(key))))
+  );
+};
+
+/**
+ * Check if Marked can read any part of the given Markdown as code.
+ * @param {string} markdown Markdown.
+ * @returns {boolean} Result.
+ */
+const mayHaveCode = (markdown) => CODE_HINT_REGEX.test(markdown) || hasCustomTokenizer();
+
+/**
  * Put back the source of each equation Marked reads as code, where a placeholder would show as
  * text. An indented code block can only be told apart by parsing the Markdown.
  * @param {string} markdown Markdown with placeholders.
@@ -244,5 +293,5 @@ export const addMathPreviews = (markdown, { previewMap, previousPreviewMap }) =>
 
   result += markdown.slice(copied);
 
-  return sources.size ? restoreInCode(result, sources) : result;
+  return sources.size && mayHaveCode(result) ? restoreInCode(result, sources) : result;
 };

@@ -22,6 +22,7 @@ import {
   getRestBranchPath,
 } from '$lib/services/backends/git/shared/repository';
 import { deleteRemoteBranch } from '$lib/services/backends/git/shared/workflow';
+import { openReadCache } from '$lib/services/backends/git/shared/workflow-reads';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import mime from '$lib/services/utils/mime';
 import { runConcurrently } from '$lib/services/utils/scheduling';
@@ -281,24 +282,44 @@ export const fetchChangedFiles = (number, headSHA, attempts = FILE_LIST_POLL.att
  * read at it as well and the board shows one commit throughout; publishing it is then refused, as
  * the branch has moved on from it, until the board is reloaded. A list that names no single commit
  * leaves no head on record, which publishing refuses just the same.
+ * A complete list is reused while the head commit and the base branch stay the same, which is all
+ * it depends on: the instance works out the merge base of the two on each request.
  * @param {WorkflowPullRequest} pullRequest Pull request to complete.
+ * @param {string} [base] Name and current commit of the base branch. The list is read again without
+ * it.
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetPullRequestFiles
  */
-export const fetchPullRequestFileList = async (pullRequest) => {
+export const fetchPullRequestFileList = async (pullRequest, base) => {
   const { number, headSHA } = /** @type {{ number: number, headSHA?: string }} */ (pullRequest);
+  const cache = openReadCache();
+  const key = headSHA && base ? `${headSHA} ${base}` : undefined;
+  const cached = cache.restoreFileList(number, key);
+
+  if (cached) {
+    pullRequest.files = cached;
+
+    return;
+  }
+
   /** @type {Record<string, any>[]} */
   let files;
+  let complete = false;
 
   if (headSHA) {
     const result = await fetchChangedFiles(number, headSHA, BOARD_FILE_LIST_ATTEMPTS);
 
-    files = result.files;
+    ({ files, complete } = result);
     pullRequest.headSHA = result.commit;
   } else {
     files = await fetchAllPages(`${getPullRequestPath(repository, number)}/files`);
   }
 
   pullRequest.files = parseRestFiles(files, { removedStatus: 'deleted' });
+
+  // A list that describes another commit, or leaves files out, is read again next time
+  if (complete) {
+    cache.rememberFileList(number, key, pullRequest.files);
+  }
 };
 
 /**
@@ -343,6 +364,13 @@ export const fetchPullRequestFileContent = async (pullRequest, file) => {
   // has to be read from. It’s read at the head commit rather than the branch, so the content shown
   // is that of the commit a publish is pinned to, even if the branch moves on while the board loads
   const { path } = file;
+  const cache = openReadCache();
+
+  // A file read at the same commit before isn’t read again
+  if (cache.restoreFile(pullRequest, file)) {
+    return;
+  }
+
   const ref = pullRequest.headSHA ?? pullRequest.branch;
   // A contributor’s pull request reports the head of their branch, which the configured repository
   // only has once the instance has caught its `refs/pull/{number}/head` reference up with a push,
@@ -377,6 +405,8 @@ export const fetchPullRequestFileContent = async (pullRequest, file) => {
   if (!content && file.size && isTextFile(path)) {
     file.text = await fetchRawFile(path, ref, repoPath);
   }
+
+  cache.rememberFile(pullRequest, file);
 };
 
 /**

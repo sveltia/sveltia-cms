@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { changeSet } from '$lib/services/backends/branch-selection';
 import {
   fetchForkBranches,
   fetchForkBranchFileList,
@@ -9,6 +10,7 @@ import {
   updateForkStatus,
 } from '$lib/services/backends/git/github/workflow-fork';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
+import { dataGeneration } from '$lib/services/backends/git/shared/head';
 import { cmsConfig } from '$lib/services/config';
 import { user } from '$lib/services/user/account.svelte';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
@@ -39,6 +41,8 @@ const mockStores = ({ backend = { name: 'github' }, fork = undefined } = {}) => 
 describe('GitHub Open Authoring workflow', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    changeSet.current = undefined;
+    dataGeneration.current += 1;
     mockStores();
     vi.mocked(fetchAPI).mockResolvedValue({});
     vi.mocked(fetchGraphQL).mockResolvedValue({});
@@ -529,6 +533,21 @@ describe('GitHub Open Authoring workflow', () => {
         );
 
         expect(result).toHaveLength(2);
+      });
+
+      test('reads no contents while a change set is open', async () => {
+        changeSet.current = { id: 'launch', branch: 'launch' };
+        vi.mocked(fetchGraphQL).mockImplementation(async (query) => {
+          if (query.includes('refs(')) {
+            return { repository: { refs: { nodes: [createRefNode()] } } };
+          }
+
+          return { repository: { pr_0: { nodes: [createBranchPullRequest()] } } };
+        });
+
+        await expect(fetchForkPullRequests()).resolves.toHaveLength(1);
+        // The branches and their pull requests only
+        expect(fetchGraphQL).toHaveBeenCalledTimes(2);
       });
 
       test('looks up the previous path of a file a pull request renamed', async () => {

@@ -252,7 +252,8 @@ export const markLookupPending = () => {
  * @param {boolean} [options.pendingOnly] Whether to look only at commits whose build hasn’t
  * finished. Used by the re-check loop, which would otherwise keep asking about every commit on the
  * board just because one of them is still building, and which ignores the freshness window because
- * re-reading is the point.
+ * re-reading is the point. A commit with nothing reported against it is the exception: it’s looked
+ * up only once the window has passed.
  * @returns {Promise<void>}
  */
 export const resolveDeployments = async ({ force = false, pendingOnly = false } = {}) => {
@@ -278,14 +279,17 @@ export const resolveDeployments = async ({ force = false, pendingOnly = false } 
 
     const state = cached[sha]?.state;
 
-    if (pendingOnly) {
-      // A finished build won’t change on its own; only a forced re-check looks at one again.
-      // Everything else is re-read however recently it was seen — noticing a change is the whole
-      // reason the loop is running, so treating a recent answer as good enough would throttle the
-      // checks to the freshness window and leave the interval doing nothing
-      return state === 'unknown' || !isDeploySettled(cached[sha]);
+    // A finished build won’t change on its own; only a forced re-check looks at one again.
+    // Anything else still settling is re-read however recently it was seen — noticing a change is
+    // the whole reason the loop is running, so treating a recent answer as good enough would
+    // throttle the checks to the freshness window and leave the interval doing nothing
+    if (pendingOnly && state !== 'unknown') {
+      return !isDeploySettled(cached[sha]);
     }
 
+    // A commit concluded as `unknown` has already had its grace period, and a board can hold many
+    // of them. A status posted late is still noticed, but asking once per freshness window is
+    // enough for that
     return !isFresh(cached[sha]);
   });
 
@@ -314,8 +318,12 @@ export const resolveDeployments = async ({ force = false, pendingOnly = false } 
     // eslint-disable-next-line no-console
     console.error('Failed to fetch the deployment info.', ex);
 
+    // A failed request tells nothing about a build already on record, so that is left as it is, and
+    // a running one is looked up again on the next check
     results = Object.fromEntries(
-      targets.map(({ sha }) => [sha, { state: 'unknown', checkedTime: Date.now() }]),
+      targets
+        .filter(({ sha }) => ['checking', 'unknown'].includes(cached[sha]?.state ?? 'unknown'))
+        .map(({ sha }) => [sha, { state: 'unknown', checkedTime: Date.now() }]),
     );
   }
 

@@ -12,6 +12,8 @@ import {
   siteBuildTracked,
 } from '$lib/services/deployments';
 import {
+  DEPLOY_TTL,
+  POLL_INTERVAL,
   REBUILD_LOOKUP_TIMEOUT,
   UNKNOWN_GRACE_DURATION,
 } from '$lib/services/deployments/constants';
@@ -270,6 +272,64 @@ describe('Deployment resolution', () => {
       expect(backendService.fetchDeployments).not.toHaveBeenCalled();
     });
 
+    test('asks about a commit with nothing reported once per freshness window', async () => {
+      productionSHA.current = 'prod';
+      allUnpublishedEntries.current = [createEntry({ headSHA: 'a' })];
+      deployments.current = {
+        prod: { state: 'pending', checkedTime: Date.now() },
+        a: { state: 'unknown', checkedTime: Date.now() },
+      };
+      backendService.fetchDeployments.mockImplementation(async (/** @type {any[]} */ targets) =>
+        Object.fromEntries(
+          targets.map(({ sha }) => [
+            sha,
+            { state: sha === 'a' ? 'unknown' : 'pending', checkedTime: Date.now() },
+          ]),
+        ),
+      );
+
+      const rounds = (DEPLOY_TTL / POLL_INTERVAL) * 4;
+
+      for (let i = 0; i < rounds; i += 1) {
+        vi.advanceTimersByTime(POLL_INTERVAL);
+        // eslint-disable-next-line no-await-in-loop
+        await resolveDeployments({ pendingOnly: true });
+      }
+
+      const asked = backendService.fetchDeployments.mock.calls.flatMap(([targets]) =>
+        targets.map((/** @type {any} */ { sha }) => sha),
+      );
+
+      expect(asked.filter((sha) => sha === 'prod')).toHaveLength(rounds);
+      expect(asked.filter((sha) => sha === 'a')).toHaveLength(4);
+    });
+
+    test('notices a status posted late for a commit concluded as unreported', async () => {
+      productionSHA.current = 'prod';
+      deployments.current = { prod: { state: 'unknown', checkedTime: Date.now() } };
+      backendService.fetchDeployments.mockResolvedValue({
+        prod: { state: 'pending', checkedTime: Date.now() },
+      });
+
+      await resolveDeployments({ pendingOnly: true });
+
+      expect(backendService.fetchDeployments).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(DEPLOY_TTL);
+      await resolveDeployments({ pendingOnly: true });
+
+      expect(deployments.current.prod.state).toBe('pending');
+    });
+
+    test('asks about a commit just concluded as unreported when forced', async () => {
+      productionSHA.current = 'prod';
+      deployments.current = { prod: { state: 'unknown', checkedTime: Date.now() } };
+
+      await resolveDeployments({ force: true });
+
+      expect(backendService.fetchDeployments).toHaveBeenCalledTimes(1);
+    });
+
     test('looks at a finished build again when forced', async () => {
       productionSHA.current = 'prod';
       deployments.current = { prod: { state: 'ready', checkedTime: Date.now() } };
@@ -393,6 +453,36 @@ describe('Deployment resolution', () => {
         checkedTime: expect.any(Number),
       });
       expect(error).toHaveBeenCalled();
+      error.mockRestore();
+    });
+
+    test('keeps a running build on record when the backend fails', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const pending = { state: 'pending', checkedTime: Date.now() };
+
+      productionSHA.current = 'prod';
+      allUnpublishedEntries.current = [createEntry({ headSHA: 'a' })];
+      deployments.current = /** @type {any} */ ({
+        prod: pending,
+        a: { state: 'checking', checkedTime: 0 },
+      });
+      backendService.fetchDeployments.mockRejectedValueOnce(new Error('Offline'));
+
+      await resolveDeployments({ pendingOnly: true });
+
+      expect(deployments.current.prod).toEqual(pending);
+      expect(deployments.current.a.state).toBe('unknown');
+
+      // The build is asked about on the very next check, but not the commit without a result
+      backendService.fetchDeployments.mockResolvedValue({
+        prod: { state: 'ready', checkedTime: Date.now() },
+      });
+      await resolveDeployments({ pendingOnly: true });
+
+      expect(
+        backendService.fetchDeployments.mock.calls[1][0].map((/** @type {any} */ { sha }) => sha),
+      ).toEqual(['prod']);
+      expect(deployments.current.prod.state).toBe('ready');
       error.mockRestore();
     });
 

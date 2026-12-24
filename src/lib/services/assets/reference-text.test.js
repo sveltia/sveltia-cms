@@ -2,12 +2,23 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { customComponentRegistry } from '$lib/services/api/registries';
+import { allAssetFolders } from '$lib/services/assets/folders';
 import { getAssetReferenceTexts, getContainerKeyPaths } from '$lib/services/assets/reference-text';
+import { findAssetReferenceFields } from '$lib/services/assets/references';
+import { allAssets } from '$lib/services/assets/state';
 import { cmsConfigErrors } from '$lib/services/config';
+import { allEntries, allEntryFolders } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
 import { searchAssets } from '$lib/services/search/assets';
 import { initTestConfig, setAssets, setEntries } from '$lib/test/config';
 import { createMockAsset, createMockEntry } from '$lib/test/factories';
+
+vi.mock('$lib/services/assets/references', async (importOriginal) => {
+  const actual = /** @type {any} */ (await importOriginal());
+
+  return { ...actual, findAssetReferenceFields: vi.fn(actual.findAssetReferenceFields) };
+});
 
 const PHOTO_FIELDS = [
   { name: 'image', widget: 'image' },
@@ -325,5 +336,153 @@ describe('getAssetReferenceTexts()', () => {
     expect(getAssetReferenceTexts().size).toBe(0);
     expect(error).toHaveBeenCalledOnce();
     error.mockRestore();
+  });
+});
+
+describe('getAssetReferenceTexts() cache', () => {
+  /**
+   * Create an entry with a captioned photo.
+   * @param {number} index Entry number.
+   * @param {string} [alt] Alternative text.
+   * @returns {any} Entry.
+   */
+  const createEntry = (index, alt = `alt-${index}`) =>
+    createMockEntry({
+      slug: `entry-${index}`,
+      content: { _default: { 'photos.0.image': '/uploads/a.jpg', 'photos.0.alt': alt } },
+    });
+
+  /**
+   * Get the texts, along with the entries scanned for them.
+   * @returns {{ fragments: string[] | undefined, scanned: any[] }} Result.
+   */
+  const scan = () => {
+    vi.mocked(findAssetReferenceFields).mockClear();
+
+    const fragments = getAssetReferenceTexts().get(a.path)?.fragments;
+
+    return {
+      fragments,
+      scanned: vi
+        .mocked(findAssetReferenceFields)
+        .mock.calls.flatMap(([, options]) => options?.entries ?? []),
+    };
+  };
+
+  /**
+   * Replace the entry list with a copy of itself, so the texts are collected again.
+   */
+  const touch = () => {
+    setEntries([...allEntries.current]);
+  };
+
+  /** @type {any[]} */
+  let entries;
+
+  beforeEach(async () => {
+    await load();
+    entries = [createEntry(0), createEntry(1)];
+    setAssets([a, b]);
+    setEntries(entries);
+    scan();
+  });
+
+  test('scans a replaced or added entry only', () => {
+    const edited = createEntry(1, 'edited');
+    const added = createEntry(2);
+
+    setEntries([entries[0], edited]);
+    expect(scan()).toEqual({ fragments: ['alt-0', 'edited'], scanned: [edited] });
+
+    setEntries([entries[0], edited, added]);
+    expect(scan()).toEqual({ fragments: ['alt-0', 'edited', 'alt-2'], scanned: [added] });
+  });
+
+  test('drops the text of a removed entry without scanning', () => {
+    setEntries([entries[1]]);
+    expect(scan()).toEqual({ fragments: ['alt-1'], scanned: [] });
+  });
+
+  test('follows the order of the entries without scanning', () => {
+    setEntries([entries[1], entries[0]]);
+    expect(scan()).toEqual({ fragments: ['alt-1', 'alt-0'], scanned: [] });
+  });
+
+  test('doesn’t scan when a save replaces the asset list with the same files', () => {
+    setAssets([...allAssets.current]);
+    touch();
+    expect(scan().scanned).toEqual([]);
+
+    // Commit metadata alone doesn’t change what an entry refers to
+    setAssets([{ ...a, commitDate: new Date() }, b]);
+    expect(scan().scanned).toEqual([]);
+  });
+
+  test.each([
+    ['an added asset', () => [a, b, createMockAsset({ name: 'c.jpg' })]],
+    ['a removed asset', () => [a]],
+    ['a moved asset', () => [a, { ...b, path: 'static/uploads/d.jpg' }]],
+    ['an asset in another folder', () => [a, { ...b, folder: { ...b.folder } }]],
+    ['an added workflow asset', () => [a, b, { ...b, path: 'x.jpg', workflow: {} }]],
+  ])('scans every entry again with %s', (_name, getAssets) => {
+    setAssets(/** @type {any[]} */ (getAssets()));
+    touch();
+    expect(scan().scanned).toEqual(entries);
+  });
+
+  test('scans every entry again with another configuration', async () => {
+    // The photos are no longer fields, so nothing refers to the file
+    await load({ collection: { fields: [{ name: 'title' }] } });
+    touch();
+    expect(scan()).toEqual({ fragments: undefined, scanned: entries });
+  });
+
+  test('scans every entry again with other asset or entry folders', () => {
+    allAssetFolders.current = [...allAssetFolders.current];
+    touch();
+    expect(scan().scanned).toEqual(entries);
+
+    allEntryFolders.current = [...allEntryFolders.current];
+    touch();
+    expect(scan().scanned).toEqual(entries);
+  });
+
+  test('scans every entry again once a custom editor component is registered', () => {
+    customComponentRegistry.set('test-component', /** @type {any} */ ({}));
+    touch();
+    expect(scan().scanned).toEqual(entries);
+    customComponentRegistry.delete('test-component');
+  });
+
+  test('scans every entry each time with a date tag in a folder path', () => {
+    allAssetFolders.current = [
+      ...allAssetFolders.current,
+      /** @type {any} */ ({
+        collectionName: 'other',
+        internalPath: 'static/{{year}}',
+        publicPath: '/{{year}}',
+        entryRelative: false,
+        hasTemplateTags: true,
+      }),
+    ];
+    touch();
+    expect(scan().scanned).toEqual(entries);
+    touch();
+    expect(scan().scanned).toEqual(entries);
+  });
+
+  test('scans an entry again if scanning it has failed', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const added = createEntry(2);
+
+    vi.mocked(findAssetReferenceFields).mockImplementationOnce(() => {
+      throw new Error('Broken');
+    });
+    setEntries([...entries, added]);
+    expect(scan().fragments).toBeUndefined();
+    error.mockRestore();
+
+    touch();
+    expect(scan()).toEqual({ fragments: ['alt-0', 'alt-1', 'alt-2'], scanned: [added] });
   });
 });

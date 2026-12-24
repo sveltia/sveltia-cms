@@ -23,6 +23,7 @@ import {
   updateForkStatusWith,
   warnIfForkBranchListCapped,
 } from '$lib/services/backends/git/shared/fork-requests';
+import { skipsFileContents } from '$lib/services/backends/git/shared/workflow-reads';
 import { user } from '$lib/services/user/account.svelte';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import { getBranchListPrefix } from '$lib/services/workflow/branch';
@@ -238,7 +239,9 @@ export const fetchForkPullRequests = async () => {
   // what a branch left behind by a squash-merged merge request looks like
   const entries = pending.filter(({ files }) => files.length);
 
-  await runConcurrently(entries, fetchMergeRequestFileContents);
+  if (!skipsFileContents()) {
+    await runConcurrently(entries, fetchMergeRequestFileContents);
+  }
 
   return entries;
 };

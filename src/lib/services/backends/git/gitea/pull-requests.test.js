@@ -23,6 +23,7 @@ import {
   wipTitle,
 } from '$lib/services/backends/git/gitea/pull-requests';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
+import { dataGeneration } from '$lib/services/backends/git/shared/head';
 import { cmsConfig } from '$lib/services/config';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
@@ -73,6 +74,8 @@ const createItem = (overrides = {}) => ({
 describe('Gitea pull request service', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    // Forget what the tests before have read
+    dataGeneration.current += 1;
     _resetApiSettings();
     cmsConfig.current = /** @type {any} */ ({ backend: { name: 'gitea' } });
     forkedRepository.current = undefined;

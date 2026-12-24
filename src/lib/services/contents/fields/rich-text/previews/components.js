@@ -33,7 +33,7 @@ import {
   isWithinRanges,
   startsHTMLBlock,
 } from '$lib/services/contents/fields/rich-text/previews/syntax';
-import { getOrCreate } from '$lib/services/utils/cache';
+import { getOrCreate, once } from '$lib/services/utils/cache';
 
 /**
  * @import { List, MapOf } from 'immutable';
@@ -208,15 +208,18 @@ const isMatchWithinPreviewValues = ({ match, index, end }, regions) =>
  * @param {PreviewRegion[]} [options.regions] Regions of the string previews substituted on the
  * previous pass, if any. On a later pass, only a match within one of these regions that comes from
  * a field value is kept; the rest of the string has already been scanned.
- * @param {TextRange[]} [options.mathRanges] Ranges of the equations, within which no match starts.
+ * @param {() => TextRange[]} options.getMathRanges Function that returns the ranges of the
+ * equations, within which no match starts. It’s only called if there is a match.
  * @returns {ComponentMatch[]} Non-overlapping matches sorted by position. A match starting within a
  * code span or fenced code block is left out, as the syntax is literal text there; one starting
  * with the code, e.g. a component made of a fenced code block, is kept.
  */
-const findOutermostMatches = (string, componentDefs, { regions, mathRanges = [] } = {}) => {
+const findOutermostMatches = (string, componentDefs, { regions, getMathRanges }) => {
   /** @type {ComponentMatch[]} */
   const candidates = [];
-  const codeRanges = getCodeRanges(string);
+  // Both are only looked for once there is a match, as it takes a scan of the whole string
+  const getCodeRangesOnce = once(() => getCodeRanges(string));
+  const getMathRangesOnce = once(getMathRanges);
 
   componentDefs.forEach((def, order) => {
     // Without a preview of its own, a tag component is shown like any other syntax, along with its
@@ -237,9 +240,9 @@ const findOutermostMatches = (string, componentDefs, { regions, mathRanges = [] 
       // A zero-length match cannot be a component and would be re-substituted on every pass
       if (
         match[0] &&
-        !isWithinRanges(match.index, codeRanges) &&
+        !isWithinRanges(match.index, getCodeRangesOnce()) &&
         // The editor hides equations from the components
-        !isWithinRanges(match.index, mathRanges) &&
+        !isWithinRanges(match.index, getMathRangesOnce()) &&
         (!regions || isMatchWithinPreviewValues(candidate, regions))
       ) {
         candidates.push(candidate);
@@ -616,8 +619,13 @@ export const buildMarkdownWithPreviews = (
     const mathRanges = findMath(source, { syntax: valueSyntax });
     // TeX like `a <b` would stop the conversion, so the equations are hidden from it
     const { masked, restore } = maskEquations(source, mathRanges);
+    /**
+     * Get the equations, found already.
+     * @returns {TextRange[]} Ranges.
+     */
+    const getMathRanges = () => mathRanges;
 
-    const componentRanges = findOutermostMatches(source, availableDefs, { mathRanges }).map(
+    const componentRanges = findOutermostMatches(source, availableDefs, { getMathRanges }).map(
       ({ index, end }) => /** @type {TextRange} */ ([index, end]),
     );
 
@@ -625,7 +633,8 @@ export const buildMarkdownWithPreviews = (
   };
 
   const value = syntax ? convertValue(currentValue ?? '', syntax) : (currentValue ?? '');
-  const codeRanges = getCodeRanges(value);
+  // Only looked for if the value has an image
+  const getValueCodeRanges = once(() => getCodeRanges(value));
   // The Markdown of the built-in image components is left to Marked. Their previews are `<img>`
   // HTML, which would show as text within code, and start an HTML block that leaves the following
   // lines unparsed when the image is alone on a line, e.g. above a caption.
@@ -633,18 +642,24 @@ export const buildMarkdownWithPreviews = (
 
   let string = value.replace(GLOBAL_IMAGE_OR_LINKED_IMAGE_REGEX, (...args) =>
     // The offset comes before the whole string and the named groups
-    isWithinRanges(args.at(-3), codeRanges) ? args[0] : encodeImageSrc(...args),
+    isWithinRanges(args.at(-3), getValueCodeRanges()) ? args[0] : encodeImageSrc(...args),
   );
 
   /** @type {PreviewRegion[] | undefined} */
   let regions;
 
   for (let pass = 0; pass < MAX_SUBSTITUTION_PASSES && defs.length; pass += 1) {
+    const source = string;
+    /**
+     * Find the equations in the string of this pass.
+     * @returns {TextRange[]} Ranges.
+     */
+    const getMathRanges = () => findMath(source);
+
     // The MDX form of the More Tag is only text in Markdown
-    const matches = findOutermostMatches(string, defs, {
-      regions,
-      mathRanges: findMath(string),
-    }).filter(({ def, match }) => !!syntax?.moreTag || !(def.divider && isMdxMoreTag(match[0])));
+    const matches = findOutermostMatches(string, defs, { regions, getMathRanges }).filter(
+      ({ def, match }) => !!syntax?.moreTag || !(def.divider && isMdxMoreTag(match[0])),
+    );
 
     if (!matches.length) {
       break;

@@ -92,7 +92,10 @@ const findEquationTokens = (markdown, syntax) => {
  * @returns {TextRange[]} Ranges, delimiters included.
  */
 export const findMathRanges = (markdown, { syntax } = {}) =>
-  findEquationTokens(markdown, syntax).map(({ start, end }) => [start, end]);
+  // An equation starts with a dollar sign, so a value without one isn’t scanned
+  markdown.includes('$')
+    ? findEquationTokens(markdown, syntax).map(({ start, end }) => [start, end])
+    : [];
 
 /**
  * Check if the given RichText/Markdown field has the `math` option, falling back to the field

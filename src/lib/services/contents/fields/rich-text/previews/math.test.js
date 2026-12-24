@@ -1,9 +1,39 @@
 // @vitest-environment happy-dom
 
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { findSyntaxTokens } from '@sveltia/ui';
+import { lexer, setOptions, Tokenizer, use } from 'marked';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { mathChunk } from '$lib/services/contents/fields/rich-text/math';
 import { addMathPreviews } from '$lib/services/contents/fields/rich-text/previews/math';
+import { getCodeRanges } from '$lib/services/contents/fields/rich-text/previews/syntax';
+
+// Pass the calls through, to count them
+vi.mock('marked', async (importOriginal) => {
+  const original = /** @type {any} */ (await importOriginal());
+
+  return {
+    ...original,
+    lexer: vi.fn(original.lexer),
+    /**
+     * Get the defaults, which are kept live, as `use()` replaces them.
+     * @returns {any} Defaults.
+     */
+    get defaults() {
+      return original.defaults;
+    },
+  };
+});
+vi.mock('@sveltia/ui', async (importOriginal) => {
+  const original = /** @type {any} */ (await importOriginal());
+
+  return { ...original, findSyntaxTokens: vi.fn(original.findSyntaxTokens) };
+});
+vi.mock('$lib/services/contents/fields/rich-text/previews/syntax', async (importOriginal) => {
+  const original = /** @type {any} */ (await importOriginal());
+
+  return { ...original, getCodeRanges: vi.fn(original.getCodeRanges) };
+});
 
 /**
  * Replace the equations of the given Markdown.
@@ -164,5 +194,124 @@ describe('addMathPreviews() where a placeholder can’t be', () => {
     await mathChunk.load();
 
     expect(add(markdown).elements.map((e) => e.querySelector('math')?.textContent)).toEqual(['x']);
+  });
+});
+
+describe('addMathPreviews() skipping work', () => {
+  test('doesn’t look for equations without a dollar sign', () => {
+    const markdown = 'No `math` <code>here</code>';
+
+    expect(add(markdown).result).toBe(markdown);
+    expect(findSyntaxTokens).not.toHaveBeenCalled();
+    expect(getCodeRanges).not.toHaveBeenCalled();
+    expect(lexer).not.toHaveBeenCalled();
+  });
+
+  test('looks for nothing else without an equation', () => {
+    add('<code>US$5</code> and `US$10`');
+
+    expect(findSyntaxTokens).toHaveBeenCalledOnce();
+    expect(getCodeRanges).not.toHaveBeenCalled();
+    expect(lexer).not.toHaveBeenCalled();
+  });
+
+  test('doesn’t look for the code without an HTML code tag', () => {
+    expect(add('<b>`a`</b> $x$').elements).toHaveLength(1);
+    expect(getCodeRanges).not.toHaveBeenCalled();
+  });
+
+  test.each(['pre', 'code', 'kbd', 'samp', 'CODE'])('leaves an equation in <%s>', (tag) => {
+    const markdown = `\`a\` <${tag}>$x$</${tag}>`;
+
+    expect(add(markdown).result).toBe(markdown);
+    expect(getCodeRanges).toHaveBeenCalled();
+  });
+
+  test('doesn’t parse Markdown that can’t have code', () => {
+    // Also after Marked has added its own tokenizer to the defaults
+    add('`a` $x$');
+    vi.mocked(lexer).mockClear();
+
+    expect(add('- a\n\n  b ~~c~~ $x$').elements).toHaveLength(1);
+    expect(lexer).not.toHaveBeenCalled();
+  });
+
+  test.each(['`a` $x$', '~~~\na\n~~~\n\n$x$', 'a\tb $x$', '- a\n\n    b $x$'])(
+    'parses Markdown that may have code: %j',
+    (markdown) => {
+      add(markdown);
+
+      expect(lexer).toHaveBeenCalledOnce();
+    },
+  );
+});
+
+describe('addMathPreviews() with Marked changed by the site', () => {
+  afterEach(() => {
+    setOptions({ tokenizer: null, extensions: null });
+  });
+
+  /**
+   * Read `%%…%%` as code.
+   * @param {string} source Source.
+   * @returns {any} Token, if any.
+   */
+  const readCode = (source) => {
+    const match = /^%%([^%]+)%%/.exec(source);
+
+    return match ? { type: 'codespan', raw: match[0], text: match[1] } : undefined;
+  };
+
+  /** @type {[string, () => void][]} */
+  const changes = [
+    [
+      'a tokenizer method',
+      /** Add a `codespan` method. */
+      () => {
+        use({
+          tokenizer: {
+            /**
+             * Read a code span.
+             * @param {string} source Source.
+             * @returns {any} Token, or `false` to use the default.
+             */
+            codespan: (source) => readCode(source) ?? false,
+          },
+        });
+      },
+    ],
+    [
+      'an inline extension',
+      () => use({ extensions: [{ name: 'codespan', level: 'inline', tokenizer: readCode }] }),
+    ],
+    [
+      'a block extension',
+      () => use({ extensions: [{ name: 'code', level: 'block', tokenizer: readCode }] }),
+    ],
+    [
+      'a tokenizer of its own class',
+      () => {
+        /** A tokenizer with a method of its own. */
+        class CustomTokenizer extends Tokenizer {
+          /**
+           * Read a code span.
+           * @param {string} source Source.
+           * @returns {any} Token, if any.
+           */
+          codespan(source) {
+            return readCode(source) ?? super.codespan(source);
+          }
+        }
+
+        setOptions({ tokenizer: new CustomTokenizer() });
+      },
+    ],
+  ];
+
+  test.each(changes)('keeps an equation read as code with %s', (_name, change) => {
+    change();
+
+    expect(add('%%$x$%%').result).toBe('%%$x$%%');
+    expect(lexer).toHaveBeenCalledOnce();
   });
 });

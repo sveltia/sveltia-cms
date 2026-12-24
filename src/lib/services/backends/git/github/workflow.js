@@ -50,6 +50,10 @@ import {
   updatePullRequestDescription,
   withdrawOwnApprovals,
 } from '$lib/services/backends/git/shared/workflow';
+import {
+  fetchOpenRequests,
+  skipsFileContents,
+} from '$lib/services/backends/git/shared/workflow-reads';
 import { readNumberedPages } from '$lib/services/utils/paging';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
@@ -288,7 +292,9 @@ const fetchLabelledPullRequests = async () => {
     fetchPullRequestFileList,
   );
 
-  await fetchPullRequestFiles(pullRequests);
+  if (!skipsFileContents()) {
+    await fetchPullRequestFiles(pullRequests);
+  }
 
   return pullRequests;
 };
@@ -298,7 +304,7 @@ const fetchLabelledPullRequests = async () => {
  * @returns {Promise<WorkflowPullRequest[]>} Pull requests.
  */
 export const fetchPullRequests = async () =>
-  openAuthoring.current ? fetchForkPullRequests() : fetchLabelledPullRequests();
+  fetchOpenRequests({ fetchLabelled: fetchLabelledPullRequests, fetchFork: fetchForkPullRequests });
 
 /**
  * Query to fetch what the `createRef` mutation needs: the node ID of the repository the branch is

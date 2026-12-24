@@ -25,6 +25,7 @@ import {
 import { parseRestFiles } from '$lib/services/backends/git/shared/pull-request-helpers';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { applyForkPullRequestStatus } from '$lib/services/backends/git/shared/workflow';
+import { skipsFileContents } from '$lib/services/backends/git/shared/workflow-reads';
 import { user } from '$lib/services/user/account.svelte';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
@@ -302,7 +303,9 @@ export const fetchForkPullRequests = async () => {
   // what a branch left behind by a squash-merged pull request looks like
   const pending = branches.filter(({ files }) => files.length);
 
-  await fetchPullRequestFiles(pending);
+  if (!skipsFileContents()) {
+    await fetchPullRequestFiles(pending);
+  }
 
   return pending;
 };

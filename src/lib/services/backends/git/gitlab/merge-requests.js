@@ -19,6 +19,11 @@ import {
   toCommitAuthor,
 } from '$lib/services/backends/git/shared/pull-request-helpers';
 import { deleteRemoteBranch, fetchAllListPages } from '$lib/services/backends/git/shared/workflow';
+import {
+  openReadCache,
+  skipsFileContents,
+  skipsFiles,
+} from '$lib/services/backends/git/shared/workflow-reads';
 import { splitIntoChunks } from '$lib/services/utils/array';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import {
@@ -296,7 +301,12 @@ const fetchMergePermissions = async (mergeRequests) => {
  * @see https://docs.gitlab.com/api/graphql/reference/#repositoryblob
  */
 export const fetchMergeRequestFileContents = async (mergeRequest) => {
-  const files = mergeRequest.files.filter(({ deleted }) => !deleted);
+  const cache = openReadCache();
+
+  // A file read at the same commit before isn’t read again
+  const files = mergeRequest.files.filter(
+    (file) => !file.deleted && !cache.restoreFile(mergeRequest, file),
+  );
 
   if (!files.length) {
     return;
@@ -336,6 +346,8 @@ export const fetchMergeRequestFileContents = async (mergeRequest) => {
       // The file may have been removed from the branch in the meantime
       file.deleted = true;
     }
+
+    cache.rememberFile(mergeRequest, file);
   });
 };
 
@@ -482,10 +494,16 @@ export const fetchPullRequests = async () => {
   await Promise.all([
     // A contributor’s merge request is never merged from the CMS, so its permissions don’t matter
     fetchMergePermissions(mergeRequests.filter(({ fork }) => !fork)),
-    runConcurrently(mergeRequests, async (mergeRequest) => {
-      await fetchMergeRequestFileList(mergeRequest);
-      await fetchMergeRequestFileContents(mergeRequest);
-    }),
+    runConcurrently(
+      mergeRequests.filter((mergeRequest) => !skipsFiles(mergeRequest)),
+      async (mergeRequest) => {
+        await fetchMergeRequestFileList(mergeRequest);
+
+        if (!skipsFileContents()) {
+          await fetchMergeRequestFileContents(mergeRequest);
+        }
+      },
+    ),
   ]);
 
   return mergeRequests;

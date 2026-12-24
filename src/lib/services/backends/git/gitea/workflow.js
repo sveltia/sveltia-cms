@@ -49,10 +49,14 @@ import {
   updatePullRequestDescription,
   withdrawOwnApprovals,
 } from '$lib/services/backends/git/shared/workflow';
+import {
+  fetchOpenRequests,
+  skipsFileContents,
+  skipsFiles,
+} from '$lib/services/backends/git/shared/workflow-reads';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
 import { getAllStatusLabels } from '$lib/services/workflow/labels';
-import { openAuthoring } from '$lib/services/workflow/open-authoring';
 
 /**
  * @import {
@@ -132,6 +136,11 @@ export const fetchLabelledPullRequests = async () => {
 
   /** @type {WorkflowPullRequest[]} */
   const pullRequests = [];
+  /**
+   * Base branch of each pull request, along with its current commit.
+   * @type {Map<WorkflowPullRequest, string>}
+   */
+  const bases = new Map();
 
   await runConcurrently(numbers, async (number) => {
     const item = /** @type {Record<string, any>} */ (
@@ -146,15 +155,26 @@ export const fetchLabelledPullRequests = async () => {
 
     if (pullRequest) {
       pullRequests.push(pullRequest);
+
+      // A single pull request reports the commit its base branch points at now
+      if (item.base?.sha) {
+        bases.set(pullRequest, `${item.base.ref} ${item.base.sha}`);
+      }
     }
   });
 
   pullRequests.sort((a, b) => b.updatedDate.getTime() - a.updatedDate.getTime());
 
-  await runConcurrently(pullRequests, async (pullRequest) => {
-    await fetchPullRequestFileList(pullRequest);
-    await fetchPullRequestFileContents(pullRequest);
-  });
+  await runConcurrently(
+    pullRequests.filter((pullRequest) => !skipsFiles(pullRequest)),
+    async (pullRequest) => {
+      await fetchPullRequestFileList(pullRequest, bases.get(pullRequest));
+
+      if (!skipsFileContents()) {
+        await fetchPullRequestFileContents(pullRequest);
+      }
+    },
+  );
 
   return pullRequests;
 };
@@ -166,7 +186,7 @@ export const fetchLabelledPullRequests = async () => {
  * @returns {Promise<WorkflowPullRequest[]>} Pull requests.
  */
 export const fetchPullRequests = async () =>
-  openAuthoring.current ? fetchForkPullRequests() : fetchLabelledPullRequests();
+  fetchOpenRequests({ fetchLabelled: fetchLabelledPullRequests, fetchFork: fetchForkPullRequests });
 
 /**
  * Fetch the open pull request from the given branch of the configured repository, whichever branch

@@ -148,7 +148,14 @@ export const getCodeRanges = (markdown) => {
       }
 
       // A code span ends with the next run of the same length, within the same block
-      const closing = runs.find((r, i) => i > runIndex && r[0].length === run.length);
+      let closingIndex = runIndex + 1;
+
+      // Search from the run on, not from the first one, as a long value has many runs
+      while (closingIndex < runs.length && runs[closingIndex][0].length !== run.length) {
+        closingIndex += 1;
+      }
+
+      const closing = runs[closingIndex];
 
       if (closing && !(boundaries[next] <= closing.index)) {
         cursor = closing.index + run.length;
