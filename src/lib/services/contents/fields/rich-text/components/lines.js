@@ -38,6 +38,11 @@ export const CONTAINER_PREFIX_REGEX = new RegExp(CONTAINER_PREFIX_SOURCE);
 export const CONTENT_START_SOURCE = `(?<=${CONTAINER_PREFIX_SOURCE})`;
 
 /**
+ * Regular expression to match the rest of a line with nothing but spaces and tabs.
+ */
+const BLANK_LINE_REST_REGEX = /[ \t]*(?=\n|$)/y;
+
+/**
  * @typedef {object} Line
  * @property {string} text Text, without the newline.
  * @property {number} start Start index in the value.
@@ -86,3 +91,17 @@ export const getLine = (text, index) => text.slice(index).split('\n', 1)[0];
  */
 export const getPreviousLine = (text, lineStart) =>
   lineStart ? getLine(text, getLineStart(text, lineStart - 1)) : '';
+
+/**
+ * Check if a part of a text takes whole lines, as a block element does: it starts a line, and only
+ * spaces and tabs follow it on its last line.
+ * @param {string} text Text.
+ * @param {number} start Start index of the part.
+ * @param {number} end End index of the part (exclusive).
+ * @returns {boolean} Result.
+ */
+export const takesWholeLines = (text, start, end) => {
+  BLANK_LINE_REST_REGEX.lastIndex = end;
+
+  return (start === 0 || text[start - 1] === '\n') && BLANK_LINE_REST_REGEX.test(text);
+};

@@ -6,6 +6,8 @@
 
 import { findSyntaxTokens } from '@sveltia/ui';
 
+import { takesWholeLines } from '$lib/services/contents/fields/rich-text/components/lines';
+import { createPairing } from '$lib/services/contents/fields/rich-text/components/pairing';
 import {
   readTag,
   reportSyntaxError,
@@ -141,23 +143,31 @@ const findTags = (text, elementName, syntax) =>
   );
 
 /**
- * Find the end of the element starting with one of the given tags.
+ * Find the end of the element starting with each of the given tags.
  * @param {SyntaxToken[]} tags Tags with the same name.
- * @param {number} index Index of the opening or self-closing tag.
- * @returns {number | undefined} Index right after the element, or `undefined` if it’s not closed.
+ * @returns {(number | undefined)[]} For each tag, the index right after the element, or `undefined`
+ * if the tag is a closing one, or the element isn’t closed.
  */
-const findElementEnd = (tags, index) => {
-  let depth = 0;
+const findElementEnds = (tags) => {
+  /** @type {(number | undefined)[]} */
+  const ends = new Array(tags.length).fill(undefined);
 
-  return tags.slice(index).find(({ kind }) => {
+  const pairing = createPairing((index, end) => {
+    ends[index] = end;
+  });
+
+  tags.forEach(({ kind, end }, index) => {
     if (kind === 'open') {
-      depth += 1;
+      pairing.wait(pairing.open(), index);
     } else if (kind === 'close') {
-      depth -= 1;
+      pairing.close(end);
+    } else {
+      // A self-closing tag is an element on its own
+      ends[index] = end;
     }
+  });
 
-    return depth === 0;
-  })?.end;
+  return ends;
 };
 
 /**
@@ -176,7 +186,7 @@ const matchElement = (text, component, syntax, start, end) => {
   // An inline element is within a line, and a block takes whole lines
   const isInPlace = component.tag.inline
     ? !source.includes('\n')
-    : (start === 0 || text[start - 1] === '\n') && /^[ \t]*(?:\n|$)/.test(text.slice(end));
+    : takesWholeLines(text, start, end);
 
   if (!isInPlace) {
     return undefined;
@@ -209,12 +219,13 @@ export const findTagMatches = (text, component) => {
   }
 
   const tags = findTags(text, name, syntax);
+  const ends = findElementEnds(tags);
   /** @type {RegExpExecArray[]} */
   const matches = [];
   let lastEnd = 0;
 
-  tags.forEach(({ start, kind }, index) => {
-    const end = start < lastEnd || kind === 'close' ? undefined : findElementEnd(tags, index);
+  tags.forEach(({ start }, index) => {
+    const end = start < lastEnd ? undefined : ends[index];
     const match = end ? matchElement(text, component, syntax, start, end) : undefined;
 
     if (match) {
@@ -263,14 +274,13 @@ const matchAtStart = (text, component) => {
     const [first] = tokens;
 
     // Read further only if the element may start here: its tag is here, or it’s cut off
-    if (first ? first.start !== 0 || first.name !== name : errorIndex !== 0) {
+    if (
+      first ? first.start !== 0 || first.name !== name || first.kind === 'close' : errorIndex !== 0
+    ) {
       return undefined;
     }
 
-    end = findElementEnd(
-      tokens.filter((token) => token.type === 'tag' && token.name === name),
-      0,
-    );
+    [end] = findElementEnds(tokens.filter((token) => token.type === 'tag' && token.name === name));
   }
 
   return end ? matchElement(text, component, syntax, 0, end) : undefined;

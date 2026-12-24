@@ -2,6 +2,7 @@
  * Match editor components in a Markdown string, for the editor, the preview and the re-save.
  */
 
+import { findDelimitedMatches } from '$lib/services/contents/fields/rich-text/components/delimiters';
 import { findInlineMatches } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
 import { getLine } from '$lib/services/contents/fields/rich-text/components/lines';
 import {
@@ -66,35 +67,14 @@ export const findMatches = (string, def) => {
     return findTagMatches(string, /** @type {TagComponent} */ (def));
   }
 
+  // The global pattern below would be built from the source, without the delimiters
+  if (def.delimiters) {
+    return findDelimitedMatches(string, def.pattern, def.delimiters);
+  }
+
   return def.inlinePattern
     ? findInlineMatches(string, def.pattern, def.inlinePattern)
     : string.matchAll(getGlobalPattern(def.pattern));
-};
-
-/**
- * Keep only the outermost matches. When matches overlap, only the one starting first is kept; on a
- * tie, the longest match wins, then the earliest definition. Any match inside another match is
- * dropped, so a component always receives the raw content of a nested `richtext` field, including
- * any nested component syntax, rather than a partially substituted string. This makes the result
- * independent of the component registration order.
- * @template {Pick<ComponentMatch, 'index' | 'end' | 'order'>} T
- * @param {T[]} candidates Candidate matches.
- * @returns {T[]} Non-overlapping matches sorted by position.
- */
-export const selectOutermostMatches = (candidates) => {
-  let cursor = 0;
-
-  return [...candidates]
-    .sort((a, b) => a.index - b.index || b.end - a.end || a.order - b.order)
-    .filter((candidate) => {
-      if (candidate.index < cursor) {
-        return false;
-      }
-
-      cursor = candidate.end;
-
-      return true;
-    });
 };
 
 /**
@@ -108,10 +88,11 @@ export const selectOutermostMatches = (candidates) => {
  */
 export const matchBlockAtStart = (text, def) => {
   const pattern = /** @type {RegExp} */ (getRegex(def.pattern));
+  // A tag component and one with delimiters have their own matcher, which only matches at the
+  // start. Any other pattern is made sticky so it’s not searched for in the rest of the text
+  const hasMatcher = Object.hasOwn(pattern, 'exec');
 
-  // A tag component has its own matcher, which only matches at the start. Any other pattern is made
-  // sticky so it’s not searched for in the rest of the text
-  const sticky = Object.hasOwn(pattern, 'exec')
+  const sticky = hasMatcher
     ? pattern
     : getOrCreate(
         stickyPatternCache,
@@ -122,7 +103,8 @@ export const matchBlockAtStart = (text, def) => {
   // A sticky pattern starts where the last match on it has ended
   sticky.lastIndex = 0;
 
-  const [matchString] = text.match(sticky) ?? [];
+  const stickyMatch = text.match(sticky);
+  const [matchString] = stickyMatch ?? [];
 
   if (!matchString || !text.startsWith(matchString)) {
     return undefined;
@@ -135,5 +117,7 @@ export const matchBlockAtStart = (text, def) => {
     return undefined;
   }
 
-  return { matchString, match: matchString.match(pattern) };
+  // A matcher can take what follows the instance into account, e.g. a delimiter with a lookahead,
+  // so it may not match the instance on its own
+  return { matchString, match: hasMatcher ? stickyMatch : matchString.match(pattern) };
 };

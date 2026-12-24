@@ -17,11 +17,13 @@ import {
 } from 'lexical';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createDelimitedPattern } from './delimiters.js';
 import { createTransformer } from './transformers.js';
 import { isInlineComponentDef, normalizeProps } from './utils.js';
 
 // Mock dependencies
-vi.mock('./utils.js', () => ({
+vi.mock('./utils.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   isInlineComponentDef: vi.fn(),
   normalizeProps: vi.fn((props) => props),
 }));
@@ -91,6 +93,17 @@ describe('createTransformer', () => {
       expect(transformer.regExp).toEqual(expect.any(RegExp));
       expect(typeof transformer.replace).toBe('function');
       expect(typeof transformer.export).toBe('function');
+    });
+
+    it('should find an inline component with delimiters anywhere in a text', () => {
+      const pattern = createDelimitedPattern(/\{b (.*?)\}$/, { open: '{b ', close: '}' });
+
+      const transformer = createTransformer({
+        componentDef: { ...mockComponentDef, pattern },
+        CustomNode: mockCustomNode,
+      });
+
+      expect('a {b {b c}} d'.match(transformer.importRegExp)?.[1]).toBe('{b c}');
     });
 
     it('should strip global flag from pattern regex', () => {
@@ -587,6 +600,17 @@ describe('createTransformer', () => {
         expect(
           roundTrip(/^<aside>(?<text>[\s\S]*?)<\/aside>/, '<aside>Note</aside>\n\nNext'),
         ).toEqual({ markdown: '<aside>Note</aside>\n\nNext', nodes: ['aside', 'paragraph'] });
+      });
+
+      it('should keep a component nested in itself with delimiters as one node', () => {
+        const pattern = createDelimitedPattern(/^<aside>(?<text>[\s\S]*?)<\/aside>/, {
+          open: '<aside>',
+          close: '</aside>',
+        });
+
+        const markdown = '<aside><aside>A</aside> B</aside>\n\nNext';
+
+        expect(roundTrip(pattern, markdown)).toEqual({ markdown, nodes: ['aside', 'paragraph'] });
       });
 
       it('should convert every match of a sticky pattern', () => {

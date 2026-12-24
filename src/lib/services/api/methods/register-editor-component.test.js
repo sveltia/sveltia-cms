@@ -478,4 +478,53 @@ describe('CMS.registerEditorComponent()', () => {
       ).toThrow('The `definition.pattern` must be a RegExp');
     });
   });
+
+  describe('with `delimiters`', () => {
+    const definition = {
+      id: 'details',
+      fields: [],
+      pattern: /^<details>(.*?)<\/details>$/ms,
+      delimiters: { open: '<details>', close: '</details>' },
+      toBlock: () => '',
+    };
+
+    /**
+     * Register the definition with the given properties.
+     * @param {Record<string, any>} props Properties.
+     * @returns {() => void} Function to register it.
+     */
+    const register = (props) => () =>
+      registerEditorComponent(/** @type {any} */ ({ ...definition, ...props }));
+
+    test('accepts strings and regular expressions', () => {
+      expect(register({})).not.toThrow();
+      expect(register({ delimiters: { open: /<a>/, close: /<\/a>/ } })).not.toThrow();
+    });
+
+    test('throws if it’s not an object', () => {
+      expect(register({ delimiters: '<a>' })).toThrow(
+        'The `definition.delimiters` must be an object',
+      );
+    });
+
+    test.each(['open', 'close'])('throws if `%s` is invalid', (key) => {
+      [undefined, '', 1].forEach((value) => {
+        expect(register({ delimiters: { ...definition.delimiters, [key]: value } })).toThrow(
+          `The \`definition.delimiters.${key}\` must be a non-empty string or a RegExp`,
+        );
+      });
+    });
+
+    test('throws if the two strings are the same', () => {
+      expect(register({ delimiters: { open: '---', close: '---' } })).toThrow('must be different');
+    });
+
+    test.each([
+      { type: 'inline', toInline: () => '' },
+      { jsx: { name: 'A' } },
+      { tag: { syntax: 'mdx', name: 'A' } },
+    ])('throws if used with %o', (props) => {
+      expect(register(props)).toThrow('The `definition.delimiters` can’t be used with');
+    });
+  });
 });

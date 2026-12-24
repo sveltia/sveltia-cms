@@ -466,4 +466,21 @@ describe('definitions', () => {
       customComponentRegistry.clear();
     });
   });
+
+  describe('a component with `delimiters`', () => {
+    it('should get a pattern that balances the delimiters', () => {
+      customComponentRegistry.set('box', {
+        id: 'box',
+        fields: [],
+        pattern: /^<box>([\s\S]*?)<\/box>$/,
+        delimiters: { open: '<box>', close: '</box>' },
+        toBlock: () => '',
+      });
+
+      const source = '<box><box></box></box>';
+
+      expect(source.match(getComponentDef('box').pattern)?.[1]).toBe('<box></box>');
+      expect(getComponentDef('x-box').pattern).toBe(getComponentDef('box').pattern);
+    });
+  });
 });

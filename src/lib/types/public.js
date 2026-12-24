@@ -3744,6 +3744,15 @@
  */
 
 /**
+ * Delimiters of a pattern-based editor component.
+ * @typedef {object} EditorComponentDelimiters
+ * @property {string | RegExp} open What an instance starts with. A string is matched literally. The
+ * `g` and `y` flags of a RegExp are ignored. A RegExp with `^` or `$` needs the `m` flag to match
+ * at the start or end of a line rather than of the whole text.
+ * @property {string | RegExp} close What an instance ends with, like `open`.
+ */
+
+/**
  * Custom rich text editor component options.
  * @typedef {object} EditorComponentDefinition
  * @property {string} id Unique identifier for the component.
@@ -3781,6 +3790,17 @@
  * component is treated as a block if the pattern has the `m` or `s` flag, or contains `[\s\S]`;
  * otherwise it’s an inline component that matches text within a paragraph. The `g` flag is
  * ignored.
+ * @property {EditorComponentDelimiters} [delimiters] Opening and closing delimiters of an instance,
+ * which let the component be nested in itself, e.g.
+ * `{ open: '<details>', close: '</details>' }`. An instance runs from an `open` to the `close` that
+ * balances it, counting the pairs in between, and `pattern` is then matched against that part
+ * alone: it has to match the whole of it, so `^` and `$` are its start and end. A block component,
+ * as told by its `pattern`, takes whole lines: an instance starts a line, and only spaces and tabs
+ * follow it on its last line. An inline one is within a line. A delimiter within a code block or
+ * code span is skipped, unless the code starts the instance. An `open` without a matching `close`,
+ * or one whose part `pattern` doesn’t match, is left as text. Where an `open` and a `close`
+ * overlap, the one starting first wins; if they start at the same place, the longer one does, or
+ * the `close` if they’re of the same length. Not to be used with `jsx`, `tag` or an inline `type`.
  * @property {(match: RegExpMatchArray) => Record<string, any>} [fromBlock] Function to convert the
  * matching result to field values. This can be omitted if the `pattern` regex contains named
  * capturing groups, which are then used as the field values.
@@ -3884,7 +3904,10 @@
  * `children` is the content between the tags. A tag can contain itself. One with anything that
  * can’t be edited with the fields, e.g. an attribute without a field, is left as it is. It’s only
  * available in the RichText fields with the syntax of the tag.
- * @typedef {Omit<EditorComponentDefinition, 'pattern' | 'fromBlock' | 'toBlock'> &
+ * @typedef {Omit<
+ * EditorComponentDefinition,
+ * 'pattern' | 'delimiters' | 'fromBlock' | 'toBlock'
+ * > &
  * { tag: TagComponentOptions }} TagEditorComponentDefinition
  * @see https://sveltiacms.app/docs/api/editor-components
  */
@@ -3898,7 +3921,10 @@
  * literal, or an attribute without a field, is left as it is. It’s the same as the `tag` option
  * with the `mdx` syntax, but only `jsx` takes an `import` statement. Not to be used
  * with `tag`.
- * @typedef {Omit<EditorComponentDefinition, 'pattern' | 'fromBlock' | 'toBlock'> &
+ * @typedef {Omit<
+ * EditorComponentDefinition,
+ * 'pattern' | 'delimiters' | 'fromBlock' | 'toBlock'
+ * > &
  * { jsx: JsxComponentOptions }} JsxEditorComponentDefinition
  * @see https://sveltiacms.app/docs/api/editor-components
  */

@@ -5,11 +5,9 @@ import {
   getLineStart,
   getPreviousLine,
 } from '$lib/services/contents/fields/rich-text/components/lines';
-import {
-  findMatches,
-  selectOutermostMatches,
-} from '$lib/services/contents/fields/rich-text/components/matches';
+import { findMatches } from '$lib/services/contents/fields/rich-text/components/matches';
 import { isMdxMoreTag } from '$lib/services/contents/fields/rich-text/components/more';
+import { selectOutermostMatches } from '$lib/services/contents/fields/rich-text/components/overlaps';
 import {
   getPropsFromElement,
   getPropsFromMatch,

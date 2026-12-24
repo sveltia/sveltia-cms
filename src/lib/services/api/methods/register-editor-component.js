@@ -62,6 +62,41 @@ const validateInlineDefinition = (definition) => {
 };
 
 /**
+ * Validate the `delimiters` option of a pattern-based component.
+ * @param {CustomEditorComponentDefinition} definition Component definition.
+ */
+const validateDelimiters = (definition) => {
+  const { delimiters } = /** @type {Record<string, any>} */ (definition);
+
+  if (delimiters === undefined) {
+    return;
+  }
+
+  assertValid(
+    !isTagComponent(definition) && !isInlinePatternComponent(definition),
+    'The `definition.delimiters` can’t be used with `definition.jsx`, `definition.tag` or an ' +
+      'inline `definition.type`',
+  );
+
+  assertDefinition(isObject(delimiters), 'delimiters', 'an object');
+
+  ['open', 'close'].forEach((key) => {
+    const delimiter = delimiters[key];
+
+    assertDefinition(
+      delimiter instanceof RegExp || (typeof delimiter === 'string' && !!delimiter),
+      `delimiters.${key}`,
+      'a non-empty string or a RegExp',
+    );
+  });
+
+  assertValid(
+    delimiters.open !== delimiters.close,
+    'The `definition.delimiters.open` and `definition.delimiters.close` must be different',
+  );
+};
+
+/**
  * Validate the options of a field-based component.
  * @param {EditorComponentDefinition | JsxEditorComponentDefinition |
  * TagEditorComponentDefinition} definition Component definition.
@@ -117,7 +152,9 @@ const validateBlockDefinition = (definition) => {
  * `htmlSelector`, `fromBlockHTML` and `toBlockHTML` must be given together, and `htmlSelector` must
  * be a valid CSS selector naming the element types it matches. An inline component must have
  * `toInline` as a function, `fromInline`, `onInsert` and `onEdit` must be functions if given, and
- * `trigger` must be a non-empty string if given.
+ * `trigger` must be a non-empty string if given. `delimiters`, if given, must be an object whose
+ * `open` and `close` are each a non-empty string or a RegExp, not the same string, and can’t be
+ * used with `jsx`, `tag` or an inline `type`.
  * @see https://decapcms.org/docs/custom-widgets/#registereditorcomponent
  * @see https://sveltiacms.app/docs/api/editor-components
  */
@@ -134,6 +171,8 @@ const registerEditorComponent = (definition) => {
   if (!isTagComponent(definition)) {
     assertDefinition(definition.pattern instanceof RegExp, 'pattern', 'a RegExp');
   }
+
+  validateDelimiters(definition);
 
   if (isInlinePatternComponent(definition)) {
     validateInlineDefinition(definition);

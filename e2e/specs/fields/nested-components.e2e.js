@@ -1,5 +1,5 @@
 import { BASE_CONFIG, expect, test } from '../../fixtures/test.js';
-import { getEditor } from '../../fixtures/ui.js';
+import { expectFile, getEditor, openEntry, saveEntry } from '../../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -262,5 +262,76 @@ test.describe('with `allow_nested_components: false` in `field_defaults.richtext
     const callout = getComponentField(await insertComponent(getBody(page), 'Callout'));
 
     await expect(getToolbar(callout).getByRole('button', { name: 'Insert' })).toHaveCount(0);
+  });
+});
+
+/**
+ * Script registering a component whose `pattern` would end at the first closing tag, so it needs
+ * the `delimiters` option to be nested in itself.
+ */
+const REGISTER_BOX = `
+  CMS.registerEditorComponent({
+    id: 'box',
+    label: 'Box',
+    fields: [
+      { name: 'title', label: 'Box Title' },
+      { name: 'text', label: 'Box Text', widget: 'markdown' },
+    ],
+    pattern: /^<box title="(.*?)">\\n([\\s\\S]*?)\\n<\\/box>$/m,
+    delimiters: { open: '<box', close: '</box>' },
+    fromBlock: (match) => ({ title: match[1], text: match[2] }),
+    toBlock: ({ title, text }) => '<box title="' + title + '">\\n' + text + '\\n</box>',
+  });
+`;
+
+test.describe('with `delimiters`', () => {
+  test.use({ config: getConfig() });
+
+  test('keeps a component nested in itself through saving and editing', async ({ cms, page }) => {
+    // The editor reads the components when it’s opened, so open it again
+    await page.evaluate(REGISTER_BOX);
+    await page.evaluate("window.location.hash = '#/collections/posts'");
+    await page.getByRole('button', { name: 'Create New Entry' }).first().click();
+
+    const editor = getEditor(page);
+
+    await editor.getByRole('textbox', { name: 'Title', exact: true }).fill('Nested');
+
+    const outer = await insertComponent(getBody(page), 'Box');
+
+    await outer.getByRole('textbox', { name: 'Box Title' }).fill('Outer');
+
+    const inner = await insertComponent(getComponentField(outer), 'Box');
+
+    await inner.getByRole('textbox', { name: 'Box Title' }).fill('Inner');
+    await inner.getByRole('textbox', { name: 'Box Text' }).click();
+    await page.keyboard.type('First.');
+    await saveEntry(editor);
+
+    /**
+     * Get the content of the file.
+     * @param {string} text Text of the inner component.
+     * @returns {string} Content.
+     */
+    const getContent = (text) =>
+      '---\ntitle: Nested\n---\n\n' +
+      `<box title="Outer">\n<box title="Inner">\n${text}\n</box>\n</box>\n`;
+
+    await expectFile(cms, 'content/posts/nested.md', getContent('First.'));
+
+    await openEntry(page, 'Nested');
+
+    const boxes = getBody(page).getByRole('group', { name: 'Box', exact: true });
+
+    await expect(boxes).toHaveCount(2);
+    await expect(boxes.first().getByRole('textbox', { name: 'Box Title' }).first()).toHaveValue(
+      'Outer',
+    );
+    await expect(boxes.last().getByRole('textbox', { name: 'Box Title' })).toHaveValue('Inner');
+    await boxes.last().getByRole('textbox', { name: 'Box Text' }).click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Second.');
+    await saveEntry(editor);
+    await expectFile(cms, 'content/posts/nested.md', getContent('First. Second.'));
   });
 });

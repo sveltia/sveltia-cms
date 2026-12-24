@@ -1,4 +1,5 @@
 import { customComponentRegistry } from '$lib/services/api/registries';
+import { createDelimitedPattern } from '$lib/services/contents/fields/rich-text/components/delimiters';
 import {
   getCustomImageComponentDef,
   getImageComponentDefs,
@@ -85,9 +86,16 @@ const resolveCustomComponent = (definition) => {
     return resolveInlinePatternComponent(definition);
   }
 
-  return isTagComponent(definition)
-    ? resolveTagComponent(definition)
-    : /** @type {ResolvedEditorComponentDefinition} */ (definition);
+  if (isTagComponent(definition)) {
+    return resolveTagComponent(definition);
+  }
+
+  const resolved = /** @type {ResolvedEditorComponentDefinition} */ (definition);
+  const { pattern, delimiters } = resolved;
+
+  return delimiters
+    ? { ...resolved, pattern: createDelimitedPattern(pattern, delimiters) }
+    : resolved;
 };
 
 /**
@@ -96,7 +104,8 @@ const resolveCustomComponent = (definition) => {
  * registered with the API or the prefixed ID of its definition. See {@link getCustomComponentName}.
  * @returns {ResolvedEditorComponentDefinition | undefined} Definition. A pattern-based inline
  * component is converted to the shape of a field-based one with `resolveInlinePatternComponent()`,
- * and one with the `tag` or `jsx` option with `resolveTagComponent()`.
+ * one with the `tag` or `jsx` option with `resolveTagComponent()`, and one with the `delimiters`
+ * option gets a pattern from `createDelimitedPattern()`.
  */
 export const getComponentDef = (name) => {
   const customComponentName = getCustomComponentName(name);

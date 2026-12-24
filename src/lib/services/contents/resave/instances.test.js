@@ -2,6 +2,7 @@
 
 import { describe, expect, test, vi } from 'vitest';
 
+import { createDelimitedPattern } from '$lib/services/contents/fields/rich-text/components/delimiters';
 import { mdxEditorSyntax } from '$lib/services/contents/fields/rich-text/syntaxes/mdx';
 
 import {
@@ -64,6 +65,25 @@ describe('matchBlockInstance()', () => {
 });
 
 describe('findBlockInstances()', () => {
+  test('finds a component nested in itself with `delimiters` as one instance', () => {
+    const value = '<box>\n<box>\na\n</box>\n</box>\n\n<box>b</box>';
+
+    const def = {
+      ...BLOCK,
+      pattern: /^<box>([^]*?)<\/box>\n*/m,
+      delimiters: { open: '<box>', close: '</box>' },
+    };
+
+    const pattern = createDelimitedPattern(def.pattern, def.delimiters);
+
+    const instances = findBlockInstances(value, [{ ...def, pattern }], {
+      isLiteral,
+      onSkip: vi.fn(),
+    });
+
+    expect(instances.map(({ match }) => match[1])).toEqual(['\n<box>\na\n</box>\n', 'b']);
+  });
+
   test('finds the instances at the start of a line that aren’t literal', () => {
     const value = '<box>a\n<box></box>\nb <box>c</box>\n<box>d</box>';
     const onSkip = vi.fn();
@@ -97,6 +117,20 @@ describe('findBlockInstances()', () => {
 });
 
 describe('findInlineInstances()', () => {
+  test('finds an inline component nested in itself with `delimiters`', () => {
+    const delimiters = { open: '{', close: '}' };
+    const pattern = createDelimitedPattern(/^\{(.*)\}$/, delimiters);
+
+    const instances = findInlineInstances('a {b {c}} d {e}', [{ ...INLINE, pattern, delimiters }], {
+      isLiteral,
+      blocks: [],
+      rawLineRanges: [],
+      cuts: [],
+    });
+
+    expect(instances.map(({ match }) => match[0])).toEqual(['{b {c}}', '{e}']);
+  });
+
   test('matches the content of each line outside the block instances', () => {
     const value = '- {a}\n{b} {c}\n> # {d}';
     /** @type {any} */

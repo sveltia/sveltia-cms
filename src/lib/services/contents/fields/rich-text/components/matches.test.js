@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { findMatches, matchBlockAtStart, selectOutermostMatches } from './matches';
+import { createDelimitedPattern } from './delimiters';
+import { findMatches, matchBlockAtStart } from './matches';
 
 /** @type {any} */
 const TAG = { id: 'x-a', pattern: /\{a (\w+)\}/ };
@@ -18,17 +19,42 @@ describe('findMatches()', () => {
   });
 });
 
-describe('selectOutermostMatches()', () => {
-  test('keeps the first, longest and earliest of overlapping matches', () => {
-    const candidates = [
-      { index: 4, end: 6, order: 0 },
-      { index: 0, end: 3, order: 1 },
-      { index: 0, end: 5, order: 2 },
-      { index: 0, end: 5, order: 1 },
-      { index: 5, end: 6, order: 0 },
-    ];
+describe('a component with `delimiters`', () => {
+  const delimiters = { open: '<a>', close: '</a>' };
+  const pattern = /^<a>([^]*?)<\/a>$/m;
+  const source = '<a><a>1</a></a>';
 
-    expect(selectOutermostMatches(candidates)).toEqual([candidates[3], candidates[4]]);
+  const def = /** @type {any} */ ({
+    id: 'x-a',
+    pattern: createDelimitedPattern(pattern, delimiters),
+    delimiters,
+  });
+
+  test('finds the instances with the delimiters', () => {
+    expect([...findMatches(`${source}\n${source}`, def)].map(([m]) => m)).toEqual([source, source]);
+  });
+
+  test('matches a block instance at the start', () => {
+    expect(matchBlockAtStart(`${source}\n\nb`, def)?.match?.[1]).toBe('<a>1</a>');
+    expect(matchBlockAtStart(`${source} b`, def)).toBeUndefined();
+    expect(matchBlockAtStart(`b ${source}`, def)).toBeUndefined();
+  });
+
+  test('matches a block instance whose delimiter depends on what follows it', () => {
+    const lookahead = { open: '<a>', close: /<\/a>(?=\n)/ };
+
+    const { matchString, match } =
+      matchBlockAtStart(
+        '<a>1</a>\nb',
+        /** @type {any} */ ({
+          id: 'x-a',
+          pattern: createDelimitedPattern(pattern, lookahead),
+          delimiters: lookahead,
+        }),
+      ) ?? {};
+
+    expect(matchString).toBe('<a>1</a>');
+    expect(match?.[1]).toBe('1');
   });
 });
 

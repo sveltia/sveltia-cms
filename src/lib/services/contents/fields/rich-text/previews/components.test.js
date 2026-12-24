@@ -1099,6 +1099,19 @@ describe('buildMarkdownWithPreviews', () => {
       ),
     });
 
+    it('should pass the content up to the balancing delimiter with `delimiters`', () => {
+      const A = { ...elementDef('A'), delimiters: { open: '<A>', close: '</A>' } };
+      const source = '<A>\n\nouter\n\n<A>\n\ninner\n\n</A>\n\n</A>';
+      const { previewMap } = buildMarkdownWithPreviews(source, [A]);
+
+      expect(A.toPreview).toHaveBeenCalledWith(
+        { body: 'outer\n\n<A>\n\ninner\n\n</A>' },
+        expect.any(Function),
+        undefined,
+      );
+      expect(previewMap.size).toBe(1);
+    });
+
     it('should pass the raw nested content to the outer component (outer registered first)', () => {
       const A = elementDef('A');
       const B = elementDef('B');

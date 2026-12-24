@@ -101,6 +101,17 @@ afterEach(() => {
 });
 
 describe('rewriteComponents()', () => {
+  test('rewrites a component nested in itself with `delimiters`', () => {
+    register({ ...BOX, delimiters: { open: /^<box[^>]*>$/m, close: '</box>' } });
+
+    const value = '<box>\n<box>\nText\n</box>\n</box>\n';
+
+    expect(rewrite(value)).toEqual({
+      result: '<box v="2">\n<box v="2">\nText\n</box>\n</box>\n',
+      skipped: [],
+    });
+  });
+
   test('rewrites each instance, leaving the other text as it is', () => {
     register(SHORTCODE);
 

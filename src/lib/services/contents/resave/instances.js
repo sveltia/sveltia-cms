@@ -10,8 +10,8 @@ import { getLines } from '$lib/services/contents/fields/rich-text/components/lin
 import {
   findMatches,
   matchBlockAtStart,
-  selectOutermostMatches,
 } from '$lib/services/contents/fields/rich-text/components/matches';
+import { selectOutermostMatches } from '$lib/services/contents/fields/rich-text/components/overlaps';
 import { getPropsFromMatch } from '$lib/services/contents/fields/rich-text/components/props';
 import { findTextSegments, isAnchoredPattern } from '$lib/services/contents/resave/segments';
 
