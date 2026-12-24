@@ -96,7 +96,7 @@
     publishingBranches.current.includes(entry.workflow.pullRequest.branch),
   );
   // Only a user who can merge the pull request gets the control, once the entry is ready. A pull
-  // request a contributor has opened from their fork is merged on the Git service instead
+  // request merged on the Git service instead gets a link to it
   const publishAction = $derived(
     getPublishAction(entry, getCollection(entry.workflow.collectionName)),
   );
@@ -209,7 +209,7 @@
     <Button {...buttonProps} />
   {/if}
 {:else if publishAction === 'review'}
-  <ExternalReviewButton {entry} {disabled} />
+  <ExternalReviewButton pullRequest={entry.workflow.pullRequest} {disabled} />
 {/if}
 
 {#if additions}

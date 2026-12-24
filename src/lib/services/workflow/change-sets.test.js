@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { callEventHooks } from '$lib/services/api/events';
+import { getAssetFoldersByPath } from '$lib/services/assets/folders';
 import { isInCmsFolder } from '$lib/services/assets/reserved';
 import { mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { changeSet } from '$lib/services/backends/branch-selection';
@@ -23,12 +24,14 @@ import {
 import {
   canDiscardChangeSet,
   canPublishChangeSet,
+  canReviewChangeSetExternally,
   createChangeSet,
   createChangeSetId,
   discardChangeSet,
   getChangeSetContents,
   getChangeSetStage,
   getChangeSetStages,
+  isChangeSetReviewedExternally,
   moveChangeSet,
   publishChangeSet,
   recoverChangeSetRequest,
@@ -60,13 +63,20 @@ vi.mock('$lib/services/backends', () => ({
 }));
 vi.mock('@sveltia/utils/crypto', () => ({ generateUUID: vi.fn(() => '3f2a9c00') }));
 vi.mock('$lib/services/api/events', () => ({ callEventHooks: vi.fn() }));
+vi.mock('$lib/services/assets/folders', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
+  getAssetFoldersByPath: vi.fn(() => []),
+}));
 vi.mock('$lib/services/assets/reserved', () => ({
   isInCmsFolder: vi.fn((path) => String(path).startsWith('admin/')),
 }));
 vi.mock('$lib/services/config', () => ({ cmsConfig: { current: undefined } }));
 vi.mock('$lib/services/config/init', () => ({ getPublicRawConfig: vi.fn() }));
 vi.mock('$lib/services/config/private-path', () => ({ getPrivateConfigFile: vi.fn() }));
-vi.mock('$lib/services/contents', () => ({ allEntries: { current: [] } }));
+vi.mock('$lib/services/contents', () => ({
+  allEntries: { current: [] },
+  allEntryFolders: { current: [] },
+}));
 vi.mock('$lib/services/contents/collection', () => ({ getCollection: vi.fn() }));
 vi.mock('$lib/services/contents/collection/entries', () => ({ matchesCollectionFilter: vi.fn() }));
 vi.mock('$lib/services/contents/collection/files', () => ({ getCollectionFile: vi.fn() }));
@@ -92,7 +102,8 @@ vi.mock('$lib/services/workflow/service', () => ({
   getWorkflowService: vi.fn(() => workflow),
 }));
 vi.mock('$lib/services/workflow/status', () => ({ reviewPullRequest: vi.fn() }));
-vi.mock('$lib/services/workflow/stages', () => ({
+vi.mock('$lib/services/workflow/stages', async (importOriginal) => ({
+  getCollectionPublishModeOptions: (await importOriginal()).getCollectionPublishModeOptions,
   getWorkflowStages: vi.fn(() => ['draft', 'pending_review', 'pending_publish']),
   resolveStage: vi.fn((status) => status),
 }));
@@ -302,6 +313,108 @@ describe('stages', () => {
     expect(canPublishChangeSet(createRequest({ canMerge: false }))).toBe(false);
     mergeLockedBranch.current = 'main';
     expect(canPublishChangeSet(createRequest())).toBe(false);
+  });
+});
+
+describe('external review', () => {
+  const external = /** @type {any} */ ({
+    publish_mode: { type: 'editorial_workflow', external_review: true },
+  });
+
+  const url = 'https://example.com/pull/1';
+
+  test('applies with the site-level option, which stops publishing', async () => {
+    cmsConfig.current = external;
+
+    expect(isChangeSetReviewedExternally()).toBe(true);
+    expect(isChangeSetReviewedExternally(createRequest())).toBe(true);
+    expect(canPublishChangeSet(createRequest())).toBe(false);
+    await expect(publishChangeSet(createRequest())).rejects.toThrow(
+      'A change set reviewed externally cannot be published from the CMS.',
+    );
+    expect(workflow.fetchMergeState).not.toHaveBeenCalled();
+    expect(callEventHooks).not.toHaveBeenCalled();
+    expect(workflow.updateStatus).not.toHaveBeenCalled();
+    expect(workflow.publish).not.toHaveBeenCalled();
+  });
+
+  test('applies when any collection changed has the option', () => {
+    vi.mocked(getEntryFoldersByPath).mockReturnValue(
+      /** @type {any} */ ([{ collectionName: 'legal' }]),
+    );
+    vi.mocked(getCollection).mockReturnValue(
+      /** @type {any} */ ({
+        publish_mode: { type: 'editorial_workflow', external_review: true },
+      }),
+    );
+
+    expect(isChangeSetReviewedExternally(createRequest())).toBe(true);
+    expect(isChangeSetReviewedExternally()).toBe(false);
+    expect(canPublishChangeSet(createRequest())).toBe(false);
+
+    vi.mocked(getCollection).mockReset();
+    vi.mocked(getEntryFoldersByPath).mockReset();
+  });
+
+  test('applies when any collection whose assets are changed has the option', () => {
+    vi.mocked(getAssetFoldersByPath).mockImplementation((path) =>
+      path.startsWith('static/legal/')
+        ? /** @type {any} */ ([{ collectionName: 'legal' }, { collectionName: undefined }])
+        : [],
+    );
+    vi.mocked(getCollection).mockReturnValue(external);
+
+    const request = createRequest({
+      url,
+      files: [{ path: 'static/new.pdf', previousPath: 'static/legal/old.pdf' }],
+    });
+
+    expect(isChangeSetReviewedExternally(request)).toBe(true);
+    expect(canPublishChangeSet(request)).toBe(false);
+    expect(canReviewChangeSetExternally(request)).toBe(true);
+    expect(isChangeSetReviewedExternally(createRequest({ files: [{ path: 'a.pdf' }] }))).toBe(
+      false,
+    );
+
+    vi.mocked(getCollection).mockReset();
+    vi.mocked(getAssetFoldersByPath).mockReset().mockReturnValue([]);
+  });
+
+  test('looks the collections up again once the entries or the files are replaced', () => {
+    vi.mocked(getCollection).mockReturnValue(external);
+
+    const request = createRequest({ files: [{ path: 'content/a.md' }] });
+
+    expect(isChangeSetReviewedExternally(request)).toBe(false);
+
+    const { length } = vi.mocked(getEntryFoldersByPath).mock.calls;
+
+    vi.mocked(getEntryFoldersByPath).mockReturnValue(
+      /** @type {any} */ ([{ collectionName: 'legal' }]),
+    );
+
+    // The file list is the same, even with another status
+    expect(isChangeSetReviewedExternally({ ...request, status: 'draft' })).toBe(false);
+    expect(vi.mocked(getEntryFoldersByPath)).toHaveBeenCalledTimes(length);
+
+    expect(isChangeSetReviewedExternally({ ...request, files: [...request.files] })).toBe(true);
+    allEntries.current = [];
+    expect(isChangeSetReviewedExternally(request)).toBe(true);
+
+    vi.mocked(getCollection).mockReset();
+    vi.mocked(getEntryFoldersByPath).mockReset().mockReturnValue([]);
+  });
+
+  test('links to an open pull request past the drafting stage', () => {
+    expect(canReviewChangeSetExternally(createRequest({ url }))).toBe(false);
+
+    cmsConfig.current = external;
+
+    expect(canReviewChangeSetExternally()).toBe(false);
+    expect(canReviewChangeSetExternally(createRequest())).toBe(false);
+    expect(canReviewChangeSetExternally(createRequest({ url }))).toBe(true);
+    expect(canReviewChangeSetExternally(createRequest({ url, status: 'draft' }))).toBe(false);
+    expect(canReviewChangeSetExternally(createRequest({ url, closed: true }))).toBe(false);
   });
 });
 

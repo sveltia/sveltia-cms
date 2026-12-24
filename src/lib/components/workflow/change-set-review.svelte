@@ -19,6 +19,7 @@
 
   import ActiveFilesWarning from '$lib/components/assets/shared/active-files-warning.svelte';
   import SpinnerIcon from '$lib/components/common/spinner-icon.svelte';
+  import ExternalReviewButton from '$lib/components/workflow/external-review-button.svelte';
   import StatusBadge from '$lib/components/workflow/status-badge.svelte';
   import { goto } from '$lib/services/app/navigation';
   import { changeSet, switchChangeSet } from '$lib/services/backends/branch-selection';
@@ -36,10 +37,12 @@
   import {
     canDiscardChangeSet,
     canPublishChangeSet,
+    canReviewChangeSetExternally,
     discardChangeSet,
     getChangeSetContents,
     getChangeSetStage,
     getChangeSetStages,
+    isChangeSetReviewedExternally,
     moveChangeSet,
     publishChangeSet,
     recoverChangeSetRequest,
@@ -74,6 +77,9 @@
   const statusName = $derived(
     _('workflow.entry_status_value', { values: { status: _(WORKFLOW_STATUS_LABELS[stage]) } }),
   );
+  // Published on the Git service, which the pull request is linked to instead
+  const external = $derived(isChangeSetReviewedExternally(request));
+  const reviewable = $derived(canReviewChangeSetExternally(request));
   // Committed to elsewhere since the user has seen it
   const unseen = $derived(!!request && hasUnseenChanges(request));
   // A viewer, or anyone while the CMS is read-only, can only look
@@ -220,7 +226,9 @@
       </Button>
     {/if}
     <!-- An Open Authoring contributor hands the set over for review instead -->
-    {#if !openAuthoring.current}
+    {#if request && reviewable}
+      <ExternalReviewButton pullRequest={request} disabled={busy} />
+    {:else if !openAuthoring.current && !external}
       <Button
         variant="primary"
         label={_('change_set.publish')}

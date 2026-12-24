@@ -2,6 +2,7 @@ import { _ } from '@sveltia/i18n';
 
 import { isSquashMergeEnabled } from '$lib/services/backends/git/shared/workflow';
 import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
+import { isReviewedExternally } from '$lib/services/workflow/external-review';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { updateWorkflowStatus } from '$lib/services/workflow/status';
 import { canPublish } from '$lib/services/workflow/validate';
@@ -29,12 +30,14 @@ import { verifyReviewedEntry } from '$lib/services/workflow/verify-entry';
  * action: 'publish' | 'delete' }>} Pull request as checked, whose head commit is the one to merge,
  * how to merge it, as the `squash_merges` option says, and whether merging it publishes or deletes
  * the entry.
- * @throws {Error} When the entry can’t be published, e.g. it comes from a fork, or the checks fail.
+ * @throws {Error} When the entry can’t be published, e.g. it comes from a fork or is reviewed
+ * externally, or the checks fail.
  */
 export const prepareScheduledPublish = async (entry, reviewed, { draft } = {}) => {
   const { pullRequest, status } = entry.workflow;
 
-  if (pullRequest.fork || pullRequest.number === undefined) {
+  // An entry reviewed externally is merged on the Git service only, now or later
+  if (pullRequest.fork || pullRequest.number === undefined || isReviewedExternally(entry)) {
     throw new Error('This entry cannot be scheduled to be published.');
   }
 

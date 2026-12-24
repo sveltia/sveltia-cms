@@ -226,6 +226,8 @@ export const toForkBranchEntry = ({
     nodeId: current?.nodeId,
     title: getTitle(current),
     url: current?.url,
+    // Kept to reopen the request, but it’s not linked to meanwhile
+    closed: current && !isOpen ? true : undefined,
     branch,
     // The branch head, rather than the request’s: a save compares it with the branch to find out
     // whether anything has been committed since, and a closed request’s head is stale
@@ -385,7 +387,15 @@ export const updateForkStatusWith = async (args) => {
 
   await applyStatus({ pullRequest, status, state: request?.state, draft: request?.draft });
 
-  return { ...pullRequest, status, updatedDate: new Date() };
+  const wasClosed = request ? request.state?.toLowerCase() === 'closed' : pullRequest.closed;
+
+  return {
+    ...pullRequest,
+    status,
+    updatedDate: new Date(),
+    // Moving out of the drafting stage reopens a closed request, while moving into it doesn’t
+    closed: status === 'draft' && wasClosed ? true : undefined,
+  };
 };
 
 /**

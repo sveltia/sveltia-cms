@@ -33,7 +33,35 @@ const isValidStageList = (stages) =>
  * @param {ConfigParserCollectors} args.collectors Collectors.
  */
 export const parsePublishMode = ({ value, context, collectors }) => {
-  if (!value || typeof value !== 'object' || !Array.isArray(value.stages)) {
+  if (!value || typeof value !== 'object') {
+    return;
+  }
+
+  if (value.external_review === true) {
+    // A draft pull request can’t be merged on the Git service, so external review needs a stage
+    // after the drafting one, which only Editorial Workflow has
+    if (
+      value.type === 'preview' ||
+      value.type === 'simple' ||
+      (Array.isArray(value.stages) && value.stages.every((stage) => stage === 'draft'))
+    ) {
+      addMessage({
+        type: 'warning',
+        strKey: 'publish_mode_external_review_ignored',
+        context,
+        collectors,
+      });
+    } else if (value.direct_publish === true) {
+      addMessage({
+        type: 'warning',
+        strKey: 'publish_mode_direct_publish_ignored',
+        context,
+        collectors,
+      });
+    }
+  }
+
+  if (!Array.isArray(value.stages)) {
     return;
   }
 

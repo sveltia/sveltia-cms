@@ -584,6 +584,8 @@
  * the same case as `number`.
  * @property {string} [url] Pull request URL on the backend service. `undefined` in the same case as
  * `number`.
+ * @property {boolean} [closed] Whether the request has been closed without being merged. Only set
+ * for the requests of an Open Authoring contributor, which are reopened when handed over again.
  * @property {string} title Pull request title.
  * @property {string} branch Head branch name, e.g. `cms/posts/hello-world`.
  * @property {WorkflowStatus} status Current status determined by the pull request’s labels.

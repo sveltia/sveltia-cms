@@ -180,4 +180,31 @@ describe('ReviewSection', () => {
     await waitForToastsToHide();
     error.mockRestore();
   });
+
+  test.each([
+    ['pending_review', true],
+    ['draft', false],
+  ])('leaves publishing to the Git service when reviewed externally (%s)', async (status, link) => {
+    await initTestConfig({
+      publish_mode: { type: 'editorial_workflow', external_review: true },
+    });
+    openRequest({ status, url: 'https://example.com/pull/1' });
+    await render(ReviewSection, { asset });
+
+    await expect.element(page.getByRole('button', { name: 'Discard' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+    expect(page.getByRole('button', { name: /^Review on/ }).query() !== null).toBe(link);
+    expect(page.getByText(/on the Editorial Workflow page before/).query() !== null).toBe(!link);
+  });
+
+  test('offers the link to a user who can’t manage the pull request', async () => {
+    await initTestConfig({
+      publish_mode: { type: 'editorial_workflow', external_review: true },
+    });
+    openRequest({ url: 'https://example.com/pull/1', canMerge: false });
+    await render(ReviewSection, { asset });
+
+    await expect.element(page.getByRole('button', { name: /^Review on/ })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Discard' })).not.toBeInTheDocument();
+  });
 });

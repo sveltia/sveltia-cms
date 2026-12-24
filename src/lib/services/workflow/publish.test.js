@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 
 import { callEventHooks } from '$lib/services/api/events';
 import { assetMetadataFiles, getAssetMetadata } from '$lib/services/assets/metadata';
@@ -419,6 +419,38 @@ describe('workflow/publish', () => {
       expect(workflowService.fetchMergeState).not.toHaveBeenCalled();
       expect(workflowService.publish).not.toHaveBeenCalled();
       expect(allUnpublishedEntries.current).toEqual([entry]);
+    });
+
+    test.each([
+      ['its own collection', {}],
+      ['a companion’s collection', { companions: [createCompanion('news')] }],
+    ])('refuses to merge an entry reviewed externally through %s', async (_label, props) => {
+      const external = { publish_mode: { type: 'editorial_workflow', external_review: true } };
+      const entry = createEntry('cms/posts/hello', 'draft');
+      const original = vi.mocked(getCollection).getMockImplementation();
+
+      onTestFinished(() => {
+        vi.mocked(getCollection).mockImplementation(/** @type {any} */ (original));
+      });
+      Object.assign(entry.workflow, props);
+      vi.mocked(getCollection).mockImplementation(
+        (name) =>
+          /** @type {any} */ ({
+            name,
+            _type: 'entry',
+            ...((name === 'sections' || !('companions' in props)) && external),
+          }),
+      );
+      upsertUnpublishedEntry(entry);
+
+      await expect(publishWorkflowEntry(entry)).rejects.toThrow(
+        'A pull request reviewed externally cannot be published from the CMS.',
+      );
+
+      expect(callEventHooks).not.toHaveBeenCalled();
+      expect(workflowService.fetchMergeState).not.toHaveBeenCalled();
+      expect(workflowService.updateStatus).not.toHaveBeenCalled();
+      expect(workflowService.publish).not.toHaveBeenCalled();
     });
 
     test('records the entry as being published while the merge is in flight', async () => {

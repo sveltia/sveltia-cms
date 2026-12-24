@@ -31,6 +31,7 @@
   import { getAdditions } from '$lib/services/app/additions';
   import { goto, overlayTitle } from '$lib/services/app/navigation';
   import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
+  import { backend } from '$lib/services/backends';
   import { saveProgress } from '$lib/services/backends/commit-progress';
   import { skipCIEnabled, skipCIOffered } from '$lib/services/backends/git/shared/integration';
   import { isDraftReadonly } from '$lib/services/config/readonly';
@@ -61,6 +62,7 @@
   import { recheckDeployments, retainDeployPolling } from '$lib/services/deployments/poll';
   import { env } from '$lib/services/user/env.svelte';
   import { prefs } from '$lib/services/user/prefs.svelte';
+  import { openNewTab } from '$lib/services/utils/window';
   import {
     canSkipReviewAlong,
     checkPublishedVersion,
@@ -75,6 +77,7 @@
     workflowEnabled,
   } from '$lib/services/workflow';
   import { getDiscardDialogStrings } from '$lib/services/workflow/dialogs';
+  import { getPullRequestMenuURL } from '$lib/services/workflow/external-review';
   import { getForkHead } from '$lib/services/workflow/forks';
   import { getCollectionPublishModeOptions } from '$lib/services/workflow/stages';
   import { isContributorRestricted } from '$lib/services/workflow/write-access';
@@ -223,6 +226,10 @@
         ...(unpublishedEntry?.workflow.companions ?? []),
       ]),
   );
+  const pullRequestURL = $derived(getPullRequestMenuURL(unpublishedEntry, prefs.devModeEnabled));
+  /* v8 ignore start -- a pull request comes with a Git service, which has a label */
+  const serviceLabel = $derived(backend.current?.repository?.label ?? '');
+  /* v8 ignore stop */
   // Whether the entry can be published from here, in which case the Save button is part of the
   // control to publish it
   const publishable = $derived(
@@ -497,6 +504,14 @@
             disabled={!canUpdateSlug(entryDraft.current)}
             onclick={() => {
               showSidebarPanel('slug');
+            }}
+          />
+        {/if}
+        {#if pullRequestURL}
+          <MenuItem
+            label={_('view_on_x', { values: { service: serviceLabel } })}
+            onclick={() => {
+              openNewTab(pullRequestURL);
             }}
           />
         {/if}

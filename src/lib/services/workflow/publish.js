@@ -8,6 +8,7 @@ import { refreshProductionSHA } from '$lib/services/deployments/resolve';
 import { shareInFlight } from '$lib/services/utils/cache';
 import { getDeletionSelection, publishingBranches } from '$lib/services/workflow';
 import { trackDeployingEntry } from '$lib/services/workflow/deploy';
+import { isReviewedExternally } from '$lib/services/workflow/external-review';
 import { checkReviewedHead } from '$lib/services/workflow/merge-checks';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { updateWorkflowStatus } from '$lib/services/workflow/status';
@@ -74,7 +75,8 @@ const pendingPublishes = new Map();
  * @param {UnpublishedEntry} entry Unpublished entry.
  * @returns {ReturnType<WorkflowBackendService['fetchMergeState']>} State of the pull request as
  * read right before the merge.
- * @throws {Error} When the pull request comes from a contributor’s fork, or the check fails.
+ * @throws {Error} When the pull request comes from a contributor’s fork or is reviewed externally,
+ * or the check fails.
  */
 const verifyWorkflowEntry = async (workflow, entry) => {
   const { pullRequest } = entry.workflow;
@@ -83,6 +85,11 @@ const verifyWorkflowEntry = async (workflow, entry) => {
   // whole of it, including any changes the CMS doesn’t show; see `getPublishAction()`
   if (pullRequest.fork) {
     throw new Error('A pull request from a fork cannot be published from the CMS.');
+  }
+
+  // With the `external_review` option, the same goes for any pull request
+  if (isReviewedExternally(entry)) {
+    throw new Error('A pull request reviewed externally cannot be published from the CMS.');
   }
 
   // Before anything else happens; the merge is then pinned to the commit that was checked
@@ -165,7 +172,7 @@ const getRemovedPaths = (files) =>
  * entry list to the regular entry list once it has.
  * @param {UnpublishedEntry} entry Unpublished entry.
  * @returns {Promise<void>}
- * @throws {Error} When the pull request comes from a contributor’s fork.
+ * @throws {Error} When the pull request comes from a contributor’s fork or is reviewed externally.
  */
 const mergeWorkflowEntry = async (entry) => {
   const workflow = getWorkflowService();

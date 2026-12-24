@@ -129,4 +129,33 @@ describe('AssetRequestCard', () => {
 
     expect(onDragStart).toHaveBeenCalledTimes(1);
   });
+
+  test('links to the pull request reviewed externally in place of Publish', async () => {
+    await initTestConfig({
+      publish_mode: { type: 'editorial_workflow', external_review: true },
+    });
+    await render(AssetRequestCard, {
+      request: createRequest({ status: 'pending_publish', url: 'https://example.com/pull/1' }),
+    });
+
+    await expect.element(page.getByRole('button', { name: /^Review on/ })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Discard' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+  });
+
+  test('offers the link to a user who can’t manage the pull request', async () => {
+    await initTestConfig({
+      publish_mode: { type: 'editorial_workflow', external_review: true },
+    });
+    await render(AssetRequestCard, {
+      request: createRequest({
+        status: 'pending_review',
+        url: 'https://example.com/pull/1',
+        canMerge: false,
+      }),
+    });
+
+    await expect.element(page.getByRole('button', { name: /^Review on/ })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Discard' })).not.toBeInTheDocument();
+  });
 });

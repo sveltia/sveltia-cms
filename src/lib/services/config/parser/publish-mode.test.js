@@ -72,3 +72,49 @@ describe('parsePublishMode', () => {
     expect(addMessage).not.toHaveBeenCalled();
   });
 });
+
+describe('parsePublishMode with `external_review`', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  /**
+   * Expect a single warning.
+   * @param {string} strKey Message key.
+   */
+  const expectWarning = (strKey) => {
+    expect(addMessage).toHaveBeenCalledExactlyOnceWith({
+      type: 'warning',
+      strKey,
+      context,
+      collectors,
+    });
+    vi.mocked(addMessage).mockClear();
+  };
+
+  test('says nothing when it applies, or is turned off', () => {
+    check({ external_review: true });
+    check({
+      type: 'editorial_workflow',
+      external_review: true,
+      stages: ['draft', 'pending_review'],
+    });
+    check({ external_review: false, direct_publish: true, type: 'editorial_workflow' });
+    expect(addMessage).not.toHaveBeenCalled();
+  });
+
+  test('warns that `direct_publish` is ignored', () => {
+    check({ external_review: true, direct_publish: true });
+    expectWarning('publish_mode_direct_publish_ignored');
+  });
+
+  test('warns that it’s ignored without a stage to merge from', () => {
+    check({ type: 'simple', external_review: true });
+    expectWarning('publish_mode_external_review_ignored');
+    // The `direct_publish` option applies then
+    check({ type: 'preview', external_review: true, direct_publish: true });
+    expectWarning('publish_mode_external_review_ignored');
+    check({ external_review: true, stages: ['draft'] });
+    expectWarning('publish_mode_external_review_ignored');
+  });
+});

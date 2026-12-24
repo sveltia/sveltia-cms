@@ -92,6 +92,20 @@ describe('prepareScheduledPublish', () => {
     expect(pullRequest.status).toBe('pending_publish');
   });
 
+  test('refuses an entry reviewed externally, before anything changes', async () => {
+    cmsConfig.current = /** @type {any} */ ({
+      publish_mode: { type: 'editorial_workflow', external_review: true },
+    });
+
+    const entry = createEntry('cms/posts/hello', 'draft');
+
+    await expect(prepareScheduledPublish(entry, entry)).rejects.toThrow(
+      'This entry cannot be scheduled to be published.',
+    );
+    expect(workflowService.fetchMergeState).not.toHaveBeenCalled();
+    expect(updateWorkflowStatus).not.toHaveBeenCalled();
+  });
+
   test.each([
     [
       'a contributor’s pull request',

@@ -5,10 +5,12 @@ import { allAssets } from '$lib/services/assets/state';
 import {
   canManageAssetRequest,
   canPublishAssetRequest,
+  canReviewAssetRequestExternally,
   getAssetRequestCollections,
   getAssetRequestStage,
   getAssetRequestStages,
   getNextAssetRequestStage,
+  isAssetRequestReviewedExternally,
 } from './asset-stages.js';
 
 const state = vi.hoisted(() => ({
@@ -21,6 +23,8 @@ const state = vi.hoisted(() => ({
   stagesByCollection: undefined,
   /** @type {Record<string, boolean> | undefined} */
   directByCollection: undefined,
+  /** @type {string[]} */
+  external: [],
 }));
 
 vi.mock('$lib/services/assets/folders', () => ({
@@ -64,6 +68,7 @@ vi.mock('$lib/services/workflow/stages', async () => ({
   ),
   getCollectionPublishModeOptions: vi.fn((/** @type {any} */ collection) => ({
     directPublish: state.directByCollection?.[collection?.name] ?? state.directPublish,
+    externalReview: state.external.includes(collection?.name ?? 'site'),
   })),
   resolveStage: vi.fn((/** @type {string} */ status, /** @type {string[]} */ stages) =>
     stages.includes(status) ? status : 'draft',
@@ -86,6 +91,7 @@ describe('workflow/asset-stages', () => {
       stages: ['draft', 'pending_review', 'pending_publish'],
       stagesByCollection: undefined,
       directByCollection: undefined,
+      external: [],
     });
     allAssets.current = [];
   });
@@ -183,5 +189,33 @@ describe('workflow/asset-stages', () => {
     state.readonly = false;
     state.mergeLocked = true;
     expect(canManageAssetRequest(request)).toBe(false);
+  });
+
+  test('leaves a pull request reviewed externally to the Git service', () => {
+    const ready = { ...request, status: 'pending_publish', url: 'https://example.com/pull/1' };
+
+    expect(isAssetRequestReviewedExternally(ready)).toBe(false);
+    expect(canReviewAssetRequestExternally(ready)).toBe(false);
+    expect(canPublishAssetRequest(ready)).toBe(true);
+
+    // The global media folder follows the site-level option
+    state.external = ['site'];
+    state.directPublish = true;
+    expect(isAssetRequestReviewedExternally(ready)).toBe(true);
+    expect(canPublishAssetRequest(ready)).toBe(false);
+    expect(canReviewAssetRequestExternally(ready)).toBe(true);
+    expect(canReviewAssetRequestExternally({ ...ready, status: 'draft' })).toBe(false);
+    expect(canReviewAssetRequestExternally({ ...ready, url: undefined })).toBe(false);
+
+    // Any of the collections changed
+    state.external = ['b'];
+    allAssets.current = /** @type {any} */ (
+      ['a', 'b'].map((name) => ({
+        path: `static/${name}.png`,
+        workflow: { branch: request.branch },
+        folder: { collectionName: name },
+      }))
+    );
+    expect(canPublishAssetRequest(ready)).toBe(false);
   });
 });

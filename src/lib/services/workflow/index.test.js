@@ -1211,7 +1211,8 @@ describe('Test isPublishAllowed()', () => {
    * @returns {any} Entry.
    */
   const createWorkflowEntry = (status, overrides = {}) => ({
-    workflow: { status, pullRequest: { ...pullRequest, ...overrides } },
+    locales: {},
+    workflow: { status, pullRequest: { ...pullRequest, files: [], ...overrides } },
   });
 
   test('allows publishing a ready entry or carrying out a pending deletion', () => {
@@ -1313,9 +1314,16 @@ describe('Test getPublishAction()', () => {
    * @returns {any} Entry.
    */
   const createWorkflowEntry = (status, overrides = {}) => ({
+    locales: {},
     workflow: {
       status,
-      pullRequest: { number: 7, url: 'https://github.com/owner/repo/pull/7', fork, ...overrides },
+      pullRequest: {
+        number: 7,
+        url: 'https://github.com/owner/repo/pull/7',
+        files: [],
+        fork,
+        ...overrides,
+      },
     },
   });
 
@@ -1344,6 +1352,102 @@ describe('Test getPublishAction()', () => {
   });
 });
 
+describe('Test external review', () => {
+  const url = 'https://github.com/owner/repo/pull/7';
+  const external = { type: 'editorial_workflow', external_review: true, direct_publish: true };
+  const collection = /** @type {any} */ ({ name: 'posts', publish_mode: external });
+
+  /**
+   * Create an unpublished entry.
+   * @param {string} status Workflow status.
+   * @param {object} [workflow] Workflow overrides.
+   * @param {object} [pullRequest] Pull request overrides.
+   * @returns {any} Entry.
+   */
+  const createExternalEntry = (status, workflow = {}, pullRequest = {}) => ({
+    locales: {},
+    workflow: {
+      status,
+      collectionName: 'posts',
+      pullRequest: { number: 7, url, files: [], ...pullRequest },
+      ...workflow,
+    },
+  });
+
+  beforeEach(() => {
+    forkedRepository.current = undefined;
+    mergeLockedBranch.current = undefined;
+    vi.mocked(getCollection).mockImplementation((name) =>
+      name === 'posts' ? collection : /** @type {any} */ ({ name }),
+    );
+    onTestFinished(() => {
+      vi.mocked(getCollection).mockReset();
+      forkedRepository.current = undefined;
+    });
+  });
+
+  test('never allows publishing', () => {
+    const entry = createExternalEntry('pending_publish');
+
+    expect(isPublishAllowed(entry, collection)).toBe(false);
+    expect(isDirectPublishAllowed(collection, entry)).toBe(false);
+    expect(isDirectPublishAllowed(collection, undefined)).toBe(false);
+  });
+
+  test('links to the pull request after the drafting stage, even with `publish: false`', () => {
+    expect(getPublishAction(createExternalEntry('draft'), collection)).toBeUndefined();
+    ['pending_review', 'pending_publish', 'pending_deletion'].forEach((status) => {
+      expect(getPublishAction(createExternalEntry(status), { ...collection, publish: false })).toBe(
+        'review',
+      );
+    });
+  });
+
+  test('links to nothing without a URL, or for a closed request', () => {
+    expect(
+      getPublishAction(createExternalEntry('pending_publish', {}, { url: undefined }), collection),
+    ).toBeUndefined();
+    expect(
+      getPublishAction(createExternalEntry('pending_publish', {}, { closed: true }), collection),
+    ).toBeUndefined();
+  });
+
+  test('applies through a companion, even when the own collection allows direct publishing', () => {
+    const direct = /** @type {any} */ ({
+      name: 'pages',
+      publish_mode: { type: 'preview', direct_publish: true },
+    });
+
+    vi.mocked(getCollection).mockImplementation((name) => (name === 'posts' ? collection : direct));
+
+    const entry = createExternalEntry('draft', {
+      collectionName: 'pages',
+      companions: [{ collectionName: 'posts' }],
+    });
+
+    expect(isPublishAllowed(entry, direct)).toBe(false);
+    expect(isDirectPublishAllowed(direct, entry)).toBe(false);
+    // There’s no stage after the drafting one to move to
+    expect(getPublishAction(entry, direct)).toBe('review');
+  });
+
+  test('links a contributor to their own pull request, with or without the option', () => {
+    forkedRepository.current = { owner: 'me', repo: 'site' };
+
+    const plain = /** @type {any} */ ({ name: 'pages' });
+
+    expect(getPublishAction(createExternalEntry('draft', { collectionName: 'pages' }), plain)).toBe(
+      'review',
+    );
+    expect(
+      getPublishAction(createExternalEntry('draft', {}, { url: undefined }), collection),
+    ).toBeUndefined();
+    expect(
+      getPublishAction(createExternalEntry('draft', {}, { closed: true }), collection),
+    ).toBeUndefined();
+  });
+});
+
 describe('Test canSkipReviewAlong()', () => {
   test('allows skipping the review of the entries whose collections allow it', () => {
     mockAlongCollections();
@@ -1364,7 +1468,10 @@ describe('Test isDirectPublishAllowed()', () => {
     publish_mode: { type: 'editorial_workflow', direct_publish: true },
   });
 
-  const entry = /** @type {any} */ ({ workflow: { pullRequest: { branch: 'cms/posts/hello' } } });
+  const entry = /** @type {any} */ ({
+    locales: {},
+    workflow: { pullRequest: { branch: 'cms/posts/hello', files: [] } },
+  });
 
   beforeEach(() => {
     lockedBranch.current = undefined;

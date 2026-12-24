@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-svelte';
 import { additionsSchedules } from '$lib/services/additions/schedules.svelte';
 import { getAdditions } from '$lib/services/app/additions';
 import { mergeLockedBranch } from '$lib/services/backends/branch-access';
+import { cmsConfig } from '$lib/services/config';
 import { deployments, productionSHA } from '$lib/services/deployments';
 import { openNewTab } from '$lib/services/utils/window';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
@@ -251,6 +252,7 @@ describe('WorkflowEntryCard', () => {
           pullRequest: {
             number: 2,
             branch: 'cms/photos/hello',
+            files: [],
             author: { name: 'Melvin' },
             updatedDate: new Date('2024-01-15T10:00:00Z'),
           },
@@ -416,5 +418,24 @@ describe('WorkflowEntryCard', () => {
     await expect.element(page.getByRole('button', { name: 'Publish Entry' })).toBeDisabled();
     expect(container.querySelector('.card')).toHaveClass('dragging');
     expect(container.querySelector('.card')).toHaveAttribute('draggable', 'false');
+  });
+
+  test('links to the pull request of an entry reviewed externally', async () => {
+    cmsConfig.current = /** @type {any} */ ({
+      ...cmsConfig.current,
+      publish_mode: { type: 'editorial_workflow', external_review: true },
+    });
+
+    await render(WorkflowEntryCard, {
+      entry: createMockWorkflowEntry({
+        status: 'pending_review',
+        pullRequest: { url: 'https://example.com/pull/2' },
+      }),
+    });
+
+    await expect
+      .element(page.getByRole('button', { name: 'Publish Entry' }))
+      .not.toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: /^Review on/ })).toBeVisible();
   });
 });

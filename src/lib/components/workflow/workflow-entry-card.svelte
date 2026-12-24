@@ -89,8 +89,7 @@
     appLocale.current && collection ? getCollectionLabel(collection, { useSingular: true }) : '',
   );
   // The entry can only be published from the last column, and only by a user who can merge it. A
-  // pull request a contributor has opened from their fork is reviewed and merged on the Git service
-  // instead, so the card links to it from the same place
+  // pull request reviewed and merged on the Git service is linked to from the same place instead
   const publishAction = $derived(
     !deploying && !readonly ? getPublishAction(entry, collection) : undefined,
   );
@@ -222,7 +221,7 @@ a merged or read-only one, or one with no other stage to move to -->
           {/snippet}
         </Button>
       {:else if publishAction === 'review'}
-        <ExternalReviewButton {entry} size="small" iconic disabled={busy} />
+        <ExternalReviewButton {pullRequest} size="small" iconic disabled={busy} />
       {/if}
     </div>
   </footer>

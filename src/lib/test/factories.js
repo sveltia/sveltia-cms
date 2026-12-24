@@ -133,6 +133,7 @@ export const createMockForkPullRequest = ({
     branch: `alice/website:cms/alice/website/${collectionName}/${slug}`,
     url: `https://github.com/owner/repo/pull/${number}`,
     fork: { owner: 'alice', repo: 'website', editable },
+    files: [],
     ...pullRequest,
   });
 

@@ -325,6 +325,13 @@ describe('shared fork request service', () => {
       expect(entry.files).toBe(files);
     });
 
+    test('marks a closed request, which is not linked to', () => {
+      expect(toForkBranchEntry({ ...commit, request: { ...request, open: false } }).closed).toBe(
+        true,
+      );
+      expect(toForkBranchEntry({ ...commit, request }).closed).toBeUndefined();
+    });
+
     test('leaves the files of a closed request to the comparison', () => {
       const entry = toForkBranchEntry({ ...commit, request: { ...request, open: false } });
 
@@ -573,8 +580,19 @@ describe('shared fork request service', () => {
         state: 'closed',
         draft: true,
       });
-      expect(result).toMatchObject({ number: 5, status: 'draft' });
+      expect(result).toMatchObject({ number: 5, status: 'draft', closed: true });
       expect(result.updatedDate).toBeInstanceOf(Date);
+    });
+
+    test('keeps a closed request marked when it can’t be found', async () => {
+      fetchRequest.mockResolvedValue(undefined);
+
+      const pullRequest = { ...createPullRequest(), closed: true };
+
+      expect((await run(pullRequest, 'draft')).closed).toBe(true);
+      expect((await run(createPullRequest(), 'draft')).closed).toBeUndefined();
+      // Handing the entry over reopens the request
+      expect((await run(pullRequest, 'pending_review')).closed).toBeUndefined();
     });
 
     test('carries on with what the entry knows when the request can’t be found', async () => {

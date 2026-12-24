@@ -20,10 +20,16 @@ import {
   isWorkflowConfigured,
   isWorkflowMode,
 } from '$lib/services/workflow/config';
+import { isReviewedExternally } from '$lib/services/workflow/external-review';
 import { isForkEntry } from '$lib/services/workflow/forks';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
 import { isUnpublishedEntry } from '$lib/services/workflow/predicates';
-import { getCollectionPublishModeOptions, isLastStage } from '$lib/services/workflow/stages';
+import {
+  getCollectionPublishModeOptions,
+  getEntryStage,
+  getWorkflowStages,
+  isLastStage,
+} from '$lib/services/workflow/stages';
 
 /**
  * @import {
@@ -521,20 +527,40 @@ const isPublishStage = (entry, collection) =>
  * skip the review. The collection’s `publish` option can hide the control altogether, so an editor
  * can move an entry through the review stages but leave the actual publishing to someone else. An
  * Open Authoring contributor can’t merge a pull request on the configured repository, and neither
- * can a user who can push to the entry’s branch but not merge into the configured branch.
+ * can a user who can push to the entry’s branch but not merge into the configured branch. Neither
+ * is an entry reviewed externally: see {@link isReviewedExternally}.
  * @param {UnpublishedEntry} entry Unpublished entry.
  * @param {InternalCollection | undefined} collection Collection the entry belongs to.
  * @returns {boolean} Result.
  */
 export const isPublishAllowed = (entry, collection) =>
-  canMergePullRequest(entry.workflow.pullRequest) && isPublishStage(entry, collection);
+  canMergePullRequest(entry.workflow.pullRequest) &&
+  !isReviewedExternally(entry) &&
+  isPublishStage(entry, collection);
+
+/**
+ * Check whether an entry reviewed externally is far enough along to be merged on the Git service:
+ * it has left the drafting stage, or is awaiting deletion. An entry whose collection has the
+ * drafting stage only, but is reviewed externally because of an entry riding along with it, has no
+ * later stage to move to.
+ * @param {UnpublishedEntry} entry Unpublished entry.
+ * @param {InternalCollection | undefined} collection Collection the entry belongs to.
+ * @returns {boolean} Result.
+ */
+const isExternalReviewStage = (entry, collection) =>
+  getEntryStage(entry, collection) !== 'draft' || getWorkflowStages(collection).length === 1;
 
 /**
  * Get the control the signed-in user gets in the place of the Publish button for the given
  * unpublished entry: the Publish button itself when they can publish the entry (see
- * {@link isPublishAllowed}), or a link to review its pull request on the Git service when it’s one
- * a contributor opened from their fork, at a stage it could otherwise be published from. Such a
- * pull request is never merged from the CMS: see {@link canMergePullRequest}.
+ * {@link isPublishAllowed}), or otherwise a link to its pull request on the Git service in the
+ * cases below.
+ *
+ * An Open Authoring contributor gets it for their own pull request. So does anyone for an entry
+ * reviewed externally (see {@link isReviewedExternally}) that has left the drafting stage or is
+ * awaiting deletion, even with the `publish: false` collection option, as the link publishes
+ * nothing. And so does anyone for a pull request a contributor opened from their fork, at a stage
+ * it could otherwise be published from: see {@link canMergePullRequest}.
  * @param {UnpublishedEntry} entry Unpublished entry.
  * @param {InternalCollection | undefined} collection Collection the entry belongs to.
  * @returns {'publish' | 'review' | undefined} Control, or `undefined` if there’s none.
@@ -544,11 +570,21 @@ export const getPublishAction = (entry, collection) => {
     return 'publish';
   }
 
-  if (isForkEntry(entry) && !!entry.workflow.pullRequest.url && isPublishStage(entry, collection)) {
+  const { url, closed } = entry.workflow.pullRequest;
+
+  if (!url || closed) {
+    return undefined;
+  }
+
+  if (openAuthoring.current) {
     return 'review';
   }
 
-  return undefined;
+  if (isReviewedExternally(entry)) {
+    return isExternalReviewStage(entry, collection) ? 'review' : undefined;
+  }
+
+  return isForkEntry(entry) && isPublishStage(entry, collection) ? 'review' : undefined;
 };
 
 /**
@@ -568,7 +604,9 @@ export const isDirectPublishAllowed = (collection, entry) =>
   !!collection &&
   isPublishVisible(collection) &&
   getCollectionPublishModeOptions(collection).directPublish &&
-  (entry ? canMergePullRequest(entry.workflow.pullRequest) : !lockedBranch.current);
+  (entry
+    ? canMergePullRequest(entry.workflow.pullRequest) && !isReviewedExternally(entry)
+    : !lockedBranch.current);
 
 /**
  * Replace each published entry that has an open pull request with its unpublished version, so a

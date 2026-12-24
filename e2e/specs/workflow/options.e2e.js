@@ -1,6 +1,13 @@
 import { openEntryPullRequest, post, WORKFLOW_CONFIG } from '../../fixtures/configs/workflow.js';
 import { expect, GITHUB_CONFIG, test } from '../../fixtures/test.js';
-import { getEditor, getEntryRows, openEntry } from '../../fixtures/ui.js';
+import {
+  getCard,
+  getEditor,
+  getEntryRows,
+  getOpenedURL,
+  openBoard,
+  openEntry,
+} from '../../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -19,8 +26,9 @@ test.beforeEach(async ({ github }) => {
  * @param {string} args.body Body.
  * @param {boolean} [args.workflow] Whether the collection uses Editorial Workflow, which asks
  * whether to send the entry for review once it’s saved.
+ * @param {'Later' | 'Send for Review'} [args.answer] Answer to that question.
  */
-const createEntry = async (page, { title, body, workflow = true }) => {
+const createEntry = async (page, { title, body, workflow = true, answer = 'Later' }) => {
   await page.getByRole('button', { name: 'Create New Entry' }).first().click();
 
   const editor = getEditor(page);
@@ -32,7 +40,7 @@ const createEntry = async (page, { title, body, workflow = true }) => {
   if (workflow) {
     await page
       .getByRole('alertdialog', { name: 'Send for Review' })
-      .getByRole('button', { name: 'Later' })
+      .getByRole('button', { name: answer })
       .click();
   }
 };
@@ -259,6 +267,168 @@ test.describe('with `allow_incomplete_drafts: false`', () => {
     expect(github.received).toHaveLength(1);
     expect(github.readFile('content/posts/second-post.md', 'cms/posts/second-post')).toBe(
       post('Second Post', 'Coming soon.'),
+    );
+  });
+});
+
+/**
+ * Accessible names of the controls that open a pull request on GitHub. The service name is wrapped
+ * in bidi isolates.
+ */
+const VIEW_LINK = /^View on .*GitHub/;
+const REVIEW_LINK = /^Review on .*GitHub/;
+const ANY_LINK = /^(View|Review) on .*GitHub/;
+
+test.describe('with `external_review`', () => {
+  test.use({
+    config: {
+      ...WORKFLOW_CONFIG,
+      publish_mode: { type: 'editorial_workflow', external_review: true },
+    },
+  });
+
+  // The pull request opens on GitHub in a new tab, which isn’t loaded for real
+  test.beforeEach(async ({ page }) => {
+    await page.context().route('https://github.com/**', (route) => route.fulfill({ body: '' }));
+  });
+
+  test('has an entry merged on GitHub rather than publishing it', async ({ cms, github, page }) => {
+    await cms.open();
+    await createEntry(page, {
+      title: 'Second Post',
+      body: 'Coming soon.',
+      answer: 'Send for Review',
+    });
+
+    await expect
+      .poll(() => github.pullRequests)
+      .toMatchObject([{ draft: false, labels: ['sveltia-cms/pending_review'] }]);
+
+    const [pullRequest] = github.pullRequests;
+    const url = `https://github.com/${github.owner}/${github.repo}/pull/${pullRequest.number}`;
+    let board = await openBoard(page);
+    let card = getCard(board.getByRole('list', { name: 'In Review' }), 'Second Post');
+
+    // The pull request is the user’s own, so there’s nothing for them to review
+    await expect(card.getByRole('button', { name: VIEW_LINK })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Publish Entry' })).toHaveCount(0);
+
+    await card.getByRole('button', { name: 'Second Post' }).click();
+
+    const editor = getEditor(page);
+    const editorLink = editor.getByRole('button', { name: VIEW_LINK });
+
+    await expect(editorLink).toBeVisible();
+    await expect(editor.getByRole('button', { name: 'Publish Entry' })).toHaveCount(0);
+
+    await cms.changeStatus(/Status: .*In Review/, 'Ready');
+    await expect.poll(() => pullRequest.labels).toEqual(['sveltia-cms/pending_publish']);
+    await expect(editor.getByRole('button', { name: /Status: .*Ready/ })).toBeVisible();
+    await expect(editorLink).toBeVisible();
+    await expect(editor.getByRole('button', { name: 'Publish Entry' })).toHaveCount(0);
+    expect(await getOpenedURL(page, editorLink)).toBe(url);
+
+    await page.getByRole('button', { name: 'Cancel Editing' }).click();
+    board = await openBoard(page);
+    card = getCard(board.getByRole('list', { name: 'Ready' }), 'Second Post');
+
+    const cardLink = card.getByRole('button', { name: VIEW_LINK });
+
+    await expect(cardLink).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Publish Entry' })).toHaveCount(0);
+    expect(await getOpenedURL(page, cardLink)).toBe(url);
+    expect(pullRequest.state).toBe('open');
+
+    github.mergePullRequest(pullRequest);
+    await page.getByRole('button', { name: 'Refresh' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'The board is up to date.' }),
+    ).toBeVisible();
+    await expect(board.getByRole('listitem')).toHaveCount(0);
+
+    await page.getByRole('radio', { name: 'Contents' }).click();
+    await expect(getEntryRows(page)).toHaveText([/First Post/, /Second Post/]);
+    await expect(getEntryRows(page).locator('.status-badge')).toHaveCount(0);
+  });
+
+  test('links to the pull request of a draft from the editor options menu only', async ({
+    cms,
+    github,
+    page,
+  }) => {
+    const pullRequest = openEntryPullRequest(github, {
+      slug: 'second-post',
+      files: { 'content/posts/second-post.md': post('Second Post', 'Coming soon.') },
+    });
+
+    await cms.open();
+
+    const board = await openBoard(page);
+    const card = getCard(board.getByRole('list', { name: 'Drafts' }), 'Second Post');
+
+    await expect(card).toBeVisible();
+    await expect(card.getByRole('button', { name: ANY_LINK })).toHaveCount(0);
+
+    await card.getByRole('button', { name: 'Second Post' }).click();
+
+    const editor = getEditor(page);
+
+    await expect(editor.getByRole('button', { name: /Status: .*Draft/ })).toBeVisible();
+    await expect(editor.getByRole('button', { name: ANY_LINK })).toHaveCount(0);
+
+    const menuItem = page.getByRole('menuitem', { name: VIEW_LINK });
+
+    await cms.openPopup(page.getByRole('button', { name: 'Show Editor Options' }), menuItem);
+    expect(await getOpenedURL(page, menuItem)).toBe(
+      `https://github.com/${github.owner}/${github.repo}/pull/${pullRequest.number}`,
+    );
+  });
+
+  test('has a pending deletion merged on GitHub, but still cancels it here', async ({
+    cms,
+    github,
+    page,
+  }) => {
+    const pullRequest = openEntryPullRequest(github, {
+      slug: 'first-post',
+      files: { 'content/posts/first-post.md': null },
+      status: 'pending_deletion',
+    });
+
+    pullRequest.author = github.colleague;
+
+    await cms.open();
+
+    const board = await openBoard(page);
+    const card = getCard(board, 'First Post');
+
+    await expect(card.getByRole('button', { name: REVIEW_LINK })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Delete Entry' })).toHaveCount(0);
+    await expect(card.getByRole('button', { name: 'Cancel Deletion' })).toBeVisible();
+
+    await card.getByRole('button', { name: 'First Post' }).click();
+
+    const editor = getEditor(page);
+    const editorLink = editor.getByRole('button', { name: REVIEW_LINK });
+
+    await expect(editorLink).toBeVisible();
+    await expect(editor.getByRole('button', { name: 'Delete Entry' })).toHaveCount(0);
+    expect(await getOpenedURL(page, editorLink)).toBe(
+      `https://github.com/${github.owner}/${github.repo}/pull/${pullRequest.number}`,
+    );
+
+    await cms.chooseMenuItem(
+      page.getByRole('button', { name: 'Show Editor Options' }),
+      page.getByRole('menuitem', { name: 'Cancel Deletion' }),
+    );
+    await page
+      .getByRole('alertdialog', { name: 'Cancel Deletion' })
+      .getByRole('button', { name: 'Cancel Deletion' })
+      .click();
+
+    await expect.poll(() => pullRequest.state).toBe('closed');
+    expect(github.readFile('content/posts/first-post.md')).toBe(
+      post('First Post', 'Hello, world!'),
     );
   });
 });

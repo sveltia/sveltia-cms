@@ -3362,7 +3362,14 @@
  * with its required fields left empty. The fields have to be filled in before the entry moves on
  * or is published. Default: `true`. It only applies to the `editorial_workflow` and `preview`
  * publish modes.
+ * @property {boolean} [external_review] Whether pull requests are reviewed and merged on the Git
+ * service rather than in the CMS. The Publish control is replaced with a link to the pull request
+ * once the entry has left the drafting stage, and nothing covered can be merged from the CMS. The
+ * `direct_publish` option is then ignored. Default: `false`. It only applies to the
+ * `editorial_workflow` publish mode with a stage after `draft`, as a draft pull request can’t be
+ * merged.
  * @see https://sveltiacms.app/docs/workflows
+ * @see https://github.com/decaporg/decap-cms/issues/1929
  */
 
 /**

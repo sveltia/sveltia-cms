@@ -8,6 +8,7 @@
   import { _, locale as appLocale } from '@sveltia/i18n';
   import { Button, Icon } from '@sveltia/ui';
 
+  import ExternalReviewButton from '$lib/components/workflow/external-review-button.svelte';
   import { formatMonthDay } from '$lib/services/utils/date';
   import { getBaseName } from '$lib/services/utils/file';
   import { getRequestChanges } from '$lib/services/workflow/asset-branch';
@@ -15,6 +16,7 @@
   import {
     canManageAssetRequest,
     canPublishAssetRequest,
+    canReviewAssetRequestExternally,
     getNextAssetRequestStage,
   } from '$lib/services/workflow/asset-stages';
   import { WORKFLOW_STATUS_LABELS } from '$lib/services/workflow/constants';
@@ -58,6 +60,8 @@
   const allowed = $derived(canManageAssetRequest(request));
   const nextStage = $derived(getNextAssetRequestStage(request));
   const publishable = $derived(canPublishAssetRequest(request));
+  // Opening the pull request changes nothing, so it’s offered even to a user who can’t manage it
+  const reviewable = $derived(canReviewAssetRequestExternally(request));
 </script>
 
 <div
@@ -93,55 +97,60 @@
         {formatMonthDay(request.updatedDate, appLocale.current)}
       </span>
     </div>
-    {#if allowed}
+    {#if allowed || reviewable}
       <div role="none" class="actions">
-        {#if nextStage}
+        {#if allowed}
+          {#if nextStage}
+            <Button
+              variant="ghost"
+              size="small"
+              iconic
+              disabled={busy}
+              aria-label={_('asset_request_move_next', {
+                values: { stage: _(WORKFLOW_STATUS_LABELS[nextStage]) },
+              })}
+              onclick={() => {
+                onMove?.();
+              }}
+            >
+              {#snippet startIcon()}
+                <Icon name="arrow_forward" />
+              {/snippet}
+            </Button>
+          {/if}
           <Button
             variant="ghost"
             size="small"
             iconic
             disabled={busy}
-            aria-label={_('asset_request_move_next', {
-              values: { stage: _(WORKFLOW_STATUS_LABELS[nextStage]) },
-            })}
+            aria-label={_('discard')}
             onclick={() => {
-              onMove?.();
+              onDiscard?.();
             }}
           >
             {#snippet startIcon()}
-              <Icon name="arrow_forward" />
+              <Icon name="delete" />
             {/snippet}
           </Button>
+          {#if publishable}
+            <Button
+              variant="primary"
+              size="small"
+              iconic
+              disabled={busy}
+              aria-label={_('publish')}
+              onclick={() => {
+                onPublish?.();
+              }}
+            >
+              {#snippet startIcon()}
+                <Icon name="publish" />
+              {/snippet}
+            </Button>
+          {/if}
         {/if}
-        <Button
-          variant="ghost"
-          size="small"
-          iconic
-          disabled={busy}
-          aria-label={_('discard')}
-          onclick={() => {
-            onDiscard?.();
-          }}
-        >
-          {#snippet startIcon()}
-            <Icon name="delete" />
-          {/snippet}
-        </Button>
-        {#if publishable}
-          <Button
-            variant="primary"
-            size="small"
-            iconic
-            disabled={busy}
-            aria-label={_('publish')}
-            onclick={() => {
-              onPublish?.();
-            }}
-          >
-            {#snippet startIcon()}
-              <Icon name="publish" />
-            {/snippet}
-          </Button>
+        {#if reviewable}
+          <ExternalReviewButton pullRequest={request} size="small" iconic disabled={busy} />
         {/if}
       </div>
     {/if}

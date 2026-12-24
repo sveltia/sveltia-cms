@@ -25,6 +25,8 @@ import { WORKFLOW_STAGES } from '$lib/services/workflow/constants';
  * configured branch rather than to a pull request that has to be reviewed.
  * @property {boolean} allowIncompleteDrafts Whether an entry in the drafting stage can be saved
  * with its required fields left empty.
+ * @property {boolean} externalReview Whether pull requests are reviewed and merged on the Git
+ * service, so they can’t be published from the CMS.
  */
 
 /**
@@ -72,6 +74,7 @@ const getConfiguredStages = (stages) =>
  * @returns {ResolvedPublishMode} Options.
  * @see https://github.com/decaporg/decap-cms/issues/1571
  * @see https://github.com/decaporg/decap-cms/issues/942
+ * @see https://github.com/decaporg/decap-cms/issues/1929
  */
 export const getPublishModeOptions = ({ cmsConfig, collection }) => {
   const {
@@ -80,6 +83,7 @@ export const getPublishModeOptions = ({ cmsConfig, collection }) => {
     direct_publish: directPublish = false,
     direct_asset_changes: directAssetChanges = false,
     allow_incomplete_drafts: allowIncompleteDrafts = true,
+    external_review: externalReview = false,
   } = {
     ...normalizePublishMode(cmsConfig?.publish_mode),
     ...normalizePublishMode(collection?.publish_mode),
@@ -88,15 +92,22 @@ export const getPublishModeOptions = ({ cmsConfig, collection }) => {
   // An unknown mode is reported by the configuration parser; until then, it’s the same as `simple`
   /** @type {PublishMode} */
   const mode = type && WORKFLOW_MODES.includes(type) ? type : 'simple';
+  // A simple collection may still have pull requests, e.g. one opened by an Open Authoring
+  // contributor or before the option was changed, so they keep all the stages
+  /** @type {WorkflowStatus[]} */
+  const resolvedStages = mode === 'preview' ? ['draft'] : getConfiguredStages(stages);
+
+  // A draft pull request can’t be merged on the Git service, so there has to be a later stage
+  const isExternalReview =
+    externalReview === true && mode === 'editorial_workflow' && resolvedStages.length > 1;
 
   return {
     type: mode,
-    // A simple collection may still have pull requests, e.g. one opened by an Open Authoring
-    // contributor or before the option was changed, so they keep all the stages
-    stages: mode === 'preview' ? ['draft'] : getConfiguredStages(stages),
-    directPublish: mode !== 'simple' && directPublish === true,
+    stages: resolvedStages,
+    directPublish: mode !== 'simple' && directPublish === true && !isExternalReview,
     directAssetChanges: directAssetChanges === true,
     allowIncompleteDrafts: allowIncompleteDrafts !== false,
+    externalReview: isExternalReview,
   };
 };
 

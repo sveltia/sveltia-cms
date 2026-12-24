@@ -10,6 +10,7 @@ import { mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { isReadonly } from '$lib/services/config/readonly';
 import { getCollection } from '$lib/services/contents/collection';
 import { getAssetPathOfFile } from '$lib/services/workflow/asset-branch';
+import { isExternalReviewCollection } from '$lib/services/workflow/external-review';
 import {
   getCollectionPublishModeOptions,
   getWorkflowStages,
@@ -84,18 +85,41 @@ export const getNextAssetRequestStage = (request, assets) => {
 };
 
 /**
+ * Check whether the given asset pull request is reviewed externally, which it is when any of the
+ * collections it changes is.
+ * @param {WorkflowPullRequest} request Pull request.
+ * @param {Asset[]} [assets] Assets from the asset list. Default: all assets.
+ * @returns {boolean} Result.
+ */
+export const isAssetRequestReviewedExternally = (request, assets) =>
+  getAssetRequestCollections(request, assets).some(isExternalReviewCollection);
+
+/**
+ * Check whether to link to the given asset pull request on the Git service in place of the Publish
+ * control: it’s reviewed externally, and has left the drafting stage.
+ * @param {WorkflowPullRequest} request Pull request.
+ * @param {Asset[]} [assets] Assets from the asset list. Default: all assets.
+ * @returns {boolean} Result.
+ */
+export const canReviewAssetRequestExternally = (request, assets) =>
+  !!request.url &&
+  isAssetRequestReviewedExternally(request, assets) &&
+  getAssetRequestStage(request, assets) !== 'draft';
+
+/**
  * Check whether the given asset pull request can be published: it’s in the last stage, which is the
  * drafting stage with Preview Workflow, or the `direct_publish` option lets every collection it
- * changes skip the review.
+ * changes skip the review. One reviewed externally can’t be.
  * @param {WorkflowPullRequest} request Pull request.
  * @param {Asset[]} [assets] Assets from the asset list. Default: all assets.
  * @returns {boolean} Result.
  */
 export const canPublishAssetRequest = (request, assets) =>
-  !getNextAssetRequestStage(request, assets) ||
-  getAssetRequestCollections(request, assets).every(
-    (collection) => getCollectionPublishModeOptions(collection).directPublish,
-  );
+  !isAssetRequestReviewedExternally(request, assets) &&
+  (!getNextAssetRequestStage(request, assets) ||
+    getAssetRequestCollections(request, assets).every(
+      (collection) => getCollectionPublishModeOptions(collection).directPublish,
+    ));
 
 /**
  * Check whether the signed-in user can move, publish or discard the given asset pull request, which

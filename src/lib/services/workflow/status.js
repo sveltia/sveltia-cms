@@ -1,7 +1,7 @@
 import { getAdditions } from '$lib/services/app/additions';
-import { user } from '$lib/services/user/account.svelte';
 import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
 import { isEntryAlreadyPublished, openAuthoring } from '$lib/services/workflow/open-authoring';
+import { isPullRequestAuthor } from '$lib/services/workflow/pull-request-author';
 import { isTakenBack } from '$lib/services/workflow/schedule';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import {
@@ -41,13 +41,13 @@ import { verifyReviewedEntry } from '$lib/services/workflow/verify-entry';
  * @throws {Error} A `PUBLISH_REFUSED` error when the verification refuses the pull request.
  */
 export const reviewPullRequest = async (pullRequest, approved, verify) => {
-  const { number, author } = pullRequest;
+  const { number } = pullRequest;
 
   if (
     openAuthoring.current ||
     pullRequest.fork ||
     number === undefined ||
-    (!!author?.login && author.login === user.account?.login)
+    isPullRequestAuthor(pullRequest)
   ) {
     return;
   }

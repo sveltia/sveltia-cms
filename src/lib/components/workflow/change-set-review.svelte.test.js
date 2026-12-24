@@ -11,8 +11,10 @@ import { changeSetRequests, reviewedHead } from '$lib/services/workflow/change-s
 import {
   canDiscardChangeSet,
   canPublishChangeSet,
+  canReviewChangeSetExternally,
   discardChangeSet,
   getChangeSetStages,
+  isChangeSetReviewedExternally,
   moveChangeSet,
   publishChangeSet,
   recoverChangeSetRequest,
@@ -47,6 +49,8 @@ vi.mock('$lib/services/workflow/change-sets', async (importOriginal) => ({
   getChangeSetContents: (await importOriginal()).getChangeSetContents,
   canDiscardChangeSet: vi.fn(() => true),
   canPublishChangeSet: vi.fn(() => true),
+  canReviewChangeSetExternally: vi.fn(() => false),
+  isChangeSetReviewedExternally: vi.fn(() => false),
   discardChangeSet: vi.fn(),
   getChangeSetStage: vi.fn(() => 'draft'),
   getChangeSetStages: vi.fn(() => ['draft', 'pending_review', 'pending_publish']),
@@ -314,5 +318,20 @@ describe('ChangeSetReview', () => {
     await expect.element(page.getByRole('button', { name: 'Discard' })).toBeEnabled();
     await expect.element(page.getByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
     forkedRepository.current = undefined;
+  });
+
+  test.each([
+    [true, 'the link'],
+    [false, 'nothing yet'],
+  ])('replaces Publish when reviewed externally: %s, %s', async (reviewable) => {
+    vi.mocked(isChangeSetReviewedExternally).mockReturnValue(true);
+    vi.mocked(canReviewChangeSetExternally).mockReturnValue(reviewable);
+    await renderReview([{ path: 'content/posts/hello.md' }]);
+
+    await expect.element(page.getByRole('button', { name: 'Discard' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+    expect(page.getByRole('button', { name: /^Review on/ }).query() !== null).toBe(reviewable);
+    vi.mocked(isChangeSetReviewedExternally).mockReturnValue(false);
+    vi.mocked(canReviewChangeSetExternally).mockReturnValue(false);
   });
 });

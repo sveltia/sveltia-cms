@@ -661,4 +661,24 @@ describe('PublishEntryButton', () => {
       expect(page.getByRole('menuitem', { name: 'Schedule' }).elements()).toHaveLength(0);
     });
   });
+
+  test('links to the pull request of an entry reviewed externally, once it has left drafting', async () => {
+    cmsConfig.current = /** @type {any} */ ({
+      ...cmsConfig.current,
+      publish_mode: { type: 'editorial_workflow', external_review: true },
+    });
+
+    const entry = createEntry('pending_review', 'hello', { url: 'https://example.com/pull/2' });
+
+    await renderWithDraft(PublishEntryButton, {
+      draft: createEntryDraft(entry),
+      props: { entry },
+    });
+
+    await expect
+      .element(page.getByRole('button', { name: 'Publish Entry' }))
+      .not.toBeInTheDocument();
+    await page.getByRole('button', { name: /^Review on/ }).click();
+    expect(openNewTab).toHaveBeenCalledWith('https://example.com/pull/2');
+  });
 });

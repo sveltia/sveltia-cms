@@ -3371,6 +3371,10 @@ config:
     invalid_theme_option: '`{$option}` オプションに設定されている `{$value}` は使用できないため、デフォルト値が使用されます。'
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: '`publish_mode` の `stages` オプションは `editorial_workflow` 公開モードでのみ有効なため、`{$type}` では無視されます。'
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: '`publish_mode` の `external_review` オプションは、`draft` より後のレビューステージがある `editorial_workflow` 公開モードでのみ有効なため、無視されます。'
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: '`external_review` が有効なため、`publish_mode` の `direct_publish` オプションは無視されます。'
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: '`ai_providers` オプションの「{$provider}」プロバイダーの `apiKey` オプションにキーが含まれており、設定ファイルを読める誰もが見ることができます。このキーは使用されません。代わりに `$\{input:apiKey\}` のような入力変数を記述し、キーは AI 設定で入力してください。'
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`

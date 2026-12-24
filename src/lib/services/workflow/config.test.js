@@ -72,7 +72,48 @@ describe('workflow/config', () => {
         directPublish: false,
         directAssetChanges: false,
         allowIncompleteDrafts: true,
+        externalReview: false,
       });
+    });
+
+    test('resolves `external_review` only with a stage a pull request can be merged from', () => {
+      /**
+       * Resolve the options of a configuration.
+       * @param {any} options `publish_mode` option value.
+       * @param {any} [collection] Collection.
+       * @returns {any} Options.
+       */
+      const resolve = (options, collection) =>
+        getPublishModeOptions({
+          cmsConfig: /** @type {any} */ ({ publish_mode: options }),
+          collection,
+        });
+
+      const site = { type: 'editorial_workflow', external_review: true, direct_publish: true };
+
+      expect(resolve(site)).toMatchObject({ externalReview: true, directPublish: false });
+      expect(resolve({ ...site, external_review: 'yes' })).toMatchObject({
+        externalReview: false,
+        directPublish: true,
+      });
+      expect(resolve({ ...site, stages: ['draft'] })).toMatchObject({
+        externalReview: false,
+        directPublish: true,
+      });
+      expect(resolve({ ...site, type: 'preview' })).toMatchObject({
+        externalReview: false,
+        directPublish: true,
+      });
+      expect(resolve({ ...site, type: 'simple' }).externalReview).toBe(false);
+      // A collection overrides or inherits the option like the others
+      expect(resolve(site, { publish_mode: { external_review: false } })).toMatchObject({
+        externalReview: false,
+        directPublish: true,
+      });
+      expect(resolve(site, { publish_mode: 'editorial_workflow' }).externalReview).toBe(true);
+      expect(
+        resolve('editorial_workflow', { publish_mode: { external_review: true } }).externalReview,
+      ).toBe(true);
     });
 
     test('reads the object form', () => {
@@ -94,6 +135,7 @@ describe('workflow/config', () => {
         directPublish: true,
         directAssetChanges: true,
         allowIncompleteDrafts: false,
+        externalReview: false,
       });
     });
 

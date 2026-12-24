@@ -9,6 +9,7 @@
   import { Alert, Button, Toast } from '@sveltia/ui';
 
   import AssetRequestDialogs from '$lib/components/assets/shared/asset-request-dialogs.svelte';
+  import ExternalReviewButton from '$lib/components/workflow/external-review-button.svelte';
   import StatusBadge from '$lib/components/workflow/status-badge.svelte';
   import { refreshFocusedAssets } from '$lib/services/assets/data';
   import {
@@ -20,7 +21,9 @@
   import {
     canManageAssetRequest,
     canPublishAssetRequest,
+    canReviewAssetRequestExternally,
     getNextAssetRequestStage,
+    isAssetRequestReviewedExternally,
   } from '$lib/services/workflow/asset-stages';
   import { WORKFLOW_STATUS_LABELS } from '$lib/services/workflow/constants';
   import { getAssetRequestErrorMessage } from '$lib/services/workflow/errors';
@@ -52,6 +55,9 @@
   const nextStage = $derived(request ? getNextAssetRequestStage(request) : undefined);
   /* v8 ignore stop */
   const publishable = $derived(!!request && canPublishAssetRequest(request));
+  // One reviewed externally is published on the Git service, which it’s linked to instead
+  const external = $derived(!!request && isAssetRequestReviewedExternally(request));
+  const reviewable = $derived(!!request && canReviewAssetRequestExternally(request));
   let showDiscardDialog = $state(false);
   let showPublishDialog = $state(false);
   let busy = $state(false);
@@ -111,31 +117,38 @@
         <pre>{text ?? _('asset_request_metadata_unavailable')}</pre>
       </details>
     {/each}
-    {#if allowed && !publishable && nextStage}
+    {#if allowed && !publishable && !reviewable && nextStage}
       <p>
         {_('asset_awaiting_stage_note', {
           values: { stage: _(WORKFLOW_STATUS_LABELS[nextStage]) },
         })}
       </p>
     {/if}
-    {#if allowed}
+    {#if allowed || reviewable}
       <div class="buttons">
-        <Button
-          variant="primary"
-          label={_('publish')}
-          disabled={busy || !publishable}
-          onclick={() => {
-            showPublishDialog = true;
-          }}
-        />
-        <Button
-          variant="secondary"
-          label={_('discard')}
-          disabled={busy}
-          onclick={() => {
-            showDiscardDialog = true;
-          }}
-        />
+        {#if reviewable}
+          <ExternalReviewButton pullRequest={request} disabled={busy} />
+        {/if}
+        {#if allowed}
+          {#if !external}
+            <Button
+              variant="primary"
+              label={_('publish')}
+              disabled={busy || !publishable}
+              onclick={() => {
+                showPublishDialog = true;
+              }}
+            />
+          {/if}
+          <Button
+            variant="secondary"
+            label={_('discard')}
+            disabled={busy}
+            onclick={() => {
+              showDiscardDialog = true;
+            }}
+          />
+        {/if}
       </div>
     {/if}
   </section>

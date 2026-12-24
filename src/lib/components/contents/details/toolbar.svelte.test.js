@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { getConversationCount } from '$lib/services/additions/conversation.svelte';
@@ -28,6 +28,7 @@ import { user } from '$lib/services/user/account.svelte';
 import { env } from '$lib/services/user/env.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { formatDate } from '$lib/services/utils/date';
+import { openNewTab } from '$lib/services/utils/window';
 import { allUnpublishedEntries, publishingBranches } from '$lib/services/workflow';
 import {
   deleteWorkflowEntries,
@@ -51,6 +52,10 @@ import { getShownToastText, waitForToastsToHide } from '$lib/test/toast';
 import Toolbar from './toolbar.svelte';
 
 vi.mock('$lib/services/contents/draft/save', () => ({ saveEntry: vi.fn() }));
+vi.mock('$lib/services/utils/window', async (importOriginal) => ({
+  ...(await importOriginal()),
+  openNewTab: vi.fn(),
+}));
 // Comments are kept by Sveltia CMS Additions, which only one test turns on
 vi.mock('$lib/services/additions/conversation.svelte', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -1399,6 +1404,39 @@ describe('Toolbar', () => {
       vi.mocked(updateWorkflowStatus).mockResolvedValue(unpublishedEntry);
     });
 
+    test.each([
+      ['external review', true, false],
+      ['developer mode', false, true],
+    ])('opens the pull request from the menu with %s', async (_label, external, devMode) => {
+      const url = 'https://example.com/pull/1';
+
+      await initTestConfig({
+        backend: { name: 'github', repo: 'me/site' },
+        publish_mode: { type: 'editorial_workflow', external_review: external },
+        collections: [postsCollection],
+      });
+      allUnpublishedEntries.current = [
+        /** @type {any} */ ({
+          ...unpublishedEntry,
+          workflow: {
+            ...unpublishedEntry.workflow,
+            status: 'pending_review',
+            pullRequest: { ...unpublishedEntry.workflow.pullRequest, url },
+          },
+        }),
+      ];
+      prefs.devModeEnabled = devMode;
+      onTestFinished(() => {
+        prefs.devModeEnabled = false;
+      });
+      await renderExisting();
+
+      // The ordinary Save button stays next to the link
+      await expect.element(page.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+      await (await openMenu()).getByRole('menuitem', { name: /^View on/ }).click();
+      expect(openNewTab).toHaveBeenCalledWith(url);
+    });
+
     test('offers to send a saved draft for review', async () => {
       const { draft } = await renderToolbar();
 
@@ -1992,7 +2030,7 @@ describe('Toolbar', () => {
           status: 'draft',
           collectionName: 'tags',
           previousPaths: ['content/tags/travel.md'],
-          pullRequest: { number: 2, branch: 'cms/tags/travel' },
+          pullRequest: { number: 2, branch: 'cms/tags/travel', files: [] },
         },
       };
 
