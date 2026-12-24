@@ -85,20 +85,17 @@ test('loads its own chunk, before offering the sign-in', async ({ cms, page }) =
   page.on('request', (request) => {
     const { pathname } = new URL(request.url());
 
-    if (pathname.includes('/chunks/')) {
+    // Leave out the parts several chunks share, which the build puts in the `assets` folder
+    if (/\/chunks\/[^/]+$/.test(pathname)) {
       chunks.push(pathname.split('/').pop() ?? '');
     }
   });
 
   await cms.open();
   await expect(page.getByRole('textbox', { name: 'Username' })).toBeVisible();
-  // Leaving out the modules the build splits off for several chunks to share, whose names start
-  // with an underscore. The page runs on localhost, so it also offers the local backend, and loads
-  // the chunk holding it ahead of a click
-  expect(chunks.filter((name) => !name.startsWith('_')).toSorted()).toEqual([
-    'additions.js',
-    'fs.js',
-  ]);
+  // The page runs on localhost, so it also offers the local backend, and loads the chunk holding it
+  // ahead of a click
+  expect(chunks.toSorted()).toEqual(['additions.js', 'fs.js']);
 });
 
 test.describe('without Sveltia CMS Additions', () => {
