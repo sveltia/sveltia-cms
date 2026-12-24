@@ -25,7 +25,7 @@ import { getEditorComponentNames } from '$lib/services/contents/fields/rich-text
  * the file. A relative path is resolved against the field’s own `media_folder`, if any, and the
  * media URL in a body against those of the editor components the field can contain, too.
  * @param {object} args Arguments.
- * @param {Entry} args.entry Entry holding the field.
+ * @param {Entry} [args.entry] Entry holding the field. Omitted for an entry without a file.
  * @param {string} args.collectionName Collection name.
  * @param {string} [args.fileName] Collection file name.
  * @param {InternalLocaleCode} [args.locale] Locale the value is found in, which an entry-relative

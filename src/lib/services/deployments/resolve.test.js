@@ -296,8 +296,9 @@ describe('Deployment resolution', () => {
         await resolveDeployments({ pendingOnly: true });
       }
 
-      const asked = backendService.fetchDeployments.mock.calls.flatMap(([targets]) =>
-        targets.map((/** @type {any} */ { sha }) => sha),
+      /** @type {string[]} */
+      const asked = backendService.fetchDeployments.mock.calls.flatMap(
+        (/** @type {any[]} */ [targets]) => targets.map((/** @type {any} */ { sha }) => sha),
       );
 
       expect(asked.filter((sha) => sha === 'prod')).toHaveLength(rounds);

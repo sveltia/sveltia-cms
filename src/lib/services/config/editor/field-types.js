@@ -8,6 +8,10 @@ import { fitIncludedItem } from '$lib/services/config/fieldsets';
 import { BUILTIN_FIELD_TYPES, FIELD_HOLDER_TYPES } from '$lib/services/contents/fields';
 
 /**
+ * @import { BuiltInFieldType } from '$lib/types/public';
+ */
+
+/**
  * Node of the field tree: a field, or a variable type of a List or Object field, or a fieldset
  * include standing for any number of them, or a field group holding top-level fields.
  * @typedef {object} FieldNode
@@ -133,7 +137,9 @@ export const getFieldTypeIcon = (type) =>
  * @returns {string | undefined} URL, or `undefined` for a custom type.
  */
 export const getFieldTypeDocsURL = (type) =>
-  BUILTIN_FIELD_TYPES.includes(type) ? `${DOCS_BASE_URL}/fields/${type}` : undefined;
+  BUILTIN_FIELD_TYPES.includes(/** @type {BuiltInFieldType} */ (type))
+    ? `${DOCS_BASE_URL}/fields/${type}`
+    : undefined;
 
 /**
  * Get the name of the JSON schema definition describing a field, variable type or field group,

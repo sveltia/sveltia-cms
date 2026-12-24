@@ -10,8 +10,8 @@
   import { isGeneratedSeoProperty } from '$lib/services/contents/fields/seo/properties';
 
   /**
-   * @import { InternalLocaleCode } from '$lib/types/private';
-   * @import { Field, FieldKeyPath, TypedFieldKeyPath } from '$lib/types/public';
+   * @import { InternalLocaleCode, TypedFieldKeyPath } from '$lib/types/private';
+   * @import { Field, FieldKeyPath } from '$lib/types/public';
    */
 
   /**

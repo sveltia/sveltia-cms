@@ -33,7 +33,7 @@ beforeEach(() => {
   delete prefs.aiProviders;
   prefs.apiKeys = {};
 
-  ['Translation', 'Vision', 'Seo', 'Assistant', 'Image'].forEach((task) => {
+  /** @type {const} */ (['Translation', 'Vision', 'Seo', 'Assistant', 'Image']).forEach((task) => {
     delete prefs[`default${task}Service`];
   });
 });

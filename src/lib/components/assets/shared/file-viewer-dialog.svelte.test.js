@@ -5,6 +5,10 @@ import { render } from 'vitest-browser-svelte';
 import FileViewerDialog from './file-viewer-dialog.svelte';
 
 /**
+ * @import { ViewableFile } from '$lib/services/contents/fields/file/viewer';
+ */
+
+/**
  * Render the dialog with a file.
  * @param {Record<string, any>} file Properties to override.
  */
@@ -12,7 +16,12 @@ const renderDialog = async (file) => {
   await render(FileViewerDialog, {
     open: true,
     title: 'a.pdf',
-    file: { name: 'a.pdf', kind: 'document', type: 'application/pdf', ...file },
+    file: /** @type {ViewableFile} */ ({
+      name: 'a.pdf',
+      kind: 'document',
+      type: 'application/pdf',
+      ...file,
+    }),
   });
 };
 

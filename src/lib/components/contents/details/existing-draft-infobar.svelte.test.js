@@ -48,7 +48,7 @@ const addDraft = (pullRequest = {}) => {
     },
   };
 
-  allUnpublishedEntries.current = [entry];
+  allUnpublishedEntries.current = [/** @type {any} */ (entry)];
 
   return entry;
 };

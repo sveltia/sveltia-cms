@@ -10,6 +10,7 @@ import { getURLFileName } from '$lib/services/utils/url';
  * @import {
  * Asset,
  * AssetKind,
+ * ExternalAsset,
  * } from '$lib/types/private';
  * @import { FileSource } from '$lib/services/contents/fields/file/source';
  */
@@ -102,7 +103,8 @@ const describeURL = (url, isImageField) => {
     // eslint-disable-next-line jsdoc/require-jsdoc
     getURL: async () => url,
     // eslint-disable-next-line jsdoc/require-jsdoc
-    getText: async () => (await fetchExternalAssetBlob({ downloadURL: url })).text(),
+    getText: async () =>
+      (await fetchExternalAssetBlob(/** @type {ExternalAsset} */ ({ downloadURL: url }))).text(),
   };
 };
 

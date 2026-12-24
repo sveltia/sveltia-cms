@@ -135,7 +135,7 @@ const normalizeModels = (models, { builtIn = false } = {}) => {
 
 /**
  * Get the ID of the service of a custom endpoint provider.
- * @param {AiProviderConfig} provider Provider.
+ * @param {Pick<AiProviderConfig, 'name' | 'url' | 'models'>} provider Provider.
  * @param {AiModel[]} [normalizedModels] Its models, normalized, if the caller has them already.
  * @returns {string} Service ID.
  */

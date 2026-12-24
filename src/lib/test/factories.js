@@ -90,22 +90,24 @@ export const createMockWorkflowEntry = ({
       slug,
       folder: `content/${collectionName}`,
       content,
-      entry: /** @type {Partial<UnpublishedEntry>} */ ({
-        ...entry,
-        workflow: {
-          status,
-          collectionName,
-          pullRequest: {
-            number: 1,
-            branch: `cms/${collectionName}/${slug}`,
+      entry: /** @type {Partial<UnpublishedEntry>} */ (
+        /** @type {unknown} */ ({
+          ...entry,
+          workflow: {
             status,
-            updatedDate: new Date('2024-01-16T10:00:00Z'),
-            files: [],
-            ...pullRequest,
+            collectionName,
+            pullRequest: {
+              number: 1,
+              branch: `cms/${collectionName}/${slug}`,
+              status,
+              updatedDate: new Date('2024-01-16T10:00:00Z'),
+              files: [],
+              ...pullRequest,
+            },
+            ...workflow,
           },
-          ...workflow,
-        },
-      }),
+        })
+      ),
     })
   );
 
@@ -128,14 +130,16 @@ export const createMockForkPullRequest = ({
   editable = true,
   pullRequest = {},
 } = {}) =>
-  /** @type {WorkflowPullRequest} */ ({
-    number,
-    branch: `alice/website:cms/alice/website/${collectionName}/${slug}`,
-    url: `https://github.com/owner/repo/pull/${number}`,
-    fork: { owner: 'alice', repo: 'website', editable },
-    files: [],
-    ...pullRequest,
-  });
+  /** @type {WorkflowPullRequest} */ (
+    /** @type {unknown} */ ({
+      number,
+      branch: `alice/website:cms/alice/website/${collectionName}/${slug}`,
+      url: `https://github.com/owner/repo/pull/${number}`,
+      fork: { owner: 'alice', repo: 'website', editable },
+      files: [],
+      ...pullRequest,
+    })
+  );
 
 /**
  * Build the info of a global asset folder, which isn’t entry-relative and has no template tags.

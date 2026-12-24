@@ -260,7 +260,7 @@ describe('integrations/media-libraries/stock/wikimedia-commons', () => {
     it('lists featured pictures', async () => {
       mockResponse({ query: { pages: [createResult()] } });
 
-      await expect(list({})).resolves.toHaveLength(1);
+      await expect(list(/** @type {any} */ ({}))).resolves.toHaveLength(1);
 
       const params = getRequestParams();
 
@@ -285,7 +285,7 @@ describe('integrations/media-libraries/stock/wikimedia-commons', () => {
     it('searches with the filters after the terms', async () => {
       mockResponse({ batchcomplete: true });
 
-      await expect(search('red "barn', {})).resolves.toEqual([]);
+      await expect(search('red "barn', /** @type {any} */ ({}))).resolves.toEqual([]);
       expect(getRequestParams().get('gsrsearch')).toBe(
         'red barn filetype:bitmap filew:>1920 haslicense:unrestricted|attribution',
       );
@@ -296,7 +296,7 @@ describe('integrations/media-libraries/stock/wikimedia-commons', () => {
 
       // The same request is cached
       mockResponse({ batchcomplete: true });
-      await Promise.all(queries.map((query) => search(query, {})));
+      await Promise.all(queries.map((query) => search(query, /** @type {any} */ ({}))));
 
       expect(fetch).toHaveBeenCalledTimes(1);
       expect(getRequestParams().get('gsrsearch')).toBe(
@@ -308,12 +308,12 @@ describe('integrations/media-libraries/stock/wikimedia-commons', () => {
     it('caches results, but not errors', async () => {
       mockResponse({ error: { code: 'x', info: 'Bad' } });
 
-      await expect(search('cat', {})).rejects.toThrow('Bad');
+      await expect(search('cat', /** @type {any} */ ({}))).rejects.toThrow('Bad');
 
       mockResponse({ query: { pages: [createResult()] } });
 
-      await expect(search('cat', {})).resolves.toHaveLength(1);
-      await expect(search('cat', {})).resolves.toHaveLength(1);
+      await expect(search('cat', /** @type {any} */ ({}))).resolves.toHaveLength(1);
+      await expect(search('cat', /** @type {any} */ ({}))).resolves.toHaveLength(1);
       expect(fetch).toHaveBeenCalledTimes(2);
     });
   });

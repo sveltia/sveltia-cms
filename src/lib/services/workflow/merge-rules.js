@@ -31,7 +31,8 @@ export const REGULAR_FILE_MODES = ['100644', '100755'];
 /**
  * Check whether the given change leaves a file the CMS could have committed as an entry’s asset: a
  * regular file added or changed outside the folder the CMS itself is served from.
- * @param {PathChange} pathChange Path change.
+ * @param {Omit<PathChange, 'change'> & { change: WorkflowChangedFile['status'] }} pathChange Path
+ * change.
  * @returns {boolean} Result.
  */
 export const isAssetUpload = ({ path, change, mode }) =>

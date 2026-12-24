@@ -9,7 +9,7 @@ import { createChunkModule } from '$lib/services/app/chunks';
 import { cmsConfig } from '$lib/services/config';
 
 /**
- * @import { TextEditorSyntax } from '@sveltia/ui';
+ * @import { TextEditorSyntax, TextEditorSyntaxToken } from '@sveltia/ui';
  * @import { TextRange } from '$lib/services/contents/fields/rich-text/previews/syntax';
  * @import { MarkdownField, RichTextField } from '$lib/types/public';
  */
@@ -50,7 +50,13 @@ const withEquations = (syntax) => {
 
         const equation = mathSyntax.readToken(text, start, context);
 
-        return equation && { ...equation, isEquation: true };
+        return (
+          equation &&
+          /** @type {TextEditorSyntaxToken & { isEquation: boolean }} */ ({
+            ...equation,
+            isEquation: true,
+          })
+        );
       },
     })
   );

@@ -144,8 +144,8 @@ const registerEditorComponent = (definition) => {
     expandSeoFieldList(definition.fields);
     // Like the configuration, the templates are written in their canonical form, e.g. `{{ slug }}`
     // as `{{slug}}`
-    normalizeEditorComponentTemplates(definition);
-    expandEditorComponentImageFields(definition);
+    normalizeEditorComponentTemplates(/** @type {EditorComponentDefinition} */ (definition));
+    expandEditorComponentImageFields(/** @type {EditorComponentDefinition} */ (definition));
   }
 
   customComponentRegistry.set(definition.id, definition);

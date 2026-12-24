@@ -583,7 +583,8 @@ describe('Test resetField() for restoring', () => {
     /** @type {Field} */
     const fieldConfig = { name: 'tags', widget: 'list', default: ['a'] };
     const draft = createDraft({});
-    const args = { draft, fieldConfig, keyPath: 'tags', locale: 'en', action: 'restore' };
+    const action = /** @type {const} */ ('restore');
+    const args = { draft, fieldConfig, keyPath: 'tags', locale: 'en', action };
 
     expect(canResetField({ ...args, valueMap: { tags: [], 'tags.0': 'b' } })).toBe(true);
     expect(canResetField({ ...args, valueMap: { tags: [], 'tags.0': 'a' } })).toBe(false);

@@ -204,7 +204,7 @@ const isMatchWithinPreviewValues = ({ match, index, end }, regions) =>
  * {@link selectOutermostMatches}.
  * @param {string} string String to search.
  * @param {ResolvedEditorComponentDefinition[]} componentDefs Component definitions.
- * @param {object} [options] Options.
+ * @param {object} options Options.
  * @param {PreviewRegion[]} [options.regions] Regions of the string previews substituted on the
  * previous pass, if any. On a later pass, only a match within one of these regions that comes from
  * a field value is kept; the rest of the string has already been scanned.

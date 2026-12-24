@@ -136,6 +136,7 @@ describe('Test getEntryPathRegEx()', () => {
     structure: /** @type {'single_file'} */ ('single_file'),
     omitDefaultLocaleFromFilePath: false,
     omitDefaultLocaleFromPreviewPath: false,
+    fallbackPlaceholders: false,
     canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
   };
 
@@ -981,6 +982,7 @@ describe('Test getFileConfig()', () => {
     canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
     omitDefaultLocaleFromFilePath: false,
     omitDefaultLocaleFromPreviewPath: false,
+    fallbackPlaceholders: false,
   };
 
   /** @type {InternalI18nOptions} */
@@ -1000,6 +1002,7 @@ describe('Test getFileConfig()', () => {
     canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
     omitDefaultLocaleFromFilePath: false,
     omitDefaultLocaleFromPreviewPath: false,
+    fallbackPlaceholders: false,
   };
 
   /** @type {InternalI18nOptions} */
@@ -1019,6 +1022,7 @@ describe('Test getFileConfig()', () => {
     canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
     omitDefaultLocaleFromFilePath: false,
     omitDefaultLocaleFromPreviewPath: false,
+    fallbackPlaceholders: false,
   };
 
   /** @type {InternalI18nOptions} */
@@ -1038,6 +1042,7 @@ describe('Test getFileConfig()', () => {
     canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
     omitDefaultLocaleFromFilePath: false,
     omitDefaultLocaleFromPreviewPath: false,
+    fallbackPlaceholders: false,
   };
 
   /** @type {InternalI18nOptions} */
@@ -1057,6 +1062,7 @@ describe('Test getFileConfig()', () => {
     canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
     omitDefaultLocaleFromFilePath: false,
     omitDefaultLocaleFromPreviewPath: false,
+    fallbackPlaceholders: false,
   };
 
   test('entry collection without i18n', () => {

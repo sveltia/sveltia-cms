@@ -123,6 +123,7 @@ describe('Test getEntryPreviewURL()', () => {
       canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     },
     _thumbnailFieldNames: [],
   };
@@ -685,6 +686,7 @@ describe('Test getEntryPreviewURL()', () => {
         canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
         omitDefaultLocaleFromFilePath: false,
         omitDefaultLocaleFromPreviewPath: false,
+        fallbackPlaceholders: false,
       },
     };
 

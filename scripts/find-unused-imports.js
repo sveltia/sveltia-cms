@@ -111,6 +111,9 @@ function findTypeUsage(content, types) {
       // @returns {TypeName} variations
       new RegExp(`@returns?\\s*\\{[^}]*\\b${escapedType}\\b[^}]*\\}`, 'gi'),
 
+      // @template {TypeName} T - a constraint of a type parameter
+      new RegExp(`@template\\s*\\{[^}]*\\b${escapedType}\\b[^}]*\\}`, 'gi'),
+
       // @typedef {TypeName} variations
       new RegExp(`@typedef\\s*\\{[^}]*\\b${escapedType}\\b[^}]*\\}`, 'gi'),
 

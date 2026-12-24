@@ -28,14 +28,19 @@ import {
  * } from '$lib/services/contents/fields/rich-text/image-uploads';
  * @import { ImageEntry } from '$lib/services/contents/fields/rich-text/images';
  * @import { EntryDraft, InternalLocaleCode, SelectedResource } from '$lib/types/private';
- * @import { ImageField } from '$lib/types/public';
+ * @import { EditorComponentDefinition, ImageField } from '$lib/types/public';
+ */
+
+/**
+ * Image component of the editor, which has the fields of an editor component definition.
+ * @typedef {TextEditorComponent & Pick<EditorComponentDefinition, 'fields'>} ImageComponent
  */
 
 /**
  * @typedef {object} ImageEditor
  * @property {(
  * component: TextEditorComponent,
- * propsList: ImageProps[],
+ * propsList: Record<string, any>[],
  * options?: { block?: boolean, focus?: boolean },
  * ) => Promise<void>} insertComponent The `TextEditor`’s method to insert component instances.
  * @property {() => Promise<void>} focus The `TextEditor`’s method to move the focus back to it.
@@ -199,7 +204,7 @@ export const createImageInsertion = (getComponents, getOptions) => {
    */
   const report = (result) => {
     // eslint-disable-next-line no-use-before-define
-    const { fields = [] } = imageComponent ?? {};
+    const { fields = [] } = /** @type {Partial<ImageComponent>} */ (imageComponent ?? {});
     const creditSaved = fields.some((field) => getImageProperty(field) === 'credit');
 
     getCurrentOptions()?.feedback?.report(creditSaved ? { ...result, credit: '' } : result);
@@ -270,7 +275,14 @@ export const createImageInsertion = (getComponents, getOptions) => {
     }
 
     const props = await Promise.all(
-      images.map((image) => getInsertedImageProps({ draft, locale, component, image })),
+      images.map((image) =>
+        getInsertedImageProps({
+          draft,
+          locale: /** @type {InternalLocaleCode} */ (locale),
+          component,
+          image,
+        }),
+      ),
     );
 
     const current = getCurrentOptions();
@@ -326,7 +338,11 @@ export const createImageInsertion = (getComponents, getOptions) => {
   );
 
   /** The image component passed to the editor, if the field has one. */
-  const imageComponent = $derived(editorComponents.find(({ id }) => isImageComponentId(id)));
+  const imageComponent = $derived(
+    /** @type {ImageComponent | undefined} */ (
+      editorComponents.find(({ id }) => isImageComponentId(id))
+    ),
+  );
 
   /**
    * Options to tell whether the images of a paste or drop event go into the field’s editor.

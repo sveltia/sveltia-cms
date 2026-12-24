@@ -145,13 +145,15 @@ describe('CMS.registerEditorSyntax()', () => {
     );
   });
 
-  test.each([
-    ['read', { write: () => '' }],
-    ['write', { read: () => undefined }],
-    ['read', { read: 'x', write: () => '' }],
-    ['escapeContent', { read: () => undefined, write: () => '', escapeContent: 'x' }],
-    ['unescapeContent', { read: () => undefined, write: () => '', unescapeContent: 1 }],
-  ])('throws TypeError for invalid `tags.%s`', (key, tags) => {
+  test.each(
+    /** @type {[string, Record<string, any>][]} */ ([
+      ['read', { write: () => '' }],
+      ['write', { read: () => undefined }],
+      ['read', { read: 'x', write: () => '' }],
+      ['escapeContent', { read: () => undefined, write: () => '', escapeContent: 'x' }],
+      ['unescapeContent', { read: () => undefined, write: () => '', unescapeContent: 1 }],
+    ]),
+  )('throws TypeError for invalid `tags.%s`', (key, tags) => {
     expect(() => registerEditorSyntax('shortcode', getSyntax({ tags }))).toThrow(
       `The \`syntax.tags.${key}\` option for \`CMS.registerEditorSyntax()\` must be a function`,
     );

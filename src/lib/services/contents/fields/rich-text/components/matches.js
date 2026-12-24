@@ -12,6 +12,7 @@ import { getOrCreate } from '$lib/services/utils/cache';
 import { getRegex } from '$lib/services/utils/regex';
 
 /**
+ * @import { TagComponent } from '$lib/services/contents/fields/rich-text/components/tag-element';
  * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
  */
 
@@ -62,7 +63,7 @@ const getGlobalPattern = (pattern) => {
  */
 export const findMatches = (string, def) => {
   if (isTagComponent(def)) {
-    return findTagMatches(string, def);
+    return findTagMatches(string, /** @type {TagComponent} */ (def));
   }
 
   return def.inlinePattern

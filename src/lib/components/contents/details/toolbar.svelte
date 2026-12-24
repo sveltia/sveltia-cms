@@ -236,7 +236,7 @@
         ...(unpublishedEntry?.workflow.companions ?? []),
       ]),
   );
-  const pullRequestURL = $derived(getPullRequestMenuURL(unpublishedEntry, prefs.devModeEnabled));
+  const pullRequestURL = $derived(getPullRequestMenuURL(unpublishedEntry, !!prefs.devModeEnabled));
   /* v8 ignore start -- a pull request comes with a Git service, which has a label */
   const serviceLabel = $derived(backend.current?.repository?.label ?? '');
   /* v8 ignore stop */

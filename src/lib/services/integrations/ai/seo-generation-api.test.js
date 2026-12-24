@@ -47,7 +47,7 @@ const generate = async (answer, request = {}) => {
  * Get the message sent to the model.
  * @returns {string} Message.
  */
-const getMessage = () => vi.mocked(complete).mock.calls[0][0].userMessage;
+const getMessage = () => /** @type {string} */ (vi.mocked(complete).mock.calls[0][0].userMessage);
 
 describe('generateSeoTextWithAi()', () => {
   beforeEach(() => {

@@ -202,10 +202,10 @@ export const runOpenAuthoringSetUp = async (setUp) => {
  * differ.
  * @template {{ canWrite: boolean }} A
  * @param {object} args Arguments.
- * @param {RepositoryPath & { branch?: string }} args.repository Configured repository.
+ * @param {RepositoryInfo} args.repository Configured repository.
  * @param {() => Promise<A>} args.fetchAccess Function to read the signed-in user’s access to the
  * configured repository.
- * @param {() => Promise<unknown>} [args.fetchDefaultBranchName] Function to resolve the branch name
+ * @param {() => Promise<string>} [args.fetchDefaultBranchName] Function to resolve the branch name
  * once the user turns out to be a contributor, before an existing fork is prepared, if that needs
  * it. It’s otherwise resolved later in the data load.
  * @param {() => Promise<RepositoryPath | undefined>} args.fetchFork Function to look up the user’s

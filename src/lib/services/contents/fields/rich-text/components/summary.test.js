@@ -17,14 +17,14 @@ const fields = [
 
 describe('formatComponentSummary()', () => {
   test('returns null without a template or values', () => {
-    expect(formatComponentSummary({ values: { title: 'Hi' }, fields })).toBeNull();
-    expect(formatComponentSummary({ template: '', values: { title: 'Hi' }, fields })).toBeNull();
-    expect(formatComponentSummary({ template: '{{title}}', fields })).toBeNull();
+    expect(formatComponentSummary({ values: { title: 'Hi' } })).toBeNull();
+    expect(formatComponentSummary({ template: '', values: { title: 'Hi' } })).toBeNull();
+    expect(formatComponentSummary({ template: '{{title}}' })).toBeNull();
   });
 
   test('returns a template without placeholders as is unless it’s blank', () => {
-    expect(formatComponentSummary({ template: ' Icon ', fields })).toBe('Icon');
-    expect(formatComponentSummary({ template: ' ', values: { title: 'Hi' }, fields })).toBeNull();
+    expect(formatComponentSummary({ template: ' Icon ' })).toBe('Icon');
+    expect(formatComponentSummary({ template: ' ', values: { title: 'Hi' } })).toBeNull();
   });
 
   test('replaces placeholders with the values', () => {
@@ -32,26 +32,24 @@ describe('formatComponentSummary()', () => {
       formatComponentSummary({
         template: '{{title}} ({{link.url}})',
         values: { title: 'Hi', link: { url: 'https://x.y' } },
-        fields,
       }),
     ).toBe('Hi (https://x.y)');
   });
 
   test('accepts the `fields.` prefix', () => {
-    expect(
-      formatComponentSummary({ template: '{{fields.title}}', values: { title: 'Hi' }, fields }),
-    ).toBe('Hi');
+    expect(formatComponentSummary({ template: '{{fields.title}}', values: { title: 'Hi' } })).toBe(
+      'Hi',
+    );
   });
 
   test('applies transformations', () => {
-    expect(
-      formatComponentSummary({ template: '{{title | upper}}', values: { title: 'hi' }, fields }),
-    ).toBe('HI');
+    expect(formatComponentSummary({ template: '{{title | upper}}', values: { title: 'hi' } })).toBe(
+      'HI',
+    );
     expect(
       formatComponentSummary({
         template: "{{date | date('YYYY', 'utc')}}",
         values: { date: '2026-09-12T00:00:00Z' },
-        fields,
       }),
     ).toBe('2026');
   });
@@ -63,14 +61,12 @@ describe('formatComponentSummary()', () => {
       formatComponentSummary({
         template,
         values: { title: 'Hi', link: { url: 'https://x.y' } },
-        fields,
       }),
     ).toBe('HTTPS://X.Y');
     expect(
       formatComponentSummary({
         template: "{{title | ternary('{{link.url}}', 'none')}}",
         values: { title: 'Hi' },
-        fields,
       }),
     ).toBeNull();
   });
@@ -80,27 +76,22 @@ describe('formatComponentSummary()', () => {
       formatComponentSummary({
         template: '{{title}}!{{link.url}}',
         values: { title: 'Hi' },
-        fields,
       }),
     ).toBe('Hi!');
   });
 
   test('returns null when every placeholder is empty and only literal text remains', () => {
-    expect(
-      formatComponentSummary({ template: '{{title}} — {{link.url}}', values: {}, fields }),
-    ).toBeNull();
+    expect(formatComponentSummary({ template: '{{title}} — {{link.url}}', values: {} })).toBeNull();
   });
 
   test('trims the result', () => {
-    expect(
-      formatComponentSummary({ template: '  {{title}}  ', values: { title: 'Hi' }, fields }),
-    ).toBe('Hi');
+    expect(formatComponentSummary({ template: '  {{title}}  ', values: { title: 'Hi' } })).toBe(
+      'Hi',
+    );
   });
 
   test('returns null when the result is blank', () => {
-    expect(
-      formatComponentSummary({ template: '{{title}}', values: { title: '   ' }, fields }),
-    ).toBeNull();
+    expect(formatComponentSummary({ template: '{{title}}', values: { title: '   ' } })).toBeNull();
   });
 });
 

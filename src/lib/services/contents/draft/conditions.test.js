@@ -112,9 +112,10 @@ describe('draft conditions', () => {
   });
 
   test('works with a synthetic draft, which has no values', async () => {
-    const { getDraftSharedValues: getActual } = await vi.importActual(
-      '$lib/services/contents/i18n/shared-values',
-    );
+    const { getDraftSharedValues: getActual } =
+      /** @type {{ getDraftSharedValues: typeof getDraftSharedValues }} */ (
+        await vi.importActual('$lib/services/contents/i18n/shared-values')
+      );
 
     vi.mocked(getDraftSharedValues).mockImplementation(getActual);
 

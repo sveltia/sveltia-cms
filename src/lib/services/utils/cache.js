@@ -212,7 +212,9 @@ export const memoizeOnSource = (getSource, build) => {
  * only built again once any of them has been replaced.
  * @template {unknown[]} S, V
  * @param {() => [...S]} getSources Function returning the current sources.
- * @param {(...sources: S) => V} build Function building the value from the sources.
+ * @param {(...sources: S extends unknown ? S : never) => V} build Function building the value from
+ * the sources. It can declare fewer parameters than there are sources. The conditional type keeps
+ * the sources from being inferred from those parameters.
  * @returns {() => V} Function returning the value for the current sources.
  */
 export const memoizeOnSources = (getSources, build) => {

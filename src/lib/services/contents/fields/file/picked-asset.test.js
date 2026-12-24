@@ -6,6 +6,10 @@ import { createMockAssetFolder } from '$lib/test/factories';
 
 import { getPickedAssetPath } from './picked-asset';
 
+/**
+ * @import { Asset } from '$lib/types/private';
+ */
+
 const cmsConfig = vi.hoisted(() => ({ current: /** @type {any} */ ({}) }));
 
 vi.mock('$lib/services/config', () => ({ cmsConfig }));
@@ -128,7 +132,10 @@ describe('getPickedAssetPath()', () => {
       expect(
         getPickedAssetPath({
           draft,
-          asset: { path: 'a.webp', folder: { ...globalFolder, internalPath: '' } },
+          asset: /** @type {Asset} */ ({
+            path: 'a.webp',
+            folder: { ...globalFolder, internalPath: '' },
+          }),
           folder,
         }),
       ).toBe('../a.webp');

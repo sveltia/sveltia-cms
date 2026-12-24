@@ -129,7 +129,7 @@ const write = ({ name, attributes, children, inline = false, variant = '<' }) =>
 
 /**
  * A syntax like the shortcodes of Hugo, to test what a syntax other than MDX gets.
- * @type {EditorSyntax}
+ * @type {EditorSyntax & { name: string }}
  */
 export const shortcodeSyntax = {
   name: 'shortcode',

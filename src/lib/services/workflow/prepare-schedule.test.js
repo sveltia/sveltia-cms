@@ -39,7 +39,7 @@ describe('prepareScheduledPublish', () => {
   test('checks the reviewed entry as a publish would, and returns its pull request', async () => {
     const entry = createEntry('cms/posts/hello', 'pending_publish');
     const reviewed = createEntry('cms/posts/hello', 'pending_publish');
-    const mergeState = { headSHA: 'abc' };
+    const mergeState = /** @type {any} */ ({ headSHA: 'abc' });
 
     entry.workflow.pullRequest.headSHA = 'abc';
     reviewed.workflow.pullRequest.headSHA = 'abc';

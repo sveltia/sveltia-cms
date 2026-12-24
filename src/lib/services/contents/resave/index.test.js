@@ -76,6 +76,10 @@ vi.mock('$lib/services/contents/file/array', () => ({
 }));
 vi.mock('$lib/services/workflow/open-authoring', () => ({ openAuthoring: { current: false } }));
 
+// The real boxes are read-only, while the mocked ones are plain objects
+const mockBackend = /** @type {{ current: any }} */ (backend);
+const mockOpenAuthoring = /** @type {{ current: boolean }} */ (openAuthoring);
+
 /**
  * Create an entry.
  * @param {string} path File path.
@@ -114,9 +118,9 @@ const usePosts = (entries) => {
 beforeEach(() => {
   cache = {};
   formatted = {};
-  openAuthoring.current = false;
+  mockOpenAuthoring.current = false;
   lockedBranch.current = undefined;
-  backend.current = /** @type {any} */ ({ isGit: true });
+  mockBackend.current = /** @type {any} */ ({ isGit: true });
   vi.mocked(promptCommitMessage).mockImplementation(async (_changes, options) => options);
   vi.mocked(findLostKeys).mockResolvedValue([]);
   contentUpdatesToast.current = /** @type {any} */ (undefined);
@@ -156,7 +160,7 @@ describe('canResaveContent()', () => {
   });
 
   test('is false for an Open Authoring contributor', () => {
-    openAuthoring.current = true;
+    mockOpenAuthoring.current = true;
     expect(canResaveContent()).toBe(false);
   });
 
@@ -320,7 +324,7 @@ describe('planResave()', () => {
     const fetchFileText = vi.fn(async () => 'new\n');
 
     usePosts([createEntry('a.md')]);
-    backend.current = /** @type {any} */ ({ isGit: true, fetchFileText });
+    mockBackend.current = /** @type {any} */ ({ isGit: true, fetchFileText });
 
     expect((await planResave()).fileCount).toBe(0);
     expect(fetchFileText).toHaveBeenCalledWith('a.md', { working: true });
@@ -331,7 +335,7 @@ describe('planResave()', () => {
 
     usePosts([createEntry('a.md')]);
     cache = { 'a.md': { text: 'old\n' } };
-    backend.current = /** @type {any} */ ({ isGit: false, fetchFileText });
+    mockBackend.current = /** @type {any} */ ({ isGit: false, fetchFileText });
 
     expect((await planResave()).fileCount).toBe(0);
   });
@@ -427,7 +431,7 @@ describe('planResave()', () => {
   test('can’t check a file without a cache or a backend to read it', async () => {
     usePosts([createEntry('a.md')]);
     vi.mocked(resolveCacheDB).mockReturnValue(undefined);
-    backend.current = undefined;
+    mockBackend.current = undefined;
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
     expect((await planResave()).failedPaths).toEqual(['a.md']);

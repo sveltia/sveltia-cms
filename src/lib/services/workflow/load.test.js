@@ -135,7 +135,7 @@ describe('workflow/load', () => {
 
     vi.mocked(convertPullRequests).mockResolvedValue({
       entries: [],
-      assets: [ownAsset, forkedAsset, plainAsset],
+      assets: /** @type {any[]} */ ([ownAsset, forkedAsset, plainAsset]),
     });
 
     await loadUnpublishedEntries(Promise.resolve(/** @type {any} */ ([own, forked])));
@@ -473,7 +473,10 @@ describe('workflow/load', () => {
 
       assetRequests.current = [];
       fetchPullRequests.mockResolvedValue([request]);
-      vi.mocked(convertPullRequests).mockResolvedValue({ entries: [], assets: [asset] });
+      vi.mocked(convertPullRequests).mockResolvedValue({
+        entries: [],
+        assets: [/** @type {any} */ (asset)],
+      });
 
       await reloadUnpublishedEntries();
 
@@ -970,7 +973,7 @@ describe('workflow/load', () => {
     test('keeps a change made while the list was being read', async () => {
       await loadUnpublishedEntries();
       fetchPullRequests.mockImplementation(async () => {
-        changeSetRequests.current = [{ ...set, status: 'pending_review' }];
+        changeSetRequests.current = [/** @type {any} */ ({ ...set, status: 'pending_review' })];
 
         return [set];
       });

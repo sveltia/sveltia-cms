@@ -61,7 +61,8 @@ export const MAX_LINK_SUGGESTIONS = 50;
 export const hasLinkablePages = (config) =>
   [
     ...getValidCollections({ collections: config?.collections ?? [], visible: true }).flatMap(
-      (collection) => ('files' in collection ? collection.files : [collection]),
+      (collection) =>
+        /** @type {object[]} */ ('files' in collection ? collection.files : [collection]),
     ),
     ...(config?.singletons ?? []),
   ].some(
@@ -87,9 +88,11 @@ const getLinkedPage = ({ entry, collection, collectionFile, isIndexFile, locale,
   const config = collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
   const { defaultLocale } = config._i18n;
 
-  const entryLocale = Object.hasOwn(entry.locales, locale)
-    ? locale
-    : getEntryDisplayLocale(entry.locales, defaultLocale);
+  const entryLocale = /** @type {InternalLocaleCode} */ (
+    Object.hasOwn(entry.locales, locale)
+      ? locale
+      : getEntryDisplayLocale(entry.locales, defaultLocale)
+  );
 
   const { slug, path, content } = entry.locales[entryLocale];
   const defaultContent = entry.locales[defaultLocale]?.content;

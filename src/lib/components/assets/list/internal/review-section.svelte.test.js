@@ -141,7 +141,7 @@ describe('ReviewSection', () => {
   });
 
   test('offers no buttons while merging into the branch is locked', async () => {
-    mergeLockedBranch.current = true;
+    mergeLockedBranch.current = 'main';
     await render(ReviewSection, { asset });
     await expect.element(page.getByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
     mergeLockedBranch.current = undefined;

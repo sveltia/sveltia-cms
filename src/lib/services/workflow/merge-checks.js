@@ -523,7 +523,11 @@ export const verifyMergeState = async (entry, state, fetchUnchangedPaths) => {
     return;
   }
 
-  const unchanged = new Set(await fetchUnchangedPaths({ headSHA, paths: unexpected }));
+  const unchanged = new Set(
+    // `assertMergeable()` has thrown if there is no head
+    await fetchUnchangedPaths({ headSHA: /** @type {string} */ (headSHA), paths: unexpected }),
+  );
+
   const paths = unexpected.filter((path) => !unchanged.has(path));
 
   if (paths.length) {

@@ -3,7 +3,7 @@ import { additionsAuth } from '$lib/services/additions/auth.svelte';
 import { getAdditionsProvider } from '$lib/services/app/additions';
 
 /**
- * @import { GitLabConnection } from '$lib/services/additions/setup.svelte';
+ * @import { GiteaConnection, GitLabConnection } from '$lib/services/additions/setup.svelte';
  * @import { AdditionsConnectionStatus } from '$lib/services/additions/users.svelte';
  */
 
@@ -48,7 +48,7 @@ export const loadRepairConnection = () => requestConnection();
 
 /**
  * Replace the connection to the Git host with one that has new tokens.
- * @param {GitLabConnection} connection Connection.
+ * @param {GiteaConnection | GitLabConnection} connection Connection.
  * @returns {Promise<AdditionsConnectionStatus>} Connection status.
  * @throws {Error} When the service refuses it, e.g. because a token can’t be used.
  */

@@ -19,6 +19,7 @@
 
   /**
    * @import { UserProviderDraft } from '$lib/services/integrations/ai/user-providers';
+   * @import { AiApiType } from '$lib/types/public';
    */
 
   /**
@@ -99,7 +100,8 @@
       <AiApiTypeSelect
         value={draft.apiType}
         onSelect={(value) => {
-          draft.apiType = value ?? '';
+          // An empty value stands for the default, as in `getProviderDraft()`
+          draft.apiType = /** @type {AiApiType} */ (value ?? '');
         }}
       />
       <TextInput

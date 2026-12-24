@@ -387,7 +387,7 @@ const applyProviderDraft = (provider, { name, apiType, url, apiKey }) => {
   provider.url = url?.trim() || undefined;
   provider.apiKey = apiKey?.trim() ? API_KEY_VARIABLE : undefined;
 
-  Object.keys(provider).forEach((key) => {
+  /** @type {(keyof AiProviderConfig)[]} */ (Object.keys(provider)).forEach((key) => {
     if (provider[key] === undefined) {
       delete provider[key];
     }
@@ -427,7 +427,11 @@ export const saveUserModel = ({ providerKey, provider: draft, model, original = 
 
   let target = findEntry(
     entries,
-    providerKey ?? getProviderKey({ vendor: draft.vendor, name: draft.name }),
+    providerKey ??
+      getProviderKey({
+        vendor: /** @type {AiProviderConfig['vendor']} */ (draft.vendor),
+        name: draft.name,
+      }),
   );
 
   const position = original ? detachModel(entries, original, target) : -1;

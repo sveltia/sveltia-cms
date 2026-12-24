@@ -20,16 +20,18 @@ describe('parsePublishTime', () => {
 describe('formatPublishTime', () => {
   test('follows the CMS’s locale', () => {
     const date = new Date('2026-12-20T09:00:00.000Z');
-    const { current } = locale;
+    // The mocked store is writable
+    const mockLocale = /** @type {{ current: string }} */ (locale);
+    const { current } = mockLocale;
 
-    locale.current = 'ja';
+    mockLocale.current = 'ja';
 
     try {
       expect(formatPublishTime({ publish_at: date.toISOString() })).toBe(
         date.toLocaleString('ja', { dateStyle: 'medium', timeStyle: 'short' }),
       );
     } finally {
-      locale.current = current;
+      mockLocale.current = current;
     }
   });
 

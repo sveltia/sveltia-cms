@@ -155,7 +155,10 @@ export const getScheduleState = (entry, schedule) => {
       : 'scheduled';
   }
 
-  return schedule.status === 'published' ? 'published' : schedule.status;
+  // A waiting schedule has been handled above
+  return schedule.status === 'published'
+    ? 'published'
+    : /** @type {ScheduleState} */ (schedule.status);
 };
 
 /**

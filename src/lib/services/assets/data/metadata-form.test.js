@@ -7,6 +7,7 @@ vi.mock('@sveltia/i18n', async () => (await import('$lib/test/i18n')).createI18n
 vi.mock('$lib/services/assets/focal-point-image', () => ({ getFocalPointImageURL: vi.fn() }));
 
 /**
+ * @import { SingleImageAnalysisRequest } from '$lib/services/integrations/ai/image-analysis';
  * @import { NormalizedAssetMetadataField } from '$lib/services/assets/metadata-fields';
  */
 
@@ -177,7 +178,11 @@ describe('AssetMetadataForm', () => {
   });
 
   test('asks an AI model for what’s missing, and keeps what’s entered in the meantime', () => {
-    const tagRequest = /** @type {const} */ ({ property: 'tags', choices: [], restricted: false });
+    const tagRequest = /** @type {SingleImageAnalysisRequest} */ ({
+      property: 'tags',
+      choices: [],
+      restricted: false,
+    });
 
     const form = new AssetMetadataForm({
       metadata: { alt: { en: 'A barn' } },

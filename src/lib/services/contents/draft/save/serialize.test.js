@@ -2011,6 +2011,7 @@ describe('Test serializeContent()', () => {
     test('doesn’t add an empty object for a field that may have been hidden', async () => {
       const { createKeyPathList } = await import('$lib/services/contents/draft/save/key-path');
 
+      /** @type {Record<string, any>} */
       const fieldMap = {
         kv: { name: 'kv', widget: 'keyvalue', condition: { field: 'a', eq: 1 } },
         o: { name: 'o', widget: 'object', condition: { field: 'a', eq: 1 } },

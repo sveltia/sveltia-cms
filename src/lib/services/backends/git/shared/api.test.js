@@ -24,7 +24,7 @@ vi.mock('$lib/services/utils/networking', () => ({
    *
    */
   NetworkError: class extends Error {},
-  fetchWithNetworkError: vi.fn((...args) => fetch(...args)),
+  fetchWithNetworkError: vi.fn((/** @type {Parameters<typeof fetch>} */ ...args) => fetch(...args)),
   isSecureURL: vi.fn(
     (url) =>
       url.startsWith('https://') ||

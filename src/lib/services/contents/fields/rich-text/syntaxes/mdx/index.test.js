@@ -14,24 +14,28 @@ describe('mdxEditorSyntax', () => {
     const jsx = { name: 'A', import: "import A from 'a'" };
 
     expect(
-      // @ts-ignore
       mdxEditorSyntax.onInsertComponent?.({
-        component: { jsx },
+        component: /** @type {any} */ ({ jsx }),
         statements: ['export const b = 1'],
       }),
     ).toEqual(["export const b = 1\nimport A from 'a'"]);
-    // @ts-ignore
-    expect(mdxEditorSyntax.onInsertComponent?.({ component: { jsx }, statements: [] })).toEqual([
-      "import A from 'a'",
-    ]);
+    expect(
+      mdxEditorSyntax.onInsertComponent?.({
+        component: /** @type {any} */ ({ jsx }),
+        statements: [],
+      }),
+    ).toEqual(["import A from 'a'"]);
   });
 
   it('imports nothing for any other component', () => {
-    // @ts-ignore
     expect(
-      mdxEditorSyntax.onInsertComponent?.({ component: { jsx: { name: 'A' } }, statements: [] }),
+      mdxEditorSyntax.onInsertComponent?.({
+        component: /** @type {any} */ ({ jsx: { name: 'A' } }),
+        statements: [],
+      }),
     ).toBeUndefined();
-    // @ts-ignore
-    expect(mdxEditorSyntax.onInsertComponent?.({ component: {}, statements: [] })).toBeUndefined();
+    expect(
+      mdxEditorSyntax.onInsertComponent?.({ component: /** @type {any} */ ({}), statements: [] }),
+    ).toBeUndefined();
   });
 });

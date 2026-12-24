@@ -515,7 +515,11 @@ export const commitChanges = async (changes, options) => {
   const setFork = options.branch ? undefined : getChangeSetFork();
   const fork = options.branch ? forkedRepository.current : setFork;
   const target = options.branch ? getBranchRepository(options.branch) : setFork;
-  const branch = /** @type {string} */ (target?.branch ?? repository.branch);
+
+  const branch = /** @type {string} */ (
+    /** @type {{ branch?: string } | undefined} */ (target)?.branch ?? repository.branch
+  );
+
   const { commitAuthor } = user.account ?? {};
   // The commit the branch is expected to point at: on the configured branch, the one the loaded
   // site data reflects, which the caller has just brought up to date; on a workflow branch, the

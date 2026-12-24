@@ -21,7 +21,7 @@ import { getOrCreate } from '$lib/services/utils/cache';
 /**
  * Cache of {@link getReferencedEntryLookup} results, keyed by the entry list they index, or the
  * only entry of a referenced file, then by the Relation field config, then by locale.
- * @type {WeakMap<object, WeakMap<RelationField, Map<InternalLocaleCode, Map<any,
+ * @type {WeakMap<Entry | Entry[], WeakMap<RelationField, Map<InternalLocaleCode, Map<any,
  * ReferencedItem>>>>}
  */
 const lookupCache = new WeakMap();

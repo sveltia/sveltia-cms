@@ -79,6 +79,7 @@
     sandbox="allow-same-origin allow-scripts allow-forms allow-modals allow-popups
       allow-popups-to-escape-sandbox allow-downloads allow-storage-access-by-user-activation
       allow-top-navigation-by-user-activation"
-    onload={({ currentTarget }) => sendSettings(currentTarget.contentWindow, frame.settings)}
+    onload={({ currentTarget }) =>
+      sendSettings(/** @type {HTMLIFrameElement} */ (currentTarget).contentWindow, frame.settings)}
   />
 {/if}

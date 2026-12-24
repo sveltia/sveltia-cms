@@ -66,9 +66,11 @@ describe('workflow/verify', () => {
         'scripts/build.js',
       ].map((path) => ({ path }));
 
-      expect(getActiveFilePaths([...files, { path: 'static/old.html', deleted: true }])).toEqual([
-        'static/logo.svg',
-      ]);
+      expect(
+        getActiveFilePaths(
+          /** @type {any[]} */ ([...files, { path: 'static/old.html', deleted: true }]),
+        ),
+      ).toEqual(['static/logo.svg']);
     });
   });
 });

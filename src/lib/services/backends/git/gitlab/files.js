@@ -46,6 +46,7 @@ import { mapConcurrently } from '$lib/services/utils/scheduling';
  * BaseFileListItem,
  * BaseFileListItemProps,
  * RepositoryContentsMap,
+ * WorkflowRef,
  * } from '$lib/types/private';
  * @import { RepositoryArgs } from '$lib/services/backends/git/shared/files';
  * @import { BlobItem } from '$lib/services/backends/git/gitlab/blobs';

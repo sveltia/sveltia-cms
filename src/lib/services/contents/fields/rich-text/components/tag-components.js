@@ -296,7 +296,7 @@ const createTagPattern = (component) => {
  * read is written back in the variant it was in.
  * @param {JsxEditorComponentDefinition | TagEditorComponentDefinition} definition Definition passed
  * to the `CMS.registerEditorComponent()` API.
- * @returns {ResolvedEditorComponentDefinition} Resolved definition.
+ * @returns {ResolvedEditorComponentDefinition & { tag: TagComponentOptions }} Resolved definition.
  */
 export const resolveTagComponent = (definition) => {
   const tag = getTagOptions(definition);

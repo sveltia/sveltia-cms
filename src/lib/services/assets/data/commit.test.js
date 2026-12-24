@@ -31,7 +31,13 @@ describe('assets/data/commit', () => {
     const messages = { progress: 'creating_folder', failure: 'creating_folder_failed' };
 
     beforeEach(() => {
-      assetCommitToast.current = { pending: 0, progress: '', failed: false, failure: '' };
+      assetCommitToast.current = {
+        pending: 0,
+        progress: '',
+        failed: false,
+        failure: '',
+        reason: undefined,
+      };
     });
 
     it('says the server couldn’t be reached when that’s why it failed', async () => {

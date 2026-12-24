@@ -15,10 +15,11 @@ import { expectLinearTime } from '$lib/test/complexity';
 
 /**
  * @import { Entry, InternalCollection, LocalizedEntry } from '$lib/types/private';
+ * @import { InternalEntryCollection } from '$lib/types/private';
  */
 
 describe('Test getEntrySummary()', () => {
-  /** @type {InternalCollection} */
+  /** @type {InternalEntryCollection} */
   const collection = {
     name: 'pages-tags',
     folder: 'content/tags',
@@ -46,6 +47,7 @@ describe('Test getEntrySummary()', () => {
       canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     },
     _thumbnailFieldNames: [],
   };
@@ -744,6 +746,7 @@ describe('Test sanitizeEntrySummary()', () => {
         canonicalSlug: { key: 'slug', value: '{{slug}}' },
         omitDefaultLocaleFromFilePath: false,
         omitDefaultLocaleFromPreviewPath: false,
+        fallbackPlaceholders: false,
       },
       _thumbnailFieldNames: [],
     };
@@ -1790,6 +1793,7 @@ describe('Additional comprehensive tests for edge cases', () => {
         canonicalSlug: { key: 'slug', value: '{{slug}}' },
         omitDefaultLocaleFromFilePath: false,
         omitDefaultLocaleFromPreviewPath: false,
+        fallbackPlaceholders: false,
       },
       _thumbnailFieldNames: [],
     };
@@ -2032,6 +2036,7 @@ describe('Additional comprehensive tests for edge cases', () => {
         canonicalSlug: { key: 'slug', value: '{{slug}}' },
         omitDefaultLocaleFromFilePath: false,
         omitDefaultLocaleFromPreviewPath: false,
+        fallbackPlaceholders: false,
       },
       _thumbnailFieldNames: [],
       summary: '{{commit_date}}',

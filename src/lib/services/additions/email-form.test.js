@@ -237,7 +237,13 @@ describe('getSignInSettingsChanges', () => {
   const options = { provider: 'github', cmsPage: 'https://example.com/admin/' };
 
   test('saves the methods, the trimmed rules and this page, but not an unedited sender', () => {
-    expect(getSignInSettingsChanges(values, { email, signInPage: 'default' }, options)).toEqual({
+    expect(
+      getSignInSettingsChanges(
+        values,
+        { email, signInPage: 'default', signUpPaused: undefined },
+        options,
+      ),
+    ).toEqual({
       signInMethods: { github: true, email: true },
       signUpRules: [{ type: 'github_org', org: 'sveltia', role: 'editor' }],
       cmsPage: 'https://example.com/admin/',
@@ -249,14 +255,14 @@ describe('getSignInSettingsChanges', () => {
     expect(
       getSignInSettingsChanges(
         { ...values, senderAddress: ' new@example.com ', senderName: ' New ' },
-        { email, signInPage: 'default' },
+        { email, signInPage: 'default', signUpPaused: undefined },
         options,
       ).emailSender,
     ).toEqual({ address: 'new@example.com', name: 'New' });
     expect(
       getSignInSettingsChanges(
         { ...values, senderAddress: ' ', senderName: 'CMS' },
-        { email, signInPage: 'default' },
+        { email, signInPage: 'default', signUpPaused: undefined },
         options,
       ),
     ).toHaveProperty('emailSender', null);
@@ -266,7 +272,7 @@ describe('getSignInSettingsChanges', () => {
     expect(
       getSignInSettingsChanges(
         { ...values, emailOnlyPage: true, emailProvider: 'resend', emailApiKey: ' re_1 ' },
-        { email, signInPage: 'default' },
+        { email, signInPage: 'default', signUpPaused: undefined },
         options,
       ),
     ).toMatchObject({ signInPage: 'email', emailProvider: 'resend', emailApiKey: 're_1' });
@@ -277,7 +283,11 @@ describe('getSignInSettingsChanges', () => {
     expect(
       getSignInSettingsChanges(
         { ...values, emailProvider: 'resend', senderAddress: 'new@example.com' },
-        { email: { available: true, sender: null }, signInPage: undefined },
+        {
+          email: { available: true, sender: null },
+          signInPage: undefined,
+          signUpPaused: undefined,
+        },
         options,
       ),
     ).toEqual({
@@ -290,7 +300,7 @@ describe('getSignInSettingsChanges', () => {
     expect(
       getSignInSettingsChanges(
         { ...values, senderAddress: 'new@example.com' },
-        { email: undefined, signInPage: undefined },
+        { email: undefined, signInPage: undefined, signUpPaused: undefined },
         options,
       ),
     ).toEqual({

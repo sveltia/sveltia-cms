@@ -22,10 +22,12 @@ vi.mock('$lib/services/backends/branch-selection', async () => {
 });
 
 const fetchBranches = vi.fn();
+// The mocked store is writable
+const mockBackend = /** @type {{ current: any }} */ (backend);
 
 describe('createBranchListState', () => {
   beforeEach(() => {
-    backend.current = /** @type {any} */ ({ fetchBranches, repository: { branch: 'main' } });
+    mockBackend.current = { fetchBranches, repository: { branch: 'main' } };
     branchSelection.current = { branch: undefined, overridden: false };
     vi.mocked(isBranchSwitchingEnabled).mockReturnValue(true);
     vi.mocked(listSelectableBranches).mockReset().mockResolvedValue(['main', 'dev']);
@@ -38,7 +40,7 @@ describe('createBranchListState', () => {
     expect(createBranchListState().available).toBe(false);
 
     vi.mocked(isBranchSwitchingEnabled).mockReturnValue(true);
-    backend.current = undefined;
+    mockBackend.current = undefined;
     expect(createBranchListState().available).toBe(false);
   });
 
@@ -51,7 +53,7 @@ describe('createBranchListState', () => {
     expect(state.currentBranch).toBe('dev');
 
     branchSelection.current = { branch: undefined, overridden: false };
-    backend.current = undefined;
+    mockBackend.current = undefined;
     expect(state.currentBranch).toBeUndefined();
   });
 
@@ -86,7 +88,7 @@ describe('createBranchListState', () => {
   });
 
   test('does nothing without a backend that lists branches', async () => {
-    backend.current = undefined;
+    mockBackend.current = undefined;
 
     await createBranchListState().load();
 

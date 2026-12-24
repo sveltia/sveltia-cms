@@ -248,7 +248,9 @@ export const findInlineInstances = (value, defs, { isLiteral, blocks, rawLineRan
       return true;
     }
 
-    const lineCandidates = candidates.filter((c) => c.index >= start && c.index < lineEnd);
+    const lineCandidates = candidates.filter(
+      (c) => c.index >= start && c.index < /** @type {number} */ (lineEnd),
+    );
 
     return (
       lineCandidates.some((c) => c.index === start) ||

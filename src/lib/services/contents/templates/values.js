@@ -3,8 +3,8 @@ import { flattenKeys } from '$lib/services/utils/object';
 import { getSnapshot } from '$lib/services/utils/state.svelte';
 
 /**
- * @import { FlattenedEntryContent, RawEntryContent } from '$lib/types/private';
- * @import { Field } from '$lib/types/public';
+ * @import { FlattenedEntryContent } from '$lib/types/private';
+ * @import { Field, RawEntryContent } from '$lib/types/public';
  */
 
 /**

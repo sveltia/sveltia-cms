@@ -23,8 +23,9 @@
    * FieldEditorContext,
    * ImagePropertyField,
    * InternalLocaleCode,
+   * TypedFieldKeyPath,
    * } from '$lib/types/private';
-   * @import { FieldKeyPath, TypedFieldKeyPath } from '$lib/types/public';
+   * @import { FieldKeyPath } from '$lib/types/public';
    */
 
   /**

@@ -94,7 +94,7 @@ vi.mock('$lib/services/workflow', () => ({
   canMergePullRequest: vi.fn((request) => request.canMerge !== false),
 }));
 vi.mock('$lib/services/workflow/branch', async (importOriginal) => ({
-  truncateSlugBytes: (await importOriginal()).truncateSlugBytes,
+  truncateSlugBytes: /** @type {any} */ (await importOriginal()).truncateSlugBytes,
   getChangeSetBranchName: vi.fn((id) => `cms/=changes/${id}`),
 }));
 vi.mock('$lib/services/workflow/load', () => ({ reloadUnpublishedEntries: vi.fn() }));
@@ -103,7 +103,8 @@ vi.mock('$lib/services/workflow/service', () => ({
 }));
 vi.mock('$lib/services/workflow/status', () => ({ reviewPullRequest: vi.fn() }));
 vi.mock('$lib/services/workflow/stages', async (importOriginal) => ({
-  getCollectionPublishModeOptions: (await importOriginal()).getCollectionPublishModeOptions,
+  getCollectionPublishModeOptions: /** @type {any} */ (await importOriginal())
+    .getCollectionPublishModeOptions,
   getWorkflowStages: vi.fn(() => ['draft', 'pending_review', 'pending_publish']),
   resolveStage: vi.fn((status) => status),
 }));

@@ -136,13 +136,19 @@ describe('AiPanel', () => {
     await generateButton.click();
     await page.getByRole('radio', { name: 'PNG' }).click();
 
-    const encode = vi
-      .spyOn(OffscreenCanvas.prototype, 'convertToBlob')
-      .mockImplementation(async function convertLater(options) {
+    const encode = vi.spyOn(OffscreenCanvas.prototype, 'convertToBlob').mockImplementation(
+      /**
+       * Encode once released.
+       * @param {ImageEncodeOptions} [options] Options.
+       * @returns {Promise<Blob>} Image.
+       * @this {OffscreenCanvas}
+       */
+      async function convertLater(options) {
         await promise;
 
         return convertToBlob.call(this, options);
-      });
+      },
+    );
 
     await page.getByRole('button', { name: 'Done' }).click();
     await expect.poll(() => encode.mock.calls.length).toBeGreaterThan(0);

@@ -719,7 +719,7 @@ describe('buildMarkdownWithPreviews', () => {
       id: 'x-note',
       fields: [{ name: 'text' }],
       pattern: /<Note>(?<text>.*?)<\/Note>/,
-      toPreview: ({ text }) => `<aside>${text}</aside>`,
+      toPreview: (/** @type {Record<string, any>} */ { text }) => `<aside>${text}</aside>`,
     });
 
     it('should convert the syntax, except that of the components', () => {
@@ -797,8 +797,8 @@ describe('buildMarkdownWithPreviews', () => {
           label: 'Note',
           fields: [],
           pattern: /\[note\](?<content>.*?)\[\/note\]/gs,
-          toBlock: ({ content }) => `[note]${content}[/note]`,
-          toPreview: ({ content }) => `<b>${content}</b>`,
+          toBlock: (/** @type {Record<string, any>} */ { content }) => `[note]${content}[/note]`,
+          toPreview: (/** @type {Record<string, any>} */ { content }) => `<b>${content}</b>`,
         },
       ];
 
@@ -1452,7 +1452,7 @@ describe('buildMarkdownWithPreviews() with `math`', () => {
     });
 
     expect(previewMap.size).toBe(1);
-    expect([...previewMap.values()][0].textContent).toContain('x');
+    expect(/** @type {HTMLElement} */ ([...previewMap.values()][0]).textContent).toContain('x');
     expect(markdown).toContain('data-component-key="math-');
     expect(markdown).toContain('<code>');
   });

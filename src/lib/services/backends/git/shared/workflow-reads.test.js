@@ -8,6 +8,10 @@ import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { fetchOpenRequests, openReadCache, skipsFileContents, skipsFiles } from './workflow-reads';
 
 /**
+ * @import { ForkHead } from '$lib/types/private';
+ */
+
+/**
  * Create a file as listed, with nothing read yet.
  * @returns {any} File.
  */
@@ -37,7 +41,7 @@ describe('workflow reads', () => {
 
   test('keeps what is read in a fork apart', () => {
     const cache = openReadCache();
-    const fork = { owner: 'someone', repo: 'repo' };
+    const fork = /** @type {ForkHead} */ ({ owner: 'someone', repo: 'repo' });
 
     cache.rememberFile({ headSHA: 'c1', fork }, read);
 

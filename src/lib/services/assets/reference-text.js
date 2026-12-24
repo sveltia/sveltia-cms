@@ -142,7 +142,10 @@ const getReferenceFragments = (reference, getGroups) => {
     reference;
 
   const containers = getContainerKeyPaths(keyPath, fieldConfig);
-  const titleKeyPath = getIdentifierFieldName(collection);
+
+  const titleKeyPath = getIdentifierFieldName(
+    /** @type {{ identifier_field?: string }} */ (collection),
+  );
 
   return Object.entries(entry.locales).flatMap(([_locale, { content }]) => {
     if (_locale !== locale && content[keyPath]) {

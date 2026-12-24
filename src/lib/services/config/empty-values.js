@@ -74,7 +74,7 @@ const removeInvalidCollectionItems = (config) => {
   if (Array.isArray(config.collections)) {
     config.collections = config.collections.filter(isObject);
 
-    config.collections.forEach((collection) => {
+    config.collections.forEach((/** @type {Record<string, any>} */ collection) => {
       if (Array.isArray(collection.files)) {
         collection.files = collection.files.filter(isObject);
       }

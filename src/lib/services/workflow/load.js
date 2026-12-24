@@ -28,6 +28,7 @@ import { getReadyWorkflow, startLoadingPullRequests } from '$lib/services/workfl
 
 /**
  * @import {
+ * Asset,
  * BackendService,
  * CompanionEntry,
  * UnpublishedEntry,

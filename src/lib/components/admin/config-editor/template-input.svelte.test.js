@@ -31,7 +31,7 @@ const renderInput = async (initialValue = undefined) => {
     props.value = value;
   });
 
-  /** @type {Record<string, any>} */
+  /** @type {{ labelId: string, value: any, collectionName: string, onChange: any }} */
   const props = $state({
     labelId: 'label',
     value: initialValue,

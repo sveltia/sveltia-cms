@@ -161,7 +161,10 @@ describe('flattenFieldGroups()', () => {
 
     // The items that aren’t fields are left for the parser, as with the `fields` option
     expect(holder.fields).toEqual([null, 'date']);
-    expect(holder._fieldGroups.map(({ name }) => name)).toEqual(['empty', 'list']);
+    expect(holder._fieldGroups.map((/** @type {{ name: string }} */ { name }) => name)).toEqual([
+      'empty',
+      'list',
+    ]);
 
     const collectors = createCollectors();
     /** @type {any} */

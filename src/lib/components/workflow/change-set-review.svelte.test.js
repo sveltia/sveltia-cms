@@ -46,7 +46,9 @@ vi.mock('$lib/services/deployments/poll', () => ({
   retainDeployPolling: vi.fn(() => () => {}),
 }));
 vi.mock('$lib/services/workflow/change-sets', async (importOriginal) => ({
-  getChangeSetContents: (await importOriginal()).getChangeSetContents,
+  getChangeSetContents: /** @type {typeof import('$lib/services/workflow/change-sets')} */ (
+    await importOriginal()
+  ).getChangeSetContents,
   canDiscardChangeSet: vi.fn(() => true),
   canPublishChangeSet: vi.fn(() => true),
   canReviewChangeSetExternally: vi.fn(() => false),

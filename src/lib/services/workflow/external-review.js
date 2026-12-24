@@ -74,9 +74,11 @@ const getOtherAssetCollectionNames = (ownName, path) => {
     return [];
   }
 
-  return folders
-    .map(({ collectionName }) => collectionName)
-    .filter((name) => name !== undefined && !!getCollection(name));
+  return /** @type {string[]} */ (
+    folders
+      .map(({ collectionName }) => collectionName)
+      .filter((name) => name !== undefined && !!getCollection(name))
+  );
 };
 
 /**

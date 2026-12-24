@@ -1377,9 +1377,15 @@ describe('EditorComponent', () => {
         const group = page.getByRole('group', { name: 'Icon' });
 
         await expect
-          .poll(() => group.element().querySelector('.summary img')?.src)
+          .poll(
+            () =>
+              /** @type {HTMLImageElement | null} */ (group.element().querySelector('.summary img'))
+                ?.src,
+          )
           .toMatch(/^blob:/);
-        await expect.element(group.element().querySelector('.summary')).toHaveTextContent('Star');
+        await expect
+          .element(/** @type {HTMLElement} */ (group.element().querySelector('.summary')))
+          .toHaveTextContent('Star');
       });
 
       test('is replaced with nothing in the collapsed block if it fails to load', async () => {

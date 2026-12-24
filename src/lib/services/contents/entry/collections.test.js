@@ -66,6 +66,7 @@ describe('Test getAssociatedCollections()', () => {
         canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
         omitDefaultLocaleFromFilePath: false,
         omitDefaultLocaleFromPreviewPath: false,
+        fallbackPlaceholders: false,
       },
       _thumbnailFieldNames: [],
     };

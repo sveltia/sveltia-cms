@@ -25,7 +25,7 @@ const getSource = (value, args = {}) =>
  * Get the thumbnail source of a value.
  * @param {string} value Field value.
  * @param {Record<string, any>} [args] Arguments to override.
- * @param {string} [widget] Field type.
+ * @param {'file' | 'image'} [widget] Field type.
  * @returns {Promise<any>} Thumbnail source.
  */
 const getThumbnail = (value, args = {}, widget = 'file') =>

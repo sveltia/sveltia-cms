@@ -47,7 +47,9 @@ describe('getEntryDateField', () => {
   });
 
   test('copes with a collection without fields', () => {
-    expect(getEntryDateField({ collection: {}, currentValues: {} })).toBeUndefined();
+    expect(
+      getEntryDateField(/** @type {any} */ ({ collection: {}, currentValues: {} })),
+    ).toBeUndefined();
   });
 });
 

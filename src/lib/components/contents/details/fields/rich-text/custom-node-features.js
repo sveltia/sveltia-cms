@@ -21,8 +21,8 @@ import { getOrCreate } from '$lib/services/utils/cache';
  * Custom Lexical node features.
  * @typedef {object} LexicalNodeFeatures
  * @property {any} node Lexical node class implementation.
- * @property {(props?: Record<string, any>) => LexicalNode} createNode Function to create a new node
- * instance.
+ * @property {(props?: Record<string, any>, context?: TextEditorComponentInsertionContext) =>
+ * LexicalNode} createNode Function to create a new node instance.
  * @property {Transformer} transformer Node transformer.
  */
 
@@ -142,9 +142,9 @@ export class EditorComponent {
            * @returns {string | null} Source, or `null` if the node is not an image.
            */
           export: (node) => {
-            const image = /** @type {(node: LexicalNode) => string | null} */ (transformer.export)(
-              node,
-            );
+            const image = /** @type {{ export: (node: LexicalNode) => string | null }} */ (
+              /** @type {unknown} */ (transformer)
+            ).export(node);
 
             return image === null
               ? null

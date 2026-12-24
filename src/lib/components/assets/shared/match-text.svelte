@@ -18,7 +18,7 @@
 </script>
 
 {#if text}
-  <div role="none" class="match" aria-hidden={hidden || undefined}>
+  <div class="match" aria-hidden={hidden || undefined}>
     <TruncatedText lines={1}>
       <bdi>{text}</bdi>
     </TruncatedText>

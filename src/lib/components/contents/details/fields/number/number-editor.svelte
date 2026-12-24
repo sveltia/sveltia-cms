@@ -48,7 +48,9 @@
   const { min, max, step = 1 } = $derived(fieldConfig);
   const sliderRange = $derived(inline ? undefined : getSliderRange(fieldConfig));
   // An empty field, or one holding text that isn’t a number, has no value on the slider
-  const sliderValue = $derived(Number.isFinite(inputValue) ? inputValue : null);
+  const sliderValue = $derived(
+    Number.isFinite(inputValue) ? /** @type {number} */ (inputValue) : null,
+  );
 
   /**
    * Get the input value, or the text in the input if it holds something other than a number, so

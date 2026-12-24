@@ -396,7 +396,8 @@ describe('getStockAssetProviderEntries()', () => {
     const fieldConfig = /** @type {any} */ ({ name: 'image', widget: 'image' });
 
     vi.mocked(getStockAssetMediaLibraryOptions).mockReturnValue({
-      providers: ['unsplash', 'pexels', 'picsum'],
+      // Includes a retired provider, which the type no longer lists
+      providers: /** @type {any} */ (['unsplash', 'pexels', 'picsum']),
     });
 
     expect(
@@ -411,7 +412,8 @@ describe('getStockAssetProviderEntries()', () => {
 
   test('requires the default library for a provider without hotlinking', () => {
     vi.mocked(getStockAssetMediaLibraryOptions).mockReturnValue({
-      providers: ['unsplash', 'pexels', 'picsum'],
+      // Includes a retired provider, which the type no longer lists
+      providers: /** @type {any} */ (['unsplash', 'pexels', 'picsum']),
     });
 
     expect(
@@ -497,7 +499,12 @@ describe('createLocations()', () => {
   });
 
   test('offers to create an image for an image field, if it can be stored', () => {
-    const base = /** @type {const} */ ({ kind: 'image', enabledCloudServiceEntries: [] });
+    const base = {
+      kind: /** @type {const} */ ('image'),
+      enabledCloudServiceEntries:
+        /** @type {LocationsOptions['enabledCloudServiceEntries']} */ ([]),
+    };
+
     const locations = create(base);
 
     expect(locations.creationMethods.map(({ name }) => name)).toEqual(['ai', 'qr_code']);

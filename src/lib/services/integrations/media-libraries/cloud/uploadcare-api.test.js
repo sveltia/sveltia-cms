@@ -182,7 +182,7 @@ describe('integrations/media-libraries/cloud/uploadcare-api', () => {
       });
 
       const [result] = parseResults(
-        [
+        /** @type {any} */ ([
           {
             uuid: 'abc123',
             original_filename: 'image.jpg',
@@ -196,7 +196,7 @@ describe('integrations/media-libraries/cloud/uploadcare-api', () => {
             datetime_stored: '2025-01-01T00:00:00.000Z',
             datetime_removed: null,
           },
-        ],
+        ]),
         { fieldConfig },
       );
 
@@ -418,21 +418,23 @@ describe('integrations/media-libraries/cloud/uploadcare-api', () => {
         },
       });
 
-      const results = parseResults([
-        {
-          uuid: 'abc123',
-          original_filename: 'photo #1 (50%).jpg',
-          original_file_url: 'https://ucarecdn.com/abc123/photo%20%231%20(50%25).jpg',
-          size: 12345,
-          mime_type: 'image/jpeg',
-          is_image: true,
-          is_ready: true,
-          content_info: null,
-          datetime_uploaded: '2025-01-01T00:00:00.000Z',
-          datetime_stored: '2025-01-01T00:00:00.000Z',
-          datetime_removed: null,
-        },
-      ]);
+      const results = parseResults(
+        /** @type {any} */ ([
+          {
+            uuid: 'abc123',
+            original_filename: 'photo #1 (50%).jpg',
+            original_file_url: 'https://ucarecdn.com/abc123/photo%20%231%20(50%25).jpg',
+            size: 12345,
+            mime_type: 'image/jpeg',
+            is_image: true,
+            is_ready: true,
+            content_info: null,
+            datetime_uploaded: '2025-01-01T00:00:00.000Z',
+            datetime_stored: '2025-01-01T00:00:00.000Z',
+            datetime_removed: null,
+          },
+        ]),
+      );
 
       expect(results[0].downloadURL).toBe(
         'https://ucarecdn.com/abc123/photo%20%231%20%2850%25%29.jpg',

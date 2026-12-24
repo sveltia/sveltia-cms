@@ -13,6 +13,7 @@ import { keepEmptyObject } from '$lib/services/contents/fields/unset';
  * @import {
  * DraftValueStoreKey,
  * EntryDraft,
+ * FlattenedEntryContent,
  * InternalLocaleCode,
  * RemovedObjectValues,
  * } from '$lib/types/private';

@@ -450,14 +450,18 @@ describe('rejected Git token', () => {
       new Error('Expired', { cause: { status: 401 } }),
     );
 
-    await expect(signInWithAdditions({ refreshToken: 'session-1' })).rejects.toThrow('Expired');
+    await expect(signInWithAdditions({ auto: false, refreshToken: 'session-1' })).rejects.toThrow(
+      'Expired',
+    );
     expect(additionsAuth.connectionRepair).toBeUndefined();
 
     // No longer an admin
     additionsAuth.connectionRepair = { sessionToken: 'session-1' };
     respond({ '/v1/auth/session': rejected('editor') });
 
-    await expect(signInWithAdditions({ refreshToken: 'session-1' })).rejects.toMatchObject({
+    await expect(
+      signInWithAdditions({ auto: false, refreshToken: 'session-1' }),
+    ).rejects.toMatchObject({
       cause: { canRepair: false },
     });
     expect(additionsAuth.connectionRepair).toBeUndefined();
@@ -469,12 +473,16 @@ describe('rejected Git token', () => {
       new Error('Unreachable', { cause: { unreachable: true } }),
     );
 
-    await expect(signInWithAdditions({ refreshToken: 'session-1' })).rejects.toThrow('Unreachable');
+    await expect(signInWithAdditions({ auto: false, refreshToken: 'session-1' })).rejects.toThrow(
+      'Unreachable',
+    );
     expect(additionsAuth.connectionRepair).toEqual({ sessionToken: 'session-1' });
 
     vi.mocked(fetchAdditions).mockRejectedValueOnce(new Error('Down', { cause: { status: 503 } }));
 
-    await expect(signInWithAdditions({ refreshToken: 'session-1' })).rejects.toThrow('Down');
+    await expect(signInWithAdditions({ auto: false, refreshToken: 'session-1' })).rejects.toThrow(
+      'Down',
+    );
     expect(additionsAuth.connectionRepair).toEqual({ sessionToken: 'session-1' });
   });
 

@@ -517,13 +517,15 @@ describe('adaptRevision()', () => {
 describe('getEntryContentMap()', () => {
   test('returns the content of each locale the entry has', () => {
     expect(
-      getEntryContentMap({
-        locales: {
-          en: { slug: 'a', path: 'a.en.md', content: { title: 'A' } },
-          fr: { slug: 'a', path: 'a.fr.md', content: undefined },
-          ja: { slug: 'a', path: 'a.ja.md', content: { title: 'エー' } },
-        },
-      }),
+      getEntryContentMap(
+        /** @type {any} */ ({
+          locales: {
+            en: { slug: 'a', path: 'a.en.md', content: { title: 'A' } },
+            fr: { slug: 'a', path: 'a.fr.md', content: undefined },
+            ja: { slug: 'a', path: 'a.ja.md', content: { title: 'エー' } },
+          },
+        }),
+      ),
     ).toEqual({ en: { title: 'A' }, ja: { title: 'エー' } });
   });
 });

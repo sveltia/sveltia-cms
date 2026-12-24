@@ -6,7 +6,7 @@ import {
 } from '$lib/services/contents/fields/rich-text/previews/media-sources';
 
 /**
- * @import { Token } from 'marked';
+ * @import { Token, Tokens } from 'marked';
  * @import { RichTextValueFormat } from '$lib/types/public';
  */
 
@@ -45,7 +45,9 @@ const getHiddenParts = (value) => {
   let body = value.replace(/\r\n?/g, '\n');
   let previousRaw = '';
 
-  walkTokens(lexer(body), ({ type, raw, title, tokens, codeBlockStyle }) => {
+  walkTokens(lexer(body), (token) => {
+    const { type, raw, title, tokens, codeBlockStyle } = /** @type {Tokens.Generic} */ (token);
+
     if (
       type === 'codespan' ||
       type === 'def' ||

@@ -54,7 +54,7 @@
   bind:offsetHeight={
     null,
     (value) => {
-      height = value;
+      height = /** @type {number} */ (value);
     }
   }
 >

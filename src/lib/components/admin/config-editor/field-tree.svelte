@@ -199,7 +199,7 @@
     } else if (listLocation) {
       openAddDialog(listLocation.parent, /** @type {'fields' | 'types'} */ (listLocation.key));
     } else if (fieldGroups.length) {
-      openAddDialog(fieldGroups.at(-1), 'fields');
+      openAddDialog(/** @type {Record<string, any>} */ (fieldGroups.at(-1)), 'fields');
     } else {
       // A list without any group has no fields either, so it goes back to an empty list of them
       if (grouped) {

@@ -60,7 +60,9 @@ export const resetSeenHeads = () => {
  * @returns {boolean} Result.
  */
 export const hasUnseenChanges = ({ headSHA }) =>
-  !!reviewedHead.current && headSHA !== reviewedHead.current && !earlierHeads.has(headSHA);
+  !!reviewedHead.current &&
+  headSHA !== reviewedHead.current &&
+  !earlierHeads.has(/** @type {string} */ (headSHA));
 
 /**
  * Prefix of the local storage keys marking a change set committed to here, whose pull request is

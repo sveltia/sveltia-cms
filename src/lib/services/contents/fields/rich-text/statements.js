@@ -54,7 +54,7 @@ const insertBlock = (source, previousBlock) => {
  * Call the `onInsertComponent` function of the syntax with the blocks of statements at the top of
  * the current rich text editor, and make the blocks those it returns. It has to be called within an
  * update.
- * @param {Pick<CmsEditorSyntax, 'onInsertComponent'>} syntax Syntax.
+ * @param {Pick<CmsEditorSyntax, 'onInsertComponent'> & { name?: string }} syntax Syntax.
  * @param {Parameters<NonNullable<CmsEditorSyntax['onInsertComponent']>>[0]['component']} component
  * Component about to be inserted.
  */

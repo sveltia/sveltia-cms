@@ -187,7 +187,7 @@ describe('findTagMatches()', () => {
 describe('resolveTagComponent()', () => {
   it('adds a pattern that matches a block at the start of the text', () => {
     const { pattern, fromBlock, toBlock, jsx } = /** @type {any} */ (resolveTagComponent(CARD));
-    const match = '<Card title="a" />\n\n<Card />'.match(pattern);
+    const match = /** @type {RegExpMatchArray} */ ('<Card title="a" />\n\n<Card />'.match(pattern));
 
     expect(pattern.multiline).toBe(true);
     expect(match[0]).toBe('<Card title="a" />');

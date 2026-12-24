@@ -77,7 +77,7 @@ vi.mock('$lib/services/workflow/asset-stages', () => ({
   canPublishAssetRequest: vi.fn(() => true),
 }));
 vi.mock('$lib/services/workflow/asset-list', async (importOriginal) => ({
-  removeMergedAwayAssets: (await importOriginal()).removeMergedAwayAssets,
+  removeMergedAwayAssets: /** @type {any} */ (await importOriginal()).removeMergedAwayAssets,
   mergeWorkflowAssets: vi.fn(),
   publishWorkflowAssets: vi.fn(),
   removeWorkflowAssets: vi.fn(),
@@ -200,7 +200,7 @@ describe('workflow/asset-requests', () => {
 
       const results = await saveAssetRequest({
         changes,
-        savingAssets: [{ path: 'static/a.png', name: 'a.png', sha: 'old' }],
+        savingAssets: [/** @type {any} */ ({ path: 'static/a.png', name: 'a.png', sha: 'old' })],
         options,
       });
 

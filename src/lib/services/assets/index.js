@@ -437,7 +437,7 @@ export const getAssetByAbsolutePath = ({
           internalPath =
             publicPath === '/'
               ? `${internalPath}${dirName}`
-              : dirName.replace(publicPath, () => internalPath);
+              : dirName.replace(publicPath, () => /** @type {string} */ (internalPath));
         }
       } else if (!isRelativePath(publicPath) && !getPublicPathRegex(folder).test(dirName)) {
         // The directory is neither the public path nor below it, e.g. `/images-old` or `/files`

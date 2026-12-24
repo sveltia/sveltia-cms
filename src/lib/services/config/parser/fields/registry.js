@@ -86,7 +86,10 @@ export const parseFields = (fields, context, collectors) => {
 export const parseVariableTypes = ({ types, typeKeyPath, context, collectors, checkType }) => {
   forEachNamedItem(
     { items: types, strKeyBase: 'variable_type', collectors },
-    ({ name }) => ({ ...context, typedKeyPath: `${typeKeyPath}<${name}>` }),
+    (/** @type {VariableFieldType} */ { name }) => ({
+      ...context,
+      typedKeyPath: `${typeKeyPath}<${name}>`,
+    }),
     (/** @type {VariableFieldType} */ type, newContext) => {
       if ((checkType?.(type, newContext) ?? true) && type.fields) {
         parseFields(type.fields, newContext, collectors);

@@ -234,10 +234,13 @@ export const applyEntryTemplate = ({
     const defaultContent = contentMap[defaultLocale];
     const { names, values } = templateValues[locale];
 
-    const dynamicEntries = dynamicKeyPaths.map((dynamicKeyPath) => [
-      dynamicKeyPath,
-      Object.entries(content).filter(([keyPath]) => isKeyPathWithin(keyPath, dynamicKeyPath)),
-    ]);
+    const dynamicEntries = dynamicKeyPaths.map(
+      (dynamicKeyPath) =>
+        /** @type {[string, [string, any][]]} */ ([
+          dynamicKeyPath,
+          Object.entries(content).filter(([keyPath]) => isKeyPathWithin(keyPath, dynamicKeyPath)),
+        ]),
+    );
 
     (isDefault ? names : [...names, ...sharedNames]).forEach((name) => {
       deleteSubtree(content, name);
@@ -283,9 +286,9 @@ export const applyEntryTemplate = ({
 
     dynamicEntries.forEach(([dynamicKeyPath, entries]) => {
       if (entries.length) {
-        deleteSubtree(content, /** @type {string} */ (dynamicKeyPath));
+        deleteSubtree(content, dynamicKeyPath);
         // An optional object the template leaves out is needed to hold the value
-        getAncestorKeyPaths(/** @type {string} */ (dynamicKeyPath)).forEach((keyPath) => {
+        getAncestorKeyPaths(dynamicKeyPath).forEach((keyPath) => {
           if (content[keyPath] === null) {
             delete content[keyPath];
           }

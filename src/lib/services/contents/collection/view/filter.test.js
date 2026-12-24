@@ -5,7 +5,7 @@ import { selectedCollection } from '$lib/services/contents/collection';
 import { filterEntries, parseFilterConfig, viewFilters } from './filter';
 
 /**
- * @import { Entry, FilteringConditions, InternalCollection } from '$lib/types/private';
+ * @import { Entry, FilteringConditions, InternalEntryCollection } from '$lib/types/private';
  */
 
 // Mock dependencies
@@ -33,7 +33,7 @@ describe('Test filterEntries()', async () => {
   const { getPropertyValue } = await import('$lib/services/contents/entry/values');
   const { getRegex } = await import('$lib/services/utils/regex');
 
-  /** @type {InternalCollection} */
+  /** @type {InternalEntryCollection} */
   const mockCollection = {
     name: 'posts',
     _type: 'entry',
@@ -53,6 +53,7 @@ describe('Test filterEntries()', async () => {
       canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     },
     view_filters: [
       { field: 'status', pattern: 'published', label: 'Published' },

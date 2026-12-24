@@ -90,6 +90,7 @@ describe('Test getSortConfig()', async () => {
       canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     },
     _file: {
       extension: 'json',

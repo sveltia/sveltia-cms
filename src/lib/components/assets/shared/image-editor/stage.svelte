@@ -89,13 +89,13 @@
   bind:clientWidth={
     null,
     (width) => {
-      viewport.size = { ...viewport.size, width };
+      viewport.size = { ...viewport.size, width: /** @type {number} */ (width) };
     }
   }
   bind:clientHeight={
     null,
     (height) => {
-      viewport.size = { ...viewport.size, height };
+      viewport.size = { ...viewport.size, height: /** @type {number} */ (height) };
     }
   }
   onpointerdown={gestures.onPointerDown}

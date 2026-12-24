@@ -1033,7 +1033,9 @@ describe('SelectAssetsDialog', () => {
     await getExternalOption('b.png').click();
     await insert.click();
     await vi.waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
-    expect(onSelect.mock.calls[0][0].map(({ url }) => url)).toEqual([b.downloadURL]);
+    expect(onSelect.mock.calls[0][0].map((/** @type {{ url: string }} */ { url }) => url)).toEqual([
+      b.downloadURL,
+    ]);
   });
 
   test('has the view switcher control an element that exists even without an asset list', async () => {
@@ -2303,7 +2305,8 @@ describe('SelectAssetsDialog', () => {
     await initTestConfig({
       media_libraries: { imagekit: { url_endpoint: 'https://ik.imagekit.io/demo' } },
     });
-    imagekitWidgetRequest.current = undefined;
+    // Keep TypeScript from narrowing the value to `undefined`
+    imagekitWidgetRequest.current = /** @type {any} */ (undefined);
 
     const { props, onSelect } = await renderDialog({
       enabledCloudServiceEntries: [

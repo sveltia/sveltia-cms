@@ -60,7 +60,7 @@
    * @property {string} [searchTerms] Search terms for filtering assets.
    * @property {MediaLibraryService} serviceProps Media library service details.
    * @property {string} [gridId] The `id` attribute of the inner listbox.
-   * @property {SelectedResource[]} selectedResources Selected resources.
+   * @property {SelectedResource[]} [selectedResources] Selected resources.
    */
 
   /** @type {Props} */

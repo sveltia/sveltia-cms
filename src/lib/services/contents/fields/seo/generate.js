@@ -51,7 +51,10 @@ export const getSeoGenerationSource = ({ draft, locale }) => {
   }
 
   const { fields } = draft;
-  const titleName = getIdentifierFieldName(draft.collection);
+
+  const titleName = getIdentifierFieldName(
+    /** @type {{ identifier_field?: string }} */ (draft.collection),
+  );
 
   const titleField = fields.find(
     ({ name, widget }) => name === titleName && widget !== 'hidden' && widget !== 'seo',

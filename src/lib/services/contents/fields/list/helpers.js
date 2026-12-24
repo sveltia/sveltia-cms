@@ -64,6 +64,8 @@ export const isSingleItemList = ({ fieldConfig, itemCount }) =>
  * @param {UnlistedEntry[]} [args.pendingEntries] Entries not yet among the saved ones, which a
  * Relation field value can refer to.
  * @param {string} [args.componentName] Name of the rich text editor component the field belongs to.
+ * @param {(keyPath: FieldKeyPath) => boolean} [args.isFieldHidden] Function to check whether a
+ * field is hidden.
  * @returns {string} Formatted summary.
  */
 export const formatSummary = ({ index, ...args }) =>

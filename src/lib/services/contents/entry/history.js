@@ -57,7 +57,7 @@ const mergeHistories = ({ published, drafted, branch }) => {
  * of the files it had before it was renamed outside the CMS, which the Git host doesn’t carry over;
  * see {@link getEarlierEntryPaths}.
  * @param {Field[]} [options.fields] Field list of the collection.
- * @returns {Promise<EntryHistory>} The commit history result.
+ * @returns {Promise<EntryHistory & { headSHA?: string }>} The commit history result.
  */
 export const fetchEntryHistory = async (entry, { collection, fields } = {}) => {
   const { id } = entry;

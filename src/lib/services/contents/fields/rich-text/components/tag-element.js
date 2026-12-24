@@ -255,7 +255,7 @@ export const toTagElement = (
   }
 
   if (hasPlainTextChildren(fields)) {
-    text = tags.escapeContent?.(text, { inline }) ?? text;
+    text = tags.escapeContent?.(text, { inline: /** @type {boolean} */ (inline) }) ?? text;
   }
 
   return tags.write({ name, attributes, children: text, inline, variant });

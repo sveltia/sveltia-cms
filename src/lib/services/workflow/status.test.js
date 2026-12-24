@@ -306,7 +306,7 @@ describe('workflow/status', () => {
         ).rejects.toThrow('Offline');
         expect(consoleError).toHaveBeenCalledWith(new Error('Rate limited'));
 
-        updateStatus.mockImplementation(implementation);
+        updateStatus.mockImplementation(/** @type {any} */ (implementation));
         consoleError.mockRestore();
       });
 
@@ -464,12 +464,14 @@ describe('workflow/status', () => {
         warn.mockRestore();
       });
 
-      test.each([
-        ['with Open Authoring', { openAuthoring: true }],
-        ['of a fork', { fork: { owner: 'alice', repo: 'website', editable: true } }],
-        ['of the user’s own', { author: { ...colleague, login: 'me' } }],
-        ['without a number', { number: undefined }],
-      ])('verifies nothing for a pull request %s', async (_label, { openAuthoring, ...props }) => {
+      test.each(
+        /** @type {[string, Record<string, any>][]} */ ([
+          ['with Open Authoring', { openAuthoring: true }],
+          ['of a fork', { fork: { owner: 'alice', repo: 'website', editable: true } }],
+          ['of the user’s own', { author: { ...colleague, login: 'me' } }],
+          ['without a number', { number: undefined }],
+        ]),
+      )('verifies nothing for a pull request %s', async (_label, { openAuthoring, ...props }) => {
         const entry = createColleagueEntry('pending_review');
 
         if (openAuthoring) {

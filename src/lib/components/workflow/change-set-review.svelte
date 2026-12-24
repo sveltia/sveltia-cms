@@ -145,7 +145,7 @@
 
   /**
    * Run an action on the change set, and report a failure with a toast notification.
-   * @param {() => Promise<void>} action Action.
+   * @param {() => Promise<unknown>} action Action.
    * @param {string} failureKey I18n key of the failure message.
    */
   const run = async (action, failureKey) => {

@@ -307,7 +307,13 @@ const rewriteInstance = (instance, value, context) => {
             normalizeProps(outputProps),
           )
         ) {
-          const words = findDroppedWords(def, match, original, core, normalizeProps(props));
+          const words = findDroppedWords(
+            def,
+            match,
+            original,
+            core,
+            normalizeProps(/** @type {Record<string, any>} */ (props)),
+          );
 
           if (words.length) {
             context.onDrop(def, words);

@@ -322,7 +322,7 @@ describe('RichTextEditor', () => {
     await page.getByRole('button', { name: 'Insert', exact: true }).click();
     await expect.poll(() => props.currentValue).toBe('Let $x^2$');
 
-    await userEvent.click(editor.element().querySelector('.syntax-node'));
+    await userEvent.click(/** @type {Element} */ (editor.element().querySelector('.syntax-node')));
     await expect.element(tex).toHaveValue('x^2');
     await tex.fill('y');
     await page.getByRole('button', { name: 'Update' }).click();
@@ -415,7 +415,8 @@ describe('RichTextEditor', () => {
       // eslint-disable-next-line jsdoc/require-jsdoc
       toBlock: (data) => `<a href="${data.file}" data-file-link>${data.text}</a>`,
       // eslint-disable-next-line jsdoc/require-jsdoc
-      toPreview: (data) => `<a href="${data.file}" data-file-link>${data.text}</a>`,
+      toPreview: (/** @type {Record<string, any>} */ data) =>
+        `<a href="${data.file}" data-file-link>${data.text}</a>`,
     });
 
     try {
@@ -1784,7 +1785,7 @@ describe('RichTextEditor', () => {
     const insertMoreTag = async (offset) => {
       const editor = page.getByRole('textbox');
 
-      await userEvent.click(editor.element().querySelector('p'));
+      await userEvent.click(/** @type {Element} */ (editor.element().querySelector('p')));
       await userEvent.keyboard(`{Home}{ArrowRight>${offset}}`);
       await page.getByRole('button', { name: 'Insert' }).click();
       await page.getByRole('menuitem', { name: 'More Tag' }).click();
@@ -1806,7 +1807,7 @@ describe('RichTextEditor', () => {
       const editor = page.getByRole('textbox');
 
       await expect.element(editor).toMatchTextContent('Hello World end');
-      await userEvent.click(editor.element().querySelector('p'));
+      await userEvent.click(/** @type {Element} */ (editor.element().querySelector('p')));
       await userEvent.keyboard('{Home}{ArrowRight>6}{Shift>}{ArrowRight>5}{/Shift}');
       // The editor picks up the selection a moment later
       await new Promise((resolve) => {
@@ -1839,7 +1840,9 @@ describe('RichTextEditor', () => {
       const divider = page.getByRole('group', { name: 'More Tag' });
 
       await expect.element(divider).toBeVisible();
-      await userEvent.click(page.getByRole('textbox').element().querySelector('p'));
+      await userEvent.click(
+        /** @type {Element} */ (page.getByRole('textbox').element().querySelector('p')),
+      );
       await userEvent.keyboard('{Home}X');
       await expect.poll(() => props.currentValue).toBe('XA\n\n<!-- more -->\n\nB');
 
@@ -1859,7 +1862,9 @@ describe('RichTextEditor', () => {
 
       await expect.element(editor).toMatchTextContent('<!--more-->');
       await expect.element(page.getByRole('group', { name: 'More Tag' })).not.toBeInTheDocument();
-      await userEvent.click(editor.element().querySelector('p:last-child'));
+      await userEvent.click(
+        /** @type {Element} */ (editor.element().querySelector('p:last-child')),
+      );
       await userEvent.keyboard('{End}X');
 
       await expect.poll(() => props.currentValue).toBe(`${body}X`);
@@ -1912,7 +1917,7 @@ describe('RichTextEditor', () => {
        */
       const getOutline = () => getComputedStyle(divider.element()).outlineColor;
 
-      await userEvent.click(editor.element().querySelector('p'));
+      await userEvent.click(/** @type {Element} */ (editor.element().querySelector('p')));
       await userEvent.keyboard('{End}{ArrowDown}');
       await expect.element(divider).toHaveClass('selected');
       expect(getOutline()).toBe('rgb(255, 0, 0)');

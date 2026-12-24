@@ -92,7 +92,7 @@ $effect.root(() => {
           .map((provider) => ({
             ...provider,
             models: (Array.isArray(provider.models) ? provider.models : []).filter(
-              (model) => isObject(model) && typeof model.id === 'string',
+              (/** @type {any} */ model) => isObject(model) && typeof model.id === 'string',
             ),
           }));
       }

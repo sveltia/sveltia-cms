@@ -42,6 +42,7 @@ import { encodePathSegments } from '$lib/services/utils/url';
  * BaseFileListItem,
  * BaseFileListItemProps,
  * RepositoryContentsMap,
+ * WorkflowRef,
  * } from '$lib/types/private';
  * @import { RepositoryArgs } from '$lib/services/backends/git/shared/files';
  */
@@ -474,7 +475,7 @@ export const fetchBlob = async (asset) => {
  * Read the text of a file at the given ref.
  * @param {string} path File path, relative to the repository root.
  * @param {string} ref Branch name or commit SHA.
- * @param {{ owner?: string, repo?: string }} [source] Repository to read from, if not the
+ * @param {{ owner: string, repo: string }} [source] Repository to read from, if not the
  * configured one.
  * @returns {Promise<string | undefined>} File content, or `undefined` if the file doesn’t exist
  * there.

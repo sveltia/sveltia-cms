@@ -63,7 +63,9 @@
    */
   const focusButton = () => {
     /* v8 ignore next -- a button is always rendered */
-    (wrapper?.querySelector('button.menu-button') ?? wrapper?.querySelector('button'))?.focus();
+    /** @type {HTMLButtonElement | null | undefined} */ (
+      wrapper?.querySelector('button.menu-button') ?? wrapper?.querySelector('button')
+    )?.focus();
   };
 
   /**

@@ -124,7 +124,9 @@ describe('GitLab deployment service', () => {
       { deployments: [{ status: 'created', deployable: { status: 'manual' } }] },
       { statuses: [{ name: 'deploy_production', status: 'manual' }] },
     ])('notices a deployment to be started or approved by hand: %j', async (response) => {
-      const { deployments, statuses } = /** @type {Record<string, any[]>} */ (response);
+      const { deployments, statuses } = /** @type {{ deployments?: any[], statuses?: any[] }} */ (
+        response
+      );
 
       mockAPI({
         deployments: deployments?.map((deployment) => ({
