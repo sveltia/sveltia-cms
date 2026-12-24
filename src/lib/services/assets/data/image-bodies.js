@@ -1,7 +1,7 @@
 import equal from 'fast-deep-equal';
 
 import { getNewValue } from '$lib/services/assets/data/image-values';
-import { createMediaSourceResolver } from '$lib/services/assets/references';
+import { createMediaSourceResolver } from '$lib/services/assets/reference-source';
 import { RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getValueFormat } from '$lib/services/contents/fields/rich-text';
 import { isCustomImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';

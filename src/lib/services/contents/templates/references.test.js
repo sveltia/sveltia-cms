@@ -34,6 +34,8 @@ describe('contents/templates/references', () => {
     ['[![a](own/a.jpg) Caption](https://example.com)', '[ Caption](https://example.com)'],
     ['[![a](/shared/b.jpg)](own/doc.pdf)', '![a](/shared/b.jpg)'],
     ['Get [the **report** [1]](own/doc.pdf "PDF") now', 'Get the **report** [1] now'],
+    ['Wow!![a](own/a.jpg)[PDF](own/doc.pdf)', 'Wow!PDF'],
+    ['[![a](own/a.jpg) ![b](own/b.jpg)](own/doc.pdf)', ''],
     ['A <img src="own/a.jpg" alt="a"> B', 'A  B'],
     ['<video src="own/a.mp4" controls></video>', '<video controls></video>'],
     ['<video><source src="own/a.mp4"></video>', '<video></video>'],
@@ -56,7 +58,7 @@ describe('contents/templates/references', () => {
 
   test('removes references from HTML', () => {
     expect(remove('<p>A <img src="own/a.jpg"> B</p>', 'html')).toBe('<p>A  B</p>');
-    expect(remove('<p><a href="/x"><img src="own/a.jpg"></a></p>', 'html')).toBe('<p></p>');
+    expect(remove('<p><a href="/x"><img src="own/a.jpg"></a></p>', 'html')).toBe('');
     expect(remove('<p><a href="/x"><img src="own/a.jpg">Cap</a></p>', 'html')).toBe(
       '<p><a href="/x">Cap</a></p>',
     );

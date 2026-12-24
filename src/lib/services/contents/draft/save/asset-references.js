@@ -20,7 +20,7 @@ import { getEntryAssetVersion } from '$lib/services/workflow/assets';
  * InternalLocaleCode,
  * LocalizedEntry,
  * } from '$lib/types/private';
- * @import { AssetReferenceTarget } from '$lib/services/assets/references';
+ * @import { AssetReferenceTarget } from '$lib/services/assets/reference-matcher';
  */
 
 /**

@@ -90,6 +90,12 @@ export const getImageTitle = (groups, suffix = '') => {
 export const IMAGE_REGEX = new RegExp(getImagePattern());
 
 /**
+ * Pattern matching the target of a Markdown link, between its parentheses. It can contain one pair
+ * of parentheses, which is looked for only from the first `(`, so it matches in linear time.
+ */
+export const LINK_TARGET_PATTERN = String.raw`[^()]*(?:\([^)]*\)[^)]*|\([^)]*)?`;
+
+/**
  * Regular expression to match Markdown linked images, including those with spaces and brackets in
  * the src, e.g. `[![alt text](image.jpg "Image title")](link)`. It also matches linked images with
  * parentheses in the filename, e.g. `[![alt](image (1).jpg)](https://example.com)`. The image
@@ -98,7 +104,7 @@ export const IMAGE_REGEX = new RegExp(getImagePattern());
  * @type {RegExp}
  */
 export const LINKED_IMAGE_REGEX = new RegExp(
-  String.raw`\[${getImagePattern('2')}\](?:\((?<link>[^()]*(?:\([^)]*\)[^)]*|\([^)]*)?)\))`,
+  String.raw`\[${getImagePattern('2')}\](?:\((?<link>${LINK_TARGET_PATTERN})\))`,
 );
 
 /**

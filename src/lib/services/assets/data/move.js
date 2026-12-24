@@ -24,7 +24,7 @@ import { encodeFilePath, getBaseName } from '$lib/services/utils/file';
  * FileChange,
  * MovingAsset,
  * } from '$lib/types/private';
- * @import { AssetReferenceTarget } from '$lib/services/assets/references';
+ * @import { AssetReferenceTarget } from '$lib/services/assets/reference-matcher';
  */
 
 /**
