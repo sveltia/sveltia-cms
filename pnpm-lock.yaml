@@ -39,8 +39,8 @@ importers:
         specifier: ^1.6.1
         version: 1.6.1(svelte@5.63.0(@typescript-eslint/types@8.77.0))
       '@sveltia/ui':
-        specifier: ^0.111.0
-        version: 0.111.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)
+        specifier: ^0.112.0
+        version: 0.112.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)
       '@sveltia/utils':
         specifier: ^0.14.0
         version: 0.14.0
@@ -1193,16 +1193,16 @@ packages:
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
 
-  '@shikijs/langs@4.7.0':
-    resolution: {integrity: sha512-MS2xZT7AIt7rT2CWCPEcamTnEt/rhOWs/gXUG2ZGJaZ3zJ1pJ5WkCj9t3AahePrgqoWa3Zrz2ck3GQTaBddkXw==}
+  '@shikijs/langs@4.8.2':
+    resolution: {integrity: sha512-DwvaeTvHw9wx3FpM6rhNWomAHaf2NdaLgip2vQPGPzisNBUdhw0M4Emg1ZxoqRRQ3KxrvEDdGcFiMgSxo6/0ow==}
     engines: {node: '>=20'}
 
-  '@shikijs/themes@4.7.0':
-    resolution: {integrity: sha512-p9h0dbowWetA6MU+hmGD6MaP+cXxdeVYC6W/jXoyir6DNcd4kVg0RGiA0+fEcNeqpQMONCs0UoKhvuYCldZ4mA==}
+  '@shikijs/themes@4.8.2':
+    resolution: {integrity: sha512-8B2Q36LFX7PoESCpaa72sf/xjLp3rCgji2i6KYLu3rDZqQ9Y3ZZZaahWDxxLp/uT5twpigBWnzY3ld829KrLzQ==}
     engines: {node: '>=20'}
 
-  '@shikijs/types@4.7.0':
-    resolution: {integrity: sha512-h5pChQb6WeJnEC6GmHArQdMTO95AO15pvBwz98Aafru6wcuik3AEC65VyIdImVEO628ctOyMQFdBkL+eHsicOg==}
+  '@shikijs/types@4.8.2':
+    resolution: {integrity: sha512-j1C8J7ZlbQSzjye9hN28dYqO5NZw4D3ri8MQ8GdAThSqpk7Ib1QEKaV6s9LB3RZJfwFGeH4CGnaIWX8pBG90yA==}
     engines: {node: '>=20'}
 
   '@shikijs/vscode-textmate@10.1.0':
@@ -1263,8 +1263,8 @@ packages:
     peerDependencies:
       svelte: ^5.0.0
 
-  '@sveltia/ui@0.111.0':
-    resolution: {integrity: sha512-qUMx6zZZJ8QZo6rvvPSuMMf2ONQBZhxTUN1zVheTyZMQ+0sObZ+Jau2EBzDfbqbtbYZIqrvAa70MWG57b496Ag==}
+  '@sveltia/ui@0.112.0':
+    resolution: {integrity: sha512-1gpzv01qj81Eo7tiDdF7+8teP0b1vNmjWmOizvCgUaIO8owSD9vbFaKkpG3SZxz6VN8UO18aSKpm8RPG+6shAQ==}
     peerDependencies:
       svelte: ^5.0.0
 
@@ -4945,15 +4945,15 @@ snapshots:
 
   '@rolldown/pluginutils@1.1.2': {}
 
-  '@shikijs/langs@4.7.0':
+  '@shikijs/langs@4.8.2':
     dependencies:
-      '@shikijs/types': 4.7.0
+      '@shikijs/types': 4.8.2
 
-  '@shikijs/themes@4.7.0':
+  '@shikijs/themes@4.8.2':
     dependencies:
-      '@shikijs/types': 4.7.0
+      '@shikijs/types': 4.8.2
 
-  '@shikijs/types@4.7.0':
+  '@shikijs/types@4.8.2':
     dependencies:
       '@shikijs/vscode-textmate': 10.1.0
       '@types/hast': 3.0.5
@@ -5006,7 +5006,7 @@ snapshots:
       messageformat: 4.1.0
       svelte: 5.63.0(@typescript-eslint/types@8.77.0)
 
-  '@sveltia/ui@0.111.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)':
+  '@sveltia/ui@0.112.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)':
     dependencies:
       '@lexical/clipboard': 0.54.0(typescript@6.0.3)
       '@lexical/code-core': 0.54.0(typescript@6.0.3)
@@ -5021,8 +5021,8 @@ snapshots:
       '@lexical/selection': 0.54.0(typescript@6.0.3)
       '@lexical/table': 0.54.0(typescript@6.0.3)
       '@lexical/utils': 0.54.0(typescript@6.0.3)
-      '@shikijs/langs': 4.7.0
-      '@shikijs/themes': 4.7.0
+      '@shikijs/langs': 4.8.2
+      '@shikijs/themes': 4.8.2
       '@sveltia/i18n': 1.6.1(svelte@5.63.0(@typescript-eslint/types@8.77.0))
       '@sveltia/utils': 0.14.0
       lexical: 0.54.0(typescript@6.0.3)
