@@ -1,14 +1,18 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { getAssetFoldersByPath } from '$lib/services/assets/folders';
 import { cmsConfig } from '$lib/services/config';
 import { getCollection } from '$lib/services/contents/collection';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import {
+  getAssetCollectionNames,
+  getChangedPaths,
   getPullRequestMenuURL,
   isExternalReviewCollection,
   isReviewedExternally,
 } from '$lib/services/workflow/external-review';
 
+vi.mock('$lib/services/assets/folders', () => ({ getAssetFoldersByPath: vi.fn() }));
 vi.mock('$lib/services/contents/collection', () => ({ getCollection: vi.fn() }));
 vi.mock('$lib/services/contents/folders', () => ({ getEntryFoldersByPath: vi.fn() }));
 
@@ -37,6 +41,8 @@ const createEntry = (collectionName, pullRequest = {}, companions = undefined) =
 
 beforeEach(() => {
   cmsConfig.current = undefined;
+  vi.mocked(getEntryFoldersByPath).mockReset().mockReturnValue([]);
+  vi.mocked(getAssetFoldersByPath).mockReset().mockReturnValue([]);
   vi.mocked(getCollection).mockImplementation((name) =>
     name === 'posts' ? external : /** @type {any} */ ({ name }),
   );
@@ -51,7 +57,127 @@ describe('isExternalReviewCollection()', () => {
   });
 });
 
+describe('getChangedPaths()', () => {
+  test('includes the path a file is renamed from', () => {
+    expect(getChangedPaths([{ path: 'a' }, { path: 'c', previousPath: 'b' }])).toEqual([
+      'a',
+      'c',
+      'b',
+    ]);
+  });
+});
+
+describe('getAssetCollectionNames()', () => {
+  /**
+   * Mock the media folders holding an asset.
+   * @param {[string | undefined, string][]} folders Collection names and internal paths.
+   */
+  const mockFolders = (folders) => {
+    vi.mocked(getAssetFoldersByPath).mockReturnValue(
+      /** @type {any} */ (
+        folders.map(([collectionName, internalPath]) => ({ collectionName, internalPath }))
+      ),
+    );
+  };
+
+  test('includes every collection sharing the folder', () => {
+    mockFolders([
+      ['posts', 'static/images'],
+      [undefined, 'static/images'],
+    ]);
+    expect(getAssetCollectionNames('static/images/a.png')).toEqual(['posts', undefined]);
+  });
+
+  test('leaves out the folders around the one holding the asset', () => {
+    mockFolders([
+      ['pages', 'static/images/pages'],
+      ['posts', 'static/images'],
+      [undefined, ''],
+    ]);
+    expect(getAssetCollectionNames('static/images/pages/a.png')).toEqual(['pages']);
+
+    // Not a parent, though the path starts the same
+    mockFolders([
+      ['b', 'static/image-{{slug}}'],
+      ['a', 'static/image'],
+    ]);
+    expect(getAssetCollectionNames('static/image-a/a.png')).toEqual(['b', 'a']);
+  });
+
+  test('looks up a metadata file by its asset, and ignores an entry file', () => {
+    getAssetCollectionNames('.sveltia/media/static/a.png.json');
+    expect(getAssetFoldersByPath).toHaveBeenLastCalledWith('static/a.png');
+
+    mockFolders([['posts', 'content/posts']]);
+    vi.mocked(getEntryFoldersByPath).mockReturnValue([
+      /** @type {any} */ ({ collectionName: 'posts' }),
+    ]);
+    expect(getAssetCollectionNames('content/posts/a.md')).toEqual([]);
+  });
+});
+
 describe('isReviewedExternally()', () => {
+  test('looks at the collections whose media folders hold the assets saved with it', () => {
+    vi.mocked(getAssetFoldersByPath).mockImplementation((path) => [
+      /** @type {any} */ ({
+        collectionName: { posts: 'posts', photos: 'assets:photos' }[path.split('/')[1]],
+        internalPath: 'static',
+      }),
+    ]);
+
+    /**
+     * Check an entry whose pull request also changes a file.
+     * @param {object} file File.
+     * @returns {boolean} Result.
+     */
+    const check = (file) => isReviewedExternally(createEntry('pages', { files: [file] }));
+
+    expect(check({ path: 'static/posts/a.png' })).toBe(true);
+    expect(check({ path: 'static/a.png', previousPath: 'static/posts/a.png' })).toBe(true);
+    expect(check({ path: 'static/a.png' })).toBe(false);
+
+    // The entry’s own collection opts out of the site-level option, so its uploads do as well
+    cmsConfig.current = /** @type {any} */ ({ publish_mode: external.publish_mode });
+    vi.mocked(getCollection).mockImplementation((name) =>
+      name && !name.startsWith('assets:')
+        ? /** @type {any} */ ({
+            name,
+            publish_mode: { type: 'editorial_workflow', external_review: false },
+          })
+        : undefined,
+    );
+    expect(check({ path: 'static/a.png' })).toBe(false);
+    // So do those to the folder of an asset collection
+    expect(check({ path: 'static/photos/a.png' })).toBe(false);
+  });
+
+  test('ignores a collection sharing the folder the entry’s own assets are stored in', () => {
+    /**
+     * Mock a folder shared by two collections.
+     * @param {boolean} entryRelative Whether the assets are stored alongside the entries.
+     */
+    const mockSharedFolder = (entryRelative) => {
+      vi.mocked(getAssetFoldersByPath).mockReturnValue(
+        /** @type {any} */ (
+          ['posts', 'pages'].map((collectionName) => ({
+            collectionName,
+            internalPath: 'content',
+            entryRelative,
+          }))
+        ),
+      );
+    };
+
+    const files = [{ path: 'content/a.png' }];
+
+    mockSharedFolder(true);
+    expect(isReviewedExternally(createEntry('pages', { files }))).toBe(false);
+    expect(isReviewedExternally(createEntry('tags', { files }))).toBe(true);
+    // A folder of its own that both collections use isn’t the entry’s
+    mockSharedFolder(false);
+    expect(isReviewedExternally(createEntry('pages', { files }))).toBe(true);
+  });
+
   test('looks at the collection of the entry and of its companions', () => {
     expect(isReviewedExternally(createEntry('posts'))).toBe(true);
     expect(isReviewedExternally(createEntry('pages'))).toBe(false);

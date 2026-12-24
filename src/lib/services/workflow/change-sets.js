@@ -7,7 +7,6 @@ import { unique } from '@sveltia/utils/array';
 import { generateUUID } from '@sveltia/utils/crypto';
 
 import { callEventHooks } from '$lib/services/api/events';
-import { getAssetFoldersByPath } from '$lib/services/assets/folders';
 import { isInCmsFolder } from '$lib/services/assets/reserved';
 import { backend } from '$lib/services/backends';
 import { mergeLockedBranch } from '$lib/services/backends/branch-access';
@@ -26,7 +25,6 @@ import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import { getOrCreate, memoizeOnSources, shareInFlight } from '$lib/services/utils/cache';
 import { canMergePullRequest } from '$lib/services/workflow';
-import { getAssetPathOfFile } from '$lib/services/workflow/asset-branch';
 import { getChangeSetBranchName, truncateSlugBytes } from '$lib/services/workflow/branch';
 import { upsertByBranch } from '$lib/services/workflow/branch-list';
 import {
@@ -42,7 +40,11 @@ import {
 } from '$lib/services/workflow/change-set-state';
 import { getPublishModeOptions, isWorkflowMode } from '$lib/services/workflow/config';
 import { OPEN_AUTHORING_STAGES, WORKFLOW_STAGES } from '$lib/services/workflow/constants';
-import { isExternalReviewCollection } from '$lib/services/workflow/external-review';
+import {
+  getAssetCollectionNames,
+  getChangedPaths,
+  isExternalReviewCollection,
+} from '$lib/services/workflow/external-review';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import {
   assertListedFiles,
@@ -197,14 +199,6 @@ const getFileCollections = (path, entry) => {
 };
 
 /**
- * Get the paths of the files a change set changes, including those a file is renamed from.
- * @param {WorkflowPullRequest} request Pull request.
- * @returns {string[]} Paths.
- */
-const getChangedPaths = ({ files }) =>
-  files.flatMap(({ path, previousPath }) => (previousPath ? [path, previousPath] : [path]));
-
-/**
  * Entries by path, and the collections each change set changes, keyed by its file list, which is
  * replaced when the set changes. Both start over once the entries or the collections are loaded
  * again: a set can change many files of a site with many entries, and the review screen asks for
@@ -231,7 +225,7 @@ const getChangedCollections = (request) => {
 
   return getOrCreate(collections, request.files, () =>
     unique(
-      getChangedPaths(request).flatMap((path) =>
+      getChangedPaths(request.files).flatMap((path) =>
         getFileCollections(path, entryMap.get(path)).map(({ collection }) => collection),
       ),
     ),
@@ -246,9 +240,9 @@ const getChangedCollections = (request) => {
  */
 const getExternalAssetCollections = (request) =>
   unique(
-    getChangedPaths(request)
-      .flatMap((path) => getAssetFoldersByPath(getAssetPathOfFile(path)))
-      .map(({ collectionName }) => (collectionName ? getCollection(collectionName) : undefined))
+    getChangedPaths(request.files)
+      .flatMap(getAssetCollectionNames)
+      .map((name) => (name ? getCollection(name) : undefined))
       .filter((collection) => !!collection)
       .filter(isExternalReviewCollection),
   );

@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 
+import { getAssetFoldersByPath } from '$lib/services/assets/folders';
 import { allAssets } from '$lib/services/assets/state';
 
 import {
@@ -28,6 +29,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/services/assets/folders', () => ({
+  getAssetFoldersByPath: vi.fn(() => []),
   assetsLocked: {
     /**
      * Get the stubbed locked flag.
@@ -56,6 +58,7 @@ vi.mock('$lib/services/backends/branch-access', () => ({
     },
   },
 }));
+vi.mock('$lib/services/contents/folders', () => ({ getEntryFoldersByPath: vi.fn(() => []) }));
 vi.mock('$lib/services/config/readonly', () => ({
   isReadonly: vi.fn(() => state.readonly),
 }));
@@ -189,6 +192,46 @@ describe('workflow/asset-stages', () => {
     state.readonly = false;
     state.mergeLocked = true;
     expect(canManageAssetRequest(request)).toBe(false);
+  });
+
+  test('matches the files by path where the asset list can’t tell', () => {
+    vi.mocked(getAssetFoldersByPath).mockImplementation((path) =>
+      (path.includes('shared') ? ['a', 'b'] : ['c']).map(
+        (collectionName) => /** @type {any} */ ({ collectionName, internalPath: 'static' }),
+      ),
+    );
+    onTestFinished(() => {
+      vi.mocked(getAssetFoldersByPath).mockReset().mockReturnValue([]);
+    });
+
+    allAssets.current = /** @type {any} */ ([
+      { path: 'static/shared.png', folder: { collectionName: 'a' } },
+    ]);
+
+    const shared = { ...request, files: [{ path: 'static/shared.png' }] };
+    const mixed = { ...request, files: [...shared.files, { path: 'static/gone.png' }] };
+
+    // Only a collection reviewed externally counts besides the one the asset is listed under
+    expect(getAssetRequestCollections(shared)).toEqual([{ name: 'a' }]);
+    expect(getAssetRequestCollections(mixed)).toEqual([{ name: 'a' }, { name: 'c' }]);
+    state.external = ['b'];
+    expect(getAssetRequestCollections(shared)).toEqual([{ name: 'a' }, { name: 'b' }]);
+    expect(canPublishAssetRequest(shared)).toBe(false);
+    state.external = ['c'];
+    expect(isAssetRequestReviewedExternally(shared)).toBe(false);
+    expect(isAssetRequestReviewedExternally(mixed)).toBe(true);
+  });
+
+  test('follows the site for an unlisted file outside the media folders', () => {
+    allAssets.current = /** @type {any} */ ([
+      { path: 'static/a.png', folder: { collectionName: 'a' } },
+    ]);
+
+    const mixed = { ...request, files: [{ path: 'static/a.png' }, { path: 'other/b.png' }] };
+
+    expect(getAssetRequestCollections(mixed)).toEqual([{ name: 'a' }, undefined]);
+    state.external = ['site'];
+    expect(isAssetRequestReviewedExternally(mixed)).toBe(true);
   });
 
   test('leaves a pull request reviewed externally to the Git service', () => {

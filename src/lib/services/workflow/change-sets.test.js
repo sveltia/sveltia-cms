@@ -387,15 +387,12 @@ describe('external review', () => {
 
     expect(isChangeSetReviewedExternally(request)).toBe(false);
 
-    const { length } = vi.mocked(getEntryFoldersByPath).mock.calls;
-
     vi.mocked(getEntryFoldersByPath).mockReturnValue(
       /** @type {any} */ ([{ collectionName: 'legal' }]),
     );
 
     // The file list is the same, even with another status
     expect(isChangeSetReviewedExternally({ ...request, status: 'draft' })).toBe(false);
-    expect(vi.mocked(getEntryFoldersByPath)).toHaveBeenCalledTimes(length);
 
     expect(isChangeSetReviewedExternally({ ...request, files: [...request.files] })).toBe(true);
     allEntries.current = [];

@@ -10,7 +10,11 @@ import { mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { isReadonly } from '$lib/services/config/readonly';
 import { getCollection } from '$lib/services/contents/collection';
 import { getAssetPathOfFile } from '$lib/services/workflow/asset-branch';
-import { isExternalReviewCollection } from '$lib/services/workflow/external-review';
+import {
+  getAssetCollectionNames,
+  getChangedPaths,
+  isExternalReviewCollection,
+} from '$lib/services/workflow/external-review';
 import {
   getCollectionPublishModeOptions,
   getWorkflowStages,
@@ -28,22 +32,36 @@ import {
 
 /**
  * Get the collections whose publish modes decide the stages of the given asset pull request: those
- * the media folders of the assets it uploads, deletes or edits the metadata of belong to. A file in
- * the global media folder, or one that isn’t listed any more, follows the publish mode of the site,
- * which is stood for by `undefined`.
+ * the media folders of the assets it uploads, deletes or edits the metadata of belong to. A file
+ * that isn’t listed any more is matched by path. One in the global media folder, or outside the
+ * media folders, follows the publish mode of the site, which is stood for by `undefined`. Of the
+ * collections sharing a folder, one reviewed externally always counts.
  * @param {WorkflowPullRequest} request Pull request.
  * @param {Asset[]} [assets] Assets from the asset list. Default: all assets.
  * @returns {(InternalCollection | undefined)[]} Collections, at least one.
  */
 export const getAssetRequestCollections = (request, assets = allAssets.current) => {
   // The metadata file of an asset stands for the asset
-  const paths = new Set(request.files.map(({ path }) => getAssetPathOfFile(path)));
+  const paths = new Set(getChangedPaths(request.files).map(getAssetPathOfFile));
 
-  const names = new Set(
-    assets
-      .filter(({ path, workflow }) => workflow?.branch === request.branch || paths.has(path))
-      .map(({ folder }) => folder?.collectionName),
+  const listed = assets.filter(
+    ({ path, workflow }) => workflow?.branch === request.branch || paths.has(path),
   );
+
+  const listedPaths = new Set(listed.map(({ path }) => path));
+  const names = new Set(listed.map(({ folder }) => folder?.collectionName));
+
+  paths.forEach((path) => {
+    const candidates = getAssetCollectionNames(path);
+
+    if (!listedPaths.has(path)) {
+      (candidates.length ? candidates : [undefined]).forEach((name) => names.add(name));
+    } else {
+      candidates
+        .filter((name) => name && isExternalReviewCollection(getCollection(name)))
+        .forEach((name) => names.add(name));
+    }
+  });
 
   return names.size
     ? [...names].map((name) => (name ? getCollection(name) : undefined))
