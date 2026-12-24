@@ -1,4 +1,5 @@
 import { sleep } from '@sveltia/utils/misc';
+import { flushSync } from 'svelte';
 import { beforeAll, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -956,6 +957,83 @@ describe('SelectAssetsDialog', () => {
       'data-value',
       assets[1].path,
     );
+  });
+
+  test('searches an external service only once the user has stopped typing', async () => {
+    const search = vi.fn().mockResolvedValue([]);
+
+    await renderDialog({}, { search });
+    await page.getByRole('option', { name: 'Test Cloud' }).click();
+
+    const searchBar = page.getByRole('searchbox', { name: 'Search for Images' });
+
+    await expect.element(searchBar).toBeVisible();
+
+    const input = /** @type {HTMLInputElement} */ (searchBar.element());
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    try {
+      // A slow typist
+      ['c', 'ca', 'cat'].forEach((value) => {
+        input.value = value;
+        input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        vi.advanceTimersByTime(500);
+        flushSync();
+        expect(search).not.toHaveBeenCalled();
+      });
+
+      vi.advanceTimersByTime(100);
+      flushSync();
+    } finally {
+      vi.useRealTimers();
+    }
+
+    await expect.poll(() => search.mock.calls.map(([query]) => query)).toEqual(['cat']);
+  });
+
+  test('can search an external service again once a file has been downloaded', async () => {
+    // Served from memory, so the files can be downloaded
+    const [a, b] = ['a.png', 'b.png'].map((fileName) => {
+      const url = URL.createObjectURL(new File([fileName], fileName, { type: 'image/png' }));
+
+      onTestFinished(() => URL.revokeObjectURL(url));
+
+      return createMockExternalAsset({ fileName, asset: { previewURL: url, downloadURL: url } });
+    });
+
+    const { onSelect } = await renderDialog(
+      {},
+      {
+        hotlinking: false,
+        list: vi.fn().mockResolvedValue([a]),
+        search: vi.fn().mockResolvedValue([b]),
+      },
+    );
+
+    const dialog = page.getByRole('dialog');
+    /**
+     * Get the option holding the given file, which may not be listed yet.
+     * @param {string} name File name.
+     * @returns {import('vitest/browser').Locator} Locator.
+     */
+    const getExternalOption = (name) => dialog.getByRole('option', { name: `images/${name}` });
+    const insert = dialog.getByRole('button', { name: 'Insert' });
+
+    await dialog.getByRole('option', { name: 'Test Cloud' }).click();
+    await getExternalOption('a.png').click();
+    await expect.element(insert).toBeEnabled();
+
+    const searchBar = page.getByRole('searchbox', { name: 'Search for Images' });
+
+    await expect.element(searchBar).toBeEnabled();
+    await searchBar.fill('b');
+
+    // The new pick replaces the one hidden by the search
+    await getExternalOption('b.png').click();
+    await insert.click();
+    await vi.waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+    expect(onSelect.mock.calls[0][0].map(({ url }) => url)).toEqual([b.downloadURL]);
   });
 
   test('has the view switcher control an element that exists even without an asset list', async () => {

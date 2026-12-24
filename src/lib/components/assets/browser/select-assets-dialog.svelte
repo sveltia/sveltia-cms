@@ -140,6 +140,12 @@
         : _('assets_dialog.title.file'),
   );
   const searchTerms = $derived(normalize(rawSearchTerms));
+  /**
+   * Milliseconds to wait after the last key before searching an external service. The default of
+   * the search bar, 300, is shorter than the pause a slow typist makes between keys, so each letter
+   * would send a request, which counts toward the API usage limit.
+   */
+  const externalSearchDelay = 600;
   /** Whether the URL input is offered. A folder can only be picked from the repository. */
   const showURLInput = $derived(canEnterURL && !selectFolder);
   const locations = createLocations(
@@ -415,8 +421,7 @@
         dir="auto"
         flex={env.isSmallScreen}
         bind:value={rawSearchTerms}
-        debounce={!isDefaultLibrary}
-        disabled={selectedResources.some((r) => r.file)}
+        debounce={isDefaultLibrary ? false : externalSearchDelay}
         ariaLabel={_(`assets_dialog.search_for_${kind ?? 'file'}`)}
       />
     {/if}

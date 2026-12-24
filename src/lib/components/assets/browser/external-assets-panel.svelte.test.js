@@ -1,5 +1,5 @@
 import { sleep } from '@sveltia/utils/misc';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
@@ -392,6 +392,57 @@ describe('ExternalAssetsPanel', () => {
     search.mockResolvedValue([]);
     props.searchTerms = 'c';
     await expect.element(page.getByRole('alert')).toHaveTextContent('No files found.');
+  });
+
+  test('drops a pick hidden by a search while the new one is downloading', async () => {
+    const url = URL.createObjectURL(await createMockImageFile());
+    const download = Promise.withResolvers();
+
+    const [first, second] = ['a', 'b'].map((name) =>
+      createMockExternalAsset({
+        fileName: `${name}.png`,
+        asset: { downloadURL: `${url}#${name}`, previewURL: url },
+      }),
+    );
+
+    const props = $state({
+      serviceProps: createMockCloudService({
+        hotlinking: false,
+        list: vi.fn().mockResolvedValue([first]),
+        search: vi.fn().mockResolvedValue([second]),
+      }),
+      searchTerms: '',
+      selectedResources: /** @type {any[]} */ ([]),
+    });
+
+    /**
+     * Get the URLs of the selected resources.
+     * @returns {string[]} URLs.
+     */
+    const getSelectedURLs = () => props.selectedResources.map((resource) => resource.url);
+
+    heldDownloads.set(second.downloadURL, download.promise);
+    onTestFinished(() => {
+      heldDownloads.delete(second.downloadURL);
+      URL.revokeObjectURL(url);
+    });
+
+    await render(ExternalAssetsPanel, props);
+    await waitForList(1);
+    await getOption('images/a.png').click();
+    await expect.poll(getSelectedURLs).toEqual([first.downloadURL]);
+
+    // The pick is kept while searching
+    props.searchTerms = 'b';
+    await expect
+      .poll(() => document.querySelector('[role="option"][data-value="images/b.png"]'))
+      .not.toBeNull();
+    expect(getSelectedURLs()).toEqual([first.downloadURL]);
+
+    await getOption('images/b.png').click();
+    await expect.poll(getSelectedURLs).toEqual([]);
+    download.resolve(new Blob(['b'], { type: 'image/png' }));
+    await expect.poll(getSelectedURLs).toEqual([second.downloadURL]);
   });
 
   test('ignores the result of an earlier search that comes back late', async () => {

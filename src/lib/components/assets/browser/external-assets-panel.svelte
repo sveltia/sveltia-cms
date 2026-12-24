@@ -376,6 +376,8 @@
       [...requestedSelection.keys()].forEach((url) => {
         requestedSelection.set(url, false);
       });
+      // Drop the earlier pick right away, so it can’t be inserted while the new one is downloading
+      selectedResources = [];
     }
 
     requestedSelection.set(downloadURL, selected);
