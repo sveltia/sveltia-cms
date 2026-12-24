@@ -3140,8 +3140,6 @@ config:
     duplicate_view_group_name: Os nomes dos grupos de vista têm de ser únicos, mas `{$name}` é utilizado mais do que uma vez.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: O filtro de vista {$count} tem de ter a opção `name` definida como uma cadeia de caracteres não vazia.
-    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: O filtro de vista {$count} tem de ter a opção `pattern` ou uma opção de comparação, como `eq` ou `gte`, com que comparar as entradas.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: O nome do filtro de vista `{$name}` é inválido. Não pode conter caracteres especiais.
     duplicate_view_filter_name: Os nomes dos filtros de vista têm de ser únicos, mas `{$name}` é utilizado mais do que uma vez.

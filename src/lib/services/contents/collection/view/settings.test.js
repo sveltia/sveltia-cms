@@ -237,6 +237,7 @@ describe('Test getEntryOrderKey()', () => {
 
     expect(getEntryOrderKey({ ...view, sort: { key: 'date', order: 'descending' } })).not.toBe(key);
     expect(getEntryOrderKey({ ...view, filters: [] })).not.toBe(key);
+    expect(getEntryOrderKey({ ...view, valueFilters: { tags: ['news'] } })).not.toBe(key);
     expect(getEntryOrderKey({ ...view, filter: { field: 'draft', pattern: true } })).not.toBe(key);
     expect(getEntryOrderKey({ ...view, group: null })).not.toBe(key);
   });

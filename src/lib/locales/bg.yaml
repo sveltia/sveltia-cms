@@ -3140,8 +3140,6 @@ config:
     duplicate_view_group_name: Имената на групите за изглед трябва да са уникални, но `{$name}` се използва повече от веднъж.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Филтърът за изглед {$count} трябва да има дефинирана опция `name` като непразен низ.
-    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: Филтърът за изглед {$count} трябва да има опцията `pattern` или опция за сравнение, например `eq` или `gte`, спрямо която да се сравняват записите.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Името на филтъра за изглед `{$name}` е невалидно. То не трябва да съдържа специални знаци.
     duplicate_view_filter_name: Имената на филтрите за изглед трябва да са уникални, но `{$name}` се използва повече от веднъж.

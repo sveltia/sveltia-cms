@@ -3140,8 +3140,6 @@ config:
     duplicate_view_group_name: Weergavegroepnamen moeten uniek zijn, maar `{$name}` wordt meer dan één keer gebruikt.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Voor weergavefilter {$count} moet de optie `name` als niet-lege string zijn gedefinieerd.
-    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: Weergavefilter {$count} moet de optie `pattern` of een vergelijkingsoptie zoals `eq` of `gte` hebben om items mee te vergelijken.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: De weergavefilternaam `{$name}` is ongeldig. Deze mag geen speciale tekens bevatten.
     duplicate_view_filter_name: Weergavefilternamen moeten uniek zijn, maar `{$name}` wordt meer dan één keer gebruikt.

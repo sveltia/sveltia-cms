@@ -3198,8 +3198,6 @@ config:
     duplicate_view_group_name: Názvy skupin zobrazení musí být unikátní, ale název `{$name}` je použit vícekrát.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Filtr zobrazení na pozici {$count} musí mít volbu `name` definovanou jako neprázdný řetězec.
-    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: Filtr zobrazení {$count} musí mít možnost `pattern` nebo možnost porovnání, jako je `eq` nebo `gte`, podle které se položky porovnávají.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Název filtru zobrazení `{$name}` je neplatný. Nesmí obsahovat speciální znaky.
     duplicate_view_filter_name: Názvy filtrů zobrazení musí být unikátní, ale název `{$name}` je použit vícekrát.

@@ -29,6 +29,11 @@ import {
 } from '$lib/services/contents/collection/view/settings';
 import { sortEntries } from '$lib/services/contents/collection/view/sort';
 import { getSortConfig } from '$lib/services/contents/collection/view/sort-keys';
+import {
+  filterEntriesByValues,
+  getValueFilterChoices,
+  valueFilterFields,
+} from '$lib/services/contents/collection/view/value-filters';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import {
   createDerivedState,
@@ -49,6 +54,7 @@ import { isContributorRestricted } from '$lib/services/workflow/write-access';
  * EntryListView,
  * GroupingConditions,
  * InternalEntryCollection,
+ * ValueFilterMenu,
  * } from '$lib/types/private';
  */
 
@@ -173,6 +179,10 @@ const sortConditions = createStableDerivedState(() => currentView.current.sort);
  */
 const filterConditions = createStableDerivedState(() => currentView.current.filters);
 /**
+ * Values picked in the value filters of the current view. See {@link sortConditions}.
+ */
+const valueFilterConditions = createStableDerivedState(() => currentView.current.valueFilters);
+/**
  * Grouping conditions of the current view. See {@link sortConditions}.
  */
 const groupConditions = createStableDerivedState(() => currentView.current.group);
@@ -248,6 +258,50 @@ const newUnpublishedEntries = createDerivedState(() => {
 });
 
 /**
+ * All the entries the list can show, published or not, before any view filter is applied. The
+ * choices of the value filters come from these.
+ * @type {{ readonly current: Entry[] }}
+ */
+const unfilteredEntries = createDerivedState(() => [
+  ...listedEntries.current,
+  ...newUnpublishedEntries.current,
+]);
+
+/**
+ * Value filters of the selected entry collection, each with its choices. A filter without any
+ * choice is left out.
+ * @type {{ readonly current: ValueFilterMenu[] }}
+ */
+export const valueFilterMenus = createDerivedState(() => {
+  const collection = /** @type {InternalEntryCollection} */ (selectedCollection.current);
+
+  return valueFilterFields.current
+    .map((valueFilter) => ({
+      ...valueFilter,
+      choices: getValueFilterChoices({
+        entries: unfilteredEntries.current,
+        collection,
+        valueFilter,
+      }),
+    }))
+    .filter(({ choices }) => choices.length);
+});
+
+/**
+ * Apply the value filters of the current view, if any, to the given entries.
+ * @param {Entry[]} entries Entries.
+ * @param {InternalEntryCollection} collection Collection.
+ * @returns {Entry[]} Filtered entries.
+ */
+const applyValueFilters = (entries, collection) => {
+  const { current: valueFilters } = valueFilterConditions;
+
+  return valueFilters
+    ? filterEntriesByValues(entries, collection, valueFilters, unfilteredEntries.current)
+    : entries;
+};
+
+/**
  * List of unpublished entries for the selected entry collection that have never been published,
  * sorted and filtered with the same view settings as {@link entryGroups}. See
  * {@link newUnpublishedEntries}.
@@ -272,7 +326,7 @@ export const listedUnpublishedEntries = createDerivedState(() => {
     entries = filterEntries(entries, _collection, filters, viewTime.current);
   }
 
-  return entries;
+  return applyValueFilters(entries, _collection);
 });
 
 /**
@@ -372,7 +426,10 @@ const filteredEntries = createDerivedState(() => {
   const { current: entries } = sortedEntries;
   const { current: filters } = filterConditions;
 
-  return filters ? filterEntries(entries, collection, filters, viewTime.current) : entries;
+  return applyValueFilters(
+    filters ? filterEntries(entries, collection, filters, viewTime.current) : entries,
+    collection,
+  );
 });
 
 /**
@@ -545,6 +602,10 @@ export const setReorderMode = (value) => {
     overrides.filters = [];
   }
 
+  if (view.valueFilters) {
+    overrides.valueFilters = undefined;
+  }
+
   if (reorderGroup) {
     if (getGroupingKey(view.group) !== getGroupingKey(reorderGroup)) {
       overrides.group = reorderGroup;
@@ -624,6 +685,7 @@ createRootEffect(() => {
   const entries = listedEntries.current;
 
   void filterConditions.current;
+  void valueFilterConditions.current;
   selectedEntries.current = [];
 
   if (untrack(() => prefs.devModeEnabled)) {

@@ -5,6 +5,7 @@ import {
   prepareConditions,
 } from '$lib/services/contents/collection/view/conditions';
 import { parseViewOptions } from '$lib/services/contents/collection/view/options';
+import { isValueFilter } from '$lib/services/contents/collection/view/value-filter-options';
 import { getListedEntryValue } from '$lib/services/contents/collection/view/values';
 import { getField } from '$lib/services/contents/entry/fields';
 import { createDerivedState } from '$lib/services/utils/state.svelte';
@@ -22,16 +23,27 @@ import { createDerivedState } from '$lib/services/utils/state.svelte';
 
 /**
  * Parse view filters configuration. This supports both an array, which is compatible with
- * Netlify/Decap CMS, and an object, which is compatible with Static CMS.
+ * Netlify/Decap CMS, and an object, which is compatible with Static CMS. Value filters, which have
+ * nothing but a field, are left out, as they have no fixed conditions to apply. See
+ * `getValueFilterFields()`.
  * @param {ViewFilter[] | ViewFilters | undefined} filters View filters configuration.
- * @returns {{ options: ViewFilter[], default?: FilteringConditions }} Parsed view filters.
+ * @returns {{ options: ViewFilter[], default?: FilteringConditions }} Parsed view filters. There
+ * is no default if it names a value filter.
  * @see https://decapcms.org/docs/configuration-options/#view_filters
  * @see https://staticjscms.netlify.app/docs/collection-overview#view-filters
  * @see https://sveltiacms.app/docs/collections/entries/views#filtering
  */
-export const parseFilterConfig = (filters) =>
-  /** @type {{ options: ViewFilter[], default?: FilteringConditions }} */
-  (parseViewOptions(filters, 'filters'));
+export const parseFilterConfig = (filters) => {
+  const parsed = /** @type {{ options: ViewFilter[], default?: FilteringConditions }} */ (
+    parseViewOptions(filters, 'filters')
+  );
+
+  return {
+    ...parsed,
+    options: parsed.options.filter((option) => !isValueFilter(option)),
+    ...(isValueFilter(parsed.default) ? { default: undefined } : {}),
+  };
+};
 
 /**
  * Create a function that checks if an entry satisfies the given filtering or grouping conditions.
@@ -75,9 +87,16 @@ export const createViewOptionsState = (type) =>
   createDerivedState(() => {
     const collection = selectedCollection.current;
 
-    return collection?._type === 'entry'
-      ? /** @type {T[]} */ (parseViewOptions(collection[`view_${type}`], type).options)
-      : [];
+    if (collection?._type !== 'entry') {
+      return [];
+    }
+
+    // A group with nothing but a field is a normal group, while such a filter is a value filter
+    return /** @type {T[]} */ (
+      type === 'filters'
+        ? parseFilterConfig(collection.view_filters).options
+        : parseViewOptions(collection[`view_${type}`], type).options
+    );
   });
 
 /**

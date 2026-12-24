@@ -2367,19 +2367,30 @@
  * @typedef {object} ViewFilterProps
  * @property {string} [name] Unique identifier for the filter. Required when filters are defined
  * with the `filters` option, so that the `default` option can refer to it.
- * @property {string} label Label of the filter to be displayed in the entry list UI.
+ * @property {string} [label] Label of the filter to be displayed in the entry list UI. Required for
+ * a filter with a `pattern` or a comparison option. A value filter, which has neither, can omit it
+ * to use the label of the field.
  * @property {FieldKeyPath} field Field name. In an entry collection with i18n enabled, this can
  * also be `_locales`, which stands for the list of locale codes an entry exists in. An entry
  * satisfies `eq`, `in` or `pattern` when any of its locales does, and `ne` or `not_in` when
  * none does.
  * @property {string | RegExp | boolean} [pattern] Regular expression matching pattern or exact
- * value. Required unless one of the comparison options is defined.
+ * value. A filter without this and any comparison option is a value filter, which lets the user
+ * pick among the values the entries have for the field.
  * @see https://decapcms.org/docs/configuration-options/#view_filters
  * @see https://sveltiacms.app/docs/collections/entries/views#filtering
  */
 
 /**
- * View filter.
+ * View filter. There are two kinds:
+ *
+ * - A fixed filter has a `pattern` or a comparison option, and a `label`, and is either on or off.
+ * - A value filter has a `field` but no `pattern` or comparison option, e.g. `{ field: 'category'
+ * }`. The user picks among the values the entries have for the field. Several choices in one
+ * field match any of them, while filters on different fields all have to match. The supported
+ * field types are Boolean, Relation, Select, String, and List without subfields. A value filter
+ * can’t be the `default` filter, and metadata keys such as `slug`, as well as `_locales`, can’t
+ * be used with it.
  * @typedef {ViewFilterProps & ViewComparisonOptions} ViewFilter
  */
 
@@ -2387,7 +2398,8 @@
  * A collection’s advanced filter definition, which is compatible with Static CMS.
  * @typedef {object} ViewFilters
  * @property {ViewFilter[]} filters A list of view filters.
- * @property {string} [default] Default filter name.
+ * @property {string} [default] Default filter name. It can’t name a value filter, which has no
+ * value to apply.
  * @see https://staticjscms.netlify.app/docs/collection-overview#view-filters
  * @see https://sveltiacms.app/docs/collections/entries/views#filtering
  */

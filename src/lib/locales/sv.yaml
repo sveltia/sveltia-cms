@@ -3140,8 +3140,6 @@ config:
     duplicate_view_group_name: Vygruppsnamn måste vara unika, men `{$name}` används mer än en gång.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Vyfiltret {$count} måste ha `name`-alternativet definierat som en icke-tom sträng.
-    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: Vyfiltret {$count} måste ha `pattern`-alternativet eller ett jämförelsealternativ som `eq` eller `gte` att matcha poster mot.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Vyfilternamnet `{$name}` är ogiltigt. Det får inte innehålla specialtecken.
     duplicate_view_filter_name: Vyfilternamn måste vara unika, men `{$name}` används mer än en gång.

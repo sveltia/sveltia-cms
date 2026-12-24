@@ -3221,8 +3221,6 @@ config:
     duplicate_view_group_name: Numele grupurilor de vizualizare trebuie să fie unice, însă `{$name}` este folosit mai multe ori.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Filtrul de vizualizare {$count} trebuie să aibă opțiunea `name` definită ca șir de caractere nevid.
-    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: Filtrul de vizualizare {$count} trebuie să aibă opțiunea `pattern` sau o opțiune de comparație, precum `eq` sau `gte`, pentru potrivirea intrărilor.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Numele filtrului de vizualizare `{$name}` nu este valid. Nu trebuie să conțină caractere speciale.
     duplicate_view_filter_name: Numele filtrelor de vizualizare trebuie să fie unice, însă `{$name}` este folosit mai multe ori.

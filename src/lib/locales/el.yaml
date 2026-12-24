@@ -3140,8 +3140,6 @@ config:
     duplicate_view_group_name: Τα ονόματα των ομάδων προβολής πρέπει να είναι μοναδικά, αλλά το `{$name}` χρησιμοποιείται περισσότερες από μία φορές.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Το φίλτρο προβολής {$count} πρέπει να έχει την επιλογή `name` ορισμένη ως μη κενό string.
-    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: Το φίλτρο προβολής {$count} πρέπει να έχει την επιλογή `pattern` ή μια επιλογή σύγκρισης, όπως `eq` ή `gte`, για την αντιστοίχιση καταχωρίσεων.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Το όνομα φίλτρου προβολής `{$name}` δεν είναι έγκυρο. Δεν πρέπει να περιέχει ειδικούς χαρακτήρες.
     duplicate_view_filter_name: Τα ονόματα των φίλτρων προβολής πρέπει να είναι μοναδικά, αλλά το `{$name}` χρησιμοποιείται περισσότερες από μία φορές.

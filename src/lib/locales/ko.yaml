@@ -3010,8 +3010,6 @@ config:
     duplicate_view_group_name: 뷰 그룹 이름은 고유해야 하지만 `{$name}`이(가) 두 번 이상 사용되었습니다.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: 뷰 필터 {$count}에는 `name` 옵션이 비어 있지 않은 문자열로 정의되어야 합니다.
-    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: 뷰 필터 {$count}에는 엔트리를 비교할 `pattern` 옵션 또는 `eq`, `gte` 등의 비교 옵션이 있어야 합니다.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: 뷰 필터 이름 `{$name}`은(는) 올바르지 않습니다. 특수 문자를 포함할 수 없습니다.
     duplicate_view_filter_name: 뷰 필터 이름은 고유해야 하지만 `{$name}`이(가) 두 번 이상 사용되었습니다.

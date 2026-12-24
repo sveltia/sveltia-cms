@@ -654,6 +654,44 @@ describe('Test parseFilterConfig()', () => {
   });
 });
 
+describe('value filters', () => {
+  const fixed = { name: 'drafts', field: 'draft', pattern: true, label: 'Drafts' };
+  const valueFilter = { name: 'tags', field: 'tags', label: 'Tags' };
+
+  test('are left out of the parsed options', () => {
+    expect(parseFilterConfig([fixed, valueFilter])).toEqual({ options: [fixed] });
+  });
+
+  test('can’t be the default', () => {
+    const result = parseFilterConfig({ default: 'tags', filters: [fixed, valueFilter] });
+
+    expect(result.options).toEqual([fixed]);
+    expect(result.default).toBeUndefined();
+  });
+
+  test('are left out of viewFilters', () => {
+    selectedCollection.current = /** @type {any} */ ({
+      name: 'posts',
+      _type: 'entry',
+      view_filters: [fixed, valueFilter],
+    });
+
+    expect(viewFilters.current).toEqual([fixed]);
+  });
+
+  test('are ignored by filterEntries() when saved as a condition', () => {
+    const entries = /** @type {any} */ ([{ id: '1', locales: {} }]);
+
+    const collection = /** @type {any} */ ({
+      name: 'posts',
+      _i18n: { defaultLocale: 'en' },
+      view_filters: [valueFilter],
+    });
+
+    expect(filterEntries(entries, collection, [{ field: 'tags' }])).toEqual(entries);
+  });
+});
+
 describe('viewFilters', () => {
   beforeEach(() => {
     selectedCollection.current = undefined;

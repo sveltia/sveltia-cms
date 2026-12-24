@@ -3270,8 +3270,6 @@ config:
     duplicate_view_group_name: Назви груп подання мають бути унікальними, але `{$name}` використовується більше ніж один раз.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Фільтр подання {$count} повинен мати параметр `name`, визначений як непорожній рядок.
-    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: Фільтр подання {$count} повинен мати параметр `pattern` або параметр порівняння, як-от `eq` чи `gte`, за яким відбираються записи.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Назва фільтра подання `{$name}` недійсна. Вона не повинна містити спеціальних символів.
     duplicate_view_filter_name: Назви фільтрів подання мають бути унікальними, але `{$name}` використовується більше ніж один раз.

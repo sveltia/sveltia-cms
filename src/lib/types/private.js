@@ -2488,6 +2488,32 @@
  */
 
 /**
+ * Stored value picked in a value filter, or `null` for “no value”.
+ * @typedef {string | number | boolean | null} ValueFilterValue
+ */
+
+/**
+ * Value filter of an entry collection, a `view_filters` item with nothing but a field.
+ * @typedef {object} ValueFilter
+ * @property {FieldKeyPath} field Field key path.
+ * @property {string} label Label of the filter.
+ * @property {Field} fieldConfig Field configuration.
+ */
+
+/**
+ * Choice of a value filter.
+ * @typedef {object} ValueFilterChoice
+ * @property {string} key Key that identifies the choice among the others.
+ * @property {ValueFilterValue} value Stored value.
+ * @property {string} label Label. See `getValueFilterChoices()`.
+ */
+
+/**
+ * Value filter along with its choices.
+ * @typedef {ValueFilter & { choices: ValueFilterChoice[] }} ValueFilterMenu
+ */
+
+/**
  * Entry list view settings.
  * @typedef {object} EntryListView
  * @property {ViewType} [type] View type the user has picked. Not set until then, so the default
@@ -2495,6 +2521,9 @@
  * @property {SortingConditions} [sort] Sorting conditions.
  * @property {FilteringConditions} [filter] Filtering conditions. Deprecated in favour of `filters`.
  * @property {FilteringConditions[]} [filters] One or more filtering conditions.
+ * @property {Record<FieldKeyPath, ValueFilterValue[]>} [valueFilters] Values picked in the value
+ * filters, as stored in the entries, under each field. `null` stands for entries without a value.
+ * Kept apart from `filters`, which are the fixed conditions.
  * @property {GroupingConditions | null} [group] Grouping conditions.
  * @property {Record<string, string[]>} [collapsedGroups] Names of the groups whose entries are
  * hidden, under each grouping condition’s key. See `getGroupingKey()`. Used when the groups start

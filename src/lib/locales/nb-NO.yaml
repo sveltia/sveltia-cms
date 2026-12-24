@@ -3140,8 +3140,6 @@ config:
     duplicate_view_group_name: Navnene på visningsgruppene må være unike, men `{$name}` brukes mer enn én gang.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Visningsfilter nr. {$count} må ha alternativet `name`, og det kan ikke være tomt.
-    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: Visningsfilter {$count} må ha alternativet `pattern` eller et sammenligningsalternativ som `eq` eller `gte` å sammenligne oppføringene med.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Navnet `{$name}` på visningsfilteret er ugyldig. Det kan ikke inneholde spesialtegn.
     duplicate_view_filter_name: Navnene på visningsfiltrene må være unike, men `{$name}` brukes mer enn én gang.

@@ -918,7 +918,9 @@ describe('Collections Parser', () => {
           fields: [{ name: 'title', widget: 'string' }],
           sortable_fields: ['title', 'category'],
           view_groups: [{ label: 'Year', field: 'date' }],
-          view_filters: { filters: [{ name: 'titled', field: 'title', pattern: '.' }] },
+          view_filters: {
+            filters: [{ name: 'titled', label: 'Titled', field: 'title', pattern: '.' }],
+          },
         },
       };
 

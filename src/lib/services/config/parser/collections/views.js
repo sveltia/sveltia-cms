@@ -1,8 +1,8 @@
 import { isObject } from '@sveltia/utils/object';
 
-import { hasComparison } from '$lib/services/common/view';
 import { SUMMARY_SPECIAL_TAGS } from '$lib/services/config/parser/collections/templates';
 import {
+  findFields,
   getCanonicalSlugKey,
   hasField,
   isNonFieldSortKey,
@@ -22,6 +22,11 @@ import {
   METADATA_KEYS,
   SUMMARY_COLUMN_KEY,
 } from '$lib/services/contents/collection/view/table-keys';
+import {
+  isValueFilter,
+  isValueFilterField,
+} from '$lib/services/contents/collection/view/value-filter-options';
+import { isNumeric } from '$lib/services/utils/number';
 
 /**
  * @import { ConfigParserCollectors } from '$lib/types/private';
@@ -35,6 +40,29 @@ import {
  * ViewGroups,
  * } from '$lib/types/public';
  */
+
+/**
+ * Check if a key path points to a single value of an entry, which a value filter needs. That’s not
+ * the case if it has a wildcard, or goes through a List field without an item index, e.g.
+ * `authors.name`, or through a field with variable types, whose subfields depend on the entry.
+ * @param {Field[]} fields Collection fields.
+ * @param {string} keyPath Field key path.
+ * @returns {boolean} Result.
+ */
+const isSingleValuePath = (fields, keyPath) => {
+  const segments = keyPath.split('.');
+
+  if (segments.includes('*')) {
+    return false;
+  }
+
+  return segments.slice(1).every((segment, index) => {
+    const parents = findFields(fields, segments.slice(0, index + 1).join('.'));
+    const hasIndex = isNumeric(segment) || isNumeric(segments[index]);
+
+    return parents.every((field) => !('types' in field) && (hasIndex || field.widget !== 'list'));
+  });
+};
 
 /**
  * Validate the name and field key path of each option in the `view_groups` or `view_filters`
@@ -66,7 +94,9 @@ const checkNamedViewOptions = ({
   const nameCounts = {};
 
   options.forEach((option, index) => {
-    const { name, field: key, pattern } = isObject(option) ? option : {};
+    const { name, label, field: key } = isObject(option) ? option : {};
+    const isValue = optionType === 'view_filter' && isValueFilter(option);
+    const count = String(index + 1);
 
     checkName({
       name,
@@ -78,27 +108,40 @@ const checkNamedViewOptions = ({
       required: isNameRequired,
     });
 
-    // A group without a pattern or comparison groups the entries by the field value, but a filter
-    // has nothing to match against. The option type is checked against the JSON schema
-    if (optionType === 'view_filter' && isObject(option) && pattern === undefined) {
-      if (!hasComparison(option)) {
-        addMessage({
-          strKey: 'invalid_view_filter_no_condition',
-          values: { count: String(index + 1) },
-          context,
-          collectors,
-        });
-      }
+    // A value filter takes its label from the field if it has none, but a fixed filter has nothing
+    // to take it from. The schema can’t require the option only for one of them
+    if (optionType === 'view_filter' && isObject(option) && !isValue && label === undefined) {
+      addMessage({
+        strKey: 'missing_view_filter_label',
+        values: { count },
+        context,
+        collectors,
+      });
     }
 
     // A missing field is not validated here, as it just disables grouping or filtering
-    if (typeof key !== 'string' || !key || specialKeys.includes(key)) {
+    if (typeof key !== 'string' || !key) {
       return;
     }
 
-    if (!hasField(fields, key)) {
+    const isSpecialKey = specialKeys.includes(key);
+    const matchingFields = isSpecialKey ? [] : findFields(fields, key);
+
+    if (!isSpecialKey && !matchingFields.length) {
       addMessage({
         strKey: `invalid_${optionType}_field`,
+        values: { name: key },
+        context,
+        collectors,
+      });
+
+      return;
+    }
+
+    // The values of a special key can’t be offered as choices
+    if (isValue && (!matchingFields.some(isValueFilterField) || !isSingleValuePath(fields, key))) {
+      addMessage({
+        strKey: 'unsupported_view_filter_field',
         values: { name: key },
         context,
         collectors,
@@ -113,9 +156,19 @@ const checkNamedViewOptions = ({
     : undefined;
 
   if (typeof defaultName === 'string' && defaultName) {
-    if (!options.some((option) => isObject(option) && option.name === defaultName)) {
+    const defaultOption = options.find((option) => isObject(option) && option.name === defaultName);
+
+    if (!defaultOption) {
       addMessage({
         strKey: `invalid_${optionType}_default`,
+        values: { name: defaultName },
+        context,
+        collectors,
+      });
+    } else if (optionType === 'view_filter' && isValueFilter(defaultOption)) {
+      // A value filter has no value to apply until the user picks one
+      addMessage({
+        strKey: 'unsupported_view_filter_default',
         values: { name: defaultName },
         context,
         collectors,

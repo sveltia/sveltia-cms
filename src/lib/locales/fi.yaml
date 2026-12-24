@@ -3140,8 +3140,6 @@ config:
     duplicate_view_group_name: Näkymäryhmien nimien on oltava yksilöllisiä, mutta nimi `{$name}` on käytössä useammin kuin kerran.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Näkymäsuodattimella {$count} on oltava asetus `name` ei-tyhjänä merkkijonona.
-    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: Näkymäsuodattimella {$count} on oltava asetus `pattern` tai vertailuasetus, kuten `eq` tai `gte`, johon merkintöjä verrataan.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Näkymäsuodattimen nimi `{$name}` on virheellinen. Se ei voi sisältää erikoismerkkejä.
     duplicate_view_filter_name: Näkymäsuodattimien nimien on oltava yksilöllisiä, mutta nimi `{$name}` on käytössä useammin kuin kerran.

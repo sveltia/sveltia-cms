@@ -42,6 +42,36 @@ describe('SecondaryToolbar', () => {
           fields: [{ name: 'title', widget: 'string' }],
         },
         {
+          name: 'books',
+          folder: 'content/books',
+          fields: [
+            { name: 'title', widget: 'string' },
+            { name: 'genre', widget: 'select', options: ['fiction', 'poetry'] },
+          ],
+          view_filters: [{ field: 'genre', label: 'Genre' }],
+        },
+        {
+          name: 'films',
+          folder: 'content/films',
+          fields: [
+            { name: 'title', widget: 'string' },
+            { name: 'genre', widget: 'select', options: ['drama', 'comedy'] },
+          ],
+          view_filters: [
+            { label: 'Comedies', field: 'genre', pattern: 'comedy' },
+            { field: 'genre', label: 'Genre' },
+          ],
+        },
+        {
+          name: 'tags',
+          folder: 'content/tags',
+          fields: [
+            { name: 'title', widget: 'string' },
+            { name: 'genre', widget: 'string' },
+          ],
+          view_filters: [{ field: 'genre', label: 'Genre' }],
+        },
+        {
           name: 'settings',
           files: [{ name: 'general', file: 'data/general.yml', fields: [{ name: 'x' }] }],
         },
@@ -210,5 +240,105 @@ describe('SecondaryToolbar', () => {
     await expect.element(page.getByRole('toolbar')).toBeVisible();
     expect(page.getByRole('radiogroup', { name: 'Switch View' }).elements()).toHaveLength(0);
     expect(container.querySelector('.wrapper')).not.toBeNull();
+  });
+
+  /**
+   * Select a collection with two entries of different genres, and render the toolbar for it.
+   * @param {string} name Collection name.
+   * @param {[string, string]} genres Genres of the entries.
+   * @returns {Promise<void>}
+   */
+  const renderWithGenres = async (name, genres) => {
+    setEntries(
+      genres.map((genre, index) =>
+        createMockEntry({
+          slug: `${index}`,
+          folder: `content/${name}`,
+          content: { _default: { title: `${index}`, genre } },
+        }),
+      ),
+    );
+    selectedCollection.current = getCollection(name);
+    flushSync();
+    currentView.current = {};
+
+    await render(SecondaryToolbar, {});
+    await page.getByRole('button', { name: 'Filter' }).click();
+  };
+
+  test('offers the value filters of a collection without fixed filters', async () => {
+    await renderWithGenres('books', ['poetry', 'fiction']);
+
+    const menu = page.getByRole('menu', { name: 'Filtering Options' });
+
+    await expect.element(menu.getByRole('menuitem', { name: 'Clear Filters' })).toBeDisabled();
+    // No divider above the first item
+    expect(menu.getByRole('separator').elements()).toHaveLength(1);
+    await menu.getByRole('menuitem', { name: 'Genre' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'poetry' }).click();
+    await expect.poll(() => currentView.current.valueFilters).toEqual({ genre: ['poetry'] });
+  });
+
+  test('lists the value filters below the fixed filters', async () => {
+    await renderWithGenres('films', ['drama', 'comedy']);
+
+    const menu = page.getByRole('menu', { name: 'Filtering Options' });
+
+    await expect.element(menu.getByRole('menuitemcheckbox', { name: 'Comedies' })).toBeVisible();
+    await expect.element(menu.getByRole('menuitem', { name: 'Genre' })).toBeVisible();
+    expect(menu.getByRole('separator').elements()).toHaveLength(2);
+  });
+
+  test('leaves a menu with only fixed filters as it was', async () => {
+    await render(SecondaryToolbar, {});
+    await page.getByRole('button', { name: 'Filter' }).click();
+
+    const menu = page.getByRole('menu', { name: 'Filtering Options' });
+
+    await expect.element(menu.getByRole('menuitemcheckbox', { name: 'Drafts' })).toBeVisible();
+    expect(menu.getByRole('menuitem').elements()).toHaveLength(0);
+    expect(menu.getByRole('separator').elements()).toHaveLength(0);
+  });
+
+  test('picks from a long list of values in a dialog, which closes with its collection', async () => {
+    setEntries(
+      Array.from({ length: 21 }, (_, index) =>
+        createMockEntry({
+          slug: `${index}`,
+          folder: 'content/tags',
+          content: { _default: { title: `${index}`, genre: `genre ${index}` } },
+        }),
+      ),
+    );
+    selectedCollection.current = getCollection('tags');
+    flushSync();
+    currentView.current = {};
+
+    await render(SecondaryToolbar, {});
+
+    /** Open the dialog from the Filter menu. */
+    const open = async () => {
+      await page.getByRole('button', { name: 'Filter' }).click();
+      await page.getByRole('menuitem', { name: '\u2068Genre\u2069…' }).click();
+    };
+
+    const dialog = page.getByRole('dialog', { name: 'Genre' });
+
+    await open();
+    await expect.element(dialog).toBeVisible();
+    await dialog.getByRole('option', { name: 'genre 3', exact: true }).click();
+    await dialog.getByRole('button', { name: 'OK' }).click();
+    await expect.poll(() => currentView.current.valueFilters).toEqual({ genre: ['genre 3'] });
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: 'Filter' })).toHaveFocus();
+
+    await page.getByRole('button', { name: 'Filter' }).click();
+    await page.getByRole('menuitem', { name: '\u2068Genre\u2069 (1)…' }).click();
+    await expect.element(dialog).toBeVisible();
+    selectedCollection.current = getCollection('books');
+    await expect.element(dialog).not.toBeInTheDocument();
+    // The page can be used again
+    await expect.poll(() => document.body.inert).toBe(false);
+    expect(document.querySelector('dialog')).toBeNull();
   });
 });

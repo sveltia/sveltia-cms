@@ -1150,6 +1150,18 @@ descending_number: '{$label} (大きい順)'
 # Filter menu: button labels and options
 filter: 絞り込み
 filtering_options: 絞り込みオプション
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: 値を検索
+# Filter menu item that turns every filter off
+clear_filters: 絞り込みを解除
 
 # Group menu: button labels and options
 group: グループ化
@@ -3166,6 +3178,8 @@ config:
     invalid_view_group_field: '`view_groups` オプションで指定された `{$name}` フィールドは、コレクションに定義されていません。'
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: '`view_filters` オプションで指定された `{$name}` フィールドは、コレクションに定義されていません。'
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: '`view_filters` オプションは `{$name}` の値を絞り込みの選択肢にできません。`pattern` または比較オプションがない場合、サポートされるのは Boolean、Relation、Select、String、サブフィールドのない List フィールドのみです。'
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: ビューグループ {$count} には `name` オプションを空でない文字列として定義する必要があります。
     # {$name} is the invalid or duplicate view group name
@@ -3173,8 +3187,8 @@ config:
     duplicate_view_group_name: ビューグループ名は一意である必要がありますが、`{$name}` が複数回使用されています。
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: ビューフィルター {$count} には `name` オプションを空でない文字列として定義する必要があります。
-    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: ビューフィルター {$count} には、エントリーを照合するための `pattern` オプション、または `eq` や `gte` などの比較オプションを定義する必要があります。
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: ビューフィルター {$count} に `pattern` オプションまたは比較オプションがある場合は、`label` オプションを定義する必要があります。
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: ビューフィルター名 `{$name}` は無効です。特殊文字を含めることはできません。
     duplicate_view_filter_name: ビューフィルター名は一意である必要がありますが、`{$name}` が複数回使用されています。
@@ -3182,6 +3196,8 @@ config:
     invalid_view_group_default: '`view_groups` の `default` オプションに `{$name}` が指定されていますが、その名前のビューグループはありません。'
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: '`view_filters` の `default` オプションに `{$name}` が指定されていますが、その名前のビューフィルターはありません。'
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: '`view_filters` の `default` オプションに `{$name}` が指定されていますが、`pattern` も比較オプションもないビューフィルターには、デフォルトで適用する値がありません。'
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: コレクション {$count} には `name` オプションを空でない文字列として定義する必要があります。
     # {$name} is the invalid or duplicate collection name

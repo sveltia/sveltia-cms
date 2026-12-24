@@ -3102,8 +3102,6 @@ config:
     duplicate_view_group_name: Görünüm grubu adları benzersiz olmalıdır, ancak `{$name}` birden fazla kez kullanılmış.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Görünüm filtresi {$count} için `name` seçeneği boş olmayan bir metin olarak tanımlanmalıdır.
-    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: Görünüm filtresi {$count}, içeriklerin eşleştirileceği `pattern` seçeneğine veya `eq` ya da `gte` gibi bir karşılaştırma seçeneğine sahip olmalıdır.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: '`{$name}` görünüm filtresi adı geçersiz. Özel karakterler içermemelidir.'
     duplicate_view_filter_name: Görünüm filtresi adları benzersiz olmalıdır, ancak `{$name}` birden fazla kez kullanılmış.

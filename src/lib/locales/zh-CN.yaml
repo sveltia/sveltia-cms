@@ -3056,8 +3056,6 @@ config:
     duplicate_view_group_name: 视图分组名称必须唯一，但 `{$name}` 被多次使用。
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: 视图筛选器 {$count} 必须将 `name` 选项定义为非空字符串。
-    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: 视图筛选器 {$count} 必须设置 `pattern` 选项或 `eq`、`gte` 等比较选项，用于匹配条目。
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: 视图筛选器名称 `{$name}` 无效。名称不能包含特殊字符。
     duplicate_view_filter_name: 视图筛选器名称必须唯一，但 `{$name}` 被多次使用。
